@@ -1,0 +1,129 @@
+{
+  "schema_version": 2,
+  "id": "CONFIGURATION-NAVIGATION-CONTINUITY-20261129",
+  "branch": "fix/p1-configuration-navigation-continuity-20261129",
+  "status": "verification_pending",
+  "baseline_sha": "74d855ffd5a56bede5c283f813a0b9296d4f9cf3",
+  "goal": ".agent/goals/CONFIGURATION-NAVIGATION-CONTINUITY-20261129.yaml",
+  "record": "docs/ops/iterations/p1_configuration_navigation_continuity_20261129.md",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/CONFIGURATION-NAVIGATION-CONTINUITY-20261129.yaml",
+    ".agent/runs/CONFIGURATION-NAVIGATION-CONTINUITY-20261129/run.json",
+    "docs/ops/iterations/p1_configuration_navigation_continuity_20261129.md",
+    "addons/smart_construction_scene/services/business_scene_enablement.py",
+    "addons/smart_construction_core/services/scenario_surface_projection.py",
+    "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md",
+    "scripts/verify/scenario_center_projection_guard.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Existing worktree-scoped local.test and governed read-only daily-runtime shell; no persistent data write or deployment."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Affected scenario composition, navigation projection and exact non-zero ORM regression checks."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Both owning P1 modules require integration checks against the current target base."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "This ordinary product fix requests neither release qualification nor deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "The fixed backend must publish the configuration entry in the final navigation contract before browser acceptance."
+    }
+  },
+  "checks": {
+    "scenario_center_projection": {
+      "target": "verify.scenario.center_projection.guard",
+      "inputs": [
+        "addons/smart_construction_scene/services/business_scene_enablement.py",
+        "addons/smart_construction_core/services/scenario_surface_projection.py",
+        "scripts/verify/scenario_center_projection_guard.py"
+      ],
+      "kind": "offline"
+    },
+    "scenario_direct_initialization": {
+      "target": "verify.local.test.template.bundle.orm",
+      "inputs": [
+        "addons/smart_construction_scene/services/business_scene_enablement.py",
+        "addons/smart_construction_core/services/scenario_surface_projection.py",
+        "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+        "make/dev.mk"
+      ],
+      "kind": "runtime",
+      "readback": {
+        "artifact": ".runtime/configuration-navigation-continuity/scenario-direct-initialization.readback.json"
+      }
+    }
+  },
+  "evidence": {
+    "owning_module_baselines": {
+      "smart_construction_core": {
+        "target": "verify.smart_construction_core.module_baseline",
+        "status": "deferred_remote",
+        "reason": "The changed P1 projection must run its owning module baseline on the exact PR head."
+      },
+      "smart_construction_scene": {
+        "target": "verify.smart_construction_scene.module_baseline",
+        "status": "deferred_remote",
+        "reason": "The changed business-scene composition must run its owning module baseline on the exact PR head."
+      }
+    },
+    "demo_rebuild": {
+      "entrypoint": "make daily.runtime.database.duty.recreate",
+      "expected_sha": "74d855ffd5a56bede5c283f813a0b9296d4f9cf3",
+      "duty": "demo",
+      "database": "sc_demo",
+      "status": "passed",
+      "report": ".runtime/final-acceptance/daily-deployed/database-duty-recreate.json",
+      "recovery_point_verified": true,
+      "wutao_browser_readback": {
+        "status": "passed",
+        "enterprise_initialization_visible": true,
+        "role_code": "business_config_admin",
+        "company_id": 1
+      }
+    },
+    "local_targeted": {
+      "entrypoint": "make ci.local.iteration",
+      "status": "passed",
+      "receipt": ".runtime/frontend-dev-validation/executions/20261128T234020Z-535695-587442032/receipt.json",
+      "executed_targets": 7,
+      "checks": {
+        "scenario_center_projection": {
+          "status": "passed",
+          "test_count": 12,
+          "log": ".runtime/agent-runs/CONFIGURATION-NAVIGATION-CONTINUITY-20261129/scenario-center-projection.log"
+        },
+        "scenario_direct_initialization": {
+          "status": "passed",
+          "test_count": 20,
+          "log": ".runtime/agent-runs/CONFIGURATION-NAVIGATION-CONTINUITY-20261129/scenario-direct-initialization.log",
+          "readback": ".runtime/configuration-navigation-continuity/scenario-direct-initialization.readback.json"
+        }
+      },
+      "failed_then_recovered": {
+        "target": "verify.navigation.publication_consumers.unit",
+        "root_cause": "An unselected shared menu must remain visible in composition diagnostics even though it is not navigable.",
+        "recovery": "Preserved the prior diagnostic selection shape while adding the distinct unbound direct-exemption path.",
+        "test_count": 105
+      }
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Prepare generated evidence, commit the clean exact P1 candidate, publish it for exact-head PR integration, then merge and deploy only after all required checks pass."
+}

@@ -1090,7 +1090,10 @@ def _selected_scenario_binding(
         selected = composition.get("selected_by_menu")
         if isinstance(selected, dict):
             candidate = selected.get(str(menu_id))
-            if isinstance(candidate, dict) and candidate.get("location") == "scenario":
+            if (
+                isinstance(candidate, dict)
+                and candidate.get("location") in ("scenario", "exempt")
+            ):
                 return {**candidate, "scenario_active": bool(candidate.get("scenario_active", True))}
             return None
     return next((binding for binding in bindings if binding.get("scenario_active")), None)
