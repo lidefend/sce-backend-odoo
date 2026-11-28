@@ -61,7 +61,11 @@ def version_plan(
         _core, selected_rc = parse_rc(selected)
         if versions and max(versions) > selected_rc:
             raise ProductVersionError("DAILY_PRODUCT_VERSION_REGRESSION")
-        action = "reuse" if len(targets) == len(parsed) else "repair"
+        # The deployment SHA is recorded in the build environment. Duty
+        # environments intentionally carry only the selected product version;
+        # requiring every duty to repeat the SHA would make an ordinary refresh
+        # look like a partial write and rewrite identical files on every retry.
+        action = "reuse" if all(value == selected for _row, value, _rc in parsed) else "repair"
         return {
             "action": action,
             "product_version": selected,

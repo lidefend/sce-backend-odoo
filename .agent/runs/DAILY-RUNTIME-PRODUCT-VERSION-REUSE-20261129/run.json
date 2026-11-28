@@ -1,0 +1,53 @@
+{
+  "schema_version": 2,
+  "id": "DAILY-RUNTIME-PRODUCT-VERSION-REUSE-20261129",
+  "branch": "fix/daily-runtime-product-version-reuse-20261129",
+  "baseline_sha": "fa02e43e3aa109681b7f7d6b578c2d6d94f23aa6",
+  "status": "verification_pending",
+  "goal": ".agent/goals/DAILY-RUNTIME-PRODUCT-VERSION-REUSE-20261129.yaml",
+  "record": "docs/ops/iterations/daily_runtime_product_version_reuse_20261129.md",
+  "current_batch": "P4 daily RC retry reuse",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/DAILY-RUNTIME-PRODUCT-VERSION-REUSE-20261129.yaml",
+    ".agent/runs/DAILY-RUNTIME-PRODUCT-VERSION-REUSE-20261129/run.json",
+    "docs/ops/iterations/daily_runtime_product_version_reuse_20261129.md",
+    "scripts/ops/daily_runtime_product_version.py",
+    "scripts/ops/test_daily_runtime_product_version.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "existing local version allocation tests; persistent retry readback after merge"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "The retry decision and its non-zero unit are the complete affected local surface."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The exact fix must pass current main integration checks before merge."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI",
+      "reason": "This is a bounded daily deployment retry fix."
+    }
+  },
+  "checks": {
+    "product_version": {
+      "target": "verify.daily.runtime.product_version.unit",
+      "kind": "offline",
+      "inputs": [
+        "scripts/ops/daily_runtime_product_version.py",
+        "scripts/ops/test_daily_runtime_product_version.py"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Commit and publish the exact clean fix, merge after current required checks pass, and verify retry reuse against the persistent runtime.",
+  "write_replay_authorized": false,
+  "candidate_evidence": false
+}
