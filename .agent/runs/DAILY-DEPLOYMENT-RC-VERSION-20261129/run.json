@@ -1,0 +1,107 @@
+{
+  "schema_version": 2,
+  "id": "DAILY-DEPLOYMENT-RC-VERSION-20261129",
+  "branch": "feature/daily-deployment-rc-version-20261129",
+  "baseline_sha": "73329c3f14a40a78ee767786f836739d5829d4ed",
+  "status": "verification_pending",
+  "goal": ".agent/goals/DAILY-DEPLOYMENT-RC-VERSION-20261129.yaml",
+  "record": "docs/ops/iterations/daily_deployment_rc_version_20261129.md",
+  "current_batch": "P4 daily deployment RC allocation and P0 presentation",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/DAILY-DEPLOYMENT-RC-VERSION-20261129.yaml",
+    ".agent/runs/DAILY-DEPLOYMENT-RC-VERSION-20261129/run.json",
+    "addons/smart_core/tests/test_runtime_release_identity.py",
+    "config/ops/daily_runtime_duty_stack.env",
+    "config/ops/daily_runtime_duty_stack.yml",
+    "docs/ops/iterations/daily_deployment_rc_version_20261129.md",
+    "frontend/apps/web/scripts/build_identity_test.ts",
+    "frontend/apps/web/src/app/runtime/buildIdentity.ts",
+    "frontend/apps/web/src/components/product-shell/ProductShellSidebarFooter.vue",
+    "make/codex.mk",
+    "scripts/ops/daily_runtime_build_identity.py",
+    "scripts/ops/daily_runtime_database_duty.py",
+    "scripts/ops/daily_runtime_frontend_build_align.py",
+    "scripts/ops/daily_runtime_product_version.py",
+    "scripts/ops/daily_runtime_release_orchestration.py",
+    "scripts/ops/test_daily_runtime_build_identity.py",
+    "scripts/ops/test_daily_runtime_database_duty.py",
+    "scripts/ops/test_daily_runtime_frontend_build_align.py",
+    "scripts/ops/test_daily_runtime_product_version.py",
+    "scripts/ops/test_daily_runtime_release_orchestration.py",
+    "scripts/verify/frontend_dev_incremental.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "existing local Python and Node targets; no persistent runtime write before merge"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Version allocation, duty env propagation, frontend build/API identity, orchestration and product-shell presentation are the affected surfaces."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The exact candidate must pass current main integration checks before merge."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI",
+      "reason": "This is daily deployment identity and presentation, not formal production release qualification."
+    }
+  },
+  "checks": {
+    "product_version": {
+      "target": "verify.daily.runtime.product_version.unit",
+      "kind": "offline",
+      "inputs": [
+        "scripts/ops/daily_runtime_product_version.py",
+        "scripts/ops/test_daily_runtime_product_version.py"
+      ]
+    },
+    "database_duty": {
+      "target": "verify.daily.runtime.database.duty",
+      "kind": "offline",
+      "inputs": [
+        "config/ops/daily_runtime_duty_stack.env",
+        "config/ops/daily_runtime_duty_stack.yml",
+        "scripts/ops/daily_runtime_database_duty.py",
+        "scripts/ops/test_daily_runtime_database_duty.py"
+      ]
+    },
+    "build_identity": {
+      "target": "verify.daily.runtime.deployment_identity.unit",
+      "kind": "offline",
+      "inputs": [
+        "scripts/ops/daily_runtime_build_identity.py",
+        "scripts/ops/daily_runtime_frontend_build_align.py",
+        "scripts/ops/daily_runtime_release_orchestration.py",
+        "scripts/ops/test_daily_runtime_build_identity.py",
+        "scripts/ops/test_daily_runtime_frontend_build_align.py",
+        "scripts/ops/test_daily_runtime_release_orchestration.py"
+      ]
+    },
+    "frontend_identity": {
+      "target": "verify.frontend.runtime_identity.unit",
+      "kind": "offline",
+      "inputs": [
+        "frontend/apps/web/scripts/build_identity_test.ts",
+        "frontend/apps/web/src/app/runtime/buildIdentity.ts",
+        "frontend/apps/web/src/components/product-shell/ProductShellSidebarFooter.vue"
+      ]
+    },
+    "platform_identity": {
+      "target": "verify.platform.runtime_identity.unit",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_core/tests/test_runtime_release_identity.py"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Publish the verified clean candidate through the protected PR lane, then deploy to allocate the first daily RC from the new mechanism.",
+  "write_replay_authorized": false,
+  "candidate_evidence": false
+}

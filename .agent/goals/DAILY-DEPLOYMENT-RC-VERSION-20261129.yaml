@@ -1,0 +1,44 @@
+schema_version: 1
+goal:
+  id: DAILY-DEPLOYMENT-RC-VERSION-20261129
+  status: active
+  title: Allocate a user-facing RC number for every daily deployment
+  objective: >-
+    Give each new daily runtime source revision one retry-safe, monotonically
+    increasing product RC number and publish that same number through the
+    backend runtime identity, frontend build identity and product shell without
+    exposing Git or build hashes as the primary version label.
+  formal_product_layer: P4
+  layer_target: daily runtime release identity and product-shell presentation
+  module:
+    - ops-delivery-tooling
+    - smart_core
+    - frontend-app-shell
+  standard_vs_user_specific: platform generic daily development
+  why_here: >-
+    The deployment orchestrator owns allocation and persistence of daily runtime
+    version state. Runtime identity already consumes SC_PRODUCT_VERSION and the
+    product shell only renders the resulting contract fields.
+  why_not_elsewhere:
+    - The tracked formal VERSION must not be rewritten by a deploy.
+    - Business modules must not generate or infer deployment versions.
+    - The frontend must not calculate the next RC or derive it from a Git hash.
+    - Production release qualification and customer payload compatibility remain on VERSION.
+  blast_radius:
+    - daily demo and platform-control duty environments
+    - daily frontend build environment and deploy receipt
+    - runtime version API product_version
+    - product shell footer label and tooltip
+  exclusions:
+    - production release version policy
+    - permission, ACL and record-rule changes
+    - business data models or workflows
+    - direct database row edits
+  acceptance:
+    - A new daily source SHA receives exactly one new RC number.
+    - Retrying the same source SHA reuses the same RC number.
+    - Both daily duties and the frontend build publish the same product version.
+    - The primary shell label is a readable version name, not a Git hash.
+    - Diagnostic copy output still retains exact source and build fingerprints.
+  run: .agent/runs/DAILY-DEPLOYMENT-RC-VERSION-20261129/run.json
+  record: docs/ops/iterations/daily_deployment_rc_version_20261129.md

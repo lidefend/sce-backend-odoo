@@ -204,6 +204,7 @@ def plan_steps(
     )
     report_root = repository / args.report_root / identity.mode / identity.expected_sha
     bundle_report = report_root / "bundle-sync.json"
+    version_report = report_root / "product-version.json"
     build_report = report_root / "frontend-build.json"
     refresh_report = report_root / "duty-refresh.json"
     upgrade_report = report_root / "duty-upgrade.json"
@@ -249,6 +250,22 @@ def plan_steps(
     common = {"DAILY_RUNTIME_SSH_HOST": args.ssh_host}
     steps = [
         sync,
+        Step(
+            key="version-prepare",
+            target="daily.runtime.product_version.prepare",
+            variables={
+                **common,
+                "DAILY_RUNTIME_EXPECTED_SHA": identity.expected_sha,
+                "DAILY_RUNTIME_PRODUCT_VERSION_BASE": (
+                    repository / "VERSION"
+                ).read_text(encoding="utf-8").strip(),
+                "DAILY_RUNTIME_PRODUCT_VERSION_REPORT": str(version_report),
+            },
+            environment={
+                "CONFIRM_DAILY_RUNTIME_PRODUCT_VERSION":
+                    "PREPARE_NEXT_DAILY_RUNTIME_RC",
+            },
+        ),
         Step(
             key="frontend-build",
             target="daily.runtime.frontend.build",

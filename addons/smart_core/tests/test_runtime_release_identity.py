@@ -20,6 +20,7 @@ class RuntimeReleaseIdentityTest(unittest.TestCase):
             os.environ,
             {
                 "SC_SOURCE_REVISION": source_revision,
+                "SC_PRODUCT_VERSION": "1.2.3-rc.41",
                 "SC_DEPLOY_ENV": "daily",
                 "SC_ENVIRONMENT": "demo",
                 "FRONTEND_BUILD_SHA256": build_sha,
@@ -29,6 +30,7 @@ class RuntimeReleaseIdentityTest(unittest.TestCase):
             payload = MODULE.runtime_release_identity("sc_demo")
 
         self.assertEqual(payload["git_sha"], source_revision)
+        self.assertEqual(payload["product_version"], "1.2.3-rc.41")
         self.assertEqual(payload["source_revision"], source_revision)
         self.assertEqual(payload["database"], "sc_demo")
         self.assertEqual(payload["environment"], "daily")

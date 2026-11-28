@@ -240,9 +240,11 @@ def entry_of(html):
     return match.group(1) if match else ""
 
 def run_make(*args):
+    product_version = env_single("SC_PRODUCT_VERSION") or ""
     environment = {
         **os.environ,
         "SC_SOURCE_REVISION": expected_sha,
+        "SC_PRODUCT_VERSION": product_version,
         "SC_DEPLOY_ENV": deployment_env,
         "SC_BUILD_TIME": built_at,
         # The daily host is a shared 7.4 GiB runtime. Vite's default heap can
@@ -263,7 +265,7 @@ def build():
                     "SC_DEPLOY_ENV=" + deployment_env,
                     "SC_BUILD_TIME=" + built_at)
 
-def build_info(dist):
+def build_info(dist, expected_version=""):
     path = dist / "build-info.json"
     try:
         payload = json.loads(path.read_text(encoding="utf-8"))
@@ -277,6 +279,7 @@ def build_info(dist):
         or payload.get("environment") != deployment_env
         or payload.get("built_at") != built_at
         or not str(payload.get("version") or "").strip()
+        or (expected_version and payload.get("version") != expected_version)
     ):
         return None
     return payload
@@ -329,6 +332,7 @@ with lock_path.open("a+b") as lock:
     state["served_build_info"] = served_build_info_before
 
     declared = env_single("FRONTEND_BUILD_SHA256")
+    product_version = env_single("SC_PRODUCT_VERSION") or ""
     disk_fp = ""
     disk_fp_path = dist_dir / ".build-sha256"
     if disk_fp_path.is_file():
@@ -340,15 +344,15 @@ with lock_path.open("a+b") as lock:
         and declared == fingerprint_hint
         and disk_fp == fingerprint_hint
         and entry_before == entry_hint
-        and build_info(dist_dir) is not None
-        and served_build_info_before == build_info(dist_dir)
+        and build_info(dist_dir, product_version) is not None
+        and served_build_info_before == build_info(dist_dir, product_version)
         and not physical_db_bakes()
     )
     if reused:
         state["reused"] = True
         state["fingerprint"] = fingerprint_hint
         state["entry_asset"] = entry_hint
-        state["build_info"] = build_info(dist_dir)
+        state["build_info"] = build_info(dist_dir, product_version)
         # The reuse precondition already scanned the served bundle for physical
         # database names.  Report that fact instead of NOT_RUN, otherwise a
         # byte-identical reuse is rejected by the caller as missing evidence.
@@ -372,7 +376,7 @@ with lock_path.open("a+b") as lock:
         restore_env()
         blocked("governed frontend build failed")
 
-    state["build_info"] = build_info(dist_dir)
+    state["build_info"] = build_info(dist_dir, product_version)
     if state["build_info"] is None:
         restore_env()
         blocked("frontend build-info.json does not bind the exact build identity")

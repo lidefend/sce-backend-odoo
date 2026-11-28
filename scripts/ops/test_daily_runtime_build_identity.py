@@ -26,6 +26,7 @@ def carriers() -> tuple[dict, dict, str, dict]:
         "git_head": SHA,
         "frontend_build_sha256": FINGERPRINT,
         "backend_git_sha": SHA,
+        "product_version": "9.8.7-rc.20",
         "database": "sc_demo",
         "containers": [{"name": "sc-demo-dev-odoo-1", "running": True}],
         "health_readback": {"healthy": True},
@@ -43,11 +44,13 @@ def carriers() -> tuple[dict, dict, str, dict]:
         "demo": {
             "git_sha": SHA,
             "environment": "daily",
+            "product_version": "9.8.7-rc.20",
             "frontend_build_sha256": FINGERPRINT,
         },
         "platform_control": {
             "git_sha": SHA,
             "environment": "daily",
+            "product_version": "9.8.7-rc.20",
             "frontend_build_sha256": FINGERPRINT,
         },
     }
@@ -77,6 +80,16 @@ class DailyRuntimeBuildIdentityTest(unittest.TestCase):
         self.assert_mismatch("runtime_demo.git_sha", (build, runtime, head, receipt))
 
         build, runtime, head, receipt = carriers()
+        runtime["demo"]["product_version"] = "9.8.7-rc.19"
+        self.assert_mismatch("runtime_demo.product_version", (build, runtime, head, receipt))
+
+        build, runtime, head, receipt = carriers()
+        runtime["platform_control"]["product_version"] = "9.8.7-rc.19"
+        self.assert_mismatch(
+            "runtime_platform.product_version", (build, runtime, head, receipt)
+        )
+
+        build, runtime, head, receipt = carriers()
         self.assert_mismatch("git_head", (build, runtime, OTHER, receipt))
 
         build, runtime, head, receipt = carriers()
@@ -98,6 +111,7 @@ class DailyRuntimeBuildIdentityTest(unittest.TestCase):
             "env",
             "frontend_build_sha256",
             "backend_git_sha",
+            "product_version",
             "database",
             "containers",
             "health_readback",

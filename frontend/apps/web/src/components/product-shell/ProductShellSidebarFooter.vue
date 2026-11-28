@@ -93,8 +93,8 @@ const emit = defineEmits<{
   (event: 'logout'): void;
 }>();
 
-const identityLabel = computed(() => productIdentityLabel(props.productVersion, props.sourceRevision));
-const identityTitle = computed(() => buildIdentityTitle(props.productVersion, props.sourceRevision));
+const identityLabel = computed(() => productIdentityLabel(props.productVersion));
+const identityTitle = computed(() => buildIdentityTitle(props.productVersion));
 const copyStatus = ref('');
 let copyTimer: ReturnType<typeof setTimeout> | null = null;
 

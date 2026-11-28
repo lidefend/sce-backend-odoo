@@ -26,21 +26,21 @@ export function compactProductVersion(value: string): string {
   return prerelease ? prerelease[2] : (version || 'unknown');
 }
 
-export function productIdentityLabel(productVersion: string, sourceRevision: string): string {
-  return `${compactProductVersion(productVersion)} · ${shortBuildRevision(sourceRevision)}`;
+export function displayProductVersion(value: string): string {
+  const compact = compactProductVersion(value);
+  const candidate = compact.match(/^rc\.(\d+)$/);
+  if (candidate) return `RC ${candidate[1]}`;
+  return compact === 'unknown' ? '未知版本' : compact;
+}
+
+export function productIdentityLabel(productVersion: string): string {
+  return `版本 ${displayProductVersion(productVersion)}`;
 }
 
 export function buildIdentityTitle(
   productVersion: string,
-  sourceRevision: string,
-  build: FrontendBuildIdentity = FRONTEND_BUILD_IDENTITY,
 ): string {
-  return [
-    compactProductVersion(productVersion),
-    `源代码 ${String(sourceRevision || '').trim() || 'unknown'}`,
-    `构建时间 ${build.builtAt || 'unknown'}`,
-    `构建环境 ${build.environment || 'unknown'}`,
-  ].join(' · ');
+  return `${productIdentityLabel(productVersion)} · 点击复制版本信息`;
 }
 
 export function buildIdentityCopyText(

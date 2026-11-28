@@ -1,0 +1,72 @@
+import importlib.util
+import unittest
+from pathlib import Path
+
+
+TARGET = Path(__file__).with_name("daily_runtime_product_version.py")
+SPEC = importlib.util.spec_from_file_location("daily_runtime_product_version", TARGET)
+MODULE = importlib.util.module_from_spec(SPEC)
+assert SPEC and SPEC.loader
+SPEC.loader.exec_module(MODULE)
+
+
+def row(version="", sha=""):
+    return {"product_version": version, "deployment_sha": sha}
+
+
+class DailyRuntimeProductVersionTest(unittest.TestCase):
+    def test_new_revision_allocates_the_next_rc(self):
+        plan = MODULE.version_plan(
+            [row("1.2.3-rc.40", "a" * 40), row("1.2.3-rc.40", "a" * 40)],
+            base_version="1.2.3-rc.20",
+            expected_sha="b" * 40,
+        )
+        self.assertEqual(plan["action"], "allocate")
+        self.assertEqual(plan["product_version"], "1.2.3-rc.41")
+
+    def test_same_revision_reuses_its_rc(self):
+        plan = MODULE.version_plan(
+            [row("1.2.3-rc.41", "b" * 40), row("1.2.3-rc.41", "b" * 40)],
+            base_version="1.2.3-rc.20",
+            expected_sha="b" * 40,
+        )
+        self.assertEqual(plan["action"], "reuse")
+        self.assertEqual(plan["product_version"], "1.2.3-rc.41")
+
+    def test_partial_prepare_repairs_without_double_increment(self):
+        plan = MODULE.version_plan(
+            [row("1.2.3-rc.41", "b" * 40), row("1.2.3-rc.40", "a" * 40)],
+            base_version="1.2.3-rc.20",
+            expected_sha="b" * 40,
+        )
+        self.assertEqual(plan["action"], "repair")
+        self.assertEqual(plan["product_version"], "1.2.3-rc.41")
+
+    def test_base_drift_and_target_ambiguity_fail_closed(self):
+        with self.assertRaisesRegex(MODULE.ProductVersionError, "BASE_DRIFT"):
+            MODULE.version_plan(
+                [row("2.0.0-rc.40", "a" * 40)],
+                base_version="1.2.3-rc.20",
+                expected_sha="b" * 40,
+            )
+        with self.assertRaisesRegex(MODULE.ProductVersionError, "TARGET_DRIFT"):
+            MODULE.version_plan(
+                [row("1.2.3-rc.41", "b" * 40), row("1.2.3-rc.42", "b" * 40)],
+                base_version="1.2.3-rc.20",
+                expected_sha="b" * 40,
+            )
+
+    def test_remote_program_binds_together_duty_envs_and_build_env(self):
+        program = MODULE.remote_program()
+        for token in (
+            "SC_PRODUCT_VERSION",
+            "SC_DEPLOYMENT_SHA",
+            "daily_runtime_duty_identity",
+            "sc_daily-runtime-product-version.lock",
+            "DAILY_PRODUCT_VERSION_READBACK_FAILED",
+        ):
+            self.assertIn(token, program)
+
+
+if __name__ == "__main__":
+    unittest.main()
