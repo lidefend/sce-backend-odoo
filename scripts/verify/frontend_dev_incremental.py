@@ -1229,6 +1229,15 @@ RULES = (
         "verify.admin_close_01.backend.unit",
     )),
     Rule((
+        "addons/smart_core/delivery/release_runtime_user_probe_service.py",
+        "addons/smart_core/tests/test_release_runtime_user_preview.py",
+        "scripts/verify/release_runtime_user_preview_probe.py",
+    ), (
+        "verify.p0.user_navigation_preview.unit",
+        "verify.p0.user_navigation_preview.orm",
+        "verify.p0.user_navigation_preview.runtime",
+    )),
+    Rule((
         "frontend/apps/web/src/api/platformCapabilityExplorer.ts",
         "frontend/apps/web/src/app/platformCapabilityExplorerPresentation.ts",
         "frontend/apps/web/src/app/platformCapabilityExplorerRequestGate.ts",

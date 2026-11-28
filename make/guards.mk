@@ -580,6 +580,21 @@ verify.admin_close_01.backend.unit: guard.prod.forbid verify.platform.capability
 	@python3 addons/smart_core/tests/test_release_operator_surface_copy_backend.py
 	@python3 addons/smart_construction_scene/tests/test_tenant_scene_activation.py
 
+.PHONY: verify.p0.user_navigation_preview.unit verify.p0.user_navigation_preview.orm
+verify.p0.user_navigation_preview.unit: guard.prod.forbid
+	@python3 -m py_compile \
+	  addons/smart_core/delivery/release_runtime_user_probe_service.py \
+	  addons/smart_core/delivery/platform_management_action_contract.py \
+	  addons/smart_core/delivery/release_operator_read_model_service.py \
+	  addons/smart_core/handlers/release_operator.py \
+	  addons/smart_core/tests/test_release_operator_surface_copy_backend.py \
+	  addons/smart_core/tests/test_release_runtime_user_preview.py
+	@python3 addons/smart_core/tests/test_release_operator_surface_copy_backend.py
+
+verify.p0.user_navigation_preview.orm: guard.prod.forbid
+	@$(MAKE) --no-print-directory local.test.test \
+	  MODULE=smart_core TEST_TAGS=/smart_core:TestReleaseRuntimeUserPreview
+
 .PHONY: verify.admin_close_01.runtime.orm
 verify.admin_close_01.runtime.orm: guard.prod.forbid
 	@$(MAKE) --no-print-directory local.test.test MODULE=smart_construction_scene TEST_TAGS=/smart_construction_scene:TestAdminClose01PlatformToEnterprise

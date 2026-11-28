@@ -1715,6 +1715,16 @@ class ReleaseOperatorReadModelService:
                     "product_key": identity["product_key"],
                 },
             ),
+            "runtime_user_preview": configured_management_action(
+                "runtime_user_preview",
+                action_key=f"runtime_user_preview:{identity['product_key']}",
+                enabled=True,
+                reason_code="OK",
+                role_context=role_context,
+                params={
+                    "product_key": identity["product_key"],
+                },
+            ),
             "promote": self._build_promote_actions(product_key=identity["product_key"], snapshots=candidate_snapshots),
             "rollback": self._build_rollback_action(product_key=identity["product_key"], active_snapshot=active_snapshot),
         }
@@ -1742,7 +1752,7 @@ class ReleaseOperatorReadModelService:
                 continue
             operation_kind = (
                 "release_snapshot"
-                if key in {"rollback", "freeze", "runtime_probe"}
+                if key in {"rollback", "freeze", "runtime_probe", "runtime_user_preview"}
                 else "product_release_policy"
             )
             available_operator_actions[key] = self._decorate_operator_action(

@@ -474,6 +474,13 @@ class TestReleaseOperatorSurfaceCopyBackend(unittest.TestCase):
         self.assertEqual((((payload.get("available_actions") or {}).get("set_page_enabled") or {}).get("intent")), "release.operator.set_page_enabled")
         self.assertEqual((((payload.get("available_actions") or {}).get("update_page_policy") or {}).get("intent")), "release.operator.update_page_policy")
         self.assertEqual((((payload.get("available_actions") or {}).get("runtime_probe") or {}).get("intent")), "release.operator.runtime_probe")
+        runtime_user_preview = (payload.get("available_actions") or {}).get("runtime_user_preview") or {}
+        self.assertEqual(runtime_user_preview.get("intent"), "release.operator.runtime_user_preview")
+        self.assertEqual(
+            runtime_user_preview.get("accepted_fields"),
+            ["product_key", "login", "user_id", "company_id"],
+        )
+        self.assertEqual(runtime_user_preview.get("readback", {}).get("fields"), ["runtime_user_preview"])
         self.assertIn("runtime_user_probe", (payload.get("release_pipeline") or {}))
         self.assertEqual(
             (payload.get("actor_scope") or {}).get("operator_kind"),

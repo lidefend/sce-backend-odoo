@@ -2,13 +2,13 @@
   "version": 1,
   "generated_by": "scripts/verify/test_coverage_registry_audit.py --export",
   "counts": {
-    "odoo_tags": 239,
+    "odoo_tags": 240,
     "gated": 5,
-    "on_demand": 99,
+    "on_demand": 100,
     "unwired": 135,
-    "odoo_tag_declarations": 477,
+    "odoo_tag_declarations": 478,
     "gated_declarations": 107,
-    "uncovered_declarations": 370,
+    "uncovered_declarations": 371,
     "ci_unit_scripts": 25,
     "ci_unit_scripts_wired": 25,
     "ci_unit_scripts_unwired": 0
@@ -2513,6 +2513,20 @@
       "owner": "platform-team",
       "evidence": [],
       "disposition": "wire-pending"
+    },
+    {
+      "group": "release_runtime_user_preview",
+      "status": "on-demand",
+      "kind": "odoo_tag",
+      "declarations": 1,
+      "files": [
+        "addons/smart_core/tests/test_release_runtime_user_preview.py"
+      ],
+      "owner": "platform-team",
+      "evidence": [
+        "make:verify.p0.user_navigation_preview.orm :: /TestReleaseRuntimeUserPreview (class selection)"
+      ],
+      "disposition": "class-selected"
     },
     {
       "group": "res_users_audience_group",
