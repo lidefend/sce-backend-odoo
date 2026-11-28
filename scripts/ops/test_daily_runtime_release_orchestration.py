@@ -113,11 +113,13 @@ class DailyRuntimeReleaseOrchestrationTest(unittest.TestCase):
             [step.variables["DAILY_RUNTIME_DUTY"] for step in steps[4:6]],
             ["demo", "platform_control"],
         )
-        self.assertTrue(
-            steps[4].variables["DAILY_RUNTIME_SOURCE_REVISION_BASE_URL"].endswith("/t/demo")
+        self.assertEqual(
+            steps[4].variables["DAILY_RUNTIME_SOURCE_REVISION_BASE_URL"],
+            "http://127.0.0.1:18081/t/demo",
         )
-        self.assertTrue(
-            steps[5].variables["DAILY_RUNTIME_SOURCE_REVISION_BASE_URL"].endswith("/platform-admin")
+        self.assertEqual(
+            steps[5].variables["DAILY_RUNTIME_SOURCE_REVISION_BASE_URL"],
+            "http://127.0.0.1:18082/platform-admin",
         )
         self.assertEqual(
             [step.variables["DAILY_RUNTIME_DEPLOY_ENV"] for step in steps[4:6]],

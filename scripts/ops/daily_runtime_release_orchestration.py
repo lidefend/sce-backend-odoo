@@ -21,6 +21,7 @@ ALLOWED_BRANCH = re.compile(r"^(feature|fix|refactor|audit|release|codex)/.+$")
 SSH_HOST = re.compile(r"^[A-Za-z0-9._-]+$")
 CONFIRMATION = "PUBLISH_EXACT_DAILY_RUNTIME_VERSION"
 ENTRY_DECLARATION = Path("config/ops/daily_runtime_entry.v1.json")
+DUTY_DECLARATION = Path("config/ops/daily_runtime_database_duties.v1.json")
 DEFAULT_REPORT_ROOT = ".runtime/final-acceptance/daily-deployed/release"
 DUTY_PLAN_REPORT = ".runtime/final-acceptance/daily-deployed/database-duty-plan.json"
 DEPLOYMENT_ENVIRONMENT = "daily"
@@ -150,6 +151,41 @@ def load_entry(repository: Path) -> dict:
     return payload
 
 
+def load_duty_routing(repository: Path, duties: Sequence[str]) -> dict[str, int]:
+    """Resolve each duty's declared public entry port.
+
+    A serving entry and the platform control face live on different ports. Using
+    the serving entry's port for both would send platform revision readback to
+    the demo namespace and could only produce a mismatched identity.
+    """
+    try:
+        payload = json.loads(
+            (repository / DUTY_DECLARATION).read_text(encoding="utf-8")
+        )
+    except (OSError, ValueError) as exc:
+        raise ReleaseError(f"duty declaration is unreadable: {exc}") from exc
+    rows = payload.get("duties") if isinstance(payload, dict) else None
+    if not isinstance(rows, list):
+        raise ReleaseError("duty declaration has no duties")
+    by_name = {
+        str(row.get("duty") or ""): row
+        for row in rows
+        if isinstance(row, dict) and str(row.get("duty") or "")
+    }
+    ports = {}
+    for duty in duties:
+        row = by_name.get(duty)
+        routing = row.get("routing") if isinstance(row, dict) else None
+        try:
+            port = int((routing or {}).get("nginx_host_port") or 0)
+        except (TypeError, ValueError):
+            port = 0
+        if port <= 0:
+            raise ReleaseError(f"duty {duty!r} has no valid public entry port")
+        ports[duty] = port
+    return ports
+
+
 def plan_steps(
     repository: Path,
     args: argparse.Namespace,
@@ -157,9 +193,15 @@ def plan_steps(
 ) -> list[Step]:
     entry = load_entry(repository)
     public = entry["public_entry"]
-    base = f"http://127.0.0.1:{int(public['port'])}"
-    demo_base = base + str(public["demo_path"])
-    platform_base = base + str(public["platform_admin_path"])
+    duty_ports = load_duty_routing(repository, ("demo", "platform_control"))
+    demo_base = (
+        f"http://127.0.0.1:{duty_ports['demo']}"
+        f"{public['demo_path']}"
+    )
+    platform_base = (
+        f"http://127.0.0.1:{duty_ports['platform_control']}"
+        f"{public['platform_admin_path']}"
+    )
     report_root = repository / args.report_root / identity.mode / identity.expected_sha
     bundle_report = report_root / "bundle-sync.json"
     build_report = report_root / "frontend-build.json"

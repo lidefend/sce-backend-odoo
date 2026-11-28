@@ -1,0 +1,55 @@
+{
+  "schema_version": 2,
+  "id": "DAILY-RUNTIME-PLATFORM-ENTRY-PORT-20261129",
+  "branch": "fix/daily-runtime-platform-entry-port-20261129",
+  "baseline_sha": "3a64c2d4df07e84ba182438c327bbdb01a3a8ab7",
+  "status": "verification_pending",
+  "goal": ".agent/goals/DAILY-RUNTIME-PLATFORM-ENTRY-PORT-20261129.yaml",
+  "record": "docs/ops/iterations/daily_runtime_platform_entry_port_20261129.md",
+  "current_batch": "P4 daily runtime duty entry-port binding",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/DAILY-RUNTIME-PLATFORM-ENTRY-PORT-20261129.yaml",
+    ".agent/runs/DAILY-RUNTIME-PLATFORM-ENTRY-PORT-20261129/run.json",
+    "docs/ops/iterations/daily_runtime_platform_entry_port_20261129.md",
+    "scripts/ops/daily_runtime_release_orchestration.py",
+    "scripts/ops/test_daily_runtime_release_orchestration.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "existing local Make tools and governed runtime declarations; no database or service write"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "The orchestration endpoint projection and its non-zero unit tests are the complete affected local surface."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The exact P4 candidate must pass current target-base integration checks before merge."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI",
+      "reason": "This bounded P4 endpoint fix is not a version release qualification."
+    }
+  },
+  "checks": {
+    "release_orchestration_unit": {
+      "target": "verify.daily.runtime.release_orchestration.unit",
+      "kind": "offline",
+      "inputs": [
+        "config/ops/daily_runtime_entry.v1.json",
+        "config/ops/daily_runtime_database_duties.v1.json",
+        "scripts/ops/daily_runtime_release_orchestration.py",
+        "scripts/ops/test_daily_runtime_release_orchestration.py"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Publish the verified clean candidate through the protected PR lane and merge only after current required checks pass.",
+  "write_replay_authorized": false,
+  "candidate_evidence": false
+}
