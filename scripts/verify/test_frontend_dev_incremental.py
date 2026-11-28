@@ -1774,6 +1774,18 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
                 "verify.product_center.policy.unit",
             ],
         )
+
+    def test_p0_user_navigation_preview_selects_its_owning_family(self) -> None:
+        expected = [
+            "verify.p0.user_navigation_preview.orm",
+            "verify.p0.user_navigation_preview.runtime",
+            "verify.p0.user_navigation_preview.unit",
+        ]
+        for path in (
+            "addons/smart_core/tests/test_release_runtime_user_preview.py",
+        ):
+            with self.subTest(path=path):
+                self.assertEqual(select_targets([path]), expected)
         for path in (
             "addons/smart_construction_scene/handlers/scenario_activation.py",
             "addons/smart_construction_scene/services/tenant_scene_activation.py",

@@ -1,0 +1,110 @@
+{
+  "schema_version": 2,
+  "id": "P0-PLATFORM-USER-NAVIGATION-PREVIEW-20261129",
+  "branch": "fix/p0-platform-user-navigation-preview-20261129",
+  "baseline_sha": "00471ea9c46660223cfc0be72039052fa80f2f8c",
+  "status": "verification_pending",
+  "goal": ".agent/goals/P0-PLATFORM-USER-NAVIGATION-PREVIEW-20261129.yaml",
+  "record": "docs/ops/iterations/p0_platform_user_navigation_preview_20261129.md",
+  "current_batch": "P0 canonical target-user product navigation preview",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/P0-PLATFORM-USER-NAVIGATION-PREVIEW-20261129.yaml",
+    ".agent/runs/P0-PLATFORM-USER-NAVIGATION-PREVIEW-20261129/run.json",
+    "docs/audit/test_coverage_registry/test_coverage_registry.json",
+    "docs/ops/iterations/p0_platform_user_navigation_preview_20261129.md",
+    "addons/smart_core/delivery/platform_management_action_contract.py",
+    "addons/smart_core/delivery/release_operator_read_model_service.py",
+    "addons/smart_core/delivery/release_runtime_user_probe_service.py",
+    "addons/smart_core/handlers/release_operator.py",
+    "addons/smart_core/tests/__init__.py",
+    "addons/smart_core/tests/test_release_operator_surface_copy_backend.py",
+    "addons/smart_core/tests/test_release_runtime_user_preview.py",
+    "make/dev_test.mk",
+    "make/guards.mk",
+    "scripts/verify/frontend_dev_incremental.py",
+    "scripts/verify/test_coverage_registry.yaml",
+    "scripts/verify/test_frontend_dev_incremental.py",
+    "scripts/verify/release_runtime_user_preview_probe.py"
+  ],
+  "environment": {
+    "kind": "runtime",
+    "authority": "Worktree-scoped disposable smart_core ORM database plus the registered persistent local development database for read-only exact-tree comparison."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.backend.iteration",
+      "reason": "The P0 service, handler and action contract require focused non-zero contract and ORM checks plus exact-tree runtime readback."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The smart_core service and handler change must pass the current protected target-base integration gates."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI",
+      "reason": "This candidate is a bounded P0 contract producer; release qualification is evaluated after mainline integration."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "The frontend user selector and canonical navigation preview will consume this P0 contract in a later independent frontend batch."
+    }
+  },
+  "checks": {
+    "runtime_preview_contract": {
+      "target": "verify.p0.user_navigation_preview.unit",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_core/delivery/platform_management_action_contract.py",
+        "addons/smart_core/delivery/release_operator_read_model_service.py",
+        "addons/smart_core/delivery/release_runtime_user_probe_service.py",
+        "addons/smart_core/handlers/release_operator.py",
+        "addons/smart_core/tests/test_release_operator_surface_copy_backend.py",
+        "addons/smart_core/tests/test_release_runtime_user_preview.py",
+        "make/guards.mk",
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py",
+        "scripts/verify/test_coverage_registry.yaml"
+      ]
+    },
+    "runtime_preview_orm": {
+      "target": "verify.p0.user_navigation_preview.orm",
+      "kind": "runtime",
+      "inputs": [
+        "addons/smart_core/delivery/release_runtime_user_probe_service.py",
+        "addons/smart_core/tests/test_release_runtime_user_preview.py",
+        "addons/smart_core/tests/__init__.py",
+        "make/guards.mk"
+      ]
+    },
+    "runtime_preview_exact_tree": {
+      "target": "verify.p0.user_navigation_preview.runtime",
+      "kind": "runtime",
+      "readback": {
+        "artifact": ".runtime/release-runtime-user-preview/probe.json"
+      },
+      "inputs": [
+        "scripts/verify/release_runtime_user_preview_probe.py",
+        "addons/smart_core/delivery/release_runtime_user_probe_service.py",
+        "addons/smart_core/handlers/system_init.py",
+        "make/dev_test.mk",
+        "scripts/verify/frontend_dev_incremental.py"
+      ]
+    },
+    "smart_core_module_baseline": {
+      "target": "verify.smart_core.close_02.module_baseline",
+      "kind": "runtime",
+      "inputs": [
+        "addons/smart_core/",
+        "make/ci.mk"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Commit the verified P0 producer, publish its exact HEAD through the protected PR lane, and complete the remote required checks including the deferred smart_core module baseline."
+}

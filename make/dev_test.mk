@@ -2316,6 +2316,14 @@ verify.platform.release_policy.runtime: guard.prod.forbid check-compose-project 
 	@$(RUN_ENV) $(COMPOSE_BASE) cp $(ODOO_SERVICE):/tmp/platform_release_policy_runtime_probe.md artifacts/backend/platform_release_policy_runtime_probe.md >/dev/null
 	@python3 scripts/verify/platform_release_policy_runtime_schema_guard.py
 
+.PHONY: verify.p0.user_navigation_preview.runtime
+verify.p0.user_navigation_preview.runtime: guard.prod.forbid check-compose-project check-compose-env
+	@$(RUN_ENV) DB_NAME=$(DB_NAME) bash scripts/ops/odoo_shell_exec.sh < scripts/verify/release_runtime_user_preview_probe.py
+	@mkdir -p .runtime/release-runtime-user-preview
+	@$(RUN_ENV) $(COMPOSE_BASE) cp \
+	  $(ODOO_SERVICE):/tmp/release_runtime_user_preview_probe.json \
+	  .runtime/release-runtime-user-preview/probe.json >/dev/null
+
 .PHONY: verify.platform.release_policy.runtime.schema.guard
 verify.platform.release_policy.runtime.schema.guard: guard.prod.forbid
 	@python3 -m py_compile scripts/verify/platform_release_policy_runtime_schema_guard.py

@@ -1,0 +1,43 @@
+schema_version: 1
+goal:
+  id: P0-PLATFORM-USER-NAVIGATION-PREVIEW-20261129
+  status: active
+  title: Preview a target user's canonical final product navigation
+  objective: >-
+    Add one platform-administrator-only release-control contract that accepts a
+    product, target user and company, runs the target user's normal system.init
+    authority, and returns the complete final product navigation tree, leaf
+    inventory and release/user scope. The preview must never expose raw native
+    capability candidates as user navigation.
+  formal_product_layer: P0
+  layer_target: >-
+    Generic release-operator projection over the existing system-init final
+    navigation authority.
+  module:
+    - smart_core
+  standard_vs_user_specific: platform generic
+  why_here: >-
+    smart_core owns system.init, effective delivery, release operator action
+    contracts and platform-control authorization. A target-user preview must
+    reuse those authorities rather than create a second navigation resolver.
+  why_not_elsewhere:
+    - The frontend cannot reconstruct a target user's final navigation from native menus.
+    - P1/P2/P3 must not duplicate release or permission semantics for preview.
+    - No group, ACL or record-rule permission is widened.
+  blast_radius:
+    - platform release operator read-only action catalogue
+    - target-user system.init preview service and handler
+    - release operator surface action projection
+  exclusions:
+    - frontend implementation in this branch
+    - permission, ACL or record-rule changes
+    - native menu or product policy mutation
+    - persistent database migration or deployment
+  acceptance:
+    - Only platform control administrators can invoke the preview handler.
+    - The requested user is active and the requested company belongs to that user.
+    - The returned tree exactly equals direct system.init navigation for the same user and company.
+    - Product-scope drift and empty final navigation fail closed.
+    - The result contains full tree, leaf paths, role scope, company scope and release identity.
+  run: .agent/runs/P0-PLATFORM-USER-NAVIGATION-PREVIEW-20261129/run.json
+  record: docs/ops/iterations/p0_platform_user_navigation_preview_20261129.md

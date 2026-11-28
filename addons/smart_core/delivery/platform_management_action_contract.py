@@ -127,6 +127,13 @@ ACTION_DEFINITIONS: dict[str, dict[str, Any]] = {
         "readback_fields": ["runtime_user_probe"],
         "confirmation_required": False,
     },
+    "runtime_user_preview": {
+        "label": "预览用户最终产品面",
+        "intent": "release.operator.runtime_user_preview",
+        "accepted_fields": ["product_key", "login", "user_id", "company_id"],
+        "readback_fields": ["runtime_user_preview"],
+        "confirmation_required": False,
+    },
     "rollback": {
         "label": "回滚产品版本",
         "intent": "release.operator.rollback",

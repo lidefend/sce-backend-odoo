@@ -15,7 +15,10 @@ from odoo.addons.smart_core.delivery.edition_release_snapshot_service import Edi
 from odoo.addons.smart_core.delivery.product_policy_catalog_sync_service import ProductPolicyCatalogSyncService
 from odoo.addons.smart_core.delivery.release_approval_policy_service import ReleaseApprovalPolicyService
 from odoo.addons.smart_core.delivery.release_operator_surface_service import ReleaseOperatorSurfaceService
-from odoo.addons.smart_core.delivery.release_runtime_user_probe_service import ReleaseRuntimeUserProbeService
+from odoo.addons.smart_core.delivery.release_runtime_user_probe_service import (
+    ReleaseRuntimeUserPreviewService,
+    ReleaseRuntimeUserProbeService,
+)
 from odoo.addons.smart_core.delivery.platform_catalog_action_contract import (
     CATALOG_ENTRY_RELEASE_STATES,
 )
@@ -34,6 +37,7 @@ SOURCE_AUTHORITIES = (
     "edition_release_snapshot_state_transition",
     "product_policy_catalog_sync",
     "release_runtime_user_probe_projection",
+    "release_runtime_user_preview_projection",
     "sc.release.action",
     "sc.product.policy",
 )
@@ -79,14 +83,19 @@ class _ReleaseOperatorBaseHandler(BaseIntentHandler):
     SOURCE_KIND = SOURCE_KIND
     SOURCE_AUTHORITIES = SOURCE_AUTHORITIES
     NO_BUSINESS_FACT_AUTHORITY = NO_BUSINESS_FACT_AUTHORITY
+    READ_ONLY_INTENTS = {
+        "release.operator.surface",
+        "release.operator.runtime_probe",
+        "release.operator.runtime_user_preview",
+    }
 
     @classmethod
     def source_authority_contract(cls) -> dict[str, Any]:
         return {
             "kind": cls.SOURCE_KIND,
             "authorities": list(cls.SOURCE_AUTHORITIES),
-            "projection_only": cls.INTENT_TYPE == "release.operator.surface",
-            "write_proxy": cls.INTENT_TYPE != "release.operator.surface",
+            "projection_only": cls.INTENT_TYPE in cls.READ_ONLY_INTENTS,
+            "write_proxy": cls.INTENT_TYPE not in cls.READ_ONLY_INTENTS,
             "delivery_only": True,
             "no_business_fact_authority": cls.NO_BUSINESS_FACT_AUTHORITY,
             "runtime_carrier": cls.INTENT_TYPE,
@@ -261,6 +270,30 @@ class ReleaseOperatorRuntimeProbeHandler(_ReleaseOperatorBaseHandler):
             login=_text(params.get("login")),
         )
         return self._response(ts0, {"runtime_user_probe": probe})
+
+
+class ReleaseOperatorRuntimeUserPreviewHandler(_ReleaseOperatorBaseHandler):
+    INTENT_TYPE = "release.operator.runtime_user_preview"
+    DESCRIPTION = "平台管理员读取指定用户和公司的完整最终产品面导航"
+    VERSION = "1.0.0"
+
+    def handle(self, payload=None, ctx=None):
+        ts0 = time.time()
+        params = self._params(payload)
+        product_key = _text(params.get("product_key"))
+        if not product_key:
+            raise ValueError("PRODUCT_KEY_REQUIRED")
+        preview = ReleaseRuntimeUserPreviewService(self.env).preview(
+            product_key=product_key,
+            login=_text(params.get("login")),
+            user_id=_positive_int(params.get("user_id"), "user_id")
+            if _text(params.get("user_id"))
+            else 0,
+            company_id=_positive_int(params.get("company_id"), "company_id")
+            if _text(params.get("company_id"))
+            else 0,
+        )
+        return self._response(ts0, {"runtime_user_preview": preview})
 
 
 class ReleaseOperatorPromoteHandler(_ReleaseOperatorBaseHandler):
