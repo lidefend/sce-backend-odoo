@@ -1587,6 +1587,7 @@ DAILY_RUNTIME_RELEASE_ENTRY_DIGEST ?= $(DAILY_RUNTIME_ENTRY_DECLARATION_DIGEST)
 DAILY_RUNTIME_RELEASE_PUBLISHED_FACE_LOGIN ?= $(DAILY_RUNTIME_PUBLISHED_FACE_LOGIN)
 DAILY_RUNTIME_RELEASE_REPORT_ROOT ?= .runtime/final-acceptance/daily-deployed/release
 DAILY_RUNTIME_RELEASE_PLAN ?= 0
+DAILY_RUNTIME_RELEASE_RESUME_FROM ?=
 DAILY_RUNTIME_RELEASE_ARGS = \
 	--repo-root "$(CURDIR)" \
 	--ssh-host "$(DAILY_RUNTIME_SSH_HOST)" \
@@ -1597,7 +1598,8 @@ DAILY_RUNTIME_RELEASE_ARGS = \
 	--declaration-digest "$(DAILY_RUNTIME_RELEASE_DECLARATION_DIGEST)" \
 	--entry-digest "$(DAILY_RUNTIME_RELEASE_ENTRY_DIGEST)" \
 	--published-face-login "$(DAILY_RUNTIME_RELEASE_PUBLISHED_FACE_LOGIN)" \
-	--report-root "$(DAILY_RUNTIME_RELEASE_REPORT_ROOT)"
+	--report-root "$(DAILY_RUNTIME_RELEASE_REPORT_ROOT)" \
+	$(if $(DAILY_RUNTIME_RELEASE_RESUME_FROM),--resume-from "$(DAILY_RUNTIME_RELEASE_RESUME_FROM)",)
 
 verify.daily.runtime.deployment_identity.unit: guard.prod.forbid verify.platform.runtime_identity.unit
 	@python3 -m py_compile \

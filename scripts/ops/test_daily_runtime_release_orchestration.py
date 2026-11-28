@@ -216,6 +216,10 @@ class DailyRuntimeReleaseOrchestrationTest(unittest.TestCase):
         self.assertIn("daily.runtime.candidate.release:", makefile)
         self.assertIn("daily_runtime_release_orchestration.py --mode main", makefile)
         self.assertIn("daily_runtime_release_orchestration.py --mode candidate", makefile)
+        self.assertIn(
+            '$(if $(DAILY_RUNTIME_RELEASE_RESUME_FROM),--resume-from "$(DAILY_RUNTIME_RELEASE_RESUME_FROM)",)',
+            makefile,
+        )
         ci_makefile = (ROOT / "make" / "ci.mk").read_text(encoding="utf-8")
         self.assertIn(
             "verify.daily.runtime.release_orchestration.unit",

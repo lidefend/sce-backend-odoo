@@ -1,0 +1,35 @@
+schema_version: 1
+goal:
+  id: DAILY-RUNTIME-SCHEMA-RECOVERY-ORDER-20261129
+  status: active
+  title: Keep daily refresh reachable before governed schema upgrade
+  objective: >-
+    Break the circular dependency where refreshing a serving duty waited for
+    application health before the governed module upgrade could add the schema
+    required by the new application code, and expose the existing orchestration
+    resume-from control through the governed Make entry.
+  formal_product_layer: P4
+  layer_target: daily runtime duty refresh and release orchestration
+  module:
+    - ops-delivery-tooling
+  standard_vs_user_specific: platform generic operations
+  why_here: >-
+    The failure is in deployment sequencing and recovery controls, not Odoo
+    product semantics or tenant data.
+  why_not_elsewhere:
+    - Odoo modules must not weaken schema checks to accommodate an unhealthy refresh.
+    - The route template must not remove its production health dependency.
+    - Persistent data must not be patched manually around the deployment defect.
+  blast_radius:
+    - refresh route startup for already-serving daily duties
+    - orchestration resume-from Make variable
+  exclusions:
+    - business logic or permission changes
+    - schema requirements in smart_core
+    - direct database repair
+  acceptance:
+    - Refresh re-renders and starts the route without waiting for application health.
+    - Initialization and recreation still wait for the application before starting the route.
+    - The governed release Make entry can resume from a named failed step.
+  run: .agent/runs/DAILY-RUNTIME-SCHEMA-RECOVERY-ORDER-20261129/run.json
+  record: docs/ops/iterations/daily_runtime_schema_recovery_order_20261129.md
