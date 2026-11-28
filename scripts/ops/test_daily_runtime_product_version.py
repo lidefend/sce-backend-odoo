@@ -1,5 +1,6 @@
 import importlib.util
 import unittest
+from unittest import mock
 from pathlib import Path
 
 
@@ -66,6 +67,26 @@ class DailyRuntimeProductVersionTest(unittest.TestCase):
             "DAILY_PRODUCT_VERSION_READBACK_FAILED",
         ):
             self.assertIn(token, program)
+
+    def test_remote_program_is_one_quoted_shell_argument(self):
+        result = type("Result", (), {
+            "returncode": 0,
+            "stdout": '{"status":"PASS"}',
+            "stderr": "",
+        })()
+        with mock.patch.object(MODULE.subprocess, "run", return_value=result) as run:
+            MODULE.run_remote(
+                "sc-root",
+                "a" * 40,
+                ["demo", "platform_control"],
+                "1.2.3-rc.20",
+                "/opt/projects/repos/sce-product-odoo/.env.dev",
+            )
+        command = run.call_args.args[0]
+        self.assertEqual(command[-2], "sc-root")
+        self.assertTrue(command[-1].startswith("python3 -c "))
+        self.assertIn("1.2.3-rc.20", command[-1])
+        self.assertIn("demo platform_control", command[-1])
 
 
 if __name__ == "__main__":

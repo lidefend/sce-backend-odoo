@@ -1,0 +1,53 @@
+{
+  "schema_version": 2,
+  "id": "DAILY-RUNTIME-PRODUCT-VERSION-SSH-20261129",
+  "branch": "fix/daily-runtime-product-version-ssh-20261129",
+  "baseline_sha": "da9942ec400cacbb03a86dff5aaaf509b7e71550",
+  "status": "verification_pending",
+  "goal": ".agent/goals/DAILY-RUNTIME-PRODUCT-VERSION-SSH-20261129.yaml",
+  "record": "docs/ops/iterations/daily_runtime_product_version_ssh_20261129.md",
+  "current_batch": "P4 daily RC remote command quoting",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/DAILY-RUNTIME-PRODUCT-VERSION-SSH-20261129.yaml",
+    ".agent/runs/DAILY-RUNTIME-PRODUCT-VERSION-SSH-20261129/run.json",
+    "docs/ops/iterations/daily_runtime_product_version_ssh_20261129.md",
+    "scripts/ops/daily_runtime_product_version.py",
+    "scripts/ops/test_daily_runtime_product_version.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "existing local unit tools; no persistent write"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "The command construction and allocation unit are the complete affected local surface."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The exact fix must pass current main integration checks before merge."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI",
+      "reason": "This is a bounded daily deployment transport fix."
+    }
+  },
+  "checks": {
+    "product_version": {
+      "target": "verify.daily.runtime.product_version.unit",
+      "kind": "offline",
+      "inputs": [
+        "scripts/ops/daily_runtime_product_version.py",
+        "scripts/ops/test_daily_runtime_product_version.py"
+      ]
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Commit and publish the exact clean fix, merge after current required checks pass, then resume the daily deployment at version-prepare.",
+  "write_replay_authorized": false,
+  "candidate_evidence": false
+}
