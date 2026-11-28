@@ -8,6 +8,7 @@ import inspect
 import json
 import os
 import re
+import shlex
 import subprocess
 from pathlib import Path
 
@@ -226,6 +227,17 @@ def run_remote(
     base_version: str,
     build_env_path: str,
 ) -> dict:
+    remote_arguments = [
+        expected_sha,
+        " ".join(duties),
+        base_version,
+        build_env_path,
+        REMOTE_ROOT,
+    ]
+    remote_command = "python3 -c %s %s" % (
+        shlex.quote(remote_program()),
+        " ".join(shlex.quote(item) for item in remote_arguments),
+    )
     command = [
         "ssh",
         "-o",
@@ -233,14 +245,7 @@ def run_remote(
         "-o",
         "ConnectTimeout=10",
         ssh_host,
-        "python3",
-        "-c",
-        remote_program(),
-        expected_sha,
-        " ".join(duties),
-        base_version,
-        build_env_path,
-        REMOTE_ROOT,
+        remote_command,
     ]
     completed = subprocess.run(command, capture_output=True, text=True, check=False)
     output = (completed.stdout or "").strip()

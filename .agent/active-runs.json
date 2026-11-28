@@ -203,6 +203,7 @@
     "fix/p0-platform-user-navigation-preview-20261129": ".agent/runs/P0-PLATFORM-USER-NAVIGATION-PREVIEW-20261129/run.json",
     "fix/daily-runtime-platform-entry-port-20261129": ".agent/runs/DAILY-RUNTIME-PLATFORM-ENTRY-PORT-20261129/run.json",
     "fix/daily-runtime-schema-recovery-order-20261129": ".agent/runs/DAILY-RUNTIME-SCHEMA-RECOVERY-ORDER-20261129/run.json",
-    "feature/daily-deployment-rc-version-20261129": ".agent/runs/DAILY-DEPLOYMENT-RC-VERSION-20261129/run.json"
+    "feature/daily-deployment-rc-version-20261129": ".agent/runs/DAILY-DEPLOYMENT-RC-VERSION-20261129/run.json",
+    "fix/daily-runtime-product-version-ssh-20261129": ".agent/runs/DAILY-RUNTIME-PRODUCT-VERSION-SSH-20261129/run.json"
   }
 }

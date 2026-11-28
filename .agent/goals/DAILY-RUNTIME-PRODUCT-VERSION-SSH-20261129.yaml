@@ -1,0 +1,32 @@
+schema_version: 1
+goal:
+  id: DAILY-RUNTIME-PRODUCT-VERSION-SSH-20261129
+  status: active
+  title: Quote the daily product-version remote program for SSH
+  objective: >-
+    Pass the multiline daily runtime product-version program to the remote
+    Python interpreter as one shell-quoted argument so deployment can allocate
+    the next RC without shell parsing the program body.
+  formal_product_layer: P4
+  layer_target: daily runtime product-version allocation transport
+  module:
+    - ops-delivery-tooling
+  standard_vs_user_specific: platform generic operations
+  why_here: >-
+    The defect exists only in the SSH command construction of the daily product
+    version tool.
+  why_not_elsewhere:
+    - Odoo product code and the frontend must not compensate for transport.
+    - Persistent runtime envs remain unchanged until the corrected tool runs.
+  blast_radius:
+    - daily product-version remote command argument
+  exclusions:
+    - version policy changes
+    - runtime data writes in this source-fix batch
+    - business, permission and frontend behavior
+  acceptance:
+    - The complete remote program is one quoted SSH command argument.
+    - The remote receives exact SHA, duty selection, base version and build env.
+    - The existing allocation behavior tests remain green.
+  run: .agent/runs/DAILY-RUNTIME-PRODUCT-VERSION-SSH-20261129/run.json
+  record: docs/ops/iterations/daily_runtime_product_version_ssh_20261129.md
