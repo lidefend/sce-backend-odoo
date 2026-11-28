@@ -1139,6 +1139,8 @@ class RemoteProgramTests(unittest.TestCase):
         rendered = self.rendered()
         self.assertIn('"--force-recreate"', rendered)
         self.assertIn('"up", "-d", "--wait", "--force-recreate"', rendered)
+        self.assertIn("start_route(duty, wait_for_application=False)", rendered)
+        self.assertIn('"--no-deps"', rendered)
 
 
 class BootstrapOrderTests(unittest.TestCase):
@@ -2522,7 +2524,25 @@ class CarrierExecutionTests(unittest.TestCase):
             "installation that makes that health reachable",
         )
         self.assertIn("--wait", fake.commands[route])
+        self.assertNotIn("--no-deps", fake.commands[route])
         self.assertIn("smart_core", fake.commands[install])
+
+    def test_refresh_starts_the_rendered_route_before_the_schema_upgrade(self):
+        """Refresh must not wait for application health before the upgrade.
+
+        A new runtime may require additive columns that the separately governed
+        upgrade has not yet created. Waiting for the application's health in
+        refresh makes the upgrade unreachable; starting nginx without its odoo
+        dependency and waiting only for nginx itself preserves the required
+        refresh-before-upgrade order.
+        """
+        duty = self.duty(face="initialized")
+        fake = FakeSubprocess(inspect_stdout=self.running_cluster(duty))
+        self.execute(fake, [duty], phase="refresh")
+        route = self.index_of(fake, lambda c: "up" in c and c[-1] == "nginx")
+        self.assertIn("--no-deps", fake.commands[route])
+        self.assertIn("--wait", fake.commands[route])
+        self.assertIn("--force-recreate", fake.commands[route])
 
     def test_the_application_is_granted_its_own_schema_before_installation(self):
         """Owning a database is not the same as being able to initialize it.

@@ -2053,12 +2053,16 @@ def start_services(duty):
     return {"declared": declared, "steps": steps}
 
 
-def start_route(duty):
+def start_route(duty, *, wait_for_application=True):
     """Bring up the declared services that sit above the application.
 
     Those services are declared to wait for the application's health, and that
     health is only true once the duty is initialized, so this runs after the
-    declared module set is installed rather than before it.
+    declared module set is installed rather than before it. Refresh is the one
+    exception: it must re-render the route before the separately governed
+    upgrade can make the application healthy, so it starts the route without
+    inheriting the application dependency and waits only for the route's own
+    health.
     """
     route = [str(item) for item in duty["stack"]["services"] if item not in ("db", "redis", "odoo")]
     if not route:
@@ -2068,9 +2072,13 @@ def start_route(duty):
     # so a reviewed template change would keep serving the previously rendered
     # config while every declaration looked correct.  The route services are
     # stateless; recreating them is what applies the rendered contract.
-    command = compose_base(duty) + ["up", "-d", "--wait", "--force-recreate", *route]
+    dependency_flags = [] if wait_for_application else ["--no-deps"]
+    command = compose_base(duty) + [
+        "up", "-d", "--wait", "--force-recreate", *dependency_flags, *route
+    ]
     result = run(command, cwd=OPS_ROOT, timeout=900)
     return {"command": " ".join(command), "services": route,
+            "wait_for_application": bool(wait_for_application),
             "returncode": result.returncode,
             "error": (result.stderr or result.stdout or "").strip()[-600:]}
 
@@ -2786,7 +2794,7 @@ def duty_entry(duty):
         else:
             entry["stack"] = materialise_stack_files(duty)
             entry["stack"]["start"] = start_services(duty)
-            entry["route"] = start_route(duty)
+            entry["route"] = start_route(duty, wait_for_application=False)
             entry["refresh"] = {"stack_sha256": entry["stack"]["compose_sha256"],
                                 "services": [str(item) for item in duty["stack"]["services"]]}
     if MODE == "apply" and PHASE == "upgrade":
