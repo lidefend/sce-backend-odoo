@@ -1,0 +1,31 @@
+schema_version: 1
+goal:
+  id: DAILY-RUNTIME-PRODUCT-VERSION-REUSE-20261129
+  status: active
+  title: Reuse the same daily RC after duty refresh
+  objective: >-
+    Treat the exact same product version across the frontend build and both
+    duty environments as a completed allocation even when a duty refresh has
+    intentionally omitted the secondary deployment SHA marker.
+  formal_product_layer: P4
+  layer_target: daily runtime product-version retry decision
+  module:
+    - ops-delivery-tooling
+  standard_vs_user_specific: platform generic operations
+  why_here: >-
+    The retry decision belongs to the daily version allocator.
+  why_not_elsewhere:
+    - Duty rendering must not retain an unrelated operational marker only to satisfy reuse.
+    - Frontend and Odoo product code must not infer deployment retry state.
+  blast_radius:
+    - daily product-version prepare write decision
+  exclusions:
+    - allocation numbering
+    - runtime data semantics
+    - business and permission behavior
+  acceptance:
+    - Same RC plus same target SHA in the build environment is reuse.
+    - Missing duty SHA markers do not trigger a rewrite.
+    - A different or missing duty RC still repairs both duties.
+  run: .agent/runs/DAILY-RUNTIME-PRODUCT-VERSION-REUSE-20261129/run.json
+  record: docs/ops/iterations/daily_runtime_product_version_reuse_20261129.md

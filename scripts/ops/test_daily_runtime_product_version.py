@@ -34,6 +34,15 @@ class DailyRuntimeProductVersionTest(unittest.TestCase):
         self.assertEqual(plan["action"], "reuse")
         self.assertEqual(plan["product_version"], "1.2.3-rc.41")
 
+    def test_same_revision_reuses_after_duty_refresh_drops_the_secondary_sha(self):
+        plan = MODULE.version_plan(
+            [row("1.2.3-rc.41", "b" * 40), row("1.2.3-rc.41"), row("1.2.3-rc.41")],
+            base_version="1.2.3-rc.20",
+            expected_sha="b" * 40,
+        )
+        self.assertEqual(plan["action"], "reuse")
+        self.assertEqual(plan["product_version"], "1.2.3-rc.41")
+
     def test_partial_prepare_repairs_without_double_increment(self):
         plan = MODULE.version_plan(
             [row("1.2.3-rc.41", "b" * 40), row("1.2.3-rc.40", "a" * 40)],
