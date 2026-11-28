@@ -1,0 +1,35 @@
+schema_version: 1
+goal:
+  id: DAILY-RUNTIME-PLATFORM-ENTRY-PORT-20261129
+  status: active
+  title: Bind daily platform revision readback to the platform-control entry
+  objective: >-
+    Resolve each daily runtime duty's public entry port from the governed duty
+    declaration so platform-control revision readback targets 18082 instead of
+    the demo serving entry at 18081.
+  formal_product_layer: P4
+  layer_target: daily runtime release orchestration
+  module:
+    - ops-delivery-tooling
+  standard_vs_user_specific: platform generic operations
+  why_here: >-
+    The defect exists only in the P4 orchestration tool that maps declared duty
+    endpoints to revision-readback commands.
+  why_not_elsewhere:
+    - Odoo platform or tenant product code must not encode deployment ports.
+    - The persistent runtime must not be edited to compensate for a tool defect.
+    - Permission and business data must remain untouched.
+  blast_radius:
+    - platform-control source revision readback URL
+    - demo source revision readback URL remains unchanged
+  exclusions:
+    - frontend implementation
+    - Odoo module behavior
+    - permission, ACL or record-rule changes
+    - persistent database or deployment writes before validation and merge
+  acceptance:
+    - Demo revision readback continues to use port 18081.
+    - Platform-control revision readback uses its declared port 18082.
+    - The daily release plan exposes both exact endpoints without a database write.
+  run: .agent/runs/DAILY-RUNTIME-PLATFORM-ENTRY-PORT-20261129/run.json
+  record: docs/ops/iterations/daily_runtime_platform_entry_port_20261129.md

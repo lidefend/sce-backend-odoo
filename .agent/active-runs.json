@@ -200,6 +200,7 @@
     "release/daily-main-mode-20261124": ".agent/runs/USER-BARRIERLESS-CLOSURE-20261125/run.json",
     "fix/verify-system-closeout-01-r2c-archive-20261128": ".agent/runs/VERIFY-SYSTEM-CLOSEOUT-01-R2C-ARCHIVE/run.json",
     "fix/verify-system-closeout-01-r2b-20261128": ".agent/runs/VERIFY-SYSTEM-CLOSEOUT-01-R2B/run.json",
-    "fix/p0-platform-user-navigation-preview-20261129": ".agent/runs/P0-PLATFORM-USER-NAVIGATION-PREVIEW-20261129/run.json"
+    "fix/p0-platform-user-navigation-preview-20261129": ".agent/runs/P0-PLATFORM-USER-NAVIGATION-PREVIEW-20261129/run.json",
+    "fix/daily-runtime-platform-entry-port-20261129": ".agent/runs/DAILY-RUNTIME-PLATFORM-ENTRY-PORT-20261129/run.json"
   }
 }
