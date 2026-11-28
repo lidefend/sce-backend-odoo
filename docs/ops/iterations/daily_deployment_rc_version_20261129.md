@@ -9,8 +9,8 @@
 - Standard vs user-specific: platform generic daily development
 
 The formal tracked `VERSION` identifies a release candidate and does not move
-on every mainline deployment. Daily deployments therefore all displayed
-`1.0.0-rc.20`, while the actual deployment identity moved through Git and
+on every mainline deployment. Daily deployments therefore all displayed the
+same formal RC, while the actual deployment identity moved through Git and
 frontend build hashes. The product shell exposed both technical values in its
 primary label.
 
