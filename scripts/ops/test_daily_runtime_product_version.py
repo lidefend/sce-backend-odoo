@@ -74,6 +74,7 @@ class DailyRuntimeProductVersionTest(unittest.TestCase):
             "daily_runtime_duty_identity",
             "sc_daily-runtime-product-version.lock",
             "DAILY_PRODUCT_VERSION_READBACK_FAILED",
+            'if plan["action"] != "reuse":',
         ):
             self.assertIn(token, program)
 

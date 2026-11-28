@@ -1,0 +1,27 @@
+schema_version: 1
+goal:
+  id: DAILY-RUNTIME-PRODUCT-VERSION-NO-WRITE-20261129
+  status: active
+  title: Make daily RC reuse a zero-write operation
+  objective: >-
+    Skip all environment writes when the same deployment SHA already carries
+    the same selected RC in the build environment and both duty environments.
+  formal_product_layer: P4
+  layer_target: daily runtime product-version retry write path
+  module:
+    - ops-delivery-tooling
+  standard_vs_user_specific: platform generic operations
+  why_here: >-
+    The write amplification exists only in the daily version allocator.
+  why_not_elsewhere:
+    - Duty rendering and product code must not compensate for retry bookkeeping.
+  blast_radius:
+    - reuse branch of the daily version allocator
+  exclusions:
+    - allocation, version formatting and runtime behavior
+  acceptance:
+    - A reuse decision performs no backup, write or file mutation.
+    - Allocate and repair still verify the deployment SHA in every target.
+    - The build environment remains the deployment-SHA carrier for reuse.
+  run: .agent/runs/DAILY-RUNTIME-PRODUCT-VERSION-NO-WRITE-20261129/run.json
+  record: docs/ops/iterations/daily_runtime_product_version_no_write_20261129.md

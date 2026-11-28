@@ -166,30 +166,31 @@ originals = {}
 backups = []
 changed = []
 try:
-    for record in records:
-        path = Path(record["path"])
-        original = path.read_bytes()
-        originals[path] = original
-        rows = contents[path]
-        set_env_value(rows, "SC_PRODUCT_VERSION", plan["product_version"])
-        set_env_value(rows, "SC_DEPLOYMENT_SHA", expected_sha)
-        rendered = ("\n".join(rows).rstrip("\n") + "\n").encode("utf-8")
-        if rendered == original:
-            continue
-        backup = path.with_name(path.name + ".product-version.bak")
-        shutil.copy2(path, backup)
-        backups.append({"path": str(backup), "sha256": __import__("hashlib").sha256(backup.read_bytes()).hexdigest()})
-        mode = path.stat().st_mode & 0o777
-        fd, temporary = tempfile.mkstemp(prefix="." + path.name + ".", dir=str(path.parent))
-        try:
-            with os.fdopen(fd, "wb") as stream:
-                stream.write(rendered)
-            os.chmod(temporary, mode)
-            os.replace(temporary, path)
-        finally:
-            if os.path.exists(temporary):
-                os.unlink(temporary)
-        changed.append(str(path))
+    if plan["action"] != "reuse":
+        for record in records:
+            path = Path(record["path"])
+            original = path.read_bytes()
+            originals[path] = original
+            rows = contents[path]
+            set_env_value(rows, "SC_PRODUCT_VERSION", plan["product_version"])
+            set_env_value(rows, "SC_DEPLOYMENT_SHA", expected_sha)
+            rendered = ("\n".join(rows).rstrip("\n") + "\n").encode("utf-8")
+            if rendered == original:
+                continue
+            backup = path.with_name(path.name + ".product-version.bak")
+            shutil.copy2(path, backup)
+            backups.append({"path": str(backup), "sha256": __import__("hashlib").sha256(backup.read_bytes()).hexdigest()})
+            mode = path.stat().st_mode & 0o777
+            fd, temporary = tempfile.mkstemp(prefix="." + path.name + ".", dir=str(path.parent))
+            try:
+                with os.fdopen(fd, "wb") as stream:
+                    stream.write(rendered)
+                os.chmod(temporary, mode)
+                os.replace(temporary, path)
+            finally:
+                if os.path.exists(temporary):
+                    os.unlink(temporary)
+            changed.append(str(path))
 except Exception:
     for restore_path, data in originals.items():
         restore_path.write_bytes(data)
@@ -200,7 +201,15 @@ for record in records:
     rows = read_rows(path)
     if (
         env_value(rows, "SC_PRODUCT_VERSION") != plan["product_version"]
-        or env_value(rows, "SC_DEPLOYMENT_SHA") != expected_sha
+        or (
+            plan["action"] != "reuse"
+            and env_value(rows, "SC_DEPLOYMENT_SHA") != expected_sha
+        )
+        or (
+            plan["action"] == "reuse"
+            and path == paths[0]
+            and env_value(rows, "SC_DEPLOYMENT_SHA") != expected_sha
+        )
     ):
         for restore_path, data in originals.items():
             restore_path.write_bytes(data)
