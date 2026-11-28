@@ -89,6 +89,7 @@ services:
       SCENE_CHANNEL: ${SCENE_CHANNEL}
       SCENE_USE_PINNED: ${SCENE_USE_PINNED}
       SCENE_ROLLBACK: ${SCENE_ROLLBACK}
+      SC_PRODUCT_VERSION: ${SC_PRODUCT_VERSION}
       SC_SOURCE_REVISION: ${SC_SOURCE_REVISION}
       # The deployment environment is distinct from the duty's runtime
       # environment (`demo`/`dev`). It identifies this governed daily source

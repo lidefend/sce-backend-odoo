@@ -3193,6 +3193,8 @@ RULES = (
     ), (
         "verify.tenant.product_payload_boundary",
         "verify.daily.runtime.duty.identity.unit",
+        "verify.daily.runtime.database.duty",
+        "verify.daily.runtime.product_version.unit",
     )),
     # The daily-runtime read-only inventories and the governed stand-down entry
     # each carry their own non-zero unit target. Editing one of those tools, its
@@ -3277,6 +3279,12 @@ RULES = (
     # declaration, receipt/verifier and their orchestration. Route the whole
     # set to its offline behavior lock; the live candidate target remains a
     # separate deployment step.
+    Rule((
+        "scripts/ops/daily_runtime_product_version.py",
+        "scripts/ops/test_daily_runtime_product_version.py",
+    ), (
+        "verify.daily.runtime.product_version.unit",
+    )),
     Rule((
         "scripts/ops/daily_runtime_build_identity.py",
         "scripts/ops/test_daily_runtime_build_identity.py",

@@ -13,6 +13,7 @@ const {
   buildIdentityCopyText,
   buildIdentityTitle,
   compactProductVersion,
+  displayProductVersion,
   productIdentityLabel,
   shortBuildRevision,
 } = await import('../src/app/runtime/buildIdentity');
@@ -23,9 +24,12 @@ assert.equal(shortBuildRevision('abc'), 'unknown');
 assert.equal(compactProductVersion('9.8.7-rc.20'), 'rc.20');
 assert.equal(compactProductVersion('2.3.4'), '2.3.4');
 assert.equal(compactProductVersion(''), 'unknown');
+assert.equal(displayProductVersion('9.8.7-rc.20'), 'RC 20');
+assert.equal(displayProductVersion('9.8.7-rc.41'), 'RC 41');
+assert.equal(displayProductVersion('2.3.4'), '2.3.4');
 assert.equal(
-  productIdentityLabel('9.8.7-rc.20', '33513f00f0000000000000000000000000000000'),
-  'rc.20 · 33513f00f',
+  productIdentityLabel('9.8.7-rc.20'),
+  '版本 RC 20',
 );
 const build = {
   sha: '33513f00f0000000000000000000000000000000',
@@ -34,10 +38,9 @@ const build = {
   version: '9.8.7-rc.20',
 };
 assert.match(
-  buildIdentityTitle('9.8.7-rc.20', build.sha, build),
-  /33513f00f0000000000000000000000000000000/,
+  buildIdentityTitle('9.8.7-rc.20'),
+  /版本 RC 20 · 点击复制版本信息/,
 );
-assert.match(buildIdentityTitle('9.8.7-rc.20', build.sha, build), /2026-11-09T16:00:00.000Z/);
 assert.match(buildIdentityCopyText('9.8.7-rc.20', build.sha, build), /source_revision=33513f00f/);
 assert.equal(FRONTEND_BUILD_IDENTITY.sha.length, 40);
 assert.match(FRONTEND_BUILD_IDENTITY.builtAt, /^\d{4}-\d{2}-\d{2}T/);

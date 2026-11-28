@@ -62,6 +62,7 @@ def identity_mismatches(
         else {}
     )
     expected_frontend = build.get("frontend_build_sha256", "")
+    expected_product_version = build.get("version", "")
     expected_demo_build = demo.get("frontend_build_sha256", "")
     expected_platform_build = platform.get("frontend_build_sha256", "")
     checks = (
@@ -72,11 +73,17 @@ def identity_mismatches(
         ("build_info.version", bool(str(build.get("version") or "").strip()), True),
         ("runtime_demo.git_sha", demo.get("git_sha"), expected_sha),
         ("runtime_demo.environment", demo.get("environment"), deployment_environment),
+        ("runtime_demo.product_version", demo.get("product_version"), expected_product_version),
         ("runtime_platform.git_sha", platform.get("git_sha"), expected_sha),
         (
             "runtime_platform.environment",
             platform.get("environment"),
             deployment_environment,
+        ),
+        (
+            "runtime_platform.product_version",
+            platform.get("product_version"),
+            expected_product_version,
         ),
         ("git_head", git_head, expected_sha),
         ("receipt.git_head", record.get("git_head"), expected_sha),
@@ -100,6 +107,11 @@ def identity_mismatches(
             "receipt.backend_git_sha",
             record.get("backend_git_sha"),
             expected_sha,
+        ),
+        (
+            "receipt.product_version",
+            record.get("product_version"),
+            expected_product_version,
         ),
         (
             "receipt.database",
@@ -278,6 +290,7 @@ def snapshot():
         "git_head": head,
         "frontend_build_sha256": demo_runtime.get("frontend_build_sha256", ""),
         "backend_git_sha": demo_runtime.get("git_sha", ""),
+        "product_version": demo_runtime.get("product_version", ""),
         "database": demo_runtime.get("database", ""),
         "containers": containers,
         "health_readback": health,

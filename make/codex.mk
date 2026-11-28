@@ -1588,6 +1588,26 @@ DAILY_RUNTIME_RELEASE_PUBLISHED_FACE_LOGIN ?= $(DAILY_RUNTIME_PUBLISHED_FACE_LOG
 DAILY_RUNTIME_RELEASE_REPORT_ROOT ?= .runtime/final-acceptance/daily-deployed/release
 DAILY_RUNTIME_RELEASE_PLAN ?= 0
 DAILY_RUNTIME_RELEASE_RESUME_FROM ?=
+DAILY_RUNTIME_PRODUCT_VERSION_BASE ?= $(shell cat VERSION)
+DAILY_RUNTIME_PRODUCT_VERSION_DUTIES ?= demo platform_control
+DAILY_RUNTIME_PRODUCT_VERSION_BUILD_ENV ?= /opt/projects/repos/sce-product-odoo/.env.dev
+DAILY_RUNTIME_PRODUCT_VERSION_REPORT ?= .runtime/final-acceptance/daily-deployed/product-version.json
+
+.PHONY: verify.daily.runtime.product_version.unit daily.runtime.product_version.prepare
+verify.daily.runtime.product_version.unit: guard.prod.forbid
+	@python3 -m py_compile scripts/ops/daily_runtime_product_version.py scripts/ops/test_daily_runtime_product_version.py
+	@python3 scripts/ops/test_daily_runtime_product_version.py
+
+daily.runtime.product_version.prepare: guard.prod.forbid verify.daily.runtime.product_version.unit
+	@test "$${CONFIRM_DAILY_RUNTIME_PRODUCT_VERSION:-}" = "PREPARE_NEXT_DAILY_RUNTIME_RC" || { echo "exact daily runtime product-version confirmation is required" >&2; exit 2; }
+	@python3 scripts/ops/daily_runtime_product_version.py \
+		--ssh-host "$(DAILY_RUNTIME_SSH_HOST)" \
+		--expected-sha "$(DAILY_RUNTIME_EXPECTED_SHA)" \
+		--duties $(DAILY_RUNTIME_PRODUCT_VERSION_DUTIES) \
+		--base-version "$(DAILY_RUNTIME_PRODUCT_VERSION_BASE)" \
+		--build-env "$(DAILY_RUNTIME_PRODUCT_VERSION_BUILD_ENV)" \
+		--report "$(DAILY_RUNTIME_PRODUCT_VERSION_REPORT)"
+
 DAILY_RUNTIME_RELEASE_ARGS = \
 	--repo-root "$(CURDIR)" \
 	--ssh-host "$(DAILY_RUNTIME_SSH_HOST)" \

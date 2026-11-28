@@ -1889,6 +1889,7 @@ def render_env(duty, credentials):
             if is_demo else DEMO_PASSWORD_ABSENT_LITERAL
         ),
         "SC_PRODUCT_ROOT": duty["stack"]["product_root"],
+        "SC_PRODUCT_VERSION": credentials.get("SC_PRODUCT_VERSION") or PAYLOAD["product_version"],
         "SC_SOURCE_REVISION": PAYLOAD["source_revision"],
         "FRONTEND_BUILD_SHA256": served["served_build_sha256"],
         "POSTGRES_IMAGE": duty["stack"]["postgres_image"],
@@ -2859,8 +2860,13 @@ def duty_runtime_identity(duty):
     *published* identity with the declared one instead of trusting the render.
     """
     served = frontend_build_facts(duty)
+    product_version = (
+        read_env_file(credentials_path(duty)).get("SC_PRODUCT_VERSION")
+        or PAYLOAD["product_version"]
+    )
     return {
         "declared": {
+            "SC_PRODUCT_VERSION": str(product_version),
             "SC_SOURCE_REVISION": str(PAYLOAD["source_revision"]),
             "FRONTEND_BUILD_SHA256": served.get("served_build_sha256") or "",
         },
@@ -3649,6 +3655,10 @@ def main(argv=None):
             "frontend_build_env_file": declaration["frontend_build_env_file"],
             "entry": entry,
             "entry_sha256": reviewed_entry_digest,
+            "product_version": (
+                os.environ.get("SC_PRODUCT_VERSION", "").strip()
+                or (ROOT / "VERSION").read_text(encoding="utf-8").strip()
+            ),
             "source_revision": remote_head,
             "compose_sha256": hashlib.sha256(compose_text.encode("utf-8")).hexdigest(),
             "stack": {"compose_text": compose_text},

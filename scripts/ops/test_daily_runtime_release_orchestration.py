@@ -57,6 +57,7 @@ class DailyRuntimeReleaseOrchestrationTest(unittest.TestCase):
             [step.key for step in steps],
             [
                 "sync",
+                "version-prepare",
                 "frontend-build",
                 "duty-refresh",
                 "duty-upgrade",
@@ -69,76 +70,81 @@ class DailyRuntimeReleaseOrchestrationTest(unittest.TestCase):
             ],
         )
         self.assertEqual(steps[0].target, "daily.runtime.candidate.bundle_sync")
-        self.assertEqual(steps[1].target, "daily.runtime.frontend.build")
+        self.assertEqual(steps[1].target, "daily.runtime.product_version.prepare")
         self.assertEqual(
-            steps[1].variables["DAILY_RUNTIME_FRONTEND_BUILD_RECEIPT"],
-            steps[1].variables["DAILY_RUNTIME_FRONTEND_BUILD_REPORT"],
+            steps[1].environment["CONFIRM_DAILY_RUNTIME_PRODUCT_VERSION"],
+            "PREPARE_NEXT_DAILY_RUNTIME_RC",
+        )
+        self.assertEqual(steps[2].target, "daily.runtime.frontend.build")
+        self.assertEqual(
+            steps[2].variables["DAILY_RUNTIME_FRONTEND_BUILD_RECEIPT"],
+            steps[2].variables["DAILY_RUNTIME_FRONTEND_BUILD_REPORT"],
         )
         self.assertTrue(
-            steps[1].variables["DAILY_RUNTIME_FRONTEND_BUILD_REPORT"].endswith(
+            steps[2].variables["DAILY_RUNTIME_FRONTEND_BUILD_REPORT"].endswith(
                 "/frontend-build.json"
             )
         )
-        self.assertEqual(steps[2].variables["DAILY_RUNTIME_DATABASE_DUTY_SELECTION"],
+        self.assertEqual(steps[3].variables["DAILY_RUNTIME_DATABASE_DUTY_SELECTION"],
                          "demo platform_control")
         self.assertEqual(
-            steps[2].variables["DAILY_RUNTIME_DATABASE_DUTY_DECLARATION_DIGEST"],
+            steps[3].variables["DAILY_RUNTIME_DATABASE_DUTY_DECLARATION_DIGEST"],
             "d" * 64,
         )
         self.assertEqual(
-            steps[2].variables["DAILY_RUNTIME_ENTRY_DECLARATION_DIGEST"],
+            steps[3].variables["DAILY_RUNTIME_ENTRY_DECLARATION_DIGEST"],
             "e" * 64,
         )
         self.assertEqual(
-            steps[2].environment["SC_CONFIRM_DAILY_RUNTIME_DUTY_REFRESH"],
+            steps[3].environment["SC_CONFIRM_DAILY_RUNTIME_DUTY_REFRESH"],
             "REFRESH_DAILY_RUNTIME_DUTY_STACK_AND_APPLICATION",
         )
         self.assertEqual(
-            steps[3].target,
+            steps[4].target,
             "daily.runtime.database.duty.upgrade",
         )
         self.assertEqual(
-            steps[3].environment["SC_CONFIRM_DAILY_RUNTIME_DUTY_UPGRADE"],
+            steps[4].environment["SC_CONFIRM_DAILY_RUNTIME_DUTY_UPGRADE"],
             "UPGRADE_DAILY_RUNTIME_DUTY_DECLARED_MODULES",
         )
         self.assertEqual(
-            steps[3].variables["DAILY_RUNTIME_DATABASE_DUTY_SELECTION"],
+            steps[4].variables["DAILY_RUNTIME_DATABASE_DUTY_SELECTION"],
             "demo platform_control",
         )
         self.assertTrue(
-            steps[3].variables["DAILY_RUNTIME_DATABASE_DUTY_UPGRADE_REPORT"]
+            steps[4].variables["DAILY_RUNTIME_DATABASE_DUTY_UPGRADE_REPORT"]
             .endswith("/duty-upgrade.json")
         )
         self.assertEqual(
-            [step.variables["DAILY_RUNTIME_DUTY"] for step in steps[4:6]],
+            [step.variables["DAILY_RUNTIME_DUTY"] for step in steps[5:7]],
             ["demo", "platform_control"],
         )
         self.assertEqual(
-            steps[4].variables["DAILY_RUNTIME_SOURCE_REVISION_BASE_URL"],
+            steps[5].variables["DAILY_RUNTIME_SOURCE_REVISION_BASE_URL"],
             "http://127.0.0.1:18081/t/demo",
         )
         self.assertEqual(
-            steps[5].variables["DAILY_RUNTIME_SOURCE_REVISION_BASE_URL"],
+            steps[6].variables["DAILY_RUNTIME_SOURCE_REVISION_BASE_URL"],
             "http://127.0.0.1:18082/platform-admin",
         )
         self.assertEqual(
-            [step.variables["DAILY_RUNTIME_DEPLOY_ENV"] for step in steps[4:6]],
+            [step.variables["DAILY_RUNTIME_DEPLOY_ENV"] for step in steps[5:7]],
             ["daily", "daily"],
         )
         self.assertEqual(
-            steps[8].target,
+            steps[9].target,
             "daily.runtime.build_identity.record",
         )
         self.assertEqual(
-            steps[8].environment["CONFIRM_DAILY_RUNTIME_BUILD_IDENTITY_RECORD"],
+            steps[9].environment["CONFIRM_DAILY_RUNTIME_BUILD_IDENTITY_RECORD"],
             "RECORD_EXACT_DAILY_RUNTIME_BUILD_IDENTITY",
         )
         self.assertEqual(
-            steps[9].target,
+            steps[10].target,
             "verify.daily.runtime.build_identity",
         )
         self.assertTrue(
-            steps[9].variables["DAILY_RUNTIME_BUILD_IDENTITY_REPORT"].endswith(
+            steps[10].variables["DAILY_RUNTIME_BUILD_IDENTITY_REPORT"].endswith(
                 "/build-identity-verification.json"
             )
         )
@@ -158,7 +164,7 @@ class DailyRuntimeReleaseOrchestrationTest(unittest.TestCase):
         def runner(command, cwd, environment):
             calls.append((list(command), environment))
             if len(calls) == 2:
-                return 7, "", "frontend build failed"
+                return 7, "", "product version prepare failed"
             return 0, "ok", ""
 
         report = ROOT / ".runtime" / "test-release-orchestration.json"
@@ -170,12 +176,12 @@ class DailyRuntimeReleaseOrchestrationTest(unittest.TestCase):
         )
         self.assertEqual(payload["status"], "FAIL")
         self.assertEqual([row["key"] for row in payload["steps"]],
-                         ["sync", "frontend-build"])
+                         ["sync", "version-prepare"])
         self.assertEqual(len(calls), 2)
         self.assertTrue(report.is_file())
         self.assertIn(
-            "BUILD_AND_DECLARE_DAILY_RUNTIME_FRONTEND_AT_DEPLOYED_HEAD",
-            calls[1][1]["CONFIRM_DAILY_RUNTIME_FRONTEND_BUILD"],
+            "PREPARE_NEXT_DAILY_RUNTIME_RC",
+            calls[1][1]["CONFIRM_DAILY_RUNTIME_PRODUCT_VERSION"],
         )
 
     def test_execute_releases_frozen_recursive_make_arguments(self):
@@ -193,7 +199,7 @@ class DailyRuntimeReleaseOrchestrationTest(unittest.TestCase):
         with mock.patch.dict(os.environ, frozen):
             orchestration.execute(
                 ROOT,
-                [steps[2]],
+                [steps[3]],
                 runner=runner,
                 report=ROOT / ".runtime" / "test-release-environment.json",
             )
