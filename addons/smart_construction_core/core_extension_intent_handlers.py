@@ -31,7 +31,7 @@ def get_intent_handler_contributions():
         from odoo.addons.smart_construction_core.handlers.capability_visibility_report import (
             CapabilityVisibilityReportHandler,
         )
-        from odoo.addons.smart_construction_core.handlers.product_configuration_capability import (
+        from odoo.addons.smart_construction_core.handlers.industry_product_configuration_capability import (
             ProductConfigurationCapabilityCatalogHandler,
         )
         from odoo.addons.smart_construction_core.handlers.product_system_parameter_catalog import (

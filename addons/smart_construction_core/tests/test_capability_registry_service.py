@@ -465,7 +465,7 @@ class TestCapabilityVerdictProjection(TransactionCase):
                 self.assertEqual(actual[key][field], expected[key][field], (key, field))
 
     def test_personal_catalog_handler_uses_actual_user_verdicts(self):
-        from ..handlers.product_configuration_capability import ProductConfigurationCapabilityCatalogHandler
+        from ..handlers.industry_product_configuration_capability import ProductConfigurationCapabilityCatalogHandler
         user = self.env['res.users'].with_context(no_reset_password=True).create({
             'name': 'Personal catalog actor', 'login': 'personal-catalog-actor',
             'groups_id': [(6, 0, [self.env.ref('base.group_user').id,

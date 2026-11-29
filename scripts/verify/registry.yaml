@@ -913,7 +913,6 @@ entries:
   status: active
   owner: platform-team
   date: '2026-10-21'
-  wire_or_retire: file-consumed
   reason: Read-only principal capability authority resolver consumed by local_dev_capability_browser.sh.
 - script: local_dev_collaboration_domain_ids.py
   status: active

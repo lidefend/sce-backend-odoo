@@ -270,7 +270,7 @@ AUTHORITY: dict[str, dict] = {
         "addons/smart_core/models/auth_credential_policy.py:24"
     ),
     "R4_business_state_literal|available": _derived(
-        "config/product_configuration_capability_v1.json"
+        "config/industry_product_configuration_capability_v1.json"
     ),
     "R4_business_state_literal|allow": _derived(
         "addons/smart_core/utils/contract_governance_capabilities.py:120"
@@ -321,10 +321,10 @@ AUTHORITY: dict[str, dict] = {
         "addons/smart_core/handlers/chatter_activity_update.py:39"
     ),
     "R4_business_state_literal|partial": _derived(
-        "config/product_configuration_capability_v1.json"
+        "config/industry_product_configuration_capability_v1.json"
     ),
     "R4_business_state_literal|planned": _derived(
-        "config/product_configuration_capability_v1.json"
+        "config/industry_product_configuration_capability_v1.json"
     ),
     "R4_business_state_literal|qualified": _derived(
         "addons/smart_construction_core/services/platform_capability_explorer_contributions.py:299"

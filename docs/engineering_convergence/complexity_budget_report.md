@@ -4,7 +4,7 @@ Generated from repository source files. This report is informational during the 
 
 ## Summary
 
-- Scanned files: `5425`
+- Scanned files: `5429`
 - Files requiring split plan: `89`
 - Files above warning threshold: `174`
 
@@ -16,8 +16,8 @@ Generated from repository source files. This report is informational during the 
 | 6938 | Python source | `addons/smart_core/core/unified_page_contract_v2_assembler.py` |
 | 6739 | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
 | 6086 | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
-| 6035 | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
-| 5558 | Python source | `scripts/verify/frontend_dev_incremental.py` |
+| 6057 | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
+| 5598 | Python source | `scripts/verify/frontend_dev_incremental.py` |
 | 5294 | Python source | `scripts/verify/business_config_approval_runtime_smoke.py` |
 | 5225 | Python source | `addons/smart_core/app_config_engine/services/assemblers/page_assembler.py` |
 | 5028 | JavaScript source | `scripts/verify/local_dev_candidate_visual_smoke.mjs` |
@@ -44,7 +44,7 @@ Generated from repository source files. This report is informational during the 
 | 2517 | Python source | `addons/smart_core/tests/test_odoo_native_alignment_boundaries.py` |
 | 2472 | Python source | `scripts/verify/test_frontend_professional_component_registry_guard.py` |
 | 2342 | Python source | `scripts/verify/backend_business_fact_model_audit.py` |
-| 2334 | YAML workflow | `scripts/verify/registry.yaml` |
+| 2333 | YAML workflow | `scripts/verify/registry.yaml` |
 | 2258 | Python source | `scripts/audit/build_scenario_product_organization.py` |
 | 2237 | Vue source | `frontend/apps/web/src/pages/ContractFormPage.vue` |
 | 2229 | JavaScript source | `scripts/verify/local_dev_project_profile_write_browser.mjs` |
@@ -62,7 +62,7 @@ Generated from repository source files. This report is informational during the 
 | 1977 | TypeScript source | `frontend/apps/web/src/stores/session.ts` |
 | 1948 | Python source | `addons/smart_core/handlers/system_init.py` |
 | 1930 | Python source | `addons/smart_construction_core/tests/test_p1_finance_projection_authority.py` |
-| 1922 | YAML workflow | `scripts/verify/test_coverage_registry.yaml` |
+| 1930 | YAML workflow | `scripts/verify/test_coverage_registry.yaml` |
 | 1919 | Python source | `addons/smart_core/handlers/menu_configuration.py` |
 | 1897 | Vue source | `frontend/apps/web/src/views/ReleaseOperatorView.vue` |
 | 1870 | Python source | `scripts/verify/industry_module_product_boundary_guard.py` |
@@ -289,8 +289,8 @@ Generated from repository source files. This report is informational during the 
 | 6938 | split_plan_required | Python source | `addons/smart_core/core/unified_page_contract_v2_assembler.py` |
 | 6739 | split_plan_required | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
 | 6086 | split_plan_required | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
-| 6035 | split_plan_required | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
-| 5558 | split_plan_required | Python source | `scripts/verify/frontend_dev_incremental.py` |
+| 6057 | split_plan_required | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
+| 5598 | split_plan_required | Python source | `scripts/verify/frontend_dev_incremental.py` |
 | 5294 | split_plan_required | Python source | `scripts/verify/business_config_approval_runtime_smoke.py` |
 | 5225 | split_plan_required | Python source | `addons/smart_core/app_config_engine/services/assemblers/page_assembler.py` |
 | 5028 | split_plan_required | JavaScript source | `scripts/verify/local_dev_candidate_visual_smoke.mjs` |
@@ -317,7 +317,7 @@ Generated from repository source files. This report is informational during the 
 | 2517 | split_plan_required | Python source | `addons/smart_core/tests/test_odoo_native_alignment_boundaries.py` |
 | 2472 | split_plan_required | Python source | `scripts/verify/test_frontend_professional_component_registry_guard.py` |
 | 2342 | split_plan_required | Python source | `scripts/verify/backend_business_fact_model_audit.py` |
-| 2334 | split_plan_required | YAML workflow | `scripts/verify/registry.yaml` |
+| 2333 | split_plan_required | YAML workflow | `scripts/verify/registry.yaml` |
 | 2258 | split_plan_required | Python source | `scripts/audit/build_scenario_product_organization.py` |
 | 2237 | split_plan_required | Vue source | `frontend/apps/web/src/pages/ContractFormPage.vue` |
 | 2229 | split_plan_required | JavaScript source | `scripts/verify/local_dev_project_profile_write_browser.mjs` |
@@ -335,7 +335,7 @@ Generated from repository source files. This report is informational during the 
 | 1977 | split_plan_required | TypeScript source | `frontend/apps/web/src/stores/session.ts` |
 | 1948 | split_plan_required | Python source | `addons/smart_core/handlers/system_init.py` |
 | 1930 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_p1_finance_projection_authority.py` |
-| 1922 | split_plan_required | YAML workflow | `scripts/verify/test_coverage_registry.yaml` |
+| 1930 | split_plan_required | YAML workflow | `scripts/verify/test_coverage_registry.yaml` |
 | 1919 | split_plan_required | Python source | `addons/smart_core/handlers/menu_configuration.py` |
 | 1897 | split_plan_required | Vue source | `frontend/apps/web/src/views/ReleaseOperatorView.vue` |
 | 1870 | split_plan_required | Python source | `scripts/verify/industry_module_product_boundary_guard.py` |

@@ -3119,12 +3119,23 @@ verify.demo.role_startup.smoke: guard.prod.forbid
 verify.platform.database.rehearsal.unit: guard.prod.forbid
 	@python3 -m unittest scripts/verify/test_platform_database_rehearsal.py
 
-.PHONY: verify.product_configuration.capability
-verify.product_configuration.capability: guard.prod.forbid
-	@python3 -m py_compile scripts/verify/product_configuration_capability_guard.py scripts/verify/test_product_configuration_capability_guard.py addons/smart_construction_core/services/product_configuration_capability.py addons/smart_construction_core/handlers/product_configuration_capability.py
-	@python3 -m unittest scripts.verify.test_product_configuration_capability_guard
-	@python3 addons/smart_construction_core/tests/test_product_configuration_capability_service.py
-	@python3 scripts/verify/product_configuration_capability_guard.py
+.PHONY: verify.industry_product_configuration.capability verify.product_configuration.capability
+verify.industry_product_configuration.capability: guard.prod.forbid
+	@python3 -m py_compile scripts/verify/industry_product_configuration_capability_guard.py scripts/verify/test_industry_product_configuration_capability_guard.py addons/smart_construction_core/services/industry_product_configuration_capability.py addons/smart_construction_core/handlers/industry_product_configuration_capability.py
+	@python3 -m unittest scripts.verify.test_industry_product_configuration_capability_guard
+	@python3 addons/smart_construction_core/tests/test_industry_product_configuration_capability_service.py
+	@python3 scripts/verify/industry_product_configuration_capability_guard.py
+
+verify.product_configuration.capability: verify.industry_product_configuration.capability
+
+.PHONY: verify.industry_product_configuration.capability.guards
+verify.industry_product_configuration.capability.guards: guard.prod.forbid verify.capability.provider.guard verify.frontend.decision_authority.unit verify.frontend.contract_basis.unit
+	@python3 -m py_compile scripts/verify/local_dev_capability_ids.py
+	@python3 scripts/verify/construction_core_extension_intent_handlers_split_guard.py
+
+.PHONY: verify.industry_product_configuration.capability.rename_recovery
+verify.industry_product_configuration.capability.rename_recovery: guard.prod.forbid verify.frontend.dev.incremental.unit verify.changed.odoo.tests.unit verify.ci.path_ownership.unit
+
 
 .PHONY: verify.product_system_parameter_catalog
 verify.product_system_parameter_catalog: guard.prod.forbid

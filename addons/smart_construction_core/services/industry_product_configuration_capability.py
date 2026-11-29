@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Pure projection for the product configuration capability catalog."""
+"""Pure projection for the P1 industry product capability catalog."""
 
 from __future__ import annotations
 
@@ -9,8 +9,14 @@ from typing import Any, Iterable
 
 
 SCHEMA_VERSION = "product_configuration_capability.v1"
-AUDIENCE_ORDER = ("platform_admin", "support", "business_config_admin", "business_full")
-PRIMARY_AUDIENCE_ORDER = ("platform_admin", "business_config_admin", "business_full", "support")
+INDUSTRY_AUDIENCES = ("business_config_admin", "business_full")
+AUDIENCE_ORDER = ("business_config_admin", "business_full")
+PRIMARY_AUDIENCE_ORDER = ("business_config_admin", "business_full")
+NON_INDUSTRY_CAPABILITY_PREFIXES = ("platform.", "support.")
+
+
+def _is_industry_audience(value: Any) -> bool:
+    return str(value or "").strip() in INDUSTRY_AUDIENCES
 
 
 def load_manifest(path: Path) -> dict[str, Any]:
@@ -19,6 +25,27 @@ def load_manifest(path: Path) -> dict[str, Any]:
         raise ValueError("product capability manifest must be an object")
     if payload.get("schema_version") != SCHEMA_VERSION:
         raise ValueError("unexpected product capability manifest schema")
+    for row in payload.get("audiences") or []:
+        if isinstance(row, dict) and not _is_industry_audience(row.get("key")):
+            raise ValueError(
+                "industry product capability manifest contains non-industry audience: %s"
+                % str(row.get("key") or "").strip()
+            )
+    for row in payload.get("capabilities") or []:
+        if not isinstance(row, dict):
+            continue
+        key = str(row.get("key") or "").strip()
+        audience = str(row.get("audience") or "").strip()
+        if not _is_industry_audience(audience):
+            raise ValueError(
+                "industry product capability manifest contains non-industry capability audience: %s"
+                % (key or "<empty>")
+            )
+        if key.startswith(NON_INDUSTRY_CAPABILITY_PREFIXES):
+            raise ValueError(
+                "industry product capability manifest contains platform/support capability: %s"
+                % key
+            )
     return payload
 
 
@@ -34,13 +61,13 @@ def _has_group(user, xmlid: str) -> bool:
 
 def resolve_audiences(user) -> list[str]:
     matched: set[str] = set()
-    if _has_group(user, "smart_core.group_smart_core_admin") or _has_group(
-        user, "smart_construction_core.group_sc_super_admin"
-    ):
-        matched.update({"platform_admin", "support"})
     if _has_group(
         user, "smart_construction_core.group_sc_cap_config_admin"
-    ) or _has_group(user, "smart_construction_core.group_sc_cap_business_config_admin"):
+    ) or _has_group(
+        user, "smart_construction_core.group_sc_cap_business_config_admin"
+    ) or _has_group(
+        user, "smart_construction_core.group_sc_super_admin"
+    ):
         matched.add("business_config_admin")
     if _has_group(user, "smart_construction_core.group_sc_business_full"):
         matched.add("business_full")
@@ -52,11 +79,15 @@ def _capability_reason(status: str) -> str:
 
 
 def build_catalog(manifest: dict[str, Any], audiences: Iterable[str]) -> dict[str, Any]:
+    unsupported = sorted(set(audiences) - set(INDUSTRY_AUDIENCES))
+    if unsupported:
+        raise ValueError(
+            "industry product capability catalog cannot project audiences: %s"
+            % ", ".join(unsupported)
+        )
     effective = set(audiences)
     if "business_config_admin" in effective:
         effective.add("business_full")
-    if "platform_admin" in effective:
-        effective.add("support")
 
     capabilities: list[dict[str, Any]] = []
     status_by_key: dict[str, str] = {}

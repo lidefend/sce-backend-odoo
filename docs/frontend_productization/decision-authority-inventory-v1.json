@@ -1044,11 +1044,11 @@
       "literal": "available",
       "path": "frontend/apps/web/src/app/productCapabilityCatalogProjection.ts",
       "lines": [
-        133
+        135
       ],
       "occurrences": 1,
       "classification": "contract-derived",
-      "evidence": "config/product_configuration_capability_v1.json",
+      "evidence": "config/industry_product_configuration_capability_v1.json",
       "ownerLayer": "P0_frontend_renderer_consumer"
     },
     {
@@ -1057,11 +1057,11 @@
       "literal": "partial",
       "path": "frontend/apps/web/src/app/productCapabilityCatalogProjection.ts",
       "lines": [
-        134
+        136
       ],
       "occurrences": 1,
       "classification": "contract-derived",
-      "evidence": "config/product_configuration_capability_v1.json",
+      "evidence": "config/industry_product_configuration_capability_v1.json",
       "ownerLayer": "P0_frontend_renderer_consumer"
     },
     {
@@ -1070,11 +1070,11 @@
       "literal": "planned",
       "path": "frontend/apps/web/src/app/productCapabilityCatalogProjection.ts",
       "lines": [
-        135
+        137
       ],
       "occurrences": 1,
       "classification": "contract-derived",
-      "evidence": "config/product_configuration_capability_v1.json",
+      "evidence": "config/industry_product_configuration_capability_v1.json",
       "ownerLayer": "P0_frontend_renderer_consumer"
     },
     {
@@ -1087,7 +1087,7 @@
       ],
       "occurrences": 1,
       "classification": "contract-derived",
-      "evidence": "config/product_configuration_capability_v1.json",
+      "evidence": "config/industry_product_configuration_capability_v1.json",
       "ownerLayer": "P0_frontend_renderer_consumer"
     },
     {
@@ -1100,7 +1100,7 @@
       ],
       "occurrences": 1,
       "classification": "contract-derived",
-      "evidence": "config/product_configuration_capability_v1.json",
+      "evidence": "config/industry_product_configuration_capability_v1.json",
       "ownerLayer": "P0_frontend_renderer_consumer"
     },
     {

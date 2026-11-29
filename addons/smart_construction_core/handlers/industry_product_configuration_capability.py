@@ -6,7 +6,7 @@ from uuid import uuid4
 
 from odoo.addons.smart_core.core.base_handler import BaseIntentHandler
 
-from ..services.product_configuration_capability import (
+from ..services.industry_product_configuration_capability import (
     build_catalog,
     build_user_capabilities,
     load_manifest,
@@ -16,13 +16,13 @@ from ..services.product_configuration_capability import (
 
 MODULE_MANIFEST = (
     Path(__file__).resolve().parents[1]
-    / "data/product_configuration_capability_v1.json"
+    / "data/industry_product_configuration_capability_v1.json"
 )
 
 
 class ProductConfigurationCapabilityCatalogHandler(BaseIntentHandler):
     INTENT_TYPE = "product.configuration.capability.catalog"
-    DESCRIPTION = "Project the product configuration capability catalog for the current user"
+    DESCRIPTION = "Project the P1 industry product capability catalog for the current user"
     VERSION = "1.0.0"
     ETAG_ENABLED = False
     REQUIRED_GROUPS = ["base.group_user"]
@@ -37,15 +37,17 @@ class ProductConfigurationCapabilityCatalogHandler(BaseIntentHandler):
     @staticmethod
     def source_authority_contract() -> dict:
         return {
-            "kind": "product_configuration_capability_projection",
+            "kind": "industry_product_configuration_capability_projection",
             "authorities": [
-                "config/product_configuration_capability_v1.json",
+                "config/industry_product_configuration_capability_v1.json",
                 "res.groups",
                 "ir.model.access",
                 "smart_core.core.capability_provider",
             ],
             "projection_only": True,
-            "runtime_carrier": "smart_construction_core.handlers.product_configuration_capability",
+            "formal_product_layer": "P1",
+            "excluded_audiences": ["platform_admin", "support"],
+            "runtime_carrier": "smart_construction_core.handlers.industry_product_configuration_capability",
         }
 
     def handle(self, payload=None, ctx=None):

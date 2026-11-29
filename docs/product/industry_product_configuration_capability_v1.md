@@ -1,7 +1,13 @@
-# 产品配置与系统参数能力 v1
+# 行业产品配置与系统参数能力 v1
 
-> 状态：能力模型锁定；按长任务分支分批实现，总体目标达成前不合并 main。
-> 机器可读事实：[`config/product_configuration_capability_v1.json`](../../config/product_configuration_capability_v1.json)。
+> 状态：P1 行业能力模型锁定；按长任务分支分批实现。
+> 机器可读事实：[`config/industry_product_configuration_capability_v1.json`](../../config/industry_product_configuration_capability_v1.json)。
+>
+> 本文件及清单只定义 P1 行业业务能力。平台管理员、支持与运维、平台租户和发布治理
+> 能力由 P0 `smart_core` 的
+> [`platform_capability_catalog_v1.json`](../../addons/smart_core/data/platform_capability_catalog_v1.json)、
+> `platform_duty_contract.py`、`platform_admin.py` 和
+> `system.init capabilities` 独立声明，不进入本清单。
 
 ## 1. 为什么业务全功能账号仍可能看到很少
 
@@ -20,10 +26,9 @@
 |---|---|---|
 | 业务全功能用户 | 今日工作、风险、我的项目/合同/资金、快捷办理、最近访问、我的能力、我的设置、业务中心 | 数据库/租户、部署密钥、平台发布/健康/任务 |
 | 业务配置管理员 | 菜单、表单、列表搜索、审批、字段、数据权限、编码规则、字典、系统参数、变更发布 | 服务器、数据库、密钥、其他租户 |
-| 平台管理员 | 公司/租户、用户角色、版本发布、健康、定时任务、集成、审计 | 日常业务办理，除非另行授权 |
-| 支持/运维 | 只读诊断、日志、任务状态、契约、数据质量 | 业务写入、配置发布 |
 
 `business_full` 可以包含业务配置管理能力，但不应自动获得平台管理员能力。
+平台管理员和支持身份不通过本 P1 清单判定；只由 P0 平台控制实例身份投影决定。
 
 ## 3. 登录首屏
 
@@ -89,6 +94,11 @@
 
 - 前端只消费后端能力目录，不用菜单数量、角色名或模型前缀推导能力；
 - 业务全功能不等于平台管理员；
+- `product.configuration.capability.catalog` 只发布 `business_full` 与
+  `business_config_admin`，不得包含 `platform.*`、`support.*` 或
+  `platform_admin` / `support` 受众；
+- 平台职责使用 P0 `platform_duty`，不得从 P1 清单或
+  `smart_core.group_smart_core_admin` / `group_sc_super_admin` 推导；
 - 系统参数不暴露原始 `ir.config_parameter`、密钥或部署身份；
 - 配置写入必须有变更集、影响预览、审计和回滚；
 - 未发布能力不能在首页伪装成可用入口。

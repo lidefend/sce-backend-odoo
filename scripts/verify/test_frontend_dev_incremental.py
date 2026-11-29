@@ -51,6 +51,28 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class FrontendDevelopmentIncrementalTest(unittest.TestCase):
+    def test_deleted_odoo_test_path_does_not_attempt_ast_parsing(self):
+        missing = "addons/smart_construction_core/tests/test_deleted_by_rename.py"
+        with mock.patch.object(
+            incremental.changed_odoo_tests,
+            "odoo_test_classes",
+        ) as odoo_test_classes:
+            select_iteration_targets([missing])
+        odoo_test_classes.assert_not_called()
+
+    def test_platform_industry_capability_files_have_explicit_targets(self):
+        cases = {
+            "addons/smart_core/data/platform_capability_catalog_v1.json":
+                "verify.platform.duty.contract.unit",
+            "config/industry_product_configuration_capability_v1.json":
+                "verify.industry_product_configuration.capability",
+            "scripts/dev/changed_odoo_tests.py":
+                "verify.industry_product_configuration.capability.rename_recovery",
+        }
+        for path, target in cases.items():
+            with self.subTest(path=path):
+                self.assertIn(target, select_iteration_targets([path]))
+
     def test_audited_producers_keep_live_make_owners_without_business_suites(self):
         from scripts.audit.verification_lane_coverage import parse_make
         from scripts.verify.frontend_dev_incremental import AUDITED_TEST_PRODUCER_OWNERS

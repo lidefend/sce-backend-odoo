@@ -228,7 +228,7 @@ verify.business_capability.authorization.unit:
 	@python3 -m unittest scripts/verify/test_business_capability_authorization.py
 
 verify.business_capability.authorization.orm: guard.prod.forbid
-	@$(MAKE) --no-print-directory local.test.test MODULE=smart_construction_core TEST_TAGS=capability_registry,capability_verdict_projection
+	@$(MAKE) --no-print-directory local.test.test MODULE=smart_construction_core TEST_TAGS=capability_registry,capability_verdict_projection,product_configuration_capability_boundary
 
 .PHONY: verify.auth02.native_isolation.orm
 verify.auth02.native_isolation.orm: guard.prod.forbid

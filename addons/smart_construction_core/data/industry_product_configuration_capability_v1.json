@@ -1,7 +1,7 @@
 {
   "schema_version": "product_configuration_capability.v1",
   "status": "locked",
-  "objective": "Define the user-visible capability model for the login workspace, business centers, product configuration, controlled system parameters, platform administration and support diagnostics.",
+  "objective": "Define the user-visible industry capability model for the login workspace, business centers, product configuration and controlled system parameters.",
   "audiences": [
     {
       "key": "business_full",
@@ -12,16 +12,6 @@
       "key": "business_config_admin",
       "label": "业务配置管理员",
       "description": "维护菜单、表单、列表搜索、审批、字段、数据权限、编码规则、字典和受控系统参数。"
-    },
-    {
-      "key": "platform_admin",
-      "label": "平台管理员",
-      "description": "维护租户、公司、用户角色、版本发布、健康、任务和集成，不承担日常业务办理。"
-    },
-    {
-      "key": "support",
-      "label": "支持与运维",
-      "description": "只读诊断、日志、任务状态、契约和数据质量；不执行业务写入或配置发布。"
     }
   ],
   "login_home": {
@@ -360,60 +350,6 @@
       "entry": "business_config_change_set",
       "authority": "ui.business_config.change_set",
       "description": "变更集、影响预览、发布、回滚和审计。"
-    },
-    {
-      "key": "platform.tenant_company",
-      "label": "租户与公司",
-      "audience": "platform_admin",
-      "status": "available",
-      "entry": "platform_control",
-      "authority": "res.company + data space",
-      "description": "维护租户、公司、数据空间和环境身份。"
-    },
-    {
-      "key": "platform.users_roles",
-      "label": "用户与角色",
-      "audience": "platform_admin",
-      "status": "available",
-      "entry": "platform_control",
-      "authority": "res.users + res.groups",
-      "description": "维护用户、角色、能力组和平台管理员职责分离。"
-    },
-    {
-      "key": "platform.release_health",
-      "label": "版本发布与健康",
-      "audience": "platform_admin",
-      "status": "available",
-      "entry": "platform_control",
-      "authority": "release management + health",
-      "description": "查看发布版本、健康状态、服务身份和回滚信息。"
-    },
-    {
-      "key": "platform.jobs",
-      "label": "定时任务",
-      "audience": "platform_admin",
-      "status": "available",
-      "entry": "platform_control",
-      "authority": "platform duty jobs",
-      "description": "查看定时任务状态、最近运行、失败和心跳。"
-    },
-    {
-      "key": "platform.integrations",
-      "label": "集成",
-      "audience": "platform_admin",
-      "status": "partial",
-      "entry": "platform_control",
-      "authority": "integration registry",
-      "description": "查看银行、税务、发票、金蝶等连接器状态；密钥不进入产品页面。"
-    },
-    {
-      "key": "support.diagnostics",
-      "label": "支持诊断",
-      "audience": "support",
-      "status": "available",
-      "entry": "support_console",
-      "authority": "diagnostics + audit",
-      "description": "只读诊断日志、任务状态、契约和数据质量。"
     }
   ],
   "guardrails": [
