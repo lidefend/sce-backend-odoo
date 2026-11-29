@@ -85,6 +85,7 @@ frontend/apps/web/dist/
 frontend/apps/web/dist-dev/
 frontend/apps/web/dist-demo/
 frontend/apps/web/dist-clean/
+frontend/apps/web/dist-platform/
 frontend/apps/web/dist-release/
 frontend/apps/web/dist-release-rehearsal/
 frontend/apps/web/dist-production-candidate/

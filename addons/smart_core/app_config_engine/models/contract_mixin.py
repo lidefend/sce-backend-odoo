@@ -31,6 +31,7 @@ class ContractSchemaMixin(models.AbstractModel):
         table = {
             'tree': {
                 'columns', 'columns_schema', 'column_occurrences', 'row_actions',
+                'header_buttons',
                 'page_size', 'row_classes', 'capabilities', 'default_order',
                 'collection_presentation',
             },

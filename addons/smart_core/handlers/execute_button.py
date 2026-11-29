@@ -46,6 +46,7 @@ class ExecuteButtonHandler(BaseIntentHandler):
     INTENT_TYPE = "execute_button"
     DESCRIPTION = "执行模型按钮方法"
     REQUIRED_GROUPS = ["smart_core.group_smart_core_data_operator"]
+    PLATFORM_CONTROL_ADMIN_ALLOWED = True
     ACL_MODE = "explicit_check"
     NON_IDEMPOTENT_ALLOWED = "button methods can trigger business side effects beyond replay-safe scope"
     SOURCE_KIND = "odoo_model_button_proxy"
@@ -128,7 +129,8 @@ class ExecuteButtonHandler(BaseIntentHandler):
         record_id: int,
         method_name: str,
         button_type: str,
-        collection: bool = False,
+        source_view_type: str = "form",
+        collection_execution: bool = False,
     ) -> Dict[str, Any]:
         payload_meta = self.payload.get("meta") if isinstance(self.payload, dict) else {}
         meta = payload_meta if isinstance(payload_meta, dict) else {}
@@ -137,9 +139,16 @@ class ExecuteButtonHandler(BaseIntentHandler):
         authority_action_id = str(button.get("action_id") or button.get("actionId") or "").strip()
         backend_identity = str(button.get("backend_identity") or button.get("backendIdentity") or "").strip()
         source_widget_id = str(button.get("source_widget_id") or button.get("sourceWidgetId") or "").strip()
+        source_channel = str(button.get("source_channel") or button.get("sourceChannel") or "").strip()
         if not authority_action_id or not backend_identity or not source_widget_id:
             raise AccessError("ACTION_CONTRACT_AUTHORITY_MISSING")
-        if collection and (not action_id or not menu_id or meta.get("relation_origin") or meta.get("work_item_origin")):
+        collection_surface = source_view_type == "tree"
+        if collection_surface and (
+            not action_id
+            or not menu_id
+            or meta.get("relation_origin")
+            or meta.get("work_item_origin")
+        ):
             raise AccessError("ACTION_COLLECTION_ENTRY_REQUIRED")
         work_access_mode = None
         work_origin = meta.get("work_item_origin")
@@ -188,7 +197,7 @@ class ExecuteButtonHandler(BaseIntentHandler):
             record_id=record_id,
             action_id=action_id,
             menu_id=menu_id,
-            **({"view_type": "tree"} if collection else {}),
+            view_type=source_view_type,
         )
         action_contract = contract.get("actionContract") if isinstance(contract.get("actionContract"), dict) else {}
         rules = action_contract.get("actionRuleList") if isinstance(action_contract.get("actionRuleList"), list) else []
@@ -201,10 +210,13 @@ class ExecuteButtonHandler(BaseIntentHandler):
         if len(matches) != 1:
             raise AccessError("ACTION_CONTRACT_AUTHORITY_AMBIGUOUS")
         rule = matches[0]
-        if collection and rule.get("executionScope") != "recordset":
+        if collection_execution and rule.get("executionScope") != "recordset":
             raise AccessError("ACTION_COLLECTION_NOT_DECLARED")
         if str(rule.get("sourceWidgetId") or "").strip() != source_widget_id:
             raise AccessError("ACTION_CONTRACT_SOURCE_MISMATCH")
+        expected_source_channel = str(rule.get("sourceChannel") or "").strip()
+        if source_channel and expected_source_channel != source_channel:
+            raise AccessError("ACTION_CONTRACT_CHANNEL_MISMATCH")
         rule_button = rule.get("button") if isinstance(rule.get("button"), dict) else {}
         expected_name = str(rule_button.get("name") or rule_button.get("method") or "").strip()
         expected_type = _normalized_button_type(rule_button.get("type") or rule_button.get("buttonType"))
@@ -349,10 +361,21 @@ class ExecuteButtonHandler(BaseIntentHandler):
 
             # Contract V2 action availability is record-specific.  Never use
             # one record's authority to mutate a larger client-supplied set.
-            collection = button.get("execution_scope") == "recordset"
+            source_channel = str(
+                button.get("source_channel")
+                or button.get("sourceChannel")
+                or ""
+            ).strip()
+            collection_execution = button.get("execution_scope") == "recordset"
+            source_view_type = (
+                "tree"
+                if collection_execution
+                or source_channel == "native_tree_toolbar_action"
+                else "form"
+            )
             if button.get("execution_scope") not in (None, "record", "recordset"):
                 raise AccessError("ACTION_EXECUTION_SCOPE_INVALID")
-            if len(res_ids) != 1 and not collection:
+            if len(res_ids) != 1 and not collection_execution:
                 raise AccessError("ACTION_CONTRACT_SINGLE_RECORD_REQUIRED")
 
             if button_type not in ("object", "action", "server", "server_action"):
@@ -381,15 +404,18 @@ class ExecuteButtonHandler(BaseIntentHandler):
                 record_id=res_ids[0],
                 method_name=str(method_name),
                 button_type=str(button_type),
-                **({"collection": True} if collection else {}),
+                source_view_type=source_view_type,
+                collection_execution=collection_execution,
             )
-            if collection:
+            if collection_execution:
                 if _normalized_button_type(button_type) != "object":
                     raise AccessError("ACTION_COLLECTION_TYPE_NOT_SUPPORTED")
                 for record_id in res_ids[1:]:
                     rule = self._authorize_contract_action(
                         button, model=str(model), record_id=record_id,
-                        method_name=str(method_name), button_type=str(button_type), collection=True,
+                        method_name=str(method_name), button_type=str(button_type),
+                        source_view_type=source_view_type,
+                        collection_execution=True,
                     )
                     if rule != authorized_rule:
                         raise AccessError("ACTION_COLLECTION_AUTHORITY_MISMATCH")
@@ -416,7 +442,10 @@ class ExecuteButtonHandler(BaseIntentHandler):
             env_model.check_access_rights(access_mode)
 
             recordset = env_model.browse(res_ids)
-            if not recordset.exists() or (collection and set(recordset.exists().ids) != set(res_ids)):
+            if not recordset.exists() or (
+                collection_execution
+                and set(recordset.exists().ids) != set(res_ids)
+            ):
                 return _failure_result(
                     model=model,
                     res_id=res_ids[0],
@@ -512,7 +541,7 @@ class ExecuteButtonHandler(BaseIntentHandler):
                     status_code=400,
                 )
 
-            if collection:
+            if collection_execution:
                 with self.env.cr.savepoint():
                     result = method(**action_params)
             else:

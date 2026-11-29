@@ -32,6 +32,18 @@ from odoo.addons.smart_core.core.contract_runtime.semantic_resolver import (
 _logger = logging.getLogger(__name__)
 
 
+def _has_ancestor_tag(node, tag_name):
+    """Walk native parent links without relying on an XPath axis."""
+
+    get_parent = getattr(node, "getparent", None)
+    current = get_parent() if callable(get_parent) else getattr(node, "_parent", None)
+    while current is not None:
+        if str(getattr(current, "tag", "") or "") == tag_name:
+            return True
+        current = getattr(current, "_parent", None)
+    return False
+
+
 class _TreeFormParserMixin:
     SOURCE_KIND = "odoo_tree_form_view_parser_mixin"
     SOURCE_AUTHORITIES = ("ir.ui.view:tree", "ir.ui.view:form", "ir.model.fields")
@@ -334,7 +346,20 @@ class _TreeFormParserMixin:
                 "visible_profiles": ["readonly", "list"],
             }
 
-        resolved_level = 'smart' if level == 'smart' else 'header' if in_header or level == 'header' else 'body'
+        if host == 'kanban':
+            return {
+                "level": "header" if in_header else "card",
+                "selection": "none",
+                "visible_profiles": ["create", "edit", "readonly"],
+            }
+
+        resolved_level = (
+            "smart"
+            if level == "smart"
+            else "header"
+            if in_header
+            else "body"
+        )
         return {
             "level": resolved_level,
             "selection": "none",
@@ -535,7 +560,7 @@ class _TreeFormParserMixin:
         return modifiers, relation_active_actions
 
     def _parse_tree_view(self, arch, fields_info, root=None):
-        columns, column_occurrences, row_actions, row_classes = [], [], [], []
+        columns, column_occurrences, row_actions, header_buttons, row_classes = [], [], [], [], []
         page_size = 50
         modifiers = {}
         capabilities = {"inline_edit": False, "can_create": True, "can_delete": True}
@@ -644,11 +669,18 @@ class _TreeFormParserMixin:
 
                 _logger.debug("TREE_PARSER_DEBUG: parsed_columns=%s", columns)
 
-                # 2) 行级按钮（tree 内所有 <button>）
+                # 2) Tree header and row buttons are distinct native regions.
                 for btn in root.xpath('.//button'):
-                    entry = self._button_to_action(btn, level='row')
+                    in_header = _has_ancestor_tag(btn, "header")
+                    entry = self._button_to_action(
+                        btn,
+                        level='header' if in_header else 'row',
+                    )
                     if entry:
-                        row_actions.append(entry)
+                        if in_header:
+                            header_buttons.append(entry)
+                        else:
+                            row_actions.append(entry)
 
                 # 3) 行样式：decoration-xxx
                 for k, v in root.attrib.items():
@@ -698,6 +730,7 @@ class _TreeFormParserMixin:
             "columns_schema": columns_schema,
             "column_occurrences": column_occurrences,
             "row_actions": row_actions,
+            "header_buttons": header_buttons,
             "page_size": page_size,
             "row_classes": row_classes,
             "modifiers": modifiers,
@@ -903,7 +936,13 @@ class _TreeFormParserMixin:
                 # authoritative page-header actions; preserve that fact in the
                 # legacy projection so the V2 projection and renderer do not
                 # have to infer it from a model or action name.
-                "source_widget_id": "page.header" if level == "header" else "",
+                "source_widget_id": (
+                    "page.header"
+                    if lvl in {"header", "toolbar"}
+                    else "page.card"
+                    if lvl == "card"
+                    else ""
+                ),
                 "selection": selection,
                 "execution_scope": (
                     "recordset" if lvl == "toolbar" and btype == "object"
@@ -971,10 +1010,12 @@ class _TreeFormParserMixin:
             native_scope = base["native_identity"]
             locator = native_scope.get("native_locator") or ""
             classes_set = set(classes)
-            if "/tree[" in locator or "/list[" in locator:
-                canonical_region = "row_actions"
-            elif "/header[" in locator:
+            if "/header[" in locator:
                 canonical_region = "header_buttons"
+            elif "/tree[" in locator or "/list[" in locator:
+                canonical_region = "row_actions"
+            elif "/kanban[" in locator and lvl != "header":
+                canonical_region = "card_actions"
             elif "oe_stat_button" in classes_set:
                 canonical_region = "stat_buttons"
             else:
@@ -982,6 +1023,7 @@ class _TreeFormParserMixin:
             projection_region = {
                 "row": "row_actions",
                 "header": "header_buttons",
+                "card": "card_actions",
                 "stat": "stat_buttons",
                 "smart": "stat_buttons",
                 "body": "layout",

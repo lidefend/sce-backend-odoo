@@ -113,7 +113,45 @@ export type CapabilityExplorerBaseMeta = {
   persistence: string;
   language: Record<string, unknown>;
   diagnostics: Record<string, unknown>;
+  capability_source: CapabilitySourceCoverage;
+  platform_scenarios: PlatformCapabilityScenario[];
+  unbound_menu_xmlids: string[];
   catalog_scope: CapabilityCatalogScope;
+};
+
+export type CapabilitySourceModule = {
+  module: string;
+  state: string;
+  version: string;
+  native_capability_count: number;
+  menu_xmlid_count: number;
+  action_xmlid_count: number;
+  status: 'navigable_capability' | 'action_definition_only' | 'technical_no_native_entry';
+  status_label: string;
+};
+
+export type CapabilitySourceCoverage = {
+  definition: string;
+  count_meaning: string;
+  installed_module_count: number;
+  contributing_module_count: number;
+  action_definition_only_module_count: number;
+  technical_no_native_entry_module_count: number;
+  native_capability_count: number;
+  modules: CapabilitySourceModule[];
+  source_authority: Record<string, unknown>;
+};
+
+export type PlatformCapabilityScenario = {
+  key: string;
+  label: string;
+  sequence: number;
+  bound_menu_xmlids: string[];
+  bound_entry_count: number;
+  contract: Record<string, unknown>;
+  contract_status: 'scenario_bound' | 'scenario_declared_without_native_entry';
+  contract_status_label: string;
+  source: string;
 };
 
 export type CapabilityExplorerMeta = CapabilityExplorerBaseMeta & {
@@ -526,6 +564,110 @@ function countMap(value: unknown, path: string): Record<string, number> {
   return Object.fromEntries(Object.entries(source).map(([key, count]) => [key, number(count, `${path}.${key}`)]));
 }
 
+function decodeCapabilitySource(value: unknown): CapabilitySourceCoverage {
+  const source = object(value, 'meta.capability_source');
+  const modules = source.modules;
+  if (!Array.isArray(modules)) return gap('meta.capability_source.modules');
+  return {
+    definition: requiredText(source.definition, 'meta.capability_source.definition'),
+    count_meaning: requiredText(source.count_meaning, 'meta.capability_source.count_meaning'),
+    installed_module_count: number(
+      source.installed_module_count,
+      'meta.capability_source.installed_module_count',
+    ),
+    contributing_module_count: number(
+      source.contributing_module_count,
+      'meta.capability_source.contributing_module_count',
+    ),
+    action_definition_only_module_count: number(
+      source.action_definition_only_module_count,
+      'meta.capability_source.action_definition_only_module_count',
+    ),
+    technical_no_native_entry_module_count: number(
+      source.technical_no_native_entry_module_count,
+      'meta.capability_source.technical_no_native_entry_module_count',
+    ),
+    native_capability_count: number(
+      source.native_capability_count,
+      'meta.capability_source.native_capability_count',
+    ),
+    modules: modules.map((item, index) => {
+      const row = object(item, `meta.capability_source.modules[${index}]`);
+      const status = requiredText(
+        row.status,
+        `meta.capability_source.modules[${index}].status`,
+      );
+      if (![
+        'navigable_capability',
+        'action_definition_only',
+        'technical_no_native_entry',
+      ].includes(status)) {
+        gap(`meta.capability_source.modules[${index}].status`);
+      }
+      return {
+        module: requiredText(row.module, `meta.capability_source.modules[${index}].module`),
+        state: requiredText(row.state, `meta.capability_source.modules[${index}].state`),
+        version: text(row.version, `meta.capability_source.modules[${index}].version`),
+        native_capability_count: number(
+          row.native_capability_count,
+          `meta.capability_source.modules[${index}].native_capability_count`,
+        ),
+        menu_xmlid_count: number(
+          row.menu_xmlid_count,
+          `meta.capability_source.modules[${index}].menu_xmlid_count`,
+        ),
+        action_xmlid_count: number(
+          row.action_xmlid_count,
+          `meta.capability_source.modules[${index}].action_xmlid_count`,
+        ),
+        status: status as CapabilitySourceModule['status'],
+        status_label: requiredText(
+          row.status_label,
+          `meta.capability_source.modules[${index}].status_label`,
+        ),
+      };
+    }),
+    source_authority: object(
+      source.source_authority,
+      'meta.capability_source.source_authority',
+    ),
+  };
+}
+
+function decodePlatformScenarios(value: unknown): PlatformCapabilityScenario[] {
+  if (!Array.isArray(value)) return gap('meta.platform_scenarios');
+  return value.map((item, index) => {
+    const row = object(item, `meta.platform_scenarios[${index}]`);
+    const status = requiredText(row.contract_status, `meta.platform_scenarios[${index}].contract_status`);
+    if (![
+      'scenario_bound',
+      'scenario_declared_without_native_entry',
+    ].includes(status)) {
+      gap(`meta.platform_scenarios[${index}].contract_status`);
+    }
+    return {
+      key: requiredText(row.key, `meta.platform_scenarios[${index}].key`),
+      label: requiredText(row.label, `meta.platform_scenarios[${index}].label`),
+      sequence: number(row.sequence, `meta.platform_scenarios[${index}].sequence`),
+      bound_menu_xmlids: strings(
+        row.bound_menu_xmlids,
+        `meta.platform_scenarios[${index}].bound_menu_xmlids`,
+      ),
+      bound_entry_count: number(
+        row.bound_entry_count,
+        `meta.platform_scenarios[${index}].bound_entry_count`,
+      ),
+      contract: object(row.contract, `meta.platform_scenarios[${index}].contract`),
+      contract_status: status as PlatformCapabilityScenario['contract_status'],
+      contract_status_label: requiredText(
+        row.contract_status_label,
+        `meta.platform_scenarios[${index}].contract_status_label`,
+      ),
+      source: requiredText(row.source, `meta.platform_scenarios[${index}].source`),
+    };
+  });
+}
+
 function decodeBaseMeta(value: unknown): CapabilityExplorerBaseMeta {
   const source = object(value, 'meta');
   const scope = object(source.catalog_scope, 'meta.catalog_scope');
@@ -575,6 +717,9 @@ function decodeBaseMeta(value: unknown): CapabilityExplorerBaseMeta {
     persistence: requiredText(source.persistence, 'meta.persistence'),
     language: object(source.language, 'meta.language'),
     diagnostics: object(source.diagnostics, 'meta.diagnostics'),
+    capability_source: decodeCapabilitySource(source.capability_source),
+    platform_scenarios: decodePlatformScenarios(source.platform_scenarios),
+    unbound_menu_xmlids: strings(source.unbound_menu_xmlids, 'meta.unbound_menu_xmlids'),
     catalog_scope: {
       mode: scopeMode,
       label: requiredText(scope.label, 'meta.catalog_scope.label'),

@@ -210,7 +210,7 @@
       "literal": "system.init",
       "path": "frontend/apps/web/src/views/ActionView.vue",
       "lines": [
-        1476
+        1488
       ],
       "occurrences": 1,
       "classification": "contract-derived",
@@ -373,7 +373,7 @@
       "literal": "scene",
       "path": "frontend/apps/web/src/views/ActionView.vue",
       "lines": [
-        1465
+        1477
       ],
       "occurrences": 1,
       "classification": "excluded-render-interaction",
@@ -667,7 +667,7 @@
       "literal": "allow",
       "path": "frontend/apps/web/src/app/contracts/v2/schema.ts",
       "lines": [
-        1883
+        1884
       ],
       "occurrences": 1,
       "classification": "contract-derived",
@@ -680,7 +680,7 @@
       "literal": "coming_soon",
       "path": "frontend/apps/web/src/app/contracts/v2/schema.ts",
       "lines": [
-        1883
+        1884
       ],
       "occurrences": 1,
       "classification": "contract-derived",
@@ -693,7 +693,7 @@
       "literal": "deny",
       "path": "frontend/apps/web/src/app/contracts/v2/schema.ts",
       "lines": [
-        1883
+        1884
       ],
       "occurrences": 1,
       "classification": "contract-derived",
@@ -706,7 +706,7 @@
       "literal": "draft",
       "path": "frontend/apps/web/src/app/contracts/v2/schema.ts",
       "lines": [
-        1572
+        1573
       ],
       "occurrences": 1,
       "classification": "contract-derived",
@@ -719,7 +719,7 @@
       "literal": "pending",
       "path": "frontend/apps/web/src/app/contracts/v2/schema.ts",
       "lines": [
-        1883
+        1884
       ],
       "occurrences": 1,
       "classification": "excluded-render-interaction",
@@ -733,7 +733,7 @@
       "literal": "preview",
       "path": "frontend/apps/web/src/app/contracts/v2/schema.ts",
       "lines": [
-        1572
+        1573
       ],
       "occurrences": 1,
       "classification": "excluded-render-interaction",
@@ -747,7 +747,7 @@
       "literal": "published",
       "path": "frontend/apps/web/src/app/contracts/v2/schema.ts",
       "lines": [
-        1572
+        1573
       ],
       "occurrences": 1,
       "classification": "contract-derived",
@@ -1437,7 +1437,7 @@
       "literal": "saved",
       "path": "frontend/apps/web/src/views/ActionView.vue",
       "lines": [
-        3132
+        3145
       ],
       "occurrences": 1,
       "classification": "excluded-render-interaction",

@@ -1358,6 +1358,64 @@ class TestUnifiedPageContractV2MobileCompact(unittest.TestCase):
         self.assertEqual(action_rule["targetScope"], "page")
         self.assertNotIn(action_rule["targetScope"], {"header", "toolbar", "smart", "row"})
 
+    def test_tree_header_buttons_keep_native_selection_and_toolbar_channel(self):
+        source = {
+            "model": "ir.module.module",
+            "view_type": "tree",
+            "head": {"title": "Apps"},
+            "fields": {
+                "name": {"name": "name", "type": "char", "string": "Module Name"},
+            },
+            "views": {
+                "tree": {
+                    "columns": ["name"],
+                    "header_buttons": [{
+                        "key": "button_immediate_install",
+                        "name": "button_immediate_install",
+                        "label": "Activate",
+                        "kind": "object",
+                        "level": "toolbar",
+                        "selection": "multi",
+                        "execution_scope": "record",
+                        "source_widget_id": "page.header",
+                        "payload": {
+                            "method": "button_immediate_install",
+                            "type": "object",
+                        },
+                        "native_identity": {
+                            "nativeLocator": "/tree[1]/header[1]/button[1]",
+                            "projectionRegion": "header_buttons",
+                        },
+                        "entitlement_evaluated": True,
+                    }],
+                },
+            },
+        }
+
+        full = assembler.assemble_unified_page_contract_v2(
+            source,
+            source_type="ui.contract",
+            client_type="web_pc",
+            request_id="test.web.tree.header.selection",
+        )
+
+        action_rule = next(
+            row
+            for row in full["actionContract"]["actionRuleList"]
+            if row.get("actionKey") == "button_immediate_install"
+        )
+        self.assertEqual(action_rule["sourceWidgetId"], "page.header")
+        self.assertEqual(
+            action_rule["sourceChannel"],
+            "native_tree_toolbar_action",
+        )
+        self.assertEqual(action_rule["selection"], "multi")
+        self.assertEqual(action_rule["executionScope"], "record")
+        self.assertEqual(
+            action_rule["nativeIdentity"]["nativeLocator"],
+            "/tree[1]/header[1]/button[1]",
+        )
+
     def test_authoritative_stat_button_reaches_action_contract_once(self):
         parser = _NativeTreeFormFixtureParser()
         fields = {"name": {"name": "name", "type": "char", "string": "Name"}}
@@ -3716,6 +3774,74 @@ class TestUnifiedPageContractV2MobileCompact(unittest.TestCase):
             self.assertEqual(full["statusContract"]["globalStatus"]["effectiveRecordCapabilities"], {
                 "read": True, "create": False, "write": False, "unlink": False, "duplicate": False,
             })
+
+    def test_collection_import_consumes_the_same_effective_create_verdict(self):
+        def contract_for(create_allowed):
+            return {
+                "statusContract": {
+                    "globalStatus": {
+                        "effectiveRecordCapabilities": {
+                            "read": True,
+                            "write": True,
+                            "create": create_allowed,
+                            "unlink": False,
+                        },
+                    },
+                },
+                "actionContract": {
+                    "surfacePolicies": {
+                        "collection_capabilities": {
+                            "enabled": True,
+                            "actions": [
+                                {
+                                    "action": "export",
+                                    "scope": "selection",
+                                    "intent": "api.data",
+                                    "available": True,
+                                },
+                                {
+                                    "action": "import",
+                                    "scope": "collection",
+                                    "intent": "api.data.import",
+                                    "available": True,
+                                },
+                            ],
+                        },
+                    },
+                },
+            }
+
+        denied = contract_for(False)
+        assembler.align_collection_import_with_effective_create(
+            denied,
+            denied["statusContract"]["globalStatus"]["effectiveRecordCapabilities"],
+        )
+        denied_capabilities = (
+            denied["actionContract"]["surfacePolicies"]["collection_capabilities"]
+        )
+        self.assertEqual(
+            [row["action"] for row in denied_capabilities["actions"]],
+            ["export"],
+        )
+        self.assertIs(denied_capabilities["enabled"], True)
+        self.assertIs(
+            denied["statusContract"]["globalStatus"]
+            ["effectiveRecordCapabilities"]["create"],
+            False,
+        )
+
+        allowed = contract_for(True)
+        assembler.align_collection_import_with_effective_create(
+            allowed,
+            allowed["statusContract"]["globalStatus"]["effectiveRecordCapabilities"],
+        )
+        allowed_capabilities = (
+            allowed["actionContract"]["surfacePolicies"]["collection_capabilities"]
+        )
+        self.assertEqual(
+            [row["action"] for row in allowed_capabilities["actions"]],
+            ["export", "import"],
+        )
 
     def test_collection_create_entry_action_projects_default_target_and_authorization(self):
         # The default direct-create target is authorized by the collection's own

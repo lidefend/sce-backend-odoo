@@ -99,6 +99,83 @@ def capability_identity(
     return f"native.entry.v2.{menu_key.encode('utf-8').hex()}.{action_key.encode('utf-8').hex()}", stable
 
 
+def build_installed_module_source_coverage(
+    *,
+    installed_modules: list[dict[str, Any]],
+    rows: list[dict[str, Any]],
+    module_xmlid_counts: dict[str, dict[str, int]] | None = None,
+) -> dict[str, Any]:
+    """Make the capability candidate count auditable by installed module."""
+
+    counts: dict[str, int] = {}
+    for row in rows:
+        module = _text(row.get("owner_module"))
+        if module:
+            counts[module] = counts.get(module, 0) + 1
+    xmlid_counts = module_xmlid_counts if isinstance(module_xmlid_counts, dict) else {}
+    modules = []
+    for installed in installed_modules:
+        module = _text(installed.get("name"))
+        if not module:
+            continue
+        declared = xmlid_counts.get(module) if isinstance(xmlid_counts.get(module), dict) else {}
+        action_xmlids = int(declared.get("action_xmlids") or 0)
+        menu_xmlids = int(declared.get("menu_xmlids") or 0)
+        native_capabilities = int(counts.get(module) or 0)
+        status = (
+            "navigable_capability"
+            if native_capabilities
+            else "action_definition_only"
+            if action_xmlids
+            else "technical_no_native_entry"
+        )
+        status_label = {
+            "navigable_capability": "已贡献可导航能力",
+            "action_definition_only": "有动作定义，但无叶子菜单入口",
+            "technical_no_native_entry": "无原生 Action 或菜单，技术运行支撑",
+        }[status]
+        modules.append(
+            {
+                "module": module,
+                "state": _text(installed.get("state")),
+                "version": _text(installed.get("version")),
+                "native_capability_count": native_capabilities,
+                "menu_xmlid_count": menu_xmlids,
+                "action_xmlid_count": action_xmlids,
+                "status": status,
+                "status_label": status_label,
+            }
+        )
+    modules.sort(key=lambda row: (row["module"],))
+    contributing = [row for row in modules if row["native_capability_count"] > 0]
+    action_only = [row for row in modules if row["status"] == "action_definition_only"]
+    technical = [row for row in modules if row["status"] == "technical_no_native_entry"]
+    native_total = sum(row["native_capability_count"] for row in modules)
+    return {
+        "definition": "native_menu_action_capability_candidate",
+        "count_meaning": (
+            f"“{native_total}”表示 {native_total} 个叶子菜单绑定到可支持 Action 的原生能力候选；"
+            "它不是已安装模块数、Action XMLID 总数，也不是已生成的场景契约。"
+        ),
+        "installed_module_count": len(modules),
+        "contributing_module_count": len(contributing),
+        "action_definition_only_module_count": len(action_only),
+        "technical_no_native_entry_module_count": len(technical),
+        "native_capability_count": native_total,
+        "modules": modules,
+        "source_authority": {
+            "kind": "installed_module_capability_source_coverage",
+            "authorities": [
+                "ir.module.module",
+                "ir.model.data",
+                "ir.ui.menu",
+                "ir.actions",
+            ],
+            "projection_only": True,
+        },
+    }
+
+
 @dataclass(frozen=True)
 class CapabilityCatalogProjection:
     rows: list[dict]

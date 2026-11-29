@@ -107,7 +107,15 @@ class _Env(dict):
     user = types.SimpleNamespace(groups_id=set())
 
 
-def _authorized_contract(*, disabled=False, duplicate=False, method="action_confirm", button_type="object"):
+def _authorized_contract(
+    *,
+    disabled=False,
+    duplicate=False,
+    method="action_confirm",
+    button_type="object",
+    source_channel="",
+    execution_scope="",
+):
     is_server = button_type in {"server", "server_action"}
     is_window = button_type == "action"
     backend_identity = (
@@ -122,6 +130,8 @@ def _authorized_contract(*, disabled=False, duplicate=False, method="action_conf
         "actionKey": "confirm",
         "backendIdentity": backend_identity,
         "sourceWidgetId": "page.header",
+        **({"sourceChannel": source_channel} if source_channel else {}),
+        **({"executionScope": execution_scope} if execution_scope else {}),
         "button": {
             "name": method,
             "type": button_type,
@@ -152,7 +162,12 @@ def _authorized_contract(*, disabled=False, duplicate=False, method="action_conf
     }
 
 
-def _authority_button(method="action_confirm", button_type="object"):
+def _authority_button(
+    method="action_confirm",
+    button_type="object",
+    source_channel="",
+    execution_scope="",
+):
     is_server = button_type in {"server", "server_action"}
     backend_identity = (
         "server_action:7"
@@ -167,6 +182,8 @@ def _authority_button(method="action_confirm", button_type="object"):
         "action_id": "action.confirm",
         "backend_identity": backend_identity,
         "source_widget_id": "page.header",
+        **({"source_channel": source_channel} if source_channel else {}),
+        **({"execution_scope": execution_scope} if execution_scope else {}),
         **({"server_action_id": 7} if is_server else {}),
     }
 
@@ -636,6 +653,43 @@ class TestExecuteButtonServerActionBoundaries(unittest.TestCase):
                 self.assertEqual(result['ok'], denial is None)
                 self.assertEqual(records.method_calls, 1 if denial is None else 0)
                 self.assertEqual(seen, [3] if denial == 'undeclared' else [3, 4])
+
+    def test_native_tree_toolbar_record_action_uses_tree_authority(self):
+        module = _load_handler()
+        records = _Recordset()
+        env = _Env({"x.model": _ButtonModel(records)})
+        handler = module.ExecuteButtonHandler(
+            env=env,
+            payload={
+                "params": {
+                    "model": "x.model",
+                    "res_id": 3,
+                    "button": _authority_button(
+                        method="shared_action",
+                        source_channel="native_tree_toolbar_action",
+                        execution_scope="record",
+                    ),
+                },
+                "meta": {"action_id": 41, "menu_id": 51},
+            },
+            context={"trace_id": "trace"},
+        )
+        seen = []
+
+        def contract(**kwargs):
+            seen.append(kwargs["view_type"])
+            return _authorized_contract(
+                method="shared_action",
+                source_channel="native_tree_toolbar_action",
+                execution_scope="record",
+            )
+
+        handler._load_current_action_contract = contract
+        result = handler.handle()
+
+        self.assertTrue(result["ok"])
+        self.assertEqual(seen, ["tree"])
+        self.assertEqual(records.method_calls, 1)
 
     def test_legacy_server_action_request_without_contract_authority_is_denied(self):
         module = _load_handler()

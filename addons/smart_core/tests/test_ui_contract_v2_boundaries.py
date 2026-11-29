@@ -156,6 +156,7 @@ def _load_handler():
         rebind_native_occurrence_identities=real_assembler.rebind_native_occurrence_identities,
         requested_view_type_matches=real_assembler.requested_view_type_matches,
         requested_view_renderer_supported=real_assembler.requested_view_renderer_supported,
+        align_collection_import_with_effective_create=real_assembler.align_collection_import_with_effective_create,
         declare_container_columns=real_assembler.declare_container_columns,
         declared_container_columns=real_assembler.declared_container_columns,
     )
@@ -204,15 +205,32 @@ def _load_handler():
 
         def dispatch(self, payload):
             captured.setdefault("native_form_payloads", []).append(dict(payload or {}))
+            requested_view_type = str(
+                payload.get("view_type") or "form"
+            ).strip().lower()
             result = {
                 "model": payload.get("model") or "res.partner",
-                "view_type": "form",
+                "view_type": requested_view_type,
                 "fields": {"name": {"name": "name", "type": "char", "string": "Name"}},
-                "views": {"form": {"layout": [{
-                    "type": "field", "name": "name",
-                    "native_locator": "form/field[name=name]",
-                    "occurrence_index": 1, "source_position": 0,
-                }]}},
+                "views": {
+                    requested_view_type: (
+                        {"layout": [{
+                            "type": "field", "name": "name",
+                            "native_locator": "form/field[name=name]",
+                            "occurrence_index": 1, "source_position": 0,
+                        }]}
+                        if requested_view_type == "form"
+                        else {
+                            "columns": ["name"],
+                            "columns_schema": [{
+                                "name": "name", "label": "Name",
+                                "type": "char", "widget": "char",
+                            }],
+                            "header_buttons": [],
+                            "row_actions": [],
+                        }
+                    ),
+                },
                 "data": {"record": {"id": 42, "name": "ACME"}},
             }
             if payload.get("action_id") == 949:
@@ -724,7 +742,7 @@ class TestUiContractV2Boundaries(unittest.TestCase):
                 }, {}
 
         with patch.object(self.module, "ActionDispatcher", Dispatcher):
-            data, _meta = self.module.UiContractV2Handler._dispatch_native_form_source(
+            data, _meta = self.module.UiContractV2Handler._dispatch_native_surface_source(
                 {},
                 {},
                 {"op": "model", "model": "x.document"},
@@ -832,33 +850,31 @@ class TestUiContractV2Boundaries(unittest.TestCase):
             self.assertIsNone(self.module.UiContractV2Handler({"x.document": model})._validate_form_record("x.document", params))
             self.assertFalse(model.mock_calls)
 
-    def test_configuration_error_is_structured_on_both_source_paths(self):
+    def test_configuration_error_is_structured_on_native_source_path(self):
         from unittest.mock import patch
         error = self.module.FormConfigurationError(
             "CONFIG_TARGET_STALE", "/form/group/field[18]",
             configuration="configured-form", field="private-field", patch={"secret": "value"},
         )
-        for native in (True, False):
-            with self.subTest(native=native):
-                handler = self.module.UiContractV2Handler(env={}, su_env={})
-                with patch.object(handler, "_uses_native_form_source", return_value=native), patch.object(
-                    handler, "_dispatch_native_form_source", side_effect=error
-                ), patch.object(self.module.UiContractHandler, "handle", side_effect=error):
-                    result = handler.handle({"params": {"model": "res.partner", "view_type": "form"}})
-                self.assertFalse(result.ok)
-                self.assertEqual(result.code, 409)
-                self.assertEqual(result.error["reason_code"], "CONFIG_TARGET_STALE")
-                self.assertEqual(result.error["configuration"], "configured-form")
-                self.assertEqual(result.error["target"], "/form/group/field[18]")
-                self.assertNotIn("private-field", json.dumps(result.to_legacy_dict()))
-                self.assertNotIn("assembler_source", self.module._captured)
-                self.assertEqual(result.data, {})
+        handler = self.module.UiContractV2Handler(env={}, su_env={})
+        with patch.object(
+            handler, "_dispatch_native_surface_source", side_effect=error
+        ):
+            result = handler.handle({"params": {"model": "res.partner", "view_type": "form"}})
+        self.assertFalse(result.ok)
+        self.assertEqual(result.code, 409)
+        self.assertEqual(result.error["reason_code"], "CONFIG_TARGET_STALE")
+        self.assertEqual(result.error["configuration"], "configured-form")
+        self.assertEqual(result.error["target"], "/form/group/field[18]")
+        self.assertNotIn("private-field", json.dumps(result.to_legacy_dict()))
+        self.assertNotIn("assembler_source", self.module._captured)
+        self.assertEqual(result.data, {})
 
     def test_native_projection_plain_value_error_keeps_original_response(self):
         from unittest.mock import patch
         handler = self.module.UiContractV2Handler(env={}, su_env={})
         with patch.object(handler, "_uses_native_form_source", return_value=True), patch.object(
-            handler, "_dispatch_native_form_source", side_effect=ValueError("invalid native view")
+            handler, "_dispatch_native_surface_source", side_effect=ValueError("invalid native view")
         ):
             result = handler.handle({"params": {"model": "res.partner", "view_type": "form"}})
         self.assertEqual(result.code, 400)
@@ -867,7 +883,7 @@ class TestUiContractV2Boundaries(unittest.TestCase):
 
     def test_native_form_source_bypasses_legacy_ui_contract_handler(self):
         handler = self.module.UiContractV2Handler(env=object(), su_env=object())
-        data, meta = handler._dispatch_native_form_source(
+        data, meta = handler._dispatch_native_surface_source(
             handler.env,
             handler.su_env,
             {"op": "model", "model": "res.partner", "view_type": "form"},
@@ -880,7 +896,7 @@ class TestUiContractV2Boundaries(unittest.TestCase):
 
     def test_native_form_source_preserves_resolved_form_view_identity(self):
         handler = self.module.UiContractV2Handler(env=object(), su_env=object())
-        data, _meta = handler._dispatch_native_form_source(
+        data, _meta = handler._dispatch_native_surface_source(
             handler.env,
             handler.su_env,
             {"op": "action", "action_id": 949, "view_type": "form"},
@@ -2900,7 +2916,7 @@ class TestUiContractV2Boundaries(unittest.TestCase):
         )
 
         self.assertTrue(result.ok)
-        payloads = self.module._captured["ui_payloads"]
+        payloads = self.module._captured["native_form_payloads"]
         self.assertTrue(payloads)
         model_payloads = [row for row in payloads if row.get("op") == "model" or row.get("subject") == "model"]
         self.assertTrue(model_payloads)
@@ -6554,66 +6570,6 @@ class ProjectionEnvironmentAuthorityTest(unittest.TestCase):
                 self.assertEqual(actor.context, context)
                 self.assertEqual(metadata.context, context)
 
-    def test_assembled_page_is_not_dispatched_again_as_model(self):
-        from unittest.mock import patch
-        handler = self.handler_module.UiContractV2Handler(env=self.business, su_env=self.metadata)
-        for subject in ("action", "model", "view", "action.form"):
-            with self.subTest(subject=subject):
-                page = {"subject": subject, "entry": {"model": "other.record"}, "model": "example.record", "views": {"tree": {"columns": ["name"]}},
-                        "permissions": {"write": False}, "action_id": 91,
-                        "head": {"domain": [["state", "=", "draft"]]}}
-                meta = {"subject": subject}
-                with patch.object(self.handler_module, "UiContractHandler", side_effect=AssertionError("duplicate assembly")):
-                    data, actual_meta = handler._resolve_entry_contract(page, meta, {"action_id": 91}, {})
-                self.assertIs(data, page)
-                self.assertIs(actual_meta, meta)
-
-    def test_entry_without_target_never_uses_top_level_model_as_authority(self):
-        from unittest.mock import patch
-        handler = self.handler_module.UiContractV2Handler(env=self.business, su_env=self.metadata)
-        for entry in (None, {}, {"model": ""}):
-            page = {"subject": "menu", "entry": entry, "model": "example.record"}
-            with patch.object(self.handler_module, "UiContractHandler", side_effect=AssertionError("inferred target")):
-                data, _ = handler._resolve_entry_contract(page, {}, {}, {})
-            self.assertIs(data, page)
-
-    def test_menu_reference_keeps_action_bound_view_and_context(self):
-        from unittest.mock import MagicMock, patch
-        handler = self.handler_module.UiContractV2Handler(env=self.business, su_env=self.metadata)
-        source = {"subject": "menu", "menu_id": 71, "action": {"id": 91},
-                  "entry": {"model": "example.record", "view_type": "kanban"},
-                  "view_ids_by_type": {"kanban": 123}}
-        resolved = {"model": "example.record", "views": {"kanban": {"columns": []}}}
-        downstream = MagicMock()
-        downstream.return_value.handle.return_value = {"ok": True, "data": resolved, "meta": {"subject": "model"}}
-        with patch.object(self.handler_module, "UiContractHandler", downstream):
-            data, meta = handler._resolve_entry_contract(source, {}, {"lang": "zh_CN"}, {})
-        self.assertIs(data, resolved)
-        self.assertEqual(meta["entry_subject"], "menu")
-        params = downstream.return_value.handle.call_args.args[0]
-        self.assertEqual(params, {"op": "model", "model": "example.record", "view_type": "kanban",
-                                  "action_id": 91, "menu_id": 71, "view_id": 123, "lang": "zh_CN"})
-
-    def test_entry_resolution_preserves_environment_authorities(self):
-        from unittest.mock import MagicMock
-        handler = self.handler_module.UiContractV2Handler(env=self.business, su_env=self.metadata)
-        downstream = MagicMock()
-        downstream.return_value.handle.return_value = {"ok": True, "data": {"model": "example.record"}}
-        original = self.handler_module.UiContractHandler
-        self.handler_module.UiContractHandler = downstream
-        try:
-            for elevated in (True, False):
-                self.metadata.su = elevated
-                handler._resolve_entry_contract({"subject": "menu", "entry": {"model": "example.record"}}, {}, {}, {})
-                actor = downstream.call_args.args[0]
-                metadata = downstream.call_args.kwargs["su_env"]
-                self.assertEqual((actor.uid, actor.su), (32, False))
-                self.assertEqual((metadata.uid, metadata.su), (32, elevated))
-                self.assertTrue(actor.context["contract_projection_readonly"])
-                self.assertTrue(metadata.context["contract_projection_readonly"])
-        finally:
-            self.handler_module.UiContractHandler = original
-
     def test_projection_locale_falls_back_to_authenticated_user_language(self):
         self.assertEqual(
             self.preview.authenticated_projection_locale(self.business, {}),
@@ -6689,22 +6645,6 @@ class ProjectionEnvironmentAuthorityTest(unittest.TestCase):
         self.assertTrue(captured["context"]["contract_projection_readonly"])
         self.assertEqual(captured["context"]["lang"], "zh_CN")
         self.assertEqual(captured["context"]["tz"], "Asia/Shanghai")
-
-    def test_entry_resolution_publishes_the_authenticated_locale(self):
-        from unittest.mock import MagicMock
-        handler = self.handler_module.UiContractV2Handler(env=self.business, su_env=self.metadata)
-        downstream = MagicMock()
-        downstream.return_value.handle.return_value = {"ok": True, "data": {"model": "example.record"}}
-        original = self.handler_module.UiContractHandler
-        self.handler_module.UiContractHandler = downstream
-        try:
-            handler._resolve_entry_contract({"subject": "menu", "entry": {"model": "example.record"}}, {}, {}, {})
-            actor = downstream.call_args.args[0]
-            self.assertTrue(actor.context["contract_projection_readonly"])
-            self.assertEqual(actor.context["lang"], "zh_CN")
-            self.assertEqual(actor.context["tz"], "Asia/Shanghai")
-        finally:
-            self.handler_module.UiContractHandler = original
 
     def test_unprivileged_preview_is_rejected_before_environment_construction(self):
         with self.assertRaises(self.preview.PreviewAccessDenied):

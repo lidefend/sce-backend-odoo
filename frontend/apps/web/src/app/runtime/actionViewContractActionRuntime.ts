@@ -122,6 +122,7 @@ export function buildContractActionButtonRequest(options: {
   contractActionId?: string | null;
   backendIdentity?: string | null;
   sourceWidgetId?: string | null;
+  sourceChannel?: string | null;
   kind?: string | null;
   context?: Record<string, unknown>;
 }): {
@@ -133,6 +134,7 @@ export function buildContractActionButtonRequest(options: {
     action_id: string;
     backend_identity: string;
     source_widget_id: string;
+    source_channel?: string;
     execution_scope?: string;
   };
   context?: Record<string, unknown>;
@@ -160,6 +162,7 @@ export function buildContractActionButtonRequest(options: {
       action_id: declared(options.contractActionId, 'action.actionId'),
       backend_identity: declared(options.backendIdentity, 'action.backendIdentity'),
       source_widget_id: declared(options.sourceWidgetId, 'action.sourceWidgetId'),
+      ...(options.sourceChannel ? { source_channel: options.sourceChannel } : {}),
     },
     context: options.context,
   };

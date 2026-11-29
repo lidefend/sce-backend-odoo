@@ -43,9 +43,9 @@
     "deliveryLimitRecord"
   ],
   "summary": {
-    "schemaFieldCount": 362,
+    "schemaFieldCount": 363,
     "renderedOrInteractionAuthorityCount": 223,
-    "validatedNonVisualAuthorityCount": 139,
+    "validatedNonVisualAuthorityCount": 140,
     "decodedRuntimeAuthorityGapCount": 0,
     "unclassifiedCount": 0
   },
@@ -242,6 +242,12 @@
     {
       "path": "actionRule.requires_reason",
       "classification": "rendered_or_interaction_authority",
+      "consumer": "contractFormPresenter.presentAction / action executor"
+    },
+    {
+      "path": "actionRule.selection",
+      "classification": "validated_non_visual_authority",
+      "reason": "action selection scope",
       "consumer": "contractFormPresenter.presentAction / action executor"
     },
     {

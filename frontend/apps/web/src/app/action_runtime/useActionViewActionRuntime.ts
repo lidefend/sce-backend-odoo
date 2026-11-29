@@ -30,6 +30,7 @@ type ContractActionButtonLike = {
   contractActionId?: string;
   backendIdentity?: string;
   sourceWidgetId?: string;
+  sourceChannel?: string;
   executionScope?: string;
   url?: string;
   target?: string;
@@ -111,6 +112,7 @@ type UseActionViewActionRuntimeOptions = {
     contractActionId?: string;
     backendIdentity?: string;
     sourceWidgetId?: string;
+    sourceChannel?: string;
     kind: string;
     context?: Dict;
   }) => ExecuteButtonInput;
@@ -254,7 +256,11 @@ export function useActionViewActionRuntime(options: UseActionViewActionRuntimeOp
       let successCount = 0;
       let failureCount = 0;
       let terminalFeedback: PageBlockActionFeedback | undefined;
-      if (selection === 'multi' && action.executionScope !== 'recordset') {
+      if (
+        selection === 'multi'
+        && action.executionScope !== 'record'
+        && action.executionScope !== 'recordset'
+      ) {
         throw contractGapError({ kind: 'contract_defect', missing: 'action.executionScope', requiredDeclarationLayer: 'P0: native collection action execution' }, 'Collection action execution scope is not declared');
       }
       const requests = action.executionScope === 'recordset' ? [execIds] : execIds;
@@ -269,6 +275,7 @@ export function useActionViewActionRuntime(options: UseActionViewActionRuntimeOp
             contractActionId: action.contractActionId,
             backendIdentity: action.backendIdentity,
             sourceWidgetId: action.sourceWidgetId,
+            sourceChannel: action.sourceChannel,
             kind,
             context: action.context,
           }));

@@ -15,6 +15,8 @@ import secrets
 import shlex
 import subprocess
 import sys
+import urllib.error
+import urllib.request
 from pathlib import Path
 
 
@@ -131,7 +133,9 @@ def prepare_env(*, declaration, source_env, target_env):
             "SC_PRODUCT_ROOT": str(ROOT),
             "SC_SOURCE_REVISION": revision,
             "SC_DEPLOY_ENV": "local",
-            "FRONTEND_DIST_DIR": str(ROOT / "frontend/apps/web/dist-clean"),
+            "FRONTEND_DIST_DIR": str(
+                ROOT / "frontend/apps/web/dist-platform"
+            ),
         })
         return target_env
     if not source.get("SC_ENTRY_SHARED_SECRET"):
@@ -177,7 +181,9 @@ def prepare_env(*, declaration, source_env, target_env):
         "SC_ENTRY_ROUTE_VERSION": source.get("SC_ENTRY_ROUTE_VERSION", ""),
         "SC_ENTRY_PLATFORM_STRIP": "1",
         "SC_DAILY_ENTRY_NETWORK": "sc-daily-entry",
-        "FRONTEND_DIST_DIR": str(ROOT / "frontend/apps/web/dist-clean"),
+        "FRONTEND_DIST_DIR": str(
+            ROOT / "frontend/apps/web/dist-platform"
+        ),
         "DEMO_ADDONS_ROOT": str(ROOT / declaration["stack"]["empty_addons"]),
         "CUSTOMER_ADDONS_ROOT": str(ROOT / declaration["stack"]["empty_addons"]),
         "ADMIN_PASSWD": admin_password,
@@ -202,7 +208,7 @@ def prepare_env(*, declaration, source_env, target_env):
     return target_env
 
 
-def compose(declaration, env_file, *args, check=True):
+def compose(declaration, env_file, *args, check=True, input_text=None):
     return run([
         "docker",
         "compose",
@@ -213,7 +219,7 @@ def compose(declaration, env_file, *args, check=True):
         "--env-file",
         str(env_file),
         *args,
-    ], check=check)
+    ], check=check, input_text=input_text)
 
 
 def psql(declaration, env_file, database, statement):
@@ -339,6 +345,112 @@ def install_module(declaration, env_file):
     )
 
 
+ADMIN_CREDENTIAL_PROGRAM = r'''
+import json
+import os
+
+from odoo import SUPERUSER_ID
+from odoo.api import Environment
+from odoo.exceptions import AccessDenied
+from odoo.modules.registry import Registry
+
+login = os.environ["SC_BOOTSTRAP_LOGIN"]
+password = os.environ["ADMIN_PASSWD"]
+report = {
+    "login": login,
+    "matched": 0,
+    "active": False,
+    "authenticated": False,
+    "writes": 0,
+    "result": "refused",
+}
+users = env["res.users"].with_context(active_test=False).sudo().search(
+    [("login", "=", login)]
+)
+report["matched"] = len(users)
+user = users[:1]
+if not user:
+    report["result"] = "login_missing"
+elif not user.active:
+    report["result"] = "login_inactive"
+else:
+    report["active"] = True
+
+    def authenticates(record):
+        with Registry(env.cr.dbname).cursor() as cr:
+            target = Environment(cr, record.id, {})
+            try:
+                user_id = target["res.users"].authenticate(
+                    env.cr.dbname,
+                    login,
+                    password,
+                    {"interactive": True},
+                )
+                return int(user_id or 0) == int(record.id)
+            except AccessDenied:
+                return False
+
+    report["authenticated"] = authenticates(user)
+    if report["authenticated"]:
+        report["result"] = "unchanged"
+    else:
+        user.write({"password": password})
+        env.cr.commit()
+        report["writes"] = 1
+        report["authenticated"] = authenticates(user)
+        report["result"] = "applied" if report["authenticated"] else "failed"
+print(
+    "PLATFORM_ADMIN_BOOTSTRAP="
+    + json.dumps(report, sort_keys=True)
+)
+'''
+
+
+def sync_admin_credential(declaration, env_file):
+    """Make the declared platform administrator credential authoritative."""
+    render_config(declaration, env_file)
+    result = compose(
+        declaration,
+        env_file,
+        "run",
+        "--rm",
+        "--no-deps",
+        "--entrypoint",
+        "/usr/bin/odoo",
+        "odoo",
+        "shell",
+        "-d",
+        declaration["database"],
+        "-c",
+        "/var/lib/odoo/odoo.conf",
+        input_text=ADMIN_CREDENTIAL_PROGRAM,
+    )
+    marker = "PLATFORM_ADMIN_BOOTSTRAP="
+    receipt_line = next(
+        (line for line in result.stdout.splitlines() if line.startswith(marker)),
+        "",
+    )
+    if not receipt_line:
+        raise RuntimeError("LOCAL_PLATFORM_ADMIN_CREDENTIAL_RECEIPT_MISSING")
+    try:
+        receipt = json.loads(receipt_line[len(marker):])
+    except json.JSONDecodeError as error:
+        raise RuntimeError(
+            "LOCAL_PLATFORM_ADMIN_CREDENTIAL_RECEIPT_INVALID"
+        ) from error
+    if (
+        receipt.get("matched") != 1
+        or receipt.get("active") is not True
+        or receipt.get("authenticated") is not True
+        or receipt.get("result") not in {"unchanged", "applied"}
+    ):
+        raise RuntimeError(
+            "LOCAL_PLATFORM_ADMIN_CREDENTIAL_FAILED:"
+            + json.dumps(receipt, sort_keys=True)
+        )
+    return receipt
+
+
 def upgrade_module(declaration, env_file):
     env = parse_env(env_file)
     render_config(declaration, env_file)
@@ -370,8 +482,40 @@ def upgrade_module(declaration, env_file):
     )
 
 
+def start_runtime(declaration, env_file, *, force_recreate=False):
+    """Start the application and its declared public path-namespace entry."""
+    arguments = [
+        "up",
+        "-d",
+        "--wait",
+    ]
+    if force_recreate:
+        arguments.append("--force-recreate")
+    arguments.extend(("odoo", "nginx"))
+    compose(
+        declaration,
+        env_file,
+        *arguments,
+    )
+
+
 def health(declaration, env_file):
     ensure_database(declaration, env_file)
+    running_services = set(compose(
+        declaration,
+        env_file,
+        "ps",
+        "--status",
+        "running",
+        "--services",
+    ).stdout.splitlines())
+    required_services = {"db", "redis", "odoo", "nginx"}
+    missing_services = sorted(required_services - running_services)
+    if missing_services:
+        raise RuntimeError(
+            "LOCAL_PLATFORM_RUNTIME_SERVICES_MISSING:"
+            + ",".join(missing_services)
+        )
     module_state = psql(
         declaration,
         env_file,
@@ -403,6 +547,22 @@ def health(declaration, env_file):
         raise RuntimeError(f"LOCAL_PLATFORM_DATABASE_OWNER_MISMATCH:{owner}")
     if role != "false|false|false|true":
         raise RuntimeError(f"LOCAL_PLATFORM_ROLE_ATTRIBUTES_MISMATCH:{role}")
+    entry_url = (
+        f"http://127.0.0.1:{declaration['ports']['nginx']}/t/platform/login"
+    )
+    try:
+        with urllib.request.urlopen(entry_url, timeout=15) as response:
+            entry_http_status = response.status
+            entry_content_type = response.headers.get("content-type", "")
+    except (OSError, urllib.error.URLError) as error:
+        raise RuntimeError(
+            f"LOCAL_PLATFORM_ENTRY_UNREACHABLE:{entry_url}:{error}"
+        ) from error
+    if entry_http_status != 200 or "text/html" not in entry_content_type:
+        raise RuntimeError(
+            "LOCAL_PLATFORM_ENTRY_INVALID:"
+            f"{entry_http_status}:{entry_content_type}"
+        )
     print(json.dumps({
         "status": "PASS",
         "project": declaration["project"],
@@ -413,6 +573,10 @@ def health(declaration, env_file):
         "module": declaration["module"],
         "module_state": module_state,
         "dbfilter": declaration["dbfilter"],
+        "running_services": sorted(running_services),
+        "entry_url": entry_url,
+        "entry_http_status": entry_http_status,
+        "entry_content_type": entry_content_type,
     }, ensure_ascii=False, sort_keys=True))
 
 
@@ -450,20 +614,23 @@ def main():
         compose(declaration, env_file, "up", "-d", "--wait", "db", "redis")
         ensure_database(declaration, env_file)
         install_module(declaration, env_file)
-        compose(declaration, env_file, "up", "-d", "--wait", "odoo")
+        sync_admin_credential(declaration, env_file)
+        start_runtime(declaration, env_file)
         health(declaration, env_file)
         return
     if args.action == "up":
         compose(declaration, env_file, "up", "-d", "--wait", "db", "redis")
         ensure_database(declaration, env_file)
-        compose(declaration, env_file, "up", "-d", "--wait", "odoo")
+        sync_admin_credential(declaration, env_file)
+        start_runtime(declaration, env_file)
         health(declaration, env_file)
         return
     if args.action == "install":
         compose(declaration, env_file, "up", "-d", "--wait", "db", "redis")
         ensure_database(declaration, env_file)
         install_module(declaration, env_file)
-        compose(declaration, env_file, "up", "-d", "--wait", "odoo")
+        sync_admin_credential(declaration, env_file)
+        start_runtime(declaration, env_file)
         health(declaration, env_file)
         return
     if args.action == "upgrade":
@@ -474,7 +641,8 @@ def main():
         compose(declaration, env_file, "up", "-d", "--wait", "db", "redis")
         ensure_database(declaration, env_file)
         upgrade_module(declaration, env_file)
-        compose(declaration, env_file, "up", "-d", "--wait", "odoo")
+        sync_admin_credential(declaration, env_file)
+        start_runtime(declaration, env_file, force_recreate=True)
         health(declaration, env_file)
         return
     if args.action == "health":

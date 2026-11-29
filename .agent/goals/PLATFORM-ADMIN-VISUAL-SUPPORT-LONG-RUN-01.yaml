@@ -57,7 +57,7 @@ goal:
       depends_on:
         - PAVS-01
     - id: PAVS-03
-      status: planned
+      status: local_verified_remote_pending
       objective: >-
         Prove the same real objects across P0 declaration, Odoo records and ACL,
         Vue consumption and readback, and P4 runtime/database/namespace/routing
@@ -93,7 +93,7 @@ goal:
   completion:
     scope: platform_admin_visual_and_support_long_task
     overall_goal: in_progress
-    current_phase: PAVS-02
+    current_phase: PAVS-03
     result_index: .agent/runs/PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01/run.json
     local_batch_acceptance: not_run
     mainline_integration: not_run

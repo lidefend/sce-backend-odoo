@@ -145,7 +145,33 @@ try {
     metricsText.includes(String(listPayload.facets.centers.length)),
     'summary renders backend center count',
   );
+  const capabilitySource = listPayload.meta?.capability_source || {};
+  check(
+    Number(capabilitySource.native_capability_count) === Number(listPayload.meta.total),
+    'source audit accounts for every native capability candidate',
+    {
+      sourceCount: capabilitySource.native_capability_count,
+      total: listPayload.meta.total,
+    },
+  );
+  check(
+    Array.isArray(capabilitySource.modules)
+      && capabilitySource.modules.length === Number(capabilitySource.installed_module_count),
+    'source audit accounts for every installed module',
+    {
+      modules: capabilitySource.modules?.length,
+      installed: capabilitySource.installed_module_count,
+    },
+  );
+  check(
+    Array.isArray(listPayload.meta?.platform_scenarios)
+      && listPayload.meta.platform_scenarios.length === 7,
+    'source audit exposes all seven platform responsibility scenarios',
+    { scenarioCount: listPayload.meta?.platform_scenarios?.length },
+  );
   check(listPayload.rows.length > 0, 'runtime contains visible capability entries');
+  await page.getByRole('heading', { name: /已安装模块/ }).waitFor({ timeout: 60000 });
+  await page.getByText('平台职责场景与契约状态', { exact: true }).waitFor({ timeout: 60000 });
   report.api.list = {
     total: listPayload.meta.total,
     filtered_total: listPayload.meta.filtered_total,

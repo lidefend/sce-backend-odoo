@@ -578,6 +578,7 @@ STRICT_TYPE_ENUM_REGISTRY_MAP = {
     "ContractV2PatchOperation": ("patchOperation",),
     "ContractV2PageRenderMode": ("renderMode",),
     "ContractV2ContainerZone": ("containerZone",),
+    "ContractV2ActionSelection": ("actionSelection",),
 }
 
 STRICT_DECODER_ENUM_REGISTRY_MAP = {
@@ -596,6 +597,7 @@ STRICT_DECODER_ENUM_REGISTRY_MAP = {
     "decodeRenderStrategy": ("renderStrategy",),
     "decodePatchOperation": ("patchOperation",),
     "decodeContainerZone": ("containerZone",),
+    "decodeActionSelection": ("actionSelection",),
 }
 
 

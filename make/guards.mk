@@ -555,14 +555,20 @@ verify.platform.capability_explorer.unit: guard.prod.forbid
 	@python3 -m py_compile \
 	  addons/smart_core/delivery/platform_catalog_action_contract.py \
 	  addons/smart_core/delivery/platform_capability_explorer.py \
+	  addons/smart_core/delivery/platform_capability_scenarios.py \
+	  addons/smart_core/delivery/runtime_capability_catalog.py \
 	  addons/smart_core/handlers/platform_capability_explorer.py \
 	  addons/smart_core/tests/test_platform_capability_explorer.py \
+	  addons/smart_core/tests/test_platform_capability_scenarios.py \
+	  addons/smart_core/tests/test_runtime_capability_catalog.py \
 	  addons/smart_construction_core/services/platform_capability_explorer_contributions.py \
 	  addons/smart_construction_core/services/product_menu_source.py \
 	  addons/smart_construction_core/tests/test_platform_capability_explorer_contributions.py \
 	  scripts/verify/platform_capability_explorer_runtime_probe.py \
 	  scripts/verify/test_platform_capability_explorer_runtime_probe.py
 	@python3 addons/smart_core/tests/test_platform_capability_explorer.py
+	@python3 addons/smart_core/tests/test_platform_capability_scenarios.py
+	@python3 addons/smart_core/tests/test_runtime_capability_catalog.py
 	@python3 addons/smart_construction_core/tests/test_platform_capability_explorer_contributions.py
 	@python3 -m unittest scripts.verify.test_platform_capability_explorer_runtime_probe
 

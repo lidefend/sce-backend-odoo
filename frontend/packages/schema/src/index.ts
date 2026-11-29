@@ -587,6 +587,7 @@ export interface ExecuteButtonRequest {
     action_id?: string;
     backend_identity?: string;
     source_widget_id?: string;
+    source_channel?: string;
     execution_scope?: string;
     server_action_id?: number;
     xml_id?: string;

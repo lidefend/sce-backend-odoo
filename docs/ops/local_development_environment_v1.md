@@ -6,7 +6,7 @@
 | 用途 | Compose project | Database | HTTP | 数据策略 |
 | --- | --- | --- | --- | --- |
 | 新功能持续迭代 | `sc-local-dev` | `sc_dev_demo` | `http://127.0.0.1:18081` | 常驻，demo 随当前功能升级 |
-| 平台控制面 | `sc-local-platform` | `sc_platform_control` | `http://127.0.0.1:18089` | 独立角色和卷，仅安装 `smart_core`，无行业或业务数据 |
+| 平台控制面 | `sc-local-platform` | `sc_platform_control` | `http://127.0.0.1:18092` | 独立角色和卷，仅安装 `smart_core`，无行业或业务数据 |
 | 历史业务样本兼容 | `sc-local-sample` | `sc_dev_sample` | `http://127.0.0.1:18084` | 按需从日常环境恢复，不承诺新功能配置齐全 |
 | 干净安装回归 | `sc-local-clean` | `sc_clean` | `http://127.0.0.1:18083` | 无 demo/fixture，可显式销毁重建 |
 
@@ -88,11 +88,12 @@ CONFIRM_LOCAL_DEV_PRODUCT_RELEASE=I_ACKNOWLEDGE_LOCAL_DEV_PRODUCT_RELEASE \
 CONFIRM_LOCAL_DEV_DEMO_REBUILD=REBUILD_CURRENT_FEATURE_DEMO make local.dev.rebuild_demo
 make local.dev.down
 make local.dev.snapshot
-make local.platform ACTION=prepare
-make local.platform ACTION=install
-make local.platform ACTION=health
-make local.platform ACTION=down
-CONFIRM_LOCAL_PLATFORM_REBUILD=REBUILD_LOCAL_PLATFORM_CONTROL make local.platform ACTION=rebuild
+make local.platform LOCAL_PLATFORM_ACTION=prepare
+make local.platform.frontend
+make local.platform LOCAL_PLATFORM_ACTION=install
+make local.platform LOCAL_PLATFORM_ACTION=health
+make local.platform LOCAL_PLATFORM_ACTION=down
+CONFIRM_LOCAL_PLATFORM_REBUILD=REBUILD_LOCAL_PLATFORM_CONTROL make local.platform LOCAL_PLATFORM_ACTION=rebuild
 make local.sample.prepare
 make local.sample.up
 make local.sample.logs
@@ -108,6 +109,11 @@ make local.clean.install LOCAL_CLEAN_MODULES=sc_norm_engine
 make local.clean.health
 make local.clean.down
 ```
+
+`sc-local-platform` 的安装、启动、升级和重建会幂等校验并同步 `.env.local.platform`
+中声明的平台管理员口令；已匹配时不重写密码。平台前端使用独立
+`frontend/apps/web/dist-platform`，通过 `make local.platform.frontend` 构建，不与
+`sc-local-dev` 或 `sc-local-clean` 共用前端产物。
 
 `verify.local.dev.payment_request.full_chain` 只使用 `sc_dev_demo` 中登记的专用付款申请
 fixture，按真实角色完成提交、管理层审批、付款登记审批、支付和台账核对。整条旅程期间不重置；

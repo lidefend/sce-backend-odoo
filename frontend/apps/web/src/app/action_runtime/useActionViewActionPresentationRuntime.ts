@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { computed, type Ref } from 'vue';
+import { contractGapError } from '../contract/contractGap';
 import {
   resolveContractV2ActionRules,
   resolveContractV2SurfacePolicies,
@@ -23,6 +24,8 @@ type ContractActionButton = {
   contractActionId?: string;
   backendIdentity?: string;
   sourceWidgetId?: string;
+  sourceChannel?: string;
+  executionScope?: string;
   methodName?: string;
   model?: string;
   target?: string;
@@ -99,6 +102,18 @@ export function normalizeV2ActionRows(store: ContractV2NormalizedStore | null): 
     const target = action.target && typeof action.target === 'object' && !Array.isArray(action.target) ? action.target : {};
     const button = action.button && typeof action.button === 'object' && !Array.isArray(action.button) ? action.button : {};
     const isOpen = intent === 'ui.contract';
+    const sourceChannel = String(action.sourceChannel || '').trim();
+    const declaredSelection = action.selection;
+    if (sourceChannel === 'native_tree_toolbar_action' && !declaredSelection) {
+      throw contractGapError(
+        {
+          kind: 'contract_defect',
+          missing: 'actionContract.actionRuleList[].selection',
+          requiredDeclarationLayer: 'P0:native tree toolbar action projection',
+        },
+        '原生树工具栏动作缺少选择范围声明：前端不猜测动作作用于哪些记录',
+      );
+    }
     normalized.push({
       key,
       label: String(action.label || key).trim() || key,
@@ -114,11 +129,12 @@ export function normalizeV2ActionRows(store: ContractV2NormalizedStore | null): 
           },
       refresh_policy: resolveV2RefreshPolicy(action.refreshMode),
       target_model: String(target.model || '').trim(),
-      selection: action.executionScope === 'recordset' ? 'multi' : 'none',
+      selection: declaredSelection || (action.executionScope === 'recordset' ? 'multi' : 'none'),
       execution_scope: action.executionScope,
       unified_page_contract_v2_action_id: action.actionId,
       unified_page_contract_v2_backend_identity: action.backendIdentity,
       unified_page_contract_v2_source_widget_id: action.sourceWidgetId,
+      unified_page_contract_v2_source_channel: sourceChannel,
       unified_page_contract_v2_refresh_mode: action.refreshMode,
     });
   }
@@ -142,6 +158,16 @@ export function useActionViewActionPresentationRuntime(options: UseActionViewAct
       .map((row) => options.toContractActionButton(row, dedup))
       .filter((item): item is ContractActionButton => Boolean(item));
   });
+  const collectionToolbarActions = computed<ContractActionButton[]>(() => (
+    contractActionButtons.value.filter(
+      (action) => action.sourceChannel === 'native_tree_toolbar_action',
+    )
+  ));
+  const genericContractActionButtons = computed<ContractActionButton[]>(() => (
+    contractActionButtons.value.filter(
+      (action) => action.sourceChannel !== 'native_tree_toolbar_action',
+    )
+  ));
 
   const actionPrimaryBudget = computed(() => {
     return resolveLoadedActionPrimaryBudget(options.actionContract.value);
@@ -152,7 +178,7 @@ export function useActionViewActionPresentationRuntime(options: UseActionViewAct
       strictContractMode: options.strictContractMode.value,
       actionSurface: {},
       contractActionGroupsRaw: [],
-      allButtons: contractActionButtons.value,
+      allButtons: genericContractActionButtons.value,
       actionPrimaryBudget: actionPrimaryBudget.value,
       pageText: options.pageText,
     });
@@ -171,6 +197,7 @@ export function useActionViewActionPresentationRuntime(options: UseActionViewAct
   return {
     contractActionButtons,
     contractActionCount,
+    collectionToolbarActions,
     contractPrimaryActions,
     contractOverflowActionGroups,
   };

@@ -169,6 +169,13 @@ class ContractMixinViewSurfaceTests(unittest.TestCase):
                         },
                     }
                 ],
+                "header_buttons": [
+                    {
+                        "name": "button_immediate_install",
+                        "level": "toolbar",
+                        "source_widget_id": "page.header",
+                    }
+                ],
                 "unsafe_nested": {"should": "drop"},
             },
         )
@@ -176,6 +183,10 @@ class ContractMixinViewSurfaceTests(unittest.TestCase):
         self.assertEqual(len(result["column_occurrences"]), 2)
         self.assertEqual(result["column_occurrences"][1]["relation_active_actions"], {"write": False})
         self.assertEqual(result["row_actions"][0]["native_identity"]["data_hotkey"], "a")
+        self.assertEqual(
+            result["header_buttons"][0]["source_widget_id"],
+            "page.header",
+        )
         self.assertNotIn("unsafe_nested", result)
 
 

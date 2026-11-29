@@ -1,0 +1,170 @@
+{
+  "schema_version": "platform_capability_scenarios.v1",
+  "status": "locked",
+  "objective": "Bind installed-module native capability candidates into the seven approved platform responsibility scenarios before producing runtime contracts.",
+  "source": "smart_core.platform_capability_scenarios",
+  "scenarios": [
+    {
+      "key": "platform.tenant_lifecycle",
+      "label": "租户与入口生命周期",
+      "sequence": 10,
+      "menu_xmlids": [
+        "smart_core.menu_sc_login_route"
+      ],
+      "contract": {
+        "kind": "platform_scenario_contract",
+        "entry_mode": "native_menu_action",
+        "runtime_intent": "ui.contract.v2",
+        "consumer": "ActionViewShell",
+        "readback": "ui.contract.v2.actionContract"
+      }
+    },
+    {
+      "key": "platform.identity_maintenance",
+      "label": "平台身份与维护授权",
+      "sequence": 20,
+      "menu_xmlids": [
+        "base.menu_action_res_users",
+        "base.menu_action_res_groups",
+        "base.menu_action_res_company_form",
+        "base.menu_action_rule",
+        "base.menu_ir_access_act"
+      ],
+      "contract": {
+        "kind": "platform_scenario_contract",
+        "entry_mode": "native_menu_action",
+        "runtime_intent": "ui.contract.v2",
+        "consumer": "ActionViewShell",
+        "readback": "ui.contract.v2.actionContract"
+      }
+    },
+    {
+      "key": "platform.capability_contract_governance",
+      "label": "能力、场景与契约治理",
+      "sequence": 30,
+      "menu_xmlids": [
+        "base_setup.menu_config",
+        "base.menu_grant_menu_access",
+        "base.menu_res_lang_act_window",
+        "base.menu_ir_cron_act",
+        "base.menu_action_ui_view",
+        "base.paper_format_menuitem",
+        "base.ir_cron_trigger_menu",
+        "base.menu_action_ui_view_custom",
+        "base.reports_menuitem",
+        "base.menu_ir_filters",
+        "base.menu_mail_servers",
+        "base.menu_decimal_precision_form",
+        "base.menu_ir_sequence_actions",
+        "base.menu_ir_action_report",
+        "base.menu_ir_action_window",
+        "base.menu_ir_client_actions_report",
+        "base.menu_server_action",
+        "base.menu_ir_actions_todo_form",
+        "base.menu_action_asset",
+        "base.ir_config_menu",
+        "base.ir_model_model_menu",
+        "base.ir_model_model_fields",
+        "base.ir_model_model_fields_selection",
+        "base.ir_model_data_menu",
+        "base.ir_model_constraint_menu",
+        "base.ir_model_relation_menu",
+        "base.menu_action_attachment",
+        "base.menu_ir_sequence_form",
+        "base.ir_default_menu",
+        "base.menu_view_base_import_language",
+        "base.menu_wizard_lang_export",
+        "base.menu_ir_property_form_all"
+      ],
+      "contract": {
+        "kind": "platform_scenario_contract",
+        "entry_mode": "native_menu_action",
+        "runtime_intent": "ui.contract.v2",
+        "consumer": "ActionViewShell",
+        "readback": "ui.contract.v2.actionContract"
+      }
+    },
+    {
+      "key": "platform.release_lifecycle",
+      "label": "产品发布与回滚",
+      "sequence": 40,
+      "menu_xmlids": [
+        "base.menu_module_tree",
+        "base.menu_theme_store",
+        "base.menu_third_party",
+        "base.menu_view_base_module_update",
+        "base.menu_view_base_module_upgrade",
+        "base_import_module.menu_view_base_module_import",
+        "smart_core.menu_sc_product_policy",
+        "smart_core.menu_sc_scene_snapshot",
+        "smart_core.menu_sc_edition_release_snapshot",
+        "smart_core.menu_sc_release_action"
+      ],
+      "contract": {
+        "kind": "platform_scenario_contract",
+        "entry_mode": "native_menu_action",
+        "runtime_intent": "ui.contract.v2",
+        "consumer": "ActionViewShell plus ReleaseOperatorView for the release workflow surface",
+        "readback": "ui.contract.v2.actionContract plus release.operator.surface"
+      }
+    },
+    {
+      "key": "platform.subscription_license",
+      "label": "订阅与许可",
+      "sequence": 50,
+      "menu_xmlids": [
+        "smart_core.menu_sc_subscription_plan",
+        "smart_core.menu_sc_subscription",
+        "smart_core.menu_sc_entitlement",
+        "smart_core.menu_sc_usage_counter"
+      ],
+      "contract": {
+        "kind": "platform_scenario_contract",
+        "entry_mode": "native_menu_action",
+        "runtime_intent": "ui.contract.v2",
+        "consumer": "ActionViewShell",
+        "readback": "ui.contract.v2.actionContract"
+      }
+    },
+    {
+      "key": "platform.operations_health",
+      "label": "运维健康与诊断",
+      "sequence": 60,
+      "menu_xmlids": [
+        "smart_core.menu_sc_ops_job",
+        "iap.iap_account_menu",
+        "web_tour.menu_tour_action"
+      ],
+      "contract": {
+        "kind": "platform_scenario_contract",
+        "entry_mode": "native_menu_action",
+        "runtime_intent": "ui.contract.v2",
+        "consumer": "ActionViewShell",
+        "readback": "ui.contract.v2.actionContract"
+      }
+    },
+    {
+      "key": "platform.audit_recovery",
+      "label": "安全审计与恢复",
+      "sequence": 70,
+      "menu_xmlids": [
+        "base.ir_logging_all_menu",
+        "base.menu_ir_profile"
+      ],
+      "contract": {
+        "kind": "platform_scenario_contract",
+        "entry_mode": "native_menu_action",
+        "runtime_intent": "ui.contract.v2",
+        "consumer": "ActionViewShell",
+        "readback": "ui.contract.v2.actionContract"
+      }
+    }
+  ],
+  "guardrails": [
+    "scenario_binding_references_native_capability_without_reowning_it",
+    "platform_scope_only",
+    "unmatched_capabilities_remain_unbound",
+    "contract_requires_scenario_binding",
+    "business_industry_scenarios_are_not_declared_here"
+  ]
+}

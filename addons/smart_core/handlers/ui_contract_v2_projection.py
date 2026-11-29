@@ -6,7 +6,10 @@ from copy import deepcopy
 from typing import Any
 
 from . import ui_contract_v2_adapters as _adapters
-from ..core.unified_page_contract_v2_assembler import declare_container_columns
+from ..core.unified_page_contract_v2_assembler import (
+    align_collection_import_with_effective_create,
+    declare_container_columns,
+)
 
 
 _CONTAINER_CHILD_KEYS = ("children", "pages", "tabs", "nodes", "items")
@@ -604,6 +607,12 @@ def project_v2_source_policies(
             source_key="surface_policies",
         )
         contract["actionContract"] = action_contract
+        effective_rights = (
+            contract.get("statusContract", {})
+            .get("globalStatus", {})
+            .get("effectiveRecordCapabilities", {})
+        )
+        align_collection_import_with_effective_create(contract, effective_rights)
     if isinstance(source_contract.get("list_profile"), dict):
         list_profile = deepcopy(source_contract.get("list_profile") or {})
         layout_contract = contract.get("layoutContract") if isinstance(contract.get("layoutContract"), dict) else {}

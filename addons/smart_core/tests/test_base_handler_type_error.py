@@ -215,6 +215,45 @@ class TestBaseHandlerTypeError(unittest.TestCase):
                 Denied(env=_FakeEnv()).run()
             self.assertTrue(ConfigAllowed(env=_FakeEnv()).run())
 
+    def test_platform_control_admin_opt_in_uses_existing_platform_identity(self):
+        policy = sys.modules["odoo.addons.smart_core.security.intent_authorization"]
+
+        class PlatformAction(self.base.BaseIntentHandler):
+            INTENT_TYPE = "execute_button"
+            REQUIRED_GROUPS = ["missing.group"]
+            PLATFORM_CONTROL_ADMIN_ALLOWED = True
+
+            def handle(self):
+                return True
+
+        with patch.object(
+            policy,
+            "user_is_platform_control_admin",
+            return_value=True,
+        ):
+            decision = policy.handler_group_decision(
+                _FakeEnv(),
+                _FakeEnv.user,
+                PlatformAction,
+            )
+            self.assertTrue(decision["allowed"])
+            self.assertTrue(decision["platform_control_admin"])
+            self.assertTrue(PlatformAction(env=_FakeEnv()).run())
+
+        with patch.object(
+            policy,
+            "user_is_platform_control_admin",
+            return_value=False,
+        ):
+            decision = policy.handler_group_decision(
+                _FakeEnv(),
+                _FakeEnv.user,
+                PlatformAction,
+            )
+            self.assertFalse(decision["allowed"])
+            with self.assertRaisesRegex(Exception, "PERMISSION_DENIED"):
+                PlatformAction(env=_FakeEnv()).run()
+
     def test_missing_write_declaration_remains_denied(self):
         class Handler(self.base.BaseIntentHandler):
             INTENT_TYPE = "api.data.write"

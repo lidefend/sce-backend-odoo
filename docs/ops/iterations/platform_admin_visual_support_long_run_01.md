@@ -399,3 +399,163 @@ Logs and receipt:
 The deployed platform-control instance still serves `b4cfb53a`, so the browser
 recheck of the corrected job page is `not_run` until a governed deployment is
 authorized. Source validation does not substitute for that deployment check.
+
+## Platform capability inventory and contract wiring
+
+The owner confirmed that platform visualization exists to remove database and
+source inspection from routine administration. The platform must make capability
+sources, scenarios, generated contracts and management gaps visible in the product.
+
+The seven existing duty entries are presentation/management instances, not the
+architecture taxonomy. Platform responsibilities are grouped into seven domains:
+
+1. tenant and entry lifecycle;
+2. platform identity and maintenance authorization;
+3. capability, scenario and contract governance;
+4. product release and rollback;
+5. subscription and license;
+6. operations health and diagnosis;
+7. security audit and recovery.
+
+Odoo remains the execution authority. Module discovery and installation, database
+management, native users/groups/ACL, menus, actions, views and module upgrades are
+not rebuilt in this task. Existing `ui.contract` / `ui.contract.v2`,
+`release.operator.*`, low-code configuration, scene package and health contracts
+remain the contract-generation chain. Platform work is limited to binding installed
+module facts into platform scenarios and delivering the resulting existing
+contracts to the frontend with action state, confirmation, diagnosis and readback.
+
+Installed modules dynamically contribute capability candidates. In the local
+platform-control instance the browser reports:
+
+- 12 installed modules;
+- 6 modules with navigable menu/action capabilities;
+- 2 action-definition-only modules;
+- 4 technical modules without native actions or menus;
+- 57 native capability candidates;
+- 57 candidates bound to the seven platform responsibility scenarios;
+- 0 unbound candidates.
+
+The 57 count is specifically the intersection of leaf menus and supported Actions.
+It is not the module count, Action XMLID count, generated contract count or P0 duty
+count. The capability browser now shows this definition, per-module XMLID/action
+coverage and the seven scenario/contract states directly in the UI.
+
+Evidence:
+
+- `.runtime/agent-runs/PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01/local-platform-capability-source-scenarios-final/report.json`
+- `.runtime/agent-runs/PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01/local-platform-capability-source-scenarios-final/01-desktop-list.png`
+- `.runtime/agent-runs/PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01/local-platform-capability-source-scenarios-final.log`
+- `.runtime/agent-runs/PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01/local-platform-native-module-surface/report.json`
+
+The native Apps/module action `base.open_module_tree` is discoverable and bound to
+the release lifecycle scenario, but direct navigation from the platform-control
+instance returns `NAVIGATION_AUTHORITY_DENIED`. This is an intentional platform
+control boundary rather than a missing module-manager implementation: the control
+instance installs only its declared platform modules, while industry product modules
+belong in tenant databases and are installed through the governed tenant/product
+provisioning path.
+
+This establishes the next contract-wiring gap:
+
+- tenant-side native module discovery/installation uses existing Odoo capabilities;
+- platform-side product installation must orchestrate the target tenant database
+  through P4 and must not install industry modules into platform control;
+- database creation/restoration uses Odoo/database-native operations behind P4,
+  while platform control stores registration, lifecycle, audit and readback;
+- frontend work must consume existing contracts and add only missing operation
+  projections and authoritative readback.
+
+## Native tree toolbar action consumption and execution closure
+
+The local persistent platform-control profile (`sc-local-platform`,
+`sc_platform_control`, `http://127.0.0.1:18092`) is now the runtime target for
+this iteration. The previous sc-root observations remain historical evidence and
+are not used as current acceptance.
+
+The native Apps tree declares `button_immediate_install` and
+`button_immediate_upgrade` inside `/tree/header`. The contract chain now preserves
+all required facts in one path:
+
+- native parser: header buttons remain separate from row buttons;
+- V2 action rule: `sourceWidgetId=page.header`,
+  `sourceChannel=native_tree_toolbar_action`, `selection=multi`,
+  `executionScope=record`, and the native `/tree[1]/header[1]/button[n]`
+  occurrence identity;
+- frontend: tree-toolbar actions render once in the list leading slot, are
+  disabled until a row is selected, and are excluded from the generic quick-action
+  projection;
+- execute-button request: the declared source channel travels with action,
+  backend identity, source widget and execution scope;
+- backend execution: source view type and batch execution are separate facts. A
+  tree-toolbar record action reloads the tree contract for every selected record,
+  while a `recordset` action remains one recordset request;
+- platform authorization: `execute_button` keeps its data-operator gate for
+  normal business users and opts into the existing
+  group + platform-control instance + `platform-admin` audience predicate for
+  platform administrators. Odoo model ACL, record rule and fresh contract
+  reauthorization remain mandatory.
+
+Obsolete V1 execution paths were removed from the V2 handler. The dead
+`_resolve_entry_contract`/`_envelope` compatibility path and its tests were
+deleted, and the always-true `native_surface_source` branch was collapsed. The
+assembled contract cache was re-pinned to
+`ui-contract-v2-demand-driven-snapshot-v137`.
+
+Browser evidence:
+
+- `.runtime/agent-runs/PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01/local-platform-capability-source-final4/report.json`
+- `.runtime/agent-runs/PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01/local-platform-native-toolbar-consumption-v137/report.json`
+- `.runtime/agent-runs/PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01/local-platform-native-module-action-final4/report.json`
+
+The final action probe proved:
+
+- platform administrator `execute_button` dry-run returned 200;
+- the installed `smart_core` row read back with unchanged state/version;
+- a tampered backend identity returned 403;
+- an unauthenticated request returned 401;
+- `Activate` and `Upgrade` each appeared exactly once, were disabled before row
+  selection and enabled after selection.
+
+This closes the native module-action visualization and authorization chain. It
+does not authorize installing industry modules into the platform-control
+database; tenant product installation remains a governed target-database operation.
+
+Final local affected iteration:
+
+- `make ci.local.iteration`: 62 targets passed;
+- receipt:
+  `.runtime/frontend-dev-validation/executions/20261129T134532Z-345467-671420783/receipt.json`;
+- frontend build fingerprint:
+  `9d44524bc903ef2655a2878308ab7d30db50dea182353303008dc8c870198ee6`;
+- capability explorer browser: 57 entries, source/module/scenario assertions
+  passed, stale-token recovery passed;
+- unauthenticated/tampered execute-button requests returned 401/403, while the
+  authorized dry run returned 200 with authoritative readback unchanged.
+
+The negative browser identity was explicitly skipped only because the local
+platform-control database has no provisioned non-management synthetic login.
+Platform duty negative identity and execute-button negative authorization are
+covered by the unit/runtime probes above; this limitation is not recorded as a
+passing browser-negative case.
+
+Capability source and scenario status labels are now contract facts emitted by
+P0 (`status_label`, `contract_status_label`). The frontend no longer maps status
+codes to business copy.
+
+## Current native view parsing boundary
+
+The current backend has semantic parsers for nine native view structures:
+`tree/list`, `form`, `kanban`, `search`, `pivot`, `graph`, `calendar`, `gantt`,
+and `activity`. `list` is an alias of `tree`, not a tenth parser.
+
+`dashboard` is declared by configuration and by the V2 layout enum and has a
+contract block, but there is no native `_parse_dashboard_view` implementation.
+It is therefore a compatibility/declared block, not an accepted native parser.
+
+The lossless DOM parser and occurrence identity are generic across these views;
+the semantic adapter remains specific to each of the nine structures. Frontend
+renderer readiness is separate from parser support: list/table, kanban, pivot,
+graph, and activity are ready; calendar, gantt, and dashboard currently fall
+back to readable records; form uses the record-form runtime; search is consumed
+by the collection toolbar rather than as a standalone page.

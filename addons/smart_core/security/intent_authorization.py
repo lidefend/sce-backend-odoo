@@ -6,7 +6,10 @@ declared configuration intents; configuration identity never skips a business
 command's group gate. Model ACLs, record rules and request scope remain separate
 mandatory checks.
 """
-from odoo.addons.smart_core.security.platform_admin import user_is_tenant_config_admin
+from odoo.addons.smart_core.security.platform_admin import (
+    user_is_platform_control_admin,
+    user_is_tenant_config_admin,
+)
 from odoo.addons.smart_core.utils.backend_contract_boundaries import (
     APPROVAL_POLICY_INTENTS,
     BUSINESS_CONFIG_INTENTS,
@@ -42,6 +45,12 @@ def handler_allows_tenant_config_admin(handler_cls):
         getattr(handler_cls, "TENANT_CONFIG_ADMIN_ALLOWED", False)
         or is_tenant_configuration_intent(getattr(handler_cls, "INTENT_TYPE", ""))
     )
+
+
+def handler_allows_platform_control_admin(handler_cls):
+    """Return whether the handler explicitly serves platform-control operations."""
+
+    return bool(getattr(handler_cls, "PLATFORM_CONTROL_ADMIN_ALLOWED", False))
 
 
 def user_has_required_groups(user, required_groups, *, allow_tenant_config_admin=False):
@@ -93,16 +102,28 @@ def handler_group_decision(env, user, handler_cls, *, require_declaration=False)
     groups = normalize_required_groups(env, declared)
     valid = groups is not None and (bool(groups) or not require_declaration)
     allow_tenant_config_admin = handler_allows_tenant_config_admin(handler_cls)
+    allow_platform_control_admin = handler_allows_platform_control_admin(handler_cls)
+    platform_control_admin = False
+    if valid and allow_platform_control_admin:
+        try:
+            platform_control_admin = user_is_platform_control_admin(user)
+        except Exception:
+            platform_control_admin = False
     allowed = bool(
         valid
-        and user_has_required_groups(
-            user,
-            groups,
-            allow_tenant_config_admin=allow_tenant_config_admin,
+        and (
+            platform_control_admin
+            or user_has_required_groups(
+                user,
+                groups,
+                allow_tenant_config_admin=allow_tenant_config_admin,
+            )
         )
     )
     return {"allowed": allowed, "required_groups": groups or [],
             "tenant_config_admin_scope": allow_tenant_config_admin,
+            "platform_control_admin_scope": allow_platform_control_admin,
+            "platform_control_admin": platform_control_admin,
             "reason_code": "OK" if allowed else "PERMISSION_DENIED"}
 
 

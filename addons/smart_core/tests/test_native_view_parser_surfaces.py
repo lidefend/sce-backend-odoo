@@ -67,10 +67,15 @@ class _ElementWrapper:
             if "[@" in tag and tag.endswith("]"):
                 tag, attr = tag[:-1].split("[@", 1)
             rows = []
-            for item in self._element.iter(tag):
-                if attr and item.get(attr) is None:
-                    continue
-                rows.append(_ElementWrapper(item, self))
+
+            def visit(element, parent):
+                for child in list(element):
+                    wrapper = _ElementWrapper(child, parent)
+                    if child.tag == tag and (not attr or child.get(attr) is not None):
+                        rows.append(wrapper)
+                    visit(child, wrapper)
+
+            visit(self._element, self)
             return rows
         return []
 
@@ -395,6 +400,46 @@ class TestNativeViewParserSurfaces(unittest.TestCase):
         self.assertEqual(tree["columns"], ["name"])
         self.assertEqual(tree["default_order"], "name")
         self.assertEqual(search["filters"], [])
+
+    def test_tree_header_and_row_buttons_retain_their_native_regions(self):
+        root = _parse_test_xml(
+            """
+            <tree>
+                <header>
+                    <button name="button_immediate_install" type="object" string="Activate"/>
+                </header>
+                <field name="name"/>
+                <button name="row_action" type="object" string="Row action"/>
+            </tree>
+            """
+        )
+
+        tree = self.tree_form_parser._parse_tree_view(
+            "",
+            {"name": {"type": "char"}},
+            root=root,
+        )
+
+        self.assertEqual(
+            [row["name"] for row in tree["header_buttons"]],
+            ["button_immediate_install"],
+        )
+        self.assertEqual(
+            [row["name"] for row in tree["row_actions"]],
+            ["row_action", "open_form"],
+        )
+        header = tree["header_buttons"][0]
+        self.assertEqual(header["level"], "toolbar")
+        self.assertEqual(header["source_widget_id"], "page.header")
+        self.assertEqual(
+            header["native_identity"]["canonical_region"],
+            "header_buttons",
+        )
+        self.assertEqual(
+            header["native_identity"]["projection_region"],
+            "header_buttons",
+        )
+        self.assertTrue(header["native_identity"]["authoritative"])
 
     def test_private_arch_root_is_not_serialized_into_contract(self):
         root = _parse_test_xml('<form><field name="name"/></form>')
