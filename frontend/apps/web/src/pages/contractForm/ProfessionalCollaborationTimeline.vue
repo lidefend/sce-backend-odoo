@@ -2,6 +2,7 @@
   <section
     data-professional-collaboration-component="timeline"
     :data-collaboration-entry-count="entries.length"
+    :data-collaboration-scope="scope"
   >
     <ScList v-if="entries.length" class="native-chatter-timeline" :split="false" :items="entries.map((entry) => ({ ...entry, key: entry.key }))">
       <template #item="{ item: rawEntry }">
@@ -114,7 +115,7 @@
       v-else
       class="native-chatter-empty"
       :state="timelineLoading ? 'loading' : 'empty'"
-      :label="timelineLoading ? '活动记录加载中...' : '暂无活动记录'"
+      :label="timelineLoading ? '协作记录加载中...' : emptyLabel"
     />
     <div v-if="timelineHasMore" class="native-chatter-load-more">
       <ScButton variant="ghost" :loading="timelineLoading" loading-label="加载中" @click="emit('load-more')">{{ timelineLoading ? '加载中...' : '加载更多' }}</ScButton>
@@ -130,7 +131,20 @@ import ScInlineState from '../../components/design-system/ScInlineState.vue';
 import ScList, { type ScListItem } from '../../components/design-system/ScList.vue';
 import { canDeleteCollaborationAttachment, canDeleteCollaborationMessage, canDownloadCollaborationAttachment, canReplyCollaborationMessage, formatCollaborationTimelineMeta, parseAttachmentEntry, parseMessageEntry, parseActivityEntry, type ParsedAttachmentInfo, type ParsedMessageInfo, type ParsedActivityInfo } from './professionalCollaborationModel';
 
-const props = defineProps<{ entries: ChatterTimelineEntry[]; activityUpdatingIds: number[]; attachmentDeletingIds: number[]; messageDeletingIds: number[]; attachmentViewLabel: string; timelineHasMore: boolean; timelineLoading: boolean }>();
+const props = withDefaults(defineProps<{
+  entries: ChatterTimelineEntry[];
+  activityUpdatingIds: number[];
+  attachmentDeletingIds: number[];
+  messageDeletingIds: number[];
+  attachmentViewLabel: string;
+  timelineHasMore: boolean;
+  timelineLoading: boolean;
+  scope?: 'activity' | 'todo' | 'attachments';
+  emptyLabel?: string;
+}>(), {
+  scope: 'activity',
+  emptyLabel: '暂无活动记录',
+});
 const emit = defineEmits<{
   'update-activity': [entry: ChatterTimelineEntry, action: 'done' | 'cancel'];
   'open-attachment': [attachment: NonNullable<ChatterTimelineEntry['attachment']>];

@@ -1,0 +1,99 @@
+{
+  "schema_version": 2,
+  "id": "COLLABORATION-FOUR-VIEW-20261129",
+  "branch": "fix/collaboration-four-view-20261129",
+  "status": "verification_pending",
+  "baseline_sha": "d0d1c1951af42a8b4ad206809609d8dbf62684d1",
+  "goal": ".agent/goals/COLLABORATION-FOUR-VIEW-20261129.yaml",
+  "record": "docs/ops/iterations/collaboration_four_view_20261129.md",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/COLLABORATION-FOUR-VIEW-20261129.yaml",
+    ".agent/runs/COLLABORATION-FOUR-VIEW-20261129/run.json",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/p4_p0_03_contract_form_split_evidence.md",
+    "docs/engineering_convergence/split_plan_queue.md",
+    "docs/frontend_productization/decision-authority-inventory-v1.json",
+    "docs/frontend_productization/rendering-detail/component-driver-takeover-inventory-v1.json",
+    "docs/ops/iterations/collaboration_four_view_20261129.md",
+    "frontend/apps/web/scripts/native_collaboration_presentation_test.ts",
+    "frontend/apps/web/scripts/professional_collaboration_model_test.ts",
+    "frontend/apps/web/src/pages/ContractFormPage.vue",
+    "frontend/apps/web/src/pages/contractForm/NativeCollaborationPanel.css",
+    "frontend/apps/web/src/pages/contractForm/NativeCollaborationPanel.vue",
+    "frontend/apps/web/src/pages/contractForm/ProfessionalCollaborationTimeline.vue",
+    "frontend/apps/web/src/pages/contractForm/collaborationContract.ts",
+    "frontend/apps/web/src/pages/contractForm/professionalCollaborationModel.ts",
+    "frontend/apps/web/src/pages/contractForm/useNativeChatterRuntime.ts",
+    "frontend/apps/web/src/pages/contractForm/useRecordActionPresentation.ts",
+    "frontend/apps/web/src/pages/contractForm/useRecordCollaborationPresentation.ts",
+    "scripts/verify/frontend_collaboration_primitives_browser.mjs",
+    "scripts/verify/frontend_professional_collaboration_guard.py",
+    "scripts/verify/test_frontend_professional_collaboration_guard.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Existing offline frontend units and the governed synthetic browser harness; no database, service, persistent profile or deployment writes."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration plus professional collaboration unit and browser targets",
+      "reason": "The collaboration panel, timeline view state and visible tabs are frontend product behavior."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The change consumes the shared Contract V2 collaboration carrier and visible form collaboration surface."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "This incremental frontend consumer change does not request release qualification or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "source": "d0d1c1951af42a8b4ad206809609d8dbf62684d1",
+      "reason": "The frontend consumes the C04 timeline scopes already merged into the current mainline."
+    }
+  },
+  "checks": {
+    "professional_collaboration": {
+      "target": "verify.frontend.professional_collaboration.unit",
+      "inputs": [
+        "frontend/apps/web/scripts/professional_collaboration_model_test.ts",
+        "frontend/apps/web/src/pages/contractForm/NativeCollaborationPanel.vue",
+        "frontend/apps/web/src/pages/contractForm/ProfessionalCollaborationTimeline.vue",
+        "frontend/apps/web/src/pages/contractForm/professionalCollaborationModel.ts",
+        "frontend/apps/web/src/pages/contractForm/useNativeChatterRuntime.ts",
+        "scripts/verify/frontend_professional_collaboration_guard.py",
+        "make/frontend.mk"
+      ],
+      "kind": "offline"
+    },
+    "native_presentation": {
+      "target": "verify.frontend.native_collaboration_presentation.unit",
+      "inputs": [
+        "frontend/apps/web/scripts/native_collaboration_presentation_test.ts",
+        "frontend/apps/web/src/pages/contractForm/collaborationContract.ts",
+        "make/frontend.mk"
+      ],
+      "kind": "offline"
+    },
+    "collaboration_browser": {
+      "target": "verify.frontend.collaboration_primitives.browser",
+      "inputs": [
+        "scripts/verify/frontend_collaboration_primitives_browser.mjs",
+        "frontend/apps/web/src/pages/contractForm/NativeCollaborationPanel.vue",
+        "frontend/apps/web/src/pages/contractForm/ProfessionalCollaborationTimeline.vue",
+        "make/frontend.mk"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Publish the clean exact HEAD through make pr.publish, then wait for all required exact-head PR checks."
+}

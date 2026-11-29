@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { canDeleteCollaborationAttachment, canDeleteCollaborationMessage, canDownloadCollaborationAttachment, canExecuteCollaborationCreateAction, canReplyCollaborationMessage, canUpdateCollaborationActivity, collaborationCapabilityReadiness, formatCollaborationTimelineMeta, isCollaborationAuthorityAbsence, parseActivityEntry, parseMessageEntry, visibleCollaborationTimeline } from '../src/pages/contractForm/professionalCollaborationModel';
+import { canDeleteCollaborationAttachment, canDeleteCollaborationMessage, canDownloadCollaborationAttachment, canExecuteCollaborationCreateAction, canReplyCollaborationMessage, canUpdateCollaborationActivity, collaborationCapabilityReadiness, collaborationTimelineScopePresentation, collaborationTimelineScopeViews, formatCollaborationTimelineMeta, isCollaborationAuthorityAbsence, parseActivityEntry, parseMessageEntry, visibleCollaborationTimeline } from '../src/pages/contractForm/professionalCollaborationModel';
 import {
   nativeAttachmentUploadEnabled,
   nativeChatterActionsFromContract,
@@ -12,6 +12,24 @@ assert.deepEqual(collaborationCapabilityReadiness({ hasCommentAction: true, hasA
 assert.deepEqual(collaborationCapabilityReadiness({ hasCommentAction: false, hasAttachmentAuthority: false, hasActivityAction: false, hasFollowerAuthority: false }), {
   comment: 'fail_closed', attachment: 'fail_closed', activity: 'fail_closed', follower: 'fail_closed',
 });
+assert.deepEqual(collaborationTimelineScopeViews({
+  scopes: ['activity', 'todo', 'attachments', 'audit'],
+  auditAuthorized: false,
+  counts: { activity: 4, todo: 0, attachments: 2, audit: 9 },
+}), [
+  { scope: 'activity', label: '动态', emptyLabel: '暂无动态', count: 4 },
+  { scope: 'todo', label: '待办', emptyLabel: '暂无待办', count: 0 },
+  { scope: 'attachments', label: '附件', emptyLabel: '暂无附件', count: 2 },
+], 'only authorized contract scopes render in declaration order');
+assert.deepEqual(collaborationTimelineScopeViews({
+  scopes: ['audit', 'todo'],
+  auditAuthorized: true,
+  counts: { audit: -1, todo: 2.5 },
+}), [
+  { scope: 'audit', label: '操作记录', emptyLabel: '暂无操作记录' },
+  { scope: 'todo', label: '待办', emptyLabel: '暂无待办' },
+], 'invalid counts are absent instead of inferred');
+assert.equal(collaborationTimelineScopePresentation('attachments').emptyLabel, '暂无附件');
 const entries = [{ key: 'm', type: 'message' }, { key: 'a', type: 'audit' }, { key: 't', type: 'activity' }] as never;
 assert.deepEqual(visibleCollaborationTimeline(entries).map((entry) => entry.key), ['m', 't']);
 assert.equal(formatCollaborationTimelineMeta('plain'), 'plain');

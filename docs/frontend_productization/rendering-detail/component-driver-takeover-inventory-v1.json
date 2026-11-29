@@ -1277,7 +1277,7 @@
         "TDesignTabs"
       ],
       "officialComponent": "tabs",
-      "productionConsumerCount": 3,
+      "productionConsumerCount": 4,
       "requiredForCurrentProduct": true,
       "requirementDecision": "required_current_semantic",
       "status": "adapter_present"
@@ -1498,7 +1498,7 @@
     }
   ],
   "directLibraryImportBypasses": [],
-  "inputDigest": "14eb1510f9be17236e41b1f00fe798c08ecd2a9de5eee922a2d29512bb2d865a",
+  "inputDigest": "4b2cdd965490eb2985cf9ab88e2f36a61b4886df530f4aeccf38a2df3fd24581",
   "rawBehaviorSurfaces": [],
   "schemaVersion": "frontend-component-driver-takeover/v1",
   "scope": "frontend/apps/web/src production sources except the design-system adapter layer",

@@ -1,9 +1,48 @@
 import type { ChatterTimelineEntry } from '../../api/chatter';
+import type { ContractV2CollaborationTimelineScope } from '../../app/contracts/v2/types';
 import type { ScIconName } from '../../components/design-system/scIcon';
 import type { NativeChatterAction } from './types';
 
 export type ProfessionalCollaborationCapability = 'comment' | 'attachment' | 'activity' | 'follower';
 export type ProfessionalCollaborationReadiness = 'ready' | 'fail_closed';
+export type CollaborationTimelineScopeView = {
+  scope: ContractV2CollaborationTimelineScope;
+  label: string;
+  emptyLabel: string;
+  count?: number;
+};
+
+const COLLABORATION_SCOPE_PRESENTATION: Readonly<Record<ContractV2CollaborationTimelineScope, {
+  label: string;
+  emptyLabel: string;
+}>> = Object.freeze({
+  activity: { label: '动态', emptyLabel: '暂无动态' },
+  todo: { label: '待办', emptyLabel: '暂无待办' },
+  attachments: { label: '附件', emptyLabel: '暂无附件' },
+  audit: { label: '操作记录', emptyLabel: '暂无操作记录' },
+});
+
+export function collaborationTimelineScopeViews(input: {
+  scopes: readonly ContractV2CollaborationTimelineScope[];
+  auditAuthorized: boolean;
+  counts?: Partial<Record<ContractV2CollaborationTimelineScope, number>>;
+}): CollaborationTimelineScopeView[] {
+  return input.scopes
+    .filter((scope) => scope !== 'audit' || input.auditAuthorized)
+    .map((scope) => {
+      const presentation = COLLABORATION_SCOPE_PRESENTATION[scope];
+      const count = input.counts?.[scope];
+      return {
+        scope,
+        ...presentation,
+        ...(typeof count === 'number' && Number.isInteger(count) && count >= 0 ? { count } : {}),
+      };
+    });
+}
+
+export function collaborationTimelineScopePresentation(scope: ContractV2CollaborationTimelineScope) {
+  return COLLABORATION_SCOPE_PRESENTATION[scope];
+}
 
 const COLLABORATION_AUTHORITY_ABSENCE_REASONS = new Set([
   'NOT_FOUND',

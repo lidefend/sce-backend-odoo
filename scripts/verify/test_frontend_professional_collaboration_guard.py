@@ -8,6 +8,27 @@ class ProfessionalCollaborationGuardTests(unittest.TestCase):
     def test_missing_timeline_identity_fails(self):
         def read_text(path): return (ROOT / path).read_text(encoding="utf-8").replace('data-professional-collaboration-component="timeline"', 'data-marker-removed')
         self.assertTrue(any("timeline missing" in item for item in validate(read_text)))
+    def test_collaboration_views_must_consume_contract_scopes(self):
+        def read_text(path):
+            value = (ROOT / path).read_text(encoding="utf-8")
+            if path.endswith("NativeCollaborationPanel.vue"):
+                return value.replace("collaborationTimelineScopeViews", "unscopedTimelineViews")
+            return value
+        self.assertTrue(any("declared timeline scopes" in item for item in validate(read_text)))
+    def test_collaboration_timeline_must_send_an_explicit_scope(self):
+        def read_text(path):
+            value = (ROOT / path).read_text(encoding="utf-8")
+            if path.endswith("useNativeChatterRuntime.ts"):
+                return value.replace("        scope,\n", "", 1)
+            return value
+        self.assertTrue(any("one declared scope" in item for item in validate(read_text)))
+    def test_collaboration_timeline_must_retain_authoritative_scope_counts(self):
+        def read_text(path):
+            value = (ROOT / path).read_text(encoding="utf-8")
+            if path.endswith("useNativeChatterRuntime.ts"):
+                return value.replace("state.total = response.counts.total;", "state.total = null;")
+            return value
+        self.assertTrue(any("authoritative scope response" in item for item in validate(read_text)))
     def test_follower_readiness_cannot_fail_open(self):
         def read_text(path): return (ROOT / path).read_text(encoding="utf-8").replace("follower: input.hasFollowerAuthority ? 'ready' : 'fail_closed'", "follower: 'ready'")
         self.assertTrue(any("follower readiness" in item for item in validate(read_text)))

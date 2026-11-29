@@ -76,51 +76,83 @@
       :unfollow-label="unfollowLabel"
       @update="$emit('update-follower', $event)"
     />
-    <ProfessionalAttachmentManager
-      :editable="!readonly"
-      :enabled="attachmentUploadEnabled"
-      :uploading="attachmentUploading"
-      :upload-label="attachmentUploadLabel"
-      :uploading-label="attachmentUploadingLabel"
-      :error="attachmentError"
-      :pending="pendingAttachments"
-      @selected="$emit('attachment-selected', $event)"
-      @remove="$emit('remove-pending-attachment', $event)"
-    />
-    <ProfessionalAuditTimeline
-      v-if="showAuditTimeline !== false && (auditEvents.length || auditDeclared === true)"
-      :events="auditEvents"
-      declared
-      summary="历史审计"
-    />
-    <ProfessionalCollaborationTimeline
-      v-if="!unavailableMessage"
-      :entries="visibleTimeline"
-      :activity-updating-ids="activityUpdatingIds"
-      :attachment-deleting-ids="attachmentDeletingIds"
-      :message-deleting-ids="messageDeletingIds"
-      :attachment-view-label="attachmentViewLabel"
-      :timeline-has-more="timelineHasMore"
-      :timeline-loading="timelineLoading"
-      @update-activity="forwardActivityUpdate"
-      @open-attachment="$emit('open-attachment', $event)"
-      @delete-attachment="$emit('delete-attachment', $event)"
-      @delete-message="$emit('delete-message', $event)"
-      @reply="$emit('reply', $event)"
-      @load-more="$emit('load-more-timeline')"
-    />
+    <ScTabs
+      v-if="scopeViews.length && !unavailableMessage"
+      class="native-collaboration-scope-tabs"
+      data-professional-collaboration-views
+      :model-value="activeTimelineScope || ''"
+      :items="scopeTabItems"
+      size="small"
+      :lazy="false"
+      :destroy-on-hide="false"
+      @update:model-value="selectScope"
+    >
+      <template #panel="{ item }">
+        <section
+          v-if="scopeViews.some((view) => view.scope === item.value)"
+          class="native-collaboration-scope-view"
+          data-professional-collaboration-view
+          :data-collaboration-scope="item.value"
+          :data-collaboration-scope-count="scopeCount(item.value)"
+        >
+          <ProfessionalAttachmentManager
+            v-if="item.value === 'attachments'"
+            :editable="!readonly"
+            :enabled="attachmentUploadEnabled"
+            :uploading="attachmentUploading"
+            :upload-label="attachmentUploadLabel"
+            :uploading-label="attachmentUploadingLabel"
+            :error="attachmentError"
+            :pending="pendingAttachments"
+            @selected="$emit('attachment-selected', $event)"
+            @remove="$emit('remove-pending-attachment', $event)"
+          />
+          <ProfessionalAuditTimeline
+            v-if="item.value === 'audit'"
+            :events="auditEvents"
+            declared
+            summary="操作记录"
+          />
+          <ProfessionalCollaborationTimeline
+            v-if="item.value !== 'audit'"
+            :scope="item.value"
+            :empty-label="scopeEmptyLabel(item.value)"
+            :entries="visibleTimeline"
+            :activity-updating-ids="activityUpdatingIds"
+            :attachment-deleting-ids="attachmentDeletingIds"
+            :message-deleting-ids="messageDeletingIds"
+            :attachment-view-label="attachmentViewLabel"
+            :timeline-has-more="timelineHasMore"
+            :timeline-loading="timelineLoading"
+            @update-activity="forwardActivityUpdate"
+            @open-attachment="$emit('open-attachment', $event)"
+            @delete-attachment="$emit('delete-attachment', $event)"
+            @delete-message="$emit('delete-message', $event)"
+            @reply="$emit('reply', $event)"
+            @load-more="$emit('load-more-timeline')"
+          />
+        </section>
+      </template>
+    </ScTabs>
   </section>
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue';
 import type { ChatterTimelineEntry, CollaborationFollower, CollaborationUserOption } from '../../api/chatter';
+import type { ContractV2CollaborationTimelineScope } from '../../app/contracts/v2/types';
 import type { NativeChatterAction } from './types';
+import ScTabs, { type ScTabItem } from '../../components/design-system/ScTabs.vue';
 import ProfessionalAuditTimeline from './ProfessionalAuditTimeline.vue';
 import { resolveProfessionalAuditEvents } from './professionalAuditModel';
 import ProfessionalCollaborationTimeline from './ProfessionalCollaborationTimeline.vue';
 import ProfessionalCollaborationComposer from './ProfessionalCollaborationComposer.vue';
-import { collaborationCapabilityReadiness, visibleCollaborationTimeline } from './professionalCollaborationModel';
+import {
+  collaborationCapabilityReadiness,
+  collaborationTimelineScopePresentation,
+  collaborationTimelineScopeViews,
+  visibleCollaborationTimeline,
+} from './professionalCollaborationModel';
 import ProfessionalAttachmentManager, { type PendingProfessionalAttachment } from './ProfessionalAttachmentManager.vue';
 import ProfessionalFollowerManager from './ProfessionalFollowerManager.vue';
 import ScButton from '../../components/design-system/ScButton.vue';
@@ -186,6 +218,9 @@ export type NativeCollaborationPanelProps = {
   followLabel: string;
   unfollowLabel: string;
   timeline: ChatterTimelineEntry[];
+  timelineScopes: ContractV2CollaborationTimelineScope[];
+  activeTimelineScope: ContractV2CollaborationTimelineScope | null;
+  timelineScopeCounts?: Partial<Record<ContractV2CollaborationTimelineScope, number>>;
   timelineHasMore: boolean;
   timelineLoading: boolean;
   activityUpdatingIds: number[];
@@ -213,11 +248,24 @@ export type NativeCollaborationPanelListeners = {
   'load-more-timeline': () => void;
   reply: (entry: ChatterTimelineEntry) => void;
   'update-follower': (action: 'follow' | 'unfollow') => void;
+  'select-timeline-scope': (scope: ContractV2CollaborationTimelineScope) => void;
 };
 
 const props = defineProps<NativeCollaborationPanelProps>();
 const visibleTimeline = computed(() => visibleCollaborationTimeline(props.timeline));
 const auditEvents = computed(() => resolveProfessionalAuditEvents(props.timeline));
+const scopeViews = computed(() => collaborationTimelineScopeViews({
+  scopes: props.timelineScopes,
+  auditAuthorized: props.showAuditTimeline !== false && props.auditDeclared === true,
+  counts: props.timelineScopeCounts,
+}));
+const scopeTabItems = computed<ScTabItem[]>(() => scopeViews.value.map((view) => ({
+  value: view.scope,
+  label: typeof view.count === 'number' ? `${view.label} ${view.count}` : view.label,
+  labelAttributes: {
+    'data-collaboration-scope-tab': view.scope,
+  },
+})));
 const capabilityReadiness = computed(() => collaborationCapabilityReadiness({
   hasCommentAction: props.actions.some((action) => action.mode !== 'activity' && action.enabled),
   hasAttachmentAuthority: props.hasAttachments,
@@ -248,10 +296,26 @@ const emit = defineEmits<{
   'load-more-timeline': [];
   reply: [entry: ChatterTimelineEntry];
   'update-follower': [action: 'follow' | 'unfollow'];
+  'select-timeline-scope': [scope: ContractV2CollaborationTimelineScope];
 }>();
 
 function forwardActivityUpdate(entry: ChatterTimelineEntry, action: 'done' | 'cancel') {
   emit('update-activity', entry, action);
+}
+
+function selectScope(value: string | number) {
+  const scope = String(value) as ContractV2CollaborationTimelineScope;
+  if (!scopeViews.value.some((view) => view.scope === scope)) return;
+  emit('select-timeline-scope', scope);
+}
+
+function scopeCount(scope: string | number) {
+  const value = props.timelineScopeCounts?.[scope as ContractV2CollaborationTimelineScope];
+  return typeof value === 'number' ? value : undefined;
+}
+
+function scopeEmptyLabel(scope: string | number) {
+  return collaborationTimelineScopePresentation(scope as ContractV2CollaborationTimelineScope)?.emptyLabel || '';
 }
 
 
