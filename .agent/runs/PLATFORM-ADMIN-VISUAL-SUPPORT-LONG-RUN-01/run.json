@@ -259,19 +259,8 @@
   },
   "next_exact_step": "Run the complete affected local iteration, commit the exact candidate, publish it to PR #1060, and require current exact-head remote CI before merge.",
   "stage_identity": {
-    "head": "52309d80866eb61c88106b3db687871c19ea1618",
-    "dirty_scope": [
-      "addons/smart_core/app_config_engine/models/contract_mixin.py",
-      "addons/smart_core/app_config_engine/services/view_Parser/contract_Parser.py",
-      "addons/smart_core/app_config_engine/services/view_Parser/parsers_hierarchy_qweb.py",
-      "addons/smart_core/core/view_orchestration_contract.py",
-      "addons/smart_core/tests/test_contract_mixin_view_surfaces.py",
-      "addons/smart_core/tests/test_native_view_parser_surfaces.py",
-      "docs/audit/native/view_orchestration_boundary_20260515.md",
-      "docs/ops/iterations/platform_admin_visual_support_long_run_01.md",
-      "scripts/verify/frontend_dev_incremental.py",
-      "scripts/verify/view_orchestration_boundary_guard.py"
-    ],
+    "head": "ac025922aa00ef11bf444252db930643d9efcd42",
+    "dirty_scope": [],
     "baseline_sha": "ba8a46bd4397f5393c0ef82be27d93d7761e565f"
   },
   "phase_result": {
