@@ -642,3 +642,47 @@ for (const recordId of [false, 4] as const) {
   }), [['id', 'not child_of', recordId]]);
 }
 console.log('[contract_v2_occurrence_authority_test] backend final wire through domain consumer PASS cases=2');
+
+const { one2manyDataColumnsFromSubview } = await import('../src/pages/contractForm/one2manyUtils');
+const formProjectDescriptor = {
+  name: 'project_id',
+  type: 'many2one',
+  fieldType: 'many2one',
+  relation: 'project.project',
+  domain: domainFixture.finalWireDescriptor.domain,
+  domain_expression: domainFixture.finalWireDescriptor.domainExpression,
+};
+const subviewWithCompiledProjectDomain = {
+  fields: {
+    project_id: {
+      name: 'project_id',
+      type: 'many2one',
+      relation: 'project.project',
+      domain: domainFixture.raw,
+      domain_expression: domainFixture.expression,
+    },
+  },
+  tree: {
+    columns_schema: [{ name: 'project_id', type: 'many2one', label: 'Project' }],
+    column_occurrences: [{ name: 'project_id', field_type: 'many2one' }],
+  },
+};
+const compiledSubviewColumns = one2manyDataColumnsFromSubview(
+  subviewWithCompiledProjectDomain,
+  () => formProjectDescriptor as never,
+);
+assert.equal(compiledSubviewColumns.length, 1);
+assert.deepEqual(
+  compiledSubviewColumns[0].relationDependencies,
+  ['company_id'],
+  'the subview occurrence must consume its own compiled expression instead of the same-named form occurrence',
+);
+
+const subviewWithoutCompiledProjectDomain = structuredClone(subviewWithCompiledProjectDomain);
+delete (subviewWithoutCompiledProjectDomain.fields.project_id as Record<string, unknown>).domain_expression;
+assert.throws(
+  () => one2manyDataColumnsFromSubview(subviewWithoutCompiledProjectDomain, () => formProjectDescriptor as never),
+  (error) => isContractGapError(error),
+  'a subview domain must never be combined with a compiled expression from another occurrence',
+);
+console.log('[contract_v2_occurrence_authority_test] native subview relation domain occurrence PASS cases=2');
