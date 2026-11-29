@@ -193,6 +193,8 @@ def validate(read_text=lambda path: (ROOT / path).read_text(encoding="utf-8")) -
         or "document.visibilityState === 'hidden'" not in chatter_runtime
     ):
         failures.append("collaboration polling must pause while the page is hidden")
+    if "contract?.pauseWhenHidden !== false" not in chatter_runtime:
+        failures.append("collaboration polling must honor the declared hidden-page policy")
     if (
         "decodeCollaborationPollResponse" not in chatter_runtime
         or "collaborationPollRefreshesTimeline" not in chatter_runtime

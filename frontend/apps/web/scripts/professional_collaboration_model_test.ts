@@ -176,6 +176,11 @@ assert.equal(collaborationPollRefreshesTimeline({
 assert.equal(collaborationPollCanRun({ contract: eventContract, active: true, hidden: false }), true);
 assert.equal(collaborationPollCanRun({ contract: eventContract, active: true, hidden: true }), false);
 assert.equal(collaborationPollCanRun({ contract: eventContract, active: false, hidden: false }), false);
+assert.equal(collaborationPollCanRun({
+  contract: { ...eventContract!, pauseWhenHidden: false },
+  active: true,
+  hidden: true,
+}), true, 'the frontend honors a contract that explicitly allows hidden polling');
 assert.throws(() => decodeCollaborationPollResponse({
   mode: 'poll', cursor: 4, has_more: false, signals: [],
 }, eventContract!, 5), /契约/, 'cursor rollback fails closed');

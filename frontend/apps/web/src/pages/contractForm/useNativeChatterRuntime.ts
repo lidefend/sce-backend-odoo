@@ -238,7 +238,8 @@ export function useNativeChatterRuntime(params: {
   }
 
   function handleVisibilityChange() {
-    if (documentIsHidden()) {
+    const contract = params.eventsContract();
+    if (documentIsHidden() && contract?.pauseWhenHidden !== false) {
       clearEventPollTimer();
       return;
     }

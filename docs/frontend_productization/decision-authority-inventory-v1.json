@@ -184,7 +184,7 @@
       "path": "frontend/apps/web/src/pages/contractForm/useNativeChatterRuntime.ts",
       "lines": [
         112,
-        526
+        527
       ],
       "occurrences": 2,
       "classification": "contract-derived",
