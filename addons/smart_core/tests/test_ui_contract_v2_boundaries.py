@@ -83,6 +83,13 @@ def _install_lxml_shim():
 
 def _load_handler():
     _install_lxml_shim()
+    # This suite verifies the dependency module's AST fallback when the Odoo
+    # safe_eval package is unavailable.  Another standalone test may have
+    # installed a process-global shim that returns {} for every expression;
+    # discard only that shim so the result does not depend on discovery order.
+    stale_safe_eval = sys.modules.get("odoo.tools.safe_eval")
+    if stale_safe_eval is not None and getattr(stale_safe_eval, "__spec__", None) is None:
+        sys.modules.pop("odoo.tools.safe_eval", None)
     root = Path(__file__).resolve().parents[1]
     shared_assembler_name = (
         "odoo.addons.smart_core.core.unified_page_contract_v2_assembler"

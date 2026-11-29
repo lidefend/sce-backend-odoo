@@ -559,3 +559,28 @@ renderer readiness is separate from parser support: list/table, kanban, pivot,
 graph, and activity are ready; calendar, gantt, and dashboard currently fall
 back to readable records; form uses the record-form runtime; search is consumed
 by the collection toolbar rather than as a standalone page.
+
+## Remote CI isolation repair
+
+The exact remote candidate `77ea5ad1978581b0776b0da4288fa46079829217`
+exposed two test-tool defects without changing product authorization:
+
+- the scene activation loader stub did not provide
+  `user_is_platform_control_admin`, which the shared intent authorization module
+  now imports;
+- a preceding standalone execute-button test left a process-global
+  `odoo.tools.safe_eval` stub that returned `{}` for every expression, causing
+  later field-context tests to disagree with the same-file result.
+
+The repair is test-only:
+
+- the scene stub declares both current platform identity predicates;
+- the V2 boundary fixture discards only module-like test shims for
+  `odoo.tools.safe_eval`, preserving a real installed Odoo module.
+
+Exact local evidence:
+
+- scene activation file: 106 tests passed;
+- the same nine changed smart_core test files run in one process through the CI
+  mixed-python runner: 485 tests passed;
+- V2 boundaries file in isolation: 176 tests passed.

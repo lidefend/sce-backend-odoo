@@ -11,6 +11,7 @@
     ".agent/goals/PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01.yaml",
     ".agent/runs/PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01/run.json",
     ".gitignore",
+    "addons/smart_construction_scene/tests/test_tenant_scene_activation.py",
     "addons/smart_core/app_config_engine/models/app_view_config.py",
     "addons/smart_core/app_config_engine/models/contract_mixin.py",
     "addons/smart_core/app_config_engine/services/contract_governance_filter.py",
@@ -253,10 +254,10 @@
   },
   "next_exact_step": "Run the complete affected local iteration, commit the exact candidate, publish it to PR #1060, and require current exact-head remote CI before merge.",
   "stage_identity": {
-    "head": "a6139d4956623d58f7c2dce668f51547d136137f",
+    "head": "77ea5ad1978581b0776b0da4288fa46079829217",
     "dirty_scope": [
-      ".agent/runs/PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01/run.json",
-      "docs/ops/iterations/platform_admin_visual_support_long_run_01.md"
+      "addons/smart_construction_scene/tests/test_tenant_scene_activation.py",
+      "addons/smart_core/tests/test_ui_contract_v2_boundaries.py"
     ],
     "baseline_sha": "ba8a46bd4397f5393c0ef82be27d93d7761e565f"
   },

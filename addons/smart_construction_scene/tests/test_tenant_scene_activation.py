@@ -363,6 +363,7 @@ class TestActualPublicationConsumers(unittest.TestCase):
     def test_activation_request_group_gate_allows_admin_and_rejects_ordinary_user(self):
         handlers, env = self._handlers_and_env()
         platform = types.ModuleType('odoo.addons.smart_core.security.platform_admin')
+        platform.user_is_platform_control_admin = lambda user: False
         platform.user_is_tenant_config_admin = lambda user: False
         exceptions = types.ModuleType('odoo.exceptions')
         exceptions.AccessError = type('AccessError', (Exception,), {})
