@@ -3,7 +3,7 @@
   "id": "CI-PRESENTATION-LABEL-FAST-LANE-20261129",
   "branch": "feature/ci-presentation-label-fast-lane-20261129",
   "status": "verification_pending",
-  "baseline_sha": "0a2face17c52f5608811dbfb6cf812d0f7533a56",
+  "baseline_sha": "e308ff51cd6cc2ee2d045435503ca449d30b6e9c",
   "goal": ".agent/goals/CI-PRESENTATION-LABEL-FAST-LANE-20261129.yaml",
   "record": "docs/ops/iterations/ci_presentation_label_fast_lane_20261129.md",
   "scope": [
@@ -72,6 +72,16 @@
       ],
       "kind": "offline"
     },
+    "ci_execution_alignment": {
+      "target": "verify.ci.execution_alignment.orders",
+      "inputs": [
+        "scripts/ci/ci_risk_classifier.py",
+        "scripts/ci/native_view_label_scope.py",
+        "scripts/ci/test_ci_risk_classifier.py",
+        "scripts/ci/test_native_view_label_scope.py"
+      ],
+      "kind": "offline"
+    },
     "incremental_selector": {
       "target": "verify.frontend.dev.incremental.unit",
       "inputs": [
@@ -82,5 +92,5 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Commit the reviewed candidate, publish it through make pr.push, create the GitHub PR, and wait for all required exact-head checks."
+  "next_exact_step": "Commit the package-import compatibility fix, publish the new exact head through make pr.push, and wait for all required checks on pull request #1052."
 }

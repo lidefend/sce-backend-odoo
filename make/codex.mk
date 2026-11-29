@@ -1892,8 +1892,7 @@ verify.trusted_scan.unit: security.online_capture.unit
 .PHONY: verify.ci.orm_selection.unit
 verify.ci.orm_selection.unit:
 	@python3 -m py_compile scripts/ci/native_view_label_scope.py scripts/ci/test_native_view_label_scope.py scripts/ci/test_ci_risk_classifier.py
-	@python3 scripts/ci/test_native_view_label_scope.py
-	@python3 scripts/ci/test_ci_risk_classifier.py
+	@python3 -m unittest scripts.ci.test_native_view_label_scope scripts.ci.test_ci_risk_classifier
 	@python3 scripts/ci/test_ci_risk_workflow_contract.py
 
 # Private receipt transport; review proposals never execute tasks.

@@ -6,7 +6,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
-import native_view_label_scope
+try:
+    from scripts.ci import native_view_label_scope
+except ImportError:  # Direct script execution adds scripts/ci to sys.path.
+    import native_view_label_scope
 
 
 class NativeViewLabelScopeTests(unittest.TestCase):

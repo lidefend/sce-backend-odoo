@@ -8,10 +8,14 @@ from pathlib import Path
 from unittest.mock import patch
 from types import SimpleNamespace
 
-import ci_risk_classifier
-import native_view_label_scope
+try:
+    from scripts.ci import ci_risk_classifier
+except ImportError:  # Direct script execution adds scripts/ci to sys.path.
+    import ci_risk_classifier
 
-from ci_risk_classifier import classify
+
+native_view_label_scope = ci_risk_classifier.native_view_label_scope
+classify = ci_risk_classifier.classify
 
 
 class CIRiskClassifierTests(unittest.TestCase):
@@ -137,7 +141,7 @@ class CIRiskClassifierTests(unittest.TestCase):
         self.assertEqual(self.lane(".agent/decisions/runtime-authority.yaml"), "HIGH_RISK")
 
     def test_missing_or_unsafe_path_ownership_registry_is_rejected(self) -> None:
-        from ci_risk_classifier import load_policy
+        load_policy = ci_risk_classifier.load_policy
         for bad in ("", "../ownership.json", "/tmp/ownership.json",
                     "config/ci/missing-ownership.json", 1):
             with self.subTest(value=bad):
@@ -348,7 +352,7 @@ class CIRiskClassifierTests(unittest.TestCase):
             self.assertTrue(classify(paths, event_name='pull_request').orm_required)
         self.assertTrue(classify(['docs/readme.md'], event_name='workflow_dispatch').orm_required)
         self.assertTrue(classify(['docs/readme.md'], event_name='push', ref='refs/tags/v1').orm_required)
-        from ci_risk_classifier import load_policy
+        load_policy = ci_risk_classifier.load_policy
         policy = load_policy();policy.pop('orm_runtime_paths')
         with self.assertRaises(ValueError):
             classify(['docs/readme.md'], event_name='pull_request', policy=policy)
