@@ -81,14 +81,17 @@ installed formal P1 menu source declares neither as a page mode.
     newly exposed calendar/hierarchy/activity records could not be opened.
     Record activation now uses the same contract row action for all four
     collection surfaces.
+12. Calendar/hierarchy/activity native views do not emit row buttons. The V2
+    assembler now publishes a generic `open_form` row action only when the
+    action's form view is available and supported, so event/record activation
+    has a concrete target without granting access from presentation state.
 
 ## Verification
 
-- `make ci.local.iteration`: PASS on the final pre-sync candidate;
-  59 affected targets executed, 1403 tests executed in this receipt, and no
-  unmapped paths.
+- `make ci.local.iteration`: PASS on the final merged-main candidate;
+  59 affected targets executed, with no unmapped paths.
 - Receipt:
-  `.runtime/frontend-dev-validation/executions/20261129T230304Z-1899488-140491048/receipt.json`
+  `.runtime/frontend-dev-validation/executions/20261129T233806Z-2309315-204039502/receipt.json`
 - `make verify.native_view.frontend_closure.orm`: PASS; 4 real ORM tests on a
   worktree-scoped disposable P1 database.
 - `make verify.native_advisory.unit`: PASS; 73 parser and advisory tests.

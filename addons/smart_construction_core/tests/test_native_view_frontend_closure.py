@@ -112,6 +112,13 @@ class TestNativeViewFrontendClosure(TransactionCase):
                         contract["layoutContract"].get(f"{mode}Profile"),
                         mode,
                     )
+                if mode in {"activity"}:
+                    row_actions = [
+                        row for row in contract["actionContract"]["actionRuleList"]
+                        if row.get("sourceWidgetId") == "page.row"
+                        and row.get("intent") == "open"
+                    ]
+                    self.assertTrue(row_actions, mode)
 
     def test_calendar_action_publishes_native_profile(self):
         action = self.env.ref("project.action_view_all_task")
@@ -134,6 +141,13 @@ class TestNativeViewFrontendClosure(TransactionCase):
             contract["nativeActionContract"]["viewSet"]["activeViewType"],
             "calendar",
         )
+        row_actions = [
+            row for row in contract["actionContract"]["actionRuleList"]
+            if row.get("sourceWidgetId") == "page.row"
+            and row.get("intent") == "open"
+        ]
+        self.assertTrue(row_actions)
+        self.assertTrue((row_actions[0].get("target") or {}).get("record_entry"))
 
     def test_hierarchy_action_publishes_existing_browser_contract(self):
         action = self.env.ref("hr.hr_department_tree_action")
@@ -185,6 +199,13 @@ class TestNativeViewFrontendClosure(TransactionCase):
             contract["nativeActionContract"]["viewSet"]["activeViewType"],
             "hierarchy",
         )
+        row_actions = [
+            row for row in contract["actionContract"]["actionRuleList"]
+            if row.get("sourceWidgetId") == "page.row"
+            and row.get("intent") == "open"
+        ]
+        self.assertTrue(row_actions)
+        self.assertTrue((row_actions[0].get("target") or {}).get("record_entry"))
 
     def test_p1_hierarchy_tree_keeps_the_existing_browser_semantic(self):
         action = self.env.ref("smart_construction_core.action_exec_structure_wbs")

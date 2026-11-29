@@ -7126,6 +7126,22 @@ def _append_ui_contract_row_actions(contract: dict[str, Any], ui: dict[str, Any]
     for row in _list(view.get("row_actions")):
         if isinstance(row, dict):
             rows.append({**row, "_source_channel": f"native_{active_view_type}_row_action"})
+    if (
+        not rows
+        and active_view_type in {"calendar", "hierarchy", "activity"}
+        and _row_open_view_available(contract)
+    ):
+        rows.append({
+            "key": "open_form",
+            "name": "open_form",
+            "label": "打开",
+            "intent": "open",
+            "kind": "open",
+            "trigger": "row_click",
+            "level": "row",
+            "target": {"view_type": "form"},
+            "_source_channel": f"contract_{active_view_type}_row_action",
+        })
     normalized: list[dict[str, Any]] = []
     action_policies = _dict(ui.get("action_policies"))
     for row in rows:
