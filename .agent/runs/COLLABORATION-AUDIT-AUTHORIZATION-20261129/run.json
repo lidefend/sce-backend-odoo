@@ -1,0 +1,112 @@
+{
+  "schema_version": 2,
+  "id": "COLLABORATION-AUDIT-AUTHORIZATION-20261129",
+  "branch": "fix/collaboration-audit-authorization-20261129",
+  "status": "verification_pending",
+  "baseline_sha": "7e8add63e348c2eeb53b787a7248dc6effa7fd61",
+  "goal": ".agent/goals/COLLABORATION-AUDIT-AUTHORIZATION-20261129.yaml",
+  "record": "docs/ops/iterations/collaboration_audit_authorization_20261129.md",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/COLLABORATION-AUDIT-AUTHORIZATION-20261129.yaml",
+    ".agent/runs/COLLABORATION-AUDIT-AUTHORIZATION-20261129/run.json",
+    "addons/smart_core/core/extension_hook_contracts.py",
+    "addons/smart_core/handlers/chatter_timeline.py",
+    "addons/smart_core/tests/test_chatter_timeline_boundaries.py",
+    "addons/smart_construction_core/__init__.py",
+    "addons/smart_construction_core/core_extension.py",
+    "addons/smart_construction_core/tests/test_chatter_timeline_authorization_orm.py",
+    "docs/ops/iterations/collaboration_audit_authorization_20261129.md",
+    "docs/architecture/p0_contract_producer_01/remediation_design.json",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md",
+    "make/dev_test.mk"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Registered smart_core/ smart_construction_core unit and ORM targets; disposable local.test database only."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.smart_core.chatter_timeline.unit verify.extension.hook_contracts.unit verify.daily.permission_truth.capability.orm",
+      "reason": "Prove fail-closed handler behavior, hook declaration integrity, and real ORM role separation."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "P0/P1 runtime authorization behavior requires owning-module coverage against the current target base."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "This security repair does not request independent release qualification or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "No frontend or shared contract shape changes are in C01."
+    }
+  },
+  "checks": {
+    "chatter_timeline_contract": {
+      "target": "verify.smart_core.chatter_timeline.unit",
+      "inputs": [
+        "addons/smart_core/handlers/chatter_timeline.py",
+        "addons/smart_core/tests/test_chatter_timeline_boundaries.py",
+        "make/ci.mk"
+      ],
+      "kind": "offline"
+    },
+    "extension_hook_contracts": {
+      "target": "verify.extension.hook_contracts.unit",
+      "inputs": [
+        "addons/smart_core/core/extension_hook_contracts.py",
+        "addons/smart_construction_core/__init__.py",
+        "addons/smart_construction_core/core_extension.py",
+        "scripts/verify/extension_hook_contract_guard.py",
+        "scripts/verify/test_extension_hook_contract_guard.py"
+      ],
+      "kind": "offline"
+    },
+    "chatter_timeline_authorization": {
+      "target": "verify.daily.permission_truth.capability.orm",
+      "inputs": [
+        "addons/smart_core/handlers/chatter_timeline.py",
+        "addons/smart_construction_core/core_extension.py",
+        "addons/smart_construction_core/services/capability_registry.py",
+        "addons/smart_construction_core/tests/test_chatter_timeline_authorization_orm.py",
+        "make/dev.mk",
+        "make/dev_test.mk",
+        "scripts/dev/local_test_inputs.py",
+        "scripts/dev/local_test_runner.py"
+      ],
+      "kind": "runtime",
+      "readback": {
+        "artifact": ".runtime/agent-runs/COLLABORATION-AUDIT-AUTHORIZATION-20261129/readbacks/permission_truth_capability.json"
+      }
+    },
+    "smart_core_module_baseline": {
+      "target": "verify.smart_core.close_02.module_baseline",
+      "inputs": [
+        "addons/smart_core/handlers/chatter_timeline.py",
+        "addons/smart_core/core/extension_hook_contracts.py"
+      ],
+      "kind": "runtime",
+      "execution_lane": "remote_integration"
+    },
+    "smart_construction_core_module_baseline": {
+      "target": "verify.smart_construction_core.module_baseline",
+      "inputs": [
+        "addons/smart_construction_core/__init__.py",
+        "addons/smart_construction_core/core_extension.py"
+      ],
+      "kind": "runtime",
+      "execution_lane": "remote_integration"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Commit the locally verified C01 candidate, publish it through the governed PR flow, and run both owning-module baselines plus required checks on the exact PR HEAD."
+}

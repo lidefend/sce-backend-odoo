@@ -79,6 +79,7 @@
     "fix/ci-schedule-baseline-20261118": ".agent/runs/CI-SCHEDULE-BASELINE-20261118/run.json",
     "fix/ci-schedule-deps-nav-20261106": ".agent/runs/CI-SCHEDULE-DEPS-NAV-20261106/run.json",
     "fix/clear-dangling-run-binding-20261118": ".agent/runs/FE-RUN-BINDING-INVARIANT-REPAIR-20261118/run.json",
+    "fix/collaboration-audit-authorization-20261129": ".agent/runs/COLLABORATION-AUDIT-AUTHORIZATION-20261129/run.json",
     "fix/fe-chatter-tracking-values-20261129": ".agent/runs/FE-CHATTER-TRACKING-VALUES-20261129/run.json",
     "fix/contract-consumer-evidence-20261125": ".agent/runs/CONTRACT-CONSUMER-EVIDENCE-20261125/run.json",
     "fix/p1-configuration-navigation-continuity-20261129": ".agent/runs/CONFIGURATION-NAVIGATION-CONTINUITY-20261129/run.json",

@@ -23,10 +23,19 @@ class TestChatterTimelineAuthorizationOrm(TransactionCase):
         cls.project_read = cls.env.ref(
             "smart_construction_core.group_sc_cap_project_read"
         )
+        cls.executive_role = cls.env.ref(
+            "smart_construction_core.group_sc_role_executive"
+        )
         cls.authorized_user = cls._create_user(
             "timeline_authorized",
             cls.company_a,
             [cls.company_a, cls.company_b],
+        )
+        cls.audit_user = cls._create_user(
+            "timeline_audit_authorized",
+            cls.company_a,
+            [cls.company_a, cls.company_b],
+            extra_groups=[cls.executive_role],
         )
         cls.other_project_user = cls._create_user(
             "timeline_other_project",
@@ -60,6 +69,9 @@ class TestChatterTimelineAuthorizationOrm(TransactionCase):
                 "user_id": cls.authorized_user.id,
                 "privacy_visibility": "followers",
             }
+        )
+        cls.project_a.message_subscribe(
+            partner_ids=[cls.audit_user.partner_id.id]
         )
         cls.project_a_other = Project.create(
             {
@@ -147,7 +159,8 @@ class TestChatterTimelineAuthorizationOrm(TransactionCase):
         )
 
     @classmethod
-    def _create_user(cls, login, company, companies):
+    def _create_user(cls, login, company, companies, extra_groups=None):
+        groups = [cls.base_user, cls.project_read, *(extra_groups or [])]
         return cls.env["res.users"].with_context(no_reset_password=True).create(
             {
                 "name": login,
@@ -156,7 +169,7 @@ class TestChatterTimelineAuthorizationOrm(TransactionCase):
                 "company_id": company.id,
                 "company_ids": [(6, 0, [row.id for row in companies])],
                 "groups_id": [
-                    (6, 0, [cls.base_user.id, cls.project_read.id])
+                    (6, 0, [row.id for row in groups])
                 ],
             }
         )
@@ -225,7 +238,7 @@ class TestChatterTimelineAuthorizationOrm(TransactionCase):
         except AccessError:
             return []
 
-    def test_authorized_member_and_administrator_receive_timeline(self):
+    def test_project_member_receives_timeline_without_audit(self):
         caller = self._env(
             self.authorized_user,
             [self.company_a],
@@ -235,18 +248,16 @@ class TestChatterTimelineAuthorizationOrm(TransactionCase):
         self.assertIn("TIMELINE_AUTHORIZED_MESSAGE", serialized)
         self.assertIn("TIMELINE_AUTHORIZED_ATTACHMENT", serialized)
         self.assertIn("TIMELINE_AUTHORIZED_ACTIVITY", serialized)
-        self.assertIn("TIMELINE_AUTHORIZED_AUDIT", serialized)
+        self.assertNotIn("TIMELINE_AUTHORIZED_AUDIT", serialized)
         self.assertGreaterEqual(data["counts"]["messages"], 1)
         self.assertGreaterEqual(data["counts"]["attachments"], 1)
         self.assertGreaterEqual(data["counts"]["activities"], 1)
-        self.assertGreaterEqual(data["counts"]["audit"], 1)
-        audit_item = next(item for item in data["items"] if item.get("type") == "audit")
-        self.assertEqual(
-            set((audit_item.get("audit") or {}).keys()),
-            {"actor", "occurred_at", "event", "result"},
+        self.assertEqual(data["counts"]["audit"], 0)
+        self.assertFalse(
+            [item for item in data["items"] if item.get("type") == "audit"]
         )
-        self.assertTrue(all((audit_item.get("audit") or {}).values()))
-        self.assertNotIn("TIMELINE_AUTHORIZED_AUDIT", audit_item.get("title", ""))
+        self.assertEqual(data["auxiliary_authorities"], [])
+
         activity_item = next(item for item in data["items"] if item.get("type") == "activity")
         self.assertEqual((activity_item.get("activity") or {}).get("status"), "pending")
         self.assertEqual((activity_item.get("activity") or {}).get("status_label"), "待处理")
@@ -267,6 +278,50 @@ class TestChatterTimelineAuthorizationOrm(TransactionCase):
             "TIMELINE_CROSS_COMPANY_MESSAGE_SECRET",
             json.dumps(admin_data, ensure_ascii=False),
         )
+
+    def test_executive_with_audit_capability_receives_audit(self):
+        caller = self._env(
+            self.audit_user,
+            [self.company_a],
+        )
+
+        data, meta = self._timeline(caller, self.task_a.id)
+
+        serialized = json.dumps(data, ensure_ascii=False)
+        self.assertIn("TIMELINE_AUTHORIZED_AUDIT", serialized)
+        self.assertGreaterEqual(data["counts"]["audit"], 1)
+        self.assertEqual(data["auxiliary_authorities"], ["sc.audit.log"])
+        self.assertEqual(meta["auxiliary_authorities"], ["sc.audit.log"])
+        audit_item = next(item for item in data["items"] if item.get("type") == "audit")
+        self.assertEqual(
+            set((audit_item.get("audit") or {}).keys()),
+            {"actor", "occurred_at", "event", "result"},
+        )
+        self.assertTrue(all((audit_item.get("audit") or {}).values()))
+        self.assertNotIn("TIMELINE_AUTHORIZED_AUDIT", audit_item.get("title", ""))
+
+    def test_authorized_user_can_still_explicitly_skip_audit(self):
+        caller = self._env(
+            self.audit_user,
+            [self.company_a],
+        )
+
+        data, meta = ChatterTimelineHandler(
+            caller,
+            context={"trace_id": "timeline-audit-skip"},
+            payload={
+                "params": {
+                    "model": "project.task",
+                    "res_id": self.task_a.id,
+                    "include_audit": False,
+                    "limit": 120,
+                }
+            },
+        ).handle()
+
+        self.assertEqual(data["counts"]["audit"], 0)
+        self.assertEqual(data["auxiliary_authorities"], [])
+        self.assertEqual(meta["auxiliary_authorities"], [])
 
     def test_native_tracked_field_changes_reach_timeline(self):
         name_field = self.env["ir.model.fields"]._get(

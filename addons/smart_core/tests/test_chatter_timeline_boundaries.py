@@ -319,6 +319,9 @@ class TestChatterTimelineBoundaries(unittest.TestCase):
         self.assertEqual(result["error"]["message"], "offset 无效")
 
     def test_string_false_include_audit_skips_audit_authority(self):
+        self.module.call_extension_hook_first = lambda *args, **kwargs: self.fail(
+            "include_audit=false must not resolve audit authorization"
+        )
         handler = self.module.ChatterTimelineHandler(
             env=_Env({"x.model": _Model(), "mail.message": _EmptySearchModel(), "ir.attachment": _EmptySearchModel()}),
             params={"model": "x.model", "res_id": 7, "include_audit": "false"},
@@ -332,6 +335,59 @@ class TestChatterTimelineBoundaries(unittest.TestCase):
         self.assertEqual(data["paging"], {"offset": 0, "limit": 40, "next_offset": None, "has_more": False})
         self.assertEqual(data["auxiliary_authorities"], [])
         self.assertEqual(meta["auxiliary_authorities"], [])
+
+    def test_include_audit_without_authorization_hook_returns_no_audit(self):
+        self.module.call_extension_hook_first = lambda *args, **kwargs: None
+        handler = self.module.ChatterTimelineHandler(
+            env=_Env({"x.model": _Model(), "mail.message": _EmptySearchModel(), "ir.attachment": _EmptySearchModel()}),
+            params={"model": "x.model", "res_id": 7, "include_audit": True},
+        )
+        handler._load_messages = lambda *args, **kwargs: []
+        handler._load_attachments = lambda *args, **kwargs: []
+        handler._load_activities = lambda *args, **kwargs: []
+        handler._load_audit_items = lambda *args, **kwargs: self.fail(
+            "audit facts must not be read without server authorization"
+        )
+
+        data, meta = handler.handle()
+
+        self.assertEqual(data["counts"]["audit"], 0)
+        self.assertEqual(data["auxiliary_authorities"], [])
+        self.assertEqual(meta["auxiliary_authorities"], [])
+
+    def test_authorized_include_audit_reads_audit_projection(self):
+        calls = []
+        self.module.call_extension_hook_first = lambda *args, **kwargs: {
+            "allowed": True,
+            "authorization": {"state": "allow"},
+        }
+        handler = self.module.ChatterTimelineHandler(
+            env=_Env({"x.model": _Model(), "mail.message": _EmptySearchModel(), "ir.attachment": _EmptySearchModel()}),
+            params={"model": "x.model", "res_id": 7, "include_audit": True},
+        )
+        handler._load_messages = lambda *args, **kwargs: []
+        handler._load_attachments = lambda *args, **kwargs: []
+        handler._load_activities = lambda *args, **kwargs: []
+        handler._load_audit_items = lambda *args, **kwargs: calls.append(args) or [
+            {"key": "l-1", "type": "audit", "at": "2026-11-29T10:00:00"}
+        ]
+
+        data, meta = handler.handle()
+
+        self.assertEqual(calls, [("x.model", 7, 41)])
+        self.assertEqual(data["counts"]["audit"], 1)
+        self.assertEqual(data["auxiliary_authorities"], ["sc.audit.log"])
+        self.assertEqual(meta["auxiliary_authorities"], ["sc.audit.log"])
+
+    def test_audit_authorization_failure_fails_closed(self):
+        def fail_authorization(*args, **kwargs):
+            raise RuntimeError("authorization authority unavailable")
+
+        self.module.call_extension_hook_first = fail_authorization
+        with self.assertLogs(level="WARNING"):
+            authorized = self.module._collaboration_audit_authorized(_Env(), "x.model", 7)
+
+        self.assertFalse(authorized)
 
     def test_offset_pages_the_merged_timeline_without_dropping_items(self):
         handler = self.module.ChatterTimelineHandler(
