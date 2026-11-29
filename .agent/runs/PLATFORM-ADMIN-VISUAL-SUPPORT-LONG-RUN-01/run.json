@@ -3,7 +3,7 @@
   "id": "PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01",
   "branch": "feature/platform-admin-visual-support-long-run-01",
   "status": "verification_pending",
-  "baseline_sha": "1aa7df528186d82749675a38674921c41ac5f8e8",
+  "baseline_sha": "ba8a46bd4397f5393c0ef82be27d93d7761e565f",
   "goal": ".agent/goals/PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01.yaml",
   "record": "docs/ops/iterations/platform_admin_visual_support_long_run_01.md",
   "scope": [
@@ -258,7 +258,7 @@
       ".agent/runs/PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01/run.json",
       "docs/ops/iterations/platform_admin_visual_support_long_run_01.md"
     ],
-    "baseline_sha": "1aa7df528186d82749675a38674921c41ac5f8e8"
+    "baseline_sha": "ba8a46bd4397f5393c0ef82be27d93d7761e565f"
   },
   "phase_result": {
     "phase": "PAVS-00",

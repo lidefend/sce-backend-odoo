@@ -20,7 +20,7 @@ goal:
   standard_vs_user_specific: platform_standard_mechanism
   baseline:
     branch: feature/platform-admin-visual-support-long-run-01
-    full_sha: 1aa7df528186d82749675a38674921c41ac5f8e8
+    full_sha: ba8a46bd4397f5393c0ef82be27d93d7761e565f
     source: main
   objective: >-
     Close the platform-administration product loop through the custom frontend:

@@ -104,6 +104,9 @@ def _install_lxml_shim():
 
 def _install_odoo_shim():
     if "odoo" in sys.modules:
+        core_mod = sys.modules.get("odoo.addons.smart_core.core")
+        if core_mod is not None:
+            core_mod.__path__ = [str(Path(__file__).resolve().parents[1] / "core")]
         return
     odoo_mod = types.ModuleType("odoo")
     odoo_mod._ = lambda message, *args: message % args if args else message
@@ -142,6 +145,10 @@ def _install_odoo_shim():
     native_collection_mod = importlib.util.module_from_spec(native_collection_spec)
     native_collection_spec.loader.exec_module(native_collection_mod)
     core_mod = types.ModuleType("odoo.addons.smart_core.core")
+    root = Path(__file__).resolve().parents[1]
+    smart_core_mod.__path__ = [str(root)]
+    utils_mod.__path__ = [str(root / "utils")]
+    core_mod.__path__ = [str(root / "core")]
     contract_runtime_mod = types.ModuleType("odoo.addons.smart_core.core.contract_runtime")
     contract_runtime_path = Path(__file__).resolve().parents[1] / "core" / "contract_runtime"
     generated_modules = {}
@@ -170,6 +177,13 @@ def _install_odoo_shim():
     sys.modules[native_modifier_module_name] = native_modifier_mod
     sys.modules[native_action_scope_module_name] = native_action_scope_mod
     sys.modules[native_collection_module_name] = native_collection_mod
+    extension_hooks_mod = types.ModuleType(
+        "odoo.addons.smart_core.utils.extension_hooks"
+    )
+    extension_hooks_mod.call_extension_hook_first = (
+        lambda *_args, **_kwargs: None
+    )
+    sys.modules["odoo.addons.smart_core.utils.extension_hooks"] = extension_hooks_mod
     sys.modules[semantic_resolver_name] = semantic_resolver_mod
     semantic_resolver_spec.loader.exec_module(semantic_resolver_mod)
 

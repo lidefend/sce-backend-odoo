@@ -2,13 +2,13 @@
   "version": 1,
   "generated_by": "scripts/verify/test_coverage_registry_audit.py --export",
   "counts": {
-    "odoo_tags": 241,
+    "odoo_tags": 243,
     "gated": 5,
     "on_demand": 101,
-    "unwired": 135,
-    "odoo_tag_declarations": 479,
+    "unwired": 137,
+    "odoo_tag_declarations": 481,
     "gated_declarations": 107,
-    "uncovered_declarations": 372,
+    "uncovered_declarations": 374,
     "ci_unit_scripts": 26,
     "ci_unit_scripts_wired": 26,
     "ci_unit_scripts_unwired": 0
@@ -905,6 +905,30 @@
       "evidence": [
         "make:verify.business_capability.authorization.orm :: capability_registry,capability_verdict_projection,product_configuration_capabili"
       ],
+      "disposition": "class-selected"
+    },
+    {
+      "group": "chatter_attachment_lifecycle_orm",
+      "status": "unwired",
+      "kind": "odoo_tag",
+      "declarations": 1,
+      "files": [
+        "addons/smart_construction_core/tests/test_chatter_attachment_lifecycle_orm.py"
+      ],
+      "owner": "construction-product",
+      "evidence": [],
+      "disposition": "class-selected"
+    },
+    {
+      "group": "chatter_post_authorization_orm",
+      "status": "unwired",
+      "kind": "odoo_tag",
+      "declarations": 1,
+      "files": [
+        "addons/smart_construction_core/tests/test_chatter_post_authorization_orm.py"
+      ],
+      "owner": "construction-product",
+      "evidence": [],
       "disposition": "class-selected"
     },
     {
