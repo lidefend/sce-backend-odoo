@@ -584,8 +584,9 @@ Exact parser evidence:
   occurrences, `executable=false`;
 - actual hierarchy `ir_ui_view:682`: `parent_id`, `child_ids`,
   template `hierarchy-box`, 15 node occurrences.
-- `make ci.local.iteration`: 66 affected targets passed; receipt
-  `.runtime/frontend-dev-validation/executions/20261129T161353Z-1824669-675574100/receipt.json`.
+- `make ci.local.iteration`: 27 affected targets executed and 39 unchanged
+  targets reused with zero failures; receipt
+  `.runtime/frontend-dev-validation/executions/20261129T163121Z-2003490-420616509/receipt.json`.
 
 ## Remote CI isolation repair
 

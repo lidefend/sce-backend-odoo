@@ -410,8 +410,9 @@
         "actual_hierarchy": "sc_dev_demo ir_ui_view:682 parent_id child_ids template=hierarchy-box nodes=15",
         "local_iteration": {
           "status": "passed",
-          "targets": 66,
-          "receipt": ".runtime/frontend-dev-validation/executions/20261129T161353Z-1824669-675574100/receipt.json"
+          "executed_targets": 27,
+          "reused_targets": 39,
+          "receipt": ".runtime/frontend-dev-validation/executions/20261129T163121Z-2003490-420616509/receipt.json"
         }
       }
     },
