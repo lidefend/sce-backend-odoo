@@ -139,7 +139,6 @@
         "role": "activity",
         "contentKind": "collaboration-panel",
         "sourceIdentity": "collaboration-panel",
-        "capabilities": {"timeline": true, "remarks": true, "attachments": false},
         "audit": {
           "title": "历史审计",
           "contentKind": "audit-timeline",

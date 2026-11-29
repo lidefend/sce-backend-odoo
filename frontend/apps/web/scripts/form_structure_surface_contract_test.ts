@@ -114,7 +114,6 @@ function activitySurface(authorization: Record<string, unknown>): ContractV2Form
     role: 'activity',
     contentKind: 'collaboration-panel',
     sourceIdentity: 'collaboration-panel',
-    capabilities: { timeline: true, remarks: true, attachments: false },
     audit: {
       title: '历史审计',
       contentKind: 'audit-timeline',
@@ -202,6 +201,12 @@ assert.throws(
   () => storeFor(activitySurface({ capability: 'governance.runtime.audit', state: 'maybe' })),
   ContractV2DecodeError,
   'an undeclared authorization state must fail decoding',
+);
+assert.throws(
+  () => storeFor([{ ...activitySurface({ capability: 'governance.runtime.audit', state: 'allow' })[0],
+    capabilities: { timeline: true } }]),
+  ContractV2DecodeError,
+  'surface capability flags are runtime collaboration facts and must not reappear in the structure carrier',
 );
 
 // There is no fallback path: a contract that cannot declare surfaces declares

@@ -1366,11 +1366,6 @@ def smart_core_form_structure_surface_policy(env, model_name, capabilities):
         "role": "activity",
         "contentKind": "collaboration-panel",
         "sourceIdentity": "collaboration-panel",
-        "capabilities": {
-            "timeline": bool(caps.get("collaboration")),
-            "remarks": bool(caps.get("remarks")),
-            "attachments": bool(caps.get("attachments")),
-        },
         "audit": {
             "title": "历史审计",
             "contentKind": "audit-timeline",

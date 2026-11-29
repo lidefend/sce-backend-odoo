@@ -1932,7 +1932,7 @@ function decodeFormStructureSurface(
     return null;
   }
   rejectUnknownKeys(raw, [
-    'surface', 'title', 'role', 'contentKind', 'sourceIdentity', 'capabilities', 'audit',
+    'surface', 'title', 'role', 'contentKind', 'sourceIdentity', 'audit',
   ], path, issues);
   const contentKind = raw.contentKind;
   if (contentKind !== 'collaboration-panel' && contentKind !== 'audit-timeline') {
@@ -1946,18 +1946,6 @@ function decodeFormStructureSurface(
     contentKind,
     sourceIdentity: requiredString(raw, 'sourceIdentity', path, issues),
   };
-  if (raw.capabilities !== undefined) {
-    if (!isRecord(raw.capabilities)) {
-      issues.push({ path: `${path}.capabilities`, message: 'must be an object' });
-    } else {
-      rejectUnknownKeys(raw.capabilities, ['timeline', 'remarks', 'attachments'], `${path}.capabilities`, issues);
-      out.capabilities = {
-        timeline: raw.capabilities.timeline === true,
-        remarks: raw.capabilities.remarks === true,
-        attachments: raw.capabilities.attachments === true,
-      };
-    }
-  }
   if (raw.audit !== undefined) {
     const audit = decodeFormStructureSurfaceAudit(raw.audit, `${path}.audit`, issues);
     if (audit) out.audit = audit;

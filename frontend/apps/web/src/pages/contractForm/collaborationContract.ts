@@ -5,6 +5,7 @@ import {
   nativeChatterActionLabel,
   normalizeLabelMap,
 } from './uiLabels';
+import type { ContractV2CollaborationTimelineIntent } from '../../app/contracts/v2/types';
 import type { NativeChatterAction } from './types';
 
 export function resolveRuntimeCollaborationContract(
@@ -16,16 +17,44 @@ export function resolveRuntimeCollaborationContract(
   return dictOrEmpty(Object.keys(fromV2Store).length ? fromV2Store.collaboration : fromLegacy.collaboration);
 }
 
-export function resolveNativeChatterContract(formView: unknown, runtimeCollaborationContract: unknown) {
-  const projected = dictOrEmpty(dictOrEmpty(formView).chatter);
-  if (Object.keys(projected).length) return projected;
+export function resolveNativeChatterContract(runtimeCollaborationContract: unknown) {
   return dictOrEmpty(dictOrEmpty(runtimeCollaborationContract).chatter);
 }
 
-export function resolveNativeAttachmentContract(formView: unknown, runtimeCollaborationContract: unknown) {
-  const projected = dictOrEmpty(dictOrEmpty(formView).attachments);
-  if (Object.keys(projected).length) return projected;
+export function resolveNativeAttachmentContract(runtimeCollaborationContract: unknown) {
   return dictOrEmpty(dictOrEmpty(runtimeCollaborationContract).attachments);
+}
+
+export type NativeTimelineContract = {
+  enabled: true;
+  intent: ContractV2CollaborationTimelineIntent;
+  includeAudit: boolean;
+  pageSize: number;
+};
+
+export function resolveNativeTimelineContract(
+  runtimeCollaborationContract: unknown,
+): NativeTimelineContract | null {
+  const raw = dictOrEmpty(dictOrEmpty(runtimeCollaborationContract).timeline);
+  const intent = raw.intent;
+  const pageSize = raw.page_size;
+  if (
+    raw.enabled !== true
+    || typeof intent !== 'string'
+    || intent.trim() !== 'chatter.timeline'
+    || typeof raw.include_audit !== 'boolean'
+    || typeof pageSize !== 'number'
+    || !Number.isInteger(pageSize)
+    || pageSize < 1
+    || pageSize > 120
+  ) return null;
+  const declaredIntent = intent as ContractV2CollaborationTimelineIntent;
+  return {
+    enabled: true,
+    intent: declaredIntent,
+    includeAudit: raw.include_audit,
+    pageSize,
+  };
 }
 
 export type NativeFollowerContract = {

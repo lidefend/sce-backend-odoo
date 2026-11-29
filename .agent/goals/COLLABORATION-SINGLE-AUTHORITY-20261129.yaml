@@ -1,0 +1,46 @@
+schema_version: 1
+goal:
+  id: COLLABORATION-SINGLE-AUTHORITY-20261129
+  title: Converge collaboration structure and runtime capability authorities
+  status: active
+  formal_product_layer: P0
+  layer_target: Contract V2 form-surface structure and runtime collaboration consumption
+  module:
+    - smart_core
+    - smart_construction_core
+    - frontend
+  standard_vs_user_specific: platform_standard
+  objective: >-
+    Keep formStructureContract surfaces responsible only for declared region
+    structure and role-gated audit authorization, keep runtime collaboration
+    responsible for internal collaboration capabilities and execution parameters,
+    and make the frontend consume the declared timeline intent, page size and
+    audit query preference instead of hard-coded values.
+  why_here: >-
+    smart_core owns Contract V2 projection and decoding. The P1 surface hook
+    declares construction product regions. The frontend contract consumer must
+    read the resulting declarations rather than maintain a second capability or
+    query-policy authority.
+  why_not_elsewhere:
+    - No new collaboration protocol, intent, handler or action system is added.
+    - The frontend does not infer collaboration capabilities or page size.
+    - smart_construction_core does not own generic Contract V2 shape.
+    - This batch does not add timeline scope or four-view layout.
+  blast_radius:
+    behavior:
+      - surface declarations keep region identity and audit authorization only
+      - runtime collaboration remains the sole source of collaboration features
+      - timeline requests consume declared intent, page size and include_audit
+    exclusions:
+      - timeline scope and dedicated view pagination
+      - four-view collaboration layout
+      - action-contract migration
+      - database, deployment and user acceptance
+  acceptance:
+    - No form surface emits duplicated capability flags.
+    - Runtime collaboration remains strictly decoded after the shape change.
+    - Timeline requests use declared intent, page size and include_audit.
+    - Focused backend, schema, frontend and affected iteration checks pass.
+  rollback: >-
+    Revert the surface projection/schema change and the frontend timeline
+    consumption together. No persisted data is changed.

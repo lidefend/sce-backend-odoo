@@ -366,7 +366,6 @@ class FormStructureSurfaceBoundariesTest(unittest.TestCase):
             "role": "activity",
             "contentKind": "collaboration-panel",
             "sourceIdentity": "collaboration-panel",
-            "capabilities": {"timeline": True},
             "audit": {
                 "title": "历史审计",
                 "contentKind": "audit-timeline",
@@ -385,6 +384,7 @@ class FormStructureSurfaceBoundariesTest(unittest.TestCase):
                 capabilities={"collaboration": True},
             )
         self.assertEqual(len(declared), 1)
+        self.assertNotIn("capabilities", declared[0])
         audit = declared[0]["audit"]
         self.assertEqual(audit["authorization"]["state"], "deny")
         self.assertEqual(audit["authorization"]["reasonCode"], "ROLE_SCOPE_MISMATCH")
@@ -397,7 +397,7 @@ class FormStructureSurfaceBoundariesTest(unittest.TestCase):
     def test_malformed_or_duplicate_declarations_are_dropped(self):
         project = self.module.project_form_structure_surfaces
         self.assertEqual(
-            project("not-a-list", capabilities={"collaboration": True}),
+            project("not-a-list"),
             [],
             "a non-list declaration is not a declaration; the platform invents no region",
         )
