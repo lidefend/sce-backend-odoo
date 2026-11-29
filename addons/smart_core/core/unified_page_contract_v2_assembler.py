@@ -3612,6 +3612,32 @@ def _project_legacy_native_alert(node: dict[str, Any]) -> dict[str, Any] | None:
     return source
 
 
+def _compile_native_subview_domain_expressions(value: dict[str, Any]) -> dict[str, Any]:
+    """Keep each native subview domain paired with its compiled occurrence.
+
+    Native subview field maps are projected beside the form field descriptors
+    rather than through ``_field_widget``. Compile every declared raw domain in
+    the subview itself so consumers never combine a subview domain with a
+    compiled expression from a different same-named form occurrence.
+    """
+    out = deepcopy(value)
+    fields = _dict(out.get("fields"))
+    for field in fields.values():
+        if not isinstance(field, dict):
+            continue
+        raw_domain = field.get("domain")
+        if isinstance(raw_domain, str) and raw_domain.strip():
+            field["domain_expression"] = compile_relation_domain(raw_domain)
+        nested = field.get("subview")
+        if isinstance(nested, dict):
+            field["subview"] = _compile_native_subview_domain_expressions(nested)
+    for key in ("subview", "subviews"):
+        nested = out.get(key)
+        if isinstance(nested, dict):
+            out[key] = _compile_native_subview_domain_expressions(nested)
+    return out
+
+
 def _normalize_native_layout_nodes(
     rows: list[dict[str, Any]],
     fields_by_name: dict[str, dict[str, Any]],
@@ -3685,7 +3711,7 @@ def _normalize_native_layout_nodes(
                 subview = _dict((form_subviews or {}).get(node_name))
                 if subview:
                     field_info = _dict(normalized.get("fieldInfo"))
-                    field_info["subview"] = deepcopy(subview)
+                    field_info["subview"] = _compile_native_subview_domain_expressions(subview)
                     normalized["fieldInfo"] = field_info
             widget_source = _field_source_with_node_info(normalized, field, fallback_name=node_name or _text(field.get("name")))
             widget = _field_widget(widget_source, layout_type=layout_type)

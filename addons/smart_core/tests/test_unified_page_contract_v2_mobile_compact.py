@@ -310,6 +310,72 @@ class TestUnifiedPageContractV2MobileCompact(unittest.TestCase):
         self.assertEqual(compile_relation_domain("[('id', '=', -1)]")["tree"]["kind"], "sequence")
         self.assertEqual(compile_relation_domain("[('id', '=', parent.project_id)]")["dependencies"], ["parent.project_id"])
 
+    def test_native_subview_relation_domains_compile_for_their_own_occurrence(self):
+        from odoo.addons.smart_core.core.native_relation_domain import compile_relation_domain
+
+        fixture = json.loads((REPO_ROOT / "frontend/apps/web/scripts/fixtures/native_relation_domain.json").read_text())
+        subview = {
+            "fields": {
+                "project_id": {
+                    "name": "project_id",
+                    "type": "many2one",
+                    "relation": "project.project",
+                    "domain": fixture["raw"],
+                },
+                "company_id": {
+                    "name": "company_id",
+                    "type": "many2one",
+                    "relation": "res.company",
+                    "domain": "[('active', '=', True)]",
+                },
+            },
+            "tree": {
+                "columns_schema": [
+                    {"name": "project_id", "type": "many2one", "label": "Project"},
+                ],
+                "column_occurrences": [
+                    {"name": "project_id", "field_type": "many2one"},
+                ],
+            },
+        }
+        container_status = []
+        widget_status = []
+        nodes = assembler._normalize_native_layout_nodes(
+            [{
+                "type": "field",
+                "name": "child_ids",
+                "fieldInfo": {
+                    "name": "child_ids",
+                    "type": "one2many",
+                    "relation": "project.task",
+                },
+                "children": [],
+            }],
+            {
+                "child_ids": {
+                    "name": "child_ids",
+                    "type": "one2many",
+                    "relation": "project.task",
+                    "string": "Subtasks",
+                },
+            },
+            layout_type="form",
+            form_subviews={"child_ids": subview},
+            container_status=container_status,
+            widget_status=widget_status,
+        )
+
+        projected = nodes[0]["fieldInfo"]["subview"]
+        self.assertEqual(
+            projected["fields"]["project_id"]["domain_expression"],
+            compile_relation_domain(fixture["raw"]),
+        )
+        self.assertEqual(
+            projected["fields"]["company_id"]["domain_expression"],
+            compile_relation_domain("[('active', '=', True)]"),
+        )
+        self.assertNotIn("domain_expression", subview["fields"]["project_id"])
+
     def test_compiled_relation_domain_survives_final_wire_projection(self):
         from odoo.addons.smart_core.core.native_relation_domain import compile_relation_domain
         for raw in ["[('id', 'not child_of', id)]", "[('company_id', '=', company_id)]", "evil()"]:

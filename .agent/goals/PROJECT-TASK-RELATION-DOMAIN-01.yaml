@@ -1,0 +1,48 @@
+schema_version: 1
+goal:
+  id: PROJECT-TASK-RELATION-DOMAIN-01
+  title: Consume native relation domain expressions across Contract V2 forms
+  status: active
+  formal_product_layer: P0 platform kernel product
+  layer_target: Contract V2 normalized field descriptor and relation domain consumer
+  module:
+    - frontend
+    - smart_core
+  standard_vs_user_specific: platform_standard
+  objective: >-
+    Identify why a valid delivered relation domainExpression fails after Contract
+    V2 decoding and correct the generic producer or consumer boundary without a
+    project.task special case, exception suppression, or domain widening.
+  why_here: >-
+    Relation domain expressions are a shared Contract V2 field descriptor
+    mechanism consumed by every form. The observed failure occurs while the
+    real decoded project.task descriptor is being evaluated, before any record
+    write is issued.
+  why_not_elsewhere:
+    - Do not add a project.task or parent_id special case.
+    - Do not catch or suppress ContractGapError.
+    - Do not widen relation queries when evaluation is uncertain.
+    - Do not change permissions or business records to make the frontend pass.
+    - Do not define a second domain representation in page code.
+  blast_radius:
+    behavior:
+      - Contract V2 wire domainExpression remains paired with its declared raw domain
+      - normalized form descriptors preserve the declared expression through decoding
+      - native relation fields evaluate a supported expression deterministically
+      - malformed or mismatched declarations still fail closed
+      - ordinary literal and dynamic relation domains remain unchanged
+    exclusions:
+      - permissions and record rules
+      - relation option visibility business policy
+      - project.task model or view redesign
+      - database schema migration
+      - production deployment
+  acceptance:
+    - A focused regression test replays the real captured project.task contract through the actual decoder and store.
+    - The failing consumer is bound to the exact decoded field descriptor rather than a hand-built fixture.
+    - A negative test still rejects mismatched raw expressions and unsupported domains.
+    - The task save and subsequent workflow actions issue authoritative backend writes and read back expected state.
+    - Affected frontend static, unit, typecheck and local iteration gates pass with non-zero tests.
+  rollback: >-
+    Revert the focused Contract V2 consumer correction and its regression test.
+    No database schema or persistent product data is changed by the source fix.
