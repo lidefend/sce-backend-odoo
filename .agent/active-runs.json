@@ -73,6 +73,7 @@
     "fix/baseline-docs-links-20261020": ".agent/runs/BASELINE-DOCS-LINKS-20261020/run.json",
     "fix/business-entry-matrix-132-20261122": ".agent/runs/BUSINESS-ENTRY-MATRIX-132-20261122/run.json",
     "fix/business-collaboration-foundation-r1r2-20261129": ".agent/runs/BUSINESS-COLLABORATION-FOUNDATION-01-R1R2/run.json",
+    "fix/business-collaboration-foundation-r5r6-20261129": ".agent/runs/BUSINESS-COLLABORATION-FOUNDATION-01-R5R6/run.json",
     "fix/candidate-acceptance-probe-identity": ".agent/runs/P4-CANDIDATE-ACCEPTANCE-PROBE-IDENTITY/run.json",
     "fix/ci-backend-coverage-skip-detection": ".agent/runs/CI-HISTORY-EVIDENCE-01/run.json",
     "fix/ci-backend-sharding-cache-20261017": ".agent/runs/CI-REMOTE-EFFICIENCY-20261017/run.json",

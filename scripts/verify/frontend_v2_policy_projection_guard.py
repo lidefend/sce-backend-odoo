@@ -401,6 +401,7 @@ ALLOWED_STRICT_SCHEMA_SNAKE_CASE_TOKENS = {
     # Formal runtime collaboration carrier keys and source authority.
     "accepted_types",
     "activity_type_xmlid",
+    "allows_notification_recipients",
     "default_scope",
     "execute_intent",
     "extension_hook",

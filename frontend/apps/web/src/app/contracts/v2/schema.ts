@@ -2052,7 +2052,10 @@ function decodeCollaborationActionPayload(
     issues.push({ path, message: 'must be an object' });
     return null;
   }
-  rejectUnknownKeys(raw, ['mode', 'execute_intent', 'activity_type_xmlid', 'fields'], path, issues);
+  rejectUnknownKeys(raw, [
+    'mode', 'execute_intent', 'allows_notification_recipients',
+    'activity_type_xmlid', 'fields',
+  ], path, issues);
   const modeRaw = requiredString(raw, 'mode', path, issues);
   const mode = modeRaw === 'message' || modeRaw === 'note' || modeRaw === 'activity' ? modeRaw : null;
   if (!mode) issues.push({ path: `${path}.mode`, message: 'must be message, note, or activity' });
@@ -2066,6 +2069,12 @@ function decodeCollaborationActionPayload(
     issues.push({ path: `${path}.execute_intent`, message: `must equal ${executeIntent || '<valid action intent>'}` });
   }
   const activityTypeXmlid = optionalCollaborationText(raw, 'activity_type_xmlid', path, issues);
+  const allowsNotificationRecipients = optionalBooleanField(
+    raw,
+    'allows_notification_recipients',
+    path,
+    issues,
+  );
   const fields = raw.fields === undefined
     ? undefined
     : requiredArray(raw, 'fields', path, issues)
@@ -2075,6 +2084,9 @@ function decodeCollaborationActionPayload(
   return {
     mode,
     execute_intent: executeIntentRaw as ContractV2CollaborationActionPayload['execute_intent'],
+    ...(allowsNotificationRecipients !== undefined
+      ? { allows_notification_recipients: allowsNotificationRecipients }
+      : {}),
     ...(activityTypeXmlid !== undefined ? { activity_type_xmlid: activityTypeXmlid } : {}),
     ...(fields ? { fields } : {}),
   };

@@ -1,6 +1,7 @@
 import { ref, type Ref } from 'vue';
 import { deleteChatterAttachment, type ChatterTimelineEntry } from '../../api/chatter';
 import { fileToBase64, uploadFile } from '../../api/files';
+import { nativeAttachmentMimetypeAllowed } from './collaborationContract';
 import { canDeleteCollaborationAttachment } from './professionalCollaborationModel';
 
 export type PendingNativeAttachment = {
@@ -14,6 +15,11 @@ export type NativeAttachmentViewerLike = {
   open: (target: { id: number }, name?: string) => Promise<void> | void;
 };
 
+export type UploadedNativeAttachment = {
+  id: number;
+  name: string;
+};
+
 export function nativeAttachmentRefreshDecision(targetModel: string, targetId: number, currentModel: string, currentId: number, dirty: boolean) {
   if (!targetId || targetId !== currentId || targetModel !== currentModel) return 'different_record';
   return dirty ? 'deferred' : 'refresh';
@@ -23,6 +29,7 @@ export function useNativeAttachmentRuntime(params: {
   model: () => string;
   recordId: () => number;
   maxBytes: () => number;
+  acceptedTypes: () => string[];
   canUpload: () => boolean;
   resolveLabel: (key: string, fallback: string) => string;
   reloadTimeline: (resId?: number, model?: string) => Promise<void>;
@@ -45,10 +52,7 @@ export function useNativeAttachmentRuntime(params: {
   async function onAttachmentSelected(file: File | null) {
     if (!file || !params.model() || uploading.value || !params.canUpload()) return;
     error.value = '';
-    if (file.size > params.maxBytes()) {
-      error.value = params.resolveLabel('size_exceeded', '文件过大');
-      return;
-    }
+    if (!validateAttachment(file)) return;
     const recordId = params.recordId();
     const modelName = params.model();
     if (!recordId) {
@@ -93,6 +97,7 @@ export function useNativeAttachmentRuntime(params: {
     uploading.value = true;
     try {
       for (const item of [...pendingAttachments.value]) {
+        if (!validateAttachment(item.file)) return false;
         const { data, mimetype } = await fileToBase64(item.file);
         await uploadFile({
           model: modelName,
@@ -150,6 +155,47 @@ export function useNativeAttachmentRuntime(params: {
     }
   }
 
+  async function uploadMessageAttachments(files: File[]): Promise<UploadedNativeAttachment[] | null> {
+    const recordId = params.recordId();
+    const modelName = params.model();
+    if (!files.length) return [];
+    if (!recordId || !modelName || !params.canUpload()) return null;
+    error.value = '';
+    const uploaded: UploadedNativeAttachment[] = [];
+    for (const file of files) {
+      if (!validateAttachment(file)) return null;
+      try {
+        const { data, mimetype } = await fileToBase64(file);
+        const response = await uploadFile({
+          model: modelName,
+          res_id: recordId,
+          name: file.name,
+          mimetype,
+          data,
+        });
+        const id = Number(response?.id || 0);
+        if (!id) throw new Error(params.resolveLabel('upload_failed', '附件上传失败'));
+        uploaded.push({ id, name: file.name });
+      } catch (err) {
+        error.value = err instanceof Error ? err.message : params.resolveLabel('upload_failed', '附件上传失败');
+        return null;
+      }
+    }
+    return uploaded;
+  }
+
+  function validateAttachment(file: File) {
+    if (file.size > params.maxBytes()) {
+      error.value = params.resolveLabel('size_exceeded', '文件过大');
+      return false;
+    }
+    if (!nativeAttachmentMimetypeAllowed(file.type || 'application/octet-stream', params.acceptedTypes())) {
+      error.value = params.resolveLabel('type_not_allowed', '文件类型不允许');
+      return false;
+    }
+    return true;
+  }
+
   return {
     uploading,
     deletingIds,
@@ -162,5 +208,6 @@ export function useNativeAttachmentRuntime(params: {
     uploadPendingAttachments,
     openAttachment,
     deleteAttachment,
+    uploadMessageAttachments,
   };
 }

@@ -4,12 +4,18 @@ import type { ContractV2CollaborationTimelineScope } from '../../app/contracts/v
 import type { NativeChatterAction } from './types';
 import type { ChatterTimelineEntry, CollaborationFollower, CollaborationUserOption } from '../../api/chatter';
 import type { PendingNativeAttachment } from './useNativeAttachmentRuntime';
+import type { PendingMessageAttachment } from './useNativeChatterRuntime';
 import type { NativeCollaborationPanelListeners, NativeCollaborationPanelProps } from './NativeCollaborationPanel.vue';
+import {
+  collaborationActionAllowsNotificationRecipients,
+  collaborationActionDeclaresField,
+} from './professionalCollaborationModel';
 import {
   activeChatterPlaceholder as activeChatterPlaceholderFromMode,
   activeChatterPostingLabel as activeChatterPostingLabelFromMode,
   activeChatterSubmitLabel as activeChatterSubmitLabelFromMode,
   nativeActivityFieldLabel,
+  nativeAttachmentAcceptedTypes as nativeAttachmentAcceptedTypesFromContract,
   nativeAttachmentContractOrNull,
   nativeAttachmentLabel,
   nativeAttachmentLabelsFromContract,
@@ -67,6 +73,7 @@ export function useRecordCollaborationPresentation(context: {
   attachmentUploading: MutableRef<boolean>;
   attachmentDeletingIds: MutableRef<number[]>;
   pendingNativeAttachments: MutableRef<PendingNativeAttachment[]>;
+  messageAttachmentFiles: MutableRef<PendingMessageAttachment[]>;
   onNativeAttachmentSelected: NativeCollaborationPanelListeners['attachment-selected'];
   closeNativeChatterComposer: NativeCollaborationPanelListeners['close-composer'];
   loadCollaborationUsers: NativeCollaborationPanelListeners['load-users'];
@@ -75,6 +82,8 @@ export function useRecordCollaborationPresentation(context: {
   deleteNativeAttachment: NativeCollaborationPanelListeners['delete-attachment'];
   deleteNativeMessage: NativeCollaborationPanelListeners['delete-message'];
   removeMentionUser: NativeCollaborationPanelListeners['remove-mention-user'];
+  selectMessageAttachment: NativeCollaborationPanelListeners['select-message-attachment'];
+  removeMessageAttachment: NativeCollaborationPanelListeners['remove-message-attachment'];
   removePendingNativeAttachment: NativeCollaborationPanelListeners['remove-pending-attachment'];
   selectMentionUser: NativeCollaborationPanelListeners['select-mention-user'];
   sendNativeChatter: NativeCollaborationPanelListeners['send-chatter'];
@@ -124,6 +133,9 @@ export function useRecordCollaborationPresentation(context: {
   const activityNotePlaceholder = computed(() => '补充计划背景、办理要求或注意事项');
   const activityAssigneeOptions = computed(() => context.collaborationUserOptions.value);
   const activityAssigneeLabel = computed(() => activityFieldLabel('user_id', '指派给'));
+  const activityAssigneeEnabled = computed(() => (
+    collaborationActionDeclaresField(activeActivityAction.value, 'user_id')
+  ));
   const isNativeChatterSubmitDisabled = computed(() => context.chatterPosting.value
     || (context.activeChatterMode.value === 'activity' ? !context.activitySummary.value.trim() : !context.chatterDraft.value.trim()));
   const nativeAttachmentLabels = computed<Record<string, string>>(() => nativeAttachmentLabelsFromContract(nativeAttachments.value));
@@ -132,7 +144,11 @@ export function useRecordCollaborationPresentation(context: {
   const nativeAttachmentUploadingLabel = computed(() => resolveNativeAttachmentLabel('uploading', '上传中...'));
   const nativeAttachmentViewLabel = computed(() => resolveNativeAttachmentLabel('view', '查看'));
   const nativeAttachmentMaxBytes = computed(() => nativeAttachmentMaxBytesFromContract(nativeAttachments.value));
+  const nativeAttachmentAcceptedTypes = computed(() => nativeAttachmentAcceptedTypesFromContract(nativeAttachments.value) || []);
   const nativeAttachmentUploadEnabled = computed(() => nativeAttachmentUploadEnabledFromContract(nativeAttachments.value));
+  const notificationRecipientsEnabled = computed(() => (
+    collaborationActionAllowsNotificationRecipients(messageAction.value)
+  ));
   const nativeCollaborationPanelProps = computed<NativeCollaborationPanelProps>(() => ({
     readonly: context.configurationPreview?.value === true,
     actions: context.configurationPreview?.value ? [] : nativeChatterActions.value, activityAssigneeId: context.activityAssigneeId.value,
@@ -149,15 +165,21 @@ export function useRecordCollaborationPresentation(context: {
     attachmentDeletingIds: context.attachmentDeletingIds.value,
     messageDeletingIds: context.messageDeletingIds.value,
     attachmentUploadEnabled: !context.configurationPreview?.value && nativeAttachmentUploadEnabled.value,
+    attachmentAcceptedTypes: nativeAttachmentAcceptedTypes.value,
     attachmentViewLabel: nativeAttachmentViewLabel.value, busy: context.busy.value, chatterDraft: context.chatterDraft.value,
     followerEnabled: Boolean(nativeFollowerContract.value), followerLabel: nativeFollowerContract.value?.label || '关注者',
     followers: context.followers.value, followerCount: context.followerCount.value, isFollowing: context.isFollowing.value,
     canFollow: !context.configurationPreview?.value && context.canFollow.value, canUnfollow: !context.configurationPreview?.value && context.canUnfollow.value, followersLoading: context.followersLoading.value,
     followerError: context.followerError.value, followLabel: nativeFollowerContract.value?.actions.follow.label || '关注',
     unfollowLabel: nativeFollowerContract.value?.actions.unfollow.label || '取消关注',
+    notificationRecipientsEnabled: notificationRecipientsEnabled.value,
+    activityAssigneeEnabled: activityAssigneeEnabled.value,
     chatterError: context.chatterError.value, replyTarget: context.replyTarget.value, collaborationUserChoices: context.collaborationUserChoices.value,
     collaborationUserQuery: context.collaborationUserQuery.value, hasAttachments: Boolean(nativeAttachments.value),
     pendingAttachments: context.pendingNativeAttachments.value, posting: context.chatterPosting.value,
+    messageAttachmentFiles: context.messageAttachmentFiles.value,
+    messageAttachmentUploadLabel: nativeAttachmentUploadLabel.value,
+    messageAttachmentAcceptedTypes: nativeAttachmentAcceptedTypes.value,
     selectedMentionUsers: context.selectedMentionUsers.value, submitDisabled: isNativeChatterSubmitDisabled.value,
     activeTimelineScope: context.activeTimelineScope.value,
     timelineScopeCounts: context.timelineScopeCounts.value,
@@ -180,6 +202,8 @@ export function useRecordCollaborationPresentation(context: {
     'open-attachment': context.openNativeAttachment, 'delete-attachment': context.deleteNativeAttachment,
     'delete-message': context.deleteNativeMessage,
     'remove-mention-user': context.removeMentionUser,
+    'select-message-attachment': context.selectMessageAttachment,
+    'remove-message-attachment': context.removeMessageAttachment,
     'remove-pending-attachment': context.removePendingNativeAttachment,
     'select-activity-assignee': (id) => { context.activityAssigneeId.value = id; },
     'select-mention-user': context.selectMentionUser, 'send-chatter': context.sendNativeChatter,
@@ -196,6 +220,7 @@ export function useRecordCollaborationPresentation(context: {
     messageAction,
     activeActivityAction,
     nativeAttachmentMaxBytes,
+    nativeAttachmentAcceptedTypes,
     nativeAttachmentUploadEnabled,
     nativeFollowerContract,
     nativeChatterActions,

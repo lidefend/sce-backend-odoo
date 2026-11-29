@@ -82,9 +82,11 @@ def validate(read_text=lambda path: (ROOT / path).read_text(encoding="utf-8")) -
         failures.append("professional collaboration panel must settle follower updates")
     if "canDownloadCollaborationAttachment(entry)" not in timeline:
         failures.append("collaboration attachment download bypasses the shared authority resolver")
+    if "canOpenMessageAttachment(entry, attachment.id)" not in timeline or "messageInfo(entry).attachments" not in timeline:
+        failures.append("message attachments must render only through the declared download authority")
     if "entry.attachment?.can_download !== false" in timeline:
         failures.append("collaboration attachment download retains fail-open authority")
-    if "entry.attachment?.can_download === true" not in model or "entry.attachment.download_intent === 'file.download'" not in model:
+    if "attachment?.can_download === true" not in model or "attachment.download_intent === 'file.download'" not in model:
         failures.append("collaboration attachment download authority does not require the exact backend intent")
     if "att.can_download !== true" not in attachment_runtime or "att.download_intent !== 'file.download'" not in attachment_runtime:
         failures.append("attachment open handler must independently reject missing or denied authority")
@@ -96,7 +98,7 @@ def validate(read_text=lambda path: (ROOT / path).read_text(encoding="utf-8")) -
         failures.append("attachment delete handler must independently reject missing or denied authority")
     if "confirmAndDeleteNativeAttachment" not in contract_page or "intentConfirmationRef.value?.confirm" not in contract_page or "deleteNativeAttachment(entry)" not in contract_page:
         failures.append("attachment deletion must settle through the professional confirmation component")
-    if attachment_runtime.count("!params.canUpload()") < 2:
+    if attachment_runtime.count("!params.canUpload()") < 3:
         failures.append("attachment upload handlers must independently reject missing or denied authority")
     if "(upload as Record<string, unknown>).intent === 'file.upload'" not in read_text("frontend/apps/web/src/pages/contractForm/collaborationContract.ts"):
         failures.append("attachment upload authority must require the exact backend intent")
@@ -164,9 +166,18 @@ def validate(read_text=lambda path: (ROOT / path).read_text(encoding="utf-8")) -
         failures.append("collaboration timeline must not hard-code include_audit")
     if ':data-user-search-readiness="userSearchEnabled ? \'ready\' : \'fail_closed\'"' not in panel or ':user-search-enabled="userSearchEnabled"' not in panel:
         failures.append("collaboration user search presentation must expose fail-closed readiness")
-    if 'v-if="userSearchEnabled"' not in composer:
+    if 'v-if="notificationRecipientsEnabled && userSearchEnabled"' not in composer:
         failures.append("collaboration user selectors must stay hidden without backend authority")
-    assignee_control = '<label v-if="userSearchEnabled" class="native-chatter-field">\n        <span>{{ activityAssigneeLabel }}</span>'
+    if (
+        'v-if="notificationRecipientsEnabled && selectedMentionUsers.length"' not in composer
+        or 'v-if="notificationRecipientsEnabled && collaborationUserChoices.length"' not in composer
+    ):
+        failures.append("note mode must not retain selected or candidate notification recipients")
+    if "collaborationActionAllowsNotificationRecipients" not in model or "allows_notification_recipients === true" not in model:
+        failures.append("notification recipients must require an explicit message capability declaration")
+    if "collaborationActionDeclaresField" not in model or "fields.some" not in model:
+        failures.append("collaboration fields must be consumed from the declared action payload")
+    assignee_control = '<label v-if="activityAssigneeEnabled && userSearchEnabled" class="native-chatter-field">\n        <span>{{ activityAssigneeLabel }}</span>'
     summary_control = '<label class="native-chatter-field">\n        <span>{{ activitySummaryLabel }}</span>'
     if assignee_control not in composer or summary_control not in composer:
         failures.append("user search authority must hide only the activity assignee selector, never the activity summary")
@@ -178,6 +189,21 @@ def validate(read_text=lambda path: (ROOT / path).read_text(encoding="utf-8")) -
             failures.append("backend collaboration projections must supply exact chatter.post authority for message and note")
         if "chatter.activity.schedule" not in source:
             failures.append("backend collaboration projections must supply exact activity schedule authority")
+        if source.count("allows_notification_recipients") < 3:
+            failures.append("backend collaboration projections must declare recipient capability for message, note, and activity")
+        if "'name': 'user_id'" not in source and '"name": "user_id"' not in source:
+            failures.append("backend collaboration projections must declare the activity assignee field")
+    if "uploadedId" not in chatter_runtime or "item.uploadedId = uploadedId" not in chatter_runtime:
+        failures.append("message attachment retries must preserve each completed upload identity")
+    if "attachmentLabels = nativeAttachmentLabelsFromContract" not in chatter_runtime:
+        failures.append("message attachment upload failures must consume contract labels")
+    if "attachment_ids: attachmentIds" not in chatter_runtime:
+        failures.append("message and note submissions must carry their confirmed attachment ids")
+    if (
+        "messageAttachmentFiles, model" not in contract_page
+        or "removeMessageAttachment, selectMentionUser, selectMessageAttachment" not in contract_page
+    ):
+        failures.append("ContractFormPage must forward the message attachment state and listeners into the shared collaboration presentation")
     if "nativeChatterActions.value.find((item) => item.mode === 'activity')" in read_text("frontend/apps/web/src/pages/contractForm/useRecordCollaborationPresentation.ts"):
         failures.append("activity composer authority must not fall back to an unrelated contract action")
     if "entry.activity?.can_complete === true" not in model or "entry.activity?.can_cancel === true" not in model:

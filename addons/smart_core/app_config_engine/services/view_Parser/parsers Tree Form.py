@@ -1472,7 +1472,11 @@ class _TreeFormParserMixin:
                     'level': 'chatter',
                     'selection': 'none',
                     'intent': 'message',
-                    'payload': {'mode': 'message', 'execute_intent': 'chatter.post'},
+                    'payload': {
+                        'mode': 'message',
+                        'execute_intent': 'chatter.post',
+                        'allows_notification_recipients': True,
+                    },
                 },
                 {
                     'key': 'chatter_log_note',
@@ -1481,7 +1485,11 @@ class _TreeFormParserMixin:
                     'level': 'chatter',
                     'selection': 'none',
                     'intent': 'note',
-                    'payload': {'mode': 'note', 'execute_intent': 'chatter.post'},
+                    'payload': {
+                        'mode': 'note',
+                        'execute_intent': 'chatter.post',
+                        'allows_notification_recipients': False,
+                    },
                 },
                 {
                     'key': 'chatter_schedule_activity',
@@ -1493,11 +1501,13 @@ class _TreeFormParserMixin:
                     'payload': {
                         'mode': 'activity',
                         'execute_intent': 'chatter.activity.schedule',
+                        'allows_notification_recipients': False,
                         'activity_type_xmlid': 'mail.mail_activity_data_todo',
                         'fields': [
                             {'name': 'summary', 'label': _('摘要'), 'type': 'char', 'required': True},
                             {'name': 'date_deadline', 'label': _('截止日期'), 'type': 'date', 'required': False},
                             {'name': 'note', 'label': _('备注'), 'type': 'text', 'required': False},
+                            {'name': 'user_id', 'label': _('指派给'), 'type': 'many2one', 'required': False},
                         ],
                     },
                 },
@@ -1517,6 +1527,7 @@ class _TreeFormParserMixin:
                     'upload_failed': _('附件上传失败'),
                     'download_failed': _('附件下载失败'),
                     'size_exceeded': _('文件过大'),
+                    'type_not_allowed': _('文件类型不允许'),
                 },
             })
         return chatter, attachments

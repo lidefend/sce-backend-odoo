@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
-import { canDeleteCollaborationAttachment, canDeleteCollaborationMessage, canDownloadCollaborationAttachment, canExecuteCollaborationCreateAction, canReplyCollaborationMessage, canUpdateCollaborationActivity, collaborationCapabilityReadiness, collaborationTimelineScopePresentation, collaborationTimelineScopeViews, formatCollaborationTimelineMeta, isCollaborationAuthorityAbsence, parseActivityEntry, parseMessageEntry, visibleCollaborationTimeline } from '../src/pages/contractForm/professionalCollaborationModel';
+import { canDeleteCollaborationAttachment, canDeleteCollaborationMessage, canDownloadAttachment, canDownloadCollaborationAttachment, canExecuteCollaborationCreateAction, canReplyCollaborationMessage, canUpdateCollaborationActivity, collaborationActionAllowsNotificationRecipients, collaborationActionDeclaresField, collaborationCapabilityReadiness, collaborationTimelineScopePresentation, collaborationTimelineScopeViews, formatCollaborationTimelineMeta, isCollaborationAuthorityAbsence, parseActivityEntry, parseMessageEntry, visibleCollaborationTimeline } from '../src/pages/contractForm/professionalCollaborationModel';
 import {
+  nativeAttachmentAcceptedTypes,
+  nativeAttachmentMimetypeAllowed,
   nativeAttachmentUploadEnabled,
   nativeChatterActionsFromContract,
   resolveNativeTimelineContract,
@@ -61,11 +63,29 @@ assert.equal(nativeChatterActionsFromContract({ enabled: true, actions: [{ key: 
 assert.equal(nativeChatterActionsFromContract({ enabled: true, actions: [{ key: 'message', intent: 'message', payload: { mode: 'message', execute_intent: 'chatter.post' } }] }, { model: 'x.model', recordId: 1 })[0]?.enabled, true);
 assert.equal(nativeChatterActionsFromContract({ enabled: true, actions: [{ key: 'activity', intent: 'activity', payload: { mode: 'activity', execute_intent: 'chatter.post' } }] }, { model: 'x.model', recordId: 1 })[0]?.enabled, false);
 assert.equal(nativeChatterActionsFromContract({ enabled: true, actions: [{ key: 'activity', intent: 'activity', payload: { mode: 'activity', execute_intent: 'chatter.activity.schedule' } }] }, { model: 'x.model', recordId: 1 })[0]?.enabled, true);
+assert.equal(collaborationActionAllowsNotificationRecipients({ mode: 'message', payload: {} } as never), false);
+assert.equal(collaborationActionAllowsNotificationRecipients({ mode: 'message', payload: { allows_notification_recipients: true } } as never), true);
+assert.equal(collaborationActionAllowsNotificationRecipients({ mode: 'note', payload: { allows_notification_recipients: true } } as never), false);
+assert.equal(collaborationActionAllowsNotificationRecipients({ mode: 'activity', payload: { allows_notification_recipients: true } } as never), false);
+assert.equal(collaborationActionDeclaresField({ payload: {} } as never, 'user_id'), false);
+assert.equal(collaborationActionDeclaresField({ payload: { fields: [] } } as never, 'user_id'), false);
+assert.equal(collaborationActionDeclaresField({ payload: { fields: [{ name: 'summary' }] } } as never, 'user_id'), false);
+assert.equal(collaborationActionDeclaresField({ payload: { fields: [{ name: 'user_id' }] } } as never, 'user_id'), true);
 assert.equal(nativeAttachmentUploadEnabled({ enabled: true }), false);
 assert.equal(nativeAttachmentUploadEnabled({ enabled: true, upload: { enabled: false } }), false);
 assert.equal(nativeAttachmentUploadEnabled({ enabled: true, upload: { enabled: true } }), false);
 assert.equal(nativeAttachmentUploadEnabled({ enabled: true, upload: { enabled: true, intent: 'ir.attachment.create' } }), false);
-assert.equal(nativeAttachmentUploadEnabled({ enabled: true, upload: { enabled: true, intent: 'file.upload' } }), true);
+assert.equal(nativeAttachmentUploadEnabled({ enabled: true, upload: { enabled: true, intent: 'file.upload' } }), false);
+assert.equal(nativeAttachmentUploadEnabled({ enabled: true, upload: { enabled: true, intent: 'file.upload', max_bytes: 1024 } }), false);
+assert.equal(nativeAttachmentUploadEnabled({ enabled: true, upload: { enabled: true, intent: 'file.upload', max_bytes: 1024, accepted_types: ['text/plain'] } }), true);
+assert.deepEqual(nativeAttachmentAcceptedTypes({ upload: { accepted_types: [' TEXT/PLAIN ', 'image/*', 'text/plain'] } }), ['text/plain', 'image/*']);
+assert.equal(nativeAttachmentAcceptedTypes({ upload: { accepted_types: ['text/plain', 7] } }), null);
+assert.equal(nativeAttachmentMimetypeAllowed('text/plain; charset=utf-8', ['text/plain']), true);
+assert.equal(nativeAttachmentMimetypeAllowed('image/png', ['image/*']), true);
+assert.equal(nativeAttachmentMimetypeAllowed('application/pdf', ['image/*']), false);
+assert.equal(canDownloadAttachment({ id: 1, can_download: true, download_intent: 'file.download' }), true);
+assert.equal(canDownloadAttachment({ id: 1, can_download: true, download_intent: 'file.preview' }), false);
+assert.equal(canDownloadAttachment({ id: 1, can_download: false, download_intent: 'file.download' }), false);
 assert.deepEqual(resolveNativeTimelineContract({
   timeline: {
     enabled: true,
@@ -193,4 +213,38 @@ assert.deepEqual(parsedTracking.changes, [
     newLabel: '028-8601 2000',
   },
 ]);
-console.log(`[professional_collaboration_model_test] PASS existing_cases=52 message_assertions=${messageAssertions}`);
+const parsedMessageWithAttachments = parseMessageEntry({
+  key: 'message-with-attachments',
+  type: 'message',
+  typeLabel: '评论',
+  title: '附件消息',
+  meta: '吴涛 · 2026-11-29T10:00:00',
+  body: '请核对资料',
+  at: '2026-11-29T10:00:00',
+  message: {
+    id: 1670,
+    author_name: '吴涛',
+    attachments: [
+      {
+        id: 12,
+        name: '现场照片.png',
+        mimetype: 'image/png',
+        file_size: 2048,
+        can_download: true,
+        download_intent: 'file.download',
+      },
+      { id: 0, name: 'invalid.json', mimetype: 'application/json' },
+    ],
+  },
+} as never);
+assert.deepEqual(parsedMessageWithAttachments.attachments, [
+  {
+    id: 12,
+    name: '现场照片.png',
+    mimetype: 'image/png',
+    sizeLabel: '2.0 KB',
+    typeLabel: 'PNG 图片',
+    icon: 'file-image',
+  },
+]);
+console.log(`[professional_collaboration_model_test] PASS message_assertions=${messageAssertions}`);

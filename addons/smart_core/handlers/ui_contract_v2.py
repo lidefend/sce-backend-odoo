@@ -105,7 +105,7 @@ REASON_SCENE_ACTION_BINDING_INVALID = _authority.REASON_SCENE_ACTION_BINDING_INV
 # contract on the delivery face.  Every change to the assembly inputs must
 # re-pin this literal, and scripts/verify/unified_page_contract_v2_assembler_guard.py
 # fails closed on a drift instead of letting the cache hide the change.
-ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v136"
+ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v137"
 
 
 def _create_defaults_fingerprint(env, model_name, params, ui_params):
@@ -3838,6 +3838,7 @@ class UiContractV2Handler(BaseIntentHandler):
                     "upload_failed": "附件上传失败",
                     "download_failed": "附件下载失败",
                     "size_exceeded": "文件过大",
+                    "type_not_allowed": "文件类型不允许",
                 },
             }
             attachments["download"].update(download_contract)

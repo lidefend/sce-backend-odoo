@@ -366,6 +366,26 @@
   word-break: break-word;
 }
 
+.native-chatter-message-attachments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.native-chatter-message-attachment {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.native-chatter-message-attachment > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .native-chatter-message-changes {
   display: flex;
   flex-direction: column;

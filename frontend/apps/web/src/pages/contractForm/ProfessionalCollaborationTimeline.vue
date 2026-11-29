@@ -74,6 +74,21 @@
                 </div>
               </div>
               <span class="native-chatter-message-body">{{ messageInfo(entry).body }}</span>
+              <div v-if="messageInfo(entry).attachments.length" class="native-chatter-message-attachments">
+                <ScButton
+                  v-for="attachment in messageInfo(entry).attachments"
+                  :key="`message-attachment-${entry.key}-${attachment.id}`"
+                  variant="ghost"
+                  size="small"
+                  :disabled="!canOpenMessageAttachment(entry, attachment.id)"
+                  class="native-chatter-message-attachment"
+                  @click="openMessageAttachment(entry, attachment.id)"
+                >
+                  <ScIcon :name="attachment.icon" :size="16" />
+                  <span>{{ attachment.name }}</span>
+                  <span v-if="attachment.sizeLabel" class="native-chatter-attachment-size">{{ attachment.sizeLabel }}</span>
+                </ScButton>
+              </div>
             </div>
           </div>
         </template>
@@ -124,12 +139,12 @@
 </template>
 
 <script setup lang="ts">
-import type { ChatterTimelineEntry } from '../../api/chatter';
+import type { ChatterAttachment, ChatterTimelineEntry } from '../../api/chatter';
 import ScButton from '../../components/design-system/ScButton.vue';
 import ScIcon from '../../components/design-system/ScIcon.vue';
 import ScInlineState from '../../components/design-system/ScInlineState.vue';
 import ScList, { type ScListItem } from '../../components/design-system/ScList.vue';
-import { canDeleteCollaborationAttachment, canDeleteCollaborationMessage, canDownloadCollaborationAttachment, canReplyCollaborationMessage, formatCollaborationTimelineMeta, parseAttachmentEntry, parseMessageEntry, parseActivityEntry, type ParsedAttachmentInfo, type ParsedMessageInfo, type ParsedActivityInfo } from './professionalCollaborationModel';
+import { canDeleteCollaborationAttachment, canDeleteCollaborationMessage, canDownloadAttachment, canDownloadCollaborationAttachment, canReplyCollaborationMessage, formatCollaborationTimelineMeta, parseAttachmentEntry, parseMessageEntry, parseActivityEntry, type ParsedAttachmentInfo, type ParsedMessageInfo, type ParsedActivityInfo } from './professionalCollaborationModel';
 
 const props = withDefaults(defineProps<{
   entries: ChatterTimelineEntry[];
@@ -162,6 +177,16 @@ function entryFrom(item: ScListItem): ChatterTimelineEntry | null { return item 
 function attachmentInfo(entry: ChatterTimelineEntry): ParsedAttachmentInfo { return parseAttachmentEntry(entry); }
 function messageInfo(entry: ChatterTimelineEntry): ParsedMessageInfo { return parseMessageEntry(entry); }
 function activityInfo(entry: ChatterTimelineEntry): ParsedActivityInfo { return parseActivityEntry(entry); }
+function messageAttachment(entry: ChatterTimelineEntry, attachmentId: number): ChatterAttachment | undefined {
+  return entry.message?.attachments?.find((attachment) => Number(attachment.id || 0) === Number(attachmentId));
+}
+function canOpenMessageAttachment(entry: ChatterTimelineEntry, attachmentId: number) {
+  return canDownloadAttachment(messageAttachment(entry, attachmentId));
+}
+function openMessageAttachment(entry: ChatterTimelineEntry, attachmentId: number) {
+  const attachment = messageAttachment(entry, attachmentId);
+  if (canDownloadAttachment(attachment)) emit('open-attachment', attachment!);
+}
 </script>
 
 <style scoped src="./NativeCollaborationPanel.css"></style>

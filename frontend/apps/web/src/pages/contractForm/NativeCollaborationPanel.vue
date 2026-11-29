@@ -30,6 +30,12 @@
       :posting="posting"
       :users-loading="usersLoading"
       :user-search-enabled="userSearchEnabled"
+      :notification-recipients-enabled="notificationRecipientsEnabled"
+      :activity-assignee-enabled="activityAssigneeEnabled"
+      :attachment-upload-enabled="attachmentUploadEnabled"
+      :message-attachment-upload-label="messageAttachmentUploadLabel"
+      :message-attachment-accepted-types="messageAttachmentAcceptedTypes"
+      :message-attachments="messageAttachmentFiles"
       :draft="chatterDraft"
       :reply-target="replyTarget"
       :placeholder="activePlaceholder"
@@ -55,6 +61,8 @@
       @load-users="$emit('load-users', $event)"
       @select-mention-user="$emit('select-mention-user', $event)"
       @remove-mention-user="$emit('remove-mention-user', $event)"
+      @select-message-attachment="$emit('select-message-attachment', $event)"
+      @remove-message-attachment="$emit('remove-message-attachment', $event)"
       @select-activity-assignee="$emit('select-activity-assignee', $event)"
       @update:activity-summary="$emit('update:activitySummary', $event)"
       @update:activity-deadline="$emit('update:activityDeadline', $event)"
@@ -104,6 +112,7 @@
             :uploading-label="attachmentUploadingLabel"
             :error="attachmentError"
             :pending="pendingAttachments"
+            :accepted-types="attachmentAcceptedTypes"
             @selected="$emit('attachment-selected', $event)"
             @remove="$emit('remove-pending-attachment', $event)"
           />
@@ -154,6 +163,7 @@ import {
   visibleCollaborationTimeline,
 } from './professionalCollaborationModel';
 import ProfessionalAttachmentManager, { type PendingProfessionalAttachment } from './ProfessionalAttachmentManager.vue';
+import type { PendingMessageAttachment } from './useNativeChatterRuntime';
 import ProfessionalFollowerManager from './ProfessionalFollowerManager.vue';
 import ScButton from '../../components/design-system/ScButton.vue';
 import ScInlineState from '../../components/design-system/ScInlineState.vue';
@@ -174,6 +184,11 @@ export type NativeCollaborationPanelProps = {
   posting: boolean;
   usersLoading: boolean;
   userSearchEnabled: boolean;
+  notificationRecipientsEnabled: boolean;
+  activityAssigneeEnabled: boolean;
+  messageAttachmentUploadLabel: string;
+  messageAttachmentAcceptedTypes: string[];
+  messageAttachmentFiles: PendingMessageAttachment[];
   activeMode: string;
   activeIsActivity: boolean;
   activePlaceholder: string;
@@ -202,6 +217,7 @@ export type NativeCollaborationPanelProps = {
   attachmentDeletingIds: number[];
   messageDeletingIds: number[];
   attachmentUploadEnabled: boolean;
+  attachmentAcceptedTypes: string[];
   attachmentUploadLabel: string;
   attachmentUploadingLabel: string;
   attachmentViewLabel: string;
@@ -233,6 +249,8 @@ export type NativeCollaborationPanelListeners = {
   'load-users': (query: string) => void;
   'select-mention-user': (user: CollaborationUserOption) => void;
   'remove-mention-user': (id: number) => void;
+  'select-message-attachment': (file: File | null) => void;
+  'remove-message-attachment': (key: string) => void;
   'select-activity-assignee': (id: number) => void;
   'update:activitySummary': (value: string) => void;
   'update:activityDeadline': (value: string) => void;
@@ -281,6 +299,8 @@ const emit = defineEmits<{
   'load-users': [query: string];
   'select-mention-user': [user: CollaborationUserOption];
   'remove-mention-user': [id: number];
+  'select-message-attachment': [file: File | null];
+  'remove-message-attachment': [key: string];
   'select-activity-assignee': [id: number];
   'update:activitySummary': [value: string];
   'update:activityDeadline': [value: string];
