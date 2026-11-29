@@ -72,6 +72,24 @@ class SemanticResolutionTest(unittest.TestCase):
             resolver.FALLBACK_SEMANTIC,
         )
 
+    def test_common_odoo_project_widgets_declare_generic_fallbacks(self) -> None:
+        for widget in (
+            "statusbar_duration",
+            "priority_switch",
+            "project_task_state_selection",
+            "project",
+            "many2many_avatar_user",
+            "subtasks_one2many",
+        ):
+            with self.subTest(widget=widget):
+                self.assertEqual(
+                    resolver.resolve_native_widget(widget),
+                    {
+                        "status": "fallback",
+                        "reasonCode": "NATIVE_WIDGET_GENERIC_VISUAL_FALLBACK",
+                    },
+                )
+
     def test_semantic_spec_is_independent_from_frontend_implementations(self) -> None:
         # reference and readable_value legally share one frontend implementation.
         # Backend semantic validity must not depend on one-to-one component rows.

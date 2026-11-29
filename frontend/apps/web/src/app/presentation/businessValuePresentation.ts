@@ -537,6 +537,9 @@ export function presentDeclaredBusinessValue(input: {
   recordTimeZone?: string;
 }): DeclaredBusinessValuePresentation {
   const emptyText = input.emptyText ?? FIELD_VALUE_EMPTY_TEXT;
+  if (String(input.field.type || '').trim().toLowerCase() === 'properties') {
+    return Object.freeze({ kind: 'empty', text: emptyText, tone: 'neutral', badgeSemantic: 'default' });
+  }
   const kind = declaredBusinessValueKind(input.field, input.status);
   const statusContract = kind === 'status'
     ? resolveDeclaredStatusContract(input.field)

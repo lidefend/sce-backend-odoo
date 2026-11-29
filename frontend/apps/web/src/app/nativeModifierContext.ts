@@ -44,6 +44,10 @@ export function resolveNativeOperand(node: unknown, resolve: (field: string) => 
 // The parent map is already bound by the contract store; row data cannot supply context.
 export function bindNativeRowParentContext(parent: Record<string, unknown>, fieldContext: unknown): Record<string, unknown> {
   if (fieldContext === undefined || fieldContext === null) return parent;
+  // An unresolved native context remains source evidence in the descriptor.
+  // It cannot contribute executable values here; a modifier that actually
+  // depends on context_get still fails at its resolution point.
+  if (typeof fieldContext === 'string') return parent;
   if (!record(fieldContext)) return gap();
   const context = parent['$native.context'];
   return {
