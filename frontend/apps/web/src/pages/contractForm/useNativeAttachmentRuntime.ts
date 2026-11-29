@@ -128,13 +128,20 @@ export function useNativeAttachmentRuntime(params: {
 
   async function deleteAttachment(entry: ChatterTimelineEntry) {
     const attachmentId = Number(entry.attachment?.id || entry.id || 0);
+    const intent = entry.attachment?.delete_intent;
     const modelName = params.model();
     const recordId = params.recordId();
-    if (!modelName || !recordId || !attachmentId || !canDeleteCollaborationAttachment(entry) || deletingIds.value.includes(attachmentId)) return;
+    if (!modelName || !recordId || !attachmentId || intent !== 'chatter.attachment.delete'
+      || !canDeleteCollaborationAttachment(entry) || deletingIds.value.includes(attachmentId)) return;
     error.value = '';
     deletingIds.value = [...deletingIds.value, attachmentId];
     try {
-      await deleteChatterAttachment({ model: modelName, res_id: recordId, attachment_id: attachmentId });
+      await deleteChatterAttachment({
+        intent,
+        model: modelName,
+        res_id: recordId,
+        attachment_id: attachmentId,
+      });
       await params.reloadTimeline(recordId, modelName);
     } catch (err) {
       error.value = err instanceof Error ? err.message : params.resolveLabel('delete_failed', '附件删除失败');

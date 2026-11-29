@@ -2984,26 +2984,8 @@
           "type": "string",
           "minLength": 1
         },
-        "capabilities": {
-          "$ref": "#/$defs/formStructureSurfaceCapabilities"
-        },
         "audit": {
           "$ref": "#/$defs/formStructureSurfaceAudit"
-        }
-      }
-    },
-    "formStructureSurfaceCapabilities": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "timeline": {
-          "type": "boolean"
-        },
-        "remarks": {
-          "type": "boolean"
-        },
-        "attachments": {
-          "type": "boolean"
         }
       }
     },

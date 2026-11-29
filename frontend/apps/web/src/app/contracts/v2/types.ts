@@ -148,11 +148,6 @@ export interface ContractV2FormStructureSurface {
   role: string;
   contentKind: 'collaboration-panel' | 'audit-timeline';
   sourceIdentity: string;
-  capabilities?: {
-    timeline?: boolean;
-    remarks?: boolean;
-    attachments?: boolean;
-  };
   audit?: ContractV2FormStructureSurfaceAudit;
 }
 

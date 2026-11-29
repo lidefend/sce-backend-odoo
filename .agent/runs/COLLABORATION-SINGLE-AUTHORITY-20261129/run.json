@@ -1,0 +1,133 @@
+{
+  "schema_version": 2,
+  "id": "COLLABORATION-SINGLE-AUTHORITY-20261129",
+  "branch": "fix/collaboration-single-authority-20261129",
+  "status": "verification_pending",
+  "baseline_sha": "21a0252c11e9f06e4623c20fd20febca31ab9b06",
+  "goal": ".agent/goals/COLLABORATION-SINGLE-AUTHORITY-20261129.yaml",
+  "record": "docs/ops/iterations/collaboration_single_authority_20261129.md",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/COLLABORATION-SINGLE-AUTHORITY-20261129.yaml",
+    ".agent/runs/COLLABORATION-SINGLE-AUTHORITY-20261129/run.json",
+    "addons/smart_construction_core/core_extension.py",
+    "addons/smart_construction_core/tests/test_form_structure_surface_capability_orm.py",
+    "addons/smart_core/core/contract_lifecycle.py",
+    "addons/smart_core/handlers/ui_contract_v2.py",
+    "addons/smart_core/tests/test_ui_contract_v2_boundaries.py",
+    "docs/architecture/unified_page_contract_v2/examples/form_project.json",
+    "docs/architecture/unified_page_contract_v2/examples/list_project.json",
+    "docs/architecture/unified_page_contract_v2/examples/nested_form_relation.json",
+    "docs/architecture/unified_page_contract_v2/examples/tree_project.json",
+    "docs/architecture/unified_page_contract_v2/fixtures/ui_contract_source.json",
+    "docs/architecture/unified_page_contract_v2/unified_page_contract_v2.schema.json",
+    "docs/architecture/p0_contract_producer_01/remediation_design.json",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/p4_p0_03_contract_form_split_evidence.md",
+    "docs/engineering_convergence/split_plan_queue.md",
+    "docs/frontend_productization/decision-authority-inventory-v1.json",
+    "docs/frontend_productization/rendering-detail/component-driver-takeover-inventory-v1.json",
+    "docs/ops/iterations/collaboration_single_authority_20261129.md",
+    "frontend/apps/web/scripts/form_structure_surface_contract_test.ts",
+    "frontend/apps/web/scripts/professional_collaboration_model_test.ts",
+    "frontend/apps/web/src/api/chatter.ts",
+    "frontend/apps/web/src/app/contracts/v2/schema.ts",
+    "frontend/apps/web/src/app/contracts/v2/types.ts",
+    "frontend/apps/web/src/pages/ContractFormPage.vue",
+    "frontend/apps/web/src/pages/contractForm/collaborationContract.ts",
+    "frontend/apps/web/src/pages/contractForm/useNativeAttachmentRuntime.ts",
+    "frontend/apps/web/src/pages/contractForm/useNativeChatterRuntime.ts",
+    "frontend/apps/web/src/pages/contractForm/useRecordCollaborationPresentation.ts",
+    "scripts/verify/frontend_dev_incremental.py",
+    "scripts/verify/frontend_professional_collaboration_guard.py",
+    "scripts/verify/test_frontend_dev_incremental.py",
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Existing worktree-scoped local.test carrier and offline contract/frontend gates; no persistent database or deployment writes."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration plus focused collaboration/backend ORM tests",
+      "reason": "The change crosses a P0 projection boundary, P1 surface declaration, schema and frontend runtime consumption."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Shared Contract V2 producer and consumer changes require exact-head integration checks."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "This contract convergence does not request release qualification or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "The frontend consumes the surface and runtime collaboration shapes produced by smart_core and the P1 hook."
+    }
+  },
+  "checks": {
+    "form_structure_authority": {
+      "target": "verify.form_structure_authority_unification.unit",
+      "inputs": [
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "addons/smart_construction_core/core_extension.py",
+        "addons/smart_core/tests/test_ui_contract_v2_boundaries.py",
+        "frontend/apps/web/scripts/form_structure_surface_contract_test.ts",
+        "frontend/apps/web/src/app/contracts/v2/schema.ts",
+        "frontend/apps/web/src/app/contracts/v2/types.ts",
+        "make/frontend.mk"
+      ],
+      "kind": "offline"
+    },
+    "professional_collaboration": {
+      "target": "verify.frontend.professional_collaboration.unit",
+      "inputs": [
+        "frontend/apps/web/scripts/professional_collaboration_model_test.ts",
+        "frontend/apps/web/src/api/chatter.ts",
+        "frontend/apps/web/src/pages/contractForm/collaborationContract.ts",
+        "frontend/apps/web/src/pages/contractForm/useNativeAttachmentRuntime.ts",
+        "frontend/apps/web/src/pages/contractForm/useNativeChatterRuntime.ts",
+        "scripts/verify/frontend_professional_collaboration_guard.py",
+        "scripts/verify/test_frontend_professional_collaboration_guard.py",
+        "make/frontend.mk"
+      ],
+      "kind": "offline"
+    },
+    "contract_schema": {
+      "target": "verify.unified_page_contract.v2.schema",
+      "inputs": [
+        "docs/architecture/unified_page_contract_v2/unified_page_contract_v2.schema.json",
+        "frontend/apps/web/src/app/contracts/v2/schema.ts",
+        "frontend/apps/web/src/app/contracts/v2/types.ts",
+        "make/ci.mk"
+      ],
+      "kind": "offline"
+    },
+    "contract_assembler": {
+      "target": "verify.unified_page_contract.v2.assembler",
+      "inputs": [
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+        "make/ci.mk"
+      ],
+      "kind": "offline"
+    },
+    "incremental_planner": {
+      "target": "verify.frontend.dev.incremental.unit",
+      "inputs": [
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py",
+        "make/frontend.mk"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Commit the reviewed C03 candidate, confirm a clean exact HEAD, then publish through make pr.publish and wait for required exact-head PR checks."
+}

@@ -31,7 +31,11 @@ class TestFormStructureSurfaceCapabilityOrm(TransactionCase):
         declared = handler._form_structure_surfaces(model="res.partner")
         self.assertEqual([row["surface"] for row in declared], ["activity"])
         self.assertEqual(declared[0]["contentKind"], "collaboration-panel")
-        self.assertTrue(declared[0]["capabilities"]["timeline"])
+        self.assertNotIn(
+            "capabilities",
+            declared[0],
+            "collaboration capabilities belong to runtimeContract.collaboration",
+        )
 
     def test_model_without_chatter_declares_no_surface(self):
         handler = self._handler()

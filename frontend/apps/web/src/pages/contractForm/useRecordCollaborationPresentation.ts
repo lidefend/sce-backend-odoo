@@ -80,14 +80,8 @@ export function useRecordCollaborationPresentation(context: {
   updateNativeFollower: NativeCollaborationPanelListeners['update-follower'];
 }) {
   const runtimeCollaborationContract = computed(() => resolveContractV2Collaboration(context.v2ContractStore.value));
-  const nativeChatterContract = computed(() => resolveNativeChatterContract(
-    undefined,
-    runtimeCollaborationContract.value,
-  ));
-  const nativeAttachmentContract = computed(() => resolveNativeAttachmentContract(
-    undefined,
-    runtimeCollaborationContract.value,
-  ));
+  const nativeChatterContract = computed(() => resolveNativeChatterContract(runtimeCollaborationContract.value));
+  const nativeAttachmentContract = computed(() => resolveNativeAttachmentContract(runtimeCollaborationContract.value));
   const nativeFollowerContract = computed(() => resolveNativeFollowerContract(runtimeCollaborationContract.value));
   const nativeUserSearchIntent = computed(() => resolveNativeCollaborationUserSearchIntent(runtimeCollaborationContract.value));
   const nativeChatterActions = computed<NativeChatterAction[]>(() => nativeChatterActionsFromContract(nativeChatterContract.value, {

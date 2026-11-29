@@ -104,7 +104,7 @@ REASON_SCENE_ACTION_BINDING_INVALID = _authority.REASON_SCENE_ACTION_BINDING_INV
 # contract on the delivery face.  Every change to the assembly inputs must
 # re-pin this literal, and scripts/verify/unified_page_contract_v2_assembler_guard.py
 # fails closed on a drift instead of letting the cache hide the change.
-ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v133"
+ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v134"
 
 
 def _create_defaults_fingerprint(env, model_name, params, ui_params):
@@ -254,12 +254,6 @@ def _normalize_form_structure_surface(raw: Any) -> dict[str, Any] | None:
         "contentKind": content_kind,
         "sourceIdentity": source_identity,
     }
-    capabilities = raw.get("capabilities")
-    if isinstance(capabilities, dict):
-        out["capabilities"] = {
-            key: bool(capabilities.get(key))
-            for key in ("timeline", "remarks", "attachments")
-        }
     audit = raw.get("audit")
     if isinstance(audit, dict):
         authorization = _normalize_surface_authorization(audit.get("authorization"))
@@ -277,7 +271,7 @@ def _normalize_form_structure_surface(raw: Any) -> dict[str, Any] | None:
     return out
 
 
-def project_form_structure_surfaces(payload: Any, *, capabilities: dict[str, Any] | None = None) -> list[dict[str, Any]]:
+def project_form_structure_surfaces(payload: Any) -> list[dict[str, Any]]:
     """Project the declared form surfaces for ``formStructureContract``.
 
     ``payload`` is the product declaration.  A region label is product
@@ -3242,7 +3236,7 @@ class UiContractV2Handler(BaseIntentHandler):
         except Exception:
             _logger.debug("form structure surface policy hook failed", exc_info=True)
             payload = None
-        return project_form_structure_surfaces(payload, capabilities=caps)
+        return project_form_structure_surfaces(payload)
 
     def _surface_capability_model(self, model: str):
         """Resolve the model whose real field names drive the surface probe.

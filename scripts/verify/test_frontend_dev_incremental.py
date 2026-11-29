@@ -1053,9 +1053,15 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             "frontend/apps/web/scripts/professional_collaboration_message_component_test.mjs",
             "frontend/apps/web/scripts/professional_collaboration_model_test.ts",
             "frontend/apps/web/src/api/chatter.ts",
+            "frontend/apps/web/src/pages/contractForm/collaborationContract.ts",
             "frontend/apps/web/src/pages/contractForm/NativeCollaborationPanel.css",
             "frontend/apps/web/src/pages/contractForm/ProfessionalCollaborationTimeline.vue",
             "frontend/apps/web/src/pages/contractForm/professionalCollaborationModel.ts",
+            "frontend/apps/web/src/pages/contractForm/useNativeAttachmentRuntime.ts",
+            "frontend/apps/web/src/pages/contractForm/useNativeChatterRuntime.ts",
+            "frontend/apps/web/src/pages/contractForm/useRecordCollaborationPresentation.ts",
+            "scripts/verify/frontend_professional_collaboration_guard.py",
+            "scripts/verify/test_frontend_professional_collaboration_guard.py",
         ):
             with self.subTest(path=path):
                 self.assertIn(

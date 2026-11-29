@@ -136,6 +136,11 @@ def validate(read_text=lambda path: (ROOT / path).read_text(encoding="utf-8")) -
         failures.append("collaboration user search must carry the resolved exact intent into the API boundary")
     if "searchCollaborationUsers({ intent, query, limit: 20 })" in chatter_runtime:
         failures.append("collaboration user search must not inject a frontend fallback page size owned by the declaration layer")
+    for declaration in ("intent: contract.intent", "limit: contract.pageSize", "include_audit: contract.includeAudit"):
+        if declaration not in chatter_runtime:
+            failures.append(f"collaboration timeline request must consume {declaration}")
+    if "include_audit: true" in chatter_runtime:
+        failures.append("collaboration timeline must not hard-code include_audit")
     if ':data-user-search-readiness="userSearchEnabled ? \'ready\' : \'fail_closed\'"' not in panel or ':user-search-enabled="userSearchEnabled"' not in panel:
         failures.append("collaboration user search presentation must expose fail-closed readiness")
     if 'v-if="userSearchEnabled"' not in composer:

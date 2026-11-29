@@ -98,6 +98,7 @@ export interface CollaborationFollowerState {
 }
 
 export async function postChatterMessage(params: {
+  intent: 'chatter.post';
   model: string;
   res_id: number;
   body: string;
@@ -107,7 +108,7 @@ export async function postChatterMessage(params: {
   parent_id?: number;
 }) {
   return intentRequest<{ result: { message_id: number } }>({
-    intent: 'chatter.post',
+    intent: params.intent,
     params: {
       model: params.model,
       res_id: params.res_id,
@@ -121,6 +122,7 @@ export async function postChatterMessage(params: {
 }
 
 export async function scheduleChatterActivity(params: {
+  intent: 'chatter.activity.schedule';
   model: string;
   res_id: number;
   summary: string;
@@ -130,7 +132,7 @@ export async function scheduleChatterActivity(params: {
   user_id?: number;
 }) {
   return intentRequest<{ result: { activity_id: number } }>({
-    intent: 'chatter.activity.schedule',
+    intent: params.intent,
     params: {
       model: params.model,
       res_id: params.res_id,
@@ -144,6 +146,7 @@ export async function scheduleChatterActivity(params: {
 }
 
 export async function updateChatterActivity(params: {
+  intent: 'chatter.activity.update';
   model: string;
   res_id: number;
   activity_id: number;
@@ -151,7 +154,7 @@ export async function updateChatterActivity(params: {
   note?: string;
 }) {
   return intentRequest<{ result: { activity_id: number; action: string } }>({
-    intent: 'chatter.activity.update',
+    intent: params.intent,
     params: {
       model: params.model,
       res_id: params.res_id,
@@ -163,20 +166,21 @@ export async function updateChatterActivity(params: {
 }
 
 export async function fetchChatterTimeline(params: {
+  intent: 'chatter.timeline';
   model: string;
   res_id: number;
-  limit?: number;
+  limit: number;
   offset?: number;
-  include_audit?: boolean;
+  include_audit: boolean;
 }) {
   return intentRequest<ChatterTimelineResponse>({
-    intent: 'chatter.timeline',
+    intent: params.intent,
     params: {
       model: params.model,
       res_id: params.res_id,
       limit: params.limit,
       offset: params.offset ?? 0,
-      include_audit: params.include_audit ?? true,
+      include_audit: params.include_audit,
     },
   });
 }
@@ -195,42 +199,49 @@ export async function searchCollaborationUsers(params: {
   });
 }
 
-export async function fetchCollaborationFollowers(params: { model: string; res_id: number }) {
+export async function fetchCollaborationFollowers(params: {
+  intent: 'chatter.followers.list';
+  model: string;
+  res_id: number;
+}) {
   return intentRequest<CollaborationFollowerState>({
-    intent: 'chatter.followers.list',
+    intent: params.intent,
     params,
   });
 }
 
 export async function updateCollaborationFollower(params: {
+  intent: 'chatter.followers.update';
   model: string;
   res_id: number;
   action: 'follow' | 'unfollow';
 }) {
   return intentRequest<{ result: { action: string; partner_id: number; is_following: boolean } }>({
-    intent: 'chatter.followers.update',
+    intent: params.intent,
     params,
   });
 }
 
 export async function deleteChatterAttachment(params: {
+  intent: 'chatter.attachment.delete';
   model: string;
   res_id: number;
   attachment_id: number;
 }) {
   return intentRequest<{ result: { attachment_id: number; deleted: boolean } }>({
-    intent: 'chatter.attachment.delete',
+    intent: params.intent,
     params,
   });
 }
 
 export async function deleteChatterMessage(params: {
+  intent: 'chatter.message.delete';
   model: string;
   res_id: number;
   message_id: number;
 }) {
   return intentRequest<{ result: { message_id: number; deleted: boolean } }>({
-    intent: 'chatter.message.delete',
+    intent: params.intent,
     params,
   });
 }

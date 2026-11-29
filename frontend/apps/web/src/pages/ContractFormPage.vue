@@ -654,6 +654,7 @@ import {
   resolveNativeAttachmentContract,
   resolveNativeChatterContract,
   resolveNativeCollaborationUserSearchIntent,
+  resolveNativeTimelineContract,
   resolveDeclaredFormGovernance,
   isDispatchContextGovernance,
   resolveRuntimeCollaborationContract,
@@ -1049,6 +1050,7 @@ const {
   recordId: () => recordId.value,
   activeChatterAction: () => activeChatterAction.value,
   followerContract: () => nativeFollowerContract.value,
+  timelineContract: () => resolveNativeTimelineContract(resolveContractV2Collaboration(v2ContractStore.value)),
   userSearchIntent: () => resolveNativeCollaborationUserSearchIntent(
     resolveContractV2Collaboration(v2ContractStore.value),
   ),

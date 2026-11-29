@@ -13,7 +13,7 @@ import {
   type CollaborationFollower,
 } from '../../api/chatter';
 import { canDeleteCollaborationMessage, canExecuteCollaborationCreateAction, canUpdateCollaborationActivity, isCollaborationAuthorityAbsence } from './professionalCollaborationModel';
-import type { NativeFollowerContract } from './collaborationContract';
+import type { NativeFollowerContract, NativeTimelineContract } from './collaborationContract';
 import type { NativeChatterAction } from './types';
 
 function nextBusinessDateInputValue() {
@@ -34,6 +34,7 @@ export function useNativeChatterRuntime(params: {
   recordId: () => number;
   activeChatterAction: () => NativeChatterAction | null;
   followerContract: () => NativeFollowerContract | null;
+  timelineContract: () => NativeTimelineContract | null;
   userSearchIntent: () => 'collaboration.users.search' | null;
 }) {
   const activeMode = ref('');
@@ -107,6 +108,13 @@ export function useNativeChatterRuntime(params: {
 
   async function loadTimeline(targetResId = params.recordId(), targetModel = params.model(), append = false) {
     if (!targetResId || !targetModel) return;
+    const contract = params.timelineContract();
+    if (!contract) {
+      timeline.value = [];
+      timelineHasMore.value = false;
+      timelineNextOffset.value = 0;
+      return;
+    }
     const requestToken = ++timelineRequestToken;
     const isCurrentRequest = () => (
       requestToken === timelineRequestToken
@@ -116,10 +124,12 @@ export function useNativeChatterRuntime(params: {
     loading.value = true;
     try {
       const response = await fetchChatterTimeline({
+        intent: contract.intent,
         model: targetModel,
         res_id: targetResId,
+        limit: contract.pageSize,
         offset: append ? timelineNextOffset.value : 0,
-        include_audit: true,
+        include_audit: contract.includeAudit,
       });
       if (!isCurrentRequest()) return;
       unavailable.value = false;
@@ -164,7 +174,11 @@ export function useNativeChatterRuntime(params: {
     followersLoading.value = true;
     followerError.value = '';
     try {
-      const response = await fetchCollaborationFollowers({ model: targetModel, res_id: targetResId });
+      const response = await fetchCollaborationFollowers({
+        intent: contract.listIntent as 'chatter.followers.list',
+        model: targetModel,
+        res_id: targetResId,
+      });
       if (Number(params.recordId() || 0) !== Number(targetResId) || String(params.model() || '') !== String(targetModel)) return;
       followers.value = Array.isArray(response.items) ? response.items : [];
       followerCount.value = Number(response.count || followers.value.length || 0);
@@ -191,7 +205,12 @@ export function useNativeChatterRuntime(params: {
     followersLoading.value = true;
     followerError.value = '';
     try {
-      await updateCollaborationFollower({ model, res_id: recordId, action });
+      await updateCollaborationFollower({
+        intent: contract?.updateIntent as 'chatter.followers.update',
+        model,
+        res_id: recordId,
+        action,
+      });
       await loadFollowers(recordId, model);
     } catch (err) {
       followerError.value = err instanceof Error ? err.message : '关注状态更新失败';
@@ -279,6 +298,8 @@ export function useNativeChatterRuntime(params: {
   async function scheduleActivity() {
     const action = params.activeChatterAction();
     if (!canExecuteCollaborationCreateAction(action, 'activity')) return;
+    const intent = action?.payload?.execute_intent;
+    if (intent !== 'chatter.activity.schedule') return;
     const summary = activitySummary.value.trim();
     if (!summary) {
       error.value = '请填写计划事项';
@@ -291,6 +312,7 @@ export function useNativeChatterRuntime(params: {
     error.value = '';
     try {
       await scheduleChatterActivity({
+        intent,
         model,
         res_id: recordId,
         summary,
@@ -320,6 +342,8 @@ export function useNativeChatterRuntime(params: {
     const action = params.activeChatterAction();
     const exactReplyAuthorized = replyTarget.value?.intent === 'chatter.post' && replyTarget.value.id > 0;
     if (!exactReplyAuthorized && !canExecuteCollaborationCreateAction(action, activeMode.value)) return;
+    const intent = replyTarget.value?.intent ?? action?.payload?.execute_intent;
+    if (intent !== 'chatter.post') return;
     const body = draft.value.trim();
     const recordId = params.recordId();
     const model = params.model();
@@ -328,6 +352,7 @@ export function useNativeChatterRuntime(params: {
     error.value = '';
     try {
       await postChatterMessage({
+        intent,
         model,
         res_id: recordId,
         body,
@@ -357,11 +382,14 @@ export function useNativeChatterRuntime(params: {
     const activityId = activityEntryId(entry);
     const recordId = params.recordId();
     const model = params.model();
-    if (!activityId || !recordId || !model || isActivityUpdating(entry) || !canUpdateCollaborationActivity(entry, action)) return;
+    const intent = entry.activity?.update_intent;
+    if (!activityId || !recordId || !model || intent !== 'chatter.activity.update'
+      || isActivityUpdating(entry) || !canUpdateCollaborationActivity(entry, action)) return;
     activityUpdatingIds.value = [...activityUpdatingIds.value, activityId];
     error.value = '';
     try {
       await updateChatterActivity({
+        intent,
         model,
         res_id: recordId,
         activity_id: activityId,
@@ -378,14 +406,16 @@ export function useNativeChatterRuntime(params: {
 
   async function deleteMessage(entry: ChatterTimelineEntry) {
     const messageId = Number(entry.message?.id || entry.id || 0);
+    const intent = entry.message?.delete_intent;
     const recordId = params.recordId();
     const model = params.model();
-    if (!messageId || !recordId || !model || messageDeletingIds.value.includes(messageId)
+    if (!messageId || !recordId || !model || intent !== 'chatter.message.delete'
+      || messageDeletingIds.value.includes(messageId)
       || !canDeleteCollaborationMessage(entry)) return;
     messageDeletingIds.value = [...messageDeletingIds.value, messageId];
     error.value = '';
     try {
-      await deleteChatterMessage({ model, res_id: recordId, message_id: messageId });
+      await deleteChatterMessage({ intent, model, res_id: recordId, message_id: messageId });
       await loadTimeline(recordId, model);
     } catch (err) {
       error.value = err instanceof Error ? err.message : '删除消息失败';

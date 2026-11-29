@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import { canDeleteCollaborationAttachment, canDeleteCollaborationMessage, canDownloadCollaborationAttachment, canExecuteCollaborationCreateAction, canReplyCollaborationMessage, canUpdateCollaborationActivity, collaborationCapabilityReadiness, formatCollaborationTimelineMeta, isCollaborationAuthorityAbsence, parseActivityEntry, parseMessageEntry, visibleCollaborationTimeline } from '../src/pages/contractForm/professionalCollaborationModel';
-import { nativeAttachmentUploadEnabled, nativeChatterActionsFromContract } from '../src/pages/contractForm/collaborationContract';
+import {
+  nativeAttachmentUploadEnabled,
+  nativeChatterActionsFromContract,
+  resolveNativeTimelineContract,
+} from '../src/pages/contractForm/collaborationContract';
 
 assert.deepEqual(collaborationCapabilityReadiness({ hasCommentAction: true, hasAttachmentAuthority: true, hasActivityAction: true, hasFollowerAuthority: true }), {
   comment: 'ready', attachment: 'ready', activity: 'ready', follower: 'ready',
@@ -44,6 +48,32 @@ assert.equal(nativeAttachmentUploadEnabled({ enabled: true, upload: { enabled: f
 assert.equal(nativeAttachmentUploadEnabled({ enabled: true, upload: { enabled: true } }), false);
 assert.equal(nativeAttachmentUploadEnabled({ enabled: true, upload: { enabled: true, intent: 'ir.attachment.create' } }), false);
 assert.equal(nativeAttachmentUploadEnabled({ enabled: true, upload: { enabled: true, intent: 'file.upload' } }), true);
+assert.deepEqual(resolveNativeTimelineContract({
+  timeline: {
+    enabled: true,
+    intent: 'chatter.timeline',
+    include_audit: false,
+    page_size: 40,
+  },
+}), {
+  enabled: true,
+  intent: 'chatter.timeline',
+  includeAudit: false,
+  pageSize: 40,
+});
+assert.equal(resolveNativeTimelineContract({}), null, 'a missing timeline declaration fails closed');
+assert.equal(resolveNativeTimelineContract({ timeline: {
+  enabled: false, intent: 'chatter.timeline', include_audit: true, page_size: 40,
+} }), null, 'a disabled timeline declaration does not execute a request');
+assert.equal(resolveNativeTimelineContract({ timeline: {
+  enabled: true, intent: 'chatter.feed', include_audit: true, page_size: 40,
+} }), null, 'the declared timeline intent is exact');
+assert.equal(resolveNativeTimelineContract({ timeline: {
+  enabled: true, intent: 'chatter.timeline', include_audit: true, page_size: 0,
+} }), null, 'the declared page size must be a positive integer');
+assert.equal(resolveNativeTimelineContract({ timeline: {
+  enabled: true, intent: 'chatter.timeline', include_audit: 'true', page_size: 40,
+} }), null, 'the declared audit preference must be a boolean');
 assert.equal(canReplyCollaborationMessage({ key: 'missing-reply', type: 'message', message: { id: 1 } } as never), false);
 assert.equal(canReplyCollaborationMessage({ key: 'missing-intent', type: 'message', message: { id: 1, can_reply: true } } as never), false);
 assert.equal(canReplyCollaborationMessage({ key: 'wrong-intent', type: 'message', message: { id: 1, can_reply: true, reply_intent: 'mail.message.reply' } } as never), false);
