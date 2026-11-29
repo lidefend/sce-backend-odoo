@@ -2,7 +2,7 @@
   "schema_version": 2,
   "id": "PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01",
   "branch": "feature/platform-admin-visual-support-long-run-01",
-  "status": "active",
+  "status": "verification_pending",
   "baseline_sha": "1aa7df528186d82749675a38674921c41ac5f8e8",
   "goal": ".agent/goals/PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01.yaml",
   "record": "docs/ops/iterations/platform_admin_visual_support_long_run_01.md",
@@ -19,13 +19,13 @@
   "verification_responsibility": {
     "local_targeted": {
       "status": "required",
-      "entrypoint": "make verify.agent.ledger.unit",
-      "reason": "The current phase registers and resumes one long-task goal, run, index binding, and living record."
+      "entrypoint": "make ci.local.iteration; make verify.agent.ledger.unit; make verify.platform.duty.contract.unit",
+      "reason": "Audit metadata changes require ledger validation; offline duty tests check the inventoried source chain, not runtime acceptance."
     },
     "remote_integration": {
-      "status": "required",
+      "status": "excluded",
       "entrypoint": "exact-head required PR CI",
-      "reason": "Product or governance corrections produced by later PAVS phases must pass exact-head protected integration."
+      "reason": "PAVS-00 local audit commit only, awaiting review; no PR publication or integration in this phase. Later integration still requires exact-head CI."
     },
     "scheduled_release": {
       "status": "excluded",
@@ -47,6 +47,89 @@
     }
   },
   "blockers": [],
-  "results": {},
-  "next_exact_step": "Execute PAVS-00 read-only inventory: build the seven-duty platform administration capability-to-entry matrix and classify each row as implemented, unverified, or real_gap."
+  "results": {
+    "duty_source": {
+      "status": "passed",
+      "layer": "L1/offline",
+      "command": "make verify.platform.duty.contract.unit",
+      "source_head": "a6139d4956623d58f7c2dce668f51547d136137f",
+      "dirty_scope": [
+        ".agent/runs/PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01/run.json",
+        "docs/ops/iterations/platform_admin_visual_support_long_run_01.md"
+      ],
+      "exit_code": 0,
+      "test_count": 39,
+      "duration_seconds": 0.55,
+      "log": ".runtime/agent-runs/PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01/pavs00-duty.log",
+      "log_sha256": "6b47fe3f623e0b74e6071a7e4350def2fff6cd75688cf8a7202ff13d762bd0f1",
+      "limits": "Offline source/metadata assertions only; no runtime or remote CI proof."
+    },
+    "iteration": {
+      "status": "passed",
+      "layer": "L1/offline",
+      "command": "make ci.local.iteration",
+      "source_head": "a6139d4956623d58f7c2dce668f51547d136137f",
+      "dirty_scope": [
+        ".agent/runs/PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01/run.json",
+        "docs/ops/iterations/platform_admin_visual_support_long_run_01.md"
+      ],
+      "exit_code": 0,
+      "test_count": 18,
+      "duration_seconds": 6.6,
+      "log": ".runtime/agent-runs/PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01/pavs00-iteration.log",
+      "log_sha256": "6e2a6b441512fdfdb9d33bdebffdf5312905edc5d54df03c0389ee4e12be3a54",
+      "limits": "Offline source/metadata assertions only; no runtime or remote CI proof.",
+      "receipt": ".runtime/frontend-dev-validation/executions/20261129T093350Z-277-747474272/receipt.json"
+    },
+    "commit": {
+      "status": "passed_after_interactive_recovery",
+      "failure_owner": "environment_defect_recovered",
+      "head": "a6139d4956623d58f7c2dce668f51547d136137f",
+      "error": "Unable to create /home/lidefend/workspace/sce-backend-odoo/.git/worktrees/sce-backend-odoo-agent-worker/index.lock: Read-only file system",
+      "mutations": "The background worker preserved the two owned files; the interactive governed executor committed exactly those files without bypassing Git or the pre-commit gate."
+    }
+  },
+  "next_exact_step": "Review the PAVS-00 seven-duty matrix and G-01/U-01/U-02, then explicitly select whether to open PAVS-01. Do not auto-start runtime acceptance or product repairs.",
+  "stage_identity": {
+    "head": "a6139d4956623d58f7c2dce668f51547d136137f",
+    "dirty_scope": [
+      ".agent/runs/PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01/run.json",
+      "docs/ops/iterations/platform_admin_visual_support_long_run_01.md"
+    ],
+    "baseline_sha": "1aa7df528186d82749675a38674921c41ac5f8e8"
+  },
+  "phase_result": {
+    "phase": "PAVS-00",
+    "status": "audit_complete_pending_review",
+    "classification_counts": {
+      "implemented": 0,
+      "unverified": 6,
+      "real_gap": 1
+    },
+    "duties": {
+      "platform.home": "unverified",
+      "platform.tenant_registry": "unverified",
+      "platform.maintenance_access": "unverified",
+      "platform.job_status": "real_gap",
+      "platform.capability_explorer": "unverified",
+      "platform.release_operator": "unverified",
+      "platform.subscription": "unverified"
+    },
+    "runtime_result": "not_run; excluded from PAVS-00 offline inventory",
+    "findings": [
+      "G-01: read-only job duty versus editable native view/admin CRUD ACL",
+      "U-01: actual control runtime identity and registry consistency unverified",
+      "U-02: direct native ACL/data negative cases unverified"
+    ],
+    "review": "pending",
+    "pavs01_started": false
+  },
+  "completion": {
+    "audit_deliverable": "complete_pending_review",
+    "overall_goal": "in_progress",
+    "batch_product_acceptance": "not_run",
+    "mainline_integration": "not_run",
+    "deployment": "not_run",
+    "target_user_acceptance": "not_run"
+  }
 }

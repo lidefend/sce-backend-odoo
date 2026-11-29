@@ -67,7 +67,215 @@ acceptance remain separate statuses.
 - No support-account implementation without an explicit P0 identity contract.
 - No enterprise frontend list/form work in this task.
 
-## Current status
+## PAVS-00 plan and identity (2026-11-29)
 
-The long-task goal/run is registered and ready for controller execution. No
-platform or business product code has been changed yet.
+1. Resolve the existing run and inspect P0 identity/duty authority and the merged
+   platform/industry separation; do not repeat its implementation.
+2. Trace all seven declarations through native action/model/view/ACL and Vue
+   consumers; distinguish source facts from runtime observations.
+3. Record read/write/readback boundaries, denied identities and P4 identity risks.
+4. Validate the audit metadata and relevant offline declarations; commit only this
+   record and the same run, then wait for review. Do not start PAVS-01.
+
+Source HEAD: `a6139d4956623d58f7c2dce668f51547d136137f`, initially clean.
+Its parent is the requested baseline `1aa7df528186d82749675a38674921c41ac5f8e8`
+(PR #1059, platform/industry capability separation). The intervening registration
+commit changes only the goal, run, active-run binding and this record. Product
+source at the audit HEAD therefore equals the requested baseline.
+
+Formal Product Layer: P0; Layer Target: seven-duty authority audit; Module:
+`smart_core`, read-only P1 separation and frontend consumers. Standard vs
+User-Specific: platform standard. P4 owns only verification and this evidence.
+Why Here / Why Not Elsewhere: reuse P0 declarations rather than inventing P1 or
+frontend permissions. Blast Radius: two audit/metadata files only. No product,
+DB, permission, credential, service, fixture, deployment or remote mutation.
+The existing worker worktree and offline run are reused; no new worktree/profile,
+port, volume or credential authority is created. Existing other worktrees are
+untouched. No live target identity is asserted or borrowed from local.dev/demo.
+
+| Responsibility / gate | State before checks | Entry and identity / reason |
+| --- | --- | --- |
+| local_targeted / L0 | required | preflight, `make agent.run.resume`, exact source HEAD above + two-file dirty scope |
+| local_targeted / L1 | required | `make ci.local.iteration`, `make verify.agent.ledger.unit`, diff/JSON checks, same HEAD/dirty scope |
+| local_targeted / offline duty assertions | required | `make verify.platform.duty.contract.unit`; source assertions and pure consumers only |
+| owning-module baseline / ORM L2 | excluded | no model, behavior, ACL or test code changes; no module suite required for audit metadata |
+| contract/schema production and frontend lint/build | excluded | declarations and consumers inspected, unchanged; no product implementation |
+| L3/L4 runtime/browser, upgrade, fixtures | excluded | real platform binding and behavior acceptance reserved for PAVS-01; first phase read-only inventory |
+| remote_integration / L5 | excluded | no PR publication/merge requested in PAVS-00; future exact PR HEAD/current base gates remain mandatory |
+| scheduled_release | excluded | no current-main release qualification or deployment requested |
+| Quick/freeze/product acceptance | excluded | local audit deliverable, not a frozen product release |
+
+## Reused separation and platform identity
+
+`docs/ops/iterations/platform_capability_separation_01.md` documents PR #1059.
+Current source confirms P0 `core/platform_capability_catalog.py` and
+`handlers/platform_capability_catalog.py` derive capabilities solely from
+`core/platform_duty_contract.py`. P1
+`services/industry_product_configuration_capability.py` and its industry manifest
+keep industry audiences, not platform/support identities. This is reuse of merged
+source, not reuse of historical CI as current runtime proof.
+
+Platform entry: `/platform-admin/login`, `/platform-admin` -> `/` with the platform
+entry query; `/platform` is an additional guarded duty page. See
+`frontend/apps/web/src/router/index.ts:313`, `HomeView.vue:24`, and
+`components/platform-duty/PlatformDutyPanel.vue`. The latter consumes
+`session.user.platform_duty`; `dutyAction.ts` accepts declared SPA routes and never
+uses an API URL as a page. Four XMLIDs resolve through
+`core/system_init_identity_payload.py:_duty_action_routes` into `/a/<actual-id>`;
+`core/platform_duty_contract.py:build_platform_duty_route_authority_entries`
+adds ADMIN_ROUTE authority with `allowed_operation=read`. IDs are runtime facts,
+not hardcoded numbers in this audit.
+
+The common platform identity gate is
+`addons/smart_core/security/platform_admin.py:platform_control_scope`: current
+`smart_core.group_smart_core_admin` membership AND the declared control database
+AND `platform-admin` audience. Database declaration precedence is config parameter
+`sc.platform.control_db`, environment `SC_PLATFORM_CONTROL_DB`, then governance
+constant `sc_platform_control`. Namespace resolution must succeed; group alone,
+plain identity, tenant-config identity, break-glass alone, wrong/unresolved audience
+are not a platform-control identity. Startup identity and ops controllers use this
+shared authority. The Vue guard is a consumer, not an independent authorization.
+Native ACL group membership alone does not prove the triple gate on direct RPC.
+
+## Seven-duty capability-to-entry matrix
+
+Paths below are repository-relative. Native XMLIDs have prefix `smart_core.`;
+all four native duty actions and listed views live in
+`addons/smart_core/views/platform_company_access_views.xml`, loaded by
+`addons/smart_core/__manifest__.py:31`. ACL tuples are read/write/create/unlink
+from `addons/smart_core/security/ir.model.access.csv`, not runtime observations.
+`implemented` requires the complete observed chain; `unverified` means source
+exists but live behavior is unproven; `real_gap` identifies a concrete source
+contradiction. A gap classification does not claim a reproduced live exploit.
+
+| platform_duty | capability | route / action XMLID | model / authority | view | ACL / authorization | frontend consumer | runtime result / classification |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 平台首页 `platform.home` | `platform.home.open` | `/`, `workspace.home`; no window action | `res.users`/namespace identity -> `SystemInitIdentityPayload` and duty contract; no dedicated CRUD model | no native form; duty projection | common triple gate; no separate duty CRUD ACL | `HomeView.vue` -> `PlatformDutyPanel.vue`; `PlatformDutyView.vue` at `/platform` | not_run, no bound real control instance; **unverified** |
+| 租户登记表 `platform.tenant_registry` | `platform.tenant_registry.read` | `smart_core.action_sc_platform_namespace` -> `/a/<id>` | `sc.platform.namespace`, `.alias`; internal link to `sc.platform.database.registration` | `view_sc_platform_namespace_tree`, `_form`; create/edit/delete=0 | admin 1000 for namespace/alias; security-admin 1111 separately; action admin group | duty panel -> `ActionViewShell.vue` -> `ActionView.vue` / native contract form | not_run; **unverified** |
+| 维护访问 `platform.maintenance_access` | `platform.maintenance_access.read` | `smart_core.action_sc_platform_maintenance_access` -> `/a/<id>` | `sc.platform.maintenance.access` in `models/platform_database_registry.py` | `view_sc_platform_maintenance_access_tree`, `_form`; create/edit/delete=0 | admin and security-admin 1000; model write/unlink reject direct mutation; governed state-machine authority is separate | duty panel -> shared native action/form consumer | not_run; **unverified** |
+| 运维任务 `platform.job_status` | `platform.job_status.read` | `smart_core.action_sc_ops_job` -> `/a/<id>` | `sc.ops.job` in `models/subscription.py:351` | `view_sc_ops_job_tree`, `_form`, no readonly operation attributes | admin 1111, base.group_user 1000; action admin group | duty panel -> shared native action/form consumer; GET ops API is not the page | not_run; **real_gap G-01**, readonly duty versus editable native declaration |
+| 平台能力浏览器 `platform.capability_explorer` | `platform.capability_explorer.read` | `/admin/capability-explorer`; `platform.capability.explorer.list/detail/diagnose` | metadata `ir.ui.menu`, `ir.actions.*`, `ir.model`, `ir.ui.view`, `ir.module.module`, `ir.model.access`, `ir.rule`; scene/release extension facts | professional Vue page, no single CRUD action/view XMLID; native view metadata is inspected | handler allows verified platform OR tenant configuration scope, current_database_only; machine denied, no business-record/write authority | `PlatformCapabilityExplorerView.vue`, `api/platformCapabilityExplorer.ts` strict decoder | not_run; **unverified**; legitimate tenant-local explorer is not platform duty leakage |
+| 发布运营 `platform.release_operator` | `platform.release_operator.read` (entry capability) | `/admin/release-operator`; `release.operator.surface` and separately authorized write intents | `sc.product.policy`, `sc.scene.snapshot`, `sc.edition.release.snapshot`, `sc.release.action`; release services | `ReleaseOperatorView.vue`; native `action_sc_product_policy`, `action_sc_scene_snapshot`, `action_sc_edition_release_snapshot`, `action_sc_release_action`, corresponding `view_*_tree/form` | `_ReleaseOperatorBaseHandler._check_permissions` requires triple platform gate; native release models admin ACL, not entry capability alone | strict surface decoder, declared actions, `runWrite` -> returned surface or `loadSurface` | not_run; **unverified**; no freeze/promote/approve/rollback executed |
+| 订阅实例 `platform.subscription` | `platform.subscription.write` | `smart_core.action_sc_subscription` -> `/a/<id>` | `sc.subscription` -> `sc.subscription.plan`, `res.company`; entitlement is derived separately | `view_sc_subscription_tree`, `_form` | admin 1111, base.group_user 1000; action admin group; ops set endpoint has triple gate | duty panel -> shared native action/form consumer, not a dedicated subscription Vue editor | not_run; **unverified**; native write and authoritative reload not observed |
+
+Counts: implemented 0, unverified 6, real_gap 1. This counts complete end-to-end
+chains, not the amount of existing implementation. All seven source entry chains
+exist; runtime state remains unknown for all seven.
+
+## Per-duty authority, readback, negative cases and identity risk
+
+| Duty | Authoritative reads / permitted writes / readback | Unauthorized negative and P4 consistency risk |
+| --- | --- | --- |
+| 平台首页 | Read `system.init` user duty, capabilities and default landing; no write required. Refresh must resolve the same namespace/audience and seven declared keys. | tenant/plain/break-glass-only must not acquire platform duties; wrong entry/header/token namespace must fail. Risk: frontend served entry points to a different DB/audience than backend declaration. |
+| 租户登记表 | Read namespace/alias/lifecycle; no platform-admin edit required. Ops tenants GET joins registration and optional tenant-company billing mapping; a company is not a tenant. Compare refresh/native record with same namespace and registration; physical DB stays internal. | direct action/RPC and ops API must not leak platform data to tenant/plain identities; security-admin registry authority is separate. Risk: namespace database_name/duty_key and registry db_name/tenant_key drift, aliases resolving to another carrier. |
+| 维护访问 | Read authorization scope, approval, validity and state. No artificial approve/revoke write in this duty. State-machine APIs and independent approver are separate; `grants_business_data_scope` remains false. Readback compares access ID, registration, validity and decision. | plain ledger read, self-approval, expired/revoked grant and direct write/unlink denied. Risk: grant references wrong registration/target or stale validity; maintenance authorization never implies customer business data access. |
+| 运维任务 | Read `sc.ops.job` status/timestamps/result/error; GET `/api/ops/job/status` reads the same records after platform gate. No task creation/status editing needed for read duty. Reload by same ID/trace must match producer evidence. | tenant/plain ops API denied; native base-user read ACL needs distinct record-scope verification, not an assumed global denial. Risk: platform-local rows do not automatically represent remote P4 worker jobs, and no declaration proves cross-carrier aggregation. G-01 below. |
+| 平台能力浏览器 | Read actual current-DB installed/native metadata and diagnosis/token; no explorer CRUD. Catalog-entry management action, when declared, delegates to separately authorized release write intent and is not diagnostic write authority. Re-read same native identity/catalog token and stale-token errors. | plain/machine denied; tenant config may read its own DB explorer but gets no platform duties or cross-DB access. Risk: installed modules/native IDs/catalog token are carrier-specific and cannot be borrowed from demo or another namespace. |
+| 发布运营 | `release.operator.surface` is read model; freeze/promote/approve/rollback and policy/catalog changes proxy model/services. Handler rebuilds surface; some writes also return explicit readback; Vue `runWrite` consumes returned surface or re-fetches. Read entry key alone is not write authorization. | tenant config/plain/wrong audience must be denied; snapshot/action/product identity and state transitions also need negative runtime cases. Risk: release snapshot/active policy IDs must belong to the same control carrier and product; source SHA is not deployed SHA. |
+| 订阅实例 | Native CRUD on subscription; plan/company relations must resolve authoritative objects. POST `/api/ops/subscription/set` creates/updates and returns ID, not full readback; subsequent native read and ops tenant projection must agree on company/plan/state/dates/entitlement. No API call executed here. | tenant/plain ops set denied; direct RPC permission and base-user read scope need verification separately. Risk: `company_id` is DB-local; registration tenant_key -> company mapping must be explicit, not guessed across DBs. |
+
+## Findings and bounded follow-up
+
+**G-01 — real_gap, P0 declaration consistency (not a runtime exploit claim).**
+`core/platform_duty_contract.py:55` declares only `platform.job_status.read`, and
+its route authority declares read. Yet
+`views/platform_company_access_views.xml:336` and `:350` contain editable native
+roots, `security/ir.model.access.csv:13` grants platform-admin 1111, and
+`models/subscription.py:351` declares editable status/result fields. This differs
+from explicit readonly namespace/maintenance views. Existing tests check official
+entry routing, not native readonly behavior. Review should decide the owning P0
+closure after reproduction; this audit neither changes ACL architecture nor adds
+job writes. Actual Vue buttons, RPC outcome and effective record rules remain
+unverified until the authorized runtime phase.
+
+**U-01 — real platform target/evidence not bound.** The run is `kind=offline` and
+contains no platform runtime readback. `config/ops/daily_runtime_database_duties.v1.json`
+declares control DB `sc_platform_control`, app role `sc_platform_control_app`,
+exact filter `^sc_platform_control$`, separate maintenance role, filestore/session
+namespace and fixed volumes. These are configuration facts, not observations of
+an online service. `security/namespace_resolver.py`,
+`models/platform_namespace.py:_check_database_declaration` (constraint logic),
+and `models/platform_database_registry.py` form the registry chain. Before any
+later runtime evidence, compare actual entry routing, namespace, token audience,
+configured/control DB, registered tenant/role/duty, filestore/session scope,
+served source identity and native XMLID IDs through an existing governed target.
+Do not expose these P4 bindings in normal business UI. No production access was
+performed. Historical demo observations and October control initialization notes
+are not current control-instance evidence.
+
+**U-02 — negative entry denial is not native data isolation proof.** Existing ops
+and intent handlers gate platform access, but `base.group_user` has read ACLs on
+subscriptions/jobs and platform groups are also used on tenant instances. Do not
+claim native record denial from a router guard or invent a second permission
+system. PAVS-01 must separately observe API, native action/RPC, record rules and
+current identity within its approved target, preserving legitimate tenant-local
+capability exploration.
+
+**Support boundary (outside the seven-duty count).**
+`data/platform_capability_catalog_v1.json` explicitly marks `support.diagnostics`
+planned and states that the support identity contract is not implemented.
+`handlers/platform_capability_catalog.py` does not infer support from a group.
+This is a known deferred identity prerequisite, not authorization to create a
+support account or enable diagnostics. Support remains unavailable until explicit
+P0 identity and read-only authority exist.
+
+## Existing tests and evidence limits
+
+- `tests/test_platform_admin_duty_contract.py`: platform/tenant/plain projection,
+  break-glass exclusion, official routes, missing action handling, shared
+  authorization and frontend duty action tests via the governed Make target.
+- `tests/test_platform_capability_catalog.py`: P0-only source and support planned;
+  handler allows verified platform and rejects tenant group, tenant config and
+  unresolved audience. These verify the merged separation without new product code.
+- `tests/test_platform_capability_explorer.py`: current DB/token identity, native
+  groups/ACL layers, source authority and diagnosis; no proof of a real carrier.
+- `tests/test_platform_database_governance_orm.py` and
+  `tests/test_platform_maintenance_access_http.py`: independent approval,
+  expiry/revocation, append-only and unrelated-principal denial; inventoried only,
+  not executed/reused as current ORM proof.
+- `handlers/release_operator.py`, `delivery/release_operator_surface_service.py`
+  and `tests/test_release_operator_surface_copy_backend.py` establish source
+  read-model/copy coverage; real write/readback and recovery remain PAVS-01 work.
+
+Raw verification results and phase outcome are indexed only in the existing run.
+No old runtime receipt is promoted to current platform acceptance.
+
+## PAVS-00 verification and handoff
+
+- `make agent.run.resume`: resolved correct branch/base/run, no out-of-scope paths.
+- `make verify.platform.duty.contract.unit`: passed, 27 duty Python tests + 8
+  catalog Python tests + 4 frontend action tests = **39**, 0.55 seconds.
+  Original log: `.runtime/agent-runs/PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01/pavs00-duty.log`.
+- `make ci.local.iteration`: passed, 6.60 seconds; one selected target executed,
+  `verify.agent.ledger.unit` **18 tests**, plus ledger/static guards. Receipt:
+  `.runtime/frontend-dev-validation/executions/20261129T093350Z-277-747474272/receipt.json`.
+  Original log: `.runtime/agent-runs/PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01/pavs00-iteration.log`.
+  This command reported scan planning modes; that is not a completed full public
+  scan, PR integration, or runtime result. Existing size advisory is unchanged.
+- Final ledger validation and diff/identity checks are indexed in the same run.
+  The final documentation correction/result summary changes only metadata; product
+  duty inputs remain byte-identical, so those 39 tests are not repeated.
+- No required command failed. Shell startup emitted existing `PS1: unbound variable`
+  notices; commands reached explicit successful test/guard terminal results.
+
+PAVS-00 audit deliverable is complete for review; overall goal remains in progress.
+Batch product acceptance, mainline integration, deployment and target-user acceptance
+are **not_run**, not claimed complete. Review is pending; no PAVS-01 work or product
+repair is authorized by this handoff. The current source gap is recorded, not fixed.
+Only the two owned files are modified; commit is blocked as recorded below. Local raw logs remain in ignored evidence
+storage referenced by the run. Before commit, rollback is restoration of these two owned files to the source HEAD; after commit, revert the audit commit. There is
+no database or runtime state to restore. Next exact step: review this seven-duty
+matrix and G-01/U-01/U-02, then explicitly select the next phase; do not auto-resume
+into PAVS-01 or a repair lane.
+
+### Controller sandbox commit limitation and recovery
+
+The background controller worker completed the audit but its systemd sandbox could
+not write the linked worktree's common Git metadata:
+`Unable to create /home/lidefend/workspace/sce-backend-odoo/.git/worktrees/sce-backend-odoo-agent-worker/index.lock: Read-only file system`.
+The worker safely stopped, preserved the two owned audit files, and did not bypass
+Git or delete a lock. The interactive governed executor then committed exactly
+those two files with the normal pre-commit generated-evidence gate. No product or
+runtime mutation occurred.
+
+PAVS-00 now awaits review. PAVS-01 remains unstarted.
