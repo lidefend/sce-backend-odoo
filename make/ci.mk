@@ -1878,7 +1878,7 @@ verify.smart_owner_bundle.extension_module_baseline: guard.prod.forbid
 .PHONY: verify.smart_core.api_data_import.unit
 verify.smart_core.api_data_import.unit: guard.prod.forbid
 	@python3 addons/smart_core/tests/test_api_data_import_mapping.py
-ci.professional.backend.shard-verify: verify.smart_core.api_data_import.unit verify.smart_core.chatter_post.unit
+ci.professional.backend.shard-verify: verify.smart_core.api_data_import.unit verify.smart_core.chatter_post.unit verify.smart_core.file_upload.unit
 
 .PHONY: verify.smart_core.chatter_post.unit
 verify.smart_core.chatter_post.unit: guard.prod.forbid
@@ -1886,6 +1886,14 @@ verify.smart_core.chatter_post.unit: guard.prod.forbid
 		addons/smart_core/handlers/chatter_post.py \
 		addons/smart_core/tests/test_chatter_post_boundaries.py
 	@python3 addons/smart_core/tests/test_chatter_post_boundaries.py
+
+.PHONY: verify.smart_core.file_upload.unit
+verify.smart_core.file_upload.unit: guard.prod.forbid
+	@python3 -m py_compile \
+		addons/smart_core/core/file_transfer_policy.py \
+		addons/smart_core/handlers/file_upload.py \
+		addons/smart_core/tests/test_file_upload_boundaries.py
+	@python3 addons/smart_core/tests/test_file_upload_boundaries.py
 
 .PHONY: verify.smart_core.chatter_timeline.unit
 verify.smart_core.chatter_timeline.unit: guard.prod.forbid

@@ -187,6 +187,7 @@ from . import test_um_p3_subcontract_register_settlement_authority_orm
 from . import test_admin_vis_p3_project_record_rule_orm
 from . import test_chatter_timeline_authorization_orm
 from . import test_chatter_post_authorization_orm
+from . import test_chatter_attachment_lifecycle_orm
 from . import test_dictionary_scope_delivery
 from . import test_permission_contract_runtime_uid
 from . import test_form_structure_surface_capability_orm

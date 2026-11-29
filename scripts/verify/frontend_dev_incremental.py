@@ -841,6 +841,14 @@ RULES = (
         "verify.smart_core.chatter_post.unit",
     )),
     Rule((
+        "addons/smart_core/core/file_transfer_policy.py",
+        "addons/smart_core/handlers/file_upload.py",
+        "addons/smart_core/handlers/load_contract.py",
+        "addons/smart_core/tests/test_file_upload_boundaries.py",
+    ), (
+        "verify.smart_core.file_upload.unit",
+    )),
+    Rule((
         "frontend/apps/web/scripts/professional_collaboration_message_component_test.mjs",
         "frontend/apps/web/scripts/professional_collaboration_model_test.ts",
         "frontend/apps/web/src/api/chatter.ts",

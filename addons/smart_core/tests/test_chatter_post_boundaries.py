@@ -248,6 +248,69 @@ class TestChatterPostBoundaries(unittest.TestCase):
         self.assertEqual(result["error"]["message"], "回复消息不属于当前业务记录")
         self.assertEqual(record.message_post_calls, 0)
 
+    def test_verified_messages_attachment_is_delegated_to_native_post(self):
+        record = _FakeRecord(46)
+        attachment = _FakeAttachment(
+            attachment_id=901,
+            res_model="x.model",
+            res_id=record.id,
+        )
+        env = _FakeEnv(
+            models={
+                "x.model": _FakeModel(record),
+                "ir.attachment": _FakeAttachmentModel([attachment]),
+            },
+            user=_fake_user(501, login="author"),
+        )
+        handler = self.module.ChatterPostHandler(
+            env=env,
+            params={
+                "model": "x.model",
+                "res_id": record.id,
+                "body": "Comment with evidence",
+                "attachment_ids": [attachment.id],
+            },
+        )
+        handler._resolve_recipient_users = lambda **kwargs: _FakeUserset(env, [])
+
+        result = handler.handle()
+
+        self.assertTrue(result["ok"], result)
+        self.assertEqual(record.message_post_kwargs["attachment_ids"], [attachment.id])
+        self.assertEqual(result["data"]["result"]["attachment_ids"], [attachment.id])
+
+    def test_attachment_from_another_record_blocks_message_creation(self):
+        record = _FakeRecord(47)
+        attachment = _FakeAttachment(
+            attachment_id=902,
+            res_model="x.model",
+            res_id=record.id + 1,
+        )
+        env = _FakeEnv(
+            models={
+                "x.model": _FakeModel(record),
+                "ir.attachment": _FakeAttachmentModel([attachment]),
+            },
+            user=_fake_user(501, login="author"),
+        )
+        handler = self.module.ChatterPostHandler(
+            env=env,
+            params={
+                "model": "x.model",
+                "res_id": record.id,
+                "body": "Invalid attachment",
+                "attachment_ids": [attachment.id],
+            },
+        )
+        handler._resolve_recipient_users = lambda **kwargs: _FakeUserset(env, [])
+
+        result = handler.handle()
+
+        self.assertFalse(result["ok"])
+        self.assertEqual(result["code"], 400)
+        self.assertEqual(result["error"]["message"], "附件不属于当前业务记录或无权访问")
+        self.assertEqual(record.message_post_calls, 0)
+
     def test_source_contains_no_direct_message_or_partner_relation_write(self):
         source_path = Path(self.module.__file__)
         source = source_path.read_text(encoding="utf-8")
@@ -332,6 +395,49 @@ class _FakeSearchResult:
 
     def __bool__(self):
         return bool(self._row)
+
+
+class _FakeAttachment:
+    def __init__(self, attachment_id, res_model, res_id):
+        self.id = attachment_id
+        self.res_model = res_model
+        self.res_id = res_id
+
+    def check_access_rights(self, operation):
+        return None
+
+    def check_access_rule(self, operation):
+        return None
+
+
+class _FakeAttachmentModel:
+    def __init__(self, attachments):
+        self._attachments = attachments
+
+    def browse(self, ids):
+        wanted = set(ids)
+        return _FakeAttachmentSet(
+            [
+                attachment
+                for attachment in self._attachments
+                if attachment.id in wanted
+            ]
+        )
+
+
+class _FakeAttachmentSet:
+    def __init__(self, attachments):
+        self._attachments = attachments
+
+    @property
+    def ids(self):
+        return [attachment.id for attachment in self._attachments]
+
+    def exists(self):
+        return self
+
+    def __iter__(self):
+        return iter(self._attachments)
 
 
 def _fake_user(user_id, login):

@@ -1100,6 +1100,19 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
                     select_targets([path]),
                 )
 
+    def test_file_upload_policy_owners_are_registered(self):
+        for path in (
+            "addons/smart_core/core/file_transfer_policy.py",
+            "addons/smart_core/handlers/file_upload.py",
+            "addons/smart_core/handlers/load_contract.py",
+            "addons/smart_core/tests/test_file_upload_boundaries.py",
+        ):
+            with self.subTest(path=path):
+                self.assertIn(
+                    "verify.smart_core.file_upload.unit",
+                    select_targets([path]),
+                )
+
     def test_branch_cleanup_paths_keep_their_worktree_guard(self):
         for path in (
             "scripts/ops/branch_cleanup_safe.sh",

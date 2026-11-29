@@ -10,6 +10,7 @@ from odoo import SUPERUSER_ID, api
 _logger = logging.getLogger(__name__)
 
 from ..core.base_handler import BaseIntentHandler
+from ..core.file_transfer_policy import resolve_file_upload_policy
 from ..core.request_params import parse_positive_int
 from ..core.unified_page_contract_lite_preview import with_lite_preview_if_requested
 from ..utils.extension_hooks import call_extension_hook_first
@@ -591,15 +592,12 @@ class LoadContractHandler(BaseIntentHandler):
 
         attachments = _as_dict(form.get("attachments"))
         if bool(_as_dict(form.get("chatter")).get("enabled")) and not attachments.get("enabled"):
+            model_name = str(data.get("model") or "").strip()
             form["attachments"] = {
                 **attachments,
                 "enabled": True,
                 "label": attachments.get("label") or "附件",
-                "upload": attachments.get("upload") if isinstance(attachments.get("upload"), dict) else {
-                    "intent": "file.upload",
-                    "max_bytes": 5 * 1024 * 1024,
-                    "accepted_types": [],
-                },
+                "upload": resolve_file_upload_policy(self.env, model_name),
                 "download": attachments.get("download") if isinstance(attachments.get("download"), dict) else {
                     "intent": "file.download",
                 },

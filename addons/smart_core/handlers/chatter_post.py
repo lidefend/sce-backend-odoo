@@ -48,6 +48,7 @@ class ChatterPostHandler(BaseIntentHandler):
         "mail.thread",
         "mail.notification",
         "bus.bus",
+        "ir.attachment",
         "res.partner",
         "res.users",
         "odoo.orm",
@@ -78,10 +79,13 @@ class ChatterPostHandler(BaseIntentHandler):
         mode = str(params.get("mode") or "message").strip().lower()
         explicit_user_ids = _list_ints(params.get("mention_user_ids") or params.get("mentioned_user_ids"))
         explicit_partner_ids = _list_ints(params.get("partner_ids") or params.get("mention_partner_ids"))
+        attachment_ids, attachment_ids_error = _positive_int_list(params.get("attachment_ids"))
         trace_id = self.context.get("trace_id") if isinstance(self.context, dict) else ""
 
         if not model or _is_empty_param(res_id) or not body:
             return self._failure(REASON_MISSING_PARAMS, "缺少参数 model/res_id/body", 400, trace_id)
+        if attachment_ids_error:
+            return self._failure(REASON_USER_ERROR, "attachment_ids 无效", 400, trace_id)
         if mode not in {"message", "note"}:
             return self._failure(REASON_USER_ERROR, "mode 无效", 400, trace_id)
         if model not in self.env:
@@ -112,6 +116,18 @@ class ChatterPostHandler(BaseIntentHandler):
                 return self._failure(
                     REASON_USER_ERROR,
                     "内部备注不能指定通知接收人",
+                    400,
+                    trace_id,
+                )
+            authorized_attachment_ids = self._authorized_attachment_ids(
+                record,
+                model,
+                attachment_ids,
+            )
+            if authorized_attachment_ids is None:
+                return self._failure(
+                    REASON_USER_ERROR,
+                    "附件不属于当前业务记录或无权访问",
                     400,
                     trace_id,
                 )
@@ -148,6 +164,8 @@ class ChatterPostHandler(BaseIntentHandler):
             }
             if mention_partner_ids:
                 post_kwargs["partner_ids"] = mention_partner_ids
+            if authorized_attachment_ids:
+                post_kwargs["attachment_ids"] = authorized_attachment_ids
             if not _is_empty_param(parent_id):
                 parent_id, parent_error = parse_positive_int(parent_id)
                 if parent_error:
@@ -188,6 +206,7 @@ class ChatterPostHandler(BaseIntentHandler):
                         "message": "Note posted" if mode == "note" else "Comment posted",
                         "mode": mode,
                         "mentioned_partner_ids": mention_partner_ids,
+                        "attachment_ids": authorized_attachment_ids,
                     }
                 },
                 "meta": {
@@ -285,6 +304,26 @@ class ChatterPostHandler(BaseIntentHandler):
             return False
         return True
 
+    def _authorized_attachment_ids(self, record, model: str, attachment_ids: List[int]):
+        ids = sorted({int(attachment_id) for attachment_id in attachment_ids})
+        if not ids:
+            return []
+        attachments = self.env["ir.attachment"].browse(ids).exists()
+        if set(attachments.ids) != set(ids):
+            return None
+        for attachment in attachments:
+            if (
+                str(attachment.res_model or "") != str(model)
+                or int(attachment.res_id or 0) != int(record.id)
+            ):
+                return None
+            try:
+                attachment.check_access_rights("read")
+                attachment.check_access_rule("read")
+            except AccessError:
+                return None
+        return ids
+
     def _failure(self, reason_code: str, message: str, status_code: int, trace_id: str):
         return {
             "ok": False,
@@ -326,3 +365,20 @@ def _list_ints(value) -> List[int]:
         if parsed > 0 and parsed not in out:
             out.append(parsed)
     return out
+
+
+def _positive_int_list(value):
+    if value is None or value is False:
+        return [], None
+    raw = value if isinstance(value, (list, tuple, set)) else [value]
+    out: List[int] = []
+    for item in raw:
+        try:
+            parsed = int(item)
+        except (TypeError, ValueError):
+            return [], "invalid"
+        if parsed <= 0:
+            return [], "invalid"
+        if parsed not in out:
+            out.append(parsed)
+    return out, None

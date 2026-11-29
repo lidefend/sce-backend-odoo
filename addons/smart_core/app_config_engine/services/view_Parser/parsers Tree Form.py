@@ -25,6 +25,9 @@ from odoo.addons.smart_core.utils.native_action_scope import (
 from odoo.addons.smart_core.utils.native_collection_presentation import (
     native_collection_presentation,
 )
+from odoo.addons.smart_core.core.file_transfer_policy import (
+    resolve_file_upload_policy,
+)
 from odoo.addons.smart_core.core.contract_runtime.semantic_resolver import (
     resolve as resolve_field_semantic,
 )
@@ -1503,11 +1506,7 @@ class _TreeFormParserMixin:
         if attachments['enabled']:
             attachments.update({
                 'label': _('附件'),
-                'upload': {
-                    'intent': 'file.upload',
-                    'max_bytes': 5 * 1024 * 1024,
-                    'accepted_types': [],
-                },
+                'upload': resolve_file_upload_policy(self.env, model_name),
                 'download': {
                     'intent': 'file.download',
                 },

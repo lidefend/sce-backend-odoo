@@ -10,10 +10,20 @@
     ".agent/active-runs.json",
     ".agent/goals/BUSINESS-COLLABORATION-FOUNDATION-01-R1R2.yaml",
     ".agent/runs/BUSINESS-COLLABORATION-FOUNDATION-01-R1R2/run.json",
+    "addons/smart_core/core/file_transfer_policy.py",
     "addons/smart_construction_core/tests/__init__.py",
+    "addons/smart_construction_core/tests/test_chatter_attachment_lifecycle_orm.py",
     "addons/smart_construction_core/tests/test_chatter_post_authorization_orm.py",
+    "addons/smart_core/app_config_engine/services/view_Parser/parsers Tree Form.py",
     "addons/smart_core/handlers/chatter_post.py",
+    "addons/smart_core/handlers/file_upload.py",
+    "addons/smart_core/handlers/load_contract.py",
+    "addons/smart_core/handlers/ui_contract_v2.py",
     "addons/smart_core/tests/test_chatter_post_boundaries.py",
+    "addons/smart_core/tests/test_file_upload_boundaries.py",
+    "addons/smart_core/tests/test_native_view_parser_surfaces.py",
+    "addons/smart_core/tests/test_ui_contract_v2_boundaries.py",
+    "docs/architecture/p0_contract_producer_01/remediation_design.json",
     "docs/audit/test_coverage_registry/test_coverage_registry.json",
     "docs/engineering_convergence/complexity_budget_report.md",
     "docs/engineering_convergence/split_plan_queue.md",
@@ -21,7 +31,8 @@
     "make/ci.mk",
     "scripts/verify/frontend_dev_incremental.py",
     "scripts/verify/test_coverage_registry.yaml",
-    "scripts/verify/test_frontend_dev_incremental.py"
+    "scripts/verify/test_frontend_dev_incremental.py",
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py"
   ],
   "environment": {
     "kind": "offline",
@@ -30,8 +41,8 @@
   "verification_responsibility": {
     "local_targeted": {
       "status": "required",
-      "entrypoint": "make verify.smart_core.chatter_post.unit, make verify.frontend.dev.incremental.unit and the governed chatter_post_authorization_orm local.test lane",
-      "reason": "The generic write handler and its recipient authorization change product behavior for every collaboration form."
+      "entrypoint": "make verify.smart_core.chatter_post.unit verify.smart_core.file_upload.unit verify.frontend.dev.incremental.unit and the governed changed-test ORM lane",
+      "reason": "Generic message, recipient and attachment behavior changes for every collaboration form."
     },
     "remote_integration": {
       "status": "required",
@@ -48,7 +59,7 @@
     "backend_to_frontend": {
       "mode": "same_run_backend_receipt",
       "require_for_shared_contract_targets": true,
-      "reason": "No Contract V2 or frontend shape changes are part of R1/R2."
+      "reason": "The contract producers are updated, but no frontend or contract schema shape changes are included."
     }
   },
   "checks": {
@@ -61,11 +72,24 @@
       ],
       "kind": "offline"
     },
+    "file_upload_unit": {
+      "target": "verify.smart_core.file_upload.unit",
+      "inputs": [
+        "addons/smart_core/core/file_transfer_policy.py",
+        "addons/smart_core/handlers/file_upload.py",
+        "addons/smart_core/tests/test_file_upload_boundaries.py",
+        "make/ci.mk"
+      ],
+      "kind": "offline"
+    },
     "chatter_post_authorization_orm": {
       "target": "verify.changed_tests.orm",
       "inputs": [
+        "addons/smart_core/core/file_transfer_policy.py",
         "addons/smart_core/handlers/chatter_post.py",
+        "addons/smart_core/handlers/file_upload.py",
         "addons/smart_construction_core/tests/__init__.py",
+        "addons/smart_construction_core/tests/test_chatter_attachment_lifecycle_orm.py",
         "addons/smart_construction_core/tests/test_chatter_post_authorization_orm.py",
         "make/dev.mk",
         "make/dev_test.mk",
@@ -82,7 +106,12 @@
     "smart_core_module_baseline": {
       "target": "verify.smart_core.close_02.module_baseline",
       "inputs": [
-        "addons/smart_core/handlers/chatter_post.py"
+        "addons/smart_core/app_config_engine/services/view_Parser/parsers Tree Form.py",
+        "addons/smart_core/core/file_transfer_policy.py",
+        "addons/smart_core/handlers/chatter_post.py",
+        "addons/smart_core/handlers/file_upload.py",
+        "addons/smart_core/handlers/load_contract.py",
+        "addons/smart_core/handlers/ui_contract_v2.py"
       ],
       "kind": "runtime",
       "execution_lane": "remote_integration"
@@ -104,8 +133,36 @@
         "scripts/verify/test_test_coverage_registry_audit.py"
       ],
       "kind": "offline"
+    },
+    "contract_fidelity_plan": {
+      "target": "verify.frontend.contract_fidelity.plan.unit",
+      "inputs": [
+        "addons/smart_core/handlers/file_upload.py",
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "docs/architecture/p0_contract_producer_01/remediation_design.json",
+        "scripts/verify/test_contract_fidelity_plan_guard.py"
+      ],
+      "kind": "offline"
+    },
+    "native_advisory_unit": {
+      "target": "verify.native_advisory.unit",
+      "inputs": [
+        "addons/smart_core/app_config_engine/services/view_Parser/parsers Tree Form.py",
+        "addons/smart_core/core/file_transfer_policy.py",
+        "addons/smart_core/tests/test_native_view_parser_surfaces.py"
+      ],
+      "kind": "offline"
+    },
+    "unified_contract_assembler": {
+      "target": "verify.unified_page_contract.v2.assembler",
+      "inputs": [
+        "addons/smart_core/app_config_engine/services/view_Parser/parsers Tree Form.py",
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "scripts/verify/unified_page_contract_v2_assembler_guard.py"
+      ],
+      "kind": "offline"
     }
   },
   "blockers": [],
-  "next_exact_step": "Commit the main-synced coverage and evidence updates, publish the clean candidate through the governed PR flow, and pass exact-head required checks including verify.smart_core.close_02.module_baseline."
+  "next_exact_step": "Freeze and commit the locally verified R3/R4 extension, then push it to the existing PR #1061 and run exact-head required checks."
 }
