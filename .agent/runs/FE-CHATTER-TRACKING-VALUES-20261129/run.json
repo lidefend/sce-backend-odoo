@@ -1,0 +1,119 @@
+{
+  "schema_version": 2,
+  "id": "FE-CHATTER-TRACKING-VALUES-20261129",
+  "branch": "fix/fe-chatter-tracking-values-20261129",
+  "status": "verification_pending",
+  "baseline_sha": "b27d15ffc598c29fd1fdea084a9e090ecb74e1b5",
+  "goal": ".agent/goals/FE-CHATTER-TRACKING-VALUES-20261129.yaml",
+  "record": "docs/ops/iterations/chatter_tracking_values_20261129.md",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/FE-CHATTER-TRACKING-VALUES-20261129.yaml",
+    ".agent/runs/FE-CHATTER-TRACKING-VALUES-20261129/run.json",
+    "addons/smart_core/handlers/chatter_timeline.py",
+    "addons/smart_core/tests/test_chatter_timeline_boundaries.py",
+    "addons/smart_construction_core/tests/test_chatter_timeline_authorization_orm.py",
+    "docs/architecture/p0_contract_producer_01/remediation_design.json",
+    "docs/ops/iterations/chatter_tracking_values_20261129.md",
+    "frontend/apps/web/scripts/professional_collaboration_message_component_test.mjs",
+    "frontend/apps/web/scripts/professional_collaboration_model_test.ts",
+    "frontend/apps/web/src/api/chatter.ts",
+    "frontend/apps/web/src/pages/contractForm/NativeCollaborationPanel.css",
+    "frontend/apps/web/src/pages/contractForm/ProfessionalCollaborationTimeline.vue",
+    "frontend/apps/web/src/pages/contractForm/professionalCollaborationModel.ts",
+    "make/ci.mk",
+    "scripts/verify/frontend_dev_incremental.py",
+    "scripts/verify/test_frontend_dev_incremental.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Existing local Python, Node, and governed local.test tooling; no persistent database writes."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.smart_core.chatter_timeline.unit verify.frontend.professional_collaboration.unit",
+      "reason": "Focused backend contract and frontend consumer tests for native field tracking values."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The P0 smart_core handler and generic frontend consumer must integrate against current main."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "This P0 fix does not request independent release qualification."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend changes consume the structured changes array produced by the smart_core timeline contract."
+    }
+  },
+  "checks": {
+    "chatter_timeline_contract": {
+      "target": "verify.smart_core.chatter_timeline.unit",
+      "inputs": [
+        "addons/smart_core/handlers/chatter_timeline.py",
+        "addons/smart_core/tests/test_chatter_timeline_boundaries.py",
+        "make/ci.mk"
+      ],
+      "kind": "offline"
+    },
+    "smart_core_module_baseline": {
+      "target": "verify.smart_core.close_02.module_baseline",
+      "inputs": [
+        "addons/smart_core/handlers/chatter_timeline.py"
+      ],
+      "kind": "runtime",
+      "readback": {
+        "artifact": ".runtime/test-baseline/1795923329537474481/receipt.json"
+      }
+    },
+    "frontend_collaboration": {
+      "target": "verify.frontend.professional_collaboration.unit",
+      "inputs": [
+        "frontend/apps/web/scripts/professional_collaboration_message_component_test.mjs",
+        "frontend/apps/web/scripts/professional_collaboration_model_test.ts",
+        "frontend/apps/web/src/api/chatter.ts",
+        "frontend/apps/web/src/pages/contractForm/NativeCollaborationPanel.css",
+        "frontend/apps/web/src/pages/contractForm/ProfessionalCollaborationTimeline.vue",
+        "frontend/apps/web/src/pages/contractForm/professionalCollaborationModel.ts",
+        "make/frontend.mk"
+      ],
+      "kind": "offline"
+    },
+    "frontend_lint": {
+      "target": "verify.frontend.lint.src",
+      "inputs": [
+        "frontend/apps/web/src/api/chatter.ts",
+        "frontend/apps/web/src/pages/contractForm/NativeCollaborationPanel.css",
+        "frontend/apps/web/src/pages/contractForm/ProfessionalCollaborationTimeline.vue",
+        "frontend/apps/web/src/pages/contractForm/professionalCollaborationModel.ts"
+      ],
+      "kind": "offline"
+    },
+    "frontend_typecheck": {
+      "target": "verify.frontend.typecheck.strict",
+      "inputs": [
+        "frontend/apps/web/src/api/chatter.ts",
+        "frontend/apps/web/src/pages/contractForm/ProfessionalCollaborationTimeline.vue",
+        "frontend/apps/web/src/pages/contractForm/professionalCollaborationModel.ts"
+      ],
+      "kind": "offline"
+    },
+    "incremental_selector": {
+      "target": "verify.frontend.dev.incremental.unit",
+      "inputs": [
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Review and commit the verified candidate, publish it through the governed GitHub PR flow, and run exact-head required checks."
+}

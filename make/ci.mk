@@ -1878,3 +1878,10 @@ verify.smart_owner_bundle.extension_module_baseline: guard.prod.forbid
 verify.smart_core.api_data_import.unit: guard.prod.forbid
 	@python3 addons/smart_core/tests/test_api_data_import_mapping.py
 ci.professional.backend.shard-verify: verify.smart_core.api_data_import.unit
+
+.PHONY: verify.smart_core.chatter_timeline.unit
+verify.smart_core.chatter_timeline.unit: guard.prod.forbid
+	@python3 -m py_compile \
+		addons/smart_core/handlers/chatter_timeline.py \
+		addons/smart_core/tests/test_chatter_timeline_boundaries.py
+	@python3 addons/smart_core/tests/test_chatter_timeline_boundaries.py

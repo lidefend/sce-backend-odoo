@@ -1,0 +1,39 @@
+schema_version: 1
+goal:
+  id: FE-CHATTER-TRACKING-VALUES-20261129
+  title: Project native field tracking values into the chatter timeline
+  status: active
+  formal_product_layer: P0
+  layer_target: smart_core chatter timeline contract and generic frontend consumer
+  module:
+    - smart_core
+    - frontend
+  standard_vs_user_specific: platform_standard
+  objective: >-
+    Preserve Odoo-native mail.tracking.value field changes in the
+    chatter.timeline contract and render those structured changes faithfully in
+    the generic collaboration timeline.
+  why_here: >-
+    smart_core owns the cross-product timeline intent contract. Odoo stores
+    field-change facts in mail.tracking.value, while the current projection only
+    exposes message body text.
+  why_not_elsewhere:
+    - The frontend must not reconstruct field changes from model names, labels,
+      or free-form body text.
+    - smart_construction_core must not implement a competing generic timeline
+      projection.
+    - No database migration or synthetic audit row is needed because Odoo
+      already persisted the canonical tracking fact.
+  blast_radius:
+    behavior:
+      - messages with tracked field changes expose an ordered changes array
+      - tracking-only notifications display field label plus old and new values
+      - ordinary comments, notes, attachments, activities, and audits remain unchanged
+    exclusions:
+      - permissions, write semantics, database schema, and data migration
+      - company-specific timeline behavior or frontend model special cases
+  acceptance:
+    - The real res.company name change produces structured changes in the timeline contract.
+    - Frontend parsing and rendering preserve the change entries without deriving semantics.
+    - Focused tests, owning smart_core module baseline, frontend collaboration checks, and exact-head remote CI pass.
+  rollback: Revert the handler and frontend contract consumer changes; tracking facts remain untouched in Odoo.

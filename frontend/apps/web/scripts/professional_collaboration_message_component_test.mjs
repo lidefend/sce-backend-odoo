@@ -19,7 +19,8 @@ const pairs = [
 ];
 const entries = pairs.map(([author_name, body], i) => ({ key: `m${i}`, type: 'message', typeLabel: '备注',
   title: '标题不得替代正文', meta: '元信息不得替代作者', body, at: '2026-10-28T03:40:21',
-  message: { id: i + 1, author_name, can_reply: i !== 5, reply_intent: 'chatter.post' } }));
+  changes: i === 0 ? [{ field: 'name', label: '公司名称', old: '旧企业名称', new: '新企业名称' }] : [],
+  message: { id: i + 1, author_name, can_reply: i !== 0 && i !== 5, reply_intent: 'chatter.post' } }));
 const props = { entries, activityUpdatingIds: [], attachmentDeletingIds: [], messageDeletingIds: [],
   attachmentViewLabel: '查看', timelineHasMore: false, timelineLoading: false };
 const harness = `
@@ -64,15 +65,19 @@ if (browserMode) {
     equal(await page.locator('.native-chatter-message-body').allTextContents(), pairs.map(([, body]) => body));
     const expectedTime = await page.evaluate(() => window.expectedTime);
     equal(await page.locator('.native-chatter-message-time').allTextContents(), pairs.map(() => expectedTime));
-    equal(await page.locator('.native-chatter-message-reply').count(), 6);
+    equal(await page.locator('.native-chatter-message-reply').count(), 5);
     equal(await page.locator('.native-chatter-message-delete').count(), 0);
     equal(await page.locator('.native-chatter-message-body b').count(), 0);
+    equal(await page.locator('.native-chatter-message-change').count(), 1);
+    equal(await page.locator('.native-chatter-change-label').allTextContents(), ['公司名称']);
+    equal(await page.locator('.native-chatter-change-old').allTextContents(), ['旧企业名称']);
+    equal(await page.locator('.native-chatter-change-new').allTextContents(), ['新企业名称']);
     await page.locator('.native-chatter-message-reply').first().click();
-    equal(await page.evaluate(() => window.replyKeys), ['m0']);
+    equal(await page.evaluate(() => window.replyKeys), ['m1']);
     equal(await page.locator('.native-chatter-message-body').allTextContents(), pairs.map(([, body]) => body));
     equal(requests, []);
     equal(errors, []);
-    console.log(JSON.stringify({ browser: browser.version(), consoleErrors: errors, networkRequests: requests.length, replyKeys: ['m0'] }));
+    console.log(JSON.stringify({ browser: browser.version(), consoleErrors: errors, networkRequests: requests.length, replyKeys: ['m1'] }));
   } finally { await browser.close(); }
 } else {
   const file = `${root}/.runtime/fepc10-message-component.mjs`;
@@ -84,8 +89,11 @@ if (browserMode) {
   equal(content('native-chatter-message-author'), pairs.map(([author]) => escape(author ?? '')));
   equal(content('native-chatter-message-body'), pairs.map(([, body]) => escape(body)));
   equal(content('native-chatter-message-time'), pairs.map(() => escape(expectedTime)));
-  equal((html.match(/native-chatter-message-reply/g) || []).length, 6);
+  equal((html.match(/native-chatter-message-reply/g) || []).length, 5);
   equal((html.match(/native-chatter-message-delete/g) || []).length, 0);
   equal((html.match(/data-collaboration-entry-type="message"/g) || []).length, 7);
+  equal(content('native-chatter-change-label'), ['公司名称']);
+  equal(content('native-chatter-change-old'), ['旧企业名称']);
+  equal(content('native-chatter-change-new'), ['新企业名称']);
 }
 console.log(`[collaboration-message-component] PASS mode=${browserMode ? 'browser' : 'SSR'} checks=${checks} messages=${entries.length}`);

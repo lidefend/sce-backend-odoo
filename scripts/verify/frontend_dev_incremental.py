@@ -824,6 +824,22 @@ RULES = (
         "verify.ci.workflow.contract",
     )),
     Rule((
+        "addons/smart_core/handlers/chatter_timeline.py",
+        "addons/smart_core/tests/test_chatter_timeline_boundaries.py",
+    ), (
+        "verify.smart_core.chatter_timeline.unit",
+    )),
+    Rule((
+        "frontend/apps/web/scripts/professional_collaboration_message_component_test.mjs",
+        "frontend/apps/web/scripts/professional_collaboration_model_test.ts",
+        "frontend/apps/web/src/api/chatter.ts",
+        "frontend/apps/web/src/pages/contractForm/NativeCollaborationPanel.css",
+        "frontend/apps/web/src/pages/contractForm/ProfessionalCollaborationTimeline.vue",
+        "frontend/apps/web/src/pages/contractForm/professionalCollaborationModel.ts",
+    ), (
+        "verify.frontend.professional_collaboration.unit",
+    )),
+    Rule((
         "scripts/ci/contract_only_scope.py",
         "scripts/ci/test_contract_only_scope.py",
         "config/ci/contract_only_scopes.json",

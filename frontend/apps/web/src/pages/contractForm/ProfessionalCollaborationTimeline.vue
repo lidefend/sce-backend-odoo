@@ -57,6 +57,21 @@
                   @click="emit('delete-message', entry)"
                 >删除</ScButton>
               </div>
+              <div v-if="messageInfo(entry).changes.length" class="native-chatter-message-changes">
+                <div
+                  v-for="change in messageInfo(entry).changes"
+                  :key="change.field"
+                  class="native-chatter-message-change"
+                  :data-tracking-field="change.field"
+                >
+                  <span class="native-chatter-change-label">{{ change.label }}</span>
+                  <span class="native-chatter-change-values">
+                    <span class="native-chatter-change-old">{{ change.oldLabel }}</span>
+                    <ScIcon class="native-chatter-change-arrow" name="arrow-right" :size="14" />
+                    <span class="native-chatter-change-new">{{ change.newLabel }}</span>
+                  </span>
+                </div>
+              </div>
               <span class="native-chatter-message-body">{{ messageInfo(entry).body }}</span>
             </div>
           </div>
