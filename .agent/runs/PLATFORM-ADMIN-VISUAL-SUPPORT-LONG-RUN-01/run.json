@@ -16,8 +16,13 @@
     "docs/ops/iterations/platform_admin_visual_support_long_run_01.md"
   ],
   "environment": {
-    "kind": "runtime",
-    "authority": "Existing sc-root daily runtime entries: sc_platform_control on 127.0.0.1:18082 and sc_demo on 127.0.0.1:18081. Runtime credentials are read directly from their 0600 duty files and are never logged or passed as argv."
+    "kind": "offline",
+    "authority": "Declared run check is offline. PAVS-01 runtime evidence was collected separately from existing sc-root daily runtime entries; runtime credentials were read directly from 0600 duty files and were never logged or passed as argv.",
+    "runtime_target": {
+      "platform_control": "sc-root:127.0.0.1:18082/sc_platform_control",
+      "tenant_negative": "sc-root:127.0.0.1:18081/sc_demo",
+      "deployed_source_revision": "b4cfb53a4c5ac408e416c6f160c0b64e3a6edff2"
+    }
   },
   "verification_responsibility": {
     "local_targeted": {
@@ -26,9 +31,9 @@
       "reason": "Audit metadata changes require ledger validation; offline duty tests check the inventoried source chain, not runtime acceptance."
     },
     "remote_integration": {
-      "status": "excluded",
+      "status": "required",
       "entrypoint": "exact-head required PR CI",
-      "reason": "PAVS-00 local audit commit only, awaiting review; no PR publication or integration in this phase. Later integration still requires exact-head CI."
+      "reason": "PAVS-02 changes the P0 native platform job views and their regression contract; the exact candidate must pass current-base PR checks."
     },
     "scheduled_release": {
       "status": "excluded",
@@ -185,7 +190,7 @@
       "runtime_recheck": "not_run: deployment not authorized"
     }
   },
-  "next_exact_step": "Review the G-01 source fix and authorize a governed deployment of the merged commit to sc_platform_control, then re-run the job-entry browser and read-only negative checks.",
+  "next_exact_step": "Commit the final PAVS-02 metadata, publish the exact candidate through the protected PR path, and after merge request deployment authorization for sc_platform_control.",
   "stage_identity": {
     "head": "a6139d4956623d58f7c2dce668f51547d136137f",
     "dirty_scope": [
