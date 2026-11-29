@@ -70,3 +70,34 @@ are deferred to exact-head remote PR CI as required by the repository policy.
 Commit the reviewed scope, publish it as one R5/R6 PR through the governed entry,
 and verify the required checks bind to that exact PR HEAD before merge. The batch
 remains `verification_pending` until those remote checks are observed successful.
+
+## PR #1062 remote recovery
+
+Exact-head remote CI initially passed 12 checks, then failed
+`frontend_release_gate` because the real payment-request page stopped with
+`TypeError: Cannot read properties of undefined (reading 'value')`.
+
+Classification: `product_defect` in the frontend consumer wiring.
+
+Root cause:
+
+- `useRecordActionPresentation` declared `messageAttachmentFiles`,
+  `selectMessageAttachment` and `removeMessageAttachment`;
+- `ContractFormPage` did not forward those dependencies;
+- the collaboration panel then evaluated `messageAttachmentFiles.value` against
+  `undefined`.
+
+The fix forwards the state and listeners, and
+`frontend_professional_collaboration_guard` now rejects the same omission.
+
+Post-fix local validation:
+
+- collaboration browser behavior: PASS, 17 checks, no console error or network
+  request;
+- strict frontend typecheck: PASS;
+- canonical form presenter and create-record journey: PASS;
+- `ci.local.iteration`: PASS, 42 affected targets executed;
+- component-driver inventory: refreshed and verified.
+
+Current next step: commit this wiring fix, update existing PR #1062, and wait for
+required checks on the new exact head.

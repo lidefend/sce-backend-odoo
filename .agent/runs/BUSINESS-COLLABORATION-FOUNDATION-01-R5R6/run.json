@@ -143,8 +143,30 @@
       "stage_identity": "HEAD=ba8a46bd4397f5393c0ef82be27d93d7761e565f + R5/R6 dirty scope",
       "status": "passed",
       "note": "Generated semantic, inventory, complexity, split-plan and decision-authority evidence refreshed and preflight-passed."
+    },
+    {
+      "layer": "PR",
+      "command": "PR #1062 exact-head frontend_release_gate",
+      "stage_identity": "HEAD=238fc90a57027c09c16a25a454dca920f668c704",
+      "status": "failed",
+      "failure_owner": "product_defect",
+      "note": "Payment-request diagnostic failed closed with TypeError reading undefined.value because ContractFormPage did not forward messageAttachmentFiles and the new message attachment listeners into useRecordActionPresentation."
+    },
+    {
+      "layer": "L2",
+      "command": "COLLABORATION_MESSAGE_BROWSER=1 make verify.frontend.professional_collaboration.unit && make verify.frontend.typecheck.strict verify.frontend.canonical_form_presenter.unit verify.frontend.create_record_user_journey.unit",
+      "stage_identity": "HEAD=238fc90a57027c09c16a25a454dca920f668c704 + consumer wiring fix",
+      "status": "passed",
+      "note": "Guard now locks ContractFormPage forwarding; Chromium collaboration behavior, strict typecheck and canonical journey checks pass."
+    },
+    {
+      "layer": "L2",
+      "command": "make ci.local.iteration",
+      "stage_identity": "HEAD=238fc90a57027c09c16a25a454dca920f668c704 + consumer wiring and generated inventory fix",
+      "status": "passed",
+      "note": "42 affected targets executed with no failures; receipt=.runtime/frontend-dev-validation/executions/20261129T143008Z-834542-580295512/receipt.json"
     }
   ],
   "blockers": [],
-  "next_exact_step": "Commit the reviewed R5/R6 scope, publish one clean candidate PR through the governed entry, and validate required CI against the exact PR head before merge."
+  "next_exact_step": "Commit the consumer wiring fix, update PR #1062, and rerun required CI against the new exact head."
 }

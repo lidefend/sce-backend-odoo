@@ -199,6 +199,11 @@ def validate(read_text=lambda path: (ROOT / path).read_text(encoding="utf-8")) -
         failures.append("message attachment upload failures must consume contract labels")
     if "attachment_ids: attachmentIds" not in chatter_runtime:
         failures.append("message and note submissions must carry their confirmed attachment ids")
+    if (
+        "messageAttachmentFiles, model" not in contract_page
+        or "removeMessageAttachment, selectMentionUser, selectMessageAttachment" not in contract_page
+    ):
+        failures.append("ContractFormPage must forward the message attachment state and listeners into the shared collaboration presentation")
     if "nativeChatterActions.value.find((item) => item.mode === 'activity')" in read_text("frontend/apps/web/src/pages/contractForm/useRecordCollaborationPresentation.ts"):
         failures.append("activity composer authority must not fall back to an unrelated contract action")
     if "entry.activity?.can_complete === true" not in model or "entry.activity?.can_cancel === true" not in model:
