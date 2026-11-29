@@ -1,0 +1,48 @@
+schema_version: 1
+goal:
+  id: COLLABORATION-REALTIME-AUTH-BRIDGE-AUDIT-01
+  title: Audit JWT to scoped Odoo realtime session handoff
+  status: completed
+  formal_product_layer: P0
+  layer_target: Realtime authentication bridge between the JWT API identity and Odoo WebSocket session
+  module:
+    - smart_core
+    - frontend
+  standard_vs_user_specific: platform_standard
+  objective: >-
+    Determine the safest bounded mechanism for authenticating Odoo-native
+    realtime transport from the existing JWT-based custom frontend, including
+    logout, expiry, user/company switching, namespace binding and session
+    fixation/CSRF boundaries.
+  why_here: >-
+    Authentication, namespaces and session identity are P0 platform concerns.
+    The Odoo business modules remain the authority for users, companies, ACLs
+    and record rules.
+  why_not_elsewhere:
+    - No business-domain or customer-specific identity rule is introduced.
+    - No second user store or permission system is created.
+    - No WebSocket frontend or event contract is implemented in this audit.
+  blast_radius:
+    behavior:
+      - read-only audit of JWT, Odoo session, logout, namespace and company identity
+      - source-backed comparison of session handoff alternatives
+      - security invariants and exact future test boundaries
+    exclusions:
+      - product source changes
+      - cookie, credential or runtime configuration changes
+      - database or persistent-runtime writes
+      - WebSocket client, contract or deployment work
+  acceptance:
+    - Current JWT and Odoo session identities are mapped to exact source paths.
+    - Namespace, database, company, role and token-version identities are reconciled.
+    - Session fixation, CSRF, SameSite, logout and switch behavior have explicit decisions.
+    - Handoff alternatives are compared and one bounded recommendation is made.
+    - No product code or runtime state is modified.
+  result: >-
+    Standard Odoo session handoff is rejected for the current architecture.
+    A JWT-authenticated Odoo Bus poll adapter is the minimal safe next bridge;
+    native WebSocket requires a separate realtime-ticket and server-enforced
+    revocation design.
+  rollback: >-
+    Remove the audit documentation and run metadata. No product, credential,
+    session, schema or runtime state is changed.
