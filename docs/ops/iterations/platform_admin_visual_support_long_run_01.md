@@ -278,4 +278,124 @@ Git or delete a lock. The interactive governed executor then committed exactly
 those two files with the normal pre-commit generated-evidence gate. No product or
 runtime mutation occurred.
 
-PAVS-00 now awaits review. PAVS-01 remains unstarted.
+PAVS-00 was approved by the owner, who authorized continuation into PAVS-01.
+
+## PAVS-01 real platform-control acceptance
+
+The real target was the registered `sc_platform_control` duty on `sc-root`,
+reached through a read-only local forward to its loopback listener. Runtime
+credentials were read from the existing 0600 duty files; no credential value was
+printed, committed or passed as an argv value.
+
+Runtime identity:
+
+- database: `sc_platform_control`
+- namespace: `ns_000000000001` / `platform`
+- audience: `platform-admin`
+- deployed source: `b4cfb53a4c5ac408e416c6f160c0b64e3a6edff2`
+- frontend build: `429fa052e4c14236a6fe686caadda9906fe6d2a08e3aed279dca48734425e6ae`
+
+The deployed source is one mainline commit behind the P0/P1 separation merge
+`1aa7df52`. The seven-duty contract and pages were observed on the deployed
+runtime, but the merged separation source itself is not deployed and is not
+claimed as accepted here.
+
+### Positive platform identity and seven entries
+
+`system.init` and `/api/ops/platform-duty` both returned
+`trusted_instance_verified=true` with the same seven duties and capabilities:
+
+`platform.home`, `platform.tenant_registry`, `platform.maintenance_access`,
+`platform.job_status`, `platform.capability_explorer`,
+`platform.release_operator`, `platform.subscription`.
+
+A Playwright session logged in as the real platform administrator and opened all
+seven projected routes. Every entry returned HTTP 200, stayed in the authenticated
+shell and rendered non-empty main content.
+
+- report: `.runtime/agent-runs/PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01/platform-duty-browser-pass/report.json`
+- screenshots: `.runtime/agent-runs/PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01/platform-duty-browser-pass/`
+- log: `.runtime/agent-runs/PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01/platform-duty-browser-pass.log`
+
+### Capability explorer and read models
+
+The real capability explorer loaded 57 native entries, rendered summary/detail
+facts, recovered from an injected stale catalog token, and passed its desktop and
+mobile browser contract.
+
+The same platform token returned:
+
+- `/api/ops/tenants`: 200, one registered tenant.
+- `/api/ops/maintenance/access`: 200, five rows; the caller is not security admin.
+- `/api/ops/job/status`: 200, zero jobs.
+- `release.operator.surface`: 200, `release_operator_surface_v1`,
+  `platform.standard`.
+
+Structured readback:
+`.runtime/agent-runs/PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01/pavs01-runtime-readback.json`.
+
+### Negative identity
+
+`sc_test_admin` is a real Demo tenant user carrying
+`smart_core.group_smart_core_admin`, but on `sc_demo` it is not a platform
+administrator. Runtime readback returned:
+
+- `is_platform_admin=false`
+- `is_tenant_config_admin=true`
+- audience `tenant`
+- only the four `tenant.config.*` duties
+- tenant token replayed against the platform-control endpoint: HTTP 401
+
+This proves that platform Group membership alone does not manufacture platform
+identity across the real tenant boundary.
+
+### Confirmed gap and remaining verification
+
+G-01 is now confirmed visually: the real 运维任务 page displays “新建” and
+“批量导入” although the duty declares only `platform.job_status.read`.
+
+Screenshot:
+`.runtime/agent-runs/PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01/platform-duty-browser-pass/platform.job_status.png`.
+
+The following remain unverified:
+
+- subscription write/readback because the platform-control database has zero
+  subscription rows;
+- release freeze/promote/rollback writes because no active candidate or rollback
+  target exists;
+- acceptance on the merged source `1aa7df52`, because the deployed runtime still
+  serves `b4cfb53a`.
+
+PAVS-02 must fix only reproduced gaps. For G-01 the minimal candidate is to make
+the native job action/list entry visibly read-only; ACL architecture and the
+platform identity system are not in scope.
+
+## PAVS-02 G-01 source repair
+
+The confirmed read-only defect is fixed in the P0 native view declaration:
+
+- `view_sc_ops_job_tree`: `create="0" edit="0" delete="0"`;
+- `view_sc_ops_job_form`: `create="0" edit="0" delete="0"`;
+- every displayed job field is explicitly readonly.
+
+No ACL row, group, record rule, platform identity rule, route or database value
+was changed. The existing platform administrator may therefore retain native
+model permissions while the declared read-only duty no longer offers write
+controls.
+
+Verification:
+
+- `make verify.platform.duty.contract.unit`: 40 tests passed, including the new
+  native-view read-only assertion.
+- `make ci.local.iteration`: passed 5 affected targets. The selected platform
+  multi-company/data-space ORM lane passed 121 tests; coverage registry passed 21.
+
+Logs and receipt:
+
+- `.runtime/agent-runs/PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01/pavs02-duty.log`
+- `.runtime/agent-runs/PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01/pavs02-iteration.log`
+- `.runtime/frontend-dev-validation/executions/20261129T101703Z-2384322-982173331/receipt.json`
+
+The deployed platform-control instance still serves `b4cfb53a`, so the browser
+recheck of the corrected job page is `not_run` until a governed deployment is
+authorized. Source validation does not substitute for that deployment check.

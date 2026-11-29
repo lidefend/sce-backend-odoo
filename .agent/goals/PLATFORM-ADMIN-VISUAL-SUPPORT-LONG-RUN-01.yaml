@@ -32,7 +32,7 @@ goal:
     administration remains outside the platform-control instance.
   phases:
     - id: PAVS-00
-      status: active
+      status: completed
       objective: >-
         Read-only baseline inventory of the seven platform duties, their P0
         capability/identity declarations, Odoo XMLID/action/model/view/ACL chain,
@@ -42,7 +42,7 @@ goal:
         - each row is classified implemented, unverified, or real_gap
         - no product, database, permission, deployment, or credential mutation
     - id: PAVS-01
-      status: planned
+      status: completed_with_unverified_write_paths
       objective: >-
         Bind the real platform-control instance and capture positive and negative
         runtime evidence for platform identity, duty projection, native CRUD,
@@ -50,7 +50,7 @@ goal:
       depends_on:
         - PAVS-00
     - id: PAVS-02
-      status: planned
+      status: source_fix_validated_pending_deployment
       objective: >-
         Repair only gaps reproduced by PAVS-00/PAVS-01, preserving existing Odoo
         native CRUD and the single platform authorization authority.
@@ -93,7 +93,7 @@ goal:
   completion:
     scope: platform_admin_visual_and_support_long_task
     overall_goal: in_progress
-    current_phase: PAVS-00
+    current_phase: PAVS-02
     result_index: .agent/runs/PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01/run.json
     local_batch_acceptance: not_run
     mainline_integration: not_run

@@ -23,6 +23,7 @@ import json
 import sys
 import types
 import unittest
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -470,6 +471,24 @@ class ProjectionAndRouteTests(unittest.TestCase):
         # No hand-built job table or direct data fetch remains in the panel.
         self.assertNotIn("data-job-status-table", panel_source)
         self.assertNotIn("loadJobStatus", panel_source)
+
+    def test_job_status_native_views_enforce_the_read_only_duty(self):
+        view_path = ROOT / "views" / "platform_company_access_views.xml"
+        document = ET.parse(view_path)
+        for record_id, view_tag in (
+            ("view_sc_ops_job_tree", "tree"),
+            ("view_sc_ops_job_form", "form"),
+        ):
+            record = document.find(f".//record[@id='{record_id}']")
+            self.assertIsNotNone(record)
+            view = record.find(f"./field[@name='arch']/{view_tag}")
+            self.assertIsNotNone(view)
+            self.assertEqual(view.get("create"), "0")
+            self.assertEqual(view.get("edit"), "0")
+            self.assertEqual(view.get("delete"), "0")
+            fields = view.findall(".//field")
+            self.assertTrue(fields)
+            self.assertTrue(all(field.get("readonly") == "1" for field in fields))
 
     def test_platform_duty_panel_never_routes_an_api_path(self):
         """A duty that is an API endpoint must be consumed, not navigated.

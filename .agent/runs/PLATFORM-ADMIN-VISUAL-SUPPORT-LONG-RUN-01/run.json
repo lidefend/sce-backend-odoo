@@ -10,11 +10,14 @@
     ".agent/active-runs.json",
     ".agent/goals/PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01.yaml",
     ".agent/runs/PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01/run.json",
+    "frontend/apps/web/scripts/platform_capability_explorer_browser.mjs",
+    "addons/smart_core/views/platform_company_access_views.xml",
+    "addons/smart_core/tests/test_platform_admin_duty_contract.py",
     "docs/ops/iterations/platform_admin_visual_support_long_run_01.md"
   ],
   "environment": {
-    "kind": "offline",
-    "authority": "PAVS-00 is read-only. Existing governed Make tools and repository facts only; no database, service, deployment, permission, or credential mutation."
+    "kind": "runtime",
+    "authority": "Existing sc-root daily runtime entries: sc_platform_control on 127.0.0.1:18082 and sc_demo on 127.0.0.1:18081. Runtime credentials are read directly from their 0600 duty files and are never logged or passed as argv."
   },
   "verification_responsibility": {
     "local_targeted": {
@@ -87,9 +90,102 @@
       "head": "a6139d4956623d58f7c2dce668f51547d136137f",
       "error": "Unable to create /home/lidefend/workspace/sce-backend-odoo/.git/worktrees/sce-backend-odoo-agent-worker/index.lock: Read-only file system",
       "mutations": "The background worker preserved the two owned files; the interactive governed executor committed exactly those files without bypassing Git or the pre-commit gate."
+    },
+    "pavs01_runtime": {
+      "status": "completed_with_unverified_write_paths",
+      "deployed_source_revision": "b4cfb53a4c5ac408e416c6f160c0b64e3a6edff2",
+      "declared_baseline": "1aa7df528186d82749675a38674921c41ac5f8e8",
+      "runtime_identity": {
+        "database": "sc_platform_control",
+        "namespace_id": "ns_000000000001",
+        "namespace_alias": "platform",
+        "audience": "platform-admin",
+        "frontend_build_sha256": "429fa052e4c14236a6fe686caadda9906fe6d2a08e3aed279dca48734425e6ae"
+      },
+      "platform_login": {
+        "target_db": "sc_platform_control",
+        "entry_kind": "platform_admin",
+        "identity_audience": "platform-admin",
+        "is_platform_admin": true,
+        "duty_count": 7,
+        "capability_count": 7
+      },
+      "browser": {
+        "entry_count": 7,
+        "all_rendered": true,
+        "report": ".runtime/agent-runs/PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01/platform-duty-browser-pass/report.json",
+        "screenshots": ".runtime/agent-runs/PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01/platform-duty-browser-pass/",
+        "log": ".runtime/agent-runs/PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01/platform-duty-browser-pass.log"
+      },
+      "capability_explorer_browser": {
+        "status": "passed",
+        "entries": 57,
+        "stale_recovery": true,
+        "report": ".runtime/agent-runs/PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01/platform-explorer-browser-pass2/report.json",
+        "log": ".runtime/agent-runs/PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01/platform-explorer-browser-pass2.log"
+      },
+      "ops_readback": {
+        "platform_duty_http": 200,
+        "tenant_count": 1,
+        "maintenance_count": 5,
+        "maintenance_security_admin": false,
+        "job_count": 0,
+        "release_operator_http": 200,
+        "release_operator_contract": "release_operator_surface_v1",
+        "release_product_key": "platform.standard",
+        "evidence": ".runtime/agent-runs/PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01/pavs01-runtime-readback.json"
+      },
+      "negative_identity": {
+        "login": "sc_test_admin",
+        "tenant_database": "sc_demo",
+        "tenant_platform_group": true,
+        "is_platform_admin": false,
+        "is_tenant_config_admin": true,
+        "audience": "tenant",
+        "duty_keys": [
+          "tenant.config.capability_explorer",
+          "tenant.config.catalogue",
+          "tenant.config.health",
+          "tenant.config.usage"
+        ],
+        "tenant_token_on_platform_http": 401
+      },
+      "confirmed_gap": {
+        "id": "G-01",
+        "observed": "运维任务页面显示“新建”和“批量导入”",
+        "screenshot": ".runtime/agent-runs/PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01/platform-duty-browser-pass/platform.job_status.png"
+      },
+      "unverified": [
+        "subscription write/readback because sc_platform_control currently has zero subscription rows",
+        "release freeze/promote/rollback writes because the platform product has no active candidate or rollback target",
+        "current merged source 1aa7df52 is not deployed; runtime serves b4cfb53a"
+      ]
+    },
+    "pavs02_g01_fix": {
+      "status": "source_fix_passed_runtime_recheck_pending_deployment",
+      "scope": [
+        "addons/smart_core/views/platform_company_access_views.xml",
+        "addons/smart_core/tests/test_platform_admin_duty_contract.py"
+      ],
+      "change": "The sc.ops.job tree and form now disable create/edit/delete and mark every displayed field readonly.",
+      "acl_changed": false,
+      "platform_contract_test": {
+        "target": "verify.platform.duty.contract.unit",
+        "test_count": 40,
+        "status": "passed",
+        "log": ".runtime/agent-runs/PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01/pavs02-duty.log"
+      },
+      "local_iteration": {
+        "status": "passed",
+        "executed_targets": 5,
+        "test_count": 121,
+        "log": ".runtime/agent-runs/PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01/pavs02-iteration.log",
+        "receipt": ".runtime/frontend-dev-validation/executions/20261129T101703Z-2384322-982173331/receipt.json"
+      },
+      "runtime_recheck": "not_run: deployment not authorized"
     }
   },
-  "next_exact_step": "Review the PAVS-00 seven-duty matrix and G-01/U-01/U-02, then explicitly select whether to open PAVS-01. Do not auto-start runtime acceptance or product repairs.",
+  "next_exact_step": "Review the G-01 source fix and authorize a governed deployment of the merged commit to sc_platform_control, then re-run the job-entry browser and read-only negative checks.",
   "stage_identity": {
     "head": "a6139d4956623d58f7c2dce668f51547d136137f",
     "dirty_scope": [
@@ -124,8 +220,29 @@
     "review": "pending",
     "pavs01_started": false
   },
+  "pavs01_phase_result": {
+    "phase": "PAVS-01",
+    "status": "runtime_acceptance_completed_with_unverified_write_paths",
+    "positive_identity": true,
+    "seven_entry_browser_pass": true,
+    "capability_explorer_browser_pass": true,
+    "tenant_group_only_denied": true,
+    "confirmed_gap": "G-01",
+    "deployed_source_matches_declared_baseline": false,
+    "write_operations_executed": [],
+    "review": "pending"
+  },
+  "pavs02_phase_result": {
+    "phase": "PAVS-02",
+    "status": "source_fix_validated_pending_deployment",
+    "reproduced_gap": "G-01",
+    "fixed": true,
+    "acl_changed": false,
+    "runtime_recheck": "not_run",
+    "next_gate": "governed deployment"
+  },
   "completion": {
-    "audit_deliverable": "complete_pending_review",
+    "audit_deliverable": "pavs02_source_fix_validated_pending_deployment",
     "overall_goal": "in_progress",
     "batch_product_acceptance": "not_run",
     "mainline_integration": "not_run",
