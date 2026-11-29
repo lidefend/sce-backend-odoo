@@ -24,6 +24,7 @@ except ImportError:  # pragma: no cover - compatibility for lightweight boundary
     def record_in_business_scope(env_model, record_id, params=None, context=None):
         return record_in_project_scope(env_model, record_id, selected_record_context_id_from_context(params, context))
 from ..core.request_params import parse_bool, parse_positive_int
+from ..utils.extension_hooks import call_extension_hook_first
 from .file_download import allowed_file_download_models, resolve_file_download_auth_subject
 from ..utils.reason_codes import (
     REASON_MISSING_PARAMS,
@@ -35,6 +36,8 @@ from ..utils.reason_codes import (
 )
 
 _logger = logging.getLogger(__name__)
+
+COLLABORATION_AUDIT_AUTHORIZATION_HOOK = "smart_core_authorize_collaboration_audit"
 
 
 def _activity_status_projection(deadline: Optional[date], today: Optional[date] = None) -> Dict[str, str]:
@@ -85,7 +88,7 @@ class ChatterTimelineHandler(BaseIntentHandler):
         params = self.params if isinstance(self.params, dict) else {}
         model = params.get("model")
         res_id = params.get("res_id") if "res_id" in params else params.get("record_id")
-        include_audit = parse_bool(params.get("include_audit"), True)
+        include_audit_requested = parse_bool(params.get("include_audit"), True)
         trace_id = self.context.get("trace_id") if isinstance(self.context, dict) else ""
 
         if not model or _is_empty_param(res_id):
@@ -129,6 +132,10 @@ class ChatterTimelineHandler(BaseIntentHandler):
         if not in_scope:
             return self._failure(REASON_NOT_FOUND, "记录不存在", 404, trace_id)
 
+        include_audit = bool(
+            include_audit_requested
+            and _collaboration_audit_authorized(self.env, model, record.id)
+        )
         try:
             fetch_limit = offset + limit + 1
             can_reply = False
@@ -467,6 +474,27 @@ class ChatterTimelineHandler(BaseIntentHandler):
                     }
                 )
         return items
+
+
+def _collaboration_audit_authorized(env, model: str, res_id: int) -> bool:
+    """Resolve audit access independently from the caller's query preference."""
+    try:
+        decision = call_extension_hook_first(
+            env,
+            COLLABORATION_AUDIT_AUTHORIZATION_HOOK,
+            env,
+            model,
+            int(res_id),
+        )
+    except Exception:
+        _logger.warning(
+            "collaboration audit authorization failed closed for %s/%s",
+            model,
+            res_id,
+            exc_info=True,
+        )
+        return False
+    return isinstance(decision, dict) and decision.get("allowed") is True
 
 
 def _read_limit(value: Any, default: int, cap: int):

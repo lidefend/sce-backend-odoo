@@ -1317,7 +1317,32 @@ def smart_core_form_business_actions(env, model_name, record_id, contract):
         return None
 
 
-FORM_SURFACE_AUDIT_CAPABILITY = "governance.runtime.audit"
+RUNTIME_AUDIT_CAPABILITY = "governance.runtime.audit"
+
+
+def _runtime_audit_authorization(env):
+    try:
+        from odoo.addons.smart_construction_core.services.capability_registry import (
+            capability_authorization_for_user,
+        )
+        return capability_authorization_for_user(env.user, RUNTIME_AUDIT_CAPABILITY)
+    except Exception:
+        return {
+            "capability": RUNTIME_AUDIT_CAPABILITY,
+            "state": "deny",
+            "reason_code": "AUTHORIZATION_RESOLUTION_FAILED",
+            "reason": "审计区域授权解析失败",
+        }
+
+
+def smart_core_authorize_collaboration_audit(env, model_name, res_id):
+    """Authorize timeline audit reads from the same product capability."""
+    del model_name, res_id
+    authorization = _runtime_audit_authorization(env)
+    return {
+        "allowed": authorization.get("state") == "allow",
+        "authorization": authorization,
+    }
 
 
 def smart_core_form_structure_surface_policy(env, model_name, capabilities):
@@ -1334,18 +1359,7 @@ def smart_core_form_structure_surface_policy(env, model_name, capabilities):
     caps = capabilities if isinstance(capabilities, dict) else {}
     if not (caps.get("collaboration") or caps.get("attachments")):
         return []
-    try:
-        from odoo.addons.smart_construction_core.services.capability_registry import (
-            capability_authorization_for_user,
-        )
-        authorization = capability_authorization_for_user(env.user, FORM_SURFACE_AUDIT_CAPABILITY)
-    except Exception:
-        authorization = {
-            "capability": FORM_SURFACE_AUDIT_CAPABILITY,
-            "state": "deny",
-            "reason_code": "AUTHORIZATION_RESOLUTION_FAILED",
-            "reason": "审计区域授权解析失败",
-        }
+    authorization = _runtime_audit_authorization(env)
     return [{
         "surface": "activity",
         "title": "协作记录",

@@ -1,0 +1,48 @@
+schema_version: 1
+goal:
+  id: COLLABORATION-AUDIT-AUTHORIZATION-20261129
+  title: Enforce collaboration audit authorization in chatter.timeline
+  status: verification_pending
+  formal_product_layer: P0 platform mechanism + P1 industry capability policy
+  layer_target: smart_core chatter.timeline authorization and smart_construction_core capability hook
+  module:
+    - smart_core
+    - smart_construction_core
+  standard_vs_user_specific: platform_and_industry_standard
+  objective: >-
+    Make chatter.timeline obtain audit access only through a server-side
+    collaboration-audit authorization decision, and make smart_construction_core
+    resolve that decision from the existing governance.runtime.audit capability.
+    include_audit remains a query preference and can never grant authority.
+  why_here: >-
+    smart_core owns the generic intent authorization path and extension-hook
+    mechanism. smart_construction_core owns the construction capability key and
+    its role entitlement. The current smart_core handler bypasses both by reading
+    sc.audit.log through sudo() whenever the caller requests audit rows.
+  why_not_elsewhere:
+    - The frontend cannot enforce server-side audit authorization.
+    - smart_core must not hard-code the construction product capability key.
+    - smart_construction_core must not implement a second timeline handler.
+    - No ACL widening is needed for ordinary project-read users.
+    - No database migration or persistent data repair is involved.
+  blast_radius:
+    behavior:
+      - unauthorized callers still receive messages, activities, and attachments
+      - unauthorized callers receive no sc.audit.log projection even when include_audit is true
+      - governance.runtime.audit-authorized users continue to receive audit rows
+      - include_audit=false continues to suppress audit for every caller
+    exclusions:
+      - Contract V2 collaboration schema and decoder work
+      - scope-specific timeline pagination
+      - frontend tabs or component layout
+      - audit record rules, ACL changes, or persistent data migration
+  acceptance:
+    - A project-read user cannot obtain audit items through direct chatter.timeline invocation.
+    - An executive role granted governance.runtime.audit can obtain audit items.
+    - Hook absence or failure omits audit while preserving non-audit timeline data.
+    - Focused pure and ORM authorization tests pass with non-zero test collection.
+    - Owning-module baselines are deferred to exact-head remote integration.
+  rollback: >-
+    Revert the generic hook contract, handler authorization gate, product hook
+    implementation and focused tests together. No persisted business or audit
+    data is changed by this rollback.
