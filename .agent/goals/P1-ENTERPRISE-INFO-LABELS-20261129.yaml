@@ -1,0 +1,38 @@
+schema_version: 1
+goal:
+  id: P1-ENTERPRISE-INFO-LABELS-20261129
+  title: Update native enterprise information labels
+  status: active
+  formal_product_layer: P1
+  layer_target: native enterprise information form labels
+  module:
+    - smart_construction_core
+  standard_vs_user_specific: construction_standard
+  objective: >-
+    Present the existing shared vat fact as 统一社会信用代码, the section as
+    企业基本信息 and the province as 省 in the native enterprise information
+    view.
+  why_here: >-
+    smart_construction_core owns the native enterprise information view. Odoo
+    module upgrade is the authoritative application mechanism for XML view
+    labels.
+  why_not_elsewhere:
+    - Do not add a duplicate company credit-code field beside res.company.vat.
+    - Do not encode labels in frontend model or scene-key special cases.
+    - Do not change res.partner values, ACLs or record rules.
+    - Do not rename database columns.
+  blast_radius:
+    behavior:
+      - the enterprise information view presents vat as 统一社会信用代码
+      - enterprise information group presents 企业基本信息
+      - company state field presents 省 in the enterprise information form
+    exclusions:
+      - model field metadata changes
+      - field or database column rename
+      - permission changes
+      - persistent data migration
+      - unrelated partner forms
+  acceptance:
+    - The enterprise information view XML contains the requested labels.
+    - Odoo module upgrade refreshes the view without a custom verifier.
+  rollback: Revert the enterprise information XML label changes and upgrade the module; data and schema are unchanged.
