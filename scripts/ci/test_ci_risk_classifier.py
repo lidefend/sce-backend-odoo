@@ -9,6 +9,7 @@ from unittest.mock import patch
 from types import SimpleNamespace
 
 import ci_risk_classifier
+import native_view_label_scope
 
 from ci_risk_classifier import classify
 
@@ -28,6 +29,60 @@ class CIRiskClassifierTests(unittest.TestCase):
 
     def test_documentation_is_fast(self) -> None:
         self.assertEqual(self.lane("docs/ops/runbook.md"), "FAST")
+
+    def test_native_view_label_only_scope_selects_fast_lane(self) -> None:
+        paths = (
+            "addons/smart_construction_core/views/support/enterprise_initialization_views.xml",
+            ".agent/active-runs.json",
+            "docs/ops/iterations/example.md",
+        )
+        qualified = native_view_label_scope.LabelScope(
+            True,
+            (paths[0],),
+            paths[1:],
+            "native_view_string_labels_only",
+        )
+        with patch.object(
+            native_view_label_scope,
+            "qualify_change",
+            return_value=qualified,
+        ):
+            result = classify(
+                paths,
+                event_name="pull_request",
+                base="a" * 40,
+                head="b" * 40,
+            )
+        self.assertEqual(result.lane, "FAST")
+        self.assertEqual(
+            result.reasons,
+            ("native_view_string_labels_only",),
+        )
+        self.assertFalse(result.orm_required)
+        self.assertEqual(result.professional_mode, "fast")
+
+    def test_native_view_non_label_change_stays_out_of_fast_lane(self) -> None:
+        paths = (
+            "addons/smart_construction_core/views/support/enterprise_initialization_views.xml",
+        )
+        rejected = native_view_label_scope.LabelScope(
+            False,
+            paths,
+            (),
+            "non_label_change:" + paths[0],
+        )
+        with patch.object(
+            native_view_label_scope,
+            "qualify_change",
+            return_value=rejected,
+        ):
+            result = classify(
+                paths,
+                event_name="pull_request",
+                base="a" * 40,
+                head="b" * 40,
+            )
+        self.assertNotEqual(result.lane, "FAST")
 
     def test_executable_snapshot_and_browser_probes_are_not_docs_or_backend_runtime(self) -> None:
         for path in (

@@ -1,0 +1,86 @@
+{
+  "schema_version": 2,
+  "id": "CI-PRESENTATION-LABEL-FAST-LANE-20261129",
+  "branch": "feature/ci-presentation-label-fast-lane-20261129",
+  "status": "verification_pending",
+  "baseline_sha": "0a2face17c52f5608811dbfb6cf812d0f7533a56",
+  "goal": ".agent/goals/CI-PRESENTATION-LABEL-FAST-LANE-20261129.yaml",
+  "record": "docs/ops/iterations/ci_presentation_label_fast_lane_20261129.md",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/CI-PRESENTATION-LABEL-FAST-LANE-20261129.yaml",
+    ".agent/runs/CI-PRESENTATION-LABEL-FAST-LANE-20261129/run.json",
+    "docs/ops/iterations/ci_presentation_label_fast_lane_20261129.md",
+    "make/codex.mk",
+    "scripts/ci/ci_risk_classifier.py",
+    "scripts/ci/native_view_label_scope.py",
+    "scripts/ci/test_ci_risk_classifier.py",
+    "scripts/ci/test_native_view_label_scope.py",
+    "scripts/verify/frontend_dev_incremental.py",
+    "scripts/verify/test_frontend_dev_incremental.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Existing local Python and git tooling; no database or service access."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Risk-classifier unit tests with positive and negative native XML label changes."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The fast-lane classifier affects remote merge policy and must be tested on the exact PR head."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "This P4 mechanism change does not request an independent release."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "The classifier consumes the shared frontend contract gate only when a native label change is qualified."
+    }
+  },
+  "checks": {
+    "ci_risk_classifier": {
+      "target": "verify.ci.orm_selection.unit",
+      "inputs": [
+        "scripts/ci/ci_risk_classifier.py",
+        "scripts/ci/native_view_label_scope.py",
+        "scripts/ci/test_ci_risk_classifier.py",
+        "scripts/ci/test_native_view_label_scope.py",
+        "make/codex.mk"
+      ],
+      "kind": "offline"
+    },
+    "ci_workflow_contract": {
+      "target": "verify.ci.workflow.contract",
+      "inputs": [
+        "make/codex.mk",
+        "scripts/ci/ci_risk_classifier.py",
+        "scripts/ci/native_view_label_scope.py",
+        "scripts/ci/test_ci_risk_classifier.py",
+        "scripts/ci/test_native_view_label_scope.py",
+        "scripts/ci/test_ci_risk_workflow_contract.py",
+        "scripts/ci/test_merge_policy_gate.py"
+      ],
+      "kind": "offline"
+    },
+    "incremental_selector": {
+      "target": "verify.frontend.dev.incremental.unit",
+      "inputs": [
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Commit the reviewed candidate, publish it through make pr.push, create the GitHub PR, and wait for all required exact-head checks."
+}

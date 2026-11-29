@@ -817,6 +817,13 @@ RULES = (
         "verify.ci.workflow.contract",
     )),
     Rule((
+        "scripts/ci/native_view_label_scope.py",
+        "scripts/ci/test_native_view_label_scope.py",
+    ), (
+        "verify.ci.orm_selection.unit",
+        "verify.ci.workflow.contract",
+    )),
+    Rule((
         "scripts/ci/contract_only_scope.py",
         "scripts/ci/test_contract_only_scope.py",
         "config/ci/contract_only_scopes.json",
