@@ -124,3 +124,19 @@ deployment and product acceptance were not performed.
   `d0d1c1951af42a8b4ad206809609d8dbf62684d1`, so the result above is retained
   as the prior-base evidence and the candidate must be replayed again before
   publication.
+- The second governed replay produced `ad0284a05`. Its first full local
+  iteration reached `verify.daily.permission_truth.capability.orm` and failed
+  because `TestIntentSmoke.test_system_init_intent` hit the test HTTP client's
+  12-second read timeout; the ORM process otherwise completed 95 tests with no
+  assertion failure.
+- A single bounded rerun of the same governed ORM entry on the unchanged HEAD
+  passed all 95 tests. The failure is recorded as an environment-transient
+  runtime timeout; the complete local iteration was then resumed for the final
+  aggregate result.
+- The resumed `make ci.local.iteration` then completed with exit `0`: 19
+  affected targets executed and 6 unchanged target results were reused. The
+  final receipt is
+  `.runtime/frontend-dev-validation/executions/20261129T082620Z-1337168-629877523/receipt.json`.
+- Final integrated candidate before metadata commit:
+  `ad0284a05f92f9bdad0e51186a53abbca9284bfa`, based on GitHub main
+  `d0d1c1951af42a8b4ad206809609d8dbf62684d1`.

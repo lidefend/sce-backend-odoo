@@ -193,15 +193,16 @@
     "local_iteration": {
       "status": "passed",
       "exit_code": 0,
-      "executed_targets": 25,
+      "executed_targets": 19,
+      "resumed_targets": 6,
       "layers": [
         "frontend",
         "backend",
         "governance"
       ],
-      "source_main": "66ccf714ef6eb6ea7661616c9b47c1d84de1bb33",
-      "log": ".runtime/agent-runs/PLATFORM-CAPABILITY-SEPARATION-01/local_iteration_integrated.log",
-      "receipt": ".runtime/frontend-dev-validation/executions/20261129T080249Z-1101093-470030600/receipt.json"
+      "source_main": "d0d1c1951af42a8b4ad206809609d8dbf62684d1",
+      "log": ".runtime/agent-runs/PLATFORM-CAPABILITY-SEPARATION-01/local_iteration_d0d1c195_retry.log",
+      "receipt": ".runtime/frontend-dev-validation/executions/20261129T082620Z-1337168-629877523/receipt.json"
     },
     "business_capability_authorization_runtime": {
       "status": "passed",
@@ -213,6 +214,15 @@
       ],
       "test_count": 19,
       "log": ".runtime/agent-runs/PLATFORM-CAPABILITY-SEPARATION-01/business_capability_authorization_orm.log"
+    },
+    "permission_truth_retry": {
+      "status": "passed",
+      "source_head": "ad0284a05f92f9bdad0e51186a53abbca9284bfa",
+      "previous_failure": "TestIntentSmoke.test_system_init_intent HTTP read timeout after 12 seconds",
+      "classification": "environment_transient_runtime_timeout",
+      "test_count": 95,
+      "log": ".runtime/agent-runs/PLATFORM-CAPABILITY-SEPARATION-01/permission_truth_retry.log",
+      "receipt": ".runtime/test-baseline/1795940455261040300/receipt.json"
     },
     "coverage_registry": {
       "status": "passed",
@@ -232,5 +242,5 @@
       "receipt": ".runtime/agent-runs/PLATFORM-CAPABILITY-SEPARATION-01/p1_identity_runtime.readback.json"
     }
   },
-  "next_exact_step": "Sync the committed candidate onto origin/main d0d1c195, rerun affected validation, commit refreshed run metadata, and publish the exact HEAD through the protected PR flow."
+  "next_exact_step": "Run ci.delivery.freeze.prepare, commit the final run metadata, then publish the clean exact HEAD and create the protected PR."
 }
