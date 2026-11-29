@@ -2309,18 +2309,34 @@ function decodeCollaborationTimeline(
     issues.push({ path, message: 'must be an object' });
     return null;
   }
-  rejectUnknownKeys(raw, ['enabled', 'intent', 'include_audit', 'page_size'], path, issues);
+  rejectUnknownKeys(raw, [
+    'enabled', 'intent', 'include_audit', 'page_size', 'scopes', 'default_scope',
+  ], path, issues);
   const intent = requiredString(raw, 'intent', path, issues);
   if (intent && intent !== 'chatter.timeline') issues.push({ path: `${path}.intent`, message: 'must equal chatter.timeline' });
   const pageSize = raw.page_size;
   if (typeof pageSize !== 'number' || !Number.isInteger(pageSize) || pageSize < 1 || pageSize > 120) {
     issues.push({ path: `${path}.page_size`, message: 'must be an integer between 1 and 120' });
   }
+  const scopes = decodeUniqueStringArray(raw.scopes, `${path}.scopes`, issues);
+  const allowedScopes = new Set(['activity', 'todo', 'attachments', 'audit']);
+  scopes.forEach((scope) => {
+    if (!allowedScopes.has(scope)) issues.push({ path: `${path}.scopes`, message: `unknown scope ${scope}` });
+  });
+  if (!scopes.length) issues.push({ path: `${path}.scopes`, message: 'must declare at least one scope' });
+  const defaultScope = requiredString(raw, 'default_scope', path, issues);
+  if (defaultScope && !allowedScopes.has(defaultScope)) {
+    issues.push({ path: `${path}.default_scope`, message: 'must be activity, todo, attachments, or audit' });
+  } else if (defaultScope && !scopes.includes(defaultScope)) {
+    issues.push({ path: `${path}.default_scope`, message: 'must be included in scopes' });
+  }
   return {
     enabled: requiredBoolean(raw, 'enabled', path, issues, false),
     intent: intent as 'chatter.timeline',
     include_audit: requiredBoolean(raw, 'include_audit', path, issues, false),
     page_size: typeof pageSize === 'number' ? pageSize : 0,
+    scopes: scopes as ContractV2CollaborationTimeline['scopes'],
+    default_scope: defaultScope as ContractV2CollaborationTimeline['default_scope'],
   };
 }
 

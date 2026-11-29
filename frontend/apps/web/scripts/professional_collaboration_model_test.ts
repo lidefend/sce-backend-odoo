@@ -54,25 +54,33 @@ assert.deepEqual(resolveNativeTimelineContract({
     intent: 'chatter.timeline',
     include_audit: false,
     page_size: 40,
+    scopes: ['activity', 'todo', 'attachments', 'audit'],
+    default_scope: 'activity',
   },
 }), {
   enabled: true,
   intent: 'chatter.timeline',
   includeAudit: false,
   pageSize: 40,
+  scopes: ['activity', 'todo', 'attachments', 'audit'],
+  defaultScope: 'activity',
 });
 assert.equal(resolveNativeTimelineContract({}), null, 'a missing timeline declaration fails closed');
 assert.equal(resolveNativeTimelineContract({ timeline: {
   enabled: false, intent: 'chatter.timeline', include_audit: true, page_size: 40,
+  scopes: ['activity'], default_scope: 'activity',
 } }), null, 'a disabled timeline declaration does not execute a request');
 assert.equal(resolveNativeTimelineContract({ timeline: {
   enabled: true, intent: 'chatter.feed', include_audit: true, page_size: 40,
+  scopes: ['activity'], default_scope: 'activity',
 } }), null, 'the declared timeline intent is exact');
 assert.equal(resolveNativeTimelineContract({ timeline: {
   enabled: true, intent: 'chatter.timeline', include_audit: true, page_size: 0,
+  scopes: ['activity'], default_scope: 'activity',
 } }), null, 'the declared page size must be a positive integer');
 assert.equal(resolveNativeTimelineContract({ timeline: {
   enabled: true, intent: 'chatter.timeline', include_audit: 'true', page_size: 40,
+  scopes: ['activity'], default_scope: 'activity',
 } }), null, 'the declared audit preference must be a boolean');
 assert.equal(canReplyCollaborationMessage({ key: 'missing-reply', type: 'message', message: { id: 1 } } as never), false);
 assert.equal(canReplyCollaborationMessage({ key: 'missing-intent', type: 'message', message: { id: 1, can_reply: true } } as never), false);

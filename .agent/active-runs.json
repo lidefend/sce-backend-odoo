@@ -82,6 +82,7 @@
     "fix/collaboration-audit-authorization-20261129": ".agent/runs/COLLABORATION-AUDIT-AUTHORIZATION-20261129/run.json",
     "fix/collaboration-contract-strictness-20261129": ".agent/runs/COLLABORATION-CONTRACT-STRICTNESS-20261129/run.json",
     "fix/collaboration-single-authority-20261129": ".agent/runs/COLLABORATION-SINGLE-AUTHORITY-20261129/run.json",
+    "fix/collaboration-timeline-scope-20261129": ".agent/runs/COLLABORATION-TIMELINE-SCOPE-20261129/run.json",
     "fix/fe-chatter-tracking-values-20261129": ".agent/runs/FE-CHATTER-TRACKING-VALUES-20261129/run.json",
     "fix/contract-consumer-evidence-20261125": ".agent/runs/CONTRACT-CONSUMER-EVIDENCE-20261125/run.json",
     "fix/p1-configuration-navigation-continuity-20261129": ".agent/runs/CONFIGURATION-NAVIGATION-CONTINUITY-20261129/run.json",

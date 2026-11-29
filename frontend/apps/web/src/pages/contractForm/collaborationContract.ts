@@ -5,7 +5,10 @@ import {
   nativeChatterActionLabel,
   normalizeLabelMap,
 } from './uiLabels';
-import type { ContractV2CollaborationTimelineIntent } from '../../app/contracts/v2/types';
+import type {
+  ContractV2CollaborationTimelineIntent,
+  ContractV2CollaborationTimelineScope,
+} from '../../app/contracts/v2/types';
 import type { NativeChatterAction } from './types';
 
 export function resolveRuntimeCollaborationContract(
@@ -30,6 +33,8 @@ export type NativeTimelineContract = {
   intent: ContractV2CollaborationTimelineIntent;
   includeAudit: boolean;
   pageSize: number;
+  scopes: ContractV2CollaborationTimelineScope[];
+  defaultScope: ContractV2CollaborationTimelineScope;
 };
 
 export function resolveNativeTimelineContract(
@@ -38,6 +43,9 @@ export function resolveNativeTimelineContract(
   const raw = dictOrEmpty(dictOrEmpty(runtimeCollaborationContract).timeline);
   const intent = raw.intent;
   const pageSize = raw.page_size;
+  const rawScopes = raw.scopes;
+  const defaultScope = raw.default_scope;
+  const allowedScopes = new Set(['activity', 'todo', 'attachments', 'audit']);
   if (
     raw.enabled !== true
     || typeof intent !== 'string'
@@ -47,13 +55,22 @@ export function resolveNativeTimelineContract(
     || !Number.isInteger(pageSize)
     || pageSize < 1
     || pageSize > 120
+    || !Array.isArray(rawScopes)
+    || rawScopes.length === 0
+    || rawScopes.some((scope) => typeof scope !== 'string' || !allowedScopes.has(scope))
+    || new Set(rawScopes).size !== rawScopes.length
+    || typeof defaultScope !== 'string'
+    || !rawScopes.includes(defaultScope)
   ) return null;
   const declaredIntent = intent as ContractV2CollaborationTimelineIntent;
+  const declaredDefaultScope = defaultScope as ContractV2CollaborationTimelineScope;
   return {
     enabled: true,
     intent: declaredIntent,
     includeAudit: raw.include_audit,
     pageSize,
+    scopes: rawScopes as ContractV2CollaborationTimelineScope[],
+    defaultScope: declaredDefaultScope,
   };
 }
 

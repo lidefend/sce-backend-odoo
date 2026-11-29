@@ -17,6 +17,7 @@ export interface ChatterTimelineEntry {
   body: string;
   changes?: ChatterTimelineChange[];
   at?: string;
+  at_kind?: 'occurred' | 'created' | 'due';
   id?: number;
   reason_code?: ContractReasonCode;
   audit?: {
@@ -58,6 +59,8 @@ export interface ChatterTimelineEntry {
 
 export interface ChatterTimelineResponse {
   items: ChatterTimelineEntry[];
+  scope?: 'all' | 'activity' | 'todo' | 'attachments' | 'audit';
+  counts_scope?: 'page' | 'scope';
   counts?: {
     messages?: number;
     attachments?: number;
@@ -172,6 +175,7 @@ export async function fetchChatterTimeline(params: {
   limit: number;
   offset?: number;
   include_audit: boolean;
+  scope?: 'activity' | 'todo' | 'attachments' | 'audit';
 }) {
   return intentRequest<ChatterTimelineResponse>({
     intent: params.intent,
@@ -181,6 +185,7 @@ export async function fetchChatterTimeline(params: {
       limit: params.limit,
       offset: params.offset ?? 0,
       include_audit: params.include_audit,
+      scope: params.scope,
     },
   });
 }

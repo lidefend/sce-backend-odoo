@@ -978,6 +978,7 @@ export type ContractV2CollaborationActionExecuteIntent =
   | 'chatter.activity.schedule';
 export type ContractV2CollaborationFileTransferIntent = 'file.upload' | 'file.download';
 export type ContractV2CollaborationTimelineIntent = 'chatter.timeline';
+export type ContractV2CollaborationTimelineScope = 'activity' | 'todo' | 'attachments' | 'audit';
 
 export interface ContractV2CollaborationActionPayload {
   mode: ContractV2CollaborationActionIntent;
@@ -1048,6 +1049,8 @@ export interface ContractV2CollaborationTimeline {
   intent: ContractV2CollaborationTimelineIntent;
   include_audit: boolean;
   page_size: number;
+  scopes: ContractV2CollaborationTimelineScope[];
+  default_scope: ContractV2CollaborationTimelineScope;
 }
 
 export interface ContractV2CollaborationSourceAuthority {

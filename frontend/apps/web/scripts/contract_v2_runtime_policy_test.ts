@@ -99,6 +99,8 @@ const validCollaboration = {
     intent: 'chatter.timeline',
     include_audit: true,
     page_size: 40,
+    scopes: ['activity', 'todo', 'attachments', 'audit'],
+    default_scope: 'activity',
   },
   sourceAuthority: {
     kind: 'ui_contract_v2_collaboration_projection',
@@ -276,10 +278,15 @@ for (const [label, malformed, expected] of [
     { ...validCollaboration, timeline: { ...validCollaboration.timeline, intent: 'chatter.feed' } },
     /timeline\.intent must equal chatter\.timeline/,
   ],
+  [
+    'default scope must be declared',
+    { ...validCollaboration, timeline: { ...validCollaboration.timeline, default_scope: 'audit', scopes: ['activity'] } },
+    /timeline\.default_scope must be included in scopes/,
+  ],
 ] as const) {
   assert.throws(() => decodeContractV2Snapshot(collaborationSnapshot(malformed)), expected, label);
 }
-console.log('[contract_v2_runtime_policy_test] collaboration contract cases=9 passed');
+console.log('[contract_v2_runtime_policy_test] collaboration contract cases=10 passed');
 assert.equal(decodeContractV2Snapshot(previewSnapshot).formStructureContract?.sourceAuthority.governance_source.businessConfigContracts?.[0].source_kind, 'change_set_preview');
 previewSnapshot.formStructureContract.sourceAuthority.governance_source.businessConfigContracts[0].source_kind = 'published';
 assert.throws(() => decodeContractV2Snapshot(previewSnapshot), /positive published ID/);

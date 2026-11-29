@@ -113,6 +113,8 @@ VALID_COLLABORATION = {
         "intent": "chatter.timeline",
         "include_audit": True,
         "page_size": 40,
+        "scopes": ["activity", "todo", "attachments", "audit"],
+        "default_scope": "activity",
     },
     "sourceAuthority": {
         "kind": "ui_contract_v2_collaboration_projection",
@@ -200,6 +202,15 @@ class CollaborationAssemblerProjectionTest(unittest.TestCase):
             self.assembler._inject_collaboration_runtime_contract(
                 {"runtimeContract": {}},
                 disabled_followers,
+            )
+
+        undeclared_default_scope = copy.deepcopy(VALID_COLLABORATION)
+        undeclared_default_scope["timeline"]["default_scope"] = "audit"
+        undeclared_default_scope["timeline"]["scopes"] = ["activity"]
+        with self.assertRaisesRegex(ValueError, "default_scope must be included in scopes"):
+            self.assembler._inject_collaboration_runtime_contract(
+                {"runtimeContract": {}},
+                undeclared_default_scope,
             )
 
 
