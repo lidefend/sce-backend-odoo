@@ -79,12 +79,6 @@ FIXTURE_BUSINESS_SCENARIOS = (
     "admin.payroll",
     "admin.documents",
     "admin.assets",
-    "config.enterprise_initialization",
-    "config.business_foundation",
-    "config.enterprise_access",
-    "config.approval",
-    "config.presentation",
-    "config.system_governance",
 )
 
 ACCEPTANCE_SCENARIO_BINDINGS = (

@@ -35,6 +35,10 @@ PMS = _load_module(
     "smart_construction_core.services.product_menu_source",
     ROOT / "addons/smart_construction_core/services/product_menu_source.py",
 )
+SCENARIO_PRODUCT_DECLARATIONS = _load_module(
+    "smart_construction_core.services.scenario_product_declarations",
+    ROOT / "addons/smart_construction_core/services/scenario_product_declarations.py",
+)
 for package_name in (
     "odoo",
     "odoo.addons",

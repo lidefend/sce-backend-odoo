@@ -1,0 +1,108 @@
+{
+  "schema_version": 2,
+  "id": "P1-ENTERPRISE-INITIALIZATION-LIFECYCLE-20261129",
+  "branch": "fix/p1-product-configuration-lifecycle-20261129",
+  "status": "verification_pending",
+  "baseline_sha": "8bde848de983b66e814735c7d8e905dac1c0e578",
+  "goal": ".agent/goals/P1-ENTERPRISE-INITIALIZATION-LIFECYCLE-20261129.yaml",
+  "record": "docs/ops/iterations/p1_enterprise_initialization_lifecycle_20261129.md",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/P1-ENTERPRISE-INITIALIZATION-LIFECYCLE-20261129.yaml",
+    ".agent/runs/P1-ENTERPRISE-INITIALIZATION-LIFECYCLE-20261129/run.json",
+    "addons/smart_construction_acceptance_fixture/tests/test_business_scene_lifecycle.py",
+    "addons/smart_construction_acceptance_fixture/tests/test_fixture_scenario_identity.py",
+    "addons/smart_construction_acceptance_fixture/tools/frontend_productization_fixture.py",
+    "addons/smart_construction_core/data/product_menu_source.json",
+    "addons/smart_construction_core/data/scenario_product_surface.json",
+    "addons/smart_construction_core/services/scenario_product_declarations.py",
+    "addons/smart_construction_core/services/scenario_surface_projection.py",
+    "addons/smart_construction_scene/services/business_scene_enablement.py",
+    "addons/smart_construction_scene/tests/test_tenant_scene_activation.py",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md",
+    "docs/ops/iterations/p1_enterprise_initialization_lifecycle_20261129.md",
+    "scripts/verify/scenario_center_projection_guard.py",
+    "scripts/verify/scenario_surface_projection_guard.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Existing worktree-scoped local.test and governed read-only daily-runtime shell; no persistent data write or deployment."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Affected scenario catalog, activation and navigation publication tests."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The P1 lifecycle classification must integrate against the current target main."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "This ordinary product fix does not request release qualification or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "The backend catalog must remove the lifecycle scene before browser acceptance checks the rendered rows."
+    }
+  },
+  "checks": {
+    "scenario_publication_consumers": {
+      "target": "verify.navigation.publication_consumers.unit",
+      "inputs": [
+        "addons/smart_construction_core/data/scenario_product_surface.json",
+        "addons/smart_construction_core/services/scenario_product_declarations.py",
+        "addons/smart_construction_scene/services/business_scene_enablement.py",
+        "addons/smart_construction_scene/tests/test_tenant_scene_activation.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "evidence": {
+    "owning_module_baselines": {
+      "smart_construction_core": {
+        "target": "verify.smart_construction_core.module_baseline",
+        "status": "deferred_remote"
+      },
+      "smart_construction_scene": {
+        "target": "verify.smart_construction_scene.module_baseline",
+        "status": "deferred_remote"
+      }
+    },
+    "local_targeted": {
+      "entrypoint": "make ci.local.iteration",
+      "status": "passed",
+      "executed_targets": 13,
+      "receipt": ".runtime/frontend-dev-validation/executions/20261129T003421Z-990247-332786073/receipt.json",
+      "publication_consumers": {
+        "status": "passed",
+        "test_count": 294,
+        "log": ".runtime/agent-runs/P1-ENTERPRISE-INITIALIZATION-LIFECYCLE-20261129/scenario-publication-consumers.log"
+      },
+      "required_navigation_orm": {
+        "status": "passed",
+        "core_tests": 43,
+        "scene_tests": 86,
+        "acceptance_fixture_tests": 2
+      },
+      "changed_acceptance_fixture_tests": {
+        "status": "passed",
+        "test_count": 22
+      },
+      "recovered_failure": {
+        "target": "verify.navigation.projection.orm",
+        "root_cause": "The acceptance fixture still treated product configuration as business scenarios.",
+        "recovery": "The fixture now enables only scenarios whose declared enablement scope is business.v1."
+      }
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Unify every product-configuration scenario under non-business lifecycle scope, rerun the affected local iteration, prepare generated evidence, commit and publish the candidate, then verify the rendered scenario catalog on the exact deployed candidate."
+}

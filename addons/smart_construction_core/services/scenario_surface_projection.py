@@ -653,6 +653,7 @@ def load_maintained_runtime_surface(env):
     """
     if env is None:
         raise ValueError("scenario runtime requires an Odoo environment")
+    from .scenario_product_declarations import SCENARIO_ENABLEMENT_SCOPE_BY_KEY
     scenarios = env["sc.product.scenario"].sudo().with_context(active_test=False).search([])
     menu_xmlids = _menu_external_ids(scenarios.mapped("entry_ids.menu_id"))
     source_db = _text(getattr(getattr(env, "cr", None), "dbname", ""))
@@ -694,9 +695,17 @@ def load_maintained_runtime_surface(env):
                 })
                 if scenario.code not in center["scenarios"]:
                     center["scenarios"].append(scenario.code)
-        rows.append({"key": scenario.code, "name": scenario.name,
-                     "active": bool(scenario.active), "sequence": scenario.sequence,
-                     "intents": intents, "bindings": bindings})
+        row = {
+            "key": scenario.code,
+            "name": scenario.name,
+            "active": bool(scenario.active),
+            "sequence": scenario.sequence,
+            "intents": intents,
+            "bindings": bindings,
+        }
+        if scenario.code in SCENARIO_ENABLEMENT_SCOPE_BY_KEY:
+            row["enablement_scope"] = SCENARIO_ENABLEMENT_SCOPE_BY_KEY[scenario.code]
+        rows.append(row)
     rows = [row for row in rows if row["bindings"]]
     direct_declarations = DIRECT_PLATFORM_DECLARATIONS
     if not direct_declarations:
@@ -741,6 +750,7 @@ def load_published_runtime_surface(
     """Return composition fixed by the active released product snapshot."""
     if env is None:
         return None
+    from .scenario_product_declarations import SCENARIO_ENABLEMENT_SCOPE_BY_KEY
     empty = {
         "schema": SCHEMA,
         "centers": [],
@@ -776,6 +786,12 @@ def load_published_runtime_surface(
     if _text(composition.get("schema")) != SCHEMA:
         return empty
     published = deepcopy(composition)
+    for scenario in published.get("scenarios") or []:
+        if not isinstance(scenario, dict):
+            continue
+        scene_key = _text(scenario.get("key"))
+        if scene_key in SCENARIO_ENABLEMENT_SCOPE_BY_KEY:
+            scenario["enablement_scope"] = SCENARIO_ENABLEMENT_SCOPE_BY_KEY[scene_key]
     published["runtime_scope"] = "published_release"
     return published
 

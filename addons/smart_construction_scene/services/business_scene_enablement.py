@@ -25,6 +25,9 @@ def business_states(stored):
 
 def business_catalog(surface, release_states, stored, *, can_manage=False):
     from odoo.addons.smart_construction_core.services.scenario_surface_projection import build_menu_index
+    from odoo.addons.smart_construction_core.services.scenario_product_declarations import (
+        SCENARIO_ENABLEMENT_SCOPE_BY_KEY,
+    )
 
     index = build_menu_index(surface)
     enabled = business_states(stored)
@@ -32,6 +35,13 @@ def business_catalog(surface, release_states, stored, *, can_manage=False):
     runtime_scope = str(surface.get("runtime_scope") or "").strip()
     for scene in surface.get("scenarios") or []:
         key = scene["key"].strip()
+        scope = str(
+            scene.get("enablement_scope")
+            or SCENARIO_ENABLEMENT_SCOPE_BY_KEY.get(key)
+            or BUSINESS_SCOPE
+        ).strip()
+        if scope != BUSINESS_SCOPE:
+            continue
         menus = [
             menu
             for menu, location in index.items()

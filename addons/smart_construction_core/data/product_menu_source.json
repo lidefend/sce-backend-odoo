@@ -1531,6 +1531,7 @@
       "key": "config.enterprise_initialization",
       "name": "企业初始化",
       "owner_center": "construction.center.product_configuration",
+      "enablement_scope": "enterprise_initialization",
       "objective": "企业初始化",
       "roles": [
         "business_config_admin"
@@ -1562,6 +1563,7 @@
       "key": "config.business_foundation",
       "name": "业务基础配置",
       "owner_center": "construction.center.product_configuration",
+      "enablement_scope": "configuration",
       "objective": "业务基础配置",
       "roles": [
         "business_config_admin"
@@ -1617,6 +1619,7 @@
       "key": "config.enterprise_access",
       "name": "企业人员权限配置",
       "owner_center": "construction.center.product_configuration",
+      "enablement_scope": "configuration",
       "objective": "为已建立人员分配业务角色和允许公司范围，并完成目标用户回读。",
       "roles": [
         "business_config_admin"
@@ -1685,6 +1688,7 @@
       "key": "config.approval",
       "name": "审批策略配置",
       "owner_center": "construction.center.product_configuration",
+      "enablement_scope": "configuration",
       "objective": "为业务单据配置适用审批层级和角色，使提交后产生真实审批步骤。",
       "roles": [
         "business_config_admin"
@@ -1725,6 +1729,7 @@
       "key": "config.presentation",
       "name": "场景与页面配置",
       "owner_center": "construction.center.product_configuration",
+      "enablement_scope": "configuration",
       "objective": "调整业务办理页面的字段、表单和菜单呈现，不改变业务事实和权限。",
       "roles": [
         "business_config_admin"
@@ -1781,6 +1786,7 @@
       "key": "config.system_governance",
       "name": "系统参数与编码规则",
       "owner_center": "construction.center.product_configuration",
+      "enablement_scope": "configuration",
       "objective": "维护企业级系统参数和业务单据编码规则。",
       "roles": [
         "business_config_admin"

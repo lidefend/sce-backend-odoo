@@ -69,9 +69,22 @@ def _scenario_owner_centers(surface: dict) -> dict[str, str]:
     return owners
 
 
+def _scenario_enablement_scopes(surface: dict) -> dict[str, str]:
+    scopes = {}
+    for index, row in enumerate(surface.get("scenarios") or []):
+        if not isinstance(row, dict):
+            raise ValueError(f"scenarios[{index}] must be an object")
+        scene_key = str(row.get("key") or "").strip()
+        scope = str(row.get("enablement_scope") or "").strip()
+        if scene_key and scope:
+            scopes[scene_key] = scope
+    return scopes
+
+
 _SURFACE = _load_surface()
 DIRECT_PLATFORM_PAGES = _direct_platform_pages(_SURFACE)
 SCENARIO_OWNER_CENTER_BY_KEY = _scenario_owner_centers(_SURFACE)
+SCENARIO_ENABLEMENT_SCOPE_BY_KEY = _scenario_enablement_scopes(_SURFACE)
 DIRECT_CONFIGURATION_MENU_XMLIDS = tuple(
     row["menu_xmlid"]
     for row in DIRECT_PLATFORM_PAGES
