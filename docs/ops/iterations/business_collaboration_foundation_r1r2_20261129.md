@@ -75,7 +75,7 @@ schema migration, deployment or persistent-data change was made.
 | `verify.native_advisory.unit` | PASS, 71 tests |
 | `verify.frontend.contract_fidelity.plan.unit` | PASS, 44 tests |
 | `verify.unified_page_contract.v2.assembler` | PASS, 5 tests |
-| `ci.local.iteration` | PASS; 19 affected backend, contract and governance targets executed |
+| `ci.local.iteration` | PASS; 20 affected backend, contract and governance targets executed |
 | `verify.smart_core.close_02.module_baseline` | `deferred_remote`; exact-head PR CI owns the module baseline |
 
 Original logs are stored under
