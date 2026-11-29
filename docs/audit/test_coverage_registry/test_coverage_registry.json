@@ -916,7 +916,8 @@
         "addons/smart_construction_core/tests/test_chatter_post_authorization_orm.py"
       ],
       "owner": "construction-product",
-      "evidence": []
+      "evidence": [],
+      "disposition": "class-selected"
     },
     {
       "group": "chatter_timeline_authorization_orm",

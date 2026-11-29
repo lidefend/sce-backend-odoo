@@ -3,7 +3,7 @@
   "id": "BUSINESS-COLLABORATION-FOUNDATION-01-R1R2",
   "branch": "fix/business-collaboration-foundation-r1r2-20261129",
   "status": "verification_pending",
-  "baseline_sha": "b4cfb53a4c5ac408e416c6f160c0b64e3a6edff2",
+  "baseline_sha": "1aa7df528186d82749675a38674921c41ac5f8e8",
   "goal": ".agent/goals/BUSINESS-COLLABORATION-FOUNDATION-01-R1R2.yaml",
   "record": "docs/ops/iterations/business_collaboration_foundation_r1r2_20261129.md",
   "scope": [
@@ -107,5 +107,5 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Commit the locally verified R1/R2 candidate, publish it through the governed PR flow, and pass exact-head required checks including verify.smart_core.close_02.module_baseline."
+  "next_exact_step": "Commit the main-synced coverage and evidence updates, publish the clean candidate through the governed PR flow, and pass exact-head required checks including verify.smart_core.close_02.module_baseline."
 }

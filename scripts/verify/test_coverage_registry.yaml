@@ -241,6 +241,15 @@ entries:
   gate: 'make:verify.business_capability.authorization.orm :: capability_verdict_projection'
   reason: Selected by the business capability authorization ORM lane together with the boundary proof
     for the industry-only capability projection.
+- group: chatter_post_authorization_orm
+  kind: odoo_tag
+  status: on-demand
+  owner: platform-team
+  dispose: class-selected
+  gate: 'make:verify.changed_tests.orm :: TestChatterPostAuthorizationOrm selected from the changed construction test file'
+  reason: The governed changed-test lane selects the complete TestChatterPostAuthorizationOrm class
+    whenever its test file changes; the current R1/R2 batch executed all 9 cases through that lane.
+  review_by: '2026-12-31'
 - group: chatter_timeline_authorization_orm
   kind: odoo_tag
   status: on-demand

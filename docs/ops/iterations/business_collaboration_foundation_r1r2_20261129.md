@@ -2,7 +2,8 @@
 
 ## Scope
 
-- Baseline: `b4cfb53a4c5ac408e416c6f160c0b64e3a6edff2`
+- Original baseline: `b4cfb53a4c5ac408e416c6f160c0b64e3a6edff2`
+- Replayed onto current main: `1aa7df528186d82749675a38674921c41ac5f8e8`
 - Branch: `fix/business-collaboration-foundation-r1r2-20261129`
 - Formal Product Layer: P0
 - Layer Target: generic business collaboration message lifecycle
@@ -58,9 +59,10 @@ migration, deployment or persistent-data change was made.
 
 | Check | Result |
 | --- | --- |
+| Governed main sync | PASS; replayed `b7bf8b029` onto main `1aa7df528`, producing `b26e638e4` with no semantic conflicts |
 | `verify.smart_core.chatter_post.unit` | PASS, 9 tests |
 | `verify.changed_tests.orm` | PASS, 9 real-ORM tests |
-| `verify.frontend.dev.incremental.unit` | PASS, 304 tests |
+| `verify.frontend.dev.incremental.unit` | PASS, 306 tests |
 | `verify.test.coverage.registry` | PASS, 21 tests |
 | `ci.local.iteration` | PASS; 4 affected governance targets executed and all registered product checks reusable |
 | `verify.smart_core.close_02.module_baseline` | `deferred_remote`; exact-head PR CI owns the module baseline |
