@@ -1433,6 +1433,7 @@
         "graph",
         "calendar",
         "gantt",
+        "hierarchy",
         "activity",
         "dashboard",
         "form"
@@ -1594,6 +1595,7 @@
             "graph",
             "calendar",
             "gantt",
+            "hierarchy",
             "activity",
             "dashboard",
             "combine"
@@ -1609,6 +1611,7 @@
             "graph",
             "calendar",
             "gantt",
+            "hierarchy",
             "activity",
             "dashboard",
             "combine"
@@ -1659,6 +1662,7 @@
             "graph",
             "calendar",
             "gantt",
+            "hierarchy",
             "activity",
             "dashboard",
             "combine"
@@ -1684,6 +1688,9 @@
         },
         "activityProfile": {
           "$ref": "#/$defs/activityProfile"
+        },
+        "calendarProfile": {
+          "$ref": "#/$defs/calendarProfile"
         },
         "pivotProfile": {
           "$ref": "#/$defs/pivotProfile"
@@ -1721,6 +1728,95 @@
         },
         "sourceAuthority": {
           "$ref": "#/$defs/pivotSourceAuthority"
+        }
+      }
+    },
+    "calendarProfile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "dateStart",
+        "dateStop",
+        "color",
+        "defaultScale",
+        "eventOpenPopup",
+        "fieldNames",
+        "nativeAttrs",
+        "sourceAuthority"
+      ],
+      "properties": {
+        "dateStart": {
+          "type": "string",
+          "minLength": 1
+        },
+        "dateStop": {
+          "type": "string",
+          "minLength": 1
+        },
+        "color": {
+          "type": "string"
+        },
+        "defaultScale": {
+          "type": "string"
+        },
+        "eventOpenPopup": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "fieldNames": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
+        },
+        "nativeAttrs": {
+          "type": "object"
+        },
+        "sourceAuthority": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "authorities",
+            "projection_only",
+            "no_business_fact_authority",
+            "runtime_carrier"
+          ],
+          "properties": {
+            "kind": {
+              "const": "native_calendar_view_projection"
+            },
+            "authorities": {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "const": "ir.ui.view"
+                },
+                {
+                  "const": "ir.model.fields"
+                },
+                {
+                  "const": "ir.actions.act_window"
+                }
+              ],
+              "items": false,
+              "minItems": 3,
+              "maxItems": 3
+            },
+            "projection_only": {
+              "const": true
+            },
+            "no_business_fact_authority": {
+              "const": true
+            },
+            "runtime_carrier": {
+              "const": "ui.contract.v2.layoutContract.calendarProfile"
+            }
+          }
         }
       }
     },

@@ -2,13 +2,13 @@
   "version": 1,
   "generated_by": "scripts/verify/test_coverage_registry_audit.py --export",
   "counts": {
-    "odoo_tags": 244,
+    "odoo_tags": 245,
     "gated": 5,
-    "on_demand": 101,
+    "on_demand": 102,
     "unwired": 138,
-    "odoo_tag_declarations": 483,
+    "odoo_tag_declarations": 485,
     "gated_declarations": 108,
-    "uncovered_declarations": 375,
+    "uncovered_declarations": 377,
     "ci_unit_scripts": 26,
     "ci_unit_scripts_wired": 26,
     "ci_unit_scripts_unwired": 0
@@ -558,6 +558,19 @@
       "files": [
         "addons/smart_construction_core/tests/test_action_groups_gate.py",
         "addons/smart_construction_core/tests/test_tier_action_groups_union.py"
+      ],
+      "owner": "construction-product",
+      "evidence": [],
+      "disposition": "wire-pending"
+    },
+    {
+      "group": "smart_construction_core",
+      "status": "unwired",
+      "kind": "odoo_tag",
+      "declarations": 2,
+      "files": [
+        "addons/smart_construction_core/tests/test_auth_signup_policy_isolation.py",
+        "addons/smart_construction_core/tests/test_native_view_frontend_closure.py"
       ],
       "owner": "construction-product",
       "evidence": [],
@@ -1848,6 +1861,20 @@
       "disposition": "wire-pending"
     },
     {
+      "group": "native_view_frontend_closure",
+      "status": "on-demand",
+      "kind": "odoo_tag",
+      "declarations": 1,
+      "files": [
+        "addons/smart_construction_core/tests/test_native_view_frontend_closure.py"
+      ],
+      "owner": "construction-product",
+      "evidence": [
+        "make:verify.native_view.frontend_closure.orm :: native_view_frontend_closure"
+      ],
+      "disposition": "class-selected"
+    },
+    {
       "group": "norm",
       "status": "unwired",
       "kind": "odoo_tag",
@@ -2874,18 +2901,6 @@
       "declarations": 1,
       "files": [
         "addons/smart_construction_bootstrap/tests/test_locale_baseline.py"
-      ],
-      "owner": "construction-product",
-      "evidence": [],
-      "disposition": "wire-pending"
-    },
-    {
-      "group": "smart_construction_core",
-      "status": "unwired",
-      "kind": "odoo_tag",
-      "declarations": 1,
-      "files": [
-        "addons/smart_construction_core/tests/test_auth_signup_policy_isolation.py"
       ],
       "owner": "construction-product",
       "evidence": [],

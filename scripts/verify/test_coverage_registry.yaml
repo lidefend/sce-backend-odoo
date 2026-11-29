@@ -246,18 +246,20 @@ entries:
   status: on-demand
   owner: platform-team
   dispose: class-selected
-  gate: 'make:verify.changed_tests.orm :: TestChatterAttachmentLifecycleOrm selected from the changed construction test file'
-  reason: The governed changed-test lane selects the complete attachment lifecycle class whenever
-    its test file changes; the current batch executed all 3 cases together with the 9 message cases.
+  gate: 'make:verify.changed_tests.orm :: TestChatterAttachmentLifecycleOrm selected from the changed
+    construction test file'
+  reason: The governed changed-test lane selects the complete attachment lifecycle class whenever its
+    test file changes; the current batch executed all 3 cases together with the 9 message cases.
   review_by: '2026-12-31'
 - group: chatter_post_authorization_orm
   kind: odoo_tag
   status: on-demand
   owner: platform-team
   dispose: class-selected
-  gate: 'make:verify.changed_tests.orm :: TestChatterPostAuthorizationOrm selected from the changed construction test file'
-  reason: The governed changed-test lane selects the complete TestChatterPostAuthorizationOrm class
-    whenever its test file changes; the current R1/R2 batch executed all 9 cases through that lane.
+  gate: 'make:verify.changed_tests.orm :: TestChatterPostAuthorizationOrm selected from the changed construction
+    test file'
+  reason: The governed changed-test lane selects the complete TestChatterPostAuthorizationOrm class whenever
+    its test file changes; the current R1/R2 batch executed all 9 cases through that lane.
   review_by: '2026-12-31'
 - group: chatter_timeline_authorization_orm
   kind: odoo_tag
@@ -879,6 +881,15 @@ entries:
   reason: Declared test group with no governed selection entry. Recorded as known coverage debt; wire
     it to a gate or retire the group.
   review_by: '2026-12-31'
+- group: native_view_frontend_closure
+  kind: odoo_tag
+  status: on-demand
+  owner: construction-product
+  dispose: class-selected
+  gate: 'make:verify.native_view.frontend_closure.orm :: native_view_frontend_closure'
+  reason: Selects the P1 native view contract integration class to prove formal product modes, calendar
+    profiles and hierarchy profiles reach the custom frontend contract.
+  review_by: '2026-12-31'
 - group: norm
   kind: odoo_tag
   status: unwired
@@ -1139,6 +1150,14 @@ entries:
   gate: 'make:verify.smart_core.principal_group_request_scope.orm :: principal_group_request_scope_orm'
   reason: Reachable through the governed disposable local.test/sc_test profile; no recurring workflow
     selects this group yet.
+- group: product_configuration_capability_boundary
+  kind: odoo_tag
+  status: on-demand
+  owner: construction-product
+  dispose: class-selected
+  gate: 'make:verify.business_capability.authorization.orm :: product_configuration_capability_boundary'
+  reason: Selects TestProductConfigurationCapabilityBoundary to prove tenant-side platform and industry
+    super-admin groups cannot manufacture a P1 platform identity projection.
 - group: product_job
   kind: odoo_tag
   status: unwired
@@ -1179,14 +1198,6 @@ entries:
     regression checks the co-tag, import and actual workflow shell consumer. This is wiring evidence,
     not proof of current ORM execution or managed fixture coverage.
   review_by: '2026-12-31'
-- group: product_configuration_capability_boundary
-  kind: odoo_tag
-  status: on-demand
-  owner: construction-product
-  dispose: class-selected
-  gate: 'make:verify.business_capability.authorization.orm :: product_configuration_capability_boundary'
-  reason: Selects TestProductConfigurationCapabilityBoundary to prove tenant-side platform and industry
-    super-admin groups cannot manufacture a P1 platform identity projection.
 - group: product_reports
   kind: odoo_tag
   status: unwired

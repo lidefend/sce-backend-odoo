@@ -25,8 +25,9 @@ const readySemantics = [
   'activity',
   'pivot',
   'graph',
+  'calendar',
 ];
-const plannedSemantics = ['calendar', 'gantt', 'dashboard'];
+const plannedSemantics = ['gantt', 'dashboard'];
 
 assert.deepEqual(registeredActionSurfaceSemantics().sort(), [...readySemantics, ...plannedSemantics].sort());
 readySemantics.forEach((semantic) => assert.equal(ACTION_SURFACE_RENDERER_REGISTRY[semantic]?.status, 'ready'));
@@ -45,6 +46,10 @@ plannedSemantics.forEach((semantic) => {
   assert.equal(registration?.outlet, 'standard');
   assert.equal(registration?.reasonCode, '');
 });
+assert.equal(ACTION_SURFACE_RENDERER_REGISTRY.calendar?.status, 'ready');
+assert.equal(ACTION_SURFACE_RENDERER_REGISTRY.calendar?.activeRendererKey, 'core.calendar');
+assert.equal(ACTION_SURFACE_RENDERER_REGISTRY.calendar?.outlet, 'standard');
+assert.equal(ACTION_SURFACE_RENDERER_REGISTRY.calendar?.reasonCode, '');
 const analysisAuthority = (viewType: 'pivot' | 'graph') => ({
   kind: `native_${viewType}_view_projection`,
   authorities: ['ir.ui.view', 'ir.model.fields', 'ir.actions.act_window'],

@@ -389,6 +389,9 @@ RULES = (
         "addons/smart_construction_scene/services/scene_package_service.py",
     ), ("verify.scene.company_route_scope_cache.orm",)),
     Rule((
+        "addons/smart_construction_core/tests/test_native_view_frontend_closure.py",
+    ), ("verify.native_view.frontend_closure.orm",)),
+    Rule((
         "addons/smart_construction_core/tests/test_um_p1_contract_settlement_visibility_contract_orm.py",
         "addons/smart_construction_core/tests/test_um_p1_cost_ledger_visibility_contract_orm.py",
         "addons/smart_construction_core/tests/test_um_p1_interfund_financing_visibility_contract_orm.py",
@@ -1025,6 +1028,11 @@ RULES = (
         "verify.semantic.registry.lint",
     )),
     Rule((
+        "scripts/verify/action_surface_renderer_architecture_guard.py",
+    ), (
+        "verify.frontend.action_surface_renderer_registry.unit",
+    )),
+    Rule((
         "addons/smart_core/core/node_component_capabilities.py",
         "addons/smart_core/tests/test_node_component_capabilities.py",
     ), (
@@ -1037,6 +1045,7 @@ RULES = (
         "addons/smart_core/app_config_engine/services/view_Parser/base.py",
         "addons/smart_core/app_config_engine/services/view_Parser/parsers Tree Form.py",
         "addons/smart_core/tests/test_native_view_parser_surfaces.py",
+        "addons/smart_core/tests/test_unified_page_contract_v2_calendar_hierarchy.py",
         "addons/smart_core/tests/test_unified_page_contract_v2_kanban_action_registry.py",
         "scripts/verify/test_native_widget_provenance.py",
     ), (
@@ -1045,6 +1054,19 @@ RULES = (
         "verify.semantic.registry.lint",
         "verify.unified_page_contract.v2.assembler",
         "verify.unified_page_contract.v2.runtime",
+    )),
+    Rule((
+        "addons/smart_core/app_config_engine/models/contract_mixin.py",
+        "addons/smart_core/app_config_engine/services/view_Parser/contract_Parser.py",
+        "addons/smart_core/app_config_engine/services/view_Parser/parsers_hierarchy_qweb.py",
+        "addons/smart_core/core/view_orchestration_contract.py",
+        "addons/smart_core/tests/test_contract_mixin_view_surfaces.py",
+        "scripts/verify/view_orchestration_boundary_guard.py",
+    ), (
+        "verify.native_advisory.unit",
+        "verify.frontend.collection_view_semantics.unit",
+        "verify.unified_page_contract.v2.assembler",
+        "verify.view.orchestration_boundary_guard",
     )),
     Rule((
         "scripts/audit/generate_frontend_component_driver_takeover_inventory.py",

@@ -2,12 +2,13 @@ import { ACTION_SURFACE_RENDERER_REGISTRY, resolveActionSurfaceRenderer } from '
 import { resolveActionCollectionPresentation } from '../src/app/contracts/actionViewSurfaceContract';
 import { resolveActivitySurfaceModel } from '../src/app/contracts/actionViewActivityContract';
 import { resolveAnalysisSurfaceModel } from '../src/app/contracts/actionViewAnalysisContract';
+import { resolveCalendarSurfaceModel } from '../src/app/contracts/actionViewCalendarContract';
 import { decodeContractV2Snapshot } from '../src/app/contracts/v2/schema';
 import { createContractV2Store } from '../src/app/contracts/v2/store';
 import { useActionPageModel } from '../src/app/assemblers/action/useActionPageModel';
 
 const analysisModes = ['pivot', 'graph'] as const;
-const fallbackModes = ['calendar', 'gantt', 'dashboard'] as const;
+const fallbackModes = ['gantt', 'dashboard'] as const;
 
 function advancedPageEvidence(viewMode: string) {
   const { vm } = useActionPageModel({
@@ -72,11 +73,11 @@ const activityProfile = {
 const activityPayload = {
   pageInfo: {
     pageId: 'page.x.activity', sceneKey: 'x.activity', pageName: 'Activities', model: 'x.activity',
-    viewType: 'activity', layoutType: 'activity', renderMode: 'governed', contractVersion: '2.5.0', clientType: 'web_pc',
+    viewType: 'activity', layoutType: 'activity', renderMode: 'governed', contractVersion: '2.7.0', clientType: 'web_pc',
   },
   layoutContract: {
     pageId: 'page.x.activity', layoutType: 'activity', adaptMode: 'pc', containerTree: [],
-    layoutHints: {}, componentRegistry: {}, activityProfile,
+    layoutHints: {}, activityProfile,
   },
   statusContract: { globalStatus: {}, widgetStatus: [], buttonStatus: [], containerStatus: [], selectorStatus: [] },
   actionContract: { actionRuleList: [], dependencyGraph: {} },
@@ -87,12 +88,12 @@ const activityPayload = {
     sourceType: 'ui.contract', lifecycle: {
       lifecycleVersion: '1.0.0', stage: 'runtime_delivery',
       definition: {
-        schemaId: 'smart_core.unified_page_contract_v2', schemaVersion: '2.5.0',
-        schemaSha256: 'b4a2614f4aa0f5ad052b6fc0f1351fb74cf511825c5fdee3036afdb0122ee419',
-        contractVersion: '2.5.0', normativeStatus: 'stable',
+        schemaId: 'smart_core.unified_page_contract_v2', schemaVersion: '2.7.0',
+        schemaSha256: '1488cda2a497e4933d0f94c36521e202f6736dca2882f24a37a51e5a21b633bf',
+        contractVersion: '2.7.0', normativeStatus: 'stable',
       },
       generation: {
-        generator: 'view_type_render_coverage_probe', generatorVersion: '2.5.0', sourceType: 'ui.contract',
+        generator: 'view_type_render_coverage_probe', generatorVersion: '2.7.0', sourceType: 'ui.contract',
         sourceSha256: '44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a',
       },
       runtime: { requestId: 'activity-request', traceId: 'activity-trace', clientType: 'web_pc', traceSource: 'request_context' },
@@ -109,6 +110,70 @@ const { activityProfile: omittedProfile, ...layoutWithoutProfile } = activityPay
 void omittedProfile;
 const missingStore = createContractV2Store(decodeContractV2Snapshot({ ...activityPayload, layoutContract: layoutWithoutProfile }));
 const missingActivityModel = resolveActivitySurfaceModel(missingStore, []);
+const calendarAuthority = {
+  kind: 'native_calendar_view_projection',
+  authorities: ['ir.ui.view', 'ir.model.fields', 'ir.actions.act_window'],
+  projection_only: true, no_business_fact_authority: true,
+  runtime_carrier: 'ui.contract.v2.layoutContract.calendarProfile',
+};
+const calendarProfile = {
+  dateStart: 'date_start',
+  dateStop: 'date_stop',
+  color: 'user_id',
+  defaultScale: 'month',
+  eventOpenPopup: true,
+  fieldNames: ['display_name', 'date_start', 'date_stop', 'user_id'],
+  nativeAttrs: { date_start: 'date_start', date_stop: 'date_stop' },
+  sourceAuthority: calendarAuthority,
+};
+const calendarPayload = {
+  ...activityPayload,
+  pageInfo: { ...activityPayload.pageInfo, viewType: 'calendar', layoutType: 'calendar' },
+  layoutContract: {
+    ...layoutWithoutProfile, layoutType: 'calendar', calendarProfile,
+  },
+};
+const decodedCalendar = decodeContractV2Snapshot(calendarPayload);
+const calendarStore = createContractV2Store(decodedCalendar);
+const calendarModel = resolveCalendarSurfaceModel(calendarStore, [
+  { id: 8, display_name: 'Kickoff', date_start: '2026-11-02 09:00:00', date_stop: '2026-11-02 10:00:00', user_id: [7, 'Alice'] },
+]);
+const { calendarProfile: omittedCalendarProfile, ...layoutWithoutCalendarProfile } = calendarPayload.layoutContract;
+void omittedCalendarProfile;
+const missingCalendarStore = createContractV2Store(decodeContractV2Snapshot({
+  ...calendarPayload,
+  layoutContract: layoutWithoutCalendarProfile,
+}));
+const missingCalendarModel = resolveCalendarSurfaceModel(missingCalendarStore, []);
+const hierarchyPresentationConfig = {
+  title: 'Organization',
+  surface_aria: 'Organization hierarchy',
+  tree_title: 'Organization',
+  tree: {
+    levels: [{ key: 'native', model: 'hr.employee', fields: ['id', 'name'], label_field: 'name', code_field: '', self_parent_field: 'parent_id', order: 'id asc' }],
+  },
+  list: { model: 'hr.employee', fields: ['id', 'name'], columns: [], bindings: { native: { field: 'parent_id', operator: '=' } }, order: 'id asc', page_size: 50, domain: [] },
+  detail: { title: 'Details', sections: [] },
+};
+const hierarchyPayload = {
+  ...activityPayload,
+  pageInfo: { ...activityPayload.pageInfo, viewType: 'hierarchy', layoutType: 'hierarchy' },
+  layoutContract: {
+    ...layoutWithoutProfile,
+    layoutType: 'hierarchy',
+    listProfile: {
+      collection_presentation: {
+        semantic: 'hierarchy_browser',
+        enabled: true,
+        label: 'Organization',
+        source: 'native_hierarchy_view',
+        config: hierarchyPresentationConfig,
+      },
+    },
+  },
+};
+const hierarchyStore = createContractV2Store(decodeContractV2Snapshot(hierarchyPayload));
+const hierarchyPresentation = resolveActionCollectionPresentation(hierarchyStore, 'hierarchy');
 const analysisAuthority = (viewType: 'pivot' | 'graph') => ({
   kind: `native_${viewType}_view_projection`,
   authorities: ['ir.ui.view', 'ir.model.fields', 'ir.actions.act_window'],
@@ -150,7 +215,10 @@ const evidence = {
   scope: 'view_type_render_coverage',
   deliveryClaims: { actionRouteProven: false, browserDeliveryProven: false },
   registrations: Object.fromEntries(
-    [...analysisModes, ...fallbackModes, 'activity'].map((mode) => [mode, ACTION_SURFACE_RENDERER_REGISTRY[mode]]),
+    [...analysisModes, ...fallbackModes, 'activity', 'calendar', 'hierarchy'].map((mode) => [
+      mode,
+      ACTION_SURFACE_RENDERER_REGISTRY[mode === 'hierarchy' ? 'hierarchy_browser' : mode],
+    ]),
   ),
   fallback: Object.fromEntries(fallbackModes.map((mode) => {
     const presentation = resolveActionCollectionPresentation(null, mode);
@@ -168,6 +236,21 @@ const evidence = {
       recordCount: activityModel.records.length,
     },
     missingReasonCode: missingActivityModel.reasonCode,
+  },
+  calendar: {
+    payload: calendarPayload,
+    decodedCarrier: decodedCalendar.layoutContract.calendarProfile?.sourceAuthority.runtime_carrier || '',
+    storeCarrier: calendarStore.snapshot.layoutContract.calendarProfile?.sourceAuthority.runtime_carrier || '',
+    model: {
+      ok: calendarModel.ok,
+      reasonCode: calendarModel.reasonCode,
+      eventCount: calendarModel.events.length,
+      firstEvent: calendarModel.events[0]?.title || '',
+    },
+    missingReasonCode: missingCalendarModel.reasonCode,
+  },
+  hierarchy: {
+    presentation: hierarchyPresentation,
   },
   analysisProfiles: {
     pivot: { profile: decodedPivot.layoutContract.pivotProfile, model: pivotModel },

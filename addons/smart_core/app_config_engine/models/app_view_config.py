@@ -253,6 +253,7 @@ class AppViewConfig(models.Model, ContractSchemaMixin):
         "graph": {"graph"},
         "calendar": {"calendar"},
         "gantt": {"gantt"},
+        "hierarchy": {"hierarchy"},
         "search": {"search"},
         "activity": {"activity"},
         "dashboard": {"dashboard"},
@@ -370,6 +371,18 @@ class AppViewConfig(models.Model, ContractSchemaMixin):
             a = data.get('activity')
             result = isinstance(a, dict)
             _logger.debug("VIEW_PARSE_DEBUG: _parsed_ok activity check result=%s", result)
+            return result
+
+        if vt == 'hierarchy':
+            h = data.get('hierarchy')
+            result = (
+                isinstance(h, dict)
+                and isinstance(h.get('parent_field'), str)
+                and bool(h.get('parent_field'))
+                and isinstance(h.get('fields'), list)
+                and isinstance(h.get('node_occurrences'), list)
+            )
+            _logger.debug("VIEW_PARSE_DEBUG: _parsed_ok hierarchy check result=%s", result)
             return result
 
         if vt == 'dashboard':
@@ -633,6 +646,16 @@ class AppViewConfig(models.Model, ContractSchemaMixin):
             if not isinstance(activity, dict) or not activity.get('node_occurrences') or not activity.get('template'):
                 raise ValueError('activity native projection evidence is required')
             block['activity'] = activity
+        elif vt == 'hierarchy':
+            hierarchy = vp.get('hierarchy')
+            if (
+                not isinstance(hierarchy, dict)
+                or not str(hierarchy.get('parent_field') or '').strip()
+                or not isinstance(hierarchy.get('fields'), list)
+                or not isinstance(hierarchy.get('node_occurrences'), list)
+            ):
+                raise ValueError('hierarchy native projection evidence is required')
+            block['hierarchy'] = hierarchy
         elif vt == 'dashboard':
             block['dashboard'] = vp.get('dashboard', {'cards': []})
         return block

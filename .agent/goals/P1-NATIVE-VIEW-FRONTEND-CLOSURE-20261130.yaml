@@ -1,0 +1,42 @@
+schema_version: 1
+goal:
+  id: P1-NATIVE-VIEW-FRONTEND-CLOSURE-20261130
+  title: P1 native view custom-frontend closure
+  status: active
+  formal_product_layer: P1
+  supporting_layers: [P0]
+  layer_target: P1 tenant product view surfaces consumed by the existing custom Vue application
+  module: [smart_core, smart_construction_core, frontend]
+  standard_vs_user_specific: construction_industry_standard_product
+  baseline:
+    branch: feature/p1-native-view-frontend-main-afd7720d
+    full_sha: afd7720d11509cd2184c5f7a54d5099202ba8272
+  objective: >-
+    Close every view mode used by the installed P1 tenant product through the
+    existing contract-driven custom frontend, reusing Odoo native archives and
+    the existing Vue runtime.
+  observed_product_action_modes:
+    [tree/list, form, kanban, pivot, graph, activity]
+  auxiliary_view_modes:
+    [search]
+  verified_native_capability_surfaces:
+    - hierarchy (native hierarchy view and P1 tree presentation)
+    - calendar (installed Odoo task action)
+  exclusions:
+    - QWeb authentication/report templates as navigable business pages
+    - gantt until an installed P1 action declares it
+    - Odoo ACL, record rules, deployment and credentials
+    - platform-control administration
+    - mainline synchronization or merge in this run
+  acceptance:
+    - every installed P1 action view mode has a custom-frontend consumer
+    - calendar renders from the native calendar profile
+    - hierarchy renders from the native hierarchy profile
+    - contract gaps fail closed
+  rollback: Revert this run's commits together; no persistent database migration.
+  completion:
+    overall_goal: in_progress
+    local_batch_acceptance: passed
+    mainline_integration: not_run
+    deployment: not_run
+    target_user_acceptance: not_run

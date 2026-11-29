@@ -2,7 +2,7 @@
 
 ## 结论
 
-当前矛盾不是“要不要借用 Odoo 原生视图”，而是“借用后谁有权决定最终业务视图”。Odoo 原生视图必须借用，解析也必须保留；但解析结果不能直接成为最终用户可见结构。缺失的是一个独立的业务视图编排层，覆盖 `form/tree/list/kanban/search/pivot/graph/calendar/gantt/activity/dashboard` 等所有视图。
+当前矛盾不是“要不要借用 Odoo 原生视图”，而是“借用后谁有权决定最终业务视图”。Odoo 原生视图必须借用，解析也必须保留；但解析结果不能直接成为最终用户可见结构。缺失的是一个独立的业务视图编排层，覆盖 `form/tree/list/kanban/search/pivot/graph/calendar/gantt/hierarchy/activity/dashboard` 等所有业务视图。
 
 表单只是最容易暴露问题的视图类型，不是边界本身。边界必须定义在“业务视图”层，而不是“表单视图”层。
 
@@ -26,7 +26,8 @@
    - 可以直接借用 Odoo。
 
 2. **原生视图解析层**
-   - 负责保真解析 Odoo 原生结构：form 的 sheet/group/notebook，list/tree 的 columns，kanban 的 card template，search 的 filters/group_by，pivot/graph 的 measures/dimensions，calendar/gantt/activity 的原生槽位。
+   - 负责保真解析 Odoo 原生结构：form 的 sheet/group/notebook，list/tree 的 columns，kanban 的 card template，search 的 filters/group_by，pivot/graph 的 measures/dimensions，calendar/gantt/hierarchy/activity 的原生槽位。
+   - QWeb 只投影模板结构：`t-name`、`t-call`、`t-set`、控制流、字段引用、按钮、节点 occurrence 和继承身份；它不自动成为可执行业务页面。
    - 只能产出 `native_view_parse_snapshot`。
    - 不负责业务配置选择、配置规则解释、业务分区命名、字段/列/筛选/指标重排。
 
@@ -54,7 +55,9 @@
 | search | 筛选分区、默认筛选、group_by、收藏入口 | 原生 filter、field、separator、group |
 | pivot/graph | 指标、维度、默认分析视角 | 原生 measure、row/col、graph 属性 |
 | calendar/gantt/activity | 日期/资源/颜色/依赖/负责人槽位 | 原生日期字段、资源字段、活动字段 |
+| hierarchy | 父子关系如何编排、节点模板如何产品化 | `parent_field`、`child_field`、节点模板、字段和动作 occurrence |
 | dashboard | 指标、图表、导航槽位 | 原生或聚合投影输入 |
+| qweb | 只有声明了页面上下文、动作和权限后才可编排 | 模板名、调用、变量、控制流、字段、按钮、节点 occurrence；不代表可执行页面 |
 
 ## 当前主要缺口
 
@@ -102,5 +105,6 @@ make verify.view.orchestration_boundary_guard
 
 - parser/fallback 必须声明无业务事实权威。
 - 新边界必须覆盖所有主要 Odoo 视图类型。
+- QWeb 必须保留为结构投影，不能仅凭模板存在就推导可执行页面。
 - 新增结构决策必须指向 `business_view_orchestration` 边界，并由 `ui.business.config.contract` 承载配置事实。
 - 不允许再把架构边界命名为 form 专用边界。
