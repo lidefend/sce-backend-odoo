@@ -88,3 +88,10 @@ action-only target could survive for a principal configured with
 duplicate internal action. The implementation now applies the principal action,
 model and model-prefix blocklists before publishing an action-only target, and
 only synthesizes the target action when the scene genuinely has no menu carrier.
+
+Remote exact-head quality also required re-pinning the assembled Contract V2
+cache identity after the backend capability declaration changed:
+`ASSEMBLED_CONTRACT_CACHE_VERSION=v147` and
+`ASSEMBLED_CACHE_INPUTS_SHA256=8bbad84b...c456` now bind the new assembly
+inputs. `make verify.unified_page_contract.v2.assembler` passes after the
+re-pin.

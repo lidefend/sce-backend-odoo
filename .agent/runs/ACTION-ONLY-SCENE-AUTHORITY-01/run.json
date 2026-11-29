@@ -13,6 +13,7 @@
     "addons/smart_core/core/contract_version_negotiation.py",
     "addons/smart_core/handlers/execute_button.py",
     "addons/smart_core/handlers/route_authority_validate.py",
+    "addons/smart_core/handlers/ui_contract_v2.py",
     "addons/smart_core/tests/test_execute_button_server_action_boundaries.py",
     "addons/smart_core/tests/test_entry_publication_authority.py",
     "addons/smart_core/delivery/effective_delivery_service.py",
@@ -22,6 +23,7 @@
     "docs/architecture/p0_contract_producer_01/remediation_design.json",
     "docs/engineering_convergence/complexity_budget_report.md",
     "scripts/verify/test_dev_acceptance_release_identity.py",
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py",
     "docs/ops/iterations/action_only_scene_authority_01_20261130.md"
   ],
   "environment": {
@@ -197,6 +199,24 @@
       "status": "passed",
       "note": "Generated semantic registries, contract fingerprint and tracked generated reports were refreshed and preflight-validated. Only the expected complexity report changed in tracked generated output.",
       "artifacts": []
+    },
+    {
+      "layer": "remote integration",
+      "command": "PR #1072 professional_quality_checks at fb57571adb43626197fb6fd49eca14de92352d56",
+      "stage_identity": "fb57571adb43626197fb6fd49eca14de92352d56",
+      "status": "failed",
+      "note": "The early static quality owner failed because the assembled Contract V2 cache input digest changed with the backend capability declaration. This is a cache identity defect, not a business assertion failure.",
+      "artifacts": [
+        "GitHub Actions job 141541354003"
+      ]
+    },
+    {
+      "layer": "L1 cache identity recovery",
+      "command": "make verify.unified_page_contract.v2.assembler",
+      "stage_identity": "fix/action-only-scene-authority-20261130 after cache re-pin",
+      "status": "passed",
+      "note": "The handler and guard now bind ui-contract-v2-demand-driven-snapshot-v147 to the canonical assembly input digest 8bbad84bee48b38083ee171ecb7c295bff260f153187a4d0c3e2a81bc871c456.",
+      "artifacts": []
     }
   ],
   "blockers": [],
@@ -208,5 +228,5 @@
       "reason": "The acceptance fixture and form contract are inconsistent with the task readiness guard. This is independent of action-only route authority and must be repaired in a separate P1 topic."
     }
   ],
-  "next_exact_step": "Commit the reviewed owned scope, publish the protected PR through the governed target and monitor required checks on the exact head."
+  "next_exact_step": "Commit the cache re-pin, update PR #1072 to the new exact head and monitor all required checks."
 }
