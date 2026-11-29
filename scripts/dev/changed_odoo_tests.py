@@ -182,6 +182,7 @@ def selection(root: Path, module: str) -> list[str]:
         if path.startswith(prefix)
         and Path(path).name.startswith("test_")
         and path.endswith(".py")
+        and (root / path).is_file()
     ]
     if not paths:
         raise ValueError(f"no changed test files for module: {module}")

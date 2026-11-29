@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Validate the product configuration capability declaration.
+"""Validate the P1 industry product capability declaration.
 
-The manifest is the single machine-readable fact for what the login workspace,
-business configuration, controlled system parameters, platform administration
-and support diagnostics expose to each audience. This guard checks structure and
-boundaries only; it does not claim that every declared capability is implemented.
+The manifest declares only the industry login workspace and business
+configuration surface. Platform administration and support capabilities are
+owned by P0 and must not be reintroduced here. This guard checks structure and
+ownership boundaries only; it does not claim every declared capability is
+implemented.
 """
 
 from __future__ import annotations
@@ -16,16 +17,20 @@ from typing import Any
 
 
 ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_MANIFEST = ROOT / "config/product_configuration_capability_v1.json"
-MODULE_MANIFEST = ROOT / "addons/smart_construction_core/data/product_configuration_capability_v1.json"
+DEFAULT_MANIFEST = ROOT / "config/industry_product_configuration_capability_v1.json"
+MODULE_MANIFEST = ROOT / "addons/smart_construction_core/data/industry_product_configuration_capability_v1.json"
+PLATFORM_DUTY_CONTRACT = ROOT / "addons/smart_core/core/platform_duty_contract.py"
+PLATFORM_CAPABILITY_CATALOG = ROOT / "addons/smart_core/core/platform_capability_catalog.py"
+PLATFORM_CAPABILITY_MANIFEST = ROOT / "addons/smart_core/data/platform_capability_catalog_v1.json"
+FRONTEND_PROJECTION = ROOT / "frontend/apps/web/src/app/productCapabilityCatalogProjection.ts"
 SCHEMA_VERSION = "product_configuration_capability.v1"
 
 REQUIRED_AUDIENCES = {
     "business_full",
     "business_config_admin",
-    "platform_admin",
-    "support",
 }
+FORBIDDEN_AUDIENCES = {"platform_admin", "support"}
+NON_INDUSTRY_CAPABILITY_PREFIXES = ("platform.", "support.")
 REQUIRED_HOME_BLOCKS = {
     "today_actions",
     "risks",
@@ -56,8 +61,6 @@ REQUIRED_CAPABILITY_KEYS = {
     "workspace.capability_map",
     "config.system_parameters",
     "config.change_set",
-    "platform.tenant_company",
-    "support.diagnostics",
 }
 ALLOWED_STATUSES = {"available", "partial", "planned"}
 SECRET_TERMS = (
@@ -103,6 +106,12 @@ def validate(manifest: dict[str, Any]) -> list[str]:
     missing_audiences = sorted(REQUIRED_AUDIENCES - audiences)
     if missing_audiences:
         errors.append("missing audiences: %s" % ", ".join(missing_audiences))
+    forbidden_audiences = sorted(audiences & FORBIDDEN_AUDIENCES)
+    if forbidden_audiences:
+        errors.append(
+            "platform/support audiences must be declared by P0, not P1: %s"
+            % ", ".join(forbidden_audiences)
+        )
 
     home = manifest.get("login_home") if isinstance(manifest.get("login_home"), dict) else {}
     home_blocks = {
@@ -179,10 +188,13 @@ def validate(manifest: dict[str, Any]) -> list[str]:
         for field in ("label", "audience", "status", "entry", "authority", "description"):
             if not _text(row.get(field)):
                 errors.append("capability %s missing %s" % (key, field))
-        if _text(row.get("audience")) not in REQUIRED_AUDIENCES:
-            errors.append("capability %s has unknown audience" % key)
+        audience = _text(row.get("audience"))
+        if audience not in REQUIRED_AUDIENCES:
+            errors.append("capability %s has unknown P1 audience" % key)
         if _text(row.get("status")) not in ALLOWED_STATUSES:
             errors.append("capability %s has invalid status" % key)
+        if key.startswith(NON_INDUSTRY_CAPABILITY_PREFIXES):
+            errors.append("capability %s must be owned by P0, not P1" % key)
 
     missing_keys = sorted(REQUIRED_CAPABILITY_KEYS - seen)
     if missing_keys:
@@ -228,23 +240,56 @@ def validate_runtime_copy(
     return errors
 
 
+def validate_source_boundaries(
+    platform_contract_path: Path = PLATFORM_DUTY_CONTRACT,
+    frontend_projection_path: Path = FRONTEND_PROJECTION,
+) -> list[str]:
+    """Require the existing P0 duty authority and the P1-only frontend marker."""
+
+    errors: list[str] = []
+    platform_source = platform_contract_path.read_text(encoding="utf-8")
+    if "PLATFORM_DUTIES = (" not in platform_source:
+        errors.append("P0 platform duty declaration is missing")
+    if "def build_capability_rows(" not in platform_source:
+        errors.append("P0 platform capability projection is missing")
+    catalog_source = PLATFORM_CAPABILITY_CATALOG.read_text(encoding="utf-8")
+    if "def build_platform_capability_catalog(" not in catalog_source:
+        errors.append("P0 platform capability catalog projection is missing")
+    if "smart_construction_core" in catalog_source:
+        errors.append("P0 platform capability catalog must not depend on P1")
+    if not PLATFORM_CAPABILITY_MANIFEST.is_file():
+        errors.append("P0 platform capability fact file is missing")
+
+    projection_source = frontend_projection_path.read_text(encoding="utf-8")
+    if (
+        "const REQUIRED_DECLARATION_LAYER = "
+        "'P1:smart_construction_core:product.configuration.capability.catalog';"
+        not in projection_source
+    ):
+        errors.append("frontend product catalog must declare the P1 industry source")
+    if "platform_duty" not in projection_source:
+        errors.append("frontend projection must document the separate P0 platform_duty source")
+    return errors
+
+
 def main(argv: list[str] | None = None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
     path = Path(args[0]) if args else DEFAULT_MANIFEST
     try:
         manifest = json.loads(path.read_text(encoding="utf-8"))
     except Exception as exc:
-        print("[product_configuration_capability_guard] FAIL cannot read %s: %s" % (path, exc))
+        print("[industry_product_configuration_capability_guard] FAIL cannot read %s: %s" % (path, exc))
         return 1
     errors = validate(manifest)
     errors.extend(validate_runtime_copy(path))
+    errors.extend(validate_source_boundaries())
     if errors:
-        print("[product_configuration_capability_guard] FAIL")
+        print("[industry_product_configuration_capability_guard] FAIL")
         for error in errors:
             print("- %s" % error)
         return 1
     print(
-        "[product_configuration_capability_guard] PASS audiences=%s cards=%s categories=%s capabilities=%s"
+        "[industry_product_configuration_capability_guard] PASS audiences=%s cards=%s categories=%s capabilities=%s"
         % (
             len(manifest.get("audiences", [])),
             len(manifest.get("configuration_cards", [])),

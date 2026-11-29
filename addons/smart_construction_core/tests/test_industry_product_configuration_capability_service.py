@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 from __future__ import annotations
 
+import copy
 import importlib.util
 import json
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -10,18 +12,18 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 SERVICE_PATH = (
     ROOT
-    / "addons/smart_construction_core/services/product_configuration_capability.py"
+    / "addons/smart_construction_core/services/industry_product_configuration_capability.py"
 )
-MANIFEST_PATH = ROOT / "config/product_configuration_capability_v1.json"
+MANIFEST_PATH = ROOT / "config/industry_product_configuration_capability_v1.json"
 MODULE_MANIFEST_PATH = (
     ROOT
-    / "addons/smart_construction_core/data/product_configuration_capability_v1.json"
+    / "addons/smart_construction_core/data/industry_product_configuration_capability_v1.json"
 )
 
 
 def _load_service():
     spec = importlib.util.spec_from_file_location(
-        "product_configuration_capability_service", SERVICE_PATH
+        "industry_product_configuration_capability_service", SERVICE_PATH
     )
     module = importlib.util.module_from_spec(spec)
     assert spec.loader is not None
@@ -68,19 +70,34 @@ class ProductConfigurationCapabilityServiceTest(unittest.TestCase):
         self.assertEqual(len(catalog["configuration_cards"]), 8)
         self.assertEqual(len(catalog["system_parameter_categories"]), 6)
 
-    def test_platform_admin_sees_platform_and_support_not_workspace(self):
+    def test_platform_admin_group_gets_no_industry_or_platform_capabilities(self):
         user = FakeUser({"smart_core.group_smart_core_admin"})
         audiences = service.resolve_audiences(user)
         catalog = service.build_catalog(self.manifest, audiences)
-        keys = {row["key"] for row in catalog["capabilities"]}
-        self.assertIn("platform.tenant_company", keys)
-        self.assertIn("support.diagnostics", keys)
-        self.assertNotIn("workspace.today_actions", keys)
+        self.assertEqual(audiences, [])
+        self.assertEqual(catalog["capabilities"], [])
+        self.assertEqual(catalog["audiences"], [])
+        self.assertEqual(catalog["reason"], "no_declared_capability_audience")
 
-    def test_support_audience_is_read_only_surface(self):
-        catalog = service.build_catalog(self.manifest, ["support"])
+    def test_industry_super_admin_gets_industry_not_platform_capabilities(self):
+        user = FakeUser({"smart_construction_core.group_sc_super_admin"})
+        audiences = service.resolve_audiences(user)
+        catalog = service.build_catalog(self.manifest, audiences)
         keys = {row["key"] for row in catalog["capabilities"]}
-        self.assertEqual(keys, {"support.diagnostics"})
+        self.assertEqual(audiences, ["business_config_admin"])
+        self.assertEqual(
+            {row["key"] for row in catalog["audiences"]},
+            {"business_config_admin", "business_full"},
+        )
+        self.assertIn("config.system_parameters", keys)
+        self.assertIn("workspace.today_actions", keys)
+        self.assertFalse(any(key.startswith(("platform.", "support.")) for key in keys))
+
+    def test_non_industry_audiences_are_rejected(self):
+        for audience in ("platform_admin", "support"):
+            with self.subTest(audience=audience):
+                with self.assertRaisesRegex(ValueError, "cannot project audiences"):
+                    service.build_catalog(self.manifest, [audience])
 
     def test_capability_map_is_available(self):
         catalog = service.build_catalog(self.manifest, ["business_full"])
@@ -115,6 +132,41 @@ class ProductConfigurationCapabilityServiceTest(unittest.TestCase):
         catalog = service.build_catalog(self.manifest, ["business_full"])
         keys = {row["key"] for row in catalog["capabilities"]}
         self.assertFalse(any(key.startswith(("platform.", "support.")) for key in keys))
+
+    def test_manifest_has_only_industry_audiences_and_capabilities(self):
+        self.assertEqual(
+            {row["key"] for row in self.manifest["audiences"]},
+            set(service.INDUSTRY_AUDIENCES),
+        )
+        self.assertFalse(
+            any(
+                row["audience"] not in service.INDUSTRY_AUDIENCES
+                or row["key"].startswith(service.NON_INDUSTRY_CAPABILITY_PREFIXES)
+                for row in self.manifest["capabilities"]
+            )
+        )
+
+    def test_loader_rejects_platform_audience_and_capability(self):
+        manifest = copy.deepcopy(self.manifest)
+        manifest["audiences"].append({
+            "key": "platform_admin",
+            "label": "平台管理员",
+            "description": "must not live in P1",
+        })
+        manifest["capabilities"].append({
+            "key": "platform.tenant_company",
+            "label": "租户与公司",
+            "audience": "platform_admin",
+            "status": "available",
+            "entry": "platform_control",
+            "authority": "P0",
+            "description": "must not live in P1",
+        })
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "manifest.json"
+            path.write_text(json.dumps(manifest, ensure_ascii=False), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "non-industry audience"):
+                service.load_manifest(path)
 
     def test_runtime_manifest_copy_matches_product_manifest(self):
         self.assertEqual(

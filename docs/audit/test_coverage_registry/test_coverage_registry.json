@@ -2,13 +2,13 @@
   "version": 1,
   "generated_by": "scripts/verify/test_coverage_registry_audit.py --export",
   "counts": {
-    "odoo_tags": 240,
+    "odoo_tags": 241,
     "gated": 5,
-    "on_demand": 100,
+    "on_demand": 101,
     "unwired": 135,
-    "odoo_tag_declarations": 478,
+    "odoo_tag_declarations": 479,
     "gated_declarations": 107,
-    "uncovered_declarations": 371,
+    "uncovered_declarations": 372,
     "ci_unit_scripts": 26,
     "ci_unit_scripts_wired": 26,
     "ci_unit_scripts_unwired": 0
@@ -889,9 +889,9 @@
       ],
       "owner": "construction-product",
       "evidence": [
-        "make:verify.business_capability.authorization.orm :: capability_registry,capability_verdict_projection"
+        "make:verify.business_capability.authorization.orm :: capability_registry,capability_verdict_projection,product_configuration_capabili"
       ],
-      "disposition": "wire-pending"
+      "disposition": "class-selected"
     },
     {
       "group": "capability_verdict_projection",
@@ -903,9 +903,9 @@
       ],
       "owner": "construction-product",
       "evidence": [
-        "make:verify.business_capability.authorization.orm :: capability_registry,capability_verdict_projection"
+        "make:verify.business_capability.authorization.orm :: capability_registry,capability_verdict_projection,product_configuration_capabili"
       ],
-      "disposition": "known-gap"
+      "disposition": "class-selected"
     },
     {
       "group": "chatter_timeline_authorization_orm",
@@ -2207,6 +2207,20 @@
       "owner": "platform-team",
       "evidence": [
         "make:verify.smart_core.principal_group_request_scope.orm :: principal_group_request_scope_orm"
+      ],
+      "disposition": "class-selected"
+    },
+    {
+      "group": "product_configuration_capability_boundary",
+      "status": "on-demand",
+      "kind": "odoo_tag",
+      "declarations": 1,
+      "files": [
+        "addons/smart_construction_core/tests/test_industry_product_configuration_capability_boundary_orm.py"
+      ],
+      "owner": "construction-product",
+      "evidence": [
+        "make:verify.business_capability.authorization.orm :: capability_registry,capability_verdict_projection,product_configuration_capabili"
       ],
       "disposition": "class-selected"
     },

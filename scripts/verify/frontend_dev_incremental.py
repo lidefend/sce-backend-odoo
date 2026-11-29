@@ -1215,6 +1215,10 @@ RULES = (
     Rule((
         "addons/smart_core/tests/test_platform_admin_duty_contract.py",
         "addons/smart_core/core/platform_duty_contract.py",
+        "addons/smart_core/core/platform_capability_catalog.py",
+        "addons/smart_core/data/platform_capability_catalog_v1.json",
+        "addons/smart_core/handlers/platform_capability_catalog.py",
+        "addons/smart_core/tests/test_platform_capability_catalog.py",
         "addons/smart_core/core/system_init_identity_payload.py",
         "addons/smart_core/security/platform_admin.py",
         "addons/smart_core/controllers/platform_duty_controller.py",
@@ -1228,6 +1232,40 @@ RULES = (
         "frontend/apps/web/src/components/platform-duty/PlatformDutyPanel.vue",
     ), (
         "verify.platform.duty.contract.unit",
+    )),
+    Rule((
+        "config/industry_product_configuration_capability_v1.json",
+        "config/product_configuration_capability_v1.json",
+        "addons/smart_construction_core/data/industry_product_configuration_capability_v1.json",
+        "addons/smart_construction_core/data/product_configuration_capability_v1.json",
+        "addons/smart_construction_core/services/industry_product_configuration_capability.py",
+        "addons/smart_construction_core/services/product_configuration_capability.py",
+        "addons/smart_construction_core/handlers/industry_product_configuration_capability.py",
+        "addons/smart_construction_core/handlers/product_configuration_capability.py",
+        "addons/smart_construction_core/tests/test_industry_product_configuration_capability_service.py",
+        "addons/smart_construction_core/tests/test_product_configuration_capability_service.py",
+        "scripts/verify/industry_product_configuration_capability_guard.py",
+        "scripts/verify/product_configuration_capability_guard.py",
+        "scripts/verify/test_industry_product_configuration_capability_guard.py",
+        "scripts/verify/test_product_configuration_capability_guard.py",
+        "scripts/verify/baselines/capability_provider_guard.json",
+    ), (
+        "verify.industry_product_configuration.capability",
+    )),
+    Rule((
+        "addons/smart_construction_core/core_extension_intent_handlers.py",
+        "scripts/verify/construction_core_extension_intent_handlers_split_guard.py",
+        "scripts/verify/local_dev_capability_ids.py",
+    ), (
+        "verify.industry_product_configuration.capability.guards",
+    )),
+    Rule((
+        "scripts/dev/changed_odoo_tests.py",
+        "scripts/dev/run_changed_odoo_tests.py",
+        "scripts/verify/test_changed_odoo_tests.py",
+        "scripts/verify/test_run_changed_odoo_tests.py",
+    ), (
+        "verify.industry_product_configuration.capability.rename_recovery",
     )),
     Rule((
         "addons/smart_core/delivery/runtime_capability_catalog.py",
@@ -3788,6 +3826,8 @@ def select_iteration_targets(paths: list[str]) -> list[str]:
             Path(relative).name.startswith("test_")
             and relative.endswith(".py")
         ):
+            continue
+        if not (ROOT / normalized).is_file():
             continue
         if not changed_odoo_tests.odoo_test_classes(ROOT / normalized):
             continue

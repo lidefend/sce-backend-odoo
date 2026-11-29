@@ -51,6 +51,33 @@ class ChangedOdooTestSelectionTest(unittest.TestCase):
                     ["/example:TestOne"],
                 )
 
+    def test_deleted_changed_test_file_is_ignored(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            existing = root / "addons/example/tests/test_one.py"
+            existing.parent.mkdir(parents=True)
+            existing.write_text(
+                "from odoo.tests import TransactionCase\n"
+                "class TestOne(TransactionCase):\n"
+                "    pass\n"
+            )
+            with mock.patch.object(
+                selection,
+                "resolve_run",
+                return_value=("run", {"baseline_sha": "a" * 40}),
+            ), mock.patch.object(
+                selection,
+                "delta_paths",
+                return_value=[
+                    "addons/example/tests/test_one.py",
+                    "addons/example/tests/test_deleted_by_rename.py",
+                ],
+            ):
+                self.assertEqual(
+                    selection.selection(root, "example"),
+                    ["/example:TestOne"],
+                )
+
     def test_offline_unittest_file_is_not_an_odoo_test_selection(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "test_example.py"

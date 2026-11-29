@@ -6,11 +6,11 @@ import json
 import unittest
 from pathlib import Path
 
-from . import product_configuration_capability_guard as guard
+from . import industry_product_configuration_capability_guard as guard
 
 
 ROOT = Path(__file__).resolve().parents[2]
-MANIFEST = ROOT / "config/product_configuration_capability_v1.json"
+MANIFEST = ROOT / "config/industry_product_configuration_capability_v1.json"
 
 
 class ProductConfigurationCapabilityGuardTest(unittest.TestCase):
@@ -39,11 +39,28 @@ class ProductConfigurationCapabilityGuardTest(unittest.TestCase):
         manifest["capabilities"].append(copy.deepcopy(manifest["capabilities"][0]))
         self.assertTrue(any("duplicate capability key" in error for error in guard.validate(manifest)))
 
-    def test_platform_capability_for_business_full_is_rejected(self):
+    def test_platform_audience_is_rejected(self):
         manifest = copy.deepcopy(self.manifest)
-        row = next(item for item in manifest["capabilities"] if item["key"] == "platform.tenant_company")
-        row["audience"] = "business_full"
-        self.assertTrue(any("must not be exposed to business_full" in error for error in guard.validate(manifest)))
+        manifest["audiences"].append({
+            "key": "platform_admin",
+            "label": "平台管理员",
+            "description": "must remain in P0",
+        })
+        self.assertTrue(any("must be declared by P0" in error for error in guard.validate(manifest)))
+
+    def test_platform_capability_is_rejected(self):
+        manifest = copy.deepcopy(self.manifest)
+        manifest["capabilities"].append({
+            "key": "platform.tenant_company",
+            "label": "租户与公司",
+            "audience": "business_config_admin",
+            "status": "available",
+            "entry": "platform_control",
+            "authority": "P0",
+            "description": "must remain in P0",
+        })
+        errors = guard.validate(manifest)
+        self.assertTrue(any("must be owned by P0" in error for error in errors))
 
     def test_secret_like_term_is_rejected(self):
         manifest = copy.deepcopy(self.manifest)
@@ -58,6 +75,9 @@ class ProductConfigurationCapabilityGuardTest(unittest.TestCase):
 
     def test_runtime_copy_matches_product_manifest(self):
         self.assertEqual(guard.validate_runtime_copy(), [])
+
+    def test_source_boundaries_use_existing_p0_duty_authority(self):
+        self.assertEqual(guard.validate_source_boundaries(), [])
 
 
 if __name__ == "__main__":

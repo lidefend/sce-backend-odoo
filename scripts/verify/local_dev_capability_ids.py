@@ -2,7 +2,7 @@
 import hashlib
 import json
 from odoo.addons.smart_construction_core.services import capability_registry
-from odoo.addons.smart_construction_core.handlers.product_configuration_capability import ProductConfigurationCapabilityCatalogHandler
+from odoo.addons.smart_construction_core.handlers.industry_product_configuration_capability import ProductConfigurationCapabilityCatalogHandler
 from odoo.addons.smart_core.handlers.system_init import _resolve_startup_delivery_identity, _load_platform_release_gate
 from odoo.addons.smart_core.delivery.product_policy_service import ProductPolicyService
 def diagnostic_json_default(value):

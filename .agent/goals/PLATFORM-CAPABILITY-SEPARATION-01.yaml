@@ -1,0 +1,39 @@
+schema_version: 1
+goal:
+  id: PLATFORM-CAPABILITY-SEPARATION-01
+  title: Separate P0 platform capabilities from P1 industry capabilities
+  status: active
+  kind: product_boundary_correction
+  baseline_sha: 7e8add63e348c2eeb53b787a7248dc6effa7fd61
+  modules:
+    - smart_core
+    - smart_construction_core
+    - frontend
+  authority:
+    - docs/product/formal_product_boundary_v1.md
+    - docs/architecture/backend_contract_boundaries.md
+    - docs/product/industry_product_configuration_capability_v1.md
+  objective: >-
+    Remove platform administrator and support capability declarations and
+    identity inference from the P1 industry product capability catalog, while
+    retaining the existing P0 platform-duty authority and all business
+    workspace/configuration capabilities.
+  iterations:
+    - id: S00
+      status: completed
+      outcome: Baseline and source/consumer inventory completed at 7e8add63.
+    - id: S01
+      status: completed
+      outcome: P1 declarations and audience projection are industry-only.
+    - id: S02
+      status: completed
+      outcome: Tests, guard, handler source authority and frontend source marker agree.
+    - id: S03
+      status: completed
+      outcome: P1 ORM identity validation passed 37 tests and the complete local iteration passed 22 affected targets after removing three unused, recreatable Docker networks.
+  exclusions:
+    - role naming decisions for system_admin and tenant configuration bypass
+    - Odoo ACL changes
+    - P4 deployment or credential changes
+    - platform UI redesign
+    - support account implementation without an approved identity contract

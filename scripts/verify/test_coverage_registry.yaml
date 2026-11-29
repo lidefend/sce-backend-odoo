@@ -227,20 +227,20 @@ entries:
   review_by: '2026-12-31'
 - group: capability_registry
   kind: odoo_tag
-  status: unwired
+  status: on-demand
   owner: construction-product
-  dispose: wire-pending
-  reason: Declared test group with no governed selection entry. Recorded as known coverage debt; wire
-    it to a gate or retire the group.
-  review_by: '2026-12-31'
+  dispose: class-selected
+  gate: 'make:verify.business_capability.authorization.orm :: capability_registry'
+  reason: Selected by the business capability authorization ORM lane together with the boundary proof
+    for the industry-only capability projection.
 - group: capability_verdict_projection
   kind: odoo_tag
-  status: unwired
+  status: on-demand
   owner: construction-product
-  dispose: known-gap
-  reason: Executed through scoped local.dev.test selection in PRODUCT-ITERATION-V2-20261020. No recurring
-    tag selector exists; recurring coverage remains an explicit follow-up gap, not a passed CI claim.
-  review_by: '2026-12-31'
+  dispose: class-selected
+  gate: 'make:verify.business_capability.authorization.orm :: capability_verdict_projection'
+  reason: Selected by the business capability authorization ORM lane together with the boundary proof
+    for the industry-only capability projection.
 - group: chatter_timeline_authorization_orm
   kind: odoo_tag
   status: on-demand
@@ -1161,6 +1161,14 @@ entries:
     regression checks the co-tag, import and actual workflow shell consumer. This is wiring evidence,
     not proof of current ORM execution or managed fixture coverage.
   review_by: '2026-12-31'
+- group: product_configuration_capability_boundary
+  kind: odoo_tag
+  status: on-demand
+  owner: construction-product
+  dispose: class-selected
+  gate: 'make:verify.business_capability.authorization.orm :: product_configuration_capability_boundary'
+  reason: Selects TestProductConfigurationCapabilityBoundary to prove tenant-side platform and industry
+    super-admin groups cannot manufacture a P1 platform identity projection.
 - group: product_reports
   kind: odoo_tag
   status: unwired

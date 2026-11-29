@@ -1,0 +1,230 @@
+{
+  "schema_version": 2,
+  "id": "PLATFORM-CAPABILITY-SEPARATION-01",
+  "branch": "fix/platform-capability-separation-01",
+  "status": "verification_pending",
+  "baseline_sha": "7e8add63e348c2eeb53b787a7248dc6effa7fd61",
+  "goal": ".agent/goals/PLATFORM-CAPABILITY-SEPARATION-01.yaml",
+  "record": "docs/ops/iterations/platform_capability_separation_01.md",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/PLATFORM-CAPABILITY-SEPARATION-01.yaml",
+    ".agent/runs/PLATFORM-CAPABILITY-SEPARATION-01/run.json",
+    "config/industry_product_configuration_capability_v1.json",
+    "config/ci/path_ownership_v1.json",
+    "addons/smart_construction_core/data/industry_product_configuration_capability_v1.json",
+    "addons/smart_construction_core/services/industry_product_configuration_capability.py",
+    "addons/smart_construction_core/handlers/industry_product_configuration_capability.py",
+    "addons/smart_construction_core/tests/test_industry_product_configuration_capability_service.py",
+    "addons/smart_construction_core/tests/test_industry_product_configuration_capability_boundary_orm.py",
+    "addons/smart_construction_core/tests/__init__.py",
+    "addons/smart_construction_core/tests/test_capability_registry_service.py",
+    "addons/smart_construction_core/core_extension_intent_handlers.py",
+    "addons/smart_core/core/platform_capability_catalog.py",
+    "addons/smart_core/data/platform_capability_catalog_v1.json",
+    "addons/smart_core/handlers/platform_capability_catalog.py",
+    "addons/smart_core/tests/test_platform_capability_catalog.py",
+    "make/ci.mk",
+    "scripts/verify/industry_product_configuration_capability_guard.py",
+    "scripts/verify/test_industry_product_configuration_capability_guard.py",
+    "scripts/verify/baselines/capability_provider_guard.json",
+    "scripts/verify/construction_core_extension_intent_handlers_split_guard.py",
+    "scripts/verify/local_dev_capability_ids.py",
+    "scripts/verify/frontend_decision_authority.py",
+    "scripts/dev/changed_odoo_tests.py",
+    "scripts/dev/run_changed_odoo_tests.py",
+    "scripts/verify/frontend_dev_incremental.py",
+    "scripts/verify/test_changed_odoo_tests.py",
+    "scripts/verify/test_run_changed_odoo_tests.py",
+    "scripts/verify/test_frontend_dev_incremental.py",
+    "make/dev_test.mk",
+    "make/role_authority.mk",
+    "scripts/verify/test_coverage_registry.yaml",
+    "docs/audit/test_coverage_registry/test_coverage_registry.json",
+    "frontend/apps/web/src/api/productCapabilityCatalog.ts",
+    "frontend/apps/web/src/app/productCapabilityCatalogProjection.ts",
+    "docs/product/industry_product_configuration_capability_v1.md",
+    "docs/architecture/frontend_contract_basis_ledger.json",
+    "docs/frontend_productization/decision-authority-inventory-v1.json",
+    "docs/ops/iterations/platform_capability_separation_01.md"
+    ,
+    "config/product_configuration_capability_v1.json",
+    "addons/smart_construction_core/data/product_configuration_capability_v1.json",
+    "addons/smart_construction_core/services/product_configuration_capability.py",
+    "addons/smart_construction_core/handlers/product_configuration_capability.py",
+    "addons/smart_construction_core/tests/test_product_configuration_capability_service.py",
+    "docs/product/product_configuration_capability_v1.md",
+    "scripts/verify/product_configuration_capability_guard.py",
+    "scripts/verify/test_product_configuration_capability_guard.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Existing local Make targets and pure tests first; isolated ORM/runtime validation must use a governed profile and the exact candidate."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.industry_product_configuration.capability verify.frontend.product_capability_catalog.unit",
+      "reason": "The change alters P1 capability declarations, audience projection, guard semantics and frontend source ownership."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "P0/P1 boundary correction must be integrated against the current protected base."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI",
+      "reason": "This source correction is not release qualification or deployment authorization."
+    }
+  },
+  "checks": {
+    "capability_boundary": {
+      "target": "verify.industry_product_configuration.capability",
+      "kind": "offline",
+      "inputs": [
+        "config/industry_product_configuration_capability_v1.json",
+        "addons/smart_construction_core/data/industry_product_configuration_capability_v1.json",
+        "addons/smart_construction_core/services/industry_product_configuration_capability.py",
+        "addons/smart_construction_core/handlers/industry_product_configuration_capability.py",
+        "addons/smart_construction_core/tests/test_industry_product_configuration_capability_service.py",
+        "scripts/verify/industry_product_configuration_capability_guard.py",
+        "scripts/verify/test_industry_product_configuration_capability_guard.py",
+        "addons/smart_core/core/platform_duty_contract.py",
+        "addons/smart_core/core/platform_capability_catalog.py",
+        "addons/smart_core/data/platform_capability_catalog_v1.json",
+        "frontend/apps/web/src/app/productCapabilityCatalogProjection.ts"
+      ]
+    },
+    "frontend_catalog_consumption": {
+      "target": "verify.frontend.product_capability_catalog.unit",
+      "kind": "offline",
+      "inputs": [
+        "frontend/apps/web/src/api/productCapabilityCatalog.ts",
+        "frontend/apps/web/src/app/productCapabilityCatalogProjection.ts",
+        "frontend/apps/web/scripts/product_capability_catalog_test.ts"
+      ]
+    },
+    "renamed_integration_guards": {
+      "target": "verify.industry_product_configuration.capability.guards",
+      "kind": "offline",
+      "inputs": [
+        "make/dev_test.mk",
+        "scripts/verify/capability_provider_guard.py",
+        "scripts/verify/baselines/capability_provider_guard.json",
+        "scripts/verify/construction_core_extension_intent_handlers_split_guard.py",
+        "scripts/verify/local_dev_capability_ids.py",
+        "scripts/verify/frontend_decision_authority.py",
+        "scripts/verify/frontend_decision_authority_guard.py",
+        "scripts/verify/frontend_contract_basis_guard.py",
+        "addons/smart_construction_core/core_extension_intent_handlers.py",
+        "addons/smart_construction_core/handlers/industry_product_configuration_capability.py",
+        "docs/architecture/frontend_contract_basis_ledger.json",
+        "docs/frontend_productization/decision-authority-inventory-v1.json"
+      ]
+    },
+    "rename_planner_recovery": {
+      "target": "verify.industry_product_configuration.capability.rename_recovery",
+      "kind": "offline",
+      "inputs": [
+        "make/dev_test.mk",
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py",
+        "config/ci/path_ownership_v1.json",
+        "scripts/dev/changed_odoo_tests.py",
+        "scripts/dev/run_changed_odoo_tests.py",
+        "scripts/verify/test_changed_odoo_tests.py",
+        "scripts/verify/test_run_changed_odoo_tests.py"
+      ]
+    },
+    "p0_platform_duty": {
+      "target": "verify.platform.duty.contract.unit",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_core/core/platform_duty_contract.py",
+        "addons/smart_core/core/platform_capability_catalog.py",
+        "addons/smart_core/data/platform_capability_catalog_v1.json",
+        "addons/smart_core/handlers/platform_capability_catalog.py",
+        "addons/smart_core/tests/test_platform_capability_catalog.py",
+        "addons/smart_core/core/system_init_identity_payload.py",
+        "addons/smart_core/controllers/platform_duty_controller.py",
+        "addons/smart_core/controllers/platform_ops_controller.py",
+        "addons/smart_core/tests/test_platform_admin_duty_contract.py",
+        "frontend/package.json",
+        "frontend/pnpm-lock.yaml"
+      ]
+    },
+    "coverage_registry": {
+      "target": "verify.test.coverage.registry",
+      "kind": "offline",
+      "inputs": [
+        "scripts/verify/test_coverage_registry.yaml",
+        "scripts/verify/test_coverage_registry_audit.py",
+        "scripts/verify/test_test_coverage_registry_audit.py",
+        "docs/audit/test_coverage_registry/test_coverage_registry.json",
+        "addons/smart_construction_core/tests/test_industry_product_configuration_capability_boundary_orm.py",
+        "make/role_authority.mk"
+      ]
+    },
+    "p1_identity_runtime": {
+      "target": "verify.changed_tests.orm",
+      "kind": "runtime",
+      "readback": {
+        "artifact": ".runtime/agent-runs/PLATFORM-CAPABILITY-SEPARATION-01/p1_identity_runtime.readback.json"
+      },
+      "inputs": [
+        "addons/smart_construction_core/services/industry_product_configuration_capability.py",
+        "addons/smart_construction_core/tests/test_industry_product_configuration_capability_boundary_orm.py",
+        "addons/smart_construction_core/tests/__init__.py",
+        "config/industry_product_configuration_capability_v1.json",
+        "addons/smart_construction_core/data/industry_product_configuration_capability_v1.json",
+        "make/dev_test.mk",
+        "scripts/dev/local_test_runner.py"
+      ]
+    }
+  },
+  "blockers": [],
+  "results": {
+    "local_iteration": {
+      "status": "passed",
+      "exit_code": 0,
+      "executed_targets": 22,
+      "layers": [
+        "frontend",
+        "backend",
+        "governance"
+      ],
+      "log": ".runtime/agent-runs/PLATFORM-CAPABILITY-SEPARATION-01/local_iteration_final.log",
+      "receipt": ".runtime/frontend-dev-validation/executions/20261129T074936Z-949831-866055705/receipt.json"
+    },
+    "business_capability_authorization_runtime": {
+      "status": "passed",
+      "target": "verify.business_capability.authorization.orm",
+      "selected_tags": [
+        "capability_registry",
+        "capability_verdict_projection",
+        "product_configuration_capability_boundary"
+      ],
+      "test_count": 19,
+      "log": ".runtime/agent-runs/PLATFORM-CAPABILITY-SEPARATION-01/business_capability_authorization_orm.log"
+    },
+    "coverage_registry": {
+      "status": "passed",
+      "test_count": 21,
+      "groups": 241,
+      "on_demand": 101,
+      "unwired": 135,
+      "snapshot": "docs/audit/test_coverage_registry/test_coverage_registry.json",
+      "log": ".runtime/agent-runs/PLATFORM-CAPABILITY-SEPARATION-01/local_iteration_final.log"
+    },
+    "p1_identity_runtime": {
+      "status": "passed",
+      "selected_module": "smart_construction_core",
+      "selected_orm_classes": 5,
+      "test_count": 37,
+      "log": ".runtime/agent-runs/PLATFORM-CAPABILITY-SEPARATION-01/p1_identity_runtime.log",
+      "receipt": ".runtime/agent-runs/PLATFORM-CAPABILITY-SEPARATION-01/p1_identity_runtime.readback.json"
+    }
+  },
+  "next_exact_step": "Review the uncommitted candidate; when publication is explicitly authorized, create a clean exact commit and run the required exact-head PR CI."
+}

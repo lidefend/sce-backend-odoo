@@ -1,8 +1,10 @@
 /**
- * 产品配置能力目录的 fail-closed 消费投影。
+ * P1 行业产品配置能力目录的 fail-closed 消费投影。
  *
  * `product.configuration.capability.catalog` 是登录首屏 6 区块与配置工作台
- * 8 张卡片的唯一契约载体。消费规则：
+ * 8 张卡片的唯一契约载体。平台管理员、支持与运维能力不走该目录，而由 P0
+ * `platform_duty` / `system.init capabilities` 独立投影，前端不得把两种目录
+ * 合并成同一声明来源。消费规则：
  * - 声明面存在但形状非法 -> 抛 ContractGapError 停机（回声明层补齐）；
  * - 声明面为「空集合」是合法投影（例如非 business_full 账号没有 login_home
  *   区块），前端不得用默认值或特判兜底；

@@ -21,8 +21,14 @@ class RunChangedOdooTestsTest(unittest.TestCase):
             "addons/smart_core/handlers/handler.py",
             "addons/smart_core/tests/test_two.py",
         ]
-        with tempfile.TemporaryDirectory() as directory, \
-                mock.patch.object(
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for relative in paths:
+                if relative.endswith(".py"):
+                    path = root / relative
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    path.write_text("", encoding="utf-8")
+            with mock.patch.object(
                     runner,
                     "resolve_run",
                     return_value=("run", {"baseline_sha": "a" * 40}),
@@ -38,7 +44,7 @@ class RunChangedOdooTestsTest(unittest.TestCase):
                     "selection",
                     return_value=["/module:TestOne"],
                 ) as selection:
-            result = runner.plan(Path(directory))
+                result = runner.plan(root)
         self.assertEqual(
             result,
             {

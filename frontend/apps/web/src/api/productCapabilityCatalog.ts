@@ -2,11 +2,12 @@ import { intentRequest } from './intents';
 import { PRODUCT_CAPABILITY_INTENTS } from '../app/businessConfigBoundaries';
 
 /**
- * `product.configuration.capability.catalog` 的投影形状。
+ * P1 `product.configuration.capability.catalog` 的投影形状。
  *
  * 字段与后端 `build_catalog`（P1:smart_construction_core）一一对应；前端只做
  * 原样消费，不补齐、不改写、不推导。`available` / `status` / `reason` 均由
- * 声明层给出。
+ * 声明层给出。平台管理员与支持职责不进入该目录；它们由 P0
+ * `platform_duty` / `system.init capabilities` 独立声明。
  */
 export type ProductCapabilityAudience = {
   key: string;

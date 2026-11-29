@@ -1395,8 +1395,9 @@ verify.overview.rich.text.patch.capability: guard.prod.forbid
 
 .PHONY: verify.platform.duty.contract.unit
 verify.platform.duty.contract.unit: guard.prod.forbid
-	@python3 -m py_compile addons/smart_core/core/platform_duty_contract.py addons/smart_core/core/system_init_identity_payload.py addons/smart_core/controllers/platform_duty_controller.py addons/smart_core/controllers/platform_ops_controller.py
+	@python3 -m py_compile addons/smart_core/core/platform_duty_contract.py addons/smart_core/core/platform_capability_catalog.py addons/smart_core/handlers/platform_capability_catalog.py addons/smart_core/tests/test_platform_capability_catalog.py addons/smart_core/core/system_init_identity_payload.py addons/smart_core/controllers/platform_duty_controller.py addons/smart_core/controllers/platform_ops_controller.py
 	@python3 addons/smart_core/tests/test_platform_admin_duty_contract.py
+	@python3 addons/smart_core/tests/test_platform_capability_catalog.py
 	@cd frontend/apps/web && mkdir -p node_modules/.cache && ./node_modules/.bin/esbuild src/components/platform-duty/dutyAction.test.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/duty-action.test.mjs >/dev/null && node node_modules/.cache/duty-action.test.mjs
 
 ci.local.iteration: guard.prod.forbid verify.baseline.iteration.execution.policy verify.platform.admin.credential.unit
