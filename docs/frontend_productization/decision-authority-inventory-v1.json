@@ -144,7 +144,7 @@
       "literal": "chatter.post",
       "path": "frontend/apps/web/src/pages/contractForm/NativeCollaborationPanel.vue",
       "lines": [
-        151
+        183
       ],
       "occurrences": 1,
       "classification": "contract-derived",
@@ -170,8 +170,8 @@
       "literal": "chatter.post",
       "path": "frontend/apps/web/src/pages/contractForm/useNativeChatterRuntime.ts",
       "lines": [
-        60,
-        292
+        84,
+        386
       ],
       "occurrences": 2,
       "classification": "contract-derived",
@@ -184,7 +184,7 @@
       "literal": "chatter.post",
       "path": "frontend/apps/web/src/pages/contractForm/useRecordCollaborationPresentation.ts",
       "lines": [
-        37
+        39
       ],
       "occurrences": 1,
       "classification": "contract-derived",
@@ -1124,7 +1124,7 @@
       "literal": "empty",
       "path": "frontend/apps/web/src/pages/ContractFormPage.vue",
       "lines": [
-        1405
+        1408
       ],
       "occurrences": 1,
       "classification": "excluded-render-interaction",
@@ -1140,7 +1140,7 @@
       "lines": [
         84,
         90,
-        1405
+        1408
       ],
       "occurrences": 3,
       "classification": "excluded-render-interaction",
@@ -1157,7 +1157,7 @@
         42,
         92,
         94,
-        1405
+        1408
       ],
       "occurrences": 4,
       "classification": "excluded-render-interaction",
@@ -1171,7 +1171,7 @@
       "literal": "success",
       "path": "frontend/apps/web/src/pages/ContractFormPage.vue",
       "lines": [
-        1405
+        1408
       ],
       "occurrences": 1,
       "classification": "excluded-render-interaction",
@@ -1312,7 +1312,7 @@
       "literal": "overdue",
       "path": "frontend/apps/web/src/pages/contractForm/professionalCollaborationModel.ts",
       "lines": [
-        284
+        323
       ],
       "occurrences": 1,
       "classification": "contract-derived",
@@ -1325,7 +1325,7 @@
       "literal": "pending",
       "path": "frontend/apps/web/src/pages/contractForm/professionalCollaborationModel.ts",
       "lines": [
-        284
+        323
       ],
       "occurrences": 1,
       "classification": "contract-derived",

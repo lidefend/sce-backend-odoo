@@ -1,4 +1,4 @@
-import { computed, ref } from 'vue';
+import { computed, reactive, ref } from 'vue';
 import {
   fetchChatterTimeline,
   deleteChatterMessage,
@@ -12,9 +12,30 @@ import {
   type CollaborationUserOption,
   type CollaborationFollower,
 } from '../../api/chatter';
+import type { ContractV2CollaborationTimelineScope } from '../../app/contracts/v2/types';
 import { canDeleteCollaborationMessage, canExecuteCollaborationCreateAction, canUpdateCollaborationActivity, isCollaborationAuthorityAbsence } from './professionalCollaborationModel';
 import type { NativeFollowerContract, NativeTimelineContract } from './collaborationContract';
 import type { NativeChatterAction } from './types';
+
+type TimelineScopeState = {
+  entries: ChatterTimelineEntry[];
+  hasMore: boolean;
+  nextOffset: number;
+  loading: boolean;
+  loaded: boolean;
+  total: number | null;
+};
+
+function emptyTimelineScopeState(): TimelineScopeState {
+  return {
+    entries: [],
+    hasMore: false,
+    nextOffset: 0,
+    loading: false,
+    loaded: false,
+    total: null,
+  };
+}
 
 function nextBusinessDateInputValue() {
   const date = new Date();
@@ -49,12 +70,15 @@ export function useNativeChatterRuntime(params: {
   const selectedMentionUserIds = ref<number[]>([]);
   const activityAssigneeId = ref(0);
   const posting = ref(false);
-  const loading = ref(false);
   const error = ref('');
   const unavailable = ref(false);
-  const timeline = ref<ChatterTimelineEntry[]>([]);
-  const timelineHasMore = ref(false);
-  const timelineNextOffset = ref(0);
+  const activeTimelineScope = ref<ContractV2CollaborationTimelineScope | null>(null);
+  const timelineStates = reactive<Record<ContractV2CollaborationTimelineScope, TimelineScopeState>>({
+    activity: emptyTimelineScopeState(),
+    todo: emptyTimelineScopeState(),
+    attachments: emptyTimelineScopeState(),
+    audit: emptyTimelineScopeState(),
+  });
   const activityUpdatingIds = ref<number[]>([]);
   const messageDeletingIds = ref<number[]>([]);
   const replyTarget = ref<{ id: number; author: string; body: string; intent: 'chatter.post' } | null>(null);
@@ -66,6 +90,7 @@ export function useNativeChatterRuntime(params: {
   const followersLoading = ref(false);
   const followerError = ref('');
   let timelineRequestToken = 0;
+  let followersLoadedKey = '';
 
   const selectedMentionUsers = computed(() => {
     const selected = new Set(selectedMentionUserIds.value);
@@ -75,15 +100,33 @@ export function useNativeChatterRuntime(params: {
     const selected = new Set(selectedMentionUserIds.value);
     return userOptions.value.filter((item) => !selected.has(Number(item.id || 0)));
   });
+  const activeTimelineState = computed(() => (
+    activeTimelineScope.value ? timelineStates[activeTimelineScope.value] : null
+  ));
+  const timeline = computed(() => activeTimelineState.value?.entries || []);
+  const timelineHasMore = computed(() => activeTimelineState.value?.hasMore === true);
+  const loading = computed(() => activeTimelineState.value?.loading === true);
+  const timelineScopeCounts = computed<Partial<Record<ContractV2CollaborationTimelineScope, number>>>(() => {
+    const counts: Partial<Record<ContractV2CollaborationTimelineScope, number>> = {};
+    for (const scope of ['activity', 'todo', 'attachments', 'audit'] as const) {
+      const total = timelineStates[scope].total;
+      if (total !== null) counts[scope] = total;
+    }
+    return counts;
+  });
+
+  function clearTimelineState(scope: ContractV2CollaborationTimelineScope) {
+    Object.assign(timelineStates[scope], emptyTimelineScopeState());
+  }
 
   function clearForRecordLoad() {
     timelineRequestToken += 1;
-    loading.value = false;
     error.value = '';
     unavailable.value = false;
-    timeline.value = [];
-    timelineHasMore.value = false;
-    timelineNextOffset.value = 0;
+    activeTimelineScope.value = null;
+    for (const scope of ['activity', 'todo', 'attachments', 'audit'] as const) {
+      clearTimelineState(scope);
+    }
     followers.value = [];
     followerCount.value = 0;
     isFollowing.value = false;
@@ -91,6 +134,7 @@ export function useNativeChatterRuntime(params: {
     canUnfollow.value = false;
     followersLoading.value = false;
     followerError.value = '';
+    followersLoadedKey = '';
   }
 
   function closeComposer() {
@@ -106,57 +150,90 @@ export function useNativeChatterRuntime(params: {
     replyTarget.value = null;
   }
 
-  async function loadTimeline(targetResId = params.recordId(), targetModel = params.model(), append = false) {
-    if (!targetResId || !targetModel) return;
+  function resolveTimelineSelection(requestedScope?: ContractV2CollaborationTimelineScope | null) {
     const contract = params.timelineContract();
-    if (!contract) {
-      timeline.value = [];
-      timelineHasMore.value = false;
-      timelineNextOffset.value = 0;
+    if (!contract) return null;
+    const requested = requestedScope || activeTimelineScope.value || contract.defaultScope;
+    if (!contract.scopes.includes(requested)) return null;
+    return { contract, scope: requested };
+  }
+
+  async function loadTimeline(
+    targetResId = params.recordId(),
+    targetModel = params.model(),
+    append = false,
+    requestedScope?: ContractV2CollaborationTimelineScope,
+  ) {
+    if (!targetResId || !targetModel) return;
+    const selection = resolveTimelineSelection(requestedScope);
+    if (!selection) {
+      activeTimelineScope.value = null;
+      error.value = '协作视图契约不完整';
       return;
     }
+    const { contract, scope } = selection;
+    if (activeTimelineScope.value !== scope) activeTimelineScope.value = scope;
+    const state = timelineStates[scope];
+    if (append && (!state.hasMore || !state.nextOffset)) return;
     const requestToken = ++timelineRequestToken;
     const isCurrentRequest = () => (
       requestToken === timelineRequestToken
       && Number(params.recordId() || 0) === Number(targetResId)
       && String(params.model() || '') === String(targetModel)
+      && activeTimelineScope.value === scope
     );
-    loading.value = true;
+    state.loading = true;
     try {
       const response = await fetchChatterTimeline({
         intent: contract.intent,
         model: targetModel,
         res_id: targetResId,
         limit: contract.pageSize,
-        offset: append ? timelineNextOffset.value : 0,
+        offset: append ? state.nextOffset : 0,
         include_audit: contract.includeAudit,
+        scope,
       });
       if (!isCurrentRequest()) return;
+      if (
+        response.scope !== scope
+        || response.counts_scope !== 'scope'
+        || typeof response.counts?.total !== 'number'
+        || !Number.isInteger(response.counts.total)
+        || response.counts.total < 0
+      ) {
+        throw new Error('协作视图响应与契约不一致');
+      }
       unavailable.value = false;
       const nextItems = Array.isArray(response.items) ? response.items : [];
       if (append) {
-        const merged = new Map(timeline.value.map(item => [item.key, item]));
+        const merged = new Map(state.entries.map(item => [item.key, item]));
         nextItems.forEach(item => merged.set(item.key, item));
-        timeline.value = Array.from(merged.values());
+        state.entries = Array.from(merged.values());
       } else {
-        timeline.value = nextItems;
+        state.entries = nextItems;
       }
-      timelineHasMore.value = Boolean(response.paging?.has_more);
-      timelineNextOffset.value = Number(response.paging?.next_offset || 0);
-      if (!append) await loadFollowers(targetResId, targetModel);
+      state.hasMore = Boolean(response.paging?.has_more);
+      state.nextOffset = Number(response.paging?.next_offset || 0);
+      state.total = response.counts.total;
+      state.loaded = true;
+      const followerKey = `${targetModel}:${targetResId}`;
+      if (!append && followersLoadedKey !== followerKey) {
+        await loadFollowers(targetResId, targetModel);
+      }
     } catch (err) {
       if (!isCurrentRequest()) return;
       if (isCollaborationAuthorityAbsence(err)) {
         unavailable.value = true;
         error.value = '';
-        timeline.value = [];
-        timelineHasMore.value = false;
-        timelineNextOffset.value = 0;
+        activeTimelineScope.value = null;
+        for (const timelineScope of ['activity', 'todo', 'attachments', 'audit'] as const) {
+          clearTimelineState(timelineScope);
+        }
       } else {
         error.value = err instanceof Error ? err.message : '协作记录加载失败';
       }
     } finally {
-      if (requestToken === timelineRequestToken) loading.value = false;
+      state.loading = false;
     }
   }
 
@@ -185,10 +262,12 @@ export function useNativeChatterRuntime(params: {
       isFollowing.value = response.is_following === true;
       canFollow.value = contract.actions.follow.enabled === true && response.can_follow === true;
       canUnfollow.value = contract.actions.unfollow.enabled === true && response.can_unfollow === true;
+      followersLoadedKey = `${targetModel}:${targetResId}`;
     } catch (err) {
       followerError.value = err instanceof Error ? err.message : '关注者加载失败';
       canFollow.value = false;
       canUnfollow.value = false;
+      followersLoadedKey = '';
     } finally {
       followersLoading.value = false;
     }
@@ -220,8 +299,23 @@ export function useNativeChatterRuntime(params: {
   }
 
   async function loadMoreTimeline() {
-    if (loading.value || !timelineHasMore.value || !timelineNextOffset.value) return;
-    await loadTimeline(params.recordId(), params.model(), true);
+    const scope = activeTimelineScope.value;
+    if (!scope || loading.value || !timelineHasMore.value) return;
+    await loadTimeline(params.recordId(), params.model(), true, scope);
+  }
+
+  async function selectTimelineScope(scope: ContractV2CollaborationTimelineScope) {
+    const selection = resolveTimelineSelection(scope);
+    if (!selection || selection.scope !== scope) {
+      error.value = '协作视图契约不完整';
+      return;
+    }
+    activeTimelineScope.value = scope;
+    error.value = '';
+    const state = timelineStates[scope];
+    if (!state.loaded && !state.loading) {
+      await loadTimeline(params.recordId(), params.model(), false, scope);
+    }
   }
 
   async function loadUsers(query = userQuery.value) {
@@ -442,6 +536,8 @@ export function useNativeChatterRuntime(params: {
     loading,
     error,
     unavailable,
+    activeTimelineScope,
+    timelineScopeCounts,
     timeline,
     timelineHasMore,
     activityUpdatingIds,
@@ -458,6 +554,7 @@ export function useNativeChatterRuntime(params: {
     closeComposer,
     loadTimeline,
     loadMoreTimeline,
+    selectTimelineScope,
     loadFollowers,
     updateFollower,
     loadUsers,

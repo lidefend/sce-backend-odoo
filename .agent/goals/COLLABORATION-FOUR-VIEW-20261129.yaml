@@ -1,0 +1,41 @@
+schema_version: 1
+goal:
+  id: COLLABORATION-FOUR-VIEW-20261129
+  title: Render contract-declared collaboration timeline scopes
+  status: active
+  formal_product_layer: P0
+  layer_target: Generic frontend consumer of the Contract V2 collaboration timeline
+  module:
+    - frontend
+  standard_vs_user_specific: platform_standard
+  objective: >-
+    Render the declared activity, todo, attachments and audit collaboration
+    views while consuming the already merged Contract V2 scopes, default scope,
+    page size and server-authorized response facts.
+  why_here: >-
+    smart_core already owns the timeline intent and Contract V2 declaration.
+    The generic frontend owns component selection, tab state and faithful
+    consumption of those declared facts.
+  why_not_elsewhere:
+    - No backend query, permission or contract semantics are changed.
+    - No project, role or customer-specific collaboration behavior is added.
+    - The frontend does not infer authorization, counts or data categories.
+  blast_radius:
+    behavior:
+      - only contract-declared timeline scopes render
+      - the declared default scope is the initial view
+      - each view requests its explicit scope with declared page size
+      - each view owns pagination and the server count it has actually returned
+      - audit remains hidden unless the surface and server authorization permit it
+    exclusions:
+      - new backend intents or handlers
+      - database schema or migration
+      - deployment and user acceptance
+  acceptance:
+    - The four collaboration views are driven by timeline contract scopes.
+    - Switching views sends the selected exact scope and does not combine data.
+    - Invalid or unauthorized scope choices fail closed.
+    - Browser evidence proves the declared tabs and view content render.
+  rollback: >-
+    Revert the collaboration panel/runtime/presentation changes and their
+    focused tests together. No persisted data changes.

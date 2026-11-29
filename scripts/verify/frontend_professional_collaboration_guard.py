@@ -32,6 +32,19 @@ def validate(read_text=lambda path: (ROOT / path).read_text(encoding="utf-8")) -
         if marker not in timeline: failures.append(f"collaboration timeline missing {marker}")
     if "<ProfessionalCollaborationTimeline" not in panel or "visibleCollaborationTimeline" not in panel:
         failures.append("native collaboration panel bypasses shared timeline")
+    if (
+        "data-professional-collaboration-views" not in panel
+        or "collaborationTimelineScopeViews" not in panel
+        or "<ScTabs" not in panel
+        or 'v-if="scopeViews.length && !unavailableMessage"' not in panel
+    ):
+        failures.append("collaboration views do not consume the declared timeline scopes")
+    if (
+        ':data-collaboration-scope="item.value"' not in panel
+        or ':data-collaboration-scope-count="scopeCount(item.value)"' not in panel
+        or "@update:model-value=\"selectScope\"" not in panel
+    ):
+        failures.append("collaboration scope selection bypasses declared view identity or counts")
     if "<ProfessionalCollaborationComposer" not in panel or 'data-professional-collaboration-component="composer"' not in composer:
         failures.append("native collaboration panel bypasses shared composer")
     if "<ProfessionalAttachmentManager" not in panel or 'data-professional-collaboration-component="attachments"' not in attachments:
@@ -139,6 +152,14 @@ def validate(read_text=lambda path: (ROOT / path).read_text(encoding="utf-8")) -
     for declaration in ("intent: contract.intent", "limit: contract.pageSize", "include_audit: contract.includeAudit"):
         if declaration not in chatter_runtime:
             failures.append(f"collaboration timeline request must consume {declaration}")
+    if "scope," not in chatter_runtime or "requestedScope || activeTimelineScope.value || contract.defaultScope" not in chatter_runtime:
+        failures.append("collaboration timeline request must consume one declared scope with the declared default")
+    if (
+        "response.scope !== scope" not in chatter_runtime
+        or "response.counts_scope !== 'scope'" not in chatter_runtime
+        or "state.total = response.counts.total" not in chatter_runtime
+    ):
+        failures.append("collaboration timeline must validate and retain the authoritative scope response")
     if "include_audit: true" in chatter_runtime:
         failures.append("collaboration timeline must not hard-code include_audit")
     if ':data-user-search-readiness="userSearchEnabled ? \'ready\' : \'fail_closed\'"' not in panel or ':user-search-enabled="userSearchEnabled"' not in panel:
@@ -181,7 +202,7 @@ def main() -> int:
         print("[frontend_professional_collaboration_guard] FAIL")
         for failure in failures: print(f" - {failure}")
         return 1
-    print("[frontend_professional_collaboration_guard] PASS components=1 follower=backend_authoritative user_search=exact_intent attachment_download=exact_intent attachment_delete=confirmed message_delete=confirmed activity_update=exact_intent activity_cancel=confirmed")
+    print("[frontend_professional_collaboration_guard] PASS components=1 scoped_views=declared follower=backend_authoritative user_search=exact_intent attachment_download=exact_intent attachment_delete=confirmed message_delete=confirmed activity_update=exact_intent activity_cancel=confirmed")
     return 0
 
 if __name__ == "__main__": raise SystemExit(main())

@@ -20,6 +20,9 @@ export function useRecordActionPresentation(dependencies: PresentationDependenci
   const chatterTimelineHasMore = dependencies.chatterTimelineHasMore;
   const chatterTimelineLoading = dependencies.chatterTimelineLoading;
   const loadMoreNativeChatterTimeline = dependencies.loadMoreNativeChatterTimeline;
+  const activeTimelineScope = dependencies.activeTimelineScope;
+  const timelineScopeCounts = dependencies.timelineScopeCounts;
+  const selectTimelineScope = dependencies.selectTimelineScope;
   const followers = dependencies.followers;
   const followerCount = dependencies.followerCount;
   const isFollowing = dependencies.isFollowing;
@@ -92,13 +95,14 @@ export function useRecordActionPresentation(dependencies: PresentationDependenci
     configurationPreview: computed(() => Boolean(route.query.preview_token)),
     activeChatterMode, activeChatterLabel, chatterDraft, replyTarget, activitySummary, activityDeadline, activityNote,
     collaborationUserQuery, collaborationUserOptions, collaborationUserChoices, collaborationUsersLoading,
-    selectedMentionUsers, activityAssigneeId, chatterPosting, chatterError, chatterTimeline, chatterUnavailable: dependencies.chatterUnavailable,
+    selectedMentionUsers, activityAssigneeId, chatterPosting, chatterError, chatterTimeline, activeTimelineScope, timelineScopeCounts,
+    chatterUnavailable: dependencies.chatterUnavailable,
     chatterTimelineHasMore, chatterTimelineLoading, activityUpdatingIds,
     followers, followerCount, isFollowing, canFollow, canUnfollow, followersLoading, followerError,
     attachmentError, attachmentUploading, attachmentDeletingIds, messageDeletingIds, pendingNativeAttachments, onNativeAttachmentSelected,
     closeNativeChatterComposer, loadCollaborationUsers, openNativeChatterAction, openNativeAttachment, deleteNativeAttachment, deleteNativeMessage,
     removeMentionUser, removePendingNativeAttachment, selectMentionUser, sendNativeChatter, replyNativeChatter, updateNativeActivity,
-    loadMoreNativeChatterTimeline, updateNativeFollower,
+    loadMoreNativeChatterTimeline, selectTimelineScope, updateNativeFollower,
   });
 
   const hasNativeChatterNode = computed(() => nativeLayoutContainsType(nativeFormLayoutNodes.value, 'chatter'));

@@ -27,7 +27,13 @@ const server = await createServer({
         import Followers from '/src/pages/contractForm/ProfessionalFollowerManager.vue';
         import ScList from '/src/components/design-system/ScList.vue';
         import '/src/styles/design-system.css';
-        const state = reactive({ draft: '', note: '', posting: false, selected: '', updates: 0 });
+        const state = reactive({ draft: '', note: '', posting: false, selected: '', updates: 0, activeScope: 'activity' });
+        const scopeEntries = reactive({
+          activity: [{ key: 'm-browser', type: 'message', typeLabel: '评论', title: '评论', meta: '', body: '动态视图消息', at: '2026-11-29T08:00:00', message: { id: 101, author_name: '合成用户' } }],
+          todo: [{ key: 'act-browser', type: 'activity', typeLabel: '计划', title: '待办视图计划', meta: '', body: '', at: '2026-11-30T08:00:00', activity: { id: 102, assignee_name: '合成用户', status: 'pending', status_label: '待处理', deadline: '2026-11-30T08:00:00', update_intent: 'chatter.activity.update', can_complete: false, can_cancel: false } }],
+          attachments: [{ key: 'a-browser', type: 'attachment', typeLabel: '附件', title: '附件视图文件.txt', meta: 'text/plain · 7', body: '', at: '2026-11-29T08:00:00', attachment: { id: 103, name: '附件视图文件.txt', mimetype: 'text/plain', can_download: false, can_delete: false } }],
+          audit: [{ key: 'l-browser', type: 'audit', typeLabel: '审计', title: '创建记录', meta: '合成用户', body: '', at: '2026-11-29T08:00:00', audit: { actor: '合成用户', occurred_at: '2026-11-29T08:00:00', event: '创建记录', result: '已创建' } }],
+        });
         window.collaborationState = state;
         const followerItems = Array.from({length:19}, (_, index) => ({partner_id:index+1, name:'合成人员' + (index+1), is_current_user:index===0}));
         const followerState = reactive({items:followerItems, loading:false, error:'', enabled:true, canFollow:true, canUnfollow:false, actions:[]});
@@ -37,7 +43,7 @@ const server = await createServer({
         const declaredSurfaceProps = (panelReadonly) => ({
           nativeBridge: null, sectionLinks: [], renderMode: 'readonly',
           visibleActions: [], directActions: [], overflowActions: [], effectivePrimaryKey: '',
-          showCollaborationPanel: true, auditVisible: false, auditDeclared: false,
+          showCollaborationPanel: true, auditVisible: true, auditDeclared: true,
           collaborationPanelProps: {
             readonly: panelReadonly, title: '协作记录', unavailableMessage: '', busy: false, posting: false,
             usersLoading: false, userSearchEnabled: false, activeMode: '', activeIsActivity: false,
@@ -56,9 +62,14 @@ const server = await createServer({
             attachmentViewLabel: '查看', attachmentError: '', pendingAttachments: [],
             followerEnabled: true, followerLabel: '关注者', followers: [], followerCount: 0, followersLoading: false,
             followerError: '', canFollow: true, canUnfollow: false, followLabel: '关注', unfollowLabel: '取消关注',
-            timeline: [], timelineHasMore: false, timelineLoading: false, activityUpdatingIds: [],
+            timelineScopes: ['activity', 'todo', 'attachments', 'audit'],
+            activeTimelineScope: state.activeScope,
+            timelineScopeCounts: { activity: 1, todo: 1, attachments: 1, audit: 1 },
+            timeline: scopeEntries[state.activeScope], timelineHasMore: false, timelineLoading: false, activityUpdatingIds: [],
           },
-          collaborationPanelListeners: {},
+          collaborationPanelListeners: {
+            'select-timeline-scope': (scope) => { state.activeScope = scope; },
+          },
         });
         createApp({ render() { return h('main', [
           h('div', {'data-follower-harness':'compact'}, [h(Followers, {
@@ -185,17 +196,39 @@ try {
   // declares; a contract that declares the panel readonly must not.
   const declaredLive = page.locator('[data-surface-harness="declared-live"] [data-section-content-kind="collaboration-panel"]');
   const declaredReadonly = page.locator('[data-surface-harness="declared-readonly"] [data-section-content-kind="collaboration-panel"]');
+  const scopeTabs = declaredLive.locator('[data-collaboration-scope-tab]');
+  const scopeTabLabels = await scopeTabs.allInnerTexts();
+  const scopeView = (scope) => declaredLive.locator(`section[data-professional-collaboration-view][data-collaboration-scope="${scope}"]`);
+  const openScope = async (scope) => {
+    await declaredLive.locator(`[data-collaboration-scope-tab="${scope}"]`).click();
+    await scopeView(scope).waitFor({state:'visible'});
+  };
+  await openScope('activity');
+  const activityScopeVisible = await scopeView('activity').locator('[data-collaboration-entry-type="message"]').isVisible();
+  await openScope('todo');
+  const todoScopeVisible = await scopeView('todo').locator('[data-collaboration-entry-type="activity"]').isVisible();
+  await openScope('attachments');
+  const attachmentScopeVisible = await scopeView('attachments').locator('[data-professional-collaboration-component="attachments"]').isVisible();
+  const attachmentTimelineVisible = await scopeView('attachments').locator('[data-collaboration-entry-type="attachment"]').isVisible();
+  const attachmentTimelineCount = await scopeView('attachments').locator('[data-professional-collaboration-component="timeline"]').count();
+  const attachmentEntryCount = await scopeView('attachments').locator('[data-collaboration-entry-type="attachment"]').count();
+  const attachmentTimelineText = await scopeView('attachments').innerText();
+  await openScope('audit');
+  const auditScopeVisible = await scopeView('audit').locator('[data-professional-audit-timeline]').isVisible();
+  await openScope('attachments');
   const declaredLiveControls = await declaredLive.locator('.chips button').count();
   const declaredLiveUpload = await declaredLive.locator('input[type="file"]').count();
   const declaredReadonlyControls = await declaredReadonly.locator('.chips button').count();
   const declaredReadonlyUpload = await declaredReadonly.locator('input[type="file"]').count();
-  const declarationConsumed = declaredLiveControls === 2 && declaredLiveUpload === 1
+  const declarationConsumed = scopeTabLabels.join('|') === '动态 1|待办 1|附件 1|操作记录 1'
+    && activityScopeVisible && todoScopeVisible && attachmentScopeVisible && attachmentTimelineVisible && auditScopeVisible
+    && declaredLiveControls === 2 && declaredLiveUpload === 1
     && declaredReadonlyControls === 0 && declaredReadonlyUpload === 0;
 
   const pass = updated.draft === '协作内容' && updated.updates > 0
     && disabled && busy === 'true' && beforeBlockedInput === afterBlockedInput
     && selected === 'contract-note.txt' && filePrimitivePresent && declarationConsumed && errors.length === 0;
-  console.log(JSON.stringify({ pass, updated, disabled, busy, blockedInput: beforeBlockedInput === afterBlockedInput, selected, filePrimitivePresent, declarationConsumed, declaredLiveControls, declaredLiveUpload, declaredReadonlyControls, declaredReadonlyUpload, errors }, null, 2));
+  console.log(JSON.stringify({ pass, updated, disabled, busy, blockedInput: beforeBlockedInput === afterBlockedInput, selected, filePrimitivePresent, declarationConsumed, scopeTabLabels, activityScopeVisible, todoScopeVisible, attachmentScopeVisible, attachmentTimelineVisible, attachmentTimelineCount, attachmentEntryCount, attachmentTimelineText, auditScopeVisible, declaredLiveControls, declaredLiveUpload, declaredReadonlyControls, declaredReadonlyUpload, errors }, null, 2));
   if (!pass) process.exitCode = 1;
 } finally {
   await browser.close();

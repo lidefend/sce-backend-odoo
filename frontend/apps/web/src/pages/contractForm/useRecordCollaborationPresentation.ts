@@ -1,5 +1,6 @@
 import { computed, type ComputedRef, type Ref } from 'vue';
 import { resolveContractV2Collaboration, type ContractV2NormalizedStore } from '../../app/contracts/v2';
+import type { ContractV2CollaborationTimelineScope } from '../../app/contracts/v2/types';
 import type { NativeChatterAction } from './types';
 import type { ChatterTimelineEntry, CollaborationFollower, CollaborationUserOption } from '../../api/chatter';
 import type { PendingNativeAttachment } from './useNativeAttachmentRuntime';
@@ -18,6 +19,7 @@ import {
   nativeCollaborationUnavailableMessage as nativeCollaborationUnavailableMessageFromState,
   resolveNativeAttachmentContract,
   resolveNativeFollowerContract,
+  resolveNativeTimelineContract,
   resolveNativeCollaborationUserSearchIntent,
   resolveNativeChatterContract,
 } from './collaborationContract';
@@ -48,6 +50,8 @@ export function useRecordCollaborationPresentation(context: {
   chatterError: MutableRef<string>;
   chatterUnavailable: MutableRef<boolean>;
   chatterTimeline: MutableRef<ChatterTimelineEntry[]>;
+  activeTimelineScope: MutableRef<ContractV2CollaborationTimelineScope | null>;
+  timelineScopeCounts: ComputedRef<Partial<Record<ContractV2CollaborationTimelineScope, number>>>;
   chatterTimelineHasMore: MutableRef<boolean>;
   chatterTimelineLoading: MutableRef<boolean>;
   activityUpdatingIds: MutableRef<number[]>;
@@ -77,12 +81,14 @@ export function useRecordCollaborationPresentation(context: {
   replyNativeChatter: NativeCollaborationPanelListeners['reply'];
   updateNativeActivity: NativeCollaborationPanelListeners['update-activity'];
   loadMoreNativeChatterTimeline: NativeCollaborationPanelListeners['load-more-timeline'];
+  selectTimelineScope: NativeCollaborationPanelListeners['select-timeline-scope'];
   updateNativeFollower: NativeCollaborationPanelListeners['update-follower'];
 }) {
   const runtimeCollaborationContract = computed(() => resolveContractV2Collaboration(context.v2ContractStore.value));
   const nativeChatterContract = computed(() => resolveNativeChatterContract(runtimeCollaborationContract.value));
   const nativeAttachmentContract = computed(() => resolveNativeAttachmentContract(runtimeCollaborationContract.value));
   const nativeFollowerContract = computed(() => resolveNativeFollowerContract(runtimeCollaborationContract.value));
+  const nativeTimelineContract = computed(() => resolveNativeTimelineContract(runtimeCollaborationContract.value));
   const nativeUserSearchIntent = computed(() => resolveNativeCollaborationUserSearchIntent(runtimeCollaborationContract.value));
   const nativeChatterActions = computed<NativeChatterAction[]>(() => nativeChatterActionsFromContract(nativeChatterContract.value, {
     recordId: context.recordId.value,
@@ -153,6 +159,9 @@ export function useRecordCollaborationPresentation(context: {
     collaborationUserQuery: context.collaborationUserQuery.value, hasAttachments: Boolean(nativeAttachments.value),
     pendingAttachments: context.pendingNativeAttachments.value, posting: context.chatterPosting.value,
     selectedMentionUsers: context.selectedMentionUsers.value, submitDisabled: isNativeChatterSubmitDisabled.value,
+    activeTimelineScope: context.activeTimelineScope.value,
+    timelineScopeCounts: context.timelineScopeCounts.value,
+    timelineScopes: nativeTimelineContract.value?.scopes || [],
     timeline: context.configurationPreview?.value ? context.chatterTimeline.value.map((entry) => ({ ...entry,
       activity: entry.activity ? { ...entry.activity, can_complete: false, can_cancel: false } : undefined,
       attachment: entry.attachment ? { ...entry.attachment, can_delete: false } : undefined,
@@ -167,6 +176,7 @@ export function useRecordCollaborationPresentation(context: {
     'attachment-selected': context.onNativeAttachmentSelected, 'close-composer': context.closeNativeChatterComposer,
     'load-users': context.loadCollaborationUsers, 'open-action': context.openNativeChatterAction,
     'load-more-timeline': context.loadMoreNativeChatterTimeline,
+    'select-timeline-scope': context.selectTimelineScope,
     'open-attachment': context.openNativeAttachment, 'delete-attachment': context.deleteNativeAttachment,
     'delete-message': context.deleteNativeMessage,
     'remove-mention-user': context.removeMentionUser,
