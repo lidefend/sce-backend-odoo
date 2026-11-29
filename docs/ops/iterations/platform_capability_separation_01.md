@@ -140,3 +140,14 @@ deployment and product acceptance were not performed.
 - Final integrated candidate before metadata commit:
   `ad0284a05f92f9bdad0e51186a53abbca9284bfa`, based on GitHub main
   `d0d1c1951af42a8b4ad206809609d8dbf62684d1`.
+- GitHub main then advanced to
+  `b4cfb53a4c5ac408e416c6f160c0b64e3a6edff2`. The new commits change
+  professional collaboration frontend code and generated evidence, with no
+  overlap in the platform/industry capability inputs. The candidate was
+  governed-replayed to `7562b9c9`; only task-focused checks are required on
+  the new base.
+- Focused validation on `7562b9c9` passed: platform duty 35 tests, industry
+  capability 24, capability guards 36, rename recovery 348, frontend catalog
+  30 cases, coverage registry 21, and capability authorization ORM 19. The
+  37-test P1 identity runtime result was reused because its declared inputs
+  were unchanged by the new mainline.

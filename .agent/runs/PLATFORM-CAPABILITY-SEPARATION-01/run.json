@@ -3,7 +3,7 @@
   "id": "PLATFORM-CAPABILITY-SEPARATION-01",
   "branch": "fix/platform-capability-separation-01",
   "status": "verification_pending",
-  "baseline_sha": "d0d1c1951af42a8b4ad206809609d8dbf62684d1",
+  "baseline_sha": "b4cfb53a4c5ac408e416c6f160c0b64e3a6edff2",
   "goal": ".agent/goals/PLATFORM-CAPABILITY-SEPARATION-01.yaml",
   "record": "docs/ops/iterations/platform_capability_separation_01.md",
   "scope": [
@@ -224,6 +224,25 @@
       "log": ".runtime/agent-runs/PLATFORM-CAPABILITY-SEPARATION-01/permission_truth_retry.log",
       "receipt": ".runtime/test-baseline/1795940455261040300/receipt.json"
     },
+    "focused_final": {
+      "status": "passed",
+      "source_main": "b4cfb53a4c5ac408e416c6f160c0b64e3a6edff2",
+      "source_head": "7562b9c9342d9790cef65afa4c3767895ff4c6af",
+      "checks": {
+        "verify.platform.duty.contract.unit": 35,
+        "verify.industry_product_configuration.capability": 24,
+        "verify.industry_product_configuration.capability.guards": 36,
+        "verify.industry_product_configuration.capability.rename_recovery": 348,
+        "verify.frontend.product_capability_catalog.unit": 30,
+        "verify.test.coverage.registry": 21,
+        "verify.business_capability.authorization.orm": 19
+      },
+      "reused": {
+        "verify.changed_tests.orm": 37
+      },
+      "log": ".runtime/agent-runs/PLATFORM-CAPABILITY-SEPARATION-01/focused_b4cfb53a.log",
+      "orm_receipt": ".runtime/test-baseline/1795941483870199154/receipt.json"
+    },
     "coverage_registry": {
       "status": "passed",
       "test_count": 21,
@@ -242,5 +261,5 @@
       "receipt": ".runtime/agent-runs/PLATFORM-CAPABILITY-SEPARATION-01/p1_identity_runtime.readback.json"
     }
   },
-  "next_exact_step": "Run ci.delivery.freeze.prepare, commit the final run metadata, then publish the clean exact HEAD and create the protected PR."
+  "next_exact_step": "Commit the final metadata and publish the clean exact HEAD through the protected PR flow; merge only after current exact-head required checks pass."
 }
