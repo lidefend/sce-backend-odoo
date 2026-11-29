@@ -181,7 +181,11 @@ def standard_chatter_actions(*, message_capable: bool, activity_capable: bool) -
                 "level": "chatter",
                 "selection": "none",
                 "intent": "message",
-                "payload": {"mode": "message", "execute_intent": "chatter.post"},
+                "payload": {
+                    "mode": "message",
+                    "execute_intent": "chatter.post",
+                    "allows_notification_recipients": True,
+                },
             },
             {
                 "key": "chatter_log_note",
@@ -190,7 +194,11 @@ def standard_chatter_actions(*, message_capable: bool, activity_capable: bool) -
                 "level": "chatter",
                 "selection": "none",
                 "intent": "note",
-                "payload": {"mode": "note", "execute_intent": "chatter.post"},
+                "payload": {
+                    "mode": "note",
+                    "execute_intent": "chatter.post",
+                    "allows_notification_recipients": False,
+                },
             },
         ])
     if activity_capable:
@@ -204,11 +212,13 @@ def standard_chatter_actions(*, message_capable: bool, activity_capable: bool) -
             "payload": {
                 "mode": "activity",
                 "execute_intent": "chatter.activity.schedule",
+                "allows_notification_recipients": False,
                 "activity_type_xmlid": "mail.mail_activity_data_todo",
                 "fields": [
                     {"name": "summary", "label": "摘要", "type": "char", "required": True},
                     {"name": "date_deadline", "label": "截止日期", "type": "date", "required": False},
                     {"name": "note", "label": "备注", "type": "text", "required": False},
+                    {"name": "user_id", "label": "指派给", "type": "many2one", "required": False},
                 ],
             },
         })

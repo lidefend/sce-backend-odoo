@@ -166,7 +166,31 @@ export function nativeAttachmentMaxBytes(raw: Record<string, unknown> | null | u
   const value = upload && typeof upload === 'object' && !Array.isArray(upload)
     ? Number((upload as Record<string, unknown>).max_bytes || 0)
     : 0;
-  return Number.isFinite(value) && value > 0 ? value : 5 * 1024 * 1024;
+  return Number.isFinite(value) && value > 0 ? value : 0;
+}
+
+export function nativeAttachmentAcceptedTypes(raw: Record<string, unknown> | null | undefined): string[] | null {
+  const upload = raw?.upload;
+  if (!upload || typeof upload !== 'object' || Array.isArray(upload)) return null;
+  const values = (upload as Record<string, unknown>).accepted_types;
+  if (!Array.isArray(values)) return null;
+  const normalized = values
+    .filter((value): value is string => typeof value === 'string')
+    .map((value) => value.trim().toLowerCase())
+    .filter(Boolean);
+  if (normalized.length !== values.length) return null;
+  return Array.from(new Set(normalized));
+}
+
+export function nativeAttachmentMimetypeAllowed(mimetype: string, acceptedTypes: string[]) {
+  const raw = String(mimetype || '');
+  const parameterIndex = raw.indexOf(';');
+  const candidate = (parameterIndex >= 0 ? raw.slice(0, parameterIndex) : raw).trim().toLowerCase();
+  if (!acceptedTypes.length) return true;
+  return acceptedTypes.some((rule) => (
+    rule === candidate
+    || (rule.endsWith('/*') && candidate.startsWith(rule.slice(0, -1)))
+  ));
 }
 
 export function nativeAttachmentUploadEnabled(raw: Record<string, unknown> | null | undefined) {
@@ -176,7 +200,9 @@ export function nativeAttachmentUploadEnabled(raw: Record<string, unknown> | nul
     && typeof upload === 'object'
     && !Array.isArray(upload)
     && (upload as Record<string, unknown>).enabled === true
-    && (upload as Record<string, unknown>).intent === 'file.upload',
+    && (upload as Record<string, unknown>).intent === 'file.upload'
+    && nativeAttachmentMaxBytes(raw) > 0
+    && nativeAttachmentAcceptedTypes(raw) !== null,
   );
 }
 

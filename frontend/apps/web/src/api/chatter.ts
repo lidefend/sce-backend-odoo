@@ -8,6 +8,19 @@ export interface ChatterTimelineChange {
   new: string | null;
 }
 
+export interface ChatterAttachment {
+  id?: number;
+  name?: string;
+  mimetype?: string;
+  file_size?: number;
+  created_by_name?: string;
+  created_at?: string;
+  can_download?: boolean;
+  download_intent?: string;
+  can_delete?: boolean;
+  delete_intent?: string;
+}
+
 export interface ChatterTimelineEntry {
   key: string;
   type: 'message' | 'attachment' | 'activity' | 'audit';
@@ -38,18 +51,11 @@ export interface ChatterTimelineEntry {
     can_cancel?: boolean;
     update_intent?: string;
   };
-  attachment?: {
-    id?: number;
-    name?: string;
-    mimetype?: string;
-    can_download?: boolean;
-    download_intent?: string;
-    can_delete?: boolean;
-    delete_intent?: string;
-  };
+  attachment?: ChatterAttachment;
   message?: {
     id?: number;
     author_name?: string;
+    attachments?: ChatterAttachment[];
     can_reply?: boolean;
     reply_intent?: string;
     can_delete?: boolean;
@@ -108,6 +114,7 @@ export async function postChatterMessage(params: {
   subject?: string;
   mode?: 'message' | 'note';
   mention_user_ids?: number[];
+  attachment_ids?: number[];
   parent_id?: number;
 }) {
   return intentRequest<{ result: { message_id: number } }>({
@@ -119,6 +126,7 @@ export async function postChatterMessage(params: {
       subject: params.subject,
       mode: params.mode,
       mention_user_ids: params.mention_user_ids,
+      attachment_ids: params.attachment_ids,
       parent_id: params.parent_id,
     },
   });

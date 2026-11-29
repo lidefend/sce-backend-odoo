@@ -983,6 +983,7 @@ export type ContractV2CollaborationTimelineScope = 'activity' | 'todo' | 'attach
 export interface ContractV2CollaborationActionPayload {
   mode: ContractV2CollaborationActionIntent;
   execute_intent: ContractV2CollaborationActionExecuteIntent;
+  allows_notification_recipients?: boolean;
   activity_type_xmlid?: string;
   fields?: ContractV2CollaborationActionField[];
 }

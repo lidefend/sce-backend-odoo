@@ -294,6 +294,7 @@ class ChatterTimelineHandler(BaseIntentHandler):
         ]
         tracking_changes = self._load_tracking_changes(model, message_ids)
         is_admin = self.env.user._is_admin()
+        download_allowed_models = allowed_file_download_models(self.env)
         items: List[Dict[str, Any]] = []
         for row in rows:
             date_value = _to_iso(row.date)
@@ -336,11 +337,89 @@ class ChatterTimelineHandler(BaseIntentHandler):
                     "message": {
                         "id": row.id,
                         "author_name": _message_author_display(row),
+                        "attachments": self._message_attachment_projection(
+                            row,
+                            model,
+                            res_id,
+                            is_admin=is_admin,
+                            download_allowed_models=download_allowed_models,
+                        ),
                         "can_reply": can_modify,
                         "reply_intent": "chatter.post" if can_modify else "",
                         "can_delete": can_delete,
                         "delete_intent": "chatter.message.delete" if can_delete else "",
                     },
+                }
+            )
+        return items
+
+    def _message_attachment_projection(
+        self,
+        message,
+        model: str,
+        res_id: int,
+        *,
+        is_admin: bool,
+        download_allowed_models,
+    ) -> List[Dict[str, Any]]:
+        items: List[Dict[str, Any]] = []
+        for attachment in message.attachment_ids:
+            try:
+                attachment.check_access_rights("read")
+                attachment.check_access_rule("read")
+            except AccessError:
+                continue
+            is_direct = (
+                attachment.res_model == model
+                and int(attachment.res_id or 0) == int(res_id)
+            )
+            download_model, download_res_id = resolve_file_download_auth_subject(
+                self.env,
+                attachment,
+            )
+            download_projection = _attachment_download_projection(
+                model,
+                res_id,
+                download_model,
+                download_res_id,
+                download_allowed_models,
+            )
+            can_delete = False
+            is_owner = bool(
+                attachment.create_uid
+                and attachment.create_uid.id == self.env.user.id
+            )
+            if is_direct and (is_admin or is_owner):
+                try:
+                    can_delete = bool(
+                        self.env["ir.attachment"].check_access_rights(
+                            "unlink",
+                            raise_exception=False,
+                        )
+                    )
+                    if can_delete:
+                        attachment.check_access_rule("unlink")
+                except AccessError:
+                    can_delete = False
+            items.append(
+                {
+                    "id": attachment.id,
+                    "name": attachment.name or "",
+                    "mimetype": attachment.mimetype or "",
+                    "file_size": int(attachment.file_size or 0),
+                    "created_by_name": (
+                        attachment.create_uid.display_name
+                        if attachment.create_uid
+                        else ""
+                    ),
+                    "created_at": _to_iso(attachment.create_date),
+                    **download_projection,
+                    "can_delete": can_delete,
+                    "delete_intent": (
+                        "chatter.attachment.delete"
+                        if can_delete
+                        else ""
+                    ),
                 }
             )
         return items

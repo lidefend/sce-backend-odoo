@@ -1,0 +1,42 @@
+schema_version: 1
+goal:
+  id: BUSINESS-COLLABORATION-FOUNDATION-01-R5R6
+  title: Align collaboration timeline and frontend with the shared contract
+  status: active
+  formal_product_layer: P0
+  layer_target: Generic collaboration contract consumption and message attachment presentation
+  module:
+    - smart_core
+    - frontend
+  standard_vs_user_specific: platform_standard
+  objective: >-
+    Complete the existing collaboration contract by exposing message attachment
+    provenance in the timeline and removing frontend inference for notification
+    recipients and upload constraints.
+  why_here: >-
+    smart_core owns collaboration projections and Contract V2 declarations, while
+    the shared frontend collaboration components consume those declarations for all
+    business forms.
+  why_not_elsewhere:
+    - No industry-specific or customer-specific collaboration behavior is added.
+    - No second timeline, upload, message or permission system is introduced.
+    - Realtime Bus, Discuss and unified inbox remain later phases.
+  blast_radius:
+    behavior:
+      - message timeline entries expose only authorized linked attachment metadata
+      - comment composer can upload and submit message attachment ids
+      - note composer does not offer notification recipients
+      - upload controls consume declared max size and accepted MIME types
+    exclusions:
+      - Bus, Discuss and unified message center
+      - external channel ingestion
+      - archive management
+      - formal notification delivery policy
+  acceptance:
+    - Native message attachments appear under their message with authorized download actions.
+    - Frontend behavior follows declared action recipient capability and upload policy.
+    - No new intent or parallel collaboration runtime is introduced.
+    - Focused backend, frontend, contract and real-ORM checks pass.
+  rollback: >-
+    Revert the R5/R6 projection and frontend-consumption changes and their tests.
+    No schema or persistent-data migration is introduced.

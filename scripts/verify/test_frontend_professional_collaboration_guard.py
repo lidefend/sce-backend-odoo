@@ -70,9 +70,19 @@ class ProfessionalCollaborationGuardTests(unittest.TestCase):
         def read_text(path):
             value = (ROOT / path).read_text(encoding="utf-8")
             if path.endswith("professionalCollaborationModel.ts"):
-                return value.replace("entry.attachment.download_intent === 'file.download'", "Boolean(entry.attachment.download_intent)")
+                return value.replace("attachment.download_intent === 'file.download'", "Boolean(attachment.download_intent)")
             return value
         self.assertTrue(any("exact backend intent" in item for item in validate(read_text)))
+    def test_message_attachment_cannot_bypass_download_authority(self):
+        def read_text(path):
+            value = (ROOT / path).read_text(encoding="utf-8")
+            if path.endswith("ProfessionalCollaborationTimeline.vue"):
+                return value.replace(
+                    "canOpenMessageAttachment(entry, attachment.id)",
+                    "Boolean(attachment.id)",
+                )
+            return value
+        self.assertTrue(any("message attachments" in item for item in validate(read_text)))
     def test_attachment_delete_cannot_use_a_non_authoritative_intent(self):
         def read_text(path):
             value = (ROOT / path).read_text(encoding="utf-8")
@@ -98,7 +108,7 @@ class ProfessionalCollaborationGuardTests(unittest.TestCase):
         def read_text(path):
             value = (ROOT / path).read_text(encoding="utf-8")
             if path.endswith("useNativeAttachmentRuntime.ts"):
-                return value.replace(" || !params.canUpload()", "", 1)
+                return value.replace(" || !params.canUpload()", "")
             return value
         self.assertTrue(any("upload handlers" in item for item in validate(read_text)))
     def test_attachment_upload_cannot_accept_an_unrelated_intent(self):
@@ -214,6 +224,24 @@ class ProfessionalCollaborationGuardTests(unittest.TestCase):
                 return value.replace('collaboration["user_search_intent"] = "collaboration.users.search"', "")
             return value
         self.assertTrue(any("user search authority" in item for item in validate(read_text)))
+    def test_note_mode_cannot_show_notification_recipients(self):
+        def read_text(path):
+            value = (ROOT / path).read_text(encoding="utf-8")
+            if path.endswith("ProfessionalCollaborationComposer.vue"):
+                return value.replace(
+                    'v-if="notificationRecipientsEnabled && selectedMentionUsers.length"',
+                    'v-if="selectedMentionUsers.length"',
+                    1,
+                )
+            return value
+        self.assertTrue(any("note mode" in item for item in validate(read_text)))
+    def test_message_attachment_retry_must_keep_completed_upload_ids(self):
+        def read_text(path):
+            value = (ROOT / path).read_text(encoding="utf-8")
+            if path.endswith("useNativeChatterRuntime.ts"):
+                return value.replace("item.uploadedId = uploadedId;", "")
+            return value
+        self.assertTrue(any("retries must preserve" in item for item in validate(read_text)))
     def test_missing_user_search_authority_cannot_hide_activity_summary(self):
         def read_text(path):
             value = (ROOT / path).read_text(encoding="utf-8")

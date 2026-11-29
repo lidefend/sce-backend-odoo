@@ -4560,6 +4560,9 @@
             "chatter.activity.schedule"
           ]
         },
+        "allows_notification_recipients": {
+          "type": "boolean"
+        },
         "activity_type_xmlid": {
           "type": "string",
           "minLength": 1

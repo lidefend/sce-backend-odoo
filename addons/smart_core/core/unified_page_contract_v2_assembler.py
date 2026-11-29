@@ -2762,7 +2762,17 @@ def _collaboration_string_list(
 
 def _validate_collaboration_action_payload(value: Any, path: str) -> None:
     payload = _collaboration_mapping(value, path)
-    _collaboration_keys(payload, {"mode", "execute_intent", "activity_type_xmlid", "fields"}, path)
+    _collaboration_keys(
+        payload,
+        {
+            "mode",
+            "execute_intent",
+            "allows_notification_recipients",
+            "activity_type_xmlid",
+            "fields",
+        },
+        path,
+    )
     mode = _collaboration_text(payload, "mode", path, required=True)
     execute_intent = _collaboration_text(payload, "execute_intent", path, required=True)
     expected_intent = {
@@ -2774,6 +2784,8 @@ def _validate_collaboration_action_payload(value: Any, path: str) -> None:
         raise ValueError(f"{path}.mode must be message, note, or activity")
     if execute_intent != expected_intent:
         raise ValueError(f"{path}.execute_intent must equal {expected_intent}")
+    if "allows_notification_recipients" in payload:
+        _collaboration_bool(payload, "allows_notification_recipients", path, required=True)
     if "activity_type_xmlid" in payload:
         _collaboration_text(payload, "activity_type_xmlid", path)
     if "fields" in payload:

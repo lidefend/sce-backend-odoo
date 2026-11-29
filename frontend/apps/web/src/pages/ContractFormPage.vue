@@ -646,6 +646,7 @@ import {
   activeChatterSubmitLabel as activeChatterSubmitLabelFromMode,
   nativeActivityFieldLabel,
   nativeAttachmentContractOrNull,
+  nativeAttachmentAcceptedTypes as nativeAttachmentAcceptedTypesFromContract,
   nativeAttachmentLabel,
   nativeAttachmentLabelsFromContract,
   nativeAttachmentMaxBytes as nativeAttachmentMaxBytesFromContract,
@@ -1026,6 +1027,7 @@ const {
   timelineHasMore: chatterTimelineHasMore,
   activityUpdatingIds,
   messageDeletingIds,
+  messageAttachmentFiles,
   replyTarget,
   clearForRecordLoad: clearNativeChatterForRecordLoad,
   closeComposer: closeNativeChatterComposer,
@@ -1035,6 +1037,8 @@ const {
   loadUsers: loadCollaborationUsers,
   selectMentionUser,
   removeMentionUser,
+  selectMessageAttachment,
+  removeMessageAttachment,
   openAction: openNativeChatterAction,
   openReply: replyNativeChatter,
   send: sendNativeChatter,
@@ -1054,6 +1058,9 @@ const {
   activeChatterAction: () => activeChatterAction.value,
   followerContract: () => nativeFollowerContract.value,
   timelineContract: () => resolveNativeTimelineContract(resolveContractV2Collaboration(v2ContractStore.value)),
+  attachmentContract: () => nativeAttachmentContractOrNull(
+    resolveNativeAttachmentContract(resolveContractV2Collaboration(v2ContractStore.value)),
+  ),
   userSearchIntent: () => resolveNativeCollaborationUserSearchIntent(
     resolveContractV2Collaboration(v2ContractStore.value),
   ),
@@ -1076,6 +1083,7 @@ const {
   model: () => model.value,
   recordId: () => recordId.value,
   maxBytes: () => nativeAttachmentMaxBytes.value,
+  acceptedTypes: () => nativeAttachmentAcceptedTypes.value,
   canUpload: () => nativeAttachmentUploadEnabled.value,
   resolveLabel: (key, fallback) => resolveNativeAttachmentLabel(key, fallback),
   reloadTimeline: async (resId = recordId.value, targetModel = model.value) => {
@@ -1901,7 +1909,7 @@ async function completeRelationCreateDialog(result: RelationCreatedDialogResult)
 }
 const {
   contractActions, headerActions, bodyActions, contractFieldLabels,
-  contractFieldLabel, activeChatterAction, messageAction, activeActivityAction, nativeAttachmentMaxBytes, nativeAttachmentUploadEnabled, nativeChatterActions, nativeAttachments, nativeFollowerContract,
+  contractFieldLabel, activeChatterAction, messageAction, activeActivityAction, nativeAttachmentMaxBytes, nativeAttachmentAcceptedTypes, nativeAttachmentUploadEnabled, nativeChatterActions, nativeAttachments, nativeFollowerContract,
   nativeCollaborationPanelProps, nativeCollaborationPanelListeners, resolveNativeAttachmentLabel, hasNativeChatterNode, nativeLayoutContainsType,
   contractActionFromNativeRow, resolveNativeActionState, isUnifiedSubmitMethod, isUnifiedSubmitAction,
   primarySubmitAction, primaryCreateFooterAction, runNativeLayoutAction, advancedFieldNames, contractVisibleFields,

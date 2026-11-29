@@ -7,7 +7,7 @@
     :data-composer-mode="activity ? 'activity' : 'comment'"
   >
     <template v-if="activity">
-      <label v-if="userSearchEnabled" class="native-chatter-field">
+      <label v-if="activityAssigneeEnabled && userSearchEnabled" class="native-chatter-field">
         <span>{{ activityAssigneeLabel }}</span>
         <ScSelect
           :model-value="activityAssigneeId || ''"
@@ -38,16 +38,38 @@
           <span class="native-chatter-reply-body" :title="replyTarget.body">{{ replyTarget.body }}</span>
         </div>
       </div>
-      <label v-if="userSearchEnabled" class="native-chatter-field">
+      <div v-if="attachmentUploadEnabled" class="native-chatter-field">
+        <span>{{ messageAttachmentUploadLabel }}</span>
+        <ScFileField
+          :disabled="posting"
+          :choose-label="messageAttachmentUploadLabel"
+          empty-label=""
+          multiple
+          :accept="messageAttachmentAcceptedTypes.join(',')"
+          @change="onMessageFilesSelected"
+        />
+        <div v-if="messageAttachments.length" class="native-collab-selected">
+          <ScButton
+            v-for="attachment in messageAttachments"
+            :key="attachment.key"
+            size="small"
+            :disabled="posting"
+            @click="emit('remove-message-attachment', attachment.key)"
+          >
+            {{ attachment.name }} · {{ formatAttachmentSize(attachment.size) }} x
+          </ScButton>
+        </div>
+      </div>
+      <label v-if="notificationRecipientsEnabled && userSearchEnabled" class="native-chatter-field">
         <span>提醒对象</span>
         <ScInput type="search" :model-value="collaborationUserQuery" :disabled="posting || usersLoading" :loading="usersLoading" placeholder="搜索姓名或账号" @update:model-value="emitCollaborationUserQuery" />
       </label>
-      <div v-if="selectedMentionUsers.length" class="native-collab-selected">
+      <div v-if="notificationRecipientsEnabled && selectedMentionUsers.length" class="native-collab-selected">
         <ScButton v-for="user in selectedMentionUsers" :key="`mention-selected-${user.id}`" size="small" :disabled="posting" @click="emit('remove-mention-user', user.id)">
           @{{ collaborationUserLabel(user) }} x
         </ScButton>
       </div>
-      <div v-if="collaborationUserChoices.length" class="native-collab-options">
+      <div v-if="notificationRecipientsEnabled && collaborationUserChoices.length" class="native-collab-options">
         <ScButton v-for="user in collaborationUserChoices.slice(0, 6)" :key="`mention-choice-${user.id}`" variant="ghost" size="small" :disabled="posting" @click="emit('select-mention-user', user)">
           @{{ collaborationUserLabel(user) }}
         </ScButton>
@@ -64,16 +86,24 @@
 <script setup lang="ts">
 import type { CollaborationUserOption } from '../../api/chatter';
 import ScButton from '../../components/design-system/ScButton.vue';
+import ScFileField from '../../components/design-system/ScFileField.vue';
 import ScInput from '../../components/design-system/ScInput.vue';
 import ScIcon from '../../components/design-system/ScIcon.vue';
 import ScSelect from '../../components/design-system/ScSelect.vue';
 import ScTextarea from '../../components/design-system/ScTextarea.vue';
+import type { PendingMessageAttachment } from './useNativeChatterRuntime';
 
 defineProps<{
   activity: boolean;
   posting: boolean;
   usersLoading: boolean;
   userSearchEnabled: boolean;
+  notificationRecipientsEnabled: boolean;
+  activityAssigneeEnabled: boolean;
+  attachmentUploadEnabled: boolean;
+  messageAttachmentUploadLabel: string;
+  messageAttachmentAcceptedTypes: string[];
+  messageAttachments: PendingMessageAttachment[];
   draft: string;
   replyTarget: { id: number; author: string; body: string; intent: 'chatter.post' } | null;
   placeholder: string;
@@ -102,6 +132,8 @@ const emit = defineEmits<{
   'load-users': [query: string];
   'select-mention-user': [user: CollaborationUserOption];
   'remove-mention-user': [id: number];
+  'select-message-attachment': [file: File | null];
+  'remove-message-attachment': [key: string];
   'select-activity-assignee': [id: number];
   'update:activitySummary': [value: string];
   'update:activityDeadline': [value: string];
@@ -118,6 +150,17 @@ function emitCollaborationUserQuery(value: string) {
 function emitActivityAssignee(rawValue: string) {
   const value = Number(rawValue || 0);
   emit('select-activity-assignee', Number.isFinite(value) && value > 0 ? value : 0);
+}
+
+function onMessageFilesSelected(files: File[] | FileList | null) {
+  if (!files) return;
+  for (const file of Array.from(files)) emit('select-message-attachment', file);
+}
+
+function formatAttachmentSize(bytes: number) {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
 function collaborationUserLabel(user: CollaborationUserOption) {
