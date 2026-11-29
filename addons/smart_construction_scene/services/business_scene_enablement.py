@@ -288,6 +288,18 @@ def filter_business_authority(authority, *, surface_index, enabled, entries, men
             if _initialization_authority_row(row, initialization_entry, menu):
                 kept.append(row)
                 continue
+            target = legacy.get("target") if isinstance(legacy, dict) and isinstance(legacy.get("target"), dict) else {}
+            if (
+                row.get("source") == "scene_internal_action_authority"
+                and legacy is not None
+                and not menu
+                and not row.get("menu_id")
+                and str(target.get("action_xmlid") or "").strip()
+                and not str(target.get("menu_xmlid") or "").strip()
+                and str(target.get("action_xmlid") or "").strip() == str(row.get("action_xmlid") or "").strip()
+            ):
+                kept.append(row)
+                continue
             if not location and legacy and not menu and not row.get("menu_id"):
                 location = surface_index.get((legacy.get("target") or {}).get("menu_xmlid"))
             allowed = location_business_enabled(location, enabled)

@@ -116,6 +116,129 @@ class TestCompanyRouteScopeCache(TransactionCase):
                 [],
             )
 
+    def test_action_only_scene_target_is_published_as_contextual_authority(self):
+        from odoo.addons.smart_core.delivery import effective_delivery_service as module
+        from odoo.addons.smart_core.delivery.menu_service import MenuService
+        from odoo.addons.smart_core.core import native_handling_entry_catalog, scene_ready_contract_builder
+
+        source = {
+            "code": "task.center",
+            "target": {
+                "route": "/s/task.center",
+                "action_xmlid": "project.action_view_all_task",
+            },
+        }
+        with patch.object(module, "call_extension_hook_first", return_value=[source]), \
+                patch.object(native_handling_entry_catalog, "project_native_handling_catalog", return_value=None), \
+                patch.object(scene_ready_contract_builder, "_resolve_scene_provider_payload", return_value={}):
+            rows = module.EffectiveDeliveryService(self.env)._internal_actions(
+                [], {}, MenuService(self.env), {},
+            )
+
+        target_action = self.env.ref("project.action_view_all_task")
+        target_rows = [row for row in rows if row.get("action_id") == target_action.id]
+        self.assertEqual(len(target_rows), 1)
+        self.assertEqual(target_rows[0]["scene_key"], "task.center")
+        self.assertEqual(target_rows[0]["item_key"], "scene_target")
+        self.assertEqual(target_rows[0]["menu_id"], 0)
+        self.assertEqual(target_rows[0]["route_kind"], "CONTEXTUAL_ROUTE")
+        self.assertEqual(target_rows[0]["source"], "scene_internal_action_authority")
+        self.assertIs(target_rows[0]["allowed"], True)
+
+    def test_action_only_scene_target_obeys_principal_route_restrictions(self):
+        from odoo.addons.smart_core.delivery import effective_delivery_service as module
+        from odoo.addons.smart_core.delivery.menu_service import MenuService
+        from odoo.addons.smart_core.core import native_handling_entry_catalog, scene_ready_contract_builder
+
+        source = {
+            "code": "task.center",
+            "target": {
+                "route": "/s/task.center",
+                "action_xmlid": "project.action_view_all_task",
+                "model": "project.task",
+            },
+        }
+        cases = (
+            {"deny_all_navigation": True},
+            {"action_blocklist_xmlids": ["project.action_view_all_task"]},
+            {"model_blocklist": ["project.task"]},
+            {"model_prefix_blocklist": ["project."]},
+        )
+        with patch.object(module, "call_extension_hook_first", return_value=[source]), \
+                patch.object(native_handling_entry_catalog, "project_native_handling_catalog", return_value=None), \
+                patch.object(scene_ready_contract_builder, "_resolve_scene_provider_payload", return_value={}):
+            for role in cases:
+                with self.subTest(role=role):
+                    rows = module.EffectiveDeliveryService(self.env)._internal_actions(
+                        [], {}, MenuService(self.env), role,
+                    )
+                    self.assertEqual(rows, [])
+
+    def test_effective_scene_declarations_keep_action_only_product_target(self):
+        from odoo.addons.smart_construction_scene import core_extension
+
+        rows = core_extension.smart_core_delivery_scene_declarations(self.env)
+        task_center = next(
+            (row for row in rows if str(row.get("code") or row.get("key") or "") == "task.center"),
+            None,
+        )
+        self.assertIsNotNone(task_center)
+        self.assertEqual(
+            ((task_center.get("target") or {}).get("action_xmlid")),
+            "project.action_view_all_task",
+        )
+        self.assertFalse(bool((task_center.get("target") or {}).get("menu_xmlid")))
+
+    def test_action_only_scene_authority_survives_business_enablement_filter(self):
+        from odoo.addons.smart_construction_scene.services.business_scene_enablement import (
+            filter_business_authority,
+        )
+
+        row = {
+            "scene_key": "task.center",
+            "item_key": "scene_target",
+            "action_xmlid": "project.action_view_all_task",
+            "action_id": self.env.ref("project.action_view_all_task").id,
+            "menu_id": 0,
+            "allowed": True,
+            "source": "scene_internal_action_authority",
+        }
+        entries = [{
+            "code": "task.center",
+            "target": {"action_xmlid": "project.action_view_all_task"},
+        }]
+        authority = {
+            "primary_actions": [],
+            "role_home_actions": [],
+            "contextual_actions": [row],
+            "admin_actions": [],
+            "denied_actions": [],
+        }
+        result = filter_business_authority(
+            authority,
+            surface_index={},
+            enabled={},
+            entries=entries,
+            menu_xmlids_by_id={},
+            menu_xmlids_by_action={},
+        )
+
+        self.assertEqual(result["contextual_actions"], [row])
+        self.assertEqual(result["denied_actions"], [])
+
+        mismatched = deepcopy(authority)
+        mismatched["contextual_actions"][0]["action_xmlid"] = "project.action_view_task_kanban"
+        denied = filter_business_authority(
+            mismatched,
+            surface_index={},
+            enabled={},
+            entries=entries,
+            menu_xmlids_by_id={},
+            menu_xmlids_by_action={},
+        )
+        self.assertEqual(denied["contextual_actions"], [])
+        self.assertEqual(len(denied["denied_actions"]), 1)
+
     def test_native_enterprise_projection_keeps_initialization_scope(self):
         from odoo.addons.smart_construction_scene import scene_registry
         row = scene_registry._derive_native_config_scene(self.env)

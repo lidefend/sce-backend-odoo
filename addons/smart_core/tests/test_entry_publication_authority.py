@@ -237,9 +237,19 @@ class EntryPublicationTest(unittest.TestCase):
             return authority
         relation_scope = {}
         exec(compile((ROOT / "core/relation_action_authority.py").read_text(), "relation_action_authority.py", "exec"), relation_scope)
+        negotiation_scope = {}
+        exec(
+            compile(
+                (ROOT / "core/contract_version_negotiation.py").read_text(),
+                "contract_version_negotiation.py",
+                "exec",
+            ),
+            negotiation_scope,
+        )
         scope = {"BaseIntentHandler": Base, "UiContractV2Handler": ContractReader,
             "positive_relation_id": relation_scope["positive_relation_id"],
             "validate_relation_action_origin": relation_scope["validate_relation_action_origin"],
+            "WEB_CLIENT_CONTRACT_CAPABILITIES": negotiation_scope["WEB_CLIENT_CONTRACT_CAPABILITIES"],
             "IntentExecutionResult": Result,
             "build_runtime_route_authority": build_runtime_route_authority}
         exec(compile(ast.Module(body=nodes, type_ignores=[]), str(path), "exec"), scope)

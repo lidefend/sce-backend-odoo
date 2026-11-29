@@ -178,13 +178,14 @@ Generated from repository source files. This report is informational during the 
 | 1095 | Python source | `addons/smart_construction_core/models/core/payment_ledger.py` |
 | 1095 | JavaScript source | `scripts/verify/pfl035_payment_request_runtime_acceptance.mjs` |
 | 1094 | JavaScript source | `scripts/verify/list_search_group_usability_audit.js` |
+| 1093 | Python source | `addons/smart_core/handlers/execute_button.py` |
 | 1091 | Python source | `scripts/ops/test_platform_security_admin_credential.py` |
 | 1086 | TypeScript source | `frontend/apps/web/src/pages/contractForm/one2manyUtils.ts` |
 | 1081 | Python source | `addons/smart_core/tests/test_page_assembler_view_orchestration_versions.py` |
+| 1075 | Python source | `scripts/verify/test_dev_acceptance_release_identity.py` |
 | 1073 | Python source | `scripts/ci/test_backend_test_receipt.py` |
+| 1072 | Python source | `addons/smart_core/tests/test_execute_button_server_action_boundaries.py` |
 | 1072 | Python source | `scripts/verify/frontend_v2_policy_projection_guard.py` |
-| 1064 | Python source | `addons/smart_core/handlers/execute_button.py` |
-| 1063 | Python source | `scripts/verify/test_dev_acceptance_release_identity.py` |
 | 1062 | Python source | `addons/smart_core/model/ui_business_config_contract.py` |
 | 1060 | Python source | `scripts/ops/agent_run_context.py` |
 | 1019 | Python source | `scripts/contract/snapshot_export.py` |
@@ -208,7 +209,6 @@ Generated from repository source files. This report is informational during the 
 | 963 | Python source | `scripts/verify/test_native_view_workflow_action_coverage_guard.py` |
 | 950 | Python source | `addons/smart_core/model/ui_tenant_extension_field.py` |
 | 948 | Python source | `scripts/ops/test_daily_runtime_duty_edition_release.py` |
-| 945 | Python source | `addons/smart_core/tests/test_execute_button_server_action_boundaries.py` |
 | 942 | Python source | `scripts/audit/test_verification_lane_coverage.py` |
 | 940 | Python source | `scripts/verify/test_local_quick_evidence.py` |
 | 939 | Python source | `scripts/ci/test_backend_test_suite_dispatch_contract.py` |

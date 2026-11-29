@@ -82,13 +82,38 @@ class EffectiveDeliveryService:
         if not isinstance(sources, list):
             return []
         scene_keys = self._scene_keys(nav, authority)
+        action_only_scene_keys = {
+            str(source.get("code") or source.get("key") or "").strip()
+            for source in sources
+            if isinstance(source, dict)
+            and not str(source.get("alias_of") or "").strip()
+            and isinstance(source.get("target"), dict)
+            and str(source["target"].get("action_xmlid") or "").strip()
+            and not str(source["target"].get("menu_xmlid") or "").strip()
+        }
         scene_keys.update(
             str(source.get("code") or source.get("key") or "").strip()
             for source in sources
             if isinstance(source, dict)
             and source.get("enablement_scope") == "enterprise_initialization"
         )
+        scene_keys.update(action_only_scene_keys)
         scene_keys.discard("")
+        action_blocklist = {
+            str(value).strip()
+            for value in role.get("action_blocklist_xmlids") or []
+            if str(value).strip()
+        }
+        model_blocklist = {
+            str(value).strip()
+            for value in role.get("model_blocklist") or []
+            if str(value).strip()
+        }
+        model_prefix_blocklist = tuple(
+            str(value).strip()
+            for value in role.get("model_prefix_blocklist") or []
+            if str(value).strip()
+        )
         from ..core.native_handling_entry_catalog import project_native_handling_catalog
         from ..core.scene_internal_action_authority import build_scene_internal_actions
         qualified = []
@@ -104,10 +129,52 @@ class EffectiveDeliveryService:
                     "role_code": role.get("role_code"), "company_id": self.env.company.id,
                 })
                 catalog = provider.get("handling_entry_catalog")
-            if not isinstance(catalog, dict):
-                continue
-            actions = build_scene_internal_actions(self.env, [{"code": key, "handling_entry_catalog": catalog}])
+            actions = {}
+            if isinstance(catalog, dict) and catalog.get("groups"):
+                actions.update(
+                    build_scene_internal_actions(
+                        self.env,
+                        [{"code": key, "handling_entry_catalog": catalog}],
+                    )
+                )
+            target = source.get("target") if isinstance(source.get("target"), dict) else {}
+            target_action_xmlid = str(target.get("action_xmlid") or "").strip()
+            target_menu_xmlid = str(target.get("menu_xmlid") or "").strip()
+            target_model = str(target.get("model") or "").strip()
+            action_only_denied = (
+                key in action_only_scene_keys
+                and (
+                    role.get("deny_all_navigation") is True
+                    or target_action_xmlid in action_blocklist
+                    or target_model in model_blocklist
+                    or (target_model and target_model.startswith(model_prefix_blocklist))
+                )
+            )
+            if target_action_xmlid and not target_menu_xmlid and not action_only_denied:
+                target_catalog = {
+                    "groups": [{
+                        "key": "scene_target",
+                        "label": "",
+                        "items": [{
+                            "key": "scene_target",
+                            "action_xmlid": target_action_xmlid,
+                            "menu_xmlid": target_menu_xmlid,
+                            "model": target_model,
+                        }],
+                    }],
+                }
+                actions.update(
+                    build_scene_internal_actions(
+                        self.env,
+                        [{"code": key, "handling_entry_catalog": target_catalog}],
+                    )
+                )
+            seen_action_ids = set()
             for action in actions.values():
+                action_id = int(action.get("action_id") or 0)
+                if action_id <= 0 or action_id in seen_action_ids:
+                    continue
+                seen_action_ids.add(action_id)
                 entry = menu_service._route_entry_from_action_spec(action, route_kind="CONTEXTUAL_ROUTE")
                 if entry:
                     entry.update(scene_key=key, item_key=action["item_key"], allowed=True,

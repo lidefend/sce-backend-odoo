@@ -14,7 +14,7 @@
     ]
   },
   "source_evidence": {
-    "addons/smart_core/core/contract_version_negotiation.py": "9c998b79d86f404a52d65e226716e7c0907c3d60c66889f1ed8d45295d9586e5",
+    "addons/smart_core/core/contract_version_negotiation.py": "44d529f9d4cf68ce9b1aab724e35110619d8bc0ad7dbef370dd18fb8c853e116",
     "addons/smart_core/core/page_block_data_contract.py": "bdf546bc06ddaff7b1b950ed61c52ac0fb5df33147932734a08f9c3d730a3187",
     "addons/smart_core/core/page_contracts_builder.py": "fbb4e8f5bd7a94252a28351728cdc16178359c477c80fe8e83e2d05f561b99f9",
     "addons/smart_core/core/page_orchestration_data_provider.py": "80438c6489006fb163445a73aa1a7d4597eaf891cafa71d151e6b4957aef0b1e",

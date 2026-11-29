@@ -532,6 +532,18 @@ class ParamsContextBindingTest(unittest.TestCase):
         self.assertIsNotNone(match)
         expected = re.findall(r"'([^']+)'", match.group(1))
         self.assertTrue(expected)
+        negotiation_spec = importlib.util.spec_from_file_location(
+            "contract_version_negotiation_capability_guard",
+            ROOT / "addons/smart_core/core/contract_version_negotiation.py",
+        )
+        self.assertIsNotNone(negotiation_spec)
+        negotiation = importlib.util.module_from_spec(negotiation_spec)
+        negotiation_spec.loader.exec_module(negotiation)
+        self.assertEqual(
+            list(negotiation.WEB_CLIENT_CONTRACT_CAPABILITIES),
+            expected,
+            "the backend web-client replay declaration must exactly match the frontend client",
+        )
         for name in ("backend_contract_instance_v1.json", "backend_contract_instance_daily_v1.json"):
             shipped = json.loads((ROOT / "config/acceptance" / name).read_text(encoding="utf-8"))
             self.assertEqual(shipped["request"]["client_contract_capabilities"], expected, name)

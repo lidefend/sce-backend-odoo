@@ -64,6 +64,7 @@
     "feature/system-product-release-bootstrap-20261124": ".agent/runs/SYSTEM-PRODUCT-RELEASE-BOOTSTRAP-20261124/run.json",
     "feature/user-permission-surface-split-20261019": ".agent/runs/P1-USER-PERMISSION-SURFACE-SPLIT-20261019/run.json",
     "feature/verification-lane-routing-20261124": ".agent/runs/VERIFICATION-LANE-ROUTING-20261124/run.json",
+    "fix/action-only-scene-authority-20261130": ".agent/runs/ACTION-ONLY-SCENE-AUTHORITY-01/run.json",
     "fix/acceptance-authority-gaps-20261126": ".agent/runs/LOCAL-MAIN-WALKTHROUGH-20261126/run.json",
     "fix/acceptance-fixture-readiness-evidence": ".agent/runs/ACCEPTANCE-READINESS-EVIDENCE-20261107/run.json",
     "fix/acceptance-module-upgrade-lifecycle-20261106": ".agent/runs/ACCEPTANCE-MODULE-UPGRADE-20261106/run.json",
