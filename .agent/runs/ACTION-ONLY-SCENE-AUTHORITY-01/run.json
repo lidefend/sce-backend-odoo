@@ -215,7 +215,7 @@
       "command": "make verify.unified_page_contract.v2.assembler",
       "stage_identity": "fix/action-only-scene-authority-20261130 after cache re-pin",
       "status": "passed",
-      "note": "The handler and guard now bind ui-contract-v2-demand-driven-snapshot-v147 to the canonical assembly input digest 8bbad84bee48b38083ee171ecb7c295bff260f153187a4d0c3e2a81bc871c456.",
+      "note": "The handler and guard now bind ui-contract-v2-demand-driven-snapshot-v147 to the canonical assembly input digest 8bbad84bee48b38083ee171ecb7c295bff260f153187a4d0c3e2a81bc871c456. Contract fidelity source evidence was re-pinned to the changed handler bytes and its 44-test guard passes.",
       "artifacts": []
     }
   ],

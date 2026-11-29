@@ -94,4 +94,5 @@ cache identity after the backend capability declaration changed:
 `ASSEMBLED_CONTRACT_CACHE_VERSION=v147` and
 `ASSEMBLED_CACHE_INPUTS_SHA256=8bbad84b...c456` now bind the new assembly
 inputs. `make verify.unified_page_contract.v2.assembler` passes after the
-re-pin.
+re-pin, and the Contract V2 fidelity source-evidence pin was refreshed with its
+44-test guard passing.
