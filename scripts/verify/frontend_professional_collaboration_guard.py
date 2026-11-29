@@ -152,6 +152,21 @@ def validate(read_text=lambda path: (ROOT / path).read_text(encoding="utf-8")) -
         failures.append("collaboration user search must carry the resolved exact intent into the API boundary")
     if "searchCollaborationUsers({ intent, query, limit: 20 })" in chatter_runtime:
         failures.append("collaboration user search must not inject a frontend fallback page size owned by the declaration layer")
+    if (
+        "if (id > 0 && selected.has(id)) merged.set(id, item);" not in model
+        or "incoming.forEach((item) => {" not in model
+    ):
+        failures.append("collaboration user search candidates must retain selected users and replace stale unselected results")
+    if (
+        "userOptions.value = mergeCollaborationUserOptions(\n"
+        "        userOptions.value,\n"
+        "        items,\n"
+        "        selectedMentionUserIds.value,\n"
+        "      );"
+    ) not in chatter_runtime:
+        failures.append("collaboration user search runtime must consume the query-scoped candidate merge")
+    if "const merged = new Map<number, CollaborationUserOption>();" in chatter_runtime:
+        failures.append("collaboration user search runtime must not merge every stale candidate ahead of current search results")
     for declaration in ("intent: contract.intent", "limit: contract.pageSize", "include_audit: contract.includeAudit"):
         if declaration not in chatter_runtime:
             failures.append(f"collaboration timeline request must consume {declaration}")
@@ -265,7 +280,7 @@ def main() -> int:
         print("[frontend_professional_collaboration_guard] FAIL")
         for failure in failures: print(f" - {failure}")
         return 1
-    print("[frontend_professional_collaboration_guard] PASS components=1 scoped_views=declared follower=backend_authoritative user_search=exact_intent realtime=declared_poll attachment_download=exact_intent attachment_delete=confirmed message_delete=confirmed activity_update=exact_intent activity_cancel=confirmed")
+    print("[frontend_professional_collaboration_guard] PASS components=1 scoped_views=declared follower=backend_authoritative user_search=exact_intent user_candidates=query_scoped realtime=declared_poll attachment_download=exact_intent attachment_delete=confirmed message_delete=confirmed activity_update=exact_intent activity_cancel=confirmed")
     return 0
 
 if __name__ == "__main__": raise SystemExit(main())

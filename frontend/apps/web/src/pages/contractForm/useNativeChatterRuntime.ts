@@ -15,7 +15,7 @@ import {
 } from '../../api/chatter';
 import { fileToBase64, uploadFile } from '../../api/files';
 import type { ContractV2CollaborationTimelineScope } from '../../app/contracts/v2/types';
-import { canDeleteCollaborationMessage, canExecuteCollaborationCreateAction, canUpdateCollaborationActivity, collaborationActionAllowsNotificationRecipients, isCollaborationAuthorityAbsence } from './professionalCollaborationModel';
+import { canDeleteCollaborationMessage, canExecuteCollaborationCreateAction, canUpdateCollaborationActivity, collaborationActionAllowsNotificationRecipients, isCollaborationAuthorityAbsence, mergeCollaborationUserOptions } from './professionalCollaborationModel';
 import {
   nativeAttachmentAcceptedTypes,
   nativeAttachmentLabel,
@@ -460,16 +460,11 @@ export function useNativeChatterRuntime(params: {
     try {
       const response = await searchCollaborationUsers({ intent, query });
       const items = Array.isArray(response.items) ? response.items : [];
-      const merged = new Map<number, CollaborationUserOption>();
-      userOptions.value.forEach((item) => {
-        const id = Number(item.id || 0);
-        if (id) merged.set(id, item);
-      });
-      items.forEach((item) => {
-        const id = Number(item.id || 0);
-        if (id) merged.set(id, item);
-      });
-      userOptions.value = Array.from(merged.values());
+      userOptions.value = mergeCollaborationUserOptions(
+        userOptions.value,
+        items,
+        selectedMentionUserIds.value,
+      );
     } catch (err) {
       error.value = err instanceof Error ? err.message : '协作人员加载失败';
     } finally {
