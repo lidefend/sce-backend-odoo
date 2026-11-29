@@ -4293,6 +4293,7 @@
       "additionalProperties": false,
       "required": [
         "timeline",
+        "events",
         "sourceAuthority"
       ],
       "properties": {
@@ -4310,6 +4311,9 @@
         },
         "timeline": {
           "$ref": "#/$defs/collaborationTimeline"
+        },
+        "events": {
+          "$ref": "#/$defs/collaborationEvents"
         },
         "sourceAuthority": {
           "$ref": "#/$defs/collaborationSourceAuthority"
@@ -4370,6 +4374,36 @@
             "required": [
               "user_search_intent"
             ]
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "timeline"
+            ],
+            "properties": {
+              "timeline": {
+                "required": [
+                  "enabled"
+                ],
+                "properties": {
+                  "enabled": {
+                    "const": true
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "events": {
+                "properties": {
+                  "enabled": {
+                    "const": true
+                  }
+                }
+              }
+            }
           }
         }
       ]
@@ -4914,6 +4948,45 @@
         }
       ]
     },
+    "collaborationEvents": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "enabled",
+        "mode",
+        "intent",
+        "interval_ms",
+        "initial_cursor",
+        "pause_when_hidden",
+        "signal_kind"
+      ],
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "mode": {
+          "const": "poll"
+        },
+        "intent": {
+          "const": "chatter.events.poll"
+        },
+        "interval_ms": {
+          "type": "integer",
+          "minimum": 1000,
+          "maximum": 60000
+        },
+        "initial_cursor": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "pause_when_hidden": {
+          "type": "boolean"
+        },
+        "signal_kind": {
+          "const": "timeline_refresh"
+        }
+      }
+    },
     "collaborationSourceAuthority": {
       "type": "object",
       "additionalProperties": false,
@@ -4938,6 +5011,7 @@
               "mail.activity",
               "ir.attachment",
               "ir.rule",
+              "bus.bus",
               "extension_hook"
             ]
           },

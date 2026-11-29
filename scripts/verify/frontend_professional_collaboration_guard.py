@@ -14,6 +14,7 @@ def validate(read_text=lambda path: (ROOT / path).read_text(encoding="utf-8")) -
     attachment_runtime = read_text("frontend/apps/web/src/pages/contractForm/useNativeAttachmentRuntime.ts")
     chatter_runtime = read_text("frontend/apps/web/src/pages/contractForm/useNativeChatterRuntime.ts")
     collaboration_contract = read_text("frontend/apps/web/src/pages/contractForm/collaborationContract.ts")
+    collaboration_realtime = read_text("frontend/apps/web/src/pages/contractForm/collaborationRealtime.ts")
     backend_chatter_sources = [
         read_text("addons/smart_core/app_config_engine/services/view_Parser/parsers Tree Form.py"),
         read_text("addons/smart_core/handlers/load_contract.py"),
@@ -173,6 +174,40 @@ def validate(read_text=lambda path: (ROOT / path).read_text(encoding="utf-8")) -
         or 'v-if="notificationRecipientsEnabled && collaborationUserChoices.length"' not in composer
     ):
         failures.append("note mode must not retain selected or candidate notification recipients")
+    if (
+        "resolveNativeCollaborationEventsContract" not in contract_page
+        or "eventsContract: () => resolveNativeCollaborationEventsContract" not in contract_page
+    ):
+        failures.append("ContractFormPage must consume the declared collaboration event runtime")
+    if "active: () => isComponentActive.value && isFormPageRouteOwner(route.name)" not in contract_page:
+        failures.append("collaboration polling must pause outside the active form route")
+    if (
+        "pollCollaborationEvents({" not in chatter_runtime
+        or "last_event_id: requestedCursor" not in chatter_runtime
+        or "contract.intervalMs" not in chatter_runtime
+    ):
+        failures.append("collaboration polling must consume the declared intent, cursor and interval")
+    if (
+        "document.addEventListener('visibilitychange'" not in chatter_runtime
+        or "document.removeEventListener('visibilitychange'" not in chatter_runtime
+        or "document.visibilityState === 'hidden'" not in chatter_runtime
+    ):
+        failures.append("collaboration polling must pause while the page is hidden")
+    if (
+        "decodeCollaborationPollResponse" not in chatter_runtime
+        or "collaborationPollRefreshesTimeline" not in chatter_runtime
+    ):
+        failures.append("collaboration polling must decode and match only declared record signals")
+    if "eventPollCursor = response.cursor" not in chatter_runtime:
+        failures.append("collaboration polling must advance only from the authoritative response cursor")
+    if "setTimeout(..., 15000)" in chatter_runtime or "intervalMs: 15000" in chatter_runtime:
+        failures.append("collaboration polling must not hard-code a frontend interval")
+    if (
+        "raw.intent !== 'chatter.events.poll'" not in collaboration_realtime
+        or "raw.signal_kind !== 'timeline_refresh'" not in collaboration_realtime
+        or "signal.resId === params.recordId" not in collaboration_realtime
+    ):
+        failures.append("collaboration event runtime must fail closed on exact intent and record identity")
     if "collaborationActionAllowsNotificationRecipients" not in model or "allows_notification_recipients === true" not in model:
         failures.append("notification recipients must require an explicit message capability declaration")
     if "collaborationActionDeclaresField" not in model or "fields.some" not in model:
@@ -228,7 +263,7 @@ def main() -> int:
         print("[frontend_professional_collaboration_guard] FAIL")
         for failure in failures: print(f" - {failure}")
         return 1
-    print("[frontend_professional_collaboration_guard] PASS components=1 scoped_views=declared follower=backend_authoritative user_search=exact_intent attachment_download=exact_intent attachment_delete=confirmed message_delete=confirmed activity_update=exact_intent activity_cancel=confirmed")
+    print("[frontend_professional_collaboration_guard] PASS components=1 scoped_views=declared follower=backend_authoritative user_search=exact_intent realtime=declared_poll attachment_download=exact_intent attachment_delete=confirmed message_delete=confirmed activity_update=exact_intent activity_cancel=confirmed")
     return 0
 
 if __name__ == "__main__": raise SystemExit(main())

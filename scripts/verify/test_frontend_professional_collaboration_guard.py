@@ -15,6 +15,30 @@ class ProfessionalCollaborationGuardTests(unittest.TestCase):
                 return value.replace("collaborationTimelineScopeViews", "unscopedTimelineViews")
             return value
         self.assertTrue(any("declared timeline scopes" in item for item in validate(read_text)))
+    def test_collaboration_realtime_must_consume_contract_interval(self):
+        def read_text(path):
+            value = (ROOT / path).read_text(encoding="utf-8")
+            if path.endswith("useNativeChatterRuntime.ts"):
+                return value.replace("contract.intervalMs", "15000")
+            return value
+        self.assertTrue(any("declared intent, cursor and interval" in item for item in validate(read_text)))
+    def test_collaboration_realtime_must_pause_when_hidden(self):
+        def read_text(path):
+            value = (ROOT / path).read_text(encoding="utf-8")
+            if path.endswith("useNativeChatterRuntime.ts"):
+                return value.replace(
+                    "document.addEventListener('visibilitychange'",
+                    "document.addEventListener('unrelated-event'",
+                )
+            return value
+        self.assertTrue(any("pause while the page is hidden" in item for item in validate(read_text)))
+    def test_collaboration_realtime_must_match_record_identity(self):
+        def read_text(path):
+            value = (ROOT / path).read_text(encoding="utf-8")
+            if path.endswith("collaborationRealtime.ts"):
+                return value.replace("signal.resId === params.recordId", "true")
+            return value
+        self.assertTrue(any("exact intent and record identity" in item for item in validate(read_text)))
     def test_collaboration_timeline_must_send_an_explicit_scope(self):
         def read_text(path):
             value = (ROOT / path).read_text(encoding="utf-8")

@@ -1401,6 +1401,16 @@
     }
   },
   {
+    "case": "chatter_events_poll_intent_admin",
+    "user": "admin",
+    "compare_mode": "shape",
+    "op": "intent.invoke",
+    "intent": "chatter.events.poll",
+    "intent_params": {
+      "last_event_id": 0
+    }
+  },
+  {
     "case": "chatter_followers_list_intent_admin",
     "user": "admin",
     "compare_mode": "shape",

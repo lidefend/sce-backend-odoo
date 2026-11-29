@@ -5,8 +5,14 @@ import {
   nativeAttachmentMimetypeAllowed,
   nativeAttachmentUploadEnabled,
   nativeChatterActionsFromContract,
+  resolveNativeCollaborationEventsContract,
   resolveNativeTimelineContract,
 } from '../src/pages/contractForm/collaborationContract';
+import {
+  collaborationPollCanRun,
+  collaborationPollRefreshesTimeline,
+  decodeCollaborationPollResponse,
+} from '../src/pages/contractForm/collaborationRealtime';
 
 assert.deepEqual(collaborationCapabilityReadiness({ hasCommentAction: true, hasAttachmentAuthority: true, hasActivityAction: true, hasFollowerAuthority: true }), {
   comment: 'ready', attachment: 'ready', activity: 'ready', follower: 'ready',
@@ -120,6 +126,65 @@ assert.equal(resolveNativeTimelineContract({ timeline: {
   enabled: true, intent: 'chatter.timeline', include_audit: 'true', page_size: 40,
   scopes: ['activity'], default_scope: 'activity',
 } }), null, 'the declared audit preference must be a boolean');
+const eventContract = resolveNativeCollaborationEventsContract({
+  events: {
+    enabled: true,
+    mode: 'poll',
+    intent: 'chatter.events.poll',
+    interval_ms: 15000,
+    initial_cursor: 0,
+    pause_when_hidden: true,
+    signal_kind: 'timeline_refresh',
+  },
+});
+assert.deepEqual(eventContract, {
+  enabled: true,
+  mode: 'poll',
+  intent: 'chatter.events.poll',
+  intervalMs: 15000,
+  initialCursor: 0,
+  pauseWhenHidden: true,
+  signalKind: 'timeline_refresh',
+});
+assert.equal(resolveNativeCollaborationEventsContract({}), null, 'missing event polling declaration fails closed');
+assert.equal(resolveNativeCollaborationEventsContract({ events: {
+  enabled: true, mode: 'timeout', intent: 'chatter.events.poll', interval_ms: 15000,
+  initial_cursor: 0, pause_when_hidden: true, signal_kind: 'timeline_refresh',
+} }), null, 'poll mode is exact');
+assert.equal(resolveNativeCollaborationEventsContract({ events: {
+  enabled: true, mode: 'poll', intent: 'chatter.events.poll', interval_ms: 999,
+  initial_cursor: 0, pause_when_hidden: true, signal_kind: 'timeline_refresh',
+} }), null, 'the interval is contract-owned and bounded');
+const eventResponse = decodeCollaborationPollResponse({
+  mode: 'poll',
+  cursor: 12,
+  has_more: false,
+  signals: [{ kind: 'timeline_refresh', event_id: 12, model: 'project.task', res_id: 7 }],
+}, eventContract!, 5);
+assert.equal(collaborationPollRefreshesTimeline({
+  response: eventResponse,
+  contract: eventContract!,
+  model: 'project.task',
+  recordId: 7,
+}), true);
+assert.equal(collaborationPollRefreshesTimeline({
+  response: eventResponse,
+  contract: eventContract!,
+  model: 'project.task',
+  recordId: 8,
+}), false, 'another record never refreshes the active timeline');
+assert.equal(collaborationPollCanRun({ contract: eventContract, active: true, hidden: false }), true);
+assert.equal(collaborationPollCanRun({ contract: eventContract, active: true, hidden: true }), false);
+assert.equal(collaborationPollCanRun({ contract: eventContract, active: false, hidden: false }), false);
+assert.throws(() => decodeCollaborationPollResponse({
+  mode: 'poll', cursor: 4, has_more: false, signals: [],
+}, eventContract!, 5), /契约/, 'cursor rollback fails closed');
+assert.throws(() => decodeCollaborationPollResponse({
+  mode: 'poll',
+  cursor: 12,
+  has_more: false,
+  signals: [{ kind: 'timeline_refresh', event_id: 12, model: '', res_id: 7 }],
+}, eventContract!, 5), /契约/, 'unscoped event signals fail closed');
 assert.equal(canReplyCollaborationMessage({ key: 'missing-reply', type: 'message', message: { id: 1 } } as never), false);
 assert.equal(canReplyCollaborationMessage({ key: 'missing-intent', type: 'message', message: { id: 1, can_reply: true } } as never), false);
 assert.equal(canReplyCollaborationMessage({ key: 'wrong-intent', type: 'message', message: { id: 1, can_reply: true, reply_intent: 'mail.message.reply' } } as never), false);

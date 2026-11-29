@@ -654,6 +654,7 @@ import {
   nativeCollaborationUnavailableMessage as nativeCollaborationUnavailableMessageFromState,
   resolveNativeAttachmentContract,
   resolveNativeChatterContract,
+  resolveNativeCollaborationEventsContract,
   resolveNativeCollaborationUserSearchIntent,
   resolveNativeTimelineContract,
   resolveDeclaredFormGovernance,
@@ -1058,12 +1059,14 @@ const {
   activeChatterAction: () => activeChatterAction.value,
   followerContract: () => nativeFollowerContract.value,
   timelineContract: () => resolveNativeTimelineContract(resolveContractV2Collaboration(v2ContractStore.value)),
+  eventsContract: () => resolveNativeCollaborationEventsContract(resolveContractV2Collaboration(v2ContractStore.value)),
   attachmentContract: () => nativeAttachmentContractOrNull(
     resolveNativeAttachmentContract(resolveContractV2Collaboration(v2ContractStore.value)),
   ),
   userSearchIntent: () => resolveNativeCollaborationUserSearchIntent(
     resolveContractV2Collaboration(v2ContractStore.value),
   ),
+  active: () => isComponentActive.value && isFormPageRouteOwner(route.name),
 });
 const attachmentViewerRef = ref<NativeAttachmentViewerLike | null>(null);
 const chatterTimelineLoading = chatterLoading;

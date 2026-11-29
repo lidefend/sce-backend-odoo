@@ -82,6 +82,18 @@ export interface ChatterTimelineResponse {
   };
 }
 
+export interface CollaborationEventsPollResponse {
+  mode: 'poll';
+  cursor: number;
+  has_more: boolean;
+  signals: Array<{
+    kind: 'timeline_refresh';
+    event_id: number;
+    model: string;
+    res_id: number;
+  }>;
+}
+
 export interface CollaborationUserOption {
   id: number;
   name: string;
@@ -194,6 +206,18 @@ export async function fetchChatterTimeline(params: {
       offset: params.offset ?? 0,
       include_audit: params.include_audit,
       scope: params.scope,
+    },
+  });
+}
+
+export async function pollCollaborationEvents(params: {
+  intent: 'chatter.events.poll';
+  last_event_id: number;
+}) {
+  return intentRequest<CollaborationEventsPollResponse>({
+    intent: params.intent,
+    params: {
+      last_event_id: params.last_event_id,
     },
   });
 }

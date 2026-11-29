@@ -19,6 +19,9 @@ assert.equal(permit({ intent: 'execute_button', params: { model: 'sc.general.con
 assert.equal(permit({ intent: 'api.onchange', params: { model: 'sc.general.contract', res_id: 8 } }, { ...scope, recordId: 8 }), true);
 assert.equal(permit({ intent: 'api.onchange', params: { model: 'sc.general.contract', res_id: 9 } }, { ...scope, recordId: 8 }), false);
 assert.equal(permit({ intent: 'chatter.timeline', params: { model: 'sc.general.contract', res_id: 8 } }, { ...scope, recordId: 8 }), true);
+assert.equal(permit({ intent: 'chatter.events.poll', params: { last_event_id: 0 } }, { ...scope, recordId: 8 }), true);
+assert.equal(permit({ intent: 'chatter.events.poll', params: { last_event_id: -1 } }, { ...scope, recordId: 8 }), false);
+assert.equal(permit({ intent: 'chatter.events.poll', params: { last_event_id: 0 } }, { ...scope, recordId: 0 }), false);
 assert.equal(permit({ intent: 'chatter.post', params: { model: 'sc.general.contract', res_id: 8 } }, { ...scope, recordId: 8 }), false);
 assert.equal(permit({ intent: 'chatter.followers.list', params: { model: 'sc.general.contract', res_id: 8 } }, { ...scope, recordId: 8 }), true);
 assert.equal(permit({ intent: 'chatter.followers.list', params: { model: 'sc.general.contract', res_id: 9 } }, { ...scope, recordId: 8 }), false);
@@ -30,6 +33,7 @@ assert.equal(permit(write, readOnly), false);
 assert.equal(permit({ intent: 'execute_button', params: { model: 'sc.general.contract', res_id: 8, button: { name: 'action_confirm', type: 'object' } } }, readOnly), false);
 assert.equal(permit({ intent: 'api.onchange', params: { model: 'sc.general.contract', res_id: 8 } }, readOnly), false);
 assert.equal(permit({ intent: 'chatter.timeline', params: { model: 'sc.general.contract', res_id: 8 } }, readOnly), true);
+assert.equal(permit({ intent: 'chatter.events.poll', params: { last_event_id: 0 } }, readOnly), true);
 assert.equal(permit({ intent: 'chatter.followers.list', params: { model: 'sc.general.contract', res_id: 8 } }, readOnly), true);
 assert.equal(permit({ intent: 'chatter.followers.list', params: { model: 'sc.general.contract', res_id: 9 } }, readOnly), false);
 console.log('7 final-readback containment assertions passed');

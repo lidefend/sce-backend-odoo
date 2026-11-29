@@ -1887,6 +1887,13 @@ verify.smart_core.chatter_post.unit: guard.prod.forbid
 		addons/smart_core/tests/test_chatter_post_boundaries.py
 	@python3 addons/smart_core/tests/test_chatter_post_boundaries.py
 
+.PHONY: verify.smart_core.chatter_events_poll.unit
+verify.smart_core.chatter_events_poll.unit: guard.prod.forbid
+	@python3 -m py_compile \
+		addons/smart_core/handlers/chatter_events_poll.py \
+		addons/smart_core/tests/test_chatter_events_poll_boundaries.py
+	@python3 addons/smart_core/tests/test_chatter_events_poll_boundaries.py
+
 .PHONY: verify.smart_core.file_upload.unit
 verify.smart_core.file_upload.unit: guard.prod.forbid
 	@python3 -m py_compile \

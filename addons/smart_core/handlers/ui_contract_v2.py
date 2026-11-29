@@ -105,7 +105,7 @@ REASON_SCENE_ACTION_BINDING_INVALID = _authority.REASON_SCENE_ACTION_BINDING_INV
 # contract on the delivery face.  Every change to the assembly inputs must
 # re-pin this literal, and scripts/verify/unified_page_contract_v2_assembler_guard.py
 # fails closed on a drift instead of letting the cache hide the change.
-ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v137"
+ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v139"
 
 
 def _create_defaults_fingerprint(env, model_name, params, ui_params):
@@ -3852,9 +3852,18 @@ class UiContractV2Handler(BaseIntentHandler):
             "scopes": ["activity", "todo", "attachments", "audit"],
             "default_scope": "activity",
         }
+        collaboration["events"] = {
+            "enabled": True,
+            "mode": "poll",
+            "intent": "chatter.events.poll",
+            "interval_ms": 15000,
+            "initial_cursor": 0,
+            "pause_when_hidden": True,
+            "signal_kind": "timeline_refresh",
+        }
         collaboration["sourceAuthority"] = {
             "kind": "ui_contract_v2_collaboration_projection",
-            "authorities": ["mail.thread", "mail.followers", "mail.activity", "ir.attachment", "ir.rule", "extension_hook"],
+            "authorities": ["mail.thread", "mail.followers", "mail.activity", "ir.attachment", "ir.rule", "bus.bus", "extension_hook"],
             "projection_only": True,
             "rebuildable": True,
             "no_business_fact_authority": True,

@@ -70,6 +70,7 @@ import type {
   ContractV2CollaborationChatter,
   ContractV2CollaborationChatterFeatures,
   ContractV2CollaborationContract,
+  ContractV2CollaborationEvents,
   ContractV2CollaborationFileTransfer,
   ContractV2CollaborationFollowerAction,
   ContractV2CollaborationFollowers,
@@ -2352,6 +2353,57 @@ function decodeCollaborationTimeline(
   };
 }
 
+function decodeCollaborationEvents(
+  raw: unknown,
+  path: string,
+  issues: DecodeIssue[],
+): ContractV2CollaborationEvents | null {
+  if (!isRecord(raw)) {
+    issues.push({ path, message: 'must be an object' });
+    return null;
+  }
+  rejectUnknownKeys(raw, [
+    'enabled', 'mode', 'intent', 'interval_ms', 'initial_cursor',
+    'pause_when_hidden', 'signal_kind',
+  ], path, issues);
+  const mode = requiredString(raw, 'mode', path, issues);
+  if (mode && mode !== 'poll') issues.push({ path: `${path}.mode`, message: 'must equal poll' });
+  const intent = requiredString(raw, 'intent', path, issues);
+  if (intent && intent !== 'chatter.events.poll') {
+    issues.push({ path: `${path}.intent`, message: 'must equal chatter.events.poll' });
+  }
+  const intervalMs = raw.interval_ms;
+  if (
+    typeof intervalMs !== 'number'
+    || !Number.isInteger(intervalMs)
+    || intervalMs < 1000
+    || intervalMs > 60000
+  ) {
+    issues.push({ path: `${path}.interval_ms`, message: 'must be an integer between 1000 and 60000' });
+  }
+  const initialCursor = raw.initial_cursor;
+  if (
+    typeof initialCursor !== 'number'
+    || !Number.isInteger(initialCursor)
+    || initialCursor < 0
+  ) {
+    issues.push({ path: `${path}.initial_cursor`, message: 'must be a non-negative integer' });
+  }
+  const signalKind = requiredString(raw, 'signal_kind', path, issues);
+  if (signalKind && signalKind !== 'timeline_refresh') {
+    issues.push({ path: `${path}.signal_kind`, message: 'must equal timeline_refresh' });
+  }
+  return {
+    enabled: requiredBoolean(raw, 'enabled', path, issues, false),
+    mode: mode as 'poll',
+    intent: intent as 'chatter.events.poll',
+    interval_ms: typeof intervalMs === 'number' ? intervalMs : 0,
+    initial_cursor: typeof initialCursor === 'number' ? initialCursor : 0,
+    pause_when_hidden: requiredBoolean(raw, 'pause_when_hidden', path, issues, false),
+    signal_kind: signalKind as 'timeline_refresh',
+  };
+}
+
 function decodeCollaborationSourceAuthority(
   raw: unknown,
   path: string,
@@ -2367,7 +2419,8 @@ function decodeCollaborationSourceAuthority(
   ], path, issues);
   const authorities = decodeUniqueStringArray(raw.authorities, `${path}.authorities`, issues);
   const allowedAuthorities = new Set([
-    'mail.thread', 'mail.followers', 'mail.activity', 'ir.attachment', 'ir.rule', 'extension_hook',
+    'mail.thread', 'mail.followers', 'mail.activity', 'ir.attachment', 'ir.rule', 'bus.bus',
+    'extension_hook',
   ]);
   authorities.forEach((authority) => {
     if (!allowedAuthorities.has(authority)) issues.push({ path: `${path}.authorities`, message: `unknown authority ${authority}` });
@@ -2402,7 +2455,7 @@ function decodeCollaborationContract(
     return undefined;
   }
   rejectUnknownKeys(raw, [
-    'user_search_intent', 'chatter', 'attachments', 'followers', 'timeline', 'sourceAuthority',
+    'user_search_intent', 'chatter', 'attachments', 'followers', 'timeline', 'events', 'sourceAuthority',
   ], path, issues);
   const userSearchIntent = optionalStringField(raw, 'user_search_intent', path, issues);
   if (userSearchIntent !== undefined && userSearchIntent !== 'collaboration.users.search') {
@@ -2418,6 +2471,7 @@ function decodeCollaborationContract(
     ? undefined
     : decodeCollaborationFollowers(raw.followers, `${path}.followers`, issues) || undefined;
   const timeline = decodeCollaborationTimeline(raw.timeline, `${path}.timeline`, issues);
+  const events = decodeCollaborationEvents(raw.events, `${path}.events`, issues);
   const sourceAuthority = decodeCollaborationSourceAuthority(raw.sourceAuthority, `${path}.sourceAuthority`, issues);
   if (!chatter?.enabled && !attachments?.enabled) {
     issues.push({ path, message: 'must enable chatter or attachments' });
@@ -2425,13 +2479,17 @@ function decodeCollaborationContract(
   if (chatter?.enabled && userSearchIntent !== 'collaboration.users.search') {
     issues.push({ path: `${path}.user_search_intent`, message: 'is required when chatter is enabled' });
   }
-  if (!timeline || !sourceAuthority) return undefined;
+  if (timeline?.enabled && events?.enabled !== true) {
+    issues.push({ path: `${path}.events`, message: 'must be enabled when timeline is enabled' });
+  }
+  if (!timeline || !events || !sourceAuthority) return undefined;
   return {
     ...(userSearchIntent === 'collaboration.users.search' ? { user_search_intent: userSearchIntent } : {}),
     ...(chatter ? { chatter } : {}),
     ...(attachments ? { attachments } : {}),
     ...(followers ? { followers } : {}),
     timeline,
+    events,
     sourceAuthority,
   };
 }

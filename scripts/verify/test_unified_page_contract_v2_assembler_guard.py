@@ -116,6 +116,15 @@ VALID_COLLABORATION = {
         "scopes": ["activity", "todo", "attachments", "audit"],
         "default_scope": "activity",
     },
+    "events": {
+        "enabled": True,
+        "mode": "poll",
+        "intent": "chatter.events.poll",
+        "interval_ms": 15000,
+        "initial_cursor": 0,
+        "pause_when_hidden": True,
+        "signal_kind": "timeline_refresh",
+    },
     "sourceAuthority": {
         "kind": "ui_contract_v2_collaboration_projection",
         "authorities": [
@@ -124,6 +133,7 @@ VALID_COLLABORATION = {
             "mail.activity",
             "ir.attachment",
             "ir.rule",
+            "bus.bus",
             "extension_hook",
         ],
         "projection_only": True,
@@ -211,6 +221,22 @@ class CollaborationAssemblerProjectionTest(unittest.TestCase):
             self.assembler._inject_collaboration_runtime_contract(
                 {"runtimeContract": {}},
                 undeclared_default_scope,
+            )
+
+        wrong_events_mode = copy.deepcopy(VALID_COLLABORATION)
+        wrong_events_mode["events"]["mode"] = "websocket"
+        with self.assertRaisesRegex(ValueError, "mode must equal poll"):
+            self.assembler._inject_collaboration_runtime_contract(
+                {"runtimeContract": {}},
+                wrong_events_mode,
+            )
+
+        disabled_event_invalidation = copy.deepcopy(VALID_COLLABORATION)
+        disabled_event_invalidation["events"]["enabled"] = False
+        with self.assertRaisesRegex(ValueError, "events must be enabled when timeline is enabled"):
+            self.assembler._inject_collaboration_runtime_contract(
+                {"runtimeContract": {}},
+                disabled_event_invalidation,
             )
 
 

@@ -1,8 +1,9 @@
-import { computed, reactive, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import {
   fetchChatterTimeline,
   deleteChatterMessage,
   fetchCollaborationFollowers,
+  pollCollaborationEvents,
   postChatterMessage,
   scheduleChatterActivity,
   searchCollaborationUsers,
@@ -25,6 +26,12 @@ import {
   type NativeFollowerContract,
   type NativeTimelineContract,
 } from './collaborationContract';
+import {
+  collaborationPollCanRun,
+  collaborationPollRefreshesTimeline,
+  decodeCollaborationPollResponse,
+  type NativeCollaborationEventsContract,
+} from './collaborationRealtime';
 import type { NativeChatterAction } from './types';
 
 type TimelineScopeState = {
@@ -74,8 +81,10 @@ export function useNativeChatterRuntime(params: {
   activeChatterAction: () => NativeChatterAction | null;
   followerContract: () => NativeFollowerContract | null;
   timelineContract: () => NativeTimelineContract | null;
+  eventsContract: () => NativeCollaborationEventsContract | null;
   userSearchIntent: () => 'collaboration.users.search' | null;
   attachmentContract: () => Record<string, unknown> | null;
+  active?: () => boolean;
 }) {
   const activeMode = ref('');
   const activeLabel = ref('');
@@ -112,6 +121,10 @@ export function useNativeChatterRuntime(params: {
   const followerError = ref('');
   let timelineRequestToken = 0;
   let followersLoadedKey = '';
+  let eventPollTimer: ReturnType<typeof setTimeout> | null = null;
+  let eventPollInFlight = false;
+  let eventPollCursor = 0;
+  let eventPollRecordKey = '';
 
   const selectedMentionUsers = computed(() => {
     const selected = new Set(selectedMentionUserIds.value);
@@ -140,7 +153,100 @@ export function useNativeChatterRuntime(params: {
     Object.assign(timelineStates[scope], emptyTimelineScopeState());
   }
 
+  function clearEventPollTimer() {
+    if (eventPollTimer === null) return;
+    clearTimeout(eventPollTimer);
+    eventPollTimer = null;
+  }
+
+  function documentIsHidden() {
+    return typeof document !== 'undefined' && document.visibilityState === 'hidden';
+  }
+
+  function scheduleEventPoll(delayMs?: number) {
+    clearEventPollTimer();
+    const contract = params.eventsContract();
+    if (!contract) {
+      if (params.timelineContract()) error.value = '协作实时契约不完整';
+      return;
+    }
+    if (!collaborationPollCanRun({
+      contract,
+      active: params.active?.() !== false,
+      hidden: documentIsHidden(),
+    })) return;
+    if (!params.model() || !params.recordId()) return;
+    eventPollTimer = setTimeout(() => {
+      eventPollTimer = null;
+      void pollEvents();
+    }, delayMs ?? contract.intervalMs);
+  }
+
+  async function pollEvents() {
+    if (eventPollInFlight) return;
+    const contract = params.eventsContract();
+    if (
+      !contract
+      || !collaborationPollCanRun({
+        contract,
+        active: params.active?.() !== false,
+        hidden: documentIsHidden(),
+      })
+    ) return;
+    const model = params.model();
+    const recordId = params.recordId();
+    if (!model || !recordId) return;
+    const recordKey = `${model}:${recordId}:${contract.intent}:${contract.intervalMs}`;
+    if (eventPollRecordKey !== recordKey) {
+      eventPollRecordKey = recordKey;
+      eventPollCursor = contract.initialCursor;
+    }
+    const requestedCursor = eventPollCursor;
+    eventPollInFlight = true;
+    try {
+      const raw = await pollCollaborationEvents({
+        intent: contract.intent,
+        last_event_id: requestedCursor,
+      });
+      const response = decodeCollaborationPollResponse(raw, contract, requestedCursor);
+      eventPollCursor = response.cursor;
+      if (collaborationPollRefreshesTimeline({
+        response,
+        contract,
+        model,
+        recordId,
+      })) {
+        await loadTimeline(recordId, model);
+      }
+    } catch (err) {
+      const message = err instanceof Error ? err.message : '';
+      if (message.includes('契约') || message.includes('响应')) {
+        error.value = message;
+      }
+    } finally {
+      eventPollInFlight = false;
+      if (params.model() === model && params.recordId() === recordId) {
+        scheduleEventPoll();
+      }
+    }
+  }
+
+  function resetEventPolling() {
+    clearEventPollTimer();
+    eventPollRecordKey = '';
+    eventPollCursor = params.eventsContract()?.initialCursor ?? 0;
+  }
+
+  function handleVisibilityChange() {
+    if (documentIsHidden()) {
+      clearEventPollTimer();
+      return;
+    }
+    scheduleEventPoll(0);
+  }
+
   function clearForRecordLoad() {
+    resetEventPolling();
     timelineRequestToken += 1;
     error.value = '';
     unavailable.value = false;
@@ -239,6 +345,7 @@ export function useNativeChatterRuntime(params: {
       state.nextOffset = Number(response.paging?.next_offset || 0);
       state.total = response.counts.total;
       state.loaded = true;
+      scheduleEventPoll(0);
       const followerKey = `${targetModel}:${targetResId}`;
       if (!append && followersLoadedKey !== followerKey) {
         await loadFollowers(targetResId, targetModel);
@@ -619,6 +726,28 @@ export function useNativeChatterRuntime(params: {
       messageDeletingIds.value = messageDeletingIds.value.filter((id) => id !== messageId);
     }
   }
+
+  onMounted(() => {
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', handleVisibilityChange);
+    }
+    scheduleEventPoll(0);
+  });
+
+  onBeforeUnmount(() => {
+    clearEventPollTimer();
+    if (typeof document !== 'undefined') {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    }
+  });
+
+  watch(
+    () => params.active?.() !== false,
+    (active) => {
+      if (active) scheduleEventPoll(0);
+      else clearEventPollTimer();
+    },
+  );
 
   return {
     activeMode,

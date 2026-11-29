@@ -1,0 +1,52 @@
+schema_version: 1
+goal:
+  id: COLLABORATION-REALTIME-BUS-POLL-01
+  title: Add a JWT-authenticated Odoo Bus poll adapter for collaboration
+  status: verification_pending
+  formal_product_layer: P0
+  layer_target: Shared JWT-authenticated Bus poll adapter, Contract V2 declaration and Vue timeline invalidation runtime
+  module:
+    - smart_core
+    - smart_construction_core
+    - frontend
+  standard_vs_user_specific: platform_standard
+  objective: >-
+    Reuse Odoo bus.bus as the only near-realtime event source while preserving
+    JWT request-time authentication, and refresh the authoritative
+    chatter.timeline only when a declared record-scoped invalidation signal
+    matches the active business record.
+  why_here: >-
+    smart_core owns generic intent authorization, Contract V2 collaboration
+    projection and the shared frontend runtime. The current request already
+    revalidates the JWT principal, namespace, company, role and token version;
+    the poll adapter can therefore read only the authenticated user's partner
+    channel without creating an Odoo session or a second notification store.
+  why_not_elsewhere:
+    - No business module stores or fans out collaboration events.
+    - The frontend does not choose channels, event types, polling interval or record ownership.
+    - Native WebSocket, Discuss, unified inbox and external channel ingestion remain out of scope.
+    - Bus payloads remain invalidation metadata and never become timeline business facts.
+  blast_radius:
+    behavior:
+      - every poll request is authenticated through the existing JWT request context
+      - the server reads only the authenticated user's own partner Bus channel
+      - only readable, in-business-scope records produce timeline invalidation signals
+      - Contract V2 declares poll mode, intent, interval, initial cursor and visibility policy
+      - the frontend polls only while the active form page is visible and running
+      - a matching signal causes an authoritative chatter.timeline reread
+    exclusions:
+      - WebSocket and evented runtime deployment
+      - Odoo session or cookie handoff
+      - Discuss and unified notification center
+      - new message, notification or event persistence
+  acceptance:
+    - The poll intent rejects malformed cursors and never accepts client channels.
+    - A real ORM message creates a partner-channel event that only its recipient can poll.
+    - Record access and business-scope failures do not expose a record invalidation signal.
+    - Contract V2 strictly declares and decodes the poll runtime.
+    - The frontend uses the declared intent and interval, pauses when hidden or inactive, and rereads only a matching active timeline.
+    - Focused backend, frontend, contract and real-ORM tests pass non-zero.
+  rollback: >-
+    Revert the poll handler, Contract V2 fields, frontend polling consumer and
+    focused tests together. No database schema, persistent data or deployment
+    configuration is changed.
