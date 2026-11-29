@@ -71,8 +71,10 @@ class ContractMixinViewSurfaceTests(unittest.TestCase):
     def test_governed_sanitize_keeps_non_form_view_surface_blocks(self):
         for view_type, surface_key in (
             ("search", "search"),
+            ("hierarchy", "hierarchy"),
             ("activity", "activity"),
             ("dashboard", "dashboard"),
+            ("qweb", "qweb"),
         ):
             with self.subTest(view_type=view_type):
                 result = self.mixin.sanitize_governed_contract(
@@ -99,6 +101,11 @@ class ContractMixinViewSurfaceTests(unittest.TestCase):
             },
             "calendar": {"date_start": "date_start", "date_stop": "date_stop"},
             "gantt": {"date_start": "date_start", "date_stop": "date_stop", "progress": "progress"},
+            "hierarchy": {
+                "parent_field": "parent_id",
+                "child_field": "child_ids",
+                "template_names": ["hierarchy-box"],
+            },
             "dashboard": {"cards": [{"name": "revenue", "measure": "amount"}]},
         }
 

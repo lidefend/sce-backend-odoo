@@ -42,6 +42,7 @@ SUPPORTED_VIEW_TYPES = (
     "graph",
     "calendar",
     "gantt",
+    "hierarchy",
     "activity",
     "dashboard",
 )
@@ -82,6 +83,7 @@ VIEW_TYPE_OUTPUT_SURFACES = {
     "graph": ("measure_slots", "dimension_slots", "chart_policy"),
     "calendar": ("date_slots", "resource_slots", "color_slots"),
     "gantt": ("date_slots", "dependency_slots", "resource_slots"),
+    "hierarchy": ("parent_child_slots", "node_template_slots", "field_slots", "action_slots"),
     "activity": ("activity_type_slots", "deadline_slots", "assignee_slots"),
     "dashboard": ("metric_slots", "chart_slots", "navigation_slots"),
 }

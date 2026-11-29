@@ -545,20 +545,47 @@ codes to business copy.
 
 ## Current native view parsing boundary
 
-The current backend has semantic parsers for nine native view structures:
-`tree/list`, `form`, `kanban`, `search`, `pivot`, `graph`, `calendar`, `gantt`,
-and `activity`. `list` is an alias of `tree`, not a tenth parser.
+The current backend has semantic parsers for ten native page/action view
+structures: `tree/list`, `form`, `kanban`, `search`, `pivot`, `graph`,
+`calendar`, `gantt`, `hierarchy`, and `activity`. `list` is an alias of `tree`,
+not a separate parser.
 
 `dashboard` is declared by configuration and by the V2 layout enum and has a
 contract block, but there is no native `_parse_dashboard_view` implementation.
 It is therefore a compatibility/declared block, not an accepted native parser.
 
 The lossless DOM parser and occurrence identity are generic across these views;
-the semantic adapter remains specific to each of the nine structures. Frontend
+the semantic adapter remains specific to each structure. Frontend
 renderer readiness is separate from parser support: list/table, kanban, pivot,
 graph, and activity are ready; calendar, gantt, and dashboard currently fall
 back to readable records; form uses the record-form runtime; search is consumed
 by the collection toolbar rather than as a standalone page.
+
+QWeb is also parsed, but as a template contract rather than a page runtime:
+template identity, `t-name`, `t-call`, `t-set`, control-flow expressions,
+field/button occurrences, node identity, and inheritance are preserved.
+QWeb output explicitly declares `executable=false` and
+`execution_context_required=true`; template existence alone does not create an
+executable page.
+
+Hierarchy is a real installed-module gap, not a hypothetical view type. The
+development database contains hierarchy views on `hr.department`, `hr.employee`
+and `hr.employee.public`, and hierarchy action modes are present in
+`ir.actions.act_window`. The parser now preserves parent/child fields, node
+templates, field/action occurrences and lossless node identity. The candidate
+does not wire hierarchy into a page renderer or data source.
+
+Exact parser evidence:
+
+- `test_native_view_parser_surfaces.py`: 57 tests passed;
+- `test_contract_mixin_view_surfaces.py`: 7 tests passed;
+- `make verify.view.orchestration_boundary_guard`: passed;
+- actual QWeb `ir_ui_view:90`: 8 nodes, 3 field occurrences, 8 expression
+  occurrences, `executable=false`;
+- actual hierarchy `ir_ui_view:682`: `parent_id`, `child_ids`,
+  template `hierarchy-box`, 15 node occurrences.
+- `make ci.local.iteration`: 66 affected targets passed; receipt
+  `.runtime/frontend-dev-validation/executions/20261129T161353Z-1824669-675574100/receipt.json`.
 
 ## Remote CI isolation repair
 

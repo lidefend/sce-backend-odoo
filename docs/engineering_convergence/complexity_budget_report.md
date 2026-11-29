@@ -4,9 +4,9 @@ Generated from repository source files. This report is informational during the 
 
 ## Summary
 
-- Scanned files: `5434`
-- Files requiring split plan: `89`
-- Files above warning threshold: `174`
+- Scanned files: `5435`
+- Files requiring split plan: `90`
+- Files above warning threshold: `173`
 
 ## Split Plan Required
 
@@ -17,7 +17,7 @@ Generated from repository source files. This report is informational during the 
 | 6686 | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
 | 6212 | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
 | 6098 | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
-| 5619 | Python source | `scripts/verify/frontend_dev_incremental.py` |
+| 5630 | Python source | `scripts/verify/frontend_dev_incremental.py` |
 | 5294 | Python source | `scripts/verify/business_config_approval_runtime_smoke.py` |
 | 5225 | Python source | `addons/smart_core/app_config_engine/services/assemblers/page_assembler.py` |
 | 5028 | JavaScript source | `scripts/verify/local_dev_candidate_visual_smoke.mjs` |
@@ -95,6 +95,7 @@ Generated from repository source files. This report is informational during the 
 | 1538 | Python source | `scripts/ops/agent_dispatch_inbox.py` |
 | 1525 | Python source | `addons/smart_core/tests/test_view_orchestrator.py` |
 | 1524 | Python source | `addons/smart_construction_core/tests/test_core_extension_v2_finalize.py` |
+| 1524 | Python source | `addons/smart_core/tests/test_native_view_parser_surfaces.py` |
 | 1501 | Python source | `addons/smart_construction_scene/tests/test_action_only_scene_semantic_supply.py` |
 | 1107 | Shell script | `scripts/dev/frontend_acceptance_runtime.sh` |
 | 890 | YAML workflow | `.github/workflows/backend_test_suite.yml` |
@@ -112,7 +113,6 @@ Generated from repository source files. This report is informational during the 
 | 1469 | Python source | `addons/smart_construction_core/models/support/contract_center.py` |
 | 1440 | JavaScript source | `addons/smart_construction_core/static/src/js/sc_sidebar.js` |
 | 1440 | Python source | `addons/smart_core/utils/contract_governance.py` |
-| 1433 | Python source | `addons/smart_core/tests/test_native_view_parser_surfaces.py` |
 | 1432 | Python source | `scripts/product/build_capability_productization_v1.py` |
 | 1424 | Python source | `addons/smart_construction_core/tests/test_usage_performance_native_lowcode.py` |
 | 1397 | Python source | `addons/smart_core/model/ui_menu_config_policy.py` |
@@ -290,7 +290,7 @@ Generated from repository source files. This report is informational during the 
 | 6686 | split_plan_required | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
 | 6212 | split_plan_required | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
 | 6098 | split_plan_required | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
-| 5619 | split_plan_required | Python source | `scripts/verify/frontend_dev_incremental.py` |
+| 5630 | split_plan_required | Python source | `scripts/verify/frontend_dev_incremental.py` |
 | 5294 | split_plan_required | Python source | `scripts/verify/business_config_approval_runtime_smoke.py` |
 | 5225 | split_plan_required | Python source | `addons/smart_core/app_config_engine/services/assemblers/page_assembler.py` |
 | 5028 | split_plan_required | JavaScript source | `scripts/verify/local_dev_candidate_visual_smoke.mjs` |

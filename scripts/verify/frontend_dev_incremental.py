@@ -1047,6 +1047,17 @@ RULES = (
         "verify.unified_page_contract.v2.runtime",
     )),
     Rule((
+        "addons/smart_core/app_config_engine/services/view_Parser/contract_Parser.py",
+        "addons/smart_core/app_config_engine/services/view_Parser/parsers_hierarchy_qweb.py",
+        "addons/smart_core/core/view_orchestration_contract.py",
+        "scripts/verify/view_orchestration_boundary_guard.py",
+    ), (
+        "verify.native_advisory.unit",
+        "verify.frontend.collection_view_semantics.unit",
+        "verify.unified_page_contract.v2.assembler",
+        "verify.view.orchestration_boundary_guard",
+    )),
+    Rule((
         "scripts/audit/generate_frontend_component_driver_takeover_inventory.py",
         "scripts/audit/test_generate_frontend_component_driver_takeover_inventory.py",
         "docs/frontend_productization/rendering-detail/component-driver-takeover-inventory-v1.json",
