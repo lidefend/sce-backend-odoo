@@ -3,6 +3,9 @@ from unittest.mock import patch
 
 from odoo.exceptions import UserError
 from odoo.tests.common import TransactionCase, tagged
+from odoo.addons.smart_construction_core.services.scenario_product_declarations import (
+    SCENARIO_ENABLEMENT_SCOPE_BY_KEY,
+)
 
 from ..tools import frontend_productization_fixture as fixture
 from .test_business_scene_lifecycle import publish_scenarios
@@ -19,9 +22,15 @@ class TestFixtureScenarioIdentity(TransactionCase):
         current_codes = set(self.env["sc.product.scenario"].sudo().with_context(
             active_test=False
         ).search([]).mapped("code"))
+        business_codes = {
+            code
+            for code in current_codes
+            if SCENARIO_ENABLEMENT_SCOPE_BY_KEY.get(code, "business.v1")
+            == "business.v1"
+        }
         self.assertEqual(
             set(fixture.FIXTURE_BUSINESS_SCENARIOS),
-            current_codes,
+            business_codes,
         )
         self.assertTrue(all(
             scenario_code in current_codes
@@ -49,11 +58,11 @@ class TestFixtureScenarioIdentity(TransactionCase):
         ):
             publish_scenarios(self.env)
             count = fixture._ensure_business_scenarios(self.env, (company,))
-        self.assertEqual(count, len(current_codes))
+        self.assertEqual(count, len(business_codes))
         enablements = self.env["sc.scene.company.enablement"].sudo().search([
             ("company_id", "=", company.id),
         ])
-        self.assertEqual(len(enablements), len(current_codes))
+        self.assertEqual(len(enablements), len(business_codes))
         self.assertTrue(all(enablements.mapped("enabled")))
         self.assertEqual(
             set(enablements.mapped("scene_key")),

@@ -1,0 +1,46 @@
+schema_version: 1
+goal:
+  id: P1-ENTERPRISE-INITIALIZATION-LIFECYCLE-20261129
+  title: Remove product configuration from user-controlled business activation
+  status: active
+  formal_product_layer: P1
+  layer_target: construction scenario catalog and activation scope classification
+  module:
+    - smart_construction_core
+    - smart_construction_scene
+  standard_vs_user_specific: construction_standard
+  objective: >-
+    Product configuration is available through published configuration
+    delivery whenever its native page and role authorization permit it. No
+    product-configuration scenario may appear as an unenabled business scenario
+    or require a business.v1 activation flag. Enterprise initialization
+    additionally retains its pre-business lifecycle scope.
+  why_here: >-
+    smart_construction_core declares the scenario product surface, while
+    smart_construction_scene projects tenant business activation and its
+    catalog. The incorrect state results from classifying configuration scenes
+    as ordinary business scenes in that shared boundary.
+  why_not_elsewhere:
+    - The frontend must not special-case the scene key or hide a contract row.
+    - smart_core generic navigation must not acquire construction initialization semantics.
+    - Existing business scenario activation must remain unchanged for real business centers.
+    - ACLs, role exposure and native menu visibility must not be widened.
+  blast_radius:
+    behavior:
+      - every product-configuration scenario declares a non-business enablement scope
+      - enterprise initialization retains its distinct enterprise_initialization lifecycle scope
+      - business catalog excludes all product-configuration scenarios
+      - business.v1 activation cannot target any product-configuration scenario
+      - native configuration menus remain available through published configuration delivery
+    exclusions:
+      - frontend source changes
+      - permission changes
+      - persistent database migration
+      - business scenario redesign
+  acceptance:
+    - The business scenario catalog contains none of the six product-configuration scenarios.
+    - No enable or disable action is exposed for any product-configuration scenario.
+    - business.v1 resolution and activation reject every product-configuration scene.
+    - Genuine business scenarios retain their activation behavior.
+    - Product-configuration menus remain independently reachable under existing role and release authority.
+  rollback: Revert the explicit lifecycle declaration and catalog exclusion; no data migration is required.

@@ -125,6 +125,15 @@ def _native_menu_browse(ids, existing):
         ids=[mid for mid in ids if mid in existing]))
 
 
+def _business_scenario_keys(surface):
+    return {
+        row["key"]
+        for row in surface["scenarios"]
+        if (row.get("enablement_scope") or business_enablement.BUSINESS_SCOPE)
+        == business_enablement.BUSINESS_SCOPE
+    }
+
+
 def _runtime_model(name, env):
     """ORM transport fixture; production readers never consult this seed file."""
     if name not in ("sc.product.scenario", "ir.ui.menu", "ir.model.data"):
@@ -397,7 +406,7 @@ class TestActualPublicationConsumers(unittest.TestCase):
                 self.assertEqual(result["company_id"], 1)
                 self.assertEqual(
                     len(result["business_scenarios"]),
-                    len(scenario_surface.load_surface()["scenarios"]),
+                    len(_business_scenario_keys(scenario_surface.load_surface())),
                 )
                 actions = [action for row in result["business_scenarios"] for action in row["actions"]]
                 self.assertEqual(bool(actions), allowed)
@@ -500,12 +509,14 @@ class TestActualPublicationConsumers(unittest.TestCase):
         handler.env, handler.params = env, {}
         result = handler.handle()["data"]
         self.assertEqual(result["contract_version"], "workspace_scenario_projection.v2")
-        expected_count = len(scenario_surface.load_surface()["scenarios"])
+        surface = scenario_surface.load_surface()
+        expected_keys = _business_scenario_keys(surface)
+        expected_count = len(expected_keys)
         self.assertEqual(result["row_count"], expected_count)
         self.assertEqual(len(result["rows"]), expected_count)
         self.assertEqual(
             {row["scene_key"] for row in result["rows"]},
-            {row["key"] for row in scenario_surface.load_surface()["scenarios"]},
+            expected_keys,
         )
 
 
@@ -517,22 +528,23 @@ class TestActualPublicationConsumers(unittest.TestCase):
         projection = workspace.handle()["data"]
         surface = scenario_surface.load_surface()
         index = scenario_surface.runtime_menu_scope(env)[0]
-        expected_keys = {row["key"] for row in surface["scenarios"]}
+        published_keys = {row["key"] for row in surface["scenarios"]}
+        business_keys = _business_scenario_keys(surface)
         self.assertEqual(
             {
                 value["scenario_key"]
                 for value in index.values()
                 if value["location"] == "scenario"
             },
-            expected_keys,
+            published_keys,
         )
         self.assertEqual(
             {row["scene_key"] for row in catalog["business_scenarios"]},
-            expected_keys,
+            business_keys,
         )
         self.assertEqual(
             {row["scene_key"] for row in projection["rows"]},
-            expected_keys,
+            business_keys,
         )
 
     def test_invalid_surface_does_not_silently_emit_unmapped_catalog(self):
@@ -1675,7 +1687,10 @@ class TestBusinessEnablementAuthority(unittest.TestCase):
         release = product_menu_source.load_menu_release_states()
         legacy = {row["key"]: True for row in surface["scenarios"]}
         rows = business_enablement.business_catalog(surface, release, legacy)
-        self.assertEqual(len(rows), len(surface["scenarios"]))
+        self.assertNotIn(
+            "config.enterprise_initialization",
+            {row["scene_key"] for row in rows},
+        )
         self.assertFalse(any(row["tenant_enabled"] for row in rows))
         key = next(row["scene_key"] for row in rows if row["product_released"])
         rows = business_enablement.business_catalog(surface, release, {business_enablement.business_key(key): True})
@@ -1694,6 +1709,54 @@ class TestBusinessEnablementAuthority(unittest.TestCase):
                 "business.v1:unknown",
                 env=TestActualPublicationConsumers()._handlers_and_env()[1],
             ))
+
+    def test_product_configuration_is_lifecycle_not_business_activation(self):
+        surface = scenario_surface.load_surface()
+        product_configuration = [
+            row
+            for row in surface["scenarios"]
+            if row.get("owner_center")
+            == "construction.center.product_configuration"
+        ]
+        self.assertEqual(len(product_configuration), 6)
+        self.assertEqual(
+            next(
+                row
+                for row in product_configuration
+                if row["key"] == "config.enterprise_initialization"
+            ).get("enablement_scope"),
+            business_enablement.ENTERPRISE_INITIALIZATION_SCOPE,
+        )
+        self.assertEqual(
+            {
+                row.get("enablement_scope")
+                for row in product_configuration
+                if row["key"] != "config.enterprise_initialization"
+            },
+            {"configuration"},
+        )
+        rows = business_enablement.business_catalog(
+            surface,
+            product_menu_source.load_menu_release_states(),
+            {},
+            can_manage=True,
+        )
+        self.assertTrue(
+            {row["key"] for row in product_configuration}.isdisjoint(
+                {row["scene_key"] for row in rows}
+            )
+        )
+        with patch.object(
+            scenario_surface,
+            "load_runtime_surface",
+            return_value=surface,
+        ):
+            for scene_key in {row["key"] for row in product_configuration}:
+                self.assertFalse(tenant_scene_activation.resolve_product_released(
+                    "business.v1:" + scene_key,
+                    env=object(),
+                    release_state_by_menu={},
+                ))
 
     def test_workspace_uses_same_business_decision_without_native_grants(self):
         release = {menu: "released" for menu in self.index}

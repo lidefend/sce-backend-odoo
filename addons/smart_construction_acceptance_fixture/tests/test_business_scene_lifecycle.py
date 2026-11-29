@@ -211,10 +211,19 @@ class TestBusinessSceneLifecycle(TransactionCase):
         from odoo.addons.smart_construction_acceptance_fixture.tools.frontend_productization_fixture import (
             FIXTURE_BUSINESS_SCENARIOS,
         )
+        from odoo.addons.smart_construction_core.services.scenario_product_declarations import (
+            SCENARIO_ENABLEMENT_SCOPE_BY_KEY,
+        )
         current = set(self.env["sc.product.scenario"].sudo().with_context(
             active_test=False
         ).search([]).mapped("code"))
-        self.assertEqual(set(FIXTURE_BUSINESS_SCENARIOS), current)
+        business = {
+            code
+            for code in current
+            if SCENARIO_ENABLEMENT_SCOPE_BY_KEY.get(code, "business.v1")
+            == "business.v1"
+        }
+        self.assertEqual(set(FIXTURE_BUSINESS_SCENARIOS), business)
 
     def test_maintained_membership_drives_scenario_catalog_without_seed_file(self):
         from unittest.mock import patch

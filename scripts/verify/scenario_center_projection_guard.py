@@ -35,6 +35,20 @@ PRODUCT_MENU_SOURCE_SPEC = importlib.util.spec_from_file_location(
 PRODUCT_MENU_SOURCE = importlib.util.module_from_spec(PRODUCT_MENU_SOURCE_SPEC)
 sys.modules[PRODUCT_MENU_SOURCE_NAME] = PRODUCT_MENU_SOURCE
 PRODUCT_MENU_SOURCE_SPEC.loader.exec_module(PRODUCT_MENU_SOURCE)
+SCENARIO_PRODUCT_DECLARATIONS_NAME = (
+    "smart_construction_core.services.scenario_product_declarations"
+)
+SCENARIO_PRODUCT_DECLARATIONS_SPEC = importlib.util.spec_from_file_location(
+    SCENARIO_PRODUCT_DECLARATIONS_NAME,
+    ROOT / "addons/smart_construction_core/services/scenario_product_declarations.py",
+)
+SCENARIO_PRODUCT_DECLARATIONS = importlib.util.module_from_spec(
+    SCENARIO_PRODUCT_DECLARATIONS_SPEC
+)
+sys.modules[SCENARIO_PRODUCT_DECLARATIONS_NAME] = SCENARIO_PRODUCT_DECLARATIONS
+SCENARIO_PRODUCT_DECLARATIONS_SPEC.loader.exec_module(
+    SCENARIO_PRODUCT_DECLARATIONS
+)
 for package_name in (
     "odoo",
     "odoo.addons",
