@@ -1,0 +1,194 @@
+{
+  "schema_version": 2,
+  "id": "PROJECT-TASK-CENTER-WIDGETS-01",
+  "branch": "fix/project-task-center-widgets-20261130",
+  "status": "verification_pending",
+  "baseline_sha": "afd7720d11509cd2184c5f7a54d5099202ba8272",
+  "goal": ".agent/goals/PROJECT-TASK-CENTER-WIDGETS-01.yaml",
+  "record": "docs/ops/iterations/project_task_center_widgets_01_20261130.md",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/PROJECT-TASK-CENTER-WIDGETS-01.yaml",
+    ".agent/runs/PROJECT-TASK-CENTER-WIDGETS-01/run.json",
+    "addons/smart_core/handlers/api_data.py",
+    "addons/smart_core/core/contract_runtime/semantic_registry_generated.py",
+    "addons/smart_core/tests/test_api_data_list_param_boundaries.py",
+    "contracts/generated/contract_structure_fingerprint.json",
+    "addons/smart_core/handlers/ui_contract_v2.py",
+    "contracts/registry/semantic.yaml",
+    "docs/architecture/p0_contract_producer_01/remediation_design.json",
+    "docs/architecture/p0_contract_producer_01/contract_v2_field_descriptor.schema.json",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/frontend_productization/rendering-detail/component-driver-takeover-inventory-v1.json",
+    "docs/ops/iterations/project_task_center_widgets_01_20261130.md",
+    "frontend/apps/web/src/app/presentation/semantic_registry.generated.ts",
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+    "scripts/verify/test_native_widget_provenance.py"
+  ],
+  "environment": {
+    "kind": "runtime",
+    "authority": "Existing offline semantic/provenance tests plus the registered local.dev sc_dev_demo profile at http://127.0.0.1:18081/t/demo. Python source reload requires no database migration."
+  },
+  "layer": {
+    "formal_product_layer": "P0 platform kernel product",
+    "layer_target": "Contract V2 native widget classification and generated semantic registries",
+    "module": [
+      "smart_core",
+      "frontend"
+    ],
+    "standard_vs_user_specific": "platform standard",
+    "why_here": "The canonical task.center action contract already carries project.task native fields; strict decoding fails because the shared native widget status registry does not classify their explicit Odoo widgets.",
+    "why_not_elsewhere": "Frontend special cases, scenario enablement, acceptance data or permission changes would hide an incomplete shared Contract V2 registry.",
+    "blast_radius": "Native widget provenance, generated backend/frontend semantic registries and every Contract V2 list/form occurrence using the three declared widgets.",
+    "exclusions": [
+      "project task scenario enablement",
+      "task workflow or permission semantics",
+      "database schema or data migration",
+      "production deployment"
+    ]
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.semantic.registry.lint verify.p0_contract_producer.p0a.backend_unit verify.frontend.contract_v2_occurrence_authority.unit verify.frontend.typecheck.strict ci.local.iteration",
+      "reason": "Validate the shared registry, generated carriers, strict frontend decoder and affected Contract V2 consumers."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The generated P0 registry and frontend consumer must integrate against the current target base."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "This ordinary incremental repair does not request release qualification or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "The frontend native widget registry is generated from the backend-owned semantic declaration."
+    }
+  },
+  "checks": {
+    "semantic_registry": {
+      "target": "verify.semantic.registry.lint",
+      "inputs": [
+        "contracts/registry/semantic.yaml",
+        "addons/smart_core/core/contract_runtime/semantic_registry_generated.py",
+        "frontend/apps/web/src/app/presentation/semantic_registry.generated.ts",
+        "scripts/contract/generate_semantic_registry.py",
+        "scripts/verify/semantic_registry_lint.py",
+        "make/contract.mk"
+      ],
+      "kind": "offline"
+    },
+    "native_widget_provenance": {
+      "target": "verify.p0_contract_producer.p0a.backend_unit",
+      "inputs": [
+        "addons/smart_core/core/contract_runtime/semantic_registry_generated.py",
+        "addons/smart_core/core/native_widget_profile.py",
+        "contracts/registry/semantic.yaml",
+        "scripts/verify/test_native_widget_provenance.py",
+        "make/frontend.mk"
+      ],
+      "kind": "offline"
+    },
+    "frontend_contract_decode": {
+      "target": "verify.frontend.contract_v2_occurrence_authority.unit",
+      "inputs": [
+        "frontend/apps/web/src/app/contracts/v2/schema.ts",
+        "frontend/apps/web/src/app/presentation/semantic_registry.generated.ts",
+        "frontend/apps/web/scripts/contract_v2_occurrence_authority_test.ts",
+        "make/frontend.mk"
+      ],
+      "kind": "offline"
+    },
+    "frontend_typecheck": {
+      "target": "verify.frontend.typecheck.strict",
+      "inputs": [
+        "frontend/apps/web/src/app/presentation/semantic_registry.generated.ts",
+        "make/frontend.mk"
+      ],
+      "kind": "offline"
+    }
+  },
+  "results": [
+    {
+      "layer": "L0 identity",
+      "command": "main/origin readback and allowed branch creation",
+      "stage_identity": "main=afd7720d11509cd2184c5f7a54d5099202ba8272; candidate fix/project-task-center-widgets-20261130",
+      "status": "passed",
+      "note": "Clean local main matched origin/main before candidate creation."
+    },
+    {
+      "layer": "diagnosis",
+      "command": "pm1 canonical /s/task.center action 358 browser replay",
+      "stage_identity": "local.dev sc-local-dev/sc_dev_demo at merged main",
+      "status": "passed",
+      "note": "The canonical task center route is authorized and requests action 358. Strict Contract V2 decoding fails on name_with_subtask_count, priority and remaining_days because those explicit native widgets are absent from the shared registry.",
+      "artifacts": [
+        ".runtime/project-task-scenario-entry/task-center-inventory/report.json",
+        ".runtime/project-task-scenario-entry/task-center-inventory/task-center.png"
+      ]
+    },
+    {
+      "layer": "L1 native widget semantics",
+      "command": "make verify.semantic.registry.lint verify.native_widget.provenance.unit verify.frontend.native_widget_provenance.unit",
+      "stage_identity": "HEAD=afd7720d11509cd2184c5f7a54d5099202ba8272 + complete owned scope",
+      "status": "passed",
+      "test_count": 78,
+      "note": "The three observed widgets are declared generic fallbacks in both generated registries; unknown explicit widgets still fail closed."
+    },
+    {
+      "layer": "L2 many2many list projection",
+      "command": "python3 addons/smart_core/tests/test_api_data_list_param_boundaries.py",
+      "stage_identity": "HEAD=afd7720d11509cd2184c5f7a54d5099202ba8272 + api_data relation display projection",
+      "status": "passed",
+      "test_count": 41,
+      "note": "Generic many2many list values now receive backend-owned id/label display projection; binary relation collections remain on their existing default path."
+    },
+    {
+      "layer": "L1/L2 affected incremental",
+      "command": "make ci.local.iteration",
+      "stage_identity": "HEAD=afd7720d11509cd2184c5f7a54d5099202ba8272 + complete owned scope",
+      "status": "passed",
+      "test_count": 906,
+      "note": "25 required targets and 7 static checks passed across frontend, backend, contract and governance. Receipt=.runtime/frontend-dev-validation/executions/20261129T222105Z-1429066-441561449/receipt.json."
+    },
+    {
+      "layer": "L3 canonical browser acceptance",
+      "command": "pm1 /s/task.center -> project.task/156",
+      "stage_identity": "local.dev sc-local-dev/sc_dev_demo after code restart and frontend rebuild",
+      "status": "passed",
+      "note": "The canonical task center renders 156 tasks without page or console errors. The user_ids column receives authoritative 张建国 labels from __display_values, and task 156 opens normally in draft state.",
+      "artifacts": [
+        ".runtime/project-task-scenario-entry/task-center-inventory/report.json",
+        ".runtime/project-task-scenario-entry/task-center-inventory/task-center.png",
+        ".runtime/project-task-scenario-entry/task-center-journey/report.json",
+        ".runtime/project-task-scenario-entry/task-center-journey/00_draft.png"
+      ]
+    },
+    {
+      "layer": "separate action-only authority finding",
+      "command": "pm1 submit from task.center-opened project.task/156",
+      "stage_identity": "local.dev sc-local-dev/sc_dev_demo",
+      "status": "not_run",
+      "note": "The task opens with action_id=358 but the execute_button request has no menu_id, relation_origin or work_item_origin, so the server correctly returns ACTION_CONTRACT_AUTHORITY_MISSING. This is a separate action-only scene provenance issue and is excluded from this contract-rendering batch.",
+      "artifacts": [
+        ".runtime/project-task-scenario-entry/task-center-journey/report.json",
+        ".runtime/project-task-scenario-entry/task-center-journey/01_submit.png"
+      ]
+    },
+    {
+      "layer": "L5 freeze preparation",
+      "command": "make ci.delivery.freeze.prepare",
+      "stage_identity": "HEAD=afd7720d11509cd2184c5f7a54d5099202ba8272 + complete owned scope",
+      "status": "passed",
+      "note": "Generated evidence preflight passed; frontend contract-basis open defects=0 and all content-bound generated reports are current."
+    }
+  ],
+  "blockers": [],
+  "next_exact_step": "Commit the reviewed owned scope and publish one exact-head PR. Keep action-only scene execution provenance as a separate follow-up."
+}

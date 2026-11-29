@@ -737,8 +737,8 @@ class ApiDataHandler(BaseIntentHandler):
                 "aggregate": aggregate,
                 "presentation": (
                     "relation_tags"
-                    if source_type in {"many2many", "one2many"}
-                    and str(raw.get("widget") or "").strip().lower() == "many2many_tags"
+                    if source_type == "many2many"
+                    and str(raw.get("widget") or "").strip().lower() != "many2many_binary"
                     else "default"
                 ),
             }
