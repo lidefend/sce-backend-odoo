@@ -81,6 +81,15 @@ native_widgets:
   subtasks_one2many:
     status: fallback
     reason_code: NATIVE_WIDGET_GENERIC_VISUAL_FALLBACK
+  name_with_subtask_count:
+    status: fallback
+    reason_code: NATIVE_WIDGET_GENERIC_VISUAL_FALLBACK
+  priority:
+    status: fallback
+    reason_code: NATIVE_WIDGET_GENERIC_VISUAL_FALLBACK
+  remaining_days:
+    status: fallback
+    reason_code: NATIVE_WIDGET_GENERIC_VISUAL_FALLBACK
   account_type_selection:
     status: fallback
     reason_code: NATIVE_WIDGET_PLATFORM_COMPONENT_SUBSTITUTION

@@ -241,6 +241,7 @@ class TestApiDataListParamBoundaries(unittest.TestCase):
         model = types.SimpleNamespace(
             _fields={
                 "role_ids": field("many2many", "x.role"),
+                "user_ids": field("many2many", "res.users"),
                 "attachment_ids": field("many2many", "ir.attachment"),
             },
         )
@@ -250,12 +251,14 @@ class TestApiDataListParamBoundaries(unittest.TestCase):
             model,
             [
                 {"display_field": "role_ids", "value_field": "role_ids", "widget": "many2many_tags"},
+                {"display_field": "user_ids", "value_field": "user_ids", "widget": "many2many_avatar_user"},
                 {"display_field": "attachment_ids", "value_field": "attachment_ids", "widget": "many2many_binary"},
             ],
-            ["role_ids", "attachment_ids"],
+            ["role_ids", "user_ids", "attachment_ids"],
         )
 
         self.assertEqual(semantics["role_ids"]["presentation"], "relation_tags")
+        self.assertEqual(semantics["user_ids"]["presentation"], "relation_tags")
         self.assertEqual(semantics["attachment_ids"]["presentation"], "default")
 
     def test_x2many_display_projection_fails_closed_without_related_read_access(self):

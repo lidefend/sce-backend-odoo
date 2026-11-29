@@ -1,0 +1,48 @@
+schema_version: 1
+goal:
+  id: PROJECT-TASK-CENTER-WIDGETS-01
+  title: Decode Odoo native project task-center widgets through Contract V2
+  status: active
+  formal_product_layer: P0 platform kernel product
+  layer_target: Contract V2 native widget classification and generated semantic registries
+  module:
+    - smart_core
+    - frontend
+  standard_vs_user_specific: platform_standard
+  objective: >-
+    Register the Odoo-native project task-center list widgets as explicit
+    generic visual fallbacks so the canonical task.center action contract can be
+    strictly decoded and task handling can continue from the product entry.
+  why_here: >-
+    Native widget status and semantic derivation are shared Contract V2
+    platform mechanisms. The producer already publishes the fields, but the
+    registry lacks the native tokens and the strict client therefore fails
+    closed.
+  why_not_elsewhere:
+    - Do not special-case project.task in the frontend.
+    - Do not bypass strict field descriptor decoding.
+    - Do not invent renderers or change business permissions.
+    - Do not repair this through acceptance data or scenario enablement.
+    - Do not encode project-specific business state in page code.
+  blast_radius:
+    behavior:
+      - name_with_subtask_count is an explicit generic text fallback
+      - priority is an explicit generic choice fallback
+      - remaining_days is an explicit generic temporal/readable fallback
+      - generated backend and frontend native widget registries stay sync
+      - task.center action contract passes strict Contract V2 decoding
+      - existing unknown explicit widgets remain unsupported
+    exclusions:
+      - project task scenario enablement
+      - task workflow or permission semantics
+      - database schema or data migration
+      - production deployment
+  acceptance:
+    - Focused provenance tests prove the three native widgets are declared fallbacks, not unsupported.
+    - Semantic registry generation and lint are current.
+    - The canonical /s/task.center action 358 contract passes strict frontend decoding.
+    - A task record opens from task.center with product entry authority.
+    - Affected frontend and contract checks pass with non-zero tests.
+  rollback: >-
+    Revert the native widget declarations, regenerated registries and cache
+    version. No database schema or persistent business data changes are needed.
