@@ -1232,6 +1232,12 @@ def _strict_field_descriptor(
             descriptor[key] = config[key]
         elif isinstance(legacy.get(key), bool):
             descriptor[key] = legacy[key]
+    if field_type == "properties":
+        # Odoo properties are a structured editor protocol. Until the shared
+        # frontend declares one, keep the field out of the ordinary business
+        # body and never project its structured value as char-like text.
+        descriptor["readonly"] = True
+        descriptor["technical"] = True
     if field_type == "many2one_reference":
         # The native producer already resolved model_field. The final wire
         # boundary must preserve that declaration, never reconstruct it.
@@ -4759,6 +4765,16 @@ def _field_status(
     context: dict[str, Any] | None = None,
     occurrence: bool = False,
 ) -> dict[str, Any]:
+    field_info = _dict(field.get("fieldInfo"))
+    component_config = _dict(field.get("componentConfig"))
+    field_type = _text(
+        field.get("type")
+        or field.get("ttype")
+        or field_info.get("type")
+        or field_info.get("ttype")
+        or component_config.get("fieldType")
+    ).lower()
+    readonly_properties = field_type == "properties"
     if not occurrence:
         invisible_value = _field_modifier_constraint(field, "invisible")[1]
         column_invisible_value = _field_modifier_constraint(field, "column_invisible")[1]
@@ -4770,7 +4786,7 @@ def _field_status(
             if contextual_column_invisible is None
             else contextual_column_invisible
         )
-        readonly = _modifier_true(_field_modifier_constraint(field, "readonly")[1])
+        readonly = readonly_properties or _modifier_true(_field_modifier_constraint(field, "readonly")[1])
         required = _modifier_true(_field_modifier_constraint(field, "required")[1])
         return {
             "widgetId": widget_id,
@@ -4787,7 +4803,7 @@ def _field_status(
     _, required = _field_modifier_verdict(field, "required", record)
     unresolved = any(value is None for value in (invisible, column_invisible, readonly, required))
     visible = invisible is False and column_invisible is False
-    readonly_value = readonly is not False
+    readonly_value = readonly_properties or readonly is not False
     required_value = required is not False
     return {
         "widgetId": widget_id,
@@ -6094,6 +6110,25 @@ def hydrate_final_layout_modifier_status(contract: dict[str, Any]) -> None:
         for row in widget_statuses
         if isinstance(row, dict) and _text(row.get("widgetId"))
     }
+    descriptor_by_widget_id: dict[str, dict[str, Any]] = {}
+
+    def collect_widget_descriptors(value: Any) -> None:
+        if isinstance(value, list):
+            for item in value:
+                collect_widget_descriptors(item)
+            return
+        if not isinstance(value, dict):
+            return
+        for widget in _list(value.get("widgetList")):
+            widget_data = _dict(widget)
+            widget_id = _text(widget_data.get("widgetId"))
+            descriptor = _dict(widget_data.get("fieldDescriptor"))
+            if widget_id and descriptor:
+                descriptor_by_widget_id[widget_id] = descriptor
+        for key in ("children", "pages", "tabs", "nodes", "items"):
+            collect_widget_descriptors(value.get(key))
+
+    collect_widget_descriptors(tree)
 
     def visit(value: Any) -> None:
         if isinstance(value, list):
@@ -6107,6 +6142,9 @@ def hydrate_final_layout_modifier_status(contract: dict[str, Any]) -> None:
             widget_id = _text(value.get("widgetId") or f"field.{_text(value.get('name'))}")
             status = widget_by_id.get(widget_id)
             if isinstance(status, dict):
+                readonly_properties = _text(
+                    _dict(descriptor_by_widget_id.get(widget_id)).get("fieldType")
+                ).lower() == "properties"
                 if ".occ." not in widget_id:
                     present, constraint = _field_modifier_constraint(value, "invisible")
                     if present:
@@ -6131,7 +6169,7 @@ def hydrate_final_layout_modifier_status(contract: dict[str, Any]) -> None:
                 _, required = _field_modifier_verdict(value, "required", record)
                 unresolved = any(item is None for item in (invisible, column_invisible, readonly, required))
                 status["visible"] = invisible is False and column_invisible is False
-                status["readonly"] = readonly is not False
+                status["readonly"] = readonly_properties or readonly is not False
                 status["required"] = required is not False
                 status["disabled"] = unresolved
                 status["auth"] = "none" if not status["visible"] else "read" if status["readonly"] or unresolved else "edit"

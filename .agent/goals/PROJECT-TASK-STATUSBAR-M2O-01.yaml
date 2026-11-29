@@ -1,0 +1,56 @@
+schema_version: 1
+goal:
+  id: PROJECT-TASK-STATUSBAR-M2O-01
+  title: Support Odoo native many2one statusbar fields in Contract V2
+  status: active
+  formal_product_layer: P0 platform kernel product
+  layer_target: Contract V2 semantic registry and native widget projection
+  module:
+    - smart_core
+    - frontend
+  standard_vs_user_specific: platform_standard
+  objective: >-
+    Represent Odoo native statusbar semantics on many2one stage fields without
+    weakening type validation, special-casing project.task, or inventing a
+    second frontend status system. Restore the real project.task form contract
+    and prove the generated Contract V2 payload can be consumed.
+  why_here: >-
+    Odoo 17 uses the native statusbar widget for both selection states and
+    many2one stage relations. The mismatch occurs in the P0 semantic registry
+    and native widget projection shared by every business form.
+  why_not_elsewhere:
+    - Do not special-case project.task or personal_stage_type_id in the handler.
+    - Do not bypass strict descriptor validation or catch the exception.
+    - Do not map every many2one widget to status.
+    - Do not create a second frontend status representation.
+  blast_radius:
+    behavior:
+      - statusbar on selection remains unchanged
+      - statusbar on many2one is admitted by the generic status semantic
+      - non-status many2one remains relation semantics
+      - native properties fields project to explicit readable-value semantics
+      - common Odoo project widgets use declared generic visual fallbacks
+      - unresolved raw field context does not block unrelated one2many modifiers
+      - the workflow statusbar claims only its exact matching native occurrence
+      - generated backend and frontend semantic registries stay in sync
+      - the effective project.task form contract returns successfully
+    exclusions:
+      - project-specific status field redesign
+      - project.task form layout changes
+      - permissions, workflow business meanings or stage mutation behavior
+      - database schema migration or production deployment
+  acceptance:
+    - A focused unit proves many2one statusbar projects to status.
+    - A negative test proves ordinary many2one still projects to relation.
+    - A native properties field projects to readable-value semantics without
+      being treated as char text.
+    - Properties remain read-only/technical and never render as an editable text
+      input while no structured properties editor is declared.
+    - The direct project.task form renders its workflow statusbar and no
+      ContractGapError through the deployed local.dev frontend.
+    - Semantic registry generation and lint are current.
+    - The real project.task form contract no longer raises the type mismatch.
+    - Frontend strict typecheck and affected quality gates pass.
+  rollback: >-
+    Revert the semantic declaration and regenerated carriers. No database
+    schema or persistent business data is changed.

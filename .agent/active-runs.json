@@ -190,6 +190,7 @@
     "fix/project-form-header-density-20261023": ".agent/runs/PROJECT-FORM-HEADER-DENSITY-20261023/run.json",
     "fix/project-ledger-registry-closure-20261125": ".agent/runs/P0-FORM-COMPONENT-REGISTRY-CLOSURE-20261125/run.json",
     "fix/project-overview-native-text-rendering": ".agent/runs/FE-OVERVIEW-READINESS-20261106/run.json",
+    "fix/project-task-statusbar-m2o-20261130": ".agent/runs/PROJECT-TASK-STATUSBAR-M2O-01/run.json",
     "fix/quick-incremental-execution": ".agent/runs/QUICK-INCREMENTAL-EXECUTION/run.json",
     "fix/quick-input-scoped-reuse": ".agent/runs/QUICK-INPUT-SCOPED-REUSE/run.json",
     "fix/release-candidate-dispatch-evidence-20261122": ".agent/runs/MAIN-SCHEDULED-CI-RECOVERY-03/run.json",

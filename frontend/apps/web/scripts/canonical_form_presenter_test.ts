@@ -62,6 +62,7 @@ import {
   normalizeNativeFormStatusbar,
   normalizeWorkflowActionRows,
   normalizeWorkflowPhaseStatusbar,
+  selectNativeStatusbarOccurrence,
 } from '../src/pages/contractForm/workflowContract';
 import {
   buildContractFormActions,
@@ -4348,6 +4349,26 @@ assert.equal(projectWorkflowStatus.current, 'in_progress');
 assert.equal(projectWorkflowStatus.states.length, 3);
 assert.equal(projectWorkflowStatus.readonly, true);
 assert.deepEqual(projectWorkflowStatus.reachedValues, [], 'selection order must not be presented as transition history');
+const statusbarOccurrences = [
+  { field: 'stage_id', nodeIdentity: 'field.stage_id' },
+  { field: 'sc_state', nodeIdentity: 'field.sc_state' },
+  { field: 'personal_stage_type_id', nodeIdentity: 'field.personal_stage_type_id' },
+];
+assert.deepEqual(
+  selectNativeStatusbarOccurrence(statusbarOccurrences, 'sc_state'),
+  { field: 'sc_state', nodeIdentity: 'field.sc_state' },
+  'a workflow phase claims the exact matching native statusbar occurrence among multiple statusbars',
+);
+assert.equal(
+  selectNativeStatusbarOccurrence(statusbarOccurrences, 'missing_state'),
+  undefined,
+  'a workflow phase must not claim an unrelated statusbar occurrence',
+);
+assert.equal(
+  selectNativeStatusbarOccurrence(statusbarOccurrences)?.field,
+  'stage_id',
+  'legacy native statusbar presentation still selects the first declared occurrence',
+);
 assert.throws(
   () => normalizeWorkflowPhaseStatusbar({
     statusbar: {

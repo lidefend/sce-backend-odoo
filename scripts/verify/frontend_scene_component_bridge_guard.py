@@ -7073,6 +7073,8 @@ record_form_layout = (WEB_SRC / "pages/contractForm/useRecordFormLayout.ts").rea
 require(
     "fallback:{visible:false,field:'',current:'',states:[],reachedValues:[],readonly:true}" in record_form_layout
     and "const workflowProjection=normalizeWorkflowPhaseStatusbar(workflow);" in record_form_layout
+    and "selectNativeStatusbarOccurrence(" in record_form_layout
+    and "canonicalNativeStatusbars.value.length&&!workflowSelected" in record_form_layout
     and "workflowContract.statusbar.field conflicts with the native statusbar occurrence" in record_form_layout
     and "return occurrence?.invisible?{...workflowProjection,visible:false,readonly:true}:workflowProjection;" in record_form_layout,
     "form statusbar may fabricate a workflow fallback without native field identity or conflict fail-closed",

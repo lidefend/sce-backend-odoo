@@ -4,7 +4,7 @@ Generated from repository source files. This report is informational during the 
 
 ## Summary
 
-- Scanned files: `5440`
+- Scanned files: `5441`
 - Files requiring split plan: `89`
 - Files above warning threshold: `175`
 
@@ -12,8 +12,8 @@ Generated from repository source files. This report is informational during the 
 
 | Lines | Category | File |
 | ---: | --- | --- |
-| 7090 | Python source | `scripts/verify/frontend_scene_component_bridge_guard.py` |
-| 7016 | Python source | `addons/smart_core/core/unified_page_contract_v2_assembler.py` |
+| 7092 | Python source | `scripts/verify/frontend_scene_component_bridge_guard.py` |
+| 7054 | Python source | `addons/smart_core/core/unified_page_contract_v2_assembler.py` |
 | 6739 | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
 | 6086 | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
 | 6079 | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
@@ -60,8 +60,8 @@ Generated from repository source files. This report is informational during the 
 | 1992 | Python source | `addons/smart_core/app_config_engine/services/view_Parser/parsers Tree Form.py` |
 | 1980 | Python source | `addons/smart_construction_core/models/core/project_core.py` |
 | 1977 | TypeScript source | `frontend/apps/web/src/stores/session.ts` |
+| 1957 | YAML workflow | `scripts/verify/test_coverage_registry.yaml` |
 | 1948 | Python source | `addons/smart_core/handlers/system_init.py` |
-| 1948 | YAML workflow | `scripts/verify/test_coverage_registry.yaml` |
 | 1930 | Python source | `addons/smart_construction_core/tests/test_p1_finance_projection_authority.py` |
 | 1919 | Python source | `addons/smart_core/handlers/menu_configuration.py` |
 | 1897 | Vue source | `frontend/apps/web/src/views/ReleaseOperatorView.vue` |
@@ -286,8 +286,8 @@ Generated from repository source files. This report is informational during the 
 
 | Lines | Status | Category | File |
 | ---: | --- | --- | --- |
-| 7090 | split_plan_required | Python source | `scripts/verify/frontend_scene_component_bridge_guard.py` |
-| 7016 | split_plan_required | Python source | `addons/smart_core/core/unified_page_contract_v2_assembler.py` |
+| 7092 | split_plan_required | Python source | `scripts/verify/frontend_scene_component_bridge_guard.py` |
+| 7054 | split_plan_required | Python source | `addons/smart_core/core/unified_page_contract_v2_assembler.py` |
 | 6739 | split_plan_required | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
 | 6086 | split_plan_required | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
 | 6079 | split_plan_required | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
@@ -334,8 +334,8 @@ Generated from repository source files. This report is informational during the 
 | 1992 | split_plan_required | Python source | `addons/smart_core/app_config_engine/services/view_Parser/parsers Tree Form.py` |
 | 1980 | split_plan_required | Python source | `addons/smart_construction_core/models/core/project_core.py` |
 | 1977 | split_plan_required | TypeScript source | `frontend/apps/web/src/stores/session.ts` |
+| 1957 | split_plan_required | YAML workflow | `scripts/verify/test_coverage_registry.yaml` |
 | 1948 | split_plan_required | Python source | `addons/smart_core/handlers/system_init.py` |
-| 1948 | split_plan_required | YAML workflow | `scripts/verify/test_coverage_registry.yaml` |
 | 1930 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_p1_finance_projection_authority.py` |
 | 1919 | split_plan_required | Python source | `addons/smart_core/handlers/menu_configuration.py` |
 | 1897 | split_plan_required | Vue source | `frontend/apps/web/src/views/ReleaseOperatorView.vue` |
