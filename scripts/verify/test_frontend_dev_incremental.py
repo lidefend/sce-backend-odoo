@@ -1072,6 +1072,15 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
                     select_targets([path]),
                 )
         for path in (
+            "addons/smart_core/handlers/chatter_post.py",
+            "addons/smart_core/tests/test_chatter_post_boundaries.py",
+        ):
+            with self.subTest(path=path):
+                self.assertIn(
+                    "verify.smart_core.chatter_post.unit",
+                    select_targets([path]),
+                )
+        for path in (
             "frontend/apps/web/scripts/professional_collaboration_message_component_test.mjs",
             "frontend/apps/web/scripts/professional_collaboration_model_test.ts",
             "frontend/apps/web/src/api/chatter.ts",
@@ -1088,6 +1097,19 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertIn(
                     "verify.frontend.professional_collaboration.unit",
+                    select_targets([path]),
+                )
+
+    def test_file_upload_policy_owners_are_registered(self):
+        for path in (
+            "addons/smart_core/core/file_transfer_policy.py",
+            "addons/smart_core/handlers/file_upload.py",
+            "addons/smart_core/handlers/load_contract.py",
+            "addons/smart_core/tests/test_file_upload_boundaries.py",
+        ):
+            with self.subTest(path=path):
+                self.assertIn(
+                    "verify.smart_core.file_upload.unit",
                     select_targets([path]),
                 )
 

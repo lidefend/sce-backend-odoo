@@ -81,6 +81,7 @@ from .ui_contract_v2_constants import (
 from . import ui_contract_v2_projection as _projection
 from . import ui_contract_v2_form_structure as _form_structure
 from ..core.form_structure_authority import TECHNICAL_FIELD_CODES, resolve_form_structure_governance
+from ..core.file_transfer_policy import resolve_file_upload_policy
 from ..core.native_view_projection import build_native_form_structure_contract, project_native_view
 from ..core.native_view_parsed_cache import RequestScopedCarrier
 from ..core import native_projection_shadow as _shadow
@@ -104,7 +105,7 @@ REASON_SCENE_ACTION_BINDING_INVALID = _authority.REASON_SCENE_ACTION_BINDING_INV
 # contract on the delivery face.  Every change to the assembly inputs must
 # re-pin this literal, and scripts/verify/unified_page_contract_v2_assembler_guard.py
 # fails closed on a drift instead of letting the cache hide the change.
-ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v135"
+ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v136"
 
 
 def _create_defaults_fingerprint(env, model_name, params, ui_params):
@@ -3771,7 +3772,8 @@ class UiContractV2Handler(BaseIntentHandler):
         chatter = collaboration.get("chatter") if isinstance(collaboration.get("chatter"), dict) else {}
         attachments = collaboration.get("attachments") if isinstance(collaboration.get("attachments"), dict) else {}
         followers = collaboration.get("followers") if isinstance(collaboration.get("followers"), dict) else {}
-        upload_allowed = model in _allowed_models_from_hook(self.env, "smart_core_file_upload_allowed_models")
+        upload_policy = resolve_file_upload_policy(self.env, model)
+        upload_allowed = upload_policy["enabled"] is True
         download_allowed = model in _allowed_models_from_hook(self.env, "smart_core_file_download_allowed_models")
         chatter_fields = [
             field_name
@@ -3818,18 +3820,12 @@ class UiContractV2Handler(BaseIntentHandler):
                 },
             }
         if attachment_enabled:
-            upload_contract = attachments.get("upload") if isinstance(attachments.get("upload"), dict) else {}
             download_contract = attachments.get("download") if isinstance(attachments.get("download"), dict) else {}
             attachments = {
                 **attachments,
                 "enabled": True,
                 "label": attachments.get("label") or "附件",
-                "upload": {
-                    "intent": "file.upload",
-                    "max_bytes": 5 * 1024 * 1024,
-                    "accepted_types": [],
-                    "enabled": bool(upload_allowed),
-                },
+                "upload": deepcopy(upload_policy),
                 "download": {
                     "intent": "file.download",
                     "enabled": bool(download_allowed),
@@ -3844,8 +3840,6 @@ class UiContractV2Handler(BaseIntentHandler):
                     "size_exceeded": "文件过大",
                 },
             }
-            attachments["upload"].update(upload_contract)
-            attachments["upload"]["enabled"] = bool(upload_allowed)
             attachments["download"].update(download_contract)
             attachments["download"]["enabled"] = bool(download_allowed)
             collaboration["attachments"] = deepcopy(attachments)

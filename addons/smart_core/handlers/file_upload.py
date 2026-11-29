@@ -25,6 +25,11 @@ except ImportError:  # pragma: no cover - compatibility for lightweight boundary
     def record_in_business_scope(env_model, record_id, params=None, context=None):
         return record_in_project_scope(env_model, record_id, selected_record_context_id_from_context(params, context))
 from ..core.request_params import parse_positive_int
+from ..core.file_transfer_policy import (
+    mimetype_is_accepted,
+    normalize_mimetype,
+    resolve_file_upload_policy,
+)
 
 _logger = logging.getLogger(__name__)
 
@@ -42,7 +47,6 @@ class FileUploadHandler(BaseIntentHandler):
     REQUIRED_GROUPS = ["smart_core.group_smart_core_data_operator"]
     ACL_MODE = "explicit_check"
 
-    MAX_BYTES = 5 * 1024 * 1024
     SOURCE_AUTHORITY = "ir.attachment"
     SOURCE_KIND = "odoo_attachment_upload_proxy"
     SOURCE_AUTHORITIES = ("ir.attachment", "odoo.orm", "ir.rule", "ir.model.access", "record_context_model")
@@ -78,8 +82,10 @@ class FileUploadHandler(BaseIntentHandler):
 
         model = str(params.get("model") or params.get("res_model") or "").strip()
         res_id = params.get("res_id") if "res_id" in params else params.get("record_id")
-        name = params.get("name") or "upload.bin"
-        mimetype = params.get("mimetype") or "application/octet-stream"
+        name = str(params.get("name") or "upload.bin").strip() or "upload.bin"
+        mimetype = normalize_mimetype(
+            params.get("mimetype") or "application/octet-stream"
+        )
         data = params.get("data") or ""
 
         if not model:
@@ -93,6 +99,15 @@ class FileUploadHandler(BaseIntentHandler):
         if res_id_error:
             return self._err(400, "res_id 无效")
 
+        upload_policy = resolve_file_upload_policy(self.env, model)
+        if upload_policy.get("enabled") is not True:
+            return self._err(403, "模型不允许上传附件")
+        if not mimetype_is_accepted(
+            mimetype,
+            upload_policy.get("accepted_types"),
+        ):
+            return self._err(415, "文件类型不允许")
+
         if not data or not isinstance(data, str):
             return self._err(400, "缺少参数 data")
 
@@ -101,7 +116,7 @@ class FileUploadHandler(BaseIntentHandler):
         except Exception:
             return self._err(400, "data 不是合法 base64")
 
-        if len(raw) > self.MAX_BYTES:
+        if len(raw) > int(upload_policy["max_bytes"]):
             return self._err(413, "文件过大")
 
         trace_id = ""
@@ -122,22 +137,23 @@ class FileUploadHandler(BaseIntentHandler):
             if not in_scope:
                 return record_scope_denied_response(scope_meta)
             record.check_access_rule("write")
-            attachment = self.env["ir.attachment"].create(
-                {
-                    "name": name,
-                    "datas": data,
-                    "mimetype": mimetype,
-                    "res_model": model,
-                    "res_id": res_id,
-                }
-            )
-            attachment_field = getattr(record, "_fields", {}).get("attachment_ids")
-            if (
-                attachment_field
-                and attachment_field.type == "many2many"
-                and attachment_field.comodel_name == "ir.attachment"
-            ):
-                record.write({"attachment_ids": [(4, attachment.id)]})
+            with self.env.cr.savepoint():
+                attachment = self.env["ir.attachment"].create(
+                    {
+                        "name": name,
+                        "datas": data,
+                        "mimetype": mimetype,
+                        "res_model": model,
+                        "res_id": res_id,
+                    }
+                )
+                attachment_field = getattr(record, "_fields", {}).get("attachment_ids")
+                if (
+                    attachment_field
+                    and attachment_field.type == "many2many"
+                    and attachment_field.comodel_name == "ir.attachment"
+                ):
+                    record.write({"attachment_ids": [(4, attachment.id)]})
         except AccessError as ae:
             _logger.warning("file.upload AccessError on %s: %s", model, ae)
             return self._err(403, "无上传权限")
@@ -154,6 +170,7 @@ class FileUploadHandler(BaseIntentHandler):
             "legacy_source_authority": self.SOURCE_AUTHORITY,
             "project_scope": scope_meta,
             "record_scope": scope_meta,
+            "upload_policy": upload_policy,
         }
         return {"ok": True, "data": data, "meta": meta}
 
