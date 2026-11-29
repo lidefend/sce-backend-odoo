@@ -163,3 +163,16 @@ deployment and product acceptance were not performed.
   lane.
 - `make guard.registry.seed` removed the stale disposition and
   `make verify.guard.registry` passed all 25 tests plus the full registry audit.
+
+## Review follow-up
+
+- `group_sc_super_admin` is explicitly defined as the industry super-admin
+  group and implies `group_sc_cap_config_admin`, whose capability path includes
+  `group_sc_cap_business_config_admin`. Mapping it to the P1
+  `business_config_admin` audience is therefore consistent with its industry
+  role, while the catalog promotion still grants the inherited
+  `business_full` projection.
+- The platform catalog handler test now instantiates the Handler directly and
+  covers four authorization paths: verified platform control admin allowed;
+  platform Group on a tenant instance denied; tenant configuration admin
+  denied; unresolved platform audience denied.

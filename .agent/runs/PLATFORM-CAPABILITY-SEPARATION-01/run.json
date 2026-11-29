@@ -230,7 +230,7 @@
       "source_main": "b4cfb53a4c5ac408e416c6f160c0b64e3a6edff2",
       "source_head": "7562b9c9342d9790cef65afa4c3767895ff4c6af",
       "checks": {
-        "verify.platform.duty.contract.unit": 35,
+        "verify.platform.duty.contract.unit": 39,
         "verify.industry_product_configuration.capability": 24,
         "verify.industry_product_configuration.capability.guards": 36,
         "verify.industry_product_configuration.capability.rename_recovery": 348,
@@ -241,6 +241,12 @@
       "reused": {
         "verify.changed_tests.orm": 37
       },
+      "handler_authorization_cases": [
+        "verified platform control admin allowed",
+        "platform group on tenant instance denied",
+        "tenant configuration admin denied",
+        "unresolved platform audience denied"
+      ],
       "log": ".runtime/agent-runs/PLATFORM-CAPABILITY-SEPARATION-01/focused_b4cfb53a.log",
       "orm_receipt": ".runtime/test-baseline/1795941483870199154/receipt.json"
     },
@@ -273,5 +279,5 @@
       "receipt": ".runtime/agent-runs/PLATFORM-CAPABILITY-SEPARATION-01/p1_identity_runtime.readback.json"
     }
   },
-  "next_exact_step": "Commit the guard-registry repair and run metadata, push the new exact HEAD to PR #1059, and merge only after all current exact-head required checks pass."
+  "next_exact_step": "Commit and push the direct P0 Handler authorization coverage, then wait for all required checks on the new exact PR HEAD before merging."
 }

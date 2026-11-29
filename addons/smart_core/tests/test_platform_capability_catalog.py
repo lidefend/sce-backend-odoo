@@ -6,6 +6,7 @@ import sys
 import types
 import unittest
 from pathlib import Path
+from unittest import mock
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -43,6 +44,91 @@ def _load_catalog(package_name: str):
 
 
 catalog_contract = _load_catalog(_load_package())
+
+
+def _load_handler():
+    package_names = (
+        "odoo",
+        "odoo.addons",
+        "odoo.addons.smart_core",
+        "odoo.addons.smart_core.core",
+        "odoo.addons.smart_core.handlers",
+        "odoo.addons.smart_core.security",
+    )
+    stubs = {}
+    for package_name in package_names:
+        package = types.ModuleType(package_name)
+        package.__path__ = []
+        stubs[package_name] = package
+
+    class AccessError(Exception):
+        pass
+
+    class BaseIntentHandler:
+        def __init__(self, env=None):
+            self.env = env
+
+    exceptions = types.ModuleType("odoo.exceptions")
+    exceptions.AccessError = AccessError
+    stubs["odoo.exceptions"] = exceptions
+
+    base_handler = types.ModuleType(
+        "odoo.addons.smart_core.core.base_handler"
+    )
+    base_handler.BaseIntentHandler = BaseIntentHandler
+    stubs["odoo.addons.smart_core.core.base_handler"] = base_handler
+
+    catalog_builder = types.ModuleType(
+        "odoo.addons.smart_core.core.platform_capability_catalog"
+    )
+
+    def build_platform_capability_catalog(
+        *, is_platform_control_admin, namespace_id=None, is_support=False
+    ):
+        return {
+            "audiences": ["platform_admin"] if is_platform_control_admin else [],
+            "capabilities": [],
+            "namespace_id": namespace_id,
+            "is_support": is_support,
+        }
+
+    catalog_builder.build_platform_capability_catalog = (
+        build_platform_capability_catalog
+    )
+    stubs["odoo.addons.smart_core.core.platform_capability_catalog"] = (
+        catalog_builder
+    )
+
+    platform_admin = types.ModuleType(
+        "odoo.addons.smart_core.security.platform_admin"
+    )
+    platform_admin.platform_control_scope = (
+        lambda user, env=None: dict(user.authorization_scope)
+    )
+    stubs["odoo.addons.smart_core.security.platform_admin"] = platform_admin
+
+    with mock.patch.dict(sys.modules, stubs):
+        spec = importlib.util.spec_from_file_location(
+            "platform_capability_catalog_handler_test",
+            ROOT / "handlers" / "platform_capability_catalog.py",
+        )
+        module = importlib.util.module_from_spec(spec)
+        assert spec.loader
+        spec.loader.exec_module(module)
+    return module, AccessError
+
+
+handler_contract, HandlerAccessError = _load_handler()
+
+
+class _User:
+    def __init__(self, authorization_scope):
+        self.authorization_scope = authorization_scope
+
+
+class _Env:
+    def __init__(self, authorization_scope):
+        self.user = _User(authorization_scope)
 
 
 class PlatformCapabilityCatalogTests(unittest.TestCase):
@@ -84,6 +170,60 @@ class PlatformCapabilityCatalogTests(unittest.TestCase):
                 is_platform_control_admin=True,
                 is_support=True,
             )
+
+
+class PlatformCapabilityCatalogHandlerTests(unittest.TestCase):
+    def _handler(self, authorization_scope):
+        return handler_contract.PlatformCapabilityCatalogHandler(
+            env=_Env(authorization_scope)
+        )
+
+    def test_verified_platform_control_admin_receives_catalog(self):
+        handler = self._handler({
+            "is_platform_control_admin": True,
+            "namespace_id": "ns_000000000001",
+        })
+        self.assertTrue(handler._check_permissions())
+        result = handler.handle()
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["data"]["audiences"], ["platform_admin"])
+        self.assertEqual(
+            result["data"]["namespace_id"],
+            "ns_000000000001",
+        )
+
+    def test_platform_group_on_tenant_instance_is_rejected(self):
+        handler = self._handler({
+            "is_platform_control_admin": False,
+            "reason_code": "PLATFORM_INSTANCE_REQUIRED",
+        })
+        with self.assertRaisesRegex(
+            HandlerAccessError,
+            "requires platform control",
+        ):
+            handler._check_permissions()
+
+    def test_tenant_config_admin_is_rejected(self):
+        handler = self._handler({
+            "is_platform_control_admin": False,
+            "is_tenant_config_admin": True,
+        })
+        with self.assertRaisesRegex(
+            HandlerAccessError,
+            "requires platform control",
+        ):
+            handler._check_permissions()
+
+    def test_unresolved_platform_audience_is_rejected(self):
+        handler = self._handler({
+            "is_platform_control_admin": False,
+            "reason_code": "IDENTITY_AUDIENCE_UNRESOLVED",
+        })
+        with self.assertRaisesRegex(
+            HandlerAccessError,
+            "requires platform control",
+        ):
+            handler._check_permissions()
 
 
 if __name__ == "__main__":
