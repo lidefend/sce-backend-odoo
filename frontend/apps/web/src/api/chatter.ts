@@ -1,6 +1,13 @@
 import { intentRequest } from './intents';
 import type { ContractReasonCode } from './contractTypes';
 
+export interface ChatterTimelineChange {
+  field: string;
+  label: string;
+  old: string | null;
+  new: string | null;
+}
+
 export interface ChatterTimelineEntry {
   key: string;
   type: 'message' | 'attachment' | 'activity' | 'audit';
@@ -8,6 +15,7 @@ export interface ChatterTimelineEntry {
   title: string;
   meta: string;
   body: string;
+  changes?: ChatterTimelineChange[];
   at?: string;
   id?: number;
   reason_code?: ContractReasonCode;

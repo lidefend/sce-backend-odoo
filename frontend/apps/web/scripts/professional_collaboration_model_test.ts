@@ -99,4 +99,42 @@ for (const message of [undefined, {}, { author_name: '' }]) {
   assert.equal(parsed.body, '正文作者猜测：不得截断'); messageAssertions++;
   assert.equal(parsed.atLabel, undefined); messageAssertions++;
 }
+const parsedTracking = parseMessageEntry({
+  key: 'tracking-name',
+  type: 'message',
+  typeLabel: '字段变更',
+  title: '公司名称',
+  meta: '吴涛 · 2026-11-29T09:37:19',
+  body: '',
+  at: '2026-11-29T09:37:19',
+  changes: [
+    {
+      field: 'name',
+      label: '公司名称',
+      old: '四川智汇某某建设集团有限公司',
+      new: '中国智汇某某建设集团有限公司',
+    },
+    {
+      field: 'phone',
+      label: '电话',
+      old: null,
+      new: '028-8601 2000',
+    },
+  ],
+  message: { id: 1668, author_name: '吴涛' },
+} as never);
+assert.deepEqual(parsedTracking.changes, [
+  {
+    field: 'name',
+    label: '公司名称',
+    oldLabel: '四川智汇某某建设集团有限公司',
+    newLabel: '中国智汇某某建设集团有限公司',
+  },
+  {
+    field: 'phone',
+    label: '电话',
+    oldLabel: '空',
+    newLabel: '028-8601 2000',
+  },
+]);
 console.log(`[professional_collaboration_model_test] PASS existing_cases=52 message_assertions=${messageAssertions}`);

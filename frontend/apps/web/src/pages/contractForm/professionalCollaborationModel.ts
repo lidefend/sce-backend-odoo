@@ -227,9 +227,21 @@ export function parseAttachmentEntry(entry: ChatterTimelineEntry): ParsedAttachm
 export interface ParsedMessageInfo {
   author: string;
   body: string;
+  changes: ParsedMessageChange[];
   at?: string;
   atLabel?: string;
   icon: ScIconName;
+}
+
+export interface ParsedMessageChange {
+  field: string;
+  label: string;
+  oldLabel: string;
+  newLabel: string;
+}
+
+function formatTrackingValue(value: string | null | undefined): string {
+  return value == null || String(value).trim() === '' ? '空' : String(value);
 }
 
 export function parseMessageEntry(entry: ChatterTimelineEntry): ParsedMessageInfo {
@@ -237,6 +249,12 @@ export function parseMessageEntry(entry: ChatterTimelineEntry): ParsedMessageInf
   return {
     author: entry.message?.author_name ?? '',
     body: entry.body ?? '',
+    changes: (entry.changes ?? []).map((change) => ({
+      field: change.field,
+      label: change.label,
+      oldLabel: formatTrackingValue(change.old),
+      newLabel: formatTrackingValue(change.new),
+    })),
     at: entry.at,
     atLabel: entry.at ? formatCollaborationTimelineMeta(entry.at) : undefined,
     icon: 'chat',

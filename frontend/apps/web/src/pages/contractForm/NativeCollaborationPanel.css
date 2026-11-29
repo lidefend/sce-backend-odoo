@@ -366,6 +366,53 @@
   word-break: break-word;
 }
 
+.native-chatter-message-changes {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: var(--sc-app-subtle-bg);
+}
+
+.native-chatter-message-change {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.native-chatter-change-label {
+  font-weight: 600;
+  color: var(--sc-app-text-primary);
+}
+
+.native-chatter-change-values {
+  display: inline-flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 5px;
+  color: var(--sc-app-text-secondary);
+}
+
+.native-chatter-change-old {
+  text-decoration: line-through;
+  word-break: break-word;
+}
+
+.native-chatter-change-arrow {
+  color: var(--sc-app-text-tertiary, var(--sc-app-text-secondary));
+  align-self: center;
+}
+
+.native-chatter-change-new {
+  font-weight: 600;
+  color: var(--sc-app-text-primary);
+  word-break: break-word;
+}
+
 /* 活动条目专门显示样式 */
 .native-chatter-activity-item {
   display: flex;

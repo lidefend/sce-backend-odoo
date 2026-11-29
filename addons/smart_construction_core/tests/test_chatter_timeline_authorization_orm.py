@@ -184,13 +184,13 @@ class TestChatterTimelineAuthorizationOrm(TransactionCase):
             },
         )
 
-    def _timeline(self, env, record_id):
+    def _timeline(self, env, record_id, model="project.task"):
         return ChatterTimelineHandler(
             env,
             context={"trace_id": "timeline-authorization-proof"},
             payload={
                 "params": {
-                    "model": "project.task",
+                    "model": model,
                     "res_id": record_id,
                     "include_audit": True,
                     "limit": 120,
@@ -266,6 +266,59 @@ class TestChatterTimelineAuthorizationOrm(TransactionCase):
         self.assertIn(
             "TIMELINE_CROSS_COMPANY_MESSAGE_SECRET",
             json.dumps(admin_data, ensure_ascii=False),
+        )
+
+    def test_native_tracked_field_changes_reach_timeline(self):
+        name_field = self.env["ir.model.fields"]._get(
+            "project.task",
+            "name",
+        )
+        message = self.env["mail.message"].sudo().create(
+            {
+                "model": "project.task",
+                "res_id": self.task_a.id,
+                "message_type": "notification",
+                "subtype_id": self.env.ref("mail.mt_note").id,
+                "body": "",
+                "tracking_value_ids": [
+                    (
+                        0,
+                        0,
+                        {
+                            "field_id": name_field.id,
+                            "old_value_char": "Timeline tracking old task",
+                            "new_value_char": "Timeline tracking new task",
+                        },
+                    )
+                ],
+            }
+        )
+        self.assertTrue(message.tracking_value_ids)
+        caller = self._env(
+            self.authorized_user,
+            [self.company_a, self.company_b],
+        )
+
+        data, _meta = self._timeline(
+            caller,
+            self.task_a.id,
+            model="project.task",
+        )
+
+        item = next(row for row in data["items"] if row.get("id") == message.id)
+        self.assertEqual(item["typeLabel"], "字段变更")
+        self.assertFalse(item["message"]["can_reply"])
+        self.assertFalse(item["message"]["can_delete"])
+        self.assertEqual(
+            item["changes"],
+            [
+                {
+                    "field": "name",
+                    "label": name_field.field_description,
+                    "old": "Timeline tracking old task",
+                    "new": "Timeline tracking new task",
+                }
+            ],
         )
 
     def test_direct_id_unauthorized_and_nonexistent_are_equivalent(self):

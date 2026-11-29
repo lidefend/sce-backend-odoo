@@ -1039,6 +1039,30 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
                     ],
                 )
 
+    def test_chatter_tracking_value_owners_are_registered(self):
+        for path in (
+            "addons/smart_core/handlers/chatter_timeline.py",
+            "addons/smart_core/tests/test_chatter_timeline_boundaries.py",
+        ):
+            with self.subTest(path=path):
+                self.assertIn(
+                    "verify.smart_core.chatter_timeline.unit",
+                    select_targets([path]),
+                )
+        for path in (
+            "frontend/apps/web/scripts/professional_collaboration_message_component_test.mjs",
+            "frontend/apps/web/scripts/professional_collaboration_model_test.ts",
+            "frontend/apps/web/src/api/chatter.ts",
+            "frontend/apps/web/src/pages/contractForm/NativeCollaborationPanel.css",
+            "frontend/apps/web/src/pages/contractForm/ProfessionalCollaborationTimeline.vue",
+            "frontend/apps/web/src/pages/contractForm/professionalCollaborationModel.ts",
+        ):
+            with self.subTest(path=path):
+                self.assertIn(
+                    "verify.frontend.professional_collaboration.unit",
+                    select_targets([path]),
+                )
+
     def test_branch_cleanup_paths_keep_their_worktree_guard(self):
         for path in (
             "scripts/ops/branch_cleanup_safe.sh",

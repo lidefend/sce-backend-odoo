@@ -40,6 +40,46 @@ class _EmptySearchModel:
         return []
 
 
+class _FieldDefinitionModel:
+    def fields_get(self, attributes=None):
+        return {
+            "name": {"string": "公司名称"},
+            "secret": {"string": "Secret"},
+        }
+
+
+class _TrackingValue:
+    def __init__(self, *, tracking_id, message_id, field_name, label, old, new, ttype="char"):
+        self.id = tracking_id
+        self.mail_message_id = types.SimpleNamespace(id=message_id)
+        self.field_id = types.SimpleNamespace(
+            name=field_name,
+            field_description=label,
+            ttype=ttype,
+        )
+        self.old_value_char = old
+        self.new_value_char = new
+        self.old_value_text = False
+        self.new_value_text = False
+        self.old_value_integer = 0
+        self.new_value_integer = 0
+        self.old_value_float = 0.0
+        self.new_value_float = 0.0
+        self.old_value_datetime = False
+        self.new_value_datetime = False
+
+
+class _TrackingModel:
+    def __init__(self, rows):
+        self.rows = rows
+
+    def sudo(self):
+        return self
+
+    def search(self, *args, **kwargs):
+        return self.rows
+
+
 class _Env(dict):
     user = types.SimpleNamespace(
         _is_admin=lambda: False,
@@ -136,9 +176,69 @@ class TestChatterTimelineBoundaries(unittest.TestCase):
         source = (Path(__file__).resolve().parents[1] / "handlers" / "chatter_timeline.py").read_text(encoding="utf-8")
         message_projection = source.split('"type": "message"', 1)[1].split("return items", 1)[0]
 
-        self.assertIn('"reply_intent": "chatter.post" if can_reply else ""', message_projection)
-        self.assertIn('"can_reply": bool(can_reply)', message_projection)
+        self.assertIn('"reply_intent": "chatter.post" if can_modify else ""', message_projection)
+        self.assertIn('"can_reply": can_modify', message_projection)
         self.assertNotIn('"can_edit"', message_projection)
+
+    def test_native_tracking_values_are_projected_as_structured_changes(self):
+        tracking = _TrackingValue(
+            tracking_id=85,
+            message_id=1668,
+            field_name="name",
+            label="公司名称",
+            old="四川智汇某某建设集团有限公司",
+            new="中国智汇某某建设集团有限公司",
+        )
+        handler = self.module.ChatterTimelineHandler(
+            env=_Env(
+                {
+                    "res.company": _FieldDefinitionModel(),
+                    "mail.tracking.value": _TrackingModel([tracking]),
+                }
+            ),
+            params={"model": "res.company", "res_id": 1},
+        )
+
+        changes = handler._load_tracking_changes("res.company", [1668])
+
+        self.assertEqual(
+            changes,
+            {
+                1668: [
+                    {
+                        "field": "name",
+                        "label": "公司名称",
+                        "old": "四川智汇某某建设集团有限公司",
+                        "new": "中国智汇某某建设集团有限公司",
+                    }
+                ]
+            },
+        )
+        self.assertIn(
+            "mail.tracking.value",
+            self.module.ChatterTimelineHandler.SOURCE_AUTHORITIES,
+        )
+
+    def test_tracking_values_respect_model_field_readability(self):
+        hidden = _TrackingValue(
+            tracking_id=9,
+            message_id=7,
+            field_name="not_readable",
+            label="Hidden",
+            old="old",
+            new="new",
+        )
+        handler = self.module.ChatterTimelineHandler(
+            env=_Env(
+                {
+                    "res.company": _FieldDefinitionModel(),
+                    "mail.tracking.value": _TrackingModel([hidden]),
+                }
+            ),
+            params={"model": "res.company", "res_id": 1},
+        )
+
+        self.assertEqual(handler._load_tracking_changes("res.company", [7]), {})
 
     def test_attachment_download_projection_requires_exact_authorized_subject(self):
         project = self.module._attachment_download_projection(

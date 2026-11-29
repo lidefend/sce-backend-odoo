@@ -60,7 +60,12 @@ class ChatterTimelineHandler(BaseIntentHandler):
     INTENT_TYPE = "chatter.timeline"
     DESCRIPTION = "Unified collaboration timeline for message/attachment/audit"
     SOURCE_KIND = "odoo_collaboration_timeline_projection"
-    SOURCE_AUTHORITIES = ("mail.message", "ir.attachment", "mail.activity")
+    SOURCE_AUTHORITIES = (
+        "mail.message",
+        "mail.tracking.value",
+        "ir.attachment",
+        "mail.activity",
+    )
     AUXILIARY_AUTHORITIES = ("sc.audit.log",)
     NO_BUSINESS_FACT_AUTHORITY = True
 
@@ -195,14 +200,29 @@ class ChatterTimelineHandler(BaseIntentHandler):
             order="date desc, id desc",
             limit=limit,
         )
+        message_ids = list(rows.ids) if hasattr(rows, "ids") else [
+            row.id for row in rows
+        ]
+        tracking_changes = self._load_tracking_changes(model, message_ids)
         is_admin = self.env.user._is_admin()
         items: List[Dict[str, Any]] = []
         for row in rows:
             date_value = _to_iso(row.date)
             subtype_xmlid = _message_subtype_xmlid(row)
-            type_label = "备注" if subtype_xmlid == "mail.mt_note" else "评论"
+            changes = tracking_changes.get(row.id, [])
+            type_label = (
+                "字段变更"
+                if changes
+                else "备注"
+                if subtype_xmlid == "mail.mt_note"
+                else "评论"
+            )
+            tracking_notification = bool(
+                changes and row.message_type == "notification"
+            )
             is_owner = bool(row.author_id and row.author_id.id == self.env.user.partner_id.id)
-            can_delete = bool(can_reply and (is_admin or is_owner))
+            can_modify = bool(can_reply and not tracking_notification)
+            can_delete = bool(can_modify and (is_admin or is_owner))
             if can_delete:
                 try:
                     Message.check_access_rights("unlink")
@@ -214,23 +234,61 @@ class ChatterTimelineHandler(BaseIntentHandler):
                     "key": f"m-{row.id}",
                     "type": "message",
                     "typeLabel": type_label,
-                    "title": row.subject or type_label,
+                    "title": row.subject or "、".join(
+                        change["label"] for change in changes
+                    ) or type_label,
                     "meta": f"{_message_author_display(row)} · {date_value or '-'}",
                     "body": _strip_html(row.body or ""),
+                    "changes": changes,
                     "at": date_value,
                     "id": row.id,
                     "subtype": subtype_xmlid,
                     "message": {
                         "id": row.id,
                         "author_name": _message_author_display(row),
-                        "can_reply": bool(can_reply),
-                        "reply_intent": "chatter.post" if can_reply else "",
+                        "can_reply": can_modify,
+                        "reply_intent": "chatter.post" if can_modify else "",
                         "can_delete": can_delete,
                         "delete_intent": "chatter.message.delete" if can_delete else "",
                     },
                 }
             )
         return items
+
+    def _load_tracking_changes(
+        self,
+        model: str,
+        message_ids: List[int],
+    ) -> Dict[int, List[Dict[str, Any]]]:
+        Tracking = self.env.get("mail.tracking.value")
+        if Tracking is None or not message_ids:
+            return {}
+        try:
+            readable_fields = self.env[model].fields_get(attributes=["string"])
+        except (AccessError, UserError):
+            return {}
+        rows = Tracking.sudo().search(
+            [("mail_message_id", "in", message_ids)],
+            order="id asc",
+        )
+        changes: Dict[int, List[Dict[str, Any]]] = {}
+        for row in rows:
+            field = row.field_id
+            field_name = str(field.name or "") if field else ""
+            if not field_name or field_name not in readable_fields:
+                continue
+            change = {
+                "field": field_name,
+                "label": str(
+                    field.field_description
+                    or readable_fields[field_name].get("string")
+                    or field_name
+                ),
+                "old": _tracking_value_display(row, "old"),
+                "new": _tracking_value_display(row, "new"),
+            }
+            changes.setdefault(row.mail_message_id.id, []).append(change)
+        return changes
 
     def _load_attachments(self, model: str, res_id: int, limit: int) -> List[Dict[str, Any]]:
         Attachment = self.env["ir.attachment"]
@@ -472,6 +530,27 @@ def _strip_html(value: str) -> str:
         if not in_tag:
             out.append(ch)
     return "".join(out).strip()
+
+
+def _tracking_value_display(row: Any, position: str) -> Optional[str]:
+    field = getattr(row, "field_id", None)
+    field_type = str(getattr(field, "ttype", "") or "")
+    candidates = {
+        "datetime": ("datetime",),
+        "integer": ("integer",),
+        "float": ("float",),
+        "monetary": ("float",),
+        "text": ("text", "char"),
+        "html": ("text", "char"),
+    }.get(field_type, ("char", "text"))
+    for suffix in candidates:
+        value = getattr(row, f"{position}_value_{suffix}", False)
+        if value is False or value is None:
+            continue
+        if suffix == "datetime":
+            return _to_iso(value)
+        return str(value)
+    return None
 
 
 def _message_author_display(row: Any) -> str:
