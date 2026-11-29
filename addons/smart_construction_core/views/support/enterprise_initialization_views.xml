@@ -6,7 +6,7 @@
         <field name="priority">90</field>
         <field name="arch" type="xml">
             <tree string="企业信息" create="0" delete="0">
-                <field name="name"/><field name="vat"/><field name="phone"/><field name="email"/>
+                <field name="name"/><field name="vat" string="统一社会信用代码"/><field name="phone"/><field name="email"/>
             </tree>
         </field>
     </record>
@@ -17,13 +17,13 @@
         <field name="arch" type="xml">
             <form string="企业信息" create="0" delete="0">
                 <sheet>
-                    <group name="enterprise_identity" string="企业资料">
-                        <field name="name" required="1"/><field name="vat"/>
+                    <group name="enterprise_identity" string="企业基本信息">
+                        <field name="name" required="1"/><field name="vat" string="统一社会信用代码"/>
                         <field name="currency_id" readonly="1"/>
                     </group>
                     <group name="enterprise_contact" string="联系方式">
                         <field name="phone"/><field name="email"/><field name="website"/>
-                        <field name="country_id"/><field name="state_id"/><field name="city"/>
+                        <field name="country_id"/><field name="state_id" string="省"/><field name="city"/>
                         <field name="street"/><field name="street2"/><field name="zip"/>
                     </group>
                 </sheet>
