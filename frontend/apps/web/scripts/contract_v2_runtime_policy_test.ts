@@ -6,7 +6,7 @@ import {
   permitsContractV2SnapshotReuse,
   requiresContractV2EtagRevalidation,
 } from '../src/app/contracts/v2/runtime';
-import { resolveContractV2RuntimePolicy } from '../src/app/contracts/v2/store';
+import { createContractV2Store, resolveContractV2RuntimePolicy } from '../src/app/contracts/v2/store';
 import type { ContractV2RuntimeContract } from '../src/app/contracts/v2/types';
 import { resolveContractFormReadContext } from '../src/pages/contractForm/contractRuntimeVm';
 
@@ -39,6 +39,77 @@ assert.match(clientSource, /headers: \{ 'If-None-Match': ifNoneMatch \}/);
 assert.match(clientSource, /if \(response\.notModified\) return null;/);
 assert.doesNotMatch(clientSource, /cachePolicy === 'etag'/);
 
+const validCollaboration = {
+  user_search_intent: 'collaboration.users.search',
+  chatter: {
+    enabled: true,
+    label: '协作日志',
+    fields: ['message_follower_ids', 'activity_ids', 'message_ids'],
+    features: { message: true, note: true, activity: true, follower: true },
+    actions: [
+      {
+        key: 'chatter_log_note',
+        label: '记录备注',
+        kind: 'chatter',
+        level: 'chatter',
+        selection: 'none',
+        intent: 'note',
+        payload: { mode: 'note', execute_intent: 'chatter.post' },
+      },
+      {
+        key: 'chatter_schedule_activity',
+        label: '活动',
+        kind: 'chatter',
+        level: 'chatter',
+        selection: 'none',
+        intent: 'activity',
+        payload: {
+          mode: 'activity',
+          execute_intent: 'chatter.activity.schedule',
+          activity_type_xmlid: 'mail.mail_activity_data_todo',
+          fields: [
+            { name: 'summary', label: '摘要', type: 'char', required: true },
+            { name: 'date_deadline', label: '截止日期', type: 'date', required: false },
+            { name: 'note', label: '备注', type: 'text', required: false },
+          ],
+        },
+      },
+    ],
+  },
+  attachments: {
+    enabled: true,
+    label: '附件',
+    field: 'attachment_ids',
+    upload: { intent: 'file.upload', enabled: true, max_bytes: 5242880, accepted_types: [] },
+    download: { intent: 'file.download', enabled: true },
+    ui_labels: { label: '附件', upload: '上传附件', download: '下载' },
+  },
+  followers: {
+    enabled: true,
+    label: '关注者',
+    list_intent: 'chatter.followers.list',
+    update_intent: 'chatter.followers.update',
+    actions: {
+      follow: { label: '关注', enabled: true },
+      unfollow: { label: '取消关注', enabled: true },
+    },
+  },
+  timeline: {
+    enabled: true,
+    intent: 'chatter.timeline',
+    include_audit: true,
+    page_size: 40,
+  },
+  sourceAuthority: {
+    kind: 'ui_contract_v2_collaboration_projection',
+    authorities: ['mail.thread', 'mail.followers', 'mail.activity', 'ir.attachment', 'ir.rule', 'extension_hook'],
+    projection_only: true,
+    rebuildable: true,
+    no_business_fact_authority: true,
+    runtime_carrier: 'ui.contract.v2.collaboration',
+  },
+} as const;
+
 const runtimePayload = {
   ...runtime('snapshot'),
   renderStrategy: 'incremental',
@@ -49,7 +120,7 @@ const runtimePayload = {
   aiEnvelope: { mode: 'suggestion', executable: false, allowed: false, capabilities: [] },
   interactionMode: 'form',
   actionTarget: 'record',
-  collaboration: { enabled: true },
+  collaboration: validCollaboration,
   businessWorkspace: { enabled: true },
   businessActions: [{ action: 'submit' }],
   deliveryProfile: 'full',
@@ -138,6 +209,77 @@ const previewSnapshot = {
         businessConfigContracts: [{ id: 0, name: 'preview:test', source_kind: 'change_set_preview' }] } },
   },
 };
+
+const collaborationSnapshot = (collaboration: unknown) => ({
+  ...previewSnapshot,
+  runtimeContract: {
+    ...previewSnapshot.runtimeContract,
+    collaboration,
+  },
+});
+
+const decodedCollaboration = decodeContractV2Snapshot(
+  collaborationSnapshot(validCollaboration),
+).runtimeContract.collaboration;
+assert.deepEqual(decodedCollaboration, validCollaboration);
+assert.deepEqual(
+  createContractV2Store(decodeContractV2Snapshot(collaborationSnapshot(validCollaboration)))
+    .snapshot.runtimeContract.collaboration,
+  validCollaboration,
+  'every accepted collaboration field survives the normalized store',
+);
+
+for (const [label, malformed, expected] of [
+  ['unknown root key', { ...validCollaboration, enabled: true }, /enabled is not allowed/],
+  [
+    'unknown nested key',
+    { ...validCollaboration, chatter: { ...validCollaboration.chatter, features: {
+      ...validCollaboration.chatter.features,
+      email: true,
+    } } },
+    /features\.email is not allowed/,
+  ],
+  [
+    'missing chatter query',
+    { ...validCollaboration, user_search_intent: undefined },
+    /user_search_intent is required when chatter is enabled/,
+  ],
+  [
+    'wrong upload intent',
+    { ...validCollaboration, attachments: {
+      ...validCollaboration.attachments,
+      enabled: false,
+      upload: { ...validCollaboration.attachments.upload, intent: 'file.download' },
+    } },
+    /upload\.intent must equal file\.upload/,
+  ],
+  [
+    'disabled follower query still requires its declared intent',
+    { ...validCollaboration, followers: {
+      ...validCollaboration.followers,
+      enabled: false,
+      list_intent: 'chatter.feed',
+    } },
+    /followers\.list_intent must equal chatter\.followers\.list/,
+  ],
+  [
+    'disabled attachment labels still require declared text',
+    { ...validCollaboration, attachments: {
+      ...validCollaboration.attachments,
+      enabled: false,
+      ui_labels: { label: '' },
+    } },
+    /ui_labels\.label must map non-empty string keys/,
+  ],
+  [
+    'wrong timeline intent',
+    { ...validCollaboration, timeline: { ...validCollaboration.timeline, intent: 'chatter.feed' } },
+    /timeline\.intent must equal chatter\.timeline/,
+  ],
+] as const) {
+  assert.throws(() => decodeContractV2Snapshot(collaborationSnapshot(malformed)), expected, label);
+}
+console.log('[contract_v2_runtime_policy_test] collaboration contract cases=9 passed');
 assert.equal(decodeContractV2Snapshot(previewSnapshot).formStructureContract?.sourceAuthority.governance_source.businessConfigContracts?.[0].source_kind, 'change_set_preview');
 previewSnapshot.formStructureContract.sourceAuthority.governance_source.businessConfigContracts[0].source_kind = 'published';
 assert.throws(() => decodeContractV2Snapshot(previewSnapshot), /positive published ID/);

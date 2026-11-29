@@ -1,0 +1,54 @@
+schema_version: 1
+goal:
+  id: COLLABORATION-CONTRACT-STRICTNESS-20261129
+  title: Strictly decode and assemble the existing Contract V2 collaboration carrier
+  status: active
+  formal_product_layer:
+    - P0
+    - P4
+  layer_target: >-
+    Contract V2 collaboration type, decoder, schema and assembler (P0);
+    incremental proof classification for the existing static render matrix (P4)
+  module:
+    - smart_core
+    - frontend
+    - verification
+  standard_vs_user_specific: platform_standard
+  objective: >-
+    Give the existing runtimeContract.collaboration carrier one explicit typed
+    wire shape, reject unknown or malformed collaboration structures at the
+    standard decoder and assembler boundaries, and preserve every accepted key
+    without the assembler's fixed-key silent drop.
+  why_here: >-
+    Contract V2 already owns runtime collaboration declarations. The current
+    Dictionary/object-only declarations cannot distinguish a valid carrier from
+    malformed or undeclared collaboration data, and the assembler copies only a
+    fixed subset.
+  why_not_elsewhere:
+    - No new Collaboration Contract or intent family is introduced.
+    - The frontend may not infer collaboration semantics missing from the contract.
+    - smart_construction_core does not own the generic Contract V2 wire shape.
+    - Search-scope projection and four-view rendering remain C04/C05.
+    - The render-matrix proof already exists and is owned by the incremental
+      executor; its static classification is fixed there without changing the
+      matrix or product semantics.
+  blast_radius:
+    behavior:
+      - valid current collaboration declarations decode with the same runtime values
+      - unknown collaboration keys and invalid nested field types fail closed
+      - cross-field intent mismatches fail closed
+      - the assembler preserves every accepted collaboration declaration key
+    exclusions:
+      - duplicate authority cleanup
+      - timeline scope and dedicated view pagination
+      - action-contract migration
+      - frontend layout, component or interaction changes
+      - database or deployment changes
+  acceptance:
+    - TypeScript collaboration shape is explicit and non-Dictionary at the runtime boundary.
+    - TS Decoder and JSON Schema reject malformed collaboration structures.
+    - Assembler validates the same shape and never silently drops an accepted key.
+    - Focused TS, schema and assembler tests pass non-zero.
+  rollback: >-
+    Revert the collaboration types/decoder/schema, assembler projection,
+    cache-version pin and focused tests together. No persisted data is changed.

@@ -970,6 +970,109 @@ export interface ContractV2StatusContract {
   selectorStatus: ContractV2SelectorStatus[];
 }
 
+export interface ContractV2CollaborationActionField {
+  name: string;
+  label: string;
+  type: string;
+  required: boolean;
+}
+
+export type ContractV2CollaborationActionIntent = 'message' | 'note' | 'activity';
+export type ContractV2CollaborationActionExecuteIntent =
+  | 'chatter.post'
+  | 'chatter.activity.schedule';
+export type ContractV2CollaborationFileTransferIntent = 'file.upload' | 'file.download';
+export type ContractV2CollaborationTimelineIntent = 'chatter.timeline';
+
+export interface ContractV2CollaborationActionPayload {
+  mode: ContractV2CollaborationActionIntent;
+  execute_intent: ContractV2CollaborationActionExecuteIntent;
+  activity_type_xmlid?: string;
+  fields?: ContractV2CollaborationActionField[];
+}
+
+export interface ContractV2CollaborationAction {
+  key: string;
+  label: string;
+  kind: 'chatter';
+  level: 'chatter';
+  selection: 'none' | 'single' | 'multi';
+  intent: ContractV2CollaborationActionIntent;
+  payload: ContractV2CollaborationActionPayload;
+}
+
+export interface ContractV2CollaborationChatterFeatures {
+  message: boolean;
+  note: boolean;
+  activity: boolean;
+  follower?: boolean;
+}
+
+export interface ContractV2CollaborationChatter {
+  enabled: boolean;
+  label?: string;
+  fields?: string[];
+  features?: ContractV2CollaborationChatterFeatures;
+  actions?: ContractV2CollaborationAction[];
+}
+
+export interface ContractV2CollaborationFileTransfer {
+  intent: ContractV2CollaborationFileTransferIntent;
+  enabled?: boolean;
+  max_bytes?: number;
+  accepted_types?: string[];
+}
+
+export interface ContractV2CollaborationAttachments {
+  enabled: boolean;
+  label?: string;
+  field?: string;
+  upload?: ContractV2CollaborationFileTransfer;
+  download?: ContractV2CollaborationFileTransfer;
+  ui_labels?: Record<string, string>;
+}
+
+export interface ContractV2CollaborationFollowerAction {
+  label: string;
+  enabled: boolean;
+}
+
+export interface ContractV2CollaborationFollowers {
+  enabled: boolean;
+  label?: string;
+  list_intent?: 'chatter.followers.list';
+  update_intent?: 'chatter.followers.update';
+  actions?: {
+    follow: ContractV2CollaborationFollowerAction;
+    unfollow: ContractV2CollaborationFollowerAction;
+  };
+}
+
+export interface ContractV2CollaborationTimeline {
+  enabled: boolean;
+  intent: ContractV2CollaborationTimelineIntent;
+  include_audit: boolean;
+  page_size: number;
+}
+
+export interface ContractV2CollaborationSourceAuthority {
+  kind: 'ui_contract_v2_collaboration_projection';
+  authorities: Array<'mail.thread' | 'mail.followers' | 'mail.activity' | 'ir.attachment' | 'ir.rule' | 'extension_hook'>;
+  projection_only: true;
+  rebuildable: true;
+  no_business_fact_authority: true;
+  runtime_carrier: 'ui.contract.v2.collaboration';
+}
+
+export interface ContractV2CollaborationContract {
+  user_search_intent?: 'collaboration.users.search';
+  chatter?: ContractV2CollaborationChatter;
+  attachments?: ContractV2CollaborationAttachments;
+  followers?: ContractV2CollaborationFollowers;
+  timeline: ContractV2CollaborationTimeline;
+  sourceAuthority: ContractV2CollaborationSourceAuthority;
+}
+
 export interface ContractV2RuntimeContract {
   patchStrategy: ContractV2PatchStrategy;
   cachePolicy: ContractV2CachePolicy;
@@ -985,7 +1088,7 @@ export interface ContractV2RuntimeContract {
   aiEnvelope?: ContractV2Dictionary;
   interactionMode?: string;
   actionTarget?: string;
-  collaboration?: ContractV2Dictionary;
+  collaboration?: ContractV2CollaborationContract;
   businessWorkspace?: ContractV2Dictionary;
   businessActions?: ContractV2Dictionary[];
   deliveryProfile?: ContractV2DeliveryProfile;

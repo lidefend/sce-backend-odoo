@@ -2694,6 +2694,332 @@ def _normalize_intake_autosave_policy(value: Any, *, render_profile: str) -> dic
     return deepcopy(policy)
 
 
+def _collaboration_mapping(value: Any, path: str) -> dict[str, Any]:
+    if not isinstance(value, dict):
+        raise ValueError(f"{path} must be an object")
+    return value
+
+
+def _collaboration_keys(value: dict[str, Any], allowed: set[str], path: str) -> None:
+    unknown = sorted(set(value) - allowed)
+    if unknown:
+        raise ValueError(f"{path} contains unknown keys: {unknown}")
+
+
+def _collaboration_text(
+    value: dict[str, Any],
+    key: str,
+    path: str,
+    *,
+    required: bool = False,
+) -> str:
+    if key not in value:
+        if required:
+            raise ValueError(f"{path}.{key} is required")
+        return ""
+    raw = value.get(key)
+    if not isinstance(raw, str) or not raw.strip():
+        raise ValueError(f"{path}.{key} must be a non-empty string")
+    return raw.strip()
+
+
+def _collaboration_bool(
+    value: dict[str, Any],
+    key: str,
+    path: str,
+    *,
+    required: bool = False,
+) -> bool:
+    if key not in value:
+        if required:
+            raise ValueError(f"{path}.{key} is required")
+        return False
+    raw = value.get(key)
+    if not isinstance(raw, bool):
+        raise ValueError(f"{path}.{key} must be a boolean")
+    return raw
+
+
+def _collaboration_string_list(
+    value: dict[str, Any],
+    key: str,
+    path: str,
+    *,
+    required: bool = False,
+) -> list[str]:
+    if key not in value:
+        if required:
+            raise ValueError(f"{path}.{key} is required")
+        return []
+    raw = value.get(key)
+    if not isinstance(raw, list) or any(not isinstance(item, str) or not item.strip() for item in raw):
+        raise ValueError(f"{path}.{key} must be an array of non-empty strings")
+    normalized = [item.strip() for item in raw]
+    if len(set(normalized)) != len(normalized):
+        raise ValueError(f"{path}.{key} must not contain duplicates")
+    return normalized
+
+
+def _validate_collaboration_action_payload(value: Any, path: str) -> None:
+    payload = _collaboration_mapping(value, path)
+    _collaboration_keys(payload, {"mode", "execute_intent", "activity_type_xmlid", "fields"}, path)
+    mode = _collaboration_text(payload, "mode", path, required=True)
+    execute_intent = _collaboration_text(payload, "execute_intent", path, required=True)
+    expected_intent = {
+        "message": "chatter.post",
+        "note": "chatter.post",
+        "activity": "chatter.activity.schedule",
+    }.get(mode)
+    if expected_intent is None:
+        raise ValueError(f"{path}.mode must be message, note, or activity")
+    if execute_intent != expected_intent:
+        raise ValueError(f"{path}.execute_intent must equal {expected_intent}")
+    if "activity_type_xmlid" in payload:
+        _collaboration_text(payload, "activity_type_xmlid", path)
+    if "fields" in payload:
+        fields = payload.get("fields")
+        if not isinstance(fields, list):
+            raise ValueError(f"{path}.fields must be an array")
+        for index, raw_field in enumerate(fields):
+            field_path = f"{path}.fields[{index}]"
+            field = _collaboration_mapping(raw_field, field_path)
+            _collaboration_keys(field, {"name", "label", "type", "required"}, field_path)
+            _collaboration_text(field, "name", field_path, required=True)
+            _collaboration_text(field, "label", field_path, required=True)
+            _collaboration_text(field, "type", field_path, required=True)
+            _collaboration_bool(field, "required", field_path, required=True)
+
+
+def _validate_collaboration_action(value: Any, path: str) -> None:
+    action = _collaboration_mapping(value, path)
+    _collaboration_keys(
+        action,
+        {"key", "label", "kind", "level", "selection", "intent", "payload"},
+        path,
+    )
+    _collaboration_text(action, "key", path, required=True)
+    _collaboration_text(action, "label", path, required=True)
+    if _collaboration_text(action, "kind", path, required=True) != "chatter":
+        raise ValueError(f"{path}.kind must equal chatter")
+    if _collaboration_text(action, "level", path, required=True) != "chatter":
+        raise ValueError(f"{path}.level must equal chatter")
+    if _collaboration_text(action, "selection", path, required=True) not in {"none", "single", "multi"}:
+        raise ValueError(f"{path}.selection must be none, single, or multi")
+    intent = _collaboration_text(action, "intent", path, required=True)
+    if intent not in {"message", "note", "activity"}:
+        raise ValueError(f"{path}.intent must be message, note, or activity")
+    payload = _collaboration_mapping(action.get("payload"), f"{path}.payload")
+    _validate_collaboration_action_payload(payload, f"{path}.payload")
+    if _collaboration_text(payload, "mode", f"{path}.payload", required=True) != intent:
+        raise ValueError(f"{path}.payload.mode must match action intent")
+
+
+def _validate_collaboration_chatter(value: Any, path: str) -> bool:
+    chatter = _collaboration_mapping(value, path)
+    _collaboration_keys(chatter, {"enabled", "label", "fields", "features", "actions"}, path)
+    enabled = _collaboration_bool(chatter, "enabled", path, required=True)
+    if "label" in chatter:
+        _collaboration_text(chatter, "label", path)
+    if "fields" in chatter:
+        _collaboration_string_list(chatter, "fields", path)
+    if "features" in chatter:
+        features = _collaboration_mapping(chatter.get("features"), f"{path}.features")
+        _collaboration_keys(features, {"message", "note", "activity", "follower"}, f"{path}.features")
+        for key in ("message", "note", "activity"):
+            _collaboration_bool(features, key, f"{path}.features", required=True)
+        if "follower" in features:
+            _collaboration_bool(features, "follower", f"{path}.features")
+    if "actions" in chatter:
+        actions = chatter.get("actions")
+        if not isinstance(actions, list):
+            raise ValueError(f"{path}.actions must be an array")
+        for index, action in enumerate(actions):
+            _validate_collaboration_action(action, f"{path}.actions[{index}]")
+    if not enabled:
+        return False
+    _collaboration_text(chatter, "label", path, required=True)
+    if "features" not in chatter:
+        raise ValueError(f"{path}.features is required when enabled")
+    if "actions" not in chatter:
+        raise ValueError(f"{path}.actions is required when enabled")
+    return True
+
+
+def _validate_collaboration_file_transfer(
+    value: Any,
+    path: str,
+    *,
+    expected_intent: str,
+) -> None:
+    transfer = _collaboration_mapping(value, path)
+    _collaboration_keys(transfer, {"intent", "enabled", "max_bytes", "accepted_types"}, path)
+    if _collaboration_text(transfer, "intent", path, required=True) != expected_intent:
+        raise ValueError(f"{path}.intent must equal {expected_intent}")
+    if "enabled" in transfer:
+        _collaboration_bool(transfer, "enabled", path)
+    if "max_bytes" in transfer:
+        max_bytes = transfer.get("max_bytes")
+        if isinstance(max_bytes, bool) or not isinstance(max_bytes, int) or max_bytes <= 0:
+            raise ValueError(f"{path}.max_bytes must be a positive integer")
+    if "accepted_types" in transfer:
+        _collaboration_string_list(transfer, "accepted_types", path)
+
+
+def _validate_collaboration_attachments(value: Any, path: str) -> bool:
+    attachments = _collaboration_mapping(value, path)
+    _collaboration_keys(attachments, {"enabled", "label", "field", "upload", "download", "ui_labels"}, path)
+    enabled = _collaboration_bool(attachments, "enabled", path, required=True)
+    if "label" in attachments:
+        _collaboration_text(attachments, "label", path)
+    if "field" in attachments:
+        _collaboration_text(attachments, "field", path)
+    if "upload" in attachments:
+        _validate_collaboration_file_transfer(
+            attachments.get("upload"),
+            f"{path}.upload",
+            expected_intent="file.upload",
+        )
+    if "download" in attachments:
+        _validate_collaboration_file_transfer(
+            attachments.get("download"),
+            f"{path}.download",
+            expected_intent="file.download",
+        )
+    if "ui_labels" in attachments:
+        labels = _collaboration_mapping(attachments.get("ui_labels"), f"{path}.ui_labels")
+        for key, value in labels.items():
+            if not isinstance(key, str) or not key.strip() or not isinstance(value, str) or not value.strip():
+                raise ValueError(f"{path}.ui_labels must map non-empty strings")
+    if not enabled:
+        return False
+    _collaboration_text(attachments, "label", path, required=True)
+    for key in ("upload", "download", "ui_labels"):
+        if key not in attachments:
+            raise ValueError(f"{path}.{key} is required when enabled")
+    return True
+
+
+def _validate_collaboration_followers(value: Any, path: str) -> None:
+    followers = _collaboration_mapping(value, path)
+    _collaboration_keys(followers, {"enabled", "label", "list_intent", "update_intent", "actions"}, path)
+    enabled = _collaboration_bool(followers, "enabled", path, required=True)
+    if "label" in followers:
+        _collaboration_text(followers, "label", path)
+    if "list_intent" in followers and _collaboration_text(followers, "list_intent", path) != "chatter.followers.list":
+        raise ValueError(f"{path}.list_intent must equal chatter.followers.list")
+    if "update_intent" in followers and _collaboration_text(followers, "update_intent", path) != "chatter.followers.update":
+        raise ValueError(f"{path}.update_intent must equal chatter.followers.update")
+    if "actions" in followers:
+        actions = _collaboration_mapping(followers.get("actions"), f"{path}.actions")
+        _collaboration_keys(actions, {"follow", "unfollow"}, f"{path}.actions")
+        for action in ("follow", "unfollow"):
+            action_path = f"{path}.actions.{action}"
+            row = _collaboration_mapping(actions.get(action), action_path)
+            _collaboration_keys(row, {"label", "enabled"}, action_path)
+            _collaboration_text(row, "label", action_path, required=True)
+            _collaboration_bool(row, "enabled", action_path, required=True)
+    if not enabled:
+        return
+    _collaboration_text(followers, "label", path, required=True)
+    if _collaboration_text(followers, "list_intent", path, required=True) != "chatter.followers.list":
+        raise ValueError(f"{path}.list_intent must equal chatter.followers.list")
+    if _collaboration_text(followers, "update_intent", path, required=True) != "chatter.followers.update":
+        raise ValueError(f"{path}.update_intent must equal chatter.followers.update")
+    if "actions" not in followers:
+        raise ValueError(f"{path}.actions is required when enabled")
+
+
+def _validate_collaboration_timeline(value: Any, path: str) -> None:
+    timeline = _collaboration_mapping(value, path)
+    _collaboration_keys(timeline, {"enabled", "intent", "include_audit", "page_size"}, path)
+    _collaboration_bool(timeline, "enabled", path, required=True)
+    if _collaboration_text(timeline, "intent", path, required=True) != "chatter.timeline":
+        raise ValueError(f"{path}.intent must equal chatter.timeline")
+    _collaboration_bool(timeline, "include_audit", path, required=True)
+    page_size = timeline.get("page_size")
+    if isinstance(page_size, bool) or not isinstance(page_size, int) or not 1 <= page_size <= 120:
+        raise ValueError(f"{path}.page_size must be an integer between 1 and 120")
+
+
+def _validate_collaboration_source_authority(value: Any, path: str) -> None:
+    authority = _collaboration_mapping(value, path)
+    _collaboration_keys(
+        authority,
+        {"kind", "authorities", "projection_only", "rebuildable", "no_business_fact_authority", "runtime_carrier"},
+        path,
+    )
+    if _collaboration_text(authority, "kind", path, required=True) != "ui_contract_v2_collaboration_projection":
+        raise ValueError(f"{path}.kind must equal ui_contract_v2_collaboration_projection")
+    allowed_authorities = {
+        "mail.thread",
+        "mail.followers",
+        "mail.activity",
+        "ir.attachment",
+        "ir.rule",
+        "extension_hook",
+    }
+    authorities = _collaboration_string_list(authority, "authorities", path, required=True)
+    if not set(authorities) <= allowed_authorities:
+        raise ValueError(f"{path}.authorities contains an unknown authority")
+    for key in ("projection_only", "rebuildable", "no_business_fact_authority"):
+        if not _collaboration_bool(authority, key, path, required=True):
+            raise ValueError(f"{path}.{key} must be true")
+    if _collaboration_text(authority, "runtime_carrier", path, required=True) != "ui.contract.v2.collaboration":
+        raise ValueError(f"{path}.runtime_carrier must equal ui.contract.v2.collaboration")
+
+
+def _validate_collaboration_contract(value: Any) -> dict[str, Any]:
+    collaboration = _collaboration_mapping(value, "runtimeContract.collaboration")
+    _collaboration_keys(
+        collaboration,
+        {"user_search_intent", "chatter", "attachments", "followers", "timeline", "sourceAuthority"},
+        "runtimeContract.collaboration",
+    )
+    user_search_intent = _collaboration_text(
+        collaboration,
+        "user_search_intent",
+        "runtimeContract.collaboration",
+    )
+    if user_search_intent and user_search_intent != "collaboration.users.search":
+        raise ValueError("runtimeContract.collaboration.user_search_intent must equal collaboration.users.search")
+    chatter_enabled = (
+        _validate_collaboration_chatter(
+            collaboration.get("chatter"),
+            "runtimeContract.collaboration.chatter",
+        )
+        if "chatter" in collaboration
+        else False
+    )
+    attachments_enabled = (
+        _validate_collaboration_attachments(
+            collaboration.get("attachments"),
+            "runtimeContract.collaboration.attachments",
+        )
+        if "attachments" in collaboration
+        else False
+    )
+    if not chatter_enabled and not attachments_enabled:
+        raise ValueError("runtimeContract.collaboration must enable chatter or attachments")
+    if chatter_enabled and user_search_intent != "collaboration.users.search":
+        raise ValueError(
+            "runtimeContract.collaboration.user_search_intent is required when chatter is enabled"
+        )
+    if "followers" in collaboration:
+        _validate_collaboration_followers(
+            collaboration.get("followers"),
+            "runtimeContract.collaboration.followers",
+        )
+    _validate_collaboration_timeline(
+        collaboration.get("timeline"),
+        "runtimeContract.collaboration.timeline",
+    )
+    _validate_collaboration_source_authority(
+        collaboration.get("sourceAuthority"),
+        "runtimeContract.collaboration.sourceAuthority",
+    )
+    return deepcopy(collaboration)
+
+
 def _inject_collaboration_runtime_contract(contract: dict[str, Any], collaboration: dict[str, Any]) -> None:
     if not collaboration:
         return
@@ -2701,16 +3027,7 @@ def _inject_collaboration_runtime_contract(contract: dict[str, Any], collaborati
     if not runtime:
         runtime = {}
         contract["runtimeContract"] = runtime
-    normalized: dict[str, Any] = {}
-    user_search_intent = str(collaboration.get("user_search_intent") or "").strip()
-    if user_search_intent == "collaboration.users.search":
-        normalized["user_search_intent"] = user_search_intent
-    for key in ("chatter", "attachments", "followers", "timeline", "sourceAuthority"):
-        value = collaboration.get(key)
-        if isinstance(value, dict):
-            normalized[key] = deepcopy(value)
-    if normalized:
-        runtime["collaboration"] = normalized
+    runtime["collaboration"] = _validate_collaboration_contract(collaboration)
 
 
 def _field_rows(source: dict[str, Any], ui: dict[str, Any], *, view_type: str = "") -> list[dict[str, Any]]:

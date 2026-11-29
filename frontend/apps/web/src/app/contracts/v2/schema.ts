@@ -63,6 +63,18 @@ import type {
   ContractV2PageInfo,
   ContractV2CachePolicy,
   ContractV2CanonicalFormSemanticRole,
+  ContractV2CollaborationAction,
+  ContractV2CollaborationActionField,
+  ContractV2CollaborationActionPayload,
+  ContractV2CollaborationAttachments,
+  ContractV2CollaborationChatter,
+  ContractV2CollaborationChatterFeatures,
+  ContractV2CollaborationContract,
+  ContractV2CollaborationFileTransfer,
+  ContractV2CollaborationFollowerAction,
+  ContractV2CollaborationFollowers,
+  ContractV2CollaborationSourceAuthority,
+  ContractV2CollaborationTimeline,
   ContractV2PatchOperation,
   ContractV2PatchStrategy,
   ContractV2SelectorStatus,
@@ -1979,6 +1991,435 @@ function decodeFormStructureSurfaces(
   return out;
 }
 
+function requiredCollaborationText(
+  source: ContractV2Dictionary,
+  key: string,
+  path: string,
+  issues: DecodeIssue[],
+): string {
+  const value = source[key];
+  if (typeof value === 'string' && value.trim()) return value.trim();
+  issues.push({ path: `${path}.${key}`, message: 'must be a non-empty string' });
+  return '';
+}
+
+function optionalCollaborationText(
+  source: ContractV2Dictionary,
+  key: string,
+  path: string,
+  issues: DecodeIssue[],
+): string | undefined {
+  if (!Object.prototype.hasOwnProperty.call(source, key)) return undefined;
+  const value = source[key];
+  if (typeof value === 'string' && value.trim()) return value.trim();
+  issues.push({ path: `${path}.${key}`, message: 'must be a non-empty string' });
+  return undefined;
+}
+
+function decodeCollaborationUiLabels(
+  raw: unknown,
+  path: string,
+  issues: DecodeIssue[],
+): Record<string, string> | undefined {
+  if (raw === undefined) return undefined;
+  if (!isRecord(raw)) {
+    issues.push({ path, message: 'must be an object' });
+    return undefined;
+  }
+  const labels: Record<string, string> = {};
+  Object.entries(raw).forEach(([key, value]) => {
+    if (!key.trim() || typeof value !== 'string' || !value.trim()) {
+      issues.push({ path: `${path}.${key}`, message: 'must map non-empty string keys to non-empty strings' });
+      return;
+    }
+    labels[key] = value;
+  });
+  return labels;
+}
+
+function decodeCollaborationActionField(
+  raw: unknown,
+  path: string,
+  issues: DecodeIssue[],
+): ContractV2CollaborationActionField | null {
+  if (!isRecord(raw)) {
+    issues.push({ path, message: 'must be an object' });
+    return null;
+  }
+  rejectUnknownKeys(raw, ['name', 'label', 'type', 'required'], path, issues);
+  return {
+    name: requiredString(raw, 'name', path, issues),
+    label: requiredCollaborationText(raw, 'label', path, issues),
+    type: requiredString(raw, 'type', path, issues),
+    required: requiredBoolean(raw, 'required', path, issues, false),
+  };
+}
+
+function decodeCollaborationActionPayload(
+  raw: unknown,
+  path: string,
+  issues: DecodeIssue[],
+): ContractV2CollaborationActionPayload | null {
+  if (!isRecord(raw)) {
+    issues.push({ path, message: 'must be an object' });
+    return null;
+  }
+  rejectUnknownKeys(raw, ['mode', 'execute_intent', 'activity_type_xmlid', 'fields'], path, issues);
+  const modeRaw = requiredString(raw, 'mode', path, issues);
+  const mode = modeRaw === 'message' || modeRaw === 'note' || modeRaw === 'activity' ? modeRaw : null;
+  if (!mode) issues.push({ path: `${path}.mode`, message: 'must be message, note, or activity' });
+  const executeIntentRaw = requiredString(raw, 'execute_intent', path, issues);
+  const executeIntent = mode === 'activity'
+    ? 'chatter.activity.schedule'
+    : mode === 'message' || mode === 'note'
+      ? 'chatter.post'
+      : '';
+  if (executeIntentRaw && executeIntentRaw !== executeIntent) {
+    issues.push({ path: `${path}.execute_intent`, message: `must equal ${executeIntent || '<valid action intent>'}` });
+  }
+  const activityTypeXmlid = optionalCollaborationText(raw, 'activity_type_xmlid', path, issues);
+  const fields = raw.fields === undefined
+    ? undefined
+    : requiredArray(raw, 'fields', path, issues)
+      .map((item, index) => decodeCollaborationActionField(item, `${path}.fields[${index}]`, issues))
+      .filter((item): item is ContractV2CollaborationActionField => Boolean(item));
+  if (!mode || !executeIntentRaw) return null;
+  return {
+    mode,
+    execute_intent: executeIntentRaw as ContractV2CollaborationActionPayload['execute_intent'],
+    ...(activityTypeXmlid !== undefined ? { activity_type_xmlid: activityTypeXmlid } : {}),
+    ...(fields ? { fields } : {}),
+  };
+}
+
+function decodeCollaborationAction(
+  raw: unknown,
+  path: string,
+  issues: DecodeIssue[],
+): ContractV2CollaborationAction | null {
+  if (!isRecord(raw)) {
+    issues.push({ path, message: 'must be an object' });
+    return null;
+  }
+  rejectUnknownKeys(raw, ['key', 'label', 'kind', 'level', 'selection', 'intent', 'payload'], path, issues);
+  if (raw.kind !== 'chatter') issues.push({ path: `${path}.kind`, message: 'must equal chatter' });
+  if (raw.level !== 'chatter') issues.push({ path: `${path}.level`, message: 'must equal chatter' });
+  const selectionRaw = requiredString(raw, 'selection', path, issues);
+  if (selectionRaw && !['none', 'single', 'multi'].includes(selectionRaw)) {
+    issues.push({ path: `${path}.selection`, message: 'must be none, single, or multi' });
+  }
+  const intentRaw = requiredString(raw, 'intent', path, issues);
+  const intent = intentRaw === 'message' || intentRaw === 'note' || intentRaw === 'activity' ? intentRaw : null;
+  if (!intent) issues.push({ path: `${path}.intent`, message: 'must be message, note, or activity' });
+  const payload = decodeCollaborationActionPayload(raw.payload, `${path}.payload`, issues);
+  if (payload && intent && payload.mode !== intent) {
+    issues.push({ path: `${path}.payload.mode`, message: 'must match action intent' });
+  }
+  if (!intent || !selectionRaw || !payload) return null;
+  return {
+    key: requiredString(raw, 'key', path, issues),
+    label: requiredCollaborationText(raw, 'label', path, issues),
+    kind: 'chatter',
+    level: 'chatter',
+    selection: selectionRaw as ContractV2CollaborationAction['selection'],
+    intent,
+    payload,
+  };
+}
+
+function decodeCollaborationChatterFeatures(
+  raw: unknown,
+  path: string,
+  issues: DecodeIssue[],
+): ContractV2CollaborationChatterFeatures | null {
+  if (!isRecord(raw)) {
+    issues.push({ path, message: 'must be an object' });
+    return null;
+  }
+  rejectUnknownKeys(raw, ['message', 'note', 'activity', 'follower'], path, issues);
+  const follower = optionalBooleanField(raw, 'follower', path, issues);
+  return {
+    message: requiredBoolean(raw, 'message', path, issues, false),
+    note: requiredBoolean(raw, 'note', path, issues, false),
+    activity: requiredBoolean(raw, 'activity', path, issues, false),
+    ...(follower !== undefined ? { follower } : {}),
+  };
+}
+
+function decodeCollaborationChatter(
+  raw: unknown,
+  path: string,
+  issues: DecodeIssue[],
+): ContractV2CollaborationChatter | null {
+  if (!isRecord(raw)) {
+    issues.push({ path, message: 'must be an object' });
+    return null;
+  }
+  rejectUnknownKeys(raw, ['enabled', 'label', 'fields', 'features', 'actions'], path, issues);
+  const enabled = requiredBoolean(raw, 'enabled', path, issues, false);
+  const label = optionalCollaborationText(raw, 'label', path, issues);
+  const fields = raw.fields === undefined
+    ? undefined
+    : decodeUniqueStringArray(raw.fields, `${path}.fields`, issues);
+  const features = raw.features === undefined
+    ? undefined
+    : decodeCollaborationChatterFeatures(raw.features, `${path}.features`, issues) || undefined;
+  const actions = raw.actions === undefined
+    ? undefined
+    : requiredArray(raw, 'actions', path, issues)
+      .map((item, index) => decodeCollaborationAction(item, `${path}.actions[${index}]`, issues))
+      .filter((item): item is ContractV2CollaborationAction => Boolean(item));
+  if (enabled) {
+    if (!label) issues.push({ path: `${path}.label`, message: 'is required when enabled' });
+    if (!features) issues.push({ path: `${path}.features`, message: 'is required when enabled' });
+    if (!actions) issues.push({ path: `${path}.actions`, message: 'is required when enabled' });
+  }
+  return {
+    enabled,
+    ...(label !== undefined ? { label } : {}),
+    ...(fields !== undefined ? { fields } : {}),
+    ...(features ? { features } : {}),
+    ...(actions ? { actions } : {}),
+  };
+}
+
+function decodeCollaborationFileTransfer(
+  raw: unknown,
+  expectedIntent: 'file.upload' | 'file.download',
+  path: string,
+  issues: DecodeIssue[],
+): ContractV2CollaborationFileTransfer | null {
+  if (!isRecord(raw)) {
+    issues.push({ path, message: 'must be an object' });
+    return null;
+  }
+  rejectUnknownKeys(raw, ['intent', 'enabled', 'max_bytes', 'accepted_types'], path, issues);
+  const intent = requiredString(raw, 'intent', path, issues);
+  if (intent && intent !== expectedIntent) {
+    issues.push({ path: `${path}.intent`, message: `must equal ${expectedIntent}` });
+  }
+  const enabled = optionalBooleanField(raw, 'enabled', path, issues);
+  let maxBytes: number | undefined;
+  if (raw.max_bytes !== undefined) {
+    if (typeof raw.max_bytes !== 'number' || !Number.isInteger(raw.max_bytes) || raw.max_bytes <= 0) {
+      issues.push({ path: `${path}.max_bytes`, message: 'must be a positive integer' });
+    } else {
+      maxBytes = raw.max_bytes;
+    }
+  }
+  const acceptedTypes = raw.accepted_types === undefined
+    ? undefined
+    : decodeUniqueStringArray(raw.accepted_types, `${path}.accepted_types`, issues);
+  if (!intent) return null;
+  return {
+    intent: intent as ContractV2CollaborationFileTransfer['intent'],
+    ...(enabled !== undefined ? { enabled } : {}),
+    ...(maxBytes !== undefined ? { max_bytes: maxBytes } : {}),
+    ...(acceptedTypes !== undefined ? { accepted_types: acceptedTypes } : {}),
+  };
+}
+
+function decodeCollaborationAttachments(
+  raw: unknown,
+  path: string,
+  issues: DecodeIssue[],
+): ContractV2CollaborationAttachments | null {
+  if (!isRecord(raw)) {
+    issues.push({ path, message: 'must be an object' });
+    return null;
+  }
+  rejectUnknownKeys(raw, ['enabled', 'label', 'field', 'upload', 'download', 'ui_labels'], path, issues);
+  const enabled = requiredBoolean(raw, 'enabled', path, issues, false);
+  const label = optionalCollaborationText(raw, 'label', path, issues);
+  const field = optionalCollaborationText(raw, 'field', path, issues);
+  const upload = raw.upload === undefined
+    ? undefined
+    : decodeCollaborationFileTransfer(raw.upload, 'file.upload', `${path}.upload`, issues) || undefined;
+  const download = raw.download === undefined
+    ? undefined
+    : decodeCollaborationFileTransfer(raw.download, 'file.download', `${path}.download`, issues) || undefined;
+  const uiLabels = decodeCollaborationUiLabels(raw.ui_labels, `${path}.ui_labels`, issues);
+  if (enabled) {
+    if (!label) issues.push({ path: `${path}.label`, message: 'is required when enabled' });
+    if (!upload) issues.push({ path: `${path}.upload`, message: 'is required when enabled' });
+    if (!download) issues.push({ path: `${path}.download`, message: 'is required when enabled' });
+    if (!uiLabels) issues.push({ path: `${path}.ui_labels`, message: 'is required when enabled' });
+  }
+  return {
+    enabled,
+    ...(label !== undefined ? { label } : {}),
+    ...(field !== undefined ? { field } : {}),
+    ...(upload ? { upload } : {}),
+    ...(download ? { download } : {}),
+    ...(uiLabels ? { ui_labels: uiLabels } : {}),
+  };
+}
+
+function decodeCollaborationFollowerAction(
+  raw: unknown,
+  path: string,
+  issues: DecodeIssue[],
+): ContractV2CollaborationFollowerAction | null {
+  if (!isRecord(raw)) {
+    issues.push({ path, message: 'must be an object' });
+    return null;
+  }
+  rejectUnknownKeys(raw, ['label', 'enabled'], path, issues);
+  return {
+    label: requiredCollaborationText(raw, 'label', path, issues),
+    enabled: requiredBoolean(raw, 'enabled', path, issues, false),
+  };
+}
+
+function decodeCollaborationFollowers(
+  raw: unknown,
+  path: string,
+  issues: DecodeIssue[],
+): ContractV2CollaborationFollowers | null {
+  if (!isRecord(raw)) {
+    issues.push({ path, message: 'must be an object' });
+    return null;
+  }
+  rejectUnknownKeys(raw, ['enabled', 'label', 'list_intent', 'update_intent', 'actions'], path, issues);
+  const enabled = requiredBoolean(raw, 'enabled', path, issues, false);
+  const label = optionalCollaborationText(raw, 'label', path, issues);
+  const listIntent = optionalStringField(raw, 'list_intent', path, issues);
+  const updateIntent = optionalStringField(raw, 'update_intent', path, issues);
+  if (listIntent !== undefined && listIntent !== 'chatter.followers.list') {
+    issues.push({ path: `${path}.list_intent`, message: 'must equal chatter.followers.list' });
+  }
+  if (updateIntent !== undefined && updateIntent !== 'chatter.followers.update') {
+    issues.push({ path: `${path}.update_intent`, message: 'must equal chatter.followers.update' });
+  }
+  const actions = raw.actions === undefined ? undefined : optionalRecord(raw, 'actions', path, issues);
+  let follow: ContractV2CollaborationFollowerAction | null = null;
+  let unfollow: ContractV2CollaborationFollowerAction | null = null;
+  if (actions) {
+    rejectUnknownKeys(actions, ['follow', 'unfollow'], `${path}.actions`, issues);
+    follow = decodeCollaborationFollowerAction(actions.follow, `${path}.actions.follow`, issues);
+    unfollow = decodeCollaborationFollowerAction(actions.unfollow, `${path}.actions.unfollow`, issues);
+  }
+  if (enabled) {
+    if (!label) issues.push({ path: `${path}.label`, message: 'is required when enabled' });
+    if (!follow || !unfollow) issues.push({ path: `${path}.actions`, message: 'requires follow and unfollow when enabled' });
+  }
+  return {
+    enabled,
+    ...(label !== undefined ? { label } : {}),
+    ...(listIntent !== undefined ? { list_intent: listIntent as 'chatter.followers.list' } : {}),
+    ...(updateIntent !== undefined ? { update_intent: updateIntent as 'chatter.followers.update' } : {}),
+    ...(follow && unfollow ? { actions: { follow, unfollow } } : {}),
+  };
+}
+
+function decodeCollaborationTimeline(
+  raw: unknown,
+  path: string,
+  issues: DecodeIssue[],
+): ContractV2CollaborationTimeline | null {
+  if (!isRecord(raw)) {
+    issues.push({ path, message: 'must be an object' });
+    return null;
+  }
+  rejectUnknownKeys(raw, ['enabled', 'intent', 'include_audit', 'page_size'], path, issues);
+  const intent = requiredString(raw, 'intent', path, issues);
+  if (intent && intent !== 'chatter.timeline') issues.push({ path: `${path}.intent`, message: 'must equal chatter.timeline' });
+  const pageSize = raw.page_size;
+  if (typeof pageSize !== 'number' || !Number.isInteger(pageSize) || pageSize < 1 || pageSize > 120) {
+    issues.push({ path: `${path}.page_size`, message: 'must be an integer between 1 and 120' });
+  }
+  return {
+    enabled: requiredBoolean(raw, 'enabled', path, issues, false),
+    intent: intent as 'chatter.timeline',
+    include_audit: requiredBoolean(raw, 'include_audit', path, issues, false),
+    page_size: typeof pageSize === 'number' ? pageSize : 0,
+  };
+}
+
+function decodeCollaborationSourceAuthority(
+  raw: unknown,
+  path: string,
+  issues: DecodeIssue[],
+): ContractV2CollaborationSourceAuthority | null {
+  if (!isRecord(raw)) {
+    issues.push({ path, message: 'must be an object' });
+    return null;
+  }
+  rejectUnknownKeys(raw, [
+    'kind', 'authorities', 'projection_only', 'rebuildable',
+    'no_business_fact_authority', 'runtime_carrier',
+  ], path, issues);
+  const authorities = decodeUniqueStringArray(raw.authorities, `${path}.authorities`, issues);
+  const allowedAuthorities = new Set([
+    'mail.thread', 'mail.followers', 'mail.activity', 'ir.attachment', 'ir.rule', 'extension_hook',
+  ]);
+  authorities.forEach((authority) => {
+    if (!allowedAuthorities.has(authority)) issues.push({ path: `${path}.authorities`, message: `unknown authority ${authority}` });
+  });
+  if (raw.kind !== 'ui_contract_v2_collaboration_projection') {
+    issues.push({ path: `${path}.kind`, message: 'must equal ui_contract_v2_collaboration_projection' });
+  }
+  if (raw.projection_only !== true) issues.push({ path: `${path}.projection_only`, message: 'must equal true' });
+  if (raw.rebuildable !== true) issues.push({ path: `${path}.rebuildable`, message: 'must equal true' });
+  if (raw.no_business_fact_authority !== true) issues.push({ path: `${path}.no_business_fact_authority`, message: 'must equal true' });
+  if (raw.runtime_carrier !== 'ui.contract.v2.collaboration') {
+    issues.push({ path: `${path}.runtime_carrier`, message: 'must equal ui.contract.v2.collaboration' });
+  }
+  return {
+    kind: 'ui_contract_v2_collaboration_projection',
+    authorities: authorities as ContractV2CollaborationSourceAuthority['authorities'],
+    projection_only: true,
+    rebuildable: true,
+    no_business_fact_authority: true,
+    runtime_carrier: 'ui.contract.v2.collaboration',
+  };
+}
+
+function decodeCollaborationContract(
+  raw: unknown,
+  path: string,
+  issues: DecodeIssue[],
+): ContractV2CollaborationContract | undefined {
+  if (raw === undefined) return undefined;
+  if (!isRecord(raw)) {
+    issues.push({ path, message: 'must be an object' });
+    return undefined;
+  }
+  rejectUnknownKeys(raw, [
+    'user_search_intent', 'chatter', 'attachments', 'followers', 'timeline', 'sourceAuthority',
+  ], path, issues);
+  const userSearchIntent = optionalStringField(raw, 'user_search_intent', path, issues);
+  if (userSearchIntent !== undefined && userSearchIntent !== 'collaboration.users.search') {
+    issues.push({ path: `${path}.user_search_intent`, message: 'must equal collaboration.users.search' });
+  }
+  const chatter = raw.chatter === undefined
+    ? undefined
+    : decodeCollaborationChatter(raw.chatter, `${path}.chatter`, issues) || undefined;
+  const attachments = raw.attachments === undefined
+    ? undefined
+    : decodeCollaborationAttachments(raw.attachments, `${path}.attachments`, issues) || undefined;
+  const followers = raw.followers === undefined
+    ? undefined
+    : decodeCollaborationFollowers(raw.followers, `${path}.followers`, issues) || undefined;
+  const timeline = decodeCollaborationTimeline(raw.timeline, `${path}.timeline`, issues);
+  const sourceAuthority = decodeCollaborationSourceAuthority(raw.sourceAuthority, `${path}.sourceAuthority`, issues);
+  if (!chatter?.enabled && !attachments?.enabled) {
+    issues.push({ path, message: 'must enable chatter or attachments' });
+  }
+  if (chatter?.enabled && userSearchIntent !== 'collaboration.users.search') {
+    issues.push({ path: `${path}.user_search_intent`, message: 'is required when chatter is enabled' });
+  }
+  if (!timeline || !sourceAuthority) return undefined;
+  return {
+    ...(userSearchIntent === 'collaboration.users.search' ? { user_search_intent: userSearchIntent } : {}),
+    ...(chatter ? { chatter } : {}),
+    ...(attachments ? { attachments } : {}),
+    ...(followers ? { followers } : {}),
+    timeline,
+    sourceAuthority,
+  };
+}
+
 const FORM_STRUCTURE_SOURCES = [
   'native_view', 'business_orchestration', 'business_category_policy', 'entry_semantic_surface',
 ] as const;
@@ -3011,7 +3452,7 @@ function decodeRuntimeContract(source: ContractV2Dictionary, issues: DecodeIssue
   }
   const interactionMode = optionalStringField(source, 'interactionMode', 'runtimeContract', issues);
   const actionTarget = optionalStringField(source, 'actionTarget', 'runtimeContract', issues);
-  const collaboration = optionalRecord(source, 'collaboration', 'runtimeContract', issues);
+  const collaboration = decodeCollaborationContract(source.collaboration, 'runtimeContract.collaboration', issues);
   const businessWorkspace = optionalRecord(source, 'businessWorkspace', 'runtimeContract', issues);
   const businessActions = optionalRecordArray(source, 'businessActions', 'runtimeContract', issues);
   const deliveryProfile = decodeDeliveryProfile(source.deliveryProfile, 'runtimeContract.deliveryProfile', issues);

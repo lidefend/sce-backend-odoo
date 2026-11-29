@@ -137,6 +137,11 @@ TEST_TARGET_SUFFIXES = (
     ".tests",
     ".unit",
 )
+STATIC_PROOF_TARGETS = frozenset({
+    # This target name is retained for compatibility, but its recipe emits a
+    # static matrix assertion rather than a test-runner summary.
+    "verify.frontend.contract_v2_render_authority.unit",
+})
 HOST_STANDALONE_TEST_FILES = {
     "addons/smart_core/tests/test_native_view_parser_surfaces.py",
 }
@@ -4707,6 +4712,8 @@ def environment_blockers(root: Path, targets: list[str]) -> list[str]:
 def target_execution_kind(target: str) -> str:
     """Classify the repository-level proof a Make target is expected to emit."""
     lowered = target.lower()
+    if target in STATIC_PROOF_TARGETS:
+        return "static"
     if (
         lowered.startswith("verify.changed_tests")
         or lowered.endswith(TEST_TARGET_SUFFIXES)

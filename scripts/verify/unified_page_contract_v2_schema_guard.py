@@ -58,6 +58,19 @@ REQUIRED_DEFS = {
     "contractLifecycleGeneration",
     "contractLifecycleRuntime",
     "contractLifecycleIntegrity",
+    "collaborationContract",
+    "collaborationChatter",
+    "collaborationChatterFeatures",
+    "collaborationChatterAction",
+    "collaborationChatterActionPayload",
+    "collaborationChatterActionField",
+    "collaborationAttachments",
+    "collaborationUpload",
+    "collaborationDownload",
+    "collaborationFollowers",
+    "collaborationFollowerAction",
+    "collaborationTimeline",
+    "collaborationSourceAuthority",
     "runtimeContract",
     "nativeActionContract",
     "nativeActionViewType",
@@ -99,6 +112,19 @@ REQUIRED_CLOSED_OBJECT_DEFS = {
     "workflowRecordSource",
     "workflowActionCatalogContract",
     "workflowRecordContract",
+    "collaborationContract",
+    "collaborationChatter",
+    "collaborationChatterFeatures",
+    "collaborationChatterAction",
+    "collaborationChatterActionPayload",
+    "collaborationChatterActionField",
+    "collaborationAttachments",
+    "collaborationUpload",
+    "collaborationDownload",
+    "collaborationFollowers",
+    "collaborationFollowerAction",
+    "collaborationTimeline",
+    "collaborationSourceAuthority",
 }
 
 LEGACY_ROOT_KEYS = {
@@ -116,6 +142,7 @@ FORMAL_V2_FIELD_PATHS = {
     "$defs.dataMeta.properties.businessOperationProfile",
     "$defs.dataMeta.properties.visibleFields",
     "$defs.dataMeta.properties.fieldGroups",
+    "$defs.runtimeContract.properties.collaboration",
 }
 
 SCHEMA_ENUM_REGISTRY_MAP = {

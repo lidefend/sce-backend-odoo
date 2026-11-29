@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import copy
 import importlib.util
 import tempfile
 import unittest
@@ -48,6 +49,158 @@ class AssembledCacheInputClosureTest(unittest.TestCase):
                 input_path.write_text("SEMANTIC = 'readable_value'\n", encoding="utf-8")
                 after = self.guard._assembled_cache_digest()
         self.assertNotEqual(before, after)
+
+
+VALID_COLLABORATION = {
+    "user_search_intent": "collaboration.users.search",
+    "chatter": {
+        "enabled": True,
+        "label": "协作日志",
+        "fields": ["message_follower_ids", "activity_ids", "message_ids"],
+        "features": {
+            "message": True,
+            "note": True,
+            "activity": True,
+            "follower": True,
+        },
+        "actions": [
+            {
+                "key": "chatter_log_note",
+                "label": "记录备注",
+                "kind": "chatter",
+                "level": "chatter",
+                "selection": "none",
+                "intent": "note",
+                "payload": {
+                    "mode": "note",
+                    "execute_intent": "chatter.post",
+                },
+            }
+        ],
+    },
+    "attachments": {
+        "enabled": True,
+        "label": "附件",
+        "field": "attachment_ids",
+        "upload": {
+            "intent": "file.upload",
+            "enabled": True,
+            "max_bytes": 5242880,
+            "accepted_types": [],
+        },
+        "download": {
+            "intent": "file.download",
+            "enabled": True,
+        },
+        "ui_labels": {
+            "label": "附件",
+            "upload": "上传附件",
+            "download": "下载",
+        },
+    },
+    "followers": {
+        "enabled": True,
+        "label": "关注者",
+        "list_intent": "chatter.followers.list",
+        "update_intent": "chatter.followers.update",
+        "actions": {
+            "follow": {"label": "关注", "enabled": True},
+            "unfollow": {"label": "取消关注", "enabled": True},
+        },
+    },
+    "timeline": {
+        "enabled": True,
+        "intent": "chatter.timeline",
+        "include_audit": True,
+        "page_size": 40,
+    },
+    "sourceAuthority": {
+        "kind": "ui_contract_v2_collaboration_projection",
+        "authorities": [
+            "mail.thread",
+            "mail.followers",
+            "mail.activity",
+            "ir.attachment",
+            "ir.rule",
+            "extension_hook",
+        ],
+        "projection_only": True,
+        "rebuildable": True,
+        "no_business_fact_authority": True,
+        "runtime_carrier": "ui.contract.v2.collaboration",
+    },
+}
+
+
+class CollaborationAssemblerProjectionTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.assembler = load_guard().load_assembler()
+
+    def test_every_accepted_collaboration_key_is_projected(self) -> None:
+        contract = {"runtimeContract": {}}
+        self.assembler._inject_collaboration_runtime_contract(
+            contract,
+            copy.deepcopy(VALID_COLLABORATION),
+        )
+        self.assertEqual(contract["runtimeContract"]["collaboration"], VALID_COLLABORATION)
+
+    def test_unknown_collaboration_keys_fail_closed(self) -> None:
+        contract = {"runtimeContract": {}}
+        invalid_root = copy.deepcopy(VALID_COLLABORATION)
+        invalid_root["enabled"] = True
+        with self.assertRaisesRegex(ValueError, "unknown keys.*enabled"):
+            self.assembler._inject_collaboration_runtime_contract(contract, invalid_root)
+
+        invalid_nested = copy.deepcopy(VALID_COLLABORATION)
+        invalid_nested["chatter"]["features"]["email"] = True
+        with self.assertRaisesRegex(ValueError, "features contains unknown keys.*email"):
+            self.assembler._inject_collaboration_runtime_contract(contract, invalid_nested)
+
+        invalid_disabled_nested = copy.deepcopy(VALID_COLLABORATION)
+        invalid_disabled_nested["chatter"]["enabled"] = False
+        invalid_disabled_nested["chatter"]["actions"][0]["payload"]["execute_intent"] = "file.download"
+        with self.assertRaisesRegex(ValueError, "execute_intent must equal chatter.post"):
+            self.assembler._inject_collaboration_runtime_contract(
+                contract,
+                invalid_disabled_nested,
+            )
+
+        invalid_disabled_labels = copy.deepcopy(VALID_COLLABORATION)
+        invalid_disabled_labels["attachments"]["enabled"] = False
+        invalid_disabled_labels["attachments"]["ui_labels"]["label"] = ""
+        with self.assertRaisesRegex(ValueError, "ui_labels must map non-empty strings"):
+            self.assembler._inject_collaboration_runtime_contract(
+                contract,
+                invalid_disabled_labels,
+            )
+
+    def test_collaboration_cross_field_contract_fails_closed(self) -> None:
+        invalid = copy.deepcopy(VALID_COLLABORATION)
+        invalid["attachments"]["enabled"] = False
+        invalid["attachments"]["upload"]["intent"] = "file.download"
+        with self.assertRaisesRegex(ValueError, "upload.intent must equal file.upload"):
+            self.assembler._inject_collaboration_runtime_contract(
+                {"runtimeContract": {}},
+                invalid,
+            )
+
+        missing_search = copy.deepcopy(VALID_COLLABORATION)
+        missing_search.pop("user_search_intent")
+        with self.assertRaisesRegex(ValueError, "user_search_intent is required"):
+            self.assembler._inject_collaboration_runtime_contract(
+                {"runtimeContract": {}},
+                missing_search,
+            )
+
+        disabled_followers = copy.deepcopy(VALID_COLLABORATION)
+        disabled_followers["followers"]["enabled"] = False
+        disabled_followers["followers"]["list_intent"] = "chatter.feed"
+        with self.assertRaisesRegex(ValueError, "list_intent must equal chatter.followers.list"):
+            self.assembler._inject_collaboration_runtime_contract(
+                {"runtimeContract": {}},
+                disabled_followers,
+            )
 
 
 if __name__ == "__main__":

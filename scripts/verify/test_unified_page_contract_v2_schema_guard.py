@@ -111,12 +111,99 @@ VALID_RECORD_CONTRACT = {
     ],
 }
 
+VALID_COLLABORATION = {
+    "user_search_intent": "collaboration.users.search",
+    "chatter": {
+        "enabled": True,
+        "label": "协作日志",
+        "fields": ["message_follower_ids", "activity_ids", "message_ids"],
+        "features": {
+            "message": True,
+            "note": True,
+            "activity": True,
+            "follower": True,
+        },
+        "actions": [
+            {
+                "key": "chatter_log_note",
+                "label": "记录备注",
+                "kind": "chatter",
+                "level": "chatter",
+                "selection": "none",
+                "intent": "note",
+                "payload": {
+                    "mode": "note",
+                    "execute_intent": "chatter.post",
+                },
+            }
+        ],
+    },
+    "attachments": {
+        "enabled": True,
+        "label": "附件",
+        "field": "attachment_ids",
+        "upload": {
+            "intent": "file.upload",
+            "enabled": True,
+            "max_bytes": 5242880,
+            "accepted_types": [],
+        },
+        "download": {
+            "intent": "file.download",
+            "enabled": True,
+        },
+        "ui_labels": {
+            "label": "附件",
+            "upload": "上传附件",
+            "download": "下载",
+        },
+    },
+    "followers": {
+        "enabled": True,
+        "label": "关注者",
+        "list_intent": "chatter.followers.list",
+        "update_intent": "chatter.followers.update",
+        "actions": {
+            "follow": {"label": "关注", "enabled": True},
+            "unfollow": {"label": "取消关注", "enabled": True},
+        },
+    },
+    "timeline": {
+        "enabled": True,
+        "intent": "chatter.timeline",
+        "include_audit": True,
+        "page_size": 40,
+    },
+    "sourceAuthority": {
+        "kind": "ui_contract_v2_collaboration_projection",
+        "authorities": [
+            "mail.thread",
+            "mail.followers",
+            "mail.activity",
+            "ir.attachment",
+            "ir.rule",
+            "extension_hook",
+        ],
+        "projection_only": True,
+        "rebuildable": True,
+        "no_business_fact_authority": True,
+        "runtime_carrier": "ui.contract.v2.collaboration",
+    },
+}
+
 
 def workflow_validator() -> Draft202012Validator:
     schema = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
     return Draft202012Validator({
         "$ref": "#/properties/workflowContract",
         "properties": schema["properties"],
+        "$defs": schema["$defs"],
+    })
+
+def collaboration_validator() -> Draft202012Validator:
+    schema = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
+    return Draft202012Validator({
+        "$ref": "#/$defs/collaborationContract",
         "$defs": schema["$defs"],
     })
 
@@ -175,6 +262,47 @@ class BusinessPurposeDerivationTest(unittest.TestCase):
         invalid["availableActions"][0]["reason_code"] = ""
         invalid["availableActions"][0]["blocked_message"] = ""
         self.assertTrue(list(validator.iter_errors(invalid)))
+
+    def test_collaboration_contract_is_closed_and_valid(self) -> None:
+        validator = collaboration_validator()
+        self.assertEqual(list(validator.iter_errors(VALID_COLLABORATION)), [])
+
+        unknown_root = copy.deepcopy(VALID_COLLABORATION)
+        unknown_root["enabled"] = True
+        self.assertTrue(list(validator.iter_errors(unknown_root)))
+
+        unknown_nested = copy.deepcopy(VALID_COLLABORATION)
+        unknown_nested["chatter"]["features"]["email"] = True
+        self.assertTrue(list(validator.iter_errors(unknown_nested)))
+
+    def test_collaboration_cross_field_requirements_are_enforced(self) -> None:
+        validator = collaboration_validator()
+        missing_search = copy.deepcopy(VALID_COLLABORATION)
+        missing_search.pop("user_search_intent")
+        self.assertTrue(list(validator.iter_errors(missing_search)))
+
+        wrong_upload_intent = copy.deepcopy(VALID_COLLABORATION)
+        wrong_upload_intent["attachments"]["upload"]["intent"] = "file.download"
+        self.assertTrue(list(validator.iter_errors(wrong_upload_intent)))
+
+        disabled_wrong_upload_intent = copy.deepcopy(VALID_COLLABORATION)
+        disabled_wrong_upload_intent["attachments"]["enabled"] = False
+        disabled_wrong_upload_intent["attachments"]["upload"]["intent"] = "file.download"
+        self.assertTrue(list(validator.iter_errors(disabled_wrong_upload_intent)))
+
+        disabled_wrong_follower_intent = copy.deepcopy(VALID_COLLABORATION)
+        disabled_wrong_follower_intent["followers"]["enabled"] = False
+        disabled_wrong_follower_intent["followers"]["list_intent"] = "chatter.feed"
+        self.assertTrue(list(validator.iter_errors(disabled_wrong_follower_intent)))
+
+        disabled_empty_label = copy.deepcopy(VALID_COLLABORATION)
+        disabled_empty_label["attachments"]["enabled"] = False
+        disabled_empty_label["attachments"]["ui_labels"] = {"": "附件"}
+        self.assertTrue(list(validator.iter_errors(disabled_empty_label)))
+
+        wrong_timeline_intent = copy.deepcopy(VALID_COLLABORATION)
+        wrong_timeline_intent["timeline"]["intent"] = "chatter.feed"
+        self.assertTrue(list(validator.iter_errors(wrong_timeline_intent)))
 
 
 if __name__ == "__main__":
