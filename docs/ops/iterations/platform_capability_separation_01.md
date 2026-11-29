@@ -112,3 +112,15 @@ Logs are under
 The batch-scoped source correction and local validation are complete. The
 candidate remains uncommitted. Remote integration CI, PR publication, merge,
 deployment and product acceptance were not performed.
+
+## Mainline integration replay
+
+- First governed replay targeted GitHub main
+  `66ccf714ef6eb6ea7661616c9b47c1d84de1bb33`; the source commit was replayed
+  as `f2dcb4ad7` and generated evidence was refreshed as `da57da65d`.
+- `make ci.local.iteration` passed on that staged candidate with all 25 affected
+  targets and the new ORM boundary lane.
+- Mainline subsequently advanced to
+  `d0d1c1951af42a8b4ad206809609d8dbf62684d1`, so the result above is retained
+  as the prior-base evidence and the candidate must be replayed again before
+  publication.

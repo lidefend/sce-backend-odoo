@@ -5,6 +5,7 @@ goal:
   status: active
   kind: product_boundary_correction
   baseline_sha: 7e8add63e348c2eeb53b787a7248dc6effa7fd61
+  integration_base_sha: d0d1c1951af42a8b4ad206809609d8dbf62684d1
   modules:
     - smart_core
     - smart_construction_core

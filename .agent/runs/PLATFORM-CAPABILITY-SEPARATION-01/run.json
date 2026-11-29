@@ -3,7 +3,7 @@
   "id": "PLATFORM-CAPABILITY-SEPARATION-01",
   "branch": "fix/platform-capability-separation-01",
   "status": "verification_pending",
-  "baseline_sha": "7e8add63e348c2eeb53b787a7248dc6effa7fd61",
+  "baseline_sha": "d0d1c1951af42a8b4ad206809609d8dbf62684d1",
   "goal": ".agent/goals/PLATFORM-CAPABILITY-SEPARATION-01.yaml",
   "record": "docs/ops/iterations/platform_capability_separation_01.md",
   "scope": [
@@ -46,6 +46,11 @@
     "docs/product/industry_product_configuration_capability_v1.md",
     "docs/architecture/frontend_contract_basis_ledger.json",
     "docs/frontend_productization/decision-authority-inventory-v1.json",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md",
+    "docs/engineering_convergence/test_inventory.csv",
+    "docs/engineering_convergence/test_inventory_summary.md",
+    "docs/frontend_productization/rendering-detail/component-driver-takeover-inventory-v1.json",
     "docs/ops/iterations/platform_capability_separation_01.md"
     ,
     "config/product_configuration_capability_v1.json",
@@ -188,14 +193,15 @@
     "local_iteration": {
       "status": "passed",
       "exit_code": 0,
-      "executed_targets": 22,
+      "executed_targets": 25,
       "layers": [
         "frontend",
         "backend",
         "governance"
       ],
-      "log": ".runtime/agent-runs/PLATFORM-CAPABILITY-SEPARATION-01/local_iteration_final.log",
-      "receipt": ".runtime/frontend-dev-validation/executions/20261129T074936Z-949831-866055705/receipt.json"
+      "source_main": "66ccf714ef6eb6ea7661616c9b47c1d84de1bb33",
+      "log": ".runtime/agent-runs/PLATFORM-CAPABILITY-SEPARATION-01/local_iteration_integrated.log",
+      "receipt": ".runtime/frontend-dev-validation/executions/20261129T080249Z-1101093-470030600/receipt.json"
     },
     "business_capability_authorization_runtime": {
       "status": "passed",
@@ -226,5 +232,5 @@
       "receipt": ".runtime/agent-runs/PLATFORM-CAPABILITY-SEPARATION-01/p1_identity_runtime.readback.json"
     }
   },
-  "next_exact_step": "Review the uncommitted candidate; when publication is explicitly authorized, create a clean exact commit and run the required exact-head PR CI."
+  "next_exact_step": "Sync the committed candidate onto origin/main d0d1c195, rerun affected validation, commit refreshed run metadata, and publish the exact HEAD through the protected PR flow."
 }
