@@ -151,3 +151,15 @@ deployment and product acceptance were not performed.
   30 cases, coverage registry 21, and capability authorization ORM 19. The
   37-test P1 identity runtime result was reused because its declared inputs
   were unchanged by the new mainline.
+
+## Remote PR repair
+
+- PR #1059 was published at `a69604a320bd70a9e2fdc30fb7ce3edc057c5230`
+  against main `b4cfb53a4c5ac408e416c6f160c0b64e3a6edff2`.
+- `professional_quality_checks` failed in `Run early static quality owners`.
+  Local reproduction isolated the cause to
+  `scripts/verify/registry.yaml`: `local_dev_capability_ids.py` was still
+  recorded as `file-consumed` after being wired to the capability guards Make
+  lane.
+- `make guard.registry.seed` removed the stale disposition and
+  `make verify.guard.registry` passed all 25 tests plus the full registry audit.

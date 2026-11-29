@@ -41,6 +41,7 @@
     "make/role_authority.mk",
     "scripts/verify/test_coverage_registry.yaml",
     "docs/audit/test_coverage_registry/test_coverage_registry.json",
+    "scripts/verify/registry.yaml",
     "frontend/apps/web/src/api/productCapabilityCatalog.ts",
     "frontend/apps/web/src/app/productCapabilityCatalogProjection.ts",
     "docs/product/industry_product_configuration_capability_v1.md",
@@ -243,6 +244,17 @@
       "log": ".runtime/agent-runs/PLATFORM-CAPABILITY-SEPARATION-01/focused_b4cfb53a.log",
       "orm_receipt": ".runtime/test-baseline/1795941483870199154/receipt.json"
     },
+    "remote_pr_ci": {
+      "status": "failed_then_repaired",
+      "pr": 1059,
+      "head": "a69604a320bd70a9e2fdc30fb7ce3edc057c5230",
+      "failed_check": "professional_quality_checks",
+      "failed_step": "Run early static quality owners",
+      "classification": "validation_tool_registry_stale",
+      "root_cause": "scripts/verify/registry.yaml still marked local_dev_capability_ids.py as file-consumed after it was wired to verify.industry_product_configuration.capability.guards",
+      "fix": "make guard.registry.seed removed the stale wire_or_retire disposition",
+      "recovery_check": "verify.guard.registry: 25 tests and AUDIT PASS"
+    },
     "coverage_registry": {
       "status": "passed",
       "test_count": 21,
@@ -261,5 +273,5 @@
       "receipt": ".runtime/agent-runs/PLATFORM-CAPABILITY-SEPARATION-01/p1_identity_runtime.readback.json"
     }
   },
-  "next_exact_step": "Commit the final metadata and publish the clean exact HEAD through the protected PR flow; merge only after current exact-head required checks pass."
+  "next_exact_step": "Commit the guard-registry repair and run metadata, push the new exact HEAD to PR #1059, and merge only after all current exact-head required checks pass."
 }
