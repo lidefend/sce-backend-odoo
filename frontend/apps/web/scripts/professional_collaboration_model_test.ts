@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { canDeleteCollaborationAttachment, canDeleteCollaborationMessage, canDownloadAttachment, canDownloadCollaborationAttachment, canExecuteCollaborationCreateAction, canReplyCollaborationMessage, canUpdateCollaborationActivity, collaborationActionAllowsNotificationRecipients, collaborationActionDeclaresField, collaborationCapabilityReadiness, collaborationTimelineScopePresentation, collaborationTimelineScopeViews, formatCollaborationTimelineMeta, isCollaborationAuthorityAbsence, parseActivityEntry, parseMessageEntry, visibleCollaborationTimeline } from '../src/pages/contractForm/professionalCollaborationModel';
+import { canDeleteCollaborationAttachment, canDeleteCollaborationMessage, canDownloadAttachment, canDownloadCollaborationAttachment, canExecuteCollaborationCreateAction, canReplyCollaborationMessage, canUpdateCollaborationActivity, collaborationActionAllowsNotificationRecipients, collaborationActionDeclaresField, collaborationCapabilityReadiness, collaborationTimelineScopePresentation, collaborationTimelineScopeViews, formatCollaborationTimelineMeta, isCollaborationAuthorityAbsence, mergeCollaborationUserOptions, parseActivityEntry, parseMessageEntry, visibleCollaborationTimeline } from '../src/pages/contractForm/professionalCollaborationModel';
 import {
   nativeAttachmentAcceptedTypes,
   nativeAttachmentMimetypeAllowed,
@@ -77,6 +77,27 @@ assert.equal(collaborationActionDeclaresField({ payload: {} } as never, 'user_id
 assert.equal(collaborationActionDeclaresField({ payload: { fields: [] } } as never, 'user_id'), false);
 assert.equal(collaborationActionDeclaresField({ payload: { fields: [{ name: 'summary' }] } } as never, 'user_id'), false);
 assert.equal(collaborationActionDeclaresField({ payload: { fields: [{ name: 'user_id' }] } } as never, 'user_id'), true);
+assert.deepEqual(
+  mergeCollaborationUserOptions(
+    [
+      { id: 2, name: 'Administrator' },
+      { id: 16, name: '李慧敏' },
+    ],
+    [{ id: 16, name: '李慧敏' }],
+    [],
+  ),
+  [{ id: 16, name: '李慧敏' }],
+  'a non-empty search result replaces stale unselected candidates',
+);
+assert.deepEqual(
+  mergeCollaborationUserOptions(
+    [{ id: 16, name: '李慧敏' }],
+    [{ id: 17, name: '刘晓东' }],
+    [16],
+  ),
+  [{ id: 16, name: '李慧敏' }, { id: 17, name: '刘晓东' }],
+  'a selected recipient remains available while the query changes',
+);
 assert.equal(nativeAttachmentUploadEnabled({ enabled: true }), false);
 assert.equal(nativeAttachmentUploadEnabled({ enabled: true, upload: { enabled: false } }), false);
 assert.equal(nativeAttachmentUploadEnabled({ enabled: true, upload: { enabled: true } }), false);

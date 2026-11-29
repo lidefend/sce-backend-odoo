@@ -575,6 +575,22 @@ verify.frontend.professionalization.collaboration_domain.browser: guard.prod.for
 	@$(LOCAL_ENV_ISOLATE) ENV=dev ENV_FILE="$(LOCAL_DEV_ENV_FILE)" ROOT_DIR="$(ROOT_DIR)" \
 	  bash scripts/verify/frontend_collaboration_domain_browser.sh
 
+.PHONY: verify.local.dev.collaboration_realtime.user_journey
+verify.local.dev.collaboration_realtime.user_journey: guard.prod.forbid local.dev.ready
+	@node --check scripts/verify/local_dev_collaboration_realtime_user_journey.mjs
+	@python3 -m py_compile scripts/verify/local_dev_collaboration_realtime_ids.py scripts/verify/local_dev_collaboration_realtime_fixture.py
+	@bash -n scripts/verify/local_dev_collaboration_realtime_user_journey.sh
+	@$(LOCAL_ENV_ISOLATE) ENV=dev ENV_FILE="$(LOCAL_DEV_ENV_FILE)" ROOT_DIR="$(ROOT_DIR)" \
+	  CANDIDATE_GIT_HEAD="$(shell git rev-parse HEAD)" \
+	  bash scripts/verify/local_dev_collaboration_realtime_user_journey.sh
+
+.PHONY: verify.collaboration_realtime.user_acceptance.unit
+verify.collaboration_realtime.user_acceptance.unit: guard.prod.forbid
+	@python3 -m unittest scripts/verify/test_local_dev_collaboration_realtime_user_journey.py
+	@node --check scripts/verify/local_dev_collaboration_realtime_user_journey.mjs
+	@python3 -c 'import ast, pathlib; [ast.parse(pathlib.Path(path).read_text(encoding="utf-8")) for path in ("scripts/verify/local_dev_collaboration_realtime_ids.py", "scripts/verify/local_dev_collaboration_realtime_fixture.py")]'
+	@bash -n scripts/verify/local_dev_collaboration_realtime_user_journey.sh
+
 .PHONY: verify.frontend.professionalization.base_configuration_domain.browser
 verify.frontend.professionalization.base_configuration_domain.browser: guard.prod.forbid local.dev.ready
 	@$(LOCAL_ENV_ISOLATE) ENV=dev ENV_FILE="$(LOCAL_DEV_ENV_FILE)" ROOT_DIR="$(ROOT_DIR)" \

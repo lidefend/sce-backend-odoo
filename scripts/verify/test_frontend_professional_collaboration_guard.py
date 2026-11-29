@@ -241,6 +241,30 @@ class ProfessionalCollaborationGuardTests(unittest.TestCase):
                 return value.replace("searchCollaborationUsers({ intent, query })", "searchCollaborationUsers({ intent: 'collaboration.users.search', query })")
             return value
         self.assertTrue(any("resolved exact intent" in item for item in validate(read_text)))
+    def test_collaboration_user_search_results_cannot_be_hidden_by_stale_candidates(self):
+        def read_text(path):
+            value = (ROOT / path).read_text(encoding="utf-8")
+            if path.endswith("useNativeChatterRuntime.ts"):
+                return value.replace(
+                    "userOptions.value = mergeCollaborationUserOptions(\n"
+                    "        userOptions.value,\n"
+                    "        items,\n"
+                    "        selectedMentionUserIds.value,\n"
+                    "      );",
+                    "const merged = new Map<number, CollaborationUserOption>();\n"
+                    "      userOptions.value.forEach((item) => merged.set(item.id, item));\n"
+                    "      items.forEach((item) => merged.set(item.id, item));\n"
+                    "      userOptions.value = Array.from(merged.values());",
+                )
+            return value
+        self.assertTrue(any("query-scoped candidate merge" in item for item in validate(read_text)))
+    def test_collaboration_user_search_must_retain_selected_recipients(self):
+        def read_text(path):
+            value = (ROOT / path).read_text(encoding="utf-8")
+            if path.endswith("professionalCollaborationModel.ts"):
+                return value.replace("if (id > 0 && selected.has(id)) merged.set(id, item);", "if (id > 0) merged.set(id, item);")
+            return value
+        self.assertTrue(any("retain selected users" in item for item in validate(read_text)))
     def test_collaboration_user_search_projection_is_required(self):
         def read_text(path):
             value = (ROOT / path).read_text(encoding="utf-8")

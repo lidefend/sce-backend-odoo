@@ -1,4 +1,4 @@
-import type { ChatterAttachment, ChatterTimelineEntry } from '../../api/chatter';
+import type { ChatterAttachment, ChatterTimelineEntry, CollaborationUserOption } from '../../api/chatter';
 import type { ContractV2CollaborationTimelineScope } from '../../app/contracts/v2/types';
 import type { ScIconName } from '../../components/design-system/scIcon';
 import type { NativeChatterAction } from './types';
@@ -128,6 +128,24 @@ export function canDeleteCollaborationMessage(entry: ChatterTimelineEntry): bool
     && entry.message?.can_delete === true
     && entry.message.delete_intent === 'chatter.message.delete'
     && Number(entry.message.id || entry.id || 0) > 0;
+}
+
+export function mergeCollaborationUserOptions(
+  previous: CollaborationUserOption[],
+  incoming: CollaborationUserOption[],
+  selectedIds: number[],
+) {
+  const selected = new Set(selectedIds.map((id) => Number(id)).filter((id) => id > 0));
+  const merged = new Map<number, CollaborationUserOption>();
+  previous.forEach((item) => {
+    const id = Number(item.id || 0);
+    if (id > 0 && selected.has(id)) merged.set(id, item);
+  });
+  incoming.forEach((item) => {
+    const id = Number(item.id || 0);
+    if (id > 0) merged.set(id, item);
+  });
+  return Array.from(merged.values());
 }
 
 export function canExecuteCollaborationCreateAction(
