@@ -1,0 +1,53 @@
+schema_version: 1
+goal:
+  id: COLLABORATION-REALTIME-USER-ACCEPTANCE-01
+  title: Validate realtime collaboration polling through real users and product pages
+  status: active
+  formal_product_layer: P0 frontend contract consumer with P4 acceptance evidence
+  layer_target: Shared collaboration user-search consumer and governed local.dev two-user journey
+  module:
+    - smart_core
+    - frontend
+  standard_vs_user_specific: platform_standard
+  objective: >-
+    Use the deployed mainline product with real Odoo users and business records
+    to verify that a comment created by one user reaches another authorized
+    user through the declared fifteen-second Bus poll, refreshes only the
+    matching authoritative timeline, pauses while hidden or away, and does not
+    leak the message into an unrelated active record. The same real journey
+    proves that current recipient-search results remain selectable while any
+    already selected recipients are retained.
+  why_here: >-
+    The frontend consumer owns candidate selection from the declared user-search
+    intent. Local.dev owns the persistent product runtime. The journey exercises
+    the product through its HTTP contracts and Vue page rather than replacing
+    them with direct timeline injection.
+  why_not_elsewhere:
+    - Do not add a second polling or notification product path.
+    - Do not infer permissions or record ownership in the browser.
+    - Do not treat a Bus payload as a timeline fact.
+    - Do not let stale unselected user options hide authoritative search results.
+    - Do not modify persistent database schema or deployment configuration.
+  blast_radius:
+    behavior:
+      - deploy exact mainline source and frontend build to registered local.dev
+      - send a comment through the shared composer as one authorized user
+      - search for and select a recipient whose user is not on the initial candidate page
+      - observe the matching timeline refresh in another authorized user session
+      - verify a different active record does not issue a timeline reread
+      - verify hidden and route-inactive pages do not continue polling
+      - verify poll cadence remains bounded during a short sustained observation
+    exclusions:
+      - WebSocket and evented Odoo runtime
+      - Discuss, unified message center or external channels
+      - schema migration, release deployment or production data
+  acceptance:
+    - A real two-user, same-record comment appears through polling without manual refresh.
+    - The matching record triggers an authoritative chatter.timeline reread.
+    - Another active record receives no timeline reread for that event.
+    - Hidden and route-inactive pages pause collaboration polling.
+    - The sustained observation records bounded polling and no console/page errors.
+  rollback: >-
+    Remove the test message and acceptance tooling. Restore local.dev to the
+    previously recorded source and frontend identities if required. No schema
+    migration or production state is involved.
