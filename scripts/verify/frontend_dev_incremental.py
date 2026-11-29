@@ -835,6 +835,12 @@ RULES = (
         "verify.smart_core.chatter_timeline.unit",
     )),
     Rule((
+        "addons/smart_core/handlers/chatter_post.py",
+        "addons/smart_core/tests/test_chatter_post_boundaries.py",
+    ), (
+        "verify.smart_core.chatter_post.unit",
+    )),
+    Rule((
         "frontend/apps/web/scripts/professional_collaboration_message_component_test.mjs",
         "frontend/apps/web/scripts/professional_collaboration_model_test.ts",
         "frontend/apps/web/src/api/chatter.ts",

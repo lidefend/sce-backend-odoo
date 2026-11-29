@@ -1072,6 +1072,15 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
                     select_targets([path]),
                 )
         for path in (
+            "addons/smart_core/handlers/chatter_post.py",
+            "addons/smart_core/tests/test_chatter_post_boundaries.py",
+        ):
+            with self.subTest(path=path):
+                self.assertIn(
+                    "verify.smart_core.chatter_post.unit",
+                    select_targets([path]),
+                )
+        for path in (
             "frontend/apps/web/scripts/professional_collaboration_message_component_test.mjs",
             "frontend/apps/web/scripts/professional_collaboration_model_test.ts",
             "frontend/apps/web/src/api/chatter.ts",

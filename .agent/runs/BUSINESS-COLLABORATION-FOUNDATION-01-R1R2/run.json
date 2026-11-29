@@ -1,0 +1,111 @@
+{
+  "schema_version": 2,
+  "id": "BUSINESS-COLLABORATION-FOUNDATION-01-R1R2",
+  "branch": "fix/business-collaboration-foundation-r1r2-20261129",
+  "status": "verification_pending",
+  "baseline_sha": "b4cfb53a4c5ac408e416c6f160c0b64e3a6edff2",
+  "goal": ".agent/goals/BUSINESS-COLLABORATION-FOUNDATION-01-R1R2.yaml",
+  "record": "docs/ops/iterations/business_collaboration_foundation_r1r2_20261129.md",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/BUSINESS-COLLABORATION-FOUNDATION-01-R1R2.yaml",
+    ".agent/runs/BUSINESS-COLLABORATION-FOUNDATION-01-R1R2/run.json",
+    "addons/smart_construction_core/tests/__init__.py",
+    "addons/smart_construction_core/tests/test_chatter_post_authorization_orm.py",
+    "addons/smart_core/handlers/chatter_post.py",
+    "addons/smart_core/tests/test_chatter_post_boundaries.py",
+    "docs/audit/test_coverage_registry/test_coverage_registry.json",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md",
+    "docs/ops/iterations/business_collaboration_foundation_r1r2_20261129.md",
+    "make/ci.mk",
+    "scripts/verify/frontend_dev_incremental.py",
+    "scripts/verify/test_coverage_registry.yaml",
+    "scripts/verify/test_frontend_dev_incremental.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Existing pure-Python chatter tests and the worktree-scoped local.test disposable ORM carrier; no persistent database or deployment writes."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.smart_core.chatter_post.unit, make verify.frontend.dev.incremental.unit and the governed chatter_post_authorization_orm local.test lane",
+      "reason": "The generic write handler and its recipient authorization change product behavior for every collaboration form."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI including owning smart_core module coverage",
+      "reason": "message_post, mail.notification and record-rule behavior depend on the real Odoo runtime."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "This incremental P0 behavior repair does not request release qualification or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "No Contract V2 or frontend shape changes are part of R1/R2."
+    }
+  },
+  "checks": {
+    "chatter_post_unit": {
+      "target": "verify.smart_core.chatter_post.unit",
+      "inputs": [
+        "addons/smart_core/handlers/chatter_post.py",
+        "addons/smart_core/tests/test_chatter_post_boundaries.py",
+        "make/ci.mk"
+      ],
+      "kind": "offline"
+    },
+    "chatter_post_authorization_orm": {
+      "target": "verify.changed_tests.orm",
+      "inputs": [
+        "addons/smart_core/handlers/chatter_post.py",
+        "addons/smart_construction_core/tests/__init__.py",
+        "addons/smart_construction_core/tests/test_chatter_post_authorization_orm.py",
+        "make/dev.mk",
+        "make/dev_test.mk",
+        "scripts/dev/changed_odoo_tests.py",
+        "scripts/dev/local_test_inputs.py",
+        "scripts/dev/run_changed_odoo_tests.py",
+        "scripts/dev/local_test_runner.py"
+      ],
+      "kind": "runtime",
+      "readback": {
+        "artifact": ".runtime/agent-runs/BUSINESS-COLLABORATION-FOUNDATION-01-R1R2/readbacks/chatter_post_authorization_orm.json"
+      }
+    },
+    "smart_core_module_baseline": {
+      "target": "verify.smart_core.close_02.module_baseline",
+      "inputs": [
+        "addons/smart_core/handlers/chatter_post.py"
+      ],
+      "kind": "runtime",
+      "execution_lane": "remote_integration"
+    },
+    "frontend_dev_incremental_unit": {
+      "target": "verify.frontend.dev.incremental.unit",
+      "inputs": [
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py"
+      ],
+      "kind": "offline"
+    },
+    "test_coverage_registry": {
+      "target": "verify.test.coverage.registry",
+      "inputs": [
+        "docs/audit/test_coverage_registry/test_coverage_registry.json",
+        "scripts/verify/test_coverage_registry_audit.py",
+        "scripts/verify/test_coverage_registry.yaml",
+        "scripts/verify/test_test_coverage_registry_audit.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Commit the locally verified R1/R2 candidate, publish it through the governed PR flow, and pass exact-head required checks including verify.smart_core.close_02.module_baseline."
+}

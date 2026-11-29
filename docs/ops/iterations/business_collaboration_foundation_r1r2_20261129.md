@@ -1,0 +1,78 @@
+# Business collaboration foundation R1/R2
+
+## Scope
+
+- Baseline: `b4cfb53a4c5ac408e416c6f160c0b64e3a6edff2`
+- Branch: `fix/business-collaboration-foundation-r1r2-20261129`
+- Formal Product Layer: P0
+- Layer Target: generic business collaboration message lifecycle
+- Module: `smart_core`
+
+R1 restores Odoo-native message creation. R2 makes the recipient boundary
+explicit: only an active internal user who can read the target business record
+may be added as a per-message recipient.
+
+## Required behavior
+
+- Comments use `mail.mt_comment` through `record.message_post()`.
+- Internal notes use `mail.mt_note` through `record.message_post()`.
+- Notes do not accept or parse notification recipients.
+- Explicit users and partners are authorized against the current business
+  record, including company isolation and Odoo record rules.
+- Authorized recipients remain per-message and do not become followers.
+- A reply parent must belong to the same model and record.
+- Immediate SMTP delivery is suppressed in this foundation batch; inbox and
+  Bus remain native Odoo effects of `message_post()`. Email delivery results
+  are not asserted here and remain a later notification-policy concern.
+
+## Exclusions
+
+- No Contract V2 change.
+- No frontend change.
+- No Discuss, Bus subscription, unified message center or global message
+  migration.
+- No attachment upload or `message_attachment_rel` change; those are R3/R4.
+
+## Validation plan
+
+| Layer | Entry | Responsibility |
+| --- | --- | --- |
+| Identity | Git preflight + `make agent.run.resume` | Bind the exact baseline, branch and owned dirty scope before further edits |
+| L1 | `make verify.smart_core.chatter_post.unit` | Native delegation and fail-closed unit behavior |
+| L2 | `verify.changed_tests.orm` | Real ORM, subtype, notification and recipient authorization through the registered changed-test lane |
+| Selection control | `verify.frontend.dev.incremental.unit` | The changed `chatter.post` handler selects its owning focused test instead of an unmapped-path block |
+| Coverage registry | `verify.test.coverage.registry` | The new real-ORM tag has an explicit on-demand disposition and a current generated snapshot |
+| Owning module baseline | `verify.smart_core.close_02.module_baseline` | Existing `smart_core` behavior remains valid; execution is deferred to exact-head PR CI |
+| Affected existing family | `/smart_core:TestOdooNativeAlignmentBoundaries` | Existing native-alignment consumer of `chatter_post`; execution is selected by the local impact plan |
+| Contract/schema/consumer | excluded | R1/R2 changes execution semantics only; no Contract V2, intent schema or frontend shape changes |
+| Frontend lint/type/build | excluded | No frontend source changes |
+| Runtime/browser journey | excluded | No page layout or frontend interaction change; the affected backend behavior is proved through the governed real-ORM lane |
+| Remote required checks | required | Exact-head protected PR checks, including owning-module integration coverage |
+| Local plan | `make ci.local.iteration` | Affected backend and governance targets |
+| Remote | exact-head required PR CI | Owning-module and integration coverage |
+
+## Status
+
+R1/R2 implementation and local targeted verification have passed. No schema
+migration, deployment or persistent-data change was made.
+
+| Check | Result |
+| --- | --- |
+| `verify.smart_core.chatter_post.unit` | PASS, 9 tests |
+| `verify.changed_tests.orm` | PASS, 9 real-ORM tests |
+| `verify.frontend.dev.incremental.unit` | PASS, 304 tests |
+| `verify.test.coverage.registry` | PASS, 21 tests |
+| `ci.local.iteration` | PASS; 4 affected governance targets executed and all registered product checks reusable |
+| `verify.smart_core.close_02.module_baseline` | `deferred_remote`; exact-head PR CI owns the module baseline |
+
+Original logs are stored under
+`.runtime/agent-runs/BUSINESS-COLLABORATION-FOUNDATION-01-R1R2/`; generated
+reports and test databases are not tracked.
+
+The existing frontend note composer can still offer reminder recipients.
+Selecting one for a note now receives the intentional fail-closed HTTP 400
+until the later shared-contract/frontend batch removes that control for notes.
+Normal comments and notes without recipients are supported.
+
+The future EXT-01 external-channel collection topic is recorded as product
+direction only and is excluded from this batch.

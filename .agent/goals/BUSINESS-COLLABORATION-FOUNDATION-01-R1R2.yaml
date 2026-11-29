@@ -1,0 +1,46 @@
+schema_version: 1
+goal:
+  id: BUSINESS-COLLABORATION-FOUNDATION-01-R1R2
+  title: Restore native business collaboration message lifecycle and recipients
+  status: active
+  formal_product_layer: P0
+  layer_target: Generic chatter.post message lifecycle and recipient authorization
+  module:
+    - smart_core
+  standard_vs_user_specific: platform_standard
+  objective: >-
+    Restore Odoo-native message_post execution for business-record comments and
+    notes, and prove that every notification recipient is an internal user who
+    can read the target business record.
+  why_here: >-
+    smart_core owns the generic chatter.post intent consumed by every business
+    form. The message subtype, notification facts and recipient security must be
+    settled once in this shared platform layer.
+  why_not_elsewhere:
+    - No industry or customer-specific collaboration semantics are added.
+    - The frontend continues consuming the existing shared collaboration contract.
+    - Discuss, Bus and the unified message center remain outside this batch.
+    - Attachment upload and message-attachment relations remain R3/R4.
+  blast_radius:
+    behavior:
+      - chatter.post delegates to mail.thread.message_post
+      - comment and note retain mail.mt_comment and mail.mt_note
+      - note never accepts explicit notification recipients
+      - comment recipients must be internal users able to read the record
+      - recipient identities stay per-message and do not become followers
+      - replies must belong to the same business record
+    exclusions:
+      - Contract V2 changes
+      - frontend changes
+      - Bus or Discuss integration
+      - attachment upload and message attachment relations
+      - global.message migration
+  acceptance:
+    - A real ORM comment creates a native mail.message and inbox notification.
+    - A real ORM note creates mail.mt_note and never calls recipient indexing.
+    - Denied, cross-company and non-internal recipients fail before message creation.
+    - message_post receives the exact subtype, body, parent and authorized partner ids.
+    - No direct mail.message create or direct partner relation write remains.
+  rollback: >-
+    Revert the chatter.post lifecycle/recipient changes and their focused tests.
+    No schema or persisted data migration is introduced.

@@ -1,7 +1,6 @@
 # -*- coding: utf-8 -*-
 # 📁 smart_core/handlers/chatter_post.py
 import re
-from html import escape
 from email.utils import formataddr
 from typing import List
 
@@ -44,7 +43,17 @@ class ChatterPostHandler(BaseIntentHandler):
     NON_IDEMPOTENT_ALLOWED = "message_post appends chatter history and should not replay"
     SOURCE_AUTHORITY = "mail.message"
     SOURCE_KIND = "odoo_collaboration_message_write_proxy"
-    SOURCE_AUTHORITIES = ("mail.message", "mail.thread", "res.partner", "odoo.orm", "ir.rule", "record_context_model")
+    SOURCE_AUTHORITIES = (
+        "mail.message",
+        "mail.thread",
+        "mail.notification",
+        "bus.bus",
+        "res.partner",
+        "res.users",
+        "odoo.orm",
+        "ir.rule",
+        "record_context_model",
+    )
     NO_BUSINESS_FACT_AUTHORITY = True
 
     @classmethod
@@ -99,11 +108,36 @@ class ChatterPostHandler(BaseIntentHandler):
             if not hasattr(record, "message_post"):
                 return self._failure(REASON_METHOD_NOT_CALLABLE, "模型不支持 chatter", 400, trace_id)
 
-            mention_partner_ids = self._resolve_mention_partners(
-                body=str(body or ""),
-                user_ids=explicit_user_ids,
-                partner_ids=explicit_partner_ids,
+            if mode == "note" and (explicit_user_ids or explicit_partner_ids):
+                return self._failure(
+                    REASON_USER_ERROR,
+                    "内部备注不能指定通知接收人",
+                    400,
+                    trace_id,
+                )
+            recipient_users = (
+                self.env["res.users"]
+                if mode == "note"
+                else self._resolve_recipient_users(
+                    record=record,
+                    body=str(body or ""),
+                    user_ids=explicit_user_ids,
+                    partner_ids=explicit_partner_ids,
+                    resolve_body_mentions=True,
+                )
             )
+            if recipient_users is None:
+                return self._failure(
+                    REASON_PERMISSION_DENIED,
+                    "接收人无权访问当前业务记录",
+                    403,
+                    trace_id,
+                )
+            mention_partner_ids = sorted({
+                int(partner.id)
+                for partner in recipient_users.mapped("partner_id")
+                if partner.id
+            })
             subtype_xmlid = "mail.mt_note" if mode == "note" else "mail.mt_comment"
             post_kwargs = {
                 "body": body,
@@ -114,16 +148,36 @@ class ChatterPostHandler(BaseIntentHandler):
             }
             if mention_partner_ids:
                 post_kwargs["partner_ids"] = mention_partner_ids
+            if not _is_empty_param(parent_id):
+                parent_id, parent_error = parse_positive_int(parent_id)
+                if parent_error:
+                    return self._failure(REASON_USER_ERROR, "parent_id 无效", 400, trace_id)
+                parent = self.env["mail.message"].search(
+                    [
+                        ("id", "=", parent_id),
+                        ("model", "=", model),
+                        ("res_id", "=", record.id),
+                    ],
+                    limit=1,
+                )
+                if not parent:
+                    return self._failure(
+                        REASON_USER_ERROR,
+                        "回复消息不属于当前业务记录",
+                        400,
+                        trace_id,
+                    )
+                post_kwargs["parent_id"] = parent.id
 
-            message = self._create_log_message(
-                model=model,
-                record_id=record.id,
-                body=str(body or ""),
-                subject=subject,
-                subtype_xmlid=subtype_xmlid,
-                partner_ids=mention_partner_ids,
-                parent_id=parent_id,
-            )
+            # Foundation R1: use the native thread lifecycle. Immediate SMTP
+            # delivery is suppressed, while native inbox/Bus facts and recipient
+            # computation stay authoritative.
+            message = record.with_context(
+                mail_create_nosubscribe=True,
+                mail_notify_force_send=False,
+                mail_post_autofollow=False,
+                tracking_disable=True,
+            ).message_post(**post_kwargs)
             return {
                 "ok": True,
                 "data": {
@@ -131,7 +185,7 @@ class ChatterPostHandler(BaseIntentHandler):
                         "message_id": message.id,
                         "success": True,
                         "reason_code": REASON_OK,
-                        "message": "Comment posted",
+                        "message": "Note posted" if mode == "note" else "Comment posted",
                         "mode": mode,
                         "mentioned_partner_ids": mention_partner_ids,
                     }
@@ -149,77 +203,87 @@ class ChatterPostHandler(BaseIntentHandler):
         except Exception:
             return self._failure(REASON_SYSTEM_ERROR, "发布评论失败", 500, trace_id)
 
-    def _resolve_mention_partners(self, body: str, user_ids: List[int], partner_ids: List[int]) -> List[int]:
-        partner_ids_out: set[int] = set()
-        if partner_ids:
-            partners = self.env["res.partner"].browse(partner_ids).exists()
-            partner_ids_out.update(int(pid) for pid in partners.ids if pid)
-        if user_ids:
-            users = self._allowed_mention_users([int(uid) for uid in user_ids if uid])
-            partner_ids_out.update(int(pid) for pid in users.mapped("partner_id").ids if pid)
-        partner_ids_out.update(self._resolve_mentions(body))
-        return sorted(partner_ids_out)
-
-    def _allowed_mention_users(self, user_ids: List[int]):
-        if not user_ids:
-            return self.env["res.users"]
-        users = self.env["res.users"].browse(user_ids).exists().filtered(lambda user: bool(user.active))
-        internal_group = self.env.ref("base.group_user", raise_if_not_found=False)
-        if internal_group:
-            users = users.filtered(lambda user: internal_group in user.groups_id)
-        users = users.filtered(is_collaboration_visible_user)
+    def _resolve_recipient_users(
+        self,
+        *,
+        record,
+        body: str,
+        user_ids: List[int],
+        partner_ids: List[int],
+        resolve_body_mentions: bool,
+    ):
+        users = self._authorized_users(record, user_ids)
+        if users is None:
+            return None
+        partner_users = self._authorized_partner_users(record, partner_ids)
+        if partner_users is None:
+            return None
+        users |= partner_users
+        if resolve_body_mentions:
+            mentions = self._resolve_body_mention_users(record, body)
+            if mentions is None:
+                return None
+            users |= mentions
         return users
 
-    def _resolve_mentions(self, body: str) -> List[int]:
+    def _authorized_users(self, record, user_ids: List[int]):
+        ids = sorted({int(uid) for uid in user_ids if int(uid or 0) > 0})
+        if not ids:
+            return self.env["res.users"]
+        users = self.env["res.users"].sudo().browse(ids).exists()
+        if set(users.ids) != set(ids):
+            return None
+        authorized = users.filtered(lambda user: self._record_readable_by_user(record, user))
+        return authorized.with_env(self.env) if set(authorized.ids) == set(ids) else None
+
+    def _authorized_partner_users(self, record, partner_ids: List[int]):
+        ids = sorted({int(pid) for pid in partner_ids if int(pid or 0) > 0})
+        if not ids:
+            return self.env["res.users"]
+        partners = self.env["res.partner"].sudo().browse(ids).exists()
+        if set(partners.ids) != set(ids):
+            return None
+        authorized = self.env["res.users"]
+        for partner in partners:
+            partner_users = partner.sudo().user_ids.filtered(
+                lambda user: self._record_readable_by_user(record, user)
+            )
+            if not partner_users:
+                return None
+            authorized |= partner_users.with_env(self.env)
+        return authorized.with_env(self.env)
+
+    def _resolve_body_mention_users(self, record, body: str):
         tokens = set(re.findall(r"@([A-Za-z0-9_.-]{2,64})", body or ""))
         if not tokens:
-            return []
-        users = self._allowed_mention_users(self.env["res.users"].search([("login", "in", list(tokens))], limit=20).ids)
-        partner_ids = users.mapped("partner_id").ids
-        return [int(pid) for pid in partner_ids if pid]
+            return self.env["res.users"]
+        users = self.env["res.users"].sudo().search(
+            [("login", "in", sorted(tokens))],
+            limit=20,
+        )
+        if not users:
+            return self.env["res.users"]
+        authorized = users.filtered(lambda user: self._record_readable_by_user(record, user))
+        return authorized.with_env(self.env) if set(authorized.ids) == set(users.ids) else None
 
-    def _create_log_message(self, *, model: str, record_id: int, body: str, subject, subtype_xmlid: str, partner_ids: List[int], parent_id=None):
-        subtype = self.env.ref(subtype_xmlid, raise_if_not_found=False)
-        vals = {
-            "model": model,
-            "res_id": int(record_id),
-            "body": f"<p>{escape(body).replace(chr(10), '<br/>')}</p>",
-            "subject": subject,
-            "message_type": "comment",
-            "author_id": self.env.user.partner_id.id,
-            "email_from": _resolve_email_from(self.env.user),
-        }
-        if parent_id:
-            try:
-                parent_id_int = int(parent_id)
-                if parent_id_int > 0:
-                    vals["parent_id"] = parent_id_int
-            except (TypeError, ValueError):
-                pass
-        if subtype:
-            vals["subtype_id"] = subtype.id
-        message = self.env["mail.message"].with_context(
-            mail_create_nosubscribe=True,
-            mail_notify_noemail=True,
-            mail_notify_force_send=False,
-            mail_post_autofollow=False,
-            tracking_disable=True,
-        ).create(vals)
-        self._link_message_partners(message, partner_ids)
-        return message
-
-    def _link_message_partners(self, message, partner_ids: List[int]) -> None:
-        if not partner_ids:
-            return
-        field = self.env["mail.message"]._fields.get("partner_ids")
-        relation = getattr(field, "relation", "") or "mail_message_res_partner_rel"
-        column1 = getattr(field, "column1", "") or "mail_message_id"
-        column2 = getattr(field, "column2", "") or "res_partner_id"
-        for partner_id in sorted(set(int(pid) for pid in partner_ids if int(pid or 0) > 0)):
-            self.env.cr.execute(
-                f'INSERT INTO "{relation}" ("{column1}", "{column2}") VALUES (%s, %s) ON CONFLICT DO NOTHING',
-                (int(message.id), partner_id),
-            )
+    def _record_readable_by_user(self, record, user) -> bool:
+        if not user or not user.active or user.share:
+            return False
+        internal_group = self.env.ref("base.group_user", raise_if_not_found=False)
+        if internal_group and internal_group not in user.groups_id:
+            return False
+        if not is_collaboration_visible_user(user):
+            return False
+        company = getattr(record, "company_id", None) if "company_id" in record._fields else None
+        if company and company not in user.company_ids:
+            return False
+        try:
+            scoped = record.with_user(user)
+            scoped.check_access_rights("read")
+            scoped.check_access_rule("read")
+        except AccessError:
+            return False
+        return True
 
     def _failure(self, reason_code: str, message: str, status_code: int, trace_id: str):
         return {
