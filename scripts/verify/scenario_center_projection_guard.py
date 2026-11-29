@@ -254,6 +254,61 @@ def _canonical_leaves(nodes):
 
 
 class ScenarioCenterProjectionGuard(unittest.TestCase):
+    def test_unbound_direct_configuration_survives_disabled_center(self):
+        env = _Env()
+        leaf = _leaf(
+            401,
+            4011,
+            "表单配置",
+            "smart_construction_core.menu_sc_business_config_workbench",
+            policy_group_key="platform.config",
+            policy_group_label="产品配置",
+        )
+        leaf.update({
+            "delivery_bucket": "delivery_business_config",
+            "entry_target": {
+                "type": "compatibility",
+                "delivery_scope": "configuration",
+            },
+            "policy_center_key": "construction.center.product_configuration",
+            "policy_center_label": "产品配置",
+            "policy_center_sequence": 110,
+        })
+        authority = {
+            "admin_actions": [dict(leaf)],
+            "scenario_composition": {
+                "center_enablement": {
+                    "construction.center.product_configuration": False,
+                },
+                "selected_by_menu": {
+                    "401": {
+                        "location": "exempt",
+                        "scenario_active": False,
+                        "direct_exempt": True,
+                        "direct_platform_kind": "configuration",
+                        "available_scenario_keys": [],
+                    },
+                },
+            },
+        }
+        before = copy.deepcopy(authority)
+        with _canonical_projection():
+            result = PROJ.project_authorized_nav_with_env(
+                env,
+                [leaf],
+                authority,
+            )
+        leaves = _canonical_leaves(result["nav"])
+        self.assertEqual(
+            [row["canonical_navigation"]["menu_id"] for row in leaves],
+            [401],
+        )
+        self.assertEqual(
+            leaves[0]["canonical_navigation"]["route"],
+            "/a/4011?menu_id=401",
+        )
+        self.assertEqual(authority, before)
+
     def test_existing_navigation_identity_survives_other_executable_actions(self):
         env = _Env()
         published = _leaf(101, 946, "Published", env.menus[101].xmlid)

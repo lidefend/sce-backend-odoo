@@ -1,0 +1,44 @@
+schema_version: 1
+goal:
+  id: CONFIGURATION-NAVIGATION-CONTINUITY-20261129
+  title: Preserve authorized configuration pages across disabled business centers
+  status: active
+  formal_product_layer: P1
+  layer_target: construction scenario composition and scenario-center navigation projection
+  module:
+    - smart_construction_scene
+    - smart_construction_core
+  standard_vs_user_specific: construction_standard
+  objective: >-
+    Keep an already-authorized direct configuration page in the final product
+    navigation when its owning business center is disabled because no business
+    scenario in that center is selected. The first acceptance case is the
+    native enterprise-initialization menu for a business configuration
+    administrator.
+  why_here: >-
+    smart_construction_scene owns business selection and center enablement,
+    while smart_construction_core owns regrouping of already-authorized
+    navigation leaves. The omission occurs when those two projections disagree
+    about direct configuration exemptions.
+  why_not_elsewhere:
+    - The frontend must consume the final navigation and must not synthesize a missing configuration entry.
+    - smart_core generic delivery must not acquire construction center or business-selection semantics.
+    - Runtime data must not be patched to compensate for a projection defect.
+    - ACLs, groups and record rules must not be widened.
+  blast_radius:
+    behavior:
+      - authorized direct configuration pages remain independently navigable while their business center is disabled
+      - ordinary business pages in disabled centers remain absent
+      - published product pages outside the authorized navigation set remain absent
+    exclusions:
+      - permission or group changes
+      - persistent database migration
+      - frontend source changes
+      - deployment
+  acceptance:
+    - The business configuration administrator sees the enterprise-initialization menu in the final scenario navigation.
+    - The entry retains its native menu/action identity and declared configuration/record target.
+    - An ordinary user does not receive the entry.
+    - Disabled business entries remain filtered.
+    - The scenario-center projection gate covers the final-nav invariant rather than route authority alone.
+  rollback: Revert the direct-configuration composition continuity changes and their regression tests; no data migration is required.

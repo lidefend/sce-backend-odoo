@@ -170,6 +170,98 @@ class TestScenarioDirectInitialization(TransactionCase):
             ]
         )
 
+    def test_unbound_configuration_entry_survives_disabled_center_projection(self):
+        menu = self.env.ref(
+            "smart_construction_core.menu_sc_enterprise_initialization"
+        )
+        menu_xmlid = menu.get_external_id()[menu.id]
+        self.assertTrue(menu.sc_scenario_exempt)
+        self.env["sc.product.scenario.entry"].sudo().search([
+            ("menu_id", "=", menu.id),
+        ]).unlink()
+        index, menu_ids, _ = runtime_menu_scope(
+            self.env,
+            load_maintained_runtime_surface(self.env),
+        )
+        location = index[menu_ids[menu.id]]
+        self.assertEqual(location["location"], "exempt")
+        self.assertTrue(location["direct_platform_exempt"])
+        self.assertEqual(location["direct_platform_kind"], "configuration")
+
+        authority = {
+            "admin_actions": [{
+                "menu_id": menu.id,
+                "action_id": menu.action.id,
+                "menu_xmlid": menu_xmlid,
+                "label": menu.name,
+                "route": f"/a/{menu.action.id}?menu_id={menu.id}",
+                "delivery_bucket": "delivery_business_config",
+                "entry_target": {
+                    "type": "compatibility",
+                    "delivery_scope": "configuration",
+                },
+            }],
+        }
+        filtered = filter_business_authority(
+            authority,
+            surface_index=index,
+            enabled={},
+            entries=[],
+            menu_xmlids_by_id=menu_ids,
+            menu_xmlids_by_action={menu.action.id: [menu_xmlid]},
+            company_id=self.env.company.id,
+        )
+        self.assertEqual(filtered["admin_actions"], authority["admin_actions"])
+        composition = filtered["scenario_composition"]
+        self.assertFalse(
+            composition["center_enablement"][
+                "construction.center.product_configuration"
+            ]
+        )
+        selected = composition["selected_by_menu"][str(menu.id)]
+        self.assertEqual(selected["location"], "exempt")
+        self.assertTrue(selected["direct_exempt"])
+        self.assertEqual(selected["direct_platform_kind"], "configuration")
+
+        nav = [{
+            "key": f"menu:{menu.id}",
+            "label": menu.name,
+            "menu_id": menu.id,
+            "action_id": menu.action.id,
+            "menu_xmlid": menu_xmlid,
+            "route": f"/a/{menu.action.id}?menu_id={menu.id}",
+            "children": [],
+            "delivery_bucket": "delivery_business_config",
+            "entry_target": {
+                "type": "compatibility",
+                "delivery_scope": "configuration",
+            },
+            "policy_center_key": "construction.center.product_configuration",
+            "policy_center_label": "产品配置",
+            "policy_center_sequence": 110,
+        }]
+        projected = project_authorized_nav_with_env(
+            self.env,
+            nav,
+            filtered,
+        )
+
+        def menu_ids_in_tree(nodes):
+            found = set()
+            for node in nodes or []:
+                if not isinstance(node, dict):
+                    continue
+                canonical = (
+                    node.get("canonical_navigation")
+                    if isinstance(node.get("canonical_navigation"), dict)
+                    else {}
+                )
+                found.add(int(node.get("menu_id") or canonical.get("menu_id") or 0))
+                found.update(menu_ids_in_tree(node.get("children") or []))
+            return found
+
+        self.assertIn(menu.id, menu_ids_in_tree(projected["nav"]))
+
     def test_disabled_business_direct_pages_do_not_materialize_centers(self):
         Entry = self.env["sc.product.scenario.entry"].sudo()
         menu_xmlids = (

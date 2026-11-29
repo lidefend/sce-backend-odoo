@@ -79,6 +79,7 @@
     "fix/ci-schedule-deps-nav-20261106": ".agent/runs/CI-SCHEDULE-DEPS-NAV-20261106/run.json",
     "fix/clear-dangling-run-binding-20261118": ".agent/runs/FE-RUN-BINDING-INVARIANT-REPAIR-20261118/run.json",
     "fix/contract-consumer-evidence-20261125": ".agent/runs/CONTRACT-CONSUMER-EVIDENCE-20261125/run.json",
+    "fix/p1-configuration-navigation-continuity-20261129": ".agent/runs/CONFIGURATION-NAVIGATION-CONTINUITY-20261129/run.json",
     "fix/contract-polymorphic-reference-01-20261127": ".agent/runs/CONTRACT-POLYMORPHIC-REFERENCE-01/run.json",
     "fix/daily-acceptance-demo-profile-20261019": ".agent/runs/ACCEPTANCE-EVIDENCE-LAYER-REUSE-20261019/run.json",
     "fix/daily-entry-cookie-session-scope-20261019": ".agent/runs/DAILY-ENTRY-COOKIE-SESSION-SCOPE-20261019/run.json",

@@ -184,20 +184,22 @@ def scenario_composition_selection(surface_index, enabled, *, company_id=0, menu
         if allowed_menu_keys is not None and menu_key not in allowed_menu_keys:
             continue
         candidates = sorted(_scenario_locations(location), key=_location_sort_key)
-        if not candidates:
-            continue
-        enabled_locations = enabled_scenario_locations(location, enabled)
         menu_id = int(location.get("menu_id") or 0)
         if menu_id <= 0:
             continue
-        selected = (
-            dict(enabled_locations[0])
-            if enabled_locations
-            else dict(candidates[0])
-            if location.get("direct_platform_exempt")
-            else {}
-        )
-        if selected and not enabled_locations:
+        enabled_locations = enabled_scenario_locations(location, enabled)
+        if enabled_locations:
+            selected = dict(enabled_locations[0])
+        elif location.get("direct_platform_exempt"):
+            selected = dict(candidates[0]) if candidates else {
+                "location": "exempt",
+                "scenario_active": False,
+            }
+        elif candidates:
+            selected = {}
+        else:
+            continue
+        if not enabled_locations and location.get("direct_platform_exempt"):
             selected["direct_exempt"] = True
             selected["direct_platform_kind"] = str(
                 location.get("direct_platform_kind") or ""
