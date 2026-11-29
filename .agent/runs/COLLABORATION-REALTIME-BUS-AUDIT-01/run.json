@@ -56,6 +56,22 @@
       "status": "passed",
       "test_count": 5,
       "note": "JSON syntax, diff whitespace and repository documentation links are valid."
+    },
+    {
+      "layer": "PR",
+      "command": "PR #1063 professional_quality_checks",
+      "stage_identity": "HEAD=397615ba4d0d0c101d685023e128db5a082bd543",
+      "status": "failed",
+      "failure_owner": "baseline_evidence_defect",
+      "note": "Completed audit run still had active goal status and remained in the active-runs index."
+    },
+    {
+      "layer": "L1",
+      "command": "make verify.agent.ledger.unit",
+      "stage_identity": "audit/collaboration-realtime-bus-20261129 completed lifecycle fix",
+      "status": "passed",
+      "test_count": 18,
+      "note": "Goal/run lifecycle and active-run index are clean."
     }
   ],
   "blockers": [],

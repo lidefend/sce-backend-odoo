@@ -2,7 +2,7 @@ schema_version: 1
 goal:
   id: COLLABORATION-REALTIME-BUS-AUDIT-01
   title: Audit Odoo 17 Bus integration for shared collaboration runtime
-  status: active
+  status: completed
   formal_product_layer: P0
   layer_target: Native Odoo Bus authorization and Vue realtime consumption boundary
   module:
