@@ -39,7 +39,7 @@ const registrations: readonly ActionSurfaceRendererRegistration[] = [
   { semantic: 'hierarchical_worksheet', requestedRendererKey: 'core.hierarchical_worksheet', activeRendererKey: 'core.hierarchical_worksheet', status: 'ready', outlet: 'component', reasonCode: '' },
   { semantic: 'pivot', requestedRendererKey: 'core.pivot', activeRendererKey: 'core.pivot', status: 'ready', outlet: 'standard', reasonCode: '' },
   { semantic: 'graph', requestedRendererKey: 'core.graph', activeRendererKey: 'core.graph', status: 'ready', outlet: 'standard', reasonCode: '' },
-  { semantic: 'calendar', requestedRendererKey: 'core.calendar', activeRendererKey: 'core.readable_records', status: 'fallback', outlet: 'standard', reasonCode: 'RENDERER_CALENDAR_PLANNED' },
+  { semantic: 'calendar', requestedRendererKey: 'core.calendar', activeRendererKey: 'core.calendar', status: 'ready', outlet: 'standard', reasonCode: '' },
   { semantic: 'gantt', requestedRendererKey: 'core.gantt', activeRendererKey: 'core.readable_records', status: 'fallback', outlet: 'standard', reasonCode: 'RENDERER_GANTT_PLANNED' },
   { semantic: 'activity', requestedRendererKey: 'core.activity', activeRendererKey: 'core.activity', status: 'ready', outlet: 'standard', reasonCode: '' },
   { semantic: 'dashboard', requestedRendererKey: 'core.dashboard', activeRendererKey: 'core.readable_records', status: 'fallback', outlet: 'standard', reasonCode: 'RENDERER_DASHBOARD_PLANNED' },

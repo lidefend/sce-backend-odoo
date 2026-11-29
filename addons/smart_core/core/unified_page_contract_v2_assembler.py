@@ -63,6 +63,10 @@ _ACTION_SOURCE_VIEW_TYPES = {
     "native_list_row_action": "tree",
     "native_kanban_row_action": "kanban",
 }
+_COLLECTION_VIEW_TYPES = {"tree", "list", "kanban", "calendar", "hierarchy", "activity"}
+_VIEW_FIELD_ORDER_TYPES = {"tree", "list", "kanban", "calendar", "hierarchy"}
+_VIEW_SCHEMA_TYPES = {"tree", "list", "kanban"}
+NATIVE_HIERARCHY_PAGE_SIZE = 50
 def source_authority_contract() -> dict[str, Any]:
     return build_source_authority_contract(
         kind=SOURCE_KIND,
@@ -83,12 +87,31 @@ def _list(value: Any) -> list[Any]:
     return value if isinstance(value, list) else []
 
 
+def _native_view_payload(collection_view: Any, view_type: str) -> dict[str, Any]:
+    """Resolve either the parser carrier or its wrapped view-type carrier."""
+    if not isinstance(collection_view, dict):
+        return {}
+    direct_markers = {
+        "activity": {"field_occurrences", "node_occurrences", "template"},
+        "calendar": {"date_start", "date_stop", "date_slots"},
+        "graph": {"measures", "dimensions", "type_default"},
+        "hierarchy": {"parent_field"},
+        "pivot": {"measures", "dimensions", "defaults"},
+    }
+    if any(key in collection_view for key in direct_markers.get(view_type, set())):
+        return collection_view
+    nested = collection_view.get(view_type)
+    if isinstance(nested, dict) and nested:
+        return nested
+    return collection_view
+
+
 def _validated_analysis_projection(collection_view: Any, view_type: str) -> dict[str, Any]:
     if view_type not in {"pivot", "graph"}:
         raise ValueError(f"unsupported analysis view type {view_type}")
     if not isinstance(collection_view, dict):
         raise ValueError(f"native {view_type} view carrier must be an object")
-    native_analysis = collection_view.get(view_type)
+    native_analysis = _native_view_payload(collection_view, view_type)
     if not isinstance(native_analysis, dict) or not native_analysis:
         raise ValueError(f"native {view_type} projection is required")
     for key in ("measures", "dimensions"):
@@ -105,7 +128,7 @@ def _validated_analysis_projection(collection_view: Any, view_type: str) -> dict
 def _validated_activity_projection(collection_view: Any) -> dict[str, Any]:
     if not isinstance(collection_view, dict):
         raise ValueError("native Activity view carrier must be an object")
-    native_activity = collection_view.get("activity")
+    native_activity = _native_view_payload(collection_view, "activity")
     if not isinstance(native_activity, dict) or not native_activity:
         raise ValueError("native Activity projection is required")
     for key in ("field_occurrences", "node_occurrences", "actions"):
@@ -205,6 +228,144 @@ def _validated_activity_projection(collection_view: Any) -> dict[str, Any]:
     return native_activity
 
 
+def _validated_calendar_projection(collection_view: Any) -> dict[str, Any]:
+    if not isinstance(collection_view, dict):
+        raise ValueError("native Calendar view carrier must be an object")
+    native_calendar = _native_view_payload(collection_view, "calendar")
+    if not isinstance(native_calendar, dict) or not native_calendar:
+        raise ValueError("native Calendar projection is required")
+    date_slots = _dict(native_calendar.get("date_slots"))
+    color_slots = _dict(native_calendar.get("color_slots"))
+    native_attrs = _dict(native_calendar.get("native_attrs"))
+    normalized = deepcopy(native_calendar)
+    normalized["date_start"] = _text(
+        native_calendar.get("date_start") or date_slots.get("start")
+    )
+    normalized["date_stop"] = _text(
+        native_calendar.get("date_stop") or date_slots.get("stop")
+    )
+    normalized["color"] = _text(
+        native_calendar.get("color") or color_slots.get("color")
+    )
+    normalized["default_scale"] = _text(
+        native_calendar.get("default_scale")
+        or native_calendar.get("mode")
+        or native_attrs.get("default_scale")
+        or native_attrs.get("mode"),
+        "month",
+    )
+    if "event_open_popup" not in normalized:
+        normalized["event_open_popup"] = native_attrs.get("event_open_popup")
+    normalized["native_attrs"] = deepcopy(native_attrs)
+    normalized["fields"] = _list(native_calendar.get("fields"))
+    date_start = _text(normalized.get("date_start"))
+    date_stop = _text(normalized.get("date_stop"))
+    if not date_start or not date_stop or date_start == date_stop:
+        raise ValueError("native Calendar date_start/date_stop must be distinct")
+    return normalized
+
+
+def _validated_hierarchy_projection(collection_view: Any) -> dict[str, Any]:
+    if not isinstance(collection_view, dict):
+        raise ValueError("native Hierarchy view carrier must be an object")
+    native_hierarchy = _native_view_payload(collection_view, "hierarchy")
+    if not isinstance(native_hierarchy, dict) or not native_hierarchy:
+        raise ValueError("native Hierarchy projection is required")
+    if not _text(native_hierarchy.get("parent_field")):
+        raise ValueError("native Hierarchy parent_field is required")
+    for key in ("fields", "node_occurrences", "template_names", "actions"):
+        if not isinstance(native_hierarchy.get(key), list):
+            raise ValueError(f"native Hierarchy {key} must be an array")
+    return native_hierarchy
+
+
+def _native_hierarchy_renderer_config(
+    native_hierarchy: dict[str, Any],
+    *,
+    model: str,
+    page_name: str,
+    order: str,
+    domain: list[Any],
+) -> dict[str, Any]:
+    field_rows = [
+        row for row in _list(native_hierarchy.get("fields"))
+        if isinstance(row, dict) and _text(row.get("name"))
+    ]
+    field_names = list(dict.fromkeys(_text(row.get("name")) for row in field_rows))
+    parent_field = _text(native_hierarchy.get("parent_field"))
+    if parent_field not in field_names:
+        field_names.append(parent_field)
+    if "id" not in field_names:
+        field_names.insert(0, "id")
+    label_field = _text(native_hierarchy.get("label_field"))
+    if not label_field or label_field not in field_names:
+        raise ValueError("native Hierarchy label_field must reference an owning field")
+    columns = []
+    for row in field_rows:
+        name = _text(row.get("name"))
+        descriptor = _dict(row.get("fieldDescriptor"))
+        columns.append({
+            "field": name,
+            "label": _text(descriptor.get("label") or row.get("label"), name),
+            "type": _text(descriptor.get("type") or row.get("field_type")),
+            "currencyField": _text(
+                descriptor.get("currencyField") or row.get("currency_field")
+            ),
+            "digits": deepcopy(descriptor.get("digits") or row.get("digits") or []),
+        })
+    return {
+        "title": page_name,
+        "surface_aria": "%s层级数据浏览" % page_name,
+        "tree_title": page_name,
+        "tree": {
+            "levels": [{
+                "key": "native",
+                "model": model,
+                "fields": field_names,
+                "label_field": label_field,
+                "code_field": "",
+                "self_parent_field": parent_field,
+                "order": order or "id asc",
+            }],
+        },
+        "list": {
+            "model": model,
+            "fields": field_names,
+            "columns": columns,
+            "bindings": {
+                "native": {"field": parent_field, "operator": "="},
+            },
+            "order": order or "id asc",
+            "page_size": NATIVE_HIERARCHY_PAGE_SIZE,
+            "domain": deepcopy(domain),
+        },
+        "detail": {
+            "title": "记录详情",
+            "sections": [{"title": "字段", "fields": deepcopy(columns)}],
+        },
+        "labels": {
+            "surface_aria": "%s层级数据浏览" % page_name,
+            "search_label": "搜索",
+            "search_placeholder": "搜索层级记录",
+            "all": "全部",
+            "empty_children": "无子节点",
+            "total_prefix": "共",
+            "total_suffix": "条",
+            "loading": "加载中…",
+            "refresh": "刷新",
+            "previous": "上一页",
+            "next": "下一页",
+            "page_prefix": "第",
+            "page_suffix": "页",
+            "load_error": "层级数据加载失败",
+            "open": "打开",
+            "select_hint": "选择记录查看详情",
+            "resize_left": "调整层级列宽度",
+            "resize_right": "调整详情列宽度",
+        },
+    }
+
+
 def _text(value: Any, default: str = "") -> str:
     text = str(value or "").strip()
     return text or default
@@ -298,6 +459,8 @@ def _widget_type_from_field(field: dict[str, Any]) -> str:
         # No client registers a JSON editor, and no text input can carry an
         # object value.  Declare the readable display instead of falling
         # through to an input the resolver must then reject.
+        return "display"
+    if ttype == "properties":
         return "display"
     if ttype in REFERENCE_FIELD_TYPES:
         # Same governed fallback for reference types: the readable display
@@ -1943,7 +2106,8 @@ def _assemble_ui_contract(
     view_type = "tree" if raw_view_type == "list" else (raw_view_type or "form")
     record_id = _positive_int(source.get("record_id") or source.get("recordId") or ui.get("record_id") or ui.get("recordId"), 0)
     collection_layout_types = {
-        "form", "kanban", "pivot", "graph", "calendar", "gantt", "activity", "dashboard"
+        "form", "kanban", "pivot", "graph", "calendar", "gantt", "hierarchy",
+        "activity", "dashboard",
     }
     layout_type = "table" if view_type in {"tree", "list"} else view_type if view_type in collection_layout_types else "form"
     page_id = _stable_id(f"{model}.{view_type}" if model else f"ui.{view_type}", "ui.contract")
@@ -2220,6 +2384,28 @@ def _assemble_ui_contract(
                     "runtime_carrier": "ui.contract.v2.layoutContract.activityProfile",
                 },
         }
+    if view_type == "calendar":
+        native_calendar = _validated_calendar_projection(collection_view)
+        contract["layoutContract"]["calendarProfile"] = {
+            "dateStart": _text(native_calendar.get("date_start")),
+            "dateStop": _text(native_calendar.get("date_stop")),
+            "color": _text(native_calendar.get("color")),
+            "defaultScale": _text(native_calendar.get("default_scale")),
+            "eventOpenPopup": native_calendar.get("event_open_popup"),
+            "fieldNames": [
+                _text(row.get("name"))
+                for row in _list(native_calendar.get("fields"))
+                if isinstance(row, dict) and _text(row.get("name"))
+            ],
+            "nativeAttrs": deepcopy(_dict(native_calendar.get("native_attrs"))),
+            "sourceAuthority": {
+                "kind": "native_calendar_view_projection",
+                "authorities": ["ir.ui.view", "ir.model.fields", "ir.actions.act_window"],
+                "projection_only": True,
+                "no_business_fact_authority": True,
+                "runtime_carrier": "ui.contract.v2.layoutContract.calendarProfile",
+            },
+        }
     if view_type in {"pivot", "graph"} and collection_view.get(view_type):
         native_analysis = _validated_analysis_projection(collection_view, view_type)
         profile_key = f"{view_type}Profile"
@@ -2293,6 +2479,35 @@ def _assemble_ui_contract(
         contract["statusContract"]["globalStatus"]["pageVisible"] = False
         contract["statusContract"]["globalStatus"]["pageAuth"] = "none"
         contract["statusContract"]["globalStatus"]["reasonCode"] = "FORM_CREATE_NOT_ALLOWED"
+    if view_type == "hierarchy":
+        native_hierarchy = _validated_hierarchy_projection(collection_view)
+        profile = deepcopy(native_hierarchy)
+        profile["sourceAuthority"] = {
+            "kind": "native_hierarchy_view_projection",
+            "authorities": ["ir.ui.view", "ir.model.fields", "ir.actions.act_window"],
+            "projection_only": True,
+            "no_business_fact_authority": True,
+            "runtime_carrier": "ui.contract.v2.layoutContract.listProfile.hierarchyProfile",
+        }
+        list_profile = _dict(contract["layoutContract"].get("listProfile"))
+        list_profile["hierarchyProfile"] = profile
+        list_profile["collection_presentation"] = {
+            "semantic": "hierarchy_browser",
+            "enabled": True,
+            "label": contract["pageInfo"]["pageName"],
+            "source": "native_hierarchy_view",
+            "config": _native_hierarchy_renderer_config(
+                native_hierarchy,
+                model=model,
+                page_name=contract["pageInfo"]["pageName"],
+                order=_text(native_hierarchy.get("order"), "id asc"),
+                domain=_list(
+                    _dict(source.get("action_scope")).get("domain")
+                    or source.get("domain")
+                ),
+            ),
+        }
+        contract["layoutContract"]["listProfile"] = list_profile
     if source_context:
         contract["dataContract"]["dataMeta"]["sourceContext"] = deepcopy(source_context)
         contract["statusContract"]["globalStatus"]["pageAuth"] = _ui_contract_page_auth(
@@ -3128,9 +3343,13 @@ def _inject_collaboration_runtime_contract(contract: dict[str, Any], collaborati
 def _field_rows(source: dict[str, Any], ui: dict[str, Any], *, view_type: str = "") -> list[dict[str, Any]]:
     rows = source.get("meta_fields")
     if isinstance(rows, list) and rows:
-        if view_type in {"tree", "list", "kanban"}:
+        if view_type in _VIEW_FIELD_ORDER_TYPES:
             view_fields = _view_field_names(ui, view_type)
-            schema_by_name = _view_column_schema_by_name(ui, view_type)
+            schema_by_name = (
+                _view_column_schema_by_name(ui, view_type)
+                if view_type in _VIEW_SCHEMA_TYPES
+                else {}
+            )
             row_by_name: dict[str, dict[str, Any]] = {}
             for row in rows:
                 if not isinstance(row, dict):
@@ -3181,9 +3400,13 @@ def _field_rows(source: dict[str, Any], ui: dict[str, Any], *, view_type: str = 
             row["label"] = label
             out.append(row)
         return out
-    if isinstance(fields, dict) and view_type in {"tree", "list", "kanban"}:
+    if isinstance(fields, dict) and view_type in _VIEW_FIELD_ORDER_TYPES:
         view_fields = _view_field_names(ui, view_type)
-        schema_by_name = _view_column_schema_by_name(ui, view_type)
+        schema_by_name = (
+            _view_column_schema_by_name(ui, view_type)
+            if view_type in _VIEW_SCHEMA_TYPES
+            else {}
+        )
         if view_fields:
             out = []
             for name in view_fields:
@@ -3245,16 +3468,20 @@ def _view_field_names(ui: dict[str, Any], view_type: str) -> list[str]:
     out: list[str] = []
     for key in candidates:
         view = _dict(views.get(key))
-        for raw_name in _list(view.get("columns") or view.get("fields")):
-            name = _text(raw_name.get("name") or raw_name.get("field") or raw_name.get("fieldCode")) if isinstance(raw_name, dict) else _text(raw_name)
-            if name and name not in out:
-                out.append(name)
-        for row in _list(view.get("columnsSchema") or view.get("columns_schema")):
-            if not isinstance(row, dict):
-                continue
-            name = _text(row.get("name") or row.get("field") or row.get("fieldCode"))
-            if name and name not in out:
-                out.append(name)
+        payloads = [view]
+        if isinstance(view.get(key), dict):
+            payloads.append(view[key])
+        for payload in payloads:
+            for raw_name in _list(payload.get("columns") or payload.get("fields")):
+                name = _text(raw_name.get("name") or raw_name.get("field") or raw_name.get("fieldCode")) if isinstance(raw_name, dict) else _text(raw_name)
+                if name and name not in out:
+                    out.append(name)
+            for row in _list(payload.get("columnsSchema") or payload.get("columns_schema")):
+                if not isinstance(row, dict):
+                    continue
+                name = _text(row.get("name") or row.get("field") or row.get("fieldCode"))
+                if name and name not in out:
+                    out.append(name)
         if key == "kanban":
             # The renderer consumes these published collection columns as well
             # as native template fields. Project their descriptors from the
@@ -3298,6 +3525,8 @@ def _view_column_schema_by_name(ui: dict[str, Any], view_type: str) -> dict[str,
 
 def _field_widget(field: dict[str, Any], *, layout_type: str) -> dict[str, Any]:
     field = deepcopy(field)
+    if _text(field.get("ttype") or field.get("type")).lower() == "properties":
+        field.setdefault("semantic", "readable_value")
     if isinstance(field.get("domain"), str) and field["domain"].strip():
         field["domain_expression"] = compile_relation_domain(field["domain"])
     assert_field_body_usage(field, str(field.get("name") or "field"), hidden=statically_hidden(field))
@@ -4275,7 +4504,7 @@ def _ui_contract_data_source(
                 **extra_params,
             },
         }
-    if view_type not in {"tree", "list", "kanban"}:
+    if view_type not in _COLLECTION_VIEW_TYPES:
         return {}
     return {
         "query": "api.data",
@@ -4368,7 +4597,7 @@ def _ui_data_source_extra_params(source: dict[str, Any], ui: dict[str, Any]) -> 
 
 def _effective_collection_view_order(ui: dict[str, Any]) -> str:
     views = _dict(ui.get("views"))
-    for view_key in ("tree", "list", "kanban"):
+    for view_key in ("tree", "list", "kanban", "calendar", "hierarchy", "activity"):
         view = _dict(views.get(view_key))
         order = _text(view.get("default_order") or view.get("order"))
         if order:
@@ -4454,7 +4683,10 @@ def _ui_contract_permission_rights(source: dict[str, Any], ui: dict[str, Any]) -
                 rights = dict(resolved)
                 break
     view_type = _text(ui.get("view_type") or source.get("view_type") or _dict(ui.get("head")).get("view_type")).split(",")[0].strip()
-    if rights and view_type in {"tree", "list", "kanban", "pivot", "graph", "calendar", "gantt", "activity"}:
+    if rights and view_type in {
+        "tree", "list", "kanban", "pivot", "graph", "calendar", "gantt",
+        "hierarchy", "activity",
+    }:
         # A model ACL is necessary but not sufficient for a collection's
         # create entry. Consume the same native view/entry restrictions that
         # the target form enforces; never grant rights from presentation.
@@ -4501,7 +4733,7 @@ def _ui_contract_page_auth(source: dict[str, Any], ui: dict[str, Any], render_pr
         return permission_auth_level(rights, fallback="read")
     if render_profile in {"create", "edit"}:
         return "edit"
-    return "read" if view_type in {"tree", "list", "kanban"} else "edit"
+    return "read" if view_type in _COLLECTION_VIEW_TYPES else "edit"
 
 
 def _append_collection_create_entry_action(
@@ -4524,7 +4756,7 @@ def _append_collection_create_entry_action(
     frontend shows and executes the same target; a missing or unauthorized
     declaration fails closed.
     """
-    if view_type not in {"tree", "list", "kanban"}:
+    if view_type not in _COLLECTION_VIEW_TYPES:
         return
     entry = _dict(source.get("collectionCreateEntry"))
     if not entry:

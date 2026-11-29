@@ -522,10 +522,55 @@ class TestUnifiedPageContractV2MobileCompact(unittest.TestCase):
         self.assertLessEqual(len(trimmed["layoutContract"]["containerTree"]), 4)
 
     def test_complex_view_types_remain_explicit_in_v2_contract(self):
-        for view_type in ("pivot", "graph", "calendar", "gantt", "activity", "dashboard"):
+        for view_type in ("pivot", "graph", "calendar", "gantt", "hierarchy", "activity", "dashboard"):
             with self.subTest(view_type=view_type):
                 source = {"model": "x.report", "view_type": view_type, "fields": {}}
-                if view_type == "activity":
+                if view_type == "calendar":
+                    source["fields"] = {
+                        "name": {"name": "name", "type": "char"},
+                        "date_start": {"name": "date_start", "type": "datetime"},
+                        "date_stop": {"name": "date_stop", "type": "datetime"},
+                    }
+                    source["views"] = {"calendar": {
+                        "date_slots": {"start": "date_start", "stop": "date_stop"},
+                        "color_slots": {"color": ""},
+                        "fields": [
+                            {"name": "name"},
+                            {"name": "date_start"},
+                            {"name": "date_stop"},
+                        ],
+                        "native_attrs": {"default_scale": "month"},
+                    }}
+                elif view_type == "hierarchy":
+                    source["fields"] = {
+                        "name": {"name": "name", "type": "char"},
+                        "parent_id": {"name": "parent_id", "type": "many2one"},
+                    }
+                    source["views"] = {"hierarchy": {
+                        "parent_field": "parent_id",
+                        "child_field": "child_ids",
+                        "label_field": "name",
+                        "order": "name asc",
+                        "fields": [
+                            {
+                                "name": "name",
+                                "label": "Name",
+                                "field_type": "char",
+                                "fieldDescriptor": {"type": "char", "label": "Name"},
+                            },
+                            {
+                                "name": "parent_id",
+                                "label": "Parent",
+                                "field_type": "many2one",
+                                "fieldDescriptor": {"type": "many2one", "label": "Parent"},
+                            },
+                        ],
+                        "node_occurrences": [],
+                        "template_names": ["hierarchy-box"],
+                        "actions": [],
+                        "native_attrs": {},
+                    }}
+                elif view_type == "activity":
                     root = {"tag": "activity", "native_locator": "activity", "occurrence_index": 1,
                             "source_position": 0, "attributes": {"string": "Activities"}, "text": "", "tail": ""}
                     templates = {"tag": "templates", "native_locator": "activity/templates", "occurrence_index": 1,

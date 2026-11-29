@@ -20,7 +20,7 @@ type UseActionViewPageDisplayStateRuntimeOptions = {
 
 function isTechnicalViewTitle(value: string) {
   const normalized = String(value || '').trim();
-  return /^[a-z_][a-z0-9_]*(?:\.[a-z_][a-z0-9_]*){1,}\.(?:tree|list|form|kanban|search|graph|pivot|calendar|activity|gantt)$/i.test(normalized);
+  return /^[a-z_][a-z0-9_]*(?:\.[a-z_][a-z0-9_]*){1,}\.(?:tree|list|form|kanban|search|graph|pivot|calendar|activity|gantt|hierarchy)$/i.test(normalized);
 }
 
 export function useActionViewPageDisplayStateRuntime(options: UseActionViewPageDisplayStateRuntimeOptions) {

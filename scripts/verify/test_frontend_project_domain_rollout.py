@@ -57,10 +57,14 @@ class TestFrontendProjectDomainRollout(unittest.TestCase):
         result = runtime.classify_surface("graph", "")
         self.assertEqual(result, {"semantic": "graph", "readiness": "ready", "reason": ""})
 
-    def test_planned_native_modes_remain_explicit_readable_fallbacks(self):
+    def test_calendar_uses_the_ready_native_surface(self):
         result = runtime.classify_surface("calendar", "")
+        self.assertEqual(result, {"semantic": "calendar", "readiness": "ready", "reason": ""})
+
+    def test_planned_native_modes_remain_explicit_readable_fallbacks(self):
+        result = runtime.classify_surface("gantt", "")
         self.assertEqual(result["readiness"], "readable_fallback")
-        self.assertEqual(result["reason"], "RENDERER_CALENDAR_PLANNED")
+        self.assertEqual(result["reason"], "RENDERER_GANTT_PLANNED")
 
     def test_snapshot_drops_database_identity_and_sorts_authority(self):
         payload = {

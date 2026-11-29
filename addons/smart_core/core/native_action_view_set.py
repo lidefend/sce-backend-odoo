@@ -20,6 +20,7 @@ ACTION_VIEW_RENDERER_CAPABILITIES = {
     "graph": "view.graph.v1",
     "calendar": "view.calendar.v1",
     "gantt": "view.gantt.v1",
+    "hierarchy": "view.hierarchy.v1",
     "activity": "view.activity.v1",
     "dashboard": "view.dashboard.v1",
 }

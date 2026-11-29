@@ -18,6 +18,7 @@ import type {
   ContractV2AdaptMode,
   ContractV2ClientType,
   ContractV2Container,
+  ContractV2CalendarProfile,
   ContractV2ContainerStatus,
   ContractV2ContainerZone,
   ContractV2DataContract,
@@ -282,7 +283,7 @@ function decodeDeliveryProfile(value: unknown, path: string, issues: DecodeIssue
 }
 
 function decodeViewType(value: string, path: string, issues: DecodeIssue[]): ContractV2ViewType {
-  if (value === 'form' || value === 'list' || value === 'table' || value === 'kanban' || value === 'tree' || value === 'pivot' || value === 'graph' || value === 'calendar' || value === 'gantt' || value === 'activity' || value === 'dashboard' || value === 'combine') {
+  if (value === 'form' || value === 'list' || value === 'table' || value === 'kanban' || value === 'tree' || value === 'pivot' || value === 'graph' || value === 'calendar' || value === 'gantt' || value === 'hierarchy' || value === 'activity' || value === 'dashboard' || value === 'combine') {
     return value;
   }
   issues.push({ path, message: `unsupported view type ${value || '<empty>'}` });
@@ -290,7 +291,7 @@ function decodeViewType(value: string, path: string, issues: DecodeIssue[]): Con
 }
 
 function decodeLayoutType(value: string, path: string, issues: DecodeIssue[]): ContractV2LayoutType {
-  if (value === 'form' || value === 'table' || value === 'kanban' || value === 'tree' || value === 'pivot' || value === 'graph' || value === 'calendar' || value === 'gantt' || value === 'activity' || value === 'dashboard' || value === 'combine') {
+  if (value === 'form' || value === 'table' || value === 'kanban' || value === 'tree' || value === 'pivot' || value === 'graph' || value === 'calendar' || value === 'gantt' || value === 'hierarchy' || value === 'activity' || value === 'dashboard' || value === 'combine') {
     return value;
   }
   issues.push({ path, message: `unsupported layout type ${value || '<empty>'}` });
@@ -1503,9 +1504,65 @@ function decodeListProfile(
   return profile;
 }
 
+function decodeCalendarProfile(
+  raw: unknown,
+  issues: DecodeIssue[],
+): ContractV2CalendarProfile | undefined {
+  const path = 'layoutContract.calendarProfile';
+  if (raw === undefined) return undefined;
+  if (!isRecord(raw)) {
+    issues.push({ path, message: 'must be an object' });
+    return undefined;
+  }
+  rejectUnknownKeys(raw, [
+    'dateStart', 'dateStop', 'color', 'defaultScale', 'eventOpenPopup',
+    'fieldNames', 'nativeAttrs', 'sourceAuthority',
+  ], path, issues);
+  const dateStart = requiredString(raw, 'dateStart', path, issues);
+  const dateStop = requiredString(raw, 'dateStop', path, issues);
+  const color = requiredDisplayString(raw, 'color', path, issues);
+  const defaultScale = requiredDisplayString(raw, 'defaultScale', path, issues);
+  if (raw.eventOpenPopup !== null && raw.eventOpenPopup !== undefined && typeof raw.eventOpenPopup !== 'boolean') {
+    issues.push({ path: `${path}.eventOpenPopup`, message: 'must be boolean or null' });
+  }
+  const fieldNamesRaw = requiredArray(raw, 'fieldNames', path, issues);
+  const fieldNames = fieldNamesRaw.map((value, index) => {
+    if (typeof value !== 'string' || !value.trim()) {
+      issues.push({ path: `${path}.fieldNames[${index}]`, message: 'must be a non-empty string' });
+      return '';
+    }
+    return value;
+  }).filter(Boolean);
+  const nativeAttrs = requiredRecordValue(raw.nativeAttrs, `${path}.nativeAttrs`, issues);
+  const sourceAuthority = requiredRecordValue(raw.sourceAuthority, `${path}.sourceAuthority`, issues);
+  const authorities = sourceAuthority.authorities;
+  const expectedAuthorities = ['ir.ui.view', 'ir.model.fields', 'ir.actions.act_window'];
+  const validAuthorities = Array.isArray(authorities)
+    && authorities.length === 3
+    && authorities.every((value, index) => value === expectedAuthorities[index]);
+  if (!validAuthorities
+      || sourceAuthority.kind !== 'native_calendar_view_projection'
+      || sourceAuthority.projection_only !== true
+      || sourceAuthority.no_business_fact_authority !== true
+      || sourceAuthority.runtime_carrier !== 'ui.contract.v2.layoutContract.calendarProfile') {
+    issues.push({ path: `${path}.sourceAuthority`, message: 'must bind the native calendar projection authority' });
+  }
+  if (!dateStart || !dateStop || !validAuthorities) return undefined;
+  return {
+    dateStart,
+    dateStop,
+    color,
+    defaultScale,
+    eventOpenPopup: raw.eventOpenPopup === true ? true : raw.eventOpenPopup === false ? false : null,
+    fieldNames,
+    nativeAttrs,
+    sourceAuthority: sourceAuthority as ContractV2CalendarProfile['sourceAuthority'],
+  };
+}
+
 function decodeLayoutContract(source: ContractV2Dictionary, issues: DecodeIssue[]): ContractV2LayoutContract {
   rejectUnknownKeys(source, [
-    'pageId', 'layoutType', 'adaptMode', 'containerTree', 'layoutHints', 'listProfile', 'activityProfile',
+    'pageId', 'layoutType', 'adaptMode', 'containerTree', 'layoutHints', 'listProfile', 'calendarProfile', 'activityProfile',
     'pivotProfile', 'graphProfile',
   ], 'layoutContract', issues);
   const containerTreeRaw = Array.isArray(source.containerTree) ? source.containerTree : [];
@@ -1516,6 +1573,7 @@ function decodeLayoutContract(source: ContractV2Dictionary, issues: DecodeIssue[
     .map((item, index) => decodeContainer(item, `layoutContract.containerTree[${index}]`, issues))
     .filter((item): item is ContractV2Container => Boolean(item));
   const listProfile = decodeListProfile(source.listProfile, issues);
+  const calendarProfile = decodeCalendarProfile(source.calendarProfile, issues);
   return {
     pageId: requiredString(source, 'pageId', 'layoutContract', issues),
     layoutType: decodeLayoutType(requiredString(source, 'layoutType', 'layoutContract', issues), 'layoutContract.layoutType', issues),
@@ -1525,6 +1583,7 @@ function decodeLayoutContract(source: ContractV2Dictionary, issues: DecodeIssue[
     ...(listProfile && Object.keys(listProfile).length
       ? { listProfile }
       : {}),
+    ...(calendarProfile ? { calendarProfile } : {}),
     ...(source.activityProfile !== undefined
       ? { activityProfile: decodeActivityProfile(source.activityProfile, issues) }
       : {}),
@@ -3698,7 +3757,7 @@ function requiredEnumString<T extends string>(
 }
 
 const NATIVE_ACTION_VIEW_TYPES = [
-  'tree', 'kanban', 'pivot', 'graph', 'calendar', 'gantt', 'activity', 'dashboard', 'form',
+  'tree', 'kanban', 'pivot', 'graph', 'calendar', 'gantt', 'hierarchy', 'activity', 'dashboard', 'form',
 ] as const satisfies readonly ContractV2NativeActionViewType[];
 const NATIVE_ACTION_PROJECTION_STATUSES = ['ready', 'blocked', 'unresolved'] as const;
 const NATIVE_ACTION_RENDERER_STATUSES = ['ready', 'fallback', 'unsupported', 'unknown'] as const;
