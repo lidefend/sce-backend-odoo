@@ -1,0 +1,52 @@
+{
+  "schema_version": 2,
+  "id": "PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01",
+  "branch": "feature/platform-admin-visual-support-long-run-01",
+  "status": "active",
+  "baseline_sha": "1aa7df528186d82749675a38674921c41ac5f8e8",
+  "goal": ".agent/goals/PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01.yaml",
+  "record": "docs/ops/iterations/platform_admin_visual_support_long_run_01.md",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01.yaml",
+    ".agent/runs/PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01/run.json",
+    "docs/ops/iterations/platform_admin_visual_support_long_run_01.md"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "PAVS-00 is read-only. Existing governed Make tools and repository facts only; no database, service, deployment, permission, or credential mutation."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.agent.ledger.unit",
+      "reason": "The current phase registers and resumes one long-task goal, run, index binding, and living record."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Product or governance corrections produced by later PAVS phases must pass exact-head protected integration."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI",
+      "reason": "This long-task registration does not establish release qualification or deployment authorization."
+    }
+  },
+  "checks": {
+    "ledger": {
+      "target": "verify.agent.ledger.unit",
+      "kind": "offline",
+      "inputs": [
+        ".agent/active-runs.json",
+        ".agent/goals/PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01.yaml",
+        "docs/ops/iterations/platform_admin_visual_support_long_run_01.md",
+        "scripts/verify/agent_ledger_consistency_guard.py",
+        "scripts/verify/test_agent_ledger_consistency_guard.py"
+      ]
+    }
+  },
+  "blockers": [],
+  "results": {},
+  "next_exact_step": "Execute PAVS-00 read-only inventory: build the seven-duty platform administration capability-to-entry matrix and classify each row as implemented, unverified, or real_gap."
+}
