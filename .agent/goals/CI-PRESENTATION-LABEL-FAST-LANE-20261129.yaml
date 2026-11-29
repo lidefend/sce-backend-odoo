@@ -1,0 +1,37 @@
+schema_version: 1
+goal:
+  id: CI-PRESENTATION-LABEL-FAST-LANE-20261129
+  title: Add a content-aware fast lane for native XML presentation labels
+  status: active
+  formal_product_layer: P4
+  layer_target: CI risk classification
+  module:
+    - scripts/ci
+  standard_vs_user_specific: platform_ci_mechanism
+  objective: >-
+    Classify a PR as FAST only when every product change is a native XML view
+    whose semantic structure is identical before and after and only string
+    presentation labels changed. Any other product or contract change falls
+    back to the existing standard or high-risk lanes.
+  why_here: >-
+    CI risk classification already owns lane selection. A content-aware helper
+    can prove the narrow label-only surface before the classifier chooses the
+    existing fast job.
+  why_not_elsewhere:
+    - Product code must not identify presentation-only changes.
+    - Existing required remote checks and fail-closed defaults must remain.
+    - Path-name-only shortcuts must not classify arbitrary XML edits as safe.
+  blast_radius:
+    behavior:
+      - same XML structure with only string attributes changed enters FAST
+      - field, model, action, permission, hierarchy, text or non-XML changes remain standard/high
+      - missing base/head identity fails closed
+    exclusions:
+      - product runtime changes
+      - changes to required workflow names
+      - bypassing protected merge gates
+  acceptance:
+    - A real git diff with only native XML string-attribute changes classifies FAST.
+    - Structural, semantic, text, field and mixed-product changes do not.
+    - Unit coverage proves both positive and negative cases.
+  rollback: Remove the helper and classifier branch; unknown changes still default to the existing fail-closed lanes.

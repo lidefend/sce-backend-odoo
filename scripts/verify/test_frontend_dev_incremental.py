@@ -1025,6 +1025,20 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertIn(owner, select_targets([path]))
 
+    def test_native_view_label_scope_owner_is_registered(self):
+        for path in (
+            "scripts/ci/native_view_label_scope.py",
+            "scripts/ci/test_native_view_label_scope.py",
+        ):
+            with self.subTest(path=path):
+                self.assertEqual(
+                    select_targets([path]),
+                    [
+                        "verify.ci.orm_selection.unit",
+                        "verify.ci.workflow.contract",
+                    ],
+                )
+
     def test_branch_cleanup_paths_keep_their_worktree_guard(self):
         for path in (
             "scripts/ops/branch_cleanup_safe.sh",

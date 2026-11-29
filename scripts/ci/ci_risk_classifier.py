@@ -17,9 +17,11 @@ from typing import Iterable
 try:
     from scripts.ci import ci_path_ownership
     from scripts.ci import contract_only_scope
+    from scripts.ci import native_view_label_scope
 except ImportError:  # Direct script execution adds scripts/ci to sys.path.
     import ci_path_ownership
     import contract_only_scope
+    import native_view_label_scope
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -486,6 +488,17 @@ def classify(
         'make/ci.mk' in changed
         and git_scheduled_gate_recipe_only(base, head)
     )
+    native_labels = native_view_label_scope.qualify_change(
+        ROOT,
+        base=base,
+        head=head,
+        paths=changed,
+    ) if base and head else native_view_label_scope.LabelScope(
+        False,
+        (),
+        (),
+        "base_and_head_required",
+    )
     if recipe_scoped or local_iteration_scoped or scheduled_gate_scoped:
         frontend_full = any(
             _matches(path, policy["frontend_full_paths"]) for path in changed
@@ -496,6 +509,22 @@ def classify(
         _matches(path, policy["orm_runtime_paths"]) for path in changed
     ))
 
+    if native_labels.qualified:
+        return Classification(
+            "FAST",
+            changed,
+            ("native_view_string_labels_only",),
+            False,
+            False,
+            False,
+            False,
+            ownership_categories,
+            False,
+            False,
+            (),
+            frontend_runtime_changed=False,
+            backend_tooling_changed=False,
+        )
     if high or invalid or unknown:
         reasons = []
         if high:
