@@ -36,6 +36,7 @@
     "feature/auth-02-enterprise-roles-20261126": ".agent/runs/AUTH-02-ENTERPRISE-ROLES-20261126/run.json",
     "feature/ci-presentation-label-fast-lane-20261129": ".agent/runs/CI-PRESENTATION-LABEL-FAST-LANE-20261129/run.json",
     "feature/be-close-01-workflow-contract-20261118": ".agent/runs/BE-CLOSE-01-WORKFLOW-CONTRACT-20261118/run.json",
+    "feature/collaboration-realtime-bus-poll-20261130": ".agent/runs/COLLABORATION-REALTIME-BUS-POLL-01/run.json",
     "feature/contract-detail-productization-01": ".agent/runs/PC02-CONTRACT-DETAIL-PRODUCTIZATION/run.json",
     "feature/demo-iteration-line-20261020": ".agent/runs/DEMO-USAGE-FOUNDATION-20261020/run.json",
     "feature/enterprise-center-onboarding-20261123": ".agent/runs/ENTERPRISE-CENTER-ONBOARDING-20261123/run.json",

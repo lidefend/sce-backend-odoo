@@ -255,6 +255,9 @@ _EXCLUDED = {
 AUTHORITY: dict[str, dict] = {
     # --- R2: intent literals, verified against the published intent catalog ---
     "R2_intent_literal|api.data": _derived("docs/contract/exports/intent_catalog.json"),
+    "R2_intent_literal|chatter.events.poll": _derived(
+        "addons/smart_core/handlers/chatter_events_poll.py"
+    ),
     "R2_intent_literal|chatter.post": _derived("docs/contract/exports/intent_catalog.json"),
     "R2_intent_literal|release.operator.surface": _derived(
         "addons/smart_core/handlers/release_operator.py:82"

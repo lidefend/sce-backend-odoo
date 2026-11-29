@@ -5,6 +5,9 @@ import json
 from odoo.exceptions import AccessError
 from odoo.tests.common import TransactionCase, tagged
 
+from odoo.addons.smart_core.handlers.chatter_events_poll import (
+    ChatterEventsPollHandler,
+)
 from odoo.addons.smart_core.handlers.chatter_timeline import ChatterTimelineHandler
 
 
@@ -488,3 +491,57 @@ class TestChatterTimelineAuthorizationOrm(TransactionCase):
             ),
             0,
         )
+
+    def _poll_events(self, env, last_event_id=0):
+        return ChatterEventsPollHandler(
+            env,
+            context={"trace_id": "events-poll-authorization-proof"},
+            payload={"params": {"last_event_id": last_event_id}},
+        ).handle()
+
+    def test_partner_channel_poll_returns_only_the_recipient_record_signal(self):
+        self.authorized_user.sudo().write({"notification_type": "inbox"})
+        self.env.flush_all()
+        self.task_a.message_post(
+            body="<p>POLL_RECIPIENT_AUTHORIZED</p>",
+            subtype_xmlid="mail.mt_comment",
+            partner_ids=[self.authorized_user.partner_id.id],
+        )
+        self.env.cr.precommit.run()
+
+        caller = self._env(self.authorized_user, [self.company_a])
+        data, meta = self._poll_events(caller)
+        identities = {
+            (signal["model"], signal["res_id"])
+            for signal in data["signals"]
+        }
+
+        self.assertIn(("project.task", self.task_a.id), identities)
+        self.assertNotIn("POLL_RECIPIENT_AUTHORIZED", json.dumps(data))
+        self.assertEqual(meta["polled_channel_type"], "res.partner")
+        self.assertGreater(data["cursor"], 0)
+
+        repeated, _meta = self._poll_events(caller, data["cursor"])
+        self.assertEqual(repeated["signals"], [])
+
+    def test_partner_channel_poll_does_not_expose_another_users_record(self):
+        self.authorized_user.sudo().write({"notification_type": "inbox"})
+        self.env.flush_all()
+        self.task_a.message_post(
+            body="<p>POLL_RECIPIENT_ISOLATION</p>",
+            subtype_xmlid="mail.mt_comment",
+            partner_ids=[self.authorized_user.partner_id.id],
+        )
+        self.env.cr.precommit.run()
+
+        for user, company in (
+            (self.other_project_user, self.company_a),
+            (self.cross_company_user, self.company_b),
+        ):
+            data, _meta = self._poll_events(self._env(user, [company]))
+            identities = {
+                (signal["model"], signal["res_id"])
+                for signal in data["signals"]
+            }
+            self.assertNotIn(("project.task", self.task_a.id), identities)
+            self.assertNotIn("POLL_RECIPIENT_ISOLATION", json.dumps(data))

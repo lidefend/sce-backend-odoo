@@ -2,6 +2,41 @@
   "schema_version": "ci-path-ownership/v1",
   "categories": [
     {
+      "id": "collaboration_realtime_bus_poll",
+      "patterns": [
+        "addons/smart_core/handlers/chatter_events_poll.py",
+        "addons/smart_core/tests/test_chatter_events_poll_boundaries.py"
+      ],
+      "risk": "high",
+      "frontend": false,
+      "backend": true,
+      "backend_runtime": true,
+      "control_plane": false,
+      "tool_checks": [
+        "verify.smart_core.chatter_events_poll.unit",
+        "verify.smart_core.chatter_timeline.unit"
+      ],
+      "local_targeted": true
+    },
+    {
+      "id": "collaboration_verification_policies",
+      "patterns": [
+        "scripts/verify/daily_demo_contract_ui_policy.mjs",
+        "scripts/verify/daily_demo_contract_ui_policy.test.mjs",
+        "scripts/verify/daily_demo_walkthrough_policy.mjs"
+      ],
+      "risk": "standard",
+      "frontend": true,
+      "backend": false,
+      "backend_runtime": false,
+      "control_plane": true,
+      "tool_checks": [
+        "verify.frontend.list_surface_search_contract.unit",
+        "verify.frontend.professional_collaboration.unit"
+      ],
+      "local_targeted": true
+    },
+    {
       "id": "platform_industry_capability_separation",
       "patterns": [
         "addons/smart_core/core/platform_capability_catalog.py",

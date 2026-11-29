@@ -10,6 +10,13 @@ import type {
   ContractV2CollaborationTimelineScope,
 } from '../../app/contracts/v2/types';
 import type { NativeChatterAction } from './types';
+import {
+  resolveNativeCollaborationEventsContract,
+  type NativeCollaborationEventsContract,
+} from './collaborationRealtime';
+
+export { resolveNativeCollaborationEventsContract };
+export type { NativeCollaborationEventsContract };
 
 export function resolveRuntimeCollaborationContract(
   v2RuntimeContract: unknown,

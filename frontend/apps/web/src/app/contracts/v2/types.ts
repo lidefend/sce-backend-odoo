@@ -978,6 +978,7 @@ export type ContractV2CollaborationActionExecuteIntent =
   | 'chatter.activity.schedule';
 export type ContractV2CollaborationFileTransferIntent = 'file.upload' | 'file.download';
 export type ContractV2CollaborationTimelineIntent = 'chatter.timeline';
+export type ContractV2CollaborationEventsIntent = 'chatter.events.poll';
 export type ContractV2CollaborationTimelineScope = 'activity' | 'todo' | 'attachments' | 'audit';
 
 export interface ContractV2CollaborationActionPayload {
@@ -1054,9 +1055,19 @@ export interface ContractV2CollaborationTimeline {
   default_scope: ContractV2CollaborationTimelineScope;
 }
 
+export interface ContractV2CollaborationEvents {
+  enabled: boolean;
+  mode: 'poll';
+  intent: ContractV2CollaborationEventsIntent;
+  interval_ms: number;
+  initial_cursor: number;
+  pause_when_hidden: boolean;
+  signal_kind: 'timeline_refresh';
+}
+
 export interface ContractV2CollaborationSourceAuthority {
   kind: 'ui_contract_v2_collaboration_projection';
-  authorities: Array<'mail.thread' | 'mail.followers' | 'mail.activity' | 'ir.attachment' | 'ir.rule' | 'extension_hook'>;
+  authorities: Array<'mail.thread' | 'mail.followers' | 'mail.activity' | 'ir.attachment' | 'ir.rule' | 'bus.bus' | 'extension_hook'>;
   projection_only: true;
   rebuildable: true;
   no_business_fact_authority: true;
@@ -1069,6 +1080,7 @@ export interface ContractV2CollaborationContract {
   attachments?: ContractV2CollaborationAttachments;
   followers?: ContractV2CollaborationFollowers;
   timeline: ContractV2CollaborationTimeline;
+  events: ContractV2CollaborationEvents;
   sourceAuthority: ContractV2CollaborationSourceAuthority;
 }
 

@@ -2964,6 +2964,46 @@ def _validate_collaboration_timeline(value: Any, path: str) -> None:
         raise ValueError(f"{path}.default_scope must be included in scopes")
 
 
+def _validate_collaboration_events(value: Any, path: str) -> bool:
+    events = _collaboration_mapping(value, path)
+    _collaboration_keys(
+        events,
+        {
+            "enabled",
+            "mode",
+            "intent",
+            "interval_ms",
+            "initial_cursor",
+            "pause_when_hidden",
+            "signal_kind",
+        },
+        path,
+    )
+    enabled = _collaboration_bool(events, "enabled", path, required=True)
+    if _collaboration_text(events, "mode", path, required=True) != "poll":
+        raise ValueError(f"{path}.mode must equal poll")
+    if _collaboration_text(events, "intent", path, required=True) != "chatter.events.poll":
+        raise ValueError(f"{path}.intent must equal chatter.events.poll")
+    interval_ms = events.get("interval_ms")
+    if (
+        isinstance(interval_ms, bool)
+        or not isinstance(interval_ms, int)
+        or not 1000 <= interval_ms <= 60000
+    ):
+        raise ValueError(f"{path}.interval_ms must be an integer between 1000 and 60000")
+    initial_cursor = events.get("initial_cursor")
+    if (
+        isinstance(initial_cursor, bool)
+        or not isinstance(initial_cursor, int)
+        or initial_cursor < 0
+    ):
+        raise ValueError(f"{path}.initial_cursor must be a non-negative integer")
+    _collaboration_bool(events, "pause_when_hidden", path, required=True)
+    if _collaboration_text(events, "signal_kind", path, required=True) != "timeline_refresh":
+        raise ValueError(f"{path}.signal_kind must equal timeline_refresh")
+    return enabled
+
+
 def _validate_collaboration_source_authority(value: Any, path: str) -> None:
     authority = _collaboration_mapping(value, path)
     _collaboration_keys(
@@ -2979,6 +3019,7 @@ def _validate_collaboration_source_authority(value: Any, path: str) -> None:
         "mail.activity",
         "ir.attachment",
         "ir.rule",
+        "bus.bus",
         "extension_hook",
     }
     authorities = _collaboration_string_list(authority, "authorities", path, required=True)
@@ -2995,7 +3036,15 @@ def _validate_collaboration_contract(value: Any) -> dict[str, Any]:
     collaboration = _collaboration_mapping(value, "runtimeContract.collaboration")
     _collaboration_keys(
         collaboration,
-        {"user_search_intent", "chatter", "attachments", "followers", "timeline", "sourceAuthority"},
+        {
+            "user_search_intent",
+            "chatter",
+            "attachments",
+            "followers",
+            "timeline",
+            "events",
+            "sourceAuthority",
+        },
         "runtimeContract.collaboration",
     )
     user_search_intent = _collaboration_text(
@@ -3036,6 +3085,23 @@ def _validate_collaboration_contract(value: Any) -> dict[str, Any]:
         collaboration.get("timeline"),
         "runtimeContract.collaboration.timeline",
     )
+    events_enabled = _validate_collaboration_events(
+        collaboration.get("events"),
+        "runtimeContract.collaboration.events",
+    )
+    timeline = _collaboration_mapping(
+        collaboration.get("timeline"),
+        "runtimeContract.collaboration.timeline",
+    )
+    if _collaboration_bool(
+        timeline,
+        "enabled",
+        "runtimeContract.collaboration.timeline",
+        required=True,
+    ) and not events_enabled:
+        raise ValueError(
+            "runtimeContract.collaboration.events must be enabled when timeline is enabled"
+        )
     _validate_collaboration_source_authority(
         collaboration.get("sourceAuthority"),
         "runtimeContract.collaboration.sourceAuthority",
