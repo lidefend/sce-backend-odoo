@@ -4665,6 +4665,14 @@ class IncrementalExecutionTest(unittest.TestCase):
         self.assertEqual("passed", result["status"])
         self.assertEqual(0, result["testCount"])
 
+    def test_contract_v2_render_matrix_is_classified_as_static_proof(self) -> None:
+        self.assertEqual(
+            "static",
+            incremental.target_execution_kind(
+                "verify.frontend.contract_v2_render_authority.unit"
+            ),
+        )
+
     def test_reusable_check_targets_are_not_executed(self) -> None:
         code, receipt = self.execute(
             registered=set(FRONTEND_SOURCE_TARGETS),

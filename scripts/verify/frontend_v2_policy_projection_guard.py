@@ -398,6 +398,18 @@ ALLOWED_STRICT_SCHEMA_SNAKE_CASE_TOKENS = {
     "many2many_tags",
     "mobile_compact",
     "mobile_primary",
+    # Formal runtime collaboration carrier keys and source authority.
+    "accepted_types",
+    "activity_type_xmlid",
+    "execute_intent",
+    "extension_hook",
+    "include_audit",
+    "list_intent",
+    "max_bytes",
+    "page_size",
+    "ui_contract_v2_collaboration_projection",
+    "update_intent",
+    "user_search_intent",
     # Native Action Contract formal vocables and decoded enum values.
     "NATIVE_ACTION_PROJECTION_STATUSES",
     "NATIVE_ACTION_READINESS_STATUSES",

@@ -4306,6 +4306,575 @@
         }
       }
     },
+    "collaborationContract": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "timeline",
+        "sourceAuthority"
+      ],
+      "properties": {
+        "user_search_intent": {
+          "const": "collaboration.users.search"
+        },
+        "chatter": {
+          "$ref": "#/$defs/collaborationChatter"
+        },
+        "attachments": {
+          "$ref": "#/$defs/collaborationAttachments"
+        },
+        "followers": {
+          "$ref": "#/$defs/collaborationFollowers"
+        },
+        "timeline": {
+          "$ref": "#/$defs/collaborationTimeline"
+        },
+        "sourceAuthority": {
+          "$ref": "#/$defs/collaborationSourceAuthority"
+        }
+      },
+      "allOf": [
+        {
+          "anyOf": [
+            {
+              "required": [
+                "chatter"
+              ],
+              "properties": {
+                "chatter": {
+                  "properties": {
+                    "enabled": {
+                      "const": true
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "required": [
+                "attachments"
+              ],
+              "properties": {
+                "attachments": {
+                  "properties": {
+                    "enabled": {
+                      "const": true
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "if": {
+            "required": [
+              "chatter"
+            ],
+            "properties": {
+              "chatter": {
+                "properties": {
+                  "enabled": {
+                    "const": true
+                  }
+                },
+                "required": [
+                  "enabled"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "user_search_intent"
+            ]
+          }
+        }
+      ]
+    },
+    "collaborationChatter": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "enabled"
+      ],
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1
+        },
+        "fields": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
+        },
+        "features": {
+          "$ref": "#/$defs/collaborationChatterFeatures"
+        },
+        "actions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/collaborationChatterAction"
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "enabled": {
+                "const": true
+              }
+            },
+            "required": [
+              "enabled"
+            ]
+          },
+          "then": {
+            "required": [
+              "label",
+              "features",
+              "actions"
+            ]
+          }
+        }
+      ]
+    },
+    "collaborationChatterFeatures": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "message",
+        "note",
+        "activity"
+      ],
+      "properties": {
+        "message": {
+          "type": "boolean"
+        },
+        "note": {
+          "type": "boolean"
+        },
+        "activity": {
+          "type": "boolean"
+        },
+        "follower": {
+          "type": "boolean"
+        }
+      }
+    },
+    "collaborationChatterAction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "key",
+        "label",
+        "kind",
+        "level",
+        "selection",
+        "intent",
+        "payload"
+      ],
+      "properties": {
+        "key": {
+          "type": "string",
+          "minLength": 1
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1
+        },
+        "kind": {
+          "const": "chatter"
+        },
+        "level": {
+          "const": "chatter"
+        },
+        "selection": {
+          "enum": [
+            "none",
+            "single",
+            "multi"
+          ]
+        },
+        "intent": {
+          "enum": [
+            "message",
+            "note",
+            "activity"
+          ]
+        },
+        "payload": {
+          "$ref": "#/$defs/collaborationChatterActionPayload"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "intent": {
+                "const": "activity"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "payload": {
+                "properties": {
+                  "mode": {
+                    "const": "activity"
+                  },
+                  "execute_intent": {
+                    "const": "chatter.activity.schedule"
+                  }
+                }
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "payload": {
+                "properties": {
+                  "mode": {
+                    "enum": [
+                      "message",
+                      "note"
+                    ]
+                  },
+                  "execute_intent": {
+                    "const": "chatter.post"
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "collaborationChatterActionPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "mode",
+        "execute_intent"
+      ],
+      "properties": {
+        "mode": {
+          "enum": [
+            "message",
+            "note",
+            "activity"
+          ]
+        },
+        "execute_intent": {
+          "enum": [
+            "chatter.post",
+            "chatter.activity.schedule"
+          ]
+        },
+        "activity_type_xmlid": {
+          "type": "string",
+          "minLength": 1
+        },
+        "fields": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/collaborationChatterActionField"
+          }
+        }
+      }
+    },
+    "collaborationChatterActionField": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "label",
+        "type",
+        "required"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1
+        },
+        "type": {
+          "type": "string",
+          "minLength": 1
+        },
+        "required": {
+          "type": "boolean"
+        }
+      }
+    },
+    "collaborationAttachments": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "enabled"
+      ],
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1
+        },
+        "field": {
+          "type": "string",
+          "minLength": 1
+        },
+        "upload": {
+          "$ref": "#/$defs/collaborationUpload"
+        },
+        "download": {
+          "$ref": "#/$defs/collaborationDownload"
+        },
+        "ui_labels": {
+          "type": "object",
+        "propertyNames": {
+          "minLength": 1
+        },
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "enabled": {
+                "const": true
+              }
+            },
+            "required": [
+              "enabled"
+            ]
+          },
+          "then": {
+            "required": [
+              "label",
+              "upload",
+              "download",
+              "ui_labels"
+            ]
+          }
+        }
+      ]
+    },
+    "collaborationUpload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "intent"
+      ],
+      "properties": {
+        "intent": {
+          "const": "file.upload"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "max_bytes": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "accepted_types": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
+        }
+      }
+    },
+    "collaborationDownload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "intent"
+      ],
+      "properties": {
+        "intent": {
+          "const": "file.download"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "max_bytes": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "accepted_types": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
+        }
+      }
+    },
+    "collaborationFollowers": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "enabled"
+      ],
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1
+        },
+        "list_intent": {
+          "const": "chatter.followers.list"
+        },
+        "update_intent": {
+          "const": "chatter.followers.update"
+        },
+        "actions": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "follow",
+            "unfollow"
+          ],
+          "properties": {
+            "follow": {
+              "$ref": "#/$defs/collaborationFollowerAction"
+            },
+            "unfollow": {
+              "$ref": "#/$defs/collaborationFollowerAction"
+            }
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "enabled": {
+                "const": true
+              }
+            },
+            "required": [
+              "enabled"
+            ]
+          },
+          "then": {
+            "required": [
+              "label",
+              "list_intent",
+              "update_intent",
+              "actions"
+            ]
+          }
+        }
+      ]
+    },
+    "collaborationFollowerAction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "label",
+        "enabled"
+      ],
+      "properties": {
+        "label": {
+          "type": "string",
+          "minLength": 1
+        },
+        "enabled": {
+          "type": "boolean"
+        }
+      }
+    },
+    "collaborationTimeline": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "enabled",
+        "intent",
+        "include_audit",
+        "page_size"
+      ],
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "intent": {
+          "const": "chatter.timeline"
+        },
+        "include_audit": {
+          "type": "boolean"
+        },
+        "page_size": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 120
+        }
+      }
+    },
+    "collaborationSourceAuthority": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "authorities",
+        "projection_only",
+        "rebuildable",
+        "no_business_fact_authority",
+        "runtime_carrier"
+      ],
+      "properties": {
+        "kind": {
+          "const": "ui_contract_v2_collaboration_projection"
+        },
+        "authorities": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "mail.thread",
+              "mail.followers",
+              "mail.activity",
+              "ir.attachment",
+              "ir.rule",
+              "extension_hook"
+            ]
+          },
+          "uniqueItems": true
+        },
+        "projection_only": {
+          "const": true
+        },
+        "rebuildable": {
+          "const": true
+        },
+        "no_business_fact_authority": {
+          "const": true
+        },
+        "runtime_carrier": {
+          "const": "ui.contract.v2.collaboration"
+        }
+      }
+    },
     "runtimeContract": {
       "type": "object",
       "additionalProperties": false,
@@ -4386,7 +4955,7 @@
           "type": "string"
         },
         "collaboration": {
-          "type": "object"
+          "$ref": "#/$defs/collaborationContract"
         },
         "businessWorkspace": {
           "type": "object"
