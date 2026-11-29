@@ -1,0 +1,60 @@
+{
+  "schema_version": 2,
+  "id": "P1-ENTERPRISE-INFO-LABELS-20261129",
+  "branch": "fix/p1-enterprise-info-labels-20261129",
+  "status": "verification_pending",
+  "baseline_sha": "0a2face17c52f5608811dbfb6cf812d0f7533a56",
+  "goal": ".agent/goals/P1-ENTERPRISE-INFO-LABELS-20261129.yaml",
+  "record": "docs/ops/iterations/p1_enterprise_info_labels_20261129.md",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/P1-ENTERPRISE-INFO-LABELS-20261129.yaml",
+    ".agent/runs/P1-ENTERPRISE-INFO-LABELS-20261129/run.json",
+    "addons/smart_construction_core/views/support/enterprise_initialization_views.xml",
+    "docs/ops/iterations/p1_enterprise_info_labels_20261129.md"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Existing worktree-scoped local.test and governed daily runtime entries; no persistent data write before deployment."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "excluded",
+      "entrypoint": "native Odoo XML view upgrade",
+      "reason": "Only three presentation labels in an existing native view change; Odoo module upgrade is the authoritative application mechanism and no business logic is affected."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The P1 label projection must integrate against current main."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "This ordinary product-label change does not request independent release qualification."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "The field and view labels must be published before browser acceptance."
+    }
+  },
+  "checks": {},
+  "evidence": {
+    "owning_module_baselines": {
+      "smart_construction_core": {
+        "target": "verify.smart_construction_core.module_baseline",
+        "status": "deferred_remote"
+      }
+    },
+    "local_targeted": {
+      "entrypoint": "native Odoo XML view upgrade",
+      "status": "not_run",
+      "reason": "Owner ruled that Odoo's native view upgrade requires no additional custom verification for presentation-only XML labels."
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Amend the unpushed candidate to the XML-only scope, commit and publish through the normal PR flow, then apply the standard module upgrade."
+}
