@@ -62,12 +62,28 @@ record:
 | Unrelated timeline rereads | 0 |
 | Hidden-window poll requests | 0 |
 | Resume poll requests | 1 |
-| Sustained poll gaps | `16381 ms`, `15043 ms`, `16444 ms` |
+| Sustained poll gaps | `15070 ms`, `15039 ms` |
 | Console/page errors in collaboration scope | 0 |
 | Collaboration HTTP errors | 0 |
 
-The final incremental journey removed message `2818` and restored recipient notification type to
+The final incremental journey removed message `2819` and restored recipient notification type to
 `email` in its cleanup receipt.
+
+## Remote CI tooling correction
+
+The first exact PR head correctly failed `professional_quality_gate`: path ownership
+treated `verify.local.dev.collaboration_realtime.user_journey` as a remote tool
+check, but that journey intentionally requires the registered persistent
+`local.dev` environment and its `.env.dev`.
+
+This was classified as a `validation_tool_defect`. Path ownership now supports:
+
+- remote-safe `tool_checks`, executed by exact-head PR quality gates;
+- `local_runtime_checks`, selected by local incremental validation only;
+- a negative unit proving the runtime journey never enters remote `tool_checks`.
+
+The remote-safe tooling test validates the runner, fixture, cleanup and browser
+assertions without requiring a database or local runtime.
 
 ## Independent product gap
 
@@ -93,14 +109,15 @@ separate product repair with its own owner, tests and PR.
 | Runtime user journey | `make verify.local.dev.collaboration_realtime.user_journey` | passed |
 | Collaboration unit/guard/Chromium | `COLLABORATION_MESSAGE_BROWSER=1 make verify.frontend.professional_collaboration.unit` | passed: 43 guard tests, 79 model assertions, 17 Chromium checks |
 | Strict frontend typecheck | `make verify.frontend.typecheck.strict` | passed |
-| Incremental repository gate | `make ci.local.iteration` | passed: 16 affected targets, 219 tests, 7 static checks, 0 unmapped paths |
+| Acceptance tooling | `make verify.collaboration_realtime.user_acceptance.unit` | passed: 6 non-zero tests plus syntax checks |
+| Incremental repository gate | `make ci.local.iteration` | passed: 18 affected targets, 244 tests, 7 static checks, 0 unmapped paths |
 | Freeze preparation | `make ci.delivery.freeze.prepare` | passed; generated evidence current |
 | Exact-head PR CI | protected PR checks | pending publication |
 
 ## Current status
 
-Batch verification is `verification_pending` until freeze preparation passes and
-the exact candidate is published with all required remote checks. Mainline,
+Batch verification is `verification_pending` until the corrected candidate is
+published and all required remote checks pass on its exact HEAD. Mainline,
 deployment and full product-delivery status are unchanged by this batch.
 
 ## Exclusions

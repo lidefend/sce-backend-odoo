@@ -7,7 +7,8 @@
         "scripts/verify/local_dev_collaboration_realtime_fixture.py",
         "scripts/verify/local_dev_collaboration_realtime_ids.py",
         "scripts/verify/local_dev_collaboration_realtime_user_journey.mjs",
-        "scripts/verify/local_dev_collaboration_realtime_user_journey.sh"
+        "scripts/verify/local_dev_collaboration_realtime_user_journey.sh",
+        "scripts/verify/test_local_dev_collaboration_realtime_user_journey.py"
       ],
       "risk": "standard",
       "frontend": false,
@@ -15,6 +16,9 @@
       "backend_runtime": false,
       "control_plane": true,
       "tool_checks": [
+        "verify.collaboration_realtime.user_acceptance.unit"
+      ],
+      "local_runtime_checks": [
         "verify.local.dev.collaboration_realtime.user_journey"
       ],
       "local_targeted": true
