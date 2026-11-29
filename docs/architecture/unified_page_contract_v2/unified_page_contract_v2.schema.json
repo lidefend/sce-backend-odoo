@@ -4795,7 +4795,9 @@
         "enabled",
         "intent",
         "include_audit",
-        "page_size"
+        "page_size",
+        "scopes",
+        "default_scope"
       ],
       "properties": {
         "enabled": {
@@ -4811,8 +4813,103 @@
           "type": "integer",
           "minimum": 1,
           "maximum": 120
+        },
+        "scopes": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "activity",
+              "todo",
+              "attachments",
+              "audit"
+            ]
+          }
+        },
+        "default_scope": {
+          "enum": [
+            "activity",
+            "todo",
+            "attachments",
+            "audit"
+          ]
         }
-      }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "default_scope": {
+                "const": "activity"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "scopes": {
+                "contains": {
+                  "const": "activity"
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "default_scope": {
+                "const": "todo"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "scopes": {
+                "contains": {
+                  "const": "todo"
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "default_scope": {
+                "const": "attachments"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "scopes": {
+                "contains": {
+                  "const": "attachments"
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "default_scope": {
+                "const": "audit"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "scopes": {
+                "contains": {
+                  "const": "audit"
+                }
+              }
+            }
+          }
+        }
+      ]
     },
     "collaborationSourceAuthority": {
       "type": "object",

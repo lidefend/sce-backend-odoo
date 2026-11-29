@@ -38,6 +38,8 @@ from ..utils.reason_codes import (
 _logger = logging.getLogger(__name__)
 
 COLLABORATION_AUDIT_AUTHORIZATION_HOOK = "smart_core_authorize_collaboration_audit"
+TIMELINE_SCOPES = ("activity", "todo", "attachments", "audit")
+TIMELINE_SCOPE_ALL = "all"
 
 
 def _activity_status_projection(deadline: Optional[date], today: Optional[date] = None) -> Dict[str, str]:
@@ -99,6 +101,9 @@ class ChatterTimelineHandler(BaseIntentHandler):
         offset, offset_error = _read_offset(params.get("offset"))
         if offset_error:
             return self._failure(REASON_USER_ERROR, "offset 无效", 400, trace_id)
+        scope, scope_error = _read_scope(params.get("scope"))
+        if scope_error:
+            return self._failure(REASON_USER_ERROR, "scope 无效", 400, trace_id)
         if model not in self.env:
             return self._failure(REASON_NOT_FOUND, "模型不存在", 404, trace_id)
 
@@ -132,8 +137,10 @@ class ChatterTimelineHandler(BaseIntentHandler):
         if not in_scope:
             return self._failure(REASON_NOT_FOUND, "记录不存在", 404, trace_id)
 
+        scope_requests_audit = scope in (None, "audit")
         include_audit = bool(
             include_audit_requested
+            and scope_requests_audit
             and _collaboration_audit_authorized(self.env, model, record.id)
         )
         try:
@@ -145,10 +152,31 @@ class ChatterTimelineHandler(BaseIntentHandler):
                 can_reply = True
             except AccessError:
                 can_reply = False
-            messages = self._load_messages(model, record.id, fetch_limit, can_reply=can_reply)
-            attachments = self._load_attachments(model, record.id, fetch_limit)
-            activity_items = self._load_activities(model, record.id, fetch_limit)
-            audit_items = self._load_audit_items(model, record.id, fetch_limit) if include_audit else []
+            messages = (
+                self._load_messages(model, record.id, fetch_limit, can_reply=can_reply)
+                if scope in (None, "activity")
+                else []
+            )
+            attachments = (
+                self._load_attachments(model, record.id, fetch_limit)
+                if scope in (None, "attachments")
+                else []
+            )
+            activity_items = (
+                self._load_activities(model, record.id, fetch_limit)
+                if scope in (None, "todo")
+                else []
+            )
+            audit_items = (
+                self._load_audit_items(model, record.id, fetch_limit)
+                if scope in (None, "audit") and include_audit
+                else []
+            )
+            scope_total = (
+                self._count_scope_items(model, record.id, scope, include_audit=include_audit)
+                if scope
+                else None
+            )
         except AccessError:
             return self._failure(REASON_PERMISSION_DENIED, "无权限读取协作时间线", 403, trace_id)
         except UserError as exc:
@@ -160,17 +188,35 @@ class ChatterTimelineHandler(BaseIntentHandler):
         items = messages + attachments + activity_items + audit_items
         items.sort(key=lambda item: item.get("at") or "", reverse=True)
         page_items = items[offset:offset + limit]
-        has_more = len(items) > offset + limit
-
-        return {
-            "items": page_items,
-            "counts": {
+        has_more = (
+            scope_total > offset + len(page_items)
+            if scope_total is not None
+            else len(items) > offset + limit
+        )
+        if scope_total is None:
+            counts = {
                 "messages": sum(1 for item in page_items if item.get("type") == "message"),
                 "attachments": sum(1 for item in page_items if item.get("type") == "attachment"),
                 "activities": sum(1 for item in page_items if item.get("type") == "activity"),
                 "audit": sum(1 for item in page_items if item.get("type") == "audit"),
                 "total": len(page_items),
-            },
+            }
+            counts_scope = "page"
+        else:
+            counts = {
+                "messages": scope_total if scope == "activity" else 0,
+                "attachments": scope_total if scope == "attachments" else 0,
+                "activities": scope_total if scope == "todo" else 0,
+                "audit": scope_total if scope == "audit" else 0,
+                "total": scope_total,
+            }
+            counts_scope = "scope"
+
+        return {
+            "items": page_items,
+            "scope": scope or TIMELINE_SCOPE_ALL,
+            "counts": counts,
+            "counts_scope": counts_scope,
             "paging": {
                 "offset": offset,
                 "limit": limit,
@@ -185,6 +231,42 @@ class ChatterTimelineHandler(BaseIntentHandler):
             "auxiliary_authorities": list(self.AUXILIARY_AUTHORITIES) if include_audit else [],
             "source_authority": self.source_authority_contract(),
         }
+
+    def _count_scope_items(
+        self,
+        model: str,
+        res_id: int,
+        scope: str,
+        *,
+        include_audit: bool,
+    ) -> int:
+        if scope == "activity":
+            return self.env["mail.message"].search_count(
+                [("model", "=", model), ("res_id", "=", res_id)]
+            )
+        if scope == "todo":
+            Activity = self.env.get("mail.activity")
+            IrModel = self.env.get("ir.model")
+            if Activity is None or IrModel is None:
+                return 0
+            model_rec = IrModel.sudo().search([("model", "=", model)], limit=1)
+            if not model_rec:
+                return 0
+            return Activity.search_count(
+                [("res_model_id", "=", model_rec.id), ("res_id", "=", res_id)]
+            )
+        if scope == "attachments":
+            return self.env["ir.attachment"].search_count(
+                self._attachment_search_domain(model, res_id)
+            )
+        if scope == "audit":
+            Audit = self.env.get("sc.audit.log")
+            if Audit is None or not include_audit:
+                return 0
+            return Audit.sudo().search_count(
+                [("model", "=", model), ("res_id", "=", res_id)]
+            )
+        return 0
 
     def _failure(self, reason_code: str, message: str, status_code: int, trace_id: str):
         return {
@@ -248,6 +330,7 @@ class ChatterTimelineHandler(BaseIntentHandler):
                     "body": _strip_html(row.body or ""),
                     "changes": changes,
                     "at": date_value,
+                    "at_kind": "occurred",
                     "id": row.id,
                     "subtype": subtype_xmlid,
                     "message": {
@@ -299,24 +382,7 @@ class ChatterTimelineHandler(BaseIntentHandler):
 
     def _load_attachments(self, model: str, res_id: int, limit: int) -> List[Dict[str, Any]]:
         Attachment = self.env["ir.attachment"]
-        domain = [("res_model", "=", model), ("res_id", "=", res_id)]
-        related_ids: List[int] = []
-        if model in self.env:
-            record = self.env[model].browse(res_id).exists()
-            record_fields = getattr(record, "_fields", {}) if record else {}
-            attachment_field = record and next(
-                (
-                    name
-                    for name, field in record_fields.items()
-                    if name == "attachment_ids"
-                    or (field.type == "many2many" and field.comodel_name == "ir.attachment")
-                ),
-                "",
-            )
-            if attachment_field:
-                related_ids = record[attachment_field].ids
-        if related_ids:
-            domain = ["|", ("id", "in", related_ids), "&", ("res_model", "=", model), ("res_id", "=", res_id)]
+        domain = self._attachment_search_domain(model, res_id)
         # 使用正常权限检查，不绕过附件访问控制
         AttachmentModel = Attachment
         rows = AttachmentModel.search(domain, order="id desc", limit=limit)
@@ -352,6 +418,7 @@ class ChatterTimelineHandler(BaseIntentHandler):
                     "meta": f"{row.mimetype or 'unknown'} · {row.file_size or '-'}",
                     "body": "",
                     "at": date_value,
+                    "at_kind": "created",
                     "id": row.id,
                     "attachment": {
                         "id": row.id,
@@ -364,6 +431,27 @@ class ChatterTimelineHandler(BaseIntentHandler):
                 }
             )
         return items
+
+    def _attachment_search_domain(self, model: str, res_id: int) -> List[Any]:
+        domain = [("res_model", "=", model), ("res_id", "=", res_id)]
+        related_ids: List[int] = []
+        if model in self.env:
+            record = self.env[model].browse(res_id).exists()
+            record_fields = getattr(record, "_fields", {}) if record else {}
+            attachment_field = record and next(
+                (
+                    name
+                    for name, field in record_fields.items()
+                    if name == "attachment_ids"
+                    or (field.type == "many2many" and field.comodel_name == "ir.attachment")
+                ),
+                "",
+            )
+            if attachment_field:
+                related_ids = record[attachment_field].ids
+        if related_ids:
+            domain = ["|", ("id", "in", related_ids), "&", ("res_model", "=", model), ("res_id", "=", res_id)]
+        return domain
 
     def _load_activities(self, model: str, res_id: int, limit: int) -> List[Dict[str, Any]]:
         Activity = self.env.get("mail.activity")
@@ -395,6 +483,7 @@ class ChatterTimelineHandler(BaseIntentHandler):
                     "meta": f"{assignee} · {deadline or '-'}",
                     "body": _strip_html(row.note or ""),
                     "at": deadline,
+                    "at_kind": "due",
                     "id": row.id,
                     "activity": {
                         "id": row.id,
@@ -438,6 +527,7 @@ class ChatterTimelineHandler(BaseIntentHandler):
                     "meta": f"{actor} · {date_value or '-'}",
                     "body": row.reason or "",
                     "at": date_value,
+                    "at_kind": "occurred",
                     "id": row.id,
                     "reason_code": row.event_code or "",
                     "audit": {
@@ -463,6 +553,7 @@ class ChatterTimelineHandler(BaseIntentHandler):
                         "meta": f"{actor} · {created_at}",
                         "body": "",
                         "at": created_at,
+                        "at_kind": "occurred",
                         "id": 0,
                         "reason_code": "",
                         "audit": {
@@ -518,6 +609,15 @@ def _read_offset(value: Any):
     if parsed < 0 or str(value).strip() != str(parsed):
         return 0, "invalid"
     return parsed, None
+
+
+def _read_scope(value: Any):
+    if value is None or (isinstance(value, str) and not value.strip()):
+        return None, None
+    scope = str(value).strip().lower()
+    if scope not in TIMELINE_SCOPES:
+        return None, "invalid"
+    return scope, None
 
 
 def _is_empty_param(value: Any) -> bool:

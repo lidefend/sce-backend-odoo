@@ -1,0 +1,122 @@
+{
+  "schema_version": 2,
+  "id": "COLLABORATION-TIMELINE-SCOPE-20261129",
+  "branch": "fix/collaboration-timeline-scope-20261129",
+  "status": "verification_pending",
+  "baseline_sha": "66ccf714ef6eb6ea7661616c9b47c1d84de1bb33",
+  "goal": ".agent/goals/COLLABORATION-TIMELINE-SCOPE-20261129.yaml",
+  "record": "docs/ops/iterations/collaboration_timeline_scope_20261129.md",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/COLLABORATION-TIMELINE-SCOPE-20261129.yaml",
+    ".agent/runs/COLLABORATION-TIMELINE-SCOPE-20261129/run.json",
+    "addons/smart_core/core/contract_lifecycle.py",
+    "addons/smart_core/core/unified_page_contract_v2_assembler.py",
+    "addons/smart_core/handlers/chatter_timeline.py",
+    "addons/smart_core/handlers/ui_contract_v2.py",
+    "addons/smart_core/tests/test_chatter_timeline_boundaries.py",
+    "addons/smart_construction_core/tests/test_chatter_timeline_authorization_orm.py",
+    "docs/architecture/p0_contract_producer_01/remediation_design.json",
+    "docs/architecture/unified_page_contract_v2/examples/form_project.json",
+    "docs/architecture/unified_page_contract_v2/examples/list_project.json",
+    "docs/architecture/unified_page_contract_v2/examples/nested_form_relation.json",
+    "docs/architecture/unified_page_contract_v2/examples/tree_project.json",
+    "docs/architecture/unified_page_contract_v2/unified_page_contract_v2.schema.json",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md",
+    "docs/frontend_productization/rendering-detail/component-driver-takeover-inventory-v1.json",
+    "frontend/apps/web/scripts/contract_v2_runtime_policy_test.ts",
+    "frontend/apps/web/scripts/professional_collaboration_model_test.ts",
+    "frontend/apps/web/src/api/chatter.ts",
+    "frontend/apps/web/src/app/contracts/v2/schema.ts",
+    "frontend/apps/web/src/app/contracts/v2/types.ts",
+    "frontend/apps/web/src/pages/contractForm/collaborationContract.ts",
+    "scripts/verify/test_unified_page_contract_v2_assembler_guard.py",
+    "scripts/verify/test_unified_page_contract_v2_schema_guard.py",
+    "scripts/verify/frontend_v2_policy_projection_guard.py",
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+    "docs/ops/iterations/collaboration_timeline_scope_20261129.md"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Existing offline contract/handler tests plus the registered worktree-scoped local.test ORM carrier; no persistent database or deployment writes."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration plus focused timeline handler and governed ORM tests",
+      "reason": "The change preserves an existing intent while changing query projection, pagination, totals and audit-adjacent behavior."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The shared timeline intent and Contract V2 declaration cross backend and frontend consumers."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "This incremental timeline projection change does not request release qualification or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "The frontend consumes the declared timeline scopes and the handler response."
+    }
+  },
+  "checks": {
+    "timeline_handler": {
+      "target": "verify.smart_core.chatter_timeline.unit",
+      "inputs": [
+        "addons/smart_core/handlers/chatter_timeline.py",
+        "addons/smart_core/tests/test_chatter_timeline_boundaries.py",
+        "make/ci.mk"
+      ],
+      "kind": "offline"
+    },
+    "contract_schema": {
+      "target": "verify.unified_page_contract.v2.schema",
+      "inputs": [
+        "docs/architecture/unified_page_contract_v2/unified_page_contract_v2.schema.json",
+        "frontend/apps/web/src/app/contracts/v2/schema.ts",
+        "frontend/apps/web/src/app/contracts/v2/types.ts",
+        "make/ci.mk"
+      ],
+      "kind": "offline"
+    },
+    "contract_assembler": {
+      "target": "verify.unified_page_contract.v2.assembler",
+      "inputs": [
+        "addons/smart_core/core/unified_page_contract_v2_assembler.py",
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+        "make/ci.mk"
+      ],
+      "kind": "offline"
+    },
+    "frontend_contract": {
+      "target": "verify.frontend.contract_v2_runtime_policy.unit",
+      "inputs": [
+        "frontend/apps/web/scripts/contract_v2_runtime_policy_test.ts",
+        "frontend/apps/web/src/app/contracts/v2/schema.ts",
+        "frontend/apps/web/src/app/contracts/v2/types.ts",
+        "make/frontend.mk"
+      ],
+      "kind": "offline"
+    },
+    "professional_collaboration": {
+      "target": "verify.frontend.professional_collaboration.unit",
+      "inputs": [
+        "frontend/apps/web/scripts/professional_collaboration_model_test.ts",
+        "frontend/apps/web/src/api/chatter.ts",
+        "frontend/apps/web/src/pages/contractForm/collaborationContract.ts",
+        "scripts/verify/frontend_professional_collaboration_guard.py",
+        "make/frontend.mk"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Commit the reviewed C04 candidate, confirm a clean exact HEAD, then publish through make pr.publish and wait for required exact-head PR checks."
+}

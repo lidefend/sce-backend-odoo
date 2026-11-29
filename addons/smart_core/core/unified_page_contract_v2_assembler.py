@@ -2931,7 +2931,11 @@ def _validate_collaboration_followers(value: Any, path: str) -> None:
 
 def _validate_collaboration_timeline(value: Any, path: str) -> None:
     timeline = _collaboration_mapping(value, path)
-    _collaboration_keys(timeline, {"enabled", "intent", "include_audit", "page_size"}, path)
+    _collaboration_keys(
+        timeline,
+        {"enabled", "intent", "include_audit", "page_size", "scopes", "default_scope"},
+        path,
+    )
     _collaboration_bool(timeline, "enabled", path, required=True)
     if _collaboration_text(timeline, "intent", path, required=True) != "chatter.timeline":
         raise ValueError(f"{path}.intent must equal chatter.timeline")
@@ -2939,6 +2943,13 @@ def _validate_collaboration_timeline(value: Any, path: str) -> None:
     page_size = timeline.get("page_size")
     if isinstance(page_size, bool) or not isinstance(page_size, int) or not 1 <= page_size <= 120:
         raise ValueError(f"{path}.page_size must be an integer between 1 and 120")
+    scopes = _collaboration_string_list(timeline, "scopes", path, required=True)
+    allowed_scopes = {"activity", "todo", "attachments", "audit"}
+    if not scopes or not set(scopes) <= allowed_scopes:
+        raise ValueError(f"{path}.scopes must declare activity, todo, attachments, or audit")
+    default_scope = _collaboration_text(timeline, "default_scope", path, required=True)
+    if default_scope not in scopes:
+        raise ValueError(f"{path}.default_scope must be included in scopes")
 
 
 def _validate_collaboration_source_authority(value: Any, path: str) -> None:

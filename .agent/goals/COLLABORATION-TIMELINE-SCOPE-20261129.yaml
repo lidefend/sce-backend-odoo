@@ -1,0 +1,43 @@
+schema_version: 1
+goal:
+  id: COLLABORATION-TIMELINE-SCOPE-20261129
+  title: Add bounded collaboration timeline query scopes
+  status: active
+  formal_product_layer: P0
+  layer_target: Existing chatter.timeline intent and Contract V2 collaboration query declaration
+  module:
+    - smart_core
+    - frontend
+  standard_vs_user_specific: platform_standard
+  objective: >-
+    Extend the existing chatter.timeline handler with bounded activity, todo,
+    attachments and audit query scopes, accurate per-scope totals and explicit
+    time semantics while preserving the existing merged-timeline request.
+  why_here: >-
+    smart_core owns the generic timeline intent and Contract V2 runtime carrier.
+    The existing handler already enforces record visibility, business scope,
+    attachment authority and audit authorization.
+  why_not_elsewhere:
+    - No new timeline intent or per-view backend handler is introduced.
+    - Project or role-specific behavior is not encoded in smart_core.
+    - The frontend does not filter or derive collaboration data categories.
+    - Four-view layout remains C05.
+  blast_radius:
+    behavior:
+      - legacy requests without scope preserve the merged timeline
+      - explicit scope selects one declared data category
+      - explicit scopes return authoritative totals and unambiguous time semantics
+      - audit still requires the existing server authorization
+    exclusions:
+      - new action execution system
+      - frontend four-view layout
+      - database schema or migration
+      - deployment and user acceptance
+  acceptance:
+    - Handler accepts only activity, todo, attachments and audit scopes.
+    - Each explicit scope performs bounded pagination and accurate counts.
+    - Audit candidates remain fail-closed under existing authorization.
+    - Contract V2 declares the available scopes and default scope.
+  rollback: >-
+    Revert the handler scope branch, contract scope fields and focused tests
+    together. No persisted data changes.

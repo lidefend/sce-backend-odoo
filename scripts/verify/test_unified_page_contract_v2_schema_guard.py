@@ -173,6 +173,8 @@ VALID_COLLABORATION = {
         "intent": "chatter.timeline",
         "include_audit": True,
         "page_size": 40,
+        "scopes": ["activity", "todo", "attachments", "audit"],
+        "default_scope": "activity",
     },
     "sourceAuthority": {
         "kind": "ui_contract_v2_collaboration_projection",
@@ -303,6 +305,11 @@ class BusinessPurposeDerivationTest(unittest.TestCase):
         wrong_timeline_intent = copy.deepcopy(VALID_COLLABORATION)
         wrong_timeline_intent["timeline"]["intent"] = "chatter.feed"
         self.assertTrue(list(validator.iter_errors(wrong_timeline_intent)))
+
+        undeclared_default_scope = copy.deepcopy(VALID_COLLABORATION)
+        undeclared_default_scope["timeline"]["default_scope"] = "audit"
+        undeclared_default_scope["timeline"]["scopes"] = ["activity"]
+        self.assertTrue(list(validator.iter_errors(undeclared_default_scope)))
 
 
 if __name__ == "__main__":

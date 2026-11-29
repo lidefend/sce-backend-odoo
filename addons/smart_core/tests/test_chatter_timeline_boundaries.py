@@ -411,6 +411,56 @@ class TestChatterTimelineBoundaries(unittest.TestCase):
         self.assertEqual(data["paging"], {"offset": 2, "limit": 2, "next_offset": 4, "has_more": True})
         self.assertEqual(data["counts"]["total"], 2)
 
+    def test_explicit_scope_only_queries_its_source_and_returns_scope_total(self):
+        self.module.call_extension_hook_first = lambda *args, **kwargs: self.fail(
+            "activity scope must not resolve audit authorization"
+        )
+        handler = self.module.ChatterTimelineHandler(
+            env=_Env({"x.model": _Model()}),
+            params={
+                "model": "x.model",
+                "res_id": 7,
+                "scope": "activity",
+                "limit": 2,
+                "offset": 1,
+                "include_audit": True,
+            },
+        )
+        handler._load_messages = lambda model, res_id, limit, can_reply=False: [
+            {"key": "m-1", "type": "message", "at": "2026-08-11T12:00:00", "at_kind": "occurred"},
+            {"key": "m-2", "type": "message", "at": "2026-08-11T11:00:00", "at_kind": "occurred"},
+            {"key": "m-3", "type": "message", "at": "2026-08-11T10:00:00", "at_kind": "occurred"},
+            {"key": "m-4", "type": "message", "at": "2026-08-11T09:00:00", "at_kind": "occurred"},
+        ]
+        handler._load_attachments = lambda *args, **kwargs: self.fail("activity scope loaded attachments")
+        handler._load_activities = lambda *args, **kwargs: self.fail("activity scope loaded todo items")
+        handler._load_audit_items = lambda *args, **kwargs: self.fail("activity scope loaded audit items")
+        handler._count_scope_items = lambda model, res_id, scope, include_audit: 7
+
+        data, _meta = handler.handle()
+
+        self.assertEqual(data["scope"], "activity")
+        self.assertEqual(data["counts_scope"], "scope")
+        self.assertEqual(data["counts"], {
+            "messages": 7, "attachments": 0, "activities": 0, "audit": 0, "total": 7,
+        })
+        self.assertEqual([item["key"] for item in data["items"]], ["m-2", "m-3"])
+        self.assertEqual(data["paging"], {
+            "offset": 1, "limit": 2, "next_offset": 3, "has_more": True,
+        })
+
+    def test_invalid_scope_returns_user_error(self):
+        handler = self.module.ChatterTimelineHandler(
+            env=_Env({"x.model": _Model()}),
+            params={"model": "x.model", "res_id": 7, "scope": "payments"},
+        )
+
+        result = handler.handle()
+
+        self.assertFalse(result["ok"])
+        self.assertEqual(result["code"], 400)
+        self.assertEqual(result["error"]["message"], "scope 无效")
+
     def test_message_loader_receives_explicit_write_authority(self):
         handler = self.module.ChatterTimelineHandler(
             env=_Env({"x.model": _Model()}),

@@ -197,7 +197,7 @@ class TestChatterTimelineAuthorizationOrm(TransactionCase):
             },
         )
 
-    def _timeline(self, env, record_id, model="project.task"):
+    def _timeline(self, env, record_id, model="project.task", **params):
         return ChatterTimelineHandler(
             env,
             context={"trace_id": "timeline-authorization-proof"},
@@ -207,6 +207,7 @@ class TestChatterTimelineAuthorizationOrm(TransactionCase):
                     "res_id": record_id,
                     "include_audit": True,
                     "limit": 120,
+                    **params,
                 }
             },
         ).handle()
@@ -322,6 +323,38 @@ class TestChatterTimelineAuthorizationOrm(TransactionCase):
         self.assertEqual(data["counts"]["audit"], 0)
         self.assertEqual(data["auxiliary_authorities"], [])
         self.assertEqual(meta["auxiliary_authorities"], [])
+
+    def test_explicit_scopes_return_only_their_category_with_scope_totals(self):
+        caller = self._env(
+            self.audit_user,
+            [self.company_a],
+        )
+
+        activity_data, _ = self._timeline(caller, self.task_a.id, scope="activity")
+        todo_data, _ = self._timeline(caller, self.task_a.id, scope="todo")
+        attachment_data, _ = self._timeline(caller, self.task_a.id, scope="attachments")
+        audit_data, _ = self._timeline(caller, self.task_a.id, scope="audit")
+
+        self.assertEqual(activity_data["scope"], "activity")
+        self.assertEqual({item["type"] for item in activity_data["items"]}, {"message"})
+        self.assertGreaterEqual(activity_data["counts"]["messages"], 1)
+        self.assertEqual(activity_data["counts"]["total"], activity_data["counts"]["messages"])
+        self.assertEqual({item["at_kind"] for item in activity_data["items"]}, {"occurred"})
+
+        self.assertEqual(todo_data["scope"], "todo")
+        self.assertEqual({item["type"] for item in todo_data["items"]}, {"activity"})
+        self.assertGreaterEqual(todo_data["counts"]["activities"], 1)
+        self.assertEqual({item["at_kind"] for item in todo_data["items"]}, {"due"})
+
+        self.assertEqual(attachment_data["scope"], "attachments")
+        self.assertEqual({item["type"] for item in attachment_data["items"]}, {"attachment"})
+        self.assertGreaterEqual(attachment_data["counts"]["attachments"], 1)
+        self.assertEqual({item["at_kind"] for item in attachment_data["items"]}, {"created"})
+
+        self.assertEqual(audit_data["scope"], "audit")
+        self.assertEqual({item["type"] for item in audit_data["items"]}, {"audit"})
+        self.assertGreaterEqual(audit_data["counts"]["audit"], 1)
+        self.assertEqual({item["at_kind"] for item in audit_data["items"]}, {"occurred"})
 
     def test_native_tracked_field_changes_reach_timeline(self):
         name_field = self.env["ir.model.fields"]._get(
