@@ -21,13 +21,6 @@
       "blob_id": "f7fb7749b6696e8950150768a5f389bef9cb3ff3",
       "classification": "OVERSIZED_BLOB",
       "reason": "governed generated product-view structure evidence from the registered exporter (native view closure refresh)"
-    },
-    {
-      "rule_id": "RH007",
-      "path": "docs/audit/change-impact-verification/verification_mapping_matrix.json",
-      "blob_id": "662ae944d4bd9ef94d8b925773a33ecccfca6040",
-      "classification": "OVERSIZED_BLOB",
-      "reason": "governed pre-split change-impact mapping evidence retained on a local recovery branch and superseded by the split generated artifacts"
     }
   ]
 }

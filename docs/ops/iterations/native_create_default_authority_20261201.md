@@ -261,10 +261,10 @@ exception was added. `verify.repository.clean_history.unit` passed 18 unit tests
 and 42 guard tests. The clean exact-candidate history scan remains required after
 the registration is committed.
 
-The subsequent full-history publish preflight found one additional exact object:
-the pre-split `verification_mapping_matrix.json` history retained on the local
-recovery branch `codex/recover-change-impact-verification-20261116`. It is a
-6.76 MB governed generated report superseded by the split artifacts. The existing
-RH007 exact-blob registry now admits only that immutable object; the 5 MiB
-threshold and all secret, personal-data and repository-identity scans remain
-unchanged.
+The subsequent naive full-history publish preflight also encountered the pre-split
+`verification_mapping_matrix.json` history retained on the unmerged local-only
+branch `codex/recover-change-impact-verification-20261116`. A candidate registry
+entry for that object was rejected by RH021 because the object is not present in
+the candidate ancestry. The entry was therefore removed rather than weakening the
+candidate guard. The local recovery branch was left untouched; it remains a
+separate local-retirement decision and is not part of this product candidate.
