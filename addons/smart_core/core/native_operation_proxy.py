@@ -20,6 +20,7 @@ NO_BUSINESS_FACT_AUTHORITY = True
 # Closed public surface for generic native execution. Projection, configuration,
 # collaboration, file and domain-command intents are deliberately not members.
 GENERIC_EXECUTION_INTENTS = frozenset({
+    "api.data",
     "api.data.create",
     "api.data.write",
     "api.data.unlink",
@@ -29,6 +30,7 @@ GENERIC_EXECUTION_INTENTS = frozenset({
 })
 
 GENERIC_EXECUTION_SOURCE_KINDS = frozenset({
+    "odoo_orm_proxy",
     "odoo_orm_write_proxy",
     "odoo_orm_unlink_proxy",
     "odoo_orm_batch_write_proxy",

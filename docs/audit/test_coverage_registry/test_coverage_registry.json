@@ -4,8 +4,8 @@
   "counts": {
     "odoo_tags": 247,
     "gated": 5,
-    "on_demand": 104,
-    "unwired": 138,
+    "on_demand": 105,
+    "unwired": 137,
     "odoo_tag_declarations": 487,
     "gated_declarations": 108,
     "uncovered_declarations": 379,
@@ -1635,15 +1635,17 @@
     },
     {
       "group": "intent_dispatcher_permission_contract",
-      "status": "unwired",
+      "status": "on-demand",
       "kind": "odoo_tag",
       "declarations": 1,
       "files": [
         "addons/smart_core/tests/test_intent_dispatcher_permission_error_contract.py"
       ],
       "owner": "platform-team",
-      "evidence": [],
-      "disposition": "wire-pending"
+      "evidence": [
+        "make:verify.intent.dispatcher_permission.orm :: intent_dispatcher_permission_contract"
+      ],
+      "disposition": "class-selected"
     },
     {
       "group": "intent_permission_menu_visibility",

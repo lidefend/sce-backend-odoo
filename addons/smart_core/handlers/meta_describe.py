@@ -25,7 +25,7 @@ class MetaDescribeHandler(BaseIntentHandler):
             "runtime_carrier": cls.INTENT_TYPE,
         }
 
-    def run(self, **_kwargs):
+    def handle(self, **_kwargs):
         p = self.params or {}
         if not isinstance(p, dict):
             return self._err(400, "params 无效")

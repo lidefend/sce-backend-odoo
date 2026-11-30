@@ -1098,6 +1098,10 @@ verify.intent.layered.catalog: guard.prod.forbid verify.intent.capability.matrix
 verify.intent.write.guard: guard.prod.forbid
 	@python3 addons/smart_core/tools/intent_write_guard.py
 
+.PHONY: verify.intent.dispatcher_permission.orm
+verify.intent.dispatcher_permission.orm: guard.prod.forbid
+	@$(MAKE) --no-print-directory local.test.test MODULE=smart_core TEST_TAGS=intent_dispatcher_permission_contract
+
 .PHONY: verify.intent.execution_boundary.guard
 verify.intent.execution_boundary.guard: guard.prod.forbid
 	@python3 -m py_compile \
@@ -3206,6 +3210,8 @@ verify.product.retired_views.source_contract: guard.prod.forbid
 
 .PHONY: verify.intent_group.authorization.unit
 verify.intent_group.authorization.unit: guard.prod.forbid
+	@python3 addons/smart_core/tests/test_metadata_handler_boundaries.py
+	@python3 addons/smart_core/tests/test_load_view_handler.py
 	@python3 addons/smart_core/tests/test_base_handler_type_error.py
 	@python3 addons/smart_core/tests/test_intent_permission_operation_policy.py
 

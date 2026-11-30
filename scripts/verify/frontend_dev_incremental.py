@@ -2110,6 +2110,11 @@ RULES = (
         "addons/smart_core/core/base_handler.py",
         "addons/smart_core/tests/test_base_handler_type_error.py",
         "addons/smart_core/tests/test_intent_permission_operation_policy.py",
+        "addons/smart_core/handlers/load_metadata.py",
+        "addons/smart_core/handlers/load_view.py",
+        "addons/smart_core/handlers/meta_describe.py",
+        "addons/smart_core/tests/test_load_view_handler.py",
+        "addons/smart_core/tests/test_metadata_handler_boundaries.py",
     ), (
         "verify.intent_group.authorization.unit",
     )),

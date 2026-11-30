@@ -113,6 +113,31 @@ def _migration_baseline(root: Path) -> dict[str, dict[str, str]]:
     return rows if isinstance(rows, dict) else {}
 
 
+def _data_mutation_errors(cls: ast.ClassDef) -> list[str]:
+    """Check actual mutation call sites, not the presence of a proxy import.
+
+    The multipurpose handler uses inline proxy construction so every initial
+    and retry mutation can be bound syntactically to the native executor.
+    This does not claim to prove arbitrary Python data flow or runtime ACLs.
+    """
+    errors = []
+    for method_name, operation in (("_op_create", "create"), ("_op_write", "write")):
+        method = next((node for node in cls.body
+                       if isinstance(node, ast.FunctionDef) and node.name == method_name), None)
+        calls = [] if method is None else [node for node in ast.walk(method)
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+            and node.func.attr in {"create", "write", "unlink"}]
+        if not calls:
+            errors.append(f"api.data: {method_name} has no native proxy mutation")
+        for call in calls:
+            receiver = call.func.value
+            if not (call.func.attr == operation and isinstance(receiver, ast.Call)
+                    and isinstance(receiver.func, ast.Name)
+                    and receiver.func.id == "NativeOperationProxy"):
+                errors.append(f"api.data: {method_name} bypasses NativeOperationProxy at line {call.lineno}")
+    return errors
+
+
 def inspect(root: Path = ROOT) -> dict[str, Any]:
     errors: list[str] = []
     generic_intents, generic_kinds = _boundary(root)
@@ -132,6 +157,13 @@ def inspect(root: Path = ROOT) -> dict[str, Any]:
             aliases = [str(item).strip() for item in (attrs.get("ALIASES") or []) if str(item).strip()]
             source_kind = str(attrs.get("SOURCE_KIND") or "").strip()
             names = [name for name in [intent, *aliases] if name]
+            if intent and any(isinstance(node, ast.FunctionDef) and node.name == "run"
+                              for node in cls.body):
+                errors.append(f"{intent}: handler overrides the unified run authorization entry")
+            if intent == "api.data":
+                if intent not in generic_intents:
+                    errors.append("api.data: public mutation entry missing from generic execution set")
+                errors.extend(_data_mutation_errors(cls))
             for name in names:
                 declared.setdefault(name, []).append(f"{relative}::{cls.name}")
                 model = _model_bound(name, models)

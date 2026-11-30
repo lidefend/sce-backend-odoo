@@ -646,10 +646,6 @@ class ExecuteButtonHandler(BaseIntentHandler):
                 status_code=500,
             )
 
-    # 兼容旧调用
-    def run(self, **_kwargs):
-        return self.handle()
-
     def _run_server_action(self, button: dict, *, model: str, res_ids: List[int]):
         server_action_id = button.get("server_action_id") or button.get("serverActionId")
         xml_id = str(button.get("xml_id") or button.get("xmlId") or button.get("name") or "").strip()

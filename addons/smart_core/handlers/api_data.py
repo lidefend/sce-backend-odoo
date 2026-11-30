@@ -37,6 +37,7 @@ except ImportError:  # pragma: no cover - lightweight boundary tests stub a mini
 from odoo.http import request
 
 from ..core.base_handler import BaseIntentHandler
+from ..core.native_operation_proxy import NativeOperationProxy
 from ..core.api_data_execution_policy import (
     authoritative_context_default_fields,
     client_requested_sudo,
@@ -95,7 +96,7 @@ def _json(o):
 
 class ApiDataHandler(BaseIntentHandler):
     INTENT_TYPE = "api.data"
-    DESCRIPTION = "通用数据读取：list/read/count（P0 可用版）"
+    DESCRIPTION = "通用原生数据代理：读取、创建与修改"
     VERSION = "2.1.1"
     REQUIRED_GROUPS = ["base.group_user"]
     MACHINE_ACCESS = "dynamic"
@@ -1669,29 +1670,42 @@ class ApiDataHandler(BaseIntentHandler):
             return list(domain or []), ""
         return list(domain or []) + self._build_search_term_domain(env_model, search_term, fields_safe), search_term
 
-    def _create_default_skip_fields(self, model: str) -> tuple:
+    def _create_default_skip_fields(self, env_model, vals: Dict[str, Any]) -> tuple:
         """Fields whose ORM default must be applied by ``create()`` itself.
 
         A model may confine a field to a state machine that refuses a direct
         write; materializing that field's ORM default into the create payload
         would fabricate exactly the refused write. The owning product module
-        declares the field through this hook, so the platform keeps no
-        business field knowledge of its own.
+        can add fields through this hook. Readonly fields not supplied by the
+        caller are always skipped because their native default belongs to the
+        model create transaction, not to the generic proxy payload.
         """
         payload = call_extension_hook_first(
             self.env,
             "smart_core_create_default_skip_fields",
             self.env,
-            str(model or "").strip(),
+            str(env_model._name or "").strip(),
         )
-        if not isinstance(payload, (list, tuple, set, frozenset)):
-            return ()
-        return tuple(str(name) for name in payload if str(name or "").strip())
+        extension_fields = (
+            {str(name) for name in payload if str(name or "").strip()}
+            if isinstance(payload, (list, tuple, set, frozenset))
+            else set()
+        )
+        readonly_fields = {
+            str(name)
+            for name, field in env_model._fields.items()
+            if getattr(field, "readonly", False) and name not in vals
+        }
+        return tuple(sorted(extension_fields | readonly_fields))
 
     def _prepare_create_vals(self, env_model, vals: Dict[str, Any]) -> Dict[str, Any]:
-        skip_fields = self._create_default_skip_fields(env_model._name)
+        skip_fields = self._create_default_skip_fields(env_model, vals)
         safe_vals = merge_orm_create_defaults(env_model, vals, skip_fields=skip_fields)
         self._apply_create_fallbacks(env_model, safe_vals)
+        # Fallback hooks must preserve the same model-owned default boundary.
+        for name in skip_fields:
+            if name not in vals:
+                safe_vals.pop(name, None)
         return safe_vals
 
     def _selection_options(self, env_model, field_name: str) -> List[str]:
@@ -1873,6 +1887,8 @@ class ApiDataHandler(BaseIntentHandler):
 
     def _fill_not_null_column_fallback(self, env_model, safe_vals: Dict[str, Any], column: str) -> bool:
         if not column or column not in env_model._fields:
+            return False
+        if column in self._create_default_skip_fields(env_model, safe_vals):
             return False
         field = env_model._fields.get(column)
         ttype = str(getattr(field, "type", "") or getattr(field, "ttype", "")).strip().lower()
@@ -2480,7 +2496,7 @@ class ApiDataHandler(BaseIntentHandler):
             # related writes) atomic even when we convert the failure into a
             # normal business response instead of re-raising.
             with self._mutation_savepoint():
-                rec = env_model.create(safe_vals)
+                rec = NativeOperationProxy(self.env).create(env_model, safe_vals)
         except (AccessError, AccessDenied, MissingError, UserError) as e:
             return self._mutation_exception_response(model, "create", e)
         except Exception as e:
@@ -2491,7 +2507,7 @@ class ApiDataHandler(BaseIntentHandler):
                 if changed:
                     try:
                         with self._mutation_savepoint():
-                            rec = env_model.create(retry_vals)
+                            rec = NativeOperationProxy(self.env).create(env_model, retry_vals)
                         safe_vals = retry_vals
                     except (AccessError, AccessDenied, MissingError, UserError) as retry_error:
                         return self._mutation_exception_response(model, "create", retry_error)
@@ -2563,7 +2579,7 @@ class ApiDataHandler(BaseIntentHandler):
                         reason_code=REASON_RECORD_VERSION_CONFLICT,
                     )
             with self._mutation_savepoint():
-                recs.write(safe_vals)
+                NativeOperationProxy(self.env).write(recs, safe_vals)
         except (AccessError, AccessDenied, MissingError, UserError) as e:
             return self._mutation_exception_response(model, "write", e)
         except Exception:

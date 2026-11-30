@@ -1,5 +1,6 @@
 """Enterprise-role administration uses native CRUD/import and company rules."""
 from copy import deepcopy
+from types import SimpleNamespace
 from unittest.mock import patch
 from ..services.business_role_capabilities import AUTHORIZATIONS
 from ..services.product_default_roles import (
@@ -9,6 +10,7 @@ from ..services.product_default_roles import (
 )
 
 from odoo.exceptions import AccessError, UserError, ValidationError
+from odoo.addons.smart_core.handlers.api_data import ApiDataHandler
 from odoo.tests.common import tagged
 from .business_case import BusinessTransactionCase
 
@@ -33,10 +35,104 @@ class TestBusinessRole(BusinessTransactionCase):
     def _role(self, **extra):
         return self.Roles.create(dict(name='Project observer', code='observer', company_id=self.company.id, **extra))
 
+    def _route_role(self, operation, **params):
+        """Use the real permission, registry, router and handler chain.
+
+        Only the already-authenticated HTTP request carrier is supplied by the
+        test; no authorization, dispatch or ORM implementation is mocked.
+        """
+        from odoo.addons.smart_core.core import intent_router
+        from odoo.addons.smart_core.core.context import RequestContext
+        from odoo.addons.smart_core.security import intent_permission, intent_authorization
+        env = self.Roles.env
+        request = SimpleNamespace(env=env, uid=env.uid)
+        intent = 'api.data.unlink' if operation == 'unlink' else 'api.data'
+        payload = {'intent': intent, 'params': {
+            'model': 'sc.business.role', 'op': operation, **params,
+        }, 'context': dict(env.context)}
+        ctx = RequestContext(env, env.user, payload, request)
+        with patch.object(intent_permission, 'request', request), \
+                patch.object(intent_router, 'request', request), \
+                patch.object(intent_authorization, 'handler_group_decision',
+                             wraps=intent_authorization.handler_group_decision) as decisions:
+            intent_permission.check_intent_permission(ctx)
+            result = intent_router.route_intent_payload(payload, ctx)
+            decisions.assert_called_once()
+            return result
+
+    def test_authenticated_request_chain_creates_updates_and_reads_role(self):
+        from odoo.addons.smart_core.controllers.intent_dispatcher import _normalize_result_shape
+        created = _normalize_result_shape(self._route_role('create', vals={
+            'name': 'Routed role', 'code': 'routed_role', 'company_id': self.company.id,
+        }))
+        self.assertTrue(created['ok'], created)
+        record_id = created['data']['id']
+        updated = _normalize_result_shape(self._route_role('write', ids=[record_id],
+                                                         vals={'description': 'Routed update'}))
+        self.assertTrue(updated['ok'], updated)
+        read = _normalize_result_shape(self._route_role('read', ids=[record_id],
+            fields=['name', 'description', 'state', 'source_kind']))
+        self.assertTrue(read['ok'], read)
+        role = self.Roles.browse(record_id)
+        self.assertEqual((role.description, role.state, role.source_kind),
+                         ('Routed update', 'enabled', 'enterprise'))
+        denied = _normalize_result_shape(self._route_role('write', ids=[record_id],
+                                                         vals={'state': 'disabled'}))
+        self.assertFalse(denied['ok'], denied)
+        self.assertEqual(role.state, 'enabled')
+        foreign = _normalize_result_shape(self._route_role('create', vals={
+            'name': 'Foreign routed role', 'code': 'foreign_routed_role',
+            'company_id': self.other.id}))
+        self.assertFalse(foreign['ok'], foreign)
+        self.assertFalse(self.env['sc.business.role'].search([('code', '=', 'foreign_routed_role')]))
+        deleted = _normalize_result_shape(self._route_role('unlink', ids=[record_id]))
+        self.assertTrue(deleted['ok'], deleted)
+        self.assertFalse(role.exists())
+
     def test_configuration_admin_creates_draft_without_platform_admin(self):
         role = self._role()
         self.assertFalse(self.admin.has_group('base.group_system'))
         self.assertEqual((role.state, bool(role.current_version_id)), ('enabled', False))
+
+    def test_api_create_leaves_readonly_defaults_to_native_model(self):
+        handler = ApiDataHandler(self.Roles.env)
+        result = handler._op_create('sc.business.role', {'vals': {
+            'name': 'API role', 'code': 'api_role', 'company_id': self.company.id,
+        }}, dict(self.Roles.env.context), False)
+        self.assertIsInstance(result, tuple, result)
+        data, meta = result
+        role = self.Roles.browse(data['id'])
+        self.assertEqual(meta['op'], 'create')
+        self.assertEqual((role.name, role.state, role.source_kind),
+                         ('API role', 'enabled', 'enterprise'))
+        self.assertFalse(role.current_version_id)
+        updated = handler._op_write('sc.business.role', {
+            'ids': role.ids, 'vals': {'description': 'Updated through native proxy'},
+        }, dict(self.Roles.env.context), False)
+        self.assertIsInstance(updated, tuple, updated)
+        self.assertEqual(role.description, 'Updated through native proxy')
+        rejected = handler._op_write('sc.business.role', {
+            'ids': role.ids, 'vals': {'state': 'disabled'},
+        }, dict(self.Roles.env.context), False)
+        self.assertFalse(rejected['ok'])
+        self.assertEqual(rejected['error']['reason_code'], 'PERMISSION_DENIED')
+        self.assertEqual(role.state, 'enabled')
+        role.unlink()
+        self.assertFalse(role.exists())
+
+    def test_api_create_still_rejects_explicit_system_owned_fields(self):
+        handler = ApiDataHandler(self.Roles.env)
+        for field, value in (('state', 'enabled'), ('source_kind', 'enterprise')):
+            with self.subTest(field=field):
+                code = 'api_forged_' + field
+                result = handler._op_create('sc.business.role', {'vals': {
+                    'name': 'Forbidden API role', 'code': code,
+                    'company_id': self.company.id, field: value,
+                }}, dict(self.Roles.env.context), False)
+                self.assertIsInstance(result, dict, result)
+                self.assertFalse(result['ok'])
+                self.assertEqual(result['error']['reason_code'], 'PERMISSION_DENIED')
+                self.assertFalse(self.Roles.search([('code', '=', code)]))
 
     def test_product_default_roles_are_materialized_as_tenant_copies(self):
         catalog = load_product_default_roles()

@@ -2699,6 +2699,9 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
         } <= frontend_targets)
 
     def test_authorization_boundary_paths_select_their_owning_checks(self) -> None:
+        for name in ("load_metadata", "load_view", "meta_describe"):
+            self.assertIn("verify.intent_group.authorization.unit",
+                          select_targets([f"addons/smart_core/handlers/{name}.py"]))
         self.assertEqual(
             select_targets(["addons/smart_core/security/intent_authorization.py"]),
             [

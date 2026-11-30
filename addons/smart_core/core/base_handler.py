@@ -95,8 +95,7 @@ class BaseIntentHandler:
             self.path_params = {}
     # ---- 权限校验（按需覆盖/增强）----
     def _check_permissions(self):
-        # 这里可以做 REQUIRED_GROUPS 校验（按 xmlid 或 id）
-        # 留空默认放行；你的系统里若有统一中间件可不用这里
+        # Handler-specific checks only; REQUIRED_GROUPS belongs to run().
         return True
 
     def is_write(self) -> bool:
@@ -134,10 +133,10 @@ class BaseIntentHandler:
                 non_idempotent=bool(getattr(self, "NON_IDEMPOTENT_ALLOWED", "")))
             if denied:
                 return denied
-        # 权限（可选）
+        # Single intent-group gate for both routed and direct execution.
+        # Re-evaluate every execution; payload/context cannot supply a decision.
+        self.enforce_required_groups()
         self._check_permissions()
-        if self.REQUIRED_GROUPS or self.is_write():
-            self.enforce_required_groups()
 
         # ---- 智能适配调用 ----
         try:

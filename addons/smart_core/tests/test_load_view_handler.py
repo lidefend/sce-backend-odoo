@@ -7,6 +7,7 @@ from unittest.mock import patch
 from pathlib import Path
 
 
+# These tests isolate handle bodies; the shared run gate is covered separately.
 class _BaseIntentHandler:
     def __init__(self, env=None, su_env=None, context=None, payload=None, params=None):
         self.env = env
@@ -97,7 +98,7 @@ class TestLoadViewHandler(unittest.TestCase):
             "meta": {"etag": "abc"},
         }
         handler = self._make_handler({"model": "project.project", "view_type": "form"})
-        result = handler.run()
+        result = handler.handle()
 
         self.assertTrue(result.get("ok"), result)
         self.assertEqual(result.get("code"), 200)
@@ -113,7 +114,7 @@ class TestLoadViewHandler(unittest.TestCase):
             "data": None,
         }
         handler = self._make_handler({"model": "x.unknown", "view_type": "form"})
-        result = handler.run()
+        result = handler.handle()
 
         self.assertFalse(result.get("ok"), result)
         self.assertEqual(result.get("code"), 404)
@@ -128,7 +129,7 @@ class TestLoadViewHandler(unittest.TestCase):
             "meta": {},
         }
         handler = self._make_handler({"model": "project.project", "view_type": "form", "view_id": 88})
-        handler.run()
+        handler.handle()
 
         self.assertTrue(proxied_handle.called)
         call_payload = proxied_handle.call_args.kwargs.get("payload") or {}
@@ -139,7 +140,7 @@ class TestLoadViewHandler(unittest.TestCase):
     def test_load_view_rejects_invalid_view_id(self, proxied_handle):
         handler = self._make_handler({"model": "project.project", "view_type": "form", "view_id": "bad"})
 
-        result = handler.run()
+        result = handler.handle()
 
         self.assertFalse(result.get("ok"), result)
         self.assertEqual(result.get("code"), 400)
@@ -150,7 +151,7 @@ class TestLoadViewHandler(unittest.TestCase):
     def test_load_view_rejects_zero_view_id(self, proxied_handle):
         handler = self._make_handler({"model": "project.project", "view_type": "form", "view_id": 0})
 
-        result = handler.run()
+        result = handler.handle()
 
         self.assertFalse(result.get("ok"), result)
         self.assertEqual(result.get("code"), 400)
@@ -161,7 +162,7 @@ class TestLoadViewHandler(unittest.TestCase):
     def test_load_view_blocks_sensitive_system_model_for_business_user(self, proxied_handle):
         handler = self._make_handler({"model": "res.users", "view_type": "form"})
 
-        result = handler.run()
+        result = handler.handle()
 
         self.assertFalse(result.get("ok"), result)
         self.assertEqual(result.get("code"), 403)
@@ -182,7 +183,7 @@ class TestLoadViewHandler(unittest.TestCase):
             is_platform_admin=True,
         )
 
-        result = handler.run()
+        result = handler.handle()
 
         self.assertTrue(result.get("ok"), result)
         self.assertEqual(result.get("code"), 200)

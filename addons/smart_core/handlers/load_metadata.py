@@ -56,8 +56,3 @@ class LoadMetadataHandler(BaseIntentHandler):
             "source_authorities": list(self.SOURCE_AUTHORITIES),
             "source_authority": self.source_authority_contract(),
         }
-
-    def run(self, **kwargs):
-        payload = kwargs.get("payload")
-        ctx = kwargs.get("ctx")
-        return self.handle(payload=payload, ctx=ctx)

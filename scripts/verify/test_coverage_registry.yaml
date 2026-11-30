@@ -746,12 +746,12 @@ entries:
     Keep as an on-demand disposition until a scheduled or PR gate selects it.
 - group: intent_dispatcher_permission_contract
   kind: odoo_tag
-  status: unwired
+  status: on-demand
   owner: platform-team
-  dispose: wire-pending
-  reason: Declared test group with no governed selection entry. Recorded as known coverage debt; wire
-    it to a gate or retire the group.
-  review_by: '2026-12-31'
+  dispose: class-selected
+  gate: 'make:verify.intent.dispatcher_permission.orm :: intent_dispatcher_permission_contract'
+  reason: Imported by smart_core.tests and selected alone by the governed nonzero ORM entry.
+    A combined tag run cannot substitute for proof that this family actually executed.
 - group: intent_permission_menu_visibility
   kind: odoo_tag
   status: unwired

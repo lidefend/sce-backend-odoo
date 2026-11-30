@@ -1,0 +1,285 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "8cb31392be2002433dbaae9e6aa77396b097b2ed",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/NATIVE-CREATE-DEFAULT-AUTHORITY-20261201.yaml",
+    ".agent/runs/NATIVE-CREATE-DEFAULT-AUTHORITY-20261201/run.json",
+    "addons/smart_core/handlers/api_data.py",
+    "addons/smart_core/tests/test_api_data_list_param_boundaries.py",
+    "docs/ops/iterations/native_create_default_authority_20261201.md",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md",
+    "addons/smart_construction_core/tests/test_business_role.py",
+    "addons/smart_core/core/native_operation_proxy.py",
+    "scripts/verify/intent_execution_boundary_guard.py",
+    "scripts/verify/test_intent_execution_boundary_guard.py",
+    "docs/architecture/native_operation_execution_boundary_v1.md",
+    "addons/smart_core/tests/__init__.py",
+    "make/dev_test.mk",
+    "scripts/verify/test_coverage_registry.yaml",
+    "docs/audit/test_coverage_registry/test_coverage_registry.json",
+    "addons/smart_core/core/base_handler.py",
+    "addons/smart_core/handlers/execute_button.py",
+    "addons/smart_core/handlers/load_metadata.py",
+    "addons/smart_core/handlers/load_view.py",
+    "addons/smart_core/handlers/meta_describe.py",
+    "addons/smart_core/security/intent_authorization.py",
+    "addons/smart_core/security/intent_permission.py",
+    "addons/smart_core/tests/test_base_handler_type_error.py",
+    "addons/smart_core/tests/test_intent_dispatcher_permission_error_contract.py",
+    "addons/smart_core/tests/test_intent_permission_operation_policy.py",
+    "addons/smart_core/tests/test_load_view_handler.py",
+    "addons/smart_core/tests/test_metadata_handler_boundaries.py",
+    "scripts/verify/frontend_dev_incremental.py",
+    "scripts/verify/test_frontend_dev_incremental.py",
+    "docs/architecture/p0_contract_producer_01/remediation_design.json",
+    "addons/smart_core/handlers/ui_contract_v2.py",
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py"
+  ],
+  "environment": {
+    "kind": "runtime",
+    "authority": "existing worktree-scoped local test profile and synthetic Odoo data; daily browser readback after protected merge"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Run the focused create-default, business-role ORM and native intent authorization checks."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The P0 create proxy behavior affects native model creation across module consumers."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "not applicable",
+      "reason": "This is an ordinary defect closure verified by exact-head PR CI and explicit daily acceptance."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "The existing form contract is unchanged; backend create must honor its declared permission."
+    }
+  },
+  "checks": {
+    "create_default_boundary": {
+      "target": "verify.smart_core.api_data_list_boundaries.unit",
+      "inputs": [
+        "addons/smart_core/handlers/api_data.py",
+        "addons/smart_core/tests/test_api_data_list_param_boundaries.py",
+        "addons/smart_core/core/api_data_execution_policy.py",
+        "make/ci.mk",
+        "addons/smart_core/core/native_operation_proxy.py"
+      ],
+      "kind": "offline"
+    },
+    "business_role": {
+      "target": "verify.business_role.orm",
+      "inputs": [
+        "addons/smart_core/handlers/api_data.py",
+        "addons/smart_core/core/api_data_execution_policy.py",
+        "addons/smart_construction_core/models/support/business_role.py",
+        "addons/smart_construction_core/tests/test_business_role.py",
+        "scripts/dev/local_test_runner.py",
+        "make/role_authority.mk",
+        "addons/smart_core/core/native_operation_proxy.py",
+        "addons/smart_core/core/base_handler.py",
+        "addons/smart_core/core/intent_router.py",
+        "addons/smart_core/core/handler_registry.py",
+        "addons/smart_core/core/extension_loader.py",
+        "addons/smart_core/security/intent_permission.py",
+        "addons/smart_core/security/intent_authorization.py",
+        "addons/smart_core/handlers/api_data_unlink.py",
+        "addons/smart_core/utils/idempotency.py"
+      ],
+      "kind": "runtime"
+    },
+    "native_authorization": {
+      "target": "verify.intent.execution_boundary.guard",
+      "inputs": [
+        "addons/smart_core/core/native_operation_proxy.py",
+        "scripts/verify/intent_execution_boundary_guard.py",
+        "addons/smart_core/handlers/api_data.py",
+        "addons/smart_core/tests/test_api_data_write_id_boundaries.py",
+        "addons/smart_core/tests/test_api_data_unlink_id_boundaries.py",
+        "addons/smart_core/tests/test_api_data_batch_id_boundaries.py",
+        "scripts/verify/test_intent_execution_boundary_guard.py",
+        "make/dev_test.mk"
+      ],
+      "kind": "offline"
+    },
+    "dispatcher_permission": {
+      "target": "verify.intent.dispatcher_permission.orm",
+      "inputs": [
+        "addons/smart_core/tests/__init__.py",
+        "addons/smart_core/tests/test_intent_dispatcher_permission_error_contract.py",
+        "addons/smart_core/controllers/intent_dispatcher.py",
+        "addons/smart_core/core/intent_operation_policy.py",
+        "scripts/dev/local_test_runner.py",
+        "make/dev_test.mk"
+      ],
+      "kind": "runtime"
+    },
+    "intent_groups": {
+      "target": "verify.intent_group.authorization.unit",
+      "inputs": [
+        "addons/smart_core/core/base_handler.py",
+        "addons/smart_core/security/intent_permission.py",
+        "addons/smart_core/security/intent_authorization.py",
+        "addons/smart_core/tests/test_base_handler_type_error.py",
+        "addons/smart_core/tests/test_intent_permission_operation_policy.py",
+        "make/dev_test.mk",
+        "addons/smart_core/tests/test_metadata_handler_boundaries.py",
+        "addons/smart_core/tests/test_load_view_handler.py",
+        "addons/smart_core/handlers/load_view.py",
+        "addons/smart_core/handlers/meta_describe.py",
+        "addons/smart_core/handlers/execute_button.py",
+        "addons/smart_core/handlers/load_metadata.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Publish exact commit for remote integration; local permission/CRUD, registry, contract cache and evidence checks passed. No full-iteration success is claimed for the final cache-pin follow-up.",
+  "id": "NATIVE-CREATE-DEFAULT-AUTHORITY-20261201",
+  "branch": "fix/native-create-default-authority-20261201",
+  "status": "verification_pending",
+  "goal": ".agent/goals/NATIVE-CREATE-DEFAULT-AUTHORITY-20261201.yaml",
+  "record": "docs/ops/iterations/native_create_default_authority_20261201.md",
+  "module_baseline_responsibility": {
+    "status": "deferred_remote",
+    "target": "verify.smart_core.close_02.module_baseline",
+    "inputs": [
+      "addons/smart_core/",
+      "make/ci.mk",
+      "scripts/test/",
+      "config/ci/"
+    ],
+    "reason": "P0 handler production change; owning-module coverage required in exact-head remote integration. Local focused checks do not replace it."
+  },
+  "gate_responsibility": {
+    "exact_identity": "required: current branch and baseline 8cb31392be2002433dbaae9e6aa77396b097b2ed",
+    "affected_families": "required: create default boundaries, native authorization, business_role ORM and incremental selection",
+    "module_baseline": "deferred_remote: smart_core owning-module baseline",
+    "contract_schema_consumer": "excluded: no contract schema or frontend consumer change",
+    "frontend_lint_type_build": "excluded: no frontend source change",
+    "runtime_journey": "required: target-environment business-role create/read/unlink; pending target write authority",
+    "remote_required_gates": "required: exact-head PR CI"
+  },
+  "independent_review": {
+    "status": "excluded",
+    "reason": "Owner explicitly instructed in this continuation: 不用独立复核."
+  },
+  "verification_results": {
+    "create_default_boundary": {
+      "status": "passed",
+      "test_count": 42,
+      "log": ".runtime/native-create-default-authority/default-boundary-receipted-20261201.log",
+      "scope": "Real default merge helper; absent readonly defaults, writable defaults, explicit readonly/false values and extension skip hook."
+    },
+    "native_authorization": {
+      "status": "passed",
+      "test_count": 30,
+      "log": ".runtime/native-create-default-authority/native-authorization-receipted-20261201.log"
+    },
+    "local_iteration": {
+      "status": "invalidated_by_scope_extension",
+      "receipt": ".runtime/frontend-dev-validation/executions/20261130T174316Z-4076325-387297232/receipt.json"
+    },
+    "generated_evidence": {
+      "status": "pending_refresh",
+      "entrypoint": "make ci.delivery.freeze.prepare"
+    },
+    "business_role_first_attempt": {
+      "status": "failed",
+      "classification": "baseline_evidence_defect",
+      "pitfall_id": "PIT-057",
+      "receipt": ".runtime/test-baseline/1796060606937664294/receipt.json",
+      "reason": "51 ORM tests passed but the whole-worktree fingerprint changed during execution; final receipt failed. Do not reuse as candidate proof. Retry after all edits with verified template reuse."
+    },
+    "business_role_before_proxy": {
+      "status": "passed",
+      "test_count": 53,
+      "receipt": ".runtime/test-baseline/1796060866868369428/receipt.json",
+      "scope": "Includes actual ApiDataHandler create/readback/unlink and explicit protected-field rejection; invalidated by subsequent handler proxy integration."
+    },
+    "iteration_concurrency_attempt": {
+      "status": "failed",
+      "classification": "environment_defect",
+      "pitfall_id": "PIT-056",
+      "log": ".runtime/native-create-default-authority/iteration-final.log",
+      "reason": "Incremental selector also selected business_role while its standalone test held the worktree lock. Retry only after standalone test finishes; use iteration as sole ORM executor."
+    },
+    "authenticated_chain_before_fallback": {
+      "status": "passed",
+      "test_count": 54,
+      "receipt": ".runtime/test-baseline/1796061119093233294/receipt.json",
+      "iteration_receipt": ".runtime/frontend-dev-validation/executions/20261130T175153Z-4130586-134581421/receipt.json",
+      "scope": "Actual authenticated carrier, permission check, registry, router, handler and native model create/write/read; final readonly fallback hardening invalidates handler inputs."
+    },
+    "business_role_final": {
+      "status": "passed",
+      "test_count": 54,
+      "receipt": ".runtime/test-baseline/1796061263293266146/receipt.json"
+    },
+    "atomicity": {
+      "status": "passed",
+      "test_count": 12,
+      "receipt": ".runtime/test-baseline/1796061347842594971/receipt.json",
+      "limitation": "Dispatcher tag selected zero tests because its module was not imported; do not count it as covered."
+    },
+    "dispatcher_selection": {
+      "status": "failed",
+      "classification": "baseline_evidence_defect",
+      "pitfall_id": "PIT-012",
+      "reason": "Existing test class was recorded as unwired and absent from tests/__init__.py. Wire a dedicated nonzero target; do not infer coverage from the combined 12-test success."
+    },
+    "dispatcher_permission": {
+      "status": "passed",
+      "test_count": 4,
+      "receipt": ".runtime/test-baseline/1796061446259085364/receipt.json"
+    },
+    "permission_followup": {
+      "status": "targeted_passed",
+      "unit_tests": 58,
+      "registered_handler_orm_tests": 5,
+      "business_role_orm_tests": 54,
+      "capability_orm_tests": 101,
+      "business_role_receipt": ".runtime/test-baseline/1796062090193009294/receipt.json",
+      "registry_receipt": ".runtime/test-baseline/1796061964683746868/receipt.json",
+      "remaining": "continue affected iteration after refreshing stale design source evidence"
+    },
+    "design_source_evidence": {
+      "status": "failed_then_corrected",
+      "classification": "baseline_evidence_defect",
+      "pitfall_id": "PIT-057",
+      "reason": "Source hash still described the request gate before unification. Reviewed unchanged native permission ownership and refreshed only the changed source hash."
+    },
+    "assembled_cache": {
+      "status": "failed_then_corrected",
+      "classification": "product_defect",
+      "pitfall_id": "PIT-009",
+      "reason": "Permission inputs changed; bump assembled cache v159 to v160 and re-pin digest to invalidate stale projections."
+    },
+    "permission_final_targeted": {
+      "status": "passed",
+      "logs": [
+        ".runtime/native-create-default-authority/permission-cache.log",
+        ".runtime/native-create-default-authority/permission-freeze-ready.log"
+      ],
+      "scope": "Repaired design fingerprint, cache version/input pin, assembler and stable projection. Prior authenticated CRUD and registry tests remain evidence for unchanged authorization code; final exact-head remote integration required."
+    }
+  },
+  "owner_scope_extension": "Owner confirmed business-role save failure, requested unified handler convergence inspection and improvement, then required execution-chain closure. Include real permission/registry/router/handler/default/native-proxy/error/readback coverage; no independent review per owner. Owner subsequently requested immediate permission-chain unification: a single BaseIntentHandler.run group gate, removal of legacy run bypasses, and fresh per-execution evaluation without authorization caches.",
+  "planned_runtime_checks": [
+    {
+      "command": "make local.test.test MODULE=smart_core TEST_TAGS=api_data_mutation_failure_atomicity,intent_dispatcher_permission_contract LOCAL_TEST_TEMPLATE_MODULE=smart_construction_bundle",
+      "status": "required",
+      "reason": "Verify rollback/error classification and dispatcher permission envelope after native executor convergence."
+    }
+  ]
+}
