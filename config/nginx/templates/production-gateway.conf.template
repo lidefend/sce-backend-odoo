@@ -1,0 +1,112 @@
+include /etc/nginx/sc-routes/routes.map.conf;
+
+map $http_upgrade $connection_upgrade {
+  default upgrade;
+  '' close;
+}
+
+map "$http_x_odoo_database:$http_x_odoo_db:$http_x_db:$http_x_odoo_db_locked" $sc_client_db_header_present {
+  default 1;
+  ":::" 0;
+}
+
+map $arg_db $sc_client_db_query_present {
+  default 1;
+  "" 0;
+}
+
+map $request_uri $sc_entry_cookie_path {
+  ~^/t/([a-z0-9][a-z0-9-]*)(?:/|\?|$) /t/$1/;
+  ~^/platform-admin(?:/|\?|$) /platform-admin/;
+  default /;
+}
+
+server {
+  listen 80;
+  server_name _;
+  client_max_body_size 512m;
+  absolute_redirect off;
+  default_type application/json;
+  resolver 127.0.0.11 valid=10s ipv6=off;
+
+  proxy_read_timeout 1800s;
+  proxy_send_timeout 1800s;
+  proxy_connect_timeout 60s;
+
+  if ($sc_client_db_header_present) {
+    return 409 '{"error":"NS_DATABASE_HINT_CONFLICT"}';
+  }
+  if ($sc_client_db_query_present) {
+    return 409 '{"error":"NS_DATABASE_HINT_CONFLICT"}';
+  }
+
+  location = /healthz {
+    default_type application/json;
+    add_header Cache-Control "no-store";
+    return 200 '{"status":"ok","service":"sce-gateway"}';
+  }
+
+  location ~ ^/t/[a-z0-9][a-z0-9-]*$ {
+    return 308 $uri/;
+  }
+
+  location ~ ^/t/[a-z0-9][a-z0-9-]*/ {
+    if ($sc_declared_ns = "") {
+      return 404 '{"error":"NS_UNKNOWN_NAMESPACE"}';
+    }
+    rewrite ^/t/[a-z0-9][a-z0-9-]*(/.*)$ $1 break;
+    proxy_pass http://$sc_proxy_upstream;
+    proxy_redirect off;
+    proxy_cookie_path / $sc_entry_cookie_path;
+    proxy_set_header Host $http_host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Forwarded-Host $http_host;
+    proxy_set_header X-Forwarded-Port $server_port;
+    proxy_set_header X-Odoo-Database "";
+    proxy_set_header X-Odoo-DB "";
+    proxy_set_header X-DB "";
+    proxy_set_header X-Odoo-DB-Locked "";
+    proxy_set_header X-SC-Namespace $sc_path_ns;
+    proxy_set_header X-SC-Audience $sc_ns_audience;
+    proxy_set_header X-SC-Route-Version ${SC_ENTRY_ROUTE_VERSION};
+    proxy_set_header X-SC-Entry-Secret ${SC_ENTRY_SHARED_SECRET};
+  }
+
+  location = /platform-admin {
+    return 308 /platform-admin/;
+  }
+
+  location ~ ^/platform-admin/ {
+    if ($sc_declared_ns = "") {
+      return 404 '{"error":"NS_UNKNOWN_NAMESPACE"}';
+    }
+    rewrite ^/platform-admin(/.*)$ $1 break;
+    proxy_pass http://$sc_proxy_upstream;
+    proxy_redirect off;
+    proxy_cookie_path / $sc_entry_cookie_path;
+    proxy_set_header Host $http_host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Forwarded-Host $http_host;
+    proxy_set_header X-Forwarded-Port $server_port;
+    proxy_set_header X-Odoo-Database "";
+    proxy_set_header X-Odoo-DB "";
+    proxy_set_header X-DB "";
+    proxy_set_header X-Odoo-DB-Locked "";
+    proxy_set_header X-SC-Namespace $sc_path_ns;
+    proxy_set_header X-SC-Audience $sc_ns_audience;
+    proxy_set_header X-SC-Route-Version ${SC_ENTRY_ROUTE_VERSION};
+    proxy_set_header X-SC-Entry-Secret ${SC_ENTRY_SHARED_SECRET};
+  }
+
+  location ~ ^/t/ {
+    return 404 '{"error":"NS_UNKNOWN_NAMESPACE"}';
+  }
+
+  location / {
+    return 400 '{"error":"NS_NAMESPACE_REQUIRED"}';
+  }
+}

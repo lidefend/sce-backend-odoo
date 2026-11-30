@@ -11,6 +11,7 @@ from psycopg2 import sql
 
 from scripts.ops import platform_database_lifecycle_apply as lifecycle
 from scripts.ops import platform_database_register as registration
+from scripts.ops import platform_namespace_register as namespace_registration
 from scripts.ops.platform_database_receipt import validate_success
 
 SPEC = Path("/workspace/config/platform_database_rehearsal.json")
@@ -122,6 +123,21 @@ def expected_request(declared, operation, reason):
             lifecycle.REASON_ENV: reason}
 
 
+def namespace_expected_request(declared, operation, reason):
+    namespace = declared["namespace"]
+    return {
+        namespace_registration.OPERATION_ENV: operation,
+        namespace_registration.NAMESPACE_ID_ENV: namespace["namespace_id"],
+        namespace_registration.ALIAS_ENV: namespace["alias"],
+        namespace_registration.DISPLAY_NAME_ENV: namespace["display_name"],
+        namespace_registration.DUTY_KEY_ENV: namespace["duty_key"],
+        namespace_registration.AUDIENCE_ENV: namespace["audience"],
+        namespace_registration.DATABASE_ENV: declared["target_database"],
+        namespace_registration.TENANT_KEY_ENV: declared["tenant"],
+        namespace_registration.REASON_ENV: reason,
+    }
+
+
 def verify_audit_receipt(audit, receipt, declared):
     identity = audit.result["operation_request"]
     module = registration if audit.operation == "register" else lifecycle
@@ -154,6 +170,42 @@ def run_operation(env, operation):
     bound = {key: value for key, value in request.items()
              if key.startswith("PLATFORM_DATABASE_") and key not in ("PLATFORM_DATABASE_EXECUTION_ID", module.OUTPUT_ENV)}
     validate_success(json.loads(Path(request[module.OUTPUT_ENV]).read_text()), execution_id, bound)
+    return result
+
+
+def run_namespace_operation(env, operation):
+    declared = spec()
+    namespace = declared["namespace"]
+    execution_id = uuid.uuid4().hex
+    reason = "Owner-authorized isolated namespace " + operation
+    request = {
+        namespace_registration.CONFIRM_ENV: namespace_registration.CONFIRM_VALUE,
+        namespace_registration.CONTROL_DB_ENV: declared["control_database"],
+        namespace_registration.EXECUTION_ID_ENV: execution_id,
+        namespace_registration.OUTPUT_ENV: str(EVIDENCE / ("namespace-" + execution_id + ".json")),
+        **namespace_expected_request(declared, operation, reason),
+    }
+    result = namespace_registration.run(env, request)
+    bound = {
+        key: value
+        for key, value in request.items()
+        if key in {
+            namespace_registration.OPERATION_ENV,
+            namespace_registration.NAMESPACE_ID_ENV,
+            namespace_registration.ALIAS_ENV,
+            namespace_registration.DISPLAY_NAME_ENV,
+            namespace_registration.DUTY_KEY_ENV,
+            namespace_registration.AUDIENCE_ENV,
+            namespace_registration.DATABASE_ENV,
+            namespace_registration.TENANT_KEY_ENV,
+            namespace_registration.REASON_ENV,
+        }
+    }
+    validate_success(
+        json.loads(Path(request[namespace_registration.OUTPUT_ENV]).read_text()),
+        execution_id,
+        bound,
+    )
     return result
 
 
@@ -292,7 +344,12 @@ def exercise(env, resume=False):
         if record.lifecycle_state != "active" or len(record.operation_ids) != count:
             raise ValueError("FAILED_OPERATION_CHANGED_NATIVE_AUDIT")
         assert_target_connectable()
+        namespace_results = [
+            run_namespace_operation(env, "register"),
+            run_namespace_operation(env, "activate"),
+        ]
         report = {"ok": True, "execution_id": attempt_id, "binding": binding, "operations": results,
+                  "namespace_operations": namespace_results,
                   "control_cutoff_refused": control_cutoff_refused,
                   "terminated_target_pid": pid, "fault_injection_admission_recovery": True,
                   "scope": "isolated PostgreSQL lifecycle; not tenant application/user acceptance"}
@@ -344,9 +401,34 @@ def readback(env):
             raise ValueError("REHEARSAL_TARGET_NOT_EMPTY")
     if env["ir.module.module"].search_count([("name", "like", "smart_construction%"), ("state", "=", "installed")]):
         raise ValueError("REHEARSAL_INDUSTRY_MODULE_IN_CONTROL")
+    namespace = declared["namespace"]
+    namespace_record = env["sc.platform.namespace"].sudo().search([
+        ("namespace_id", "=", namespace["namespace_id"]),
+    ], limit=1)
+    if not namespace_record:
+        raise ValueError("REHEARSAL_NAMESPACE_NOT_REGISTERED")
+    projection = namespace_record.deployment_projection()
+    if (
+        projection["alias"] != namespace["alias"]
+        or projection["audience"] != namespace["audience"]
+        or projection["lifecycle_state"] != "active"
+        or projection["duty_key"] != namespace["duty_key"]
+        or projection["tenant_key"] != declared["tenant"]
+    ):
+        raise ValueError("REHEARSAL_NAMESPACE_IDENTITY_MISMATCH")
+    namespace_readback = {
+        "ok": True,
+        "namespace": projection,
+        "database_bound": namespace_record.database_name == declared["target_database"],
+        "customer_business_data_allowed": False,
+    }
+    (EVIDENCE / "platform-namespace-readback.json").write_text(
+        json.dumps(namespace_readback, indent=2, sort_keys=True) + "\n"
+    )
     result = {"ok": True, "binding": binding, "native_audit_count": len(audits),
               "state": record.lifecycle_state, "catalog": facts, "cross_database_denied": True,
               "target_empty": True, "application_roles_unprivileged": True,
+              "namespace": projection,
               "readback_scope": "request/audit/cluster identity and database isolation; no physical replay"}
     (EVIDENCE / ("readback-" + uuid.uuid4().hex + ".json")).write_text(json.dumps(result, indent=2) + "\n")
     print("[platform.database.rehearsal] readback PASS audit=5 state=active cross_database_denied=true")

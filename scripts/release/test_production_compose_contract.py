@@ -58,6 +58,43 @@ class ProductionComposeContractTests(unittest.TestCase):
         self.assertEqual(result["odoo"]["image_digest"], ODOO_DIGEST)
         self.assertEqual(result["frontend"]["image_reference"], FRONTEND_REF)
         self.assertEqual(result["frontend"]["image_digest"], FRONTEND_DIGEST)
+        self.assertEqual(result["target_kind"], "tenant")
+
+    def test_named_tenant_database_passes(self):
+        result = validate(
+            project="sc_tenant_acme_prod",
+            database="sc_tenant_acme_prod",
+        )
+        self.assertEqual(result["target_kind"], "tenant")
+
+    def test_platform_control_database_passes(self):
+        result = validate(
+            project="sc_platform_control",
+            database="sc_platform_control",
+        )
+        self.assertEqual(result["target_kind"], "platform_control")
+
+    def test_project_must_match_database(self):
+        with self.assertRaisesRegex(
+            contract.ComposeContractError,
+            "project must exactly match",
+        ):
+            validate(
+                project="sc_tenant_other_prod",
+                database="sc_tenant_acme_prod",
+            )
+
+    def test_malformed_tenant_database_is_rejected(self):
+        for database in (
+            "sc_tenant__prod",
+            "sc_tenant_acme",
+            "sc_tenant_acme_uat",
+            "sc_tenant_Acme_prod",
+        ):
+            with self.subTest(database=database), self.assertRaises(
+                contract.ComposeContractError
+            ):
+                validate(project=database, database=database)
 
     def test_legacy_sc_prod_is_rejected(self):
         for field in ("project", "database"):

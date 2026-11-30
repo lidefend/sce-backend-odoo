@@ -8,6 +8,8 @@ No capability-list consumer or system.init handler is called here.
 from copy import deepcopy
 from dataclasses import dataclass
 
+from odoo.exceptions import AccessError
+
 from ..identity.identity_resolver import IdentityResolver
 from ..utils.extension_hooks import call_extension_hook_first
 from ..core.platform_duty_contract import build_platform_duty_surface, merge_platform_duty_route_authority
@@ -186,6 +188,11 @@ class EffectiveDeliveryService:
     def resolve(self, params=None, *, request_context=None):
         env = self.env
         identity = _resolve_startup_delivery_identity(env, {**dict(env.context or {}), **(params or {})})
+        gate = _load_platform_release_gate(env, product_key=identity["product_key"])
+        if gate.get("fail_closed") is True:
+            reason = str(gate.get("reason") or "ACTIVE_RELEASE_SNAPSHOT_REQUIRED").strip()
+            raise AccessError(reason or "ACTIVE_RELEASE_SNAPSHOT_REQUIRED")
+
         resolver = IdentityResolver(env)
         user_xmlids = resolver.user_group_xmlids(env.user)
         role = resolver.build_role_surface(user_xmlids, [], set())
@@ -196,7 +203,6 @@ class EffectiveDeliveryService:
             **{key: identity[key] for key in ("product_key", "base_product_key", "edition_key")},
             request_context=request_context,
         )
-        gate = _load_platform_release_gate(env, product_key=payload["product_key"])
         # Native capability execution is installed/SEC/ACL authority. A
         # product release owns business-scenario composition, not a second
         # native capability allowlist; never convert a missing product page

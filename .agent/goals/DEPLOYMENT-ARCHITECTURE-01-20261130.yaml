@@ -1,0 +1,39 @@
+schema_version: 1
+goal:
+  id: DEPLOYMENT-ARCHITECTURE-01-20261130
+  title: 正式发布部署架构与长期运维治理定稿
+  status: active
+  kind: formal_release_architecture
+  baseline_sha: f60bda8dfea5538797f15a2fbb3fb0ac7b541285
+  scope:
+    - docs/ops/deployment_architecture_v1.md
+    - docs/ops/deployment_architecture_v1.en.md
+    - docs/ops/deployment_topology_v1.json
+    - docs/ops/deployment_gap_matrix_v1.json
+    - scripts/verify/deployment_architecture_contract.py
+    - scripts/verify/test_deployment_architecture_contract.py
+    - config/ci/path_ownership_v1.json
+    - make/release.mk
+    - .agent/goals/DEPLOYMENT-ARCHITECTURE-01-20261130.yaml
+    - .agent/runs/DEPLOYMENT-ARCHITECTURE-01-20261130/run.json
+    - .agent/active-runs.json
+    - docs/ops/iterations/deployment_architecture_01_20261130.md
+  outcome: 形成可执行的正式发布目标架构、机器可读拓扑和按优先级收敛的差距清单
+  acceptance:
+    - 明确代码模块、运行实例、数据库、企业数据和文件存储五类边界
+    - 平台控制库独立，正式企业每租户独立业务库，行业不建业务数据库
+    - 统一入口只从服务端声明解析不可变命名空间，不接受客户端数据库选择
+    - 前端、Odoo、行业包、客户包、租户模块集和恢复点身份可分别追踪
+    - 平台控制面与租户运行面不通过跨库 ORM 交换业务数据
+    - 所有 P0 差距具有当前证据、目标要求、验证入口和首版发布门槛
+    - 拓扑与差距清单由非零离线契约测试校验
+  exclusions:
+    - 不修改生产 Compose 或生产数据库契约
+    - 不部署、不重建容器、不创建数据库、不修改生产数据
+    - 不实现 Nginx 多租户生成器或租户生命周期命令
+    - 不建设行业公共目录、PostgreSQL 集群或 Kubernetes
+    - 不把本架构定稿表述为版本发布完成或产品交付完成
+  rollback:
+    action: 删除本专题新增文档、契约校验器和 run 登记，不涉及运行环境
+    production_effect: none
+  next_exact_step: 提交并发布已验证的架构候选，通过受保护 PR 审阅后按 P0 建立生产契约通用化候选

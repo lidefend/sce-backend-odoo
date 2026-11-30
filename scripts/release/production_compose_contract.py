@@ -9,14 +9,31 @@ import re
 from pathlib import Path
 
 
-PRODUCTION_PROJECT = "sc_production"
-PRODUCTION_DATABASE = "sc_production"
+PLATFORM_CONTROL_DATABASE = "sc_platform_control"
+LEGACY_PRODUCTION_DATABASE = "sc_production"
+TENANT_DATABASE = re.compile(
+    r"^sc_tenant_[a-z][a-z0-9]*(?:_[a-z0-9]+)*_prod$"
+)
 DIGEST = re.compile(r"^sha256:[0-9a-f]{64}$")
 IMAGE_REF = re.compile(r"^[a-z0-9][a-z0-9._/-]*@(?P<digest>sha256:[0-9a-f]{64})$")
 
 
 class ComposeContractError(ValueError):
     pass
+
+
+def production_target_kind(database: str) -> str:
+    """Classify an admitted production database target."""
+
+    value = str(database or "").strip()
+    if value == PLATFORM_CONTROL_DATABASE:
+        return "platform_control"
+    if value == LEGACY_PRODUCTION_DATABASE or TENANT_DATABASE.fullmatch(value):
+        return "tenant"
+    raise ComposeContractError(
+        "production database must be sc_platform_control, sc_production, "
+        "or sc_tenant_<tenant>_prod; legacy sc_prod is forbidden"
+    )
 
 
 def validate(
@@ -35,13 +52,10 @@ def validate(
     its own digest and neither may be inferred from the other. Both must still
     describe the same source revision, so a half-upgraded stack cannot pass.
     """
-    if project != PRODUCTION_PROJECT:
+    target_kind = production_target_kind(database)
+    if project != database:
         raise ComposeContractError(
-            f"production Compose project must be {PRODUCTION_PROJECT}; legacy sc_prod is forbidden"
-        )
-    if database != PRODUCTION_DATABASE:
-        raise ComposeContractError(
-            f"production database must be {PRODUCTION_DATABASE}; legacy sc_prod is forbidden"
+            "production Compose project must exactly match the target database"
         )
     identities = {
         "odoo": (odoo_image_ref, expected_odoo_digest),
@@ -82,6 +96,7 @@ def validate(
     return {
         "project": project,
         "database": database,
+        "target_kind": target_kind,
         "odoo": {
             "image_reference": odoo_image_ref,
             "image_digest": expected_odoo_digest,

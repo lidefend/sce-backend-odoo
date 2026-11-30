@@ -1,6 +1,7 @@
 {
   "schema_version": 1,
   "branches": {
+    "release/deployment-architecture-01-20261130": ".agent/runs/PLATFORM-NAMESPACE-ENROLLMENT-01-20261130/run.json",
     "audit/BASELINE-EVIDENCE-01-20261123": ".agent/runs/BASELINE-EVIDENCE-01/run.json",
     "audit/FE-RUNTIME-RESEARCH-01-R09-20261122": ".agent/runs/ACCEPTANCE-RUNTIME-CLOSE-01-20261122/run.json",
     "audit/daily-dev-mainline-product-acceptance-closeout-20261009": ".agent/runs/DAILY-DEV-MAINLINE-PRODUCT-ACCEPTANCE-CLOSEOUT/run.json",

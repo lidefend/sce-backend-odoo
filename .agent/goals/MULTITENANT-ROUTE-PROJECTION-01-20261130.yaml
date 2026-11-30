@@ -1,0 +1,36 @@
+schema_version: 1
+goal:
+  id: MULTITENANT-ROUTE-PROJECTION-01-20261130
+  title: 多租户命名空间路由清单与 Nginx map 投影
+  status: active
+  kind: formal_release_routing
+  baseline_sha: 695863f63e8b7ca165eb3e3b100b23872167cbfb
+  scope:
+    - scripts/release/production_route_manifest.py
+    - scripts/release/test_production_route_manifest.py
+    - scripts/release/render_production_gateway_conf.sh
+    - config/nginx/templates/production-gateway.conf.template
+    - make/release.mk
+    - config/ci/path_ownership_v1.json
+    - docs/ops/deployment_gap_matrix_v1.json
+    - .agent/goals/MULTITENANT-ROUTE-PROJECTION-01-20261130.yaml
+    - .agent/runs/MULTITENANT-ROUTE-PROJECTION-01-20261130/run.json
+    - .agent/active-runs.json
+    - docs/ops/iterations/multitenant_route_projection_01_20261130.md
+  outcome: 从版本化命名空间清单生成多个租户上游 map，且路由声明不包含物理数据库名
+  acceptance:
+    - 一份清单同时声明平台控制入口和多个企业入口
+    - 每个 alias、namespace_id、tenant_id 和 upstream 唯一
+    - 客户端数据库头与 query 在入口统一拒绝
+    - 未知别名 404，缺失命名空间 400，不回落到默认租户
+    - 渲染结果确定且可由 route checksum 验证
+    - 物理数据库字段无法进入路由清单
+  exclusions:
+    - 不部署或 reload Nginx
+    - 不修改平台控制数据库
+    - 不创建命名空间或租户
+    - 不改变 Odoo/前端业务语义
+  rollback:
+    action: 回退路由清单生成器、模板和测试
+    production_effect: none
+  next_exact_step: 在平台控制库登记客户租户不可变命名空间，并从该权威事实生成正式路由清单

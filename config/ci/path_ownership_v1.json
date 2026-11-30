@@ -445,6 +445,67 @@
       ]
     },
     {
+      "id": "platform_namespace_enrollment",
+      "patterns": [
+        "addons/smart_core/models/platform_namespace.py",
+        "addons/smart_core/data/sc_platform_namespace_seed.xml",
+        "scripts/ops/platform_namespace_register.py",
+        "scripts/ops/test_platform_namespace_register.py",
+        "scripts/ops/platform_database_rehearsal_runtime.py",
+        "config/platform_database_rehearsal.json",
+        "docker-compose.platform-database-rehearsal.yml"
+      ],
+      "risk": "high",
+      "frontend": false,
+      "backend": false,
+      "backend_runtime": false,
+      "control_plane": true,
+      "tool_checks": [
+        "verify.platform.namespace.register.unit",
+        "verify.platform.database.rehearsal.unit",
+        "verify.platform.namespace.enrollment.evidence.unit"
+      ],
+      "local_runtime_checks": [
+        "verify.platform.namespace.enrollment.evidence"
+      ],
+      "local_targeted": true
+    },
+    {
+      "id": "production_route_manifest",
+      "patterns": [
+        "scripts/release/production_route_manifest.py",
+        "scripts/release/test_production_route_manifest.py",
+        "scripts/release/render_production_gateway_conf.sh",
+        "config/nginx/templates/production-gateway.conf.template"
+      ],
+      "risk": "high",
+      "frontend": false,
+      "backend": false,
+      "backend_runtime": false,
+      "control_plane": true,
+      "tool_checks": [
+        "verify.production.route_manifest"
+      ],
+      "local_targeted": true
+    },
+    {
+      "id": "release_gate_fail_closed",
+      "patterns": [
+        "addons/smart_core/delivery/effective_delivery_service.py",
+        "addons/smart_core/tests/test_release_gate_category_options.py"
+      ],
+      "risk": "high",
+      "frontend": false,
+      "backend": true,
+      "backend_runtime": true,
+      "control_plane": true,
+      "tool_checks": [],
+      "local_runtime_checks": [
+        "verify.local.dev.snapshot_gate_fail_closed.orm"
+      ],
+      "local_targeted": true
+    },
+    {
       "id": "backend_runtime",
       "patterns": [
         "addons/**",
@@ -464,6 +525,27 @@
       "tool_checks": [
         "verify.test.coverage.registry"
       ]
+    },
+    {
+      "id": "production_target_identity_contract",
+      "patterns": [
+        "docker-compose.production-candidate.yml",
+        "scripts/release/production_compose_contract.py",
+        "scripts/release/production_db_contract.py",
+        "scripts/release/test_production_colocated_release.py",
+        "scripts/release/test_production_compose_contract.py",
+        "scripts/release/test_production_db_init.py",
+        "scripts/release/test_production_release_contract.py"
+      ],
+      "risk": "high",
+      "frontend": false,
+      "backend": false,
+      "backend_runtime": false,
+      "control_plane": true,
+      "tool_checks": [
+        "verify.production.target_identity"
+      ],
+      "local_targeted": true
     },
     {
       "id": "build_runtime",
@@ -630,6 +712,22 @@
       ]
     },
     {
+      "id": "deployment_architecture_contract",
+      "patterns": [
+        "scripts/verify/deployment_architecture_contract.py",
+        "scripts/verify/test_deployment_architecture_contract.py"
+      ],
+      "risk": "standard",
+      "frontend": false,
+      "backend": false,
+      "backend_runtime": false,
+      "control_plane": true,
+      "tool_checks": [
+        "verify.deployment.architecture.contract"
+      ],
+      "local_targeted": true
+    },
+    {
       "id": "frontend_runtime",
       "patterns": [
         "frontend/**"
@@ -641,6 +739,25 @@
       "backend_runtime": false,
       "control_plane": false,
       "tool_checks": []
+    },
+    {
+      "id": "platform_namespace_enrollment_evidence",
+      "patterns": [
+        "scripts/verify/platform_namespace_enrollment_evidence.py",
+        "scripts/verify/test_platform_namespace_enrollment_evidence.py"
+      ],
+      "risk": "standard",
+      "frontend": false,
+      "backend": false,
+      "backend_runtime": false,
+      "control_plane": true,
+      "tool_checks": [
+        "verify.platform.namespace.enrollment.evidence.unit"
+      ],
+      "local_runtime_checks": [
+        "verify.platform.namespace.enrollment.evidence"
+      ],
+      "local_targeted": true
     },
     {
       "id": "backend_quality_tooling",

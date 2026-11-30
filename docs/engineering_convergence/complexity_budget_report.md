@@ -4,7 +4,7 @@ Generated from repository source files. This report is informational during the 
 
 ## Summary
 
-- Scanned files: `5451`
+- Scanned files: `5460`
 - Files requiring split plan: `90`
 - Files above warning threshold: `174`
 
@@ -16,8 +16,8 @@ Generated from repository source files. This report is informational during the 
 | 7092 | Python source | `scripts/verify/frontend_scene_component_bridge_guard.py` |
 | 6757 | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
 | 6376 | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
-| 6117 | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
-| 5671 | Python source | `scripts/verify/frontend_dev_incremental.py` |
+| 6137 | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
+| 5695 | Python source | `scripts/verify/frontend_dev_incremental.py` |
 | 5294 | Python source | `scripts/verify/business_config_approval_runtime_smoke.py` |
 | 5225 | Python source | `addons/smart_core/app_config_engine/services/assemblers/page_assembler.py` |
 | 5028 | JavaScript source | `scripts/verify/local_dev_candidate_visual_smoke.mjs` |
@@ -60,7 +60,7 @@ Generated from repository source files. This report is informational during the 
 | 2004 | Python source | `addons/smart_construction_core/tests/test_project_authorization_foundation.py` |
 | 1980 | Python source | `addons/smart_construction_core/models/core/project_core.py` |
 | 1977 | TypeScript source | `frontend/apps/web/src/stores/session.ts` |
-| 1968 | YAML workflow | `scripts/verify/test_coverage_registry.yaml` |
+| 1977 | YAML workflow | `scripts/verify/test_coverage_registry.yaml` |
 | 1948 | Python source | `addons/smart_core/handlers/system_init.py` |
 | 1930 | Python source | `addons/smart_construction_core/tests/test_p1_finance_projection_authority.py` |
 | 1919 | Python source | `addons/smart_core/handlers/menu_configuration.py` |
@@ -225,6 +225,7 @@ Generated from repository source files. This report is informational during the 
 | 887 | Python source | `addons/smart_construction_scene/profiles/workspace_home_scene_content.py` |
 | 886 | Python source | `scripts/verify/release_capability_audit.py` |
 | 879 | Python source | `scripts/verify/business_oca_runtime_smoke.py` |
+| 878 | Python source | `scripts/release/test_production_release_contract.py` |
 | 875 | Python source | `addons/smart_core/core/node_component_validation.py` |
 | 865 | Python source | `addons/smart_construction_core/tests/test_company_project_refund_feedback.py` |
 | 862 | Python source | `scripts/release/release_candidate.py` |
@@ -249,7 +250,6 @@ Generated from repository source files. This report is informational during the 
 | 832 | Python source | `scripts/ops/production_acceptance_clone_runtime.py` |
 | 831 | Python source | `scripts/contract/generate_semantic_registry.py` |
 | 830 | Python source | `addons/smart_core/app_config_engine/services/dispatchers/nav_dispatcher.py` |
-| 830 | Python source | `scripts/release/test_production_release_contract.py` |
 | 828 | Python source | `scripts/verify/form_orchestration_business_usability_audit.py` |
 | 826 | Python source | `scripts/ops/daily_runtime_published_face_converge.py` |
 | 821 | TypeScript source | `frontend/apps/web/src/app/contracts/v2/fieldDescriptor.ts` |
@@ -290,8 +290,8 @@ Generated from repository source files. This report is informational during the 
 | 7092 | split_plan_required | Python source | `scripts/verify/frontend_scene_component_bridge_guard.py` |
 | 6757 | split_plan_required | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
 | 6376 | split_plan_required | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
-| 6117 | split_plan_required | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
-| 5671 | split_plan_required | Python source | `scripts/verify/frontend_dev_incremental.py` |
+| 6137 | split_plan_required | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
+| 5695 | split_plan_required | Python source | `scripts/verify/frontend_dev_incremental.py` |
 | 5294 | split_plan_required | Python source | `scripts/verify/business_config_approval_runtime_smoke.py` |
 | 5225 | split_plan_required | Python source | `addons/smart_core/app_config_engine/services/assemblers/page_assembler.py` |
 | 5028 | split_plan_required | JavaScript source | `scripts/verify/local_dev_candidate_visual_smoke.mjs` |
@@ -334,7 +334,7 @@ Generated from repository source files. This report is informational during the 
 | 2004 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_project_authorization_foundation.py` |
 | 1980 | split_plan_required | Python source | `addons/smart_construction_core/models/core/project_core.py` |
 | 1977 | split_plan_required | TypeScript source | `frontend/apps/web/src/stores/session.ts` |
-| 1968 | split_plan_required | YAML workflow | `scripts/verify/test_coverage_registry.yaml` |
+| 1977 | split_plan_required | YAML workflow | `scripts/verify/test_coverage_registry.yaml` |
 | 1948 | split_plan_required | Python source | `addons/smart_core/handlers/system_init.py` |
 | 1930 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_p1_finance_projection_authority.py` |
 | 1919 | split_plan_required | Python source | `addons/smart_core/handlers/menu_configuration.py` |

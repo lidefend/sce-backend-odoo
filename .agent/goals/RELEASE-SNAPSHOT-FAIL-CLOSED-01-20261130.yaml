@@ -1,0 +1,38 @@
+schema_version: 1
+goal:
+  id: RELEASE-SNAPSHOT-FAIL-CLOSED-01-20261130
+  title: 生产发布快照缺失时有效交付整体失败关闭
+  status: active
+  kind: formal_release_runtime_hardening
+  baseline_sha: 2b5e5101e4d23223836bd9f2a9cb1208af8f8f2c
+  scope:
+    - addons/smart_core/delivery/effective_delivery_service.py
+    - addons/smart_core/tests/test_release_gate_category_options.py
+    - scripts/release/test_production_colocated_release.py
+    - scripts/verify/frontend_dev_incremental.py
+    - scripts/verify/test_frontend_dev_incremental.py
+    - make/dev.mk
+    - config/ci/path_ownership_v1.json
+    - scripts/verify/test_coverage_registry.yaml
+    - docs/audit/test_coverage_registry/test_coverage_registry.json
+    - docs/ops/deployment_gap_matrix_v1.json
+    - .agent/goals/RELEASE-SNAPSHOT-FAIL-CLOSED-01-20261130.yaml
+    - .agent/runs/RELEASE-SNAPSHOT-FAIL-CLOSED-01-20261130/run.json
+    - .agent/active-runs.json
+    - docs/ops/iterations/release_snapshot_fail_closed_01_20261130.md
+  outcome: 生产 release gate 返回 fail_closed 时，在交付引擎构建导航和动作前抛出显式拒绝
+  acceptance:
+    - 缺失、不可读或空页发布快照都进入 fail_closed 路径
+    - fail_closed 在 DeliveryEngine.build 之前终止
+    - system.init 和其他 EffectiveDeliveryService 消费者无法获得未发布导航
+    - 非生产 fail_closed=false 的现有行为不被改变
+    - ORM 测试真实收集并通过
+  exclusions:
+    - 不改变 release snapshot 的发布规则
+    - 不创建、修复或迁移发布快照数据
+    - 不新增前端兜底
+    - 不执行生产部署
+  rollback:
+    action: 回退本次有效交付 fail-closed 检查和测试
+    production_effect: none
+  next_exact_step: 继续多租户路由生成和命名空间登记

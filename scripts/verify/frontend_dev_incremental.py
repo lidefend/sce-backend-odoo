@@ -4875,6 +4875,10 @@ GENERIC_TEST_SUMMARY_PATTERNS = (
 
 
 TAP_TESTS_PATTERN = re.compile(r"(?m)^# tests (\d+)[ \t]*$")
+ODOO_TEST_RESULT_PATTERN = re.compile(
+    r"(?im)^.*odoo\.tests\.result:\s*(\d+) failed,\s*(\d+) error\(s\) "
+    r"of (\d+) tests\b.*$"
+)
 
 
 def tap_execution_metrics(output: str, summary: re.Match) -> dict:
@@ -4929,11 +4933,31 @@ def test_execution_metrics(output: str) -> dict:
     unittest_candidate = unittest_summaries[-1] if unittest_summaries else None
     generic_candidate = max(generic_candidates) if generic_candidates else None
     tap_summaries = list(TAP_TESTS_PATTERN.finditer(output))
+    odoo_summaries = list(ODOO_TEST_RESULT_PATTERN.finditer(output))
+    odoo_candidate = odoo_summaries[-1] if odoo_summaries else None
     if tap_summaries and tap_summaries[-1].start() > max(
         unittest_candidate.start() if unittest_candidate else -1,
         generic_candidate[0] if generic_candidate else -1,
+        odoo_candidate.start() if odoo_candidate else -1,
     ):
         return tap_execution_metrics(output, tap_summaries[-1])
+    if odoo_candidate is not None and odoo_candidate.start() > max(
+        unittest_candidate.start() if unittest_candidate else -1,
+        generic_candidate[0] if generic_candidate else -1,
+    ):
+        failed = int(odoo_candidate.group(1)) + int(odoo_candidate.group(2))
+        collected = int(odoo_candidate.group(3))
+        return {
+            "testCount": collected,
+            "testCollectedCount": collected,
+            "testSkippedCount": 0,
+            "testCountObservations": 1,
+            "testSummaryStatus": "unknown" if not collected else "failed" if failed else "ok",
+            "testSummarySource": "odoo-summary",
+            "explicitZeroTestEvidence": collected == 0,
+            "allTestsSkippedEvidence": False,
+            "testExecutionEvidence": "odoo-summary" if collected else "none",
+        }
     if unittest_candidate is not None and (
         generic_candidate is None or unittest_candidate.start() > generic_candidate[0]
     ):

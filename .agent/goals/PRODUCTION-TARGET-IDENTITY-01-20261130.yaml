@@ -1,0 +1,46 @@
+schema_version: 1
+goal:
+  id: PRODUCTION-TARGET-IDENTITY-01-20261130
+  title: 通用化生产目标、租户数据库与独立平台控制库契约
+  status: active
+  kind: formal_release_implementation
+  baseline_sha: 2e54a330e6570e4b3f5a72c726e8a4f0c5cc0487
+  scope:
+    - scripts/release/production_compose_contract.py
+    - scripts/release/test_production_compose_contract.py
+    - scripts/release/production_db_contract.py
+    - scripts/release/test_production_release_contract.py
+    - scripts/release/test_production_db_init.py
+    - config/ci/path_ownership_v1.json
+    - scripts/release/test_production_colocated_release.py
+    - docker-compose.production-candidate.yml
+    - make/release.mk
+    - docs/ops/production_release_contract_v1.md
+    - docs/ops/production_release_contract_v1.en.md
+    - docs/ops/deployment_architecture_v1.md
+    - docs/ops/deployment_architecture_v1.en.md
+    - docs/ops/deployment_topology_v1.json
+    - docs/ops/deployment_gap_matrix_v1.json
+    - scripts/verify/deployment_architecture_contract.py
+    - .agent/goals/PRODUCTION-TARGET-IDENTITY-01-20261130.yaml
+    - .agent/runs/PRODUCTION-TARGET-IDENTITY-01-20261130/run.json
+    - .agent/active-runs.json
+    - docs/ops/iterations/production_target_identity_01_20261130.md
+  outcome: 生产 Compose 和数据库契约不再硬编码 sc_production，并显式要求租户业务库与平台控制库分离
+  acceptance:
+    - sc_tenant_<code>_prod 目标可通过 Compose 和数据库契约
+    - sc_production 仅作为首个正式租户兼容目标继续可用
+    - 租户本地生效版次库仍等于租户业务库
+    - 生产租户必须声明独立平台控制库，且不得等于租户业务库
+    - 命名租户必须提供稳定 SC_TENANT_ID
+    - 平台控制库目标具有独立契约分支
+    - 所有拒绝场景有非零负向测试
+  exclusions:
+    - 不实现多租户 Nginx 路由生成器
+    - 不实现租户开通、备份、升级和恢复全流程通用化
+    - 不创建数据库、容器、卷或凭据
+    - 不执行生产部署
+  rollback:
+    action: 回退本批契约、测试、文档和 run 登记
+    production_effect: none
+  next_exact_step: 关闭 DEP-016 的缺失发布快照 fail-closed 行为，再继续多租户路由生成

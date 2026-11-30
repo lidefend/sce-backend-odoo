@@ -1,0 +1,69 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "f60bda8dfea5538797f15a2fbb3fb0ac7b541285",
+  "scope": [
+    "docs/ops/deployment_architecture_v1.md",
+    "docs/ops/deployment_architecture_v1.en.md",
+    "docs/ops/deployment_topology_v1.json",
+    "docs/ops/deployment_gap_matrix_v1.json",
+    "scripts/verify/deployment_architecture_contract.py",
+    "scripts/verify/test_deployment_architecture_contract.py",
+    "config/ci/path_ownership_v1.json",
+    "make/release.mk",
+    ".agent/goals/DEPLOYMENT-ARCHITECTURE-01-20261130.yaml",
+    ".agent/runs/DEPLOYMENT-ARCHITECTURE-01-20261130/run.json",
+    ".agent/active-runs.json",
+    "docs/ops/iterations/deployment_architecture_01_20261130.md"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "repository governance documents and machine-readable deployment contracts; no runtime writes"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.deployment.architecture.contract",
+      "reason": "Validate document authority, topology identity relationships, gap priorities and release-gate coverage."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The final candidate must pass the current remote checks before mainline integration."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "not applicable",
+      "reason": "This batch is deployment architecture research and metadata; it does not create a releasable product runtime."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "No runtime contract producer or frontend consumer changes are included."
+    }
+  },
+  "checks": {
+    "deployment_architecture_contract": {
+      "target": "verify.deployment.architecture.contract",
+      "inputs": [
+        "docs/ops/deployment_architecture_v1.md",
+        "docs/ops/deployment_architecture_v1.en.md",
+        "docs/ops/deployment_topology_v1.json",
+        "docs/ops/deployment_gap_matrix_v1.json",
+        "scripts/verify/deployment_architecture_contract.py",
+        "scripts/verify/test_deployment_architecture_contract.py",
+        "config/ci/path_ownership_v1.json",
+        "make/release.mk"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Commit and publish the verified architecture candidate through the protected PR lane; after review, create the P0 production-contract generalization candidate.",
+  "id": "DEPLOYMENT-ARCHITECTURE-01-20261130",
+  "branch": "release/deployment-architecture-01-20261130",
+  "status": "active",
+  "goal": ".agent/goals/DEPLOYMENT-ARCHITECTURE-01-20261130.yaml",
+  "record": "docs/ops/iterations/deployment_architecture_01_20261130.md"
+}

@@ -1,0 +1,66 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "695863f63e8b7ca165eb3e3b100b23872167cbfb",
+  "scope": [
+    "scripts/release/production_route_manifest.py",
+    "scripts/release/test_production_route_manifest.py",
+    "scripts/release/render_production_gateway_conf.sh",
+    "config/nginx/templates/production-gateway.conf.template",
+    "make/release.mk",
+    "config/ci/path_ownership_v1.json",
+    "docs/ops/deployment_gap_matrix_v1.json",
+    ".agent/goals/MULTITENANT-ROUTE-PROJECTION-01-20261130.yaml",
+    ".agent/runs/MULTITENANT-ROUTE-PROJECTION-01-20261130/run.json",
+    ".agent/active-runs.json",
+    "docs/ops/iterations/multitenant_route_projection_01_20261130.md"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "route manifest contract and deterministic Nginx rendering tests; no runtime write"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "verify.production.route_manifest",
+      "reason": "Prove namespace uniqueness, database-name exclusion, deterministic rendering and refusal contracts."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Run current integration checks before merge."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "not applicable",
+      "reason": "This batch defines routing artifacts and does not deploy a gateway."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "The frontend receives only the runtime namespace contract rendered by the gateway."
+    }
+  },
+  "checks": {
+    "production_route_manifest": {
+      "target": "verify.production.route_manifest",
+      "inputs": [
+        "scripts/release/production_route_manifest.py",
+        "scripts/release/test_production_route_manifest.py",
+        "scripts/release/render_production_gateway_conf.sh",
+        "config/nginx/templates/production-gateway.conf.template",
+        "make/release.mk",
+        "config/ci/path_ownership_v1.json"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Enroll the customer tenant's immutable namespace in the platform control registry and render the live route manifest from that fact.",
+  "id": "MULTITENANT-ROUTE-PROJECTION-01-20261130",
+  "branch": "release/deployment-architecture-01-20261130",
+  "status": "active",
+  "goal": ".agent/goals/MULTITENANT-ROUTE-PROJECTION-01-20261130.yaml",
+  "record": "docs/ops/iterations/multitenant_route_projection_01_20261130.md"
+}

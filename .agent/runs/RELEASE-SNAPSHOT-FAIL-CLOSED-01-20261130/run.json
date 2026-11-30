@@ -1,0 +1,75 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "2b5e5101e4d23223836bd9f2a9cb1208af8f8f2c",
+  "scope": [
+    "addons/smart_core/delivery/effective_delivery_service.py",
+    "addons/smart_core/tests/test_release_gate_category_options.py",
+    "scripts/release/test_production_colocated_release.py",
+    "scripts/verify/frontend_dev_incremental.py",
+    "scripts/verify/test_frontend_dev_incremental.py",
+    "make/dev.mk",
+    "config/ci/path_ownership_v1.json",
+    "scripts/verify/test_coverage_registry.yaml",
+    "docs/audit/test_coverage_registry/test_coverage_registry.json",
+    "docs/ops/deployment_gap_matrix_v1.json",
+    ".agent/goals/RELEASE-SNAPSHOT-FAIL-CLOSED-01-20261130.yaml",
+    ".agent/runs/RELEASE-SNAPSHOT-FAIL-CLOSED-01-20261130/run.json",
+    ".agent/active-runs.json",
+    "docs/ops/iterations/release_snapshot_fail_closed_01_20261130.md"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "registered local.dev smart_core ORM test profile with authoritative local.dev environment readback"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "verify.local.dev.snapshot_gate_fail_closed.orm",
+      "reason": "Prove the production fail-closed path stops before navigation construction in the real Odoo ORM runtime."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Run current owning-module and remote integration checks before merge."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "not applicable",
+      "reason": "This batch hardens runtime behavior and does not deploy or qualify a version."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "The backend rejection prevents any unpublised frontend delivery payload from being produced."
+    }
+  },
+  "checks": {
+    "release_gate_fail_closed_orm": {
+      "target": "verify.local.dev.snapshot_gate_fail_closed.orm",
+      "inputs": [
+        "addons/smart_core/delivery/effective_delivery_service.py",
+        "addons/smart_core/tests/test_release_gate_category_options.py",
+        "scripts/release/test_production_colocated_release.py",
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py",
+        "make/dev.mk",
+        "config/ci/path_ownership_v1.json",
+        "scripts/verify/test_coverage_registry.yaml",
+        "docs/audit/test_coverage_registry/test_coverage_registry.json"
+      ],
+      "kind": "runtime",
+      "readback": {
+        "artifact": ".runtime/agent-runs/RELEASE-SNAPSHOT-FAIL-CLOSED-01-20261130/local-dev-authority-readback.log"
+      }
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Continue with multi-tenant route generation and namespace enrollment.",
+  "id": "RELEASE-SNAPSHOT-FAIL-CLOSED-01-20261130",
+  "branch": "release/deployment-architecture-01-20261130",
+  "status": "verification_pending",
+  "goal": ".agent/goals/RELEASE-SNAPSHOT-FAIL-CLOSED-01-20261130.yaml",
+  "record": "docs/ops/iterations/release_snapshot_fail_closed_01_20261130.md"
+}

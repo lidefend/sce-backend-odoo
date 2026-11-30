@@ -1,0 +1,267 @@
+{
+  "schema_version": "deployment_gap_matrix.v1",
+  "architecture": "docs/ops/deployment_architecture_v1.md",
+  "topology": "docs/ops/deployment_topology_v1.json",
+  "observed_at": "2026-11-30",
+  "observed_sources": {
+    "repository_main": "f60bda8dfea5538797f15a2fbb3fb0ac7b541285",
+    "daily_server": "sc-root",
+    "production_runtime_observed": false
+  },
+  "priorities": [
+    "P0",
+    "P1",
+    "P2"
+  ],
+  "release_gates": {
+    "first_production_release": {
+      "requires_zero_open_p0": true
+    }
+  },
+  "gaps": [
+    {
+      "id": "DEP-001",
+      "priority": "P0",
+      "status": "partial",
+      "title": "生产契约仍强制平台库与目标业务库同库",
+      "owner_layer": "P4",
+      "current_evidence": [
+        "scripts/release/production_db_contract.py",
+        "scripts/release/test_production_release_contract.py",
+        "docs/ops/production_release_contract_v1.md"
+      ],
+      "target_requirement": "分离 PLATFORM_CONTROL_DATABASE、TENANT_EFFECTIVE_RELEASE_DB 和 TENANT_BUSINESS_DATABASE 语义，生产启动不得要求平台控制库等于租户业务库。",
+      "target_invariant": "platform_control_database_independent",
+      "verification": "offline contract tests plus first-release startup and authenticated control-plane readback",
+      "release_gate": "first_production_release"
+    },
+    {
+      "id": "DEP-002",
+      "priority": "P0",
+      "status": "partial",
+      "title": "生产 Compose 和数据库目标硬编码单一数据库",
+      "owner_layer": "P4",
+      "current_evidence": [
+        "scripts/release/production_compose_contract.py",
+        "scripts/release/test_production_compose_contract.py",
+        "docker-compose.production-candidate.yml"
+      ],
+      "target_requirement": "正式租户从签名租户清单解析 tenant_id、environment_id、database、role、volumes、namespace 和 release descriptor。",
+      "target_invariant": "tenant_database_per_company",
+      "verification": "tenant-manifest negative tests for missing, duplicate, mismatched and cross-tenant identities",
+      "release_gate": "first_production_release"
+    },
+    {
+      "id": "DEP-003",
+      "priority": "P0",
+      "status": "partial",
+      "title": "公共入口只支持一个默认租户和一个平台上游",
+      "owner_layer": "P4",
+      "current_evidence": [
+        "config/nginx/templates/default.conf.template",
+        "config/nginx/templates/production-gateway.conf.template",
+        "scripts/release/production_route_manifest.py"
+      ],
+      "target_requirement": "从版本化路由清单生成多个声明上游，并成对发布 route_version 与配置哈希。",
+      "target_invariant": "route_from_declared_namespace_only",
+      "verification": "multi-tenant route-generation unit tests and exact public-entry acceptance for two namespaces",
+      "release_gate": "first_production_release"
+    },
+    {
+      "id": "DEP-004",
+      "priority": "P0",
+      "status": "partial",
+      "title": "正式客户租户尚未登记统一命名空间",
+      "owner_layer": "P0",
+      "current_evidence": [
+        "config/ops/daily_runtime_entry.v1.json",
+        "sc_platform_control.sc_platform_namespace",
+        "scripts/ops/platform_namespace_register.py",
+        "scripts/release/production_route_manifest.py"
+      ],
+      "target_requirement": "每个正式租户必须拥有唯一 namespace_id、声明别名和可回滚入口；直连 Odoo 端口不得成为业务入口。",
+      "target_invariant": "route_from_declared_namespace_only",
+      "verification": "namespace lifecycle readback, unknown-alias 404, client-db-hint 409 and direct-port closure",
+      "release_gate": "first_production_release"
+    },
+    {
+      "id": "DEP-005",
+      "priority": "P0",
+      "status": "open",
+      "title": "数据库登记生命周期与真实运行状态脱节",
+      "owner_layer": "P0",
+      "current_evidence": [
+        "sc_platform_control.sc_platform_database_registration",
+        "sc-root runtime inventory"
+      ],
+      "target_requirement": "provision、activate、suspend、resume 和 retire 必须产生环境效果和独立回读，运行中的正式租户不得停留在 declared。",
+      "target_invariant": "lifecycle_state_matches_runtime",
+      "verification": "lifecycle rehearsal plus platform-control and tenant-runtime readback",
+      "release_gate": "first_production_release"
+    },
+    {
+      "id": "DEP-006",
+      "priority": "P0",
+      "status": "open",
+      "title": "现有日常备份目录不是完整成对恢复点",
+      "owner_layer": "P4",
+      "current_evidence": [
+        "scripts/ops/daily_candidate_data_continuity.py",
+        "/data/backups/daily-*"
+      ],
+      "target_requirement": "每个租户恢复点必须包含数据库、filestore、manifest、checksums、release identity 和租户环境身份，并完成隔离恢复演练。",
+      "target_invariant": "paired_recovery_point_required",
+      "verification": "paired backup validation and isolated restore drill with attachment digest comparison",
+      "release_gate": "first_production_release"
+    },
+    {
+      "id": "DEP-007",
+      "priority": "P0",
+      "status": "open",
+      "title": "日常运行身份使用可变镜像和源码挂载",
+      "owner_layer": "P4",
+      "current_evidence": [
+        "sc-root Docker image inventory",
+        "docker-compose.yml"
+      ],
+      "target_requirement": "正式 Odoo、前端、PostgreSQL 和 Redis 均使用 digest；正式 Odoo 不含源码挂载，模块制品有签名和哈希。",
+      "target_invariant": "immutable_release_identity",
+      "verification": "image digest readback, OCI revision check, source-mount denial and module hash verification",
+      "release_gate": "first_production_release"
+    },
+    {
+      "id": "DEP-008",
+      "priority": "P0",
+      "status": "partial",
+      "title": "平台控制面尚未完整承载租户版本和发布分配",
+      "owner_layer": "P0",
+      "current_evidence": [
+        "sc_platform_control platform model inventory",
+        "config/ops/daily_runtime_database_duties.v1.json"
+      ],
+      "target_requirement": "控制库持有产品目录、允许产品、租户目标版本、授权、发布任务和健康索引；租户本地只保存执行投影。",
+      "target_invariant": "no_cross_database_business_read",
+      "verification": "control-plane CRUD and authorization tests plus tenant-local release readback",
+      "release_gate": "first_production_release"
+    },
+    {
+      "id": "DEP-009",
+      "priority": "P0",
+      "status": "open",
+      "title": "缺少正式租户发布描述符",
+      "owner_layer": "P4",
+      "current_evidence": [
+        "docs/ops/deployment_topology_v1.json",
+        "release/product-release.yaml"
+      ],
+      "target_requirement": "部署时为每个租户生成并校验 release descriptor，绑定镜像、前端、行业包、客户包、模块集、版次、路由和恢复点。",
+      "target_invariant": "tenant_release_descriptor_required",
+      "verification": "descriptor schema tests plus deployment-time identity readback",
+      "release_gate": "first_production_release"
+    },
+    {
+      "id": "DEP-010",
+      "priority": "P1",
+      "status": "partial",
+      "title": "行业包尚未独立于 Odoo 运行镜像发布",
+      "owner_layer": "P1",
+      "current_evidence": [
+        "Dockerfile.production-candidate",
+        "config/tenant/module_sets.v1.json"
+      ],
+      "target_requirement": "若承诺行业独立生命周期，则行业模块以签名只读模块包发布；否则明确采用统一产品发布列车。",
+      "target_invariant": "industry_release_independent",
+      "verification": "module-pack build, hash, dependency and per-tenant upgrade dry run",
+      "release_gate": "industry_independent_release"
+    },
+    {
+      "id": "DEP-011",
+      "priority": "P1",
+      "status": "partial",
+      "title": "前端已数据库无关但尚无多版本灰度路由",
+      "owner_layer": "P4",
+      "current_evidence": [
+        "scripts/dev/frontend_static_build.sh",
+        "scripts/render_nginx_conf.sh"
+      ],
+      "target_requirement": "保留统一构建与不可变 artifact；规模需要时按 namespace 绑定前端版本并支持原子回切。",
+      "target_invariant": "frontend_database_neutral",
+      "verification": "bundle database-name scan, digest readback and namespace-scoped release switch",
+      "release_gate": "frontend_multi_version"
+    },
+    {
+      "id": "DEP-012",
+      "priority": "P1",
+      "status": "partial",
+      "title": "租户生命周期统一运行入口尚未闭环",
+      "owner_layer": "P4",
+      "current_evidence": [
+        "make/release.mk",
+        "scripts/ops/platform_database_lifecycle_apply.py"
+      ],
+      "target_requirement": "提供租户参数化 provision、install、upgrade、backup、restore、health 和 retire 入口，并复用现有门禁。",
+      "target_invariant": "lifecycle_state_matches_runtime",
+      "verification": "positive and negative tenant lifecycle rehearsal with exact identity readback",
+      "release_gate": "multi_tenant_operations"
+    },
+    {
+      "id": "DEP-013",
+      "priority": "P1",
+      "status": "planned",
+      "title": "平台运维面板和容量监控尚待补齐",
+      "owner_layer": "P0",
+      "current_evidence": [
+        "sc.platform.database.registration",
+        "sc.ops.job"
+      ],
+      "target_requirement": "展示租户、数据库、版本、模块、升级、备份、存储、监控和安全状态，只保存索引与元数据。",
+      "target_invariant": "tenant_release_descriptor_required",
+      "verification": "read-only control-panel projection tests and tenant-isolated authorization",
+      "release_gate": "operations_center"
+    },
+    {
+      "id": "DEP-014",
+      "priority": "P2",
+      "status": "planned",
+      "title": "共享 PostgreSQL 集群化尚未实施",
+      "owner_layer": "P4",
+      "current_evidence": [
+        "docs/ops/deployment_architecture_v1.md"
+      ],
+      "target_requirement": "只在容量和运维阈值触发后集中数据库，同时保留独立数据库、角色、过滤、filestore 和恢复范围。",
+      "target_invariant": "shared_postgres_keeps_logical_isolation",
+      "verification": "cluster-level restore scope test and per-tenant role/data-isolation acceptance",
+      "release_gate": "scale_phase"
+    },
+    {
+      "id": "DEP-015",
+      "priority": "P2",
+      "status": "planned",
+      "title": "对象存储和多可用区灾备暂不建设",
+      "owner_layer": "P4",
+      "current_evidence": [
+        "docs/ops/deployment_architecture_v1.md"
+      ],
+      "target_requirement": "规模增长后引入租户对象命名空间和多可用区备份，不改变租户恢复边界。",
+      "target_invariant": "tenant_storage_independent",
+      "verification": "object namespace isolation, lifecycle retention and restore drill",
+      "release_gate": "scale_phase"
+    },
+    {
+      "id": "DEP-016",
+      "priority": "P0",
+      "status": "closed",
+      "title": "缺少有效 release snapshot 时导航未证明 fail closed",
+      "owner_layer": "P0",
+      "current_evidence": [
+        "addons/smart_core/delivery/effective_delivery_service.py",
+        "addons/smart_core/tests/test_release_gate_category_options.py",
+        "scripts/release/test_production_colocated_release.py"
+      ],
+      "target_requirement": "生产环境 release gate 返回 fail_closed 时，未发布导航、动作和默认落点必须整体拒绝，不得返回可用业务入口。",
+      "target_invariant": "missing_release_snapshot_fails_closed",
+      "verification": "affected runtime negative test with missing, invalid and page-empty release snapshots, including system.init and direct action denial",
+      "release_gate": "first_production_release"
+    }
+  ]
+}

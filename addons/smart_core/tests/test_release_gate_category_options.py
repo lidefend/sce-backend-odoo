@@ -1,4 +1,7 @@
 # -*- coding: utf-8 -*-
+from unittest.mock import patch
+
+from odoo.exceptions import AccessError
 from odoo.tests.common import TransactionCase, tagged
 
 from odoo.addons.smart_core.handlers.system_init import (
@@ -8,6 +11,8 @@ from odoo.addons.smart_core.handlers.system_init import (
     _node_release_gate_keys,
 )
 from odoo.addons.smart_core.delivery.edition_release_snapshot_service import EditionReleaseSnapshotService
+from odoo.addons.smart_core.delivery.delivery_engine import DeliveryEngine
+from odoo.addons.smart_core.delivery.effective_delivery_service import EffectiveDeliveryService
 
 
 class _ConfigParam:
@@ -359,3 +364,23 @@ class TestReleaseGateCategoryOptions(TransactionCase):
         self.assertEqual(meta.get("reason"), "blocked_product_center_signature_change")
         self.assertEqual(meta.get("before_center_signature"), ["基础资料", "合同中心"])
         self.assertEqual(meta.get("after_center_signature"), ["客户", "一般合同（公司）"])
+
+
+@tagged("post_install", "-at_install", "release_gate_fail_closed")
+class TestReleaseGateFailClosed(TransactionCase):
+    def test_fail_closed_stops_before_navigation_build(self):
+        gate = {
+            "applied": False,
+            "fail_closed": True,
+            "reason": "ACTIVE_RELEASE_SNAPSHOT_NOT_FOUND",
+        }
+        with patch(
+            "odoo.addons.smart_core.delivery.effective_delivery_service._load_platform_release_gate",
+            return_value=gate,
+        ), patch.object(DeliveryEngine, "build") as build:
+            with self.assertRaisesRegex(
+                AccessError,
+                "ACTIVE_RELEASE_SNAPSHOT_NOT_FOUND",
+            ):
+                EffectiveDeliveryService(self.env).resolve()
+            build.assert_not_called()

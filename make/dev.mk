@@ -374,6 +374,11 @@ verify.local.dev.user_view_preference.runtime.orm: guard.prod.forbid
 	@$(LOCAL_ENV_ISOLATE) $(MAKE) --no-print-directory ENV=dev ENV_FILE="$(LOCAL_DEV_ENV_FILE)" \
 	  MODULE=smart_core TEST_TAGS="/smart_core:TestUserViewPreferenceRuntime" local.dev.test
 
+.PHONY: verify.local.dev.snapshot_gate_fail_closed.orm
+verify.local.dev.snapshot_gate_fail_closed.orm: guard.prod.forbid
+	@$(LOCAL_ENV_ISOLATE) $(MAKE) --no-print-directory ENV=dev ENV_FILE="$(LOCAL_DEV_ENV_FILE)" \
+	  MODULE=smart_core TEST_TAGS="/smart_core:TestReleaseGateFailClosed" local.dev.test
+
 .PHONY: verify.frontend.acceptance.db_preparation.unit
 verify.frontend.acceptance.db_preparation.unit: guard.prod.forbid
 	@bash -n scripts/db/create.sh scripts/test/frontend_acceptance_db_ensure.sh
@@ -1616,6 +1621,18 @@ verify.local.dev.data_space_uncached_membership.orm: guard.prod.forbid
 .PHONY: platform.database.rehearsal.prepare platform.database.rehearsal.preflight platform.database.rehearsal.exercise platform.database.rehearsal.continue platform.database.rehearsal.export platform.database.rehearsal.readback platform.database.rehearsal.recover platform.database.rehearsal.cleanup
 platform.database.rehearsal.prepare platform.database.rehearsal.preflight platform.database.rehearsal.exercise platform.database.rehearsal.continue platform.database.rehearsal.export platform.database.rehearsal.readback platform.database.rehearsal.recover platform.database.rehearsal.cleanup: guard.prod.forbid
 	@python3 scripts/ops/platform_database_rehearsal.py $(lastword $(subst ., ,$@))
+
+.PHONY: verify.platform.namespace.register.unit verify.platform.namespace.enrollment.evidence.unit verify.platform.namespace.enrollment.evidence
+verify.platform.namespace.register.unit: guard.prod.forbid
+	@python3 -m py_compile scripts/ops/platform_namespace_register.py scripts/ops/test_platform_namespace_register.py
+	@python3 -m unittest scripts.ops.test_platform_namespace_register
+
+verify.platform.namespace.enrollment.evidence.unit: guard.prod.forbid
+	@python3 -m py_compile scripts/verify/platform_namespace_enrollment_evidence.py scripts/verify/test_platform_namespace_enrollment_evidence.py
+	@python3 -m unittest scripts.verify.test_platform_namespace_enrollment_evidence
+
+verify.platform.namespace.enrollment.evidence: guard.prod.forbid verify.platform.namespace.enrollment.evidence.unit
+	@python3 scripts/verify/platform_namespace_enrollment_evidence.py
 
 .PHONY: verify.local.dev.demo_action_roles.orm
 verify.local.dev.demo_action_roles.orm: guard.prod.forbid

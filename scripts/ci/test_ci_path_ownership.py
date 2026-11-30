@@ -80,6 +80,25 @@ class PathOwnershipRegistryTest(unittest.TestCase):
             result.tool_checks,
         )
 
+    def test_namespace_retained_evidence_is_local_only(self):
+        path = "scripts/verify/platform_namespace_enrollment_evidence.py"
+        result = ownership.classify_paths([path])
+        self.assertEqual(
+            result.category_for(path).tool_checks,
+            ("verify.platform.namespace.enrollment.evidence.unit",),
+        )
+        self.assertEqual(
+            set(result.local_tool_checks),
+            {
+                "verify.platform.namespace.enrollment.evidence",
+                "verify.platform.namespace.enrollment.evidence.unit",
+            },
+        )
+        self.assertNotIn(
+            "verify.platform.namespace.enrollment.evidence",
+            result.tool_checks,
+        )
+
     def category(self, path: str) -> str:
         result = ownership.classify_paths([path])
         self.assertEqual([], list(result.unknown_paths))

@@ -4695,10 +4695,30 @@ class IncrementalExecutionTest(unittest.TestCase):
                 self.assertEqual(0, metrics["testCount"])
                 self.assertEqual("none", metrics["testExecutionEvidence"])
 
+    def test_odoo_test_result_is_an_attributable_summary(self):
+        success = incremental.test_execution_metrics(
+            "2026-11-30 05:49:03,318 1 INFO sc_dev_demo odoo.tests.result: "
+            "0 failed, 0 error(s) of 1 tests when loading database 'sc_dev_demo'\n"
+        )
+        self.assertEqual(1, success["testCount"])
+        self.assertEqual(1, success["testCollectedCount"])
+        self.assertEqual("ok", success["testSummaryStatus"])
+        self.assertEqual("odoo-summary", success["testSummarySource"])
+        self.assertEqual("odoo-summary", success["testExecutionEvidence"])
+
+        failure = incremental.test_execution_metrics(
+            "2026-11-30 05:49:03,318 1 INFO sc_dev_demo odoo.tests.result: "
+            "1 failed, 0 error(s) of 1 tests when loading database 'sc_dev_demo'\n"
+        )
+        self.assertEqual("failed", failure["testSummaryStatus"])
+        self.assertEqual(1, failure["testCount"])
+
     def test_incomplete_tap_does_not_inherit_previous_success(self):
         for output in (
             "# tests 5\n",
             "Ran 2 tests in 0.001s\nOK\n# tests 5\n",
+            "2026-11-30 05:49:03,318 1 INFO sc_dev_demo odoo.tests.result: "
+            "0 failed, 0 error(s) of 0 tests when loading database 'sc_dev_demo'\n",
             "# tests 5\n# suites 0\n# pass 5\n# fail 0\n",
             "# tests 5\n# suites 0\n# pass 1\n# fail 0\n"
             "# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 1.0\n",

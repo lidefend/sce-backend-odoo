@@ -7,6 +7,13 @@
   "target_role": "sc_rehearsal_target",
   "maintenance_role": "sc_rehearsal_maintenance",
   "tenant": "lifecycle-rehearsal-only",
+  "namespace": {
+    "namespace_id": "ns_000000000101",
+    "alias": "lifecycle-rehearsal",
+    "display_name": "Lifecycle Rehearsal Tenant",
+    "duty_key": "tenant_lifecycle_rehearsal",
+    "audience": "tenant"
+  },
   "target_environment_role": "industry_acceptance",
   "target_data_purpose": "test",
   "volumes": ["sc_platform_db_rehearsal_pg", "sc_platform_db_rehearsal_control", "sc_platform_db_rehearsal_target"],
