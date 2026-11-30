@@ -91,6 +91,8 @@ services:
       SCENE_ROLLBACK: ${SCENE_ROLLBACK}
       SC_PRODUCT_VERSION: ${SC_PRODUCT_VERSION}
       SC_SOURCE_REVISION: ${SC_SOURCE_REVISION}
+      SC_TENANT_PRODUCT_MODULES: ${SC_TENANT_PRODUCT_MODULES}
+      SC_TENANT_ADMIN_GROUP_XMLIDS: ${SC_TENANT_ADMIN_GROUP_XMLIDS}
       # The deployment environment is distinct from the duty's runtime
       # environment (`demo`/`dev`). It identifies this governed daily source
       # deployment and is published by `/api/runtime-version`.

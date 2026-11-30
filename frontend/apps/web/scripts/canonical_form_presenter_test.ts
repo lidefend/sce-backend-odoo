@@ -4983,6 +4983,34 @@ assert.equal(
   'the unpersisted gate must name the persistence precondition, not a workflow denial',
 );
 
+const wizardFooterSnapshot = stateDependentNativeHeaderSnapshot();
+wizardFooterSnapshot.runtimeContract.interactionMode = 'wizard';
+wizardFooterSnapshot.actionContract.actionRuleList[0] = {
+  ...wizardFooterSnapshot.actionContract.actionRuleList[0],
+  presentation: { tier: 'primary', region: 'footer' },
+};
+const wizardFooterModel = presentContractV2Form(
+  createContractV2Store(decodeContractV2Snapshot(wizardFooterSnapshot)),
+  'create',
+  { project_id: 12 },
+  { recordPersisted: false },
+);
+assert.deepEqual(
+  wizardFooterModel.actionBar.map((entry) => entry.key),
+  ['action_project_borrow_company'],
+  'a wizard footer primary action remains present before its transient record exists',
+);
+assert.equal(
+  wizardFooterModel.actionBar[0]?.enabled,
+  true,
+  'a wizard footer primary action is executable through the declared save-before-execute path',
+);
+assert.equal(
+  wizardFooterModel.actionBar[0]?.reasonCode,
+  '',
+  'the normal create-form persistence gate must not disable the wizard footer action',
+);
+
 const persistedRecordModel = presentContractV2Form(
   createContractV2Store(decodeContractV2Snapshot(stateDependentNativeHeaderSnapshot())),
   'create',

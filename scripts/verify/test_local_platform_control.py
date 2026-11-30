@@ -34,6 +34,19 @@ class LocalPlatformControlTest(unittest.TestCase):
             declaration["database_role"],
             declaration["maintenance_role"],
         )
+        self.assertEqual(declaration["tenant_module_profile"], "product")
+        product_modules = MODULE.tenant_product_modules(declaration)
+        self.assertIn("smart_construction_bundle", product_modules)
+        self.assertIn("smart_construction_seed", product_modules)
+        self.assertNotIn("smart_construction_demo", product_modules)
+        self.assertNotIn(
+            "smart_construction_acceptance_fixture",
+            product_modules,
+        )
+        self.assertEqual(
+            MODULE.tenant_admin_group_xmlids(declaration),
+            ["smart_construction_core.group_sc_cap_business_config_admin"],
+        )
 
     def test_prepare_env_is_private_and_preserves_exact_identity(self):
         declaration = MODULE.load_declaration()
@@ -64,6 +77,14 @@ class LocalPlatformControlTest(unittest.TestCase):
             self.assertEqual(values["ODOO_DBFILTER"], "^sc_platform_control$")
             self.assertEqual(values["SC_ALLOW_DEMO_DATA"], "0")
             self.assertEqual(values["SC_ENTRY_SHARED_SECRET"], "entry-secret")
+            self.assertIn(
+                "smart_construction_bundle",
+                values["SC_TENANT_PRODUCT_MODULES"].split(","),
+            )
+            self.assertIn(
+                "smart_construction_core.group_sc_cap_business_config_admin",
+                values["SC_TENANT_ADMIN_GROUP_XMLIDS"].split(","),
+            )
             first = target.read_text(encoding="utf-8")
             MODULE.prepare_env(
                 declaration=declaration,

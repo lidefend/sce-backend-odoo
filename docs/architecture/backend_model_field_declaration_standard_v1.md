@@ -80,6 +80,34 @@ A consolidation must preserve the effective field type, comodel, relation table,
 consolidation changes any of them, that is a product change requiring its own
 verification, not a cleanup.
 
+### 2.6 Selection declarations must use Odoo's reflected form
+
+Odoo 17 accepts a tuple as a static `fields.Selection` value, but
+`ir.model.fields.selection._reflect_selections()` only reflects fields whose
+selection is a `list`. A tuple therefore leaves `ir.model.fields.selection`
+empty; later `fields_get()` localization reads that database relation and
+publishes an empty selection even though the Python field contains values.
+
+Static product selections must therefore declare:
+
+```python
+fields.Selection(list(CONSTANT_PAIRS), ...)
+fields.Selection([(value, label), ...], ...)
+```
+
+String-method and callable selections remain valid because Odoo resolves them
+directly as dynamic selection sources.
+
+The `selection_reflection_metadata` ORM gate scans installed `smart_core`
+selection/reference fields and fails on tuple declarations. It also proves that
+`sc.platform.namespace.lifecycle_state` has the expected
+`ir.model.fields.selection` rows and a non-empty localized `fields_get()` result.
+
+Do not patch Odoo's native implementation to change this rule. The source under
+`/usr/lib/python3/dist-packages/odoo` and the native `base`/`web` modules are
+read-only dependencies. Product declarations live in the owning repository
+module and must conform to the native reflection rule.
+
 ## 3. Gates
 
 | Gate | Command | What it proves |
@@ -92,6 +120,8 @@ verification, not a cleanup.
 | Database strategy | `make verify.database.strategy.guard verify.platform.database.governance.guard verify.data_space.provisioning.guard` | Platform DB and tenant DB boundaries remain separate and declared. |
 | Tenant data boundary | `make verify.tenant.data_responsibility_boundary` and related tenant targets | Tenant data responsibilities, module sets, payloads, and legacy XMLIDs remain isolated. |
 | ACL minimum set | `make verify.role.acl.minimum_set.guard` | Required business models keep readable and non-write-without-read ACL rows. |
+| Selection reflection metadata | `make verify.local.dev.platform_database_governance.orm` | Static smart_core selections use list form and are reflected into `ir.model.fields.selection`. |
+| Selection declaration source | `make verify.native_selection.reflection.guard` | Source declarations reject tuple literals/constants before module installation. |
 
 The strict declaration guard is wired into `verify.contract.architecture.suite`,
 which is a prerequisite of both the remote required backend gate

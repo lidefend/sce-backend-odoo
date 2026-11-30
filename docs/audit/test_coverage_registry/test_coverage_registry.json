@@ -2,13 +2,13 @@
   "version": 1,
   "generated_by": "scripts/verify/test_coverage_registry_audit.py --export",
   "counts": {
-    "odoo_tags": 246,
+    "odoo_tags": 247,
     "gated": 5,
-    "on_demand": 103,
+    "on_demand": 104,
     "unwired": 138,
-    "odoo_tag_declarations": 486,
+    "odoo_tag_declarations": 487,
     "gated_declarations": 108,
-    "uncovered_declarations": 378,
+    "uncovered_declarations": 379,
     "ci_unit_scripts": 26,
     "ci_unit_scripts_wired": 26,
     "ci_unit_scripts_unwired": 0
@@ -2217,7 +2217,7 @@
       ],
       "owner": "platform-team",
       "evidence": [
-        "make:verify.local.dev.platform_database_governance.orm :: platform_database_governance",
+        "make:verify.local.dev.platform_database_governance.orm :: platform_database_governance,selection_reflection_metadata",
         "make:verify.platform.multi_company.orm :: auth02_multi_company,sc_auth_credential,data_space_boundary,data_space_identity_"
       ],
       "disposition": "class-selected"
@@ -2895,6 +2895,19 @@
       "owner": "platform-team",
       "evidence": [],
       "disposition": "wire-pending"
+    },
+    {
+      "group": "selection_reflection_metadata",
+      "status": "on-demand",
+      "kind": "odoo_tag",
+      "declarations": 1,
+      "files": [
+        "addons/smart_core/tests/test_selection_reflection_metadata.py"
+      ],
+      "owner": "platform-team",
+      "evidence": [
+        "make:verify.local.dev.platform_database_governance.orm :: platform_database_governance,selection_reflection_metadata"
+      ]
     },
     {
       "group": "settlement_native_structure",

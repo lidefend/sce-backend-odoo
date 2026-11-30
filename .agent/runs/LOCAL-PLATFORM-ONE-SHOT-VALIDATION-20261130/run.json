@@ -10,9 +10,43 @@
     ".agent/active-runs.json",
     ".agent/goals/LOCAL-PLATFORM-ONE-SHOT-VALIDATION-20261130.yaml",
     ".agent/runs/LOCAL-PLATFORM-ONE-SHOT-VALIDATION-20261130/run.json",
+    "ARCHITECTURE_GUARD.md",
+    "addons/smart_core/core/platform_duty_contract.py",
+    "addons/smart_core/core/unified_page_contract_v2_assembler.py",
+    "addons/smart_core/data/platform_capability_catalog_v1.json",
+    "addons/smart_core/handlers/ui_contract_v2.py",
+    "addons/smart_core/model/ui_form_custom_field_wizard.py",
+    "addons/smart_core/model/ui_tenant_extension_field.py",
+    "addons/smart_core/models/__init__.py",
+    "addons/smart_core/models/platform_database_registry.py",
+    "addons/smart_core/models/platform_namespace.py",
+    "addons/smart_core/models/platform_tenant_management.py",
+    "addons/smart_core/models/user_activation.py",
+    "addons/smart_core/security/ir.model.access.csv",
+    "addons/smart_core/tests/test_platform_admin_duty_contract.py",
+    "addons/smart_core/tests/test_selection_reflection_metadata.py",
+    "addons/smart_core/tests/test_node_component_validation.py",
+    "addons/smart_core/tests/test_ui_contract_v2_boundaries.py",
+    "addons/smart_core/views/platform_company_access_views.xml",
+    "config/ci/path_ownership_v1.json",
+    "config/ops/daily_runtime_duty_stack.yml",
+    "config/ops/local_platform_control.v1.json",
+    "config/tenant/module_sets.v1.json",
+    "docs/architecture/backend_model_field_declaration_standard_v1.md",
     "docs/ops/iterations/local_platform_one_shot_validation_20261130.md",
+    "frontend/apps/web/scripts/canonical_form_presenter_test.ts",
+    "frontend/apps/web/scripts/contract_header_action_presentation_test.ts",
+    "frontend/apps/web/src/app/presentation/contractFormPresenter.ts",
+    "frontend/apps/web/src/pages/contractForm/actionContract.ts",
+    "frontend/apps/web/src/pages/contractForm/contractActionPresentation.ts",
+    "frontend/apps/web/src/views/ActionView.vue",
+    "make/ci.mk",
     "make/dev.mk",
     "scripts/dev/local_platform_control.py",
+    "scripts/verify/frontend_dev_incremental.py",
+    "scripts/verify/native_selection_declaration_guard.py",
+    "scripts/verify/test_frontend_dev_incremental.py",
+    "scripts/verify/test_native_selection_declaration_guard.py",
     "scripts/verify/test_local_platform_control.py"
   ],
   "environment": {
@@ -55,8 +89,76 @@
         "artifact": ".runtime/local-platform-validation/evidence/summary.json"
       },
       "kind": "offline"
+    },
+    "native_selection_source": {
+      "target": "verify.native_selection.reflection.guard",
+      "inputs": [
+        "make/ci.mk",
+        "scripts/verify/native_selection_declaration_guard.py",
+        "scripts/verify/test_native_selection_declaration_guard.py"
+      ],
+      "kind": "offline"
+    },
+    "backend_platform_contracts": {
+      "target": "verify.platform.duty.contract.unit",
+      "inputs": [
+        "addons/smart_core/core/platform_duty_contract.py",
+        "addons/smart_core/data/platform_capability_catalog_v1.json",
+        "addons/smart_core/models/platform_tenant_management.py",
+        "addons/smart_core/tests/test_platform_admin_duty_contract.py",
+        "addons/smart_core/views/platform_company_access_views.xml"
+      ],
+      "kind": "offline"
+    },
+    "ui_contract_v2_boundaries": {
+      "target": "verify.node_component_validation.unit",
+      "inputs": [
+        "addons/smart_core/core/unified_page_contract_v2_assembler.py",
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "addons/smart_core/tests/test_load_contract_response_cache.py",
+        "addons/smart_core/tests/test_node_component_validation.py",
+        "addons/smart_core/tests/test_ui_contract_v2_boundaries.py"
+      ],
+      "kind": "offline"
+    },
+    "frontend_form_presenter": {
+      "target": "verify.frontend.canonical_form_presenter.unit",
+      "inputs": [
+        "frontend/apps/web/scripts/canonical_form_presenter_test.ts",
+        "frontend/apps/web/src/app/presentation/contractFormPresenter.ts"
+      ],
+      "kind": "offline"
+    },
+    "frontend_header_actions": {
+      "target": "verify.frontend.contract_header_action.unit",
+      "inputs": [
+        "frontend/apps/web/scripts/contract_header_action_presentation_test.ts",
+        "frontend/apps/web/src/pages/contractForm/actionContract.ts",
+        "frontend/apps/web/src/pages/contractForm/contractActionPresentation.ts",
+        "frontend/apps/web/src/views/ActionView.vue"
+      ],
+      "kind": "offline"
+    },
+    "incremental_path_routing": {
+      "target": "verify.frontend.dev.incremental.unit",
+      "inputs": [
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py"
+      ],
+      "kind": "offline"
+    },
+    "path_ownership_registry": {
+      "target": "verify.ci.path_ownership.unit",
+      "inputs": [
+        "config/ci/path_ownership_v1.json",
+        "scripts/ci/ci_path_ownership.py",
+        "scripts/ci/test_ci_path_ownership.py"
+      ],
+      "kind": "offline"
     }
   },
-  "blockers": [],
-  "next_exact_step": "Commit the environment isolation repair and runtime evidence, then publish the exact candidate for remote integration checks."
+  "blockers": [
+    "environment_defect: verify.contract.polymorphic_reference.integration reached Docker networking, but sc-local-test-0b1290501e7a_default could not be created because all predefined address pools are fully subnetted. The blocked ORM and module-baseline coverage remain assigned to exact-head remote CI; live sc_platform_control shell and browser checks passed after module upgrade."
+  ],
+  "next_exact_step": "Review the exact owned diff, prepare generated evidence, commit a clean candidate, publish it through the governed PR entrypoint, and verify the required exact-head remote checks."
 }

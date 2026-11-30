@@ -35,10 +35,25 @@ PLATFORM_DUTIES = (
         "sequence": 10,
     },
     {
+        "key": "platform.tenant_onboarding",
+        "label": "新建租户",
+        "description": "登记租户身份、数据库绑定与入口别名。",
+        "capabilities": ("platform.tenant_registry.create",),
+        "action_xmlid": "smart_core.action_sc_platform_tenant_onboard_wizard",
+        "state": "available",
+        "sequence": 15,
+    },
+    {
         "key": "platform.tenant_registry",
         "label": "租户登记表",
-        "description": "查看已登记租户、入口别名与生命周期状态。",
-        "capabilities": ("platform.tenant_registry.read",),
+        "description": "查看并维护租户、数据库、入口别名与生命周期状态。",
+        "capabilities": (
+            "platform.tenant_registry.read",
+            "platform.tenant_registry.provision",
+            "platform.tenant_registry.activate",
+            "platform.tenant_registry.suspend",
+            "platform.tenant_registry.retire",
+        ),
         "action_xmlid": "smart_core.action_sc_platform_namespace",
         "state": "available",
         "sequence": 20,
@@ -46,11 +61,23 @@ PLATFORM_DUTIES = (
     {
         "key": "platform.maintenance_access",
         "label": "维护访问",
-        "description": "查看受控维护授权的审批、有效期与授权范围。",
-        "capabilities": ("platform.maintenance_access.read",),
+        "description": "申请、审批并查看受控维护授权及有效期。",
+        "capabilities": (
+            "platform.maintenance_access.read",
+            "platform.maintenance_access.approve",
+        ),
         "action_xmlid": "smart_core.action_sc_platform_maintenance_access",
         "state": "available",
         "sequence": 30,
+    },
+    {
+        "key": "platform.maintenance_request",
+        "label": "申请维护",
+        "description": "为已登记数据库提交受控维护授权申请。",
+        "capabilities": ("platform.maintenance_access.request",),
+        "action_xmlid": "smart_core.action_sc_platform_maintenance_request_wizard",
+        "state": "available",
+        "sequence": 31,
     },
     {
         "key": "platform.job_status",
@@ -80,6 +107,15 @@ PLATFORM_DUTIES = (
         "sequence": 45,
     },
     {
+        "key": "platform.module_management",
+        "label": "模块管理",
+        "description": "使用 Odoo 原生模块管理能力查看、安装和升级模块。",
+        "capabilities": ("platform.module_management.manage",),
+        "action_xmlid": "base.open_module_tree",
+        "state": "available",
+        "sequence": 50,
+    },
+    {
         "key": "platform.subscription",
         "label": "订阅实例",
         "description": "查看租户订阅套餐与授权实例。",
@@ -87,6 +123,12 @@ PLATFORM_DUTIES = (
         "action_xmlid": "smart_core.action_sc_subscription",
         "state": "available",
         "sequence": 60,
+    },
+)
+
+PLATFORM_CONTEXT_ACTIONS = (
+    {
+        "action_xmlid": "smart_core.action_sc_platform_database_create_wizard",
     },
 )
 
@@ -165,8 +207,24 @@ def declared_tenant_capabilities() -> list[str]:
 
 
 def declared_platform_action_xmlids() -> list[str]:
-    """Window actions the platform duties bind to, resolved by the caller."""
-    return sorted({str(duty["action_xmlid"]) for duty in PLATFORM_DUTIES if duty.get("action_xmlid")})
+    """Window actions the verified platform surface may execute.
+
+    Contextual actions are not duties and never appear as platform entries.
+    They still need route authority because an authorized form button can return
+    them after execution.
+    """
+
+    action_xmlids = {
+        str(duty["action_xmlid"])
+        for duty in PLATFORM_DUTIES
+        if duty.get("action_xmlid")
+    }
+    action_xmlids.update(
+        str(action["action_xmlid"])
+        for action in PLATFORM_CONTEXT_ACTIONS
+        if action.get("action_xmlid")
+    )
+    return sorted(action_xmlids)
 
 
 def build_platform_duty_route_authority_entries(*, env, surface: dict | None) -> list[dict]:
@@ -189,10 +247,16 @@ def build_platform_duty_route_authority_entries(*, env, surface: dict | None) ->
         return []
     entries: list[dict] = []
     seen: set[int] = set()
-    for duty in surface.get("duties") or []:
-        if not isinstance(duty, dict):
-            continue
-        action_xmlid = str(duty.get("action_xmlid") or "").strip()
+    action_xmlids = [
+        str(duty.get("action_xmlid") or "").strip()
+        for duty in surface.get("duties") or []
+        if isinstance(duty, dict)
+    ]
+    action_xmlids.extend(
+        str(action.get("action_xmlid") or "").strip()
+        for action in PLATFORM_CONTEXT_ACTIONS
+    )
+    for action_xmlid in action_xmlids:
         if not action_xmlid:
             continue
         try:

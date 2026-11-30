@@ -17,6 +17,7 @@ frontend only renders them.  These tests pin:
 Namespace isolation itself is not implemented here.
 """
 
+import ast
 import importlib.util
 import inspect
 import json
@@ -414,6 +415,45 @@ class ProjectionAndRouteTests(unittest.TestCase):
             [],
         )
 
+    def test_platform_context_action_has_authority_without_becoming_a_duty(self):
+        contract = _load_contract()
+        surface = contract.build_platform_duty_surface(
+            is_platform_control_admin=True,
+            is_tenant_config_admin=False,
+        )
+        action = types.SimpleNamespace(
+            _name="ir.actions.act_window",
+            id=104,
+            name="创建租户数据库",
+            res_model="sc.platform.database.create.wizard",
+            view_mode="form",
+            view_id=types.SimpleNamespace(id=273),
+            domain="[]",
+            context="{}",
+        )
+        env = types.SimpleNamespace(
+            ref=lambda xmlid, raise_if_not_found=False: (
+                action
+                if xmlid == "smart_core.action_sc_platform_database_create_wizard"
+                else None
+            ),
+        )
+        entries = contract.build_platform_duty_route_authority_entries(
+            env=env,
+            surface=surface,
+        )
+        self.assertEqual(len(entries), 1)
+        self.assertEqual(entries[0]["action_id"], 104)
+        self.assertEqual(
+            entries[0]["action_xmlid"],
+            "smart_core.action_sc_platform_database_create_wizard",
+        )
+        self.assertEqual(entries[0]["route_kind"], "ADMIN_ROUTE")
+        self.assertNotIn(
+            "platform.context.database_create_wizard",
+            surface["duty_keys"],
+        )
+
     def test_unresolvable_duty_action_fails_closed(self):
         contract = _load_contract()
         surface = contract.build_platform_duty_surface(
@@ -543,6 +583,170 @@ class ProjectionAndRouteTests(unittest.TestCase):
         self.assertIn('id="action_sc_platform_namespace"', views)
         self.assertIn('res_model">sc.platform.namespace', views)
 
+    def test_platform_tenant_fact_chain_declares_model_view_permission_group(self):
+        """Tenant onboarding is maintained in native facts, not a parallel UI.
+
+        The platform duty opens a native window action.  The namespace form
+        owns the lifecycle buttons, and every transient wizard has its own
+        model, view, action group and ACL row.  The custom frontend therefore
+        only has to render the generic action/form contract.
+        """
+        view_path = ROOT / "views" / "platform_company_access_views.xml"
+        document = ET.parse(view_path)
+        records = {
+            str(record.get("id")): record
+            for record in document.findall(".//record")
+            if record.get("id")
+        }
+
+        namespace_form = records["view_sc_platform_namespace_form"].find(
+            "./field[@name='arch']/form"
+        )
+        self.assertIsNotNone(namespace_form)
+        self.assertEqual(namespace_form.get("create"), "0")
+        self.assertEqual(namespace_form.get("edit"), "0")
+        self.assertEqual(namespace_form.get("delete"), "0")
+        lifecycle_buttons = {
+            str(button.get("name")): button
+            for button in namespace_form.findall("./header/button")
+        }
+        self.assertEqual(
+            set(lifecycle_buttons),
+            {
+                "action_open_create_database",
+                "action_activate",
+                "action_suspend",
+                "action_resume",
+                "action_retire",
+            },
+        )
+        for name, guard_field in (
+            ("action_open_create_database", "can_provision_database"),
+            ("action_activate", "can_activate"),
+            ("action_suspend", "can_suspend"),
+            ("action_resume", "can_resume"),
+            ("action_retire", "can_retire"),
+        ):
+            self.assertEqual(
+                lifecycle_buttons[name].get("invisible"),
+                "not %s" % guard_field,
+            )
+            self.assertTrue(
+                namespace_form.find("./sheet/field[@name='%s']" % guard_field) is not None
+            )
+
+        expected_actions = {
+            "action_sc_platform_tenant_onboard_wizard": (
+                "sc.platform.tenant.onboard.wizard",
+                "smart_core.group_smart_core_admin",
+            ),
+            "action_sc_platform_maintenance_request_wizard": (
+                "sc.platform.maintenance.request.wizard",
+                "smart_core.group_smart_core_admin",
+            ),
+            "action_sc_platform_database_create_wizard": (
+                "sc.platform.database.create.wizard",
+                "smart_core.group_smart_core_admin",
+            ),
+        }
+        for action_id, (model_name, group_xmlid) in expected_actions.items():
+            action = records[action_id]
+            self.assertEqual(action.get("model"), "ir.actions.act_window")
+            self.assertEqual(action.findtext("./field[@name='res_model']"), model_name)
+            self.assertEqual(action.findtext("./field[@name='target']"), "new")
+            self.assertIn(
+                group_xmlid,
+                ET.tostring(action, encoding="unicode"),
+            )
+
+        wizard_views = {
+            "sc.platform.tenant.onboard.wizard": "view_sc_platform_tenant_onboard_wizard_form",
+            "sc.platform.maintenance.request.wizard": "view_sc_platform_maintenance_request_wizard_form",
+            "sc.platform.database.create.wizard": "view_sc_platform_database_create_wizard_form",
+        }
+        for model_name, view_id in wizard_views.items():
+            view = records[view_id]
+            self.assertEqual(view.get("model"), "ir.ui.view")
+            self.assertEqual(view.findtext("./field[@name='model']"), model_name)
+            form = view.find("./field[@name='arch']/form")
+            self.assertIsNotNone(form)
+            self.assertTrue(form.findall("./footer/button"))
+
+        acl = (ROOT / "security" / "ir.model.access.csv").read_text(encoding="utf-8")
+        namespace_acl = next(
+            line
+            for line in acl.splitlines()
+            if ",model_sc_platform_namespace," in line
+            and "smart_core.group_smart_core_admin" in line
+        )
+        self.assertTrue(
+            namespace_acl.endswith(",1,1,0,0"),
+            "the platform tenant manager needs write authority to open a handling route; "
+            "direct field writes remain owned by explicit lifecycle methods",
+        )
+        for model_name in wizard_views:
+            acl_model = "model_%s" % model_name.replace(".", "_")
+            row = next(
+                line
+                for line in acl.splitlines()
+                if ",%s," % acl_model in line
+                and "smart_core.group_smart_core_admin" in line
+            )
+            self.assertTrue(row.endswith(",1,1,1,1"))
+
+        source = (ROOT / "models" / "platform_tenant_management.py").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("db_service._create_empty_database", source)
+        self.assertIn("db_service._initialize_db", source)
+        self.assertNotIn("db_service.list_dbs", source)
+        self.assertIn("database_role=tenant_database_role_name(db_name)", source)
+        self.assertIn("_transfer_database_ownership(db_name, database_role)", source)
+        self.assertIn("declared_tenant_product_modules()", source)
+        self.assertIn("target_modules.button_immediate_install()", source)
+        self.assertIn("declared_tenant_admin_group_xmlids()", source)
+        self.assertIn("admin_user.has_group(xmlid)", source)
+        self.assertIn('("name", "=", "smart_core")', source)
+        self.assertIn("_assert_platform_manager", source)
+        self.assertGreaterEqual(source.count('"entry_intent": "handling"'), 3)
+        namespace_source = (ROOT / "models" / "platform_namespace.py").read_text(
+            encoding="utf-8"
+        )
+        namespace_tree = ast.parse(namespace_source)
+        open_method = next(
+            node
+            for node in ast.walk(namespace_tree)
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+            and node.name == "action_open_create_database"
+        )
+        self.assertIn("default_namespace_id", ast.unparse(open_method))
+        self.assertNotIn(
+            ".create(",
+            ast.unparse(open_method),
+            "opening a wizard must not create its transient record before user input",
+        )
+        self.assertNotIn("/web/", source)
+        product_wizard_form = records[
+            "view_sc_platform_database_create_wizard_form"
+        ].find("./field[@name='arch']/form")
+        self.assertIn(
+            'name="product_modules"',
+            ET.tostring(product_wizard_form, encoding="unicode"),
+        )
+        self.assertIn(
+            'name="admin_role_groups"',
+            ET.tostring(product_wizard_form, encoding="unicode"),
+        )
+        registry_source = (ROOT / "models" / "platform_database_registry.py").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn('database_role = fields.Char(string="数据库角色"', registry_source)
+        self.assertIn('"database_role": self.database_role or ""', registry_source)
+        duty_source = (ROOT / "core" / "platform_duty_contract.py").read_text(
+            encoding="utf-8"
+        )
+        self.assertNotIn("/web/", duty_source)
+
     def test_every_platform_duty_opens_an_official_surface(self):
         """No platform duty may fall back to raw API JSON or a bare intent.
 
@@ -557,9 +761,13 @@ class ProjectionAndRouteTests(unittest.TestCase):
             action_xmlids,
             sorted(
                 [
+                    "base.open_module_tree",
                     "smart_core.action_sc_ops_job",
+                    "smart_core.action_sc_platform_database_create_wizard",
                     "smart_core.action_sc_platform_maintenance_access",
+                    "smart_core.action_sc_platform_maintenance_request_wizard",
                     "smart_core.action_sc_platform_namespace",
+                    "smart_core.action_sc_platform_tenant_onboard_wizard",
                     "smart_core.action_sc_subscription",
                 ]
             ),

@@ -544,7 +544,7 @@ class TestUiContractV2Boundaries(unittest.TestCase):
         contract = {
             "pageInfo": {"viewType": "kanban"},
             "layoutContract": {"listProfile": {"columns": ["name"]}},
-            "actionContract": {"actionRuleList": []},
+            "actionContract": {"actionRuleList": [], "dependencyGraph": {}},
         }
         owner = types.SimpleNamespace(
             env=object(),
@@ -934,6 +934,37 @@ class TestUiContractV2Boundaries(unittest.TestCase):
         self.assertEqual(data["nativeFormProjection"]["sourceAuthority"]["kind"], "native_form_projection")
         self.assertEqual(meta["source_type"], "native_form_projection")
 
+    def test_native_surface_source_uses_the_action_head_view_order(self):
+        """The native action's first view wins when no view_type is requested."""
+        handler = self.module.UiContractV2Handler(env=object(), su_env=object())
+        source = {
+            "model": "ir.module.module",
+            "head": {"view_type": "kanban,tree,form"},
+            "fields": {"name": {"type": "char", "string": "Name"}},
+            "views": {
+                "kanban": {"layout": []},
+                "tree": {"layout": []},
+                "form": {"layout": []},
+            },
+            "view_ids_by_type": {"kanban": 31, "tree": 32, "form": 33},
+        }
+
+        class Dispatcher:
+            def __init__(self, *_args, **_kwargs):
+                pass
+
+            def dispatch(self, _params):
+                return deepcopy(source), {}
+
+        with patch.object(self.module, "ActionDispatcher", Dispatcher):
+            data, meta = handler._dispatch_native_surface_source(
+                handler.env,
+                handler.su_env,
+                {"op": "action_open", "action_id": 38},
+            )
+        self.assertEqual(data["view_type"], "kanban")
+        self.assertEqual(meta["source_type"], "native_surface_projection")
+
     def test_native_form_source_preserves_resolved_form_view_identity(self):
         handler = self.module.UiContractV2Handler(env=object(), su_env=object())
         data, _meta = handler._dispatch_native_surface_source(
@@ -997,6 +1028,138 @@ class TestUiContractV2Boundaries(unittest.TestCase):
                     self.assertEqual(source["field_policies"]["child_ids"]["readonly_profiles"], ["readonly"])
                 else:
                     self.assertNotIn("child_ids", source["field_policies"])
+
+    def test_native_footer_button_preserves_its_region_in_action_contract(self):
+        """Footer is a contract fact, not a frontend inference.
+
+        A wizard's primary operation is declared under the native form footer.
+        The action rule must carry that region so the generic consumer can
+        distinguish it from cancel/overflow buttons and perform the declared
+        save-before-execute sequence.
+        """
+        assembler = sys.modules[
+            "odoo.addons.smart_core.core.unified_page_contract_v2_assembler"
+        ]
+        contract = {
+            "layoutContract": {
+                "containerTree": [{
+                    "type": "footer",
+                    "children": [{
+                        "type": "button",
+                        "name": "action_create_tenant",
+                        "buttonType": "object",
+                        "action": {
+                            "name": "action_create_tenant",
+                            "label": "登记租户",
+                            "kind": "object",
+                            "level": "body",
+                            "selection": "none",
+                            "payload": {"method": "action_create_tenant", "type": "object"},
+                            "native_identity": {
+                                "authoritative": True,
+                                "nativeLocator": "/form[1]/footer[1]/button[1]",
+                                "occurrenceIndex": 1,
+                            },
+                            "allowed": True,
+                            "enabled": True,
+                            "disabled": False,
+                        },
+                    }],
+                }],
+            },
+            "actionContract": {"actionRuleList": [], "dependencyGraph": {}},
+            "statusContract": {"buttonStatus": []},
+        }
+        ui = {
+            "view_type": "form",
+            "views": {
+                "form": {
+                    "meta": {
+                        "projection_identity": {"source_view_id": 271},
+                    },
+                },
+            },
+        }
+        assembler._append_ui_contract_actions(
+            contract,
+            ui,
+            source_widget_id="page.root",
+        )
+        action = contract["actionContract"]["actionRuleList"][0]
+        self.assertEqual(action["actionKey"], "action_create_tenant")
+        self.assertEqual(action["presentation"]["region"], "footer")
+        self.assertEqual(action["sourceChannel"], "native_form_layout_button")
+
+    def test_create_default_many2one_context_is_projected_with_display_name(self):
+        """Default context ids are not a complete Contract V2 relation value."""
+        assembler = sys.modules[
+            "odoo.addons.smart_core.core.unified_page_contract_v2_assembler"
+        ]
+
+        class Record:
+            display_name = "验收租户"
+
+            def exists(self):
+                return self
+
+        class Model:
+            def browse(self, record_id):
+                self.record_id = record_id
+                return Record()
+
+        projected = assembler._project_default_relation_values(
+            {"namespace_id": 3, "admin_login": "admin"},
+            fields_by_name={
+                "namespace_id": {"type": "many2one", "relation": "sc.platform.namespace"},
+                "admin_login": {"type": "char"},
+            },
+            model="sc.platform.database.create.wizard",
+            fact_env={
+                "sc.platform.namespace": Model(),
+            },
+        )
+        self.assertEqual(projected["namespace_id"], [3, "验收租户"])
+        self.assertEqual(projected["admin_login"], "admin")
+
+    def test_kanban_surface_publishes_preference_and_filter_policies(self):
+        """A native kanban still carries the mandatory V2 surface policies."""
+        assembler = sys.modules[
+            "odoo.addons.smart_core.core.unified_page_contract_v2_assembler"
+        ]
+        contract = {
+            "pageInfo": {
+                "viewType": "kanban",
+                "model": "ir.module.module",
+            },
+            "layoutContract": {
+                "listProfile": {
+                    "columns": ["icon_flag", "shortdesc", "summary"],
+                    "primary_field": "icon_flag",
+                },
+            },
+            "actionContract": {
+                "surfacePolicies": {},
+            },
+            "statusContract": {
+                "globalStatus": {
+                    "effectiveRecordCapabilities": {"create": False},
+                },
+            },
+        }
+        assembler._ensure_native_surface_policies(contract, {
+            "views": {"kanban": {"capabilities": {}}},
+            "fields": {},
+        })
+        profile = contract["layoutContract"]["listProfile"]
+        self.assertEqual(profile["preference_policy"]["scope"], "ui_only")
+        self.assertEqual(
+            profile["preference_policy"]["must_request_columns"],
+            ["icon_flag", "shortdesc", "summary"],
+        )
+        policies = contract["actionContract"]["surfacePolicies"]
+        self.assertEqual(policies["filters_max"], 8)
+        self.assertEqual(policies["filters_primary_max"], 4)
+        self.assertEqual(policies["actions_primary_max"], 3)
 
     def test_business_form_policy_groups_survive_generic_governance(self):
         page_module = sys.modules[

@@ -1885,7 +1885,13 @@ const availableViewModes = computed(() => resolveActionViewAvailableModes({ cont
   metaViewModesRaw: (actionMeta.value as { view_modes?: unknown } | null)?.view_modes,
   contract: actionContract.value }));
 const viewMode = computed(() => {
-  const fallbackMode = resolveActionViewDefaultMode(actionContract.value)
+  // A contract that is already loaded owns the currently renderable surface.
+  // The native action's default view may differ (for example Apps defaults to
+  // kanban); only a user-selected preferred mode may supersede the loaded
+  // contract and trigger a new surface request.
+  const loadedContractMode = normalizeActionViewMode(actionContract.value?.snapshot.pageInfo.viewType)
+    || resolveActionViewDefaultMode(actionContract.value);
+  const fallbackMode = loadedContractMode
     || (resolvedModelRef.value || Number(route.query.action_id || 0) > 0 ? 'tree' : '');
   return resolveRenderableActionViewMode(
     preferredViewMode.value,

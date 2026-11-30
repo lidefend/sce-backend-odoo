@@ -185,7 +185,14 @@ export function buildContractFormActions(params: {
     const protocol = normalizeSceneActionProtocol(row);
     const targetRaw = parseMaybeJsonRecord(row.target);
     const effectiveKind = protocol?.mutation ? 'mutation' : normalizeActionKind(row.kind);
-    const level = String(row.level || 'body').trim().toLowerCase();
+    const presentation = parseMaybeJsonRecord(row.presentation);
+    // The action contract owns presentation placement explicitly. In
+    // particular, a native wizard footer must stay distinguishable from its
+    // cancel/overflow siblings; targetScope describes execution impact and is
+    // not a visual-region substitute.
+    const level = String(
+      presentation.region || row.presentationRegion || row.presentation_region || row.level || 'body',
+    ).trim().toLowerCase();
     const actionReference = String(payload.ref || '').trim();
     const requestedActionId = toPositiveInt(payload.action_id)
       ?? toPositiveInt(actionReference)
@@ -208,7 +215,6 @@ export function buildContractFormActions(params: {
       .map((item) => String(item || '').trim().toLowerCase())
       .filter((item): item is 'create' | 'edit' | 'readonly' => ['create', 'edit', 'readonly'].includes(item));
     const requiredParams = normalizeRequiredParams(row.required_params);
-    const presentation = parseMaybeJsonRecord(row.presentation);
     const reasonInput = parseMaybeJsonRecord(presentation.reason_input || presentation.reasonInput);
     const presentationRequiresReason = presentation.requires_reason === true || presentation.requiresReason === true;
     const presentationTier = String(presentation.tier || '').trim().toLowerCase();

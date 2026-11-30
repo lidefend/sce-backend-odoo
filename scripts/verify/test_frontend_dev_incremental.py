@@ -3845,6 +3845,64 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
         self.assertEqual(payload["unmappedPaths"], ["addons/smart_core/models/example.py"])
         self.assertTrue(payload["manualNonZeroL2Required"])
 
+    def test_platform_tenant_and_native_selection_paths_are_registered(self) -> None:
+        expected = {
+            "addons/smart_core/model/ui_form_custom_field_wizard.py": [
+                "verify.native_selection.reflection.guard",
+                "verify.smart_core.close_02.module_baseline",
+            ],
+            "addons/smart_core/model/ui_tenant_extension_field.py": [
+                "verify.native_selection.reflection.guard",
+                "verify.smart_core.close_02.module_baseline",
+            ],
+            "addons/smart_core/models/user_activation.py": [
+                "verify.native_selection.reflection.guard",
+                "verify.smart_core.close_02.module_baseline",
+            ],
+            "addons/smart_core/models/platform_database_registry.py": [
+                "verify.local.development_lifecycle.unit",
+                "verify.platform.database.rehearsal.unit",
+                "verify.platform.duty.contract.unit",
+                "verify.platform.multi_company.orm",
+                "verify.platform.namespace.enrollment.evidence",
+                "verify.platform.namespace.enrollment.evidence.unit",
+                "verify.platform.namespace.register.unit",
+                "verify.smart_core.close_02.module_baseline",
+            ],
+            "addons/smart_core/models/platform_tenant_management.py": [
+                "verify.local.development_lifecycle.unit",
+                "verify.platform.database.rehearsal.unit",
+                "verify.platform.duty.contract.unit",
+                "verify.platform.multi_company.orm",
+                "verify.platform.namespace.enrollment.evidence",
+                "verify.platform.namespace.enrollment.evidence.unit",
+                "verify.platform.namespace.register.unit",
+                "verify.smart_core.close_02.module_baseline",
+            ],
+            "addons/smart_core/security/ir.model.access.csv": [
+                "verify.local.development_lifecycle.unit",
+                "verify.platform.database.rehearsal.unit",
+                "verify.platform.duty.contract.unit",
+                "verify.platform.multi_company.orm",
+                "verify.platform.namespace.enrollment.evidence",
+                "verify.platform.namespace.enrollment.evidence.unit",
+                "verify.platform.namespace.register.unit",
+                "verify.smart_core.close_02.module_baseline",
+            ],
+            "scripts/verify/native_selection_declaration_guard.py": [
+                "verify.native_selection.reflection.guard",
+                "verify.smart_core.close_02.module_baseline",
+            ],
+            "scripts/verify/test_native_selection_declaration_guard.py": [
+                "verify.native_selection.reflection.guard",
+                "verify.smart_core.close_02.module_baseline",
+            ],
+        }
+        for path, targets in expected.items():
+            with self.subTest(path=path):
+                self.assertEqual(select_targets([path]), targets)
+        self.assertEqual(select_targets(["ARCHITECTURE_GUARD.md"]), [])
+
     def test_template_consumer_change_recommends_primitive_adapter(self) -> None:
         targets = select_targets(
             ["frontend/apps/web/src/components/template/X2ManyRelationRenderer.vue"]

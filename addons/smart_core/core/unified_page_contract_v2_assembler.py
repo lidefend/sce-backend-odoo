@@ -1647,12 +1647,14 @@ def _assemble_unified_page_contract_v2(
             client_type=client_type,
             request_id=request_id,
             source_type=resolved,
+            fact_env=node_actor_env,
         )
     elif resolved == "native_form_projection":
         contract = _assemble_native_form_projection(
             source,
             client_type=client_type,
             request_id=request_id,
+            fact_env=node_actor_env,
         )
     elif resolved == "native_surface_projection":
         contract = _assemble_ui_contract(
@@ -1660,6 +1662,7 @@ def _assemble_unified_page_contract_v2(
             client_type=client_type,
             request_id=request_id,
             source_type=resolved,
+            fact_env=node_actor_env,
         )
     else:
         contract = _assemble_unknown(source, client_type=client_type, request_id=request_id)
@@ -2108,6 +2111,7 @@ def _assemble_ui_contract(
     client_type: str,
     request_id: str,
     source_type: str = "ui.contract",
+    fact_env=None,
 ) -> dict[str, Any]:
     ui = _dict(source)
     head = _dict(source.get("head") or ui.get("head"))
@@ -2565,6 +2569,12 @@ def _assemble_ui_contract(
         if source_context.get("renderProfile") == "create":
             defaults = _default_values_from_context(_dict(source_context.get("context")))
             if defaults:
+                defaults = _project_default_relation_values(
+                    defaults,
+                    fields_by_name=fields_by_name,
+                    model=model,
+                    fact_env=fact_env,
+                )
                 contract["dataContract"]["mainData"].update(defaults)
     _inject_collaboration_runtime_contract(contract, _dict(source.get("collaboration")))
     source_record = _dict(source.get("record"))
@@ -2641,6 +2651,7 @@ def _assemble_native_form_projection(
     *,
     client_type: str,
     request_id: str,
+    fact_env=None,
 ) -> dict[str, Any]:
     marker = _dict(source.get("nativeFormProjection"))
     authority = _dict(marker.get("sourceAuthority"))
@@ -2766,6 +2777,7 @@ def _assemble_native_form_projection(
         client_type=client_type,
         request_id=request_id,
         source_type="native_form_projection",
+        fact_env=fact_env,
     )
     runtime_extensions = {
         "intakeAutosave": _normalize_intake_autosave_policy(
@@ -4983,6 +4995,50 @@ def _default_values_from_context(context: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
+def _project_default_relation_values(
+    defaults: dict[str, Any],
+    *,
+    fields_by_name: dict[str, dict[str, Any]],
+    model: str,
+    fact_env,
+) -> dict[str, Any]:
+    """Publish authoritative display labels for default Many2one values.
+
+    Action context carries ``default_<field>=<id>`` while Contract V2 relation
+    values require the same ``[id, label]`` pair returned by ``default_get``.
+    The fact owner resolves the label at projection time; the frontend must not
+    query or infer it from a naked database id.
+    """
+
+    projected = deepcopy(defaults)
+    if fact_env is None or not model:
+        return projected
+    for field_name, value in list(projected.items()):
+        descriptor = _dict(fields_by_name.get(field_name))
+        if _text(descriptor.get("type") or descriptor.get("fieldType")).lower() != "many2one":
+            continue
+        comodel = _text(
+            descriptor.get("relation")
+            or descriptor.get("comodel")
+            or descriptor.get("comodelName")
+        )
+        if not comodel:
+            continue
+        if isinstance(value, (list, tuple)) or isinstance(value, bool):
+            continue
+        record_id = _positive_int(value, 0)
+        if record_id <= 0:
+            continue
+        try:
+            record = fact_env[comodel].browse(record_id).exists()
+            display_name = _text(getattr(record, "display_name", ""))
+        except Exception:
+            display_name = ""
+        if display_name:
+            projected[field_name] = [record_id, display_name]
+    return projected
+
+
 def _record_data_fields(fields: list[dict[str, Any]]) -> list[str]:
     out: list[str] = []
     technical_prefixes = ("access_", "activity_", "message_", "website_")
@@ -6726,9 +6782,17 @@ def _append_ui_contract_actions(
             action = _dict(value.get("action"))
             if action and parent_type != "header" and _text(action.get("level")).lower() != "header":
                 authority = _native_layout_button_authority(action) or {}
+                native_region = (
+                    "footer"
+                    if parent_type == "footer"
+                    else _text(action.get("level"), "body")
+                )
+                presentation = _dict(action.get("presentation"))
+                presentation["region"] = native_region
                 rows.append({
                     **action,
                     **authority,
+                    "presentation": presentation,
                     "_source_channel": "native_form_layout_button",
                     "sourceWidgetId": _text(value.get("containerId"), "page.root"),
                 })
@@ -7471,8 +7535,30 @@ def _ensure_native_surface_policies(
 
     _complete_native_list_primary_field(contract, source)
     view_type = _text(_dict(contract.get("pageInfo")).get("viewType")).lower()
-    if view_type not in {"tree", "list"}:
+    if view_type not in {"tree", "list", "kanban"}:
         return
+    layout_contract = _dict(contract.get("layoutContract"))
+    list_profile = _dict(layout_contract.get("listProfile"))
+    if list_profile and not _dict(list_profile.get("preference_policy")):
+        source_profile = _dict(source.get("list_profile"))
+        declared_preference = _dict(source_profile.get("preference_policy"))
+        columns = [
+            _text(value)
+            for value in _list(list_profile.get("columns"))
+            if _text(value)
+        ]
+        preference_policy = {
+            "scope": "ui_only",
+            "allow_visibility": True,
+            "allow_order": view_type != "kanban",
+            "allow_width": True,
+            "locked_columns": [],
+            **declared_preference,
+            "must_request_columns": columns,
+        }
+        list_profile["preference_policy"] = preference_policy
+        layout_contract["listProfile"] = list_profile
+        contract["layoutContract"] = layout_contract
     action_contract = _dict(contract.get("actionContract"))
     surface_policies = _dict(action_contract.get("surfacePolicies"))
     source_policies = _dict(source.get("surface_policies"))

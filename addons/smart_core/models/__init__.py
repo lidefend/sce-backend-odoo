@@ -19,6 +19,7 @@ from . import idempotency_record
 from . import contract_slo_observation
 from . import platform_database_registry
 from . import platform_namespace
+from . import platform_tenant_management
 from . import ir_http
 
 from . import res_users_group_authority

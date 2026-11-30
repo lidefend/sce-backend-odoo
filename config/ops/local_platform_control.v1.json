@@ -7,6 +7,10 @@
   "maintenance_role": "sc_platform_control_maintenance",
   "dbfilter": "^sc_platform_control$",
   "module": "smart_core",
+  "tenant_module_profile": "product",
+  "tenant_admin_group_xmlids": [
+    "smart_construction_core.group_sc_cap_business_config_admin"
+  ],
   "volumes": {
     "database": "sc_local_platform_db_data",
     "redis": "sc_local_platform_redis_data",

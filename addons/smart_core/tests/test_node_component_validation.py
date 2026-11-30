@@ -16,6 +16,7 @@ from types import SimpleNamespace
 class Env:
     def __init__(self, record):
         self.record = record
+        self.user = SimpleNamespace(id=1, groups_id=SimpleNamespace(ids=[]))
     def __getitem__(self, model):
         if model != self.record._name: raise KeyError(model)
         return self
@@ -519,15 +520,19 @@ class NodeValidationTests(unittest.TestCase):
             handler._uses_native_form_source = lambda params: False
             pretrim = copy.deepcopy(self.contract)
             if invalid: pretrim['layoutContract']['containerTree'][0]['componentConfig']['unknown'] = True
-            source = {'source_type': 'ui.contract', 'ui_data': {'model': 'res.partner'}, 'ui_meta': {},
+            source = {'source_type': 'native_surface_projection', 'ui_data': {'model': 'res.partner'}, 'ui_meta': {},
                 '_assembled_v2': {'cache_version': module.ASSEMBLED_CONTRACT_CACHE_VERSION,
                   'client_type': 'wx_mini', 'delivery_profile': 'mobile_compact',
                   'limit_params': handler._trim_limit_params({})[0],
                   'contract': {'layoutContract': {'containerTree': []}},
                   'source_contract': {}, 'node_validation_contract': pretrim,
                   'node_validation_native_tree': self.native}}
-            cache = SimpleNamespace(get_assembled=lambda *a, **kw: source, get=lambda *a, **kw: copy.deepcopy(source),
-                                    put_generated=lambda key, token, factory: factory())
+            cache = SimpleNamespace(
+                get_assembled=lambda *a, **kw: source,
+                get=lambda *a, **kw: copy.deepcopy(source),
+                put=lambda *a, **kw: None,
+                put_generated=lambda key, token, factory: factory(),
+            )
             with patch.object(module, 'build_projection_cache_key', return_value='fixture'), patch.object(
                 module, 'build_projection_source_token', return_value='source'), patch.object(
                 module, 'CONTRACT_PROJECTION_HOT_CACHE', cache), patch.object(

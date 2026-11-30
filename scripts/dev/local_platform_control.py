@@ -22,6 +22,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 DECLARATION = ROOT / "config/ops/local_platform_control.v1.json"
+TENANT_MODULE_SETS = ROOT / "config/tenant/module_sets.v1.json"
 SAFE_COMPOSE = re.compile(r"^sc-[a-z0-9-]+$")
 SAFE_DATABASE = re.compile(r"^sc_[a-z0-9_]+$")
 SAFE_ROLE = re.compile(r"^sc_[a-z0-9_]+$")
@@ -67,7 +68,45 @@ def load_declaration():
         raise RuntimeError("LOCAL_PLATFORM_DBFILTER_MISMATCH")
     if payload.get("module") != "smart_core":
         raise RuntimeError("LOCAL_PLATFORM_MODULE_MUST_BE_SMART_CORE")
+    profile = str(payload.get("tenant_module_profile") or "").strip()
+    module_sets = json.loads(TENANT_MODULE_SETS.read_text(encoding="utf-8"))
+    if not profile or not isinstance(module_sets.get(f"{profile}_modules"), list):
+        raise RuntimeError(f"LOCAL_PLATFORM_TENANT_MODULE_PROFILE_DENIED:{profile}")
+    modules = tenant_product_modules(payload)
+    if (
+        not modules
+        or any(not re.fullmatch(r"^[a-z][a-z0-9_]+$", module) for module in modules)
+    ):
+        raise RuntimeError("LOCAL_PLATFORM_TENANT_MODULE_LIST_INVALID")
+    admin_groups = tenant_admin_group_xmlids(payload)
+    if (
+        not admin_groups
+        or any(
+            not re.fullmatch(
+                r"^[a-z][a-z0-9_]*\.[a-z][a-z0-9_]+$",
+                group,
+            )
+            for group in admin_groups
+        )
+    ):
+        raise RuntimeError("LOCAL_PLATFORM_TENANT_ADMIN_GROUPS_INVALID")
     return payload
+
+
+def tenant_product_modules(declaration):
+    module_sets = json.loads(TENANT_MODULE_SETS.read_text(encoding="utf-8"))
+    profile = str(declaration.get("tenant_module_profile") or "").strip()
+    modules = module_sets.get(f"{profile}_modules") if profile else None
+    if not isinstance(modules, list):
+        return []
+    return list(dict.fromkeys(str(module).strip() for module in modules if str(module).strip()))
+
+
+def tenant_admin_group_xmlids(declaration):
+    groups = declaration.get("tenant_admin_group_xmlids")
+    if not isinstance(groups, list):
+        return []
+    return list(dict.fromkeys(str(group).strip() for group in groups if str(group).strip()))
 
 
 def parse_env(path):
@@ -137,6 +176,8 @@ def prepare_env(*, declaration, source_env, target_env):
             "FRONTEND_DIST_DIR": str(
                 ROOT / "frontend/apps/web/dist-platform"
             ),
+            "SC_TENANT_PRODUCT_MODULES": ",".join(tenant_product_modules(declaration)),
+            "SC_TENANT_ADMIN_GROUP_XMLIDS": ",".join(tenant_admin_group_xmlids(declaration)),
         })
         return target_env
     if not source.get("SC_ENTRY_SHARED_SECRET"):
@@ -195,6 +236,8 @@ def prepare_env(*, declaration, source_env, target_env):
         "SCENE_CHANNEL": "stable",
         "SCENE_USE_PINNED": "0",
         "SCENE_ROLLBACK": "0",
+        "SC_TENANT_PRODUCT_MODULES": ",".join(tenant_product_modules(declaration)),
+        "SC_TENANT_ADMIN_GROUP_XMLIDS": ",".join(tenant_admin_group_xmlids(declaration)),
     }
     target_env.parent.mkdir(parents=True, exist_ok=True)
     old_umask = os.umask(0o077)
@@ -257,6 +300,21 @@ def ensure_database(declaration, env_file):
     quoted_database = '"' + database.replace('"', '""') + '"'
     quoted_role = '"' + role.replace('"', '""') + '"'
     password = env["DB_PASSWORD"].replace("'", "''")
+    psql(
+        declaration,
+        env_file,
+        "postgres",
+        (
+            "DO $$ BEGIN "
+            f"IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '{role}') "
+            f"THEN CREATE ROLE {quoted_role} LOGIN NOSUPERUSER CREATEDB "
+                "CREATEROLE INHERIT; END IF; "
+            f"ALTER ROLE {quoted_role} NOSUPERUSER CREATEDB "
+                "CREATEROLE INHERIT; "
+            f"ALTER ROLE {quoted_role} PASSWORD '{password}'; "
+            "END $$;"
+        ),
+    )
     exists = psql(
         declaration,
         env_file,
@@ -264,19 +322,6 @@ def ensure_database(declaration, env_file):
         f"SELECT 1 FROM pg_database WHERE datname = '{database}'",
     ).stdout.strip()
     if exists != "1":
-        psql(
-            declaration,
-            env_file,
-            "postgres",
-            (
-                "DO $$ BEGIN "
-                f"IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '{role}') "
-                f"THEN CREATE ROLE {quoted_role} LOGIN NOSUPERUSER NOCREATEDB "
-                "NOCREATEROLE NOINHERIT; END IF; "
-                f"ALTER ROLE {quoted_role} PASSWORD '{password}'; "
-                "END $$;"
-            ),
-        )
         psql(
             declaration,
             env_file,
@@ -558,7 +603,8 @@ def health(declaration, env_file):
         "postgres",
         (
             "SELECT rolsuper::text || '|' || rolcreatedb::text || '|' || "
-            "rolcreaterole::text || '|' || rolcanlogin::text FROM pg_roles "
+            "rolcreaterole::text || '|' || rolcanlogin::text || '|' || "
+            "rolinherit::text FROM pg_roles "
             f"WHERE rolname = '{declaration['database_role']}'"
         ),
     ).stdout.strip()
@@ -566,7 +612,7 @@ def health(declaration, env_file):
         raise RuntimeError(f"LOCAL_PLATFORM_MODULE_NOT_INSTALLED:{module_state}")
     if owner != declaration["database_role"]:
         raise RuntimeError(f"LOCAL_PLATFORM_DATABASE_OWNER_MISMATCH:{owner}")
-    if role != "false|false|false|true":
+    if role != "false|true|true|true|true":
         raise RuntimeError(f"LOCAL_PLATFORM_ROLE_ATTRIBUTES_MISMATCH:{role}")
     entry_url = (
         f"http://127.0.0.1:{declaration['ports']['nginx']}/t/platform/login"

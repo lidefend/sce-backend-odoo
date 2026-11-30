@@ -1601,7 +1601,7 @@ verify.local.dev.dictionary_scope_delivery.orm: guard.prod.forbid
 .PHONY: verify.local.dev.platform_database_governance.orm
 verify.local.dev.platform_database_governance.orm: guard.prod.forbid
 	@$(LOCAL_ENV_ISOLATE) $(MAKE) --no-print-directory ENV=dev ENV_FILE="$(LOCAL_DEV_ENV_FILE)" \
-	  MODULE=smart_core TEST_TAGS="platform_database_governance" local.dev.test
+	  MODULE=smart_core TEST_TAGS="platform_database_governance,selection_reflection_metadata" local.dev.test
 
 # Onboarding must produce a readable data space: the operator identity realm is
 # enrolled with the registration, never assembled per user in demo data.
