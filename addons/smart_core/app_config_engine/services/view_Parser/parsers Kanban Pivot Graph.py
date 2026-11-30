@@ -6,6 +6,9 @@ kanban / pivot / graph 解析
 """
 from lxml import etree
 import logging
+from odoo.addons.smart_core.core.native_qweb_semantics import (
+    project_qweb_semantics,
+)
 
 _logger = logging.getLogger(__name__)
 
@@ -97,6 +100,14 @@ class _KanbanPivotGraphParserMixin:
 
             tmpl = root.xpath('.//templates')
             out["template_qweb"] = tmpl and etree.tostring(tmpl[0], encoding='unicode') or None
+            if out["template_qweb"]:
+                out["template_semantics"] = project_qweb_semantics(
+                    arch=out["template_qweb"],
+                    fields=fields_info,
+                )
+                for field_name in out["template_semantics"].get("fieldNames") or []:
+                    if field_name not in out["fields"]:
+                        out["fields"].append(field_name)
 
             quick = []
             for btn in root.xpath('.//button'):

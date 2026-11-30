@@ -6,6 +6,9 @@ calendar / gantt / activity / search 解析与合并
 """
 from lxml import etree
 import logging
+from odoo.addons.smart_core.core.native_qweb_semantics import (
+    project_qweb_semantics,
+)
 
 _logger = logging.getLogger(__name__)
 
@@ -305,6 +308,10 @@ class _CalendarGanttActivitySearchParserMixin:
                 if str(node.get('t-name') or '').strip()
             ]
             out["template_qweb"] = etree.tostring(template_root, encoding='unicode')
+            out["template_semantics"] = project_qweb_semantics(
+                root=template_root,
+                fields=fields_info,
+            )
             out["template"] = {
                 "native_locator": template_tree["native_locator"],
                 "occurrence_index": template_tree["occurrence_index"],

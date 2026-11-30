@@ -1,0 +1,166 @@
+{
+  "schema_version": 2,
+  "id": "NATIVE-QWEB-CONTRACT-01",
+  "branch": "fix/native-qweb-semantic-contract-20261130",
+  "status": "verification_pending",
+  "baseline_sha": "61bfc0e213a2ace413bb61953dc5b62bcc777dc4",
+  "goal": ".agent/goals/NATIVE-QWEB-CONTRACT-01.yaml",
+  "record": "docs/ops/iterations/native_qweb_contract_01_20261130.md",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/NATIVE-QWEB-CONTRACT-01.yaml",
+    ".agent/runs/NATIVE-QWEB-CONTRACT-01/run.json",
+    "addons/smart_core/app_config_engine/services/view_Parser/parsers Kanban Pivot Graph.py",
+    "addons/smart_core/app_config_engine/services/view_Parser/parsers_Calendar_Gantt Activity.py",
+    "addons/smart_core/app_config_engine/services/view_Parser/parsers_hierarchy_qweb.py",
+    "addons/smart_core/core/native_qweb_semantics.py",
+    "addons/smart_core/core/unified_page_contract_v2_assembler.py",
+    "addons/smart_core/handlers/ui_contract_v2.py",
+    "addons/smart_core/tests/test_native_view_parser_surfaces.py",
+    "addons/smart_core/tests/test_unified_page_contract_v2_calendar_hierarchy.py",
+    "docs/audit/native/view_orchestration_boundary_20260515.md",
+    "docs/architecture/p0_contract_producer_01/remediation_design.json",
+    "docs/ops/iterations/native_qweb_contract_01_20261130.md",
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+    "scripts/verify/view_orchestration_boundary_guard.py",
+    "scripts/verify/frontend_dev_incremental.py"
+  ],
+  "environment": {
+    "kind": "runtime",
+    "authority": "offline parser/contract/unit checks plus governed local.test ORM on disposable worktree databases"
+  },
+  "layer": {
+    "formal_product_layer": "P0 platform kernel product",
+    "layer_target": "Native QWeb semantic projection and Contract V2 consumption",
+    "module": [
+      "smart_core"
+    ],
+    "standard_vs_user_specific": "platform standard",
+    "why_here": "app.view.parser and the shared Contract V2 assembler own the projection used by all template-bearing business surfaces.",
+    "why_not_elsewhere": "Frontend interpretation of QWeb or per-model Kanban/Activity rules would create additional semantic authorities.",
+    "blast_radius": "QWeb structural projections and the standard Contract V2 columns/fields emitted by Kanban and Activity profiles.",
+    "exclusions": [
+      "raw QWeb client renderer",
+      "permissions or record rules",
+      "business workflow semantics",
+      "database schema or migration",
+      "deployment"
+    ]
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.native_advisory.unit verify.unified_page_contract.v2.assembler verify.unified_page_contract.v2.schema verify.view.orchestration_boundary_guard ci.local.iteration",
+      "reason": "Prove parser normalization, contract strictness, producer emission and frontend consumption."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The shared native parser and Contract V2 producer change must integrate against current main."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI",
+      "reason": "This ordinary incremental change does not request release qualification or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "The QWeb semantic shape is produced by the backend and decoded/consumed by the frontend."
+    }
+  },
+  "checks": {
+    "native_parser": {
+      "target": "verify.native_advisory.unit",
+      "inputs": [
+        "addons/smart_core/core/native_qweb_semantics.py",
+        "addons/smart_core/app_config_engine/services/view_Parser/parsers_hierarchy_qweb.py",
+        "addons/smart_core/app_config_engine/services/view_Parser/parsers Kanban Pivot Graph.py",
+        "addons/smart_core/app_config_engine/services/view_Parser/parsers_Calendar_Gantt Activity.py",
+        "addons/smart_core/tests/test_native_view_parser_surfaces.py"
+      ],
+      "kind": "offline"
+    },
+    "contract_producer": {
+      "target": "verify.unified_page_contract.v2.assembler",
+      "inputs": [
+        "addons/smart_core/core/native_qweb_semantics.py",
+        "addons/smart_core/core/unified_page_contract_v2_assembler.py",
+        "frontend/apps/web/src/app/contracts/v2/schema.ts"
+      ],
+      "kind": "offline"
+    },
+    "contract_schema": {
+      "target": "verify.unified_page_contract.v2.schema",
+      "inputs": [
+        "frontend/apps/web/src/app/contracts/v2/schema.ts",
+        "frontend/apps/web/src/app/contracts/v2/types.ts",
+        "docs/architecture/unified_page_contract_v2/unified_page_contract_v2.schema.json"
+      ],
+      "kind": "offline"
+    },
+    "view_boundary": {
+      "target": "verify.view.orchestration_boundary_guard",
+      "inputs": [
+        "docs/audit/native/view_orchestration_boundary_20260515.md",
+        "scripts/verify/view_orchestration_boundary_guard.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "results": [
+    {
+      "layer": "L1 native parser",
+      "command": "make verify.native_advisory.unit",
+      "stage_identity": "fix/native-qweb-semantic-contract-20261130 dirty scope",
+      "status": "passed",
+      "note": "17 guard checks and 59 parser tests passed. Real project dashboard and both project lifecycle Kanban templates preserve display-field order while dependency fields remain loadable.",
+      "artifacts": []
+    },
+    {
+      "layer": "L1 contract producer",
+      "command": "make verify.unified_page_contract.v2.assembler",
+      "stage_identity": "fix/native-qweb-semantic-contract-20261130 dirty scope",
+      "status": "passed",
+      "note": "Template display fields project into standard Kanban columns, dependency fields remain in the standard widget set, and no qweb-specific field is exposed to the frontend.",
+      "artifacts": []
+    },
+    {
+      "layer": "L1 contract schema",
+      "command": "make verify.unified_page_contract.v2.schema",
+      "stage_identity": "fix/native-qweb-semantic-contract-20261130 dirty scope",
+      "status": "passed",
+      "note": "Existing Contract V2 schema remains the only frontend runtime shape.",
+      "artifacts": []
+    },
+    {
+      "layer": "L1 view boundary",
+      "command": "make verify.view.orchestration_boundary_guard",
+      "stage_identity": "fix/native-qweb-semantic-contract-20261130 dirty scope",
+      "status": "passed",
+      "note": "QWeb remains a parser semantic source; business orchestration and Contract V2 retain their existing authorities.",
+      "artifacts": []
+    },
+    {
+      "layer": "local targeted iteration",
+      "command": "make ci.local.iteration",
+      "stage_identity": "fix/native-qweb-semantic-contract-20261130 HEAD d1ebc345b9e14bc9fdd0d9994b859605313cce3d plus Odoo test-loader fix",
+      "status": "passed",
+      "note": "All 26 required targets passed after correcting the Odoo test loader so contract_runtime is registered as a package.",
+      "artifacts": [
+        ".runtime/frontend-dev-validation/executions/20261130T022749Z-87151-980646173/receipt.json"
+      ]
+    },
+    {
+      "layer": "exact-head PR integration",
+      "command": "PR #1074 required CI at d1ebc345b9e14bc9fdd0d9994b859605313cce3d",
+      "stage_identity": "d1ebc345b9e14bc9fdd0d9994b859605313cce3d",
+      "status": "failed",
+      "note": "smart_core backend suite failed because the offline assembler test loader reused a loaded contract_runtime module without package search paths. Product QWeb tests passed. The loader is corrected by a follow-up commit; the old exact-head result remains failed."
+    }
+  ],
+  "blockers": [],
+  "next_exact_step": "Run make ci.delivery.freeze.prepare, commit the Odoo test-loader correction, update PR #1074, and monitor the new exact-head required CI."
+}
