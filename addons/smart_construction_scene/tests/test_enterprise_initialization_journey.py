@@ -219,6 +219,14 @@ class TestEnterpriseInitializationJourney(BusinessTransactionCase):
             'intent': 'scenario.activation.catalog.get',
             'params': {'company_id': company.id},
         })['data']
+        self.assertEqual(
+            center_catalog['center_activation']['apply_label'],
+            '保存业务中心设置',
+        )
+        self.assertIn(
+            '取消勾选的中心停用，其他中心保持原状态',
+            center_catalog['center_activation']['description'],
+        )
         project_center = next(
             center for center in center_catalog["business_centers"]
             if center["key"] == "construction.center.project"

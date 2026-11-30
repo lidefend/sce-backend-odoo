@@ -1,0 +1,63 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "32e6887da591763798f6882498a6409d6c83087f",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/P1-ENTERPRISE-CENTER-CONTRACT-CLOSURE-20261130.yaml",
+    ".agent/runs/P1-ENTERPRISE-CENTER-CONTRACT-CLOSURE-20261130/run.json",
+    "addons/smart_construction_scene/handlers/scenario_activation.py",
+    "addons/smart_construction_scene/tests/test_enterprise_initialization_journey.py",
+    "addons/smart_construction_scene/tests/test_tenant_scene_activation.py",
+    "frontend/apps/web/src/composables/useScenarioActivation.ts",
+    "frontend/apps/web/src/components/scene/ScenarioActivationPanel.vue",
+    "frontend/apps/web/scripts/workspace_scenario_lifecycle_test.ts",
+    "docs/ops/iterations/enterprise_center_contract_closure_20261130.md"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "existing repository Make tools; no database or service access"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.backend.iteration",
+      "reason": "Run the focused backend catalog contract suite and related static checks."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Run owning-module and current integration gates before merge."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "not applicable",
+      "reason": "This follow-up contract closure is verified through exact-head PR integration and an explicitly authorized daily deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "The existing frontend consumes this backend catalog contract."
+    }
+  },
+  "checks": {
+    "scenario_activation_contract": {
+      "target": "verify.admin_close_01.backend.unit",
+      "inputs": [
+        "addons/smart_construction_scene/handlers/scenario_activation.py",
+        "addons/smart_construction_scene/tests/test_tenant_scene_activation.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [
+    "Local runtime ORM is not_run because the governed local test environment cannot start; exact-head remote integration remains required."
+  ],
+  "next_exact_step": "Commit the user-centered center save contract and update PR #1083.",
+  "id": "P1-ENTERPRISE-CENTER-CONTRACT-CLOSURE-20261130",
+  "branch": "fix/enterprise-center-contract-closure-20261130",
+  "status": "verification_pending",
+  "goal": ".agent/goals/P1-ENTERPRISE-CENTER-CONTRACT-CLOSURE-20261130.yaml",
+  "record": "docs/ops/iterations/enterprise_center_contract_closure_20261130.md"
+}

@@ -75,7 +75,6 @@ export type ScenarioCenterActivation = {
   selection_count_label: string;
   scene_count_label: string;
   apply_label: string;
-  clear_label: string;
   advanced_label: string;
   intent: string;
   recommended_center_keys: string[];
@@ -240,7 +239,7 @@ function requireCatalog(value: Catalog): Catalog {
     || typeof value.center_activation.contract_version !== 'string'
     || !value.center_activation.contract_version
     || ['title', 'description', 'selection_label', 'selection_count_label', 'scene_count_label',
-      'apply_label', 'clear_label', 'advanced_label', 'intent'].some(
+      'apply_label', 'advanced_label', 'intent'].some(
       key => typeof value.center_activation[key as keyof ScenarioCenterActivation] !== 'string'
         || !value.center_activation[key as keyof ScenarioCenterActivation],
     )

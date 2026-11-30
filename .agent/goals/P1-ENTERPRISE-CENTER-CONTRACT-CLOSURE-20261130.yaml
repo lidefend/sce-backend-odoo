@@ -1,0 +1,44 @@
+schema_version: 1
+goal:
+  id: P1-ENTERPRISE-CENTER-CONTRACT-CLOSURE-20261130
+  title: Close the enterprise center activation presentation contract
+  status: active
+  kind: product_defect_closure
+  baseline_sha: 32e6887da591763798f6882498a6409d6c83087f
+  formal_product_layer: P1 construction industry standard product
+  layer_target: enterprise business-center activation catalog presentation
+  module:
+    - smart_construction_scene
+    - frontend
+  standard_vs_user_specific: construction_standard
+  objective: >-
+    Complete the enterprise center activation presentation contract so the
+    panel renders and the save action has explicit, user-centered semantics:
+    checked centers are enabled, unchecked centers are disabled, and every
+    other center keeps its current state.
+  why_here: >-
+    smart_construction_scene produces the center activation catalog consumed by
+    the frontend. The response previously required a frontend-only field and
+    exposed a global-disable label that did not describe per-center behavior.
+  why_not_elsewhere:
+    - The frontend must not synthesize or default a missing product label.
+    - smart_core generic delivery does not own construction center presentation.
+    - Runtime data must not compensate for a source contract omission.
+  blast_radius:
+    behavior:
+      - the save action consistently says "保存业务中心设置"
+      - helper text explains that only unchecked centers are disabled
+      - the frontend can render the center and advanced-scenario surfaces
+    exclusions:
+      - permission or access-grant changes
+      - business data migration
+      - center lifecycle mutation semantics
+      - production deployment
+  acceptance:
+    - Focused non-zero backend contract tests pass.
+    - Exact-head remote integration and owning-module checks pass.
+    - Daily deployment serves the new main revision.
+    - wutao can disable one selected center without changing the other selected centers.
+    - wutao can re-enable that center and restore the original selection in the real browser.
+  rollback: Revert the user-centered save label, helper copy and frontend contract consumption; no persistent data migration is involved.
+  next_exact_step: Validate the per-center save contract and update PR #1083.

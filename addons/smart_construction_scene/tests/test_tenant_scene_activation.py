@@ -342,6 +342,14 @@ class TestActualPublicationConsumers(unittest.TestCase):
         self.assertEqual(centers[0]["scene_count"], 1)
         self.assertTrue(centers[0]["recommended"])
         self.assertEqual(
+            result["center_activation"]["apply_label"],
+            "保存业务中心设置",
+        )
+        self.assertIn(
+            "取消勾选的中心停用，其他中心保持原状态",
+            result["center_activation"]["description"],
+        )
+        self.assertEqual(
             result["center_activation"]["recommended_center_keys"],
             [
                 "workspace.home.workbench",

@@ -71,9 +71,7 @@
               :disabled="busy || !centerSelectionDirty || selectedCenters.some(center => !center.enable_allowed)"
               @click="applyCenters"
             >
-              {{ centerSelectionDirty && !selectedCenters.length
-                ? centerActivation?.clear_label
-                : centerActivation?.apply_label }}
+              {{ centerActivation?.apply_label }}
             </ScButton>
           </div>
         </section>
