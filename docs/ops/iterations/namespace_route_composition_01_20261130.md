@@ -30,6 +30,12 @@ The composer rejects stale or extra upstream bindings, duplicate duty/upstream
 identities, environment drift, missing tenant identity, and any physical
 database field in either input document.
 
+The control-plane projection includes `tenant_key` in addition to the immutable
+namespace identity, alias, audience, lifecycle and duty. Active tenant rows must
+carry that key and it must exactly match the upstream binding's `tenant_id`;
+the platform-control namespace must not carry a tenant key. These checks prevent
+a registered tenant namespace from being routed to another tenant's upstream.
+
 ## Next exact step
 
 Add the controlled namespace registration entry and enroll the formal customer

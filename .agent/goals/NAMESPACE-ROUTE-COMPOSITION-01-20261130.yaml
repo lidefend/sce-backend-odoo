@@ -15,8 +15,9 @@ goal:
     - docs/ops/iterations/namespace_route_composition_01_20261130.md
   outcome: 从控制面命名空间导出与运行上游绑定组合出无数据库名的正式路由清单
   acceptance:
-    - 控制面导出只含 namespace_id、alias、audience、duty_key 和生命周期
+    - 控制面导出只含 namespace_id、alias、alias_kind、audience、duty_key、tenant_key 和生命周期
     - 上游绑定按 duty_key 一一对应平台或租户运行入口
+    - 活跃租户的 namespace tenant_key 必须与绑定 tenant_id 一致，平台命名空间不得携带 tenant_key
     - 停用或退役命名空间不进入活跃路由
     - 多余、缺失、重复或环境不一致的绑定失败关闭
     - 组合结果继续经过现有多租户清单和 Nginx map 验证

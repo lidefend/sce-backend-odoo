@@ -124,6 +124,17 @@ The active run baseline now records the new main. Local affected validation must
 pass on a clean descendant, the new head must be pushed to PR #1080, and all
 required remote checks must run again from zero.
 
+Independent review then found a merge-blocking P4 contract mismatch: the actual
+`sc.platform.namespace.deployment_projection()` includes `tenant_key`, while the
+route composer required a namespace field set without it. The previous tests
+used a hand-written projection that matched the composer instead of the producer.
+
+The composer now consumes the produced field set and requires the active tenant's
+`tenant_key` to equal its `tenant_id` upstream binding. Platform-control
+namespaces are forbidden from carrying a tenant key. Regression tests cover a
+real seven-field projection, missing/mismatched tenant identity and a platform
+row carrying tenant identity.
+
 The initial local iteration selected `verify.daily.permission_truth.capability.orm`
 only because the new Make declarations were temporarily placed in
 `make/dev_test.mk`, which the path registry correctly classifies as

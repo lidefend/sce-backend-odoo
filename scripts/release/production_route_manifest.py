@@ -39,6 +39,7 @@ NAMESPACE_KEYS = {
     "audience",
     "lifecycle_state",
     "duty_key",
+    "tenant_key",
 }
 BINDING_KEYS = {"duty_key", "upstream", "tenant_id"}
 
@@ -163,12 +164,20 @@ def compose_manifest(
         namespace_id = str(namespace.get("namespace_id") or "")
         alias = str(namespace.get("alias") or "")
         duty_key = str(namespace.get("duty_key") or "")
+        audience = str(namespace.get("audience") or "")
+        tenant_key = str(namespace.get("tenant_key") or "")
         if not NAMESPACE_ID.fullmatch(namespace_id) or not ALIAS.fullmatch(alias):
             raise RouteManifestError(f"namespaces[{index}] identity is invalid")
         if not re.fullmatch(r"^[a-z][a-z0-9_]{1,62}$", duty_key):
             raise RouteManifestError(f"namespaces[{index}].duty_key is invalid")
         if namespace.get("alias_kind") != "path":
             raise RouteManifestError(f"namespaces[{index}].alias_kind must be path")
+        if audience not in {"platform-admin", "tenant"}:
+            raise RouteManifestError(f"namespaces[{index}].audience is invalid")
+        if audience == "platform-admin" and tenant_key:
+            raise RouteManifestError(
+                f"namespaces[{index}].platform namespace cannot carry tenant_key"
+            )
         if namespace_id in seen_namespace_ids or alias in seen_aliases or duty_key in seen_duties:
             raise RouteManifestError("namespace projection contains duplicate identity")
         seen_namespace_ids.add(namespace_id)
@@ -220,6 +229,15 @@ def compose_manifest(
             tenant_id = str(binding.get("tenant_id") or "")
             if not tenant_id:
                 raise RouteManifestError(f"tenant binding requires tenant_id: {namespace['duty_key']}")
+            tenant_key = str(namespace.get("tenant_key") or "")
+            if not tenant_key:
+                raise RouteManifestError(
+                    f"active tenant namespace requires tenant_key: {namespace['duty_key']}"
+                )
+            if tenant_key != tenant_id:
+                raise RouteManifestError(
+                    f"tenant identity mismatch: {namespace['duty_key']}"
+                )
             entries.append({
                 "kind": "tenant",
                 "tenant_id": tenant_id,

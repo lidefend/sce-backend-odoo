@@ -74,6 +74,7 @@ def namespace_projection() -> dict:
                 "audience": "platform-admin",
                 "lifecycle_state": "active",
                 "duty_key": "platform_control",
+                "tenant_key": "",
             },
             {
                 "namespace_id": "ns_000000000002",
@@ -82,6 +83,7 @@ def namespace_projection() -> dict:
                 "audience": "tenant",
                 "lifecycle_state": "active",
                 "duty_key": "tenant_acme",
+                "tenant_key": "ten_acme",
             },
             {
                 "namespace_id": "ns_000000000003",
@@ -90,6 +92,7 @@ def namespace_projection() -> dict:
                 "audience": "tenant",
                 "lifecycle_state": "retired",
                 "duty_key": "tenant_retired",
+                "tenant_key": "ten_retired",
             },
         ],
     }
@@ -313,6 +316,28 @@ class ProductionRouteManifestTests(unittest.TestCase):
                 route_version="prod-routes-20261130-02",
             )
 
+    def test_active_tenant_identity_must_match_projection(self) -> None:
+        projection = namespace_projection()
+        projection["namespaces"][1]["tenant_key"] = "ten_other"
+        with self.assertRaisesRegex(routes.RouteManifestError, "tenant identity mismatch"):
+            routes.compose_manifest(
+                projection,
+                upstream_bindings(),
+                environment_id="prod",
+                route_version="prod-routes-20261130-02",
+            )
+
+    def test_active_tenant_requires_projection_tenant_key(self) -> None:
+        projection = namespace_projection()
+        projection["namespaces"][1]["tenant_key"] = ""
+        with self.assertRaisesRegex(routes.RouteManifestError, "requires tenant_key"):
+            routes.compose_manifest(
+                projection,
+                upstream_bindings(),
+                environment_id="prod",
+                route_version="prod-routes-20261130-02",
+            )
+
     def test_platform_binding_cannot_carry_tenant_id(self) -> None:
         bindings = upstream_bindings()
         bindings["bindings"][0]["tenant_id"] = "ten_platform"
@@ -320,6 +345,17 @@ class ProductionRouteManifestTests(unittest.TestCase):
             routes.compose_manifest(
                 namespace_projection(),
                 bindings,
+                environment_id="prod",
+                route_version="prod-routes-20261130-02",
+            )
+
+    def test_platform_namespace_cannot_carry_tenant_key(self) -> None:
+        projection = namespace_projection()
+        projection["namespaces"][0]["tenant_key"] = "ten_platform"
+        with self.assertRaisesRegex(routes.RouteManifestError, "cannot carry tenant_key"):
+            routes.compose_manifest(
+                projection,
+                upstream_bindings(),
                 environment_id="prod",
                 route_version="prod-routes-20261130-02",
             )
