@@ -6,16 +6,25 @@ declared configuration intents; configuration identity never skips a business
 command's group gate. Model ACLs, record rules and request scope remain separate
 mandatory checks.
 """
-from odoo.addons.smart_core.security.platform_admin import (
-    user_is_platform_control_admin,
-    user_is_tenant_config_admin,
-)
+from odoo.addons.smart_core.security.platform_admin import user_is_tenant_config_admin
 from odoo.addons.smart_core.utils.backend_contract_boundaries import (
     APPROVAL_POLICY_INTENTS,
     BUSINESS_CONFIG_INTENTS,
     FORM_FIELD_CONFIG_INTENTS,
     MENU_CONFIG_INTENTS,
 )
+
+try:
+    from odoo.addons.smart_core.security.platform_admin import (
+        user_is_platform_control_admin,
+    )
+except ImportError:
+    # Partial carrier stubs used by isolated tests must not turn a missing
+    # platform predicate into an authorization grant.
+    def user_is_platform_control_admin(_user):
+        return False
+
+
 
 
 TENANT_CONFIG_INTENT_NAMES = frozenset(
