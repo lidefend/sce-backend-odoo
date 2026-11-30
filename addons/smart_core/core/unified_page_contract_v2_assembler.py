@@ -2351,6 +2351,29 @@ def _assemble_ui_contract(
     contract["layoutContract"]["containerTree"] = container_tree
     collection_view_key = "tree" if view_type in {"tree", "list"} else view_type
     collection_view = _dict(_dict(ui.get("views")).get(collection_view_key))
+    if view_type == "kanban":
+        kanban_block = _dict(collection_view.get("kanban"))
+        qweb_semantics = _dict(
+            kanban_block.get("template_semantics")
+            or collection_view.get("template_semantics")
+        )
+        if qweb_semantics:
+            profile = _dict(contract["layoutContract"].get("listProfile"))
+            existing_columns = [
+                _text(value)
+                for value in _list(profile.get("columns"))
+                if _text(value)
+            ]
+            semantic_columns = [
+                _text(value)
+                for value in _list(
+                    qweb_semantics.get("displayFieldNames")
+                    or qweb_semantics.get("fieldNames")
+                )
+                if _text(value)
+            ]
+            profile["columns"] = list(dict.fromkeys([*semantic_columns, *existing_columns]))
+            contract["layoutContract"]["listProfile"] = profile
     collection_presentation = _dict(collection_view.get("collection_presentation"))
     if collection_presentation:
         contract["layoutContract"]["listProfile"]["collection_presentation"] = deepcopy(
@@ -3491,8 +3514,12 @@ def _view_field_names(ui: dict[str, Any], view_type: str) -> list[str]:
                 if name and name not in out:
                     out.append(name)
             kanban = _dict(view.get("kanban"))
-            template = _text(kanban.get("template_qweb") or view.get("template_qweb") or view.get("arch"))
-            for name in re.findall(r"\brecord\.([A-Za-z_][A-Za-z0-9_]*)\b", template):
+            semantics = _dict(
+                kanban.get("template_semantics")
+                or view.get("template_semantics")
+            )
+            for raw_name in _list(semantics.get("fieldNames")):
+                name = _text(raw_name)
                 if name and name not in out:
                     out.append(name)
         if out:

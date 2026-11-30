@@ -185,6 +185,7 @@ def _install_odoo_shim():
 
 def _load_calendar_mixin():
     _install_lxml_shim()
+    _install_odoo_shim()
     root = Path(__file__).resolve().parents[1]
     module_path = root / "app_config_engine" / "services" / "view_Parser" / "parsers_Calendar_Gantt Activity.py"
     spec = importlib.util.spec_from_file_location("calendar_gantt_activity_parser_probe", module_path)
@@ -195,6 +196,7 @@ def _load_calendar_mixin():
 
 def _load_kanban_mixin():
     _install_lxml_shim()
+    _install_odoo_shim()
     root = Path(__file__).resolve().parents[1]
     module_path = root / "app_config_engine" / "services" / "view_Parser" / "parsers Kanban Pivot Graph.py"
     spec = importlib.util.spec_from_file_location("kanban_pivot_graph_parser_probe", module_path)
@@ -405,6 +407,125 @@ class TestNativeViewParserSurfaces(unittest.TestCase):
         presentation = result["collection_presentation"]
         self.assertEqual(presentation["semantic"], "card")
         self.assertFalse(presentation["capabilities"]["grouped_lanes"])
+
+    def test_kanban_template_is_projected_into_shared_semantics(self):
+        result = self.kanban_parser._parse_kanban_view(
+            """
+            <kanban>
+              <field name="name"/>
+              <field name="amount"/>
+              <templates>
+                <t t-name="kanban-box">
+                  <span t-esc="record.name.value"/>
+                  <span t-out="record.amount.value"/>
+                </t>
+              </templates>
+            </kanban>
+            """,
+            {"name": {"type": "char", "string": "Name"}, "amount": {"type": "monetary", "string": "Amount"}},
+        )
+
+        semantics = result["template_semantics"]
+        self.assertEqual(semantics["displayFieldNames"], ["name", "amount"])
+        self.assertEqual(
+            [row["name"] for row in semantics["displayFieldOccurrences"]],
+            ["name", "amount"],
+        )
+        self.assertEqual(semantics["fieldNames"], ["name", "amount"])
+        self.assertEqual(semantics["fieldOccurrences"][0]["label"], "Name")
+        self.assertTrue(semantics["execution"]["contractSemanticExecution"])
+        self.assertFalse(semantics["execution"]["rawTemplateExecution"])
+
+    def test_project_dashboard_kanban_uses_display_order_and_keeps_dependencies(self):
+        dashboard_path = (
+            Path(__file__).resolve().parents[2]
+            / "smart_construction_core"
+            / "views"
+            / "projection"
+            / "project_dashboard_kanban.xml"
+        )
+        metadata = {
+            "name": {"type": "char", "string": "项目名称"},
+            "project_code": {"type": "char", "string": "项目编号"},
+            "manager_id": {"type": "many2one", "string": "项目经理"},
+            "lifecycle_state": {"type": "selection", "string": "项目阶段"},
+            "location": {"type": "char", "string": "项目地点"},
+            "contract_no": {"type": "char", "string": "合同编号"},
+            "dashboard_revenue_actual": {"type": "monetary", "string": "实际收入"},
+            "dashboard_cost_actual": {"type": "monetary", "string": "实际成本"},
+            "dashboard_profit_actual": {"type": "monetary", "string": "实际毛利"},
+            "dashboard_invoice_amount": {"type": "monetary", "string": "开票金额"},
+            "dashboard_payment_in": {"type": "monetary", "string": "收款金额"},
+            "dashboard_payment_out": {"type": "monetary", "string": "付款金额"},
+            "budget_active_cost_target": {"type": "monetary", "string": "成本目标"},
+            "budget_active_revenue_target": {"type": "monetary", "string": "收入目标"},
+            "cost_ledger_amount_actual": {"type": "monetary", "string": "成本台账金额"},
+            "cost_budget_gap": {"type": "monetary", "string": "成本偏差"},
+            "dashboard_progress_rate": {"type": "float", "string": "执行进度"},
+            "progress_entry_count": {"type": "integer", "string": "进度填报数"},
+            "document_completion_rate": {"type": "float", "string": "资料完整率"},
+            "document_missing_count": {"type": "integer", "string": "缺失资料数"},
+            "document_required_count": {"type": "integer", "string": "所需资料数"},
+            "plan_percent": {"type": "float", "string": "计划进度"},
+            "actual_percent": {"type": "float", "string": "实际进度"},
+        }
+        parsed = self.kanban_parser._parse_kanban_view(
+            "",
+            metadata,
+            root=_parse_test_xml(dashboard_path.read_bytes()),
+        )
+        semantics = parsed["template_semantics"]
+
+        self.assertEqual(
+            semantics["displayFieldNames"][:5],
+            ["name", "project_code", "lifecycle_state", "manager_id", "dashboard_revenue_actual"],
+        )
+        self.assertEqual(
+            semantics["fieldOccurrences"][0]["label"],
+            "项目名称",
+        )
+        self.assertIn("progress_entry_count", semantics["dependencyFieldNames"])
+        self.assertIn("document_missing_count", semantics["dependencyFieldNames"])
+        self.assertEqual(
+            parsed["collection_presentation"]["semantic"],
+            "workflow_board",
+        )
+        self.assertEqual(
+            parsed["collection_presentation"]["group_field"],
+            "lifecycle_state",
+        )
+        self.assertTrue(parsed["collection_presentation"]["capabilities"]["grouped_lanes"])
+
+    def test_project_lifecycle_kanbans_keep_all_declared_display_fields(self):
+        lifecycle_path = (
+            Path(__file__).resolve().parents[2]
+            / "smart_construction_core"
+            / "views"
+            / "core"
+            / "project_lifecycle_kanban_views.xml"
+        )
+        metadata = {
+            "name": {"type": "char", "string": "项目名称"},
+            "project_code": {"type": "char", "string": "项目编号"},
+            "manager_id": {"type": "many2one", "string": "项目经理"},
+            "lifecycle_state": {"type": "selection", "string": "项目阶段"},
+            "end_date": {"type": "date", "string": "结束日期"},
+        }
+        root = _parse_test_xml(lifecycle_path.read_bytes())
+        views = root.xpath(".//kanban")
+        self.assertEqual(len(views), 2)
+        self.assertEqual(
+            self.kanban_parser._parse_kanban_view("", metadata, root=views[0])[
+                "template_semantics"
+            ]["displayFieldNames"],
+            ["name", "project_code", "manager_id", "lifecycle_state", "end_date"],
+        )
+        self.assertEqual(
+            self.kanban_parser._parse_kanban_view("", metadata, root=views[1])[
+                "template_semantics"
+            ]["displayFieldNames"],
+            ["name", "lifecycle_state"],
+        )
 
     def test_primary_arch_root_is_reused_across_view_projections(self):
         root = _parse_test_xml(
@@ -1380,6 +1501,11 @@ class ActivitySurfaceParserTests(unittest.TestCase):
         self.assertEqual(occurrences["x_amount"]["currency_field"], "company_currency_id")
         self.assertEqual(occurrences["x_amount"]["digits"], [16, 2])
         self.assertEqual(parsed["template"]["names"], ["activity-box"])
+        self.assertEqual(
+            parsed["template_semantics"]["fieldNames"],
+            ["x_due", "x_partner", "x_amount"],
+        )
+        self.assertTrue(parsed["template_semantics"]["execution"]["contractSemanticExecution"])
         self.assertTrue(parsed["template"]["nodes"])
         self.assertNotIn("open_item", str(parsed["template"]))
         self.assertEqual(len(parsed["actions"]), 1)
@@ -1441,7 +1567,7 @@ class HierarchyQwebSurfaceParserTests(unittest.TestCase):
         self.assertTrue(parsed["node_occurrences"])
         self.assertTrue(parsed["source_authority"]["no_business_fact_authority"])
 
-    def test_qweb_parser_projects_structure_without_claiming_execution_authority(self):
+    def test_qweb_parser_projects_executable_semantics_through_contract(self):
         parsed = self._parser()._parse_qweb_view(
             """
             <t t-name="example.contact">
@@ -1465,8 +1591,9 @@ class HierarchyQwebSurfaceParserTests(unittest.TestCase):
 
         self.assertEqual(parsed["template_names"], ["example.contact"])
         self.assertEqual(parsed["root_tag"], "t")
-        self.assertFalse(parsed["executable"])
-        self.assertTrue(parsed["execution_context_required"])
+        self.assertFalse(parsed["raw_template_execution"])
+        self.assertTrue(parsed["contract_semantic_execution"])
+        self.assertTrue(parsed["semantics"]["execution"]["contractSemanticExecution"])
         self.assertTrue(parsed["source_authority"]["projection_only"])
         self.assertEqual(parsed["identity"]["view_id"], 91)
         self.assertTrue(parsed["node_occurrences"])
@@ -1474,6 +1601,9 @@ class HierarchyQwebSurfaceParserTests(unittest.TestCase):
         self.assertEqual(parsed["field_occurrences"][0]["attributes"]["t-field"], "line.name")
         self.assertEqual(parsed["include_occurrences"][0]["attributes"]["t-call"], "base.contact_name")
         self.assertEqual(parsed["action_occurrences"][0]["attributes"]["name"], "open_contact")
+        self.assertIn("name", parsed["semantics"]["fieldNames"])
+        self.assertEqual(parsed["semantics"]["actionOccurrences"][0]["name"], "open_contact")
+        self.assertEqual(parsed["semantics"]["includeOccurrences"][0]["name"], "base.contact_name")
 
 
 if __name__ == "__main__":

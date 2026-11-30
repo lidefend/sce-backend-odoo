@@ -1048,10 +1048,12 @@ RULES = (
     )),
     Rule((
         "addons/smart_core/core/native_widget_profile.py",
+        "addons/smart_core/core/native_qweb_semantics.py",
         "addons/smart_core/core/contract_runtime/semantic_resolver.py",
         "addons/smart_core/core/contract_runtime/semantic_registry_generated.py",
         "addons/smart_core/app_config_engine/services/view_Parser/base.py",
         "addons/smart_core/app_config_engine/services/view_Parser/parsers Tree Form.py",
+        "addons/smart_core/app_config_engine/services/view_Parser/parsers Kanban Pivot Graph.py",
         "addons/smart_core/tests/test_native_view_parser_surfaces.py",
         "addons/smart_core/tests/test_unified_page_contract_v2_calendar_hierarchy.py",
         "addons/smart_core/tests/test_unified_page_contract_v2_kanban_action_registry.py",

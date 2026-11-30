@@ -5,6 +5,9 @@ from __future__ import annotations
 from typing import Any
 
 from lxml import etree
+from odoo.addons.smart_core.core.native_qweb_semantics import (
+    project_qweb_semantics,
+)
 
 
 class _HierarchyQwebParserMixin:
@@ -256,8 +259,13 @@ class _HierarchyQwebParserMixin:
             "action_occurrences": action_nodes,
             "include_occurrences": include_nodes,
             "native_attrs": dict(root.attrib),
-            "executable": False,
-            "execution_context_required": True,
+            "semantics": project_qweb_semantics(
+                root=root,
+                model=str(identity_row.get("model") or ""),
+                identity=identity_row,
+            ),
+            "raw_template_execution": False,
+            "contract_semantic_execution": True,
             "source_authority": {
                 "kind": "native_qweb_structure_projection",
                 "authorities": ["ir.ui.view:qweb"],

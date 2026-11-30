@@ -115,6 +115,86 @@ class UnifiedPageContractV2CalendarHierarchyTests(unittest.TestCase):
             request_id=f"test.{view_type}.contract",
         )
 
+    def test_kanban_qweb_semantics_project_to_existing_contract_columns(self):
+        contract = self._assemble(
+            model="project.task",
+            view_type="kanban",
+            fields={
+                "name": {"name": "name", "type": "char", "string": "Name"},
+                "amount": {"name": "amount", "type": "monetary", "string": "Amount"},
+            },
+            views={
+                "kanban": {
+                    "kanban": {
+                        "fields": ["name", "amount"],
+                        "template_semantics": {
+                            "fieldNames": ["amount", "name"],
+                            "displayFieldNames": ["name", "amount"],
+                            "execution": {
+                                "rawTemplateExecution": False,
+                                "contractSemanticExecution": True,
+                            },
+                        },
+                    },
+                    "collection_presentation": {"semantic": "card"},
+                },
+            },
+        )
+
+        profile = contract["layoutContract"]["listProfile"]
+        self.assertEqual(profile["columns"][:2], ["name", "amount"])
+        self.assertNotIn("qwebSemantics", profile)
+
+    def test_kanban_dependency_fields_are_loaded_without_overriding_display_order(self):
+        contract = self._assemble(
+            model="project.project",
+            view_type="kanban",
+            fields={
+                "name": {"name": "name", "type": "char", "string": "项目名称"},
+                "dashboard_revenue_actual": {
+                    "name": "dashboard_revenue_actual",
+                    "type": "monetary",
+                    "string": "实际收入",
+                },
+                "progress_entry_count": {
+                    "name": "progress_entry_count",
+                    "type": "integer",
+                    "string": "进度填报数",
+                },
+            },
+            views={
+                "kanban": {
+                    "kanban": {
+                        "fields": [
+                            "dashboard_revenue_actual",
+                            "name",
+                            "progress_entry_count",
+                        ],
+                        "template_semantics": {
+                            "fieldNames": [
+                                "name",
+                                "dashboard_revenue_actual",
+                                "progress_entry_count",
+                            ],
+                            "displayFieldNames": ["name", "dashboard_revenue_actual"],
+                        },
+                    },
+                    "collection_presentation": {
+                        "semantic": "workflow_board",
+                        "group_field": "lifecycle_state",
+                    },
+                },
+            },
+        )
+
+        profile = contract["layoutContract"]["listProfile"]
+        self.assertEqual(profile["columns"], ["name", "dashboard_revenue_actual"])
+        field_widgets = contract["layoutContract"]["containerTree"][0]["widgetList"]
+        self.assertEqual(
+            [widget["fieldCode"] for widget in field_widgets],
+            ["dashboard_revenue_actual", "name", "progress_entry_count"],
+        )
+
     def test_calendar_native_profile_is_published_for_frontend_consumption(self):
         contract = self._assemble(
             model="project.task",
