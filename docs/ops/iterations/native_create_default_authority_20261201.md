@@ -222,3 +222,26 @@ Current full incremental receipt:
 (102 required targets resolved: 38 executed and 64 validly reused; 963 tests
 executed in the final pass plus the referenced reusable receipts). This is
 local evidence only; exact-head remote CI remains required.
+
+## Active authority-reference cleanup (2026-12-01 continuation)
+
+A residual active ledger statement still said the task detail consumed the
+retired P1 field-completeness matrix. Historical iteration records remain
+historical evidence, but the active reference-detail ledger and its companion
+contract-gap document must describe the current authority chain.
+
+Both active documents now state the same chain: ORM `_fields` / `sc_ui_usage`,
+the live native action/view tree, normalized Contract V2, and actual
+`data-field-name` readback. The deleted matrix and its guard paths remain only
+as retirement-selector inputs, so an accidental reintroduction still triggers
+the owning guards.
+
+Affected validation passed:
+
+- `make verify.frontend.page_pattern_reference_parity.unit`: 16 parity tests
+  and 13 ledger-guard tests, with 67 entries and 0 unowned gaps.
+- `make verify.frontend.contract_basis.unit`: 15 tests, 43 bindings, 9
+  exemptions, 3 registered logic sites and 0 open defects.
+
+This follow-up is document/evidence-only; product code, contract semantics and
+runtime behavior are unchanged.

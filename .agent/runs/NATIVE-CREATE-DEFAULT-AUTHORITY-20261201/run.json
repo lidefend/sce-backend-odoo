@@ -96,6 +96,8 @@
     "docs/engineering_convergence/test_inventory_summary.md",
     "docs/frontend_productization/decision-authority-inventory-v1.json",
     "docs/frontend_productization/rendering-detail/component-driver-takeover-inventory-v1.json",
+    "docs/frontend_productization/rendering-detail/page-pattern-reference-contract-gaps-v1.md",
+    "docs/frontend_productization/rendering-detail/page-pattern-reference-detail-ledger-v1.json",
     "docs/ops/audit/intent_capability_matrix.md",
     "docs/ops/iterations/native_create_default_authority_20261201.md",
     "docs/product/p1_payment_request_industry_benchmark_v1.md",
