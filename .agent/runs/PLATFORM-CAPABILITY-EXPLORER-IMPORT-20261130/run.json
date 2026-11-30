@@ -1,0 +1,67 @@
+{
+  "schema_version": 2,
+  "id": "PLATFORM-CAPABILITY-EXPLORER-IMPORT-20261130",
+  "branch": "fix/platform-capability-explorer-import-20261130",
+  "status": "verification_pending",
+  "baseline_sha": "d767c0b05eea76ffd973f2a55ae9a8a253e6a8ce",
+  "goal": ".agent/goals/PLATFORM-CAPABILITY-EXPLORER-IMPORT-20261130.yaml",
+  "record": "docs/ops/iterations/platform_capability_explorer_import_20261130.md",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/PLATFORM-CAPABILITY-EXPLORER-IMPORT-20261130.yaml",
+    ".agent/runs/PLATFORM-CAPABILITY-EXPLORER-IMPORT-20261130/run.json",
+    "addons/smart_core/delivery/platform_capability_explorer.py",
+    "addons/smart_core/tests/test_platform_capability_explorer.py",
+    "docs/ops/iterations/platform_capability_explorer_import_20261130.md"
+  ],
+  "environment": {
+    "kind": "runtime",
+    "authority": "offline unit tests plus governed isolated local.test admin_close_01 sample"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.platform.capability_explorer.unit and governed local.test admin_close_01",
+      "reason": "The defect appears only when the normal package import path executes extension contribution discovery."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "This changes the platform capability explorer used by the full backend product suite."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI",
+      "reason": "This focused platform repair does not request release qualification."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "The wire contract and frontend consumer are unchanged."
+    }
+  },
+  "checks": {
+    "explorer_unit": {
+      "target": "verify.platform.capability_explorer.unit",
+      "inputs": [
+        "addons/smart_core/delivery/platform_capability_explorer.py",
+        "addons/smart_core/tests/test_platform_capability_explorer.py"
+      ],
+      "kind": "offline"
+    },
+    "admin_close_unit": {
+      "target": "verify.admin_close_01.backend.unit",
+      "inputs": [
+        "addons/smart_core/delivery/platform_capability_explorer.py",
+        "addons/smart_core/tests/test_platform_capability_explorer.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [
+    "environment_defect: this secondary worktree inherits /home/lidefend/workspace/sce-backend-odoo/.env.local.test and the governed local.test runner rejects it before executing the isolated admin_close_01 ORM sample. The focused owner target and admin-close offline suite pass; exact-head remote CI remains required."
+  ],
+  "next_exact_step": "Commit and publish the focused import-scope repair, then merge after exact-head remote checks."
+}
