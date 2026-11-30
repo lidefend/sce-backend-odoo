@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 import copy
+import contextlib
 import importlib.util
 import json
 import sys
@@ -294,7 +295,7 @@ class TestActualPublicationConsumers(unittest.TestCase):
     def test_catalog_handler_uses_actual_publication(self):
         handlers, env = self._handlers_and_env()
         result = handlers._catalog(env, company_id=1)
-        self.assertEqual(result["contract_version"], "scenario_activation_catalog.v3")
+        self.assertEqual(result["contract_version"], "scenario_activation_catalog.v4")
         self.assertEqual(result["catalog_status"], "ready")
         self.assertEqual(result["published_page_count"], len(self.expected))
         cardinality = result["catalog_cardinality"]
@@ -358,6 +359,32 @@ class TestActualPublicationConsumers(unittest.TestCase):
                 for center in centers
                 for scene_key in center["scene_keys"]
             }),
+        )
+        center_by_key = {center["key"]: center for center in centers}
+        for row in result["business_scenarios"]:
+            self.assertIn(row["center_key"], center_by_key)
+            self.assertIn(row["scene_key"], center_by_key[row["center_key"]]["scene_keys"])
+            self.assertEqual(row["center_label"], center_by_key[row["center_key"]]["name"])
+            self.assertGreater(row["center_sequence"], 0)
+            self.assertGreater(row["scenario_sequence"], 0)
+        self.assertEqual(
+            [(row["center_sequence"], row["scenario_sequence"], row["scene_key"])
+             for row in result["business_scenarios"]],
+            sorted(
+                (row["center_sequence"], row["scenario_sequence"], row["scene_key"])
+                for row in result["business_scenarios"]
+            ),
+        )
+        self.assertEqual(
+            {
+                (row["center_key"], row["scene_key"])
+                for row in result["business_scenarios"]
+            },
+            {
+                (center["key"], scene_key)
+                for center in centers
+                for scene_key in center["scene_keys"]
+            },
         )
 
     def test_activation_request_group_gate_allows_admin_and_rejects_ordinary_user(self):
@@ -502,6 +529,89 @@ class TestActualPublicationConsumers(unittest.TestCase):
             self.assertEqual(reactivated_row["actions"], [
                 {"key": "enable", "label": "启用", "enabled": True},
             ])
+
+    def test_center_selection_reconciles_disabled_centers_and_allows_empty(self):
+        handlers, base_env = self._handlers_and_env(can_manage=True)
+        params = {}
+
+        class Env(ContextEnv):
+            company = base_env.company
+            user = base_env.user
+            roots = base_env.roots
+
+            def __init__(self):
+                self.cr = types.SimpleNamespace(savepoint=lambda: contextlib.nullcontext())
+
+            def ref(self, xmlid, raise_if_not_found=False):
+                return base_env.ref(xmlid, raise_if_not_found=raise_if_not_found)
+
+            def __getitem__(self, name):
+                runtime = _runtime_model(name, self)
+                if runtime is not None:
+                    return runtime
+                if name == "res.company":
+                    company = types.SimpleNamespace(id=1)
+                    company.exists = lambda: company
+                    return types.SimpleNamespace(browse=lambda company_id: company)
+                if name == "ir.config_parameter":
+                    model = types.SimpleNamespace(
+                        set_param=lambda key, value: params.__setitem__(key, value),
+                        get_param=lambda key, default="0": params.get(key, default),
+                    )
+                    return types.SimpleNamespace(sudo=lambda: model)
+                return base_env[name]
+
+        env = Env()
+        surface = copy.deepcopy(scenario_surface.load_surface())
+        surface["runtime_scope"] = "published_release"
+        with patch.object(scenario_surface, "load_runtime_surface", return_value=surface):
+            catalog = handlers._catalog(env, company_id=1)
+            centers = {center["key"]: center for center in catalog["business_centers"]}
+            project_center = centers["construction.center.project"]
+            workspace_center = centers["workspace.home.workbench"]
+            handler = handlers.ScenarioCenterActivationSetHandler()
+            handler.env, handler.params = env, {}
+
+            project_result = handler.handle({
+                "company_id": 1,
+                "center_keys": [project_center["key"]],
+            })
+            self.assertTrue(project_result["ok"], project_result)
+            self.assertEqual(project_result["data"]["scene_keys"], sorted(project_center["scene_keys"]))
+            for scene_key in project_center["scene_keys"]:
+                self.assertEqual(
+                    params["sc.scene.tenant.enablement.1." + business_enablement.business_key(scene_key)],
+                    "1",
+                )
+
+            workspace_result = handler.handle({
+                "company_id": 1,
+                "center_keys": [workspace_center["key"]],
+            })
+            self.assertTrue(workspace_result["ok"], workspace_result)
+            for scene_key in project_center["scene_keys"]:
+                self.assertEqual(
+                    params["sc.scene.tenant.enablement.1." + business_enablement.business_key(scene_key)],
+                    "0",
+                )
+            for scene_key in workspace_center["scene_keys"]:
+                self.assertEqual(
+                    params["sc.scene.tenant.enablement.1." + business_enablement.business_key(scene_key)],
+                    "1",
+                )
+
+            empty_result = handler.handle({
+                "company_id": 1,
+                "center_keys": [],
+            })
+            self.assertTrue(empty_result["ok"], empty_result)
+            self.assertEqual(empty_result["data"]["center_keys"], [])
+            self.assertEqual(empty_result["data"]["scene_keys"], [])
+            self.assertEqual(empty_result["data"]["enabled_scene_count"], 0)
+            reread = handlers._catalog(env, company_id=1)
+            self.assertFalse(any(
+                row["tenant_enabled"] for row in reread["business_scenarios"]
+            ))
 
     def test_workspace_handler_uses_actual_publication(self):
         handlers, env = self._handlers_and_env()
@@ -1167,11 +1277,22 @@ class TestAuthorizedWorkspaceProjection(unittest.TestCase):
         surface = {
             "schema": scenario_surface.SCHEMA,
             "runtime_scope": "published_release",
+            "centers": [
+                {"key": "center.project", "name": "Project", "sequence": 10},
+                {"key": "center.finance", "name": "Finance", "sequence": 20},
+                {"key": "center.other", "name": "Other", "sequence": 30},
+            ],
             "scenarios": [
                 {
                     "key": key,
                     "name": key,
                     "active": True,
+                    "owner_center": (
+                        "center.project" if key == "project"
+                        else "center.finance" if key == "finance"
+                        else "center.other"
+                    ),
+                    "sequence": 10,
                     "bindings": [{
                         "menu_key": f"test.{key}",
                         "menu_id": index,

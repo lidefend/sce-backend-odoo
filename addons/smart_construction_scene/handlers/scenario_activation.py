@@ -14,7 +14,7 @@ from odoo.addons.smart_construction_core.services.scenario_product_declarations 
     SCENARIO_OWNER_CENTER_BY_KEY,
 )
 
-CATALOG_VERSION = "scenario_activation_catalog.v3"
+CATALOG_VERSION = "scenario_activation_catalog.v4"
 CENTER_ACTIVATION_VERSION = "scenario_center_activation.v1"
 PRODUCT_CONFIGURATION_CENTER_KEY = "construction.center.product_configuration"
 BUSINESS_CENTER_KEYS = (
@@ -494,10 +494,9 @@ class ScenarioCenterActivationSetHandler(BaseIntentHandler):
         center_keys = params.get("center_keys")
         if (
             not isinstance(center_keys, list)
-            or not center_keys
             or any(not isinstance(key, str) or not key.strip() for key in center_keys)
         ):
-            return {"ok": False, "error": {"code": 400, "message": "center_keys must be a nonempty string list"}}
+            return {"ok": False, "error": {"code": 400, "message": "center_keys must be a string list"}}
         center_keys = list(dict.fromkeys(key.strip() for key in center_keys))
         company_id, error = _resolve_request_company(self.env, params)
         if error:
@@ -538,16 +537,27 @@ class ScenarioCenterActivationSetHandler(BaseIntentHandler):
             read_tenant_enablement,
             write_tenant_enablement,
         )
+        all_scenes = {
+            row["scene_key"]: row
+            for row in (catalog.get("business_scenarios") or [])
+            if isinstance(row, dict) and row.get("scene_key")
+        }
+        target_scene_keys = set(scene_keys)
         try:
             with env.cr.savepoint():
-                for scene_key in scene_keys:
-                    write_tenant_enablement(env, company_id, business_key(scene_key), True)
+                for scene_key in sorted(all_scenes):
+                    write_tenant_enablement(
+                        env,
+                        company_id,
+                        business_key(scene_key),
+                        scene_key in target_scene_keys,
+                    )
                 enabled_scene_keys = [
                     scene_key
-                    for scene_key in scene_keys
+                    for scene_key in sorted(all_scenes)
                     if read_tenant_enablement(env, company_id, business_key(scene_key))
                 ]
-                if enabled_scene_keys != scene_keys:
+                if enabled_scene_keys != sorted(target_scene_keys):
                     raise RuntimeError("business center enablement readback mismatch")
         except Exception:
             return {
@@ -564,7 +574,7 @@ class ScenarioCenterActivationSetHandler(BaseIntentHandler):
                 "company_id": company_id,
                 "center_keys": center_keys,
                 "scene_keys": scene_keys,
-                "enabled_scene_count": len(enabled_scene_keys),
+                "enabled_scene_count": len(scene_keys),
                 "actor": _actor_fact(env),
                 "target_scope": _target_scope(env, company_id),
                 "readback": {

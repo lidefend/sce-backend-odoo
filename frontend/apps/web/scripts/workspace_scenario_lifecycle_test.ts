@@ -537,6 +537,7 @@ console.log('[workspace_scenario_lifecycle_test] PASS cases=11 transport=control
 // Actual business management consumer: server-declared actions, explicit company
 // scope, refresh after commit and stale transport completion rejection.
 const {
+  groupScenariosByCenter,
   requireScenarioCenterReadback,
   requireScenarioReadback,
   useScenarioActivation,
@@ -598,7 +599,7 @@ session.recordContext = { ...session.recordContext, company_id: 1 } as NonNullab
 const managementScope = effectScope();
 const management = managementScope.run(() => useScenarioActivation())!;
 const catalogResponse = (company = 1, actions = true) => ({
-  contract_version: 'scenario_activation_catalog.v3',
+  contract_version: 'scenario_activation_catalog.v4',
   published_page_count: 132,
   published_snapshot: {
     snapshot_id: 9,
@@ -646,6 +647,10 @@ const catalogResponse = (company = 1, actions = true) => ({
   business_scenarios: [{
     scene_key: 'project.management', name: '项目管理', enablement_scope: 'business.v1',
     status_label: '未启用', release_label: '已发布',
+    center_key: 'construction.center.project',
+    center_label: '项目中心',
+    center_sequence: 2,
+    scenario_sequence: 20,
     product_qualification: {
       status: 'qualified',
       label: '成立',
@@ -679,6 +684,7 @@ const catalogResponse = (company = 1, actions = true) => ({
     selection_count_label: '个业务中心',
     scene_count_label: '个业务场景',
     apply_label: '启用所选业务中心',
+    clear_label: '停用全部业务场景',
     advanced_label: '高级：单独选择业务场景',
     intent: 'scenario.activation.centers.set',
     recommended_center_keys: ['construction.center.project'],
@@ -695,6 +701,13 @@ assert.equal(management.catalogCardinality.value?.published_page_count, 132);
 assert.equal(management.catalogCardinality.value?.business_scenario_count, 1);
 assert.deepEqual(management.selectedCenterKeys.value, ['construction.center.project']);
 assert.equal(management.businessCenters.value[0].status, 'not_enabled');
+assert.deepEqual(
+  groupScenariosByCenter(management.rows.value, management.businessCenters.value).map(group => [
+    group.center.key,
+    group.scenarios.map(row => row.scene_key),
+  ]),
+  [['construction.center.project', ['project.management']]],
+);
 
 const validCenterReadback = (centerKeys: string[], sceneKeys: string[]) => ({
   contract_version: 'scenario_center_activation.v1',
@@ -750,6 +763,37 @@ assert.equal(centerBootstraps, 1);
 pending.at(-1)!.settle(catalogResponse());
 await centerApplyRequest.result;
 session.loadAppInit = originalCenterBootstrap;
+
+management.selectedCenterKeys.value = [];
+const clearBootstrap = session.loadAppInit;
+session.loadAppInit = async () => {
+  session.initStatus = 'loading';
+  await nextTick();
+  session.initStatus = 'ready';
+  await nextTick();
+};
+const clearRequest = await nextRequest(() => management.applyCenters());
+assert.deepEqual(clearRequest.request.params, { company_id: 1, center_keys: [] });
+clearRequest.request.settle(validCenterReadback([], []));
+await flush();
+assert.equal(management.centerReadback.value?.enabled_scene_count, 0);
+assert.equal(pending.at(-1)!.intent, 'scenario.activation.catalog.get');
+pending.at(-1)!.settle({
+  ...catalogResponse(),
+  business_scenarios: catalogResponse().business_scenarios.map(row => ({
+    ...row,
+    status_label: '未启用',
+    actions: [{ key: 'enable', label: '启用', enabled: true }],
+  })),
+  business_centers: catalogResponse().business_centers.map(center => ({
+    ...center,
+    enabled_scene_count: 0,
+    status: 'not_enabled',
+    status_label: '未启用',
+  })),
+});
+await clearRequest.result;
+session.loadAppInit = clearBootstrap;
 
 // The client never constructs an action absent from the server contract.
 const beforeInvented = pending.length;
@@ -925,7 +969,7 @@ assert.equal(management.busy.value, false);
 assert.equal(pending.filter(item => item.intent === 'scenario.activation.set').length, writesBeforeGlobalRetry);
 managementScope.stop();
 session.loadAppInit = originalBootstrap;
-console.log('[business_scenario_management_test] PASS cases=13 consumer=actual transport=controlled');
+console.log('[business_scenario_management_test] PASS cases=15 consumer=actual transport=controlled');
 
 const previousDiagnosticsCompanyId = session.recordContext?.company_id;
 session.initStatus = 'ready';
@@ -1005,7 +1049,7 @@ const unavailableScope = effectScope();
 const unavailable = unavailableScope.run(() => useScenarioActivation())!;
 await flush();
 const unavailableCatalog = (disabled: boolean) => ({
-  contract_version: 'scenario_activation_catalog.v3',
+  contract_version: 'scenario_activation_catalog.v4',
   published_page_count: 1,
   published_snapshot: {
     snapshot_id: 9,
@@ -1054,6 +1098,10 @@ const unavailableCatalog = (disabled: boolean) => ({
     scene_key: 'project.management',
     name: '项目管理',
     enablement_scope: 'business.v1',
+    center_key: 'construction.center.project',
+    center_label: '项目中心',
+    center_sequence: 2,
+    scenario_sequence: 20,
     product_released: false,
     tenant_enabled: !disabled,
     status_label: disabled ? '未启用' : '企业已启用',
@@ -1088,6 +1136,7 @@ const unavailableCatalog = (disabled: boolean) => ({
     selection_count_label: '个业务中心',
     scene_count_label: '个业务场景',
     apply_label: '启用所选业务中心',
+    clear_label: '停用全部业务场景',
     advanced_label: '高级：单独选择业务场景',
     intent: 'scenario.activation.centers.set',
     recommended_center_keys: ['construction.center.project'],
