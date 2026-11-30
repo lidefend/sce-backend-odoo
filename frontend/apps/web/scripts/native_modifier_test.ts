@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { evaluateNativeModifierValue } from '../src/app/modifierEngine';
+import {
+  evaluateNativeModifierValue,
+  normalizeNativeModifierFieldValue,
+  resolveDeclaredModifierFieldValue,
+} from '../src/app/modifierEngine';
 import { bindNativeContext, bindNativeFieldTypes } from '../src/app/nativeModifierContext';
 import { resolveNativeOperand } from '../src/app/nativeModifierContext';
 import { nativeModifierRelationValue } from '../src/app/nativeModifierRelationValue';
@@ -19,6 +23,31 @@ for (const node of ['context.get("x")', { kind: 'not' }, { kind: 'any', exprs: [
   assert.throws(() => evaluateNativeModifierValue(node, () => 'draft'), isContractGapError);
 }
 assert.equal(evaluateNativeModifierValue(undefined, () => undefined), false);
+const unsavedId = 'NewId_0x79a594e4ab60';
+assert.equal(normalizeNativeModifierFieldValue('id', unsavedId), false);
+assert.equal(normalizeNativeModifierFieldValue('id', 42), 42);
+assert.equal(normalizeNativeModifierFieldValue('name', unsavedId), unsavedId);
+assert.equal(
+  evaluateNativeModifierValue(
+    { kind: 'field_truthy', field: 'id' },
+    (name) => name === 'id' ? unsavedId : undefined,
+  ),
+  false,
+  'Odoo NewId is an unsaved record and must be falsy for native id modifiers',
+);
+assert.equal(
+  evaluateNativeModifierValue(
+    { kind: 'field_truthy', field: 'id' },
+    (name) => name === 'id' ? 42 : undefined,
+  ),
+  true,
+  'persisted id remains truthy',
+);
+assert.equal(
+  resolveDeclaredModifierFieldValue({ id: unsavedId }, {}, 'id'),
+  false,
+  'the shared snapshot/live resolver applies the same NewId semantics',
+);
 // Explicit empty relation values are valid; missing dependencies must fail closed.
 for (const empty of [false, '']) {
   assert.equal(nativeModifierRelationValue(empty, 'many2one'), false, `many2one empty ${String(empty)}`);

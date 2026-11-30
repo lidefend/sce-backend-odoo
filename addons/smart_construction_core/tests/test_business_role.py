@@ -2,8 +2,13 @@
 from copy import deepcopy
 from unittest.mock import patch
 from ..services.business_role_capabilities import AUTHORIZATIONS
+from ..services.product_default_roles import (
+    SOURCE_KIND as PRODUCT_DEFAULT_SOURCE,
+    load_product_default_roles,
+    product_default_role,
+)
 
-from odoo.exceptions import AccessError, UserError
+from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tests.common import tagged
 from .business_case import BusinessTransactionCase
 
@@ -32,6 +37,98 @@ class TestBusinessRole(BusinessTransactionCase):
         role = self._role()
         self.assertFalse(self.admin.has_group('base.group_system'))
         self.assertEqual((role.state, bool(role.current_version_id)), ('enabled', False))
+
+    def test_product_default_roles_are_materialized_as_tenant_copies(self):
+        catalog = load_product_default_roles()
+        result = self.env['sc.business.role'].import_product_default_roles(
+            company_ids=[self.company.id, self.other.id],
+        )
+        self.assertEqual(result["company_count"], 2)
+        self.assertEqual(result["role_count"], len(catalog["roles"]))
+        Replay = self.env['sc.business.role'].import_product_default_roles(
+            company_ids=[self.company.id, self.other.id],
+        )
+        self.assertEqual(Replay["created_roles"], 0)
+        self.assertEqual(Replay["product_versions_created"], 0)
+        for company in (self.company, self.other):
+            roles = self.env['sc.business.role'].search([
+                ("company_id", "=", company.id),
+                ("source_kind", "=", PRODUCT_DEFAULT_SOURCE),
+            ])
+            self.assertEqual(set(roles.mapped("code")), {
+                row["role_code"] for row in catalog["roles"]
+            })
+            for role in roles:
+                definition = product_default_role(role.code)
+                self.assertEqual(role.name, definition["label"])
+                self.assertEqual(role.source_key, role.code)
+                self.assertTrue(role.current_version_id)
+                self.assertEqual(role.current_version_id.state, "published")
+                self.assertEqual(role.current_version_id.source_kind, PRODUCT_DEFAULT_SOURCE)
+                self.assertEqual(
+                    role.current_version_id.source_digest,
+                    definition["source_digest"],
+                )
+                self.assertTrue(role.current_version_id.authority_snapshot["roots"])
+
+    def test_tenant_edits_are_local_and_product_default_can_be_restored(self):
+        self.env['sc.business.role'].import_product_default_roles(
+            company_ids=[self.company.id, self.other.id],
+        )
+        definition = product_default_role("project_member")
+        role = self.env['sc.business.role'].search([
+            ("company_id", "=", self.company.id),
+            ("code", "=", definition["role_code"]),
+        ], limit=1)
+        other_role = self.env['sc.business.role'].search([
+            ("company_id", "=", self.other.id),
+            ("code", "=", definition["role_code"]),
+        ], limit=1)
+        product_version = role.current_version_id
+        other_product = self.env['sc.business.role'].search([
+            ("company_id", "=", self.company.id),
+            ("source_kind", "=", PRODUCT_DEFAULT_SOURCE),
+            ("code", "!=", definition["role_code"]),
+        ], limit=1)
+        other_product_original_name = other_product.name
+        other_product.with_user(self.admin).write({"name": "Other tenant edit"})
+        role.with_user(self.admin).write({
+            "name": "Tenant project member",
+            "description": "Tenant-owned edit",
+        })
+        self.assertEqual(role.name, "Tenant project member")
+        self.assertEqual(product_default_role("project_member")["label"], definition["label"])
+        self.assertEqual(other_role.name, definition["label"])
+
+        with self._qualified_mapping():
+            custom_version = self._version(role)
+            custom_version.action_publish()
+        self.assertEqual(role.current_version_id, custom_version)
+
+        role.with_user(self.admin).action_reset_product_default()
+        self.assertEqual(role.name, definition["label"])
+        self.assertEqual(role.description, "产品默认角色，来源：%s" % load_product_default_roles()["authority"])
+        self.assertEqual(role.current_version_id, product_version)
+        self.assertEqual(custom_version.state, "published")
+        self.assertEqual(other_role.name, definition["label"])
+        self.assertEqual(other_product.name, "Other tenant edit")
+        self.assertNotEqual(other_product.name, other_product_original_name)
+
+    def test_tenant_custom_role_cannot_claim_product_default_code(self):
+        definition = load_product_default_roles()["roles"][0]
+        with self.assertRaises(ValidationError):
+            self.Roles.create({
+                "name": "Code collision",
+                "code": definition["role_code"],
+                "company_id": self.company.id,
+            })
+        custom = self.Roles.create({
+            "name": "Tenant custom",
+            "code": "tenant_custom_role",
+            "company_id": self.company.id,
+        })
+        self.assertEqual(custom.source_kind, "enterprise")
+        self.assertFalse(custom.source_key)
 
     def test_native_batch_load_creates_roles(self):
         result = self.Roles.load(['name', 'code'], [['Observer', 'observer'], ['Coordinator', 'coordinator']])
