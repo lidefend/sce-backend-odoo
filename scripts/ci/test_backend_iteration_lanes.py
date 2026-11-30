@@ -245,6 +245,22 @@ class AutomaticClosureTests(unittest.TestCase):
     def artifacts(self, client, run_id, suite):
         return dict(artifact_id=1, artifact_digest="sha256:abc", plan=plan(suite=suite))
 
+    def test_automatic_closure_requires_real_all_suite_plan_artifacts(self):
+        client = self.client()
+        client.artifacts.return_value = [{
+            "id": 1,
+            "name": f"backend-plan-10-product",
+            "expired": False,
+        }]
+        self.assertFalse(lanes.automatic_closure(client, HEAD))
+        client.artifacts.return_value = [
+            {"id": index, "name": f"backend-plan-10-{suite}", "expired": False}
+            for index, suite in enumerate(lanes.SUITES, start=1)
+        ]
+        self.assertTrue(lanes.automatic_closure(client, HEAD))
+        client.runs.return_value = []
+        self.assertFalse(lanes.automatic_closure(client, HEAD))
+
     @patch.object(lanes, "automatic_closure", return_value=True)
     @patch.object(lanes, "preflight", return_value=({"number": 99}, BASE, TREE))
     @patch.object(lanes, "expected_suite_modules", side_effect=lambda head, suite: [f"{suite}_module"])

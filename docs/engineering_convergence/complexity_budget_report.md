@@ -169,6 +169,8 @@ Generated from repository source files. This report is informational during the 
 | 1133 | Python source | `scripts/verify/test_local_development_lifecycle.py` |
 | 1131 | Python source | `scripts/release/test_release_publication.py` |
 | 1128 | Python source | `addons/smart_construction_core/models/support/approval_policy.py` |
+| 1126 | Python source | `addons/smart_core/tests/test_execute_button_server_action_boundaries.py` |
+| 1122 | Python source | `addons/smart_core/handlers/execute_button.py` |
 | 1121 | Python source | `scripts/release/production_backup_restore.py` |
 | 1117 | Python source | `scripts/ops/codex_agent_controller.py` |
 | 1110 | Python source | `addons/smart_core/handlers/load_contract.py` |
@@ -178,13 +180,12 @@ Generated from repository source files. This report is informational during the 
 | 1095 | Python source | `addons/smart_construction_core/models/core/payment_ledger.py` |
 | 1095 | JavaScript source | `scripts/verify/pfl035_payment_request_runtime_acceptance.mjs` |
 | 1094 | JavaScript source | `scripts/verify/list_search_group_usability_audit.js` |
-| 1093 | Python source | `addons/smart_core/handlers/execute_button.py` |
 | 1091 | Python source | `scripts/ops/test_platform_security_admin_credential.py` |
 | 1086 | TypeScript source | `frontend/apps/web/src/pages/contractForm/one2manyUtils.ts` |
 | 1081 | Python source | `addons/smart_core/tests/test_page_assembler_view_orchestration_versions.py` |
 | 1075 | Python source | `scripts/verify/frontend_v2_policy_projection_guard.py` |
+| 1075 | Python source | `scripts/verify/test_dev_acceptance_release_identity.py` |
 | 1073 | Python source | `scripts/ci/test_backend_test_receipt.py` |
-| 1063 | Python source | `scripts/verify/test_dev_acceptance_release_identity.py` |
 | 1062 | Python source | `addons/smart_core/model/ui_business_config_contract.py` |
 | 1060 | Python source | `scripts/ops/agent_run_context.py` |
 | 1019 | Python source | `scripts/contract/snapshot_export.py` |
@@ -197,7 +198,6 @@ Generated from repository source files. This report is informational during the 
 | 1005 | Python source | `scripts/verify/test_frontend_release_local_entry.py` |
 | 1004 | Python source | `addons/smart_core/app_config_engine/models/app_search_config.py` |
 | 1001 | Python source | `scripts/verify/local_dev_project_create_contract_action_scope.py` |
-| 999 | Python source | `addons/smart_core/tests/test_execute_button_server_action_boundaries.py` |
 | 996 | Python source | `scripts/ops/daily_runtime_legacy_stack_retire.py` |
 | 992 | Python source | `addons/smart_construction_core/tests/test_boq_dangerous_import_handler.py` |
 | 991 | Python source | `addons/smart_construction_core/models/support/scene_orchestration.py` |
@@ -253,6 +253,7 @@ Generated from repository source files. This report is informational during the 
 | 826 | Python source | `scripts/ops/daily_runtime_published_face_converge.py` |
 | 821 | TypeScript source | `frontend/apps/web/src/app/contracts/v2/fieldDescriptor.ts` |
 | 817 | Python source | `addons/smart_core/handlers/business_config_change_set.py` |
+| 817 | Python source | `scripts/ci/backend_iteration_lanes.py` |
 | 814 | Vue source | `frontend/apps/web/src/components/professional-fields/PaymentSettlementIntroduceDialog.vue` |
 | 812 | TypeScript source | `frontend/apps/web/src/api/businessConfig.ts` |
 | 812 | Python source | `scripts/verify/frontend_product_page_header_guard.py` |
@@ -264,7 +265,6 @@ Generated from repository source files. This report is informational during the 
 | 804 | Python source | `addons/smart_construction_core/tests/test_patch_b_read_aggregate_security.py` |
 | 802 | Python source | `addons/smart_core/handlers/chatter_timeline.py` |
 | 801 | Python source | `addons/smart_core/models/platform_database_registry.py` |
-| 800 | Python source | `scripts/ci/backend_iteration_lanes.py` |
 | 553 | YAML workflow | `.github/workflows/frontend_release_gate.yml` |
 | 499 | Shell script | `scripts/dev/frontend_acceptance_baseline_rebuild.sh` |
 | 467 | Shell script | `scripts/audit/smoke_business_full.sh` |

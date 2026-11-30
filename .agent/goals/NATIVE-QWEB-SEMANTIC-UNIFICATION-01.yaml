@@ -1,0 +1,45 @@
+schema_version: 1
+goal:
+  id: NATIVE-QWEB-SEMANTIC-UNIFICATION-01
+  title: Unify native view and QWeb parse semantics
+  status: active
+  formal_product_layer: P0 platform kernel product
+  layer_target: app.view.parser and native view semantic boundaries
+  module:
+    - smart_core
+  standard_vs_user_specific: platform_standard
+  objective: >-
+    Reconcile the QWeb structure parser already integrated from the native-view
+    branch with the shared native parse, business view orchestration and
+    Contract V2 boundaries. Determine which representations are one authority,
+    which are separate concerns, and the minimum follow-up implementation.
+  why_here: >-
+    QWeb and ordinary Odoo views are parsed by the same P0 app.view.parser
+    entrypoint. Their semantic boundaries must be defined uniformly without
+    creating a second parser, contract protocol or renderer authority.
+  why_not_elsewhere:
+    - Do not treat QWeb template presence as an executable business page.
+    - Do not add construction-industry or customer-specific QWeb behavior.
+    - Do not make the frontend infer page type or execution authority.
+    - Do not duplicate the parser in scene or frontend layers.
+    - Do not replace Contract V2 with a QWeb-specific contract.
+  blast_radius:
+    behavior:
+      - QWeb remains a structure-only native parse snapshot
+      - business view orchestration remains owned by ui.business.config.contract
+      - Contract V2 remains the sole page runtime contract
+      - executable qweb pages require explicit context, action and permission declarations
+    exclusions:
+      - product business semantics
+      - renderer changes
+      - permission changes
+      - database schema or migration
+      - deployment
+  acceptance:
+    - The current main contains the same hierarchy/QWeb parser semantics as the source branch.
+    - Parser, orchestration and Contract V2 authorities are separated in one reviewable matrix.
+    - Every remaining gap has an owning layer and an exact next action.
+    - View orchestration and native parser focused guards pass.
+  rollback: >-
+    Revert the audit documentation and run metadata. No product code or
+    persistent data is changed.

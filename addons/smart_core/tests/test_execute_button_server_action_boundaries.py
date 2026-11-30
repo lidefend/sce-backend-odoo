@@ -198,6 +198,30 @@ def _authority_handler(module, contract):
     return handler
 
 
+def _install_action_only_route_authority(*, allowed=True, action_id=41, menu_id=0, model="x.model"):
+    captured = {}
+
+    class _RouteAuthorityValidateHandler:
+        def __init__(self, *_args, payload=None, **_kwargs):
+            captured["payload"] = payload
+
+        def handle(self):
+            return {
+                "ok": allowed,
+                "data": {
+                    "allowed": allowed,
+                    "action_id": action_id,
+                    "menu_id": menu_id,
+                    "model": model,
+                },
+            }
+
+    route_mod = types.ModuleType("odoo.addons.smart_core.handlers.route_authority_validate")
+    route_mod.RouteAuthorityValidateHandler = _RouteAuthorityValidateHandler
+    sys.modules[route_mod.__name__] = route_mod
+    return captured
+
+
 class _Recordset:
     id = 3
 
@@ -303,6 +327,36 @@ def _load_handler():
 
 
 class TestExecuteButtonServerActionBoundaries(unittest.TestCase):
+    def test_contract_replay_declares_the_full_web_client_capability_set(self):
+        module = _load_handler()
+        captured = {}
+
+        class _UiContractV2Handler:
+            def __init__(self, *_args, payload=None, **_kwargs):
+                captured["payload"] = payload
+
+            def handle(self):
+                return {"ok": True, "data": {}}
+
+        ui_module = types.ModuleType("odoo.addons.smart_core.handlers.ui_contract_v2")
+        ui_module.UiContractV2Handler = _UiContractV2Handler
+        sys.modules[ui_module.__name__] = ui_module
+        try:
+            handler = module.ExecuteButtonHandler(env=_Env({}), context={})
+            handler._load_current_action_contract(
+                model="x.model",
+                record_id=3,
+                action_id=41,
+                menu_id=0,
+            )
+        finally:
+            sys.modules.pop(ui_module.__name__, None)
+
+        self.assertEqual(
+            captured["payload"]["params"]["client_contract_capabilities"],
+            list(module.WEB_CLIENT_CONTRACT_CAPABILITIES),
+        )
+
     def test_server_action_model_must_match_active_model(self):
         module = _load_handler()
         action = _Action("other.model")
@@ -435,6 +489,79 @@ class TestExecuteButtonServerActionBoundaries(unittest.TestCase):
             method_name="action_confirm",
             button_type="object",
         )
+
+    def test_action_only_route_reaches_fresh_contract_authority(self):
+        module = _load_handler()
+        route_calls = _install_action_only_route_authority(action_id=41, menu_id=0, model="x.model")
+        contract_calls = []
+        handler = module.ExecuteButtonHandler(
+            env=_Env({}),
+            payload={
+                "params": {},
+                "meta": {"action_id": 41},
+            },
+            context={},
+        )
+
+        def load_contract(**kwargs):
+            contract_calls.append(kwargs)
+            return _authorized_contract()
+
+        handler._load_current_action_contract = load_contract
+        handler._authorize_contract_action(
+            _authority_button(),
+            model="x.model",
+            record_id=3,
+            method_name="action_confirm",
+            button_type="object",
+        )
+
+        self.assertEqual(route_calls["payload"], {"params": {"action_id": 41}})
+        self.assertEqual(contract_calls[0]["action_id"], 41)
+        self.assertEqual(contract_calls[0]["menu_id"], 0)
+
+    def test_action_only_route_requires_matching_delivered_authority(self):
+        module = _load_handler()
+        _install_action_only_route_authority(allowed=False, action_id=41, menu_id=0, model="x.model")
+        handler = module.ExecuteButtonHandler(
+            env=_Env({}),
+            payload={"params": {}, "meta": {"action_id": 41}},
+            context={},
+        )
+        handler._load_current_action_contract = lambda **_kwargs: self.fail(
+            "fresh contract must not load after route authority denial"
+        )
+
+        with self.assertRaisesRegex(module.AccessError, "ACTION_CONTRACT_AUTHORITY_MISSING"):
+            handler._authorize_contract_action(
+                _authority_button(),
+                model="x.model",
+                record_id=3,
+                method_name="action_confirm",
+                button_type="object",
+            )
+
+    def test_action_only_route_does_not_authorize_collection_execution(self):
+        module = _load_handler()
+        _install_action_only_route_authority(action_id=41, menu_id=0, model="x.model")
+        handler = module.ExecuteButtonHandler(
+            env=_Env({}),
+            payload={"params": {}, "meta": {"action_id": 41}},
+            context={},
+        )
+        handler._load_current_action_contract = lambda **_kwargs: self.fail(
+            "collection menu authority must be checked before route validation"
+        )
+
+        with self.assertRaisesRegex(module.AccessError, "ACTION_COLLECTION_ENTRY_REQUIRED"):
+            handler._authorize_contract_action(
+                _authority_button(),
+                model="x.model",
+                record_id=3,
+                method_name="action_confirm",
+                button_type="object",
+                collection=True,
+            )
 
     def test_contract_action_authority_rejects_missing_identity(self):
         module = _load_handler()

@@ -26,6 +26,29 @@ KNOWN_CARRIERS = (
 STABLE_CLIENT_TYPES = ("web_pc", "wx_mini", "harmony_h5")
 INTERNAL_CLIENT_TYPE = "web_pc"
 INTERNAL_ACCEPTED_CONTRACT_VERSIONS = ("2.7.x",)
+WEB_CLIENT_CONTRACT_CAPABILITIES = (
+    "container_tree.v2",
+    "data_source.v2",
+    "action_rule.v2",
+    "relation_entry.v2",
+    "status_contract.v2",
+    "form_layout.children_owner.v1",
+    "form.feedback.message.v1",
+    "form.feedback.draft.v1",
+    "form.navigation.anchor.v1",
+    "form.display.ribbon.v1",
+    "view.tree.v1",
+    "view.kanban.v1",
+    "view.form.v1",
+    "view.pivot.v1",
+    "view.graph.v1",
+    "view.calendar.v1",
+    "view.gantt.v1",
+    "view.hierarchy.v1",
+    "view.activity.v1",
+    "view.dashboard.v1",
+    "page_block_data.v1",
+)
 
 REASON_CONTRACT_VERSION_UNSUPPORTED = "CONTRACT_VERSION_UNSUPPORTED"
 

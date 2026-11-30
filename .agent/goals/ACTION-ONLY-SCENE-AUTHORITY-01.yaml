@@ -1,0 +1,47 @@
+schema_version: 1
+goal:
+  id: ACTION-ONLY-SCENE-AUTHORITY-01
+  title: Authorize record actions opened from action-only scenes
+  status: active
+  formal_product_layer: P0 platform kernel product
+  layer_target: Execute-button contract authority and action-only route provenance
+  module:
+    - smart_core
+  standard_vs_user_specific: platform_standard
+  objective: >-
+    Allow a record action opened from a published action-only scene route to use
+    that server-validated action scope when no menu exists, while retaining the
+    fresh action contract, record ACL/rule and exact button identity checks.
+  why_here: >-
+    Action-only scenes are a platform navigation mechanism. The missing
+    provenance is consumed by the shared execute_button authority adapter, so
+    the correction belongs in P0 and applies to every such scene.
+  why_not_elsewhere:
+    - Do not create a synthetic menu or mutate scenario enablement.
+    - Do not trust a client-supplied action_id by itself.
+    - Do not weaken fresh contract or record access checks.
+    - Do not add a task.center or project.task special case.
+    - Do not allow menu-less collection execution.
+  blast_radius:
+    behavior:
+      - action-only route is revalidated against current runtime route authority
+      - returned action identity must match the requested action
+      - fresh contract, record ACL/rule and exact button checks remain required
+      - menu-backed and relation/work-item actions remain unchanged
+      - collection actions still require a menu entry
+    exclusions:
+      - permissions or record rules
+      - scenario enablement data
+      - QWeb/hierarchy parsing
+      - task workflow semantics
+      - database schema migration
+      - production deployment
+  acceptance:
+    - Focused tests prove an action-only route reaches fresh contract validation.
+    - Focused negatives prove missing or mismatched action-only route authority is denied.
+    - Collection execution remains menu-required.
+    - The task.center-opened project.task submit action reaches authoritative backend execution.
+    - Affected non-zero backend and incremental checks pass.
+  rollback: >-
+    Revert the execute-button action-only route validation branch and tests. No
+    database schema or persistent product data changes are required.

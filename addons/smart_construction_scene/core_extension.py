@@ -382,14 +382,40 @@ def _normalize_view_mode(raw: Any) -> str:
 
 
 def _load_effective_scene_declarations_for_request(env, request_context=None):
+    from odoo.addons.smart_construction_scene.profiles import scene_registry_content
+
     loader = getattr(
         scene_registry,
         "load_effective_scene_declarations_for_request",
         None,
     )
     if callable(loader):
-        return loader(env, request_context=request_context)
-    return scene_registry.load_effective_scene_declarations(env)
+        declared = loader(env, request_context=request_context)
+    else:
+        declared = scene_registry.load_effective_scene_declarations(env)
+    by_key = {
+        str(row.get("code") or row.get("key") or "").strip(): row
+        for row in (declared or [])
+        if isinstance(row, dict) and str(row.get("code") or row.get("key") or "").strip()
+    }
+    # Action-only scenes have a product target action but no native menu
+    # carrier, so they do not appear as menu-bound effective declarations.
+    # Preserve their canonical target in the same declaration stream; the
+    # generic delivery layer can then publish the action as contextual route
+    # provenance without inventing a second scene registry.
+    for row in scene_registry_content.list_scene_entries():
+        if not isinstance(row, dict) or str(row.get("alias_of") or "").strip():
+            continue
+        key = str(row.get("code") or row.get("key") or "").strip()
+        target = row.get("target") if isinstance(row.get("target"), dict) else {}
+        if (
+            key
+            and key not in by_key
+            and str(target.get("action_xmlid") or "").strip()
+            and not str(target.get("menu_xmlid") or "").strip()
+        ):
+            by_key[key] = row
+    return list(by_key.values())
 
 
 def _derive_nav_scene_maps_from_registry(

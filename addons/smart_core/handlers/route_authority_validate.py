@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from ..core.base_handler import BaseIntentHandler
+from ..core.contract_version_negotiation import WEB_CLIENT_CONTRACT_CAPABILITIES
 from ..core.intent_execution_result import IntentExecutionResult
 from ..delivery.runtime_route_authority import build_runtime_route_authority
 
@@ -84,8 +85,8 @@ class RouteAuthorityValidateHandler(BaseIntentHandler):
             payload={"params": {"op": "model", "model": model, "record_id": record_id,
                 "action_id": action_id, "menu_id": menu_id, "view_type": "form",
                 "render_profile": "readonly", "delivery_profile": "full", "client_type": "web_pc",
-                "accepted_contract_versions": ["2.7.x"], "client_contract_capabilities": [
-                    "container_tree.v2", "data_source.v2", "action_rule.v2", "relation_entry.v2", "status_contract.v2"]}},
+                "accepted_contract_versions": ["2.7.x"],
+                "client_contract_capabilities": list(WEB_CLIENT_CONTRACT_CAPABILITIES)}},
         ).handle()
         envelope = result.to_legacy_dict() if hasattr(result, "to_legacy_dict") else result
         if not isinstance(envelope, dict) or envelope.get("ok") is not True or not isinstance(envelope.get("data"), dict):
