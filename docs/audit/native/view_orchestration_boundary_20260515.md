@@ -108,3 +108,31 @@ make verify.view.orchestration_boundary_guard
 - QWeb 必须保留为结构投影，不能仅凭模板存在就推导可执行页面。
 - 新增结构决策必须指向 `business_view_orchestration` 边界，并由 `ui.business.config.contract` 承载配置事实。
 - 不允许再把架构边界命名为 form 专用边界。
+
+## QWeb 统一审计结论（2026-11-30）
+
+当前 `app.view.parser` 已同时覆盖普通 Odoo 业务视图和 QWeb 模板，且后者显式输出：
+
+```text
+executable=false
+execution_context_required=true
+```
+
+这与控制 DAG 一致：
+
+```text
+app.view.parser
+  -> native parse snapshot
+  -> business view orchestration
+  -> Contract V2
+  -> frontend renderer
+```
+
+QWeb 只能提供结构快照，不能因为存在模板、字段引用、按钮或表达式就自动成为
+可执行业务页面。普通业务视图的类型注册、编排输出和渲染器覆盖范围也不应因为
+QWeb 解析能力而扩张。
+
+因此统一方向不是把 QWeb 加入 `SUPPORTED_VIEW_TYPES`，而是统一解析快照的
+身份、来源权威和非执行标志。只有未来某个产品场景显式声明动作、记录上下文、
+权限边界和页面语义后，业务编排层才可以消费该快照。当前 Contract V2 消费链
+没有 QWeb 页面分支，这是正确的安全边界，而不是需要补齐的页面类型。

@@ -1,0 +1,124 @@
+{
+  "schema_version": 2,
+  "id": "NATIVE-QWEB-SEMANTIC-UNIFICATION-01",
+  "branch": "audit/native-qweb-semantic-unification-20261130",
+  "status": "verification_pending",
+  "baseline_sha": "f778e54308b968dd0239fbce8e696439ed40340a",
+  "goal": ".agent/goals/NATIVE-QWEB-SEMANTIC-UNIFICATION-01.yaml",
+  "record": "docs/ops/iterations/native_qweb_semantic_unification_01_20261130.md",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/NATIVE-QWEB-SEMANTIC-UNIFICATION-01.yaml",
+    ".agent/runs/NATIVE-QWEB-SEMANTIC-UNIFICATION-01/run.json",
+    "docs/audit/native/view_orchestration_boundary_20260515.md",
+    "docs/ops/iterations/native_qweb_semantic_unification_01_20261130.md"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "existing local parser and architecture guards; no database or service access"
+  },
+  "layer": {
+    "formal_product_layer": "P0 platform kernel product",
+    "layer_target": "app.view.parser and native view semantic boundaries",
+    "module": [
+      "smart_core"
+    ],
+    "standard_vs_user_specific": "platform standard",
+    "why_here": "QWeb and business Odoo views share the P0 app.view.parser entrypoint and semantic registry.",
+    "why_not_elsewhere": "Scene, product or frontend layers cannot define parser authority or executable QWeb page semantics.",
+    "blast_radius": "Research documentation and guard validation only; no product code, permissions or runtime data changes.",
+    "exclusions": [
+      "product business semantics",
+      "frontend renderer changes",
+      "permission changes",
+      "database schema or migration",
+      "deployment"
+    ]
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.view.orchestration_boundary_guard verify.native_advisory.unit",
+      "reason": "Revalidate the parser and view-orchestration boundaries after the unified audit."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The audit document is integrated through the normal protected PR path."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI",
+      "reason": "Documentation-only audit work does not request release qualification or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "The run remains coordinated with the shared Contract V2 chain even though this documentation batch changes no frontend source."
+    }
+  },
+  "checks": {
+    "view_orchestration_boundary": {
+      "target": "verify.view.orchestration_boundary_guard",
+      "inputs": [
+        "addons/smart_core/app_config_engine/services/view_Parser/contract_Parser.py",
+        "addons/smart_core/app_config_engine/services/view_Parser/parsers_hierarchy_qweb.py",
+        "addons/smart_core/core/view_orchestration_contract.py",
+        "addons/smart_core/core/view_orchestrator.py",
+        "docs/audit/native/view_orchestration_boundary_20260515.md",
+        "scripts/verify/view_orchestration_boundary_guard.py"
+      ],
+      "kind": "offline"
+    },
+    "native_parser": {
+      "target": "verify.native_advisory.unit",
+      "inputs": [
+        "addons/smart_core/app_config_engine/services/view_Parser/contract_Parser.py",
+        "addons/smart_core/app_config_engine/services/view_Parser/parsers_hierarchy_qweb.py",
+        "addons/smart_core/tests/test_native_view_parser_surfaces.py",
+        "make/contract.mk"
+      ],
+      "kind": "offline"
+    }
+  },
+  "results": [
+    {
+      "layer": "source reconciliation",
+      "command": "git diff ac025922aa00ef11bf444252db930643d9efcd42 HEAD for hierarchy/QWeb parser files",
+      "stage_identity": "main f778e54308b968dd0239fbce8e696439ed40340a",
+      "status": "passed",
+      "note": "The relevant parser and orchestration contract files have no content difference from the source QWeb parser commit.",
+      "artifacts": []
+    },
+    {
+      "layer": "L1 boundary guard",
+      "command": "make verify.view.orchestration_boundary_guard",
+      "stage_identity": "audit/native-qweb-semantic-unification-20261130 dirty scope",
+      "status": "passed",
+      "note": "Parser, orchestration and QWeb non-execution boundaries reconcile with the existing architecture.",
+      "artifacts": []
+    },
+    {
+      "layer": "L1 parser tests",
+      "command": "make verify.native_advisory.unit",
+      "stage_identity": "audit/native-qweb-semantic-unification-20261130 dirty scope",
+      "status": "passed",
+      "note": "17 native advisory guard checks and 56 parser/unit cases passed, including the QWeb structure-only assertion.",
+      "artifacts": []
+    },
+    {
+      "layer": "local targeted iteration",
+      "command": "make ci.local.iteration",
+      "stage_identity": "audit/native-qweb-semantic-unification-20261130 dirty scope",
+      "status": "passed",
+      "note": "Agent ledger and governance checks passed on the current baseline.",
+      "artifacts": [
+        ".runtime/frontend-dev-validation/executions/20261130T011754Z-3468659-190884628/receipt.json"
+      ]
+    }
+  ],
+  "blockers": [],
+  "next_exact_step": "Run freeze preparation, commit and publish the documentation-only audit PR, then monitor exact-head required CI."
+}
