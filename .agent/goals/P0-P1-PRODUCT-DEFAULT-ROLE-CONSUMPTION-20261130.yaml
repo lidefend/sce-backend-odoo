@@ -4,7 +4,7 @@ goal:
   title: Deliver product default roles to tenants and fix new-record modifier consumption
   status: active
   kind: product_defect_closure
-  baseline_sha: 61574ddd0eaef9191f17297a0da3b04b6d81ee8d
+  baseline_sha: da905ff1890de2f5f7d4cda93161842800a873c1
   formal_product_layer: P0 generic contract consumption and P1 construction role product
   layer_target: product default role materialization, reset lineage and NewId modifier semantics
   module:

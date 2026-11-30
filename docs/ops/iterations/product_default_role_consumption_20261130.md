@@ -2,7 +2,7 @@
 
 ## Identity
 
-- Baseline: `61574ddd0eaef9191f17297a0da3b04b6d81ee8d`
+- Baseline: `da905ff1890de2f5f7d4cda93161842800a873c1`
 - Branch: `fix/product-default-role-consumption-20261130`
 - Formal Product Layer: P0 generic contract consumption and P1 construction role product
 - Modules: `smart_core`, `smart_construction_core`
