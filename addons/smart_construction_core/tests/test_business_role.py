@@ -747,7 +747,7 @@ class TestBusinessRole(BusinessTransactionCase):
         projection = self.env['app.view.config'].with_user(self.admin).with_context(
             contract_view_id=view.id, contract_projection_readonly=True,
         )._generate_from_fields_view_get('sc.user.role.assignment', 'tree')
-        actions = {row['name']: row for row in projection.arch_parsed.get('row_actions', [])}
+        actions = {row['name']: row for row in projection.arch_parsed.get('header_buttons', [])}
         for name in ('action_activate', 'action_revoke', 'action_prepare_adjustment'):
             self.assertIn(name, actions)
             self.assertEqual(actions[name]['level'], 'toolbar')
@@ -758,7 +758,7 @@ class TestBusinessRole(BusinessTransactionCase):
         projection = self.env['app.view.config'].with_user(self.admin).with_context(
             contract_view_id=batch_view.id, contract_projection_readonly=True,
         )._generate_from_fields_view_get('sc.business.role.change', 'tree')
-        actions = {row['name']: row for row in projection.arch_parsed.get('row_actions', [])}
+        actions = {row['name']: row for row in projection.arch_parsed.get('header_buttons', [])}
         for name in ('action_preview', 'action_schedule'):
             self.assertEqual(actions[name]['level'], 'toolbar')
             self.assertEqual(actions[name]['execution_scope'], 'recordset')
@@ -855,7 +855,7 @@ class TestBusinessRole(BusinessTransactionCase):
         policies = contract['actionContract']['surfacePolicies']
         declarations = policies['collection_capabilities']['actions']
         imports = [row for row in declarations if row.get('action') == 'import']
-        self.assertEqual(len(imports), 1)
+        self.assertEqual(len(imports), 1, policies)
         self.assertEqual(imports[0]['scope'], 'collection')
         self.assertEqual(imports[0]['intent'], 'api.data.import')
         self.assertIs(imports[0]['available'], True)

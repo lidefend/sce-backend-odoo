@@ -334,6 +334,9 @@ export interface ContractV2ListColumnOccurrence {
 }
 
 export interface ContractV2ListProfile extends ContractV2Dictionary {
+  columns?: string[];
+  primary_field?: string;
+  row_primary?: string;
   columnOccurrences?: ContractV2ListColumnOccurrence[];
 }
 

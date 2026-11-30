@@ -198,6 +198,21 @@ class CloseEfficiencyTests(unittest.TestCase):
 
 
 class MergeGateTests(unittest.TestCase):
+    def test_stale_pr_base_requires_both_proven_ancestry_edges(self):
+        with patch.object(lanes, "git_is_ancestor", side_effect=[True, True]):
+            self.assertEqual(BASE, lanes.proven_merge_base("d" * 40, BASE, HEAD))
+        with patch.object(lanes, "git_is_ancestor", side_effect=[False]):
+            with self.assertRaisesRegex(lanes.LaneError, "not an ancestor"):
+                lanes.proven_merge_base("d" * 40, BASE, HEAD)
+        with patch.object(lanes, "git_is_ancestor", side_effect=[True, False]):
+            with self.assertRaisesRegex(lanes.LaneError, "does not contain"):
+                lanes.proven_merge_base("d" * 40, BASE, HEAD)
+
+    def test_current_pr_base_is_returned_without_ancestry_queries(self):
+        with patch.object(lanes, "git_is_ancestor") as ancestry:
+            self.assertEqual(BASE, lanes.proven_merge_base(BASE, BASE, HEAD))
+        ancestry.assert_not_called()
+
     @patch.object(lanes, "automatic_closure", return_value=False)
     def test_harness_change_requires_receipt_and_unrelated_pr_does_not(self, _automatic):
         class Client:
