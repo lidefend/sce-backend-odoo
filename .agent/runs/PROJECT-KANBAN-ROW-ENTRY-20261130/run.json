@@ -245,5 +245,6 @@
   "blockers": [
     "environment_defect: make ci.local.iteration passed the backend product, contract, changed-test and frontend static targets, then verify.frontend.lint.scripts could not load vue-eslint-parser from the shared worktree node_modules. This is a local dependency-layout failure, not a product assertion. Full smart_construction_core ORM passes 590 tests and exact-head remote CI remains required."
   ],
-  "next_exact_step": "Commit the product-suite closure candidate, update PR #1078 to the exact new HEAD, and require current remote checks before merge."
+  "external_state": "PR #1078 exact head 700c76b434ad4812729ae17517f2727808a50518 passed all required and product checks. The protected merge preflight correctly blocked because GitHub still reported PR base d767c0b05eea76ffd973f2a55ae9a8a253e6a8ce while live main was e655325ec785f5987026c169194073ff9dfe699e; the candidate tree already contained live main. A bookkeeping head is required to refresh the PR base binding before revalidation.",
+  "next_exact_step": "Push the exact bookkeeping head through the governed publication entry, confirm GitHub refreshes the PR base to live main e655325ec785f5987026c169194073ff9dfe699e, rerun exact-head checks and then merge PR #1078."
 }

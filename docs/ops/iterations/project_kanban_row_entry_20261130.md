@@ -112,3 +112,27 @@ Verification after these repairs:
 - `make ci.local.iteration`: all affected backend product, contract and frontend
   static targets PASS; the only remaining local blocker is the shared
   `node_modules` dependency layout missing `vue-eslint-parser`.
+
+## Exact-head remote qualification and base refresh
+
+PR #1078 at
+`700c76b434ad4812729ae17517f2727808a50518`
+completed the full remote product qualification with no failure:
+
+- `frontend_release_gate`: PASS.
+- `public_guard`: PASS.
+- `professional_quality_gate`: PASS.
+- `merge_policy_gate`: PASS.
+- `backend_impact_suite` plan and all four shards: PASS.
+- `backend_demo_suite`: PASS.
+- `backend_acceptance_suite`: PASS.
+- `professional_quality_checks`: PASS.
+
+The governed merge preflight then blocked without changing `main` because the
+GitHub PR still reported base
+`d767c0b05eea76ffd973f2a55ae9a8a253e6a8ce`
+while live `main` was
+`e655325ec785f5987026c169194073ff9dfe699e`.
+The candidate tree already contained the live-main commit. Revalidation is
+required because the base binding gate correctly refuses stale PR metadata;
+the remote results above cannot be inherited by the bookkeeping head.
