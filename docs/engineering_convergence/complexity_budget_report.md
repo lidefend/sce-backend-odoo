@@ -232,6 +232,7 @@ Generated from repository source files. This report is informational during the 
 | 859 | JavaScript source | `scripts/verify/record_relation_roundtrip_acceptance.js` |
 | 858 | Python source | `addons/smart_core/tests/test_release_preflight_target_validation.py` |
 | 854 | Python source | `scripts/ops/test_daily_runtime_duty_operator_grant.py` |
+| 852 | Python source | `scripts/ci/backend_iteration_lanes.py` |
 | 852 | Python source | `scripts/ops/registry_audit/registry_export.py` |
 | 849 | Python source | `scripts/verify/guard_registry_audit.py` |
 | 849 | Python source | `scripts/verify/test_system_performance_baseline.py` |
@@ -253,7 +254,6 @@ Generated from repository source files. This report is informational during the 
 | 826 | Python source | `scripts/ops/daily_runtime_published_face_converge.py` |
 | 821 | TypeScript source | `frontend/apps/web/src/app/contracts/v2/fieldDescriptor.ts` |
 | 817 | Python source | `addons/smart_core/handlers/business_config_change_set.py` |
-| 817 | Python source | `scripts/ci/backend_iteration_lanes.py` |
 | 814 | Vue source | `frontend/apps/web/src/components/professional-fields/PaymentSettlementIntroduceDialog.vue` |
 | 812 | TypeScript source | `frontend/apps/web/src/api/businessConfig.ts` |
 | 812 | Python source | `scripts/verify/frontend_product_page_header_guard.py` |

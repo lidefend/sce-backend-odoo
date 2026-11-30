@@ -41,6 +41,8 @@
     "make/ci.mk",
     "scripts/verify/frontend_dev_incremental.py",
     "scripts/verify/frontend_v2_policy_projection_guard.py",
+    "scripts/ci/backend_iteration_lanes.py",
+    "scripts/ci/test_backend_iteration_lanes.py",
     "scripts/ops/validation_delivery_plan.py",
     "scripts/verify/test_frontend_dev_incremental.py",
     "scripts/verify/test_validation_delivery_plan.py",
@@ -89,6 +91,14 @@
       "inputs": [
         "scripts/ops/validation_delivery_plan.py",
         "scripts/verify/test_validation_delivery_plan.py"
+      ],
+      "kind": "offline"
+    },
+    "backend_iteration_lanes_unit": {
+      "target": "verify.backend_iteration_lanes.unit",
+      "inputs": [
+        "scripts/ci/backend_iteration_lanes.py",
+        "scripts/ci/test_backend_iteration_lanes.py"
       ],
       "kind": "offline"
     },

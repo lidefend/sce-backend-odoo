@@ -148,3 +148,7 @@ It then retains the submitted SHA for audit and uses live `main` for impact and
 evidence calculations. Either failed ancestry check remains a hard block. This
 keeps the merge bound to the exact target it will actually use without allowing
 an unsynchronized candidate.
+
+The same rule is applied by the backend iteration receipt verifier, so both
+preflight layers use one target-base fact instead of maintaining conflicting
+stale-base checks.

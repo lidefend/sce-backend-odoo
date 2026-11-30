@@ -77,6 +77,34 @@ def git(*args: str) -> str:
     return result.stdout.rstrip("\n")
 
 
+def git_is_ancestor(ancestor: str, descendant: str) -> bool:
+    result = subprocess.run(
+        ["git", "-C", str(ROOT), "merge-base", "--is-ancestor", ancestor, descendant],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if result.returncode not in (0, 1):
+        raise LaneError(
+            "unable to prove commit ancestry: "
+            f"{ancestor[:8]} -> {descendant[:8]}: {result.stderr.strip()}"
+        )
+    return result.returncode == 0
+
+
+def proven_merge_base(pr_base: str, live_main: str, head: str) -> str:
+    """Return live main only when the PR can merge onto it without stale scope."""
+    submitted = exact_sha(pr_base, "PR base")
+    live = exact_sha(live_main, "live origin/main")
+    exact_sha(head, "EXPECTED_HEAD")
+    if live != submitted:
+        if not git_is_ancestor(submitted, live):
+            raise LaneError("PR base is not an ancestor of current origin/main")
+        if not git_is_ancestor(live, head):
+            raise LaneError("EXPECTED_HEAD does not contain current origin/main")
+    return live
+
+
 def direct_run_title(suite: str, head: str) -> str:
     return f"{RUN_NAME_PREFIX} ({suite}) {head}"
 
@@ -471,10 +499,17 @@ def preflight(client: GitHubClient, *, branch: str, head: str) -> tuple[dict, st
         or pr.get("headRefOid") != head
     ):
         raise LaneError("open PR identity does not match EXPECTED_HEAD")
-    base = exact_sha(str(pr.get("baseRefOid") or ""), "PR base")
+    submitted_base = exact_sha(str(pr.get("baseRefOid") or ""), "PR base")
     git("fetch", "origin", "main")
-    if git("rev-parse", "origin/main") != base:
-        raise LaneError("PR base is stale relative to current origin/main")
+    base = proven_merge_base(
+        submitted_base,
+        git("rev-parse", "origin/main"),
+        head,
+    )
+    if base != submitted_base:
+        pr = dict(pr)
+        pr["submittedBaseRefOid"] = submitted_base
+        pr["baseRefOid"] = base
     tree = git("rev-parse", f"{head}^{{tree}}")
     return pr, base, tree
 
