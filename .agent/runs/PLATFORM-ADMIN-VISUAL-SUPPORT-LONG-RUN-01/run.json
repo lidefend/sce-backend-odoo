@@ -2,7 +2,7 @@
   "schema_version": 2,
   "id": "PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01",
   "branch": "feature/platform-admin-visual-support-long-run-01",
-  "status": "verification_pending",
+  "status": "completed",
   "baseline_sha": "1d2a1acc072f47b4186f0c5fb87bb8685b1b0d6b",
   "goal": ".agent/goals/PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01.yaml",
   "record": "docs/ops/iterations/platform_admin_visual_support_long_run_01.md",
@@ -258,15 +258,11 @@
       "runtime_recheck": "not_run: deployment not authorized"
     }
   },
-  "next_exact_step": "Commit the environment-defect record, publish the clean exact HEAD to PR #1060 through the review-only targeted lane, then run every required check on that HEAD and perform the protected merge only if all pass.",
+  "next_exact_step": "No source or mainline integration work remains. Deployment and deployed target-user acceptance require a separate authorized release task.",
   "stage_identity": {
-    "head": "47ccda1f5616ee46ff3e0e6a52ff7c01ee35f375",
-    "dirty_scope": [
-      "addons/smart_core/handlers/ui_contract_v2.py",
-      "scripts/verify/unified_page_contract_v2_assembler_guard.py",
-      ".agent/runs/PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01/run.json",
-      "docs/ops/iterations/platform_admin_visual_support_long_run_01.md"
-    ],
+    "head": "af1c46b8c6dfc0b69305329f95bd503a87df963b",
+    "integrated_main": "b130813855c17252203832ae8b7795d48b680ccd",
+    "dirty_scope": [],
     "baseline_sha": "1d2a1acc072f47b4186f0c5fb87bb8685b1b0d6b"
   },
   "phase_result": {
@@ -536,15 +532,35 @@
         "No deployed release acceptance was performed.",
         "The platform kernel product intentionally exposes no business pages, so release freeze, promote, and rollback remain disabled until a page-bearing product is selected."
       ]
+    },
+    "postmerge_closeout": {
+      "status": "passed",
+      "pr": 1060,
+      "reviewed_head": "af1c46b8c6dfc0b69305329f95bd503a87df963b",
+      "integration_base": "1d2a1acc072f47b4186f0c5fb87bb8685b1b0d6b",
+      "merge_commit": "b130813855c17252203832ae8b7795d48b680ccd",
+      "merged_at": "2026-11-30T03:20:40Z",
+      "required_checks": "all completed successfully",
+      "failed_checks": [],
+      "pending_checks": [],
+      "mainline_readback": "origin/main points to the PR #1060 merge commit, whose parent 1d2a1acc0 is the reviewed base",
+      "local_environment_limits": [
+        "Local test PostgreSQL retained a 64 MiB /dev/shm limit; the affected ORM lane was not rerun locally after the transient failure.",
+        "The local main ref could not be fast-forwarded because another worktree currently owns the main branch; remote integration was read back directly."
+      ],
+      "deployment": "not_run",
+      "deployed_target_user_acceptance": "not_run"
     }
   },
   "completion": {
-    "audit_deliverable": "pavs04_local_platform_control_acceptance_passed_remote_ci_pending",
-    "overall_goal": "in_progress",
+    "audit_deliverable": "platform_admin_visual_source_closeout_completed",
+    "overall_goal": "completed_source_scope",
     "batch_product_acceptance": "passed",
-    "mainline_integration": "not_run",
+    "mainline_integration": "completed",
     "deployment": "not_run",
     "target_user_acceptance": "local_platform_control_passed",
-    "deployed_target_user_acceptance": "not_run"
+    "deployed_target_user_acceptance": "not_run",
+    "source_work_remaining": false,
+    "next_authorized_scope": "deployment_and_deployed_acceptance"
   }
 }

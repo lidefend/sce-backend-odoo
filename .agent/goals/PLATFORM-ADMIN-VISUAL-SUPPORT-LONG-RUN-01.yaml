@@ -2,7 +2,7 @@ schema_version: 1
 goal:
   id: PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01
   title: Platform administration visual and support long-task closure
-  status: active
+  status: completed
   kind: long_running_product_closure
   formal_product_layer: P0
   supporting_layers:
@@ -58,7 +58,7 @@ goal:
       depends_on:
         - PAVS-01
     - id: PAVS-03
-      status: local_verified_remote_pending
+      status: completed_source_and_mainline_integrated
       objective: >-
         Prove the same real objects across P0 declaration, Odoo records and ACL,
         Vue consumption and readback, and P4 runtime/database/namespace/routing
@@ -66,7 +66,7 @@ goal:
       depends_on:
         - PAVS-02
     - id: PAVS-04
-      status: completed_on_local_platform_control_deployment_pending
+      status: completed_source_scope_deployment_pending
       objective: >-
         Complete one consolidated platform-administrator product journey and
         publish a seven-duty acceptance report with deployment and user-delivery
@@ -93,11 +93,15 @@ goal:
     governed intent and verified against its prior value.
   completion:
     scope: platform_admin_visual_and_support_long_task
-    overall_goal: in_progress
-    current_phase: PAVS-04
+    overall_goal: completed_source_scope
+    current_phase: post_merge_closed
     result_index: .agent/runs/PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01/run.json
     local_batch_acceptance: passed
-    mainline_integration: not_run
+    mainline_integration: completed
     deployment: not_run
     target_user_acceptance: local_platform_control_passed
     deployed_target_user_acceptance: not_run
+    integrated_pr: 1060
+    reviewed_head: af1c46b8c6dfc0b69305329f95bd503a87df963b
+    merge_commit: b130813855c17252203832ae8b7795d48b680ccd
+    source_work_remaining: false
