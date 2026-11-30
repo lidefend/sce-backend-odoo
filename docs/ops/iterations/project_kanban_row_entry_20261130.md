@@ -88,3 +88,27 @@ Add a backend role-matrix contract qualification batch that enumerates the
 product default roles, generates each configured runtime contract and applies
 this validator plus action/target integrity checks. That matrix becomes a
 release condition independent of browser presentation coverage.
+
+## Direct product-suite recovery
+
+The first merged prerequisite PR made the full direct product suite runnable.
+That suite then exposed four open semantic families:
+
+| Failure family | Classification | Closure |
+| --- | --- | --- |
+| Core-extension, daily-contract, settlement and ledger tests called removed `_dispatch_native_form_source` | Validation-tool/test debt | Updated to the current native source entrypoint with explicit `view_type=form`; 272 tests pass. |
+| Business-role tests read toolbar actions from `row_actions` | Validation-tool/test debt | Read the native `header_buttons` region; all 48 business-role tests pass. |
+| Native tree import declaration was parsed but not projected | Product contract gap | Parser now publishes `can_import`; assembler projects import through the shared collection capability rule. |
+| Calendar/hierarchy row-open actions and model-only Kanban title were incomplete | Product contract gap | Backend now completes primary field and row `record_entry` from declared source/head/model rights. |
+
+Verification after these repairs:
+
+- Full `smart_construction_core` ORM module: PASS, 590 tests.
+- `native_view_frontend_closure`: PASS, 4 tests.
+- `business_role`: PASS, 48 tests.
+- `core_extension_v2_finalize + uc4_native_lowcode`: PASS, 272 tests.
+- Contract assembler guard: PASS with cache version v157.
+- Frontend strict typecheck: PASS.
+- `make ci.local.iteration`: all affected backend product, contract and frontend
+  static targets PASS; the only remaining local blocker is the shared
+  `node_modules` dependency layout missing `vue-eslint-parser`.

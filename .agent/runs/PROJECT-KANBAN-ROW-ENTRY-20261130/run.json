@@ -3,7 +3,7 @@
   "id": "PROJECT-KANBAN-ROW-ENTRY-20261130",
   "branch": "fix/project-kanban-row-entry-20261130",
   "status": "verification_pending",
-  "baseline_sha": "d767c0b05eea76ffd973f2a55ae9a8a253e6a8ce",
+  "baseline_sha": "e655325ec785f5987026c169194073ff9dfe699e",
   "goal": ".agent/goals/PROJECT-KANBAN-ROW-ENTRY-20261130.yaml",
   "record": "docs/ops/iterations/project_kanban_row_entry_20261130.md",
   "scope": [
@@ -13,11 +13,17 @@
     "addons/smart_core/core/unified_page_contract_v2_assembler.py",
     "addons/smart_core/core/contract_lifecycle.py",
     "addons/smart_core/core/unified_page_contract_v2_delivery_requirements.py",
+    "addons/smart_core/app_config_engine/services/view_Parser/parsers Tree Form.py",
     "addons/smart_core/handlers/ui_contract_v2.py",
     "addons/smart_core/handlers/ui_contract_v2_authority.py",
     "addons/smart_core/tests/test_ui_contract_v2_boundaries.py",
     "addons/smart_core/tests/test_unified_page_contract_v2_delivery_requirements.py",
     "addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py",
+    "addons/smart_construction_core/tests/test_business_role.py",
+    "addons/smart_construction_core/tests/test_core_extension_v2_finalize.py",
+    "addons/smart_construction_core/tests/test_daily_contract_settlement_native_lowcode.py",
+    "addons/smart_construction_core/tests/test_ledger_summary_guarantee_native_lowcode.py",
+    "addons/smart_construction_core/tests/test_native_view_frontend_closure.py",
     "docs/architecture/unified_page_contract_v2/unified_page_contract_v2.schema.json",
     "docs/architecture/unified_page_contract_v2/examples/form_project.json",
     "docs/architecture/unified_page_contract_v2/examples/list_project.json",
@@ -237,7 +243,7 @@
     }
   },
   "blockers": [
-    "environment_defect: make ci.local.iteration passed the first 17 affected targets, then verify.frontend.lint.scripts could not load vue-eslint-parser from the shared worktree node_modules. This is a local dependency-layout failure, not a product assertion. Typecheck strict, systemic convergence static, and the remaining Contract V2 action/status/runtime/stable-projection gates were run directly and passed. Exact-head remote CI remains required."
+    "environment_defect: make ci.local.iteration passed the backend product, contract, changed-test and frontend static targets, then verify.frontend.lint.scripts could not load vue-eslint-parser from the shared worktree node_modules. This is a local dependency-layout failure, not a product assertion. Full smart_construction_core ORM passes 590 tests and exact-head remote CI remains required."
   ],
-  "next_exact_step": "Commit the reviewed candidate, publish the exact-head PR through the governed entrypoint, and require current remote checks before merge."
+  "next_exact_step": "Commit the product-suite closure candidate, update PR #1078 to the exact new HEAD, and require current remote checks before merge."
 }

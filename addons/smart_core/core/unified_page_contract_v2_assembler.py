@@ -44,6 +44,10 @@ from .unified_page_contract_v2_runtime_actions import normalize_runtime_business
 from .unified_page_contract_v2_action import normalize_target_scope, normalize_trigger_type
 from .unified_page_contract_v2_form_structure import normalize_form_structure_contract_roles
 try:
+    from ..utils.collection_action_capability import build_collection_capabilities
+except ImportError:  # pragma: no cover - standalone core tests import ``core``
+    from utils.collection_action_capability import build_collection_capabilities
+try:
     from ..utils.contract_governance_field_semantics import project_declared_field_temporal
 except ImportError:  # pragma: no cover - standalone core tests import this package as ``core``
     from utils.contract_governance_field_semantics import project_declared_field_temporal
@@ -7156,9 +7160,12 @@ def _complete_native_row_record_entry(
     action_identity = _dict(native_action.get("identity"))
     source_row = _dict(source)
     source_action = _dict(source_row.get("action") or ui.get("action"))
+    source_head = _dict(source_row.get("head") or ui.get("head"))
     model = _text(action_identity.get("model") or page_info.get("model") or source_row.get("model"))
     action_id = _positive_int(
         action_identity.get("actionId")
+        or source_head.get("action_id")
+        or source_head.get("actionId")
         or source_row.get("action_id")
         or source_row.get("actionId")
         or source_action.get("id")
@@ -7169,6 +7176,8 @@ def _complete_native_row_record_entry(
     global_status = _dict(_dict(contract.get("statusContract")).get("globalStatus"))
     model_rights = _dict(global_status.get("modelRights"))
     write_authority = model_rights.get("write")
+    if not isinstance(write_authority, bool):
+        write_authority = _dict(global_status.get("effectiveRecordCapabilities")).get("write")
     if not model or not action_id or not isinstance(write_authority, bool):
         return
 
@@ -7176,7 +7185,9 @@ def _complete_native_row_record_entry(
     menu_id = _positive_int(source_context.get("active_menu_id"), 0)
     if not menu_id:
         menu_id = _positive_int(
-            source_row.get("menu_id")
+            source_head.get("menu_id")
+            or source_head.get("menuId")
+            or source_row.get("menu_id")
             or source_row.get("menuId")
             or source_action.get("menu_id")
             or source_action.get("menuId"),
@@ -7201,6 +7212,54 @@ def _complete_native_row_record_entry(
         "action_id": action_id,
         **({"menu_id": menu_id} if menu_id else {}),
     }
+
+
+def _complete_native_list_primary_field(
+    contract: dict[str, Any],
+    source: dict[str, Any],
+) -> None:
+    """Publish the declared native Kanban title when a profile is present."""
+    page_info = _dict(contract.get("pageInfo"))
+    if _text(page_info.get("viewType")).lower() != "kanban":
+        return
+    layout = _dict(contract.get("layoutContract"))
+    profile = _dict(layout.get("listProfile"))
+    if not profile or _text(profile.get("primary_field")):
+        return
+    columns = [
+        _text(value)
+        for value in _list(profile.get("columns"))
+        if _text(value)
+    ]
+    if not columns:
+        return
+    source_profile = _dict(source.get("list_profile"))
+    kanban_view = _dict(_dict(source.get("views")).get("kanban"))
+    kanban_profile = _dict(kanban_view.get("kanban_profile"))
+    primary_fields = [
+        _text(value)
+        for value in _list(kanban_profile.get("primary_fields"))
+        if _text(value)
+    ]
+    candidates = (
+        _text(source_profile.get("primary_field")),
+        _text(source_profile.get("title_field")),
+        _text(kanban_profile.get("title_field")),
+        *(primary_fields[:1]),
+        "name",
+        columns[0],
+    )
+    primary_field = next(
+        (value for value in candidates if value and value in columns),
+        "",
+    )
+    if not primary_field:
+        return
+    profile["primary_field"] = primary_field
+    if not _text(profile.get("row_primary")):
+        profile["row_primary"] = primary_field
+    layout["listProfile"] = profile
+    contract["layoutContract"] = layout
 
 
 def _row_open_view_available(contract: dict[str, Any]) -> bool:
@@ -7410,6 +7469,7 @@ def _ensure_native_surface_policies(
 ) -> None:
     """Publish V2 list-surface policy defaults from native source facts."""
 
+    _complete_native_list_primary_field(contract, source)
     view_type = _text(_dict(contract.get("pageInfo")).get("viewType")).lower()
     if view_type not in {"tree", "list"}:
         return
@@ -7448,6 +7508,29 @@ def _ensure_native_surface_policies(
     surface_policies.setdefault("record_open_policy", {
         "carry_query_mode": "preserve",
     })
+    page_info = _dict(contract.get("pageInfo"))
+    view_type = _text(page_info.get("viewType")).lower()
+    native_view = _dict(_dict(source.get("views")).get("tree" if view_type == "list" else view_type))
+    native_capabilities = _dict(native_view.get("capabilities"))
+    effective_rights = _dict(
+        _dict(_dict(contract.get("statusContract")).get("globalStatus")).get(
+            "effectiveRecordCapabilities"
+        )
+    )
+    if (
+        view_type in {"tree", "list"}
+        and not _list(_dict(surface_policies.get("collection_capabilities")).get("actions"))
+        and native_capabilities.get("can_import") is True
+        and effective_rights.get("create") is True
+    ):
+        capabilities = build_collection_capabilities(
+            selection_actions=[],
+            rights=effective_rights,
+            fields_map=_dict(source.get("fields")),
+            has_list_view=True,
+        )
+        if capabilities.get("actions"):
+            surface_policies["collection_capabilities"] = capabilities
     action_contract["surfacePolicies"] = surface_policies
     contract["actionContract"] = action_contract
 

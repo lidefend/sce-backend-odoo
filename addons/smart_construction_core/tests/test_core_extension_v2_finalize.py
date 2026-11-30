@@ -449,7 +449,7 @@ class TestCoreExtensionV2Finalize(TransactionCase):
             "accepted_contract_versions": ["2.7.x"],
             "client_contract_capabilities": list(NODE_CAPABILITIES.values()),
         }
-        source, _meta = handler._dispatch_native_form_source(
+        source, _meta = handler._dispatch_native_surface_source(
             self.env,
             self.env["ir.model"].sudo().env,
             {**params, "subject": "action"},
