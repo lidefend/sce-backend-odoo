@@ -207,13 +207,16 @@ class TestEnterpriseInitializationJourney(BusinessTransactionCase):
         center_data = center_result['data']
         self.assertEqual(center_data['contract_version'], 'scenario_center_activation.v1')
         self.assertEqual(center_data['center_keys'], ['workspace.home.workbench'])
-        self.assertEqual(center_data['scene_keys'], ['work.my_queue'])
-        self.assertEqual(center_data['enabled_scene_count'], 1)
+        self.assertEqual(
+            center_data['scene_keys'],
+            ['work.my_queue', 'workspace.home'],
+        )
+        self.assertEqual(center_data['enabled_scene_count'], 2)
         self.assertTrue(center_data['readback']['write_committed'])
         self.assertFalse(center_data['readback']['access_granted'])
         self.assertEqual(
             rules()['enterprise.scenario_enablement']['evidence']['enabled_scene_count'],
-            1,
+            2,
         )
         center_catalog = ScenarioActivationCatalogGetHandler(actor).run(payload={
             'intent': 'scenario.activation.catalog.get',
@@ -247,7 +250,10 @@ class TestEnterpriseInitializationJourney(BusinessTransactionCase):
             },
         })
         self.assertTrue(replacement['ok'], replacement)
-        self.assertEqual(replacement['data']['scene_keys'], ['work.my_queue'])
+        self.assertEqual(
+            replacement['data']['scene_keys'],
+            ['work.my_queue', 'workspace.home'],
+        )
         reread = ScenarioActivationCatalogGetHandler(actor).run(payload={
             'intent': 'scenario.activation.catalog.get',
             'params': {'company_id': company.id},

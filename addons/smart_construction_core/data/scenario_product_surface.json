@@ -129,19 +129,16 @@
   ],
   "scenarios": [
     {
-      "key": "work.my_queue",
-      "name": "处理我的工作与消息",
+      "key": "workspace.home",
+      "name": "角色首页",
       "owner_center": "workspace.home.workbench",
       "owner_center_name": "工作台",
-      "type": "COMPOSITE",
+      "type": "SCENE",
       "active": true,
       "sequence": 1,
       "intents": {
         "view": [
-          "smart_construction_core.menu_sc_workspace_home",
-          "smart_construction_core.menu_sc_my_work",
-          "smart_construction_core.menu_sc_workbench_my_todo_fact",
-          "smart_construction_core.menu_sc_product_message_notification_v1"
+          "smart_construction_core.menu_sc_workspace_home"
         ]
       },
       "bindings": [
@@ -152,11 +149,29 @@
           "center_key": "workspace.home.workbench",
           "center_name": "工作台",
           "center_sequence": 10
-        },
+        }
+      ]
+    },
+    {
+      "key": "work.my_queue",
+      "name": "处理我的工作与消息",
+      "owner_center": "workspace.home.workbench",
+      "owner_center_name": "工作台",
+      "type": "COMPOSITE",
+      "active": true,
+      "sequence": 2,
+      "intents": {
+        "view": [
+          "smart_construction_core.menu_sc_my_work",
+          "smart_construction_core.menu_sc_workbench_my_todo_fact",
+          "smart_construction_core.menu_sc_product_message_notification_v1"
+        ]
+      },
+      "bindings": [
         {
           "menu_key": "smart_construction_core.menu_sc_my_work",
           "intent": "view",
-          "sequence": 2,
+          "sequence": 1,
           "center_key": "workspace.home.workbench",
           "center_name": "工作台",
           "center_sequence": 10
@@ -164,7 +179,7 @@
         {
           "menu_key": "smart_construction_core.menu_sc_workbench_my_todo_fact",
           "intent": "view",
-          "sequence": 3,
+          "sequence": 2,
           "center_key": "workspace.home.workbench",
           "center_name": "工作台",
           "center_sequence": 10
@@ -172,7 +187,7 @@
         {
           "menu_key": "smart_construction_core.menu_sc_product_message_notification_v1",
           "intent": "view",
-          "sequence": 4,
+          "sequence": 3,
           "center_key": "workspace.home.workbench",
           "center_name": "工作台",
           "center_sequence": 10
