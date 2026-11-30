@@ -25,6 +25,7 @@ current state. The frontend no longer requires a special global-disable label.
 - Remove the unused global-disable presentation field from the frontend contract.
 - Declare the user-centered save label and helper text in the P1 catalog producer.
 - Add backend assertions for the save label and per-center explanation.
+- Exercise the same contract through the enterprise initialization ORM journey.
 - Do not synthesize the label in the frontend.
 - Do not change center lifecycle semantics, permissions or business data.
 
