@@ -54,4 +54,4 @@ scenarios from being mistaken for business activation scenarios.
 The full owning-module backend suite also exposed one stale test expectation:
 when the active release snapshot is unavailable, the delivery service correctly
 fails closed instead of continuing to the role homepage. The test now asserts
-that authoritative behavior.
+that authoritative behavior in both the route-scope and product-policy suites.

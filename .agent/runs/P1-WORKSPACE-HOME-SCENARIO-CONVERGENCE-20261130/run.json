@@ -10,6 +10,7 @@
     "addons/smart_construction_scene/tests/test_enterprise_initialization_journey.py",
     "addons/smart_construction_scene/tests/test_company_route_scope_cache.py",
     "addons/smart_construction_scene/tests/test_tenant_scene_activation.py",
+    "addons/smart_construction_core/tests/test_product_policy_fact_authority.py",
     "config/product_scenario_organization_v1.json",
     "docs/product/product_scenario_organization_v1.md",
     "docs/ops/iterations/workspace_home_scenario_convergence_20261130.md",
