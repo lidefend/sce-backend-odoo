@@ -41,7 +41,9 @@
     "make/ci.mk",
     "scripts/verify/frontend_dev_incremental.py",
     "scripts/verify/frontend_v2_policy_projection_guard.py",
+    "scripts/ops/validation_delivery_plan.py",
     "scripts/verify/test_frontend_dev_incremental.py",
+    "scripts/verify/test_validation_delivery_plan.py",
     "scripts/verify/test_unified_page_contract_v2_schema_guard.py",
     "scripts/verify/unified_page_contract_v2_assembler_guard.py"
   ],
@@ -79,6 +81,14 @@
       "inputs": [
         ".agent/runs/PROJECT-KANBAN-ROW-ENTRY-20261130/run.json",
         "make/ci.mk"
+      ],
+      "kind": "offline"
+    },
+    "validation_delivery_unit": {
+      "target": "verify.validation.delivery.unit",
+      "inputs": [
+        "scripts/ops/validation_delivery_plan.py",
+        "scripts/verify/test_validation_delivery_plan.py"
       ],
       "kind": "offline"
     },

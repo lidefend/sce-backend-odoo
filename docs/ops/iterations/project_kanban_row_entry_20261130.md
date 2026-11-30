@@ -136,3 +136,15 @@ while live `main` was
 The candidate tree already contained the live-main commit. Revalidation is
 required because the base binding gate correctly refuses stale PR metadata;
 the remote results above cannot be inherited by the bookkeeping head.
+
+The stale binding exposed a P4 merge-preflight defect rather than a product
+defect. GitHub can retain the PR's submitted base after `main` advances. The
+preflight now accepts that state only after proving both ancestry relations:
+
+1. the submitted PR base is an ancestor of live `main`;
+2. live `main` is an ancestor of the candidate HEAD.
+
+It then retains the submitted SHA for audit and uses live `main` for impact and
+evidence calculations. Either failed ancestry check remains a hard block. This
+keeps the merge bound to the exact target it will actually use without allowing
+an unsynchronized candidate.

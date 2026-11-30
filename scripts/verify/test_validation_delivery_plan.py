@@ -130,12 +130,40 @@ class PrIdentityTests(unittest.TestCase):
                 with self.assertRaises(delivery.binding.BindingError): delivery.pr_identity('7', 'a' * 40)
 
     def test_stale_pr_base_rejected_against_live_main(self):
-        for live in ('c' * 40, '', 'short'):
+        for live in ('', 'short'):
             with self.subTest(live=live), patch.object(delivery.subprocess, 'run', side_effect=[
                     subprocess.CompletedProcess([], 0, json.dumps(self.identity())),
                     subprocess.CompletedProcess([], 0, live)]):
-                with self.assertRaisesRegex(delivery.binding.BindingError, 'live target'):
+                with self.assertRaisesRegex(delivery.binding.BindingError, 'live target is invalid'):
                     delivery.pr_identity('7', 'a' * 40)
+
+    def test_stale_pr_base_requires_live_main_to_advance_it(self):
+        with patch.object(delivery.subprocess, 'run', side_effect=[
+                subprocess.CompletedProcess([], 0, json.dumps(self.identity())),
+                subprocess.CompletedProcess([], 0, 'c' * 40 + '\n'),
+                subprocess.CompletedProcess([], 1, '')]):
+            with self.assertRaisesRegex(delivery.binding.BindingError, 'not an advancement'):
+                delivery.pr_identity('7', 'a' * 40)
+
+    def test_stale_pr_base_requires_candidate_to_contain_live_main(self):
+        with patch.object(delivery.subprocess, 'run', side_effect=[
+                subprocess.CompletedProcess([], 0, json.dumps(self.identity())),
+                subprocess.CompletedProcess([], 0, 'c' * 40 + '\n'),
+                subprocess.CompletedProcess([], 0, ''),
+                subprocess.CompletedProcess([], 1, '')]):
+            with self.assertRaisesRegex(delivery.binding.BindingError, 'does not contain'):
+                delivery.pr_identity('7', 'a' * 40)
+
+    def test_stale_pr_base_uses_proven_live_main_for_merge_scope(self):
+        with patch.object(delivery.subprocess, 'run', side_effect=[
+                subprocess.CompletedProcess([], 0, json.dumps(self.identity())),
+                subprocess.CompletedProcess([], 0, 'c' * 40 + '\n'),
+                subprocess.CompletedProcess([], 0, ''),
+                subprocess.CompletedProcess([], 0, '')]), \
+             patch.object(delivery.runs, 'git', return_value='a' * 40):
+            identity = delivery.pr_identity('7', 'a' * 40)
+        self.assertEqual(identity['submittedBaseRefOid'], 'b' * 40)
+        self.assertEqual(identity['baseRefOid'], 'c' * 40)
 
     def test_current_pr_base_and_live_main_are_accepted(self):
         with patch.object(delivery.subprocess, 'run', side_effect=[

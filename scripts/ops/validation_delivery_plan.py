@@ -19,6 +19,22 @@ from scripts.ops import agent_run_context as runs
 from scripts.verify import acceptance_evolution_binding_guard as binding
 
 
+def _is_ancestor(ancestor: str, descendant: str) -> bool:
+    """Return a fail-closed ancestry verdict for two exact commits."""
+    result = subprocess.run(
+        ['git', '-C', str(ROOT), 'merge-base', '--is-ancestor', ancestor, descendant],
+        text=True,
+        capture_output=True,
+        check=False,
+    )
+    if result.returncode not in (0, 1):
+        raise binding.BindingError(
+            'unable to prove commit ancestry: '
+            f'{ancestor[:8]} -> {descendant[:8]}: {result.stderr.strip()}'
+        )
+    return result.returncode == 0
+
+
 def pr_identity(pr: str, expected: str, expected_base: str = 'main') -> dict:
     if not pr.isdigit() or not binding.SHA_RE.fullmatch(expected):
         raise binding.BindingError('PR must be numeric; EXPECTED_HEAD must be a full 40-character SHA')
@@ -36,14 +52,29 @@ def pr_identity(pr: str, expected: str, expected_base: str = 'main') -> dict:
         raise binding.BindingError('PR identity is not the expected open same-repository candidate: '
                                    f'expected_head={expected} actual_head={data.get("headRefOid")} '
                                    f'expected_base={expected_base} actual_base={data.get("baseRefName")}')
-    # GitHub can still report the PR's previous base while main has advanced.
-    # Resolve the target ref independently before accepting its evidence scope.
+    # GitHub can still report the PR's previous base after main advances.
+    # Resolve the target ref independently and accept the stale field only when
+    # both ancestry facts prove that the merge will use the live target.
     live = subprocess.run(['gh', 'api', f'repos/{{owner}}/{{repo}}/git/ref/heads/{quote(expected_base, safe="")}',
                            '--jq', '.object.sha'], cwd=ROOT, text=True,
                           capture_output=True, check=True).stdout.strip()
-    if not binding.SHA_RE.fullmatch(live) or live != data['baseRefOid']:
-        raise binding.BindingError('live target differs from PR base; synchronize and revalidate: '
-                                   f'pr_base={data["baseRefOid"]} live_target={live}')
+    if not binding.SHA_RE.fullmatch(live):
+        raise binding.BindingError(f'live target is invalid: live_target={live}')
+    if live != data['baseRefOid']:
+        if not _is_ancestor(data['baseRefOid'], live):
+            raise binding.BindingError(
+                'live target is not an advancement of the PR base; synchronize and revalidate: '
+                f'pr_base={data["baseRefOid"]} live_target={live}'
+            )
+        if not _is_ancestor(live, expected):
+            raise binding.BindingError(
+                'candidate does not contain the live target; synchronize and revalidate: '
+                f'candidate={expected} live_target={live}'
+            )
+        # The raw platform field is retained for audit, while all evidence and
+        # impact calculations use the exact live target that the merge will use.
+        data['submittedBaseRefOid'] = data['baseRefOid']
+        data['baseRefOid'] = live
     if runs.git(ROOT, 'rev-parse', 'HEAD') != expected:
         raise binding.BindingError('local head does not match PR head')
     return data
