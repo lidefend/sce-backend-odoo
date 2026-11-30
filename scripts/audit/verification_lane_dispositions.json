@@ -1487,11 +1487,6 @@
       "owner": "platform-team",
       "reason": "B3 引用口径求真（文档不再是执行引用）后显露的零执行引用 target；批次叙述/台账提及：.agent/goals/ENV-ACCEPTANCE-REBUILD-LANE-PREREQUISITE.yaml。登记待接线或退役，B3 按族处理。"
     },
-    "verify.admin-vis-p3.registry-audit": {
-      "disposition": "diagnostic_cli",
-      "owner": "platform-team",
-      "reason": "B3 引用口径求真（文档不再是执行引用）后显露的零执行引用 target；运行手册声明：docs/ops/ephemeral_registry_audit.md。登记待接线或退役，B3 按族处理。"
-    },
     "verify.application_form.required_marker_audit": {
       "disposition": "candidate",
       "owner": "platform-team",

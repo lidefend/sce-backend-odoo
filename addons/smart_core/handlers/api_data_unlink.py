@@ -24,6 +24,7 @@ except ImportError:  # pragma: no cover - compatibility for lightweight boundary
     def apply_business_scope_domain(env_model, domain, params=None, context=None):
         return apply_project_scope_domain(env_model, domain, selected_record_context_id_from_context(params, context))
 from ..core.request_params import parse_bool
+from ..core.native_operation_proxy import NativeOperationProxy
 from ..utils.idempotency import (
     apply_idempotency_identity,
     build_idempotency_conflict_response,
@@ -34,7 +35,6 @@ from ..utils.idempotency import (
 )
 from ..utils.reason_codes import (
     REASON_BUSINESS_RULE_FAILED,
-    REASON_DELETE_POLICY_DENIED,
     REASON_INVALID_ID,
     REASON_MISSING_PARAMS,
     REASON_NOT_FOUND,
@@ -42,15 +42,13 @@ from ..utils.reason_codes import (
     REASON_SYSTEM_ERROR,
     failure_meta_for_reason,
 )
-from ..utils.delete_policy import resolve_unlink_policy
-
 _logger = logging.getLogger(__name__)
 
 
 class ApiDataUnlinkHandler(BaseIntentHandler):
     """
     Intent: api.data.unlink
-    - 按 delete_policy 契约限定可删除 model
+    - Native ACL, record rules and model-owned unlink guards decide authorization
     - 返回删除 ids
     """
 
@@ -65,38 +63,6 @@ class ApiDataUnlinkHandler(BaseIntentHandler):
     SOURCE_AUTHORITIES = ("odoo.orm", "ir.model.access", "ir.rule", "ir.model.fields")
     IDEMPOTENCY_WINDOW_SECONDS = 120
     IDEMPOTENCY_EVENT_CODE = "API_DATA_UNLINK"
-
-    ALLOWED_MODELS = {"res.partner"}
-
-    def _delete_policy(self, model: str) -> Dict[str, Any]:
-        return resolve_unlink_policy(self.env, model, default_allowed_models=self.ALLOWED_MODELS)
-
-    def _check_record_delete_policy(self, recs, delete_policy: Dict[str, Any]):
-        state_field = str(delete_policy.get("state_field") or "").strip()
-        allowed_states = {
-            str(item or "").strip()
-            for item in (delete_policy.get("allowed_states") or [])
-            if str(item or "").strip()
-        }
-        if not state_field and not allowed_states:
-            return None
-        if not state_field or not allowed_states:
-            return self._err(403, "删除策略缺少状态字段或允许状态配置", REASON_DELETE_POLICY_DENIED)
-        if state_field not in getattr(recs, "_fields", {}):
-            return self._err(403, f"当前模型缺少删除策略要求的状态字段: {state_field}", REASON_DELETE_POLICY_DENIED)
-        invalid_ids = []
-        for rec in recs:
-            value = str(getattr(rec, state_field, "") or "").strip()
-            if value not in allowed_states:
-                invalid_ids.append(rec.id)
-        if invalid_ids:
-            allowed_text = "、".join(sorted(allowed_states))
-            return self._err(
-                400,
-                f"仅允许删除 {state_field} 为 {allowed_text} 的草稿/取消态数据",
-                REASON_BUSINESS_RULE_FAILED,
-            )
-        return None
 
     def _err(self, code: int, message: str, reason_code: str):
         return {
@@ -257,13 +223,6 @@ class ApiDataUnlinkHandler(BaseIntentHandler):
         model = self._get_model(params)
         if not model:
             return self._err(400, "缺少参数 model", REASON_MISSING_PARAMS)
-        delete_policy = self._delete_policy(model)
-        if not bool(delete_policy.get("allowed")) or str(delete_policy.get("delete_mode") or "none") != "unlink":
-            return self._err(
-                403,
-                str(delete_policy.get("message") or f"当前模型未开放删除: {model}"),
-                str(delete_policy.get("reason_code") or REASON_DELETE_POLICY_DENIED),
-            )
         if model not in self.env:
             return self._err(404, f"未知模型: {model}", REASON_NOT_FOUND)
 
@@ -275,6 +234,7 @@ class ApiDataUnlinkHandler(BaseIntentHandler):
             return self._err(400, "缺少参数 ids", REASON_MISSING_PARAMS)
 
         env_model = self.env[model]
+        native_operation = NativeOperationProxy(self.env)
         context = self._request_context(params)
         scoped_domain, project_scope_meta = apply_business_scope_domain(env_model, [("id", "in", ids)], params, context)
         if project_scope_meta.get("applied"):
@@ -346,15 +306,8 @@ class ApiDataUnlinkHandler(BaseIntentHandler):
         if missing_ids:
             return self._err(404, "记录不存在", REASON_NOT_FOUND)
 
-        policy_error = self._check_record_delete_policy(recs, delete_policy)
-        if policy_error:
-            return policy_error
-
         try:
-            env_model.check_access_rights("unlink")
-            recs.check_access_rule("unlink")
-            if not dry_run:
-                recs.unlink()
+            native_operation.unlink(recs, dry_run=dry_run)
         except (UserError, ValidationError) as exc:
             _logger.warning("api.data.unlink business rule blocked on %s: %s", model, exc)
             return self._err(400, str(exc) or "业务规则不允许删除", REASON_BUSINESS_RULE_FAILED)
@@ -370,7 +323,6 @@ class ApiDataUnlinkHandler(BaseIntentHandler):
             "deleted_count": 0 if dry_run else len(set(ids)),
             "model": model,
             "dry_run": dry_run,
-            "delete_policy": delete_policy,
             "project_scope": project_scope_meta,
             "record_scope": project_scope_meta,
         }

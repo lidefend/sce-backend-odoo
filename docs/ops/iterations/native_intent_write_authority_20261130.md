@@ -4,7 +4,7 @@
 
 - Goal: `NATIVE-INTENT-WRITE-AUTHORITY-20261130`
 - Branch: `fix/native-intent-write-authority-20261130`
-- Baseline: `c5ff9def855294579e92b5b7c2a94e027be7e020`
+- Baseline: `9b57b93638c93f3a15569cdcbfd4acf7705f1932`
 - Formal Product Layer: P0 platform kernel, with P1 hook cleanup and P4 audit synchronization.
 - Layer Target: generic `api.data.create` / `api.data.write` intent authorization.
 - Modules: `smart_core`, `smart_construction_core`.
@@ -21,6 +21,13 @@ to require their dedicated lifecycle intents.
 The generic write channel remains a single intent proxy. No replacement
 allowlist, model-name inference, frontend permission logic or second
 authorization engine is introduced.
+
+Generic execution intents are now a closed P0 surface and execute through
+`NativeOperationProxy`. Public intent identity is an operation/capability name,
+not a model name. Existing model-bound intents are frozen migration debt in
+`scripts/verify/baselines/intent_model_bound_migration_v1.json`; new entries and
+aliases that begin with a declared Odoo model are rejected by
+`verify.intent.execution_boundary.guard`.
 
 ## Validation responsibility
 
@@ -43,6 +50,12 @@ authorization engine is introduced.
 - Preserved native `check_access_rights("create"/"write")` and
   `check_access_rule("write")` calls.
 - Removed the obsolete P1 write-allowlist contribution and hook declaration.
+- Routed generic write, unlink, batch, onchange and button access checks through
+  `NativeOperationProxy`.
+- Removed the generic unlink model allowlist and state policy from execution;
+  native ACL, record rules and model-owned unlink guards are authoritative.
+- Inlined the unsaved Odoo `NewId` matcher so the generic modifier module remains
+  load-time environment-blind while preserving its runtime semantics.
 - Updated tests and registry audit metadata to describe native ACL/rule authority.
 
 ## Exclusions
@@ -54,7 +67,12 @@ authorization engine is introduced.
 
 ## Result
 
-Status: `active`
+Status: `verification_pending`
 
-Focused native authorization tests are pending. Exact-head PR integration,
-deployment and `wutao` browser acceptance remain separate later states.
+Local affected validation passed: 41 targets executed with zero failure. This
+includes native write/unlink/batch ACL and record-rule coverage, button and
+onchange authority, file upload, extension lifecycle, model-bound intent
+freezing, frontend NewId semantics and contract assembly cache invalidation.
+
+Exact-head PR integration, deployment and `wutao` browser acceptance remain
+separate later states.

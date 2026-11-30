@@ -42,6 +42,9 @@ class _Record:
     def check_access_rule(self, mode):
         return True
 
+    def check_access_rights(self, mode):
+        return True
+
 
 def _install_module(name, **attrs):
     module = types.ModuleType(name)
@@ -53,7 +56,11 @@ def _install_module(name, **attrs):
 
 def _load_handler():
     root = Path(__file__).resolve().parents[1]
-    exc_mod = _install_module("odoo.exceptions", AccessError=type("AccessError", (Exception,), {}))
+    exc_mod = _install_module(
+        "odoo.exceptions",
+        AccessError=type("AccessError", (Exception,), {}),
+        MissingError=type("MissingError", (Exception,), {}),
+    )
     _install_module("odoo", exceptions=exc_mod)
 
     _install_module("odoo.addons")
@@ -249,7 +256,11 @@ class TestApiDataWriteIdBoundaries(unittest.TestCase):
         class NativeWriteRecord(_Record):
             def __init__(self, record_id):
                 super().__init__(record_id)
+                self.access_modes = []
                 self.rule_modes = []
+
+            def check_access_rights(self, mode):
+                self.access_modes.append(mode)
 
             def check_access_rule(self, mode):
                 self.rule_modes.append(mode)
@@ -274,7 +285,7 @@ class TestApiDataWriteIdBoundaries(unittest.TestCase):
         result = handler.handle(payload={"intent": "api.data.write"})
 
         self.assertTrue(result["ok"])
-        self.assertEqual(model.access_modes, ["write"])
+        self.assertEqual(model.record.access_modes, ["write"])
         self.assertEqual(model.record.rule_modes, ["write"])
         self.assertEqual(model.record.write_calls, [{"name": "Updated"}])
 

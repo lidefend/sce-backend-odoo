@@ -24,6 +24,7 @@ except ImportError:  # pragma: no cover - compatibility for lightweight boundary
     def apply_business_scope_domain(env_model, domain, params=None, context=None):
         return apply_project_scope_domain(env_model, domain, selected_record_context_id_from_context(params, context))
 from ..core.request_params import parse_bool, parse_non_negative_int, parse_positive_int
+from ..core.native_operation_proxy import NativeOperationProxy
 from .reason_codes import (
     REASON_CONFLICT,
     REASON_REPLAY_WINDOW_EXPIRED,
@@ -444,8 +445,9 @@ class ApiDataBatchHandler(BaseIntentHandler):
         }
 
         replay_window_expired = bool(decision.get("replay_window_expired"))
+        native_operation = NativeOperationProxy(self.env)
         try:
-            env_model.check_access_rights("write")
+            native_operation.require_model_access(env_model, "write")
         except AccessError:
             return self._err(403, "无写入权限")
 
@@ -472,7 +474,6 @@ class ApiDataBatchHandler(BaseIntentHandler):
                 results.append(item)
                 continue
             try:
-                rec.check_access_rule("write")
                 if rec_id in if_match_map:
                     expected = if_match_map.get(rec_id, "")
                     current = rec.write_date and rec.write_date.strftime("%Y-%m-%d %H:%M:%S") or ""
@@ -483,7 +484,7 @@ class ApiDataBatchHandler(BaseIntentHandler):
                         failed += 1
                         results.append(item)
                         continue
-                rec.write(safe_vals)
+                native_operation.write(rec, safe_vals, check_model=False)
                 item["ok"] = True
                 item["reason_code"] = REASON_OK
                 item["message"] = "updated"

@@ -27,6 +27,7 @@ except ImportError:  # pragma: no cover - compatibility for lightweight boundary
     def record_in_business_scope(env_model, record_id, params=None, context=None):
         return record_in_project_scope(env_model, record_id, selected_record_context_id_from_context(params, context))
 from ..core.request_params import parse_bool, parse_positive_int
+from ..core.native_operation_proxy import NativeOperationProxy
 from ..utils.idempotency import (
     apply_idempotency_identity,
     build_idempotency_conflict_response,
@@ -276,6 +277,7 @@ class ApiDataWriteHandler(BaseIntentHandler):
 
         context = self._get_context(params)
         env_model = self.env[model].with_context(context)
+        native_operation = NativeOperationProxy(self.env)
         current_project_id = self._current_project_id(params)
 
         trace_id = ""
@@ -365,10 +367,7 @@ class ApiDataWriteHandler(BaseIntentHandler):
                     current = rec.write_date and rec.write_date.strftime("%Y-%m-%d %H:%M:%S") or ""
                     if current and current != if_match:
                         return self._err(409, "Record changed", REASON_CONFLICT)
-                env_model.check_access_rights("write")
-                rec.check_access_rule("write")
-                if not dry_run:
-                    rec.write(safe_vals)
+                native_operation.write(rec, safe_vals, dry_run=dry_run)
             except AccessError as ae:
                 _logger.warning("api.data.write AccessError on %s: %s", model, ae)
                 return self._err(403, "无写入权限", REASON_PERMISSION_DENIED)
@@ -511,8 +510,7 @@ class ApiDataWriteHandler(BaseIntentHandler):
                     return {"ok": True, "data": data, "meta": meta}
 
             try:
-                env_model.check_access_rights("create")
-                rec = env_model.create(safe_vals) if not dry_run else None
+                rec = native_operation.create(env_model, safe_vals, dry_run=dry_run)
             except AccessError as ae:
                 _logger.warning("api.data.create AccessError on %s: %s", model, ae)
                 return self._err(403, "无创建权限", REASON_PERMISSION_DENIED)

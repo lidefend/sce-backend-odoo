@@ -265,6 +265,7 @@ def _load_handler():
     odoo_mod.fields = types.SimpleNamespace(Date=types.SimpleNamespace(context_today=lambda user: "2026-05-07"))
     exc_mod = types.ModuleType("odoo.exceptions")
     exc_mod.AccessError = type("AccessError", (Exception,), {})
+    exc_mod.MissingError = type("MissingError", (Exception,), {})
     exc_mod.UserError = type("UserError", (Exception,), {})
     odoo_mod.exceptions = exc_mod
 

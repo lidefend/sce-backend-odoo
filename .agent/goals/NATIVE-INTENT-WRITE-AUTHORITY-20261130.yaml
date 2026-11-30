@@ -16,6 +16,8 @@ goal:
     generic intent write proxy. Every ordinary create/write execution must be
     authorized by native Odoo model ACLs, record rules and model-owned guards,
     while runtime-configuration models continue to use their dedicated intents.
+    Freeze generic operation intents as a small closed P0 surface and forbid new
+    public intents that encode a concrete Odoo model identity.
   why_here: >-
     smart_core owns the generic intent execution channel and must not introduce
     a second permission system. smart_construction_core only supplies the
@@ -33,6 +35,8 @@ goal:
       - model validation, unknown-field rejection, project/company scope and idempotency remain unchanged
       - tenant custom roles can be created when native ACL and record rules permit them
       - dedicated runtime-configuration models remain refused by the generic proxy
+      - generic create/write/unlink/batch/onchange/button handlers route access checks through NativeOperationProxy
+      - existing model-bound public intents are frozen migration debt and may only be removed
     exclusions:
       - contract, schema and frontend changes
       - file upload, file download and unlink policy changes
@@ -51,6 +55,7 @@ goal:
     - wutao can create a tenant-authored role when native ACL allows creation.
     - a principal denied by native write ACL or record rules still receives a denial.
     - no generic write allowlist remains in source or extension hooks.
+    - a new model-bound public intent is rejected by the boundary guard.
   rollback: >-
     Restore the previous handler and extension contribution only by reverting
     this candidate. Do not modify tenant role data as part of rollback.

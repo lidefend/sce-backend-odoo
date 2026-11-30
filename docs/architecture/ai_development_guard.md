@@ -45,6 +45,13 @@
   3. 交付：`make verify.frontend.contract_basis.enforce` 在存在未闭合契约缺陷时禁止冻结
      （已挂入 `ci.delivery.freeze.prepare`）。
   台账与缺陷清单：`docs/architecture/frontend_contract_basis_ledger.json`。
+- 通用执行意图是封闭 P0 能力面：`api.data.create/write`、`api.data.unlink`、
+  `api.data.batch`、`api.onchange` 和 `execute_button` 必须通过
+  `NativeOperationProxy` 执行原生权限检查。新增通用 CRUD 意图属于架构变更，
+  由 `verify.intent.execution_boundary.guard` 阻断。
+- 公开意图不能按具体模型命名。模型属于 payload 和动作契约；现有
+  `payment.request.*`、`project.boq.line.*` 等模型化意图只作为冻结迁移债务，
+  新意图或别名命中已声明模型名时立即失败。
 
 
 ## 二、AI开发基本规则

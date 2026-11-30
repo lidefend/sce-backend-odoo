@@ -9,11 +9,10 @@ export type FieldRuntimeState = {
 };
 
 type DomainLeaf = [string, string, unknown];
-const UNSAVED_ODOO_RECORD_ID = /^NewId_0x[0-9a-f]+$/i;
 
 export function normalizeNativeModifierFieldValue(field: string, value: unknown): unknown {
   if (String(field || '').trim() !== 'id') return value;
-  return typeof value === 'string' && UNSAVED_ODOO_RECORD_ID.test(value.trim()) ? false : value;
+  return typeof value === 'string' && /^NewId_0x[0-9a-f]+$/i.test(value.trim()) ? false : value;
 }
 
 function toScalar(value: unknown) {

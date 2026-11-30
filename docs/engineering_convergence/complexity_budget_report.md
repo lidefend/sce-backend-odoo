@@ -4,7 +4,7 @@ Generated from repository source files. This report is informational during the 
 
 ## Summary
 
-- Scanned files: `5468`
+- Scanned files: `5471`
 - Files requiring split plan: `90`
 - Files above warning threshold: `175`
 
@@ -16,8 +16,8 @@ Generated from repository source files. This report is informational during the 
 | 7092 | Python source | `scripts/verify/frontend_scene_component_bridge_guard.py` |
 | 6920 | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
 | 6376 | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
-| 6215 | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
-| 5734 | Python source | `scripts/verify/frontend_dev_incremental.py` |
+| 6226 | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
+| 5758 | Python source | `scripts/verify/frontend_dev_incremental.py` |
 | 5294 | Python source | `scripts/verify/business_config_approval_runtime_smoke.py` |
 | 5225 | Python source | `addons/smart_core/app_config_engine/services/assemblers/page_assembler.py` |
 | 5028 | JavaScript source | `scripts/verify/local_dev_candidate_visual_smoke.mjs` |
@@ -169,8 +169,8 @@ Generated from repository source files. This report is informational during the 
 | 1133 | Python source | `scripts/verify/test_local_development_lifecycle.py` |
 | 1131 | Python source | `scripts/release/test_release_publication.py` |
 | 1128 | Python source | `addons/smart_construction_core/models/support/approval_policy.py` |
-| 1127 | Python source | `addons/smart_core/tests/test_execute_button_server_action_boundaries.py` |
-| 1122 | Python source | `addons/smart_core/handlers/execute_button.py` |
+| 1128 | Python source | `addons/smart_core/tests/test_execute_button_server_action_boundaries.py` |
+| 1124 | Python source | `addons/smart_core/handlers/execute_button.py` |
 | 1121 | Python source | `scripts/release/production_backup_restore.py` |
 | 1117 | Python source | `scripts/ops/codex_agent_controller.py` |
 | 1110 | Python source | `addons/smart_core/handlers/load_contract.py` |
@@ -291,8 +291,8 @@ Generated from repository source files. This report is informational during the 
 | 7092 | split_plan_required | Python source | `scripts/verify/frontend_scene_component_bridge_guard.py` |
 | 6920 | split_plan_required | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
 | 6376 | split_plan_required | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
-| 6215 | split_plan_required | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
-| 5734 | split_plan_required | Python source | `scripts/verify/frontend_dev_incremental.py` |
+| 6226 | split_plan_required | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
+| 5758 | split_plan_required | Python source | `scripts/verify/frontend_dev_incremental.py` |
 | 5294 | split_plan_required | Python source | `scripts/verify/business_config_approval_runtime_smoke.py` |
 | 5225 | split_plan_required | Python source | `addons/smart_core/app_config_engine/services/assemblers/page_assembler.py` |
 | 5028 | split_plan_required | JavaScript source | `scripts/verify/local_dev_candidate_visual_smoke.mjs` |
