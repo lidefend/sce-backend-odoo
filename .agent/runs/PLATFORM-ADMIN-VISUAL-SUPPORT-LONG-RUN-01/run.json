@@ -3,7 +3,7 @@
   "id": "PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01",
   "branch": "feature/platform-admin-visual-support-long-run-01",
   "status": "verification_pending",
-  "baseline_sha": "9a2a477591ebfc0ccb5512ac9c015bf5a0b9aa55",
+  "baseline_sha": "61bfc0e213a2ace413bb61953dc5b62bcc777dc4",
   "goal": ".agent/goals/PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01.yaml",
   "record": "docs/ops/iterations/platform_admin_visual_support_long_run_01.md",
   "scope": [
