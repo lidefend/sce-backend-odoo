@@ -3,7 +3,7 @@
   "id": "AGENT-EXECUTION-PITFALL-GATE-20261130",
   "branch": "fix/agent-execution-pitfalls-20261130",
   "status": "verification_pending",
-  "baseline_sha": "da905ff1890de2f5f7d4cda93161842800a873c1",
+  "baseline_sha": "c5ff9def855294579e92b5b7c2a94e027be7e020",
   "goal": ".agent/goals/AGENT-EXECUTION-PITFALL-GATE-20261130.yaml",
   "record": "docs/ops/iterations/agent_execution_pitfall_gate_20261130.md",
   "scope": [
