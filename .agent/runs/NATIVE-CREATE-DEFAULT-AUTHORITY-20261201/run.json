@@ -122,6 +122,7 @@
     "make/frontend.mk",
     "scripts/dev/local_clean_finance_approval_journey_probe.mjs",
     "scripts/dev/local_clean_finance_payment_journey_probe.mjs",
+    "scripts/ci/personal_data_false_positives.json",
     "scripts/verify/baselines/business_core_journey_guard.json",
     "scripts/verify/baselines/intent_canonical_alias_snapshot.json",
     "scripts/verify/baselines/intent_model_bound_migration_v1.json",

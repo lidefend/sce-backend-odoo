@@ -245,3 +245,18 @@ Affected validation passed:
 
 This follow-up is document/evidence-only; product code, contract semantics and
 runtime behavior are unchanged.
+
+## Public-history synthetic fixture registration (2026-12-01 continuation)
+
+Exact-head `public_guard` correctly rejected the added T2 shared-supplier payment
+permission fixture under `BANK_ACCOUNT_PATTERN`. The value is synthetic test data:
+the same test creates `T2 Shared Supplier` and `T2 Shared Bank` for two-company
+permission isolation. `merge_policy_gate` and `wait_for_fact_checks` failed only
+because they consume that public-guard result.
+
+The existing exact-object registry now binds rule `PD003`, the repository-relative
+test path, the full immutable blob SHA, classification `BANK_ACCOUNT_PATTERN`, and
+the synthetic fixture reason. No directory, wildcard, branch or product-code
+exception was added. `verify.repository.clean_history.unit` passed 18 unit tests
+and 42 guard tests. The clean exact-candidate history scan remains required after
+the registration is committed.
