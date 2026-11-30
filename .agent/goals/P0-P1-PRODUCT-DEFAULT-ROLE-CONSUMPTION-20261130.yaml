@@ -1,0 +1,62 @@
+schema_version: 1
+goal:
+  id: P0-P1-PRODUCT-DEFAULT-ROLE-CONSUMPTION-20261130
+  title: Deliver product default roles to tenants and fix new-record modifier consumption
+  status: active
+  kind: product_defect_closure
+  baseline_sha: da905ff1890de2f5f7d4cda93161842800a873c1
+  formal_product_layer: P0 generic contract consumption and P1 construction role product
+  layer_target: product default role materialization, reset lineage and NewId modifier semantics
+  module:
+    - smart_core
+    - smart_construction_core
+  standard_vs_user_specific: construction_standard_with_tenant_owned_copies
+  objective: >-
+    Give every tenant the product-declared default business roles from the same
+    product role catalog, allow tenant-owned local modification without writing
+    back to the product source, provide an explicit product-default reset, and
+    fix the generic create-form modifier evaluation that treats Odoo NewId as a
+    persisted truthy id.
+  why_here: >-
+    smart_construction_core owns the product role catalog and enterprise role
+    facts imported from it. The frontend modifier engine is a P0 generic
+    contract consumer and must interpret Odoo unsaved-record identity uniformly.
+  why_not_elsewhere:
+    - The frontend must not synthesize role rows or product role names.
+    - Product declarations must not be mutated by tenant edits.
+    - Native views must not drop the required stable role code.
+    - The role form must not add a model-specific NewId exception.
+  blast_radius:
+    behavior:
+      - every existing company receives the product-declared default roles
+      - product default role copies carry source lineage and a published default version
+      - tenant edits remain local and can be reset from product defaults
+      - tenant-authored roles remain separate from product default roles
+      - readonly="id" is false for an unsaved NewId record and true for a persisted id
+    exclusions:
+      - customer-specific role definitions
+      - new permission engine or dynamic global groups
+      - changes to existing user authorization bindings
+      - production deployment
+  validation:
+    focused_frontend:
+      - modifier engine treats NewId_* as false for id expressions
+      - persisted ids retain truthy semantics
+    focused_backend:
+      - product default role import is idempotent and company scoped
+      - default roles have published product-default versions and can be assigned
+      - tenant edits do not alter the product catalog or other companies
+      - explicit reset restores product name, description and default current version
+    remote_integration:
+      - full smart_core and smart_construction_core owning-module suites on exact PR head
+      - required protected PR checks
+  acceptance:
+    - wutao sees the product default roles in the enterprise role list.
+    - wutao can rename a tenant copy without changing the product source.
+    - wutao can reset that copy to the product default.
+    - wutao can enter a required code while creating a tenant-authored role.
+  rollback: >-
+    Revert the product role data import, source lineage fields, reset action and
+    NewId modifier normalization. Existing tenant-authored roles and user
+    assignments remain data and require explicit handling on rollback.
+  next_exact_step: Implement the generic NewId modifier normalization and product default role import service.

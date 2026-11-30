@@ -1,6 +1,7 @@
 {
   "schema_version": 1,
   "branches": {
+    "fix/product-default-role-consumption-20261130": ".agent/runs/P0-P1-PRODUCT-DEFAULT-ROLE-CONSUMPTION-20261130/run.json",
     "fix/workspace-home-scenario-convergence-20261130": ".agent/runs/P1-WORKSPACE-HOME-SCENARIO-CONVERGENCE-20261130/run.json",
     "fix/enterprise-center-contract-closure-20261130": ".agent/runs/P1-ENTERPRISE-CENTER-CONTRACT-CLOSURE-20261130/run.json",
     "fix/enterprise-center-lifecycle-20261130": ".agent/runs/P1-ENTERPRISE-CENTER-LIFECYCLE-CLOSURE-20261130/run.json",

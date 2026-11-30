@@ -1,0 +1,85 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "da905ff1890de2f5f7d4cda93161842800a873c1",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/P0-P1-PRODUCT-DEFAULT-ROLE-CONSUMPTION-20261130.yaml",
+    ".agent/runs/P0-P1-PRODUCT-DEFAULT-ROLE-CONSUMPTION-20261130/run.json",
+    "addons/smart_construction_core/__manifest__.py",
+    "addons/smart_construction_core/data/product_default_roles.xml",
+    "addons/smart_construction_core/models/support/business_role.py",
+    "addons/smart_construction_core/services/product_default_roles.py",
+    "addons/smart_construction_core/tests/test_business_role.py",
+    "addons/smart_construction_core/views/support/business_role_views.xml",
+    "docs/ops/iterations/product_default_role_consumption_20261130.md",
+    "frontend/apps/web/scripts/native_modifier_test.ts",
+    "frontend/apps/web/src/app/modifierEngine.ts",
+    "scripts/verify/frontend_dev_incremental.py"
+  ],
+  "environment": {
+    "kind": "runtime",
+    "authority": "existing worktree-scoped local test profile and synthetic Odoo test data; daily browser readback only after protected merge"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Run the generic modifier regression and business-role ORM tests for product-default import, tenant edits and reset."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Both P0 smart_core and P1 smart_construction_core behavior changes require exact-head owning-module integration coverage."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "not applicable",
+      "reason": "The requested result is verified through exact-head PR integration and an explicitly requested daily deployment/readback, not scheduled release qualification."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "The browser role journey consumes the backend product-default role facts and the create-form contract."
+    }
+  },
+  "checks": {
+    "new_id_modifier_semantics": {
+      "target": "verify.frontend.collection_view_semantics.unit",
+      "inputs": [
+        "frontend/apps/web/src/app/modifierEngine.ts",
+        "frontend/apps/web/scripts/native_modifier_test.ts"
+      ],
+      "kind": "offline"
+    },
+    "product_default_roles": {
+      "target": "verify.business_role.orm",
+      "inputs": [
+        "addons/smart_construction_core/__manifest__.py",
+        "addons/smart_construction_core/data/product_default_roles.xml",
+        "addons/smart_construction_core/models/support/business_role.py",
+        "addons/smart_construction_core/services/product_default_roles.py",
+        "addons/smart_construction_core/tests/test_business_role.py",
+        "addons/smart_construction_core/views/support/business_role_views.xml",
+        "addons/smart_construction_core/data/product_menu_source.json"
+      ],
+      "kind": "runtime"
+    },
+    "role_catalog_contract": {
+      "target": "verify.role_surface.landing.contract.unit",
+      "inputs": [
+        "addons/smart_construction_core/services/product_default_roles.py",
+        "addons/smart_construction_core/data/product_menu_source.json"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Commit the clean candidate and publish the exact-head PR.",
+  "id": "P0-P1-PRODUCT-DEFAULT-ROLE-CONSUMPTION-20261130",
+  "branch": "fix/product-default-role-consumption-20261130",
+  "status": "verification_pending",
+  "goal": ".agent/goals/P0-P1-PRODUCT-DEFAULT-ROLE-CONSUMPTION-20261130.yaml",
+  "record": "docs/ops/iterations/product_default_role_consumption_20261130.md"
+}

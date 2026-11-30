@@ -3019,6 +3019,8 @@ RULES = (
         "verify.unified_page_contract.v2.intent",
     )),
     Rule((
+        "frontend/apps/web/src/app/modifierEngine.ts",
+        "frontend/apps/web/scripts/native_modifier_test.ts",
         "frontend/apps/web/src/app/contracts/actionViewSurfaceContract.ts",
         "frontend/apps/web/src/app/action_runtime/useActionViewModeRuntime.ts",
         "frontend/apps/web/scripts/collection_view_semantics_test.ts",
@@ -3204,10 +3206,12 @@ RULES = (
     Rule((
         "addons/smart_construction_core/services/business_capability_authorization.py",
         "addons/smart_construction_core/services/business_role_capabilities.py",
+        "addons/smart_construction_core/services/product_default_roles.py",
         "addons/smart_construction_core/models/support/business_role.py",
         "addons/smart_construction_core/models/support/business_role_change.py",
         "addons/smart_construction_core/models/support/approval_policy.py",
         "addons/smart_construction_core/models/support/tier_definition_ext.py",
+        "addons/smart_construction_core/data/product_default_roles.xml",
         "addons/smart_construction_core/security/business_role_security.xml",
         "addons/smart_construction_core/views/support/business_role_views.xml",
         "addons/smart_construction_core/tests/test_business_role.py",
