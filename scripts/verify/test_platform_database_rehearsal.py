@@ -130,6 +130,16 @@ class TestAuditBoundReuse(unittest.TestCase):
                     lifecycle.maintenance_connection()
                 connection.close.assert_called_once()
 
+    def test_namespace_request_is_bound_to_control_and_target_identity(self):
+        from scripts.ops import platform_namespace_register as namespaces
+        declared = lane.declaration()
+        expected = function("namespace_expected_request", namespace_registration=namespaces)
+        request = expected(declared, "activate", "synthetic namespace reason")
+        self.assertEqual(request[namespaces.OPERATION_ENV], "activate")
+        self.assertEqual(request[namespaces.NAMESPACE_ID_ENV], declared["namespace"]["namespace_id"])
+        self.assertEqual(request[namespaces.DATABASE_ENV], declared["target_database"])
+        self.assertEqual(request[namespaces.TENANT_KEY_ENV], declared["tenant"])
+
 
 if __name__ == "__main__":
     unittest.main()

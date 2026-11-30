@@ -445,6 +445,29 @@
       ]
     },
     {
+      "id": "platform_namespace_enrollment",
+      "patterns": [
+        "addons/smart_core/models/platform_namespace.py",
+        "addons/smart_core/data/sc_platform_namespace_seed.xml",
+        "scripts/ops/platform_namespace_register.py",
+        "scripts/ops/test_platform_namespace_register.py",
+        "scripts/ops/platform_database_rehearsal_runtime.py",
+        "config/platform_database_rehearsal.json",
+        "docker-compose.platform-database-rehearsal.yml"
+      ],
+      "risk": "high",
+      "frontend": false,
+      "backend": false,
+      "backend_runtime": false,
+      "control_plane": true,
+      "tool_checks": [
+        "verify.platform.namespace.register.unit",
+        "verify.platform.database.rehearsal.unit",
+        "verify.platform.namespace.enrollment.evidence"
+      ],
+      "local_targeted": true
+    },
+    {
       "id": "production_route_manifest",
       "patterns": [
         "scripts/release/production_route_manifest.py",
@@ -713,6 +736,22 @@
       "backend_runtime": false,
       "control_plane": false,
       "tool_checks": []
+    },
+    {
+      "id": "platform_namespace_enrollment_evidence",
+      "patterns": [
+        "scripts/verify/platform_namespace_enrollment_evidence.py",
+        "scripts/verify/test_platform_namespace_enrollment_evidence.py"
+      ],
+      "risk": "standard",
+      "frontend": false,
+      "backend": false,
+      "backend_runtime": false,
+      "control_plane": true,
+      "tool_checks": [
+        "verify.platform.namespace.enrollment.evidence"
+      ],
+      "local_targeted": true
     },
     {
       "id": "backend_quality_tooling",

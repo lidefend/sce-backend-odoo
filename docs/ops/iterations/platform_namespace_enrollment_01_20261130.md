@@ -1,0 +1,106 @@
+# Platform Namespace Enrollment 01
+
+## Batch identity
+
+- Goal: `PLATFORM-NAMESPACE-ENROLLMENT-01-20261130`
+- Branch: `release/deployment-architecture-01-20261130`
+- Baseline: `cf9826f674794130c6f218fe6148e1f0df570b02`
+- Formal Product Layer: P0 platform kernel product with P4 isolated rehearsal
+- Layer Target: `sc.platform.namespace` controlled registration and activation
+- Reason: prove namespace identity can be enrolled and read back before live routing
+- Why not elsewhere: namespace identity is control-plane data; the gateway only consumes its projection
+- Blast radius: platform namespace model, controlled shell entry and disposable rehearsal; no production
+
+## Database policy preflight
+
+```text
+TARGET_DATABASE_ROLE=platform_control_rehearsal + isolated_tenant_rehearsal
+TARGET_TENANT_ID=lifecycle-rehearsal-only
+TARGET_ENVIRONMENT_ID=sc-platform-db-rehearsal
+IS_PLATFORM_CONTROL_DATABASE=true
+IS_INDUSTRY_CATALOG_DATABASE=false
+IS_CUSTOMER_TENANT_DATABASE=false
+IS_ISOLATED_REHEARSAL_DATABASE=true
+CUSTOMER_BUSINESS_DATA_ALLOWED=false
+FIXTURE_ALLOWED=false
+EXACT_DATABASE_FILTER_CONFIRMED=true
+FILESTORE_IDENTITY_CONFIRMED=true
+```
+
+## State boundaries
+
+- Batch: isolated rehearsal and local source validation passed; remote integration pending
+- Mainline: not integrated
+- Deployment: no persistent environment changed
+- User acceptance: not applicable
+
+## Verification responsibility
+
+| Gate | State | Target / evidence | Reason |
+| --- | --- | --- | --- |
+| Exact identity | required / passed | branch and dirty scope bound to `cf9826f674794130c6f218fe6148e1f0df570b02` | Local batch identity is explicit but not a frozen release candidate |
+| Focused changed behavior | required / passed | namespace register, lifecycle rehearsal and retained evidence targets | Non-zero tests and readback cover registration, activation and failure boundaries |
+| Existing affected families | required / passed | 5 register, 12 rehearsal and 4 evidence tests | The changed control-plane surface retains its affected test families |
+| Owning module baseline | required / deferred_remote | exact-head remote integration | Local planner classifies this as a control-plane change with no backend runtime DB lane; exact-head CI retains full integration responsibility |
+| Deployment architecture/documentation | required / passed | `verify.deployment.architecture.contract`, `verify.docs.links` | The gap status and architecture facts remain internally consistent |
+| Frontend lint/type/build/browser | excluded | no frontend source or user-visible flow changed | Frontend consumes a later route projection, which is not deployed in this batch |
+| Production deployment / user acceptance | excluded | no target-environment authorization | The rehearsal used a disposable database and must not be treated as deployment acceptance |
+
+## Results
+
+- `platform.database.rehearsal.exercise`: PASS
+- Namespace `register`: `declared`
+- Namespace `activate`: `active`
+- `platform.database.rehearsal.readback`: PASS
+- Retained evidence: `.runtime/platform-database-rehearsal/evidence/platform-namespace-readback.json`
+- Cleanup: isolated containers, network and three volumes removed
+- `verify.platform.namespace.enrollment.evidence`: PASS, 4 tests
+- `make verify.ci.path_ownership.unit verify.ci.workflow.contract`: PASS
+- `make verify.platform.namespace.register.unit verify.platform.database.rehearsal.unit verify.platform.namespace.enrollment.evidence`: PASS, 21 tests
+- `make ci.local.iteration`: PASS, 9 selected targets and 131 tests
+- `make verify.deployment.architecture.contract verify.docs.links`: PASS, 18 tests
+
+The initial local iteration selected `verify.daily.permission_truth.capability.orm`
+only because the new Make declarations were temporarily placed in
+`make/dev_test.mk`, which the path registry correctly classifies as
+`backend_runtime`. Moving the declarations to the existing rehearsal section in
+`make/dev.mk` leaves `backend_runtime_changed=false`; the rerun selected only the
+governance and namespace targets above and passed without the unrelated ORM lane.
+
+Original logs and immutable digests:
+
+```text
+.runtime/agent-runs/PLATFORM-NAMESPACE-ENROLLMENT-01-20261130/ci.local.iteration.log
+sha256=b3c8adf10e9241abb5c50b36ab364f8879953ace0b5f9f838838f1521af3b258
+
+.runtime/agent-runs/PLATFORM-NAMESPACE-ENROLLMENT-01-20261130/focused-namespace-validation.log
+sha256=f698e7bfddd300aa4e35268bcccf28f2440e78f69d63c53b29e72d0867a5915e
+
+.runtime/agent-runs/PLATFORM-NAMESPACE-ENROLLMENT-01-20261130/deployment-contract-and-docs.log
+sha256=06be258b4343f280d3c04503434b8c8255277b04dd4577fd71bf351f512c2d6a
+
+.runtime/platform-database-rehearsal/evidence/platform-namespace-readback.json
+sha256=a1323c796f2661130b4eb45588fbc454cb181e78a41b2049557c8f7f308ad55c
+
+.runtime/platform-database-rehearsal/evidence/acceptance-ab5362ed44bd49aa8100bfd68ce37998.json
+sha256=08655dde3671817adb960763f40aed43b261dd8d56e668296dd747bc41db7f6b
+```
+
+The readback records:
+
+```text
+namespace_id=ns_000000000101
+alias=lifecycle-rehearsal
+tenant_key=lifecycle-rehearsal-only
+duty_key=tenant_lifecycle_rehearsal
+lifecycle_state=active
+database_bound=true
+customer_business_data_allowed=false
+```
+
+## Next exact step
+
+Publish the committed candidate to an exact-head PR and pass the required remote
+integration checks. Apply the same controlled registration to the selected formal
+tenant only after separate target-environment authorization and database identity
+preflight.

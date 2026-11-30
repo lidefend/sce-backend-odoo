@@ -70,12 +70,13 @@
     {
       "id": "DEP-004",
       "priority": "P0",
-      "status": "open",
+      "status": "partial",
       "title": "正式客户租户尚未登记统一命名空间",
       "owner_layer": "P0",
       "current_evidence": [
         "config/ops/daily_runtime_entry.v1.json",
         "sc_platform_control.sc_platform_namespace",
+        "scripts/ops/platform_namespace_register.py",
         "scripts/release/production_route_manifest.py"
       ],
       "target_requirement": "每个正式租户必须拥有唯一 namespace_id、声明别名和可回滚入口；直连 Odoo 端口不得成为业务入口。",

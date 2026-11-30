@@ -1,0 +1,83 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "cf9826f674794130c6f218fe6148e1f0df570b02",
+  "scope": [
+    "addons/smart_core/models/platform_namespace.py",
+    "addons/smart_core/data/sc_platform_namespace_seed.xml",
+    "scripts/ops/platform_namespace_register.py",
+    "scripts/ops/test_platform_namespace_register.py",
+    "scripts/ops/platform_database_rehearsal_runtime.py",
+    "config/platform_database_rehearsal.json",
+    "docker-compose.platform-database-rehearsal.yml",
+    "config/ci/path_ownership_v1.json",
+    "scripts/verify/test_platform_database_rehearsal.py",
+    "scripts/verify/platform_namespace_enrollment_evidence.py",
+    "scripts/verify/test_platform_namespace_enrollment_evidence.py",
+    "make/dev.mk",
+    "docs/ops/deployment_gap_matrix_v1.json",
+    ".agent/goals/PLATFORM-NAMESPACE-ENROLLMENT-01-20261130.yaml",
+    ".agent/runs/PLATFORM-NAMESPACE-ENROLLMENT-01-20261130/run.json",
+    ".agent/active-runs.json",
+    "docs/ops/iterations/platform_namespace_enrollment_01_20261130.md"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "owner-authorized disposable sc-platform-db-rehearsal only",
+    "readback": {
+      "artifact": ".runtime/platform-database-rehearsal/evidence/platform-namespace-readback.json"
+    }
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "verify.platform.namespace.enrollment.evidence",
+      "reason": "Verify the retained isolated namespace register/activate and database lifecycle evidence."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Run current integration checks before merge."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "not applicable",
+      "reason": "The isolated rehearsal is not a deployed production version."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "No frontend consumer is deployed; the backend namespace fact is read back before route generation."
+    }
+  },
+  "checks": {
+    "platform_namespace_enrollment": {
+      "target": "verify.platform.namespace.enrollment.evidence",
+      "inputs": [
+        "addons/smart_core/models/platform_namespace.py",
+        "addons/smart_core/data/sc_platform_namespace_seed.xml",
+        "scripts/ops/platform_namespace_register.py",
+        "scripts/ops/test_platform_namespace_register.py",
+        "scripts/ops/platform_database_rehearsal_runtime.py",
+        "config/platform_database_rehearsal.json",
+        "docker-compose.platform-database-rehearsal.yml",
+        "scripts/verify/test_platform_database_rehearsal.py",
+        "scripts/verify/platform_namespace_enrollment_evidence.py",
+        "scripts/verify/test_platform_namespace_enrollment_evidence.py",
+        "make/dev.mk"
+      ],
+      "kind": "offline",
+      "readback": {
+        "artifact": ".runtime/platform-database-rehearsal/evidence/platform-namespace-readback.json"
+      }
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Publish the committed candidate to an exact-head PR and pass required remote integration; apply controlled registration to the selected formal tenant only after separate target-environment authorization and database identity preflight.",
+  "id": "PLATFORM-NAMESPACE-ENROLLMENT-01-20261130",
+  "branch": "release/deployment-architecture-01-20261130",
+  "status": "verification_pending",
+  "goal": ".agent/goals/PLATFORM-NAMESPACE-ENROLLMENT-01-20261130.yaml",
+  "record": "docs/ops/iterations/platform_namespace_enrollment_01_20261130.md"
+}

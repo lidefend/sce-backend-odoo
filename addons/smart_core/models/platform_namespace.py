@@ -64,6 +64,12 @@ class ScPlatformNamespace(models.Model):
         index=True,
     )
     duty_key = fields.Char(string="职责标识", required=True, index=True)
+    tenant_key = fields.Char(
+        string="租户标识",
+        readonly=True,
+        index=True,
+        help="Stable enterprise tenant identity; empty only for the platform-control namespace.",
+    )
     audience = fields.Selection(
         [(AUDIENCE_PLATFORM, "平台管理"), (AUDIENCE_TENANT, "租户")],
         string="职责域",
@@ -142,6 +148,30 @@ class ScPlatformNamespace(models.Model):
                 "namespace %s is %s" % (self.namespace_id, self.lifecycle_state)
             )
         return True
+
+    def deployment_projection(self):
+        """Return control-plane facts consumable by the route projection.
+
+        The physical database name is deliberately excluded; upstream placement
+        belongs to the deployment binding, not to a public route artifact.
+        """
+
+        self.ensure_one()
+        aliases = self.alias_ids.filtered(
+            lambda row: row.alias_kind == "path" and not row.retired_at
+        )
+        primary = aliases.filtered("is_primary")[:1] or aliases[:1]
+        if not primary:
+            raise ValidationError("namespace has no active path alias")
+        return {
+            "namespace_id": self.namespace_id,
+            "alias": primary.alias,
+            "alias_kind": primary.alias_kind,
+            "audience": self.audience,
+            "lifecycle_state": self.lifecycle_state,
+            "duty_key": self.duty_key,
+            "tenant_key": self.tenant_key or "",
+        }
 
     @api.model
     def resolve_alias(self, alias, kind="path"):

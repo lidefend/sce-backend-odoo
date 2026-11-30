@@ -1,0 +1,55 @@
+schema_version: 1
+goal:
+  id: PLATFORM-NAMESPACE-ENROLLMENT-01-20261130
+  title: 平台控制面受控命名空间登记与隔离演练
+  status: active
+  kind: formal_release_database_rehearsal
+  baseline_sha: cf9826f674794130c6f218fe6148e1f0df570b02
+  target_identity:
+    environment: isolated_platform_database_rehearsal
+    project: sc-platform-db-rehearsal
+    control_database: sc_platform_control_rehearsal
+    target_database: sc_tenant_lifecycle_rehearsal
+    tenant_key: lifecycle-rehearsal-only
+    target_environment_role: industry_acceptance
+    target_data_purpose: test
+    customer_business_data_allowed: false
+    fixture_allowed: false
+    exact_filters:
+      control: ^sc_platform_control_rehearsal$
+      target: ^sc_tenant_lifecycle_rehearsal$
+    filestore_identity: sc_tenant_lifecycle_rehearsal under isolated target volume
+  scope:
+    - addons/smart_core/models/platform_namespace.py
+    - addons/smart_core/data/sc_platform_namespace_seed.xml
+    - scripts/ops/platform_namespace_register.py
+    - scripts/ops/test_platform_namespace_register.py
+    - scripts/ops/platform_database_rehearsal_runtime.py
+    - config/platform_database_rehearsal.json
+    - docker-compose.platform-database-rehearsal.yml
+    - config/ci/path_ownership_v1.json
+    - scripts/verify/test_platform_database_rehearsal.py
+    - scripts/verify/platform_namespace_enrollment_evidence.py
+    - scripts/verify/test_platform_namespace_enrollment_evidence.py
+    - make/dev.mk
+    - docs/ops/deployment_gap_matrix_v1.json
+    - .agent/goals/PLATFORM-NAMESPACE-ENROLLMENT-01-20261130.yaml
+    - .agent/runs/PLATFORM-NAMESPACE-ENROLLMENT-01-20261130/run.json
+    - .agent/active-runs.json
+    - docs/ops/iterations/platform_namespace_enrollment_01_20261130.md
+  acceptance:
+    - 命名空间登记只接受显式控制库、namespace_id、alias、audience、duty_key 和 tenant_key
+    - 登记创建 declared 状态，激活要求目标数据库登记已 active
+    - 重复登记为安全 no-op，冲突身份失败关闭
+    - 隔离演练真实写入控制库并读取 active 命名空间
+    - 目标企业库保持空内容，控制库安装行业模块为零
+    - 演练资源按专用 cleanup 入口删除
+  exclusions:
+    - 不写日常 sc_platform_control、sc_demo 或 sc_dev_demo
+    - 不写生产数据库
+    - 不部署 Gateway
+    - 不导入客户业务数据
+  rollback:
+    action: 专用 cleanup 删除一次性容器的三个卷；保留脱敏 evidence
+    production_effect: none
+  next_exact_step: 将已提交候选发布为精确 HEAD PR 并完成必需远端集成；之后才在目标正式环境授权及数据库身份预检后，对选定客户租户执行受控命名空间登记

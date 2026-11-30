@@ -7,6 +7,7 @@
       <field name="lifecycle_state">active</field>
       <field name="database_name">sc_platform_control</field>
       <field name="duty_key">platform_control</field>
+      <field name="tenant_key"></field>
       <field name="audience">platform-admin</field>
     </record>
     <record id="namespace_demo" model="sc.platform.namespace">
@@ -15,6 +16,7 @@
       <field name="lifecycle_state">active</field>
       <field name="database_name">sc_demo</field>
       <field name="duty_key">demo</field>
+      <field name="tenant_key">sc-demo-main</field>
       <field name="audience">tenant</field>
     </record>
     <record id="namespace_alias_platform" model="sc.platform.namespace.alias">
