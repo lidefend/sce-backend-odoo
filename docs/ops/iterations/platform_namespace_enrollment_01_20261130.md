@@ -73,6 +73,28 @@ tenant-specific ports and absent tenant namespace without recording customer
 identity. The affected guard passes, and the complete
 `clean_product_release_scan` passes 14/14 checks.
 
+The subsequent exact-head run passed `public_guard` and the implementation
+suites but failed `professional_quality_checks` because the path registry sent
+the retained-evidence target into the remote tool-check lane. That target
+correctly fail-closes when `.runtime/platform-database-rehearsal/evidence` is
+absent from a clean CI checkout.
+
+The verification surface is now split:
+
+- `verify.platform.namespace.enrollment.evidence.unit` is the remote-safe,
+  non-zero evidence-contract test.
+- `verify.platform.namespace.enrollment.evidence` depends on the unit target and
+  additionally reads the local retained rehearsal artifacts.
+- Path ownership registers only the unit target in `tool_checks`; the retained
+  evidence target is a `local_runtime_check`.
+
+This preserves the fail-closed readback assertion locally and prevents a clean
+CI checkout from pretending the disposable environment still exists.
+
+The split-lane fix passes 29 path-ownership tests, the 4-test evidence unit
+contract, the retained active readback and the complete local incremental
+iteration.
+
 The initial local iteration selected `verify.daily.permission_truth.capability.orm`
 only because the new Make declarations were temporarily placed in
 `make/dev_test.mk`, which the path registry correctly classifies as
