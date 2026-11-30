@@ -32,6 +32,7 @@ goal:
     - scripts/verify/platform_namespace_enrollment_evidence.py
     - scripts/verify/test_platform_namespace_enrollment_evidence.py
     - make/dev.mk
+    - docs/ops/iterations/deployment_architecture_01_20261130.md
     - docs/ops/deployment_gap_matrix_v1.json
     - .agent/goals/PLATFORM-NAMESPACE-ENROLLMENT-01-20261130.yaml
     - .agent/runs/PLATFORM-NAMESPACE-ENROLLMENT-01-20261130/run.json
