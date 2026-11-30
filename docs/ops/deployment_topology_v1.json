@@ -1,0 +1,370 @@
+{
+  "schema_version": "deployment_topology.v1",
+  "topology_state": "target",
+  "baseline_date": "2026-11-30",
+  "authorities": {
+    "architecture": "docs/ops/deployment_architecture_v1.md",
+    "database_policy": "docs/governance/database_architecture_policy.md",
+    "route_identity": "docs/adr/ADR-007-path-namespace-tenant-identity.md",
+    "tenant_module_sets": "config/tenant/module_sets.v1.json"
+  },
+  "deployment_model": "platform_control_plane_plus_tenant_runtime",
+  "identity_model": {
+    "tenant_id": {
+      "stable": true,
+      "opaque": true,
+      "pattern": "^ten_[a-z0-9][a-z0-9_-]{2,62}$"
+    },
+    "environment_id": {
+      "stable": true,
+      "examples": ["prod", "uat", "dev"]
+    },
+    "namespace_id": {
+      "stable": true,
+      "immutable": true,
+      "pattern": "^ns_[0-9a-f]{12}$"
+    },
+    "namespace_alias": {
+      "stable": false,
+      "identity": false,
+      "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"
+    },
+    "runtime_id": {
+      "stable": true,
+      "pattern": "^rt_[a-z0-9][a-z0-9_-]{2,62}$"
+    },
+    "deployment_id": {
+      "stable": true,
+      "pattern": "^dep_[a-z0-9][a-z0-9_-]{2,62}$"
+    }
+  },
+  "release_artifacts": {
+    "odoo_runtime_image": {
+      "kind": "oci_image",
+      "identity": "product_release_manifest.image_digest",
+      "requires_digest": true,
+      "production_source_mount_allowed": false,
+      "shared_by_platform_and_tenants": true
+    },
+    "frontend": {
+      "kind": "oci_image",
+      "identity": "product_release_manifest.frontend_image_digest",
+      "requires_digest": true,
+      "database_name_in_bundle_allowed": false,
+      "runtime_route_config_required": true,
+      "shared_by_tenants": true,
+      "multi_version_routing": "p1"
+    },
+    "industry_capability": {
+      "kind": "versioned_product_asset",
+      "database_name": null,
+      "transaction_database_allowed": false,
+      "module_set_source": "config/tenant/module_sets.v1.json",
+      "independent_release_state": "p1_required"
+    },
+    "customer_extension": {
+      "kind": "signed_customer_package",
+      "database_name": null,
+      "mount_mode": "read_only",
+      "requires_module_allowlist": true,
+      "requires_archive_digest": true
+    },
+    "tenant_release_descriptor": {
+      "kind": "deployment_identity",
+      "required_fields": [
+        "tenant_id",
+        "environment_id",
+        "namespace_id",
+        "runtime_id",
+        "database_uuid",
+        "odoo_image_digest",
+        "frontend_image_digest",
+        "product_version",
+        "industry_pack_version",
+        "customer_package_digest",
+        "module_set_version",
+        "release_snapshot_id",
+        "route_version",
+        "backup_identity"
+      ]
+    }
+  },
+  "runtimes": [
+    {
+      "runtime_id": "rt_platform_control_prod",
+      "kind": "platform_control",
+      "tenant_id": null,
+      "environment_id": "prod",
+      "namespace": {
+        "namespace_id": "ns_platform_prod",
+        "alias": "platform",
+        "path_prefix": "/platform-admin",
+        "audience": "platform-admin"
+      },
+      "services": {
+        "edge": "platform-edge",
+        "odoo": "platform-odoo",
+        "postgres": "platform-postgres",
+        "redis": "platform-redis"
+      },
+      "database": {
+        "name": "sc_platform_control",
+        "role": "sc_platform_control_app",
+        "independent": true,
+        "exact_filter": "^sc_platform_control$",
+        "business_data_allowed": false
+      },
+      "storage": {
+        "filestore": {
+          "independent": true,
+          "logical_name": "sc_platform_control"
+        },
+        "sessions": {
+          "independent": true,
+          "logical_name": "sc_platform_control"
+        },
+        "tmp": {
+          "independent": true,
+          "logical_name": "sc_platform_control"
+        },
+        "logs": {
+          "independent": true,
+          "logical_name": "sc_platform_control"
+        },
+        "redis": {
+          "independent": true,
+          "logical_name": "sc_platform_control"
+        },
+        "backup": {
+          "independent": true,
+          "namespace": "/data/backups/platform-control-prod"
+        }
+      },
+      "release_bindings": [
+        "odoo_runtime_image",
+        "frontend",
+        "tenant_release_descriptor"
+      ]
+    },
+    {
+      "runtime_id": "rt_tenant_${TENANT_CODE}_${ENVIRONMENT_ID}",
+      "kind": "tenant_template",
+      "tenant_id": "${TENANT_ID}",
+      "environment_id": "${ENVIRONMENT_ID}",
+      "namespace": {
+        "namespace_id": "${NAMESPACE_ID}",
+        "alias": "${TENANT_ALIAS}",
+        "path_prefix": "/t/${TENANT_ALIAS}",
+        "audience": "tenant"
+      },
+      "services": {
+        "edge": "tenant-edge-${TENANT_CODE}",
+        "odoo": "tenant-odoo-${TENANT_CODE}",
+        "postgres": "tenant-postgres-${TENANT_CODE}",
+        "redis": "tenant-redis-${TENANT_CODE}"
+      },
+      "database": {
+        "name_pattern": "sc_tenant_${TENANT_CODE}_${ENVIRONMENT_ID}",
+        "role_pattern": "sc_tenant_${TENANT_CODE}_${ENVIRONMENT_ID}_app",
+        "independent": true,
+        "exact_filter_required": true,
+        "shared_between_customers": false,
+        "cross_tenant_reference_allowed": false
+      },
+      "storage": {
+        "filestore": {
+          "independent": true,
+          "namespace": "${TENANT_ID}"
+        },
+        "sessions": {
+          "independent": true,
+          "namespace": "${TENANT_ID}"
+        },
+        "tmp": {
+          "independent": true,
+          "namespace": "${TENANT_ID}"
+        },
+        "logs": {
+          "independent": true,
+          "namespace": "${TENANT_ID}"
+        },
+        "redis": {
+          "independent": true,
+          "namespace": "${TENANT_ID}"
+        },
+        "backup": {
+          "independent": true,
+          "namespace": "/data/backups/tenants/${TENANT_ID}"
+        }
+      },
+      "release_bindings": [
+        "odoo_runtime_image",
+        "frontend",
+        "industry_capability",
+        "customer_extension",
+        "tenant_release_descriptor"
+      ]
+    }
+  ],
+  "networks": [
+    {
+      "network_id": "public-entry",
+      "public": true,
+      "members": ["public-gateway", "platform-edge", "tenant-edge-template"]
+    },
+    {
+      "network_id": "platform-private",
+      "public": false,
+      "members": ["platform-edge", "platform-odoo", "platform-postgres", "platform-redis"]
+    },
+    {
+      "network_id": "tenant-private-${TENANT_ID}",
+      "public": false,
+      "members": ["tenant-edge-template", "tenant-odoo-template", "tenant-postgres-template", "tenant-redis-template"]
+    }
+  ],
+  "routes": {
+    "authority": "platform_control_facts",
+    "projection": "versioned_route_manifest",
+    "dynamic_tenant_upstreams": true,
+    "route_version_required": true,
+    "previous_route_retained": true,
+    "client_database_hint": {
+      "action": "reject",
+      "status": 409,
+      "headers": [
+        "X-Odoo-Database",
+        "X-Odoo-DB",
+        "X-DB",
+        "X-Odoo-DB-Locked"
+      ],
+      "query": "db"
+    },
+    "unknown_namespace": {
+      "action": "reject",
+      "status": 404
+    },
+    "missing_namespace": {
+      "action": "reject",
+      "status": 400
+    },
+    "entries": [
+      {
+        "namespace_id": "ns_platform_prod",
+        "alias": "platform",
+        "path_prefix": "/platform-admin",
+        "upstream": "platform-edge:80",
+        "runtime_id": "rt_platform_control_prod"
+      },
+      {
+        "namespace_id": "${NAMESPACE_ID}",
+        "alias": "${TENANT_ALIAS}",
+        "path_prefix": "/t/${TENANT_ALIAS}",
+        "upstream": "tenant-edge-${TENANT_CODE}:80",
+        "runtime_id": "rt_tenant_${TENANT_CODE}_${ENVIRONMENT_ID}"
+      }
+    ]
+  },
+  "storage_classes": {
+    "product_code": {
+      "authority": "git_or_oci_or_signed_module_pack",
+      "tenant_independent": false
+    },
+    "platform_control_data": {
+      "authority": "sc_platform_control",
+      "tenant_independent": true
+    },
+    "tenant_business_data": {
+      "authority": "tenant_database",
+      "tenant_independent": true
+    },
+    "tenant_attachments": {
+      "authority": "tenant_filestore_or_tenant_object_namespace",
+      "tenant_independent": true
+    },
+    "operations_evidence": {
+      "authority": "controlled_backup_and_evidence_storage",
+      "tenant_independent": true
+    },
+    "redis": {
+      "authority": "rebuildable_runtime_state",
+      "business_fact_source": false
+    }
+  },
+  "backup_model": {
+    "database_and_filestore_paired": true,
+    "required_artifacts": [
+      "database_backup",
+      "filestore_archive",
+      "manifest",
+      "checksums",
+      "release_identity",
+      "tenant_identity",
+      "environment_identity"
+    ],
+    "isolated_restore_drill_required": true,
+    "database_only_backup_is_recovery_point": false
+  },
+  "control_protocol": {
+    "cross_database_orm_business_access_allowed": false,
+    "task_envelope_required": true,
+    "idempotency_key_required": true,
+    "approval_required_for_maintenance": true,
+    "authoritative_readback_required": true,
+    "business_payload_in_control_database_allowed": false
+  },
+  "invariants": [
+    {
+      "id": "platform_control_database_independent",
+      "value": true
+    },
+    {
+      "id": "tenant_database_per_company",
+      "value": true
+    },
+    {
+      "id": "industry_has_no_database",
+      "value": true
+    },
+    {
+      "id": "tenant_storage_independent",
+      "value": true
+    },
+    {
+      "id": "route_from_declared_namespace_only",
+      "value": true
+    },
+    {
+      "id": "no_cross_database_business_read",
+      "value": true
+    },
+    {
+      "id": "paired_recovery_point_required",
+      "value": true
+    },
+    {
+      "id": "immutable_release_identity",
+      "value": true
+    },
+    {
+      "id": "industry_release_independent",
+      "value": "p1"
+    },
+    {
+      "id": "tenant_release_descriptor_required",
+      "value": true
+    },
+    {
+      "id": "frontend_database_neutral",
+      "value": true
+    },
+    {
+      "id": "lifecycle_state_matches_runtime",
+      "value": true
+    },
+    {
+      "id": "shared_postgres_keeps_logical_isolation",
+      "value": "p2"
+    }
+  ]
+}

@@ -630,6 +630,22 @@
       ]
     },
     {
+      "id": "deployment_architecture_contract",
+      "patterns": [
+        "scripts/verify/deployment_architecture_contract.py",
+        "scripts/verify/test_deployment_architecture_contract.py"
+      ],
+      "risk": "standard",
+      "frontend": false,
+      "backend": false,
+      "backend_runtime": false,
+      "control_plane": true,
+      "tool_checks": [
+        "verify.deployment.architecture.contract"
+      ],
+      "local_targeted": true
+    },
+    {
       "id": "frontend_runtime",
       "patterns": [
         "frontend/**"
