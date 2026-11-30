@@ -203,6 +203,17 @@ def _load_kanban_mixin():
     return module._KanbanPivotGraphParserMixin
 
 
+def _load_hierarchy_qweb_mixin():
+    _install_lxml_shim()
+    _install_odoo_shim()
+    root = Path(__file__).resolve().parents[1]
+    module_path = root / "app_config_engine" / "services" / "view_Parser" / "parsers_hierarchy_qweb.py"
+    spec = importlib.util.spec_from_file_location("hierarchy_qweb_parser_probe", module_path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module._HierarchyQwebParserMixin
+
+
 def _load_tree_form_mixin():
     _install_lxml_shim()
     _install_odoo_shim()
@@ -310,7 +321,7 @@ class TestNativeViewParserSurfaces(unittest.TestCase):
     def test_calendar_parser_preserves_native_slots_and_fields(self):
         result = self.parser._parse_calendar_view(
             """
-            <calendar date_start="planned_start" date_stop="planned_stop" color="user_id" default_scale="week">
+            <calendar date_start="planned_start" date_stop="planned_stop" color="user_id" mode="week">
                 <field name="name" string="Title"/>
                 <field name="user_id" string="Owner"/>
             </calendar>
@@ -321,7 +332,8 @@ class TestNativeViewParserSurfaces(unittest.TestCase):
         self.assertEqual(result["date_slots"]["stop"], "planned_stop")
         self.assertEqual(result["color_slots"]["color"], "user_id")
         self.assertEqual([row["name"] for row in result["fields"]], ["name", "user_id"])
-        self.assertEqual(result["native_attrs"]["default_scale"], "week")
+        self.assertEqual(result["default_scale"], "week")
+        self.assertEqual(result["mode"], "week")
 
     def test_gantt_parser_preserves_dependency_and_resource_slots(self):
         result = self.parser._parse_gantt_view(
@@ -1382,6 +1394,86 @@ class ActivitySurfaceParserTests(unittest.TestCase):
             parser._parse_activity_view("<form><field name='x'/></form>")
         with self.assertRaises(Exception):
             parser._parse_activity_view("<activity>")
+
+
+class HierarchyQwebSurfaceParserTests(unittest.TestCase):
+    def _parser(self):
+        return _load_hierarchy_qweb_mixin()()
+
+    def test_hierarchy_parser_preserves_parent_child_template_fields_and_actions(self):
+        parsed = self._parser()._parse_hierarchy_view(
+            """
+            <hierarchy child_field="child_ids" draggable="1" icon="fa-users">
+              <field name="name"/>
+              <field name="name" string="Name copy"/>
+              <field name="manager_id" widget="many2one_avatar"/>
+              <templates>
+                <t t-name="hierarchy-box">
+                  <field name="name"/>
+                  <button type="action" name="216" string="Employees"/>
+                </t>
+              </templates>
+            </hierarchy>
+            """,
+            {
+                "name": {"type": "char", "string": "Name"},
+                "manager_id": {
+                    "type": "many2one",
+                    "relation": "hr.employee",
+                    "string": "Manager",
+                },
+            },
+            order="name asc",
+        )
+
+        self.assertEqual(parsed["parent_field"], "parent_id")
+        self.assertEqual(parsed["child_field"], "child_ids")
+        self.assertEqual(parsed["label_field"], "name")
+        self.assertTrue(parsed["draggable"])
+        self.assertEqual(parsed["icon"], "fa-users")
+        self.assertEqual(parsed["order"], "name asc")
+        self.assertEqual(
+            [row["occurrence_index"] for row in parsed["fields"] if row["name"] == "name"],
+            [1, 2, 3],
+        )
+        self.assertEqual(parsed["template_names"], ["hierarchy-box"])
+        self.assertEqual(parsed["actions"][0]["name"], "216")
+        self.assertTrue(parsed["node_occurrences"])
+        self.assertTrue(parsed["source_authority"]["no_business_fact_authority"])
+
+    def test_qweb_parser_projects_structure_without_claiming_execution_authority(self):
+        parsed = self._parser()._parse_qweb_view(
+            """
+            <t t-name="example.contact">
+              <t t-set="heading" t-value="'Contact'"/>
+              <div t-if="object" t-attf-class="contact-{{ object.id }}">
+                <t t-foreach="lines" t-as="line">
+                  <span t-field="line.name"/>
+                </t>
+                <t t-call="base.contact_name"/>
+                <button type="object" name="open_contact" string="Open"/>
+              </div>
+            </t>
+            """,
+            identity={
+                "view_id": 91,
+                "xml_id": "base.example_contact",
+                "name": "example.contact",
+                "model": "res.partner",
+            },
+        )
+
+        self.assertEqual(parsed["template_names"], ["example.contact"])
+        self.assertEqual(parsed["root_tag"], "t")
+        self.assertFalse(parsed["executable"])
+        self.assertTrue(parsed["execution_context_required"])
+        self.assertTrue(parsed["source_authority"]["projection_only"])
+        self.assertEqual(parsed["identity"]["view_id"], 91)
+        self.assertTrue(parsed["node_occurrences"])
+        self.assertTrue(parsed["expression_occurrences"])
+        self.assertEqual(parsed["field_occurrences"][0]["attributes"]["t-field"], "line.name")
+        self.assertEqual(parsed["include_occurrences"][0]["attributes"]["t-call"], "base.contact_name")
+        self.assertEqual(parsed["action_occurrences"][0]["attributes"]["name"], "open_contact")
 
 
 if __name__ == "__main__":

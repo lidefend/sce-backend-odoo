@@ -20,6 +20,9 @@ LEGACY_MIXIN_MODULES = {
     "_CalendarGanttActivitySearchParserMixin": (
         "odoo.addons.smart_core.app_config_engine.services.view_Parser.parsers_Calendar_Gantt Activity"
     ),
+    "_HierarchyQwebParserMixin": (
+        "odoo.addons.smart_core.app_config_engine.services.view_Parser.parsers_hierarchy_qweb"
+    ),
 }
 
 
@@ -32,12 +35,14 @@ def _load_legacy_mixin(class_name):
 _TreeFormParserMixin = _load_legacy_mixin("_TreeFormParserMixin")
 _KanbanPivotGraphParserMixin = _load_legacy_mixin("_KanbanPivotGraphParserMixin")
 _CalendarGanttActivitySearchParserMixin = _load_legacy_mixin("_CalendarGanttActivitySearchParserMixin")
+_HierarchyQwebParserMixin = _load_legacy_mixin("_HierarchyQwebParserMixin")
 
 
 class OdooViewParser(_BaseViewParserMixin,
                      _TreeFormParserMixin,
                      _KanbanPivotGraphParserMixin,
                      _CalendarGanttActivitySearchParserMixin,
+                     _HierarchyQwebParserMixin,
                      models.AbstractModel):
     """对外唯一模型入口。"""
     _name = 'app.view.parser'
@@ -67,6 +72,8 @@ class OdooViewParser(_BaseViewParserMixin,
           - 多视图：{ view_type: dict, ... }
         """
         view_types = self._normalize_view_types(view_type)
+        if view_types == ["qweb"]:
+            return self._parse_qweb_odoo_view(model_name, view_data)
 
         if len(view_types) > 1:
             if view_data:
@@ -165,6 +172,15 @@ class OdooViewParser(_BaseViewParserMixin,
             base.update({"gantt": self._parse_gantt_view(arch, root=root)})
         elif vt == 'activity':
             base.update({"activity": self._parse_activity_view(arch, fields_info, root=root)})
+        elif vt == 'hierarchy':
+            base.update({
+                "hierarchy": self._parse_hierarchy_view(
+                    arch,
+                    fields_info,
+                    root=root,
+                    order=base.get("order") or "id asc",
+                )
+            })
         elif vt == 'search':
             pass
         else:
@@ -178,6 +194,47 @@ class OdooViewParser(_BaseViewParserMixin,
             "original_odoo_view": self._serialize_odoo_view(odoo_view),
             "parsed_structure": parsed_structure,
             **base,
+        }
+
+    def _parse_qweb_odoo_view(self, model_name, view_data=None):
+        payload = dict(view_data or {})
+        view_id = int(payload.get("view_id") or 0)
+        arch = str(payload.get("arch") or "").strip()
+        identity = {
+            "view_id": view_id,
+            "xml_id": payload.get("xml_id") or "",
+            "name": payload.get("name") or "",
+            "model": model_name or "",
+            "key": payload.get("key") or "",
+            "inherit_id": int(payload.get("inherit_id") or 0),
+        }
+        if arch:
+            root = etree.fromstring(arch.encode("utf-8"))
+        elif view_id:
+            view = self.env["ir.ui.view"].browse(view_id).exists()
+            if not view:
+                raise ValueError("qweb view identity is missing")
+            view.check_access_rights("read")
+            if str(view.type or "") != "qweb":
+                raise ValueError("declared view_id is not a qweb view")
+            root = view.get_combined_arch()
+            arch = etree.tostring(root, encoding="unicode")
+            identity.update({
+                "xml_id": view.get_external_id().get(view.id) or "",
+                "name": str(view.name or ""),
+                "model": str(view.model or model_name or ""),
+                "key": str(view.key or ""),
+                "inherit_id": int(view.inherit_id.id or 0),
+            })
+        else:
+            raise ValueError("qweb parsing requires arch or view_id")
+        return {
+            "id": f"{identity.get('model') or 'qweb'}_qweb_{view_id or identity.get('name') or 'template'}",
+            "model": identity.get("model") or model_name or "",
+            "view_type": "qweb",
+            "original_odoo_view": identity,
+            "parsed_structure": self._lossless_parse_xml(root),
+            "qweb": self._parse_qweb_view(arch, root=root, identity=identity),
         }
 
     def _enrich_view_fields_info(self, model, arch, fields_info, root=None, fields_snapshot=None):

@@ -46,9 +46,11 @@ class ContractSchemaMixin(models.AbstractModel):
             'graph': {'graph'},
             'calendar': {'calendar'},
             'gantt': {'gantt'},
+            'hierarchy': {'hierarchy'},
             'search': {'search'},
             'activity': {'activity'},
             'dashboard': {'dashboard'},
+            'qweb': {'qweb'},
         }
         return table.get(vt, set())
 
@@ -84,8 +86,10 @@ class ContractSchemaMixin(models.AbstractModel):
             'graph',
             'calendar',
             'gantt',
+            'hierarchy',
             'activity',
             'dashboard',
+            'qweb',
             'collection_presentation',
         }
 

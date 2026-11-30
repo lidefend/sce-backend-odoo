@@ -104,6 +104,23 @@ export function resolveActionCollectionPresentation(
   modeRaw: unknown,
 ): ActionCollectionPresentation {
   const mode = normalizeActionViewMode(modeRaw);
+  if (mode === 'hierarchy') {
+    const hierarchy = asDict(resolveContractV2ListProfile(contract).collection_presentation);
+    if (hierarchy.semantic !== 'hierarchy_browser' || hierarchy.enabled !== true) {
+      throw contractGapError({
+        kind: 'contract_defect',
+        missing: 'layoutContract.listProfile.collection_presentation',
+        requiredDeclarationLayer: 'P0: native hierarchy view projection',
+      }, '层级视图缺少原生展示契约，前端不猜测父子字段或节点模板');
+    }
+    return {
+      semantic: 'hierarchy_browser',
+      label: String(hierarchy.label || '').trim() || '层级',
+      groupField: '',
+      groupedLanes: false,
+      config: asDict(hierarchy.config),
+    };
+  }
   if (mode === 'tree') {
     const listProfile = resolveContractV2ListProfile(contract);
     const formalPresentation = asDict(listProfile.collection_presentation);
@@ -217,7 +234,7 @@ export function resolveRenderableActionViewMode(
     ? (modes.includes(preferred) ? preferred : (modes.includes(normalizedFallback) ? normalizedFallback : modes[0] || normalizedFallback))
     : preferred || modes[0] || normalizedFallback;
   if (mode === 'list' || mode === 'tree') return 'tree';
-  if (['kanban', 'pivot', 'graph', 'calendar', 'gantt', 'activity', 'dashboard'].includes(mode)) return mode;
+  if (['kanban', 'pivot', 'graph', 'calendar', 'gantt', 'hierarchy', 'activity', 'dashboard'].includes(mode)) return mode;
   return '';
 }
 
@@ -229,7 +246,7 @@ export function resolveActionViewModeLabel(options: {
   contract?: ContractV2NormalizedStore | null;
 }): string {
   const normalized = normalizeActionViewMode(options.mode);
-  if (normalized === 'tree' || normalized === 'kanban') {
+  if (normalized === 'tree' || normalized === 'kanban' || normalized === 'hierarchy') {
     return resolveActionCollectionPresentation(options.contract || null, normalized).label;
   }
   const strictLabel = options.strictLabelMap[normalized];

@@ -64,8 +64,8 @@ class _CalendarGanttActivitySearchParserMixin:
                 if isinstance(eop, str):
                     out["event_open_popup"] = eop.strip().lower() in ('1', 'true', 'yes', 'y', 'on')
 
-                if root.get('default_scale'):
-                    out["default_scale"] = root.get('default_scale')
+                scale = root.get('default_scale') or root.get('mode') or 'month'
+                out["default_scale"] = scale
 
                 for extra in ('quick_add', 'mode', 'create'):
                     if root.get(extra) is not None:

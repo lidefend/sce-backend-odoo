@@ -13,11 +13,13 @@ NATIVE_PARSE = ROOT / "addons/smart_core/app_config_engine/services/native_parse
 FALLBACK_PARSE = ROOT / "addons/smart_core/app_config_engine/services/parse_fallback_service.py"
 ODOO_PARSER = ROOT / "addons/smart_core/app_config_engine/services/view_Parser/contract_Parser.py"
 CALENDAR_GANTT_ACTIVITY_PARSER = ROOT / "addons/smart_core/app_config_engine/services/view_Parser/parsers_Calendar_Gantt Activity.py"
+HIERARCHY_QWEB_PARSER = ROOT / "addons/smart_core/app_config_engine/services/view_Parser/parsers_hierarchy_qweb.py"
 APP_VIEW_CONFIG = ROOT / "addons/smart_core/app_config_engine/models/app_view_config.py"
 CONTRACT_MIXIN = ROOT / "addons/smart_core/app_config_engine/models/contract_mixin.py"
 PAGE_ASSEMBLER = ROOT / "addons/smart_core/app_config_engine/services/assemblers/page_assembler.py"
 LOAD_CONTRACT = ROOT / "addons/smart_core/handlers/load_contract.py"
 V2_ASSEMBLER = ROOT / "addons/smart_core/core/unified_page_contract_v2_assembler.py"
+SEMANTIC_LAYOUT = ROOT / "addons/smart_core/core/layout_semantics.py"
 VIEW_ORCHESTRATOR = ROOT / "addons/smart_core/core/view_orchestrator.py"
 FIELD_HANDLER = ROOT / "addons/smart_core/handlers/form_field_configuration.py"
 FIELD_POLICY = ROOT / "addons/smart_core/model/ui_form_field_policy.py"
@@ -67,11 +69,13 @@ def main() -> int:
     fallback_parse = _read(FALLBACK_PARSE)
     odoo_parser = _read(ODOO_PARSER)
     calendar_parser = _read(CALENDAR_GANTT_ACTIVITY_PARSER)
+    hierarchy_qweb_parser = _read(HIERARCHY_QWEB_PARSER)
     app_view_config = _read(APP_VIEW_CONFIG)
     contract_mixin = _read(CONTRACT_MIXIN)
     page_assembler = _read(PAGE_ASSEMBLER)
     load_contract = _read(LOAD_CONTRACT)
     v2 = _read(V2_ASSEMBLER)
+    semantic_layout = _read(SEMANTIC_LAYOUT)
     orchestrator = _read(VIEW_ORCHESTRATOR) if VIEW_ORCHESTRATOR.exists() else ""
     field_handler = _read(FIELD_HANDLER)
     field_policy = _read(FIELD_POLICY)
@@ -121,10 +125,31 @@ def main() -> int:
         "_parse_view_field_nodes",
     ):
         _assert(parser_token in calendar_parser, f"native parser surface missing: {parser_token}", errors)
+    _assert(
+        'if view_types == ["qweb"]' in odoo_parser,
+        "qweb parsing must dispatch before model lookup",
+        errors,
+    )
+    for parser_token in (
+        'def _parse_hierarchy_view',
+        '"parent_field"',
+        '"child_field"',
+        '"template_names"',
+        'def _parse_qweb_view',
+        '"include_occurrences"',
+        '"executable": False',
+    ):
+        _assert(
+            parser_token in hierarchy_qweb_parser,
+            f"hierarchy/qweb parser surface missing: {parser_token}",
+            errors,
+        )
     for parser_test in (
         "test_calendar_parser_preserves_native_slots_and_fields",
         "test_gantt_parser_preserves_dependency_and_resource_slots",
         "test_search_parser_preserves_search_fields_and_group_by_metadata",
+        "test_hierarchy_parser_preserves_parent_child_template_fields_and_actions",
+        "test_qweb_parser_projects_structure_without_claiming_execution_authority",
     ):
         _assert(parser_test in native_parser_test, f"native parser surface test missing: {parser_test}", errors)
     _assert(
@@ -139,13 +164,15 @@ def main() -> int:
     )
     _assert(
         "'search': {'search'}" in contract_mixin
+        and "'hierarchy': {'hierarchy'}" in contract_mixin
+        and "'qweb': {'qweb'}" in contract_mixin
         and "'activity': {'activity'}" in contract_mixin
         and "'dashboard': {'dashboard'}" in contract_mixin
         and '"search": {"search"}' in app_view_config
         and '"activity": {"activity"}' in app_view_config
         and '"dashboard": {"dashboard"}' in app_view_config
         and "test_governed_sanitize_keeps_non_form_view_surface_blocks" in contract_mixin_test,
-        "contract sanitizer must preserve native search/activity/dashboard view surface blocks",
+        "contract sanitizer must preserve native search/hierarchy/qweb/activity/dashboard view surface blocks",
         errors,
     )
     _assert(
@@ -173,13 +200,14 @@ def main() -> int:
         "graph",
         "calendar",
         "gantt",
+        "hierarchy",
         "activity",
         "dashboard",
     ):
         _assert(f'"{view_type}"' in contract, f"contract missing view type: {view_type}", errors)
         _assert(view_type in doc, f"boundary audit doc missing view type: {view_type}", errors)
 
-    semantic_body = _function_body(v2, "_apply_semantic_container_annotation")
+    semantic_body = _function_body(semantic_layout, "_apply_semantic_container_annotation")
     _assert(
         "semanticTitle" in semantic_body and "semanticAnchor" in semantic_body,
         "semantic standardizer must write semantic annotations",

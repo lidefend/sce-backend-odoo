@@ -40,8 +40,9 @@ READY_SEMANTICS = {
     "activity",
     "pivot",
     "graph",
+    "calendar",
 }
-FALLBACK_SEMANTICS = {"calendar", "gantt", "dashboard"}
+FALLBACK_SEMANTICS = {"gantt", "dashboard"}
 
 
 def _text(value) -> str:
@@ -68,6 +69,7 @@ def classify_surface(view_type: str, js_class: str, assembly_semantic: str = "")
             "pivot": "pivot",
             "graph": "graph",
             "calendar": "calendar",
+            "hierarchy": "hierarchy_browser",
             "gantt": "gantt",
             "dashboard": "dashboard",
         }.get(mode, "")
