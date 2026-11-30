@@ -260,9 +260,13 @@
   },
   "next_exact_step": "Commit the locally accepted candidate, publish it to PR #1060, run every required check on the new exact HEAD, then perform the protected merge.",
   "stage_identity": {
-    "head": "ac025922aa00ef11bf444252db930643d9efcd42",
-    "dirty_scope": [],
-    "baseline_sha": "ba8a46bd4397f5393c0ef82be27d93d7761e565f"
+    "head": "14347cee152fb94b695cad28dce67759e7244035",
+    "dirty_scope": [
+      "addons/smart_core/tests/test_execute_button_server_action_boundaries.py",
+      ".agent/runs/PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01/run.json",
+      "docs/ops/iterations/platform_admin_visual_support_long_run_01.md"
+    ],
+    "baseline_sha": "61bfc0e213a2ace413bb61953dc5b62bcc777dc4"
   },
   "phase_result": {
     "phase": "PAVS-00",
@@ -420,14 +424,19 @@
     },
     "local_iteration": {
       "status": "passed",
-      "source_head": "9c18e4a125198d4356712cd5ebb7773e6f3152df",
+      "source_head": "14347cee152fb94b695cad28dce67759e7244035",
+      "dirty_scope": [
+        "addons/smart_core/tests/test_execute_button_server_action_boundaries.py"
+      ],
       "targets": 70,
-      "reused_targets": 0,
-      "receipt": ".runtime/frontend-dev-validation/executions/20261130T013918Z-3706831-120967133/receipt.json",
-      "test_count": 2143,
+      "executed_targets": 38,
+      "reused_targets": 32,
+      "receipt": ".runtime/frontend-dev-validation/executions/20261130T022709Z-78213-565457840/receipt.json",
+      "test_count": 1079,
       "blocked_targets": 0,
       "not_run_targets": 0,
-      "unmapped_paths": 0
+      "unmapped_paths": 0,
+      "repair": "A stale test still passed collection=True after the handler signature split into source_view_type and collection_execution. The test-only call now uses the current parameters; the corrected authority unit passed 43 tests."
     },
     "pavs04_runtime": {
       "status": "passed",

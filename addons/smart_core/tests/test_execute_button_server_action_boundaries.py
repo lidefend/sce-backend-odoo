@@ -560,7 +560,8 @@ class TestExecuteButtonServerActionBoundaries(unittest.TestCase):
                 record_id=3,
                 method_name="action_confirm",
                 button_type="object",
-                collection=True,
+                source_view_type="tree",
+                collection_execution=True,
             )
 
     def test_contract_action_authority_rejects_missing_identity(self):

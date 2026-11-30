@@ -739,3 +739,26 @@ The complete affected local iteration passed:
 This closes batch and local platform-control product acceptance. Remote PR
 integration, mainline merge, deployment, and acceptance on a deployed release
 remain separate statuses and are not implied by this result.
+
+### Current-main rebind and final local validation (2026-11-30)
+
+The candidate was synchronized to current main
+`61bfc0e213a2ace413bb61953dc5b62bcc777dc4`. Its last local source head before
+this validation repair is
+`14347cee152fb94b695cad28dce67759e7244035`.
+
+The affected iteration found one stale test-only call: the authority test still
+passed `collection=True` after the handler contract split that keyword into
+`source_view_type` and `collection_execution`. The product handler remained
+unchanged. Updating the test to `source_view_type="tree"` and
+`collection_execution=True` restored the authority test:
+
+- `make verify.execute_button.authority.unit`: 43/43 passed;
+- `make ci.local.iteration`: 38 targets executed and 32 reused;
+- 1,079 affected tests passed;
+- zero blocked, not-run, or unmapped targets;
+- receipt:
+  `.runtime/frontend-dev-validation/executions/20261130T022709Z-78213-565457840/receipt.json`.
+
+This is still local batch evidence. Exact-head remote checks and mainline
+integration remain pending until the corrected candidate is published.

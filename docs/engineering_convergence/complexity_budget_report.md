@@ -169,7 +169,7 @@ Generated from repository source files. This report is informational during the 
 | 1133 | Python source | `scripts/verify/test_local_development_lifecycle.py` |
 | 1131 | Python source | `scripts/release/test_release_publication.py` |
 | 1128 | Python source | `addons/smart_construction_core/models/support/approval_policy.py` |
-| 1126 | Python source | `addons/smart_core/tests/test_execute_button_server_action_boundaries.py` |
+| 1127 | Python source | `addons/smart_core/tests/test_execute_button_server_action_boundaries.py` |
 | 1122 | Python source | `addons/smart_core/handlers/execute_button.py` |
 | 1121 | Python source | `scripts/release/production_backup_restore.py` |
 | 1117 | Python source | `scripts/ops/codex_agent_controller.py` |
