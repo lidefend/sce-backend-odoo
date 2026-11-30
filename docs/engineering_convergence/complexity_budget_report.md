@@ -39,7 +39,7 @@ Generated from repository source files. This report is informational during the 
 | 2901 | Python source | `addons/smart_construction_core/tests/test_user_feedback_business_views.py` |
 | 2803 | Python source | `addons/smart_construction_scene/tests/test_tenant_scene_activation.py` |
 | 2769 | Python source | `addons/smart_construction_core/tests/test_p1_payment_request_capability.py` |
-| 2769 | Python source | `addons/smart_core/delivery/platform_capability_explorer.py` |
+| 2767 | Python source | `addons/smart_core/delivery/platform_capability_explorer.py` |
 | 2734 | Python source | `addons/smart_core/handlers/api_data.py` |
 | 2531 | Python source | `addons/smart_core/tests/test_odoo_native_alignment_boundaries.py` |
 | 2472 | Python source | `scripts/verify/test_frontend_professional_component_registry_guard.py` |
@@ -186,11 +186,11 @@ Generated from repository source files. This report is informational during the 
 | 1075 | Python source | `scripts/verify/frontend_v2_policy_projection_guard.py` |
 | 1075 | Python source | `scripts/verify/test_dev_acceptance_release_identity.py` |
 | 1073 | Python source | `scripts/ci/test_backend_test_receipt.py` |
+| 1065 | Python source | `addons/smart_core/tests/test_platform_capability_explorer.py` |
 | 1062 | Python source | `addons/smart_core/model/ui_business_config_contract.py` |
 | 1060 | Python source | `scripts/ops/agent_run_context.py` |
 | 1019 | Python source | `scripts/contract/snapshot_export.py` |
 | 1017 | Python source | `scripts/verify/unified_page_contract_v2_assembler_guard.py` |
-| 1016 | Python source | `addons/smart_core/tests/test_platform_capability_explorer.py` |
 | 1016 | Python source | `scripts/verify/test_fact_source_coverage_guard.py` |
 | 1010 | TypeScript source | `frontend/apps/web/src/app/pageOrchestration.ts` |
 | 1009 | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_kanban_action_registry.py` |
@@ -313,7 +313,7 @@ Generated from repository source files. This report is informational during the 
 | 2901 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_user_feedback_business_views.py` |
 | 2803 | split_plan_required | Python source | `addons/smart_construction_scene/tests/test_tenant_scene_activation.py` |
 | 2769 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_p1_payment_request_capability.py` |
-| 2769 | split_plan_required | Python source | `addons/smart_core/delivery/platform_capability_explorer.py` |
+| 2767 | split_plan_required | Python source | `addons/smart_core/delivery/platform_capability_explorer.py` |
 | 2734 | split_plan_required | Python source | `addons/smart_core/handlers/api_data.py` |
 | 2531 | split_plan_required | Python source | `addons/smart_core/tests/test_odoo_native_alignment_boundaries.py` |
 | 2472 | split_plan_required | Python source | `scripts/verify/test_frontend_professional_component_registry_guard.py` |

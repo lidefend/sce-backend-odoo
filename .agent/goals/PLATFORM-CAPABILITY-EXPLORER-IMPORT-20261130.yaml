@@ -1,0 +1,37 @@
+schema_version: 1
+goal:
+  id: PLATFORM-CAPABILITY-EXPLORER-IMPORT-20261130
+  title: Preserve Platform Capability Explorer extension contributions
+  status: active
+  formal_product_layer: P0 platform kernel product
+  layer_target: Capability Explorer extension contribution merge
+  module:
+    - smart_core
+  standard_vs_user_specific: platform_standard
+  objective: >-
+    Keep importlib module-scoped in the Platform Capability Explorer merge path
+    so normal relative imports do not hide extension contributions.
+  why_here: >-
+    The platform explorer owns extension contribution composition and product
+    qualification projection.
+  why_not_elsewhere:
+    - Do not change scene qualification semantics.
+    - Do not weaken the admin-close test.
+    - Do not change release snapshot or role authorization logic.
+  blast_radius:
+    behavior:
+      - extension provider discovery
+      - product qualification merge
+      - Platform Capability Explorer detail projection
+    exclusions:
+      - database schema
+      - permissions
+      - release policy
+      - frontend presentation
+  acceptance:
+    - Normal package imports execute extension contribution hooks.
+    - Product qualifications survive provider merge.
+    - The focused admin-close runtime sample passes on an isolated test database.
+  rollback: >-
+    Revert the import scope correction and regression test; no persistent data
+    change is involved.
