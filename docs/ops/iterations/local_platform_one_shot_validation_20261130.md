@@ -250,6 +250,10 @@ platform-control provisioning variables, so unrelated duties neither need nor
 silently consume them. The platform-control profile still injects the module
 and administrator-group declarations explicitly.
 
+The assembled Contract V2 cache was re-pinned to the reviewed assembler inputs
+and advanced from cache version `v157` to `v158`. This prevents a contract
+produced by older assembly code from remaining visible after deployment.
+
 Correction evidence:
 
 - `verify.frontend.contract_fidelity.plan.unit`: PASS (`45 tests`).
@@ -258,6 +262,7 @@ Correction evidence:
 - `verify.test.coverage.registry`: PASS (`21 tests`); the new
   `selection_reflection_metadata` group is explicitly dispositioned as
   class-selected ORM coverage.
+- `verify.unified_page_contract.v2.assembler`: PASS (`18 tests`).
 
 ## Current validation status
 
@@ -272,6 +277,7 @@ Correction evidence:
 - P0 contract fidelity plan: PASS (`45 tests`).
 - Daily runtime duty identity and database-duty surface: PASS (`333 tests`).
 - Test coverage registry: PASS (`21 tests`).
+- Unified page contract assembler and cache pin: PASS (`18 tests`).
 - Platform runtime and browser user journeys: PASS.
 - ORM integration carrier: `not_run + environment_defect`; Docker could not
   create `sc-local-test-0b1290501e7a_default` because all predefined address
