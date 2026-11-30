@@ -28,6 +28,7 @@
     "addons/smart_core/tests/test_node_component_validation.py",
     "addons/smart_core/tests/test_ui_contract_v2_boundaries.py",
     "addons/smart_core/views/platform_company_access_views.xml",
+    "addons/smart_construction_core/tests/test_native_view_permission_projection.py",
     "config/ci/path_ownership_v1.json",
     "config/ops/daily_runtime_duty_stack.yml",
     "config/ops/local_platform_control.v1.json",

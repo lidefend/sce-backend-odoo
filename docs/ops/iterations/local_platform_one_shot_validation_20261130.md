@@ -264,6 +264,14 @@ Correction evidence:
   class-selected ORM coverage.
 - `verify.unified_page_contract.v2.assembler`: PASS (`18 tests`).
 
+The remaining backend-impact failure was a validation-tool defect rather than
+a permission regression: `test_native_view_permission_projection` used database
+sequence ids `action_id=590` and `view_id=1776`. In a clean installation those
+ids no longer resolve to the project action/form, so both users projected the
+same fallback field set. The test now resolves
+`action_sc_project_manage` and `view_project_form_sc_core` by XMLID and then
+performs the same restricted-vs-admin field assertion.
+
 ## Current validation status
 
 - Backend platform duty and capability catalog tests: PASS (`42 tests`).
