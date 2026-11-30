@@ -1,0 +1,72 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "f356937ed166fc7de6c50f4f2a624557058519e0",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/DAILY-NGINX-TEMPLATE-ISOLATION-01-20261130.yaml",
+    ".agent/runs/DAILY-NGINX-TEMPLATE-ISOLATION-01-20261130/run.json",
+    "config/ci/path_ownership_v1.json",
+    "config/nginx/production-gateway.conf.template",
+    "config/nginx/templates/production-gateway.conf.template",
+    "config/ops/daily_runtime_duty_stack.yml",
+    "docs/ops/deployment_gap_matrix_v1.json",
+    "docs/ops/iterations/daily_nginx_template_isolation_20261130.md",
+    "scripts/ops/test_daily_runtime_database_duty.py",
+    "scripts/release/test_production_route_manifest.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "repository deployment contracts; daily runtime mutation remains a separate governed release step"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "verify.daily.runtime.database.duty",
+      "reason": "Validate the exact daily Compose mount and production template location."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Run the current integration gates before merging the recovery candidate."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "not applicable",
+      "reason": "The recovery candidate authorizes no separate release qualification."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "The change is deployment configuration and verification only."
+    }
+  },
+  "checks": {
+    "daily_runtime_duty": {
+      "target": "verify.daily.runtime.database.duty",
+      "inputs": [
+        "config/ops/daily_runtime_duty_stack.yml",
+        "scripts/ops/test_daily_runtime_database_duty.py"
+      ],
+      "kind": "offline"
+    },
+    "production_route_manifest": {
+      "target": "verify.production.route_manifest",
+      "inputs": [
+        "config/nginx/production-gateway.conf.template",
+        "scripts/release/test_production_route_manifest.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [
+    "Daily Nginx route containers are restarting because the production gateway template was auto-rendered from config/nginx/templates."
+  ],
+  "next_exact_step": "Commit the template-isolation fix, merge it through exact-head PR checks, then resume daily release from duty-refresh.",
+  "id": "DAILY-NGINX-TEMPLATE-ISOLATION-01-20261130",
+  "branch": "fix/daily-nginx-production-template-isolation-20261130",
+  "status": "active",
+  "goal": ".agent/goals/DAILY-NGINX-TEMPLATE-ISOLATION-01-20261130.yaml",
+  "record": "docs/ops/iterations/daily_nginx_template_isolation_20261130.md"
+}

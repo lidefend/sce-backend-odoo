@@ -1,0 +1,32 @@
+schema_version: 1
+goal:
+  id: DAILY-NGINX-TEMPLATE-ISOLATION-01-20261130
+  title: 隔离日常 Nginx 与生产网关模板
+  status: active
+  kind: formal_daily_deployment_recovery
+  baseline_sha: f356937ed166fc7de6c50f4f2a624557058519e0
+  scope:
+    - .agent/active-runs.json
+    - .agent/goals/DAILY-NGINX-TEMPLATE-ISOLATION-01-20261130.yaml
+    - .agent/runs/DAILY-NGINX-TEMPLATE-ISOLATION-01-20261130/run.json
+    - config/ci/path_ownership_v1.json
+    - config/nginx/production-gateway.conf.template
+    - config/nginx/templates/production-gateway.conf.template
+    - config/ops/daily_runtime_duty_stack.yml
+    - docs/ops/deployment_gap_matrix_v1.json
+    - docs/ops/iterations/daily_nginx_template_isolation_20261130.md
+    - scripts/ops/test_daily_runtime_database_duty.py
+    - scripts/release/test_production_route_manifest.py
+  outcome: 日常 Nginx 只渲染自己的 default.conf.template，生产网关模板不再被通用模板目录自动加载
+  acceptance:
+    - 日常 duty stack 以文件级只读挂载 default.conf.template
+    - production-gateway template 位于 config/nginx/templates 之外
+    - 日常入口 Nginx 在部署后 healthy，demo 与 platform_control 版本回读为 f356937ed
+  exclusions:
+    - 不改变生产网关路由语义
+    - 不重建数据库
+    - 不修改客户业务数据
+  rollback:
+    action: 回退本批模板隔离提交；若日常运行态失败，按恢复 bundle 和现有部署入口回退服务
+    production_effect: none
+  next_exact_step: 提交模板隔离修复，通过 PR CI 合并主线，然后从 duty-refresh 续跑日常发布

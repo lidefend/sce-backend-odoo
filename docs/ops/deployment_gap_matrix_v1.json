@@ -59,7 +59,7 @@
       "owner_layer": "P4",
       "current_evidence": [
         "config/nginx/templates/default.conf.template",
-        "config/nginx/templates/production-gateway.conf.template",
+        "config/nginx/production-gateway.conf.template",
         "scripts/release/production_route_manifest.py"
       ],
       "target_requirement": "从版本化路由清单生成多个声明上游，并成对发布 route_version 与配置哈希。",

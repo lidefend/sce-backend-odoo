@@ -476,7 +476,8 @@
         "scripts/release/production_route_manifest.py",
         "scripts/release/test_production_route_manifest.py",
         "scripts/release/render_production_gateway_conf.sh",
-        "config/nginx/templates/production-gateway.conf.template"
+        "config/nginx/templates/production-gateway.conf.template",
+        "config/nginx/production-gateway.conf.template"
       ],
       "risk": "high",
       "frontend": false,
@@ -724,6 +725,23 @@
       "control_plane": true,
       "tool_checks": [
         "verify.deployment.architecture.contract"
+      ],
+      "local_targeted": true
+    },
+    {
+      "id": "daily_runtime_deployment",
+      "patterns": [
+        "config/ops/daily_runtime_duty_stack.yml",
+        "scripts/ops/daily_runtime_database_duty.py",
+        "scripts/ops/test_daily_runtime_database_duty.py"
+      ],
+      "risk": "high",
+      "frontend": false,
+      "backend": false,
+      "backend_runtime": false,
+      "control_plane": true,
+      "tool_checks": [
+        "verify.daily.runtime.database.duty"
       ],
       "local_targeted": true
     },

@@ -33,7 +33,7 @@ Generated from repository source files. This report is informational during the 
 | 3441 | Python source | `addons/smart_core/tests/test_form_field_configuration_params.py` |
 | 3393 | Python source | `addons/smart_construction_core/models/core/material_acceptance.py` |
 | 3326 | XML data/view | `addons/smart_construction_core/security/sc_record_rules.xml` |
-| 3250 | Python source | `scripts/ops/test_daily_runtime_database_duty.py` |
+| 3266 | Python source | `scripts/ops/test_daily_runtime_database_duty.py` |
 | 3188 | Python source | `addons/smart_core/tests/test_menu_configuration_audit.py` |
 | 2928 | Python source | `addons/smart_core/core/workspace_home_contract_builder.py` |
 | 2901 | Python source | `addons/smart_construction_core/tests/test_user_feedback_business_views.py` |
@@ -307,7 +307,7 @@ Generated from repository source files. This report is informational during the 
 | 3441 | split_plan_required | Python source | `addons/smart_core/tests/test_form_field_configuration_params.py` |
 | 3393 | split_plan_required | Python source | `addons/smart_construction_core/models/core/material_acceptance.py` |
 | 3326 | split_plan_required | XML data/view | `addons/smart_construction_core/security/sc_record_rules.xml` |
-| 3250 | split_plan_required | Python source | `scripts/ops/test_daily_runtime_database_duty.py` |
+| 3266 | split_plan_required | Python source | `scripts/ops/test_daily_runtime_database_duty.py` |
 | 3188 | split_plan_required | Python source | `addons/smart_core/tests/test_menu_configuration_audit.py` |
 | 2928 | split_plan_required | Python source | `addons/smart_core/core/workspace_home_contract_builder.py` |
 | 2901 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_user_feedback_business_views.py` |

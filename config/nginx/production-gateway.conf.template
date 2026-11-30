@@ -1,3 +1,5 @@
+# Production-only gateway template; never place this under the auto-rendered
+# config/nginx/templates directory used by daily and development runtimes.
 include /etc/nginx/sc-routes/routes.map.conf;
 
 map $http_upgrade $connection_upgrade {
