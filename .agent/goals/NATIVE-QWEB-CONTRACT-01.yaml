@@ -2,7 +2,7 @@ schema_version: 1
 goal:
   id: NATIVE-QWEB-CONTRACT-01
   title: Project QWeb semantics into executable Contract V2 surfaces
-  status: active
+  status: completed
   formal_product_layer: P0 platform kernel product
   layer_target: Native QWeb semantic projection and Contract V2 consumption
   module:
