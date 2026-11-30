@@ -137,7 +137,8 @@ def main() -> int:
         '"template_names"',
         'def _parse_qweb_view',
         '"include_occurrences"',
-        '"executable": False',
+        '"raw_template_execution": False',
+        '"contract_semantic_execution": True',
     ):
         _assert(
             parser_token in hierarchy_qweb_parser,
@@ -149,7 +150,9 @@ def main() -> int:
         "test_gantt_parser_preserves_dependency_and_resource_slots",
         "test_search_parser_preserves_search_fields_and_group_by_metadata",
         "test_hierarchy_parser_preserves_parent_child_template_fields_and_actions",
-        "test_qweb_parser_projects_structure_without_claiming_execution_authority",
+        "test_project_dashboard_kanban_uses_display_order_and_keeps_dependencies",
+        "test_project_lifecycle_kanbans_keep_all_declared_display_fields",
+        "test_qweb_parser_projects_executable_semantics_through_contract",
     ):
         _assert(parser_test in native_parser_test, f"native parser surface test missing: {parser_test}", errors)
     _assert(

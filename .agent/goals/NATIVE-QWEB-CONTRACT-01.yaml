@@ -1,0 +1,47 @@
+schema_version: 1
+goal:
+  id: NATIVE-QWEB-CONTRACT-01
+  title: Project QWeb semantics into executable Contract V2 surfaces
+  status: active
+  formal_product_layer: P0 platform kernel product
+  layer_target: Native QWeb semantic projection and Contract V2 consumption
+  module:
+    - smart_core
+  standard_vs_user_specific: platform_standard
+  objective: >-
+    Convert native QWeb template structure into canonical semantic facts for
+    fields, actions, includes and expressions, then consume those facts through
+    existing Kanban and Activity Contract V2 profiles. Raw template markup must
+    not be handed to the frontend, but the projected business surface is
+    executable by the standard frontend runtime.
+  why_here: >-
+    QWeb is parsed by the P0 app.view.parser and projected into Contract V2 by
+    the shared assembler. Shared semantic normalization belongs in P0 so every
+    template-bearing business surface consumes one representation.
+  why_not_elsewhere:
+    - Do not add a QWeb iframe, JavaScript evaluator or raw-template renderer.
+    - Do not duplicate QWeb parsing in Kanban, Activity or frontend code.
+    - Do not add business-specific template rules to the parser.
+    - Do not create a second page runtime contract.
+    - Do not infer permissions or executable actions from template presence.
+  blast_radius:
+    behavior:
+      - canonical QWeb semantic projection for fields, actions, includes and expressions
+      - Kanban Contract V2 consumes projected template semantics
+      - Activity Contract V2 publishes and decodes projected template semantics
+      - frontend consumes declared template field order and semantic facts
+    exclusions:
+      - raw QWeb client rendering
+      - permissions or record rules
+      - business workflow semantics
+      - database schema or migration
+      - deployment
+  acceptance:
+    - QWeb parser emits one canonical semantic projection.
+    - Kanban and Activity contracts carry the same semantic shape.
+    - Frontend decodes and consumes the declared semantics.
+    - Raw QWeb markup does not cross the runtime contract boundary.
+    - Parser, assembler, schema and frontend tests pass.
+  rollback: >-
+    Revert the QWeb semantic projector, parser/assembler wiring, schema and
+    frontend consumers. No persistent data changes are required.

@@ -109,13 +109,14 @@ make verify.view.orchestration_boundary_guard
 - 新增结构决策必须指向 `business_view_orchestration` 边界，并由 `ui.business.config.contract` 承载配置事实。
 - 不允许再把架构边界命名为 form 专用边界。
 
-## QWeb 统一审计结论（2026-11-30）
+## QWeb 统一审计结论（2026-11-30，已修订）
 
-当前 `app.view.parser` 已同时覆盖普通 Odoo 业务视图和 QWeb 模板，且后者显式输出：
+当前 `app.view.parser` 已同时覆盖普通 Odoo 业务视图和 QWeb 模板。QWeb
+的原始模板标记不会由 Vue 直接执行，但必须语义化为 Contract V2 页面能力：
 
 ```text
-executable=false
-execution_context_required=true
+rawTemplateExecution=false
+contractSemanticExecution=true
 ```
 
 这与控制 DAG 一致：
@@ -128,11 +129,11 @@ app.view.parser
   -> frontend renderer
 ```
 
-QWeb 只能提供结构快照，不能因为存在模板、字段引用、按钮或表达式就自动成为
-可执行业务页面。普通业务视图的类型注册、编排输出和渲染器覆盖范围也不应因为
-QWeb 解析能力而扩张。
+QWeb 模板必须被投影为字段引用、动作、包含关系、控制流表达式和模板身份等
+规范语义事实。业务编排层消费这些事实并输出 Contract V2，前端通过标准组件
+执行页面。前端不解释 QWeb 语法，也不接收原始模板作为渲染协议。
 
-因此统一方向不是把 QWeb 加入 `SUPPORTED_VIEW_TYPES`，而是统一解析快照的
-身份、来源权威和非执行标志。只有未来某个产品场景显式声明动作、记录上下文、
-权限边界和页面语义后，业务编排层才可以消费该快照。当前 Contract V2 消费链
-没有 QWeb 页面分支，这是正确的安全边界，而不是需要补齐的页面类型。
+统一方向是建立一份共享 QWeb 语义投影，并让包含 QWeb 模板的 Kanban、
+Activity 等业务表面统一消费。业务动作是否允许仍由动作契约、记录上下文和
+权限边界决定；模板结构本身不能授予权限，但经过契约组合后的页面能力必须可供
+前端正常执行和消费。
