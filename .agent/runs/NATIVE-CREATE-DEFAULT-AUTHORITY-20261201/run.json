@@ -69,6 +69,7 @@
     "addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py",
     "config/p1_payment_request_capability_contract_v1.json",
     "config/p1_payment_request_field_completeness_v1.json",
+    "config/security/repository_oversized_blob_exceptions.v1.json",
     "contracts/domain/boq-line-patch.yaml",
     "contracts/generated/contract_structure_fingerprint.json",
     "docs/architecture/backend_authority_closure_map_v1.json",
