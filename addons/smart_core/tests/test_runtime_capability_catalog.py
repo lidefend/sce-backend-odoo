@@ -260,6 +260,42 @@ class RuntimeCapabilityCatalogTests(unittest.TestCase):
         self.assertNotEqual(rows[0]["capability_key"], rows[1]["capability_key"])
         self.assertEqual({r["identity_scope"] for r in rows}, {"current_database"})
 
+    def test_source_coverage_accounts_for_every_installed_module(self):
+        coverage = MODULE.build_installed_module_source_coverage(
+            installed_modules=[
+                {"name": "base", "state": "installed", "version": "17.0"},
+                {"name": "smart_core", "state": "installed", "version": "17.0"},
+                {"name": "web", "state": "installed", "version": "17.0"},
+                {"name": "bus", "state": "installed", "version": "17.0"},
+            ],
+            rows=[
+                {"owner_module": "base"},
+                {"owner_module": "smart_core"},
+                {"owner_module": "smart_core"},
+            ],
+            module_xmlid_counts={
+                "base": {"menu_xmlids": 1, "action_xmlids": 3},
+                "smart_core": {"menu_xmlids": 2, "action_xmlids": 2},
+                "web": {"menu_xmlids": 0, "action_xmlids": 5},
+            },
+        )
+        self.assertEqual(coverage["installed_module_count"], 4)
+        self.assertEqual(coverage["contributing_module_count"], 2)
+        self.assertEqual(coverage["native_capability_count"], 3)
+        self.assertEqual(coverage["action_definition_only_module_count"], 1)
+        self.assertEqual(coverage["technical_no_native_entry_module_count"], 1)
+        statuses = {
+            row["module"]: row["status"] for row in coverage["modules"]
+        }
+        self.assertEqual(statuses["base"], "navigable_capability")
+        self.assertEqual(statuses["web"], "action_definition_only")
+        self.assertEqual(statuses["bus"], "technical_no_native_entry")
+        labels = {
+            row["module"]: row["status_label"] for row in coverage["modules"]
+        }
+        self.assertEqual(labels["base"], "已贡献可导航能力")
+        self.assertEqual(labels["web"], "有动作定义，但无叶子菜单入口")
+        self.assertEqual(labels["bus"], "无原生 Action 或菜单，技术运行支撑")
     def test_module_scope_does_not_depend_on_root_title(self):
         before = self.collect(module="smart_construction_core").rows
         self.root.name = "Renamed root"

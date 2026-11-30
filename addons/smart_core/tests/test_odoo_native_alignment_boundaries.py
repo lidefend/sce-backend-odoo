@@ -456,6 +456,19 @@ class TestOdooNativeAlignmentBoundaries(TransactionCase):
         self.assertIn("ir.rule", ApiDataHandler.SOURCE_AUTHORITIES)
         self.assertEqual(ApiDataWriteHandler.SOURCE_KIND, "odoo_orm_write_proxy")
         self.assertIn("odoo.orm", ApiDataWriteHandler.SOURCE_AUTHORITIES)
+        self.assertTrue(ApiDataWriteHandler.PLATFORM_CONTROL_ADMIN_ALLOWED)
+        self.assertEqual(
+            ApiDataWriteHandler.ALLOWED_MODELS["sc.subscription"],
+            {
+                "company_id",
+                "plan_id",
+                "state",
+                "start_date",
+                "end_date",
+                "is_trial",
+                "note",
+            },
+        )
         self.assertEqual(ApiDataUnlinkHandler.SOURCE_KIND, "odoo_orm_unlink_proxy")
         self.assertIn("odoo.orm", ApiDataUnlinkHandler.SOURCE_AUTHORITIES)
         unlink_policy_source = delete_policy.source_authority_contract()
@@ -473,6 +486,7 @@ class TestOdooNativeAlignmentBoundaries(TransactionCase):
     def test_onchange_and_button_intents_declare_native_runtime_authorities(self):
         self.assertEqual(ApiOnchangeHandler.SOURCE_KIND, "odoo_onchange_proxy")
         self.assertIn("odoo.onchange", ApiOnchangeHandler.SOURCE_AUTHORITIES)
+        self.assertTrue(ApiOnchangeHandler.PLATFORM_CONTROL_ADMIN_ALLOWED)
         self.assertEqual(ExecuteButtonHandler.SOURCE_KIND, "odoo_model_button_proxy")
         self.assertIn("odoo.model.method", ExecuteButtonHandler.SOURCE_AUTHORITIES)
         self.assertIn("ir.actions", ExecuteButtonHandler.SOURCE_AUTHORITIES)

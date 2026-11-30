@@ -44,10 +44,36 @@ const rule = {
   authorizationAllowed: true,
   businessAvailable: true,
 };
+const treeToolbarRule = {
+  actionId: 'action.button_immediate_install',
+  actionKey: 'button_immediate_install',
+  label: 'Activate',
+  intent: 'execute',
+  backendIdentity: 'native_button:object:button_immediate_install:/tree[1]/header[1]/button[1]:1',
+  sourceWidgetId: 'page.header',
+  sourceChannel: 'native_tree_toolbar_action',
+  executionScope: 'record',
+  selection: 'multi',
+  button: {
+    name: 'button_immediate_install',
+    type: 'object',
+  },
+  triggerType: 'click',
+  targetIds: [],
+  dispatchMode: 'server',
+  targetScope: 'page',
+  refreshMode: 'partial',
+  allowed: true,
+  enabled: true,
+  disabled: false,
+  entitlementEvaluated: true,
+  authorizationAllowed: true,
+  businessAvailable: true,
+};
 const store = {
   snapshot: {
     actionContract: {
-      actionRuleList: [rule],
+      actionRuleList: [rule, treeToolbarRule],
       surfacePolicies: {},
     },
     runtimeContract: {},
@@ -56,7 +82,11 @@ const store = {
 } as unknown as ContractV2NormalizedStore;
 
 const rows = normalizeV2ActionRows(store);
-assert.equal(rows.length, 1);
+assert.equal(rows.length, 2);
+const toolbarRow = rows.find((row) => row.key === 'button_immediate_install');
+assert.ok(toolbarRow);
+assert.equal(toolbarRow.selection, 'multi');
+assert.equal(toolbarRow.unified_page_contract_v2_source_channel, 'native_tree_toolbar_action');
 const selectedIds = ref([7]);
 const buttonRuntime = useActionViewContractActionButtonRuntime({
   selectedIds,
@@ -83,6 +113,17 @@ assert.ok(action);
 assert.equal(action.contractActionId, requestFixture.action_id);
 assert.equal(action.backendIdentity, requestFixture.backend_identity);
 assert.equal(action.sourceWidgetId, requestFixture.source_widget_id);
+
+selectedIds.value = [];
+const unselectedToolbarAction = buttonRuntime.toContractActionButton(toolbarRow, new Set());
+assert.ok(unselectedToolbarAction);
+assert.equal(unselectedToolbarAction.selection, 'multi');
+assert.equal(unselectedToolbarAction.sourceChannel, 'native_tree_toolbar_action');
+assert.equal(unselectedToolbarAction.enabled, false);
+selectedIds.value = [7];
+const selectedToolbarAction = buttonRuntime.toContractActionButton(toolbarRow, new Set());
+assert.ok(selectedToolbarAction);
+assert.equal(selectedToolbarAction.enabled, true);
 
 const built = buildContractActionButtonRequest({
   model: action.model,
@@ -147,6 +188,12 @@ const runtime = useActionViewActionRuntime({
 });
 await runtime.runContractAction(action);
 assert.deepEqual((captured as { button: unknown }).button, requestFixture);
+captured = null;
+await runtime.runContractAction(selectedToolbarAction);
+assert.equal(
+  (captured as { button: { source_channel?: string } }).button.source_channel,
+  'native_tree_toolbar_action',
+);
 
 let missingActionExecuted = false;
 const missingRuntime = useActionViewActionRuntime({

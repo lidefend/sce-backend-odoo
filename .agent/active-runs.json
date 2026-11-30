@@ -57,6 +57,7 @@
     "feature/p0-c-fix-01-action-id-chain-20261123": ".agent/runs/P0-C-FIX-01-ACTION-ID-CHAIN/run.json",
     "feature/p0-contract-producer-01-design-20261123": ".agent/runs/P0-CONTRACT-PRODUCER-01/run.json",
     "feature/p0-contract-producer-01-p0c-action-feedback-20261123": ".agent/runs/P0-CONTRACT-PRODUCER-01-P0C/run.json",
+    "feature/platform-admin-visual-support-long-run-01": ".agent/runs/PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01/run.json",
     "feature/pc01-phase5-shadow-contraction": ".agent/runs/BNVA-04/run.json",
     "feature/product-iteration-v2-20261020": ".agent/runs/PRODUCT-ITERATION-V2-20261020/run.json",
     "feature/project-detail-productization-01": ".agent/runs/FE-DELIVERY-LANE-CLOSURE-01/run.json",

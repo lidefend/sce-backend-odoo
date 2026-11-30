@@ -71,6 +71,8 @@ class ContractGovernanceFilterService:
 
         if "row_actions" in vp:
             vp["row_actions"] = _filter_list(vp.get("row_actions"))
+        if "header_buttons" in vp:
+            vp["header_buttons"] = _filter_list(vp.get("header_buttons"))
 
         if isinstance(vp.get("kanban"), dict) and "quick_actions" in vp["kanban"]:
             vp["kanban"]["quick_actions"] = _filter_list(vp["kanban"].get("quick_actions"))

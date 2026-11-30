@@ -51,6 +51,76 @@
       </ScCard>
     </section>
 
+    <section
+      v-if="capabilitySource"
+      class="capability-explorer__source-analysis"
+      aria-labelledby="capability-source-title"
+    >
+      <div class="capability-explorer__source-head">
+        <div>
+          <span class="capability-explorer__eyebrow">能力来源审计</span>
+          <h2 id="capability-source-title">已安装模块 / 能力候选 / 平台场景 / 契约</h2>
+          <p>{{ capabilitySource.count_meaning }}</p>
+        </div>
+        <span>{{ capabilitySource.native_capability_count }} 个能力候选</span>
+      </div>
+      <div class="capability-explorer__source-summary">
+        <div>
+          <strong>{{ capabilitySource.installed_module_count }}</strong>
+          <span>已安装模块</span>
+        </div>
+        <div>
+          <strong>{{ capabilitySource.contributing_module_count }}</strong>
+          <span>提供可导航能力</span>
+        </div>
+        <div>
+          <strong>{{ capabilitySource.action_definition_only_module_count }}</strong>
+          <span>仅有动作定义</span>
+        </div>
+        <div>
+          <strong>{{ capabilitySource.technical_no_native_entry_module_count }}</strong>
+          <span>原生技术模块</span>
+        </div>
+        <div>
+          <strong>{{ platformScenarios.length }}</strong>
+          <span>平台职责场景</span>
+        </div>
+        <div>
+          <strong>{{ platformScenarios.filter((scenario) => scenario.contract_status === 'scenario_bound').length }}</strong>
+          <span>已绑定能力场景</span>
+        </div>
+      </div>
+      <div class="capability-explorer__source-modules" aria-label="模块能力贡献">
+        <article
+          v-for="module in capabilitySource.modules"
+          :key="module.module"
+          :class="`is-${module.status}`"
+        >
+          <strong>{{ module.module }}</strong>
+          <span>{{ module.native_capability_count }} 可导航 · {{ module.menu_xmlid_count }} 菜单XMLID · {{ module.action_xmlid_count }} 动作XMLID</span>
+          <small>{{ module.status_label }}</small>
+        </article>
+      </div>
+      <section class="capability-explorer__scenario-contracts">
+        <h3>平台职责场景与契约状态</h3>
+        <div class="capability-explorer__scenario-contracts-list">
+          <article v-for="scenario in platformScenarios" :key="scenario.key">
+            <div>
+              <strong>{{ scenario.label }}</strong>
+              <span>{{ scenario.key }}</span>
+            </div>
+            <span>{{ scenario.bound_entry_count }} 个入口</span>
+            <small>{{ scenario.contract_status_label }}</small>
+          </article>
+        </div>
+        <ScInlineState
+          v-if="catalog?.meta.unbound_menu_xmlids.length"
+          state="info"
+          :label="`${catalog.meta.unbound_menu_xmlids.length} 个原生能力尚未绑定平台场景，不能直接声明为契约事实。`"
+        />
+      </section>
+    </section>
+
     <section class="capability-explorer__scope-toolbar" aria-label="能力目录范围">
       <div>
         <span class="capability-explorer__eyebrow">当前目录范围</span>
@@ -220,12 +290,25 @@
             <p>{{ detail.entry_ref.menu_xmlid }}</p>
             <p>{{ detail.entry_ref.action_xmlid }}</p>
           </div>
-          <ScStatusBadge
-            :value="detail.diagnostics.native_valid ? 'valid' : 'blocked'"
-            :label="detail.diagnostics.native_valid ? '原生身份有效' : '原生身份存在阻断'"
-            :semantic="detail.diagnostics.native_valid ? 'success' : 'danger'"
-          />
+          <div class="capability-explorer__detail-head-actions">
+            <ScButton
+              type="button"
+              variant="primary"
+              :disabled="!canOpenNativeSurface"
+              :loading="openSurfaceBusy"
+              :title="openSurfaceDisabledReason"
+              @click="openNativeSurface"
+            >
+              打开原生办理页
+            </ScButton>
+            <ScStatusBadge
+              :value="detail.diagnostics.native_valid ? 'valid' : 'blocked'"
+              :label="detail.diagnostics.native_valid ? '原生身份有效' : '原生身份存在阻断'"
+              :semantic="detail.diagnostics.native_valid ? 'success' : 'danger'"
+            />
+          </div>
         </header>
+        <ScInlineState v-if="openSurfaceError" state="error" :label="openSurfaceError" />
 
         <ScSection title="原生当前可用性">
           <div class="capability-explorer__availability-head">
@@ -432,6 +515,8 @@ import ScSelect from '../components/design-system/ScSelect.vue';
 import ScStatusBadge from '../components/design-system/ScStatusBadge.vue';
 import ScTable from '../components/design-system/ScTable.vue';
 import { intentRequest } from '../api/intents';
+import { grantButtonNavigationAuthority } from '../app/buttonNavigationAuthority';
+import { loadActionContractV2 } from '../app/contracts/v2/client';
 import {
   buildCapabilityCatalogEntryAddParams,
   decodeCapabilityCatalogEntryWriteResult,
@@ -487,6 +572,8 @@ const addReleaseState = ref('preview');
 const addBusy = ref(false);
 const addError = ref('');
 const addReadback = ref<CapabilityCatalogEntryReadback | null>(null);
+const openSurfaceBusy = ref(false);
+const openSurfaceError = ref('');
 const requestSequence = ref(0);
 const drawerOpen = ref(false);
 const selectedKey = ref('');
@@ -500,6 +587,8 @@ let searchTimer: ReturnType<typeof setTimeout> | null = null;
 
 const rows = computed(() => catalog.value?.rows || []);
 const catalogScope = computed(() => catalog.value?.meta.catalog_scope || null);
+const capabilitySource = computed(() => catalog.value?.meta.capability_source || null);
+const platformScenarios = computed(() => catalog.value?.meta.platform_scenarios || []);
 const scopeOptions = computed(() => {
   const platformAllowed = Boolean(
     (catalogScope.value?.source_authority || {}).platform_control_admin,
@@ -545,6 +634,21 @@ const canAddToDraft = computed(() => Boolean(
   && catalogScope.value?.management_actions.add_to_product_draft.enabled
   && !addBusy.value
 ));
+const canOpenNativeSurface = computed(() => Boolean(
+  detail.value
+  && detail.value.diagnostics.native_valid
+  && detail.value.visibility.can_use
+  && Number(detail.value.native_facts.action.id || 0) > 0
+  && !openSurfaceBusy.value,
+));
+const openSurfaceDisabledReason = computed(() => {
+  if (!detail.value?.diagnostics.native_valid) return '原生入口存在技术阻断';
+  if (!detail.value?.visibility.can_use) {
+    return detail.value?.visibility.reason_code || '当前用户没有该原生入口权限';
+  }
+  if (!Number(detail.value?.native_facts.action.id || 0)) return '原生 Action 身份未返回';
+  return '';
+});
 const addDisabledReason = computed(() => {
   if (!detail.value?.diagnostics.native_valid) return '原生入口存在技术阻断';
   if (!detail.value?.catalog_admission.enabled) {
@@ -904,6 +1008,42 @@ function openSelectedProductDraft() {
   });
 }
 
+async function openNativeSurface() {
+  if (!detail.value || !canOpenNativeSurface.value) return;
+  const actionId = Number(detail.value.native_facts.action.id || 0);
+  const availableViewTypes = detail.value.native_facts.action.view_modes || [];
+  const viewType = availableViewTypes.includes('list')
+    ? 'list'
+    : availableViewTypes.includes('tree')
+      ? 'tree'
+      : String(availableViewTypes[0] || 'list');
+  openSurfaceBusy.value = true;
+  openSurfaceError.value = '';
+  try {
+    const result = await loadActionContractV2(actionId, {
+      viewType,
+      renderProfile: 'readonly',
+      surface: 'native',
+    });
+    const page = result.snapshot.pageInfo;
+    const status = result.snapshot.statusContract.globalStatus;
+    if (String(page.model || '') !== String(detail.value.native_facts.model.name || detail.value.origin.model || '')) {
+      throw new Error('ui.contract.v2 返回的业务模型与能力入口不一致');
+    }
+    if (status.pageVisible !== true || !['read', 'edit', 'admin'].includes(String(status.pageAuth || ''))) {
+      throw new Error(`原生页面不可用：${String(status.pageAuth || 'none')}`);
+    }
+    const route = `/a/${actionId}?menu_id=${encodeURIComponent(String(detail.value.native_facts.menu.id || ''))}`
+      + `&view_mode=${encodeURIComponent(viewType)}`;
+    grantButtonNavigationAuthority(actionId, route);
+    await router.push(route);
+  } catch (err) {
+    openSurfaceError.value = err instanceof Error ? err.message : '原生办理页契约读取失败。';
+  } finally {
+    openSurfaceBusy.value = false;
+  }
+}
+
 function goToPage(page: number) {
   currentOffset.value = Math.max(0, (page - 1) * pageSize.value);
   void loadList({ offset: currentOffset.value });
@@ -1130,6 +1270,27 @@ onBeforeUnmount(() => {
 .capability-explorer__scope-toolbar :deep(.sc-select) { min-width: 190px; }
 .capability-explorer__token { max-width: 220px; color: var(--sc-app-text-muted); font: var(--sc-font-body-small); overflow-wrap: anywhere; }
 .capability-explorer__metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--sc-space-sm); }
+.capability-explorer__source-analysis { display: grid; gap: var(--sc-space-md); padding: var(--sc-space-md); border: 1px solid var(--sc-app-border); border-radius: var(--sc-radius-md); background: var(--sc-app-panel); }
+.capability-explorer__source-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--sc-space-md); }
+.capability-explorer__source-head h2, .capability-explorer__source-head p { margin: 0; }
+.capability-explorer__source-head h2 { font: var(--sc-font-title-medium); }
+.capability-explorer__source-head p { margin-top: var(--sc-space-xs); max-width: 76ch; color: var(--sc-app-text-secondary); }
+.capability-explorer__source-head > span { flex: none; color: var(--sc-app-text-muted); font: var(--sc-font-body-small); }
+.capability-explorer__source-summary { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--sc-space-xs); }
+.capability-explorer__source-summary > div { display: grid; gap: 2px; padding: var(--sc-space-sm); border-radius: var(--sc-radius-sm); background: var(--sc-app-subtle); }
+.capability-explorer__source-summary strong { font: var(--sc-font-title-medium); font-variant-numeric: tabular-nums; }
+.capability-explorer__source-summary span { color: var(--sc-app-text-secondary); font: var(--sc-font-body-small); }
+.capability-explorer__source-modules { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: var(--sc-space-xs); }
+.capability-explorer__source-modules article { display: grid; gap: 2px; padding: var(--sc-space-sm); border: 1px solid var(--sc-app-border); border-radius: var(--sc-radius-sm); }
+.capability-explorer__source-modules article.is-action_definition_only { border-color: var(--sc-app-warning-border); }
+.capability-explorer__source-modules article.is-technical_no_native_entry { color: var(--sc-app-text-secondary); }
+.capability-explorer__source-modules strong, .capability-explorer__source-modules span { overflow-wrap: anywhere; }
+.capability-explorer__source-modules span, .capability-explorer__source-modules small { color: var(--sc-app-text-secondary); font: var(--sc-font-body-small); }
+.capability-explorer__scenario-contracts h3 { margin: 0; font: var(--sc-font-title-small); }
+.capability-explorer__scenario-contracts-list { display: grid; gap: var(--sc-space-xs); margin-top: var(--sc-space-sm); }
+.capability-explorer__scenario-contracts-list article { display: grid; grid-template-columns: minmax(220px, 1fr) auto minmax(180px, auto); align-items: center; gap: var(--sc-space-sm); padding: var(--sc-space-sm); border: 1px solid var(--sc-app-border); border-radius: var(--sc-radius-sm); }
+.capability-explorer__scenario-contracts-list article > div { display: grid; min-width: 0; gap: 2px; }
+.capability-explorer__scenario-contracts-list span, .capability-explorer__scenario-contracts-list small { color: var(--sc-app-text-secondary); font: var(--sc-font-body-small); overflow-wrap: anywhere; }
 .capability-explorer__metric-label { margin: 0; color: var(--sc-app-text-secondary); font: var(--sc-font-body-small); }
 .capability-explorer__metric-value { display: block; margin-top: var(--sc-space-xs); font: var(--sc-font-title-large); }
 .capability-explorer__toolbar { display: grid; grid-template-columns: minmax(260px, 2fr) repeat(4, minmax(150px, 1fr)) auto; gap: var(--sc-space-sm); align-items: center; }
@@ -1158,6 +1319,7 @@ onBeforeUnmount(() => {
 .capability-explorer__mobile-badges { display: flex; flex-wrap: wrap; gap: var(--sc-space-xs); }
 .capability-explorer__blockers { color: var(--sc-app-danger-text); font: var(--sc-font-body-small); overflow-wrap: anywhere; }
 .capability-explorer__detail-head { display: flex; justify-content: space-between; gap: var(--sc-space-md); margin-bottom: var(--sc-space-md); }
+.capability-explorer__detail-head-actions { display: flex; align-items: center; justify-content: flex-end; gap: var(--sc-space-sm); flex-wrap: wrap; }
 .capability-explorer__detail-head h2, .capability-explorer__detail-head p { margin: 0; }
 .capability-explorer__detail-head h2 { font: var(--sc-font-title-large); }
 .capability-explorer__detail-head p:not(.capability-explorer__eyebrow) { margin-top: 2px; color: var(--sc-app-text-secondary); font: var(--sc-font-body-small); overflow-wrap: anywhere; }
@@ -1176,10 +1338,14 @@ onBeforeUnmount(() => {
 .capability-explorer__qualification-note { margin: var(--sc-space-sm) 0 0; color: var(--sc-app-text-muted); font: var(--sc-font-body-small); }
 @media (max-width: 1100px) {
   .capability-explorer__metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .capability-explorer__source-summary { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .capability-explorer__toolbar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .capability-explorer__toolbar > :first-child { grid-column: 1 / -1; }
 }
 @media (max-width: 760px) {
+  .capability-explorer__source-head { display: grid; }
+  .capability-explorer__source-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .capability-explorer__scenario-contracts-list article { grid-template-columns: minmax(0, 1fr); justify-items: start; }
   .capability-explorer__header { display: grid; }
   .capability-explorer__header-actions { justify-content: flex-start; }
   .capability-explorer__toolbar { grid-template-columns: minmax(0, 1fr); }

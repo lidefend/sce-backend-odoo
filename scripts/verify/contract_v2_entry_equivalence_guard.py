@@ -59,7 +59,7 @@ MODEL_LOADER = "loadModelContractV2"
 SHARED_LOADER = "loadContractV2"
 SINGLE_FETCH = "intentRequestRaw"
 SINGLE_DECODE = "decodeContractV2Snapshot"
-ENTRY_BRANCH_FN = "_dispatch_native_form_source"
+ENTRY_BRANCH_FN = "_dispatch_native_surface_source"
 ENTRY_DISPATCHER = "ActionDispatcher"
 PERMISSION_FN = "_ui_contract_permission_rights"
 PERMISSION_RESOLVER = "resolve_permission_rights"
@@ -236,7 +236,7 @@ def _check_backend_entry_branch(tree: ast.Module, label: str, errors: list[str])
     ]
     if len(module_dispatchers) != 1:
         errors.append(
-            f"{label}: the native form source must construct exactly one {ENTRY_DISPATCHER} "
+            f"{label}: the native surface source must construct exactly one {ENTRY_DISPATCHER} "
             f"(found {len(module_dispatchers)}); a second dispatcher is a second projection core"
         )
     dispatch_calls = [

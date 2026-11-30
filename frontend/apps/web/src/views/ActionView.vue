@@ -481,6 +481,17 @@
         <ScLinkButton v-if="standardListOperationsInCard && contextReturnHref" :href="contextReturnHref" variant="ghost">{{ contextReturnLabel }}</ScLinkButton>
         <ScButton v-if="canCreateRecord" variant="primary" size="small" type="button" @click="openCreateRecord"><ScIcon name="plus" :size="16" />{{ toolbarUiLabel('create', '新建') }}</ScButton>
         <ScButton
+          v-for="action in collectionToolbarActions"
+          :key="`collection-toolbar-${action.key}`"
+          :data-page-action="`collection-toolbar-${action.key}`"
+          variant="secondary"
+          size="small"
+          type="button"
+          :disabled="isUiBusy || !action.enabled"
+          :title="action.hint || undefined"
+          @click="runContractAction(action)"
+        >{{ action.label }}</ScButton>
+        <ScButton
           v-for="action in collectionActions"
           :key="`collection-${action.action}`"
           :data-page-action="`collection-${action.action}`"
@@ -1406,6 +1417,7 @@ type ContractActionButton = {
   contractActionId?: string;
   backendIdentity?: string;
   sourceWidgetId?: string;
+  sourceChannel?: string;
   methodName: string;
   model: string;
   target: string;
@@ -2149,6 +2161,7 @@ const {
 } = useActionViewActionGroupingRuntime();
 const {
   contractActionButtons,
+  collectionToolbarActions,
   contractPrimaryActions,
   contractOverflowActionGroups,
 } = useActionViewActionPresentationRuntime({

@@ -3943,6 +3943,10 @@
           "description": "Native record or collection method invocation scope; grants no authority.",
           "enum": ["record", "recordset"]
         },
+        "selection": {
+          "description": "Native action selection scope; independent from per-record versus recordset execution.",
+          "enum": ["none", "single", "multi"]
+        },
         "dispatchMode": {
           "enum": [
             "local",

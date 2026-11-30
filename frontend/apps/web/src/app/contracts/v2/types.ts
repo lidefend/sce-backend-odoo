@@ -828,8 +828,11 @@ export interface ContractV2LayoutContract {
   graphProfile?: ContractV2AnalysisProfile;
 }
 
+export type ContractV2ActionSelection = 'none' | 'single' | 'multi';
+
 export interface ContractV2ActionRule {
   executionScope?: string;
+  selection?: ContractV2ActionSelection;
   actionSemantics?: ActionSemantics;
   actionSemanticsInvalid?: boolean;
   actionId: string;

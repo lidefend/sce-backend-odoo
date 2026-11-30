@@ -1066,7 +1066,6 @@ RULES = (
         "verify.unified_page_contract.v2.runtime",
     )),
     Rule((
-        "addons/smart_core/app_config_engine/models/contract_mixin.py",
         "addons/smart_core/app_config_engine/services/view_Parser/parsers_Calendar_Gantt Activity.py",
         "addons/smart_core/app_config_engine/services/view_Parser/contract_Parser.py",
         "addons/smart_core/app_config_engine/services/view_Parser/parsers_hierarchy_qweb.py",
@@ -1324,6 +1323,8 @@ RULES = (
     )),
     Rule((
         "addons/smart_core/delivery/platform_capability_explorer.py",
+        "addons/smart_core/delivery/platform_capability_scenarios.py",
+        "addons/smart_core/data/platform_capability_scenarios_v1.json",
         "addons/smart_core/delivery/platform_catalog_action_contract.py",
         "addons/smart_core/handlers/platform_capability_explorer.py",
         "addons/smart_core/tests/test_platform_capability_explorer.py",
@@ -2082,6 +2083,14 @@ RULES = (
         "addons/smart_core/tests/test_base_handler_type_error.py",
         "addons/smart_core/tests/test_intent_permission_operation_policy.py",
     ), (
+        "verify.intent_group.authorization.unit",
+    )),
+    Rule((
+        "addons/smart_core/handlers/api_data_write.py",
+        "addons/smart_core/handlers/api_onchange.py",
+    ), (
+        "verify.business_config.unit",
+        "verify.onchange.feedback_evaluation.unit",
         "verify.intent_group.authorization.unit",
     )),
     Rule((
@@ -3088,12 +3097,17 @@ RULES = (
         "addons/smart_core/core/form_structure_authority.py",
         "addons/smart_core/core/native_view_projection.py",
         "addons/smart_core/core/unified_page_contract_v2_modifier_dependencies.py",
+        "addons/smart_core/app_config_engine/models/contract_mixin.py",
+        "addons/smart_core/app_config_engine/services/contract_governance_filter.py",
+        "addons/smart_core/app_config_engine/services/normalizer.py",
         "addons/smart_core/app_config_engine/services/dispatchers/action_dispatcher.py",
         "addons/smart_core/app_config_engine/services/assemblers/page_assembler.py",
         "addons/smart_core/tests/test_action_dispatcher_server_mapping.py",
         "addons/smart_core/app_config_engine/models/app_view_config.py",
         "addons/smart_core/tests/test_ui_contract_v2_boundaries.py",
         "addons/smart_core/tests/test_odoo_native_alignment_boundaries.py",
+        "scripts/verify/contract_v2_entry_equivalence_guard.py",
+        "scripts/verify/test_contract_v2_entry_equivalence_guard.py",
     ), (
         "verify.business_config.formal_list.unit",
         "verify.form_structure_authority_unification.unit",

@@ -5,10 +5,12 @@ from __future__ import annotations
 import hashlib
 import importlib
 import json
+import sys
 import time
 from collections import Counter, defaultdict
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any, Callable
 
 from .platform_catalog_action_contract import add_catalog_entry_action_contract
@@ -509,6 +511,8 @@ def _merge_extension_contributions(
     }
     merged: dict[str, Any] = {
         "scene_bindings": {},
+        "platform_scenarios": [],
+        "unbound_menu_xmlids": [],
         "enterprise_enablement": {},
         "company_context": {},
         "release_states": {},
@@ -522,6 +526,63 @@ def _merge_extension_contributions(
         "token_facts": [],
     }
     conflicted_release_centers = set()
+    try:
+        from .platform_capability_scenarios import (
+            build_platform_scenario_contributions,
+        )
+    except ImportError:
+        import importlib.util
+
+        scenario_path = Path(__file__).with_name(
+            "platform_capability_scenarios.py"
+        )
+        scenario_spec = importlib.util.spec_from_file_location(
+            "platform_capability_scenarios_fallback",
+            scenario_path,
+        )
+        scenario_module = importlib.util.module_from_spec(scenario_spec)
+        assert scenario_spec and scenario_spec.loader
+        scenario_spec.loader.exec_module(scenario_module)
+        build_platform_scenario_contributions = (
+            scenario_module.build_platform_scenario_contributions
+        )
+
+    platform_contributions = build_platform_scenario_contributions(
+        rows,
+        catalog_scope=catalog_scope,
+    )
+    for raw_menu_id, bindings in _dict(
+        platform_contributions.get("scene_bindings")
+    ).items():
+        menu_id = _int(raw_menu_id)
+        if menu_id > 0:
+            merged["scene_bindings"][menu_id] = [
+                dict(binding)
+                for binding in _list(bindings)
+                if isinstance(binding, dict)
+            ]
+    merged["platform_scenarios"].extend(
+        dict(row)
+        for row in _list(platform_contributions.get("platform_scenarios"))
+        if isinstance(row, dict)
+    )
+    merged["unbound_menu_xmlids"].extend(
+        _text(menu_xmlid)
+        for menu_xmlid in _list(
+            platform_contributions.get("unbound_menu_xmlids")
+        )
+        if _text(menu_xmlid)
+    )
+    merged["scene_authority_available"] = bool(
+        platform_contributions.get("scene_authority_available")
+    )
+    merged["providers"].extend(
+        dict(row)
+        for row in _list(platform_contributions.get("providers"))
+        if isinstance(row, dict)
+    )
+    if platform_contributions.get("token_facts"):
+        merged["token_facts"].append(platform_contributions["token_facts"])
     for module_name in _extension_modules(env):
         try:
             module = importlib.import_module(f"odoo.addons.{module_name}")
@@ -572,6 +633,16 @@ def _merge_extension_contributions(
             for binding in _list(bindings):
                 if isinstance(binding, dict):
                     target.append(dict(binding))
+        merged["platform_scenarios"].extend(
+            dict(row)
+            for row in _list(payload.get("platform_scenarios"))
+            if isinstance(row, dict)
+        )
+        merged["unbound_menu_xmlids"].extend(
+            _text(menu_xmlid)
+            for menu_xmlid in _list(payload.get("unbound_menu_xmlids"))
+            if _text(menu_xmlid)
+        )
         for raw_menu_id, enablement in _dict(payload.get("enterprise_enablement")).items():
             menu_id = _int(raw_menu_id)
             if menu_id > 0 and isinstance(enablement, dict):
@@ -658,6 +729,10 @@ def _merge_extension_contributions(
     merged["release_snapshots"].sort(
         key=lambda item: (_text(item.get("product_key")), _int(item.get("snapshot_id")))
     )
+    merged["platform_scenarios"].sort(
+        key=lambda item: (_int(item.get("sequence"), 10), _text(item.get("key")))
+    )
+    merged["unbound_menu_xmlids"] = sorted(set(merged["unbound_menu_xmlids"]))
     merged["token_facts"].sort(key=_canonical_json)
     merged["conflicts"] = sorted(
         {
@@ -1213,6 +1288,23 @@ class PlatformCapabilityExplorerService:
         installed_modules = env["ir.module.module"].sudo().search(
             [("state", "in", sorted(INSTALLED_MODULE_STATES))]
         )
+        env.cr.execute(
+            """
+            SELECT module,
+                   SUM(CASE WHEN model = 'ir.ui.menu' THEN 1 ELSE 0 END),
+                   SUM(CASE WHEN model LIKE 'ir.actions.%%' THEN 1 ELSE 0 END)
+              FROM ir_model_data
+             GROUP BY module
+            """
+        )
+        module_xmlid_counts = {
+            _text(module): {
+                "menu_xmlids": int(menu_count or 0),
+                "action_xmlids": int(action_count or 0),
+            }
+            for module, menu_count, action_count in env.cr.fetchall()
+            if _text(module)
+        }
         modules = env["ir.module.module"].sudo().search([("name", "in", module_names)])
         models = env["ir.model"].sudo().search([("model", "in", model_names)])
         model_ids = models.ids
@@ -1483,6 +1575,7 @@ class PlatformCapabilityExplorerService:
                 }
                 for module in installed_modules
             ],
+            "module_xmlid_counts": module_xmlid_counts,
             "actor": actor,
             "root_menu_ids": root_ids,
             "xmlid_ambiguities": [
@@ -2244,6 +2337,35 @@ class PlatformCapabilityExplorerService:
             if self._identity_loader
             else _runtime_identity(self.env)
         )
+        try:
+            from .runtime_capability_catalog import (
+                build_installed_module_source_coverage,
+            )
+        except ImportError:
+            import importlib.util
+
+            runtime_catalog_path = Path(__file__).with_name(
+                "runtime_capability_catalog.py"
+            )
+            runtime_catalog_spec = importlib.util.spec_from_file_location(
+                "runtime_capability_catalog_fallback",
+                runtime_catalog_path,
+            )
+            runtime_catalog_module = importlib.util.module_from_spec(
+                runtime_catalog_spec
+            )
+            assert runtime_catalog_spec and runtime_catalog_spec.loader
+            sys.modules[runtime_catalog_spec.name] = runtime_catalog_module
+            runtime_catalog_spec.loader.exec_module(runtime_catalog_module)
+            build_installed_module_source_coverage = (
+                runtime_catalog_module.build_installed_module_source_coverage
+            )
+
+        capability_source = build_installed_module_source_coverage(
+            installed_modules=facts.get("installed_modules") or [],
+            rows=rows,
+            module_xmlid_counts=facts.get("module_xmlid_counts") or {},
+        )
         built_rows = []
         details = {}
         for native_row in rows:
@@ -2267,6 +2389,7 @@ class PlatformCapabilityExplorerService:
             "language": identity.get("language") or {},
             "modules": facts.get("modules") or {},
             "installed_modules": facts.get("installed_modules") or [],
+            "capability_source": capability_source,
             "native_entries": [
                 {
                     "menu_id": _int(row.get("menu_id")),
@@ -2294,6 +2417,8 @@ class PlatformCapabilityExplorerService:
             "actor": facts.get("actor") or {},
             "scene_and_release": {
                 "scene_bindings": contributions.get("scene_bindings") or {},
+                "platform_scenarios": contributions.get("platform_scenarios") or [],
+                "unbound_menu_xmlids": contributions.get("unbound_menu_xmlids") or [],
                 "enterprise_enablement": contributions.get("enterprise_enablement") or {},
                 "company_context": contributions.get("company_context") or {},
                 "release_states": contributions.get("release_states") or {},
@@ -2320,6 +2445,7 @@ class PlatformCapabilityExplorerService:
                 "root_scope": native_diagnostics.get("capability_explorer_scope") or {},
                 "xmlid_ambiguities": native_diagnostics.get("xmlid_ambiguities") or [],
                 "candidate_menu_facts": native_diagnostics.get("candidate_menu_facts") or [],
+                "unbound_menu_xmlids": contributions.get("unbound_menu_xmlids") or [],
             },
         }
         catalog_token = f"sha256:{canonical_sha256(token_facts)}"
@@ -2330,6 +2456,9 @@ class PlatformCapabilityExplorerService:
             "native": native_diagnostics,
             "providers": contributions.get("providers") or [],
             "conflicts": contributions.get("conflicts") or [],
+            "capability_source": capability_source,
+            "platform_scenarios": contributions.get("platform_scenarios") or [],
+            "unbound_menu_xmlids": contributions.get("unbound_menu_xmlids") or [],
             "scene_authority_available": bool(
                 contributions.get("scene_authority_available")
             ),
@@ -2363,6 +2492,9 @@ class PlatformCapabilityExplorerService:
                 "catalog_token": catalog_token,
                 "total": len(built_rows),
                 "catalog_scope": scope_context,
+                "capability_source": capability_source,
+                "platform_scenarios": contributions.get("platform_scenarios") or [],
+                "unbound_menu_xmlids": contributions.get("unbound_menu_xmlids") or [],
                 "freshness": "request_time_projection",
                 "persistence": "none",
                 "diagnostics": diagnostics,

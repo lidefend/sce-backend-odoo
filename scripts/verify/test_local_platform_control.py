@@ -109,7 +109,7 @@ class LocalPlatformControlTest(unittest.TestCase):
             self.assertEqual(values["SC_DEPLOY_ENV"], "local")
             self.assertEqual(
                 values["FRONTEND_DIST_DIR"],
-                str(root / "frontend/apps/web/dist-clean"),
+                str(root / "frontend/apps/web/dist-platform"),
             )
             self.assertEqual(values["DB_PASSWORD"], "preserved-secret")
             self.assertEqual(stat.S_IMODE(target.stat().st_mode), 0o600)
@@ -133,6 +133,62 @@ class LocalPlatformControlTest(unittest.TestCase):
         self.assertIn("-u", command)
         self.assertNotIn("-i", command)
         self.assertEqual(command[-1], "--stop-after-init")
+
+    def test_runtime_start_includes_the_public_entry_proxy(self):
+        declaration = MODULE.load_declaration()
+        env_file = Path("/tmp/local-platform-test.env")
+        with mock.patch.object(MODULE, "compose") as compose:
+            MODULE.start_runtime(declaration, env_file)
+        command = compose.call_args.args[2:]
+        self.assertEqual(
+            list(command),
+            ["up", "-d", "--wait", "odoo", "nginx"],
+        )
+
+    def test_runtime_start_can_force_process_reload_after_upgrade(self):
+        declaration = MODULE.load_declaration()
+        env_file = Path("/tmp/local-platform-test.env")
+        with mock.patch.object(MODULE, "compose") as compose:
+            MODULE.start_runtime(declaration, env_file, force_recreate=True)
+        command = compose.call_args.args[2:]
+        self.assertEqual(
+            list(command),
+            ["up", "-d", "--wait", "--force-recreate", "odoo", "nginx"],
+        )
+
+    def test_admin_credential_is_reconciled_without_printing_its_value(self):
+        declaration = MODULE.load_declaration()
+        env_file = Path("/tmp/local-platform-test.env")
+        receipt = {
+            "login": "admin",
+            "matched": 1,
+            "active": True,
+            "authenticated": True,
+            "writes": 0,
+            "result": "unchanged",
+        }
+        result = mock.Mock(
+            stdout=(
+                "PLATFORM_ADMIN_BOOTSTRAP="
+                + __import__("json").dumps(receipt, sort_keys=True)
+                + "\n"
+            )
+        )
+        with mock.patch.object(
+            MODULE, "render_config"
+        ) as render_config, mock.patch.object(
+            MODULE, "compose", return_value=result
+        ) as compose:
+            observed = MODULE.sync_admin_credential(declaration, env_file)
+        render_config.assert_called_once_with(declaration, env_file)
+        compose.assert_called_once()
+        command = list(compose.call_args.args[2:])
+        self.assertEqual(command[:4], ["run", "--rm", "--no-deps", "--entrypoint"])
+        self.assertIn("shell", command)
+        self.assertIn("-d", command)
+        self.assertIn(declaration["database"], command)
+        self.assertNotIn("ADMIN_PASSWD", command)
+        self.assertEqual(observed, receipt)
 
 
 if __name__ == "__main__":

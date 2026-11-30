@@ -240,7 +240,7 @@ class AppViewConfig(models.Model, ContractSchemaMixin):
     # ========= 契约键白名单（类级常量） =========
     _ALLOWED_BY_VT = {
         "common": {"modifiers", "toolbar", "search", "order"},
-        "tree": {"columns", "columns_schema", "column_occurrences", "row_actions", "page_size", "row_classes", "capabilities", "default_order", "collection_presentation"},
+        "tree": {"columns", "columns_schema", "column_occurrences", "row_actions", "header_buttons", "page_size", "row_classes", "capabilities", "default_order", "collection_presentation"},
         "form": {
             "layout", "statusbar",
             "header_buttons", "button_box", "stat_buttons",
@@ -591,6 +591,7 @@ class AppViewConfig(models.Model, ContractSchemaMixin):
             block['columns_schema'] = vp.get('columns_schema', [])
             block['column_occurrences'] = vp.get('column_occurrences', [])
             block['row_actions'] = vp.get('row_actions', [{'name': 'open_form', 'label': _('Open'), 'intent': 'form.open'}])
+            block['header_buttons'] = vp.get('header_buttons', [])
             block['page_size'] = vp.get('page_size', 50)
             block['row_classes'] = vp.get('row_classes', [])
             block['collection_presentation'] = vp.get('collection_presentation', {})

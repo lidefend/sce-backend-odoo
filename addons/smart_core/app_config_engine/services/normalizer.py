@@ -288,6 +288,8 @@ class ContractNormalizer:
                     cfg["columns"] = _cap_list(cfg["columns"], self.MAX_COLUMNS, "views.tree.columns", warns)
                     cfg.setdefault("row_actions", [])
                     cfg["row_actions"] = _coerce_list(cfg["row_actions"], "views.tree.row_actions", warns)
+                    cfg.setdefault("header_buttons", [])
+                    cfg["header_buttons"] = _coerce_list(cfg["header_buttons"], "views.tree.header_buttons", warns)
                     cfg.setdefault("page_size", 50)
                     cfg["page_size"] = _safe_int(cfg["page_size"], 50)
                 elif vt == "form":

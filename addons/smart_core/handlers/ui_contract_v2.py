@@ -87,7 +87,6 @@ from ..core.native_view_parsed_cache import RequestScopedCarrier
 from ..core import native_projection_shadow as _shadow
 from ..app_config_engine.services.dispatchers.action_dispatcher import ActionDispatcher
 from ..app_config_engine.services.resolvers.action_resolver import ActionResolver
-from .ui_contract import UiContractHandler
 from .ui_contract_preview import (
     PreviewAccessDenied,
     authenticated_projection_locale,
@@ -105,7 +104,7 @@ REASON_SCENE_ACTION_BINDING_INVALID = _authority.REASON_SCENE_ACTION_BINDING_INV
 # contract on the delivery face.  Every change to the assembly inputs must
 # re-pin this literal, and scripts/verify/unified_page_contract_v2_assembler_guard.py
 # fails closed on a drift instead of letting the cache hide the change.
-ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v153"
+ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v154"
 
 
 def _create_defaults_fingerprint(env, model_name, params, ui_params):
@@ -760,8 +759,15 @@ class UiContractV2Handler(BaseIntentHandler):
             params.get("action_id") or params.get("actionId") or ui_params.get("action_id"),
             allow_empty=True,
         )
-        native_form_source = self._uses_native_form_source(ui_params)
-        runtime_source_type = "native_form_projection" if native_form_source else "ui.contract"
+        native_form_source = (
+            self._uses_native_form_source(ui_params)
+            or self._native_action_defaults_to_form(ui_params)
+        )
+        runtime_source_type = (
+            "native_form_projection"
+            if native_form_source
+            else "native_surface_projection"
+        )
         projection_context = dict(getattr(self.env, "context", {}) or {})
         projection_context["contract_projection_readonly"] = True
         if entry_action_id:
@@ -868,7 +874,7 @@ class UiContractV2Handler(BaseIntentHandler):
                 namespace=(
                     "ui.contract.v2.native_form_projection.v1"
                     if native_form_source
-                    else "ui.contract.v2.source.single-assembly.v1"
+                    else "ui.contract.v2.native_surface_projection.v1"
                 ),
                 params=base_params,
                 model_name=cache_model,
@@ -956,13 +962,12 @@ class UiContractV2Handler(BaseIntentHandler):
                     "cache_identity_unavailable" if not cache_key else "source_token_unavailable"
                 )
         if (
-            native_form_source
-            and cached_source is not None
+            cached_source is not None
             and cached_source.get("source_type") != runtime_source_type
         ):
             cached_source = None
             projection_cache_status = "miss"
-            projection_cache_reason = "native_form_source_type_mismatch"
+            projection_cache_reason = "native_source_type_mismatch"
         if shared_source and cached_source is not None and (not _node_validation_snapshot_ready(cached_source) or (not is_create_request and _node_snapshot_requires_assembly(cached_source)) or not assembled_snapshot_gate_matches(
             cached_source,
             cache_version=ASSEMBLED_CONTRACT_CACHE_VERSION,
@@ -992,49 +997,28 @@ class UiContractV2Handler(BaseIntentHandler):
             ui_data = cached_source.get("ui_data") or {}
             ui_meta = source_meta_for_identity(cached_source.get("ui_meta"))
         else:
-            if native_form_source:
-                try:
-                    ui_data, ui_meta = self._dispatch_native_form_source(
-                        projection_env,
-                        projection_su_env,
-                        base_ui_params or ui_params,
-                        carrier=self._request_carrier,
-                    )
+            try:
+                ui_data, ui_meta = self._dispatch_native_surface_source(
+                    projection_env,
+                    projection_su_env,
+                    base_ui_params or ui_params,
+                    carrier=self._request_carrier,
+                )
+                if str(ui_data.get("view_type") or "").strip().lower() == "form":
                     self._enrich_native_form_composition(
                         ui_data,
                         projection_su_env,
                         action_id=int((base_ui_params or ui_params).get("action_id") or 0),
                         carrier=self._request_carrier,
                     )
-                except FormConfigurationError:
-                    raise
-                except (KeyError, ValueError) as exc:
-                    return self._err(400, str(exc) or "native form projection failed")
-                except Exception:
-                    _logger.exception("native form projection failed")
-                    return self._err(500, "native form projection failed")
-                ui_meta = source_meta_for_identity(ui_meta)
-            else:
-                source_result = UiContractHandler(
-                    projection_env,
-                    su_env=projection_su_env,
-                    request=self.request,
-                    context=ctx or self.context,
-                    payload=base_ui_params or ui_params,
-                ).handle(base_ui_params or ui_params, ctx)
-                source_envelope = self._envelope(source_result)
-                if not source_envelope.get("ok", True):
-                    return source_result
-
-                ui_data = source_envelope.get("data") or {}
-                ui_meta = source_envelope.get("meta") or {}
-                ui_data, ui_meta = self._resolve_entry_contract(
-                    ui_data,
-                    ui_meta,
-                    base_ui_params or ui_params,
-                    ctx,
-                )
-                ui_meta = source_meta_for_identity(ui_meta)
+            except FormConfigurationError:
+                raise
+            except (KeyError, ValueError) as exc:
+                return self._err(400, str(exc) or "native form projection failed")
+            except Exception:
+                _logger.exception("native projection failed")
+                return self._err(500, "native projection failed")
+            ui_meta = source_meta_for_identity(ui_meta)
             if cache_key and source_token:
                 cached_payload = {
                     "source_type": runtime_source_type,
@@ -4312,6 +4296,26 @@ class UiContractV2Handler(BaseIntentHandler):
         )
         return not view_type and bool(record_id or render_profile in {"create", "edit", "readonly"})
 
+    def _native_action_defaults_to_form(self, ui_params: dict[str, Any]) -> bool:
+        raw_action_id = ui_params.get("action_id") or ui_params.get("actionId")
+        try:
+            action_id = int(raw_action_id or 0)
+        except (TypeError, ValueError):
+            action_id = 0
+        if action_id <= 0:
+            return False
+        try:
+            action_model = self.env["ir.actions.act_window"]
+        except (KeyError, TypeError, AttributeError):
+            return False
+        action = action_model.sudo().browse(action_id)
+        if not action.exists():
+            return False
+        first_view_type = str(
+            getattr(action, "view_mode", "") or ""
+        ).split(",", 1)[0].strip().lower()
+        return first_view_type == "form"
+
     def _enrich_native_form_composition(
         self,
         ui_data: dict[str, Any],
@@ -4453,7 +4457,7 @@ class UiContractV2Handler(BaseIntentHandler):
             ui_data["field_ownership"] = ownership
 
     @staticmethod
-    def _dispatch_native_form_source(
+    def _dispatch_native_surface_source(
         env,
         su_env,
         ui_params: dict[str, Any],
@@ -4467,40 +4471,73 @@ class UiContractV2Handler(BaseIntentHandler):
         elif op in {"action", "action_open", "menu"}:
             direct_params["subject"] = "action"
         else:
-            raise ValueError("native form projection requires model, action, or menu authority")
-        direct_params["view_type"] = "form"
-        direct_params["view_types"] = ["form"]
+            raise ValueError("native surface projection requires model, action, or menu authority")
+        requested_view_type = str(
+            ui_params.get("view_type")
+            or ui_params.get("viewType")
+            or ""
+        ).strip().lower()
+        if requested_view_type == "list":
+            requested_view_type = "tree"
+        if requested_view_type:
+            direct_params["view_type"] = requested_view_type
+            direct_params["view_types"] = [requested_view_type]
         if carrier is not None:
             direct_params["_request_carrier"] = carrier
         result = ActionDispatcher(env, su_env).dispatch(direct_params)
         if not isinstance(result, tuple) or len(result) != 2:
-            raise ValueError("native form projection returned an invalid source payload")
+            raise ValueError("native surface projection returned an invalid source payload")
         data, versions = result
         if not isinstance(data, dict):
-            raise ValueError("native form projection data must be an object")
+            raise ValueError("native surface projection data must be an object")
         model = str(data.get("model") or direct_params.get("model") or "").strip()
         fields = data.get("fields")
         views = data.get("views")
-        form_view = views.get("form") if isinstance(views, dict) else None
+        resolved_view_type = str(
+            data.get("view_type")
+            or requested_view_type
+            or ""
+        ).strip().lower()
+        if resolved_view_type == "list":
+            resolved_view_type = "tree"
+        if not resolved_view_type:
+            view_ids = data.get("view_ids_by_type") if isinstance(data.get("view_ids_by_type"), dict) else {}
+            resolved_view_type = next(
+                (
+                    "tree" if key in {"tree", "list"} else str(key)
+                    for key in ("tree", "list", "kanban", "form")
+                    if view_ids.get(key)
+                ),
+                "",
+            )
+        view_payload = (
+            (views.get("tree") or views.get("list"))
+            if resolved_view_type in {"tree", "list"}
+            else views.get(resolved_view_type)
+            if isinstance(views, dict)
+            else None
+        )
         if not model:
-            raise ValueError("native form projection requires a model authority")
+            raise ValueError("native surface projection requires a model authority")
         if not isinstance(fields, dict):
-            raise ValueError("native form projection requires field descriptors")
-        if (
-            not isinstance(form_view, dict)
-            or not isinstance(form_view.get("layout"), list)
-            or not form_view.get("layout")
+            raise ValueError("native surface projection requires field descriptors")
+        if not isinstance(view_payload, dict):
+            raise ValueError("native surface projection requires a resolved native view")
+        if resolved_view_type == "form" and (
+            not isinstance(view_payload, dict)
+            or not isinstance(view_payload.get("layout"), list)
+            or not view_payload.get("layout")
         ):
             raise ValueError("native form projection requires a resolved native form layout")
         data["model"] = model
-        data["view_type"] = "form"
-        form_field_requirements = (
-            (data.get("view_field_requirements") or {}).get("form")
+        data["view_type"] = resolved_view_type
+        view_field_requirements = (
+            (data.get("view_field_requirements") or {}).get(resolved_view_type)
             if isinstance(data.get("view_field_requirements"), dict)
             else {}
         )
         data["field_requirements"] = deepcopy(
-            form_field_requirements if isinstance(form_field_requirements, dict) else {}
+            view_field_requirements if isinstance(view_field_requirements, dict) else {}
         )
         model_fields = {}
         try:
@@ -4547,39 +4584,44 @@ class UiContractV2Handler(BaseIntentHandler):
         if resolved_view_id:
             data["view_id"] = resolved_view_id
             data["view_ids_by_type"] = {"form": resolved_view_id}
-        data["nativeFormProjection"] = {
-            "schemaVersion": "2.0",
-            "model": model,
-            "viewType": "form",
-            "fieldDescriptors": deepcopy(fields),
-            "fieldRequirements": deepcopy(data["field_requirements"]),
-            "layout": deepcopy(form_view["layout"]),
-            "capabilities": deepcopy(
-                form_view.get("capabilities") if isinstance(form_view.get("capabilities"), dict) else {}
-            ),
-            "subviews": deepcopy(
-                form_view.get("subviews") if isinstance(form_view.get("subviews"), dict) else {}
-            ),
-            "headerButtons": deepcopy(
-                form_view.get("header_buttons") if isinstance(form_view.get("header_buttons"), list) else []
-            ),
-            "sourceAuthority": {
-                "kind": "native_form_projection",
-                "authorities": [
-                    "ir.ui.view",
-                    "ir.model.fields",
-                    "ir.model.access",
-                    "ir.rule",
-                ],
-                "projectionOnly": True,
-                "noBusinessFactAuthority": True,
-                "runtimeCarrier": "app_config_engine.page_assembler.form",
-            },
-        }
+        if resolved_view_type == "form":
+            data["nativeFormProjection"] = {
+                "schemaVersion": "2.0",
+                "model": model,
+                "viewType": "form",
+                "fieldDescriptors": deepcopy(fields),
+                "fieldRequirements": deepcopy(data["field_requirements"]),
+                "layout": deepcopy(view_payload["layout"]),
+                "capabilities": deepcopy(
+                    view_payload.get("capabilities") if isinstance(view_payload.get("capabilities"), dict) else {}
+                ),
+                "subviews": deepcopy(
+                    view_payload.get("subviews") if isinstance(view_payload.get("subviews"), dict) else {}
+                ),
+                "headerButtons": deepcopy(
+                    view_payload.get("header_buttons") if isinstance(view_payload.get("header_buttons"), list) else []
+                ),
+                "sourceAuthority": {
+                    "kind": "native_form_projection",
+                    "authorities": [
+                        "ir.ui.view",
+                        "ir.model.fields",
+                        "ir.model.access",
+                        "ir.rule",
+                    ],
+                    "projectionOnly": True,
+                    "noBusinessFactAuthority": True,
+                    "runtimeCarrier": "app_config_engine.page_assembler.form",
+                },
+            }
         version_map = versions if isinstance(versions, dict) else {}
         return data, {
             "intent": "ui.contract.v2",
-            "source_type": "native_form_projection",
+            "source_type": (
+                "native_form_projection"
+                if resolved_view_type == "form"
+                else "native_surface_projection"
+            ),
             "source_kind": "app_config_page_assembler",
             "versions": deepcopy(version_map),
         }
@@ -4699,76 +4741,6 @@ class UiContractV2Handler(BaseIntentHandler):
                 ),
             },
         })
-
-    def _envelope(self, result: Any) -> dict[str, Any]:
-        return _adapters.envelope(result)
-
-    def _resolve_entry_contract(
-        self,
-        ui_data: dict[str, Any],
-        ui_meta: dict[str, Any],
-        ui_params: dict[str, Any],
-        ctx: Optional[Dict[str, Any]],
-    ) -> tuple[dict[str, Any], dict[str, Any]]:
-        # Only menu-entry references need dereferencing. action/model/view
-        # sources already contain the authoritative assembled page. Rebuilding
-        # them as a model page both duplicates assembly and loses action scope.
-        entry = ui_data.get("entry")
-        if ui_data.get("subject") != "menu" or not isinstance(entry, dict):
-            return ui_data, ui_meta
-        model = str(entry.get("model") or "").strip()
-        view_type = str(
-            entry.get("view_type")
-            or entry.get("viewType")
-            or ui_data.get("view_type")
-            or ui_data.get("viewType")
-            or ""
-        ).strip()
-        if not model:
-            return ui_data, ui_meta
-
-        next_params = dict(ui_params)
-        next_params["op"] = "model"
-        next_params["model"] = model
-        next_params["view_type"] = view_type or "tree"
-        if ui_data.get("menu_id") and not next_params.get("menu_id"):
-            next_params["menu_id"] = ui_data.get("menu_id")
-        action = ui_data.get("action") if isinstance(ui_data.get("action"), dict) else {}
-        if action.get("id") and not next_params.get("action_id"):
-            next_params["action_id"] = action.get("id")
-        view_ids = ui_data.get("view_ids_by_type") if isinstance(ui_data.get("view_ids_by_type"), dict) else {}
-        requested_view_id = view_ids.get(next_params["view_type"])
-        if requested_view_id and not next_params.get("view_id"):
-            next_params["view_id"] = requested_view_id
-
-        projection_context = dict(getattr(self.env, "context", {}) or {})
-        projection_context["contract_projection_readonly"] = True
-        projection_context.update(authenticated_projection_locale(self.env, next_params))
-        try:
-            from odoo import api
-            projection_env = api.Environment(self.env.cr, self.env.uid, projection_context, su=bool(getattr(self.env, "su", False)))
-            projection_su_env = api.Environment(self.su_env.cr, self.su_env.uid, projection_context, su=bool(getattr(self.su_env, "su", False)))
-        except Exception:
-            projection_env = self.env
-            projection_su_env = self.su_env
-        resolved = UiContractHandler(
-            projection_env,
-            su_env=projection_su_env,
-            request=self.request,
-            context=ctx or self.context,
-            payload=next_params,
-        ).handle(next_params, ctx)
-        envelope = self._envelope(resolved)
-        if not envelope.get("ok", True):
-            return ui_data, ui_meta
-        resolved_data = envelope.get("data") or {}
-        resolved_meta = envelope.get("meta") or {}
-        if isinstance(resolved_data, dict) and resolved_data:
-            merged_meta = dict(ui_meta)
-            merged_meta.update(resolved_meta if isinstance(resolved_meta, dict) else {})
-            merged_meta.setdefault("entry_subject", "menu")
-            return resolved_data, merged_meta
-        return ui_data, ui_meta
 
     def _err(self, code: int, message: str) -> IntentExecutionResult:
         return _adapters.error_result(
