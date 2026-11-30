@@ -17,8 +17,11 @@
     "platform.home",
     "platform.job_status",
     "platform.maintenance_access",
+    "platform.maintenance_request",
+    "platform.module_management",
     "platform.release_operator",
     "platform.subscription",
+    "platform.tenant_onboarding",
     "platform.tenant_registry"
   ],
   "support_capabilities": [

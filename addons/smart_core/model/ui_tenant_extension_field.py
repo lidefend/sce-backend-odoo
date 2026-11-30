@@ -18,7 +18,7 @@ from odoo import api, fields, models, tools
 from odoo.exceptions import AccessError, UserError, ValidationError
 
 
-EXTENSION_TYPES = (
+EXTENSION_TYPES = [
     ("char", "单行文本"),
     ("text", "多行文本"),
     ("boolean", "是/否"),
@@ -29,7 +29,7 @@ EXTENSION_TYPES = (
     ("datetime", "日期时间"),
     ("selection", "选项"),
     ("many2one", "关联对象"),
-)
+]
 EXTENSION_KEY_RE = re.compile(r"^[a-z][a-z0-9_]{2,63}$")
 HASH_IDENTITY_RE = re.compile(r"(?:^|_)[0-9a-f]{12}(?:_|$)")
 FORBIDDEN_KEY_PREFIXES = ("x_", "p1_", "uc_", "legacy_", "accepted_", "user_acceptance_")
@@ -100,11 +100,11 @@ class UITenantExtensionField(models.Model):
     precision = fields.Integer(default=16)
     scale = fields.Integer(default=2)
     currency_strategy = fields.Selection(
-        (
+        [
             ("company", "Company currency"),
             ("record_field", "Currency from record field"),
             ("explicit", "Explicit currency"),
-        ),
+        ],
         default="company",
     )
     currency_field_name = fields.Char()
@@ -112,7 +112,7 @@ class UITenantExtensionField(models.Model):
     default_semantics = fields.Json(default=dict)
     validation_rule = fields.Json(default=dict)
     index_policy = fields.Selection(
-        (("none", "No dedicated index"), ("shared", "Shared typed-value index")),
+        [("none", "No dedicated index"), ("shared", "Shared typed-value index")],
         default="none",
         required=True,
     )
@@ -125,17 +125,17 @@ class UITenantExtensionField(models.Model):
     effective_version = fields.Integer(default=1, required=True)
     schema_version = fields.Integer(default=1, required=True, index=True)
     created_source = fields.Selection(
-        (
+        [
             ("business_config", "Business configuration"),
             ("private_migration", "Private migration package"),
             ("test_fixture", "Isolated test fixture"),
-        ),
+        ],
         default="business_config",
         required=True,
     )
     migration_source = fields.Char()
     lifecycle_state = fields.Selection(
-        (("draft", "Draft"), ("active", "Active"), ("retired", "Retired")),
+        [("draft", "Draft"), ("active", "Active"), ("retired", "Retired")],
         default="draft",
         required=True,
         index=True,
@@ -817,7 +817,7 @@ class UIUnresolvedExtensionAuditValue(models.Model):
     source_column = fields.Char(required=True, readonly=True)
     record_locator_hash = fields.Char(required=True, readonly=True, index=True)
     value_type = fields.Selection(
-        (
+        [
             ("char", "Character"),
             ("text", "Text"),
             ("boolean", "Boolean"),
@@ -826,7 +826,7 @@ class UIUnresolvedExtensionAuditValue(models.Model):
             ("date", "Date"),
             ("datetime", "Datetime"),
             ("binary", "Binary"),
-        ),
+        ],
         required=True,
         readonly=True,
     )
@@ -834,11 +834,11 @@ class UIUnresolvedExtensionAuditValue(models.Model):
     checksum_salt = fields.Char(required=True, readonly=True)
     payload_checksum = fields.Char(required=True, readonly=True, index=True)
     source_state = fields.Selection(
-        (
+        [
             ("unresolved", "Unresolved"),
             ("owner_confirmed", "Owner confirmed"),
             ("migrated", "Migrated"),
-        ),
+        ],
         default="unresolved",
         required=True,
         readonly=True,

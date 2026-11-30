@@ -68,6 +68,7 @@ class ScPlatformDatabaseRegistration(models.Model):
         help="Declared dbfilter; empty means the database name.",
     )
     environment_role = fields.Char(string="环境职责", required=True, index=True, readonly=True)
+    database_role = fields.Char(string="数据库角色", readonly=True, index=True)
     strategy = fields.Char(string="数据库策略", required=True, readonly=True)
     data_purpose = fields.Selection(
         [(key, label) for key, label in DATABASE_DATA_PURPOSE_LABELS.items()],
@@ -130,6 +131,7 @@ class ScPlatformDatabaseRegistration(models.Model):
             "db_name": self.db_name,
             "dbfilter": self.dbfilter or "",
             "environment_role": self.environment_role,
+            "database_role": self.database_role or "",
             "strategy": self.strategy,
             "data_purpose": self.data_purpose,
             "tenant_key": self.tenant_key or "",
@@ -208,7 +210,8 @@ class ScPlatformDatabaseRegistration(models.Model):
 
     @api.model
     def _register_database(
-        self, *, db_name, environment_role, data_purpose, tenant_key="", dbfilter="", reason="", execution_id=""
+        self, *, db_name, environment_role, data_purpose, tenant_key="",
+        database_role="", dbfilter="", reason="", execution_id=""
     ):
         """Register one governed database in its declared initial lifecycle state."""
         self._assert_governance_principal()
@@ -225,6 +228,7 @@ class ScPlatformDatabaseRegistration(models.Model):
             "db_name": name,
             "dbfilter": str(dbfilter or ""),
             "environment_role": environment_role,
+            "database_role": str(database_role or ""),
             "strategy": strategy,
             "data_purpose": data_purpose,
             "tenant_key": str(tenant_key or ""),
@@ -714,6 +718,14 @@ class ScPlatformMaintenanceAccess(models.Model):
     def revoke_access(self, access_id, note=""):
         """Revoke a requested or approved access."""
         return self._revoke_access(access_id, note)
+
+    def action_approve(self):
+        self.ensure_one()
+        return self.approve_access(self.id, MAINTENANCE_ACCESS_MAX_VALIDITY_HOURS)
+
+    def action_revoke(self):
+        self.ensure_one()
+        return self.revoke_access(self.id, "revoked from platform console")
 
     @api.model
     def expire_accesses(self, db_name=None):

@@ -448,6 +448,9 @@
       "id": "platform_namespace_enrollment",
       "patterns": [
         "addons/smart_core/models/platform_namespace.py",
+        "addons/smart_core/models/platform_database_registry.py",
+        "addons/smart_core/models/platform_tenant_management.py",
+        "addons/smart_core/security/ir.model.access.csv",
         "addons/smart_core/data/sc_platform_namespace_seed.xml",
         "scripts/ops/platform_namespace_register.py",
         "scripts/ops/test_platform_namespace_register.py",
@@ -461,6 +464,7 @@
       "backend_runtime": false,
       "control_plane": true,
       "tool_checks": [
+        "verify.platform.duty.contract.unit",
         "verify.platform.namespace.register.unit",
         "verify.platform.database.rehearsal.unit",
         "verify.platform.namespace.enrollment.evidence.unit"
@@ -725,6 +729,40 @@
       "control_plane": true,
       "tool_checks": [
         "verify.deployment.architecture.contract"
+      ],
+      "local_targeted": true
+    },
+    {
+      "id": "local_platform_control",
+      "patterns": [
+        "config/ops/local_platform_control.v1.json",
+        "config/tenant/module_sets.v1.json",
+        "scripts/dev/local_platform_control.py",
+        "scripts/verify/test_local_platform_control.py"
+      ],
+      "risk": "high",
+      "frontend": false,
+      "backend": false,
+      "backend_runtime": false,
+      "control_plane": true,
+      "tool_checks": [
+        "verify.local.development_lifecycle.unit"
+      ],
+      "local_targeted": true
+    },
+    {
+      "id": "native_selection_declaration_quality",
+      "patterns": [
+        "scripts/verify/native_selection_declaration_guard.py",
+        "scripts/verify/test_native_selection_declaration_guard.py"
+      ],
+      "risk": "high",
+      "frontend": false,
+      "backend": false,
+      "backend_runtime": false,
+      "control_plane": true,
+      "tool_checks": [
+        "verify.native_selection.reflection.guard"
       ],
       "local_targeted": true
     },

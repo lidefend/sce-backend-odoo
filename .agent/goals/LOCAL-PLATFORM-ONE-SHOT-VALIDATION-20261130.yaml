@@ -1,0 +1,40 @@
+schema_version: 1
+goal:
+  id: LOCAL-PLATFORM-ONE-SHOT-VALIDATION-20261130
+  title: Validate platform-kernel-only custom frontend with platform-admin login
+  status: verification_pending
+  formal_product_layer: P4 ops delivery tool
+  layer_target: local platform-control lifecycle isolation
+  module:
+    - smart_core
+  standard_vs_user_specific: platform_standard
+  objective: >-
+    Run an isolated sc-local-platform lifecycle containing only smart_core and
+    verify the custom frontend with a real platform-administrator login.
+  why_here: >-
+    The local platform lifecycle owns Compose identity, volume isolation,
+    platform credentials and the platform frontend carrier.
+  why_not_elsewhere:
+    - Do not install construction industry or customer modules.
+    - Do not reuse a tenant database or tenant frontend entry.
+    - Do not solve inherited Compose identity in frontend code.
+    - Do not mutate dev, sample, clean or production profiles.
+  blast_radius:
+    behavior:
+      - sc-local-platform Compose identity
+      - sc_platform_control database, roles and volumes
+      - dist-platform custom frontend
+    exclusions:
+      - product business semantics
+      - tenant data
+      - permissions
+      - deployment
+  acceptance:
+    - smart_core is installed and no smart_construction module is installed.
+    - Platform database and runtime containers use only local-platform resources.
+    - Platform administrator authenticates through the custom frontend.
+    - The landing page exposes platform duties and no business navigation.
+    - Tenant registry opens through the custom frontend with zero browser errors.
+  rollback: >-
+    Rebuild or stop only sc-local-platform. The code rollback is confined to the
+    local platform lifecycle environment sanitization and its test.

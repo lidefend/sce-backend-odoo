@@ -1280,6 +1280,28 @@ RULES = (
         "verify.platform.duty.contract.unit",
     )),
     Rule((
+        "addons/smart_core/model/ui_form_custom_field_wizard.py",
+        "addons/smart_core/model/ui_tenant_extension_field.py",
+        "addons/smart_core/models/user_activation.py",
+        "scripts/verify/native_selection_declaration_guard.py",
+        "scripts/verify/test_native_selection_declaration_guard.py",
+    ), (
+        "verify.native_selection.reflection.guard",
+        "verify.smart_core.close_02.module_baseline",
+    )),
+    Rule((
+        "addons/smart_core/models/platform_database_registry.py",
+        "addons/smart_core/models/platform_tenant_management.py",
+        "addons/smart_core/security/ir.model.access.csv",
+    ), (
+        "verify.platform.duty.contract.unit",
+        "verify.platform.database.rehearsal.unit",
+        "verify.platform.namespace.register.unit",
+        "verify.platform.multi_company.orm",
+        "verify.local.development_lifecycle.unit",
+        "verify.smart_core.close_02.module_baseline",
+    )),
+    Rule((
         "config/industry_product_configuration_capability_v1.json",
         "config/product_configuration_capability_v1.json",
         "addons/smart_construction_core/data/industry_product_configuration_capability_v1.json",
@@ -3577,7 +3599,7 @@ DEVELOPMENT_ALLOWED_CANDIDATE_LIGHT_TARGETS = frozenset({
 # documentation-only change, which the recorded reuse decision
 # (.agent/decisions/evidence-reuse-identity.yaml) states does not invalidate a unit.
 NON_SOURCE_PATH_PREFIXES = (".agent/", "docs/")
-NON_SOURCE_PATHS = ("AGENTS.md",)
+NON_SOURCE_PATHS = ("AGENTS.md", "ARCHITECTURE_GUARD.md")
 MODULE_BASELINE_TARGETS = {
     "smart_core": {"verify.smart_core.close_02.module_baseline"},
     "smart_construction_core": {"verify.smart_construction_core.module_baseline"},

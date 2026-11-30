@@ -14,11 +14,17 @@ from odoo.addons.smart_core.core.native_view_projection import project_native_vi
 
 class TestNativeViewPermissionProjection(TransactionCase):
     def test_unprivileged_user_gets_pruned_field_subset(self):
+        action = self.env.ref(
+            "smart_construction_core.action_sc_project_manage"
+        )
+        view = self.env.ref(
+            "smart_construction_core.view_project_form_sc_core"
+        )
         admin_view = project_native_view(
             self.env,
             "project.project",
-            action_id=590,
-            view_id=1776,
+            action_id=action.id,
+            view_id=view.id,
             view_type="form",
         )
         admin_fields = {occurrence.field_code for occurrence in admin_view.fields}
@@ -37,8 +43,8 @@ class TestNativeViewPermissionProjection(TransactionCase):
             restricted_view = project_native_view(
                 restricted_env,
                 "project.project",
-                action_id=590,
-                view_id=1776,
+                action_id=action.id,
+                view_id=view.id,
                 view_type="form",
             )
         finally:

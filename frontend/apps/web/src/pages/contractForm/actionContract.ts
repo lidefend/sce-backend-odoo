@@ -239,7 +239,7 @@ export function buildActiveContractModeActions(params: {
 export function resolvePrimaryCreateFooterAction(params: {
   actions: ContractAction[];
 }): ContractAction | null {
-  const mappedCandidates = params.actions.filter((action) => {
+  const footerCandidates = params.actions.filter((action) => {
     const level = String(action.level || '').trim().toLowerCase();
     const kind = String(action.kind || '').trim().toLowerCase();
     const source = String(action.sourceWidgetId || '').trim();
@@ -251,6 +251,14 @@ export function resolvePrimaryCreateFooterAction(params: {
       && Boolean(action.methodName)
       && action.selection === 'none';
   });
+  // A wizard footer commonly declares both a primary operation and a cancel
+  // action. The contract's presentation tier is the authority that separates
+  // them; counting every footer button as a competing primary action would
+  // discard the real save-before-execute action.
+  const declaredPrimary = footerCandidates.filter((action) => (
+    String(action.presentationTier || '').trim().toLowerCase() === 'primary'
+  ));
+  const mappedCandidates = declaredPrimary.length ? declaredPrimary : footerCandidates;
   if (mappedCandidates.length !== 1) return null;
   const candidate = mappedCandidates[0];
   if (candidate.authorizationAllowed !== true) return null;

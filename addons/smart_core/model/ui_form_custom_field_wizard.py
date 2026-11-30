@@ -12,7 +12,7 @@ class UIFormCustomFieldWizard(models.TransientModel):
     _name = "ui.form.custom.field.wizard"
     _description = "UI Form Custom Field Wizard"
 
-    SAFE_TYPES = (
+    SAFE_TYPES = [
         ("char", "单行文本"),
         ("text", "多行文本"),
         ("integer", "整数"),
@@ -20,7 +20,7 @@ class UIFormCustomFieldWizard(models.TransientModel):
         ("boolean", "是/否"),
         ("date", "日期"),
         ("datetime", "日期时间"),
-    )
+    ]
     FIELD_NAME_RE = re.compile(r"^[a-z][a-z0-9_]{2,54}$")
 
     model_id = fields.Many2one(

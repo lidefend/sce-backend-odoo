@@ -946,8 +946,55 @@ const allowedCreateBuilt = buildContractFormActions({
 assert.equal(allowedCreateBuilt[0]?.authorizationAllowed, true);
 assert.equal(allowedCreateBuilt[0]?.requiresSavedRecord, true);
 assert.equal(allowedCreateBuilt[0]?.enabled, false);
+const declaredFooterAction = buildContractFormActions({
+  contract: null,
+  model: 'sc.platform.tenant.onboard.wizard',
+  recordId: 0,
+  renderProfile: 'create',
+  sceneReadyActions: [],
+  v2ButtonStatus: explicitStatuses(
+    rule('tenant-onboard', 'page.root', 'page', {
+      presentation: { tier: 'primary', region: 'footer' },
+    }),
+  ),
+  workflowActionRows: [],
+  v2ActionRuleList: [
+    rule('tenant-onboard', 'page.root', 'page', {
+      presentation: { tier: 'primary', region: 'footer' },
+    }),
+  ],
+  policyContext: {} as never,
+})[0];
+assert.equal(declaredFooterAction?.level, 'footer');
+assert.equal(
+  declaredFooterAction?.requiresSavedRecord,
+  true,
+  'the wizard footer remains executable through the declared save-before-execute path',
+);
 const allowedCreateAction = resolvePrimaryCreateFooterAction({ actions: allowedCreateBuilt });
 assert.equal(allowedCreateAction?.enabled, true);
+const wizardFooterPrimary = resolvePrimaryCreateFooterAction({
+  actions: [
+    allowedCreateBuilt[0],
+    action({
+      key: 'cancel',
+      label: '取消',
+      level: 'footer',
+      kind: 'object',
+      methodName: 'object_method',
+      selection: 'none',
+      presentationTier: 'overflow',
+      enabled: false,
+      requiresSavedRecord: true,
+      authorizationAllowed: true,
+    }),
+  ],
+});
+assert.equal(
+  wizardFooterPrimary?.key,
+  allowedCreateBuilt[0]?.key,
+  'a wizard footer primary action must not be discarded because a declared cancel action also exists',
+);
 const submitPresentation = groupContractHeaderActions({
   actions: allowedCreateBuilt,
   intakeMode: false,

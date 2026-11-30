@@ -43,7 +43,7 @@ class ScUserActivationBatch(models.Model):
     _order = "create_date desc, id desc"
 
     batch_key = fields.Char(required=True, index=True, copy=False)
-    purpose = fields.Selection(SUPPORTED_PURPOSES, required=True, index=True)
+    purpose = fields.Selection(list(SUPPORTED_PURPOSES), required=True, index=True)
     tenant_key = fields.Char(required=True, index=True)
     environment_type = fields.Selection(
         [("production", "Production"), ("acceptance", "Acceptance"), ("practice", "Practice")],
@@ -86,7 +86,7 @@ class ScUserActivationCredential(models.Model):
     credential_id = fields.Char(required=True, index=True, copy=False)
     immutable_user_id = fields.Char(required=True, index=True, copy=False)
     user_id = fields.Many2one("res.users", required=True, index=True, ondelete="restrict")
-    purpose = fields.Selection(SUPPORTED_PURPOSES, required=True, index=True)
+    purpose = fields.Selection(list(SUPPORTED_PURPOSES), required=True, index=True)
     tenant_key = fields.Char(required=True, index=True)
     environment_type = fields.Selection(
         [("production", "Production"), ("acceptance", "Acceptance"), ("practice", "Practice")],

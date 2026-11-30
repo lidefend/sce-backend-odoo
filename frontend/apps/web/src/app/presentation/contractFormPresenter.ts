@@ -619,6 +619,7 @@ function presentAction(
   workflowContract: ContractV2Dictionary,
   stateDerivedStatus: boolean,
   recordPersisted: boolean | undefined,
+  wizardCreateMode: boolean,
 ): CanonicalFormAction {
   const profiles = (action.visibleProfiles || ['create', 'edit', 'readonly'])
     .filter((profile): profile is CanonicalFormRenderMode => ['create', 'edit', 'readonly'].includes(profile));
@@ -697,7 +698,15 @@ function presentAction(
   // A declared record action cannot run before the record exists.  Presenting it
   // as enabled would promise an action no adapter can execute yet, so it stays
   // visible with an explicit reason and turns executable once the draft is saved.
-  if (recordPersisted === false && settled.enabled && actionRequiresPersistedRecord(action)) {
+  const wizardPrimaryFooter = wizardCreateMode
+    && actionTier(action) === 'primary'
+    && text(asDict(action.presentation).region) === 'footer';
+  if (
+    recordPersisted === false
+    && settled.enabled
+    && actionRequiresPersistedRecord(action)
+    && !wizardPrimaryFooter
+  ) {
     return { ...settled, enabled: false, reasonCode: 'ACTION_REQUIRES_SAVED_RECORD' };
   }
   return settled;
@@ -738,6 +747,8 @@ export function presentContractV2Form(
     if (actionId) actionIdCounts.set(actionId, (actionIdCounts.get(actionId) || 0) + 1);
   });
   const runtimeValuesMerged = resolveContractV2ModifierValues(store, context?.modifierValues ?? runtimeValues);
+  const wizardCreateMode = mode === 'create'
+    && text(snapshot.runtimeContract?.interactionMode) === 'wizard';
   const stateDerivedKeys = new Set<string>();
   const allActions = snapshot.actionContract.actionRuleList.map((action) => {
     const status = actionStatus(store, action);
@@ -753,6 +764,7 @@ export function presentContractV2Form(
       snapshot.workflowContract || {},
       stateDerivedStatus,
       recordPersisted,
+      wizardCreateMode,
     );
   });
   const visibleActions = allActions.filter((action) => action.visible);

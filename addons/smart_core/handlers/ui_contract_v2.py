@@ -104,7 +104,7 @@ REASON_SCENE_ACTION_BINDING_INVALID = _authority.REASON_SCENE_ACTION_BINDING_INV
 # contract on the delivery face.  Every change to the assembly inputs must
 # re-pin this literal, and scripts/verify/unified_page_contract_v2_assembler_guard.py
 # fails closed on a drift instead of letting the cache hide the change.
-ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v157"
+ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v158"
 
 
 def _create_defaults_fingerprint(env, model_name, params, ui_params):
@@ -869,6 +869,15 @@ class UiContractV2Handler(BaseIntentHandler):
         ):
             projection_cache_status = "miss"
             projection_cache_reason = "asset_not_found"
+            cache_view_types = (
+                base_params.get("view_type")
+                or base_params.get("viewType")
+                or ""
+            )
+            if not cache_view_types and action_id and "ir.actions.act_window" in self.env:
+                action = self.env["ir.actions.act_window"].sudo().browse(action_id).exists()
+                if action and str(action.res_model or "").strip() == str(cache_model or "").strip():
+                    cache_view_types = str(action.view_mode or "").strip()
             cache_key = build_projection_cache_key(
                 self.env,
                 namespace=(
@@ -878,7 +887,7 @@ class UiContractV2Handler(BaseIntentHandler):
                 ),
                 params=base_params,
                 model_name=cache_model,
-                view_types=base_params.get("view_type") or base_params.get("viewType") or "form",
+                view_types=cache_view_types or "form",
                 context=dict(getattr(self.env, "context", {}) or {}),
             )
             source_token = build_projection_source_token(
@@ -4508,6 +4517,11 @@ class UiContractV2Handler(BaseIntentHandler):
         ).strip().lower()
         if resolved_view_type == "list":
             resolved_view_type = "tree"
+        if not resolved_view_type:
+            head = data.get("head") if isinstance(data.get("head"), dict) else {}
+            resolved_view_type = str(head.get("view_type") or "").split(",")[0].strip().lower()
+            if resolved_view_type == "list":
+                resolved_view_type = "tree"
         if not resolved_view_type:
             view_ids = data.get("view_ids_by_type") if isinstance(data.get("view_ids_by_type"), dict) else {}
             resolved_view_type = next(

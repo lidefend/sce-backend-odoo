@@ -10,8 +10,8 @@ from __future__ import annotations
 
 import re
 
-from odoo import api, fields, models
-from odoo.exceptions import ValidationError
+from odoo import SUPERUSER_ID, api, fields, models
+from odoo.exceptions import AccessError, UserError, ValidationError
 
 from ..security.namespace_errors import (
     NamespaceAmbiguous,
@@ -19,6 +19,7 @@ from ..security.namespace_errors import (
     NamespaceSuspended,
     UnknownNamespace,
 )
+from ..security.platform_admin import user_is_platform_control_admin, user_is_security_admin
 
 NAMESPACE_ID_PATTERN = re.compile(r"^ns_[0-9a-f]{12}$")
 ALIAS_PATTERN = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}$")
@@ -49,7 +50,7 @@ class ScPlatformNamespace(models.Model):
     )
     display_name = fields.Char(string="租户名称", required=True)
     lifecycle_state = fields.Selection(
-        LIFECYCLE_STATES,
+        list(LIFECYCLE_STATES),
         string="生命周期",
         default="declared",
         required=True,
@@ -86,6 +87,27 @@ class ScPlatformNamespace(models.Model):
         string="路径别名",
         readonly=True,
     )
+    database_lifecycle_state = fields.Selection(
+        list(LIFECYCLE_STATES),
+        string="数据库状态",
+        compute="_compute_database_facts",
+        readonly=True,
+    )
+    database_last_operation = fields.Char(
+        string="最近数据库操作",
+        compute="_compute_database_facts",
+        readonly=True,
+    )
+    database_last_operation_at = fields.Datetime(
+        string="最近数据库操作时间",
+        compute="_compute_database_facts",
+        readonly=True,
+    )
+    can_provision_database = fields.Boolean(compute="_compute_database_facts")
+    can_activate = fields.Boolean(compute="_compute_database_facts")
+    can_suspend = fields.Boolean(compute="_compute_database_facts")
+    can_resume = fields.Boolean(compute="_compute_database_facts")
+    can_retire = fields.Boolean(compute="_compute_database_facts")
 
     @api.depends(
         "alias_ids.alias",
@@ -100,6 +122,26 @@ class ScPlatformNamespace(models.Model):
             )
             primary = aliases.filtered("is_primary")[:1] or aliases[:1]
             record.primary_alias = primary.alias or ""
+
+    @api.depends("database_name", "lifecycle_state")
+    def _compute_database_facts(self):
+        Registration = self.env["sc.platform.database.registration"].sudo()
+        for record in self:
+            registration = Registration.search(
+                [("db_name", "=", record.database_name)],
+                limit=1,
+            )
+            state = registration.lifecycle_state if registration else ""
+            record.database_lifecycle_state = state or False
+            record.database_last_operation = registration.last_operation if registration else ""
+            record.database_last_operation_at = (
+                registration.last_operation_at if registration else False
+            )
+            record.can_provision_database = state == "declared"
+            record.can_activate = state == "provisioned"
+            record.can_suspend = state == "active"
+            record.can_resume = state == "suspended"
+            record.can_retire = state in {"provisioned", "active", "suspended"}
 
     _sql_constraints = [
         (
@@ -135,11 +177,83 @@ class ScPlatformNamespace(models.Model):
                 raise ValidationError("namespace cannot bind a retired database registration")
 
     def write(self, vals):
+        if (
+            not self.env.su
+            and not user_is_security_admin(self.env.user)
+            and not self.env.context.get("sc_platform_namespace_managed")
+        ):
+            raise AccessError("PLATFORM_NAMESPACE_MANAGED_WRITE_REQUIRED")
         if "namespace_id" in vals:
             for record in self:
                 if str(vals.get("namespace_id") or "") != str(record.namespace_id or ""):
                     raise ValidationError("namespace_id is immutable once created")
         return super().write(vals)
+
+    def _assert_platform_manager(self):
+        if not user_is_platform_control_admin(self.env.user):
+            raise AccessError("PLATFORM_TENANT_MANAGER_REQUIRED")
+
+    def _registration(self):
+        self.ensure_one()
+        registration = self.env["sc.platform.database.registration"].sudo().search(
+            [("db_name", "=", self.database_name)],
+            limit=1,
+        )
+        if not registration:
+            raise UserError("DBGOV1_DATABASE_NOT_REGISTERED:%s" % (self.database_name,))
+        return registration
+
+    def _apply_database_operation(self, operation):
+        self.ensure_one()
+        self._assert_platform_manager()
+        registration = self._registration().with_user(SUPERUSER_ID).sudo()
+        if operation == "provision":
+            from odoo.service import db as db_service
+
+            if self.database_name not in set(db_service.list_dbs(force=True)):
+                raise UserError("DBGOV1_DATABASE_NOT_CREATED:%s" % (self.database_name,))
+        readback = registration._apply_operation(
+            registration.db_name,
+            operation,
+            reason="platform tenant management",
+        )
+        self.sudo().with_context(sc_platform_namespace_managed=True).write(
+            {"lifecycle_state": readback["lifecycle_state"]}
+        )
+        return readback
+
+    def action_open_create_database(self):
+        self.ensure_one()
+        self._assert_platform_manager()
+        action = self.env.ref(
+            "smart_core.action_sc_platform_database_create_wizard",
+            raise_if_not_found=False,
+        )
+        if not action:
+            raise UserError("PLATFORM_DATABASE_CREATE_ACTION_MISSING")
+        result = action.read()[0]
+        result["context"] = {"default_namespace_id": self.id}
+        return result
+
+    def action_provision_database(self):
+        self._apply_database_operation("provision")
+        return True
+
+    def action_activate(self):
+        self._apply_database_operation("activate")
+        return True
+
+    def action_suspend(self):
+        self._apply_database_operation("suspend")
+        return True
+
+    def action_resume(self):
+        self._apply_database_operation("resume")
+        return True
+
+    def action_retire(self):
+        self._apply_database_operation("retire")
+        return True
 
     def assert_active(self):
         self.ensure_one()

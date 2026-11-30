@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import importlib.util
+import os
 import stat
 import tempfile
 import unittest
@@ -33,6 +34,19 @@ class LocalPlatformControlTest(unittest.TestCase):
             declaration["database_role"],
             declaration["maintenance_role"],
         )
+        self.assertEqual(declaration["tenant_module_profile"], "product")
+        product_modules = MODULE.tenant_product_modules(declaration)
+        self.assertIn("smart_construction_bundle", product_modules)
+        self.assertIn("smart_construction_seed", product_modules)
+        self.assertNotIn("smart_construction_demo", product_modules)
+        self.assertNotIn(
+            "smart_construction_acceptance_fixture",
+            product_modules,
+        )
+        self.assertEqual(
+            MODULE.tenant_admin_group_xmlids(declaration),
+            ["smart_construction_core.group_sc_cap_business_config_admin"],
+        )
 
     def test_prepare_env_is_private_and_preserves_exact_identity(self):
         declaration = MODULE.load_declaration()
@@ -63,6 +77,14 @@ class LocalPlatformControlTest(unittest.TestCase):
             self.assertEqual(values["ODOO_DBFILTER"], "^sc_platform_control$")
             self.assertEqual(values["SC_ALLOW_DEMO_DATA"], "0")
             self.assertEqual(values["SC_ENTRY_SHARED_SECRET"], "entry-secret")
+            self.assertIn(
+                "smart_construction_bundle",
+                values["SC_TENANT_PRODUCT_MODULES"].split(","),
+            )
+            self.assertIn(
+                "smart_construction_core.group_sc_cap_business_config_admin",
+                values["SC_TENANT_ADMIN_GROUP_XMLIDS"].split(","),
+            )
             first = target.read_text(encoding="utf-8")
             MODULE.prepare_env(
                 declaration=declaration,
@@ -145,6 +167,29 @@ class LocalPlatformControlTest(unittest.TestCase):
             ["up", "-d", "--wait", "odoo", "nginx"],
         )
 
+    def test_compose_environment_cannot_inherit_sibling_profile_identity(self):
+        declaration = MODULE.load_declaration()
+        env_file = Path("/tmp/local-platform-test.env")
+        with mock.patch.dict(
+            os.environ,
+            {
+                "DB_DATA": "sc_local_dev_db_data",
+                "COMPOSE_PROJECT_NAME": "sc-local-dev",
+            },
+            clear=False,
+        ), mock.patch.object(
+            MODULE,
+            "parse_env",
+            return_value={
+                "DB_DATA": "sc_local_platform_db_data",
+                "COMPOSE_PROJECT_NAME": "sc-local-platform",
+            },
+        ), mock.patch.object(MODULE, "run") as run:
+            MODULE.compose(declaration, env_file, "ps")
+        child_env = run.call_args.kwargs["env"]
+        self.assertNotIn("DB_DATA", child_env)
+        self.assertNotIn("COMPOSE_PROJECT_NAME", child_env)
+
     def test_runtime_start_can_force_process_reload_after_upgrade(self):
         declaration = MODULE.load_declaration()
         env_file = Path("/tmp/local-platform-test.env")
@@ -189,6 +234,26 @@ class LocalPlatformControlTest(unittest.TestCase):
         self.assertIn(declaration["database"], command)
         self.assertNotIn("ADMIN_PASSWD", command)
         self.assertEqual(observed, receipt)
+
+    def test_frontend_build_identity_is_written_from_the_exact_artifact(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            fingerprint = "a" * 64
+            artifact = root / "frontend/apps/web/dist-platform/.build-sha256"
+            artifact.parent.mkdir(parents=True)
+            artifact.write_text(fingerprint + "\n", encoding="utf-8")
+            env_file = root / ".env.local.platform"
+            env_file.write_text(
+                "FRONTEND_BUILD_SHA256=" + "0" * 64 + "\n",
+                encoding="utf-8",
+            )
+            with mock.patch.object(MODULE, "ROOT", root):
+                observed = MODULE.sync_frontend_build_identity(env_file)
+            self.assertEqual(observed, fingerprint)
+            self.assertEqual(
+                MODULE.parse_env(env_file)["FRONTEND_BUILD_SHA256"],
+                fingerprint,
+            )
 
 
 if __name__ == "__main__":

@@ -249,14 +249,40 @@
             <field name="model">sc.platform.namespace</field>
             <field name="arch" type="xml">
                 <form create="0" edit="0" delete="0">
+                    <header>
+                        <button name="action_open_create_database" type="object"
+                                string="建库" class="btn-primary"
+                                invisible="not can_provision_database"/>
+                        <button name="action_activate" type="object"
+                                string="启用" class="btn-primary"
+                                invisible="not can_activate"/>
+                        <button name="action_suspend" type="object"
+                                string="停用"
+                                invisible="not can_suspend"/>
+                        <button name="action_resume" type="object"
+                                string="恢复"
+                                invisible="not can_resume"/>
+                        <button name="action_retire" type="object"
+                                string="退役"
+                                invisible="not can_retire"/>
+                    </header>
                     <sheet>
                         <group>
                             <field name="namespace_id"/>
                             <field name="display_name"/>
                             <field name="primary_alias"/>
+                            <field name="database_name"/>
                             <field name="lifecycle_state"/>
+                            <field name="database_lifecycle_state"/>
                             <field name="audience"/>
+                            <field name="database_last_operation"/>
+                            <field name="database_last_operation_at"/>
                         </group>
+                        <field name="can_provision_database" invisible="1"/>
+                        <field name="can_activate" invisible="1"/>
+                        <field name="can_suspend" invisible="1"/>
+                        <field name="can_resume" invisible="1"/>
+                        <field name="can_retire" invisible="1"/>
                         <group string="路径别名">
                             <field name="alias_ids" nolabel="1">
                                 <tree>
@@ -301,6 +327,16 @@
             <field name="model">sc.platform.maintenance.access</field>
             <field name="arch" type="xml">
                 <form create="0" edit="0" delete="0">
+                    <header>
+                        <button name="action_approve" type="object"
+                                string="批准" class="btn-primary"
+                                groups="smart_core.group_smart_core_security_admin"
+                                invisible="state != 'requested'"/>
+                        <button name="action_revoke" type="object"
+                                string="撤销"
+                                groups="smart_core.group_smart_core_security_admin"
+                                invisible="state not in ('requested', 'approved')"/>
+                    </header>
                     <sheet>
                         <group>
                             <field name="access_label"/>
@@ -330,6 +366,104 @@
             <field name="name">维护访问</field>
             <field name="res_model">sc.platform.maintenance.access</field>
             <field name="view_mode">tree,form</field>
+            <field name="groups_id" eval="[(6, 0, [ref('smart_core.group_smart_core_admin')])]"/>
+        </record>
+
+        <record id="view_sc_platform_tenant_onboard_wizard_form" model="ir.ui.view">
+            <field name="name">sc.platform.tenant.onboard.wizard.form</field>
+            <field name="model">sc.platform.tenant.onboard.wizard</field>
+            <field name="arch" type="xml">
+                <form string="新建租户">
+                    <sheet>
+                        <group>
+                            <field name="tenant_name"/>
+                            <field name="tenant_key"/>
+                            <field name="alias"/>
+                            <field name="database_name"/>
+                            <field name="data_purpose"/>
+                            <field name="reason"/>
+                        </group>
+                    </sheet>
+                    <footer>
+                        <button name="action_create_tenant" type="object"
+                                string="登记租户" class="btn-primary"/>
+                        <button special="cancel" string="取消"/>
+                    </footer>
+                </form>
+            </field>
+        </record>
+
+        <record id="action_sc_platform_tenant_onboard_wizard" model="ir.actions.act_window">
+            <field name="name">新建租户</field>
+            <field name="res_model">sc.platform.tenant.onboard.wizard</field>
+            <field name="view_mode">form</field>
+            <field name="target">new</field>
+            <field name="groups_id" eval="[(6, 0, [ref('smart_core.group_smart_core_admin')])]"/>
+        </record>
+
+        <record id="view_sc_platform_maintenance_request_wizard_form" model="ir.ui.view">
+            <field name="name">sc.platform.maintenance.request.wizard.form</field>
+            <field name="model">sc.platform.maintenance.request.wizard</field>
+            <field name="arch" type="xml">
+                <form string="申请维护访问">
+                    <sheet>
+                        <group>
+                            <field name="registration_id"/>
+                            <field name="capability"/>
+                            <field name="reason"/>
+                            <field name="evidence_reference"/>
+                            <field name="operator_identity_key"/>
+                            <field name="subject_checksum"/>
+                            <field name="authorized_operations" widget="json"/>
+                        </group>
+                    </sheet>
+                    <footer>
+                        <button name="action_submit" type="object"
+                                string="提交申请" class="btn-primary"/>
+                        <button special="cancel" string="取消"/>
+                    </footer>
+                </form>
+            </field>
+        </record>
+
+        <record id="action_sc_platform_maintenance_request_wizard" model="ir.actions.act_window">
+            <field name="name">申请维护访问</field>
+            <field name="res_model">sc.platform.maintenance.request.wizard</field>
+            <field name="view_mode">form</field>
+            <field name="target">new</field>
+            <field name="groups_id" eval="[(6, 0, [ref('smart_core.group_smart_core_admin')])]"/>
+        </record>
+
+        <record id="view_sc_platform_database_create_wizard_form" model="ir.ui.view">
+            <field name="name">sc.platform.database.create.wizard.form</field>
+            <field name="model">sc.platform.database.create.wizard</field>
+            <field name="arch" type="xml">
+                <form string="创建租户数据库">
+                    <sheet>
+                        <group>
+                            <field name="namespace_id"/>
+                            <field name="database_name"/>
+                            <field name="admin_login"/>
+                            <field name="admin_password"/>
+                            <field name="language"/>
+                            <field name="product_modules"/>
+                            <field name="admin_role_groups"/>
+                        </group>
+                    </sheet>
+                    <footer>
+                        <button name="action_create_database" type="object"
+                                string="创建数据库" class="btn-primary"/>
+                        <button special="cancel" string="取消"/>
+                    </footer>
+                </form>
+            </field>
+        </record>
+
+        <record id="action_sc_platform_database_create_wizard" model="ir.actions.act_window">
+            <field name="name">创建租户数据库</field>
+            <field name="res_model">sc.platform.database.create.wizard</field>
+            <field name="view_mode">form</field>
+            <field name="target">new</field>
             <field name="groups_id" eval="[(6, 0, [ref('smart_core.group_smart_core_admin')])]"/>
         </record>
 

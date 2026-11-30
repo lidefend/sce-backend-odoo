@@ -13,6 +13,13 @@
 - 后端继承模型与自研模型一律遵循“一字段一声明”：禁止在第二个类块里补
   `string`/`help`/`index`/`readonly`。Odoo 会按属性合并两个定义，表面覆盖实为
   隐藏并集；重复声明由 `make verify.backend.model_declaration.guard` 零容忍阻断。
+- 使用 Odoo 原生机制必须服从 Odoo 的声明规则：静态 `fields.Selection` 必须声明为
+  list（可写 `list(CONSTANT)`），callable/string 动态选择除外；tuples 虽能被 Python
+  接受，却不会被 Odoo 17 反射到 `ir.model.fields.selection`，会形成运行时契约缺口。
+  该规则由 `selection_reflection_metadata` ORM 门禁阻断。
+- Odoo 原生模块源码是只读依赖，禁止修改 `/usr/lib/python3/dist-packages/odoo` 或任何
+  原生 `base`/`web` 模块来适配本项目。能力差异必须通过仓库自己的 `smart_core`
+  extension、继承、声明数据或契约生产代码解决。
 - 前端判断即停机机制：出现没有契约依据的前端判断必须立即停机并回到声明层要结果
   （运行时 `ContractGapError`、静态守卫、交付冻结门三层 fail-closed）；台账
   `docs/architecture/frontend_contract_basis_ledger.json`，决策 `ARCH-DECISION-002`。
