@@ -8,6 +8,15 @@ from odoo.addons.smart_core.utils.reason_codes import REASON_PERMISSION_DENIED
 @tagged("post_install", "-at_install", "intent_dispatcher_permission_contract", "smart_core")
 class TestIntentDispatcherPermissionErrorContract(TransactionCase):
 
+    def test_registered_handlers_share_the_authorized_execution_entry(self):
+        from odoo.addons.smart_core.core.base_handler import BaseIntentHandler
+        from odoo.addons.smart_core.core.extension_loader import handlers_for_env
+        handlers = handlers_for_env(self.env)
+        self.assertTrue(handlers)
+        for intent, handler in handlers.items():
+            with self.subTest(intent=intent):
+                self.assertIs(handler.run, BaseIntentHandler.run)
+
     def test_api_data_permission_error_includes_model_and_op(self):
         details = _permission_error_details(
             "api.data",

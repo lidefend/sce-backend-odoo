@@ -1,6 +1,6 @@
 {
   "source": "docs.contract.exports.intent_catalog",
-  "canonical_count": 123,
+  "canonical_count": 124,
   "alias_count": 4,
   "rows": [
     {
@@ -89,6 +89,11 @@
       "canonical": "auth.machine.token"
     },
     {
+      "name": "baseline.readiness",
+      "status": "canonical",
+      "canonical": "baseline.readiness"
+    },
+    {
       "name": "bootstrap",
       "status": "alias",
       "canonical": "system.init"
@@ -122,6 +127,11 @@
       "name": "chatter.attachment.delete",
       "status": "canonical",
       "canonical": "chatter.attachment.delete"
+    },
+    {
+      "name": "chatter.events.poll",
+      "status": "canonical",
+      "canonical": "chatter.events.poll"
     },
     {
       "name": "chatter.followers.list",
@@ -269,64 +279,34 @@
       "canonical": "payment.record.create"
     },
     {
-      "name": "payment.request.add.settlement.lines",
-      "status": "canonical",
-      "canonical": "payment.request.add.settlement.lines"
-    },
-    {
-      "name": "payment.request.approve",
-      "status": "canonical",
-      "canonical": "payment.request.approve"
-    },
-    {
-      "name": "payment.request.available_actions",
-      "status": "canonical",
-      "canonical": "payment.request.available_actions"
-    },
-    {
-      "name": "payment.request.create_execution",
-      "status": "canonical",
-      "canonical": "payment.request.create_execution"
-    },
-    {
-      "name": "payment.request.done",
-      "status": "canonical",
-      "canonical": "payment.request.done"
-    },
-    {
-      "name": "payment.request.execute",
-      "status": "canonical",
-      "canonical": "payment.request.execute"
-    },
-    {
-      "name": "payment.request.mark_reversed",
-      "status": "canonical",
-      "canonical": "payment.request.mark_reversed"
-    },
-    {
-      "name": "payment.request.reject",
-      "status": "canonical",
-      "canonical": "payment.request.reject"
-    },
-    {
-      "name": "payment.request.settlement.preview",
-      "status": "canonical",
-      "canonical": "payment.request.settlement.preview"
-    },
-    {
-      "name": "payment.request.settlement.search",
-      "status": "canonical",
-      "canonical": "payment.request.settlement.search"
-    },
-    {
-      "name": "payment.request.submit",
-      "status": "canonical",
-      "canonical": "payment.request.submit"
-    },
-    {
       "name": "permission.check",
       "status": "canonical",
       "canonical": "permission.check"
+    },
+    {
+      "name": "platform.capability.catalog",
+      "status": "canonical",
+      "canonical": "platform.capability.catalog"
+    },
+    {
+      "name": "platform.capability.explorer.detail",
+      "status": "canonical",
+      "canonical": "platform.capability.explorer.detail"
+    },
+    {
+      "name": "platform.capability.explorer.diagnose",
+      "status": "canonical",
+      "canonical": "platform.capability.explorer.diagnose"
+    },
+    {
+      "name": "platform.capability.explorer.list",
+      "status": "canonical",
+      "canonical": "platform.capability.explorer.list"
+    },
+    {
+      "name": "product.configuration.capability.catalog",
+      "status": "canonical",
+      "canonical": "product.configuration.capability.catalog"
     },
     {
       "name": "project.boq.export.request",
@@ -347,11 +327,6 @@
       "name": "project.boq.import.preview.fetch",
       "status": "canonical",
       "canonical": "project.boq.import.preview.fetch"
-    },
-    {
-      "name": "project.boq.line.patch",
-      "status": "canonical",
-      "canonical": "project.boq.line.patch"
     },
     {
       "name": "project.connection.transition",
@@ -439,6 +414,11 @@
       "canonical": "record.context.search"
     },
     {
+      "name": "release.operator.add_catalog_entry",
+      "status": "canonical",
+      "canonical": "release.operator.add_catalog_entry"
+    },
+    {
       "name": "release.operator.approve",
       "status": "canonical",
       "canonical": "release.operator.approve"
@@ -462,6 +442,11 @@
       "name": "release.operator.runtime_probe",
       "status": "canonical",
       "canonical": "release.operator.runtime_probe"
+    },
+    {
+      "name": "release.operator.runtime_user_preview",
+      "status": "canonical",
+      "canonical": "release.operator.runtime_user_preview"
     },
     {
       "name": "release.operator.set_page_enabled",
@@ -497,6 +482,26 @@
       "name": "route.authority.validate",
       "status": "canonical",
       "canonical": "route.authority.validate"
+    },
+    {
+      "name": "sc.product.system_parameter.catalog",
+      "status": "canonical",
+      "canonical": "sc.product.system_parameter.catalog"
+    },
+    {
+      "name": "sc.product.system_parameter.preview",
+      "status": "canonical",
+      "canonical": "sc.product.system_parameter.preview"
+    },
+    {
+      "name": "sc.product.system_parameter.publish",
+      "status": "canonical",
+      "canonical": "sc.product.system_parameter.publish"
+    },
+    {
+      "name": "sc.product.system_parameter.rollback",
+      "status": "canonical",
+      "canonical": "sc.product.system_parameter.rollback"
     },
     {
       "name": "scene.governance.export_contract",

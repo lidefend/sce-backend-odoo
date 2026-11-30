@@ -69,7 +69,6 @@ from . import test_home_objects_contract
 from . import test_reason_codes_backend
 from . import test_payment_request_permission
 from . import test_payment_request_available_actions_backend
-from . import test_payment_request_approval_intent_backend
 from . import test_payment_request_action_surface_backend
 from . import test_payment_request_work_item_service
 from . import test_payment_domain_permission_isolation
@@ -196,3 +195,5 @@ from . import test_form_structure_surface_capability_orm
 
 from . import test_native_company_project_isolation
 from . import test_business_role
+
+from . import test_native_business_execution

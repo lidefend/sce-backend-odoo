@@ -6,10 +6,7 @@ from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tests.common import tagged
 from .business_case import BusinessTransactionCase
 
-from odoo.addons.smart_construction_core.handlers.payment_request_approval import (
-    PaymentRequestApproveHandler,
-    PaymentRequestSubmitHandler,
-)
+from odoo.addons.smart_core.handlers.execute_button import ExecuteButtonHandler
 
 
 @tagged(
@@ -372,9 +369,7 @@ class TestPaymentDomainPermissionIsolation(BusinessTransactionCase):
         )
         before = self._snapshot(self.request_b)
         with self.assertRaises(AccessError):
-            PaymentRequestApproveHandler(
-                self._user_env(self.project_a_member), payload={}
-            ).handle({"id": self.request_b.id, "request_id": "t2-approve-b"})
+            self._user_env(self.project_a_member)["payment.request"].browse(self.request_b.id).action_approval_decision()
         self.assertEqual(self._snapshot(self.request_b), before)
         # 18: A member cannot create an execution for B.
         self._assert_create_rejected_unchanged(
@@ -395,7 +390,7 @@ class TestPaymentDomainPermissionIsolation(BusinessTransactionCase):
         # 20-21: Intent enforces the same scope, including A context + B record id.
         before = self._snapshot(self.request_b)
         ledger_before = self.env["payment.ledger"].search_count([])
-        handler = PaymentRequestSubmitHandler(
+        handler = ExecuteButtonHandler(
             self.env(
                 user=self.finance_user,
                 context={
@@ -406,13 +401,13 @@ class TestPaymentDomainPermissionIsolation(BusinessTransactionCase):
             ),
             payload={},
         )
-        result = handler.handle({"id": self.request_b.id, "request_id": "t2-submit-b"})
+        result = handler.run(payload={"params": {"model": "payment.request", "res_id": self.request_b.id, "button": {"name": "action_submit", "type": "object"}}})
         self.assertFalse(result.get("ok"))
         self.assertIn(int(result.get("code") or 0), (403, 404))
         self.assertEqual(self._snapshot(self.request_b), before)
         # 22: A record id plus B project context is rejected too.
         before_a = self._snapshot(self.request_a)
-        handler = PaymentRequestSubmitHandler(
+        handler = ExecuteButtonHandler(
             self.env(
                 user=self.finance_user,
                 context={
@@ -423,7 +418,7 @@ class TestPaymentDomainPermissionIsolation(BusinessTransactionCase):
             ),
             payload={},
         )
-        result = handler.handle({"id": self.request_a.id, "request_id": "t2-submit-a-context-b"})
+        result = handler.run(payload={"params": {"model": "payment.request", "res_id": self.request_a.id, "button": {"name": "action_submit", "type": "object"}}})
         self.assertFalse(result.get("ok"))
         self.assertEqual(int(result.get("code") or 0), 403)
         # 23-24: denial is explicit and leaves state, amount, ledger and links unchanged.
@@ -457,8 +452,5 @@ class TestPaymentDomainPermissionIsolation(BusinessTransactionCase):
     def test_tenant_config_admin_cannot_approve_without_business_review_authority(self):
         before = self._snapshot(self.request_a)
         with self.assertRaises(AccessError):
-            PaymentRequestApproveHandler(
-                self._user_env(self.tenant_config_admin),
-                payload={},
-            ).handle({"id": self.request_a.id, "request_id": "t2-config-admin-approve"})
+            self._user_env(self.tenant_config_admin)["payment.request"].browse(self.request_a.id).action_approval_decision()
         self.assertEqual(self._snapshot(self.request_a), before)

@@ -16,6 +16,7 @@
           "scripts/ops/evidence_scope.py",
           "scripts/ops/test_evidence_scope.py",
           "scripts/ops/validation_delivery_plan.py",
+          "scripts/ops/acceptance_evolution_integration.py",
           "config/acceptance/evolution_binding.v1.json",
           "scripts/ops/gitee_published_branch_sync.py",
           "scripts/ops/github_published_branch_sync.py",
@@ -102,6 +103,25 @@
         "suites": [
           "backend_contract",
           "daily_runtime_entry"
+        ]
+      },
+      {
+        "id": "frontend-acceptance-contract-instance",
+        "paths": [
+          "config/acceptance/backend_contract_instance_v1.json"
+        ],
+        "suites": [
+          "frontend_contract",
+          "list_surface_structure"
+        ]
+      },
+      {
+        "id": "frontend-acceptance-daily-contract-instance",
+        "paths": [
+          "config/acceptance/backend_contract_instance_daily_v1.json"
+        ],
+        "suites": [
+          "frontend_contract"
         ]
       },
       {
@@ -666,7 +686,6 @@
           }
         ],
         "stages": [
-          "merge",
           "deployment"
         ]
       },
@@ -901,7 +920,6 @@
           }
         ],
         "stages": [
-          "merge",
           "deployment"
         ]
       },
@@ -999,7 +1017,6 @@
           }
         ],
         "stages": [
-          "merge",
           "deployment"
         ]
       }
@@ -1008,20 +1025,20 @@
   "analysis_coverage": {
     "assertion_linked_items": 0,
     "call_chain_status_counts": {
-      "direct_recipe_or_workflow_reference_only": 2127,
-      "unknown": 261,
-      "workflow_step_declaration_only": 23
+      "direct_recipe_or_workflow_reference_only": 2352,
+      "unknown": 251,
+      "workflow_step_declaration_only": 28
     },
     "duplicate_analysis_status_counts": {
-      "UNKNOWN": 2411
+      "UNKNOWN": 2631
     },
-    "inventory_items_analyzed": 2411,
+    "inventory_items_analyzed": 2631,
     "manual_reviewed_semantic_items": 23,
     "obligation_linked_items": 0,
     "responsibility_status_counts": {
       "manually_characterized_not_assertion_verified": 23,
-      "partially_characterized_not_assertion_verified": 1014,
-      "unknown": 1374
+      "partially_characterized_not_assertion_verified": 1104,
+      "unknown": 1504
     },
     "warning": "P4-00 enumerates direct declarations and partial static signals. It does not establish assertion-level obligation coverage or duplicate assertions."
   },
@@ -1036,10 +1053,15 @@
       "risk_classifier": {
         "backend_changed": false,
         "backend_runtime_changed": false,
+        "backend_tooling_changed": false,
+        "contract_only_excluded_targets": [],
+        "contract_only_scope": "",
+        "contract_only_targets": [],
         "control_plane_changed": false,
         "database_lifecycle_paths": [],
         "frontend_changed": true,
         "frontend_full_required": false,
+        "frontend_runtime_changed": true,
         "lane": "STANDARD",
         "orm_required": false,
         "ownership_categories": [
@@ -1063,10 +1085,15 @@
       "risk_classifier": {
         "backend_changed": false,
         "backend_runtime_changed": false,
+        "backend_tooling_changed": false,
+        "contract_only_excluded_targets": [],
+        "contract_only_scope": "",
+        "contract_only_targets": [],
         "control_plane_changed": false,
         "database_lifecycle_paths": [],
         "frontend_changed": true,
         "frontend_full_required": false,
+        "frontend_runtime_changed": true,
         "lane": "STANDARD",
         "orm_required": false,
         "ownership_categories": [
@@ -1090,10 +1117,15 @@
       "risk_classifier": {
         "backend_changed": false,
         "backend_runtime_changed": false,
+        "backend_tooling_changed": false,
+        "contract_only_excluded_targets": [],
+        "contract_only_scope": "",
+        "contract_only_targets": [],
         "control_plane_changed": false,
         "database_lifecycle_paths": [],
         "frontend_changed": true,
         "frontend_full_required": false,
+        "frontend_runtime_changed": true,
         "lane": "STANDARD",
         "orm_required": false,
         "ownership_categories": [
@@ -1120,10 +1152,15 @@
       "risk_classifier": {
         "backend_changed": false,
         "backend_runtime_changed": false,
+        "backend_tooling_changed": false,
+        "contract_only_excluded_targets": [],
+        "contract_only_scope": "",
+        "contract_only_targets": [],
         "control_plane_changed": false,
         "database_lifecycle_paths": [],
         "frontend_changed": true,
         "frontend_full_required": false,
+        "frontend_runtime_changed": true,
         "lane": "STANDARD",
         "orm_required": false,
         "ownership_categories": [
@@ -1150,10 +1187,15 @@
       "risk_classifier": {
         "backend_changed": false,
         "backend_runtime_changed": false,
+        "backend_tooling_changed": false,
+        "contract_only_excluded_targets": [],
+        "contract_only_scope": "",
+        "contract_only_targets": [],
         "control_plane_changed": false,
         "database_lifecycle_paths": [],
         "frontend_changed": true,
         "frontend_full_required": false,
+        "frontend_runtime_changed": true,
         "lane": "STANDARD",
         "orm_required": false,
         "ownership_categories": [
@@ -1180,10 +1222,15 @@
       "risk_classifier": {
         "backend_changed": false,
         "backend_runtime_changed": false,
+        "backend_tooling_changed": false,
+        "contract_only_excluded_targets": [],
+        "contract_only_scope": "",
+        "contract_only_targets": [],
         "control_plane_changed": false,
         "database_lifecycle_paths": [],
         "frontend_changed": true,
         "frontend_full_required": false,
+        "frontend_runtime_changed": true,
         "lane": "STANDARD",
         "orm_required": false,
         "ownership_categories": [
@@ -1210,10 +1257,15 @@
       "risk_classifier": {
         "backend_changed": false,
         "backend_runtime_changed": false,
+        "backend_tooling_changed": false,
+        "contract_only_excluded_targets": [],
+        "contract_only_scope": "",
+        "contract_only_targets": [],
         "control_plane_changed": false,
         "database_lifecycle_paths": [],
         "frontend_changed": true,
         "frontend_full_required": false,
+        "frontend_runtime_changed": true,
         "lane": "STANDARD",
         "orm_required": false,
         "ownership_categories": [
@@ -1240,10 +1292,15 @@
       "risk_classifier": {
         "backend_changed": false,
         "backend_runtime_changed": false,
+        "backend_tooling_changed": false,
+        "contract_only_excluded_targets": [],
+        "contract_only_scope": "",
+        "contract_only_targets": [],
         "control_plane_changed": false,
         "database_lifecycle_paths": [],
         "frontend_changed": true,
         "frontend_full_required": false,
+        "frontend_runtime_changed": true,
         "lane": "STANDARD",
         "orm_required": false,
         "ownership_categories": [
@@ -1270,10 +1327,15 @@
       "risk_classifier": {
         "backend_changed": true,
         "backend_runtime_changed": true,
+        "backend_tooling_changed": false,
+        "contract_only_excluded_targets": [],
+        "contract_only_scope": "",
+        "contract_only_targets": [],
         "control_plane_changed": false,
         "database_lifecycle_paths": [],
         "frontend_changed": false,
         "frontend_full_required": false,
+        "frontend_runtime_changed": false,
         "lane": "STANDARD",
         "orm_required": true,
         "ownership_categories": [
@@ -1297,10 +1359,15 @@
       "risk_classifier": {
         "backend_changed": true,
         "backend_runtime_changed": true,
+        "backend_tooling_changed": false,
+        "contract_only_excluded_targets": [],
+        "contract_only_scope": "",
+        "contract_only_targets": [],
         "control_plane_changed": false,
         "database_lifecycle_paths": [],
         "frontend_changed": false,
         "frontend_full_required": false,
+        "frontend_runtime_changed": false,
         "lane": "STANDARD",
         "orm_required": true,
         "ownership_categories": [
@@ -1324,10 +1391,15 @@
       "risk_classifier": {
         "backend_changed": true,
         "backend_runtime_changed": true,
+        "backend_tooling_changed": false,
+        "contract_only_excluded_targets": [],
+        "contract_only_scope": "",
+        "contract_only_targets": [],
         "control_plane_changed": false,
         "database_lifecycle_paths": [],
         "frontend_changed": false,
         "frontend_full_required": false,
+        "frontend_runtime_changed": false,
         "lane": "STANDARD",
         "orm_required": true,
         "ownership_categories": [
@@ -1351,10 +1423,15 @@
       "risk_classifier": {
         "backend_changed": false,
         "backend_runtime_changed": false,
+        "backend_tooling_changed": false,
+        "contract_only_excluded_targets": [],
+        "contract_only_scope": "",
+        "contract_only_targets": [],
         "control_plane_changed": false,
         "database_lifecycle_paths": [],
         "frontend_changed": true,
         "frontend_full_required": false,
+        "frontend_runtime_changed": false,
         "lane": "STANDARD",
         "orm_required": false,
         "ownership_categories": [
@@ -1376,10 +1453,15 @@
       "risk_classifier": {
         "backend_changed": false,
         "backend_runtime_changed": false,
+        "backend_tooling_changed": false,
+        "contract_only_excluded_targets": [],
+        "contract_only_scope": "",
+        "contract_only_targets": [],
         "control_plane_changed": false,
         "database_lifecycle_paths": [],
         "frontend_changed": false,
         "frontend_full_required": false,
+        "frontend_runtime_changed": false,
         "lane": "FAST",
         "orm_required": false,
         "ownership_categories": [
@@ -1429,17 +1511,17 @@
     ]
   },
   "schema": "change_impact_verification.inventory.v1",
-  "source_head": "7169230580faaeae971695ac232c1d27173ad121",
-  "source_tree": "3eed77292d6a0a7be3d236a68830d61174a518b2",
+  "source_head": "855942e1c44c858581c335a96d508ce0aeed811c",
+  "source_tree": "bbff2db3b4818689032b0b765ae880543242e591",
   "surface_summary": {
-    "anchor_parser_non_target_nodes": 6,
+    "anchor_parser_non_target_nodes": 8,
     "anchor_reachable_targets": {
-      "ci.local.quick.run": 155,
-      "ci.professional.backend.shard-verify": 102,
-      "verify.frontend.pr.unit": 53,
-      "verify.frontend.release.audit": 112
+      "ci.local.quick.run": 164,
+      "ci.professional.backend.shard-verify": 112,
+      "verify.frontend.pr.unit": 70,
+      "verify.frontend.release.audit": 132
     },
-    "anchor_union_targets": 246,
+    "anchor_union_targets": 281,
     "gate_anchors": [
       "ci.local.quick.run",
       "ci.professional.backend.shard-verify",
@@ -1452,20 +1534,20 @@
         "targets": 4
       },
       "local.iteration": {
-        "scripts": 17,
-        "targets": 12
+        "scripts": 10,
+        "targets": 5
       },
       "local.quick": {
-        "scripts": 274,
-        "targets": 156
+        "scripts": 290,
+        "targets": 165
       },
       "remote.frontend.full": {
-        "scripts": 109,
-        "targets": 112
+        "scripts": 120,
+        "targets": 132
       },
       "remote.frontend.standard": {
-        "scripts": 32,
-        "targets": 53
+        "scripts": 45,
+        "targets": 70
       },
       "remote.professional.backend.reports": {
         "scripts": 9,
@@ -1476,12 +1558,16 @@
         "targets": 6
       },
       "remote.professional.backend.verify": {
-        "scripts": 211,
-        "targets": 102
+        "scripts": 228,
+        "targets": 112
       },
       "remote.standard_backend": {
         "scripts": 9,
         "targets": 5
+      },
+      "runtime.acceptance.business_scenes": {
+        "scripts": 1,
+        "targets": 2
       },
       "runtime.feedback.acceptance": {
         "scripts": 2,
@@ -1512,23 +1598,26 @@
       "scripts/verify/test_menu_metadata_batch.py",
       "scripts/verify/test_system_performance_baseline.py"
     ],
-    "normalized_all_targets": 2460,
-    "normalized_anchor_targets": 240,
+    "normalized_all_targets": 2630,
+    "normalized_anchor_targets": 273,
     "parser_non_target_nodes_all": 0,
-    "phony_targets": 2332,
+    "phony_targets": 2502,
     "remote_only_scripts": [
       "scripts/ci/frontend_professional_extension_guard.py",
       "scripts/ci/python_syntax_check.py",
       "scripts/ci/test_node_syntax_check.py",
       "scripts/common/check_env.sh",
+      "scripts/dev/acceptance_artifact.py",
       "scripts/dev/frontend_acceptance_operation_entry.sh",
       "scripts/e2e/e2e_boq_import_fixed_data_preflight.py",
       "scripts/e2e/e2e_boq_to_wbs_task_preflight.py",
       "scripts/e2e/e2e_settlement_approval_preflight.py",
       "scripts/test_render_odoo_conf.py",
       "scripts/verify/auth_credential_frontend_guard.py",
+      "scripts/verify/backend_contract_boundary_guard.py",
+      "scripts/verify/business_config_user_language_guard.py",
       "scripts/verify/collection_view_semantics_guard.py",
-      "scripts/verify/frontend_acceptance_login_probe.py",
+      "scripts/verify/contract_fidelity_plan_guard.py",
       "scripts/verify/frontend_action_view_page_actions_guard.py",
       "scripts/verify/frontend_action_view_route_lease_race.test.mjs",
       "scripts/verify/frontend_auth_surface_guard.py",
@@ -1551,7 +1640,7 @@
       "scripts/verify/frontend_official_icon_resource_guard.py",
       "scripts/verify/frontend_performance_budget.test.mjs",
       "scripts/verify/frontend_primitive_adapter_guard.py",
-      "scripts/verify/frontend_product_page_header_guard.py",
+      "scripts/verify/frontend_product_language_guard.py",
       "scripts/verify/frontend_product_page_pattern_guard.py",
       "scripts/verify/frontend_professional_audit_guard.py",
       "scripts/verify/frontend_professional_base_field_guard.py",
@@ -1562,14 +1651,20 @@
       "scripts/verify/frontend_professional_relation_field_guard.py",
       "scripts/verify/frontend_professional_relation_lifecycle_guard.py",
       "scripts/verify/frontend_professional_workflow_guard.py",
+      "scripts/verify/frontend_project_domain_rollout.py",
+      "scripts/verify/frontend_project_domain_rollout_report.py",
       "scripts/verify/frontend_relational_action_primitives_guard.py",
       "scripts/verify/frontend_release_audit.py",
       "scripts/verify/frontend_release_ci_guard.py",
       "scripts/verify/frontend_scene_component_bridge_guard.py",
       "scripts/verify/frontend_state_presentation_guard.py",
       "scripts/verify/frontend_static_release_audit.py",
+      "scripts/verify/low_code_publish_boundary_guard.mjs",
+      "scripts/verify/low_code_workbench_product_guard.py",
+      "scripts/verify/lowcode_config_boundary_guard.py",
       "scripts/verify/python_name_binding_guard.py",
       "scripts/verify/test_common_env_explicit_path.py",
+      "scripts/verify/test_contract_fidelity_plan_guard.py",
       "scripts/verify/test_frontend_acceptance_login_probe.py",
       "scripts/verify/test_frontend_action_view_page_actions_guard.py",
       "scripts/verify/test_frontend_boq_import_preview_guard.py",
@@ -1592,6 +1687,7 @@
       "scripts/verify/test_frontend_professional_relation_field_guard.py",
       "scripts/verify/test_frontend_professional_relation_lifecycle_guard.py",
       "scripts/verify/test_frontend_professional_workflow_guard.py",
+      "scripts/verify/test_frontend_project_domain_rollout.py",
       "scripts/verify/test_frontend_relational_action_primitives_guard.py",
       "scripts/verify/test_frontend_release_audit.py",
       "scripts/verify/test_frontend_release_ci_guard.py",
@@ -1600,12 +1696,11 @@
       "scripts/verify/test_frontend_state_presentation_guard.py",
       "scripts/verify/test_python_name_binding_guard.py"
     ],
-    "scripts_on_disk": 2494,
-    "scripts_owned_surface": 867,
+    "scripts_on_disk": 2588,
+    "scripts_owned_surface": 904,
     "scripts_retired": 41,
     "scripts_unreferenced_anywhere": [
       "scripts/audit/tenant_pro_03_data_responsibility_inventory.py",
-      "scripts/audit/test_generate_frontend_professionalization_baseline.py",
       "scripts/ci/checkout_from_ci_mirror.sh",
       "scripts/ci/ci_gate.sh",
       "scripts/ops/backfill_material_rfq_source_plan.sh",
@@ -1709,85 +1804,10 @@
       "scripts/verify/form_visual_containment_acceptance.js",
       "scripts/verify/invoice_output_detail_browser_smoke.js"
     ],
-    "scripts_verify_lifecycle_owned": 1627,
-    "targets_defined": 2460,
-    "targets_missing_asset": {
-      "daily.candidate.continuity.remote_install": [
-        "scripts/ops/daily_candidate_clone_upgrade_contract_v1.js",
-        "scripts/ops/daily_candidate_data_continuity_contract_v1.js",
-        "scripts/ops/daily_candidate_data_sentinel_contract_v1.js",
-        "scripts/ops/daily_runtime_tenant_recovery_contract_v1.js",
-        "scripts/ops/production_acceptance_contract_v1.js",
-        "scripts/ops/production_acceptance_package_v1.sh",
-        "scripts/ops/r10_performance_ab_continuity_contract_v1.js"
-      ],
-      "daily.demo.write.recovery_gate": [
-        "scripts/ops/daily_candidate_data_continuity_contract_v1.js"
-      ],
-      "online.capture.preflight": [
-        "scripts/verify/online_capture_security.py"
-      ],
-      "verify.business_config.change_set_acceptance": [
-        "scripts/low_code_change_set_acceptance.mjs"
-      ],
-      "verify.business_config.config_workbench_operation_acceptance": [
-        "scripts/config_workbench_operation_acceptance.mjs"
-      ],
-      "verify.business_config.low_code_acceptance": [
-        "scripts/low_code_business_config_acceptance.mjs"
-      ],
-      "verify.business_config.low_code_global_stability": [
-        "scripts/low_code_global_stability_acceptance.mjs"
-      ],
-      "verify.business_config.low_code_group_matrix": [
-        "scripts/low_code_form_group_matrix_acceptance.mjs"
-      ],
-      "verify.business_config.low_code_layout_runtime": [
-        "scripts/low_code_form_layout_runtime_acceptance.mjs"
-      ],
-      "verify.business_config.low_code_menu_navigation_alignment": [
-        "scripts/low_code_menu_navigation_alignment_acceptance.mjs"
-      ],
-      "verify.business_config.low_code_runtime_consistency": [
-        "scripts/low_code_form_runtime_consistency_acceptance.mjs"
-      ],
-      "verify.business_config.safe_open_acceptance": [
-        "scripts/low_code_safe_open_acceptance.mjs"
-      ],
-      "verify.business_config.workbench_fault_acceptance": [
-        "scripts/low_code_workbench_fault_acceptance.mjs"
-      ],
-      "verify.business_config.workbench_product_acceptance": [
-        "scripts/low_code_workbench_product_acceptance.mjs"
-      ],
-      "verify.frontend.list_selection_contract_smoke": [
-        "scripts/list_selection_contract_smoke.mjs"
-      ],
-      "verify.output_invoice.source_gap_audit": [
-        "scripts/verify/output_invoice_source_gap_audit.py"
-      ],
-      "verify.product.page_structure": [
-        "scripts/product_page_structure_guard.mjs"
-      ],
-      "verify.productization.system_closure.topic_guard": [
-        "scripts/verify/productization_system_closure_topic_guard.py",
-        "scripts/verify/test_productization_system_closure_topic_guard.py"
-      ],
-      "verify.system_user_experience.business_form_user_perspective": [
-        "scripts/business_form_user_perspective_summary_guard.mjs"
-      ],
-      "verify.system_user_experience.full_browser": [
-        "scripts/system_user_experience_full_browser_summary_guard.mjs"
-      ],
-      "verify.system_user_experience.shell_acceptance": [
-        "scripts/system_user_experience_shell_acceptance.mjs",
-        "scripts/system_user_experience_shell_summary_guard.mjs"
-      ],
-      "verify.system_user_experience.visible_surface_visual_coverage": [
-        "scripts/user_visible_surface_visual_coverage_summary_guard.mjs"
-      ]
-    },
-    "targets_unreached_from_anchor": 2220,
+    "scripts_verify_lifecycle_owned": 1684,
+    "targets_defined": 2630,
+    "targets_missing_asset": {},
+    "targets_unreached_from_anchor": 2357,
     "targets_zero_reference": [
       "acceptance.baseline.upgrade",
       "acceptance.frontend.activity_surface.browser",
@@ -1933,11 +1953,8 @@
       "local.clean.dependency_fixture.revoke",
       "local.clean.dependency_fixture.revoke_deactivate",
       "local.clean.dependency_fixture.verify",
-      "local.clean.entry_identity.ensure",
-      "local.clean.entry_identity.verify",
-      "local.clean.finance_fixture.ensure",
+      "local.clean.finance_e2e",
       "local.clean.install",
-      "local.clean.restart",
       "local.clean.upgrade",
       "local.clean.view_capability_ledger_gate",
       "local.clean.view_carrier_export",
@@ -1985,7 +2002,6 @@
       "obs.coverage.report",
       "odoo.exec",
       "odoo.logs",
-      "online.capture.preflight",
       "ops.auth.dev.apply",
       "ops.auth.dev.rollback",
       "ops.auth.dev.verify",
@@ -2083,35 +2099,30 @@
       "user_data.demo_removal.apply",
       "user_data.demo_removal.plan",
       "verify.acceptance.runtime.baseline_rebuild.unit",
-      "verify.acceptance_action_count.unit",
-      "verify.admin-vis-p3.registry-audit",
       "verify.application_form.required_marker_audit",
       "verify.attachment_upload.frontend_browser.acceptance.host",
       "verify.attachment_upload.frontend_browser.matrix.host",
       "verify.attachment_upload.surface_manifest.prod",
       "verify.backend.architecture.full",
       "verify.backend.architecture.static",
+      "verify.backend.close_02.search_contract.samples",
       "verify.backend.contract.closure.guard",
       "verify.backend.contract.closure.snapshot.guard",
       "verify.backend.contract_fact_readback.runtime",
       "verify.backend.contract_lifecycle.runtime",
       "verify.backend.contract_lifecycle.runtime.schema.guard",
-      "verify.backend.contract_lifecycle.runtime.schema.guard.unit",
       "verify.backend.contract_slo_telemetry",
       "verify.backend.contract_slo_telemetry.runtime.run",
-      "verify.backend.contract_slo_telemetry.unit",
       "verify.backend.contract_supply_chain",
       "verify.backend.contract_supply_chain.runtime.run",
       "verify.backend.contract_supply_chain.runtime.schema.guard",
       "verify.backend.scene_surface_boundary.unit",
       "verify.backend_business_fact.model_standard",
       "verify.boq.dual_role.five_viewport.evidence",
-      "verify.branch.retire.historical",
       "verify.business.document_state_policy_switch",
       "verify.business.finance_document_tier_runtime_smoke",
       "verify.business.increment.preflight.strict",
       "verify.business.increment.readiness.brief.strict",
-      "verify.business_config.approval_targets.unit",
       "verify.business_config.standard_list_loop",
       "verify.business_config.standard_list_loop.unit",
       "verify.business_scope.context.runtime",
@@ -2123,13 +2134,11 @@
       "verify.construction_contract_history_value_gap.probe",
       "verify.construction_product_menu.release",
       "verify.contract.evidence",
-      "verify.contract.form_field_policy.unit",
       "verify.contract.governed_policy_guard",
       "verify.contract.native_integrity_guard",
       "verify.contract.operation_gateway.guard",
       "verify.contract.schema.declaration.sync",
       "verify.contract_product_menu.release",
-      "verify.contract_retirement.declaration.unit",
       "verify.core_history_field.physical_boundary_audit",
       "verify.daily.demo.contract.ui",
       "verify.daily.duty.database_registration",
@@ -2148,12 +2157,8 @@
       "verify.delivery.payment_approval.chain_summary",
       "verify.delivery.project_journey.trace_archive",
       "verify.delivery.quality_safety.closure",
-      "verify.demo.baseline_readiness.unit",
-      "verify.demo.experience_reset_scope.unit",
       "verify.demo.role_startup.smoke",
-      "verify.demo.usage_foundation.unit",
       "verify.demo.usage_foundation_role_scope.smoke",
-      "verify.demo.usage_foundation_role_scope.unit",
       "verify.dev.acceptance.contract",
       "verify.dev.acceptance.record_identity.resolve",
       "verify.direct_acceptance_engineering_settlement.income_projection",
@@ -2176,10 +2181,8 @@
       "verify.formal_business.release_gate",
       "verify.formal_business_operation_capability_matrix",
       "verify.formal_business_operation_core_flow_smoke",
-      "verify.formal_entry_metadata.non_business_creator.unit",
       "verify.formal_list_surface.no_test_placeholder_guard.prod",
       "verify.formal_menu.runtime_no_legacy_carrier_guard.prod",
-      "verify.frontend.action_surface_renderer_registry.unit",
       "verify.frontend.activation_form_engine.unit",
       "verify.frontend.bootstrap_inventory.unit",
       "verify.frontend.bound_form_configuration.unit",
@@ -2188,9 +2191,10 @@
       "verify.frontend.business_entry.matrix.evidence_scope.status",
       "verify.frontend.business_entry.negative_closures",
       "verify.frontend.business_entry.payment_request.browser",
+      "verify.frontend.close_02.field_query.browser",
+      "verify.frontend.close_03.project_intake.browser",
       "verify.frontend.contract_consumer_intrusion.guard",
       "verify.frontend.contract_consumer_intrusion.report",
-      "verify.frontend.contract_form_dirty_semantics.unit",
       "verify.frontend.contract_form_presentation.browser",
       "verify.frontend.contract_prompt_action_presentation.browser",
       "verify.frontend.contract_v2_runtime_policy.unit",
@@ -2202,7 +2206,6 @@
       "verify.frontend.dev.incremental",
       "verify.frontend.dev.watch",
       "verify.frontend.dynamic_list_optional_columns.browser",
-      "verify.frontend.explicit_any.unit",
       "verify.frontend.field_configuration_component.unit",
       "verify.frontend.financial_workspace.guard",
       "verify.frontend.form_canvas_wide_grid.audit",
@@ -2249,14 +2252,12 @@
       "verify.frontend.professionalization.settlement_domain.browser",
       "verify.frontend.professionalization.settlement_domain.runtime",
       "verify.frontend.professionalization.systemwide_public_metric.acceptance",
-      "verify.frontend.professionalization.systemwide_public_metric.unit",
       "verify.frontend.professionalization.tax_center.browser",
       "verify.frontend.professionalization.tax_center.runtime",
       "verify.frontend.professionalization.workbench_center.browser",
       "verify.frontend.professionalization.workbench_center.runtime",
       "verify.frontend.project_workspace_dom.browser",
       "verify.frontend.public_auth_bootstrap.unit",
-      "verify.frontend.record_form_return.unit",
       "verify.frontend.relation_navigation.diagnostic",
       "verify.frontend.scene_component_bridge.browser",
       "verify.frontend.shell_usability.browser",
@@ -2268,12 +2269,10 @@
       "verify.frontend.standard_page_type.browser",
       "verify.frontend.standard_public_auth.browser",
       "verify.frontend.system_state_recovery.unit",
-      "verify.frontend.typed_dependencies.unit",
       "verify.frontend.workspace_composition.unit",
       "verify.frontend.workspace_content_alignment.audit",
       "verify.fund_account.balance_backfill_readiness.audit",
       "verify.fund_daily.handling.audit",
-      "verify.gitee.check_run_ids.unit",
       "verify.gitee.integration.unit",
       "verify.income_contract_execution.acceptance_projection",
       "verify.income_contract_settlement_surface.cutover",
@@ -2303,7 +2302,6 @@
       "verify.local.dev.payment_request.floorplan.submit",
       "verify.local.dev.payment_request.relation_lifecycle",
       "verify.local.dev.payroll",
-      "verify.local.dev.project_create_contract_action_scope",
       "verify.local.dev.readiness.browser",
       "verify.local.dev.readiness.readback",
       "verify.local.dev.system_parameter.browser",
@@ -2312,6 +2310,8 @@
       "verify.local.dev.usability",
       "verify.local.dev.workspace.feedback",
       "verify.local.dev.write_lease.unit",
+      "verify.local.test.template.bundle.orm",
+      "verify.local.test.template.fixture.orm",
       "verify.menu.navigation_snapshot",
       "verify.menu.scene_resolve",
       "verify.model_view.standardization.plan",
@@ -2321,10 +2321,7 @@
       "verify.nav.pro01.browser",
       "verify.nav.pro01.http",
       "verify.nav.pro01r.route_authority.http",
-      "verify.orm.guard.self_test",
-      "verify.output_invoice.source_gap_audit",
-      "verify.page_contract_gate_wiring.unit",
-      "verify.payment.approval_state_machine.unit",
+      "verify.p0_contract_producer.p0a.browser",
       "verify.payment_execution.form_productization.runtime_guard",
       "verify.phase_next.evidence.bundle.strict",
       "verify.phasea.a0a1",
@@ -2434,6 +2431,7 @@
       "verify.scene.role.surface.consistency.guard",
       "verify.self_funding.handling.audit",
       "verify.semantic.behavior.guard.report",
+      "verify.smart_construction_core.close_03.module_baseline",
       "verify.smart_core.tenant_payload_operator.policy",
       "verify.sprint.week1.audit.report",
       "verify.sprint.week2.final.report",
@@ -2443,7 +2441,6 @@
       "verify.tenant.customer_module_ownership",
       "verify.tenant.payload.permission",
       "verify.tenant_architecture.boundary",
-      "verify.tenant_rc.clean_profile.unit",
       "verify.tender_optional_scope_metadata.probe",
       "verify.unified_page_contract.lite.mainline_readiness",
       "verify.user.entry.delivery.browser_acceptance",

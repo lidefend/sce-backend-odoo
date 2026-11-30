@@ -1,0 +1,31 @@
+{
+  "action": null,
+  "case": "release_operator_add_catalog_entry_intent_admin",
+  "error": {
+    "code": 500,
+    "message": "PERMISSION_DENIED: release operator requires platform administrator",
+    "type": "AccessError"
+  },
+  "execute_error": null,
+  "execute_result": null,
+  "fallback": false,
+  "meta_fields": null,
+  "model": null,
+  "op": "intent.invoke",
+  "record": null,
+  "record_error": null,
+  "snapshot_schema_version": "1.0.0",
+  "trace_id": "release_operator_add_catalog_entry_intent_admin",
+  "ui_contract": null,
+  "ui_contract_raw": {
+    "error": {
+      "code": 500,
+      "message": "PERMISSION_DENIED: release operator requires platform administrator",
+      "type": "AccessError"
+    },
+    "ok": false
+  },
+  "user": "sc_test_admin",
+  "user_fallback": null,
+  "view_type": null
+}

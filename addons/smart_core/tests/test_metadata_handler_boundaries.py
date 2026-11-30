@@ -6,6 +6,7 @@ import unittest
 from pathlib import Path
 
 
+# These tests isolate handle bodies; the shared run gate is covered separately.
 class _BaseIntentHandler:
     def __init__(self, env=None, params=None, context=None):
         self.env = env or {}
@@ -102,7 +103,7 @@ class TestMetadataHandlerBoundaries(unittest.TestCase):
         module = _load_module("meta_describe.py")
         handler = module.MetaDescribeHandler(env=_Env(), params={})
 
-        result = handler.run()
+        result = handler.handle()
 
         self.assertFalse(result["ok"])
         self.assertEqual(result["code"], 400)
@@ -111,7 +112,7 @@ class TestMetadataHandlerBoundaries(unittest.TestCase):
         module = _load_module("meta_describe.py")
         handler = module.MetaDescribeHandler(env=_Env(), params={"model": "missing.model"})
 
-        result = handler.run()
+        result = handler.handle()
 
         self.assertFalse(result["ok"])
         self.assertEqual(result["code"], 404)
@@ -120,7 +121,7 @@ class TestMetadataHandlerBoundaries(unittest.TestCase):
         module = _load_module("meta_describe.py")
         handler = module.MetaDescribeHandler(env=_Env(), params=["model", "x.model"])
 
-        result = handler.run()
+        result = handler.handle()
 
         self.assertFalse(result["ok"])
         self.assertEqual(result["code"], 400)
@@ -130,7 +131,7 @@ class TestMetadataHandlerBoundaries(unittest.TestCase):
         module = _load_module("meta_describe.py")
         handler = module.MetaDescribeHandler(env=_Env(), params={"model": ["x.model"]})
 
-        result = handler.run()
+        result = handler.handle()
 
         self.assertFalse(result["ok"])
         self.assertEqual(result["code"], 400)
@@ -143,7 +144,7 @@ class TestMetadataHandlerBoundaries(unittest.TestCase):
             params={"model": "x.model", "expand_relation": "false"},
         )
 
-        result = handler.run()
+        result = handler.handle()
 
         self.assertTrue(result["ok"])
         self.assertNotIn("relation_model", result["data"]["fields"]["partner_id"])
@@ -155,7 +156,7 @@ class TestMetadataHandlerBoundaries(unittest.TestCase):
             params={"model": "x.model", "expand_relation": "true"},
         )
 
-        result = handler.run()
+        result = handler.handle()
 
         self.assertTrue(result["ok"])
         self.assertEqual(result["data"]["fields"]["partner_id"]["relation_model"], "res.partner")
@@ -167,7 +168,7 @@ class TestMetadataHandlerBoundaries(unittest.TestCase):
             params={"model": "x.model", "company_id": "bad"},
         )
 
-        result = handler.run()
+        result = handler.handle()
 
         self.assertFalse(result["ok"])
         self.assertEqual(result["code"], 400)
@@ -180,7 +181,7 @@ class TestMetadataHandlerBoundaries(unittest.TestCase):
             params={"model": "x.model", "if_none_match": ["etag"]},
         )
 
-        result = handler.run()
+        result = handler.handle()
 
         self.assertFalse(result["ok"])
         self.assertEqual(result["code"], 400)

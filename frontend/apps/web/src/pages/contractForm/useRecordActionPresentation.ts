@@ -379,6 +379,7 @@ export function useRecordActionPresentation(dependencies: PresentationDependenci
     one2manyColumnInputValue,
     one2manyColumnDisplayValue,
     readContext: resolveContractFormReadContext(v2ContractStore.value),
+    actionMeta: { action_id: Number(actionId.value || 0), menu_id: Number(route.query.menu_id || 0) },
     inputFieldValue,
     fieldInputType,
     inputPlaceholder: resolveInputPlaceholder,

@@ -254,6 +254,24 @@ class TestBaseHandlerTypeError(unittest.TestCase):
             with self.assertRaisesRegex(Exception, "PERMISSION_DENIED"):
                 PlatformAction(env=_FakeEnv()).run()
 
+    def test_group_gate_runs_once_per_execution_and_does_not_cache_allow(self):
+        calls = []
+        class Handler(self.base.BaseIntentHandler):
+            INTENT_TYPE = "api.data.write"
+            REQUIRED_GROUPS = ["allowed.group"]
+            def handle(self):
+                calls.append("executed")
+                return True
+        handler = Handler(env=_FakeEnv())
+        with patch.object(self.base, "authorize_handler", wraps=self.base.authorize_handler) as gate:
+            self.assertTrue(handler.run())
+            gate.assert_called_once()
+            with patch.object(handler.env.user, "has_group", return_value=False):
+                with self.assertRaisesRegex(Exception, "PERMISSION_DENIED"):
+                    handler.run(payload={"params": {}, "context": {"authorized": True}})
+            self.assertEqual(gate.call_count, 2)
+        self.assertEqual(calls, ["executed"])
+
     def test_missing_write_declaration_remains_denied(self):
         class Handler(self.base.BaseIntentHandler):
             INTENT_TYPE = "api.data.write"

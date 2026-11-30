@@ -13,22 +13,10 @@
     "my.work.complete": {
       "min_test_refs": 1
     },
-    "payment.request.submit": {
+    "execute_button": {
       "min_test_refs": 1
     },
-    "payment.request.approve": {
-      "min_test_refs": 1
-    },
-    "payment.request.reject": {
-      "min_test_refs": 1
-    },
-    "payment.request.done": {
-      "min_test_refs": 1
-    },
-    "payment.request.available_actions": {
-      "min_test_refs": 0
-    },
-    "payment.request.execute": {
+    "ui.contract.v2": {
       "min_test_refs": 1
     }
   }

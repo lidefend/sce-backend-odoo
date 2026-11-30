@@ -1,0 +1,589 @@
+{
+  "action": null,
+  "case": "product_configuration_capability_catalog_intent_admin",
+  "error": null,
+  "execute_error": null,
+  "execute_result": null,
+  "fallback": false,
+  "meta_fields": null,
+  "model": null,
+  "op": "intent.invoke",
+  "record": null,
+  "record_error": null,
+  "snapshot_schema_version": "1.0.0",
+  "trace_id": "product_configuration_capability_catalog_intent_admin",
+  "ui_contract": null,
+  "ui_contract_raw": {
+    "audiences": [
+      {
+        "description": "可办理项目、合同、成本、财务、税务、报表和行政业务；不等同于平台管理员。",
+        "key": "business_full",
+        "label": "业务全功能用户"
+      },
+      {
+        "description": "维护菜单、表单、列表搜索、审批、字段、数据权限、编码规则、字典和受控系统参数。",
+        "key": "business_config_admin",
+        "label": "业务配置管理员"
+      }
+    ],
+    "capabilities": [
+      {
+        "audience": "business_full",
+        "authority": "my.work.summary",
+        "available": true,
+        "description": "按风险、时效和影响范围展示待审批、待确认、待跟进事项。",
+        "entry": "workspace.home",
+        "key": "workspace.today_actions",
+        "label": "今日工作",
+        "reason": "available",
+        "status": "available"
+      },
+      {
+        "audience": "business_full",
+        "authority": "project.risk + sc.workbench.item",
+        "available": true,
+        "description": "展示逾期、超预算、资金不足、合同/结算异常等高风险信号。",
+        "entry": "workspace.home",
+        "key": "workspace.risks",
+        "label": "风险与提醒",
+        "reason": "available",
+        "status": "available"
+      },
+      {
+        "audience": "business_full",
+        "authority": "project.project + construction.contract + payment.request",
+        "available": true,
+        "description": "展示当前公司/项目下的项目、合同、资金等关键对象和状态。",
+        "entry": "workspace.home",
+        "key": "workspace.my_objects",
+        "label": "我的项目与业务对象",
+        "reason": "available",
+        "status": "partial"
+      },
+      {
+        "audience": "business_full",
+        "authority": "role_surface + capabilities",
+        "available": true,
+        "description": "按当前角色展示高频新建、提交、审批和查询动作。",
+        "entry": "workspace.home",
+        "key": "workspace.quick_actions",
+        "label": "快捷办理",
+        "reason": "available",
+        "status": "partial"
+      },
+      {
+        "audience": "business_full",
+        "authority": "sc.workbench.item",
+        "available": true,
+        "description": "展示最近打开的项目、合同、单据和配置页面。",
+        "entry": "workspace.home",
+        "key": "workspace.recent",
+        "label": "最近访问",
+        "reason": "available",
+        "status": "partial"
+      },
+      {
+        "audience": "business_full",
+        "authority": "system.init capabilities",
+        "available": true,
+        "description": "按业务中心说明当前账号能办理什么，以及不可见是无权限、无数据还是未发布。",
+        "entry": "workspace.capability_map",
+        "key": "workspace.capability_map",
+        "label": "我的能力",
+        "reason": "available",
+        "status": "available"
+      },
+      {
+        "audience": "business_full",
+        "authority": "product menu + capability",
+        "available": true,
+        "description": "项目、合同、成本、财务、税务、会计、报表和行政中心。",
+        "entry": "product_navigation",
+        "key": "business.centers",
+        "label": "业务中心",
+        "reason": "available",
+        "status": "available"
+      },
+      {
+        "audience": "business_full",
+        "authority": "search contracts",
+        "available": true,
+        "description": "跨项目、合同、客商和单据定位业务对象。",
+        "entry": "global_search",
+        "key": "business.global_search",
+        "label": "全局搜索",
+        "reason": "available",
+        "status": "partial"
+      },
+      {
+        "audience": "business_full",
+        "authority": "res.users + sc.user.view.preference",
+        "available": true,
+        "description": "语言、时区、主题、列表列、默认场景、通知偏好和密码。",
+        "entry": "user_preferences",
+        "key": "personal.settings",
+        "label": "我的设置",
+        "reason": "available",
+        "status": "partial"
+      },
+      {
+        "audience": "business_config_admin",
+        "authority": "ui.business.config.contract.menu_orchestration",
+        "available": true,
+        "description": "配置菜单可见性、名称、排序、角色范围和运行态解释。",
+        "entry": "menu_config",
+        "key": "config.menu",
+        "label": "导航与菜单",
+        "reason": "available",
+        "status": "available"
+      },
+      {
+        "audience": "business_config_admin",
+        "authority": "ui.business.config.contract",
+        "available": true,
+        "description": "配置字段分组、排序、必填/只读、默认值和布局预览。",
+        "entry": "business_config",
+        "key": "config.form",
+        "label": "表单与字段",
+        "reason": "available",
+        "status": "available"
+      },
+      {
+        "audience": "business_config_admin",
+        "authority": "ui.business.config.contract",
+        "available": true,
+        "description": "配置列表列、筛选、排序、搜索字段和分页。",
+        "entry": "business_config",
+        "key": "config.list_search",
+        "label": "列表与搜索",
+        "reason": "available",
+        "status": "available"
+      },
+      {
+        "audience": "business_config_admin",
+        "authority": "sc.approval.policy",
+        "available": true,
+        "description": "配置审批策略、步骤、范围、金额阈值和升级规则。",
+        "entry": "business_config",
+        "key": "config.approval",
+        "label": "审批规则",
+        "reason": "available",
+        "status": "partial"
+      },
+      {
+        "audience": "business_config_admin",
+        "authority": "ui.form.field.policy",
+        "available": true,
+        "description": "维护字段语义、可见性、权限和数据来源。",
+        "entry": "form_field_policy",
+        "key": "config.fields",
+        "label": "字段管理",
+        "reason": "available",
+        "status": "available"
+      },
+      {
+        "audience": "business_config_admin",
+        "authority": "res.users + project member assignment",
+        "available": true,
+        "description": "维护用户、能力组、公司和项目数据范围。",
+        "entry": "product_data_permission",
+        "key": "config.data_permissions",
+        "label": "数据权限",
+        "reason": "available",
+        "status": "partial"
+      },
+      {
+        "audience": "business_config_admin",
+        "authority": "ir.sequence",
+        "available": true,
+        "description": "维护单据前缀、流水、位数、重置规则和预览。",
+        "entry": "product_numbering_rule",
+        "key": "config.numbering",
+        "label": "编码规则",
+        "reason": "available",
+        "status": "partial"
+      },
+      {
+        "audience": "business_config_admin",
+        "authority": "sc.dictionary + project.dictionary",
+        "available": true,
+        "description": "维护项目类型、成本项、资料类型和业务类别。",
+        "entry": "dictionary",
+        "key": "config.dictionary",
+        "label": "字典与业务分类",
+        "reason": "available",
+        "status": "partial"
+      },
+      {
+        "audience": "business_config_admin",
+        "authority": "sc.product.system.settings",
+        "available": true,
+        "description": "维护产品批准的参数目录，提供影响预览、发布、审计和回滚。",
+        "entry": "product_system_settings",
+        "key": "config.system_parameters",
+        "label": "系统参数",
+        "reason": "available",
+        "status": "partial"
+      },
+      {
+        "audience": "business_config_admin",
+        "authority": "ui.business_config.change_set",
+        "available": true,
+        "description": "变更集、影响预览、发布、回滚和审计。",
+        "entry": "business_config_change_set",
+        "key": "config.change_set",
+        "label": "变更与发布",
+        "reason": "available",
+        "status": "available"
+      }
+    ],
+    "configuration_cards": [
+      {
+        "authority": "ui.business.config.contract.menu_orchestration",
+        "available": true,
+        "entry": "menu_config",
+        "key": "navigation",
+        "label": "导航与菜单",
+        "reason": "available",
+        "status": "available"
+      },
+      {
+        "authority": "ui.business.config.contract",
+        "available": true,
+        "entry": "business_config",
+        "key": "form",
+        "label": "表单与字段",
+        "reason": "available",
+        "status": "available"
+      },
+      {
+        "authority": "ui.business.config.contract",
+        "available": true,
+        "entry": "business_config",
+        "key": "list_search",
+        "label": "列表与搜索",
+        "reason": "available",
+        "status": "available"
+      },
+      {
+        "authority": "sc.approval.policy + res.users",
+        "available": true,
+        "entry": "business_config",
+        "key": "approval_permissions",
+        "label": "审批与权限",
+        "reason": "available",
+        "status": "partial"
+      },
+      {
+        "authority": "ir.sequence",
+        "available": true,
+        "entry": "product_numbering_rule",
+        "key": "numbering",
+        "label": "编码规则",
+        "reason": "available",
+        "status": "partial"
+      },
+      {
+        "authority": "sc.dictionary + project.dictionary",
+        "available": true,
+        "entry": "dictionary",
+        "key": "dictionary",
+        "label": "字典与业务分类",
+        "reason": "available",
+        "status": "partial"
+      },
+      {
+        "authority": "sc.product.system.settings",
+        "available": true,
+        "entry": "product_system_settings",
+        "key": "system_parameters",
+        "label": "系统参数",
+        "reason": "available",
+        "status": "partial"
+      },
+      {
+        "authority": "ui.business_config.change_set",
+        "available": true,
+        "entry": "business_config_change_set",
+        "key": "change_release",
+        "label": "变更与发布",
+        "reason": "available",
+        "status": "available"
+      }
+    ],
+    "guardrails": [
+      "no_raw_ir_config_parameter_in_user_entry",
+      "no_credential_material_or_deployment_identity",
+      "company_scope_required",
+      "change_set_required_for_mutation",
+      "impact_preview_required",
+      "audit_and_rollback_required",
+      "frontend_consumes_backend_capability_catalog",
+      "business_full_does_not_imply_platform_admin"
+    ],
+    "login_home": {
+      "audience": "business_full",
+      "blocks": [
+        {
+          "authority": "my.work.summary",
+          "available": true,
+          "key": "today_actions",
+          "label": "今日工作",
+          "reason": "available",
+          "required": true
+        },
+        {
+          "authority": "project.risk + sc.workbench.item",
+          "available": true,
+          "key": "risks",
+          "label": "风险与提醒",
+          "reason": "available",
+          "required": true
+        },
+        {
+          "authority": "project.project + construction.contract + payment.request",
+          "available": true,
+          "key": "my_objects",
+          "label": "我的项目与业务对象",
+          "reason": "available",
+          "required": true
+        },
+        {
+          "authority": "role_surface + capabilities",
+          "available": true,
+          "key": "quick_actions",
+          "label": "快捷办理",
+          "reason": "available",
+          "required": true
+        },
+        {
+          "authority": "sc.workbench.item",
+          "available": true,
+          "key": "recent",
+          "label": "最近访问",
+          "reason": "available",
+          "required": true
+        },
+        {
+          "authority": "system.init capabilities",
+          "available": true,
+          "key": "capability_map",
+          "label": "我的能力",
+          "reason": "available",
+          "required": true
+        }
+      ],
+      "empty_state_policy": {
+        "must_distinguish_no_permission_no_data_and_not_published": true,
+        "must_explain_scope": true,
+        "must_not_render_blank_screen": true,
+        "must_offer_next_action": true
+      }
+    },
+    "manifest_status": "locked",
+    "objective": "Define the user-visible industry capability model for the login workspace, business centers, product configuration and controlled system parameters.",
+    "primary_audience": "business_config_admin",
+    "reason": "",
+    "reason_code": "OK",
+    "schema_version": "product_configuration_capability.v1",
+    "success": true,
+    "system_parameter_categories": [
+      {
+        "examples": [
+          "cost_ledger_source",
+          "approval_mode",
+          "default_business_category",
+          "default_payment_terms"
+        ],
+        "key": "business_rules",
+        "label": "业务规则"
+      },
+      {
+        "examples": [
+          "company_currency",
+          "tax_rate",
+          "fiscal_period",
+          "account_mapping",
+          "fund_account"
+        ],
+        "key": "finance_accounting",
+        "label": "财务与会计"
+      },
+      {
+        "examples": [
+          "notification_channels",
+          "approval_reminder",
+          "overdue_escalation"
+        ],
+        "key": "notification_collaboration",
+        "label": "通知与协作"
+      },
+      {
+        "examples": [
+          "attachment_size_limit",
+          "attachment_types",
+          "import_limit",
+          "retention_days"
+        ],
+        "key": "data_attachment",
+        "label": "数据与附件"
+      },
+      {
+        "examples": [
+          "bank_connector",
+          "tax_connector",
+          "invoice_connector",
+          "kingdee_connector"
+        ],
+        "key": "integration",
+        "label": "集成"
+      },
+      {
+        "examples": [
+          "module_gray_release",
+          "pilot_switch"
+        ],
+        "key": "feature_switches",
+        "label": "功能开关"
+      }
+    ],
+    "user_capabilities": {
+      "empty_message": "当前账号没有可展示的业务能力条目，请联系管理员检查能力配置。",
+      "items": [
+        {
+          "audience": "",
+          "authority": "系统统一能力权限服务",
+          "available": false,
+          "description": "查看项目列表与筛选",
+          "entry": "项目管理",
+          "key": "project.list.open",
+          "label": "项目列表",
+          "reason": "该原生入口未获当前有效交付准入",
+          "reason_code": "NAVIGATION_AUTHORITY_DENIED",
+          "status": "deny",
+          "status_label": "无权限"
+        },
+        {
+          "audience": "",
+          "authority": "系统统一能力权限服务",
+          "available": true,
+          "description": "查看项目任务与待办",
+          "entry": "项目管理",
+          "key": "project.task.list",
+          "label": "任务列表",
+          "reason": "",
+          "reason_code": "",
+          "status": "allow",
+          "status_label": "可用"
+        },
+        {
+          "audience": "",
+          "authority": "系统统一能力权限服务",
+          "available": false,
+          "description": "查看付款申请列表",
+          "entry": "财务管理",
+          "key": "finance.payment_request.list",
+          "label": "付款申请列表",
+          "reason": "该原生入口未获当前有效交付准入",
+          "reason_code": "NAVIGATION_AUTHORITY_DENIED",
+          "status": "deny",
+          "status_label": "无权限"
+        },
+        {
+          "audience": "",
+          "authority": "系统统一能力权限服务",
+          "available": false,
+          "description": "查看收付款台账",
+          "entry": "财务管理",
+          "key": "finance.ledger.payment",
+          "label": "收付款台账",
+          "reason": "该原生入口未获当前有效交付准入",
+          "reason_code": "NAVIGATION_AUTHORITY_DENIED",
+          "status": "deny",
+          "status_label": "无权限"
+        },
+        {
+          "audience": "",
+          "authority": "系统统一能力权限服务",
+          "available": false,
+          "description": "查看资金余额与流水",
+          "entry": "财务管理",
+          "key": "finance.ledger.treasury",
+          "label": "资金台账",
+          "reason": "该原生入口未获当前有效交付准入",
+          "reason_code": "NAVIGATION_AUTHORITY_DENIED",
+          "status": "deny",
+          "status_label": "无权限"
+        },
+        {
+          "audience": "",
+          "authority": "系统统一能力权限服务",
+          "available": false,
+          "description": "查看结算单流程",
+          "entry": "财务管理",
+          "key": "finance.settlement.order",
+          "label": "结算单",
+          "reason": "该原生入口未获当前有效交付准入",
+          "reason_code": "NAVIGATION_AUTHORITY_DENIED",
+          "status": "deny",
+          "status_label": "无权限"
+        },
+        {
+          "audience": "",
+          "authority": "系统统一能力权限服务",
+          "available": false,
+          "description": "进入成本台账",
+          "entry": "成本管理",
+          "key": "cost.ledger.open",
+          "label": "成本台账",
+          "reason": "该原生入口未获当前有效交付准入",
+          "reason_code": "NAVIGATION_AUTHORITY_DENIED",
+          "status": "deny",
+          "status_label": "无权限"
+        },
+        {
+          "audience": "",
+          "authority": "系统统一能力权限服务",
+          "available": false,
+          "description": "查看盈亏对比分析",
+          "entry": "成本管理",
+          "key": "cost.profit.compare",
+          "label": "盈亏对比",
+          "reason": "该原生入口未获当前有效交付准入",
+          "reason_code": "NAVIGATION_AUTHORITY_DENIED",
+          "status": "deny",
+          "status_label": "无权限"
+        },
+        {
+          "audience": "",
+          "authority": "系统统一能力权限服务",
+          "available": false,
+          "description": "查看收入合同进展",
+          "entry": "合同管理",
+          "key": "contract.income.track",
+          "label": "收入合同",
+          "reason": "该原生入口未获当前有效交付准入",
+          "reason_code": "NAVIGATION_AUTHORITY_DENIED",
+          "status": "deny",
+          "status_label": "无权限"
+        },
+        {
+          "audience": "",
+          "authority": "系统统一能力权限服务",
+          "available": false,
+          "description": "查看支出合同与付款",
+          "entry": "合同管理",
+          "key": "contract.expense.track",
+          "label": "支出合同",
+          "reason": "该原生入口未获当前有效交付准入",
+          "reason_code": "NAVIGATION_AUTHORITY_DENIED",
+          "status": "deny",
+          "status_label": "无权限"
+        }
+      ]
+    }
+  },
+  "user": "__system__",
+  "user_fallback": null,
+  "view_type": null
+}

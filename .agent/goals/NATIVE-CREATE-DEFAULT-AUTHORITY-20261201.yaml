@@ -1,0 +1,65 @@
+schema_version: 1
+goal:
+  id: NATIVE-CREATE-DEFAULT-AUTHORITY-20261201
+  title: Close native create defaults and the actual unified intent execution chain
+  status: active
+  kind: product_defect_closure
+  baseline_sha: 8cb31392be2002433dbaae9e6aa77396b097b2ed
+  formal_product_layer: P0 unified execution and P1 native business commands, with frontend contract consumers
+  layer_target: generic native mutation and unified intent authorization execution
+  module:
+    - smart_core
+    - smart_construction_core
+    - frontend
+  standard_vs_user_specific: platform_standard
+  objective: >-
+    Prevent the generic api.data create proxy from materializing unsupplied
+    readonly model defaults into the create payload. Readonly defaults such as
+    role state and source kind must be applied by the native model create()
+    transaction, never fabricated as caller-owned values by the platform.
+    Owner follow-up retires all 12 model-bound public intents without migration
+    allowances or aliases, preserving payment/settlement/BOQ capabilities through
+    current native action contracts and execute_button. Keep one intent group gate
+    and native ACL, project/company scope and domain invariants authoritative.
+  why_here: >-
+    api.data is the P0 generic native ORM proxy. Its default preparation is a
+    platform mechanism and must preserve model-owned field authority.
+  why_not_elsewhere:
+    - The business role model must keep rejecting caller-owned lifecycle fields.
+    - The frontend contract already declares create permission and must not add a role-specific save exception.
+    - ACL and record rules already allow the native create and must not be widened.
+  blast_radius:
+    behavior:
+      - normal writable ORM defaults continue to be merged for generic create
+      - readonly defaults absent from vals are left for the model create transaction
+      - explicitly supplied fields retain native field and model validation
+      - business role create succeeds when contract, ACL and record rules allow it
+    exclusions:
+      - ACL, groups, record rules and role assignments
+      - unrelated frontend product redesign
+      - business-role lifecycle semantics
+  validation:
+    local:
+      - focused api.data create-default regression
+      - business-role ORM coverage
+      - intent and native authorization guards
+    remote:
+      - exact-head smart_core and affected P1 integration checks
+      - all required protected PR checks
+  acceptance:
+    - the business configuration administrator can save a contract-authorized custom business role
+    - the saved row can be read back through api.data
+    - the custom role can be removed through native unlink authority
+  rollback: >-
+    Revert this focused default-preparation change. Do not mutate business-role
+    data or native authorization as part of rollback.
+  next_exact_step: Register the run, validate the focused regression and publish an exact-head PR.
+
+  owner_scope_extension: >-
+    Include api.data native-proxy convergence, guard coverage for initial/retry
+    create and write, authenticated permission/router/handler request-chain
+    regression, and model-bound intent migration audit. Independent review
+    excluded by the owner; pending remote and HTTP evidence remain explicit.
+    The owner additionally requires one group authorization decision per execution;
+    migrate legacy run overrides and validate all installed handlers inherit the
+    same BaseIntentHandler.run entry, without trusting cached client decisions.

@@ -4,10 +4,10 @@
   "counts": {
     "odoo_tags": 247,
     "gated": 5,
-    "on_demand": 104,
-    "unwired": 138,
-    "odoo_tag_declarations": 487,
-    "gated_declarations": 108,
+    "on_demand": 106,
+    "unwired": 136,
+    "odoo_tag_declarations": 486,
+    "gated_declarations": 107,
     "uncovered_declarations": 379,
     "ci_unit_scripts": 26,
     "ci_unit_scripts_wired": 26,
@@ -102,7 +102,7 @@
       "group": "sc_smoke",
       "status": "gated",
       "kind": "odoo_tag",
-      "declarations": 28,
+      "declarations": 27,
       "files": [
         "addons/smart_construction_core/tests/test_api_data_batch_contract_backend.py",
         "addons/smart_construction_core/tests/test_api_data_write_unlink_idempotency_backend.py",
@@ -113,7 +113,6 @@
         "addons/smart_construction_core/tests/test_contract_link_integrity.py",
         "addons/smart_construction_core/tests/test_my_work_backend.py",
         "addons/smart_construction_core/tests/test_payment_request_action_surface_backend.py",
-        "addons/smart_construction_core/tests/test_payment_request_approval_intent_backend.py",
         "addons/smart_construction_core/tests/test_payment_request_available_actions_backend.py",
         "addons/smart_construction_core/tests/test_payment_request_permission.py",
         "addons/smart_construction_core/tests/test_payment_request_work_item_service.py",
@@ -1635,15 +1634,17 @@
     },
     {
       "group": "intent_dispatcher_permission_contract",
-      "status": "unwired",
+      "status": "on-demand",
       "kind": "odoo_tag",
       "declarations": 1,
       "files": [
         "addons/smart_core/tests/test_intent_dispatcher_permission_error_contract.py"
       ],
       "owner": "platform-team",
-      "evidence": [],
-      "disposition": "wire-pending"
+      "evidence": [
+        "make:verify.intent.dispatcher_permission.orm :: intent_dispatcher_permission_contract"
+      ],
+      "disposition": "class-selected"
     },
     {
       "group": "intent_permission_menu_visibility",
@@ -1833,6 +1834,20 @@
       "owner": "platform-team",
       "evidence": [],
       "disposition": "wire-pending"
+    },
+    {
+      "group": "native_business_execution",
+      "status": "on-demand",
+      "kind": "odoo_tag",
+      "declarations": 1,
+      "files": [
+        "addons/smart_construction_core/tests/test_native_business_execution.py"
+      ],
+      "owner": "construction-product",
+      "evidence": [
+        "make:verify.native_business.execution.orm :: native_business_execution"
+      ],
+      "disposition": "class-selected"
     },
     {
       "group": "native_occurrence_contract",
@@ -2100,18 +2115,6 @@
       "declarations": 1,
       "files": [
         "addons/smart_construction_core/tests/test_payment_request_action_surface_backend.py"
-      ],
-      "owner": "construction-product",
-      "evidence": [],
-      "disposition": "wire-pending"
-    },
-    {
-      "group": "payment_request_approval_backend",
-      "status": "unwired",
-      "kind": "odoo_tag",
-      "declarations": 1,
-      "files": [
-        "addons/smart_construction_core/tests/test_payment_request_approval_intent_backend.py"
       ],
       "owner": "construction-product",
       "evidence": [],

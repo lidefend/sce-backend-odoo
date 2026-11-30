@@ -28,7 +28,8 @@ def _load_handler():
     _install_module("odoo")
     _install_module("odoo.tools")
     _install_module("odoo.tools.safe_eval", safe_eval=lambda value, *args, **kwargs: value)
-    _install_module("odoo.exceptions", AccessError=type("AccessError", (Exception,), {}))
+    _install_module("odoo.exceptions", AccessError=type("AccessError", (Exception,), {}),
+                    MissingError=type("MissingError", (Exception,), {}))
     _install_module("odoo.http", request=None)
 
     smart_core_mod = _install_module("odoo.addons.smart_core")
@@ -102,8 +103,61 @@ def _load_handler():
 
 class TestApiDataListParamBoundaries(unittest.TestCase):
     def setUp(self):
-        module = _load_handler()
-        self.handler = module.ApiDataHandler(env={})
+        self.module = _load_handler()
+        self.handler = self.module.ApiDataHandler(env={})
+
+    def test_create_defaults_do_not_materialize_unsupplied_readonly_fields(self):
+        policy_path = Path(__file__).resolve().parents[1] / "core" / "api_data_execution_policy.py"
+        spec = importlib.util.spec_from_file_location("create_default_policy_under_test", policy_path)
+        policy = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(policy)
+
+        class _Field:
+            def __init__(self, readonly):
+                self.readonly = readonly
+
+        class _Model:
+            _name = "x.model"
+            _fields = {
+                "name": _Field(False),
+                "state": _Field(True),
+                "source_kind": _Field(True),
+                "description": _Field(False),
+                "lifecycle": _Field(False),
+                "user_id": _Field(True),
+            }
+            env = types.SimpleNamespace(uid=7)
+
+            def default_get(self, names):
+                self.requested_defaults = set(names)
+                defaults = {
+                    "state": "enabled", "source_kind": "enterprise",
+                    "description": "Default description", "lifecycle": "draft",
+                }
+                return {name: defaults[name] for name in names if name in defaults}
+
+        original = self.module.merge_orm_create_defaults
+        self.module.merge_orm_create_defaults = policy.merge_orm_create_defaults
+        self.addCleanup(setattr, self.module, "merge_orm_create_defaults", original)
+        original_hook = self.module.call_extension_hook_first
+        self.module.call_extension_hook_first = lambda *args: ["lifecycle"]
+        self.addCleanup(setattr, self.module, "call_extension_hook_first", original_hook)
+        for explicit in ({}, {"state": "disabled"}, {"source_kind": False}, {"lifecycle": "submitted"}):
+            with self.subTest(explicit=explicit):
+                model = _Model()
+                vals = {"name": "Role", **explicit}
+                self.assertEqual(
+                    self.handler._prepare_create_vals(model, vals),
+                    {**vals, "description": "Default description"},
+                )
+                self.assertEqual(model.requested_defaults, {"description"})
+                self.assertEqual(vals, {"name": "Role", **explicit})
+
+        for protected in ("state", "source_kind", "user_id", "lifecycle"):
+            with self.subTest(retry_field=protected):
+                vals = {"name": "Role"}
+                self.assertFalse(self.handler._fill_not_null_column_fallback(_Model(), vals, protected))
+                self.assertEqual(vals, {"name": "Role"})
 
     def test_invalid_limit_returns_bad_request(self):
         result = self.handler._op_list("x.model", {"limit": "bad"}, {}, False)

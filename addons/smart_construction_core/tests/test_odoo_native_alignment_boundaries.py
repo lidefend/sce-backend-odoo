@@ -16,8 +16,8 @@ from odoo.addons.smart_construction_core.handlers.dashboard_company_enter import
 from odoo.addons.smart_construction_core.handlers.project_connection_transition import ProjectConnectionTransitionHandler
 from odoo.addons.smart_construction_core.handlers.my_work_summary import MyWorkSummaryHandler
 from odoo.addons.smart_construction_core.handlers.my_work_complete import MyWorkCompleteBatchHandler, MyWorkCompleteHandler
-from odoo.addons.smart_construction_core.handlers.payment_request_approval import PaymentRequestApproveHandler
-from odoo.addons.smart_construction_core.handlers.payment_request_available_actions import PaymentRequestAvailableActionsHandler
+from odoo.addons.smart_core.handlers.execute_button import ExecuteButtonHandler
+from odoo.addons.smart_construction_core.services.payment_request_action_projection import PaymentActionProjection
 from odoo.addons.smart_construction_core.handlers.payment_slice_block_fetch import PaymentSliceBlockFetchHandler
 from odoo.addons.smart_construction_core.handlers.payment_slice_enter import PaymentSliceEnterHandler
 from odoo.addons.smart_construction_core.handlers.payment_slice_record_create import PaymentSliceRecordCreateHandler
@@ -143,19 +143,22 @@ class TestConstructionOdooNativeAlignmentBoundaries(TransactionCase):
     def test_runtime_write_intents_declare_odoo_authorities(self):
         payment_write = PaymentSliceService.write_source_authority_contract()
         cost_write = CostTrackingService.write_source_authority_contract()
-        approval = PaymentRequestApproveHandler.source_authority_contract()
+        approval = ExecuteButtonHandler(self.env)._source_authority_contract(
+            "payment.request", "action_approval_decision", "object")
 
         self.assertEqual(payment_write.get("write_authority"), "payment.request.create")
         self.assertIn("payment.request", payment_write.get("authorities") or [])
         self.assertEqual(cost_write.get("write_authority"), "account.move.create")
         self.assertIn("account.move", cost_write.get("authorities") or [])
-        self.assertEqual(approval.get("kind"), "payment_request_odoo_model_method_proxy")
-        self.assertIn("tier.review", approval.get("authorities") or [])
+        self.assertEqual(approval.get("kind"), "odoo_model_button_proxy")
+        self.assertEqual(approval.get("model"), "payment.request")
+        self.assertEqual(approval.get("method"), "action_approval_decision")
+        self.assertIn("ui.contract.v2.actionContract", approval.get("authorities") or [])
 
     def test_runtime_action_projections_and_mutations_declare_authorities(self):
-        self.assertEqual(PaymentRequestAvailableActionsHandler.SOURCE_AUTHORITY.get("kind"), "payment_request_action_availability_projection")
-        self.assertTrue(PaymentRequestAvailableActionsHandler.SOURCE_AUTHORITY.get("projection_only"))
-        self.assertIn("payment.request", PaymentRequestAvailableActionsHandler.SOURCE_AUTHORITY.get("authorities") or [])
+        self.assertEqual(PaymentActionProjection.SOURCE_AUTHORITY.get("kind"), "payment_request_action_availability_projection")
+        self.assertTrue(PaymentActionProjection.SOURCE_AUTHORITY.get("projection_only"))
+        self.assertIn("payment.request", PaymentActionProjection.SOURCE_AUTHORITY.get("authorities") or [])
         self.assertEqual(ProjectExecutionAdvanceHandler.SOURCE_AUTHORITY.get("runtime_authority"), "project.execution.state_transition")
         self.assertIn("project.task", ProjectExecutionAdvanceHandler.SOURCE_AUTHORITY.get("authorities") or [])
         self.assertEqual(RiskActionExecuteHandler.SOURCE_AUTHORITY.get("write_authority"), "project.risk.action.create/write")

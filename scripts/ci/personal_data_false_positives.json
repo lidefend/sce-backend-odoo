@@ -658,6 +658,13 @@
       "blob_id": "67b325a0ddd11a6f17a2cf3dbce008859ed9d6ff",
       "classification": "BANK_ACCOUNT_PATTERN",
       "reason": "verified_synthetic_fixture_constants_identical_to_reviewed_ed8f1aaa_after_explicit_platform_license_test_setup"
+    },
+    {
+      "rule_id": "PD003",
+      "path": "addons/smart_construction_core/tests/test_payment_domain_permission_isolation.py",
+      "blob_id": "209df592bff1896960687fdfe8287a638016c5c9",
+      "classification": "BANK_ACCOUNT_PATTERN",
+      "reason": "verified_synthetic_T2_shared_supplier_payment_permission_fixture_added_for_native_execution_setup"
     }
   ]
 }

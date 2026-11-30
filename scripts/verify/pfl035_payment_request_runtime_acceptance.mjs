@@ -28,8 +28,6 @@ const LOGINS = {
 const COMPANY = process.env.COMPANY_NAME || RUNTIME_TARGETS.company?.name || '';
 const CREATE_JOURNEY = RUNTIME_TARGETS.journey?.settlement || {};
 const OUTPUT_DIR = process.env.ARTIFACTS_DIR || 'artifacts/playwright/pfl035-payment-request-runtime/latest';
-const FIELD_MATRIX_PATH = path.resolve('config/p1_payment_request_field_completeness_v1.json');
-const FIELD_MATRIX = JSON.parse(fs.readFileSync(FIELD_MATRIX_PATH, 'utf8'));
 
 for (const [name, value] of Object.entries({ DB_NAME, PASSWORD, SOURCE_SHA, ACTION_ID, MENU_ID, COMPANY, ...IDS, ...LOGINS, create_journey_settlement: CREATE_JOURNEY.id })) {
   if (!value) throw new Error(`missing required acceptance input: ${name}`);
@@ -62,9 +60,7 @@ const result = {
   normalized_action_evidence: [],
   normalized_product_fact_evidence: [],
   field_completeness: {
-    schema: FIELD_MATRIX.schema_version,
-    benchmark_dimensions: FIELD_MATRIX.industry_benchmarks?.dimensions?.map((row) => ({ key: row.key, status: row.status })) || [],
-    journey_coverage: FIELD_MATRIX.journey_gates?.map((row) => ({ key: row.key, status: row.coverage_status })) || [],
+    schema: 'runtime_contract_layout.v1',
     surfaces: [],
   },
   environment_noise: [
@@ -324,6 +320,11 @@ async function surface(page) {
       body_sample: text(document.body).slice(0, 2000),
       table_headers: [...document.querySelectorAll('thead th')].map(text).filter(Boolean),
       table_rows: document.querySelectorAll('tbody tr').length,
+      form_fields: [...new Set(
+        [...document.querySelectorAll('[data-field-name]')]
+          .map((node) => node.getAttribute('data-field-name'))
+          .filter(Boolean),
+      )].sort(),
       list_visible_columns: document.querySelector('[data-visible-columns]')?.getAttribute('data-visible-columns') || '',
       list_column_decision_trace: (() => {
         const raw = document.querySelector('[data-column-decision-trace]')?.getAttribute('data-column-decision-trace') || '';
@@ -334,43 +335,25 @@ async function surface(page) {
   });
 }
 
-function fieldRuleApplies(row, applicability = {}) {
-  const rule = String(row.applicability || 'always');
-  if (rule === 'always') return true;
-  if (rule === 'type_pay') return applicability.type === 'pay';
-  if (rule === 'type_receive') return applicability.type === 'receive';
-  if (rule === 'partner_selected') return applicability.partner_selected;
-  if (rule === 'eligibility_not_eligible') return applicability.partner_selected && applicability.eligibility !== 'eligible';
-  if (rule === 'contract_selected') return applicability.contract_selected;
-  if (rule === 'settlement_selected' || rule === 'basis_settlement') return applicability.settlement_selected;
-  if (rule === 'basis_contract_or_settlement') return applicability.contract_selected || applicability.settlement_selected;
-  if (rule === 'basis_material_settlement') return applicability.material_settlement_selected;
-  if (rule === 'state_rejected') return applicability.state === 'rejected';
-  if (rule === 'policy_or_exception_requires_evidence') return false;
-  return false;
-}
-
-function requiredSurfaceFields(model, surfaceName, applicability) {
-  return (FIELD_MATRIX.field_rules || [])
-    .filter((row) => (
-      row.model === model
-      && (row.surfaces || []).includes(surfaceName)
-      && fieldRuleApplies(row, applicability)
-    ))
-    .map((row) => row.field);
-}
-
-function assertNormalizedFieldSurface(model, recordId, surfaceName) {
+function assertNormalizedFieldSurface(model, recordId, surfaceName, observedFields) {
   const candidates = result.normalized_product_fact_evidence.filter((row) => (
     row.model === model && (recordId === null || Number(row.record_id || 0) === Number(recordId || 0))
   ));
-  const applicability = candidates.find((row) => row.applicability)?.applicability || {};
-  const observed = new Set(candidates.flatMap((row) => row.layout_field_names || []));
-  const required = requiredSurfaceFields(model, surfaceName, applicability);
-  const missing = required.filter((field) => !observed.has(field));
-  const evidence = { model, record_id: recordId, surface: surfaceName, applicability, required, observed: [...observed].sort(), missing };
+  const required = [...new Set(candidates.flatMap((row) => row.layout_field_names || []))].sort();
+  const observed = [...new Set(observedFields || [])].sort();
+  const observedSet = new Set(observed);
+  const missing = required.filter((field) => !observedSet.has(field));
+  const evidence = {
+    model,
+    record_id: recordId,
+    surface: surfaceName,
+    required_source: 'runtime_contract_layout',
+    required,
+    observed,
+    missing,
+  };
   result.field_completeness.surfaces.push(evidence);
-  check(missing.length === 0, `${surfaceName}: normalized field completeness missing`, evidence);
+  check(missing.length === 0, `${surfaceName}: contract-declared fields missing from rendered surface`, evidence);
 }
 
 async function shot(page, name) {
@@ -768,7 +751,7 @@ try {
     'list: payment request identity missing',
   );
   check(listFacts.table_rows >= 1, 'list: expected business rows missing', { rows: listFacts.table_rows });
-  const professionalListLabels = FIELD_MATRIX.surface_requirements?.payment_request_list?.labels || [];
+  const professionalListLabels = ['收款单位', '付款依据', '账户完整度', '申请付款金额'];
   const missingListLabels = professionalListLabels.filter((label) => !listFacts.table_headers.includes(label));
   result.field_completeness.surfaces.push({ surface: 'list', required: professionalListLabels, observed: listFacts.table_headers, missing: missingListLabels });
   check(missingListLabels.length === 0, 'list: professional field headers incomplete', { required: professionalListLabels, observed: listFacts.table_headers, missing: missingListLabels });
@@ -788,7 +771,7 @@ try {
   );
   check(readonlyFacts.body_sample.includes('生成付款登记'), 'readonly detail: legal continuation missing');
   check(readonlyFacts.body_sample.includes('无业务阻断'), 'readonly detail: blocking summary missing');
-  assertNormalizedFieldSurface('payment.request', IDS.approved, 'readonly');
+  assertNormalizedFieldSurface('payment.request', IDS.approved, 'readonly', readonlyFacts.form_fields);
 
   await requestCreateSaveReopenJourney(browser, manager);
 
@@ -846,7 +829,7 @@ try {
   );
   check(executionCreateFacts.body_sample.includes('付款'), 'positive: execution create form did not open');
   check(executionCreateFacts.body_sample.includes('新建付款登记'), 'positive: execution create title is not professional');
-  assertNormalizedFieldSurface('sc.payment.execution', null, 'execution_create');
+  assertNormalizedFieldSurface('sc.payment.execution', null, 'execution_create', executionCreateFacts.form_fields);
   for (const anchor of ['FE-PFL035-PR-001', 'FE Project A', 'FE-A Counterparty', 'FE-A Contract']) {
     check(executionCreateFacts.body_sample.includes(anchor), `positive: readable relationship anchor missing: ${anchor}`);
   }
@@ -1033,7 +1016,7 @@ try {
     name: 'create-edit', role: 'finance_user', route: `/f/payment.request/${IDS.draft}?action_id=${ACTION_ID}&menu_id=${MENU_ID}`, expectedPath: `/f/payment.request/${IDS.draft}`, mode: 'form',
   });
   check(editFacts.form_inputs > 0 && editFacts.body_sample.includes('编辑'), 'create/edit: editable form not exposed', { inputs: editFacts.form_inputs });
-  assertNormalizedFieldSurface('payment.request', IDS.draft, 'create_edit');
+  assertNormalizedFieldSurface('payment.request', IDS.draft, 'create_edit', editFacts.form_fields);
   await rejectPath(user, 'finance_user', IDS.approved, 'non-finance-manager', /没有生成付款登记.*权限/);
   await userContext.close();
 

@@ -11,7 +11,6 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[2]
 PROXY_PATH = "addons/smart_core/core/native_operation_proxy.py"
 SPECIALIZED_DATA_INTENTS = frozenset({"api.data.import"})
-MODEL_BOUND_MIGRATION_PATH = "scripts/verify/baselines/intent_model_bound_migration_v1.json"
 
 
 def _assignment_value(node: ast.Assign) -> Any:
@@ -104,20 +103,35 @@ def _model_bound(intent: str, models: set[str]) -> str:
     return ""
 
 
-def _migration_baseline(root: Path) -> dict[str, dict[str, str]]:
-    path = root / MODEL_BOUND_MIGRATION_PATH
-    if not path.is_file():
-        return {}
-    payload = json.loads(path.read_text(encoding="utf-8"))
-    rows = payload.get("intents")
-    return rows if isinstance(rows, dict) else {}
+def _data_mutation_errors(cls: ast.ClassDef) -> list[str]:
+    """Check actual mutation call sites, not the presence of a proxy import.
+
+    The multipurpose handler uses inline proxy construction so every initial
+    and retry mutation can be bound syntactically to the native executor.
+    This does not claim to prove arbitrary Python data flow or runtime ACLs.
+    """
+    errors = []
+    for method_name, operation in (("_op_create", "create"), ("_op_write", "write")):
+        method = next((node for node in cls.body
+                       if isinstance(node, ast.FunctionDef) and node.name == method_name), None)
+        calls = [] if method is None else [node for node in ast.walk(method)
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+            and node.func.attr in {"create", "write", "unlink"}]
+        if not calls:
+            errors.append(f"api.data: {method_name} has no native proxy mutation")
+        for call in calls:
+            receiver = call.func.value
+            if not (call.func.attr == operation and isinstance(receiver, ast.Call)
+                    and isinstance(receiver.func, ast.Name)
+                    and receiver.func.id == "NativeOperationProxy"):
+                errors.append(f"api.data: {method_name} bypasses NativeOperationProxy at line {call.lineno}")
+    return errors
 
 
 def inspect(root: Path = ROOT) -> dict[str, Any]:
     errors: list[str] = []
     generic_intents, generic_kinds = _boundary(root)
     models = _model_names(root)
-    migration = _migration_baseline(root)
     declared: dict[str, list[str]] = {}
     generic_handlers: list[str] = []
     actual_model_bound: dict[str, dict[str, str]] = {}
@@ -132,6 +146,13 @@ def inspect(root: Path = ROOT) -> dict[str, Any]:
             aliases = [str(item).strip() for item in (attrs.get("ALIASES") or []) if str(item).strip()]
             source_kind = str(attrs.get("SOURCE_KIND") or "").strip()
             names = [name for name in [intent, *aliases] if name]
+            if intent and any(isinstance(node, ast.FunctionDef) and node.name == "run"
+                              for node in cls.body):
+                errors.append(f"{intent}: handler overrides the unified run authorization entry")
+            if intent == "api.data":
+                if intent not in generic_intents:
+                    errors.append("api.data: public mutation entry missing from generic execution set")
+                errors.extend(_data_mutation_errors(cls))
             for name in names:
                 declared.setdefault(name, []).append(f"{relative}::{cls.name}")
                 model = _model_bound(name, models)
@@ -163,24 +184,11 @@ def inspect(root: Path = ROOT) -> dict[str, Any]:
         owners = declared.get(intent, [])
         if len(owners) != 1:
             errors.append(f"{intent}: expected exactly one handler declaration, found {owners}")
-    added_model_bound = sorted(set(actual_model_bound) - set(migration))
-    stale_model_bound = sorted(set(migration) - set(actual_model_bound))
-    for intent in added_model_bound:
+    for intent in sorted(actual_model_bound):
         errors.append(
             f"new model-bound public intent is forbidden: {intent} "
             f"({actual_model_bound[intent]['model']}); put model in payload and use a generic operation"
         )
-    for intent in stale_model_bound:
-        errors.append(f"stale model-bound migration entry must be removed: {intent}")
-    for intent, contract in sorted(migration.items()):
-        actual = actual_model_bound.get(intent)
-        if not actual:
-            continue
-        if str(contract.get("model") or "") != actual["model"]:
-            errors.append(f"{intent}: migration model identity drifted")
-        for field in ("owner", "replacement"):
-            if not str(contract.get(field) or "").strip():
-                errors.append(f"{intent}: migration {field} is required")
 
     payload = {
         "ok": not errors,
@@ -189,7 +197,7 @@ def inspect(root: Path = ROOT) -> dict[str, Any]:
             "generic_handler_count": len(generic_handlers),
             "generic_source_kind_count": len(generic_kinds),
             "model_bound_public_intent_count": len(actual_model_bound),
-            "model_bound_migration_budget": len(migration),
+            "model_bound_public_intent_budget": 0,
             "error_count": len(errors),
         },
         "generic_intents": sorted(generic_intents),

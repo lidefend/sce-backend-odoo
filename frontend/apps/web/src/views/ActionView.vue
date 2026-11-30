@@ -40,6 +40,7 @@
     <ActionSurfaceRendererHost
       v-else
       :descriptor="surfaceRendererDescriptor"
+      :action-meta="{ action_id: actionId, menu_id: menuId }"
       :preference-scope="String(actionId || 'default')"
       @open-record="handleRowClick"
       @open-action="openHierarchyAction"

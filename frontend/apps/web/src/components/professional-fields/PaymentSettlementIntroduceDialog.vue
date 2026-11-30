@@ -195,7 +195,7 @@ import ScCheckbox from '../design-system/ScCheckbox.vue';
 import ScInput from '../design-system/ScInput.vue';
 import ScDialog from '../design-system/ScDialog.vue';
 import ScInlineState from '../design-system/ScInlineState.vue';
-import { intentRequest } from '../../api/intents';
+import { executeModelAction } from '../../api/executeModelAction';
 import { formatMonetaryDisplayValue } from '../../app/presentation/businessValuePresentation';
 import { FIELD_VALUE_EMPTY_TEXT, formatTemporalFieldValue } from '../../utils/fieldSemantics';
 import { useRuntimeTimeZone } from '../../app/runtimeTimeZone';
@@ -309,12 +309,10 @@ async function searchSettlements() {
   introduceError.value = '';
   settleSearching.value = true;
   try {
-    const res = await intentRequest<{ settlements: Array<{ id: number; name: string; display_name: string; amount_total: number; currency: SettleCurrencyIdentity; contract_name: string; partner_name: string; line_count: number }> }>({
-      intent: props.contract.actions.search,
-      params: {
-        [props.contract.payloadFields.searchKeyword]: settleKeyword.value || '',
-        [props.contract.payloadFields.record]: props.adapter.currentRecordId || 0,
-      },
+    const res = await executeModelAction<{ settlements: Array<{ id: number; name: string; display_name: string; amount_total: number; currency: SettleCurrencyIdentity; contract_name: string; partner_name: string; line_count: number }> }>({
+      model: props.contract.actionModel, recordId: props.adapter.currentRecordId || 0,
+      method: props.contract.actions.search, context: props.adapter.readContext, meta: props.adapter.actionMeta,
+      params: { query: { [props.contract.payloadFields.searchKeyword]: settleKeyword.value || '' } },
     });
     settleResults.value = res?.settlements || [];
   } catch (error) {
@@ -331,8 +329,9 @@ async function loadSettlementPreview(id: number) {
   selectedLineIds.value = new Set();
   previewLoading.value = true;
   try {
-    const res = await intentRequest<SettlePreviewData>({
-      intent: props.contract.actions.preview,
+    const res = await executeModelAction<SettlePreviewData>({
+      model: props.contract.actionModel, recordId: props.adapter.currentRecordId || 0,
+      method: props.contract.actions.preview, context: props.adapter.readContext, meta: props.adapter.actionMeta,
       params: { [props.contract.payloadFields.source]: id },
     });
     previewData.value = res;
@@ -430,16 +429,17 @@ async function confirmIntroduce() {
   emit('busy-change', true);
   introduceError.value = '';
   try {
-    await intentRequest({
-      intent: props.contract.actions.introduce,
-      params: {
+    await executeModelAction({
+      model: props.contract.actionModel, recordId,
+      method: props.contract.actions.introduce, context: props.adapter.readContext, meta: props.adapter.actionMeta,
+      params: { selection: {
         [props.contract.payloadFields.record]: recordId,
         [props.contract.payloadFields.source]: selectedSettlementId.value,
         [props.contract.payloadFields.sourceLines]: Array.from(selectedLineIds.value),
         [props.contract.payloadFields.applyMode]: applyMode.value,
         [props.contract.payloadFields.ratio]: applyRatio.value,
         [props.contract.payloadFields.totalAmount]: applyTotal.value,
-      },
+      } },
     });
     emit('introduced');
     emit('close');

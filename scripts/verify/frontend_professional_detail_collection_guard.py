@@ -64,7 +64,7 @@ def _declared_dialog_paths(normalizer_text: str) -> set[str]:
                 if not isinstance(key_node, ast.Constant) or not isinstance(key_node.value, str):
                     continue
                 key = key_node.value
-                if key in ("introduceLabel", "actionRefs"):
+                if key in ("introduceLabel", "actionModel", "actionMethods"):
                     declared |= _flatten_leaf_paths(value, f"{key}.")
                 elif key == DIALOG_CONFIG_KEY:
                     declared |= _flatten_leaf_paths(value, f"{DIALOG_CONFIG_KEY}.")

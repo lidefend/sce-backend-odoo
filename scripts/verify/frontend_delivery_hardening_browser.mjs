@@ -969,25 +969,6 @@ async function main() {
     await detailIdentity.waitFor({ timeout: 45000 });
     check((await page.title()).startsWith(`${journeyIdentity} - `), 'detail document title did not use the concise stable record identity');
     const submitContractResponse = waitForRecordContractResponse(page, TARGETS.journey_request);
-    const directActions = await intentRequestFromPage(page, 'payment.request.available_actions', {
-      id: Number(TARGETS.journey_request.record_id),
-    });
-    const directEnvelope = directActions.body?.data || directActions.body?.result?.data || directActions.body?.result || {};
-    const directSubmit = (Array.isArray(directEnvelope?.actions) ? directEnvelope.actions : [])
-      .find((row) => row?.key === 'submit') || {};
-    report.action_diagnostics.direct_available_actions_submit = {
-      http_status: directActions.status,
-      allowed: directSubmit.allowed,
-      business_available: directSubmit.business_available,
-      authorization_allowed: directSubmit.authorization_allowed,
-      actor_matches_required_role: directSubmit.actor_matches_required_role,
-      handoff_required: directSubmit.handoff_required,
-      reason_code: directSubmit.reason_code || '',
-      allowed_by_state: directSubmit.allowed_by_state,
-      allowed_by_method: directSubmit.allowed_by_method,
-      allowed_by_precheck: directSubmit.allowed_by_precheck,
-    };
-    console.log(`[frontend_delivery_hardening] DIRECT_AVAILABLE_ACTION_DIAGNOSTIC J10 ${JSON.stringify(report.action_diagnostics.direct_available_actions_submit)}`);
     await open(page, recordRoute(TARGETS.journey_request));
     const submitEvidence = submitContractResponse.then((response) => normalizedSubmitEvidence(response, 'J10'));
     const submit = await canonicalSubmitAction(page, 'J10', submitEvidence);

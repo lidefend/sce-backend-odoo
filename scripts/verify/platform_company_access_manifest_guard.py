@@ -143,7 +143,7 @@ CONSTRUCTION_TENANT_BUSINESS_ADMIN_ACLS = {
     "access_sc_workflow_workitem_admin",
     "access_sc_workflow_log_admin",
 }
-TENANT_BUSINESS_ADMIN_GROUP = "smart_construction_core.group_sc_role_business_admin"
+TENANT_BUSINESS_ADMIN_GROUP = "smart_construction_core.group_sc_cap_business_config_admin"
 CONSTRUCTION_PLATFORM_SURFACE_FILES = {
     "addons/smart_construction_core/views/menu_root.xml",
     "addons/smart_construction_core/views/menu_centers.xml",
@@ -191,15 +191,10 @@ OPTIONAL_RETIRED_GUARD_SOURCE_PATHS = {
 FORBIDDEN_DIRECT_SYSTEM_ADMIN_CHECKS = {
     "addons/smart_core/app_config_engine/services/dispatchers/nav_dispatcher.py",
     "addons/smart_core/controllers/intent_dispatcher.py",
-    "addons/smart_core/core/base_handler.py",
     "addons/smart_core/core/request_diagnostics.py",
     "addons/smart_core/handlers/usage_track.py",
     "addons/smart_construction_core/handlers/app_catalog.py",
     "addons/smart_construction_core/handlers/app_open.py",
-    "addons/smart_construction_core/handlers/my_work_complete.py",
-    "addons/smart_construction_core/handlers/payment_request_approval.py",
-    "addons/smart_construction_core/handlers/payment_request_execute.py",
-    "addons/smart_construction_core/handlers/risk_action_execute.py",
     "addons/smart_construction_core/models/support/scene_orchestration.py",
     "addons/smart_construction_portal/services/portal_contract_service.py",
 }

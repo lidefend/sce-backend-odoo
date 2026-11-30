@@ -151,7 +151,7 @@ def registered_handlers(env):
 
 
 def authorize_intent(env, intent_name, params):
-    """Request-chain group gate; native model/record/scope checks remain mandatory."""
+    """Explicit policy query; execution uses BaseIntentHandler.run exactly once."""
     from ..core.intent_operation_policy import is_write_intent
     registry = registered_handlers(env)
     handler_cls = registry.get(intent_name) or registry.get(intent_name.lower())

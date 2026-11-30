@@ -500,3 +500,11 @@
 - 必须：以用户身份覆盖初始化、新建、选择、级联、保存、提交、审批、回看和拒绝路径。
 - 验证：代表性场景从准备数据到业务结果回读完整成立，且不依赖人工改库。
 - 来源：`docs/product/formal_product_boundary_v1.md`
+
+### PIT-061 — 原生动作参数声明在规范契约投影中丢失
+
+- 现象：真实 execute_button 拒绝业务动作的 query 和 patch 参数，报 MISSING_PARAMS
+- 根因：runtime business action 声明 required_params，但规范 actionRuleList 组装未复制输入声明，旧专用意图绕过此缺口
+- 必须：退役专用意图必须用真实规范契约驱动统一执行器；所有原生动作参数声明必须贯穿规范投影，禁止放宽未声明参数校验
+- 验证：verify.unified_page_contract.v2.runtime; verify.native_business.execution.orm; 伪造身份和未声明参数保持拒绝
+- 来源：.runtime/test-baseline/1796064104058194662/receipt.json

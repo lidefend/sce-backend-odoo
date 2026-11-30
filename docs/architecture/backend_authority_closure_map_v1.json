@@ -358,22 +358,22 @@
         },
         {
           "role": "execution_handler",
-          "owner": "P1 付款审批 intent handler",
+          "owner": "P0 统一原生动作执行器",
           "refs": [
             {
-              "path": "addons/smart_construction_core/handlers/payment_request_approval.py",
+              "path": "addons/smart_core/handlers/execute_button.py",
               "kind": "python_symbol",
-              "value": "PaymentRequestApproveHandler"
+              "value": "ExecuteButtonHandler"
             },
             {
-              "path": "addons/smart_construction_core/handlers/payment_request_approval.py",
+              "path": "addons/smart_core/handlers/execute_button.py",
               "kind": "python_symbol",
-              "value": "PaymentRequestApproveHandler.ACTION_METHOD"
+              "value": "ExecuteButtonHandler._authorize_contract_action"
             },
             {
-              "path": "addons/smart_construction_core/handlers/payment_request_approval.py",
+              "path": "addons/smart_core/handlers/execute_button.py",
               "kind": "python_symbol",
-              "value": "_BasePaymentApprovalHandler.handle"
+              "value": "ExecuteButtonHandler._handle"
             }
           ],
           "maintains": [],
@@ -780,23 +780,23 @@
           ]
         },
         {
-          "path": "addons/smart_construction_core/handlers/payment_request_approval.py",
+          "path": "addons/smart_construction_core/models/core/payment_request.py",
           "kind": "python_symbol_excludes",
-          "value": "_BasePaymentApprovalHandler._assert_required_groups",
+          "value": "PaymentRequest._assert_finance_approve_access",
           "forbidden_tokens": [
             "user_is_tenant_config_admin"
           ]
         },
         {
-          "path": "addons/smart_construction_core/handlers/payment_request_execute.py",
+          "path": "addons/smart_construction_core/models/core/payment_request.py",
           "kind": "python_symbol_excludes",
-          "value": "PaymentRequestExecuteHandler._assert_required_groups",
+          "value": "PaymentRequest._assert_finance_approve_access",
           "forbidden_tokens": [
             "user_is_tenant_config_admin"
           ]
         },
         {
-          "path": "addons/smart_construction_core/handlers/payment_request_settlement_introduce.py",
+          "path": "addons/smart_construction_core/services/payment_settlement_operations.py",
           "kind": "text_excludes",
           "forbidden_tokens": [
             "user_is_tenant_config_admin"

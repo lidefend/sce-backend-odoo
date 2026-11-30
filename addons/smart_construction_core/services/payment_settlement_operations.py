@@ -4,7 +4,6 @@ from __future__ import annotations
 import time
 from uuid import uuid4
 
-from odoo.addons.smart_core.core.base_handler import BaseIntentHandler
 from odoo.osv import expression
 from odoo.tools.float_utils import float_compare
 
@@ -81,10 +80,17 @@ def _settlement_related_payment_requests(env, settlement):
     return result
 
 
-class PaymentRequestSettlementSearchHandler(BaseIntentHandler):
+class SettlementSearch:
+    def __init__(self, env, *, payload=None, context=None, request=None):
+        self.env = env
+        self.context = dict(getattr(env, "context", {}) or {})
+        self.context.update(context or {})
+        self.params = payload or {}
+        self.request = request
+
     """按关键词搜索结算单，供明细引入弹窗选择来源。"""
 
-    INTENT_TYPE = "payment.request.settlement.search"
+    OPERATION_NAME = "payment_settlement.search"
     DESCRIPTION = "按关键词搜索结算单（引入明细时选择来源）"
     VERSION = "1.0.0"
     ETAG_ENABLED = False
@@ -156,17 +162,24 @@ class PaymentRequestSettlementSearchHandler(BaseIntentHandler):
             "ok": True,
             "data": {"settlements": items, "count": len(items)},
             "meta": {
-                "intent": self.INTENT_TYPE,
+                "intent": self.OPERATION_NAME,
                 "elapsed_ms": int((time.time() - ts0) * 1000),
                 "trace_id": str((self.context or {}).get("trace_id") or ""),
             },
         }
 
 
-class PaymentRequestSettlementPreviewHandler(BaseIntentHandler):
+class SettlementPreview:
+    def __init__(self, env, *, payload=None, context=None, request=None):
+        self.env = env
+        self.context = dict(getattr(env, "context", {}) or {})
+        self.context.update(context or {})
+        self.params = payload or {}
+        self.request = request
+
     """结算单 → 结算行预览：返回每行金额、已申请、剩余可申请，支持同一结算多次支付。"""
 
-    INTENT_TYPE = "payment.request.settlement.preview"
+    OPERATION_NAME = "payment_settlement.preview"
     DESCRIPTION = "预览结算单明细行及其已申请/剩余可申请金额"
     VERSION = "1.0.0"
     ETAG_ENABLED = False
@@ -200,7 +213,7 @@ class PaymentRequestSettlementPreviewHandler(BaseIntentHandler):
                 "ok": False,
                 "error": {"code": code, "message": message, "suggested_action": action},
                 "meta": {
-                    "intent": self.INTENT_TYPE,
+                    "intent": self.OPERATION_NAME,
                     "elapsed_ms": int((time.time() - ts0) * 1000),
                     "trace_id": str((self.context or {}).get("trace_id") or ""),
                 },
@@ -272,17 +285,24 @@ class PaymentRequestSettlementPreviewHandler(BaseIntentHandler):
             "ok": True,
             "data": data,
             "meta": {
-                "intent": self.INTENT_TYPE,
+                "intent": self.OPERATION_NAME,
                 "elapsed_ms": int((time.time() - ts0) * 1000),
                 "trace_id": str((self.context or {}).get("trace_id") or ""),
             },
         }
 
 
-class PaymentRequestAddSettlementLinesHandler(BaseIntentHandler):
+class IntroduceSettlementLines:
+    def __init__(self, env, *, payload=None, context=None, request=None):
+        self.env = env
+        self.context = dict(getattr(env, "context", {}) or {})
+        self.context.update(context or {})
+        self.params = payload or {}
+        self.request = request
+
     """从结算单引入付款申请明细：支持快速全引/勾选/按比例/按总金额，强制关联结算单与结算行。"""
 
-    INTENT_TYPE = "payment.request.add.settlement.lines"
+    OPERATION_NAME = "payment_add.settlement.lines"
     DESCRIPTION = "从结算单引入明细行到付款申请（快速/勾选/比例/总金额），强制关联并校验剩余"
     VERSION = "1.0.0"
     ETAG_ENABLED = False
@@ -316,7 +336,7 @@ class PaymentRequestAddSettlementLinesHandler(BaseIntentHandler):
                 "ok": False,
                 "error": {"code": code, "message": message, "suggested_action": action},
                 "meta": {
-                    "intent": self.INTENT_TYPE,
+                    "intent": self.OPERATION_NAME,
                     "elapsed_ms": int((time.time() - ts0) * 1000),
                     "trace_id": str((self.context or {}).get("trace_id") or ""),
                 },
@@ -554,7 +574,7 @@ class PaymentRequestAddSettlementLinesHandler(BaseIntentHandler):
                 "total_applied": total_applied,
             },
             "meta": {
-                "intent": self.INTENT_TYPE,
+                "intent": self.OPERATION_NAME,
                 "elapsed_ms": int((time.time() - ts0) * 1000),
                 "trace_id": str((self.context or {}).get("trace_id") or ""),
             },

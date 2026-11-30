@@ -47,7 +47,7 @@ function captureRuntime(page) {
     if (!response.url().includes('/api/v1/')) return;
     let intent = ''; let body = ''; let request = {};
     try { request = JSON.parse(response.request().postData() || '{}'); intent = request?.intent || ''; } catch {}
-    if (response.status() < 400 && !['execute_button', 'payment.request.submit', 'payment.request.execute', 'payment.request.approve', 'payment.request.reject'].includes(intent)) return;
+    if (response.status() < 400 && !(intent === 'execute_button')) return;
     try { body = (await response.text()).slice(0, 24000); } catch {}
     state.responses.push({ intent, status: response.status(), url: response.url(), request, body });
   });
@@ -330,7 +330,7 @@ async function main() {
       if (!response.url().includes('/api/v1/intent')) return false;
       try {
         const payload = JSON.parse(response.request().postData() || '{}');
-        return ['payment.request.execute', 'execute_button'].includes(payload?.intent)
+        return (payload?.intent === 'execute_button')
           && Number(payload?.params?.id || payload?.params?.res_id || 0) === Number(TARGETS.approval.record_id);
       } catch {
         return false;
@@ -434,7 +434,7 @@ async function main() {
       if (!request.url().includes('/api/v1/intent')) return;
       try {
         const payload = JSON.parse(request.postData() || '{}');
-        if (['payment.request.execute', 'execute_button'].includes(payload?.intent)
+        if ((payload?.intent === 'execute_button')
           && Number(payload?.params?.id || payload?.params?.res_id || 0) === Number(TARGETS.reject.record_id)) {
           rejectRequestCount += 1;
         }
@@ -461,7 +461,7 @@ async function main() {
       if (!response.url().includes('/api/v1/intent')) return false;
       try {
         const payload = JSON.parse(response.request().postData() || '{}');
-        return ['payment.request.execute', 'execute_button'].includes(payload?.intent)
+        return (payload?.intent === 'execute_button')
           && Number(payload?.params?.id || payload?.params?.res_id || 0) === Number(TARGETS.reject.record_id);
       } catch {
         return false;

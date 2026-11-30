@@ -337,95 +337,6 @@
     }
   },
   {
-    "case": "payment_request_available_actions_intent_admin",
-    "user": "admin",
-    "op": "intent.invoke",
-    "intent": "payment.request.available_actions",
-    "allow_error_response": true,
-    "intent_params": {
-      "id": 1
-    }
-  },
-  {
-    "case": "payment_request_execute_intent_admin",
-    "user": "admin",
-    "op": "intent.invoke",
-    "intent": "payment.request.execute",
-    "allow_error_response": true,
-    "intent_params": {
-      "id": 1,
-      "action": "submit",
-      "request_id": "snapshot_payment_request_execute_1"
-    }
-  },
-  {
-    "case": "payment_request_submit_intent_admin",
-    "user": "sc_test_admin",
-    "op": "intent.invoke",
-    "intent": "payment.request.submit",
-    "allow_error_response": true,
-    "intent_params": {
-      "id": 1,
-      "request_id": "snapshot_payment_request_submit_1"
-    }
-  },
-  {
-    "case": "payment_request_approve_intent_admin",
-    "user": "admin",
-    "op": "intent.invoke",
-    "intent": "payment.request.approve",
-    "allow_error_response": true,
-    "intent_params": {
-      "id": 1,
-      "request_id": "snapshot_payment_request_approve_1"
-    }
-  },
-  {
-    "case": "payment_request_reject_intent_admin",
-    "user": "admin",
-    "op": "intent.invoke",
-    "intent": "payment.request.reject",
-    "allow_error_response": true,
-    "intent_params": {
-      "id": 1,
-      "reason": "snapshot reject reason",
-      "request_id": "snapshot_payment_request_reject_1"
-    }
-  },
-  {
-    "case": "payment_request_done_intent_admin",
-    "user": "admin",
-    "op": "intent.invoke",
-    "intent": "payment.request.done",
-    "allow_error_response": true,
-    "intent_params": {
-      "id": 1,
-      "request_id": "snapshot_payment_request_done_1"
-    }
-  },
-  {
-    "case": "payment_request_create_execution_intent_admin",
-    "user": "admin",
-    "op": "intent.invoke",
-    "intent": "payment.request.create_execution",
-    "allow_error_response": true,
-    "intent_params": {
-      "id": 999999,
-      "request_id": "snapshot_payment_request_create_execution_missing"
-    }
-  },
-  {
-    "case": "payment_request_mark_reversed_intent_admin",
-    "user": "admin",
-    "op": "intent.invoke",
-    "intent": "payment.request.mark_reversed",
-    "allow_error_response": true,
-    "intent_params": {
-      "id": 999999,
-      "request_id": "snapshot_payment_request_mark_reversed_missing"
-    }
-  },
-  {
     "case": "capability_visibility_report_intent_admin",
     "user": "admin",
     "op": "intent.invoke",
@@ -1472,45 +1383,6 @@
     }
   },
   {
-    "case": "payment_request_settlement_search_intent_admin",
-    "user": "sc_test_admin",
-    "compare_mode": "shape",
-    "op": "intent.invoke",
-    "allow_error_response": true,
-    "intent": "payment.request.settlement.search",
-    "intent_params": {
-      "keyword": "",
-      "limit": 10
-    }
-  },
-  {
-    "case": "payment_request_settlement_preview_intent_admin",
-    "user": "admin",
-    "compare_mode": "shape",
-    "op": "intent.invoke",
-    "intent": "payment.request.settlement.preview",
-    "allow_error_response": true,
-    "intent_params": {
-      "settlement_id": 999999991
-    }
-  },
-  {
-    "case": "payment_request_add_settlement_lines_intent_admin",
-    "user": "sc_test_admin",
-    "compare_mode": "shape",
-    "op": "intent.invoke",
-    "intent": "payment.request.add.settlement.lines",
-    "allow_error_response": true,
-    "intent_params": {
-      "payment_request_id": 1,
-      "settlement_id": 999999991,
-      "settlement_line_ids": [
-        999999991
-      ],
-      "apply_mode": "ratio"
-    }
-  },
-  {
     "case": "project_boq_export_request_intent_admin",
     "user": "sc_test_admin",
     "compare_mode": "shape",
@@ -1559,19 +1431,6 @@
     }
   },
   {
-    "case": "project_boq_line_patch_intent_admin",
-    "user": "sc_test_admin",
-    "op": "intent.invoke",
-    "intent": "project.boq.line.patch",
-    "allow_error_response": true,
-    "intent_params": {
-      "request_id": "snapshot_boq_line_patch_1",
-      "line_id": 999999991,
-      "expected_quantity": 1,
-      "new_quantity": 2
-    }
-  },
-  {
     "case": "project_overview_rich_text_patch_intent_admin",
     "user": "admin",
     "op": "intent.invoke",
@@ -1594,6 +1453,121 @@
     "intent_params": {
       "chart_key": "project.cost.structure",
       "project_id": 1
+    }
+  },
+  {
+    "case": "baseline_readiness_intent_admin",
+    "user": "admin",
+    "op": "intent.invoke",
+    "intent": "baseline.readiness",
+    "intent_params": {
+      "model": "project.project"
+    }
+  },
+  {
+    "case": "platform_capability_catalog_intent_admin",
+    "user": "admin",
+    "op": "intent.invoke",
+    "intent": "platform.capability.catalog",
+    "intent_params": {}
+  },
+  {
+    "case": "platform_capability_explorer_list_intent_admin",
+    "user": "admin",
+    "op": "intent.invoke",
+    "intent": "platform.capability.explorer.list",
+    "intent_params": {
+      "limit": 10,
+      "offset": 0
+    }
+  },
+  {
+    "case": "platform_capability_explorer_detail_intent_admin",
+    "user": "admin",
+    "op": "intent.invoke",
+    "intent": "platform.capability.explorer.detail",
+    "allow_error_response": true,
+    "intent_params": {
+      "entry_ref": {
+        "menu_xmlid": "smart_construction_core.snapshot_missing_menu",
+        "action_xmlid": "smart_construction_core.snapshot_missing_action"
+      }
+    }
+  },
+  {
+    "case": "platform_capability_explorer_diagnose_intent_admin",
+    "user": "admin",
+    "op": "intent.invoke",
+    "intent": "platform.capability.explorer.diagnose",
+    "allow_error_response": true,
+    "intent_params": {
+      "menu_xmlid": "smart_construction_core.snapshot_missing_menu"
+    }
+  },
+  {
+    "case": "product_configuration_capability_catalog_intent_admin",
+    "user": "admin",
+    "op": "intent.invoke",
+    "intent": "product.configuration.capability.catalog",
+    "intent_params": {}
+  },
+  {
+    "case": "release_operator_add_catalog_entry_intent_admin",
+    "user": "sc_test_admin",
+    "op": "intent.invoke",
+    "intent": "release.operator.add_catalog_entry",
+    "allow_error_response": true,
+    "intent_params": {
+      "menu_id": 1,
+      "center_key": "snapshot"
+    }
+  },
+  {
+    "case": "release_operator_runtime_user_preview_intent_admin",
+    "user": "sc_test_admin",
+    "op": "intent.invoke",
+    "intent": "release.operator.runtime_user_preview",
+    "intent_params": {
+      "product_key": "construction.standard",
+      "login": "admin"
+    }
+  },
+  {
+    "case": "product_system_parameter_catalog_intent_admin",
+    "user": "admin",
+    "op": "intent.invoke",
+    "intent": "sc.product.system_parameter.catalog",
+    "intent_params": {}
+  },
+  {
+    "case": "product_system_parameter_preview_intent_admin",
+    "user": "admin",
+    "op": "intent.invoke",
+    "intent": "sc.product.system_parameter.preview",
+    "intent_params": {
+      "parameter_key": "snapshot.unknown_parameter",
+      "proposed_value": "snapshot"
+    }
+  },
+  {
+    "case": "product_system_parameter_publish_intent_admin",
+    "user": "admin",
+    "op": "intent.invoke",
+    "intent": "sc.product.system_parameter.publish",
+    "allow_error_response": true,
+    "intent_params": {
+      "parameter_key": "snapshot.unknown_parameter",
+      "proposed_value": "snapshot",
+      "change_reason": "contract snapshot"
+    }
+  },
+  {
+    "case": "product_system_parameter_rollback_intent_admin",
+    "user": "admin",
+    "op": "intent.invoke",
+    "intent": "sc.product.system_parameter.rollback",
+    "intent_params": {
+      "change_id": 999999991
     }
   }
 ]

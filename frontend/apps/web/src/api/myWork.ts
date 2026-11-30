@@ -1,3 +1,4 @@
+import { executeModelAction } from './executeModelAction';
 import { intentRequest } from './intents';
 import type {
   ContractFailureMeta,
@@ -94,7 +95,7 @@ export type ProductMyWorkAction = {
   key: string;
   label: string;
   intent: string;
-  params: { id?: number; action?: string };
+  params: Record<string, unknown>;
   requires_reason?: boolean;
   reason_label?: string;
   reason_help?: string;
@@ -170,6 +171,14 @@ export type ProductMyWorkWorkspace = {
 };
 
 export async function executeProductMyWorkAction(action: ProductMyWorkAction, reason = '') {
+  if (action.intent === 'execute_button') {
+    const button = action.params.button as Record<string, unknown>;
+    return executeModelAction<{ success?: boolean; message?: string }>({
+      model: String(action.params.model), recordId: Number(action.params.res_id),
+      method: String(button.name), params: action.requires_reason ? { reason } : {},
+      meta: action.params.meta as Record<string, unknown>,
+    });
+  }
   return intentRequest<{ success?: boolean; message?: string }>({
     intent: action.intent,
     params: {

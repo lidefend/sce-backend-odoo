@@ -47,7 +47,7 @@ def main() -> int:
                 {"model": "project.project", "button": {"name": "action_view_tasks", "type": "object"}, "res_id": 1, "dry_run": True},
                 None,
             ),
-            ("payment.submit", "payment.request.submit", {"request_id": "R8-SIM-001"}, None),
+            ("native.action.missing_identity", "execute_button", {"model": "payment.request", "res_id": 0, "button": {"name": "action_submit", "type": "object"}}, None),
         ]:
             status, payload = _intent(intent_url, token, intent, params, context=context)
             ok = status < 500 and isinstance(payload, dict)

@@ -1,0 +1,27 @@
+{
+  "action": null,
+  "case": "platform_capability_explorer_detail_intent_admin",
+  "error": {
+    "code": "CAPABILITY_ENTRY_NOT_FOUND",
+    "message": "entry not found: smart_construction_core.snapshot_missing_menu / smart_construction_core.snapshot_missing_action",
+    "reason_code": "CAPABILITY_ENTRY_NOT_FOUND"
+  },
+  "execute_error": null,
+  "execute_result": null,
+  "fallback": false,
+  "meta_fields": null,
+  "model": null,
+  "op": "intent.invoke",
+  "record": null,
+  "record_error": null,
+  "snapshot_schema_version": "1.0.0",
+  "trace_id": "platform_capability_explorer_detail_intent_admin",
+  "ui_contract": null,
+  "ui_contract_raw": {
+    "reason_code": "CAPABILITY_ENTRY_NOT_FOUND",
+    "success": false
+  },
+  "user": "__system__",
+  "user_fallback": null,
+  "view_type": null
+}

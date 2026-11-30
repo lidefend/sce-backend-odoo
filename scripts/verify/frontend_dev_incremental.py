@@ -992,6 +992,7 @@ RULES = (
         "frontend/apps/web/scripts/session_persistence_recovery_test.ts",
         "frontend/apps/web/scripts/session_persistence_performance_test.ts",
         "frontend/apps/web/scripts/standard_page_type_browser.mjs",
+        "scripts/verify/pfl035_payment_request_runtime_acceptance.mjs",
     ), (
         "verify.frontend.runtime_identity.unit",
         "verify.frontend.session_persistence.snapshot.unit",
@@ -2110,6 +2111,11 @@ RULES = (
         "addons/smart_core/core/base_handler.py",
         "addons/smart_core/tests/test_base_handler_type_error.py",
         "addons/smart_core/tests/test_intent_permission_operation_policy.py",
+        "addons/smart_core/handlers/load_metadata.py",
+        "addons/smart_core/handlers/load_view.py",
+        "addons/smart_core/handlers/meta_describe.py",
+        "addons/smart_core/tests/test_load_view_handler.py",
+        "addons/smart_core/tests/test_metadata_handler_boundaries.py",
     ), (
         "verify.intent_group.authorization.unit",
     )),
@@ -2127,11 +2133,68 @@ RULES = (
     ), (
         "verify.permission_check.availability.unit",
     )),
+    # Retirement deletions remain affected inputs even though the files no longer exist.
     Rule((
-        "addons/smart_construction_core/handlers/my_work_complete.py",
+        "addons/smart_construction_core/handlers/boq_line_patch.py",
         "addons/smart_construction_core/handlers/payment_request_approval.py",
+        "addons/smart_construction_core/handlers/payment_request_available_actions.py",
         "addons/smart_construction_core/handlers/payment_request_execute.py",
         "addons/smart_construction_core/handlers/payment_request_settlement_introduce.py",
+        "addons/smart_construction_core/models/__init__.py",
+        "contracts/domain/boq-line-patch.yaml",
+    ), ("verify.intent.execution_boundary.guard", "verify.native_business.execution.orm")),
+    Rule((
+        "scripts/verify/native_action_probe.py", "scripts/verify/test_native_action_probe.py",
+        "scripts/verify/seed_delivery_minimum.py", "scripts/verify/delivery_business_success_ready.py",
+        "scripts/verify/delivery_simulation_ready.py", "scripts/verify/frontend_financial_workspace_action_smoke.py",
+        "scripts/verify/intent_write_runtime_smoke.py", "scripts/verify/local_dev_payment_request_full_chain.mjs",
+        "scripts/verify/test_construction_intent_contribution_registry.py",
+        "scripts/verify/test_contract_snapshot_case_actors.py",
+        "scripts/verify/baselines/intent_canonical_alias_snapshot.json",
+    ), ("verify.native_business.retirement.unit",)),
+    Rule(("scripts/verify/intent_write_smoke.py",), ("verify.intent.write.smoke",)),
+    Rule(("scripts/verify/baselines/business_core_journey_guard.json",), ("verify.business.core_journey.guard",)),
+    Rule(("scripts/verify/test_contract_snapshot_principal.py",), ("verify.contract.catalog",)),
+    Rule(("scripts/verify/platform_company_access_manifest_guard.py",), ("verify.platform_company_access_manifest.guard",)),
+    Rule(("addons/smart_construction_core/controllers/pack_controller.py",), ("verify.platform_company_access_manifest.guard",)),
+    Rule(("scripts/verify/project_scope_contract_matrix_audit.py",), ("verify.native_business.declarations.guard",)),
+    Rule((
+        "addons/smart_construction_core/handlers/project_context_resolver.py",
+        "addons/smart_construction_core/tests/test_project_context_resolver.py",
+    ), ("verify.native_business.declarations.guard", "verify.changed_tests.orm")),
+    Rule(("addons/smart_construction_core/views/support/user_confirmed_formal_list_views.xml",), (
+        "verify.business_config.formal_list.unit",
+        "verify.native_business.declarations.guard",
+    )),
+    Rule(("config/p1_payment_request_capability_contract_v1.json",), (
+        "verify.native_business.declarations.guard",
+    )),
+    Rule((
+        "config/p1_payment_request_field_completeness_v1.json",
+        "scripts/verify/p1_payment_request_field_completeness_guard.py",
+        "scripts/verify/test_p1_payment_request_field_completeness_guard.py",
+    ), (
+        "verify.guard.registry",
+        "verify.native_business.declarations.guard",
+    )),
+    Rule(("scripts/verify/workflow_action_semantics_completeness_guard.py",), ("verify.native_view.workflow_action_coverage",)),
+    Rule((
+        "frontend/apps/web/src/api/executeModelAction.ts",
+        "frontend/apps/web/src/api/myWork.ts",
+        "frontend/apps/web/scripts/native_action_execution_test.mjs",
+    ), ("verify.frontend.native_action_execution.unit",)),
+    Rule((
+        "addons/smart_construction_core/models/support/native_business_operations.py",
+        "addons/smart_construction_core/services/native_business_action_contract.py",
+        "addons/smart_construction_core/services/boq_quantity_operation.py",
+        "addons/smart_construction_core/services/payment_settlement_operations.py",
+        "addons/smart_construction_core/tests/test_native_business_execution.py",
+    ), ("verify.native_business.execution.orm",)),
+    Rule((
+        "addons/smart_construction_core/handlers/my_work_complete.py",
+        "addons/smart_construction_core/models/core/payment_request.py",
+        "addons/smart_construction_core/models/support/native_business_operations.py",
+        "addons/smart_construction_core/services/payment_settlement_operations.py",
         "addons/smart_construction_core/handlers/risk_action_execute.py",
         "addons/smart_construction_core/tests/test_payment_domain_permission_isolation.py",
     ), (
@@ -2830,7 +2893,7 @@ RULES = (
     # contract action projector; keep the producer and its consumer test in one
     # executable routing unit instead of leaving a backend-only path unmapped.
     Rule((
-        "addons/smart_construction_core/handlers/payment_request_available_actions.py",
+        "addons/smart_construction_core/services/payment_request_action_projection.py",
         "addons/smart_construction_core/tests/test_payment_request_available_actions_backend.py",
         "addons/smart_construction_core/services/financial_workspace_contract.py",
         "addons/smart_construction_core/tests/test_p1_payment_request_capability.py",
@@ -2851,7 +2914,7 @@ RULES = (
         "addons/smart_construction_core/models/support/operating_metrics.py",
         "addons/smart_construction_core/models/core/payment_request.py",
         "addons/smart_construction_core/services/payment_request_work_item_service.py",
-        "addons/smart_construction_core/handlers/payment_request_available_actions.py",
+        "addons/smart_construction_core/services/payment_request_action_projection.py",
         "addons/smart_construction_core/tests/test_payment_request_work_item_service.py",
         "addons/smart_construction_core/tests/test_payment_request_available_actions_backend.py",
     ), ("verify.payment.work_projection.orm",)),

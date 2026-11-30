@@ -1,19 +1,19 @@
 {
   "version": 1,
   "counts": {
-    "active": 1543,
-    "orphan": 90,
+    "active": 1601,
+    "orphan": 83,
     "retired": 4,
     "unwired": 168,
-    "unwired_undispositioned": 0,
+    "unwired_undispositioned": 1,
     "wire_or_retire": {
-      "file-consumed": 168,
+      "file-consumed": 167,
       "wire-pending": 0,
       "retire-pending": 0
     },
     "gate_anchors": 4,
-    "gate_enforced": 261,
-    "manual_lane_only": 1282,
+    "gate_enforced": 274,
+    "manual_lane_only": 1327,
     "gate_required": 18,
     "gate_required_unenforced": 0
   },
@@ -27,12 +27,15 @@
       "referenced_by_files": [
         "scripts/audit/test_native_scene_inventory.py",
         "scripts/audit/verification_lane_coverage.py",
+        "scripts/ci/backend_impact_plan.py",
         "scripts/ci/run_mixed_python_tests.py",
+        "scripts/ci/test_backend_impact_plan.py",
         "scripts/dev/local_test_runner.py",
         "scripts/ops/change_impact_graph.py",
         "scripts/verify/backend_business_fact_model_audit.py",
         "scripts/verify/contract_production_chain_guard.py",
         "scripts/verify/controller_delegate_guard.py",
+        "scripts/verify/extension_hook_contract_guard.py",
         "scripts/verify/frontend_dev_incremental.py",
         "scripts/verify/industry_module_product_boundary_guard.py",
         "scripts/verify/lowcode_config_boundary_guard.py",
@@ -40,6 +43,8 @@
         "scripts/verify/product_menu_runtime_closeout_guard.py",
         "scripts/verify/project_scope_contract_matrix_audit.py",
         "scripts/verify/scene_core_api_boundary_guard.py",
+        "scripts/verify/test_extension_hook_contract_guard.py",
+        "scripts/verify/test_extension_runtime_context.py",
         "scripts/verify/test_frontend_dev_incremental.py",
         "scripts/verify/test_gitee_ci_acceptance.py",
         "scripts/verify/test_industry_module_product_boundary_guard.py",
@@ -65,6 +70,7 @@
         "scripts/audit/boundary_lint.sh",
         "scripts/audit/native_scene_inventory.py",
         "scripts/audit/tenant_pro_03_data_responsibility_inventory.py",
+        "scripts/audit/test_build_scenario_product_organization.py",
         "scripts/audit/test_native_scene_inventory.py",
         "scripts/ci/backend_impact_plan.py",
         "scripts/ci/backend_test_receipt.py",
@@ -72,7 +78,9 @@
         "scripts/ci/test_backend_impact_plan.py",
         "scripts/ci/test_backend_test_receipt.py",
         "scripts/ci/test_ci_risk_classifier.py",
+        "scripts/dev/enterprise_reconstruction.py",
         "scripts/dev/frontend_acceptance_module_upgrade.py",
+        "scripts/dev/local_test_inputs.py",
         "scripts/dev/local_test_runner.py",
         "scripts/e2e/e2e_boq_import_fixed_data_preflight.py",
         "scripts/e2e/e2e_boq_to_wbs_task_preflight.py",
@@ -104,6 +112,7 @@
         "scripts/verify/construction_core_extension_policy_maps_split_guard.py",
         "scripts/verify/customer_module_extraction_guard.py",
         "scripts/verify/daily_dev_customer_addons_runtime_guard.py",
+        "scripts/verify/extension_hook_contract_guard.py",
         "scripts/verify/finance_interfund_projection_static_guard.py",
         "scripts/verify/formal_business_backfill_audit_probe.py",
         "scripts/verify/frontend_dev_incremental.py",
@@ -129,6 +138,7 @@
         "scripts/verify/product_reporting_center_wave1_guard.py",
         "scripts/verify/product_tax_center_wave1_guard.py",
         "scripts/verify/product_workbench_wave1_guard.py",
+        "scripts/verify/role_capability_group_authority_guard.py",
         "scripts/verify/scene_base_contract_asset_coverage_guard.py",
         "scripts/verify/smart_core_boundary_guard.py",
         "scripts/verify/system_permission_role_inventory.py",
@@ -144,9 +154,13 @@
         "scripts/verify/test_construction_diary_list_contract.py",
         "scripts/verify/test_contract_slo_retention_cron.py",
         "scripts/verify/test_daily_dev_customer_addons_runtime_guard.py",
+        "scripts/verify/test_enterprise_reconstruction.py",
+        "scripts/verify/test_extension_hook_contract_guard.py",
+        "scripts/verify/test_extension_runtime_context.py",
         "scripts/verify/test_formal_action_runtime_drift_audit.py",
         "scripts/verify/test_frontend_dev_incremental.py",
         "scripts/verify/test_industry_module_product_boundary_guard.py",
+        "scripts/verify/test_local_test_inputs.py",
         "scripts/verify/test_local_test_runner.py",
         "scripts/verify/test_lowcode_contract_source_declarations.py",
         "scripts/verify/test_payment_approval_state_machine.py",
@@ -224,9 +238,10 @@
       "referenced_by_workflows": [],
       "referenced_by_files": [
         "make/ci.mk",
-        "make/frontend.mk"
+        "make/frontend.mk",
+        "scripts/verify/frontend_dev_incremental.py"
       ],
-      "lines": 87
+      "lines": 96
     },
     {
       "script": "action_view_responsibility_map_guard.py",
@@ -574,7 +589,7 @@
         "scripts/verify/frontend_dev_incremental.py",
         "scripts/verify/test_frontend_dev_incremental.py"
       ],
-      "lines": 295
+      "lines": 304
     },
     {
       "script": "backend_contract_lifecycle_migration_rehearsal_prepare.py",
@@ -733,7 +748,7 @@
         "scripts/verify/test_frontend_dev_incremental.py",
         "scripts/verify/test_static_suite_frontend_toolchain_guard.py"
       ],
-      "lines": 332
+      "lines": 433
     },
     {
       "script": "baseline_policy_integrity_guard.py",
@@ -763,6 +778,40 @@
         "scripts/verify/test_baseline_readiness_verifier.py"
       ],
       "lines": 206
+    },
+    {
+      "script": "be_close_01_workflow_contract_http_probe.py",
+      "path": "scripts/verify/be_close_01_workflow_contract_http_probe.py",
+      "status": "active",
+      "referenced_by_make_targets": [
+        "verify.workflow_contract.be_close_01.samples",
+        "verify.workflow_contract.be_close_01.samples.capture",
+        "verify.workflow_contract.be_close_01.unit"
+      ],
+      "referenced_by_workflows": [],
+      "referenced_by_files": [
+        "make/ci.mk",
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_be_close_01_workflow_contract_http_probe.py",
+        "scripts/verify/test_frontend_dev_incremental.py"
+      ],
+      "lines": 701
+    },
+    {
+      "script": "be_close_01_workflow_contract_runtime_ids.py",
+      "path": "scripts/verify/be_close_01_workflow_contract_runtime_ids.py",
+      "status": "active",
+      "referenced_by_make_targets": [
+        "verify.workflow_contract.be_close_01.unit"
+      ],
+      "referenced_by_workflows": [],
+      "referenced_by_files": [
+        "make/ci.mk",
+        "scripts/dev/frontend_acceptance_operation_entry.sh",
+        "scripts/dev/frontend_acceptance_runtime.sh",
+        "scripts/verify/frontend_dev_incremental.py"
+      ],
+      "lines": 106
     },
     {
       "script": "boq_dual_role_five_viewport_evidence_guard.py",
@@ -829,7 +878,9 @@
       "referenced_by_workflows": [],
       "referenced_by_files": [
         "make/ci.mk",
+        "scripts/ci/backend_impact_plan.py",
         "scripts/verify/clean_product_release_scan.py",
+        "scripts/verify/frontend_dev_incremental.py",
         "scripts/verify/test_branch_governance_consistency_guard.py"
       ],
       "lines": 100
@@ -1070,7 +1121,7 @@
         "scripts/ci/test_ci_path_ownership.py",
         "scripts/verify/test_business_entry_matrix_incremental.py"
       ],
-      "lines": 399
+      "lines": 574
     },
     {
       "script": "business_entry_matrix_scope_seed.py",
@@ -1085,6 +1136,20 @@
         "scripts/verify/frontend_dev_incremental.py"
       ],
       "lines": 263
+    },
+    {
+      "script": "business_entry_matrix_universe_guard.py",
+      "path": "scripts/verify/business_entry_matrix_universe_guard.py",
+      "status": "active",
+      "referenced_by_make_targets": [
+        "verify.frontend.business_entry.matrix.universe"
+      ],
+      "referenced_by_workflows": [],
+      "referenced_by_files": [
+        "make/frontend.mk",
+        "scripts/verify/test_business_entry_matrix_universe_guard.py"
+      ],
+      "lines": 198
     },
     {
       "script": "business_entry_ownership_guard.py",
@@ -1765,6 +1830,37 @@
       "lines": 156
     },
     {
+      "script": "close_02_backend_contract_samples_validate.py",
+      "path": "scripts/verify/close_02_backend_contract_samples_validate.py",
+      "status": "active",
+      "referenced_by_make_targets": [
+        "verify.backend.close_02.search_contract.samples",
+        "verify.smart_core.search_contract.close_02.unit"
+      ],
+      "referenced_by_workflows": [],
+      "referenced_by_files": [
+        "make/ci.mk",
+        "scripts/verify/frontend_dev_incremental.py"
+      ],
+      "lines": 100
+    },
+    {
+      "script": "close_03_intake_autosave_samples_validate.py",
+      "path": "scripts/verify/close_03_intake_autosave_samples_validate.py",
+      "status": "active",
+      "referenced_by_make_targets": [
+        "verify.backend.close_03.intake_autosave.samples",
+        "verify.intake_autosave.contract.unit"
+      ],
+      "referenced_by_workflows": [],
+      "referenced_by_files": [
+        "make/ci.mk",
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py"
+      ],
+      "lines": 103
+    },
+    {
       "script": "collection_capability_rights_projection_test.py",
       "path": "scripts/verify/collection_capability_rights_projection_test.py",
       "status": "active",
@@ -1948,9 +2044,11 @@
       "referenced_by_workflows": [],
       "referenced_by_files": [
         "make/ci.mk",
-        "scripts/verify/construction_core_extension_responsibility_map_guard.py"
+        "scripts/verify/construction_core_extension_responsibility_map_guard.py",
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py"
       ],
-      "lines": 173
+      "lines": 181
     },
     {
       "script": "construction_core_extension_hook_facts_split_guard.py",
@@ -1971,17 +2069,22 @@
       "path": "scripts/verify/construction_core_extension_intent_handlers_split_guard.py",
       "status": "active",
       "referenced_by_make_targets": [
+        "ci.local.backend.iteration",
+        "ci.local.frontend.iteration",
         "ci.local.iteration",
-        "verify.contract.architecture.suite"
+        "verify.contract.architecture.suite",
+        "verify.industry_product_configuration.capability.guards"
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
         "make/ci.mk",
+        "make/dev_test.mk",
         "scripts/verify/baseline_iteration_execution_policy_guard.py",
         "scripts/verify/construction_core_extension_responsibility_map_guard.py",
+        "scripts/verify/frontend_dev_incremental.py",
         "scripts/verify/test_baseline_iteration_execution_policy_guard.py"
       ],
-      "lines": 238
+      "lines": 221
     },
     {
       "script": "construction_core_extension_policy_accessors_split_guard.py",
@@ -1989,12 +2092,15 @@
       "status": "active",
       "referenced_by_make_targets": [
         "verify.construction.create_defaults.unit",
+        "verify.construction.policy_maps.unit",
         "verify.contract.architecture.suite"
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
         "make/ci.mk",
-        "scripts/verify/construction_core_extension_responsibility_map_guard.py"
+        "make/guards.mk",
+        "scripts/verify/construction_core_extension_responsibility_map_guard.py",
+        "scripts/verify/frontend_dev_incremental.py"
       ],
       "lines": 175
     },
@@ -2011,6 +2117,7 @@
       "referenced_by_files": [
         "make/ci.mk",
         "make/guards.mk",
+        "scripts/ci/test_ci_path_ownership.py",
         "scripts/ops/safe_branch_sync_main.py",
         "scripts/ops/test_safe_branch_sync_main.py",
         "scripts/verify/construction_core_extension_responsibility_map_guard.py",
@@ -2018,7 +2125,7 @@
         "scripts/verify/test_construction_core_extension_policy_maps_split_guard.py",
         "scripts/verify/test_frontend_dev_incremental.py"
       ],
-      "lines": 206
+      "lines": 205
     },
     {
       "script": "construction_core_extension_project_layout_split_guard.py",
@@ -2058,9 +2165,11 @@
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
-        "make/ci.mk"
+        "make/ci.mk",
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py"
       ],
-      "lines": 220
+      "lines": 223
     },
     {
       "script": "construction_core_extension_service_builders_split_guard.py",
@@ -2279,6 +2388,22 @@
         "make/frontend.mk"
       ],
       "lines": 84
+    },
+    {
+      "script": "contract_fidelity_plan_guard.py",
+      "path": "scripts/verify/contract_fidelity_plan_guard.py",
+      "status": "active",
+      "referenced_by_make_targets": [
+        "verify.frontend.contract_fidelity.plan.unit",
+        "verify.p0_contract_producer.p0a.unit"
+      ],
+      "referenced_by_workflows": [],
+      "referenced_by_files": [
+        "make/frontend.mk",
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_contract_fidelity_plan_guard.py"
+      ],
+      "lines": 322
     },
     {
       "script": "contract_form_action_plan_builder_guard.py",
@@ -2831,7 +2956,8 @@
       "path": "scripts/verify/contract_production_chain_guard.py",
       "status": "active",
       "referenced_by_make_targets": [
-        "verify.contract.production_chain.guard"
+        "verify.contract.production_chain.guard",
+        "verify.extension.consumers.unit"
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
@@ -2945,7 +3071,9 @@
       "referenced_by_workflows": [],
       "referenced_by_files": [
         "make/dev_test.mk",
-        "scripts/verify/test_contract_v2_entry_equivalence_guard.py"
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_contract_v2_entry_equivalence_guard.py",
+        "scripts/verify/test_frontend_dev_incremental.py"
       ],
       "lines": 460
     },
@@ -2962,7 +3090,7 @@
         "scripts/verify/frontend_dev_incremental.py",
         "scripts/verify/test_frontend_dev_incremental.py"
       ],
-      "lines": 345
+      "lines": 346
     },
     {
       "script": "contract_version_evolution_drill.py",
@@ -3198,7 +3326,9 @@
       "referenced_by_workflows": [],
       "referenced_by_files": [
         "make/role_authority.mk",
-        "scripts/verify/test_daily_demo_contract_api_acceptance.py"
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_daily_demo_contract_api_acceptance.py",
+        "scripts/verify/test_frontend_dev_incremental.py"
       ],
       "lines": 246
     },
@@ -3257,6 +3387,7 @@
       "referenced_by_files": [
         "make/role_authority.mk",
         "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py",
         "scripts/verify/test_local_dev_runtime_performance.py"
       ],
       "lines": 554
@@ -3381,9 +3512,10 @@
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
-        "make/dev_test.mk"
+        "make/dev_test.mk",
+        "scripts/verify/frontend_dev_incremental.py"
       ],
-      "lines": 490
+      "lines": 484
     },
     {
       "script": "delivery_journey_role_matrix_guard.py",
@@ -3461,7 +3593,8 @@
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
-        "make/dev_test.mk"
+        "make/dev_test.mk",
+        "scripts/verify/frontend_dev_incremental.py"
       ],
       "lines": 110
     },
@@ -3543,6 +3676,7 @@
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
+        "scripts/verify/frontend_dev_incremental.py",
         "scripts/verify/test_demo_scenario_step.py"
       ],
       "lines": 137
@@ -3571,9 +3705,25 @@
       "referenced_by_workflows": [],
       "referenced_by_files": [
         "make/dev_test.mk",
-        "scripts/verify/test_demo_usage_foundation_role_scope_probe.py"
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_demo_usage_foundation_role_scope_probe.py",
+        "scripts/verify/test_frontend_dev_incremental.py"
       ],
       "lines": 346
+    },
+    {
+      "script": "deployment_architecture_contract.py",
+      "path": "scripts/verify/deployment_architecture_contract.py",
+      "status": "active",
+      "referenced_by_make_targets": [
+        "verify.deployment.architecture.contract"
+      ],
+      "referenced_by_workflows": [],
+      "referenced_by_files": [
+        "make/release.mk",
+        "scripts/verify/test_deployment_architecture_contract.py"
+      ],
+      "lines": 318
     },
     {
       "script": "design_token_system.py",
@@ -3853,17 +4003,36 @@
       "lines": 82
     },
     {
+      "script": "extension_hook_contract_guard.py",
+      "path": "scripts/verify/extension_hook_contract_guard.py",
+      "status": "active",
+      "referenced_by_make_targets": [
+        "verify.extension.hook_contracts.unit"
+      ],
+      "referenced_by_workflows": [],
+      "referenced_by_files": [
+        "make/dev_test.mk",
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_extension_hook_contract_guard.py",
+        "scripts/verify/test_extension_runtime_context.py"
+      ],
+      "lines": 263
+    },
+    {
       "script": "extension_modules_guard.sh",
       "path": "scripts/verify/extension_modules_guard.sh",
       "status": "active",
       "referenced_by_make_targets": [
+        "verify.extension.modules_guard.unit",
         "verify.extension_modules.guard"
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
-        "make/dev_test.mk"
+        "make/dev_test.mk",
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_extension_modules_guard.py"
       ],
-      "lines": 49
+      "lines": 79
     },
     {
       "script": "fact_layer_authority_guard.py",
@@ -4335,7 +4504,7 @@
         "scripts/verify/test_form_container_presentation_consumption_guard.py",
         "scripts/verify/test_frontend_dev_incremental.py"
       ],
-      "lines": 718
+      "lines": 737
     },
     {
       "script": "form_layout_governance_guard.py",
@@ -4707,7 +4876,7 @@
       "path": "scripts/verify/frontend_acceptance_environment_source_guard.py",
       "status": "active",
       "referenced_by_make_targets": [
-        "verify.acceptance.runtime.baseline_rebuild.unit",
+        "verify.acceptance.runtime.tooling.unit",
         "verify.frontend.acceptance.environment.guard"
       ],
       "referenced_by_workflows": [],
@@ -4725,9 +4894,7 @@
         "acceptance.runtime.login_probe.internal",
         "verify.frontend.acceptance_login_probe.unit",
         "verify.frontend.activity_surface.browser.internal",
-        "verify.frontend.delivery_hardening.release.browser",
-        "verify.frontend.page_identity.browser",
-        "verify.frontend.release.unit"
+        "verify.frontend.release_tools.unit"
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
@@ -4736,6 +4903,7 @@
         "scripts/verify/frontend_dev_incremental.py",
         "scripts/verify/test_acceptance_evolution_binding_guard.py",
         "scripts/verify/test_frontend_acceptance_login_probe.py",
+        "scripts/verify/test_frontend_delivery_hardening_guard.py",
         "scripts/verify/test_frontend_dev_incremental.py",
         "scripts/verify/test_frontend_release_local_entry.py"
       ],
@@ -4795,7 +4963,7 @@
         "scripts/verify/test_frontend_action_view_page_actions_guard.py",
         "scripts/verify/test_frontend_dev_incremental.py"
       ],
-      "lines": 79
+      "lines": 83
     },
     {
       "script": "frontend_actionview_scene_specialcase_guard.py",
@@ -4951,11 +5119,15 @@
       "referenced_by_workflows": [],
       "referenced_by_files": [
         "make/codex.mk",
+        "scripts/dev/backend_acceptance_up.sh",
+        "scripts/dev/frontend_static_build.sh",
         "scripts/ops/daily_runtime_frontend_build_align.py",
         "scripts/ops/r10_performance_ab_lifecycle.py",
         "scripts/ops/test_daily_runtime_frontend_build_align.py",
         "scripts/verify/frontend_release_ci_guard.py",
-        "scripts/verify/frontend_static_release_audit.py"
+        "scripts/verify/frontend_static_release_audit.py",
+        "scripts/verify/test_acceptance_artifact.py",
+        "scripts/verify/test_local_dev_frontend_quick.py"
       ],
       "lines": 27,
       "wire_or_retire": "file-consumed"
@@ -4974,7 +5146,7 @@
         "scripts/verify/test_frontend_business_semantics_guard.py",
         "scripts/verify/test_frontend_dev_incremental.py"
       ],
-      "lines": 177
+      "lines": 356
     },
     {
       "script": "frontend_chart_engine_guard.py",
@@ -5056,9 +5228,11 @@
       "referenced_by_workflows": [],
       "referenced_by_files": [
         "make/frontend.mk",
-        "scripts/verify/test_frontend_collection_aggregate_footer_guard.py"
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_collection_aggregate_footer_guard.py",
+        "scripts/verify/test_frontend_dev_incremental.py"
       ],
-      "lines": 92
+      "lines": 98
     },
     {
       "script": "frontend_collection_group_header_guard.py",
@@ -5130,7 +5304,7 @@
         "scripts/verify/test_frontend_collection_row_cell_guard.py",
         "scripts/verify/test_frontend_dev_incremental.py"
       ],
-      "lines": 83
+      "lines": 86
     },
     {
       "script": "frontend_collection_selection_control_guard.py",
@@ -5427,7 +5601,7 @@
         "scripts/verify/test_frontend_decision_authority_guard.py",
         "scripts/verify/test_frontend_dev_incremental.py"
       ],
-      "lines": 846
+      "lines": 900
     },
     {
       "script": "frontend_decision_authority_guard.py",
@@ -5453,7 +5627,7 @@
       "status": "active",
       "referenced_by_make_targets": [
         "verify.frontend.delivery_hardening.guard",
-        "verify.frontend.release.unit"
+        "verify.frontend.release_tools.unit"
       ],
       "referenced_by_workflows": [
         ".github/workflows/professional_quality_gate.yml"
@@ -5529,6 +5703,8 @@
       "path": "scripts/verify/frontend_dev_incremental.py",
       "status": "active",
       "referenced_by_make_targets": [
+        "ci.local.backend.iteration",
+        "ci.local.frontend.iteration",
         "ci.local.iteration",
         "verify.frontend.dev.incremental",
         "verify.frontend.dev.incremental.execute",
@@ -5540,16 +5716,19 @@
       "referenced_by_files": [
         "make/ci.mk",
         "make/frontend.mk",
+        "scripts/ci/backend_impact_plan.py",
         "scripts/ci/test_ci_path_ownership.py",
         "scripts/ci/test_ci_risk_classifier.py",
+        "scripts/dev/run_changed_odoo_tests.py",
         "scripts/ops/change_impact_acceptance.py",
         "scripts/ops/change_impact_planner.py",
         "scripts/ops/safe_branch_sync_main.py",
         "scripts/verify/baseline_iteration_execution_policy_guard.py",
         "scripts/verify/test_baseline_iteration_execution_policy_guard.py",
-        "scripts/verify/test_frontend_dev_incremental.py"
+        "scripts/verify/test_frontend_dev_incremental.py",
+        "scripts/verify/test_incremental_environment.py"
       ],
-      "lines": 2888
+      "lines": 5813
     },
     {
       "script": "frontend_dev_process_isolation_guard.py",
@@ -5652,9 +5831,10 @@
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
-        "make/runtime_ops.mk"
+        "make/runtime_ops.mk",
+        "scripts/verify/frontend_dev_incremental.py"
       ],
-      "lines": 165
+      "lines": 155
     },
     {
       "script": "frontend_financial_workspace_guard.py",
@@ -6052,7 +6232,7 @@
         "scripts/verify/frontend_dev_incremental.py",
         "scripts/verify/test_frontend_navigation_shell_guard.py"
       ],
-      "lines": 229
+      "lines": 250
     },
     {
       "script": "frontend_no_base_contract_direct_consume_guard.py",
@@ -6095,7 +6275,7 @@
         "scripts/verify/test_frontend_dev_incremental.py",
         "scripts/verify/test_frontend_overlay_lifecycle_guard.py"
       ],
-      "lines": 63
+      "lines": 64
     },
     {
       "script": "frontend_page_block_registry_guard.py",
@@ -6144,6 +6324,8 @@
       "path": "scripts/verify/frontend_page_contract_boundary_guard.py",
       "status": "active",
       "referenced_by_make_targets": [
+        "ci.local.backend.iteration",
+        "ci.local.frontend.iteration",
         "ci.local.iteration",
         "verify.contract.architecture.suite",
         "verify.frontend.page_contract_boundary.guard"
@@ -6162,7 +6344,7 @@
         "scripts/verify/test_baseline_iteration_execution_policy_guard.py",
         "scripts/verify/test_frontend_dev_incremental.py"
       ],
-      "lines": 485
+      "lines": 555
     },
     {
       "script": "frontend_page_contract_key_consistency_guard.py",
@@ -6270,9 +6452,11 @@
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
-        "make/frontend.mk"
+        "make/frontend.mk",
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py"
       ],
-      "lines": 57
+      "lines": 130
     },
     {
       "script": "frontend_page_identity_runtime_metadata.py",
@@ -6459,7 +6643,7 @@
         "scripts/verify/frontend_dev_incremental.py",
         "scripts/verify/test_frontend_probe_toolchain_guard.py"
       ],
-      "lines": 124
+      "lines": 149
     },
     {
       "script": "frontend_product_contract_consumption_guard.py",
@@ -6501,6 +6685,7 @@
       "path": "scripts/verify/frontend_product_page_header_guard.py",
       "status": "active",
       "referenced_by_make_targets": [
+        "verify.ci.workflow.contract",
         "verify.frontend.product_page_header.unit"
       ],
       "referenced_by_workflows": [
@@ -6508,6 +6693,7 @@
       ],
       "referenced_by_files": [
         ".github/workflows/professional_quality_gate.yml",
+        "make/ci.mk",
         "make/frontend.mk",
         "scripts/ci/test_ci_risk_workflow_contract.py",
         "scripts/verify/frontend_dev_incremental.py",
@@ -6545,6 +6731,7 @@
         "scripts/ops/daily_runtime_lifecycle_fixture_prepare.py",
         "scripts/ops/test_daily_runtime_lifecycle_fixture_prepare.py",
         "scripts/release/tenant_rc_runtime_acceptance.sh",
+        "scripts/verify/business_entry_matrix_universe_guard.py",
         "scripts/verify/frontend_dev_incremental.py",
         "scripts/verify/frontend_productization_fixture.sh",
         "scripts/verify/test_acceptance_evolution_binding_guard.py",
@@ -6671,7 +6858,7 @@
         "scripts/verify/frontend_dev_incremental.py",
         "scripts/verify/test_frontend_professional_business_value_guard.py"
       ],
-      "lines": 94
+      "lines": 95
     },
     {
       "script": "frontend_professional_collaboration_guard.py",
@@ -6683,9 +6870,11 @@
       "referenced_by_workflows": [],
       "referenced_by_files": [
         "make/frontend.mk",
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py",
         "scripts/verify/test_frontend_professional_collaboration_guard.py"
       ],
-      "lines": 182
+      "lines": 286
     },
     {
       "script": "frontend_professional_component_registry_guard.py",
@@ -6700,7 +6889,7 @@
         "scripts/verify/frontend_dev_incremental.py",
         "scripts/verify/test_frontend_professional_component_registry_guard.py"
       ],
-      "lines": 2098
+      "lines": 2111
     },
     {
       "script": "frontend_professional_detail_collection_guard.py",
@@ -6716,7 +6905,7 @@
         "scripts/verify/test_frontend_dev_incremental.py",
         "scripts/verify/test_frontend_professional_detail_collection_guard.py"
       ],
-      "lines": 412
+      "lines": 435
     },
     {
       "script": "frontend_professional_relation_field_guard.py",
@@ -6809,7 +6998,7 @@
         "scripts/verify/test_frontend_dev_incremental.py",
         "scripts/verify/test_frontend_project_domain_rollout.py"
       ],
-      "lines": 420
+      "lines": 422
     },
     {
       "script": "frontend_project_domain_rollout_report.py",
@@ -6952,7 +7141,7 @@
       "referenced_by_make_targets": [
         "verify.frontend.navigation_policy.unit",
         "verify.frontend.release.audit",
-        "verify.frontend.release.unit"
+        "verify.frontend.release_tools.unit"
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
@@ -6969,14 +7158,17 @@
       "status": "active",
       "referenced_by_make_targets": [
         "verify.ci.scheduled_gates",
-        "verify.frontend.release.unit"
+        "verify.frontend.release_tools.unit"
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
         "make/runtime_ops.mk",
+        "scripts/ci/test_ci_path_ownership.py",
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py",
         "scripts/verify/test_frontend_release_ci_guard.py"
       ],
-      "lines": 212
+      "lines": 222
     },
     {
       "script": "frontend_release_evidence_bundle.py",
@@ -7004,7 +7196,7 @@
       "status": "active",
       "referenced_by_make_targets": [
         "verify.ci.scheduled_gates",
-        "verify.frontend.release.unit"
+        "verify.frontend.release_tools.unit"
       ],
       "referenced_by_workflows": [
         ".github/workflows/frontend_release_gate.yml"
@@ -7144,7 +7336,7 @@
         "scripts/verify/frontend_dev_incremental.py",
         "scripts/verify/test_form_structure_authority_unification.py"
       ],
-      "lines": 7088
+      "lines": 7092
     },
     {
       "script": "frontend_scene_contract_auto_render_guard.py",
@@ -7310,9 +7502,10 @@
       "referenced_by_workflows": [],
       "referenced_by_files": [
         "make/frontend.mk",
+        "scripts/verify/frontend_dev_incremental.py",
         "scripts/verify/test_frontend_state_presentation_guard.py"
       ],
-      "lines": 63
+      "lines": 94
     },
     {
       "script": "frontend_static_release_audit.py",
@@ -7326,6 +7519,7 @@
         "make/runtime_ops.mk",
         "scripts/verify/frontend_dev_incremental.py",
         "scripts/verify/frontend_release_ci_guard.py",
+        "scripts/verify/test_frontend_dev_incremental.py",
         "scripts/verify/test_frontend_release_ci_guard.py"
       ],
       "lines": 70
@@ -7523,13 +7717,14 @@
       "referenced_by_workflows": [],
       "referenced_by_files": [
         "make/ci.mk",
+        "scripts/ci/test_ci_path_ownership.py",
         "scripts/verify/frontend_dev_incremental.py",
         "scripts/verify/test_form_structure_authority_unification.py",
         "scripts/verify/test_frontend_dev_incremental.py",
         "scripts/verify/test_frontend_v2_policy_projection_guard.py",
         "scripts/verify/unified_page_contract_v2_guard_inventory.py"
       ],
-      "lines": 1029
+      "lines": 1087
     },
     {
       "script": "frontend_workbench_block_migration_guard.py",
@@ -7648,6 +7843,7 @@
       "referenced_by_workflows": [],
       "referenced_by_files": [
         "make/guards.mk",
+        "scripts/verify/frontend_dev_incremental.py",
         "scripts/verify/test_g1_acceptance_baseline_guard.py"
       ],
       "lines": 327
@@ -7686,7 +7882,7 @@
         "scripts/verify/test_frontend_dev_incremental.py",
         "scripts/verify/test_github_actions_security_guard.py"
       ],
-      "lines": 246
+      "lines": 250
     },
     {
       "script": "github_non_mirror_push_denied.sh",
@@ -7943,7 +8139,7 @@
         "scripts/verify/test_frontend_dev_incremental.py",
         "scripts/verify/test_guard_registry_audit.py"
       ],
-      "lines": 842
+      "lines": 849
     },
     {
       "script": "hierarchy_browser_architecture_guard.py",
@@ -7966,6 +8162,22 @@
       "referenced_by_workflows": [],
       "referenced_by_files": [],
       "lines": 44
+    },
+    {
+      "script": "identity_architecture_audit_guard.py",
+      "path": "scripts/verify/identity_architecture_audit_guard.py",
+      "status": "active",
+      "referenced_by_make_targets": [
+        "verify.identity.architecture.audit.unit"
+      ],
+      "referenced_by_workflows": [],
+      "referenced_by_files": [
+        "make/guards.mk",
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py",
+        "scripts/verify/test_identity_architecture_audit_guard.py"
+      ],
+      "lines": 408
     },
     {
       "script": "income_contract_execution_acceptance_projection_audit.py",
@@ -8015,6 +8227,21 @@
       "lines": 113
     },
     {
+      "script": "industry_business_model_02_data_audit.py",
+      "path": "scripts/verify/industry_business_model_02_data_audit.py",
+      "status": "active",
+      "referenced_by_make_targets": [
+        "verify.industry_business_model_02.data_audit"
+      ],
+      "referenced_by_workflows": [],
+      "referenced_by_files": [
+        "make/dev_test.mk",
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py"
+      ],
+      "lines": 283
+    },
+    {
       "script": "industry_form_required_marker_audit.py",
       "path": "scripts/verify/industry_form_required_marker_audit.py",
       "status": "active",
@@ -8053,6 +8280,21 @@
         "scripts/verify/test_industry_module_product_boundary_guard.py"
       ],
       "lines": 1870
+    },
+    {
+      "script": "industry_product_configuration_capability_guard.py",
+      "path": "scripts/verify/industry_product_configuration_capability_guard.py",
+      "status": "active",
+      "referenced_by_make_targets": [
+        "verify.industry_product_configuration.capability"
+      ],
+      "referenced_by_workflows": [],
+      "referenced_by_files": [
+        "make/dev_test.mk",
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_industry_product_configuration_capability_guard.py"
+      ],
+      "lines": 304
     },
     {
       "script": "input_invoice_visible_surface_alignment_audit.py",
@@ -8203,6 +8445,21 @@
       "lines": 185
     },
     {
+      "script": "intent_execution_boundary_guard.py",
+      "path": "scripts/verify/intent_execution_boundary_guard.py",
+      "status": "active",
+      "referenced_by_make_targets": [
+        "verify.intent.execution_boundary.guard"
+      ],
+      "referenced_by_workflows": [],
+      "referenced_by_files": [
+        "make/dev_test.mk",
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_intent_execution_boundary_guard.py"
+      ],
+      "lines": 226
+    },
+    {
       "script": "intent_execution_path_report.py",
       "path": "scripts/verify/intent_execution_path_report.py",
       "status": "active",
@@ -8286,6 +8543,7 @@
       "status": "active",
       "referenced_by_make_targets": [
         "verify.backend.architecture.static",
+        "verify.extension.consumers.unit",
         "verify.intent.router.purity"
       ],
       "referenced_by_workflows": [],
@@ -8361,9 +8619,10 @@
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
-        "make/dev_test.mk"
+        "make/dev_test.mk",
+        "scripts/verify/frontend_dev_incremental.py"
       ],
-      "lines": 285
+      "lines": 267
     },
     {
       "script": "intent_write_smoke.py",
@@ -8374,9 +8633,10 @@
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
-        "make/dev_test.mk"
+        "make/dev_test.mk",
+        "scripts/verify/frontend_dev_incremental.py"
       ],
-      "lines": 122
+      "lines": 120
     },
     {
       "script": "interfund_account_loan_closure_audit.py",
@@ -8930,9 +9190,10 @@
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
-        "make/dev_test.mk"
+        "make/dev_test.mk",
+        "scripts/verify/frontend_dev_incremental.py"
       ],
-      "lines": 129
+      "lines": 133
     },
     {
       "script": "list_surface_evidence_binding_guard.py",
@@ -9034,25 +9295,30 @@
       "status": "active",
       "referenced_by_make_targets": [
         "verify.local.dev.capability.browser",
-        "verify.local.dev.capability.readback"
+        "verify.local.dev.capability.readback",
+        "verify.local.dev.capability.tooling.unit"
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
         "make/dev.mk"
       ],
-      "lines": 43
+      "lines": 44
     },
     {
       "script": "local_dev_capability_ids.py",
       "path": "scripts/verify/local_dev_capability_ids.py",
       "status": "active",
-      "referenced_by_make_targets": [],
+      "referenced_by_make_targets": [
+        "verify.industry_product_configuration.capability.guards"
+      ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
-        "scripts/verify/local_dev_capability_browser.sh"
+        "make/dev_test.mk",
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/local_dev_capability_browser.sh",
+        "scripts/verify/test_local_dev_capability_tooling.py"
       ],
-      "lines": 49,
-      "wire_or_retire": "file-consumed"
+      "lines": 55
     },
     {
       "script": "local_dev_collaboration_domain_ids.py",
@@ -9079,6 +9345,54 @@
       ],
       "lines": 57,
       "wire_or_retire": "file-consumed"
+    },
+    {
+      "script": "local_dev_collaboration_realtime_fixture.py",
+      "path": "scripts/verify/local_dev_collaboration_realtime_fixture.py",
+      "status": "active",
+      "referenced_by_make_targets": [
+        "verify.collaboration_realtime.user_acceptance.unit",
+        "verify.local.dev.collaboration_realtime.user_journey"
+      ],
+      "referenced_by_workflows": [],
+      "referenced_by_files": [
+        "make/dev.mk",
+        "scripts/verify/local_dev_collaboration_realtime_user_journey.sh",
+        "scripts/verify/test_local_dev_collaboration_realtime_user_journey.py"
+      ],
+      "lines": 62
+    },
+    {
+      "script": "local_dev_collaboration_realtime_ids.py",
+      "path": "scripts/verify/local_dev_collaboration_realtime_ids.py",
+      "status": "active",
+      "referenced_by_make_targets": [
+        "verify.collaboration_realtime.user_acceptance.unit",
+        "verify.local.dev.collaboration_realtime.user_journey"
+      ],
+      "referenced_by_workflows": [],
+      "referenced_by_files": [
+        "make/dev.mk",
+        "scripts/verify/local_dev_collaboration_realtime_user_journey.sh",
+        "scripts/verify/test_local_dev_collaboration_realtime_user_journey.py"
+      ],
+      "lines": 89
+    },
+    {
+      "script": "local_dev_collaboration_realtime_user_journey.sh",
+      "path": "scripts/verify/local_dev_collaboration_realtime_user_journey.sh",
+      "status": "active",
+      "referenced_by_make_targets": [
+        "verify.collaboration_realtime.user_acceptance.unit",
+        "verify.local.dev.collaboration_realtime.user_journey"
+      ],
+      "referenced_by_workflows": [],
+      "referenced_by_files": [
+        "make/dev.mk",
+        "scripts/ci/test_ci_path_ownership.py",
+        "scripts/verify/test_local_dev_collaboration_realtime_user_journey.py"
+      ],
+      "lines": 68
     },
     {
       "script": "local_dev_cost_domain_ids.py",
@@ -9148,6 +9462,23 @@
       "referenced_by_workflows": [],
       "referenced_by_files": [],
       "lines": 156
+    },
+    {
+      "script": "local_dev_enterprise_configuration_consumer.sh",
+      "path": "scripts/verify/local_dev_enterprise_configuration_consumer.sh",
+      "status": "active",
+      "referenced_by_make_targets": [
+        "verify.local.dev.enterprise_configuration.consumer.run",
+        "verify.local.dev.enterprise_configuration.consumer.unit",
+        "verify.local.dev.enterprise_initialization.readonly"
+      ],
+      "referenced_by_workflows": [],
+      "referenced_by_files": [
+        "make/dev.mk",
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py"
+      ],
+      "lines": 66
     },
     {
       "script": "local_dev_experience_reset_plan.py",
@@ -9247,13 +9578,18 @@
       "path": "scripts/verify/local_dev_native_projection_audit.py",
       "status": "active",
       "referenced_by_make_targets": [
-        "local.dev.native_projection.audit"
+        "local.dev.native_projection.audit",
+        "verify.local.dev.native_projection.audit.unit"
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
-        "make/dev.mk"
+        "make/ci.mk",
+        "make/dev.mk",
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py",
+        "scripts/verify/test_local_dev_native_projection_audit.py"
       ],
-      "lines": 150
+      "lines": 148
     },
     {
       "script": "local_dev_payment_attachment_m2m_ids.py",
@@ -9991,7 +10327,8 @@
       "referenced_by_workflows": [],
       "referenced_by_files": [
         "make/runtime_ops.mk",
-        "scripts/verify/business_config_guard_inventory.py"
+        "scripts/verify/business_config_guard_inventory.py",
+        "scripts/verify/frontend_dev_incremental.py"
       ],
       "lines": 147
     },
@@ -10697,6 +11034,20 @@
       "lines": 140
     },
     {
+      "script": "native_action_probe.py",
+      "path": "scripts/verify/native_action_probe.py",
+      "status": "active",
+      "referenced_by_make_targets": [],
+      "referenced_by_workflows": [],
+      "referenced_by_files": [
+        "scripts/verify/delivery_business_success_ready.py",
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/seed_delivery_minimum.py",
+        "scripts/verify/test_native_action_probe.py"
+      ],
+      "lines": 37
+    },
+    {
       "script": "native_parser_capability_audit.py",
       "path": "scripts/verify/native_parser_capability_audit.py",
       "status": "active",
@@ -10716,6 +11067,22 @@
       "referenced_by_workflows": [],
       "referenced_by_files": [],
       "lines": 31
+    },
+    {
+      "script": "native_selection_declaration_guard.py",
+      "path": "scripts/verify/native_selection_declaration_guard.py",
+      "status": "active",
+      "referenced_by_make_targets": [
+        "verify.native_selection.reflection.guard"
+      ],
+      "referenced_by_workflows": [],
+      "referenced_by_files": [
+        "make/ci.mk",
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py",
+        "scripts/verify/test_native_selection_declaration_guard.py"
+      ],
+      "lines": 114
     },
     {
       "script": "native_surface_integrity_guard.py",
@@ -11206,6 +11573,39 @@
       "lines": 88
     },
     {
+      "script": "p0_contract_producer_descriptor_evidence.py",
+      "path": "scripts/verify/p0_contract_producer_descriptor_evidence.py",
+      "status": "active",
+      "referenced_by_make_targets": [
+        "verify.contract.polymorphic_reference.integration",
+        "verify.contract.relation_active_actions.integration",
+        "verify.p0_contract_producer.p0a.descriptor_conformance"
+      ],
+      "referenced_by_workflows": [],
+      "referenced_by_files": [
+        "make/frontend.mk",
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_contract_fidelity_plan_guard.py",
+        "scripts/verify/test_frontend_dev_incremental.py",
+        "scripts/verify/test_test_coverage_registry_audit.py"
+      ],
+      "lines": 252
+    },
+    {
+      "script": "p0_contract_producer_money_evidence.py",
+      "path": "scripts/verify/p0_contract_producer_money_evidence.py",
+      "status": "active",
+      "referenced_by_make_targets": [
+        "verify.p0_contract_producer.p0a.money"
+      ],
+      "referenced_by_workflows": [],
+      "referenced_by_files": [
+        "make/frontend.mk",
+        "scripts/verify/frontend_dev_incremental.py"
+      ],
+      "lines": 93
+    },
+    {
       "script": "p0_flow.sh",
       "path": "scripts/verify/p0_flow.sh",
       "status": "active",
@@ -11318,18 +11718,6 @@
       "referenced_by_workflows": [],
       "referenced_by_files": [],
       "lines": 116
-    },
-    {
-      "script": "p1_payment_request_field_completeness_guard.py",
-      "path": "scripts/verify/p1_payment_request_field_completeness_guard.py",
-      "status": "active",
-      "referenced_by_make_targets": [],
-      "referenced_by_workflows": [],
-      "referenced_by_files": [
-        "scripts/verify/test_p1_payment_request_field_completeness_guard.py"
-      ],
-      "lines": 265,
-      "wire_or_retire": "file-consumed"
     },
     {
       "script": "p1_relationship_review_queue_audit.py",
@@ -11731,9 +12119,10 @@
       "referenced_by_workflows": [],
       "referenced_by_files": [
         "make/runtime_ops.mk",
+        "scripts/verify/frontend_dev_incremental.py",
         "scripts/verify/test_platform_company_access_manifest_guard.py"
       ],
-      "lines": 575
+      "lines": 570
     },
     {
       "script": "platform_config_fixture.py",
@@ -11812,6 +12201,22 @@
         "make/dev_test.mk"
       ],
       "lines": 377
+    },
+    {
+      "script": "platform_namespace_enrollment_evidence.py",
+      "path": "scripts/verify/platform_namespace_enrollment_evidence.py",
+      "status": "active",
+      "referenced_by_make_targets": [
+        "verify.platform.namespace.enrollment.evidence",
+        "verify.platform.namespace.enrollment.evidence.unit"
+      ],
+      "referenced_by_workflows": [],
+      "referenced_by_files": [
+        "make/dev.mk",
+        "scripts/ci/test_ci_path_ownership.py",
+        "scripts/verify/test_platform_namespace_enrollment_evidence.py"
+      ],
+      "lines": 100
     },
     {
       "script": "platform_performance_smoke.py",
@@ -12181,20 +12586,6 @@
       "lines": 40
     },
     {
-      "script": "product_configuration_capability_guard.py",
-      "path": "scripts/verify/product_configuration_capability_guard.py",
-      "status": "active",
-      "referenced_by_make_targets": [
-        "verify.product_configuration.capability"
-      ],
-      "referenced_by_workflows": [],
-      "referenced_by_files": [
-        "make/dev_test.mk",
-        "scripts/verify/test_product_configuration_capability_guard.py"
-      ],
-      "lines": 259
-    },
-    {
       "script": "product_configuration_center_wave1_guard.py",
       "path": "scripts/verify/product_configuration_center_wave1_guard.py",
       "status": "active",
@@ -12483,6 +12874,8 @@
       "referenced_by_workflows": [],
       "referenced_by_files": [
         "make/dev_test.mk",
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py",
         "scripts/verify/test_product_menu_contract_v1_guard.py"
       ],
       "lines": 111
@@ -12496,7 +12889,9 @@
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
-        "make/dev_test.mk"
+        "make/dev_test.mk",
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py"
       ],
       "lines": 214
     },
@@ -12536,9 +12931,11 @@
       "referenced_by_workflows": [],
       "referenced_by_files": [
         "make/dev_test.mk",
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py",
         "scripts/verify/test_product_primary_center_baseline_guard.py"
       ],
-      "lines": 128
+      "lines": 129
     },
     {
       "script": "product_primary_center_candidate_guard.py",
@@ -12550,9 +12947,11 @@
       "referenced_by_workflows": [],
       "referenced_by_files": [
         "make/dev_test.mk",
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py",
         "scripts/verify/test_product_primary_center_candidate_guard.py"
       ],
-      "lines": 70
+      "lines": 71
     },
     {
       "script": "product_project_center_wave1_guard.py",
@@ -13136,11 +13535,16 @@
     {
       "script": "project_scope_contract_matrix_audit.py",
       "path": "scripts/verify/project_scope_contract_matrix_audit.py",
-      "status": "orphan",
-      "referenced_by_make_targets": [],
+      "status": "active",
+      "referenced_by_make_targets": [
+        "verify.native_business.declarations.guard"
+      ],
       "referenced_by_workflows": [],
-      "referenced_by_files": [],
-      "lines": 200
+      "referenced_by_files": [
+        "make/dev_test.mk",
+        "scripts/verify/frontend_dev_incremental.py"
+      ],
+      "lines": 198
     },
     {
       "script": "project_task_action_seed.py",
@@ -13516,6 +13920,20 @@
       "lines": 201
     },
     {
+      "script": "release_runtime_user_preview_probe.py",
+      "path": "scripts/verify/release_runtime_user_preview_probe.py",
+      "status": "active",
+      "referenced_by_make_targets": [
+        "verify.p0.user_navigation_preview.runtime"
+      ],
+      "referenced_by_workflows": [],
+      "referenced_by_files": [
+        "make/dev_test.mk",
+        "scripts/verify/frontend_dev_incremental.py"
+      ],
+      "lines": 118
+    },
+    {
       "script": "release_user_acceptance_closeout_guard.py",
       "path": "scripts/verify/release_user_acceptance_closeout_guard.py",
       "status": "active",
@@ -13627,7 +14045,7 @@
         "scripts/verify/test_gitee_formal_executor.py",
         "scripts/verify/test_repository_clean_history_guard.py"
       ],
-      "lines": 743
+      "lines": 771
     },
     {
       "script": "role_acl_minimum_set_guard.py",
@@ -13697,6 +14115,25 @@
       "lines": 87
     },
     {
+      "script": "role_capability_group_authority_guard.py",
+      "path": "scripts/verify/role_capability_group_authority_guard.py",
+      "status": "active",
+      "referenced_by_make_targets": [
+        "verify.role_capability_group_authority.unit"
+      ],
+      "referenced_by_workflows": [],
+      "referenced_by_files": [
+        "make/frontend.mk",
+        "scripts/release/test_locked_menu_policy_contract.py",
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/role_surface_exposure_declaration_guard.py",
+        "scripts/verify/test_frontend_delivery_hardening_guard.py",
+        "scripts/verify/test_frontend_dev_incremental.py",
+        "scripts/verify/test_role_capability_group_authority_guard.py"
+      ],
+      "lines": 271
+    },
+    {
       "script": "role_capability_profiles_export.py",
       "path": "scripts/verify/role_capability_profiles_export.py",
       "status": "active",
@@ -13736,7 +14173,7 @@
         "scripts/verify/frontend_dev_incremental.py",
         "scripts/verify/test_role_surface_exposure_declaration_guard.py"
       ],
-      "lines": 314
+      "lines": 300
     },
     {
       "script": "role_surface_preflight.sh",
@@ -13888,7 +14325,22 @@
         "scripts/verify/frontend_dev_incremental.py",
         "scripts/verify/test_frontend_dev_incremental.py"
       ],
-      "lines": 412
+      "lines": 624
+    },
+    {
+      "script": "scenario_seed_runtime_readback.py",
+      "path": "scripts/verify/scenario_seed_runtime_readback.py",
+      "status": "active",
+      "referenced_by_make_targets": [
+        "local.dev.scenario_seed.readback"
+      ],
+      "referenced_by_workflows": [],
+      "referenced_by_files": [
+        "make/dev.mk",
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py"
+      ],
+      "lines": 169
     },
     {
       "script": "scenario_surface_projection_guard.py",
@@ -13902,7 +14354,7 @@
         "make/frontend.mk",
         "scripts/verify/frontend_dev_incremental.py"
       ],
-      "lines": 538
+      "lines": 753
     },
     {
       "script": "scene_action_surface_strategy_live_matrix_guard.py",
@@ -15222,9 +15674,10 @@
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
-        "make/dev_test.mk"
+        "make/dev_test.mk",
+        "scripts/verify/frontend_dev_incremental.py"
       ],
-      "lines": 333
+      "lines": 314
     },
     {
       "script": "seed_demo_import_boundary_guard.py",
@@ -15279,7 +15732,7 @@
         "scripts/verify/test_frontend_dev_incremental.py",
         "scripts/verify/test_semantic_registry_lint.py"
       ],
-      "lines": 471
+      "lines": 184
     },
     {
       "script": "serve_frontend_acceptance.py",
@@ -15369,9 +15822,11 @@
         "make/dev_test.mk",
         "make/runtime_ops.mk",
         "scripts/ci/generate_test_inventory.py",
-        "scripts/verify/backend_architecture_full_report.py"
+        "scripts/verify/backend_architecture_full_report.py",
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_smart_core_boundary_guard.py"
       ],
-      "lines": 259
+      "lines": 297
     },
     {
       "script": "smart_core_legacy_group_required_groups_guard.py",
@@ -16137,7 +16592,8 @@
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
-        "make/guards.mk"
+        "make/guards.mk",
+        "scripts/verify/frontend_dev_incremental.py"
       ],
       "lines": 238
     },
@@ -16150,9 +16606,25 @@
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
-        "make/dev.mk"
+        "make/dev.mk",
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py"
       ],
-      "lines": 156
+      "lines": 232
+    },
+    {
+      "script": "test_acceptance_business_scene_enablement_reconcile.py",
+      "path": "scripts/verify/test_acceptance_business_scene_enablement_reconcile.py",
+      "status": "active",
+      "referenced_by_make_targets": [
+        "verify.acceptance.business_scenes.reconcile.unit"
+      ],
+      "referenced_by_workflows": [],
+      "referenced_by_files": [
+        "make/runtime_ops.mk",
+        "scripts/verify/frontend_dev_incremental.py"
+      ],
+      "lines": 84
     },
     {
       "script": "test_acceptance_evolution_binding_guard.py",
@@ -16199,6 +16671,21 @@
       "lines": 617
     },
     {
+      "script": "test_agent_execution_pitfalls.py",
+      "path": "scripts/verify/test_agent_execution_pitfalls.py",
+      "status": "active",
+      "referenced_by_make_targets": [
+        "verify.agent.pitfalls.unit"
+      ],
+      "referenced_by_workflows": [],
+      "referenced_by_files": [
+        "make/codex.mk",
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py"
+      ],
+      "lines": 171
+    },
+    {
       "script": "test_agent_ledger_consistency_guard.py",
       "path": "scripts/verify/test_agent_ledger_consistency_guard.py",
       "status": "active",
@@ -16207,7 +16694,8 @@
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
-        "make/codex.mk"
+        "make/codex.mk",
+        "scripts/verify/frontend_dev_incremental.py"
       ],
       "lines": 252
     },
@@ -16227,7 +16715,7 @@
         "scripts/verify/frontend_dev_incremental.py",
         "scripts/verify/test_frontend_dev_incremental.py"
       ],
-      "lines": 471
+      "lines": 739
     },
     {
       "script": "test_app_config_engine_authority_guard.py",
@@ -16251,7 +16739,8 @@
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
-        "make/dev_test.mk"
+        "make/dev_test.mk",
+        "scripts/verify/frontend_dev_incremental.py"
       ],
       "lines": 37
     },
@@ -16317,7 +16806,8 @@
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
-        "make/dev_test.mk"
+        "make/dev_test.mk",
+        "scripts/verify/frontend_dev_incremental.py"
       ],
       "lines": 206
     },
@@ -16361,7 +16851,7 @@
         "make/ci.mk",
         "scripts/verify/frontend_dev_incremental.py"
       ],
-      "lines": 371
+      "lines": 482
     },
     {
       "script": "test_baseline_readiness_verifier.py",
@@ -16372,9 +16862,24 @@
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
-        "make/dev_test.mk"
+        "make/dev_test.mk",
+        "scripts/verify/frontend_dev_incremental.py"
       ],
       "lines": 161
+    },
+    {
+      "script": "test_be_close_01_workflow_contract_http_probe.py",
+      "path": "scripts/verify/test_be_close_01_workflow_contract_http_probe.py",
+      "status": "active",
+      "referenced_by_make_targets": [
+        "verify.workflow_contract.be_close_01.unit"
+      ],
+      "referenced_by_workflows": [],
+      "referenced_by_files": [
+        "make/ci.mk",
+        "scripts/verify/frontend_dev_incremental.py"
+      ],
+      "lines": 77
     },
     {
       "script": "test_boq_dual_role_five_viewport_evidence_guard.py",
@@ -16413,9 +16918,25 @@
       "referenced_by_workflows": [],
       "referenced_by_files": [
         "make/ci.mk",
-        "make/guards.mk"
+        "make/guards.mk",
+        "scripts/ci/backend_impact_plan.py",
+        "scripts/verify/frontend_dev_incremental.py"
       ],
-      "lines": 664
+      "lines": 678
+    },
+    {
+      "script": "test_business_capability_authorization.py",
+      "path": "scripts/verify/test_business_capability_authorization.py",
+      "status": "active",
+      "referenced_by_make_targets": [
+        "verify.business_capability.authorization.unit"
+      ],
+      "referenced_by_workflows": [],
+      "referenced_by_files": [
+        "make/role_authority.mk",
+        "scripts/verify/frontend_dev_incremental.py"
+      ],
+      "lines": 120
     },
     {
       "script": "test_business_entry_matrix_incremental.py",
@@ -16430,7 +16951,20 @@
         "scripts/ci/test_ci_path_ownership.py",
         "scripts/verify/frontend_dev_incremental.py"
       ],
-      "lines": 619
+      "lines": 690
+    },
+    {
+      "script": "test_business_entry_matrix_universe_guard.py",
+      "path": "scripts/verify/test_business_entry_matrix_universe_guard.py",
+      "status": "active",
+      "referenced_by_make_targets": [
+        "verify.frontend.business_entry.matrix.universe"
+      ],
+      "referenced_by_workflows": [],
+      "referenced_by_files": [
+        "make/frontend.mk"
+      ],
+      "lines": 151
     },
     {
       "script": "test_business_entry_ownership_guard.py",
@@ -16454,7 +16988,8 @@
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
-        "make/dev.mk"
+        "make/dev.mk",
+        "scripts/verify/frontend_dev_incremental.py"
       ],
       "lines": 216
     },
@@ -16544,7 +17079,8 @@
       "path": "scripts/verify/test_capability_identity_boundary.py",
       "status": "active",
       "referenced_by_make_targets": [
-        "verify.capability.identity_boundary.unit"
+        "verify.capability.identity_boundary.unit",
+        "verify.product_center.policy.unit"
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
@@ -16552,7 +17088,7 @@
         "scripts/verify/frontend_dev_incremental.py",
         "scripts/verify/test_frontend_dev_incremental.py"
       ],
-      "lines": 194
+      "lines": 310
     },
     {
       "script": "test_capability_impact_propagation.py",
@@ -16605,6 +17141,20 @@
         "make/guards.mk"
       ],
       "lines": 31
+    },
+    {
+      "script": "test_changed_odoo_tests.py",
+      "path": "scripts/verify/test_changed_odoo_tests.py",
+      "status": "active",
+      "referenced_by_make_targets": [
+        "verify.changed.odoo.tests.unit"
+      ],
+      "referenced_by_workflows": [],
+      "referenced_by_files": [
+        "make/dev.mk",
+        "scripts/verify/frontend_dev_incremental.py"
+      ],
+      "lines": 187
     },
     {
       "script": "test_ci_artifact_host_write_guard.py",
@@ -16663,9 +17213,12 @@
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
-        "make/frontend.mk"
+        "make/frontend.mk",
+        "scripts/ci/test_ci_path_ownership.py",
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py"
       ],
-      "lines": 73
+      "lines": 108
     },
     {
       "script": "test_construction_core_extension_policy_maps_split_guard.py",
@@ -16682,7 +17235,7 @@
         "scripts/verify/frontend_dev_incremental.py",
         "scripts/verify/test_frontend_dev_incremental.py"
       ],
-      "lines": 125
+      "lines": 126
     },
     {
       "script": "test_construction_create_default_hooks.py",
@@ -16716,13 +17269,16 @@
       "path": "scripts/verify/test_construction_intent_contribution_registry.py",
       "status": "active",
       "referenced_by_make_targets": [
-        "verify.contract.catalog"
+        "verify.contract.catalog",
+        "verify.native_business.retirement.unit"
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
-        "make/contract.mk"
+        "make/contract.mk",
+        "make/dev_test.mk",
+        "scripts/verify/frontend_dev_incremental.py"
       ],
-      "lines": 33
+      "lines": 30
     },
     {
       "script": "test_construction_semantic_declarations.py",
@@ -16733,9 +17289,11 @@
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
-        "make/contract.mk"
+        "make/contract.mk",
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py"
       ],
-      "lines": 399
+      "lines": 468
     },
     {
       "script": "test_contract_catalog_paths.py",
@@ -16760,6 +17318,21 @@
       "lines": 88
     },
     {
+      "script": "test_contract_fidelity_plan_guard.py",
+      "path": "scripts/verify/test_contract_fidelity_plan_guard.py",
+      "status": "active",
+      "referenced_by_make_targets": [
+        "verify.frontend.contract_fidelity.plan.unit",
+        "verify.p0_contract_producer.p0a.unit"
+      ],
+      "referenced_by_workflows": [],
+      "referenced_by_files": [
+        "make/frontend.mk",
+        "scripts/verify/frontend_dev_incremental.py"
+      ],
+      "lines": 914
+    },
+    {
       "script": "test_contract_form_semantic_identity_guard.py",
       "path": "scripts/verify/test_contract_form_semantic_identity_guard.py",
       "status": "active",
@@ -16781,7 +17354,8 @@
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
-        "make/contract.mk"
+        "make/contract.mk",
+        "scripts/verify/frontend_dev_incremental.py"
       ],
       "lines": 269
     },
@@ -16807,7 +17381,8 @@
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
-        "make/production_blocker.mk"
+        "make/production_blocker.mk",
+        "scripts/verify/frontend_dev_incremental.py"
       ],
       "lines": 29
     },
@@ -16861,48 +17436,64 @@
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
-        "make/dev_test.mk"
+        "make/dev_test.mk",
+        "scripts/verify/frontend_dev_incremental.py"
       ],
       "lines": 412
     },
     {
       "script": "test_contract_snapshot_case_actors.py",
       "path": "scripts/verify/test_contract_snapshot_case_actors.py",
-      "status": "orphan",
-      "referenced_by_make_targets": [],
+      "status": "active",
+      "referenced_by_make_targets": [
+        "verify.native_business.retirement.unit"
+      ],
       "referenced_by_workflows": [],
-      "referenced_by_files": [],
-      "lines": 149
+      "referenced_by_files": [
+        "make/dev_test.mk",
+        "scripts/verify/frontend_dev_incremental.py"
+      ],
+      "lines": 148
     },
     {
       "script": "test_contract_snapshot_execute_authority.py",
       "path": "scripts/verify/test_contract_snapshot_execute_authority.py",
       "status": "active",
       "referenced_by_make_targets": [
-        "verify.contract.catalog"
+        "verify.contract.catalog",
+        "verify.extension.consumers.unit"
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
-        "make/contract.mk"
+        "make/contract.mk",
+        "make/dev_test.mk"
       ],
       "lines": 292
     },
     {
       "script": "test_contract_snapshot_export_fail_closed.py",
       "path": "scripts/verify/test_contract_snapshot_export_fail_closed.py",
-      "status": "orphan",
-      "referenced_by_make_targets": [],
+      "status": "active",
+      "referenced_by_make_targets": [
+        "verify.extension.consumers.unit"
+      ],
       "referenced_by_workflows": [],
-      "referenced_by_files": [],
+      "referenced_by_files": [
+        "make/dev_test.mk"
+      ],
       "lines": 270
     },
     {
       "script": "test_contract_snapshot_field_selection.py",
       "path": "scripts/verify/test_contract_snapshot_field_selection.py",
-      "status": "orphan",
-      "referenced_by_make_targets": [],
+      "status": "active",
+      "referenced_by_make_targets": [
+        "verify.extension.consumers.unit"
+      ],
       "referenced_by_workflows": [],
-      "referenced_by_files": [],
+      "referenced_by_files": [
+        "make/dev_test.mk"
+      ],
       "lines": 68
     },
     {
@@ -16914,17 +17505,22 @@
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
-        "make/contract.mk"
+        "make/contract.mk",
+        "scripts/verify/frontend_dev_incremental.py"
       ],
       "lines": 85
     },
     {
       "script": "test_contract_snapshot_user_resolution.py",
       "path": "scripts/verify/test_contract_snapshot_user_resolution.py",
-      "status": "orphan",
-      "referenced_by_make_targets": [],
+      "status": "active",
+      "referenced_by_make_targets": [
+        "verify.extension.consumers.unit"
+      ],
       "referenced_by_workflows": [],
-      "referenced_by_files": [],
+      "referenced_by_files": [
+        "make/dev_test.mk"
+      ],
       "lines": 18
     },
     {
@@ -16936,7 +17532,8 @@
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
-        "make/dev_test.mk"
+        "make/dev_test.mk",
+        "scripts/verify/frontend_dev_incremental.py"
       ],
       "lines": 234
     },
@@ -16949,22 +17546,11 @@
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
-        "make/dev_test.mk"
+        "make/dev_test.mk",
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py"
       ],
       "lines": 140
-    },
-    {
-      "script": "test_contract_version_compatibility.py",
-      "path": "scripts/verify/test_contract_version_compatibility.py",
-      "status": "active",
-      "referenced_by_make_targets": [
-        "verify.backend.contract_supply_chain.compatibility.unit"
-      ],
-      "referenced_by_workflows": [],
-      "referenced_by_files": [
-        "make/dev_test.mk"
-      ],
-      "lines": 352
     },
     {
       "script": "test_controlled_main_cutover.py",
@@ -16993,7 +17579,9 @@
       "referenced_by_files": [
         "make/ci.mk",
         "make/guards.mk",
+        "scripts/ci/backend_impact_plan.py",
         "scripts/ops/safe_branch_sync_main.py",
+        "scripts/verify/frontend_dev_incremental.py",
         "scripts/verify/test_test_coverage_registry_audit.py"
       ],
       "lines": 631
@@ -17139,7 +17727,8 @@
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
-        "make/dev_test.mk"
+        "make/dev_test.mk",
+        "scripts/verify/frontend_dev_incremental.py"
       ],
       "lines": 163
     },
@@ -17152,7 +17741,8 @@
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
-        "make/dev_test.mk"
+        "make/dev_test.mk",
+        "scripts/verify/frontend_dev_incremental.py"
       ],
       "lines": 214
     },
@@ -17165,9 +17755,24 @@
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
-        "make/dev_test.mk"
+        "make/dev_test.mk",
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py"
       ],
-      "lines": 236
+      "lines": 248
+    },
+    {
+      "script": "test_deployment_architecture_contract.py",
+      "path": "scripts/verify/test_deployment_architecture_contract.py",
+      "status": "active",
+      "referenced_by_make_targets": [
+        "verify.deployment.architecture.contract"
+      ],
+      "referenced_by_workflows": [],
+      "referenced_by_files": [
+        "make/release.mk"
+      ],
+      "lines": 117
     },
     {
       "script": "test_design_token_system.py",
@@ -17211,7 +17816,7 @@
         "scripts/ci/test_ci_path_ownership.py",
         "scripts/verify/frontend_dev_incremental.py"
       ],
-      "lines": 1063
+      "lines": 1075
     },
     {
       "script": "test_dictionary_scope_projection.py",
@@ -17242,13 +17847,32 @@
       "lines": 41
     },
     {
+      "script": "test_enterprise_reconstruction.py",
+      "path": "scripts/verify/test_enterprise_reconstruction.py",
+      "status": "active",
+      "referenced_by_make_targets": [
+        "verify.enterprise.reconstruction.unit"
+      ],
+      "referenced_by_workflows": [],
+      "referenced_by_files": [
+        "make/dev.mk",
+        "scripts/verify/frontend_dev_incremental.py"
+      ],
+      "lines": 142
+    },
+    {
       "script": "test_env_external_topology_precedence.sh",
       "path": "scripts/verify/test_env_external_topology_precedence.sh",
-      "status": "orphan",
+      "status": "active",
       "referenced_by_make_targets": [],
       "referenced_by_workflows": [],
-      "referenced_by_files": [],
-      "lines": 51
+      "referenced_by_files": [
+        "scripts/ci/test_ci_path_ownership.py",
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py"
+      ],
+      "lines": 51,
+      "wire_or_retire": "file-consumed"
     },
     {
       "script": "test_error_state_contract.py",
@@ -17281,9 +17905,66 @@
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
-        "make/dev_test.mk"
+        "make/dev_test.mk",
+        "scripts/verify/frontend_dev_incremental.py"
       ],
       "lines": 61
+    },
+    {
+      "script": "test_extension_hook_contract_guard.py",
+      "path": "scripts/verify/test_extension_hook_contract_guard.py",
+      "status": "active",
+      "referenced_by_make_targets": [
+        "verify.extension.hook_contracts.unit"
+      ],
+      "referenced_by_workflows": [],
+      "referenced_by_files": [
+        "make/dev_test.mk",
+        "scripts/verify/frontend_dev_incremental.py"
+      ],
+      "lines": 220
+    },
+    {
+      "script": "test_extension_hook_resolver.py",
+      "path": "scripts/verify/test_extension_hook_resolver.py",
+      "status": "active",
+      "referenced_by_make_targets": [
+        "verify.extension.hook_resolver.unit"
+      ],
+      "referenced_by_workflows": [],
+      "referenced_by_files": [
+        "make/dev_test.mk",
+        "scripts/verify/frontend_dev_incremental.py"
+      ],
+      "lines": 219
+    },
+    {
+      "script": "test_extension_modules_guard.py",
+      "path": "scripts/verify/test_extension_modules_guard.py",
+      "status": "active",
+      "referenced_by_make_targets": [
+        "verify.extension.modules_guard.unit"
+      ],
+      "referenced_by_workflows": [],
+      "referenced_by_files": [
+        "make/dev_test.mk",
+        "scripts/verify/frontend_dev_incremental.py"
+      ],
+      "lines": 26
+    },
+    {
+      "script": "test_extension_runtime_context.py",
+      "path": "scripts/verify/test_extension_runtime_context.py",
+      "status": "active",
+      "referenced_by_make_targets": [
+        "verify.extension.runtime_context.unit"
+      ],
+      "referenced_by_workflows": [],
+      "referenced_by_files": [
+        "make/dev_test.mk",
+        "scripts/verify/frontend_dev_incremental.py"
+      ],
+      "lines": 409
     },
     {
       "script": "test_external_customer_addons_runtime_boundary.py",
@@ -17359,7 +18040,8 @@
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
-        "make/frontend.mk"
+        "make/frontend.mk",
+        "scripts/verify/frontend_dev_incremental.py"
       ],
       "lines": 41
     },
@@ -17399,7 +18081,8 @@
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
-        "make/dev.mk"
+        "make/dev.mk",
+        "scripts/verify/frontend_dev_incremental.py"
       ],
       "lines": 251
     },
@@ -17434,7 +18117,8 @@
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
-        "make/runtime_ops.mk"
+        "make/runtime_ops.mk",
+        "scripts/verify/frontend_dev_incremental.py"
       ],
       "lines": 89
     },
@@ -17456,20 +18140,22 @@
       "path": "scripts/verify/test_frontend_acceptance_baseline_rebuild.py",
       "status": "active",
       "referenced_by_make_targets": [
-        "verify.acceptance.runtime.baseline_rebuild.unit"
+        "verify.acceptance.runtime.tooling.unit"
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
-        "make/dev.mk"
+        "make/dev.mk",
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py"
       ],
-      "lines": 385
+      "lines": 492
     },
     {
       "script": "test_frontend_acceptance_candidate_guards.py",
       "path": "scripts/verify/test_frontend_acceptance_candidate_guards.py",
       "status": "active",
       "referenced_by_make_targets": [
-        "verify.acceptance.runtime.baseline_rebuild.unit",
+        "verify.acceptance.runtime.tooling.unit",
         "verify.candidate.profile.unit"
       ],
       "referenced_by_workflows": [],
@@ -17486,11 +18172,13 @@
       "path": "scripts/verify/test_frontend_acceptance_carrier_common.py",
       "status": "active",
       "referenced_by_make_targets": [
-        "verify.acceptance.runtime.baseline_rebuild.unit"
+        "verify.acceptance.disposable.unit",
+        "verify.acceptance.runtime.tooling.unit"
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
-        "make/dev.mk"
+        "make/dev.mk",
+        "make/frontend.mk"
       ],
       "lines": 101
     },
@@ -17499,11 +18187,13 @@
       "path": "scripts/verify/test_frontend_acceptance_carrier_discard.py",
       "status": "active",
       "referenced_by_make_targets": [
-        "verify.acceptance.runtime.baseline_rebuild.unit"
+        "verify.acceptance.runtime.tooling.unit"
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
-        "make/dev.mk"
+        "make/dev.mk",
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py"
       ],
       "lines": 377
     },
@@ -17513,7 +18203,7 @@
       "status": "active",
       "referenced_by_make_targets": [
         "verify.frontend.acceptance_login_probe.unit",
-        "verify.frontend.release.unit"
+        "verify.frontend.release_tools.unit"
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
@@ -17528,24 +18218,26 @@
       "path": "scripts/verify/test_frontend_acceptance_runtime_profile.py",
       "status": "active",
       "referenced_by_make_targets": [
-        "verify.acceptance.runtime.baseline_rebuild.unit",
+        "verify.acceptance.disposable.unit",
+        "verify.acceptance.runtime.tooling.unit",
         "verify.candidate.profile.unit"
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
         "make/dev.mk",
+        "make/frontend.mk",
         "scripts/ci/test_ci_path_ownership.py",
         "scripts/verify/frontend_dev_incremental.py",
         "scripts/verify/test_frontend_dev_incremental.py"
       ],
-      "lines": 808
+      "lines": 807
     },
     {
       "script": "test_frontend_acceptance_runtime_standard_profile.py",
       "path": "scripts/verify/test_frontend_acceptance_runtime_standard_profile.py",
       "status": "active",
       "referenced_by_make_targets": [
-        "verify.acceptance.runtime.baseline_rebuild.unit"
+        "verify.acceptance.runtime.tooling.unit"
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
@@ -17579,7 +18271,7 @@
         "scripts/verify/frontend_dev_incremental.py",
         "scripts/verify/test_frontend_dev_incremental.py"
       ],
-      "lines": 47
+      "lines": 56
     },
     {
       "script": "test_frontend_administration_domain_rollout.py",
@@ -17616,7 +18308,8 @@
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
-        "make/frontend.mk"
+        "make/frontend.mk",
+        "scripts/verify/frontend_dev_incremental.py"
       ],
       "lines": 188
     },
@@ -17632,7 +18325,7 @@
         "make/frontend.mk",
         "scripts/verify/frontend_dev_incremental.py"
       ],
-      "lines": 138
+      "lines": 444
     },
     {
       "script": "test_frontend_chart_engine_guard.py",
@@ -17669,7 +18362,8 @@
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
-        "make/frontend.mk"
+        "make/frontend.mk",
+        "scripts/verify/frontend_dev_incremental.py"
       ],
       "lines": 95
     },
@@ -17682,9 +18376,11 @@
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
-        "make/frontend.mk"
+        "make/frontend.mk",
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py"
       ],
-      "lines": 68
+      "lines": 70
     },
     {
       "script": "test_frontend_collection_group_header_guard.py",
@@ -17695,7 +18391,8 @@
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
-        "make/frontend.mk"
+        "make/frontend.mk",
+        "scripts/verify/frontend_dev_incremental.py"
       ],
       "lines": 56
     },
@@ -17708,7 +18405,8 @@
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
-        "make/frontend.mk"
+        "make/frontend.mk",
+        "scripts/verify/frontend_dev_incremental.py"
       ],
       "lines": 26
     },
@@ -17721,7 +18419,8 @@
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
-        "make/frontend.mk"
+        "make/frontend.mk",
+        "scripts/verify/frontend_dev_incremental.py"
       ],
       "lines": 82
     },
@@ -17734,7 +18433,8 @@
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
-        "make/frontend.mk"
+        "make/frontend.mk",
+        "scripts/verify/frontend_dev_incremental.py"
       ],
       "lines": 133
     },
@@ -17762,7 +18462,8 @@
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
-        "make/frontend.mk"
+        "make/frontend.mk",
+        "scripts/verify/frontend_dev_incremental.py"
       ],
       "lines": 60
     },
@@ -17775,7 +18476,8 @@
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
-        "make/frontend.mk"
+        "make/frontend.mk",
+        "scripts/verify/frontend_dev_incremental.py"
       ],
       "lines": 65
     },
@@ -17831,7 +18533,8 @@
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
-        "make/frontend.mk"
+        "make/frontend.mk",
+        "scripts/verify/frontend_dev_incremental.py"
       ],
       "lines": 69
     },
@@ -17857,7 +18560,8 @@
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
-        "make/frontend.mk"
+        "make/frontend.mk",
+        "scripts/verify/frontend_dev_incremental.py"
       ],
       "lines": 45
     },
@@ -17870,7 +18574,8 @@
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
-        "make/frontend.mk"
+        "make/frontend.mk",
+        "scripts/verify/frontend_dev_incremental.py"
       ],
       "lines": 288
     },
@@ -17879,15 +18584,17 @@
       "path": "scripts/verify/test_frontend_delivery_hardening_guard.py",
       "status": "active",
       "referenced_by_make_targets": [
-        "verify.frontend.release.unit"
+        "verify.frontend.delivery_hardening.guard",
+        "verify.frontend.release_tools.unit"
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
+        "make/frontend.mk",
         "make/runtime_ops.mk",
         "scripts/verify/frontend_dev_incremental.py",
         "scripts/verify/test_frontend_dev_incremental.py"
       ],
-      "lines": 667
+      "lines": 745
     },
     {
       "script": "test_frontend_dev_incremental.py",
@@ -17904,7 +18611,7 @@
         "scripts/verify/baseline_iteration_execution_policy_guard.py",
         "scripts/verify/frontend_dev_incremental.py"
       ],
-      "lines": 3145
+      "lines": 6237
     },
     {
       "script": "test_frontend_finance_center_rollout.py",
@@ -17941,7 +18648,8 @@
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
-        "make/frontend.mk"
+        "make/frontend.mk",
+        "scripts/verify/frontend_dev_incremental.py"
       ],
       "lines": 65
     },
@@ -17954,7 +18662,8 @@
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
-        "make/frontend.mk"
+        "make/frontend.mk",
+        "scripts/verify/frontend_dev_incremental.py"
       ],
       "lines": 107
     },
@@ -18023,7 +18732,8 @@
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
-        "make/frontend.mk"
+        "make/frontend.mk",
+        "scripts/verify/frontend_dev_incremental.py"
       ],
       "lines": 50
     },
@@ -18049,7 +18759,8 @@
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
-        "make/frontend.mk"
+        "make/frontend.mk",
+        "scripts/verify/frontend_dev_incremental.py"
       ],
       "lines": 72
     },
@@ -18079,7 +18790,7 @@
         "make/frontend.mk",
         "scripts/verify/frontend_dev_incremental.py"
       ],
-      "lines": 279
+      "lines": 321
     },
     {
       "script": "test_frontend_official_icon_resource_guard.py",
@@ -18107,7 +18818,7 @@
         "scripts/verify/frontend_dev_incremental.py",
         "scripts/verify/test_frontend_dev_incremental.py"
       ],
-      "lines": 76
+      "lines": 80
     },
     {
       "script": "test_frontend_page_pattern_reference_parity_guard.py",
@@ -18180,7 +18891,7 @@
         "make/frontend.mk",
         "scripts/verify/frontend_dev_incremental.py"
       ],
-      "lines": 214
+      "lines": 235
     },
     {
       "script": "test_frontend_product_page_header_guard.py",
@@ -18207,7 +18918,8 @@
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
-        "make/frontend.mk"
+        "make/frontend.mk",
+        "scripts/verify/frontend_dev_incremental.py"
       ],
       "lines": 76
     },
@@ -18229,7 +18941,8 @@
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
-        "make/frontend.mk"
+        "make/frontend.mk",
+        "scripts/verify/frontend_dev_incremental.py"
       ],
       "lines": 40
     },
@@ -18242,7 +18955,8 @@
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
-        "make/frontend.mk"
+        "make/frontend.mk",
+        "scripts/verify/frontend_dev_incremental.py"
       ],
       "lines": 185
     },
@@ -18269,9 +18983,11 @@
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
-        "make/frontend.mk"
+        "make/frontend.mk",
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py"
       ],
-      "lines": 220
+      "lines": 317
     },
     {
       "script": "test_frontend_professional_component_registry_guard.py",
@@ -18311,7 +19027,8 @@
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
-        "make/frontend.mk"
+        "make/frontend.mk",
+        "scripts/verify/frontend_dev_incremental.py"
       ],
       "lines": 407
     },
@@ -18324,7 +19041,8 @@
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
-        "make/frontend.mk"
+        "make/frontend.mk",
+        "scripts/verify/frontend_dev_incremental.py"
       ],
       "lines": 36
     },
@@ -18370,7 +19088,7 @@
         "make/dev_test.mk",
         "scripts/verify/frontend_dev_incremental.py"
       ],
-      "lines": 198
+      "lines": 202
     },
     {
       "script": "test_frontend_quality_safety_domain_rollout.py",
@@ -18394,7 +19112,8 @@
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
-        "make/frontend.mk"
+        "make/frontend.mk",
+        "scripts/verify/frontend_dev_incremental.py"
       ],
       "lines": 117
     },
@@ -18404,7 +19123,7 @@
       "status": "active",
       "referenced_by_make_targets": [
         "verify.frontend.navigation_policy.unit",
-        "verify.frontend.release.unit"
+        "verify.frontend.release_tools.unit"
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
@@ -18421,21 +19140,24 @@
       "status": "active",
       "referenced_by_make_targets": [
         "verify.ci.scheduled_gates",
-        "verify.frontend.release.unit"
+        "verify.frontend.release_tools.unit"
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
         "make/ci.mk",
-        "make/runtime_ops.mk"
+        "make/runtime_ops.mk",
+        "scripts/ci/test_ci_path_ownership.py",
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py"
       ],
-      "lines": 182
+      "lines": 217
     },
     {
       "script": "test_frontend_release_ci_identity.py",
       "path": "scripts/verify/test_frontend_release_ci_identity.py",
       "status": "active",
       "referenced_by_make_targets": [
-        "verify.acceptance.runtime.baseline_rebuild.unit",
+        "verify.acceptance.runtime.tooling.unit",
         "verify.ci.scheduled_gates"
       ],
       "referenced_by_workflows": [],
@@ -18444,6 +19166,20 @@
         "make/dev.mk"
       ],
       "lines": 448
+    },
+    {
+      "script": "test_frontend_release_disposable.py",
+      "path": "scripts/verify/test_frontend_release_disposable.py",
+      "status": "active",
+      "referenced_by_make_targets": [
+        "verify.acceptance.disposable.unit"
+      ],
+      "referenced_by_workflows": [],
+      "referenced_by_files": [
+        "make/frontend.mk",
+        "scripts/verify/frontend_dev_incremental.py"
+      ],
+      "lines": 122
     },
     {
       "script": "test_frontend_release_evidence_bundle.py",
@@ -18472,12 +19208,13 @@
       "status": "active",
       "referenced_by_make_targets": [
         "verify.ci.scheduled_gates",
-        "verify.frontend.release.unit"
+        "verify.frontend.release_tools.unit"
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
         "make/ci.mk",
-        "make/runtime_ops.mk"
+        "make/runtime_ops.mk",
+        "scripts/verify/frontend_dev_incremental.py"
       ],
       "lines": 180
     },
@@ -18487,7 +19224,7 @@
       "status": "active",
       "referenced_by_make_targets": [
         "verify.frontend.acceptance.db_preparation.unit",
-        "verify.frontend.release.unit",
+        "verify.frontend.release_tools.unit",
         "verify.frontend.standard_preview.unit"
       ],
       "referenced_by_workflows": [],
@@ -18497,7 +19234,7 @@
         "scripts/verify/frontend_dev_incremental.py",
         "scripts/verify/test_frontend_dev_incremental.py"
       ],
-      "lines": 910
+      "lines": 1005
     },
     {
       "script": "test_frontend_release_navigation_policy_guard.py",
@@ -18634,9 +19371,10 @@
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
-        "make/frontend.mk"
+        "make/frontend.mk",
+        "scripts/verify/frontend_dev_incremental.py"
       ],
-      "lines": 77
+      "lines": 97
     },
     {
       "script": "test_frontend_system_state_recovery_guard.py",
@@ -18687,7 +19425,8 @@
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
-        "make/dev_test.mk"
+        "make/dev_test.mk",
+        "scripts/verify/frontend_dev_incremental.py"
       ],
       "lines": 112
     },
@@ -18728,10 +19467,11 @@
       "referenced_by_workflows": [],
       "referenced_by_files": [
         "make/ci.mk",
+        "scripts/ci/test_ci_path_ownership.py",
         "scripts/verify/frontend_dev_incremental.py",
         "scripts/verify/test_frontend_dev_incremental.py"
       ],
-      "lines": 104
+      "lines": 140
     },
     {
       "script": "test_frontend_workbench_center_rollout.py",
@@ -18751,11 +19491,14 @@
       "path": "scripts/verify/test_g1_acceptance_baseline_guard.py",
       "status": "active",
       "referenced_by_make_targets": [
+        "verify.acceptance.disposable.unit",
         "verify.g1.acceptance.baseline"
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
-        "make/guards.mk"
+        "make/frontend.mk",
+        "make/guards.mk",
+        "scripts/verify/frontend_dev_incremental.py"
       ],
       "lines": 180
     },
@@ -18782,7 +19525,8 @@
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
-        "make/codex.mk"
+        "make/codex.mk",
+        "scripts/verify/frontend_dev_incremental.py"
       ],
       "lines": 208
     },
@@ -18916,7 +19660,8 @@
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
-        "make/codex.mk"
+        "make/codex.mk",
+        "scripts/verify/frontend_dev_incremental.py"
       ],
       "lines": 198
     },
@@ -18934,7 +19679,7 @@
         "make/codex.mk",
         "scripts/verify/frontend_dev_incremental.py"
       ],
-      "lines": 161
+      "lines": 165
     },
     {
       "script": "test_gitee_pr_bot.py",
@@ -18945,7 +19690,8 @@
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
-        "make/codex.mk"
+        "make/codex.mk",
+        "scripts/verify/frontend_dev_incremental.py"
       ],
       "lines": 553
     },
@@ -19024,7 +19770,7 @@
         "scripts/verify/test_frontend_dev_incremental.py",
         "scripts/verify/test_gitee_formal_executor.py"
       ],
-      "lines": 389
+      "lines": 399
     },
     {
       "script": "test_group_assignment.py",
@@ -19035,9 +19781,10 @@
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
-        "make/role_authority.mk"
+        "make/role_authority.mk",
+        "scripts/verify/frontend_dev_incremental.py"
       ],
-      "lines": 49
+      "lines": 87
     },
     {
       "script": "test_guard_registry_audit.py",
@@ -19054,7 +19801,36 @@
         "scripts/verify/test_frontend_dev_incremental.py",
         "scripts/verify/test_isolation_probe.py"
       ],
-      "lines": 338
+      "lines": 377
+    },
+    {
+      "script": "test_identity_architecture_audit_guard.py",
+      "path": "scripts/verify/test_identity_architecture_audit_guard.py",
+      "status": "active",
+      "referenced_by_make_targets": [
+        "verify.identity.architecture.audit.unit"
+      ],
+      "referenced_by_workflows": [],
+      "referenced_by_files": [
+        "make/guards.mk",
+        "scripts/verify/frontend_dev_incremental.py"
+      ],
+      "lines": 212
+    },
+    {
+      "script": "test_incremental_environment.py",
+      "path": "scripts/verify/test_incremental_environment.py",
+      "status": "active",
+      "referenced_by_make_targets": [
+        "verify.frontend.dev.incremental.unit"
+      ],
+      "referenced_by_workflows": [],
+      "referenced_by_files": [
+        "make/frontend.mk",
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py"
+      ],
+      "lines": 104
     },
     {
       "script": "test_industry_module_product_boundary_guard.py",
@@ -19068,6 +19844,34 @@
         "make/dev_test.mk"
       ],
       "lines": 302
+    },
+    {
+      "script": "test_industry_product_configuration_capability_guard.py",
+      "path": "scripts/verify/test_industry_product_configuration_capability_guard.py",
+      "status": "active",
+      "referenced_by_make_targets": [
+        "verify.industry_product_configuration.capability"
+      ],
+      "referenced_by_workflows": [],
+      "referenced_by_files": [
+        "make/dev_test.mk",
+        "scripts/verify/frontend_dev_incremental.py"
+      ],
+      "lines": 84
+    },
+    {
+      "script": "test_intent_execution_boundary_guard.py",
+      "path": "scripts/verify/test_intent_execution_boundary_guard.py",
+      "status": "active",
+      "referenced_by_make_targets": [
+        "verify.intent.execution_boundary.guard"
+      ],
+      "referenced_by_workflows": [],
+      "referenced_by_files": [
+        "make/dev_test.mk",
+        "scripts/verify/frontend_dev_incremental.py"
+      ],
+      "lines": 133
     },
     {
       "script": "test_isolation_probe.py",
@@ -19159,6 +19963,33 @@
       "lines": 437
     },
     {
+      "script": "test_local_dev_capability_tooling.py",
+      "path": "scripts/verify/test_local_dev_capability_tooling.py",
+      "status": "active",
+      "referenced_by_make_targets": [
+        "verify.local.dev.capability.tooling.unit"
+      ],
+      "referenced_by_workflows": [],
+      "referenced_by_files": [
+        "make/dev.mk",
+        "scripts/verify/frontend_dev_incremental.py"
+      ],
+      "lines": 55
+    },
+    {
+      "script": "test_local_dev_collaboration_realtime_user_journey.py",
+      "path": "scripts/verify/test_local_dev_collaboration_realtime_user_journey.py",
+      "status": "active",
+      "referenced_by_make_targets": [
+        "verify.collaboration_realtime.user_acceptance.unit"
+      ],
+      "referenced_by_workflows": [],
+      "referenced_by_files": [
+        "make/dev.mk"
+      ],
+      "lines": 78
+    },
+    {
       "script": "test_local_dev_entry_identity_core.py",
       "path": "scripts/verify/test_local_dev_entry_identity_core.py",
       "status": "active",
@@ -19180,9 +20011,11 @@
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
-        "make/dev.mk"
+        "make/dev.mk",
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py"
       ],
-      "lines": 353
+      "lines": 355
     },
     {
       "script": "test_local_dev_journal_recovery.py",
@@ -19198,6 +20031,20 @@
       "lines": 155
     },
     {
+      "script": "test_local_dev_native_projection_audit.py",
+      "path": "scripts/verify/test_local_dev_native_projection_audit.py",
+      "status": "active",
+      "referenced_by_make_targets": [
+        "verify.local.dev.native_projection.audit.unit"
+      ],
+      "referenced_by_workflows": [],
+      "referenced_by_files": [
+        "make/ci.mk",
+        "scripts/verify/frontend_dev_incremental.py"
+      ],
+      "lines": 27
+    },
+    {
       "script": "test_local_dev_personnel_authorization_fixture.py",
       "path": "scripts/verify/test_local_dev_personnel_authorization_fixture.py",
       "status": "orphan",
@@ -19205,6 +20052,20 @@
       "referenced_by_workflows": [],
       "referenced_by_files": [],
       "lines": 146
+    },
+    {
+      "script": "test_local_dev_product_release_prepare.py",
+      "path": "scripts/verify/test_local_dev_product_release_prepare.py",
+      "status": "active",
+      "referenced_by_make_targets": [
+        "verify.local.development_lifecycle.unit"
+      ],
+      "referenced_by_workflows": [],
+      "referenced_by_files": [
+        "make/dev.mk",
+        "scripts/verify/frontend_dev_incremental.py"
+      ],
+      "lines": 203
     },
     {
       "script": "test_local_dev_project_profile_write_fixture.py",
@@ -19257,7 +20118,8 @@
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
-        "make/dev.mk"
+        "make/dev.mk",
+        "scripts/verify/frontend_dev_incremental.py"
       ],
       "lines": 166
     },
@@ -19270,7 +20132,8 @@
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
-        "make/dev.mk"
+        "make/dev.mk",
+        "scripts/verify/frontend_dev_incremental.py"
       ],
       "lines": 119
     },
@@ -19317,7 +20180,7 @@
         "scripts/verify/frontend_dev_incremental.py",
         "scripts/verify/test_frontend_dev_incremental.py"
       ],
-      "lines": 1098
+      "lines": 1133
     },
     {
       "script": "test_local_environment_readiness.py",
@@ -19332,6 +20195,21 @@
         "scripts/verify/frontend_dev_incremental.py"
       ],
       "lines": 180
+    },
+    {
+      "script": "test_local_platform_control.py",
+      "path": "scripts/verify/test_local_platform_control.py",
+      "status": "active",
+      "referenced_by_make_targets": [
+        "verify.local.development_lifecycle.unit"
+      ],
+      "referenced_by_workflows": [],
+      "referenced_by_files": [
+        "make/dev.mk",
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py"
+      ],
+      "lines": 260
     },
     {
       "script": "test_local_quick_evidence.py",
@@ -19350,7 +20228,21 @@
         "scripts/verify/test_branch_governance_consistency_guard.py",
         "scripts/verify/test_frontend_dev_incremental.py"
       ],
-      "lines": 939
+      "lines": 940
+    },
+    {
+      "script": "test_local_test_inputs.py",
+      "path": "scripts/verify/test_local_test_inputs.py",
+      "status": "active",
+      "referenced_by_make_targets": [
+        "verify.changed.odoo.tests.unit"
+      ],
+      "referenced_by_workflows": [],
+      "referenced_by_files": [
+        "make/dev.mk",
+        "scripts/verify/frontend_dev_incremental.py"
+      ],
+      "lines": 42
     },
     {
       "script": "test_local_test_runner.py",
@@ -19365,7 +20257,7 @@
         "scripts/verify/frontend_dev_incremental.py",
         "scripts/verify/test_frontend_dev_incremental.py"
       ],
-      "lines": 223
+      "lines": 463
     },
     {
       "script": "test_login_envelope_consumption_guard.py",
@@ -19511,6 +20403,20 @@
       "lines": 195
     },
     {
+      "script": "test_native_action_probe.py",
+      "path": "scripts/verify/test_native_action_probe.py",
+      "status": "active",
+      "referenced_by_make_targets": [
+        "verify.native_business.retirement.unit"
+      ],
+      "referenced_by_workflows": [],
+      "referenced_by_files": [
+        "make/dev_test.mk",
+        "scripts/verify/frontend_dev_incremental.py"
+      ],
+      "lines": 64
+    },
+    {
       "script": "test_native_action_search_view.py",
       "path": "scripts/verify/test_native_action_search_view.py",
       "status": "active",
@@ -19550,7 +20456,8 @@
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
-        "make/contract.mk"
+        "make/contract.mk",
+        "scripts/verify/frontend_dev_incremental.py"
       ],
       "lines": 145
     },
@@ -19568,6 +20475,21 @@
         "scripts/verify/test_frontend_dev_incremental.py"
       ],
       "lines": 256
+    },
+    {
+      "script": "test_native_selection_declaration_guard.py",
+      "path": "scripts/verify/test_native_selection_declaration_guard.py",
+      "status": "active",
+      "referenced_by_make_targets": [
+        "verify.native_selection.reflection.guard"
+      ],
+      "referenced_by_workflows": [],
+      "referenced_by_files": [
+        "make/ci.mk",
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py"
+      ],
+      "lines": 55
     },
     {
       "script": "test_native_view_capability_taxonomy.py",
@@ -19610,7 +20532,7 @@
         "scripts/verify/test_frontend_dev_incremental.py",
         "scripts/verify/unified_page_contract_v2_guard_inventory.py"
       ],
-      "lines": 889
+      "lines": 963
     },
     {
       "script": "test_native_widget_provenance.py",
@@ -19624,7 +20546,7 @@
         "make/guards.mk",
         "scripts/verify/frontend_dev_incremental.py"
       ],
-      "lines": 147
+      "lines": 176
     },
     {
       "script": "test_nginx_proxy_db_authority_guard.py",
@@ -19652,7 +20574,7 @@
         "scripts/verify/frontend_dev_incremental.py",
         "scripts/verify/test_frontend_dev_incremental.py"
       ],
-      "lines": 242
+      "lines": 113
     },
     {
       "script": "test_odoo_native_capability_explorer_probe.py",
@@ -19677,18 +20599,10 @@
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
-        "make/contract.mk"
+        "make/contract.mk",
+        "scripts/verify/frontend_dev_incremental.py"
       ],
       "lines": 161
-    },
-    {
-      "script": "test_p1_payment_request_field_completeness_guard.py",
-      "path": "scripts/verify/test_p1_payment_request_field_completeness_guard.py",
-      "status": "orphan",
-      "referenced_by_make_targets": [],
-      "referenced_by_workflows": [],
-      "referenced_by_files": [],
-      "lines": 95
     },
     {
       "script": "test_page_composition_evidence_contract.py",
@@ -19726,7 +20640,8 @@
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
-        "make/dev_test.mk"
+        "make/dev_test.mk",
+        "scripts/verify/frontend_dev_incremental.py"
       ],
       "lines": 92
     },
@@ -19739,7 +20654,8 @@
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
-        "make/frontend.mk"
+        "make/frontend.mk",
+        "scripts/verify/frontend_dev_incremental.py"
       ],
       "lines": 125
     },
@@ -19752,7 +20668,8 @@
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
-        "make/runtime_ops.mk"
+        "make/runtime_ops.mk",
+        "scripts/verify/frontend_dev_incremental.py"
       ],
       "lines": 44
     },
@@ -19765,9 +20682,10 @@
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
-        "make/ci.mk"
+        "make/ci.mk",
+        "scripts/verify/frontend_dev_incremental.py"
       ],
-      "lines": 4564
+      "lines": 4615
     },
     {
       "script": "test_payment_slice_data_authority.py",
@@ -19832,7 +20750,8 @@
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
-        "make/dev_test.mk"
+        "make/dev_test.mk",
+        "scripts/verify/frontend_dev_incremental.py"
       ],
       "lines": 569
     },
@@ -19845,9 +20764,23 @@
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
-        "make/dev_test.mk"
+        "make/dev_test.mk",
+        "scripts/verify/frontend_dev_incremental.py"
       ],
-      "lines": 135
+      "lines": 145
+    },
+    {
+      "script": "test_platform_namespace_enrollment_evidence.py",
+      "path": "scripts/verify/test_platform_namespace_enrollment_evidence.py",
+      "status": "active",
+      "referenced_by_make_targets": [
+        "verify.platform.namespace.enrollment.evidence.unit"
+      ],
+      "referenced_by_workflows": [],
+      "referenced_by_files": [
+        "make/dev.mk"
+      ],
+      "lines": 65
     },
     {
       "script": "test_platform_performance_db_routing.py",
@@ -19901,7 +20834,7 @@
         "scripts/verify/frontend_dev_incremental.py",
         "scripts/verify/test_frontend_dev_incremental.py"
       ],
-      "lines": 101
+      "lines": 111
     },
     {
       "script": "test_product_administration_center_wave1_guard.py",
@@ -19932,17 +20865,18 @@
       "lines": 141
     },
     {
-      "script": "test_product_configuration_capability_guard.py",
-      "path": "scripts/verify/test_product_configuration_capability_guard.py",
+      "script": "test_product_center_policy.py",
+      "path": "scripts/verify/test_product_center_policy.py",
       "status": "active",
       "referenced_by_make_targets": [
-        "verify.product_configuration.capability"
+        "verify.product_center.policy.unit"
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
-        "make/dev_test.mk"
+        "make/guards.mk",
+        "scripts/verify/frontend_dev_incremental.py"
       ],
-      "lines": 64
+      "lines": 266
     },
     {
       "script": "test_product_configuration_center_wave1_guard.py",
@@ -20030,9 +20964,11 @@
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
-        "make/dev_test.mk"
+        "make/dev_test.mk",
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py"
       ],
-      "lines": 68
+      "lines": 71
     },
     {
       "script": "test_product_menu_release_gate_contract.py",
@@ -20043,7 +20979,8 @@
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
-        "make/guards.mk"
+        "make/guards.mk",
+        "scripts/verify/frontend_dev_incremental.py"
       ],
       "lines": 142
     },
@@ -20300,7 +21237,8 @@
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
-        "make/registry_audit.mk"
+        "make/registry_audit.mk",
+        "scripts/verify/frontend_dev_incremental.py"
       ],
       "lines": 761
     },
@@ -20320,9 +21258,11 @@
         ".github/workflows/public_guard.yml",
         "make/ci.mk",
         "scripts/ci/gitee_ci_run.sh",
-        "scripts/ci/gitee_formal_executor.py"
+        "scripts/ci/gitee_formal_executor.py",
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py"
       ],
-      "lines": 545
+      "lines": 601
     },
     {
       "script": "test_retired_product_view_declarations.py",
@@ -20338,6 +21278,20 @@
       "lines": 43
     },
     {
+      "script": "test_role_capability_group_authority_guard.py",
+      "path": "scripts/verify/test_role_capability_group_authority_guard.py",
+      "status": "active",
+      "referenced_by_make_targets": [
+        "verify.role_capability_group_authority.unit"
+      ],
+      "referenced_by_workflows": [],
+      "referenced_by_files": [
+        "make/frontend.mk",
+        "scripts/verify/frontend_dev_incremental.py"
+      ],
+      "lines": 165
+    },
+    {
       "script": "test_role_surface_exposure_declaration_guard.py",
       "path": "scripts/verify/test_role_surface_exposure_declaration_guard.py",
       "status": "active",
@@ -20349,7 +21303,21 @@
         "make/frontend.mk",
         "scripts/verify/frontend_dev_incremental.py"
       ],
-      "lines": 149
+      "lines": 162
+    },
+    {
+      "script": "test_run_changed_odoo_tests.py",
+      "path": "scripts/verify/test_run_changed_odoo_tests.py",
+      "status": "active",
+      "referenced_by_make_targets": [
+        "verify.changed.odoo.tests.unit"
+      ],
+      "referenced_by_workflows": [],
+      "referenced_by_files": [
+        "make/dev.mk",
+        "scripts/verify/frontend_dev_incremental.py"
+      ],
+      "lines": 238
     },
     {
       "script": "test_sc_data_scope_ceiling_generate.py",
@@ -20480,10 +21448,23 @@
       "referenced_by_files": [
         "make/contract.mk",
         "scripts/verify/frontend_dev_incremental.py",
-        "scripts/verify/test_frontend_dev_incremental.py",
-        "scripts/verify/test_node_component_registry.py"
+        "scripts/verify/test_frontend_dev_incremental.py"
       ],
-      "lines": 382
+      "lines": 134
+    },
+    {
+      "script": "test_smart_core_boundary_guard.py",
+      "path": "scripts/verify/test_smart_core_boundary_guard.py",
+      "status": "active",
+      "referenced_by_make_targets": [
+        "verify.extension.consumers.unit"
+      ],
+      "referenced_by_workflows": [],
+      "referenced_by_files": [
+        "make/dev_test.mk",
+        "scripts/verify/frontend_dev_incremental.py"
+      ],
+      "lines": 55
     },
     {
       "script": "test_static_suite_frontend_toolchain_guard.py",
@@ -20508,7 +21489,8 @@
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
-        "make/dev.mk"
+        "make/dev.mk",
+        "scripts/verify/frontend_dev_incremental.py"
       ],
       "lines": 849
     },
@@ -20521,7 +21503,8 @@
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
-        "make/role_authority.mk"
+        "make/role_authority.mk",
+        "scripts/verify/frontend_dev_incremental.py"
       ],
       "lines": 64
     },
@@ -20534,7 +21517,8 @@
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
-        "make/role_authority.mk"
+        "make/role_authority.mk",
+        "scripts/verify/frontend_dev_incremental.py"
       ],
       "lines": 78
     },
@@ -20547,7 +21531,8 @@
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
-        "make/role_authority.mk"
+        "make/role_authority.mk",
+        "scripts/verify/frontend_dev_incremental.py"
       ],
       "lines": 32
     },
@@ -20650,9 +21635,12 @@
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
-        "make/guards.mk"
+        "make/guards.mk",
+        "scripts/ci/backend_impact_plan.py",
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py"
       ],
-      "lines": 301
+      "lines": 378
     },
     {
       "script": "test_ui_contract_v2_slo_emission.py",
@@ -20708,6 +21696,21 @@
       "lines": 161
     },
     {
+      "script": "test_unified_page_contract_v2_assembler_guard.py",
+      "path": "scripts/verify/test_unified_page_contract_v2_assembler_guard.py",
+      "status": "active",
+      "referenced_by_make_targets": [
+        "verify.unified_page_contract.v2.assembler"
+      ],
+      "referenced_by_workflows": [],
+      "referenced_by_files": [
+        "make/ci.mk",
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py"
+      ],
+      "lines": 244
+    },
+    {
       "script": "test_unified_page_contract_v2_schema_guard.py",
       "path": "scripts/verify/test_unified_page_contract_v2_schema_guard.py",
       "status": "active",
@@ -20720,7 +21723,7 @@
         "scripts/verify/frontend_dev_incremental.py",
         "scripts/verify/test_frontend_dev_incremental.py"
       ],
-      "lines": 54
+      "lines": 421
     },
     {
       "script": "test_user_delete_data_closure_guard.py",
@@ -20753,7 +21756,8 @@
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
-        "make/runtime_ops.mk"
+        "make/runtime_ops.mk",
+        "scripts/verify/frontend_dev_incremental.py"
       ],
       "lines": 75
     },
@@ -20767,10 +21771,11 @@
       "referenced_by_workflows": [],
       "referenced_by_files": [
         "make/guards.mk",
+        "scripts/ci/test_ci_path_ownership.py",
         "scripts/verify/frontend_dev_incremental.py",
         "scripts/verify/test_frontend_dev_incremental.py"
       ],
-      "lines": 208
+      "lines": 254
     },
     {
       "script": "test_view_orchestration_product_boundary_guard.py",
@@ -20797,7 +21802,7 @@
         "make/frontend.mk",
         "scripts/verify/frontend_dev_incremental.py"
       ],
-      "lines": 102
+      "lines": 116
     },
     {
       "script": "test_web_unified_page_contract_v2_guard_row_identity.py",
@@ -20809,7 +21814,8 @@
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
-        "make/ci.mk"
+        "make/ci.mk",
+        "scripts/ci/test_ci_path_ownership.py"
       ],
       "lines": 97
     },
@@ -20878,6 +21884,9 @@
       "referenced_by_workflows": [],
       "referenced_by_files": [
         "make/ci.mk",
+        "scripts/ci/test_ci_path_ownership.py",
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py",
         "scripts/verify/unified_page_contract_v2_guard_inventory.py"
       ],
       "lines": 291
@@ -21799,9 +22808,10 @@
         "make/ci.mk",
         "scripts/verify/frontend_dev_incremental.py",
         "scripts/verify/test_frontend_dev_incremental.py",
+        "scripts/verify/test_unified_page_contract_v2_assembler_guard.py",
         "scripts/verify/unified_page_contract_v2_guard_inventory.py"
       ],
-      "lines": 1002
+      "lines": 1019
     },
     {
       "script": "unified_page_contract_v2_client_guard.py",
@@ -21813,6 +22823,8 @@
       "referenced_by_workflows": [],
       "referenced_by_files": [
         "make/ci.mk",
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py",
         "scripts/verify/unified_page_contract_v2_guard_inventory.py"
       ],
       "lines": 204
@@ -21869,6 +22881,7 @@
       "referenced_by_workflows": [],
       "referenced_by_files": [
         "make/ci.mk",
+        "scripts/ci/test_ci_path_ownership.py",
         "scripts/verify/frontend_dev_incremental.py",
         "scripts/verify/test_frontend_dev_incremental.py",
         "scripts/verify/unified_page_contract_v2_guard_inventory.py"
@@ -21900,6 +22913,8 @@
       "referenced_by_workflows": [],
       "referenced_by_files": [
         "make/ci.mk",
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py",
         "scripts/verify/unified_page_contract_v2_guard_inventory.py"
       ],
       "lines": 132
@@ -21919,7 +22934,7 @@
         "scripts/verify/test_unified_page_contract_v2_schema_guard.py",
         "scripts/verify/unified_page_contract_v2_guard_inventory.py"
       ],
-      "lines": 630
+      "lines": 679
     },
     {
       "script": "unified_page_contract_v2_status_guard.py",
@@ -22254,9 +23269,10 @@
       ],
       "referenced_by_workflows": [],
       "referenced_by_files": [
-        "make/runtime_ops.mk"
+        "make/runtime_ops.mk",
+        "scripts/verify/frontend_dev_incremental.py"
       ],
-      "lines": 527
+      "lines": 560
     },
     {
       "script": "view_orchestration_product_boundary_guard.py",
@@ -22299,7 +23315,7 @@
         "scripts/verify/frontend_dev_incremental.py",
         "scripts/verify/test_view_type_render_coverage_guard.py"
       ],
-      "lines": 326
+      "lines": 397
     },
     {
       "script": "visibility_filter_verification.py",
@@ -22355,12 +23371,13 @@
       "referenced_by_workflows": [],
       "referenced_by_files": [
         "make/ci.mk",
+        "scripts/ci/test_ci_path_ownership.py",
         "scripts/ci/verify_contract_form_split_evidence.py",
         "scripts/verify/frontend_dev_incremental.py",
         "scripts/verify/test_frontend_dev_incremental.py",
         "scripts/verify/unified_page_contract_v2_guard_inventory.py"
       ],
-      "lines": 570
+      "lines": 577
     },
     {
       "script": "web_unified_page_contract_v2_guard.py",
@@ -22377,7 +23394,7 @@
         "scripts/verify/test_web_unified_page_contract_v2_guard_row_identity.py",
         "scripts/verify/unified_page_contract_v2_guard_inventory.py"
       ],
-      "lines": 265
+      "lines": 347
     },
     {
       "script": "workbench_extraction_hit_rate_report.py",
@@ -22417,6 +23434,7 @@
       "referenced_by_workflows": [],
       "referenced_by_files": [
         "make/ci.mk",
+        "scripts/verify/frontend_dev_incremental.py",
         "scripts/verify/test_workflow_action_semantics_completeness_guard.py",
         "scripts/verify/unified_page_contract_v2_guard_inventory.py"
       ],

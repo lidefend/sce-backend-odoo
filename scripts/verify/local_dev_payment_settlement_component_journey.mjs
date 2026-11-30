@@ -60,7 +60,7 @@ page.on('request', (request) => {
   let payload = {};
   try { payload = JSON.parse(request.postData() || '{}'); } catch {}
   const intent = String(payload?.intent || '');
-  if (intent === 'payment.request.add.settlement.lines') {
+  if (intent === 'execute_button' && payload?.params?.button?.name === 'action_introduce_settlement_lines') {
     mutations.push({ intent, params: payload?.params || {} });
   }
   if (intent === 'api.data' && payload?.params?.op === 'write' && payload?.params?.model === 'payment.request') {
@@ -129,7 +129,7 @@ async function runIntroduce() {
     if (!response.url().includes('/api/v1/intent') || response.request().method() !== 'POST') return false;
     try {
       const payload = JSON.parse(response.request().postData() || '{}');
-      return payload?.intent === 'payment.request.add.settlement.lines';
+      return payload?.intent === 'execute_button' && payload?.params?.button?.name === 'action_introduce_settlement_lines';
     } catch {
       return false;
     }

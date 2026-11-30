@@ -20,9 +20,6 @@ class IntentExecutionBoundaryGuardTest(unittest.TestCase):
             "GENERIC_EXECUTION_SOURCE_KINDS = frozenset({'odoo_orm_write_proxy'})\n",
             encoding="utf-8",
         )
-        baseline = root / guard.MODEL_BOUND_MIGRATION_PATH
-        baseline.parent.mkdir(parents=True)
-        baseline.write_text('{"schema_version": 1, "intents": {}}\n', encoding="utf-8")
         model = root / "addons/example/models/payment_request.py"
         model.parent.mkdir(parents=True)
         model.write_text(
@@ -49,6 +46,16 @@ class IntentExecutionBoundaryGuardTest(unittest.TestCase):
         )
         self.assertTrue(guard.inspect(root)["ok"])
 
+    def test_handler_cannot_override_authorized_run_entry(self):
+        root = self._root("""
+            class Handler:
+                INTENT_TYPE = "read.example"
+                def run(self):
+                    return self.handle()
+        """)
+        self.assertTrue(any("overrides the unified run" in error
+                            for error in guard.inspect(root)["errors"]))
+
     def test_new_api_data_operation_is_rejected(self):
         root = self._root(
             """
@@ -73,12 +80,53 @@ class IntentExecutionBoundaryGuardTest(unittest.TestCase):
     def test_new_model_bound_public_intent_is_rejected(self):
         root = self._root(
             """
-            class PaymentRequestApproveHandler:
+            class ApprovePayment:
                 INTENT_TYPE = "payment.request.approve"
             """
         )
         errors = guard.inspect(root)["errors"]
         self.assertTrue(any("new model-bound public intent is forbidden" in error for error in errors))
+
+    def test_retired_intent_cannot_return_as_alias(self):
+        root = self._root('class Handler:\n    INTENT_TYPE = "api.data.create"\n    ALIASES = ["payment.request.approve"]\n    SOURCE_KIND = "odoo_orm_write_proxy"\n    def handle(self):\n        return NativeOperationProxy(self.env)\n')
+        self.assertTrue(any("new model-bound public intent is forbidden" in error
+                            for error in guard.inspect(root)["errors"]))
+
+    def _data_root(self, create_call="NativeOperationProxy(self.env).create(model, vals)",
+                   retry_call="NativeOperationProxy(self.env).create(model, retry_vals)",
+                   write_call="NativeOperationProxy(self.env).write(records, vals)"):
+        root = self._root(f'''
+            class ApiDataHandler:
+                INTENT_TYPE = "api.data"
+                SOURCE_KIND = "odoo_orm_proxy"
+                def _op_create(self):
+                    {create_call}
+                    {retry_call}
+                def _op_write(self):
+                    {write_call}
+        ''')
+        (root / guard.PROXY_PATH).write_text(
+            "GENERIC_EXECUTION_INTENTS = frozenset({'api.data'})\n"
+            "GENERIC_EXECUTION_SOURCE_KINDS = frozenset({'odoo_orm_proxy'})\n")
+        return root
+
+    def test_multipurpose_data_entry_using_proxy_passes(self):
+        self.assertTrue(guard.inspect(self._data_root())["ok"])
+
+    def test_data_entry_cannot_be_omitted_from_generic_set(self):
+        root = self._data_root()
+        (root / guard.PROXY_PATH).write_text(
+            "GENERIC_EXECUTION_INTENTS = frozenset({'api.data.create'})\n"
+            "GENERIC_EXECUTION_SOURCE_KINDS = frozenset({'odoo_orm_proxy'})\n")
+        self.assertTrue(any("public mutation entry missing" in e for e in guard.inspect(root)["errors"]))
+
+    def test_proxy_presence_does_not_hide_direct_initial_retry_or_write(self):
+        for overrides in ({"create_call": "model.create(vals)"},
+                          {"retry_call": "model.create(retry_vals)"},
+                          {"write_call": "records.write(vals)"}):
+            with self.subTest(overrides=overrides):
+                errors = guard.inspect(self._data_root(**overrides))["errors"]
+                self.assertTrue(any("bypasses NativeOperationProxy" in e for e in errors))
 
 
 if __name__ == "__main__":

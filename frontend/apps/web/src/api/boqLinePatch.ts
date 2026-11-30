@@ -2,7 +2,7 @@
  * BOQ 行内联编辑（工程量 patch）API 封装（G7.2 前端切片）。
  *
  * 数据契约：contracts/domain/boq-line-patch.yaml v1（写域，safe_degradation 语义）。
- * Intent：project.boq.line.patch（后端 PR #441：expected 基线值并发防护 +
+ * Intent：execute_button（后端 PR #441：expected 基线值并发防护 +
  * claim 幂等前置 + 服务端权威重算 + 审计 before/after）。
  *
  * 调用形态沿用 writeRecordV6 的 request_id / idempotency_key 协议：
@@ -14,9 +14,9 @@
  *   suggestedAction），由调用方 catch 后交给 presentation Model
  *   投影为编辑态错误，消费方不得白屏。
  */
-import { intentRequest } from './intents';
+import { executeModelAction } from './executeModelAction';
 
-export const BOQ_LINE_PATCH_INTENT = 'project.boq.line.patch';
+export const BOQ_LINE_PATCH_METHOD = 'action_patch_quantity';
 export const BOQ_LINE_PATCH_SCHEMA = 'sc.boq.line.patch.v1';
 
 /** sc.boq.line.patch.v1 执行成功/重放投影（后端 handler _projection 权威重读） */
@@ -62,14 +62,14 @@ export async function patchBoqLineQuantity(params: {
   expectedQuantity: number;
   newQuantity: number;
   idempotencyKey: string;
+  meta?: Record<string, unknown>;
 }): Promise<BoqLinePatchResult> {
-  return intentRequest<BoqLinePatchResult>({
-    intent: BOQ_LINE_PATCH_INTENT,
-    params: {
-      line_id: params.lineId,
+  return executeModelAction<BoqLinePatchResult>({
+    model: 'project.boq.line', recordId: params.lineId, method: BOQ_LINE_PATCH_METHOD, meta: params.meta,
+    params: { patch: {
       expected_quantity: params.expectedQuantity,
       new_quantity: params.newQuantity,
       idempotency_key: params.idempotencyKey,
-    },
+    } },
   });
 }

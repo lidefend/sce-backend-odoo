@@ -25,20 +25,20 @@ REQUIRED_SCOPE_FILES = {
     "addons/smart_core/handlers/file_download.py": ["record_in_project_scope", "selected_project_id_from_context"],
     "addons/smart_construction_core/handlers/my_work_summary.py": ["record_in_project_scope", "selected_project_id_from_context"],
     "addons/smart_construction_core/handlers/my_work_complete.py": ["record_in_project_scope", "selected_project_id_from_context"],
-    "addons/smart_construction_core/handlers/payment_request_approval.py": ["record_in_project_scope", "selected_project_id_from_context"],
-    "addons/smart_construction_core/handlers/payment_request_available_actions.py": ["record_in_project_scope", "selected_project_id_from_context"],
+    "addons/smart_construction_core/services/payment_request_action_projection.py": ["record_in_project_scope", "selected_project_id_from_context"],
     "addons/smart_construction_core/handlers/risk_action_execute.py": ["record_in_project_scope", "selected_project_id_from_context"],
-    "addons/smart_construction_core/handlers/project_execution_enter.py": ["selected_project_id_from_context"],
-    "addons/smart_construction_core/handlers/project_execution_block_fetch.py": ["selected_project_id_from_context"],
+    "addons/smart_construction_core/handlers/project_context_resolver.py": ["ProjectContextResolverMixin", "selected_project_id_from_context"],
+    "addons/smart_construction_core/handlers/project_execution_enter.py": ["ProjectContextResolverMixin", "_resolve_project_scope"],
+    "addons/smart_construction_core/handlers/project_execution_block_fetch.py": ["ProjectContextResolverMixin", "_resolve_project_scope"],
     "addons/smart_construction_core/handlers/project_execution_advance.py": ["selected_project_id_from_context"],
-    "addons/smart_construction_core/handlers/cost_tracking_enter.py": ["selected_project_id_from_context"],
-    "addons/smart_construction_core/handlers/cost_tracking_block_fetch.py": ["selected_project_id_from_context"],
+    "addons/smart_construction_core/handlers/cost_tracking_enter.py": ["ProjectContextResolverMixin", "_resolve_project_scope"],
+    "addons/smart_construction_core/handlers/cost_tracking_block_fetch.py": ["ProjectContextResolverMixin", "_resolve_project_scope"],
     "addons/smart_construction_core/handlers/cost_tracking_record_create.py": ["selected_project_id_from_context"],
-    "addons/smart_construction_core/handlers/payment_slice_enter.py": ["selected_project_id_from_context"],
-    "addons/smart_construction_core/handlers/payment_slice_block_fetch.py": ["selected_project_id_from_context"],
+    "addons/smart_construction_core/handlers/payment_slice_enter.py": ["ProjectContextResolverMixin", "_resolve_project_scope"],
+    "addons/smart_construction_core/handlers/payment_slice_block_fetch.py": ["ProjectContextResolverMixin", "_resolve_project_scope"],
     "addons/smart_construction_core/handlers/payment_slice_record_create.py": ["selected_project_id_from_context"],
-    "addons/smart_construction_core/handlers/settlement_slice_enter.py": ["selected_project_id_from_context"],
-    "addons/smart_construction_core/handlers/settlement_slice_block_fetch.py": ["selected_project_id_from_context"],
+    "addons/smart_construction_core/handlers/settlement_slice_enter.py": ["ProjectContextResolverMixin", "_resolve_project_scope"],
+    "addons/smart_construction_core/handlers/settlement_slice_block_fetch.py": ["ProjectContextResolverMixin", "_resolve_project_scope"],
     "addons/smart_construction_core/services/project_execution_item_projection_service.py": ["selected_project_id_from_context"],
 }
 
@@ -87,11 +87,9 @@ REQUIRED_RUNTIME_IMPORT_FILES = {
 }
 
 REQUIRED_RUNTIME_REGISTRY_TOKENS = {
-    "addons/smart_construction_core/core_extension.py": [
+    "addons/smart_construction_core/core_extension_intent_handlers.py": [
         "project.execution.advance",
         "ProjectExecutionAdvanceHandler",
-        "payment.request.available_actions",
-        "PaymentRequestAvailableActionsHandler",
         "risk.action.execute",
         "RiskActionExecuteHandler",
         "cost.tracking.enter",

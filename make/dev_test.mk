@@ -1098,6 +1098,10 @@ verify.intent.layered.catalog: guard.prod.forbid verify.intent.capability.matrix
 verify.intent.write.guard: guard.prod.forbid
 	@python3 addons/smart_core/tools/intent_write_guard.py
 
+.PHONY: verify.intent.dispatcher_permission.orm
+verify.intent.dispatcher_permission.orm: guard.prod.forbid
+	@$(MAKE) --no-print-directory local.test.test MODULE=smart_core TEST_TAGS=intent_dispatcher_permission_contract
+
 .PHONY: verify.intent.execution_boundary.guard
 verify.intent.execution_boundary.guard: guard.prod.forbid
 	@python3 -m py_compile \
@@ -3206,6 +3210,8 @@ verify.product.retired_views.source_contract: guard.prod.forbid
 
 .PHONY: verify.intent_group.authorization.unit
 verify.intent_group.authorization.unit: guard.prod.forbid
+	@python3 addons/smart_core/tests/test_metadata_handler_boundaries.py
+	@python3 addons/smart_core/tests/test_load_view_handler.py
 	@python3 addons/smart_core/tests/test_base_handler_type_error.py
 	@python3 addons/smart_core/tests/test_intent_permission_operation_policy.py
 
@@ -3229,3 +3235,17 @@ verify.capability.maturity: guard.prod.forbid
 .PHONY: contract.product_scenario.generate
 contract.product_scenario.generate: guard.prod.forbid
 	@python3 scripts/audit/build_scenario_product_organization.py
+
+.PHONY: verify.native_business.execution.orm
+verify.native_business.execution.orm: guard.prod.forbid
+	@$(MAKE) --no-print-directory local.test.test MODULE=smart_construction_core TEST_TAGS=native_business_execution
+
+.PHONY: verify.native_business.retirement.unit
+verify.native_business.retirement.unit: guard.prod.forbid
+	@python3 -m unittest scripts.verify.test_native_action_probe scripts.verify.test_construction_intent_contribution_registry scripts.verify.test_contract_snapshot_case_actors
+	@node --check scripts/verify/local_dev_payment_request_full_chain.mjs
+	@node --check scripts/verify/local_dev_payment_settlement_component_journey.mjs
+
+.PHONY: verify.native_business.declarations.guard
+verify.native_business.declarations.guard: guard.prod.forbid
+	@python3 scripts/verify/project_scope_contract_matrix_audit.py

@@ -1305,7 +1305,12 @@ def smart_core_form_business_actions(env, model_name, record_id, contract):
     """Return model-level business action semantics for form contracts."""
     del contract
     try:
-        return build_financial_form_business_actions(env, model_name, record_id)
+        from .services.native_business_action_contract import native_business_action_rows
+        result = build_financial_form_business_actions(env, model_name, record_id) or {}
+        rows = native_business_action_rows(env, model_name, record_id)
+        if rows:
+            result["actions"] = list(result.get("actions") or []) + rows
+        return result or None
     except FormConfigurationError:
         raise
     except Exception:

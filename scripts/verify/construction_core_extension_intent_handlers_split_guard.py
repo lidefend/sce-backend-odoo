@@ -41,21 +41,6 @@ HANDLER_MODULES = {
         "ApprovalPolicyConfigSetHandler",
         "ApprovalPolicyStepsSetHandler",
     ],
-    "odoo.addons.smart_construction_core.handlers.payment_request_approval": [
-        "PaymentRequestApproveHandler",
-        "PaymentRequestCancelByContractHandler",
-        "PaymentRequestCreateExecutionHandler",
-        "PaymentRequestDoneHandler",
-        "PaymentRequestRejectHandler",
-        "PaymentRequestSubmitHandler",
-    ],
-    "odoo.addons.smart_construction_core.handlers.payment_request_available_actions": ["PaymentRequestAvailableActionsHandler"],
-    "odoo.addons.smart_construction_core.handlers.payment_request_execute": ["PaymentRequestExecuteHandler"],
-    "odoo.addons.smart_construction_core.handlers.payment_request_settlement_introduce": [
-        "PaymentRequestAddSettlementLinesHandler",
-        "PaymentRequestSettlementPreviewHandler",
-        "PaymentRequestSettlementSearchHandler",
-    ],
     "odoo.addons.smart_construction_core.handlers.project_dashboard": ["ProjectDashboardHandler"],
     "odoo.addons.smart_construction_core.handlers.risk_action_execute": ["RiskActionExecuteHandler"],
     "odoo.addons.smart_construction_core.handlers.project_initiation_enter": ["ProjectInitiationEnterHandler"],
@@ -87,7 +72,6 @@ HANDLER_MODULES = {
         "BoqDangerousImportPreviewHandler",
         "BoqDangerousImportExecuteHandler",
     ],
-    "odoo.addons.smart_construction_core.handlers.boq_line_patch": ["BoqLinePatchHandler"],
     "odoo.addons.smart_construction_core.handlers.overview_rich_text_patch": ["OverviewRichTextPatchHandler"],
     "odoo.addons.smart_construction_core.handlers.visualization_chart_fetch": ["VisualizationChartFetchHandler"],
 }
@@ -213,7 +197,6 @@ def main() -> int:
             "project.boq.export.request",
             "project.boq.import.dangerous.preview",
             "project.boq.import.dangerous.execute",
-            "project.boq.line.patch",
             "project.overview.rich_text.patch",
         ]:
             if intent not in by_intent:

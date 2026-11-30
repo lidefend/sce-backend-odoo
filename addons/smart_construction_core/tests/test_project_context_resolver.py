@@ -1,37 +1,18 @@
 # -*- coding: utf-8 -*-
-import importlib.util
-import pathlib
 import unittest
 
-try:
-    from odoo.tests.common import TransactionCase, tagged
-    from odoo.addons.smart_construction_core.handlers.project_context_resolver import (
-        coerce_positive_id,
-        resolve_company_id,
-        resolve_operation_strategy,
-        resolve_project_id,
-    )
-    BaseCase = TransactionCase
-except ModuleNotFoundError:
-    module_path = pathlib.Path(__file__).resolve().parents[1] / "handlers" / "project_context_resolver.py"
-    spec = importlib.util.spec_from_file_location("project_context_resolver", module_path)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    coerce_positive_id = module.coerce_positive_id
-    resolve_company_id = module.resolve_company_id
-    resolve_operation_strategy = module.resolve_operation_strategy
-    resolve_project_id = module.resolve_project_id
-    BaseCase = unittest.TestCase
-
-    def tagged(*_args, **_kwargs):
-        def decorator(cls):
-            return cls
-
-        return decorator
+from odoo.tests.common import TransactionCase, tagged
+from odoo.addons.smart_construction_core.handlers.project_context_resolver import (
+    ProjectContextResolverMixin,
+    coerce_positive_id,
+    resolve_company_id,
+    resolve_operation_strategy,
+    resolve_project_id,
+)
 
 
 @tagged("sc_gate", "project_context_resolver")
-class TestProjectContextResolver(BaseCase):
+class TestProjectContextResolver(TransactionCase):
     def test_coerce_positive_id_rejects_invalid_values(self):
         self.assertEqual(coerce_positive_id("18"), 18)
         self.assertEqual(coerce_positive_id(0), 0)
@@ -82,6 +63,27 @@ class TestProjectContextResolver(BaseCase):
         self.assertEqual(resolve_company_id({"company_id": "bad"}, {"company_id": 9}), 9)
         self.assertEqual(resolve_operation_strategy({"operationStrategy": "joint"}, {}), "joint")
         self.assertEqual(resolve_operation_strategy({"operation_strategy": "other"}, {"operation_strategy": "direct"}), "direct")
+
+    def test_selected_project_is_the_server_scope(self):
+        resolver = ProjectContextResolverMixin()
+        self.assertEqual(
+            resolver._resolve_project_id({"current_project_id": 18}, {}),
+            18,
+        )
+        self.assertEqual(
+            resolver._resolve_project_id(
+                {"project_id": 18, "current_project_id": 18},
+                {},
+            ),
+            18,
+        )
+        self.assertEqual(
+            resolver._resolve_project_id(
+                {"project_id": 19, "current_project_id": 18},
+                {},
+            ),
+            0,
+        )
 
 
 if __name__ == "__main__":

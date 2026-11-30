@@ -7,6 +7,202 @@
         "answer_grades": {
           "defects_it_can_detect": "conservative_inference",
           "duplicate_or_overlap": "unknown",
+          "services_and_database_dependencies": "unknown",
+          "what_it_actually_executes": "observed_declaration",
+          "what_it_can_prove": "conservative_boundary",
+          "what_it_cannot_prove": "conservative_boundary",
+          "what_it_verifies": "unknown",
+          "what_triggers_it": "observed_declaration"
+        },
+        "call_chain_status": "workflow_step_declaration_only",
+        "defects_it_can_detect": "A failure in any executed command, selector, evidence adapter or declared exact-head condition",
+        "duplicate_or_overlap": {
+          "reason": "workflow aggregation is observable; assertion overlap is not analysed in P4-00",
+          "status": "UNKNOWN"
+        },
+        "evidence_profile": {
+          "duplicate_or_overlap": {
+            "level": "unknown",
+            "reason": "assertion/obligation graph not built in P4-00"
+          },
+          "resource_dependencies": {
+            "level": "unknown",
+            "runtime_verified": false
+          },
+          "semantic_responsibility": {
+            "level": "unknown",
+            "manual_reviewed": false
+          },
+          "step_graph": {
+            "level": "observed_declaration",
+            "transitive_script_calls": "unknown"
+          },
+          "workflow_job": {
+            "level": "observed_declaration",
+            "source": ".github/workflows/auxiliary_backend_suite.yml"
+          }
+        },
+        "responsibility_status": "unknown",
+        "services_and_database_dependencies": [],
+        "what_it_actually_executes": {
+          "make_targets": [],
+          "scripts": [],
+          "steps": [],
+          "uses": "./.github/workflows/backend_test_suite.yml"
+        },
+        "what_it_can_prove": "The selected workflow job completed its actual commands under its job condition and exact checked-out source.",
+        "what_it_cannot_prove": [
+          "any assertion or behavior not executed by its explicit steps",
+          "a passing job does not override a failed/skipped prerequisite or an identity drift",
+          "workflow green does not mean deployment or user acceptance"
+        ],
+        "what_it_verifies": "the exact steps declared by this workflow job; no semantic profile is registered",
+        "what_triggers_it": {
+          "job_if": "github.repository == 'lidefend/sce-backend-odoo' && ((github.event_name == 'schedule' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && github.actor == github.repository_owner))",
+          "needs": [],
+          "on": {
+            "schedule": [
+              {
+                "cron": "0 18 * * *"
+              }
+            ],
+            "workflow_dispatch": ""
+          },
+          "runs_on": "",
+          "timeout_minutes": null,
+          "workflow": ".github/workflows/auxiliary_backend_suite.yml"
+        }
+      },
+      "id": "workflow:auxiliary_backend_suite.yml:acceptance",
+      "job_id": "acceptance",
+      "job_name": "acceptance",
+      "layer_hints": [],
+      "make_targets": [],
+      "resources": [],
+      "scripts": [],
+      "steps": [],
+      "trigger": {
+        "job_if": "github.repository == 'lidefend/sce-backend-odoo' && ((github.event_name == 'schedule' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && github.actor == github.repository_owner))",
+        "needs": [],
+        "on": {
+          "schedule": [
+            {
+              "cron": "0 18 * * *"
+            }
+          ],
+          "workflow_dispatch": ""
+        },
+        "runs_on": "",
+        "timeout_minutes": null,
+        "workflow": ".github/workflows/auxiliary_backend_suite.yml"
+      },
+      "type": "workflow_job",
+      "uses": "./.github/workflows/backend_test_suite.yml",
+      "workflow": ".github/workflows/auxiliary_backend_suite.yml"
+    },
+    {
+      "boundary_answers": {
+        "answer_grades": {
+          "defects_it_can_detect": "conservative_inference",
+          "duplicate_or_overlap": "unknown",
+          "services_and_database_dependencies": "unknown",
+          "what_it_actually_executes": "observed_declaration",
+          "what_it_can_prove": "conservative_boundary",
+          "what_it_cannot_prove": "conservative_boundary",
+          "what_it_verifies": "unknown",
+          "what_triggers_it": "observed_declaration"
+        },
+        "call_chain_status": "workflow_step_declaration_only",
+        "defects_it_can_detect": "A failure in any executed command, selector, evidence adapter or declared exact-head condition",
+        "duplicate_or_overlap": {
+          "reason": "workflow aggregation is observable; assertion overlap is not analysed in P4-00",
+          "status": "UNKNOWN"
+        },
+        "evidence_profile": {
+          "duplicate_or_overlap": {
+            "level": "unknown",
+            "reason": "assertion/obligation graph not built in P4-00"
+          },
+          "resource_dependencies": {
+            "level": "unknown",
+            "runtime_verified": false
+          },
+          "semantic_responsibility": {
+            "level": "unknown",
+            "manual_reviewed": false
+          },
+          "step_graph": {
+            "level": "observed_declaration",
+            "transitive_script_calls": "unknown"
+          },
+          "workflow_job": {
+            "level": "observed_declaration",
+            "source": ".github/workflows/auxiliary_backend_suite.yml"
+          }
+        },
+        "responsibility_status": "unknown",
+        "services_and_database_dependencies": [],
+        "what_it_actually_executes": {
+          "make_targets": [],
+          "scripts": [],
+          "steps": [],
+          "uses": "./.github/workflows/backend_test_suite.yml"
+        },
+        "what_it_can_prove": "The selected workflow job completed its actual commands under its job condition and exact checked-out source.",
+        "what_it_cannot_prove": [
+          "any assertion or behavior not executed by its explicit steps",
+          "a passing job does not override a failed/skipped prerequisite or an identity drift",
+          "workflow green does not mean deployment or user acceptance"
+        ],
+        "what_it_verifies": "the exact steps declared by this workflow job; no semantic profile is registered",
+        "what_triggers_it": {
+          "job_if": "github.repository == 'lidefend/sce-backend-odoo' && ((github.event_name == 'schedule' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && github.actor == github.repository_owner))",
+          "needs": [],
+          "on": {
+            "schedule": [
+              {
+                "cron": "0 18 * * *"
+              }
+            ],
+            "workflow_dispatch": ""
+          },
+          "runs_on": "",
+          "timeout_minutes": null,
+          "workflow": ".github/workflows/auxiliary_backend_suite.yml"
+        }
+      },
+      "id": "workflow:auxiliary_backend_suite.yml:demo",
+      "job_id": "demo",
+      "job_name": "demo",
+      "layer_hints": [],
+      "make_targets": [],
+      "resources": [],
+      "scripts": [],
+      "steps": [],
+      "trigger": {
+        "job_if": "github.repository == 'lidefend/sce-backend-odoo' && ((github.event_name == 'schedule' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && github.actor == github.repository_owner))",
+        "needs": [],
+        "on": {
+          "schedule": [
+            {
+              "cron": "0 18 * * *"
+            }
+          ],
+          "workflow_dispatch": ""
+        },
+        "runs_on": "",
+        "timeout_minutes": null,
+        "workflow": ".github/workflows/auxiliary_backend_suite.yml"
+      },
+      "type": "workflow_job",
+      "uses": "./.github/workflows/backend_test_suite.yml",
+      "workflow": ".github/workflows/auxiliary_backend_suite.yml"
+    },
+    {
+      "boundary_answers": {
+        "answer_grades": {
+          "defects_it_can_detect": "conservative_inference",
+          "duplicate_or_overlap": "unknown",
           "services_and_database_dependencies": "static_inference",
           "what_it_actually_executes": "observed_declaration",
           "what_it_can_prove": "conservative_boundary",
@@ -48,7 +244,8 @@
             "evidence_tokens": [
               "Container",
               "container",
-              "docker compose"
+              "docker compose",
+              "docker-compose"
             ],
             "kind": "container"
           },
@@ -68,7 +265,6 @@
             "test"
           ],
           "scripts": [
-            "scripts/ci/backend_changed_test_coverage.py",
             "scripts/ci/backend_suite_plan.py",
             "scripts/ci/backend_test_receipt.py",
             "scripts/ci/orm_result_guard.sh",
@@ -81,6 +277,7 @@
             "Resolve module list",
             "Configure compose environment",
             "Set up isolated BuildKit builder",
+            "Restore backend image layers",
             "Bind backend source identity",
             "Restore backend test pip downloads",
             "Prepare isolated pip download cache",
@@ -118,6 +315,16 @@
                 "head_sha": {
                   "required": "true",
                   "type": "string"
+                },
+                "scope_mode": {
+                  "default": "full",
+                  "required": "false",
+                  "type": "string"
+                },
+                "suite": {
+                  "default": "product",
+                  "required": "false",
+                  "type": "string"
                 }
               }
             },
@@ -128,10 +335,27 @@
                   "description": "Branch or tag to test (default: default branch)",
                   "required": "false"
                 },
+                "head_sha": {
+                  "default": "",
+                  "description": "Exact commit SHA to test (default: dispatched ref SHA)",
+                  "required": "false",
+                  "type": "string"
+                },
                 "modules": {
                   "default": "",
                   "description": "Comma-separated module override (default: all runnable module tests)",
                   "required": "false"
+                },
+                "suite": {
+                  "default": "product",
+                  "description": "Release-responsibility suite (product, demo, acceptance)",
+                  "options": [
+                    "product",
+                    "demo",
+                    "acceptance"
+                  ],
+                  "required": "false",
+                  "type": "choice"
                 },
                 "test_tags": {
                   "default": "",
@@ -163,7 +387,8 @@
           "evidence_tokens": [
             "Container",
             "container",
-            "docker compose"
+            "docker compose",
+            "docker-compose"
           ],
           "kind": "container"
         },
@@ -178,7 +403,6 @@
         }
       ],
       "scripts": [
-        "scripts/ci/backend_changed_test_coverage.py",
         "scripts/ci/backend_suite_plan.py",
         "scripts/ci/backend_test_receipt.py",
         "scripts/ci/orm_result_guard.sh",
@@ -211,7 +435,8 @@
         {
           "commands": [
             "python3 -c 'import json,os; p=json.load(open(os.environ[\"RUNNER_TEMP\"]+\"/backend-plan.json\")); p.pop(\"input_inventory\",None); print(json.dumps(p,indent=2))' >> \"${GITHUB_STEP_SUMMARY}\"",
-            "python3 scripts/ci/backend_suite_plan.py --base \"${IMPACT_BASE}\" \\"
+            "python3 scripts/ci/backend_suite_plan.py --base \"${IMPACT_BASE}\" \\",
+            "python3 scripts/ci/backend_suite_plan.py \\"
           ],
           "env_keys": [
             "GH_TOKEN",
@@ -270,6 +495,17 @@
           "if": "",
           "index": 6,
           "make_targets": [],
+          "name": "Restore backend image layers",
+          "resources": [],
+          "scripts": [],
+          "uses": "actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830"
+        },
+        {
+          "commands": [],
+          "env_keys": [],
+          "if": "",
+          "index": 7,
+          "make_targets": [],
           "name": "Bind backend source identity",
           "resources": [],
           "scripts": [],
@@ -279,7 +515,7 @@
           "commands": [],
           "env_keys": [],
           "if": "",
-          "index": 7,
+          "index": 8,
           "make_targets": [],
           "name": "Restore backend test pip downloads",
           "resources": [],
@@ -292,7 +528,7 @@
             "SC_TEST_PIP_CACHE_HOST"
           ],
           "if": "",
-          "index": 8,
+          "index": 9,
           "make_targets": [],
           "name": "Prepare isolated pip download cache",
           "resources": [
@@ -310,7 +546,7 @@
           "commands": [],
           "env_keys": [],
           "if": "",
-          "index": 9,
+          "index": 10,
           "make_targets": [],
           "name": "Build images and start database",
           "resources": [
@@ -323,7 +559,8 @@
             },
             {
               "evidence_tokens": [
-                "docker compose"
+                "docker compose",
+                "docker-compose"
               ],
               "kind": "container"
             }
@@ -335,7 +572,6 @@
           "commands": [
             "make daily.runtime.contract_fact.readback 2>&1 || true)\"",
             "make test MODULE=\"${module}\" TEST_TAGS=\"${module_test_tags}\" \\",
-            "make test MODULE=\"${module}\" \\",
             "python --attempt 1 --head \"${HEAD_SHA}\" \\",
             "python --execution \"${mixed_execution}\" --attempt 1 --head \"${HEAD_SHA}\" \\",
             "python --execution \"${mixed_execution}\" --head \"${HEAD_SHA}\" --base \"${receipt_base}\" \\",
@@ -345,19 +581,20 @@
             "python3 -m unittest <file>",
             "python3 -m unittest discover -v -s \"${test_dir}\" -p 'test*.py' 2>&1 | tee \"${python_log}\"",
             "python3 <file> -v emits __main__.Class.method, and",
-            "python3 scripts/ci/backend_changed_test_coverage.py --plan \"${RUNNER_TEMP}/backend-plan.json\" --module \"${module}\")\" || exit 1",
+            "python3 scripts/ci/backend_suite_plan.py \\",
             "python3 scripts/ci/backend_test_receipt.py archive-attempt \\",
             "python3 scripts/ci/backend_test_receipt.py context --output \"${receipt_dir}/runtime-context.json\" || exit 1",
             "python3 scripts/ci/backend_test_receipt.py isolated-python \\",
             "python3 scripts/ci/backend_test_receipt.py record \\",
-            "python3 scripts/ci/run_mixed_python_tests.py \"${mixed_file}\" 2>&1 | tee \"${mixed_log}\""
+            "python3 scripts/ci/run_mixed_python_tests.py \"${mixed_file}\" 2>&1 | tee \"${mixed_log}\"",
+            "python3 scripts/ci/run_mixed_python_tests.py \"${python_files[@]}\" 2>&1 | tee \"${python_log}\""
           ],
           "env_keys": [
             "GH_TOKEN",
             "SC_TEST_PIP_CACHE_HOST"
           ],
           "if": "",
-          "index": 10,
+          "index": 11,
           "make_targets": [
             "2",
             "MODULE",
@@ -375,7 +612,7 @@
             }
           ],
           "scripts": [
-            "scripts/ci/backend_changed_test_coverage.py",
+            "scripts/ci/backend_suite_plan.py",
             "scripts/ci/backend_test_receipt.py",
             "scripts/ci/orm_result_guard.sh",
             "scripts/ci/run_mixed_python_tests.py"
@@ -388,7 +625,7 @@
             "SC_TEST_PIP_CACHE_HOST"
           ],
           "if": "always()",
-          "index": 11,
+          "index": 12,
           "make_targets": [],
           "name": "Return pip cache ownership to runner",
           "resources": [
@@ -406,7 +643,7 @@
           "commands": [],
           "env_keys": [],
           "if": "always() && env.BACKEND_RECEIPT_DIR != ''",
-          "index": 12,
+          "index": 13,
           "make_targets": [],
           "name": "Preserve per-target execution observations",
           "resources": [],
@@ -417,12 +654,13 @@
           "commands": [],
           "env_keys": [],
           "if": "failure()",
-          "index": 13,
+          "index": 14,
           "make_targets": [],
           "name": "Dump logs on failure",
           "resources": [
             {
               "evidence_tokens": [
+                "container",
                 "docker compose"
               ],
               "kind": "container"
@@ -435,12 +673,13 @@
           "commands": [],
           "env_keys": [],
           "if": "always()",
-          "index": 14,
+          "index": 15,
           "make_targets": [],
           "name": "Cleanup",
           "resources": [
             {
               "evidence_tokens": [
+                "container",
                 "docker compose"
               ],
               "kind": "container"
@@ -469,6 +708,16 @@
               "head_sha": {
                 "required": "true",
                 "type": "string"
+              },
+              "scope_mode": {
+                "default": "full",
+                "required": "false",
+                "type": "string"
+              },
+              "suite": {
+                "default": "product",
+                "required": "false",
+                "type": "string"
               }
             }
           },
@@ -479,10 +728,27 @@
                 "description": "Branch or tag to test (default: default branch)",
                 "required": "false"
               },
+              "head_sha": {
+                "default": "",
+                "description": "Exact commit SHA to test (default: dispatched ref SHA)",
+                "required": "false",
+                "type": "string"
+              },
               "modules": {
                 "default": "",
                 "description": "Comma-separated module override (default: all runnable module tests)",
                 "required": "false"
+              },
+              "suite": {
+                "default": "product",
+                "description": "Release-responsibility suite (product, demo, acceptance)",
+                "options": [
+                  "product",
+                  "demo",
+                  "acceptance"
+                ],
+                "required": "false",
+                "type": "choice"
               },
               "test_tags": {
                 "default": "",
@@ -550,7 +816,7 @@
           "steps": [
             "Checkout exact candidate for scope planning",
             "Partition exact scope without reducing coverage",
-            "Upload immutable execution plan"
+            "Upload stable execution plan"
           ],
           "uses": ""
         },
@@ -579,6 +845,16 @@
                 "head_sha": {
                   "required": "true",
                   "type": "string"
+                },
+                "scope_mode": {
+                  "default": "full",
+                  "required": "false",
+                  "type": "string"
+                },
+                "suite": {
+                  "default": "product",
+                  "required": "false",
+                  "type": "string"
                 }
               }
             },
@@ -589,10 +865,27 @@
                   "description": "Branch or tag to test (default: default branch)",
                   "required": "false"
                 },
+                "head_sha": {
+                  "default": "",
+                  "description": "Exact commit SHA to test (default: dispatched ref SHA)",
+                  "required": "false",
+                  "type": "string"
+                },
                 "modules": {
                   "default": "",
                   "description": "Comma-separated module override (default: all runnable module tests)",
                   "required": "false"
+                },
+                "suite": {
+                  "default": "product",
+                  "description": "Release-responsibility suite (product, demo, acceptance)",
+                  "options": [
+                    "product",
+                    "demo",
+                    "acceptance"
+                  ],
+                  "required": "false",
+                  "type": "choice"
                 },
                 "test_tags": {
                   "default": "",
@@ -633,6 +926,8 @@
         {
           "commands": [
             "python3 -c 'import json,os; p=json.load(open(os.environ[\"RUNNER_TEMP\"]+\"/backend-plan.json\")); p.pop(\"input_inventory\",None); print(json.dumps(p,indent=2))' >> \"${GITHUB_STEP_SUMMARY}\"",
+            "python3 -c 'import json,os; print(json.load(open(os.environ[\"RUNNER_TEMP\"]+\"/backend-plan.json\"))[\"scope_mode\"])')\"",
+            "python3 -c 'import json,os; print(json.load(open(os.environ[\"RUNNER_TEMP\"]+\"/backend-plan.json\"))[\"suite\"])')\"",
             "python3 scripts/ci/backend_suite_plan.py --base \"${IMPACT_BASE}\" \\"
           ],
           "env_keys": [
@@ -641,6 +936,8 @@
             "HEAD_SHA",
             "IMPACT_BASE",
             "MODULE_OVERRIDE",
+            "SCOPE_MODE",
+            "SUITE_NAME",
             "TEST_TAGS_INPUT"
           ],
           "if": "",
@@ -659,7 +956,7 @@
           "if": "",
           "index": 3,
           "make_targets": [],
-          "name": "Upload immutable execution plan",
+          "name": "Upload stable execution plan",
           "resources": [],
           "scripts": [],
           "uses": "actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02"
@@ -682,6 +979,16 @@
               "head_sha": {
                 "required": "true",
                 "type": "string"
+              },
+              "scope_mode": {
+                "default": "full",
+                "required": "false",
+                "type": "string"
+              },
+              "suite": {
+                "default": "product",
+                "required": "false",
+                "type": "string"
               }
             }
           },
@@ -692,10 +999,27 @@
                 "description": "Branch or tag to test (default: default branch)",
                 "required": "false"
               },
+              "head_sha": {
+                "default": "",
+                "description": "Exact commit SHA to test (default: dispatched ref SHA)",
+                "required": "false",
+                "type": "string"
+              },
               "modules": {
                 "default": "",
                 "description": "Comma-separated module override (default: all runnable module tests)",
                 "required": "false"
+              },
+              "suite": {
+                "default": "product",
+                "description": "Release-responsibility suite (product, demo, acceptance)",
+                "options": [
+                  "product",
+                  "demo",
+                  "acceptance"
+                ],
+                "required": "false",
+                "type": "choice"
               },
               "test_tags": {
                 "default": "",
@@ -800,6 +1124,16 @@
                 "head_sha": {
                   "required": "true",
                   "type": "string"
+                },
+                "scope_mode": {
+                  "default": "full",
+                  "required": "false",
+                  "type": "string"
+                },
+                "suite": {
+                  "default": "product",
+                  "required": "false",
+                  "type": "string"
                 }
               }
             },
@@ -810,10 +1144,27 @@
                   "description": "Branch or tag to test (default: default branch)",
                   "required": "false"
                 },
+                "head_sha": {
+                  "default": "",
+                  "description": "Exact commit SHA to test (default: dispatched ref SHA)",
+                  "required": "false",
+                  "type": "string"
+                },
                 "modules": {
                   "default": "",
                   "description": "Comma-separated module override (default: all runnable module tests)",
                   "required": "false"
+                },
+                "suite": {
+                  "default": "product",
+                  "description": "Release-responsibility suite (product, demo, acceptance)",
+                  "options": [
+                    "product",
+                    "demo",
+                    "acceptance"
+                  ],
+                  "required": "false",
+                  "type": "choice"
                 },
                 "test_tags": {
                   "default": "",
@@ -962,6 +1313,16 @@
               "head_sha": {
                 "required": "true",
                 "type": "string"
+              },
+              "scope_mode": {
+                "default": "full",
+                "required": "false",
+                "type": "string"
+              },
+              "suite": {
+                "default": "product",
+                "required": "false",
+                "type": "string"
               }
             }
           },
@@ -972,10 +1333,27 @@
                 "description": "Branch or tag to test (default: default branch)",
                 "required": "false"
               },
+              "head_sha": {
+                "default": "",
+                "description": "Exact commit SHA to test (default: dispatched ref SHA)",
+                "required": "false",
+                "type": "string"
+              },
               "modules": {
                 "default": "",
                 "description": "Comma-separated module override (default: all runnable module tests)",
                 "required": "false"
+              },
+              "suite": {
+                "default": "product",
+                "description": "Release-responsibility suite (product, demo, acceptance)",
+                "options": [
+                  "product",
+                  "demo",
+                  "acceptance"
+                ],
+                "required": "false",
+                "type": "choice"
               },
               "test_tags": {
                 "default": "",
@@ -1697,6 +2075,7 @@
         "what_it_actually_executes": {
           "make_targets": [
             "acceptance.frontend.fixture_orm",
+            "verify.frontend.lint.scripts",
             "verify.frontend.systemic.convergence.static"
           ],
           "scripts": [
@@ -1720,11 +2099,12 @@
             "Restore content-addressed pnpm store",
             "Restore content-addressed Playwright browser",
             "Install locked frontend toolchain",
-            "Run the single authoritative frontend release command",
-            "Execute governed managed ORM regressions",
-            "Upload managed ORM execution identities",
             "Run standard frontend checks in parallel",
             "Run systemic convergence static gates",
+            "Run the single authoritative frontend release command",
+            "Run focused payment-request diagnostic",
+            "Execute governed managed ORM regressions",
+            "Upload managed ORM execution identities",
             "Fail closed on command or evidence identity",
             "Record explicit non-release lane result",
             "Upload current-run non-sensitive release evidence",
@@ -1762,10 +2142,19 @@
             },
             "schedule": [
               {
-                "cron": "30 18 * * *"
+                "cron": "0 18 * * *"
               }
             ],
-            "workflow_dispatch": ""
+            "workflow_dispatch": {
+              "inputs": {
+                "payment_request_diagnostic": {
+                  "default": "false",
+                  "description": "Run only the exact payment-request detail diagnostic",
+                  "required": "false",
+                  "type": "boolean"
+                }
+              }
+            }
           },
           "runs_on": "ubuntu-latest",
           "timeout_minutes": "120",
@@ -1782,6 +2171,7 @@
       ],
       "make_targets": [
         "acceptance.frontend.fixture_orm",
+        "verify.frontend.lint.scripts",
         "verify.frontend.systemic.convergence.static"
       ],
       "resources": [
@@ -1890,7 +2280,7 @@
         {
           "commands": [],
           "env_keys": [],
-          "if": "steps.effective_lane.outputs.frontend_mode == 'full'",
+          "if": "steps.effective_lane.outputs.frontend_mode == 'full' || steps.effective_lane.outputs.run_contract_diagnostic == 'true'",
           "index": 6,
           "make_targets": [],
           "name": "Generate isolated acceptance environment",
@@ -1909,7 +2299,7 @@
         {
           "commands": [],
           "env_keys": [],
-          "if": "steps.effective_lane.outputs.frontend_mode == 'full'",
+          "if": "steps.effective_lane.outputs.frontend_mode == 'full' || steps.effective_lane.outputs.run_contract_diagnostic == 'true'",
           "index": 7,
           "make_targets": [],
           "name": "Freeze isolated frontend release identity",
@@ -1922,7 +2312,7 @@
         {
           "commands": [],
           "env_keys": [],
-          "if": "steps.effective_lane.outputs.frontend_mode != 'skip'",
+          "if": "steps.effective_lane.outputs.frontend_mode != 'skip' || steps.effective_lane.outputs.run_contract_diagnostic == 'true'",
           "index": 8,
           "make_targets": [],
           "name": "Pin frontend Node toolchain",
@@ -1933,7 +2323,7 @@
         {
           "commands": [],
           "env_keys": [],
-          "if": "steps.effective_lane.outputs.frontend_mode != 'skip'",
+          "if": "steps.effective_lane.outputs.frontend_mode != 'skip' || steps.effective_lane.outputs.run_contract_diagnostic == 'true'",
           "index": 9,
           "make_targets": [],
           "name": "Restore content-addressed pnpm store",
@@ -1944,7 +2334,7 @@
         {
           "commands": [],
           "env_keys": [],
-          "if": "steps.effective_lane.outputs.frontend_mode != 'skip'",
+          "if": "steps.effective_lane.outputs.frontend_mode != 'skip' || steps.effective_lane.outputs.run_contract_diagnostic == 'true'",
           "index": 10,
           "make_targets": [],
           "name": "Restore content-addressed Playwright browser",
@@ -1961,7 +2351,7 @@
             "python3 scripts/ci/frontend_professional_extension_guard.py"
           ],
           "env_keys": [],
-          "if": "steps.effective_lane.outputs.frontend_mode != 'skip'",
+          "if": "steps.effective_lane.outputs.frontend_mode != 'skip' || steps.effective_lane.outputs.run_contract_diagnostic == 'true'",
           "index": 11,
           "make_targets": [],
           "name": "Install locked frontend toolchain",
@@ -1987,58 +2377,7 @@
         },
         {
           "commands": [
-            "pnpm test:release"
-          ],
-          "env_keys": [
-            "FRONTEND_RELEASE_PR_HEAD_SHA"
-          ],
-          "if": "steps.effective_lane.outputs.frontend_mode == 'full'",
-          "index": 12,
-          "make_targets": [],
-          "name": "Run the single authoritative frontend release command",
-          "resources": [
-            {
-              "evidence_tokens": [
-                "pnpm"
-              ],
-              "kind": "frontend_toolchain"
-            }
-          ],
-          "scripts": [],
-          "uses": ""
-        },
-        {
-          "commands": [
-            "make acceptance.frontend.fixture_orm 2>&1 | tee \"${RUNNER_TEMP}/managed-orm.log\"",
-            "python3 scripts/ci/backend_changed_test_coverage.py --record-managed \"${RUNNER_TEMP}/managed-orm.log\" \\"
-          ],
-          "env_keys": [],
-          "if": "steps.effective_lane.outputs.frontend_mode == 'full'",
-          "index": 13,
-          "make_targets": [
-            "2",
-            "acceptance.frontend.fixture_orm"
-          ],
-          "name": "Execute governed managed ORM regressions",
-          "resources": [],
-          "scripts": [
-            "scripts/ci/backend_changed_test_coverage.py"
-          ],
-          "uses": ""
-        },
-        {
-          "commands": [],
-          "env_keys": [],
-          "if": "steps.effective_lane.outputs.frontend_mode == 'full'",
-          "index": 14,
-          "make_targets": [],
-          "name": "Upload managed ORM execution identities",
-          "resources": [],
-          "scripts": [],
-          "uses": "actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02"
-        },
-        {
-          "commands": [
+            "make verify.frontend.lint.scripts",
             "pnpm -C frontend/apps/web build",
             "pnpm -C frontend/apps/web lint:src",
             "pnpm -C frontend/apps/web test",
@@ -2046,8 +2385,10 @@
           ],
           "env_keys": [],
           "if": "steps.effective_lane.outputs.frontend_mode == 'standard'",
-          "index": 15,
-          "make_targets": [],
+          "index": 12,
+          "make_targets": [
+            "verify.frontend.lint.scripts"
+          ],
           "name": "Run standard frontend checks in parallel",
           "resources": [
             {
@@ -2066,7 +2407,7 @@
           ],
           "env_keys": [],
           "if": "steps.effective_lane.outputs.frontend_mode == 'standard'",
-          "index": 16,
+          "index": 13,
           "make_targets": [
             "verify.frontend.systemic.convergence.static"
           ],
@@ -2077,13 +2418,78 @@
         },
         {
           "commands": [
+            "pnpm test:release"
+          ],
+          "env_keys": [
+            "FRONTEND_RELEASE_PR_HEAD_SHA"
+          ],
+          "if": "steps.effective_lane.outputs.frontend_mode == 'full' && env.PAYMENT_REQUEST_DIAGNOSTIC != '1'",
+          "index": 14,
+          "make_targets": [],
+          "name": "Run the single authoritative frontend release command",
+          "resources": [
+            {
+              "evidence_tokens": [
+                "pnpm"
+              ],
+              "kind": "frontend_toolchain"
+            }
+          ],
+          "scripts": [],
+          "uses": ""
+        },
+        {
+          "commands": [
+            "make --no-print-directory verify.frontend.payment_request.diagnostic"
+          ],
+          "env_keys": [],
+          "if": "env.PAYMENT_REQUEST_DIAGNOSTIC == '1' || steps.effective_lane.outputs.run_contract_diagnostic == 'true'",
+          "index": 15,
+          "make_targets": [],
+          "name": "Run focused payment-request diagnostic",
+          "resources": [],
+          "scripts": [],
+          "uses": ""
+        },
+        {
+          "commands": [
+            "make acceptance.frontend.fixture_orm 2>&1 | tee \"${RUNNER_TEMP}/managed-orm.log\"",
+            "python3 scripts/ci/backend_changed_test_coverage.py --record-managed \"${RUNNER_TEMP}/managed-orm.log\" \\"
+          ],
+          "env_keys": [],
+          "if": "steps.effective_lane.outputs.frontend_mode == 'full'",
+          "index": 16,
+          "make_targets": [
+            "2",
+            "acceptance.frontend.fixture_orm"
+          ],
+          "name": "Execute governed managed ORM regressions",
+          "resources": [],
+          "scripts": [
+            "scripts/ci/backend_changed_test_coverage.py"
+          ],
+          "uses": ""
+        },
+        {
+          "commands": [],
+          "env_keys": [],
+          "if": "steps.effective_lane.outputs.frontend_mode == 'full'",
+          "index": 17,
+          "make_targets": [],
+          "name": "Upload managed ORM execution identities",
+          "resources": [],
+          "scripts": [],
+          "uses": "actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02"
+        },
+        {
+          "commands": [
             "python3 scripts/verify/frontend_release_gate.py \\"
           ],
           "env_keys": [
             "RELEASE_COMMAND_OUTCOME"
           ],
-          "if": "always() && steps.effective_lane.outputs.frontend_mode == 'full'",
-          "index": 17,
+          "if": "always() && steps.effective_lane.outputs.frontend_mode == 'full' && env.PAYMENT_REQUEST_DIAGNOSTIC != '1'",
+          "index": 18,
           "make_targets": [],
           "name": "Fail closed on command or evidence identity",
           "resources": [
@@ -2105,11 +2511,14 @@
           ],
           "env_keys": [
             "FRONTEND_MODE",
+            "PAYMENT_REQUEST_DIAGNOSTIC",
+            "PAYMENT_REQUEST_DIAGNOSTIC_OUTCOME",
             "RISK_LANE",
+            "RUN_CONTRACT_DIAGNOSTIC",
             "STANDARD_OUTCOME"
           ],
           "if": "always() && steps.effective_lane.outputs.frontend_mode != 'full'",
-          "index": 18,
+          "index": 19,
           "make_targets": [],
           "name": "Record explicit non-release lane result",
           "resources": [
@@ -2126,8 +2535,8 @@
         {
           "commands": [],
           "env_keys": [],
-          "if": "always() && steps.effective_lane.outputs.frontend_mode == 'full'",
-          "index": 19,
+          "if": "always() && (steps.release.outcome != 'skipped' || steps.payment_request_diagnostic.outcome != 'skipped')",
+          "index": 20,
           "make_targets": [],
           "name": "Upload current-run non-sensitive release evidence",
           "resources": [],
@@ -2138,7 +2547,7 @@
           "commands": [],
           "env_keys": [],
           "if": "always() && steps.effective_lane.outputs.frontend_mode != 'full'",
-          "index": 20,
+          "index": 21,
           "make_targets": [],
           "name": "Upload current-run risk-lane evidence",
           "resources": [],
@@ -2148,10 +2557,12 @@
         {
           "commands": [],
           "env_keys": [
-            "FRONTEND_MODE"
+            "CONTRACT_DIAGNOSTIC_REQUIRED",
+            "FRONTEND_MODE",
+            "PAYMENT_REQUEST_DIAGNOSTIC"
           ],
           "if": "always()",
-          "index": 21,
+          "index": 22,
           "make_targets": [],
           "name": "Clean isolated runner state",
           "resources": [],
@@ -2183,10 +2594,19 @@
           },
           "schedule": [
             {
-              "cron": "30 18 * * *"
+              "cron": "0 18 * * *"
             }
           ],
-          "workflow_dispatch": ""
+          "workflow_dispatch": {
+            "inputs": {
+              "payment_request_diagnostic": {
+                "default": "false",
+                "description": "Run only the exact payment-request detail diagnostic",
+                "required": "false",
+                "type": "boolean"
+              }
+            }
+          }
         },
         "runs_on": "ubuntu-latest",
         "timeout_minutes": "120",
@@ -2307,10 +2727,19 @@
             },
             "schedule": [
               {
-                "cron": "30 18 * * *"
+                "cron": "0 18 * * *"
               }
             ],
-            "workflow_dispatch": ""
+            "workflow_dispatch": {
+              "inputs": {
+                "payment_request_diagnostic": {
+                  "default": "false",
+                  "description": "Run only the exact payment-request detail diagnostic",
+                  "required": "false",
+                  "type": "boolean"
+                }
+              }
+            }
           },
           "runs_on": "ubuntu-latest",
           "timeout_minutes": "120",
@@ -2513,10 +2942,19 @@
           },
           "schedule": [
             {
-              "cron": "30 18 * * *"
+              "cron": "0 18 * * *"
             }
           ],
-          "workflow_dispatch": ""
+          "workflow_dispatch": {
+            "inputs": {
+              "payment_request_diagnostic": {
+                "default": "false",
+                "description": "Run only the exact payment-request detail diagnostic",
+                "required": "false",
+                "type": "boolean"
+              }
+            }
+          }
         },
         "runs_on": "ubuntu-latest",
         "timeout_minutes": "120",
@@ -3161,7 +3599,7 @@
             },
             "schedule": [
               {
-                "cron": "30 18 * * *"
+                "cron": "0 18 * * *"
               }
             ],
             "workflow_dispatch": ""
@@ -3207,7 +3645,7 @@
         },
         {
           "commands": [
-            "python3 scripts/ci/ci_risk_classifier.py --base \"${{ github.event.pull_request.base.sha || github.event.before || github.sha }}\" --head \"${{ github.event.pull_request.head.sha || github.sha }}\" --event \"$GITHUB_EVENT_NAME\" --ref \"$GITHUB_REF\" --github-output \"$GITHUB_OUTPUT\""
+            "python3 scripts/ci/ci_risk_classifier.py --base \"${{ github.event.pull_request.base.sha || github.event.before || github.sha }}\" --head \"${{ github.event.pull_request.head.sha || github.sha }}\" --event \"$GITHUB_EVENT_NAME\" --head-ref \"${{ github.event.pull_request.head.ref || '' }}\" --ref \"$GITHUB_REF\" --github-output \"$GITHUB_OUTPUT\""
           ],
           "env_keys": [],
           "if": "",
@@ -3243,7 +3681,7 @@
           },
           "schedule": [
             {
-              "cron": "30 18 * * *"
+              "cron": "0 18 * * *"
             }
           ],
           "workflow_dispatch": ""
@@ -3345,7 +3783,7 @@
             },
             "schedule": [
               {
-                "cron": "30 18 * * *"
+                "cron": "0 18 * * *"
               }
             ],
             "workflow_dispatch": ""
@@ -3436,7 +3874,7 @@
           },
           "schedule": [
             {
-              "cron": "30 18 * * *"
+              "cron": "0 18 * * *"
             }
           ],
           "workflow_dispatch": ""
@@ -3534,7 +3972,7 @@
             },
             "schedule": [
               {
-                "cron": "30 18 * * *"
+                "cron": "0 18 * * *"
               }
             ],
             "workflow_dispatch": ""
@@ -3587,6 +4025,7 @@
             "FACT_RESULT",
             "FAST_RESULT",
             "FRONTEND_CHANGED",
+            "FRONTEND_FULL_REQUIRED",
             "FRONTEND_MODE",
             "MANAGED_ORM_REQUIRED",
             "PROFESSIONAL_MODE",
@@ -3628,7 +4067,7 @@
           },
           "schedule": [
             {
-              "cron": "30 18 * * *"
+              "cron": "0 18 * * *"
             }
           ],
           "workflow_dispatch": ""
@@ -3733,7 +4172,7 @@
             },
             "schedule": [
               {
-                "cron": "30 18 * * *"
+                "cron": "0 18 * * *"
               }
             ],
             "workflow_dispatch": ""
@@ -3847,7 +4286,7 @@
           },
           "schedule": [
             {
-              "cron": "30 18 * * *"
+              "cron": "0 18 * * *"
             }
           ],
           "workflow_dispatch": ""
@@ -3859,6 +4298,266 @@
       "type": "workflow_job",
       "uses": "",
       "workflow": ".github/workflows/merge_policy_gate.yml"
+    },
+    {
+      "boundary_answers": {
+        "answer_grades": {
+          "defects_it_can_detect": "conservative_inference",
+          "duplicate_or_overlap": "unknown",
+          "services_and_database_dependencies": "unknown",
+          "what_it_actually_executes": "observed_declaration",
+          "what_it_can_prove": "conservative_boundary",
+          "what_it_cannot_prove": "conservative_boundary",
+          "what_it_verifies": "unknown",
+          "what_triggers_it": "observed_declaration"
+        },
+        "call_chain_status": "workflow_step_declaration_only",
+        "defects_it_can_detect": "A failure in any executed command, selector, evidence adapter or declared exact-head condition",
+        "duplicate_or_overlap": {
+          "reason": "workflow aggregation is observable; assertion overlap is not analysed in P4-00",
+          "status": "UNKNOWN"
+        },
+        "evidence_profile": {
+          "duplicate_or_overlap": {
+            "level": "unknown",
+            "reason": "assertion/obligation graph not built in P4-00"
+          },
+          "resource_dependencies": {
+            "level": "unknown",
+            "runtime_verified": false
+          },
+          "semantic_responsibility": {
+            "level": "unknown",
+            "manual_reviewed": false
+          },
+          "step_graph": {
+            "level": "observed_declaration",
+            "transitive_script_calls": "unknown"
+          },
+          "workflow_job": {
+            "level": "observed_declaration",
+            "source": ".github/workflows/professional_quality_gate.yml"
+          }
+        },
+        "responsibility_status": "unknown",
+        "services_and_database_dependencies": [],
+        "what_it_actually_executes": {
+          "make_targets": [],
+          "scripts": [],
+          "steps": [],
+          "uses": "./.github/workflows/backend_test_suite.yml"
+        },
+        "what_it_can_prove": "The selected workflow job completed its actual commands under its job condition and exact checked-out source.",
+        "what_it_cannot_prove": [
+          "any assertion or behavior not executed by its explicit steps",
+          "a passing job does not override a failed/skipped prerequisite or an identity drift",
+          "workflow green does not mean deployment or user acceptance"
+        ],
+        "what_it_verifies": "the exact steps declared by this workflow job; no semantic profile is registered",
+        "what_triggers_it": {
+          "job_if": "needs.professional_authorization.outputs.backend_closure_required == 'true'",
+          "needs": "professional_authorization",
+          "on": {
+            "pull_request": {
+              "branches": [
+                "main"
+              ],
+              "types": [
+                "opened",
+                "reopened",
+                "synchronize",
+                "labeled"
+              ]
+            },
+            "push": {
+              "branches": [
+                "main"
+              ]
+            },
+            "schedule": [
+              {
+                "cron": "0 18 * * *"
+              }
+            ],
+            "workflow_dispatch": ""
+          },
+          "runs_on": "",
+          "timeout_minutes": null,
+          "workflow": ".github/workflows/professional_quality_gate.yml"
+        }
+      },
+      "id": "workflow:professional_quality_gate.yml:backend_acceptance_suite",
+      "job_id": "backend_acceptance_suite",
+      "job_name": "backend_acceptance_suite",
+      "layer_hints": [],
+      "make_targets": [],
+      "resources": [],
+      "scripts": [],
+      "steps": [],
+      "trigger": {
+        "job_if": "needs.professional_authorization.outputs.backend_closure_required == 'true'",
+        "needs": "professional_authorization",
+        "on": {
+          "pull_request": {
+            "branches": [
+              "main"
+            ],
+            "types": [
+              "opened",
+              "reopened",
+              "synchronize",
+              "labeled"
+            ]
+          },
+          "push": {
+            "branches": [
+              "main"
+            ]
+          },
+          "schedule": [
+            {
+              "cron": "0 18 * * *"
+            }
+          ],
+          "workflow_dispatch": ""
+        },
+        "runs_on": "",
+        "timeout_minutes": null,
+        "workflow": ".github/workflows/professional_quality_gate.yml"
+      },
+      "type": "workflow_job",
+      "uses": "./.github/workflows/backend_test_suite.yml",
+      "workflow": ".github/workflows/professional_quality_gate.yml"
+    },
+    {
+      "boundary_answers": {
+        "answer_grades": {
+          "defects_it_can_detect": "conservative_inference",
+          "duplicate_or_overlap": "unknown",
+          "services_and_database_dependencies": "unknown",
+          "what_it_actually_executes": "observed_declaration",
+          "what_it_can_prove": "conservative_boundary",
+          "what_it_cannot_prove": "conservative_boundary",
+          "what_it_verifies": "unknown",
+          "what_triggers_it": "observed_declaration"
+        },
+        "call_chain_status": "workflow_step_declaration_only",
+        "defects_it_can_detect": "A failure in any executed command, selector, evidence adapter or declared exact-head condition",
+        "duplicate_or_overlap": {
+          "reason": "workflow aggregation is observable; assertion overlap is not analysed in P4-00",
+          "status": "UNKNOWN"
+        },
+        "evidence_profile": {
+          "duplicate_or_overlap": {
+            "level": "unknown",
+            "reason": "assertion/obligation graph not built in P4-00"
+          },
+          "resource_dependencies": {
+            "level": "unknown",
+            "runtime_verified": false
+          },
+          "semantic_responsibility": {
+            "level": "unknown",
+            "manual_reviewed": false
+          },
+          "step_graph": {
+            "level": "observed_declaration",
+            "transitive_script_calls": "unknown"
+          },
+          "workflow_job": {
+            "level": "observed_declaration",
+            "source": ".github/workflows/professional_quality_gate.yml"
+          }
+        },
+        "responsibility_status": "unknown",
+        "services_and_database_dependencies": [],
+        "what_it_actually_executes": {
+          "make_targets": [],
+          "scripts": [],
+          "steps": [],
+          "uses": "./.github/workflows/backend_test_suite.yml"
+        },
+        "what_it_can_prove": "The selected workflow job completed its actual commands under its job condition and exact checked-out source.",
+        "what_it_cannot_prove": [
+          "any assertion or behavior not executed by its explicit steps",
+          "a passing job does not override a failed/skipped prerequisite or an identity drift",
+          "workflow green does not mean deployment or user acceptance"
+        ],
+        "what_it_verifies": "the exact steps declared by this workflow job; no semantic profile is registered",
+        "what_triggers_it": {
+          "job_if": "needs.professional_authorization.outputs.backend_closure_required == 'true'",
+          "needs": "professional_authorization",
+          "on": {
+            "pull_request": {
+              "branches": [
+                "main"
+              ],
+              "types": [
+                "opened",
+                "reopened",
+                "synchronize",
+                "labeled"
+              ]
+            },
+            "push": {
+              "branches": [
+                "main"
+              ]
+            },
+            "schedule": [
+              {
+                "cron": "0 18 * * *"
+              }
+            ],
+            "workflow_dispatch": ""
+          },
+          "runs_on": "",
+          "timeout_minutes": null,
+          "workflow": ".github/workflows/professional_quality_gate.yml"
+        }
+      },
+      "id": "workflow:professional_quality_gate.yml:backend_demo_suite",
+      "job_id": "backend_demo_suite",
+      "job_name": "backend_demo_suite",
+      "layer_hints": [],
+      "make_targets": [],
+      "resources": [],
+      "scripts": [],
+      "steps": [],
+      "trigger": {
+        "job_if": "needs.professional_authorization.outputs.backend_closure_required == 'true'",
+        "needs": "professional_authorization",
+        "on": {
+          "pull_request": {
+            "branches": [
+              "main"
+            ],
+            "types": [
+              "opened",
+              "reopened",
+              "synchronize",
+              "labeled"
+            ]
+          },
+          "push": {
+            "branches": [
+              "main"
+            ]
+          },
+          "schedule": [
+            {
+              "cron": "0 18 * * *"
+            }
+          ],
+          "workflow_dispatch": ""
+        },
+        "runs_on": "",
+        "timeout_minutes": null,
+        "workflow": ".github/workflows/professional_quality_gate.yml"
+      },
+      "type": "workflow_job",
+      "uses": "./.github/workflows/backend_test_suite.yml",
+      "workflow": ".github/workflows/professional_quality_gate.yml"
     },
     {
       "boundary_answers": {
@@ -3917,7 +4616,7 @@
         ],
         "what_it_verifies": "the reusable backend suite selected from exact base/head trees",
         "what_triggers_it": {
-          "job_if": "github.event_name == 'schedule' || (github.event_name == 'pull_request' && needs.professional_authorization.outputs.backend_impact_required == 'true')",
+          "job_if": "needs.professional_authorization.outputs.backend_closure_required == 'true' || needs.professional_authorization.outputs.candidate_requested == 'true' || (github.event_name == 'pull_request' && needs.professional_authorization.outputs.backend_impact_required == 'true')",
           "needs": "professional_authorization",
           "on": {
             "pull_request": {
@@ -3938,7 +4637,7 @@
             },
             "schedule": [
               {
-                "cron": "30 18 * * *"
+                "cron": "0 18 * * *"
               }
             ],
             "workflow_dispatch": ""
@@ -3961,7 +4660,7 @@
       "scripts": [],
       "steps": [],
       "trigger": {
-        "job_if": "github.event_name == 'schedule' || (github.event_name == 'pull_request' && needs.professional_authorization.outputs.backend_impact_required == 'true')",
+        "job_if": "needs.professional_authorization.outputs.backend_closure_required == 'true' || needs.professional_authorization.outputs.candidate_requested == 'true' || (github.event_name == 'pull_request' && needs.professional_authorization.outputs.backend_impact_required == 'true')",
         "needs": "professional_authorization",
         "on": {
           "pull_request": {
@@ -3982,7 +4681,7 @@
           },
           "schedule": [
             {
-              "cron": "30 18 * * *"
+              "cron": "0 18 * * *"
             }
           ],
           "workflow_dispatch": ""
@@ -3993,6 +4692,168 @@
       },
       "type": "workflow_job",
       "uses": "./.github/workflows/backend_test_suite.yml",
+      "workflow": ".github/workflows/professional_quality_gate.yml"
+    },
+    {
+      "boundary_answers": {
+        "answer_grades": {
+          "defects_it_can_detect": "conservative_inference",
+          "duplicate_or_overlap": "unknown",
+          "services_and_database_dependencies": "unknown",
+          "what_it_actually_executes": "observed_declaration",
+          "what_it_can_prove": "conservative_boundary",
+          "what_it_cannot_prove": "conservative_boundary",
+          "what_it_verifies": "unknown",
+          "what_triggers_it": "observed_declaration"
+        },
+        "call_chain_status": "workflow_step_declaration_only",
+        "defects_it_can_detect": "A failure in any executed command, selector, evidence adapter or declared exact-head condition",
+        "duplicate_or_overlap": {
+          "reason": "workflow aggregation is observable; assertion overlap is not analysed in P4-00",
+          "status": "UNKNOWN"
+        },
+        "evidence_profile": {
+          "duplicate_or_overlap": {
+            "level": "unknown",
+            "reason": "assertion/obligation graph not built in P4-00"
+          },
+          "resource_dependencies": {
+            "level": "unknown",
+            "runtime_verified": false
+          },
+          "semantic_responsibility": {
+            "level": "unknown",
+            "manual_reviewed": false
+          },
+          "step_graph": {
+            "level": "observed_declaration",
+            "transitive_script_calls": "unknown"
+          },
+          "workflow_job": {
+            "level": "observed_declaration",
+            "source": ".github/workflows/professional_quality_gate.yml"
+          }
+        },
+        "responsibility_status": "unknown",
+        "services_and_database_dependencies": [],
+        "what_it_actually_executes": {
+          "make_targets": [],
+          "scripts": [],
+          "steps": [
+            "actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683",
+            "Execute owner-approved pure contract targets"
+          ],
+          "uses": ""
+        },
+        "what_it_can_prove": "The selected workflow job completed its actual commands under its job condition and exact checked-out source.",
+        "what_it_cannot_prove": [
+          "any assertion or behavior not executed by its explicit steps",
+          "a passing job does not override a failed/skipped prerequisite or an identity drift",
+          "workflow green does not mean deployment or user acceptance"
+        ],
+        "what_it_verifies": "the exact steps declared by this workflow job; no semantic profile is registered",
+        "what_triggers_it": {
+          "job_if": "needs.professional_authorization.result == 'success' && needs.professional_authorization.outputs.contract_only_scope != ''",
+          "needs": "professional_authorization",
+          "on": {
+            "pull_request": {
+              "branches": [
+                "main"
+              ],
+              "types": [
+                "opened",
+                "reopened",
+                "synchronize",
+                "labeled"
+              ]
+            },
+            "push": {
+              "branches": [
+                "main"
+              ]
+            },
+            "schedule": [
+              {
+                "cron": "0 18 * * *"
+              }
+            ],
+            "workflow_dispatch": ""
+          },
+          "runs_on": "ubuntu-latest",
+          "timeout_minutes": "45",
+          "workflow": ".github/workflows/professional_quality_gate.yml"
+        }
+      },
+      "id": "workflow:professional_quality_gate.yml:contract_checks",
+      "job_id": "contract_checks",
+      "job_name": "contract_only_checks",
+      "layer_hints": [],
+      "make_targets": [],
+      "resources": [],
+      "scripts": [],
+      "steps": [
+        {
+          "commands": [],
+          "env_keys": [],
+          "if": "",
+          "index": 1,
+          "make_targets": [],
+          "name": "actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683",
+          "resources": [],
+          "scripts": [],
+          "uses": "actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683"
+        },
+        {
+          "commands": [
+            "make --no-print-directory \"${target}\"",
+            "python3 - <<'PY'"
+          ],
+          "env_keys": [
+            "CONTRACT_ONLY_EXCLUDED_TARGETS_JSON",
+            "CONTRACT_ONLY_TARGETS_JSON"
+          ],
+          "if": "",
+          "index": 2,
+          "make_targets": [],
+          "name": "Execute owner-approved pure contract targets",
+          "resources": [],
+          "scripts": [],
+          "uses": ""
+        }
+      ],
+      "trigger": {
+        "job_if": "needs.professional_authorization.result == 'success' && needs.professional_authorization.outputs.contract_only_scope != ''",
+        "needs": "professional_authorization",
+        "on": {
+          "pull_request": {
+            "branches": [
+              "main"
+            ],
+            "types": [
+              "opened",
+              "reopened",
+              "synchronize",
+              "labeled"
+            ]
+          },
+          "push": {
+            "branches": [
+              "main"
+            ]
+          },
+          "schedule": [
+            {
+              "cron": "0 18 * * *"
+            }
+          ],
+          "workflow_dispatch": ""
+        },
+        "runs_on": "ubuntu-latest",
+        "timeout_minutes": "45",
+        "workflow": ".github/workflows/professional_quality_gate.yml"
+      },
+      "type": "workflow_job",
+      "uses": "",
       "workflow": ".github/workflows/professional_quality_gate.yml"
     },
     {
@@ -4041,6 +4902,7 @@
           "make_targets": [],
           "scripts": [
             "scripts/ci/backend_impact_plan.py",
+            "scripts/ci/backend_iteration_lanes.py",
             "scripts/ci/ci_risk_classifier.py",
             "scripts/ci/scheduled_validation.py"
           ],
@@ -4049,7 +4911,8 @@
             "Checkout authorized commit without persisted credentials",
             "Observe scheduled validation time",
             "Classify change risk",
-            "Plan affected backend modules from exact trees"
+            "Plan affected backend modules from exact trees",
+            "Plan backend closure obligations"
           ],
           "uses": ""
         },
@@ -4082,7 +4945,7 @@
             },
             "schedule": [
               {
-                "cron": "30 18 * * *"
+                "cron": "0 18 * * *"
               }
             ],
             "workflow_dispatch": ""
@@ -4102,6 +4965,7 @@
       "resources": [],
       "scripts": [
         "scripts/ci/backend_impact_plan.py",
+        "scripts/ci/backend_iteration_lanes.py",
         "scripts/ci/ci_risk_classifier.py",
         "scripts/ci/scheduled_validation.py"
       ],
@@ -4183,6 +5047,21 @@
             "scripts/ci/backend_impact_plan.py"
           ],
           "uses": ""
+        },
+        {
+          "commands": [
+            "python3 scripts/ci/backend_iteration_lanes.py plan --base \"${BASE_SHA}\" \\"
+          ],
+          "env_keys": [],
+          "if": "github.event_name == 'pull_request'",
+          "index": 6,
+          "make_targets": [],
+          "name": "Plan backend closure obligations",
+          "resources": [],
+          "scripts": [
+            "scripts/ci/backend_iteration_lanes.py"
+          ],
+          "uses": ""
         }
       ],
       "trigger": {
@@ -4207,7 +5086,7 @@
           },
           "schedule": [
             {
-              "cron": "30 18 * * *"
+              "cron": "0 18 * * *"
             }
           ],
           "workflow_dispatch": ""
@@ -4268,6 +5147,14 @@
               "container"
             ],
             "kind": "container"
+          },
+          {
+            "evidence_tokens": [
+              "esbuild",
+              "node_modules",
+              "pnpm"
+            ],
+            "kind": "frontend_toolchain"
           }
         ],
         "what_it_actually_executes": {
@@ -4283,10 +5170,13 @@
             "test.payment-settlement.component-profile.orm",
             "test.unit",
             "verify.acceptance.evolution.binding",
+            "verify.ci.backend_impact_plan.unit",
             "verify.ci.execution_alignment.orders",
+            "verify.guard.registry",
             "verify.product.release.version",
             "verify.tenant.data_responsibility_boundary",
             "verify.test.baseline",
+            "verify.test.coverage.registry",
             "verify.unified_page_contract.v2.assembler"
           ],
           "scripts": [
@@ -4305,8 +5195,11 @@
             "Provide the mainline base ref for history-based guards",
             "Re-prove checkout identity after base fetch",
             "Prepare governed verification dependencies",
-            "Run complete registered offline baseline for schedule",
-            "Preserve scheduled offline baseline evidence",
+            "Install pinned Node.js runtime for the syntax sweep",
+            "Restore frontend verification dependency store",
+            "Install locked frontend verification dependencies",
+            "Run complete registered offline baseline for formal release",
+            "Preserve formal-release offline baseline evidence",
             "Run owning tool checks for changed control plane",
             "Run early static quality owners",
             "Bind code evolution to acceptance impact",
@@ -4314,7 +5207,6 @@
             "Report ORM verification selection",
             "Prove settlement component profile with real ORM",
             "Restore pip dependency cache",
-            "Install pinned Node.js runtime for the syntax sweep",
             "Run full professional quality gate (serialized artifact writers)",
             "Run mainline integrity gate",
             "Run standard backend quality gate",
@@ -4354,7 +5246,7 @@
             },
             "schedule": [
               {
-                "cron": "30 18 * * *"
+                "cron": "0 18 * * *"
               }
             ],
             "workflow_dispatch": ""
@@ -4384,10 +5276,13 @@
         "test.payment-settlement.component-profile.orm",
         "test.unit",
         "verify.acceptance.evolution.binding",
+        "verify.ci.backend_impact_plan.unit",
         "verify.ci.execution_alignment.orders",
+        "verify.guard.registry",
         "verify.product.release.version",
         "verify.tenant.data_responsibility_boundary",
         "verify.test.baseline",
+        "verify.test.coverage.registry",
         "verify.unified_page_contract.v2.assembler"
       ],
       "resources": [
@@ -4397,6 +5292,14 @@
             "container"
           ],
           "kind": "container"
+        },
+        {
+          "evidence_tokens": [
+            "esbuild",
+            "node_modules",
+            "pnpm"
+          ],
+          "kind": "frontend_toolchain"
         }
       ],
       "scripts": [
@@ -4463,16 +5366,61 @@
           "uses": ""
         },
         {
+          "commands": [],
+          "env_keys": [],
+          "if": "",
+          "index": 5,
+          "make_targets": [],
+          "name": "Install pinned Node.js runtime for the syntax sweep",
+          "resources": [],
+          "scripts": [],
+          "uses": "actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020"
+        },
+        {
+          "commands": [],
+          "env_keys": [],
+          "if": "env.TOOL_CHECKS != '' || github.event_name == 'schedule' || needs.professional_authorization.outputs.candidate_requested == 'true'",
+          "index": 6,
+          "make_targets": [],
+          "name": "Restore frontend verification dependency store",
+          "resources": [],
+          "scripts": [],
+          "uses": "actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830"
+        },
+        {
+          "commands": [
+            "pnpm -C frontend install --frozen-lockfile",
+            "pnpm config set store-dir \"${HOME}/.local/share/pnpm/store\""
+          ],
+          "env_keys": [],
+          "if": "env.TOOL_CHECKS != '' || github.event_name == 'schedule' || needs.professional_authorization.outputs.candidate_requested == 'true'",
+          "index": 7,
+          "make_targets": [],
+          "name": "Install locked frontend verification dependencies",
+          "resources": [
+            {
+              "evidence_tokens": [
+                "esbuild",
+                "node_modules",
+                "pnpm"
+              ],
+              "kind": "frontend_toolchain"
+            }
+          ],
+          "scripts": [],
+          "uses": ""
+        },
+        {
           "commands": [
             "make verify.test.baseline"
           ],
           "env_keys": [],
-          "if": "github.event_name == 'schedule'",
-          "index": 5,
+          "if": "github.event_name == 'schedule' || needs.professional_authorization.outputs.candidate_requested == 'true'",
+          "index": 8,
           "make_targets": [
             "verify.test.baseline"
           ],
-          "name": "Run complete registered offline baseline for schedule",
+          "name": "Run complete registered offline baseline for formal release",
           "resources": [],
           "scripts": [],
           "uses": ""
@@ -4480,10 +5428,10 @@
         {
           "commands": [],
           "env_keys": [],
-          "if": "always() && github.event_name == 'schedule' && steps.scheduled_baseline.outcome != 'skipped'",
-          "index": 6,
+          "if": "always() && (github.event_name == 'schedule' || needs.professional_authorization.outputs.candidate_requested == 'true') && steps.scheduled_baseline.outcome != 'skipped'",
+          "index": 9,
           "make_targets": [],
-          "name": "Preserve scheduled offline baseline evidence",
+          "name": "Preserve formal-release offline baseline evidence",
           "resources": [],
           "scripts": [],
           "uses": "actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02"
@@ -4495,7 +5443,7 @@
           ],
           "env_keys": [],
           "if": "env.TOOL_CHECKS != ''",
-          "index": 7,
+          "index": 10,
           "make_targets": [
             "verify.ci.execution_alignment.orders"
           ],
@@ -4506,14 +5454,22 @@
         },
         {
           "commands": [
+            "make architecture.complexity_baseline_lock",
+            "make verify.ci.backend_impact_plan.unit",
+            "make verify.guard.registry",
+            "make verify.test.coverage.registry",
             "make verify.unified_page_contract.v2.assembler",
             "python3 scripts/verify/frontend_delivery_hardening_guard.py",
             "python3 scripts/verify/frontend_product_page_header_guard.py"
           ],
           "env_keys": [],
           "if": "",
-          "index": 8,
+          "index": 11,
           "make_targets": [
+            "architecture.complexity_baseline_lock",
+            "verify.ci.backend_impact_plan.unit",
+            "verify.guard.registry",
+            "verify.test.coverage.registry",
             "verify.unified_page_contract.v2.assembler"
           ],
           "name": "Run early static quality owners",
@@ -4530,7 +5486,7 @@
           ],
           "env_keys": [],
           "if": "",
-          "index": 9,
+          "index": 12,
           "make_targets": [
             "verify.acceptance.evolution.binding"
           ],
@@ -4545,7 +5501,7 @@
           ],
           "env_keys": [],
           "if": "env.PROFESSIONAL_MODE == 'full'",
-          "index": 10,
+          "index": 13,
           "make_targets": [],
           "name": "Prepare host-owned artifact root before container checks",
           "resources": [],
@@ -4558,7 +5514,7 @@
           "commands": [],
           "env_keys": [],
           "if": "",
-          "index": 11,
+          "index": 14,
           "make_targets": [],
           "name": "Report ORM verification selection",
           "resources": [],
@@ -4572,7 +5528,7 @@
           ],
           "env_keys": [],
           "if": "env.PAYMENT_ORM_REQUIRED == 'true' || (env.CANDIDATE_REQUESTED == 'true' && env.PROFESSIONAL_MODE == 'full')",
-          "index": 12,
+          "index": 15,
           "make_targets": [
             "test.candidate.contract-profiles.orm",
             "test.payment-settlement.component-profile.orm"
@@ -4586,23 +5542,12 @@
           "commands": [],
           "env_keys": [],
           "if": "",
-          "index": 13,
+          "index": 16,
           "make_targets": [],
           "name": "Restore pip dependency cache",
           "resources": [],
           "scripts": [],
           "uses": "actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830"
-        },
-        {
-          "commands": [],
-          "env_keys": [],
-          "if": "",
-          "index": 14,
-          "make_targets": [],
-          "name": "Install pinned Node.js runtime for the syntax sweep",
-          "resources": [],
-          "scripts": [],
-          "uses": "actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020"
         },
         {
           "commands": [
@@ -4613,7 +5558,7 @@
           ],
           "env_keys": [],
           "if": "env.PROFESSIONAL_MODE == 'full'",
-          "index": 15,
+          "index": 17,
           "make_targets": [
             "ci.professional.backend.shard-reports",
             "ci.professional.backend.shard-tests",
@@ -4644,7 +5589,7 @@
           ],
           "env_keys": [],
           "if": "env.PROFESSIONAL_MODE == 'mainline'",
-          "index": 16,
+          "index": 18,
           "make_targets": [
             "architecture.complexity_baseline_lock",
             "ci.generated_reports.guard",
@@ -4669,7 +5614,7 @@
           ],
           "env_keys": [],
           "if": "env.PROFESSIONAL_MODE == 'standard_backend'",
-          "index": 17,
+          "index": 19,
           "make_targets": [
             "architecture.complexity_baseline_lock",
             "ci.generated_reports.guard",
@@ -4695,7 +5640,7 @@
           ],
           "env_keys": [],
           "if": "env.PROFESSIONAL_MODE == 'governance'",
-          "index": 18,
+          "index": 20,
           "make_targets": [
             "architecture.complexity_baseline_lock",
             "ci.generated_reports.guard",
@@ -4720,7 +5665,7 @@
           ],
           "env_keys": [],
           "if": "env.PROFESSIONAL_MODE == 'fast'",
-          "index": 19,
+          "index": 21,
           "make_targets": [
             "verify.product.release.version"
           ],
@@ -4744,7 +5689,7 @@
           ],
           "env_keys": [],
           "if": "env.PROFESSIONAL_MODE == 'standard_frontend'",
-          "index": 20,
+          "index": 22,
           "make_targets": [
             "architecture.complexity_baseline_lock",
             "ci.generated_reports.guard",
@@ -4764,7 +5709,7 @@
           "commands": [],
           "env_keys": [],
           "if": "always()",
-          "index": 21,
+          "index": 23,
           "make_targets": [],
           "name": "Clean isolated runner state",
           "resources": [],
@@ -4796,7 +5741,7 @@
           },
           "schedule": [
             {
-              "cron": "30 18 * * *"
+              "cron": "0 18 * * *"
             }
           ],
           "workflow_dispatch": ""
@@ -4855,7 +5800,9 @@
           "make_targets": [],
           "scripts": [],
           "steps": [
+            "Enforce complete backend closure",
             "Enforce affected backend execution",
+            "Enforce contract-only execution",
             "Enforce quality and compatibility execution",
             "Enforce control-plane tool check execution"
           ],
@@ -4872,7 +5819,10 @@
           "job_if": "always() && !cancelled() && (github.event.action != 'labeled' || github.event.label.name == 'ci:candidate') && github.repository == 'lidefend/sce-backend-odoo' && ((github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) || (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && github.actor == github.repository_owner) || (github.event_name == 'schedule' && github.ref == 'refs/heads/main'))",
           "needs": [
             "professional_authorization",
+            "contract_checks",
             "backend_impact_suite",
+            "backend_demo_suite",
+            "backend_acceptance_suite",
             "professional_quality_checks",
             "python310_runtime_compatibility"
           ],
@@ -4895,7 +5845,7 @@
             },
             "schedule": [
               {
-                "cron": "30 18 * * *"
+                "cron": "0 18 * * *"
               }
             ],
             "workflow_dispatch": ""
@@ -4918,15 +5868,46 @@
         {
           "commands": [],
           "env_keys": [
+            "ACCEPTANCE",
+            "DEMO",
+            "PRODUCT",
+            "REQUIRED"
+          ],
+          "if": "",
+          "index": 1,
+          "make_targets": [],
+          "name": "Enforce complete backend closure",
+          "resources": [],
+          "scripts": [],
+          "uses": ""
+        },
+        {
+          "commands": [],
+          "env_keys": [
             "AUTHORIZATION_RESULT",
+            "CANDIDATE_REQUESTED",
             "EVENT_NAME",
             "IMPACT_REQUIRED",
             "IMPACT_RESULT"
           ],
           "if": "",
-          "index": 1,
+          "index": 2,
           "make_targets": [],
           "name": "Enforce affected backend execution",
+          "resources": [],
+          "scripts": [],
+          "uses": ""
+        },
+        {
+          "commands": [],
+          "env_keys": [
+            "CONTRACT_RESULT",
+            "CONTRACT_SCOPE"
+          ],
+          "if": "",
+          "index": 3,
+          "make_targets": [],
+          "name": "Enforce contract-only execution",
           "resources": [],
           "scripts": [],
           "uses": ""
@@ -4939,7 +5920,7 @@
             "QUALITY_RESULT"
           ],
           "if": "",
-          "index": 2,
+          "index": 4,
           "make_targets": [],
           "name": "Enforce quality and compatibility execution",
           "resources": [],
@@ -4953,7 +5934,7 @@
             "TOOL_CHECKS_RAN"
           ],
           "if": "",
-          "index": 3,
+          "index": 5,
           "make_targets": [],
           "name": "Enforce control-plane tool check execution",
           "resources": [],
@@ -4965,7 +5946,10 @@
         "job_if": "always() && !cancelled() && (github.event.action != 'labeled' || github.event.label.name == 'ci:candidate') && github.repository == 'lidefend/sce-backend-odoo' && ((github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) || (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && github.actor == github.repository_owner) || (github.event_name == 'schedule' && github.ref == 'refs/heads/main'))",
         "needs": [
           "professional_authorization",
+          "contract_checks",
           "backend_impact_suite",
+          "backend_demo_suite",
+          "backend_acceptance_suite",
           "professional_quality_checks",
           "python310_runtime_compatibility"
         ],
@@ -4988,7 +5972,7 @@
           },
           "schedule": [
             {
-              "cron": "30 18 * * *"
+              "cron": "0 18 * * *"
             }
           ],
           "workflow_dispatch": ""
@@ -5093,7 +6077,7 @@
             },
             "schedule": [
               {
-                "cron": "30 18 * * *"
+                "cron": "0 18 * * *"
               }
             ],
             "workflow_dispatch": ""
@@ -5214,7 +6198,7 @@
           },
           "schedule": [
             {
-              "cron": "30 18 * * *"
+              "cron": "0 18 * * *"
             }
           ],
           "workflow_dispatch": ""
@@ -5311,7 +6295,7 @@
             },
             "schedule": [
               {
-                "cron": "30 18 * * *"
+                "cron": "0 18 * * *"
               }
             ],
             "workflow_dispatch": ""
@@ -5400,7 +6384,7 @@
           },
           "schedule": [
             {
-              "cron": "30 18 * * *"
+              "cron": "0 18 * * *"
             }
           ],
           "workflow_dispatch": ""
@@ -5520,7 +6504,7 @@
             },
             "schedule": [
               {
-                "cron": "30 18 * * *"
+                "cron": "0 18 * * *"
               }
             ],
             "workflow_dispatch": ""
@@ -5639,7 +6623,7 @@
         {
           "commands": [
             "make verify.repository.clean_history",
-            "python3 scripts/verify/repository_clean_history_guard.py --trusted-base \"${BASE_SHA}\""
+            "python3 scripts/verify/repository_clean_history_guard.py --candidate-head \"${CHECKOUT_SHA}\""
           ],
           "env_keys": [],
           "if": "",
@@ -5707,7 +6691,7 @@
           },
           "schedule": [
             {
-              "cron": "30 18 * * *"
+              "cron": "0 18 * * *"
             }
           ],
           "workflow_dispatch": ""
@@ -5787,15 +6771,12 @@
                 "main"
               ],
               "types": [
-                "opened",
-                "reopened",
-                "synchronize",
                 "labeled"
               ]
             },
             "schedule": [
               {
-                "cron": "30 18 * * *"
+                "cron": "0 18 * * *"
               }
             ],
             "workflow_dispatch": ""
@@ -5847,15 +6828,12 @@
               "main"
             ],
             "types": [
-              "opened",
-              "reopened",
-              "synchronize",
               "labeled"
             ]
           },
           "schedule": [
             {
-              "cron": "30 18 * * *"
+              "cron": "0 18 * * *"
             }
           ],
           "workflow_dispatch": ""
@@ -5935,15 +6913,12 @@
                 "main"
               ],
               "types": [
-                "opened",
-                "reopened",
-                "synchronize",
                 "labeled"
               ]
             },
             "schedule": [
               {
-                "cron": "30 18 * * *"
+                "cron": "0 18 * * *"
               }
             ],
             "workflow_dispatch": ""
@@ -5984,15 +6959,12 @@
               "main"
             ],
             "types": [
-              "opened",
-              "reopened",
-              "synchronize",
               "labeled"
             ]
           },
           "schedule": [
             {
-              "cron": "30 18 * * *"
+              "cron": "0 18 * * *"
             }
           ],
           "workflow_dispatch": ""
@@ -6057,6 +7029,7 @@
         "what_it_actually_executes": {
           "make_targets": [],
           "scripts": [
+            "scripts/ci/release_condition.py",
             "scripts/ci/scheduled_validation.py",
             "scripts/ci/select_authoritative_workflow_run.py"
           ],
@@ -6064,6 +7037,9 @@
             "actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683",
             "Observe scheduled validation time",
             "Wait for exact-head candidate checks",
+            "Prove validated main is still authoritative",
+            "Materialize exact formal release condition",
+            "Preserve exact release-condition identity",
             "Publish release-candidate summary"
           ],
           "uses": ""
@@ -6084,15 +7060,12 @@
                 "main"
               ],
               "types": [
-                "opened",
-                "reopened",
-                "synchronize",
                 "labeled"
               ]
             },
             "schedule": [
               {
-                "cron": "30 18 * * *"
+                "cron": "0 18 * * *"
               }
             ],
             "workflow_dispatch": ""
@@ -6118,6 +7091,7 @@
         }
       ],
       "scripts": [
+        "scripts/ci/release_condition.py",
         "scripts/ci/scheduled_validation.py",
         "scripts/ci/select_authoritative_workflow_run.py"
       ],
@@ -6174,9 +7148,57 @@
         },
         {
           "commands": [],
+          "env_keys": [
+            "GH_TOKEN"
+          ],
+          "if": "success() && github.event_name != 'pull_request'",
+          "index": 4,
+          "make_targets": [],
+          "name": "Prove validated main is still authoritative",
+          "resources": [
+            {
+              "evidence_tokens": [
+                "gh api"
+              ],
+              "kind": "network"
+            }
+          ],
+          "scripts": [],
+          "uses": ""
+        },
+        {
+          "commands": [
+            "python3 scripts/ci/release_condition.py \"${args[@]}\""
+          ],
+          "env_keys": [
+            "HEAD_SHA"
+          ],
+          "if": "success()",
+          "index": 5,
+          "make_targets": [],
+          "name": "Materialize exact formal release condition",
+          "resources": [],
+          "scripts": [
+            "scripts/ci/release_condition.py"
+          ],
+          "uses": ""
+        },
+        {
+          "commands": [],
+          "env_keys": [],
+          "if": "success()",
+          "index": 6,
+          "make_targets": [],
+          "name": "Preserve exact release-condition identity",
+          "resources": [],
+          "scripts": [],
+          "uses": "actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02"
+        },
+        {
+          "commands": [],
           "env_keys": [],
           "if": "",
-          "index": 4,
+          "index": 7,
           "make_targets": [],
           "name": "Publish release-candidate summary",
           "resources": [],
@@ -6193,15 +7215,12 @@
               "main"
             ],
             "types": [
-              "opened",
-              "reopened",
-              "synchronize",
               "labeled"
             ]
           },
           "schedule": [
             {
-              "cron": "30 18 * * *"
+              "cron": "0 18 * * *"
             }
           ],
           "workflow_dispatch": ""
@@ -6548,5 +7567,5 @@
   ],
   "part": "workflow_jobs",
   "schema": "change_impact_verification.mapping_part.v1",
-  "source_head": "7169230580faaeae971695ac232c1d27173ad121"
+  "source_head": "855942e1c44c858581c335a96d508ce0aeed811c"
 }

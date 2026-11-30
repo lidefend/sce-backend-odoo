@@ -96,8 +96,12 @@ class ProjectContextResolverMixin:
         return coerce_positive_id(raw)
 
     def _resolve_project_id(self, params: Dict[str, Any], ctx: Dict[str, Any]) -> int:
+        from odoo.addons.smart_core.core.project_context import (
+            selected_project_id_from_context,
+        )
+
         payload = getattr(self, "payload", None)
-        return resolve_project_id(
+        requested_project_id = resolve_project_id(
             params,
             ctx,
             payload=payload if self.PROJECT_ID_INCLUDE_HANDLER_PAYLOAD and isinstance(payload, dict) else None,
@@ -106,6 +110,12 @@ class ProjectContextResolverMixin:
             include_ctx_record_id=bool(self.PROJECT_ID_CTX_RECORD_ID),
             ctx_record_model_only=str(self.PROJECT_ID_CTX_RECORD_MODEL_ONLY or ""),
         )
+        selected_project_id = selected_project_id_from_context(params, ctx)
+        if selected_project_id:
+            if requested_project_id and requested_project_id != selected_project_id:
+                return 0
+            return selected_project_id
+        return requested_project_id
 
     def _resolve_company_id(self, params: Dict[str, Any], ctx: Dict[str, Any]) -> int:
         return resolve_company_id(params, ctx)

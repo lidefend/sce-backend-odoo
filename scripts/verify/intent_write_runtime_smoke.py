@@ -15,35 +15,17 @@ ROOT = Path(__file__).resolve().parents[2]
 OUT_JSON = ROOT / "artifacts" / "backend" / "intent_write_runtime_smoke.json"
 
 FORBIDDEN_CODES = {"permission_denied", "forbidden", "access_denied"}
-TARGETS = [
-    {
-        "intent": "api.data.create",
-        "params": {
-            "model": "project.project",
-            "values": {"name": "intent_write_runtime_smoke"},
-            "dry_run": True,
-        },
-    },
-    {
-        "intent": "execute_button",
-        "params": {
-            "model": "project.project",
-            "button": {"name": "action_view_tasks", "type": "object"},
-            "res_id": 0,
-            "dry_run": True,
-        },
-    },
-    {
-        "intent": "payment.request.submit",
-        "params": {
-            "id": 0,
-        },
-    },
-    {
-        "intent": "scene.governance.rollback",
-        "params": {"reason": "intent_write_runtime_smoke"},
-    },
-]
+TARGETS = [{'intent': 'api.data.create',
+  'params': {'model': 'project.project',
+             'values': {'name': 'intent_write_runtime_smoke'},
+             'dry_run': True}},
+ {'intent': 'execute_button',
+  'params': {'model': 'project.project',
+             'button': {'name': 'action_view_tasks', 'type': 'object'},
+             'res_id': 0,
+             'dry_run': True}},
+ {'intent': 'scene.governance.rollback',
+  'params': {'reason': 'intent_write_runtime_smoke'}}]
 
 SCENE_ADMIN_LOGIN = "sc_fx_scene_admin"
 SCENE_ADMIN_PASSWORD = "prod_like"

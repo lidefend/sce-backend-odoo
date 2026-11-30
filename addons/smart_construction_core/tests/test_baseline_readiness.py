@@ -50,8 +50,8 @@ class TestBaselineReadiness(BusinessTransactionCase):
                 self.assertIn('请先保存或选择', defaults['submission_readiness_display'])
 
     def test_action_projection_shares_native_submission_checks(self):
-        from ..handlers.payment_request_available_actions import PaymentRequestAvailableActionsHandler
-        handler = PaymentRequestAvailableActionsHandler(self.env)
+        from ..services.payment_request_action_projection import PaymentActionProjection
+        handler = PaymentActionProjection(self.env)
         payment = self._payment(basis=False)
         result = build_readiness(self.env, 'payment.request', payment.id)
         allowed, reason = handler._evaluate_prerequisites(payment, 'submit')
@@ -62,14 +62,14 @@ class TestBaselineReadiness(BusinessTransactionCase):
         self.assertTrue(handler._evaluate_prerequisites(ready, 'submit')[0])
 
     def test_invalid_funding_is_blocked_in_both_projections_and_native_submit(self):
-        from ..handlers.payment_request_available_actions import PaymentRequestAvailableActionsHandler
+        from ..services.payment_request_action_projection import PaymentActionProjection
         payment = self._payment()
         payment.project_id.funding_enabled = True
         before = (payment.state, payment.write_date, payment.review_ids.ids)
         result = build_readiness(self.env, 'payment.request', payment.id)
         self.assertEqual(result['status'], 'blocked')
         self.assertIn('资金基准', result['message'])
-        action = PaymentRequestAvailableActionsHandler(self.env)._action_entry(
+        action = PaymentActionProjection(self.env)._action_entry(
             payment, {'key': 'submit', 'method': 'action_submit', 'allowed_states': ['draft']})
         self.assertFalse(action['allowed'])
         self.assertEqual(action['blocked_message'], result['message'])

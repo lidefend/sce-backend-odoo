@@ -1,0 +1,41 @@
+{
+  "action": null,
+  "case": "baseline_readiness_intent_admin",
+  "error": null,
+  "execute_error": null,
+  "execute_result": null,
+  "fallback": false,
+  "meta_fields": null,
+  "model": null,
+  "op": "intent.invoke",
+  "record": null,
+  "record_error": null,
+  "snapshot_schema_version": "1.0.0",
+  "trace_id": "baseline_readiness_intent_admin",
+  "ui_contract": null,
+  "ui_contract_raw": {
+    "checks": [],
+    "message": "请先保存或选择业务记录，再进行办理前检查。",
+    "model": "project.project",
+    "next_step": {
+      "action": "select_record",
+      "label": "选择业务记录"
+    },
+    "projection_only": true,
+    "reason_code": "RECORD_REQUIRED",
+    "record_id": null,
+    "schema_version": "1.0",
+    "source_authorities": [
+      "project.project._check_initiation_ready",
+      "payment.request._check_submission_prerequisites",
+      "payment.request._collect_payment_advisories",
+      "payment.request._enforce_batch_funding_submit_gate",
+      "ir.model.access",
+      "ir.rule"
+    ],
+    "status": "no_data"
+  },
+  "user": "__system__",
+  "user_fallback": null,
+  "view_type": null
+}

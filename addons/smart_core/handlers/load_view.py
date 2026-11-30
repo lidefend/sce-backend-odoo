@@ -30,7 +30,7 @@ class LoadModelViewHandler(BaseIntentHandler):
     SOURCE_KIND = "load_contract_legacy_proxy"
     SOURCE_AUTHORITY = "load_contract"
 
-    def run(self, **_kwargs):
+    def handle(self, **_kwargs):
         params = dict(self.params or {})
         model = str(params.get("model") or params.get("model_code") or "").strip()
         if model in SENSITIVE_SYSTEM_MODELS and not user_is_platform_control_admin(

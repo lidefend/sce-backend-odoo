@@ -1,0 +1,31 @@
+{
+  "action": null,
+  "case": "platform_capability_catalog_intent_admin",
+  "error": {
+    "code": 500,
+    "message": "PERMISSION_DENIED: platform capability catalog requires platform control",
+    "type": "AccessError"
+  },
+  "execute_error": null,
+  "execute_result": null,
+  "fallback": false,
+  "meta_fields": null,
+  "model": null,
+  "op": "intent.invoke",
+  "record": null,
+  "record_error": null,
+  "snapshot_schema_version": "1.0.0",
+  "trace_id": "platform_capability_catalog_intent_admin",
+  "ui_contract": null,
+  "ui_contract_raw": {
+    "error": {
+      "code": 500,
+      "message": "PERMISSION_DENIED: platform capability catalog requires platform control",
+      "type": "AccessError"
+    },
+    "ok": false
+  },
+  "user": "__system__",
+  "user_fallback": null,
+  "view_type": null
+}

@@ -169,7 +169,7 @@ The existing payment action775/view2145 now returns `structureAuthority=containe
 
 ## Segment 53.9: remaining reference responsibilities resolved
 
-Task coverage now follows the existing P1 matrix and effective native tree, not obsolete slots. Report `tpl07-1790768656354/report.json` has43 passing assertions: required inputs, contract/settlement conditional fields, attachment, payment-record relation, historical readonly fact, return, and responsive layout. Earlier business-write journeys remain their own unchanged evidence; this closes the reference projection gap without promoting the formal business matrix.
+Task coverage now follows the effective native tree, normalized Contract V2, and actual rendered-field readback, not obsolete slots or a separate field-completeness matrix. Report `tpl07-1790768656354/report.json` has43 passing assertions: required inputs, contract/settlement conditional fields, attachment, payment-record relation, historical readonly fact, return, and responsive layout. Earlier business-write journeys remain their own unchanged evidence; this closes the reference projection gap without promoting the formal business matrix.
 
 Record-copy disposition: `effectiveRecordCapabilities.duplicate` is derived from access rights. Current payment `actionRuleList` declares save, workflow and relation actions but no copy execution; the P1 matrix and pinned official detail compositions do not require a copy journey. Do not invent that business feature from a capability boolean. Declared edit/delete denial feedback was verified in53.5. This resolves the former open scope decision; it is not a claim that copying records has been implemented.
 

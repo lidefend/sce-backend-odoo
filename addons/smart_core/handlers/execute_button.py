@@ -630,7 +630,7 @@ class ExecuteButtonHandler(BaseIntentHandler):
             return _failure_result(
                 model=model,
                 res_id=res_ids[0] if res_ids else None,
-                reason_code=REASON_BUSINESS_RULE_FAILED,
+                reason_code=_contract_reason_code(getattr(exc, "reason_code", "")) or REASON_BUSINESS_RULE_FAILED,
                 message=str(exc) or "后端业务规则拒绝本次按钮执行",
                 trace_id=self.context.get("trace_id") if isinstance(self.context, dict) else "",
                 status_code=400,
@@ -645,10 +645,6 @@ class ExecuteButtonHandler(BaseIntentHandler):
                 trace_id=self.context.get("trace_id") if isinstance(self.context, dict) else "",
                 status_code=500,
             )
-
-    # 兼容旧调用
-    def run(self, **_kwargs):
-        return self.handle()
 
     def _run_server_action(self, button: dict, *, model: str, res_ids: List[int]):
         server_action_id = button.get("server_action_id") or button.get("serverActionId")

@@ -47,25 +47,6 @@ def get_intent_handler_contributions():
             ApprovalPolicyConfigSetHandler,
             ApprovalPolicyStepsSetHandler,
         )
-        from odoo.addons.smart_construction_core.handlers.payment_request_approval import (
-            PaymentRequestApproveHandler,
-            PaymentRequestCancelByContractHandler,
-            PaymentRequestCreateExecutionHandler,
-            PaymentRequestDoneHandler,
-            PaymentRequestRejectHandler,
-            PaymentRequestSubmitHandler,
-        )
-        from odoo.addons.smart_construction_core.handlers.payment_request_available_actions import (
-            PaymentRequestAvailableActionsHandler,
-        )
-        from odoo.addons.smart_construction_core.handlers.payment_request_execute import (
-            PaymentRequestExecuteHandler,
-        )
-        from odoo.addons.smart_construction_core.handlers.payment_request_settlement_introduce import (
-            PaymentRequestAddSettlementLinesHandler,
-            PaymentRequestSettlementPreviewHandler,
-            PaymentRequestSettlementSearchHandler,
-        )
         from odoo.addons.smart_construction_core.handlers.project_dashboard import (
             ProjectDashboardHandler,
         )
@@ -176,9 +157,6 @@ def get_intent_handler_contributions():
             BoqDangerousImportPreviewHandler,
             BoqDangerousImportExecuteHandler,
         )
-        from odoo.addons.smart_construction_core.handlers.boq_line_patch import (
-            BoqLinePatchHandler,
-        )
         from odoo.addons.smart_construction_core.handlers.overview_rich_text_patch import (
             OverviewRichTextPatchHandler,
         )
@@ -209,17 +187,6 @@ def get_intent_handler_contributions():
         (APPROVAL_POLICY_INTENTS["config_get"], ApprovalPolicyConfigGetHandler),
         (APPROVAL_POLICY_INTENTS["config_set"], ApprovalPolicyConfigSetHandler),
         (APPROVAL_POLICY_INTENTS["steps_set"], ApprovalPolicyStepsSetHandler),
-        ("payment.request.submit", PaymentRequestSubmitHandler),
-        ("payment.request.approve", PaymentRequestApproveHandler),
-        ("payment.request.reject", PaymentRequestRejectHandler),
-        ("payment.request.done", PaymentRequestDoneHandler),
-        ("payment.request.create_execution", PaymentRequestCreateExecutionHandler),
-        ("payment.request.mark_reversed", PaymentRequestCancelByContractHandler),
-        ("payment.request.available_actions", PaymentRequestAvailableActionsHandler),
-        ("payment.request.execute", PaymentRequestExecuteHandler),
-        ("payment.request.settlement.preview", PaymentRequestSettlementPreviewHandler),
-        ("payment.request.settlement.search", PaymentRequestSettlementSearchHandler),
-        ("payment.request.add.settlement.lines", PaymentRequestAddSettlementLinesHandler),
         ("project.dashboard", ProjectDashboardHandler),
         ("project.dashboard.open", ProjectDashboardOpenHandler),
         ("project.dashboard.enter", ProjectDashboardEnterHandler),
@@ -249,7 +216,6 @@ def get_intent_handler_contributions():
         ("project.boq.export.request", BoqExportRequestHandler),
         ("project.boq.import.dangerous.preview", BoqDangerousImportPreviewHandler),
         ("project.boq.import.dangerous.execute", BoqDangerousImportExecuteHandler),
-        ("project.boq.line.patch", BoqLinePatchHandler),
         ("project.overview.rich_text.patch", OverviewRichTextPatchHandler),
         ("project.dashboard.chart.fetch", VisualizationChartFetchHandler),
     ]

@@ -2,12 +2,11 @@
 
 import json
 
-from odoo.addons.smart_construction_core.handlers.payment_request_available_actions import (
-    PaymentRequestAvailableActionsHandler,
+from odoo.addons.smart_construction_core.services.payment_request_action_projection import (
+    PaymentActionProjection,
 )
-from odoo.addons.smart_construction_core.handlers.payment_request_execute import (
-    PaymentRequestExecuteHandler,
-)
+from odoo.addons.smart_core.handlers.execute_button import ExecuteButtonHandler
+from odoo.addons.smart_core.handlers.ui_contract_v2 import UiContractV2Handler
 from odoo.addons.smart_construction_core.models.support import operating_metrics as opm
 from odoo.exceptions import AccessError
 
@@ -24,6 +23,28 @@ def user_env(login):
         **env.context,
         "allowed_company_ids": user.company_ids.ids,
     })
+
+
+def execute_native(actor_env, record_id, method):
+    action = actor_env.ref("smart_construction_core.action_payment_request_user_payment_apply")
+    menu = actor_env.ref("smart_construction_core.menu_sc_user_payment_apply")
+    response = UiContractV2Handler(actor_env).handle({"params": {
+        "model": "payment.request", "op": "model", "record_id": record_id,
+        "view_type": "form", "render_profile": "edit", "action_id": action.id,
+        "menu_id": menu.id, "client_type": "web_pc", "accepted_contract_versions": ["2.7.x"],
+    }})
+    response = response.to_legacy_dict() if hasattr(response, "to_legacy_dict") else response
+    rules = response["data"]["actionContract"]["actionRuleList"]
+    matches = [row for row in rules if row.get("button", {}).get("name") == method
+               and row.get("allowed") is True and row.get("enabled") is True]
+    if len(matches) != 1:
+        raise AccessError("Native action is not uniquely authorized")
+    rule = matches[0]
+    return ExecuteButtonHandler(actor_env, payload={"intent": "execute_button", "params": {
+        "model": "payment.request", "res_id": record_id, "button": {
+            "name": method, "type": "object", "action_id": rule["actionId"],
+            "backend_identity": rule["backendIdentity"], "source_widget_id": rule["sourceWidgetId"],
+        }}, "meta": {"action_id": action.id, "menu_id": menu.id}}).run()
 
 
 journey = env.ref("smart_construction_acceptance_fixture.fe_journey_payment_request_a")
@@ -43,10 +64,10 @@ try:
         "reserved": opm.settlement_reserved_amount_map(finance_env, [settlement.id]).get(settlement.id, 0.0),
         "remaining": opm.settlement_remaining_reservable_amount(settlement),
     }
-    available = PaymentRequestAvailableActionsHandler(
+    available = PaymentActionProjection(
         finance_env,
         payload={"id": journey.id},
-    ).run(payload={"id": journey.id})
+    ).handle(payload={"id": journey.id})
     rows = (available.get("data") or {}).get("actions") or []
     submit = next((row for row in rows if row.get("key") == "submit"), None)
     if not submit or not submit.get("allowed") or not submit.get("actor_matches_required_role"):
@@ -54,15 +75,7 @@ try:
 
     unauthorized_before = (journey.state, len(journey.ledger_line_ids))
     try:
-        PaymentRequestExecuteHandler(member_env, payload={
-            "id": journey.id,
-            "action": "submit",
-            "request_id": "fe_b04_member_denied",
-        }).run(payload={
-            "id": journey.id,
-            "action": "submit",
-            "request_id": "fe_b04_member_denied",
-        })
+        execute_native(member_env, journey.id, "action_submit")
     except AccessError:
         pass
     else:
@@ -71,15 +84,7 @@ try:
     if (journey.state, len(journey.ledger_line_ids)) != unauthorized_before:
         fail("unauthorized action changed business data")
 
-    success = PaymentRequestExecuteHandler(finance_env, payload={
-        "id": journey.id,
-        "action": "submit",
-        "request_id": "fe_b04_done_once",
-    }).run(payload={
-        "id": journey.id,
-        "action": "submit",
-        "request_id": "fe_b04_done_once",
-    })
+    success = execute_native(finance_env, journey.id, "action_submit")
     finance_request.invalidate_recordset()
     ledger = finance_env["payment.ledger"].search([("payment_request_id", "=", journey.id)])
     after = {
@@ -100,17 +105,12 @@ try:
     }:
         fail("successful action did not close the authoritative loop: %s" % after)
 
-    replay = PaymentRequestExecuteHandler(finance_env, payload={
-        "id": journey.id,
-        "action": "submit",
-        "request_id": "fe_b04_done_once",
-    }).run(payload={
-        "id": journey.id,
-        "action": "submit",
-        "request_id": "fe_b04_done_once",
-    })
-    if not replay.get("ok"):
-        fail("same request id replay failed unexpectedly: %s" % replay)
+    try:
+        replay = execute_native(finance_env, journey.id, "action_submit")
+    except AccessError:
+        replay = {"ok": False}
+    if replay.get("ok"):
+        fail("completed submit remained executable")
     finance_request.invalidate_recordset()
     replay_snapshot = {
         "state": finance_request.state,
@@ -122,30 +122,20 @@ try:
     if finance_env["payment.ledger"].search_count([("payment_request_id", "=", journey.id)]) != 0:
         fail("idempotent replay duplicated the ledger")
 
-    duplicate = PaymentRequestExecuteHandler(finance_env, payload={
-        "id": journey.id,
-        "action": "submit",
-        "request_id": "fe_b04_done_again",
-    }).run(payload={
-        "id": journey.id,
-        "action": "submit",
-        "request_id": "fe_b04_done_again",
-    })
-    if not duplicate.get("ok"):
-        fail("new duplicate submission failed unexpectedly: %s" % duplicate)
+    try:
+        duplicate = execute_native(finance_env, journey.id, "action_submit")
+    except AccessError:
+        duplicate = {"ok": False}
+    if duplicate.get("ok"):
+        fail("duplicate submit remained executable")
     if finance_env["payment.ledger"].search_count([("payment_request_id", "=", journey.id)]) != 0:
         fail("duplicate business error changed ledger data")
 
     draft_before = (draft.state, len(draft.ledger_line_ids), draft.amount)
-    invalid = PaymentRequestExecuteHandler(finance_env, payload={
-        "id": draft.id,
-        "action": "done",
-        "request_id": "fe_b04_invalid_state",
-    }).run(payload={
-        "id": draft.id,
-        "action": "done",
-        "request_id": "fe_b04_invalid_state",
-    })
+    try:
+        invalid = execute_native(finance_env, draft.id, "action_done")
+    except AccessError:
+        invalid = {"ok": False}
     draft.invalidate_recordset()
     if invalid.get("ok") or (draft.state, len(draft.ledger_line_ids), draft.amount) != draft_before:
         fail("invalid-state failure changed business data")
@@ -157,8 +147,8 @@ try:
         "available_actions_before": [{"key": row.get("key"), "label": row.get("label"), "allowed": row.get("allowed")} for row in rows],
         "unauthorized_unchanged": True,
         "invalid_state_unchanged": True,
-        "same_request_id_replayed_without_mutation": True,
-        "new_request_id_replayed_without_mutation": True,
+        "repeat_rejected_without_mutation": True,
+        "duplicate_rejected_without_mutation": True,
         "duplicate_ledger_count": 0,
     }, ensure_ascii=False, indent=2))
 finally:

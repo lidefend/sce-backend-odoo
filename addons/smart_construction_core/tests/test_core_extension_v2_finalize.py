@@ -1043,11 +1043,11 @@ class TestCoreExtensionV2Finalize(TransactionCase):
         self.assertNotIn("componentRegistry", projected["layoutContract"])
         self.assertTrue(all("componentKey" not in row for row in nodes))
         self.assertEqual(
-            nodes[0]["componentConfig"]["actionRefs"],
+            nodes[0]["componentConfig"]["actionMethods"],
             {
-                "search": "payment.request.settlement.search",
-                "preview": "payment.request.settlement.preview",
-                "introduce": "payment.request.add.settlement.lines",
+                "search": "action_search_settlement_sources",
+                "preview": "action_preview_settlement_source",
+                "introduce": "action_introduce_settlement_lines",
             },
         )
         self.assertEqual(
@@ -1230,8 +1230,8 @@ class TestCoreExtensionV2Finalize(TransactionCase):
             projected_by_model["payment.request"]["layoutContract"]["containerTree"]
         )[0]
         self.assertEqual(
-            payment_widget["componentConfig"]["actionRefs"]["introduce"],
-            "payment.request.add.settlement.lines",
+            payment_widget["componentConfig"]["actionMethods"]["introduce"],
+            "action_introduce_settlement_lines",
         )
 
     def test_general_contract_normalizer_preserves_native_v2_form_identity(self):
