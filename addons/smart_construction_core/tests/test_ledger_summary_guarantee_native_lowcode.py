@@ -257,9 +257,9 @@ class TestLedgerSummaryGuaranteeNativeLowcode(TransactionCase):
         from odoo.addons.smart_core.handlers.ui_contract_v2 import UiContractV2Handler
         action = self.env.ref("smart_construction_core.%s" % action_xmlid)
         view_id = self.env.ref("smart_construction_core.%s" % view_xmlid).id
-        data, _versions = UiContractV2Handler._dispatch_native_form_source(
+        data, _versions = UiContractV2Handler._dispatch_native_surface_source(
             self.env, self.env["ir.model"].sudo().env,
-            {"client_type": "web_pc", "accepted_contract_versions": ["2.7.x"], "client_contract_capabilities": ["view.form.v1", "view.tree.v1", *NODE_CAPABILITIES.values(), DRAFT_FEEDBACK_CAPABILITY], "op": "model", "model": model, "action_id": action.id, "view_id": 0})
+            {"client_type": "web_pc", "accepted_contract_versions": ["2.7.x"], "client_contract_capabilities": ["view.form.v1", "view.tree.v1", *NODE_CAPABILITIES.values(), DRAFT_FEEDBACK_CAPABILITY], "op": "model", "model": model, "view_type": "form", "action_id": action.id, "view_id": 0})
         layout = (data.get("nativeFormProjection") or {}).get("layout") or []
         seen, ordered = set(), []
 

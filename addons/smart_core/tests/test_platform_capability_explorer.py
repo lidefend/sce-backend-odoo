@@ -4,7 +4,7 @@ import sys
 import unittest
 from datetime import datetime, timezone
 from pathlib import Path
-from types import SimpleNamespace
+from types import ModuleType, SimpleNamespace
 
 
 MODULE_PATH = (
@@ -345,6 +345,55 @@ class ProjectionContractTests(unittest.TestCase):
         self.assertEqual(
             merged["conflicts"][0]["kind"],
             "release_center",
+        )
+
+    def test_normal_package_import_keeps_extension_provider_facts(self):
+        menu_xmlid = "smart_construction_core.menu_project_ledger"
+        provider = SimpleNamespace(
+            get_platform_capability_explorer_contributions=lambda env, menu_ids, menu_xmlids: {
+                "product_qualifications": {
+                    menu_xmlid: {
+                        "standard": "qualified",
+                        "evidence": [{"status": "qualified"}],
+                    }
+                },
+                "token_facts": {"provider": "normal-package-import"},
+            }
+        )
+        scenario_module = ModuleType("smart_core.delivery.platform_capability_scenarios")
+        scenario_module.build_platform_scenario_contributions = (
+            lambda rows, catalog_scope=None: {}
+        )
+        package = ModuleType("smart_core.delivery")
+        package.__path__ = []
+        parent = ModuleType("smart_core")
+        provider_name = "odoo.addons.capability_review_provider"
+        names = {
+            "smart_core": parent,
+            "smart_core.delivery": package,
+            "smart_core.delivery.platform_capability_scenarios": scenario_module,
+            provider_name: provider,
+        }
+        originals = {name: sys.modules.get(name) for name in names}
+        sys.modules.update(names)
+        original = MODULE._extension_modules
+        MODULE._extension_modules = lambda env: ["capability_review_provider"]
+        try:
+            merged = MODULE._merge_extension_contributions(None, [native_row()])
+        finally:
+            MODULE._extension_modules = original
+            for name, value in originals.items():
+                if value is None:
+                    sys.modules.pop(name, None)
+                else:
+                    sys.modules[name] = value
+        self.assertEqual(
+            merged["product_qualifications"][menu_xmlid]["standard"],
+            "qualified",
+        )
+        self.assertIn(
+            {"module": "capability_review_provider", "status": "ok", "source_module": "capability_review_provider"},
+            merged["providers"],
         )
 
     def test_cross_provider_release_center_conflicts_are_not_first_wins(self):

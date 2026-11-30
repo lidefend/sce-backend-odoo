@@ -566,7 +566,12 @@ class _TreeFormParserMixin:
         columns, column_occurrences, row_actions, header_buttons, row_classes = [], [], [], [], []
         page_size = 50
         modifiers = {}
-        capabilities = {"inline_edit": False, "can_create": True, "can_delete": True}
+        capabilities = {
+            "inline_edit": False,
+            "can_create": True,
+            "can_delete": True,
+            "can_import": True,
+        }
         default_order = None
         collection_presentation = None
 
@@ -583,6 +588,7 @@ class _TreeFormParserMixin:
                 capabilities["inline_edit"] = editable in ('bottom', 'top', '1', 'true')
                 capabilities["can_create"] = (root.get('create', '1') not in ('0', 'false', 'False'))
                 capabilities["can_delete"] = (root.get('delete', '1') not in ('0', 'false', 'False'))
+                capabilities["can_import"] = (root.get('import', '1') not in ('0', 'false', 'False'))
 
                 limit_attr = root.get('limit')
                 if limit_attr:

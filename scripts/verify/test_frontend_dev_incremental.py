@@ -28,6 +28,7 @@ from scripts.verify.frontend_dev_incremental import (
     iteration_scope,
     iteration_plan,
     print_plan,
+    registered_iteration_targets,
     remote_integration_targets,
     remote_scope_projection,
     reusable_execution_results,
@@ -391,6 +392,24 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
         self.assertIn(
             "verify.verification.lane_coverage",
             row["reuseReason"],
+        )
+
+    def test_covering_check_registration_owns_its_selected_subcheck(self):
+        run = {
+            "checks": {
+                "lane_coverage": {
+                    "target": "verify.verification.lane_coverage",
+                    "inputs": ["make/ci.mk"],
+                    "kind": "offline",
+                },
+            },
+        }
+        self.assertIn(
+            "audit.verification.lane_coverage.check",
+            registered_iteration_targets(
+                run,
+                {"audit.verification.lane_coverage.check"},
+            ),
         )
 
     def test_plan_does_not_execute_a_subcheck_covered_by_a_reusable_check(self):

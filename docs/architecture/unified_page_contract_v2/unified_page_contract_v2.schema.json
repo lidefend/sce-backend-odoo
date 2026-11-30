@@ -1698,7 +1698,44 @@
         "graphProfile": {
           "$ref": "#/$defs/graphProfile"
         }
-      }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "layoutType": {
+                "const": "kanban"
+              }
+            },
+            "required": [
+              "layoutType"
+            ]
+          },
+          "then": {
+            "required": [
+              "listProfile"
+            ],
+            "properties": {
+              "listProfile": {
+                "type": "object",
+                "required": [
+                  "columns",
+                  "primary_field"
+                ],
+                "properties": {
+                  "columns": {
+                    "type": "array",
+                    "minItems": 1
+                  },
+                  "primary_field": {
+                    "$ref": "#/$defs/id"
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
     },
     "pivotProfile": {
       "type": "object",
@@ -2475,10 +2512,91 @@
         }
       }
     },
+    "recordEntry": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "model",
+        "record_id",
+        "entry_intent"
+      ],
+      "properties": {
+        "model": {
+          "type": "string",
+          "minLength": 1
+        },
+        "record_id": {
+          "oneOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string",
+              "minLength": 1
+            }
+          ]
+        },
+        "entry_intent": {
+          "enum": [
+            "open",
+            "handling",
+            "explicit_readonly",
+            "explicit_edit"
+          ]
+        },
+        "model_write_authority": {
+          "type": "boolean"
+        },
+        "action_id": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "menu_id": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "entry_intent": {
+                "enum": [
+                  "open",
+                  "handling",
+                  "explicit_edit"
+                ]
+              }
+            },
+            "required": [
+              "entry_intent"
+            ]
+          },
+          "then": {
+            "required": [
+              "model_write_authority"
+            ]
+          }
+        }
+      ]
+    },
     "listProfile": {
       "type": "object",
       "additionalProperties": true,
       "properties": {
+        "columns": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "uniqueItems": true
+        },
+        "primary_field": {
+          "$ref": "#/$defs/id"
+        },
+        "row_primary": {
+          "type": "string"
+        },
         "columnOccurrences": {
           "type": "array",
           "items": {
@@ -4077,7 +4195,99 @@
         "reasonMessage": {
           "type": "string"
         }
-      }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "sourceWidgetId": {
+                "const": "page.row"
+              },
+              "target": {
+                "type": "object",
+                "properties": {
+                  "view_type": {
+                    "const": "form"
+                  },
+                  "viewType": {
+                    "const": "form"
+                  }
+                },
+                "anyOf": [
+                  {
+                    "required": [
+                      "view_type"
+                    ],
+                    "properties": {
+                      "view_type": {
+                        "const": "form"
+                      }
+                    }
+                  },
+                  {
+                    "required": [
+                      "viewType"
+                    ],
+                    "properties": {
+                      "viewType": {
+                        "const": "form"
+                      }
+                    }
+                  }
+                ],
+                "not": {
+                  "anyOf": [
+                    {
+                      "required": [
+                        "entry_target"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "route"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "scene_key"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "sceneKey"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "url"
+                      ]
+                    }
+                  ]
+                }
+              }
+            },
+            "required": [
+              "sourceWidgetId",
+              "target"
+            ]
+          },
+          "then": {
+            "properties": {
+              "target": {
+                "type": "object",
+                "required": [
+                  "record_entry"
+                ],
+                "properties": {
+                  "record_entry": {
+                    "$ref": "#/$defs/recordEntry"
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
     },
     "dataContract": {
       "type": "object",

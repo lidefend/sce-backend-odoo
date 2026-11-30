@@ -100,6 +100,10 @@ import {
   FieldDescriptorDecodeError,
   decodeContractV2FieldDescriptor,
 } from './fieldDescriptor';
+import {
+  entryIntentImpliesWrite,
+  normalizeRecordOpenIntent,
+} from '../../runtime/recordEntryContract';
 
 type DecodeIssue = {
   path: string;
@@ -4139,6 +4143,121 @@ function validateDeliveryIdentity(
   }
 }
 
+function validateDeliveryRequirements(
+  pageInfo: ContractV2PageInfo,
+  layoutContract: ContractV2LayoutContract,
+  actionContract: ContractV2ActionContract,
+  issues: DecodeIssue[],
+): void {
+  if (String(pageInfo.viewType || '').trim().toLowerCase() === 'kanban') {
+    const profile = layoutContract.listProfile;
+    if (!profile) {
+      issues.push({
+        path: 'layoutContract.listProfile',
+        message: 'is required for a Kanban page',
+      });
+    } else {
+      const columns = Array.isArray(profile.columns)
+        ? profile.columns.map((value) => asString(value)).filter(Boolean)
+        : [];
+      const primaryField = asString(profile.primary_field);
+      if (!columns.length) {
+        issues.push({
+          path: 'layoutContract.listProfile.columns',
+          message: 'must declare the Kanban field set',
+        });
+      }
+      if (!primaryField) {
+        issues.push({
+          path: 'layoutContract.listProfile.primary_field',
+          message: 'is required for a Kanban page',
+        });
+      } else if (columns.length && !columns.includes(primaryField)) {
+        issues.push({
+          path: 'layoutContract.listProfile.primary_field',
+          message: 'must be included in listProfile.columns',
+        });
+      } else {
+        const descriptors = new Map<string, string>();
+        const walk = (rows: ContractV2Container[]) => {
+          rows.forEach((row) => {
+            row.widgetList.forEach((widget) => {
+              const descriptor = widget.fieldDescriptor;
+              const name = asString(widget.fieldCode || descriptor?.fieldCode || descriptor?.name);
+              const fieldType = asString(descriptor?.fieldType || descriptor?.type || descriptor?.ttype);
+              if (name && fieldType) descriptors.set(name, fieldType);
+            });
+            walk(row.children);
+          });
+        };
+        walk(layoutContract.containerTree);
+        if (!descriptors.has(primaryField)) {
+          issues.push({
+            path: `layoutContract.listProfile.primary_field.${primaryField}.fieldDescriptor`,
+            message: 'must resolve a declared field descriptor',
+          });
+        }
+      }
+    }
+  }
+
+  const explicitTargetKeys = ['entry_target', 'route', 'scene_key', 'sceneKey', 'url'];
+  actionContract.actionRuleList.forEach((rule, index) => {
+    const target = rule.target || {};
+    const hasEntry = Object.prototype.hasOwnProperty.call(target, 'record_entry');
+    const explicitTarget = explicitTargetKeys.some((key) => Object.prototype.hasOwnProperty.call(target, key));
+    const targetViewType = asString(target.view_type || target.viewType).toLowerCase();
+    const actionIdentity = asString(rule.actionKey || rule.actionId);
+    const requiresEntry = rule.sourceWidgetId === 'page.row'
+      && !explicitTarget
+      && (targetViewType === 'form' || ['action.open_form', 'open_form'].includes(actionIdentity));
+    const path = `actionContract.actionRuleList[${index}].target.record_entry`;
+    if (!hasEntry) {
+      if (requiresEntry) {
+        issues.push({ path, message: 'is required for a native form row-open action' });
+      }
+      return;
+    }
+    const entry = target.record_entry;
+    if (!isRecord(entry)) {
+      issues.push({ path, message: 'must be an object' });
+      return;
+    }
+    const model = asString(entry.model);
+    if (!model) {
+      issues.push({ path: `${path}.model`, message: 'is required' });
+      return;
+    }
+    const targetModel = asString(target.model || pageInfo.model);
+    if (targetModel && model !== targetModel) {
+      issues.push({ path: `${path}.model`, message: 'must match the row target model' });
+    }
+    if (entry.record_id !== '${id}') {
+      issues.push({ path: `${path}.record_id`, message: 'must publish the ${id} row placeholder' });
+    }
+    const intent = normalizeRecordOpenIntent(entry.entry_intent);
+    if (!intent) {
+      issues.push({ path: `${path}.entry_intent`, message: 'must be a declared record-open intent' });
+    } else if (entryIntentImpliesWrite(intent) && typeof entry.model_write_authority !== 'boolean') {
+      issues.push({
+        path: `${path}.model_write_authority`,
+        message: 'is required for a write-implying record-open intent',
+      });
+    } else if ('model_write_authority' in entry && typeof entry.model_write_authority !== 'boolean') {
+      issues.push({ path: `${path}.model_write_authority`, message: 'must be a boolean' });
+    }
+    (['action_id', 'menu_id'] as const).forEach((key) => {
+      if (key in entry && (
+        typeof entry[key] !== 'number'
+        || !Number.isInteger(entry[key])
+        || Number(entry[key]) <= 0
+      )) {
+        issues.push({ path: `${path}.${key}`, message: 'must be a positive integer' });
+      }
+    });
+  });
+}
+
 function rejectFrontendImplementationIdentity(
   value: unknown,
   issues: DecodeIssue[],
@@ -4199,6 +4318,7 @@ export function decodeContractV2Snapshot(value: unknown): ContractV2Snapshot {
   const pageComposition = decodePageComposition(root.pageComposition, issues);
   const noticeContract = decodeNoticeContract(root.noticeContract, issues);
   validateStrictFieldDescriptors(layoutContract, issues);
+  validateDeliveryRequirements(pageInfo, layoutContract, actionContract, issues);
   rejectFrontendImplementationIdentity(root, issues);
   validateFormOccurrenceAuthority(layoutContract, statusContract, issues);
   validateNativeOccurrenceAuthority(

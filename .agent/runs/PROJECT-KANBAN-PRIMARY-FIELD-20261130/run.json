@@ -1,0 +1,122 @@
+{
+  "schema_version": 2,
+  "id": "PROJECT-KANBAN-PRIMARY-FIELD-20261130",
+  "branch": "fix/project-kanban-primary-field-20261130",
+  "status": "active",
+  "baseline_sha": "f60bda8dfea5538797f15a2fbb3fb0ac7b541285",
+  "goal": ".agent/goals/PROJECT-KANBAN-PRIMARY-FIELD-20261130.yaml",
+  "record": "docs/ops/iterations/project_kanban_primary_field_20261130.md",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/PROJECT-KANBAN-PRIMARY-FIELD-20261130.yaml",
+    ".agent/runs/PROJECT-KANBAN-PRIMARY-FIELD-20261130/run.json",
+    "addons/smart_core/handlers/ui_contract_v2.py",
+    "addons/smart_core/tests/test_ui_contract_v2_boundaries.py",
+    "docs/architecture/p0_contract_producer_01/remediation_design.json",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md",
+    "docs/ops/iterations/project_kanban_primary_field_20261130.md",
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py"
+  ],
+  "environment": {
+    "kind": "runtime",
+    "authority": "offline contract tests plus the governed persistent sc-local-dev/sc_dev_demo readback"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.p0_contract_producer.p0c.unit verify.unified_page_contract.v2.assembler verify.unified_page_contract.v2.schema ci.local.iteration",
+      "reason": "The final producer shape and frontend contract consumer must agree."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "This changes the shared Contract V2 producer."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI",
+      "reason": "This ordinary contract repair does not request release qualification."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "The frontend consumes the final list profile produced by this handler."
+    }
+  },
+  "checks": {
+    "producer_unit": {
+      "target": "verify.p0_contract_producer.p0c.unit",
+      "inputs": [
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "addons/smart_core/tests/test_ui_contract_v2_boundaries.py"
+      ],
+      "kind": "offline"
+    },
+    "assembler": {
+      "target": "verify.unified_page_contract.v2.assembler",
+      "inputs": [
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "addons/smart_core/core/unified_page_contract_v2_assembler.py",
+        "frontend/apps/web/src/app/contracts/v2/schema.ts"
+      ],
+      "kind": "offline"
+    },
+    "schema": {
+      "target": "verify.unified_page_contract.v2.schema",
+      "inputs": [
+        "frontend/apps/web/src/app/contracts/v2/schema.ts",
+        "frontend/apps/web/src/app/contracts/v2/types.ts",
+        "docs/architecture/unified_page_contract_v2/unified_page_contract_v2.schema.json"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Run freeze preparation, commit and publish the P0 contract repair, then merge and redeploy to local.dev for the project Kanban readback.",
+  "results": [
+    {
+      "layer": "runtime reproduction",
+      "command": "demo_full project Kanban on sc-local-dev/sc_dev_demo",
+      "status": "failed_before_repair",
+      "note": "The live Contract V2 declared row_primary=name but omitted primary_field, so ContractGapError stopped the page."
+    },
+    {
+      "layer": "focused producer test",
+      "command": "python3 addons/smart_core/tests/test_ui_contract_v2_boundaries.py",
+      "status": "passed",
+      "note": "177 tests passed, including final primary_field/row_primary reconciliation."
+    },
+    {
+      "layer": "L2 contract producer",
+      "command": "make verify.p0_contract_producer.p0c.unit",
+      "status": "passed",
+      "note": "Python producer tests and the real page-block action carrier passed."
+    },
+    {
+      "layer": "L2 assembler/schema",
+      "command": "make verify.unified_page_contract.v2.assembler verify.unified_page_contract.v2.schema",
+      "status": "passed",
+      "note": "The final contract shape remains valid and the assembled cache is pinned to v155."
+    },
+    {
+      "layer": "local targeted iteration",
+      "command": "make ci.local.iteration",
+      "stage_identity": "f60bda8d plus owned contract repair",
+      "status": "passed",
+      "note": "All 12 affected targets passed, including ORM and frontend contract fidelity.",
+      "artifacts": [
+        ".runtime/frontend-dev-validation/executions/20261130T042323Z-1301725-113462000/receipt.json"
+      ]
+    },
+    {
+      "layer": "generated evidence",
+      "command": "make ci.delivery.freeze.prepare",
+      "stage_identity": "f60bda8d plus owned contract repair",
+      "status": "passed",
+      "note": "Generated evidence is current and the candidate can be committed for exact-head integration."
+    }
+  ]
+}

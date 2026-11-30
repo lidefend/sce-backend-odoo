@@ -2877,6 +2877,9 @@ RULES = (
     )),
     Rule((
         "addons/smart_core/core/unified_page_contract_v2_assembler.py",
+        "addons/smart_core/core/unified_page_contract_v2_delivery_requirements.py",
+        "addons/smart_core/handlers/ui_contract_v2_authority.py",
+        "addons/smart_core/tests/test_unified_page_contract_v2_delivery_requirements.py",
         "addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py",
     ), (
         "verify.unified_page_contract.v2.assembler",
@@ -3948,6 +3951,19 @@ def implicitly_registered_offline_targets(targets: set[str]) -> set[str]:
     }
 
 
+def registered_iteration_targets(run: dict, required_targets: set[str]) -> set[str]:
+    """Expand one declared covering check to the target it actually owns."""
+    registered = declared_check_targets(run) | implicitly_registered_offline_targets(
+        required_targets
+    )
+    for target, covering_targets in COVERING_CHECK_TARGETS.items():
+        if target in required_targets and any(
+            covering in registered for covering in covering_targets
+        ):
+            registered.add(target)
+    return registered
+
+
 def watched_files() -> list[Path]:
     files: set[Path] = set()
     for relative in WATCH_ROOTS:
@@ -4491,9 +4507,7 @@ def iteration_plan(root: Path = ROOT, channel: str = CHANNEL_ALL) -> int:
     checkpoint, checkpoint_kind, paths = iteration_scope(root, run)
     excluded = validation_exclusion_targets(run)
     required = set(select_iteration_targets(paths)) - excluded
-    registered = declared_check_targets(run) | implicitly_registered_offline_targets(
-        required
-    )
+    registered = registered_iteration_targets(run, required)
     return print_plan(
         paths,
         channel=channel,
@@ -5560,9 +5574,7 @@ def execute_worktree(
     excluded = validation_exclusion_targets(run)
     required = set(select_iteration_targets(paths)) - excluded
     checks = check_states(root, run)
-    registered = declared_check_targets(run) | implicitly_registered_offline_targets(
-        required
-    )
+    registered = registered_iteration_targets(run, required)
     blocked = blocked_check_targets(checks) & required
     reusable, covered_by = reusable_execution_targets(
         required,

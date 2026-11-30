@@ -132,9 +132,9 @@ class TestDailyContractNativeLowcode(TransactionCase):
         """钉组装忠实性：期望 = 源出口 nativeFormProjection.layout 的字段序。"""
         from odoo.addons.smart_core.handlers.ui_contract_v2 import UiContractV2Handler
         action = self.env.ref("smart_construction_core.%s" % self.ACTION)
-        data, _versions = UiContractV2Handler._dispatch_native_form_source(
+        data, _versions = UiContractV2Handler._dispatch_native_surface_source(
             self.env, self.env["ir.model"].sudo().env,
-            {"client_type": "web_pc", "accepted_contract_versions": ["2.7.x"], "client_contract_capabilities": ["view.form.v1", "view.tree.v1", *NODE_CAPABILITIES.values(), DRAFT_FEEDBACK_CAPABILITY], "op": "model", "model": self.MODEL, "action_id": action.id, "view_id": 0})
+            {"client_type": "web_pc", "accepted_contract_versions": ["2.7.x"], "client_contract_capabilities": ["view.form.v1", "view.tree.v1", *NODE_CAPABILITIES.values(), DRAFT_FEEDBACK_CAPABILITY], "op": "model", "model": self.MODEL, "view_type": "form", "action_id": action.id, "view_id": 0})
         layout = (data.get("nativeFormProjection") or {}).get("layout") or []
         seen, ordered = set(), []
 
@@ -395,9 +395,9 @@ class TestDailyContractSettlementNativeLowcode(TransactionCase):
         """钉组装忠实性：期望 = 源出口 nativeFormProjection.layout 的字段序。"""
         from odoo.addons.smart_core.handlers.ui_contract_v2 import UiContractV2Handler
         action = self.env.ref("smart_construction_core.%s" % self.ACTION)
-        data, _versions = UiContractV2Handler._dispatch_native_form_source(
+        data, _versions = UiContractV2Handler._dispatch_native_surface_source(
             self.env, self.env["ir.model"].sudo().env,
-            {"client_type": "web_pc", "accepted_contract_versions": ["2.7.x"], "client_contract_capabilities": ["view.form.v1", "view.tree.v1", *NODE_CAPABILITIES.values(), DRAFT_FEEDBACK_CAPABILITY], "op": "model", "model": self.MODEL, "action_id": action.id, "view_id": 0})
+            {"client_type": "web_pc", "accepted_contract_versions": ["2.7.x"], "client_contract_capabilities": ["view.form.v1", "view.tree.v1", *NODE_CAPABILITIES.values(), DRAFT_FEEDBACK_CAPABILITY], "op": "model", "model": self.MODEL, "view_type": "form", "action_id": action.id, "view_id": 0})
         layout = (data.get("nativeFormProjection") or {}).get("layout") or []
         seen, ordered = set(), []
 

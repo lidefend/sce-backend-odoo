@@ -362,6 +362,18 @@ ALLOWED_STRICT_SCHEMA_SNAKE_CASE_TOKENS = {
     "field_groups",
     "legacy_contract",
     "visible_fields",
+    # Formal native collection/record-entry carriers. The frontend validates
+    # these backend promises but never reconstructs them.
+    "primary_field",
+    "record_entry",
+    "record_id",
+    "entry_intent",
+    "model_write_authority",
+    "action_id",
+    "menu_id",
+    "entry_target",
+    "scene_key",
+    "open_form",
     # V2.7 may name only the fail-closed semantic; the literal component
     # identity below is inspected solely by the protocol-boundary rejection.
     "component_key",

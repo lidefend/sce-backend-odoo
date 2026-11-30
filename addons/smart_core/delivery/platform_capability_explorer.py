@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import hashlib
-import importlib
+import importlib.util
 import json
 import sys
 import time
@@ -531,8 +531,6 @@ def _merge_extension_contributions(
             build_platform_scenario_contributions,
         )
     except ImportError:
-        import importlib.util
-
         scenario_path = Path(__file__).with_name(
             "platform_capability_scenarios.py"
         )
