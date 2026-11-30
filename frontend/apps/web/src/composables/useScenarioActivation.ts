@@ -49,6 +49,10 @@ export type BusinessScenario = {
   product_qualification: ScenarioProductQualification;
   enablement_blockers: string[];
   enable_allowed: boolean;
+  center_key: string;
+  center_label: string;
+  center_sequence: number;
+  scenario_sequence: number;
   actions: ScenarioAction[];
 };
 export type ScenarioBusinessCenter = {
@@ -60,7 +64,7 @@ export type ScenarioBusinessCenter = {
   enabled_scene_count: number;
   status: 'enabled' | 'partial' | 'not_enabled' | 'blocked';
   status_label: string;
-  default_selected: boolean;
+  recommended: boolean;
   enable_allowed: boolean;
 };
 export type ScenarioCenterActivation = {
@@ -71,9 +75,14 @@ export type ScenarioCenterActivation = {
   selection_count_label: string;
   scene_count_label: string;
   apply_label: string;
+  clear_label: string;
   advanced_label: string;
   intent: string;
   recommended_center_keys: string[];
+};
+export type ScenarioCenterGroup = {
+  center: ScenarioBusinessCenter;
+  scenarios: BusinessScenario[];
 };
 export type ScenarioCatalogCardinality = {
   published_page_count: number;
@@ -144,7 +153,7 @@ type Catalog = {
 };
 
 function requireCatalog(value: Catalog): Catalog {
-  if (!value || value.contract_version !== 'scenario_activation_catalog.v3'
+  if (!value || value.contract_version !== 'scenario_activation_catalog.v4'
     || !Number.isInteger(value.published_page_count) || value.published_page_count < 0
     || !value.published_snapshot
     || !Number.isInteger(value.published_snapshot.snapshot_id)
@@ -181,6 +190,12 @@ function requireCatalog(value: Catalog): Catalog {
     || !Array.isArray(value.business_scenarios)
     || value.business_scenarios.some(row => !row || ['scene_key', 'name', 'enablement_scope', 'status_label', 'release_label']
       .some(key => typeof row[key as keyof BusinessScenario] !== 'string' || !row[key as keyof BusinessScenario])
+      || ['center_key', 'center_label'].some(
+        key => typeof row[key as keyof BusinessScenario] !== 'string'
+          || !row[key as keyof BusinessScenario],
+      )
+      || !Number.isInteger(row.center_sequence) || row.center_sequence <= 0
+      || !Number.isInteger(row.scenario_sequence) || row.scenario_sequence <= 0
       || !Array.isArray(row.actions) || row.actions.some(action => !action
         || typeof action.key !== 'string' || !action.key || typeof action.label !== 'string' || !action.label
         || typeof action.enabled !== 'boolean')
@@ -204,17 +219,28 @@ function requireCatalog(value: Catalog): Catalog {
       || center.enabled_scene_count < 0 || center.enabled_scene_count > center.scene_count
       || !['enabled', 'partial', 'not_enabled', 'blocked'].includes(center.status)
       || typeof center.status_label !== 'string' || !center.status_label
-      || typeof center.default_selected !== 'boolean'
+      || typeof center.recommended !== 'boolean'
       || typeof center.enable_allowed !== 'boolean')
     || new Set(value.business_centers.map(center => center.key)).size !== value.business_centers.length
     || value.business_centers.some(center => center.scene_keys.some(
       key => !value.business_scenarios.some(row => row.scene_key === key),
     ))
+    || new Set(value.business_scenarios.map(row => row.scene_key)).size !== value.business_scenarios.length
+    || value.business_centers.reduce((count, center) => count + center.scene_count, 0)
+      !== value.business_scenarios.length
+    || value.business_scenarios.some(row => !value.business_centers.some(
+      center => center.key === row.center_key && center.scene_keys.includes(row.scene_key),
+    ))
+    || value.business_centers.some(center => center.scene_keys.some(
+      key => !value.business_scenarios.some(
+        row => row.scene_key === key && row.center_key === center.key,
+      ),
+    ))
     || !value.center_activation
     || typeof value.center_activation.contract_version !== 'string'
     || !value.center_activation.contract_version
     || ['title', 'description', 'selection_label', 'selection_count_label', 'scene_count_label',
-      'apply_label', 'advanced_label', 'intent'].some(
+      'apply_label', 'clear_label', 'advanced_label', 'intent'].some(
       key => typeof value.center_activation[key as keyof ScenarioCenterActivation] !== 'string'
         || !value.center_activation[key as keyof ScenarioCenterActivation],
     )
@@ -226,6 +252,37 @@ function requireCatalog(value: Catalog): Catalog {
       requiredDeclarationLayer: 'P1:smart_construction_scene:scenario.activation.catalog.get' }, '业务场景目录契约不完整');
   }
   return value;
+}
+
+export function groupScenariosByCenter(
+  rows: BusinessScenario[],
+  centers: ScenarioBusinessCenter[],
+): ScenarioCenterGroup[] {
+  const centerByKey = new Map(centers.map(center => [center.key, center]));
+  for (const row of rows) {
+    if (!centerByKey.has(row.center_key)) {
+      throw contractGapError({
+        kind: 'contract_defect',
+        missing: `business_scenarios.${row.scene_key}.center_key`,
+        requiredDeclarationLayer: 'P1:smart_construction_scene:scenario.activation.catalog.get',
+      }, `业务场景 ${row.name} 的所属业务中心未声明`);
+    }
+  }
+  return centers
+    .filter(center => rows.some(row => row.center_key === center.key))
+    .slice()
+    .sort((left, right) => left.sequence - right.sequence || left.name.localeCompare(right.name))
+    .map(center => ({
+      center,
+      scenarios: rows
+        .filter(row => row.center_key === center.key)
+        .slice()
+        .sort((left, right) => (
+          left.scenario_sequence - right.scenario_sequence
+          || left.name.localeCompare(right.name)
+          || left.scene_key.localeCompare(right.scene_key)
+        )),
+    }));
 }
 
 export function requireScenarioCenterReadback(
@@ -367,12 +424,9 @@ export function useScenarioActivation() {
       rows.value = catalog.business_scenarios;
       businessCenters.value = catalog.business_centers;
       centerActivation.value = catalog.center_activation;
-      selectedCenterKeys.value = Array.from(new Set([
-        ...catalog.center_activation.recommended_center_keys,
-        ...catalog.business_centers
-          .filter(center => center.status === 'enabled' || center.status === 'partial')
-          .map(center => center.key),
-      ]));
+      selectedCenterKeys.value = catalog.business_centers
+        .filter(center => center.enabled_scene_count > 0)
+        .map(center => center.key);
       actor.value = catalog.actor;
       targetScope.value = catalog.target_scope;
       companyId = catalog.company_id;
@@ -402,7 +456,7 @@ export function useScenarioActivation() {
     if (busy.value || refreshRequired || state.value !== 'ready' || session.initStatus !== 'ready'
       || !centerActivation.value || !current(catalogKey, catalogEpoch)) return;
     const centers = businessCenters.value.filter(center => selectedCenterKeys.value.includes(center.key));
-    if (!centers.length || centers.some(center => !center.enable_allowed)) return;
+    if (centers.some(center => !center.enable_allowed)) return;
     const expected = {
       companyId,
       centerKeys: centers.map(center => center.key),

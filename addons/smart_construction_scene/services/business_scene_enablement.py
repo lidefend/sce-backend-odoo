@@ -27,12 +27,18 @@ def business_catalog(surface, release_states, stored, *, can_manage=False):
     from odoo.addons.smart_construction_core.services.scenario_surface_projection import build_menu_index
     from odoo.addons.smart_construction_core.services.scenario_product_declarations import (
         SCENARIO_ENABLEMENT_SCOPE_BY_KEY,
+        SCENARIO_OWNER_CENTER_BY_KEY,
     )
 
     index = build_menu_index(surface)
     enabled = business_states(stored)
     rows = []
     runtime_scope = str(surface.get("runtime_scope") or "").strip()
+    centers = {
+        str(center.get("key") or "").strip(): center
+        for center in (surface.get("centers") or [])
+        if isinstance(center, dict) and str(center.get("key") or "").strip()
+    }
     for scene in surface.get("scenarios") or []:
         key = scene["key"].strip()
         scope = str(
@@ -68,12 +74,34 @@ def business_catalog(surface, release_states, stored, *, can_manage=False):
             actions.append({"key": "disable", "label": "停用", "enabled": False})
         elif can_manage and released:
             actions.append({"key": "enable", "label": "启用", "enabled": True})
+        center_key = str(
+            scene.get("owner_center")
+            or SCENARIO_OWNER_CENTER_BY_KEY.get(key)
+            or ""
+        ).strip()
+        center = centers.get(center_key) or {}
+        center_label = str(
+            center.get("name")
+            or scene.get("owner_center_name")
+            or center_key
+        ).strip()
+        scenario_sequence = _int_or(scene.get("sequence"), 10)
+        center_sequence = _int_or(center.get("sequence"), 999)
         rows.append({"scene_key": key, "name": scene.get("name") or key,
                      "enablement_scope": BUSINESS_SCOPE, "product_released": bool(released),
                      "tenant_enabled": is_enabled, "released_menu_count": len(released),
                      "status_label": "企业已启用" if is_enabled else "未启用",
                      "release_label": "已发布" if released else "未发布",
+                     "center_key": center_key,
+                     "center_label": center_label,
+                     "center_sequence": center_sequence,
+                     "scenario_sequence": scenario_sequence,
                      "actions": actions})
+    rows.sort(key=lambda row: (
+        row["center_sequence"],
+        row["scenario_sequence"],
+        row["scene_key"],
+    ))
     return rows
 
 

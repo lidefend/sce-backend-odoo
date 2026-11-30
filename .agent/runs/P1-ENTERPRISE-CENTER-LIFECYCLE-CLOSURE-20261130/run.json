@@ -1,0 +1,98 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "6e975ffdd94cb1ea2b1d6d4ce3ca1c84e47bb9d7",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/P1-ENTERPRISE-CENTER-LIFECYCLE-CLOSURE-20261130.yaml",
+    ".agent/runs/P1-ENTERPRISE-CENTER-LIFECYCLE-CLOSURE-20261130/run.json",
+    "addons/smart_construction_scene/handlers/scenario_activation.py",
+    "addons/smart_construction_scene/services/business_scene_enablement.py",
+    "addons/smart_construction_scene/tests/test_enterprise_initialization_journey.py",
+    "addons/smart_construction_scene/tests/test_tenant_scene_activation.py",
+    "docs/ops/iterations/enterprise_center_lifecycle_closure_20261130.md",
+    "frontend/apps/web/scripts/workspace_scenario_lifecycle_test.ts",
+    "frontend/apps/web/src/components/scene/ScenarioActivationPanel.vue",
+    "frontend/apps/web/src/composables/useScenarioActivation.ts",
+    "scripts/verify/local_dev_enterprise_configuration_consumer.mjs"
+  ],
+  "environment": {
+    "kind": "runtime",
+    "authority": "governed local.dev profile sc-local-dev / sc_dev_demo with the registered configuration-admin principal",
+    "readback": {
+      "artifact": ".runtime/final-acceptance/enterprise-center-lifecycle/summary.json"
+    }
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Run focused P1 contract/service tests, frontend lifecycle tests, lint and strict typecheck."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Run owning-module and current integration gates before merge."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "not applicable",
+      "reason": "This product defect batch is not a release-qualification request."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend center and scenario presentation consumes the P1 catalog contract."
+    }
+  },
+  "checks": {
+    "scenario_activation_contract": {
+      "target": "verify.admin_close_01.backend.unit",
+      "inputs": [
+        "addons/smart_construction_scene/handlers/scenario_activation.py",
+        "addons/smart_construction_scene/services/business_scene_enablement.py",
+        "addons/smart_construction_scene/tests/test_tenant_scene_activation.py"
+      ],
+      "kind": "offline"
+    },
+    "enterprise_initialization_journey": {
+      "target": "verify.enterprise.initialization.journey.orm",
+      "inputs": [
+        "addons/smart_construction_scene/handlers/scenario_activation.py",
+        "addons/smart_construction_scene/tests/test_enterprise_initialization_journey.py"
+      ],
+      "kind": "runtime"
+    },
+    "frontend_scenario_lifecycle": {
+      "target": "verify.frontend.workspace_scenario_lifecycle.unit",
+      "inputs": [
+        "frontend/apps/web/src/composables/useScenarioActivation.ts",
+        "frontend/apps/web/src/components/scene/ScenarioActivationPanel.vue",
+        "frontend/apps/web/scripts/workspace_scenario_lifecycle_test.ts"
+      ],
+      "kind": "offline"
+    },
+    "enterprise_initialization_runtime": {
+      "target": "verify.local.dev.enterprise_initialization.readonly",
+      "inputs": [
+        "scripts/verify/local_dev_enterprise_configuration_consumer.mjs",
+        "frontend/apps/web/src/components/scene/ScenarioActivationPanel.vue",
+        "addons/smart_construction_scene/handlers/scenario_activation.py"
+      ],
+      "kind": "runtime",
+      "readback": {
+        "artifact": ".runtime/final-acceptance/enterprise-center-lifecycle/summary.json"
+      }
+    }
+  },
+  "blockers": [
+    "Local ORM and browser runtime are not_run because Docker cannot allocate a network: all predefined address pools have been fully subnetted."
+  ],
+  "next_exact_step": "Finish generated-evidence preparation and commit the verified source candidate; exact-head remote CI must execute the owning-module ORM baseline and browser/runtime integration.",
+  "id": "P1-ENTERPRISE-CENTER-LIFECYCLE-CLOSURE-20261130",
+  "branch": "fix/enterprise-center-lifecycle-20261130",
+  "status": "verification_pending",
+  "goal": ".agent/goals/P1-ENTERPRISE-CENTER-LIFECYCLE-CLOSURE-20261130.yaml",
+  "record": "docs/ops/iterations/enterprise_center_lifecycle_closure_20261130.md"
+}

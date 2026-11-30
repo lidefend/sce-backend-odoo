@@ -98,6 +98,7 @@ class TestEnterpriseInitializationJourney(BusinessTransactionCase):
         import secrets
         from odoo.addons.smart_construction_scene.handlers.enterprise_readiness import EnterpriseReadinessDiagnosisGetHandler
         from odoo.addons.smart_construction_scene.handlers.scenario_activation import (
+            ScenarioActivationCatalogGetHandler,
             ScenarioActivationSetHandler,
             ScenarioCenterActivationSetHandler,
         )
@@ -213,6 +214,52 @@ class TestEnterpriseInitializationJourney(BusinessTransactionCase):
         self.assertEqual(
             rules()['enterprise.scenario_enablement']['evidence']['enabled_scene_count'],
             1,
+        )
+        center_catalog = ScenarioActivationCatalogGetHandler(actor).run(payload={
+            'intent': 'scenario.activation.catalog.get',
+            'params': {'company_id': company.id},
+        })['data']
+        project_center = next(
+            center for center in center_catalog["business_centers"]
+            if center["key"] == "construction.center.project"
+        )
+        project_result = center_activation.run(payload={
+            'intent': 'scenario.activation.centers.set',
+            'params': {
+                'company_id': company.id,
+                'center_keys': ['construction.center.project'],
+            },
+        })
+        self.assertTrue(project_result['ok'], project_result)
+        replacement = center_activation.run(payload={
+            'intent': 'scenario.activation.centers.set',
+            'params': {
+                'company_id': company.id,
+                'center_keys': ['workspace.home.workbench'],
+            },
+        })
+        self.assertTrue(replacement['ok'], replacement)
+        self.assertEqual(replacement['data']['scene_keys'], ['work.my_queue'])
+        reread = ScenarioActivationCatalogGetHandler(actor).run(payload={
+            'intent': 'scenario.activation.catalog.get',
+            'params': {'company_id': company.id},
+        })['data']
+        self.assertFalse(any(
+            row['tenant_enabled']
+            for row in reread['business_scenarios']
+            if row['scene_key'] in project_center['scene_keys']
+        ))
+        cleared = center_activation.run(payload={
+            'intent': 'scenario.activation.centers.set',
+            'params': {'company_id': company.id, 'center_keys': []},
+        })
+        self.assertTrue(cleared['ok'], cleared)
+        self.assertEqual(cleared['data']['center_keys'], [])
+        self.assertEqual(cleared['data']['scene_keys'], [])
+        self.assertEqual(cleared['data']['enabled_scene_count'], 0)
+        self.assertEqual(
+            rules()['enterprise.scenario_enablement']['evidence']['enabled_scene_count'],
+            0,
         )
         ordinary = EnterpriseReadinessDiagnosisGetHandler(actor(user=user.id))
         self.assertEqual(ordinary.handle({'company_id': company.id})['error']['code'], 403)

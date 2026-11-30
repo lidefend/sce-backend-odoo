@@ -53,7 +53,7 @@
                   :label="center.name"
                   @update:checked="toggleCenter(center.key)"
                 />
-                <span v-if="center.default_selected" class="scenario-activation-panel__recommended">推荐</span>
+                <span v-if="center.recommended" class="scenario-activation-panel__recommended">推荐</span>
               </div>
               <p class="scenario-activation-panel__center-meta">
                 {{ center.scene_count }} 个业务场景 · {{ center.status_label }}
@@ -64,14 +64,16 @@
             </article>
           </div>
           <div class="scenario-activation-panel__center-actions">
-            <p>推荐选中只代表本次准备启用的范围，提交前不会改变企业当前状态。</p>
+            <p>推荐标记只表示建议；只有勾选并保存后才会改变企业当前状态。</p>
             <ScButton
               variant="primary"
               type="button"
-              :disabled="busy || !selectedCenters.length || selectedCenters.some(center => !center.enable_allowed)"
+              :disabled="busy || !centerSelectionDirty || selectedCenters.some(center => !center.enable_allowed)"
               @click="applyCenters"
             >
-              {{ centerActivation?.apply_label }}
+              {{ centerSelectionDirty && !selectedCenters.length
+                ? centerActivation?.clear_label
+                : centerActivation?.apply_label }}
             </ScButton>
           </div>
         </section>
@@ -79,34 +81,55 @@
           class="scenario-activation-panel__advanced"
           :title="centerActivation?.advanced_label || ''"
         >
-          <ul class="scenario-activation-panel__list">
-            <li v-for="row in rows" :key="row.scene_key" class="scenario-activation-panel__row">
-              <div class="scenario-activation-panel__row-main">
-                <span class="scenario-activation-panel__name">{{ row.name }}</span>
-                <span class="scenario-activation-panel__state">{{ row.release_label }}</span>
-                <span class="scenario-activation-panel__enabled">{{ row.status_label }}</span>
-              </div>
-              <p class="scenario-activation-panel__qualification">
-                产品资格：{{ row.product_qualification.label }}
-                · 生效版本：{{ qualificationVersion(row) }}
-              </p>
-              <p v-if="row.enablement_blockers.length" class="scenario-activation-panel__blockers">
-                启用阻断：{{ row.enablement_blockers.join(' · ') }}
-              </p>
-              <ScButton
-                v-for="action in row.actions"
-                :key="action.key"
-                size="small"
-                variant="ghost"
-                type="button"
-                :disabled="busy"
-                :title="row.enablement_blockers.join(' · ') || action.key + ' 至 ' + String(action.enabled)"
-                @click="execute(row, action)"
-              >
-                {{ action.label }}
-              </ScButton>
-            </li>
-          </ul>
+          <div class="scenario-activation-panel__groups">
+            <section
+              v-for="group in scenarioGroups"
+              :key="group.center.key"
+              class="scenario-activation-panel__center-group"
+              :data-scenario-center-key="group.center.key"
+            >
+              <header class="scenario-activation-panel__advanced-head">
+                <div>
+                  <h5>{{ group.center.name }}</h5>
+                  <p>{{ group.center.status_label }} · {{ group.center.enabled_scene_count }}/{{ group.center.scene_count }}</p>
+                </div>
+                <span>{{ group.scenarios.length }} 个业务场景</span>
+              </header>
+              <ul class="scenario-activation-panel__list">
+                <li
+                  v-for="row in group.scenarios"
+                  :key="row.scene_key"
+                  class="scenario-activation-panel__row"
+                  :data-scenario-key="row.scene_key"
+                >
+                  <div class="scenario-activation-panel__row-main">
+                    <span class="scenario-activation-panel__name">{{ row.name }}</span>
+                    <span class="scenario-activation-panel__state">{{ row.release_label }}</span>
+                    <span class="scenario-activation-panel__enabled">{{ row.status_label }}</span>
+                  </div>
+                  <p class="scenario-activation-panel__qualification">
+                    产品资格：{{ row.product_qualification.label }}
+                    · 生效版本：{{ qualificationVersion(row) }}
+                  </p>
+                  <p v-if="row.enablement_blockers.length" class="scenario-activation-panel__blockers">
+                    启用阻断：{{ row.enablement_blockers.join(' · ') }}
+                  </p>
+                  <ScButton
+                    v-for="action in row.actions"
+                    :key="action.key"
+                    size="small"
+                    variant="ghost"
+                    type="button"
+                    :disabled="busy"
+                    :title="row.enablement_blockers.join(' · ') || action.key + ' 至 ' + String(action.enabled)"
+                    @click="execute(row, action)"
+                  >
+                    {{ action.label }}
+                  </ScButton>
+                </li>
+              </ul>
+            </section>
+          </div>
         </ScDisclosure>
       </template>
     </template>
@@ -119,7 +142,11 @@ import ScButton from '../design-system/ScButton.vue';
 import ScCheckbox from '../design-system/ScCheckbox.vue';
 import ScDisclosure from '../design-system/ScDisclosure.vue';
 import ScInlineState from '../design-system/ScInlineState.vue';
-import { useScenarioActivation, type BusinessScenario } from '../../composables/useScenarioActivation';
+import {
+  groupScenariosByCenter,
+  useScenarioActivation,
+  type BusinessScenario,
+} from '../../composables/useScenarioActivation';
 
 const {
   rows, businessCenters, centerActivation, selectedCenterKeys, catalogPresentation, catalogStatus,
@@ -138,6 +165,18 @@ const {
 
 const selectedCenters = computed(() => businessCenters.value.filter(center => selectedCenterKeys.value.includes(center.key)));
 const selectedSceneCount = computed(() => new Set(selectedCenters.value.flatMap(center => center.scene_keys)).size);
+const scenarioGroups = computed(() => groupScenariosByCenter(rows.value, businessCenters.value));
+const centerSelectionDirty = computed(() => {
+  const selected = new Set(selectedCenterKeys.value);
+  const active = new Set(
+    businessCenters.value
+      .filter(center => center.enabled_scene_count > 0)
+      .map(center => center.key),
+  );
+  if (selected.size !== active.size
+    || [...selected].some(key => !active.has(key))) return true;
+  return selectedCenters.value.some(center => center.enabled_scene_count < center.scene_count);
+});
 
 const catalogEmptyLabel = computed(() => {
   if (!rows.value.length) {
@@ -254,6 +293,27 @@ function qualificationVersion(row: BusinessScenario) {
   margin-top: 14px;
   border-top: 1px solid var(--sc-app-border);
   padding-top: 12px;
+}
+.scenario-activation-panel__groups { display: grid; gap: 16px; }
+.scenario-activation-panel__center-group {
+  padding: 14px;
+  border: 1px solid var(--sc-app-border);
+  border-radius: 10px;
+  background: var(--sc-app-subtle-bg);
+}
+.scenario-activation-panel__advanced-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.scenario-activation-panel__advanced-head h5 { margin: 0; font-size: 14px; }
+.scenario-activation-panel__advanced-head p,
+.scenario-activation-panel__advanced-head > span {
+  margin: 4px 0 0;
+  color: var(--sc-app-text-secondary);
+  font-size: 12px;
 }
 .scenario-activation-panel__list {
   display: grid;

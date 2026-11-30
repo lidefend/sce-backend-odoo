@@ -81,8 +81,7 @@ async function toggleScenario(page, catalog, sceneKey) {
   assert.ok(action, `scenario ${sceneKey} must expose an action`);
   const panel = page.locator('#enterprise-scenario-activation[data-state="ready"]');
   await panel.waitFor({ timeout: 30000 });
-  const index = catalog.business_scenarios.findIndex((row) => row.scene_key === sceneKey);
-  const row = panel.locator('li').nth(index);
+  const row = panel.locator(`li[data-scenario-key="${sceneKey}"]`);
 
   const setResponsePromise = page.waitForResponse((response) => (
     response.url().includes('/api/v1/intent')
@@ -220,9 +219,27 @@ async function walkInitializationReadOnly(page) {
   assert.ok(Array.isArray(diagnosis.rules) && diagnosis.rules.length > 0);
   const panel = page.locator('#enterprise-scenario-activation[data-state="ready"]');
   await panel.waitFor({ timeout: 30000 });
+  const advanced = panel.locator('[data-disclosure-trigger]').filter({ hasText: '高级' });
+  await advanced.waitFor({ timeout: 30000 });
+  await advanced.click();
+  const scenarioGroups = panel.locator('[data-scenario-center-key]');
+  await scenarioGroups.first().waitFor({ timeout: 30000 });
+  const scenarioRows = panel.locator('li[data-scenario-key]');
+  assert.equal(await scenarioRows.count(), catalog.business_scenarios.length);
+  const expectedCenterKeys = [...new Set(catalog.business_scenarios.map(row => row.center_key))].sort();
+  const renderedCenterKeys = await scenarioGroups.evaluateAll(
+    nodes => nodes.map(node => node.getAttribute('data-scenario-center-key')).sort(),
+  );
+  assert.deepEqual(renderedCenterKeys, expectedCenterKeys);
+  for (const row of catalog.business_scenarios) {
+    assert.ok(row.center_key && row.center_label, `${row.scene_key} must declare its center`);
+    const group = panel.locator(`[data-scenario-center-key="${row.center_key}"]`);
+    assert.equal(await group.locator(`li[data-scenario-key="${row.scene_key}"]`).count(), 1);
+  }
   report.scenario_catalog = { mode: 'read_only', company_id: catalog.company_id,
     row_count: catalog.row_count, business_scenario_count: catalog.business_scenarios?.length,
-    writes: 'not_run', panel_text: await panel.innerText() };
+    advanced_center_count: renderedCenterKeys.length, writes: 'not_run',
+    panel_text: await panel.innerText() };
   report.diagnosis = diagnosis;
   const buttons = page.locator('button.handling-item[data-action-xmlid]');
   await buttons.first().waitFor({ state: 'visible' });

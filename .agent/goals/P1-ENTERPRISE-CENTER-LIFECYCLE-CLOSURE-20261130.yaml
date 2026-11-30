@@ -1,0 +1,46 @@
+schema_version: 1
+goal:
+  id: P1-ENTERPRISE-CENTER-LIFECYCLE-CLOSURE-20261130
+  title: Close enterprise business-center activation and group advanced scenarios by center
+  status: active
+  kind: product_defect_closure
+  baseline_sha: 6e975ffdd94cb1ea2b1d6d4ce3ca1c84e47bb9d7
+  formal_product_layer: P1 construction industry standard product
+  layer_target: enterprise business-center selection lifecycle and scenario catalog presentation
+  module:
+    - smart_construction_scene
+    - frontend
+  standard_vs_user_specific: construction_standard
+  objective: >-
+    Make the selected center set authoritative for both enablement and
+    disablement, allow applying an empty selection, and project every advanced
+    business scenario under its owning center in a complete hierarchical list.
+  why_here: >-
+    smart_construction_scene owns center/scenario enablement and its catalog,
+    while the frontend only consumes that declaration. The current defects are
+    a partial-write mutation and a flat contract presentation.
+  why_not_elsewhere:
+    - The frontend must not infer omitted centers are disabled or synthesize center membership.
+    - smart_core generic delivery must not acquire construction center semantics.
+    - Runtime data must not be patched to compensate for missing lifecycle behavior.
+    - ACLs and user access grants must not be widened.
+  blast_radius:
+    behavior:
+      - center selection is a complete company-scoped selection set
+      - unselected previously-enabled business scenarios are disabled atomically
+      - an empty center selection disables all business scenarios and is accepted
+      - every business scenario carries owner center identity and order
+      - advanced selection renders under center sections with complete row counts
+    exclusions:
+      - permission or group changes
+      - customer data migration
+      - production deployment
+      - product configuration scenes in the business catalog
+  acceptance:
+    - Select center A, apply, then apply center B only; center A scenarios are disabled and B is enabled.
+    - Applying an empty center selection returns an authoritative zero-scene readback.
+    - Advanced scenarios are ordered by center sequence then scenario sequence.
+    - Every business scenario appears exactly once under its declared center.
+    - Existing individual enable/disable actions remain available and reversible.
+  rollback: Revert the lifecycle mutation and scenario grouping commits; persisted company enablement remains recoverable in ir.config_parameter.
+  next_exact_step: Implement authoritative center-set reconciliation and center-enriched scenario rows.
