@@ -2,6 +2,7 @@
 from unittest.mock import patch
 from copy import deepcopy
 
+from odoo.exceptions import AccessError
 from odoo.tests.common import TransactionCase, tagged
 
 from odoo.addons.smart_construction_core.services import scenario_surface_projection
@@ -615,9 +616,11 @@ class TestCompanyRouteScopeCache(TransactionCase):
         self.assertEqual(startup.data["default_route"]["scene_key"], "workspace.home")
         self.assertEqual(startup.data["workspace_home_ref"]["scene_key"], "workspace.home")
         with patch.object(delivery, "_load_platform_release_gate", return_value={"fail_closed": True}):
-            # The enabled Workbench remains the completed-enterprise landing
-            # surface even when the composition release gate denies.
-            self.assertEqual(service.resolve().role_surface["landing_scene_key"], "workspace.home")
+            with self.assertRaisesRegex(
+                AccessError,
+                "ACTIVE_RELEASE_SNAPSHOT_REQUIRED",
+            ):
+                service.resolve()
         with patch.object(MenuService, "_action_is_runtime_allowed", return_value=False):
             self.assertEqual(service.resolve().role_surface["landing_scene_key"], "workspace.home")
         real_hook = delivery.call_extension_hook_first

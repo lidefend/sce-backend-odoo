@@ -50,3 +50,8 @@ workbench exposes exactly `workspace.home` and `work.my_queue`.
 The source generator now carries `enablement_scope` and `surface_type` into the
 runtime scenario projection. This prevents lifecycle-only configuration
 scenarios from being mistaken for business activation scenarios.
+
+The full owning-module backend suite also exposed one stale test expectation:
+when the active release snapshot is unavailable, the delivery service correctly
+fails closed instead of continuing to the role homepage. The test now asserts
+that authoritative behavior.
