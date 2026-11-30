@@ -11,14 +11,20 @@
 
 The daily deployment at `32e6887da591763798f6882498a6409d6c83087f`
 served `scenario_activation_catalog.v4`, but its `center_activation`
-presentation omitted `clear_label`. The frontend correctly treats that missing
-declaration as a contract gap, so the `wutao` enterprise initialization browser
-session showed "业务场景目录契约不完整" instead of the center selector.
+presentation required `clear_label`, which the backend did not declare. The
+frontend fail-closed contract gap therefore prevented the `wutao`
+initialization browser session from rendering the center selector.
+
+Owner interaction review rejected the implied global-disable wording. The save
+action is now consistently named "保存业务中心设置": checked centers are
+enabled, unchecked centers are disabled, and every other center keeps its
+current state. The frontend no longer requires a special global-disable label.
 
 ## Boundary
 
-- Add the missing declaration to the P1 catalog producer.
-- Add a backend assertion that the declared frontend field is present.
+- Remove the unused global-disable presentation field from the frontend contract.
+- Declare the user-centered save label and helper text in the P1 catalog producer.
+- Add backend assertions for the save label and per-center explanation.
 - Do not synthesize the label in the frontend.
 - Do not change center lifecycle semantics, permissions or business data.
 
@@ -34,6 +40,10 @@ session showed "业务场景目录契约不完整" instead of the center selecto
 | Gate | Result | Evidence |
 | --- | --- | --- |
 | P1 catalog and center contract | PASS, 198 tests | `.runtime/agent-runs/P1-ENTERPRISE-CENTER-CONTRACT-CLOSURE-20261130/backend-unit.log` |
+| Frontend scenario lifecycle and consumers | PASS, including 15 center/advanced cases | `.runtime/agent-runs/P1-ENTERPRISE-CENTER-CONTRACT-CLOSURE-20261130/frontend-lifecycle-user-centered.log` |
+| Frontend lint | PASS, 0 errors and 8 warnings | `.runtime/agent-runs/P1-ENTERPRISE-CENTER-CONTRACT-CLOSURE-20261130/frontend-lint-user-centered.log` |
+| Frontend strict typecheck | PASS | `.runtime/agent-runs/P1-ENTERPRISE-CENTER-CONTRACT-CLOSURE-20261130/frontend-typecheck-user-centered.log` |
+| Frontend production build | PASS, fingerprint `f43a03ca4fcb09a19a75d77ddbdfd55d99210c03b34b91592d3cb61dbd419484` | `.runtime/agent-runs/P1-ENTERPRISE-CENTER-CONTRACT-CLOSURE-20261130/frontend-build-user-centered.log` |
 | Agent ledger consistency | PASS, 18 tests | command output in the run ledger |
 | Navigation publication consumers | PASS, 295 tests | command output in the run ledger |
 | Test coverage registry | PASS, 21 tests | command output in the run ledger |

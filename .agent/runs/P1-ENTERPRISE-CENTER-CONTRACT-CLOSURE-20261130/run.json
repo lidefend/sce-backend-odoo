@@ -7,6 +7,9 @@
     ".agent/runs/P1-ENTERPRISE-CENTER-CONTRACT-CLOSURE-20261130/run.json",
     "addons/smart_construction_scene/handlers/scenario_activation.py",
     "addons/smart_construction_scene/tests/test_tenant_scene_activation.py",
+    "frontend/apps/web/src/composables/useScenarioActivation.ts",
+    "frontend/apps/web/src/components/scene/ScenarioActivationPanel.vue",
+    "frontend/apps/web/scripts/workspace_scenario_lifecycle_test.ts",
     "docs/ops/iterations/enterprise_center_contract_closure_20261130.md"
   ],
   "environment": {
@@ -50,7 +53,7 @@
   "blockers": [
     "Local runtime ORM is not_run because the governed local test environment cannot start; exact-head remote integration remains required."
   ],
-  "next_exact_step": "Commit the verified contract closure, publish the exact-head PR and wait for current remote checks.",
+  "next_exact_step": "Commit the user-centered center save contract and update PR #1083.",
   "id": "P1-ENTERPRISE-CENTER-CONTRACT-CLOSURE-20261130",
   "branch": "fix/enterprise-center-contract-closure-20261130",
   "status": "verification_pending",

@@ -306,12 +306,11 @@ def _catalog(env, company_id=0):
         "center_activation": {
             "contract_version": CENTER_ACTIVATION_VERSION,
             "title": "最后一步：选择企业业务中心",
-            "description": "请先完成企业信息、部门、岗位、人员与账号、业务角色与允许公司。推荐标记仅表示建议，不代表已经选中或启用。",
+            "description": "请先完成企业信息、部门、岗位、人员与账号、业务角色与允许公司。推荐标记仅表示建议；保存时，勾选的中心启用，取消勾选的中心停用，其他中心保持原状态。",
             "selection_label": "已选择业务中心",
             "selection_count_label": "个业务中心",
             "scene_count_label": "个业务场景",
-            "apply_label": "启用所选业务中心",
-            "clear_label": "停用全部业务场景",
+            "apply_label": "保存业务中心设置",
             "advanced_label": "高级：单独选择业务场景",
             "intent": "scenario.activation.centers.set",
             "recommended_center_keys": [
