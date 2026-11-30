@@ -762,3 +762,24 @@ unchanged. Updating the test to `source_view_type="tree"` and
 
 This is still local batch evidence. Exact-head remote checks and mainline
 integration remain pending until the corrected candidate is published.
+
+### Native QWeb mainline sync (2026-11-30)
+
+Main advanced from `61bfc0e213a2ace413bb61953dc5b62bcc777dc4` to
+`1d2a1acc072f47b4186f0c5fb87bb8685b1b0d6b` by merging PR #1074's native QWeb
+semantic contract.
+
+The governed published-branch synchronization first rejected unapproved
+generated-report conflicts and restored the original candidate. After a precise
+pre-sync reconciliation, it appended exact main and produced merge HEAD
+`47ccda1f5616ee46ff3e0e6a52ff7c01ee35f375`. The combined tree now contains both:
+
+- the platform-administration visual and management closeout; and
+- native QWeb semantic projection into the same Contract V2 carrier.
+
+The combined assembly inputs require a distinct cache identity:
+`ui-contract-v2-demand-driven-snapshot-v154`. Its recomputed input digest is
+`05f997347fd575fdc685b0038e25ab13e50912a3cc34ffe3b7b9e31e93a4b9e7`.
+`make verify.unified_page_contract.v2.assembler` passed, and
+`make ci.delivery.freeze.prepare` regenerated and validated all content-bound
+generated evidence on the merged tree.

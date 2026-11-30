@@ -3,7 +3,7 @@
   "id": "PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01",
   "branch": "feature/platform-admin-visual-support-long-run-01",
   "status": "verification_pending",
-  "baseline_sha": "61bfc0e213a2ace413bb61953dc5b62bcc777dc4",
+  "baseline_sha": "1d2a1acc072f47b4186f0c5fb87bb8685b1b0d6b",
   "goal": ".agent/goals/PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01.yaml",
   "record": "docs/ops/iterations/platform_admin_visual_support_long_run_01.md",
   "scope": [
@@ -258,15 +258,16 @@
       "runtime_recheck": "not_run: deployment not authorized"
     }
   },
-  "next_exact_step": "Commit the locally accepted candidate, publish it to PR #1060, run every required check on the new exact HEAD, then perform the protected merge.",
+  "next_exact_step": "Commit the merged-tree cache rebind, publish the clean exact HEAD to PR #1060, run every required check on that HEAD, then perform the protected merge.",
   "stage_identity": {
-    "head": "14347cee152fb94b695cad28dce67759e7244035",
+    "head": "47ccda1f5616ee46ff3e0e6a52ff7c01ee35f375",
     "dirty_scope": [
-      "addons/smart_core/tests/test_execute_button_server_action_boundaries.py",
+      "addons/smart_core/handlers/ui_contract_v2.py",
+      "scripts/verify/unified_page_contract_v2_assembler_guard.py",
       ".agent/runs/PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01/run.json",
       "docs/ops/iterations/platform_admin_visual_support_long_run_01.md"
     ],
-    "baseline_sha": "61bfc0e213a2ace413bb61953dc5b62bcc777dc4"
+    "baseline_sha": "1d2a1acc072f47b4186f0c5fb87bb8685b1b0d6b"
   },
   "phase_result": {
     "phase": "PAVS-00",
@@ -437,6 +438,21 @@
       "not_run_targets": 0,
       "unmapped_paths": 0,
       "repair": "A stale test still passed collection=True after the handler signature split into source_view_type and collection_execution. The test-only call now uses the current parameters; the corrected authority unit passed 43 tests."
+    },
+    "mainline_resync": {
+      "status": "merged_and_cache_rebound",
+      "previous_main": "61bfc0e213a2ace413bb61953dc5b62bcc777dc4",
+      "current_main": "1d2a1acc072f47b4186f0c5fb87bb8685b1b0d6b",
+      "merge_head": "47ccda1f5616ee46ff3e0e6a52ff7c01ee35f375",
+      "included_main_change": "PR #1074 native QWeb semantic contract",
+      "conflicts": [
+        "docs/engineering_convergence/complexity_budget_report.md",
+        "docs/engineering_convergence/split_plan_queue.md"
+      ],
+      "conflict_resolution": "Governed published-branch synchronization restored both generated reports from exact main before the merge; freeze preparation then regenerated the combined candidate reports.",
+      "assembled_contract_cache_version": "ui-contract-v2-demand-driven-snapshot-v154",
+      "assembled_contract_cache_digest": "05f997347fd575fdc685b0038e25ab13e50912a3cc34ffe3b7b9e31e93a4b9e7",
+      "generated_evidence_preflight": "passed"
     },
     "pavs04_runtime": {
       "status": "passed",
