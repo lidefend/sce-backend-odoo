@@ -20,25 +20,68 @@ goal:
       target: ^sc_tenant_lifecycle_rehearsal$
     filestore_identity: sc_tenant_lifecycle_rehearsal under isolated target volume
   scope:
-    - addons/smart_core/models/platform_namespace.py
+    - .agent/active-runs.json
+    - .agent/goals/DEPLOYMENT-ARCHITECTURE-01-20261130.yaml
+    - .agent/goals/MULTITENANT-ROUTE-PROJECTION-01-20261130.yaml
+    - .agent/goals/NAMESPACE-ROUTE-COMPOSITION-01-20261130.yaml
+    - .agent/goals/PLATFORM-NAMESPACE-ENROLLMENT-01-20261130.yaml
+    - .agent/goals/PRODUCTION-TARGET-IDENTITY-01-20261130.yaml
+    - .agent/goals/RELEASE-SNAPSHOT-FAIL-CLOSED-01-20261130.yaml
+    - .agent/runs/DEPLOYMENT-ARCHITECTURE-01-20261130/run.json
+    - .agent/runs/MULTITENANT-ROUTE-PROJECTION-01-20261130/run.json
+    - .agent/runs/NAMESPACE-ROUTE-COMPOSITION-01-20261130/run.json
+    - .agent/runs/PLATFORM-NAMESPACE-ENROLLMENT-01-20261130/run.json
+    - .agent/runs/PRODUCTION-TARGET-IDENTITY-01-20261130/run.json
+    - .agent/runs/RELEASE-SNAPSHOT-FAIL-CLOSED-01-20261130/run.json
     - addons/smart_core/data/sc_platform_namespace_seed.xml
-    - scripts/ops/platform_namespace_register.py
-    - scripts/ops/test_platform_namespace_register.py
-    - scripts/ops/platform_database_rehearsal_runtime.py
+    - addons/smart_core/delivery/effective_delivery_service.py
+    - addons/smart_core/models/platform_namespace.py
+    - addons/smart_core/tests/test_release_gate_category_options.py
+    - config/ci/path_ownership_v1.json
+    - config/nginx/templates/production-gateway.conf.template
     - config/platform_database_rehearsal.json
     - docker-compose.platform-database-rehearsal.yml
-    - config/ci/path_ownership_v1.json
-    - scripts/ci/test_ci_path_ownership.py
-    - scripts/verify/test_platform_database_rehearsal.py
-    - scripts/verify/platform_namespace_enrollment_evidence.py
-    - scripts/verify/test_platform_namespace_enrollment_evidence.py
-    - make/dev.mk
-    - docs/ops/iterations/deployment_architecture_01_20261130.md
+    - docker-compose.production-candidate.yml
+    - docs/audit/test_coverage_registry/test_coverage_registry.json
+    - docs/engineering_convergence/complexity_budget_report.md
+    - docs/engineering_convergence/split_plan_queue.md
+    - docs/engineering_convergence/test_inventory.csv
+    - docs/engineering_convergence/test_inventory_summary.md
+    - docs/ops/deployment_architecture_v1.en.md
+    - docs/ops/deployment_architecture_v1.md
     - docs/ops/deployment_gap_matrix_v1.json
-    - .agent/goals/PLATFORM-NAMESPACE-ENROLLMENT-01-20261130.yaml
-    - .agent/runs/PLATFORM-NAMESPACE-ENROLLMENT-01-20261130/run.json
-    - .agent/active-runs.json
+    - docs/ops/deployment_topology_v1.json
+    - docs/ops/iterations/deployment_architecture_01_20261130.md
+    - docs/ops/iterations/multitenant_route_projection_01_20261130.md
+    - docs/ops/iterations/namespace_route_composition_01_20261130.md
     - docs/ops/iterations/platform_namespace_enrollment_01_20261130.md
+    - docs/ops/iterations/production_target_identity_01_20261130.md
+    - docs/ops/iterations/release_snapshot_fail_closed_01_20261130.md
+    - docs/ops/production_release_contract_v1.en.md
+    - docs/ops/production_release_contract_v1.md
+    - make/dev.mk
+    - make/release.mk
+    - scripts/ci/test_ci_path_ownership.py
+    - scripts/ops/platform_database_rehearsal_runtime.py
+    - scripts/ops/platform_namespace_register.py
+    - scripts/ops/test_platform_namespace_register.py
+    - scripts/release/production_compose_contract.py
+    - scripts/release/production_db_contract.py
+    - scripts/release/production_route_manifest.py
+    - scripts/release/render_production_gateway_conf.sh
+    - scripts/release/test_production_colocated_release.py
+    - scripts/release/test_production_compose_contract.py
+    - scripts/release/test_production_db_init.py
+    - scripts/release/test_production_release_contract.py
+    - scripts/release/test_production_route_manifest.py
+    - scripts/verify/deployment_architecture_contract.py
+    - scripts/verify/frontend_dev_incremental.py
+    - scripts/verify/platform_namespace_enrollment_evidence.py
+    - scripts/verify/test_coverage_registry.yaml
+    - scripts/verify/test_deployment_architecture_contract.py
+    - scripts/verify/test_frontend_dev_incremental.py
+    - scripts/verify/test_platform_database_rehearsal.py
+    - scripts/verify/test_platform_namespace_enrollment_evidence.py
   acceptance:
     - 命名空间登记只接受显式控制库、namespace_id、alias、audience、duty_key 和 tenant_key
     - 登记创建 declared 状态，激活要求目标数据库登记已 active
