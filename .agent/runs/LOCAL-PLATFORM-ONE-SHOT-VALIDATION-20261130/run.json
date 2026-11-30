@@ -3,7 +3,7 @@
   "id": "LOCAL-PLATFORM-ONE-SHOT-VALIDATION-20261130",
   "branch": "codex/local-platform-one-shot-validation-20261130",
   "status": "verification_pending",
-  "baseline_sha": "6e975ffdd94cb1ea2b1d6d4ce3ca1c84e47bb9d7",
+  "baseline_sha": "99a9df0d7897e3b7b68aaa17e4e5733aa9dadb91",
   "goal": ".agent/goals/LOCAL-PLATFORM-ONE-SHOT-VALIDATION-20261130.yaml",
   "record": "docs/ops/iterations/local_platform_one_shot_validation_20261130.md",
   "scope": [
