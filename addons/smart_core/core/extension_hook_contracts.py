@@ -20,7 +20,6 @@ SINGLE_OWNER_HOOKS = frozenset({
     "smart_core_api_data_mutation_policy",
     "smart_core_api_data_search_fields",
     "smart_core_api_data_unlink_allowed_models",
-    "smart_core_api_data_write_allowlist",
     "smart_core_app_shell_contract",
     "smart_core_authorize_work_item_origin",
     "smart_core_authorize_collaboration_audit",

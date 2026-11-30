@@ -43,46 +43,6 @@ class _Record:
         return True
 
 
-class _FakeRecordSet(list):
-    search_domains = []
-
-    def sudo(self):
-        return self
-
-    def search(self, domain):
-        self.search_domains.append(domain)
-        return self
-
-
-class _FakePolicy:
-    def __init__(self, model, field_name):
-        self.model = model
-        self.field_name = field_name
-
-
-class _FakeField:
-    def __init__(self, model, name, *, state="manual", ttype="char", readonly=False):
-        self.model = model
-        self.name = name
-        self.state = state
-        self.ttype = ttype
-        self.readonly = readonly
-
-
-class _FakeEnv:
-    def __init__(self, policies=None, fields=None):
-        self._models = {
-            "ui.form.field.policy": _FakeRecordSet(policies or []),
-            "ir.model.fields": _FakeRecordSet(fields or []),
-        }
-
-    def __contains__(self, model):
-        return model in self._models
-
-    def __getitem__(self, model):
-        return self._models[model]
-
-
 def _install_module(name, **attrs):
     module = types.ModuleType(name)
     for key, value in attrs.items():
@@ -188,7 +148,6 @@ class TestApiDataWriteIdBoundaries(unittest.TestCase):
 
     def test_write_rejects_invalid_project_id(self):
         self.module.selected_record_context_id_from_context = lambda params, context: 3
-        self.module.ApiDataWriteHandler.ALLOWED_MODELS = {"res.partner": {"name", "project_id"}}
         handler = self.module.ApiDataWriteHandler(
             env={"res.partner": _Model()},
             params={"model": "res.partner", "id": 9, "vals": {"project_id": "bad"}},
@@ -207,7 +166,6 @@ class TestApiDataWriteIdBoundaries(unittest.TestCase):
             domain,
             {"applied": True, "project_id": 3},
         )
-        self.module.ApiDataWriteHandler.ALLOWED_MODELS = {"res.partner": {"name", "project_id"}}
         handler = self.module.ApiDataWriteHandler(
             env={"res.partner": _Model()},
             params={"model": "res.partner", "vals": {"name": "A", "project_id": "bad"}},
@@ -220,55 +178,132 @@ class TestApiDataWriteIdBoundaries(unittest.TestCase):
         self.assertEqual(result["error"]["reason_code"], "USER_ERROR")
         self.assertEqual(result["error"]["message"], "project_id 无效")
 
-    def test_allowed_models_merges_only_safe_manual_custom_policy_fields(self):
-        _FakeRecordSet.search_domains = []
-        self.module.ApiDataWriteHandler.ALLOWED_MODELS = {"res.partner": {"name"}}
-        env = _FakeEnv(
-            policies=[
-                _FakePolicy("res.partner", "x_safe_note"),
-                _FakePolicy("res.partner", "x_not_manual"),
-                _FakePolicy("res.partner", "x_many_tags"),
-                _FakePolicy("res.partner", "x_locked_note"),
-                _FakePolicy("res.partner", "phone"),
-            ],
-            fields=[
-                _FakeField("res.partner", "x_safe_note"),
-                _FakeField("res.partner", "x_not_manual", state="base"),
-                _FakeField("res.partner", "x_many_tags", ttype="many2many"),
-                _FakeField("res.partner", "x_locked_note", readonly=True),
-                _FakeField("res.partner", "phone"),
-            ],
+    def test_unknown_model_field_is_rejected_before_orm_write(self):
+        handler = self.module.ApiDataWriteHandler(
+            env={"res.partner": _Model()},
+            params={"model": "res.partner", "id": 9, "vals": {"__unknown_field": "A"}},
         )
-        handler = self.module.ApiDataWriteHandler(env=env)
 
-        allowed = handler._allowed_models()
+        result = handler.handle(payload={"intent": "api.data.write"})
 
-        # A readonly custom field must not enter the write allowlist: the same
-        # ``readonly`` authority that the contract projects also excludes the
-        # field from the platform write proxy.
-        self.assertEqual(allowed["res.partner"], {"name", "x_safe_note"})
+        self.assertFalse(result["ok"])
+        self.assertEqual(result["code"], 400)
+        self.assertEqual(result["error"]["reason_code"], "USER_ERROR")
+        self.assertIn("__unknown_field", result["error"]["message"])
 
-    def test_custom_field_policy_search_is_scoped_to_active_company(self):
-        company = types.SimpleNamespace(id=17)
-        other_company = types.SimpleNamespace(id=23)
-        env = _FakeEnv(
-            policies=[_FakePolicy("res.partner", "x_safe_note")],
-            fields=[_FakeField("res.partner", "x_safe_note")],
+    def test_create_uses_native_acl_without_a_secondary_model_allowlist(self):
+        class NativeCreateModel(_Model):
+            def __init__(self):
+                self.access_modes = []
+                self.create_calls = []
+
+            def check_access_rights(self, mode):
+                self.access_modes.append(mode)
+
+            def create(self, vals):
+                self.create_calls.append(vals)
+                return _Record(42)
+
+        model = NativeCreateModel()
+        handler = self.module.ApiDataWriteHandler(
+            env={"hr.job": model},
+            params={"model": "hr.job", "vals": {"name": "Tenant role"}},
         )
-        env.company = company
-        env.companies = [company, other_company]
-        policy_rows = env["ui.form.field.policy"]
-        policy_rows.search_domains = []
-        handler = self.module.ApiDataWriteHandler(env=env)
 
-        handler._allowed_models()
+        result = handler.handle(payload={"intent": "api.data.create"})
 
-        self.assertIn(("company_id", "=", False), policy_rows.search_domains[0])
-        self.assertIn(("company_id", "=", 17), policy_rows.search_domains[0])
-        self.assertNotIn(("company_id", "in", [17, 23]), policy_rows.search_domains[0])
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["data"]["id"], 42)
+        self.assertEqual(model.access_modes, ["create"])
+        self.assertEqual(model.create_calls, [{"name": "Tenant role"}])
+        self.assertFalse(hasattr(self.module.ApiDataWriteHandler, "ALLOWED_MODELS"))
+
+    def test_create_denied_by_native_acl_never_reaches_model_create(self):
+        access_error = self.module.AccessError
+
+        class NativeDeniedModel(_Model):
+            def __init__(self):
+                self.create_calls = []
+
+            def check_access_rights(self, mode):
+                raise access_error("native create ACL denied")
+
+            def create(self, vals):
+                self.create_calls.append(vals)
+                return _Record(42)
+
+        model = NativeDeniedModel()
+        handler = self.module.ApiDataWriteHandler(
+            env={"hr.job": model},
+            params={"model": "hr.job", "vals": {"name": "Denied role"}},
+        )
+
+        result = handler.handle(payload={"intent": "api.data.create"})
+
+        self.assertFalse(result["ok"])
+        self.assertEqual(result["code"], 403)
+        self.assertEqual(result["error"]["reason_code"], "PERMISSION_DENIED")
+        self.assertEqual(model.create_calls, [])
+
+    def test_write_uses_native_acl_and_record_rule_before_write(self):
+        class NativeWriteRecord(_Record):
+            def __init__(self, record_id):
+                super().__init__(record_id)
+                self.rule_modes = []
+
+            def check_access_rule(self, mode):
+                self.rule_modes.append(mode)
+
+        class NativeWriteModel(_Model):
+            def __init__(self):
+                self.record = NativeWriteRecord(9)
+                self.access_modes = []
+
+            def browse(self, record_id):
+                return self.record
+
+            def check_access_rights(self, mode):
+                self.access_modes.append(mode)
+
+        model = NativeWriteModel()
+        handler = self.module.ApiDataWriteHandler(
+            env={"project.project": model},
+            params={"model": "project.project", "id": 9, "vals": {"name": "Updated"}},
+        )
+
+        result = handler.handle(payload={"intent": "api.data.write"})
+
+        self.assertTrue(result["ok"])
+        self.assertEqual(model.access_modes, ["write"])
+        self.assertEqual(model.record.rule_modes, ["write"])
+        self.assertEqual(model.record.write_calls, [{"name": "Updated"}])
+
+    def test_write_denied_by_native_record_rule_never_reaches_write(self):
+        access_error = self.module.AccessError
+
+        class NativeRuleDeniedRecord(_Record):
+            def check_access_rule(self, mode):
+                raise access_error("native record rule denied")
+
+        class NativeRuleDeniedModel(_Model):
+            def browse(self, record_id):
+                return NativeRuleDeniedRecord(record_id)
+
+        model = NativeRuleDeniedModel()
+        handler = self.module.ApiDataWriteHandler(
+            env={"project.project": model},
+            params={"model": "project.project", "id": 9, "vals": {"name": "Denied"}},
+        )
+
+        _Record.write_calls = []
+        result = handler.handle(payload={"intent": "api.data.write"})
+
+        self.assertFalse(result["ok"])
+        self.assertEqual(result["code"], 403)
+        self.assertEqual(result["error"]["reason_code"], "PERMISSION_DENIED")
+        self.assertEqual(_Record.write_calls, [])
 
     def test_runtime_config_models_cannot_use_generic_write_proxy(self):
-        self.module.ApiDataWriteHandler.ALLOWED_MODELS = {"ui.form.field.policy": {"field_name"}}
         handler = self.module.ApiDataWriteHandler(
             env={"ui.form.field.policy": _Model()},
             params={"model": "ui.form.field.policy", "id": 9, "vals": {"field_name": "x_bad"}},
@@ -282,7 +317,6 @@ class TestApiDataWriteIdBoundaries(unittest.TestCase):
         self.assertIn("专用配置入口", result["error"]["message"])
 
     def test_approval_policy_cannot_use_generic_create_proxy(self):
-        self.module.ApiDataWriteHandler.ALLOWED_MODELS = {"sc.approval.policy": {"name"}}
         handler = self.module.ApiDataWriteHandler(
             env={"sc.approval.policy": _Model()},
             params={"model": "sc.approval.policy", "vals": {"name": "Bad Policy"}},

@@ -1,0 +1,57 @@
+schema_version: 1
+goal:
+  id: NATIVE-INTENT-WRITE-AUTHORITY-20261130
+  title: Remove the duplicate generic write allowlist and rely on native Odoo authorization
+  status: active
+  kind: authorization_boundary_closure
+  baseline_sha: c5ff9def855294579e92b5b7c2a94e027be7e020
+  formal_product_layer: P0 platform kernel, with P1 hook cleanup and P4 audit-tool synchronization
+  layer_target: generic api.data.create/write intent authorization
+  module:
+    - smart_core
+    - smart_construction_core
+  standard_vs_user_specific: platform_standard
+  objective: >-
+    Remove the temporary per-model and per-field write allowlist from the
+    generic intent write proxy. Every ordinary create/write execution must be
+    authorized by native Odoo model ACLs, record rules and model-owned guards,
+    while runtime-configuration models continue to use their dedicated intents.
+  why_here: >-
+    smart_core owns the generic intent execution channel and must not introduce
+    a second permission system. smart_construction_core only supplies the
+    temporary P1 extension contribution being retired, while the audit export
+    must describe the resulting source authority accurately.
+  why_not_elsewhere:
+    - The frontend must not infer write eligibility or reproduce model authorization.
+    - Business modules must not register replacement allowlists for the generic proxy.
+    - Native ACL, groups and record rules remain the execution authority.
+    - Runtime-configuration models must not be opened through the generic proxy merely because native ACL permits them.
+  blast_radius:
+    behavior:
+      - ordinary api.data.create and api.data.write requests use native create/write ACL checks
+      - existing-record writes additionally use native record rules
+      - model validation, unknown-field rejection, project/company scope and idempotency remain unchanged
+      - tenant custom roles can be created when native ACL and record rules permit them
+      - dedicated runtime-configuration models remain refused by the generic proxy
+    exclusions:
+      - contract, schema and frontend changes
+      - file upload, file download and unlink policy changes
+      - ACL, group, record-rule or role-assignment changes
+      - persistent database migration or production deployment
+  validation:
+    local:
+      - focused write-proxy tests prove native create/write ACL and record-rule enforcement
+      - extension hook, construction policy-map, registry audit and intent ACL guards pass
+      - exact diff contains no replacement model/field allowlist
+    remote:
+      - exact-head smart_core owning-module integration checks
+      - exact-head smart_construction_core affected checks
+      - all required protected PR checks
+  acceptance:
+    - wutao can create a tenant-authored role when native ACL allows creation.
+    - a principal denied by native write ACL or record rules still receives a denial.
+    - no generic write allowlist remains in source or extension hooks.
+  rollback: >-
+    Restore the previous handler and extension contribution only by reverting
+    this candidate. Do not modify tenant role data as part of rollback.
+  next_exact_step: Register the run and execute the focused authorization checks on the current dirty candidate.

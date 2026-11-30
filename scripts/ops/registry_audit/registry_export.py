@@ -626,18 +626,13 @@ def generic_api_policies(handler_rows, alias_rows, model_rows):
         runtime_models=model_rows["runtime_models"],
         project_fields=model_rows["project_field_definitions"],
         rpc_candidates=model_rows["public_rpc_candidates"],
-        write_allowlist=json_safe(
-            getattr(policy_maps, "API_DATA_WRITE_ALLOWLIST", {}) or {}
-        ),
+        write_allowlist={},
         unlink_policies=unlink_policies,
         mutation_policies=json_safe(
             getattr(policy_maps, "API_DATA_MUTATION_POLICIES", {}) or {}
         ),
         source_symbols={
-            "write_allowlist": (
-                "addons/smart_construction_core/core_extension_policy_maps.py:"
-                "API_DATA_WRITE_ALLOWLIST"
-            ),
+            "write_allowlist": "native ACL and record rules; no per-model write allowlist",
             "mutation": (
                 "addons/smart_construction_core/core_extension_policy_maps.py:"
                 "API_DATA_MUTATION_POLICIES"

@@ -457,18 +457,7 @@ class TestOdooNativeAlignmentBoundaries(TransactionCase):
         self.assertEqual(ApiDataWriteHandler.SOURCE_KIND, "odoo_orm_write_proxy")
         self.assertIn("odoo.orm", ApiDataWriteHandler.SOURCE_AUTHORITIES)
         self.assertTrue(ApiDataWriteHandler.PLATFORM_CONTROL_ADMIN_ALLOWED)
-        self.assertEqual(
-            ApiDataWriteHandler.ALLOWED_MODELS["sc.subscription"],
-            {
-                "company_id",
-                "plan_id",
-                "state",
-                "start_date",
-                "end_date",
-                "is_trial",
-                "note",
-            },
-        )
+        self.assertFalse(hasattr(ApiDataWriteHandler, "ALLOWED_MODELS"))
         self.assertEqual(ApiDataUnlinkHandler.SOURCE_KIND, "odoo_orm_unlink_proxy")
         self.assertIn("odoo.orm", ApiDataUnlinkHandler.SOURCE_AUTHORITIES)
         unlink_policy_source = delete_policy.source_authority_contract()

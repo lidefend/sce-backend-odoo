@@ -936,7 +936,6 @@ register_legacy_standard_list_profile({
     "status_field": "state",
 })
 
-API_DATA_WRITE_ALLOWLIST = _policy_maps.API_DATA_WRITE_ALLOWLIST
 API_DATA_MUTATION_POLICIES = _policy_maps.API_DATA_MUTATION_POLICIES
 
 DRAFT_DELETE_ALLOWED_STATES = _policy_maps.DRAFT_DELETE_ALLOWED_STATES
@@ -1099,10 +1098,6 @@ def get_file_download_allowed_model_contributions(env):
 
 def _business_attachment_allowed_models(env):
     return _policy_accessors.business_attachment_allowed_models(env)
-
-
-def get_api_data_write_allowlist_contributions(env):
-    return _policy_accessors.get_api_data_write_allowlist_contributions(env)
 
 
 def get_api_data_mutation_policy_contribution(env, model_name: str, op: str):
@@ -1582,10 +1577,6 @@ def smart_core_legacy_visible_business_column_labels(env):
 def smart_core_business_list_default_visibility(env):
     del env
     return BUSINESS_LIST_DEFAULT_VISIBILITY_BY_MODEL
-
-
-def smart_core_api_data_write_allowlist(env):
-    return get_api_data_write_allowlist_contributions(env)
 
 
 def smart_core_api_data_mutation_policy(env, model_name: str, op: str):

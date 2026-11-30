@@ -12,13 +12,12 @@ It pins two previously unowned invariants:
 
 1. A low-code view fragment that declares a field readonly must surface that
    readonly in the assembled runtime contract (config -> contract).
-2. The same field must be rejected by the platform write proxy when the
-   contract treats it as non-writable (contract promise == API enforcement).
+2. Readonly presentation remains a contract fact; write authorization is
+   enforced by native ACL, record rules and model-owned guards.
 
-The API-side write authority is the platform write allowlist
-(``ApiDataWriteHandler.ALLOWED_MODELS``), not the view modifier; a view-level
-readonly is UI-only by Odoo semantics.  This test binds a field that is outside
-the write allowlist so both surfaces agree on "not writable".
+The API-side write authority is the native ORM. A view-level readonly is
+presentation only; this test proves the generic proxy no longer substitutes a
+second per-model field allowlist for native authorization.
 """
 from odoo.tests.common import TransactionCase, tagged
 
@@ -86,8 +85,8 @@ class TestLowcodeConfigContractWriteAuthority(TransactionCase):
         })
 
         self.assertFalse(result["ok"])
-        self.assertEqual(result["code"], 400)
-        self.assertEqual(result["error"]["reason_code"], "USER_ERROR")
+        self.assertEqual(result["code"], 404)
+        self.assertEqual(result["error"]["reason_code"], "NOT_FOUND")
 
     def test_model_readonly_field_projects_contract_readonly(self):
         """Same-source half: the authoritative ``ir.model.fields.readonly``
