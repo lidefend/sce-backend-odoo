@@ -2,7 +2,7 @@
   "schema_version": 2,
   "id": "NATIVE-QWEB-CONTRACT-01",
   "branch": "fix/native-qweb-semantic-contract-20261130",
-  "status": "verification_pending",
+  "status": "completed",
   "baseline_sha": "61bfc0e213a2ace413bb61953dc5b62bcc777dc4",
   "goal": ".agent/goals/NATIVE-QWEB-CONTRACT-01.yaml",
   "record": "docs/ops/iterations/native_qweb_contract_01_20261130.md",
@@ -159,8 +159,29 @@
       "stage_identity": "d1ebc345b9e14bc9fdd0d9994b859605313cce3d",
       "status": "failed",
       "note": "smart_core backend suite failed because the offline assembler test loader reused a loaded contract_runtime module without package search paths. Product QWeb tests passed. The loader is corrected by a follow-up commit; the old exact-head result remains failed."
+    },
+    {
+      "layer": "exact-head PR integration",
+      "command": "PR #1074 required CI at 3761a3497df50a4e68498a5d6d9b32a7190f68cf",
+      "stage_identity": "3761a3497df50a4e68498a5d6d9b32a7190f68cf",
+      "status": "passed",
+      "note": "All 14 applicable checks passed, 4 policy-scoped checks were skipped, and no check failed. merge_policy_gate reported merge readiness."
     }
   ],
   "blockers": [],
-  "next_exact_step": "Run make ci.delivery.freeze.prepare, commit the Odoo test-loader correction, update PR #1074, and monitor the new exact-head required CI."
+  "next_exact_step": "Closed: PR #1074 merged at 1d2a1acc072f47b4186f0c5fb87bb8685b1b0d6b; the active-run binding is retired and the workspace waits for a successor task.",
+  "completion": {
+    "batch": "passed: local parser, Contract V2, schema, boundary and governed iteration gates passed",
+    "mainline": "completed: PR #1074 merged as 1d2a1acc072f47b4186f0c5fb87bb8685b1b0d6b from exact head 3761a3497df50a4e68498a5d6d9b32a7190f68cf",
+    "deployment": "not_run: deployment was outside this task",
+    "product_delivery": "not_run: user acceptance was outside this task",
+    "remote_readback": {
+      "pr": 1074,
+      "state": "MERGED",
+      "head_sha": "3761a3497df50a4e68498a5d6d9b32a7190f68cf",
+      "merge_commit": "1d2a1acc072f47b4186f0c5fb87bb8685b1b0d6b",
+      "required_checks": "passed: 14 successful, 4 skipped, 0 failed"
+    },
+    "active_run_retired": true
+  }
 }

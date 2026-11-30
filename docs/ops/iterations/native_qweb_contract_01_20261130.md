@@ -80,5 +80,20 @@ without package search paths, causing seven setup errors. The product QWeb tests
 passed. The loader now explicitly registers `contract_runtime.__path__`; a new
 exact-head PR run is required and the failed result remains recorded.
 
-Status remains local batch verification only. Exact-head remote CI, merge,
-deployment and user acceptance have not been claimed.
+The repaired candidate `3761a3497df50a4e68498a5d6d9b32a7190f68cf`
+then passed all applicable exact-head checks: 14 successful, 4 policy-scoped
+skips and 0 failures.
+
+## Closeout
+
+- PR #1074 merged by squash as
+  `1d2a1acc072f47b4186f0c5fb87bb8685b1b0d6b`.
+- Remote `main` contained the merge commit after readback.
+- The topic branch and `NATIVE-QWEB-CONTRACT-01` active-run binding are retired
+  after the closeout bookkeeping PR.
+- `NATIVE-QWEB-CONTRACT-01` is completed.
+- Deployment: not run.
+- Product/user acceptance: not run.
+
+The workspace is left clean on the current mainline, waiting for the successor
+task.
