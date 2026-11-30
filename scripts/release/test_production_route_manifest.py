@@ -11,6 +11,7 @@ from scripts.release import production_route_manifest as routes
 
 
 ROOT = Path(__file__).resolve().parents[2]
+PRODUCTION_GATEWAY_TEMPLATE = ROOT / "config/nginx/production-gateway.conf.template"
 
 
 def manifest() -> dict:
@@ -214,14 +215,20 @@ class ProductionRouteManifestTests(unittest.TestCase):
             self.assertEqual(identity["tenant_count"], 2)
 
     def test_gateway_template_consumes_generated_maps_without_a_default_tenant(self) -> None:
-        template = (
-            ROOT / "config/nginx/templates/production-gateway.conf.template"
-        ).read_text()
+        template = PRODUCTION_GATEWAY_TEMPLATE.read_text()
         self.assertIn("include /etc/nginx/sc-routes/routes.map.conf;", template)
         self.assertIn("proxy_pass http://$sc_proxy_upstream;", template)
         self.assertNotIn("SC_PROXY_DEFAULT_UPSTREAM", template)
         self.assertIn('NS_UNKNOWN_NAMESPACE', template)
         self.assertIn('NS_NAMESPACE_REQUIRED', template)
+
+    def test_production_gateway_template_is_outside_auto_render_directory(self) -> None:
+        auto_templates = ROOT / "config/nginx/templates"
+        self.assertFalse(PRODUCTION_GATEWAY_TEMPLATE.is_relative_to(auto_templates))
+        self.assertEqual(
+            {path.name for path in auto_templates.iterdir() if path.is_file()},
+            {"default.conf.template"},
+        )
 
     def test_gateway_entrypoint_requires_explicit_route_identity(self) -> None:
         script = (

@@ -733,6 +733,22 @@ class DeclarationTests(unittest.TestCase):
         )
         self.assertEqual(failures, [])
 
+    def test_daily_nginx_mounts_only_its_own_template(self):
+        """A broad template-directory mount lets unrelated gateway templates
+        render into every daily Nginx container. The production gateway added
+        on 2026-11-30 did exactly that and made both daily route containers
+        restart on a missing production route map."""
+        compose = COMPOSE_FILE.read_text(encoding="utf-8")
+        self.assertIn(
+            "${SC_PRODUCT_ROOT}/config/nginx/templates/default.conf.template:"
+            "/etc/nginx/templates/default.conf.template:ro",
+            compose,
+        )
+        self.assertNotIn(
+            "${SC_PRODUCT_ROOT}/config/nginx/templates:/etc/nginx/templates:ro",
+            compose,
+        )
+
     def test_stack_surface_refuses_an_unresolved_compose_variable(self):
         template = ENV_TEMPLATE.read_text(encoding="utf-8")
         failures, unused = duty_entry.validate_stack_surface(

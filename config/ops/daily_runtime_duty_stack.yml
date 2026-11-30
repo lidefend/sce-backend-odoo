@@ -155,7 +155,7 @@ services:
       SC_ENTRY_PLATFORM_STRIP: ${SC_ENTRY_PLATFORM_STRIP}
       NGINX_ENVSUBST_FILTER: '^SC_(PROXY_(DEFAULT_NAMESPACE|DEFAULT_UPSTREAM|PLATFORM_UPSTREAM)|ENTRY_(SHARED_SECRET|ROUTE_VERSION|PLATFORM_STRIP)|DECLARED_NAMESPACE_ALIASES)$'
     volumes:
-      - ${SC_PRODUCT_ROOT}/config/nginx/templates:/etc/nginx/templates:ro
+      - ${SC_PRODUCT_ROOT}/config/nginx/templates/default.conf.template:/etc/nginx/templates/default.conf.template:ro
       - ${FRONTEND_DIST_DIR}:/usr/share/nginx/html:ro
     ports:
       - "${NGINX_BIND_HOST:-127.0.0.1}:${NGINX_PORT}:80"
