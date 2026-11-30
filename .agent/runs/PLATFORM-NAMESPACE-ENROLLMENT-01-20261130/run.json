@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "baseline_sha": "cf9826f674794130c6f218fe6148e1f0df570b02",
+  "baseline_sha": "1567b0aa20eec933347fd1365f554319aefa0522",
   "scope": [
     "addons/smart_core/models/platform_namespace.py",
     "addons/smart_core/data/sc_platform_namespace_seed.xml",
@@ -78,7 +78,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Publish the committed candidate to an exact-head PR and pass required remote integration; apply controlled registration to the selected formal tenant only after separate target-environment authorization and database identity preflight.",
+  "next_exact_step": "Validate the candidate synchronized with main@1567b0aa2, publish its exact new head to PR #1080 and rerun required remote integration from zero; apply controlled registration to the selected formal tenant only after separate target-environment authorization and database identity preflight.",
   "id": "PLATFORM-NAMESPACE-ENROLLMENT-01-20261130",
   "branch": "release/deployment-architecture-01-20261130",
   "status": "verification_pending",

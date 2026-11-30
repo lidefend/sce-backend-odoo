@@ -95,6 +95,35 @@ The split-lane fix passes 29 path-ownership tests, the 4-test evidence unit
 contract, the retained active readback and the complete local incremental
 iteration.
 
+## Mainline resynchronization
+
+While PR #1080 was under exact-head validation, GitHub main advanced from
+`e655325ec785f5987026c169194073ff9dfe699e` to
+`1567b0aa20eec933347fd1365f554319aefa0522`. The previous PR checks were bound
+to the stale base and were not reused.
+
+The governed `workspace.branch.sync-github-published` entry appended main without
+rewriting the published branch. The resulting merge commit is
+`6839ebe682bf37a85f2fa8e3ff65ebc385315e6a`, with parents
+`5923044eb87704500470d0fba2b922f93a03fc78` and
+`1567b0aa20eec933347fd1365f554319aefa0522`.
+
+Only the registered generated reports `complexity_budget_report.md` and
+`split_plan_queue.md` conflicted. `make ci.delivery.freeze.prepare` passed and
+produced no residual tracked changes, so the merged report content already
+matches the new-tree generators.
+
+Recovery bundle:
+
+```text
+/home/lidefend/workspace/sce-backend-odoo/.git/codex/recovery/published-sync-5923044eb87704500470d0fba2b922f93a03fc78-1567b0aa20eec933347fd1365f554319aefa0522.bundle
+sha256=1c20a1e6f2d05f0bf22a79f39c41f87382846c4167f06dceb92851b3ec5d6dac
+```
+
+The active run baseline now records the new main. Local affected validation must
+pass on a clean descendant, the new head must be pushed to PR #1080, and all
+required remote checks must run again from zero.
+
 The initial local iteration selected `verify.daily.permission_truth.capability.orm`
 only because the new Make declarations were temporarily placed in
 `make/dev_test.mk`, which the path registry correctly classifies as
