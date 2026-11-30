@@ -493,7 +493,7 @@ def close_lanes(
     started = time.monotonic()
     pr, base, tree = preflight(client, branch=branch, head=head)
     deadline = started + timeout_seconds
-    if automatic_closure(head):
+    if automatic_closure(client, head):
         run = select_latest_run(client.runs(PROFESSIONAL_WORKFLOW, head), head=head, event="pull_request")
         if not run:
             raise LaneError("automatic PR backend closure has not started; do not dispatch duplicate suites")
@@ -625,13 +625,30 @@ def close_lanes(
     return manifest
 
 
-def automatic_closure(head: str) -> bool:
-    """Read the candidate's workflow, never the executor's current checkout."""
-    import yaml  # Local evidence verification only; PR selection stays standard-library-only.
+def automatic_closure(client: GitHubClient, head: str) -> bool:
+    """Whether the current professional run actually produced every full lane.
 
-    workflow = yaml.safe_load(git("show", f"{head}:.github/workflows/{PROFESSIONAL_WORKFLOW}"))
-    jobs = workflow.get("jobs", {}) if isinstance(workflow, dict) else {}
-    return all(name in jobs for name in ("backend_demo_suite", "backend_acceptance_suite"))
+    The workflow always declares the demo and acceptance jobs, but automation
+    conditionally skips them for ordinary incremental changes. A job key is
+    therefore not evidence that closure ran. The exact-head plan artifacts are
+    the execution fact.
+    """
+    run = select_latest_run(
+        client.runs(PROFESSIONAL_WORKFLOW, head),
+        head=head,
+        event="pull_request",
+    )
+    if not run:
+        return False
+    names = {
+        row.get("name")
+        for row in client.artifacts(int(run["databaseId"]))
+        if row.get("expired") is False
+    }
+    return all(
+        f"backend-plan-{int(run['databaseId'])}-{suite}" in names
+        for suite in SUITES
+    )
 
 
 def verify_automatic_closure(client: GitHubClient, *, head: str, base: str) -> dict:
@@ -664,7 +681,7 @@ def verify_manifest(client: GitHubClient, *, pr: int, head: str, receipt: Path) 
     paths = client.pr_files(pr)
     if not required_for_paths(paths):
         return {"schema": SCHEMA, "status": "not_required", "head": head, "pr": pr}
-    if automatic_closure(head):
+    if automatic_closure(client, head):
         return verify_automatic_closure(client, head=head, base=base)
     if not receipt.is_file():
         raise LaneError(f"required backend iteration receipt is missing: {receipt}")

@@ -1,0 +1,272 @@
+{
+  "schema_version": 2,
+  "id": "ACTION-ONLY-SCENE-AUTHORITY-01",
+  "branch": "fix/action-only-scene-authority-20261130",
+  "status": "verification_pending",
+  "baseline_sha": "9a2a477591ebfc0ccb5512ac9c015bf5a0b9aa55",
+  "goal": ".agent/goals/ACTION-ONLY-SCENE-AUTHORITY-01.yaml",
+  "record": "docs/ops/iterations/action_only_scene_authority_01_20261130.md",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/ACTION-ONLY-SCENE-AUTHORITY-01.yaml",
+    ".agent/runs/ACTION-ONLY-SCENE-AUTHORITY-01/run.json",
+    "addons/smart_core/core/contract_version_negotiation.py",
+    "addons/smart_core/handlers/execute_button.py",
+    "addons/smart_core/handlers/route_authority_validate.py",
+    "addons/smart_core/handlers/ui_contract_v2.py",
+    "addons/smart_core/tests/test_execute_button_server_action_boundaries.py",
+    "addons/smart_core/tests/test_entry_publication_authority.py",
+    "addons/smart_core/delivery/effective_delivery_service.py",
+    "addons/smart_construction_scene/core_extension.py",
+    "addons/smart_construction_scene/services/business_scene_enablement.py",
+    "addons/smart_construction_scene/tests/test_company_route_scope_cache.py",
+    "config/acceptance/backend_contract_instance_v1.json",
+    "config/acceptance/backend_contract_instance_daily_v1.json",
+    "docs/architecture/p0_contract_producer_01/remediation_design.json",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "scripts/verify/test_dev_acceptance_release_identity.py",
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+    "scripts/ci/backend_iteration_lanes.py",
+    "scripts/ci/test_backend_iteration_lanes.py",
+    "docs/ops/iterations/action_only_scene_authority_01_20261130.md"
+  ],
+  "environment": {
+    "kind": "runtime",
+    "authority": "Existing offline execute_button/Python tests plus registered local.dev sc_dev_demo at http://127.0.0.1:18081/t/demo; Python source reload requires no database migration."
+  },
+  "layer": {
+    "formal_product_layer": "P0 platform kernel product",
+    "layer_target": "Execute-button contract authority and action-only route provenance",
+    "module": [
+      "smart_core"
+    ],
+    "standard_vs_user_specific": "platform standard",
+    "why_here": "The server-side execute_button authority currently equates missing menu authority with missing route authority, even when a published action-only scene carries the action.",
+    "why_not_elsewhere": "Synthetic menus, scenario changes, frontend origin invention or task-center exceptions would create a second route authority.",
+    "blast_radius": "Record object-button execution from action-only routes; menu, relation and work-item authority paths remain separate.",
+    "exclusions": [
+      "permissions or record rules",
+      "scenario enablement data",
+      "QWeb and hierarchy parsing",
+      "task workflow semantics",
+      "database schema migration",
+      "production deployment"
+    ]
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.execute_button.authority.unit ci.local.iteration",
+      "reason": "Validate positive and negative action-only route provenance plus all affected execution boundaries."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The shared execute-button authority change must integrate against the current target base."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "This ordinary incremental repair does not request release qualification or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "No frontend contract shape changes are expected."
+    }
+  },
+  "checks": {
+    "execute_button_authority": {
+      "target": "verify.execute_button.authority.unit",
+      "inputs": [
+        "addons/smart_core/core/contract_version_negotiation.py",
+        "addons/smart_core/handlers/execute_button.py",
+        "addons/smart_core/handlers/route_authority_validate.py",
+        "addons/smart_core/tests/test_execute_button_server_action_boundaries.py",
+        "make/codex.mk"
+      ],
+      "kind": "offline"
+    },
+    "contract_capability_cross_stack": {
+      "target": "verify.frontend.acceptance.environment.guard",
+      "inputs": [
+        "addons/smart_core/core/contract_version_negotiation.py",
+        "frontend/apps/web/src/app/contracts/v2/clientCapabilities.ts",
+        "config/acceptance/backend_contract_instance_v1.json",
+        "config/acceptance/backend_contract_instance_daily_v1.json",
+        "scripts/verify/test_dev_acceptance_release_identity.py"
+      ],
+      "kind": "offline"
+    },
+    "contract_fidelity_manifest": {
+      "target": "verify.frontend.contract_fidelity.plan.unit",
+      "inputs": [
+        "addons/smart_core/core/contract_version_negotiation.py",
+        "docs/architecture/p0_contract_producer_01/remediation_design.json",
+        "scripts/verify/test_contract_fidelity_plan_guard.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "results": [
+    {
+      "layer": "L0 identity",
+      "command": "main/origin readback and allowed branch creation",
+      "stage_identity": "main=5e6e7d2737b8734df2c74cc2f1d7569cc5713a31; candidate fix/action-only-scene-authority-20261130",
+      "status": "passed",
+      "note": "Clean merged main and matching origin/main established before candidate creation."
+    },
+    {
+      "layer": "diagnosis",
+      "command": "pm1 task.center-opened project.task/156 submit request",
+      "stage_identity": "local.dev after PR #1069",
+      "status": "passed",
+      "note": "The request carries action_id=358 but no menu_id, relation_origin or work_item_origin. Fresh action contract validation is never reached because execute_button rejects the missing menu before route-authority validation.",
+      "artifacts": [
+        ".runtime/project-task-scenario-entry/task-center-journey/report.json"
+      ]
+    },
+    {
+      "layer": "L1 focused contract authority",
+      "command": "make verify.execute_button.authority.unit",
+      "stage_identity": "fix/action-only-scene-authority-20261130 dirty scope",
+      "status": "passed",
+      "note": "42 tests passed, including full Web client capability replay and action-only positive/negative authority cases.",
+      "artifacts": [
+        ".runtime/test-baseline/1795993251718275629/receipt.json"
+      ]
+    },
+    {
+      "layer": "L1 contract negotiation and cross-stack guard",
+      "command": "python3 -m unittest scripts.verify.test_dev_acceptance_release_identity scripts.verify.test_contract_fidelity_plan_guard",
+      "stage_identity": "fix/action-only-scene-authority-20261130 dirty scope",
+      "status": "passed",
+      "note": "63 acceptance identity tests and 44 contract fidelity tests passed after updating the canonical source hash. Backend replay capabilities now exactly match the frontend client declaration.",
+      "artifacts": []
+    },
+    {
+      "layer": "L2 focused ORM",
+      "command": "make local.test.test MODULE=smart_construction_scene TEST_TAGS=three action-only scene authority tests",
+      "stage_identity": "fix/action-only-scene-authority-20261130 dirty scope",
+      "status": "passed",
+      "note": "3 tests passed; contextual action-only route remains published and business enablement keeps only an exact matching action target.",
+      "artifacts": [
+        ".runtime/test-baseline/1795993675614023179/receipt.json"
+      ]
+    },
+    {
+      "layer": "runtime task action",
+      "command": "node .runtime/project-task-scenario-entry/task-center-journey.mjs",
+      "stage_identity": "local.dev sc_dev_demo after source reload",
+      "status": "passed",
+      "note": "The task-center-opened execute_button request reached project.task.action_prepare_task with action_id=358 and no menu authority. The backend then rejected a genuine P1 business prerequisite, TASK_GUARD_MISSING_FIELDS work_id, proving P0 route and contract authority are closed.",
+      "artifacts": [
+        ".runtime/project-task-scenario-entry/task-center-journey/report.json"
+      ]
+    },
+    {
+      "layer": "L2 permission truth recovery",
+      "command": "make verify.daily.permission_truth.capability.orm",
+      "stage_identity": "fix/action-only-scene-authority-20261130 after principal restriction repair",
+      "status": "passed",
+      "note": "101 tests passed after action-only scene targets were made subject to deny-all, action blocklists, model blocklists and model-prefix blocklists, and menu-backed scene targets stopped synthesizing duplicate initialization actions.",
+      "artifacts": [
+        ".runtime/test-baseline/1795994705566502796/receipt.json"
+      ]
+    },
+    {
+      "layer": "L1 relation authority recovery",
+      "command": "make verify.product.entry_publication.unit",
+      "stage_identity": "fix/action-only-scene-authority-20261130 after AST fixture capability binding",
+      "status": "passed",
+      "note": "31 relation/entry publication tests, 16 supporting tests and 4 additional consumer tests passed.",
+      "artifacts": [
+        ".runtime/frontend-dev-validation/executions/20261129T233300Z-2254773-662909318/verify.product.entry_publication.unit.log"
+      ]
+    },
+    {
+      "layer": "local targeted iteration",
+      "command": "make ci.local.iteration",
+      "stage_identity": "fix/action-only-scene-authority-20261130 at baseline 5e6e7d27 plus owned dirty scope",
+      "status": "passed",
+      "note": "All 24 affected targets passed with 18 test targets, 534 collected tests and 0 failures. Layers: frontend, backend and governance.",
+      "artifacts": [
+        ".runtime/frontend-dev-validation/executions/20261129T233300Z-2254773-662909318/receipt.json"
+      ]
+    },
+    {
+      "layer": "delivery freeze preparation",
+      "command": "make ci.delivery.freeze.prepare",
+      "stage_identity": "fix/action-only-scene-authority-20261130 dirty candidate",
+      "status": "passed",
+      "note": "Generated semantic registries, contract fingerprint and tracked generated reports were refreshed and preflight-validated. Only the expected complexity report changed in tracked generated output.",
+      "artifacts": []
+    },
+    {
+      "layer": "remote integration",
+      "command": "PR #1072 professional_quality_checks at fb57571adb43626197fb6fd49eca14de92352d56",
+      "stage_identity": "fb57571adb43626197fb6fd49eca14de92352d56",
+      "status": "failed",
+      "note": "The early static quality owner failed because the assembled Contract V2 cache input digest changed with the backend capability declaration. This is a cache identity defect, not a business assertion failure.",
+      "artifacts": [
+        "GitHub Actions job 141541354003"
+      ]
+    },
+    {
+      "layer": "L1 cache identity recovery",
+      "command": "make verify.unified_page_contract.v2.assembler",
+      "stage_identity": "fix/action-only-scene-authority-20261130 after cache re-pin",
+      "status": "passed",
+      "note": "The handler and guard now bind ui-contract-v2-demand-driven-snapshot-v147 to the canonical assembly input digest 8bbad84bee48b38083ee171ecb7c295bff260f153187a4d0c3e2a81bc871c456. Contract fidelity source evidence was re-pinned to the changed handler bytes and its 44-test guard passes.",
+      "artifacts": []
+    },
+    {
+      "layer": "P4 merge evidence recovery",
+      "command": "make verify.backend_iteration_lanes.unit",
+      "stage_identity": "fix/action-only-scene-authority-20261130 after automatic-closure detection fix",
+      "status": "passed",
+      "note": "14 tests passed. Automatic closure now requires all three exact-head plan artifacts instead of treating conditionally skipped workflow jobs as executed suites.",
+      "artifacts": []
+    },
+    {
+      "layer": "mainline resynchronization",
+      "command": "make workspace.branch.sync-github-published ... APPLY=1",
+      "stage_identity": "old_head=9f54a3c1a43dbb814ff4e290a9f3fdd558cef0b9 main=9a2a477591ebfc0ccb5512ac9c015bf5a0b9aa55 merged=a6585b498a17f6211890bafec933ffef3885aa6e",
+      "status": "passed",
+      "note": "The governed published-branch sync appended the exact reviewed main. Only the generated complexity report required the allowed intermediate resolution; it was regenerated afterward.",
+      "artifacts": [
+        "/home/lidefend/workspace/sce-backend-odoo/.git/codex/recovery/published-sync-9f54a3c1a43dbb814ff4e290a9f3fdd558cef0b9-9a2a477591ebfc0ccb5512ac9c015bf5a0b9aa55.bundle"
+      ]
+    },
+    {
+      "layer": "merged-base cross-stack capability recovery",
+      "command": "make verify.frontend.acceptance.environment.guard verify.frontend.contract_fidelity.plan.unit",
+      "stage_identity": "fix/action-only-scene-authority-20261130 at a6585b49 plus owned dirty scope",
+      "status": "passed",
+      "note": "The cross-stack guard identified the new view.hierarchy.v1 frontend capability. The backend Web client declaration and both shipped acceptance requests now include it. Contract fidelity source pins are aligned with cache v150.",
+      "artifacts": []
+    },
+    {
+      "layer": "merged-base local iteration",
+      "command": "make ci.local.iteration",
+      "stage_identity": "fix/action-only-scene-authority-20261130 at a6585b49 plus owned dirty scope",
+      "status": "passed",
+      "note": "34 affected targets passed across frontend, backend, contract and governance after synchronization to main 9a2a47759.",
+      "artifacts": [
+        ".runtime/frontend-dev-validation/executions/20261130T004041Z-3020385-822382849/receipt.json"
+      ]
+    }
+  ],
+  "blockers": [],
+  "exclusions_observed": [
+    {
+      "topic": "project.task form does not publish the work_id prerequisite required by action_prepare_task",
+      "layer": "P1 construction industry product",
+      "status": "follow_up_required",
+      "reason": "The acceptance fixture and form contract are inconsistent with the task readiness guard. This is independent of action-only route authority and must be repaired in a separate P1 topic."
+    }
+  ],
+  "next_exact_step": "Commit the post-sync owned scope, push PR #1072 to the new exact head and monitor all required checks and full backend closures."
+}
