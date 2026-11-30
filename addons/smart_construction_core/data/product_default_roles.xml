@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+  <data noupdate="0">
+    <!-- Product-owned defaults are materialized as tenant-owned copies. Product
+         updates add immutable default versions; tenant names and current choices
+         remain local until an explicit product-default reset is requested. -->
+    <function model="sc.business.role" name="import_product_default_roles"/>
+  </data>
+</odoo>

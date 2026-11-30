@@ -9,6 +9,12 @@ export type FieldRuntimeState = {
 };
 
 type DomainLeaf = [string, string, unknown];
+const UNSAVED_ODOO_RECORD_ID = /^NewId_0x[0-9a-f]+$/i;
+
+export function normalizeNativeModifierFieldValue(field: string, value: unknown): unknown {
+  if (String(field || '').trim() !== 'id') return value;
+  return typeof value === 'string' && UNSAVED_ODOO_RECORD_ID.test(value.trim()) ? false : value;
+}
 
 function toScalar(value: unknown) {
   if (Array.isArray(value) && value.length && typeof value[0] === 'number') {
@@ -65,9 +71,9 @@ export function resolveDeclaredModifierFieldValue(
   if (!name) return undefined;
   if (name === '$native.context' || name === '$native.fieldTypes' || name === '$native.relationSnapshots') return snapshot?.[name];
   if (live && Object.prototype.hasOwnProperty.call(live, name) && live[name] !== undefined) {
-    return live[name];
+    return normalizeNativeModifierFieldValue(name, live[name]);
   }
-  return snapshot ? snapshot[name] : undefined;
+  return normalizeNativeModifierFieldValue(name, snapshot ? snapshot[name] : undefined);
 }
 
 function modifierGap(reason: string): never {
@@ -117,7 +123,10 @@ export function evaluateNativeModifierValue(value: unknown, resolveFieldValue: (
   const field = String(row.field || '').trim();
   if (!field) return modifierGap('field');
   const resolve = (name: string) => {
-    const actual = (row.semantics === 'python' || kind === 'field_truthy' ? resolvePythonFieldValue : resolveFieldValue)(name);
+    const actual = normalizeNativeModifierFieldValue(
+      name,
+      (row.semantics === 'python' || kind === 'field_truthy' ? resolvePythonFieldValue : resolveFieldValue)(name),
+    );
     if (actual === undefined) return modifierGap(`dependency.${name}`);
     return actual;
   };

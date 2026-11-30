@@ -6,8 +6,18 @@ from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.addons.smart_core.security.group_assignment import GroupAuthorityGap, verified_sources
 from ...services import capability_registry
 from ...services.business_capability_authorization import CapabilityCompositionError
+from ...services.product_default_roles import (
+    SOURCE_KIND as PRODUCT_DEFAULT_SOURCE,
+    load_product_default_roles,
+    product_default_authority_snapshot,
+)
 
 AUTHORITY_BATCH_LIMIT = 50
+ENTERPRISE_SOURCE = "enterprise"
+ROLE_SOURCES = [
+    (ENTERPRISE_SOURCE, "企业自定义"),
+    (PRODUCT_DEFAULT_SOURCE, "产品默认"),
+]
 
 
 def _admin(env):
@@ -36,11 +46,21 @@ class BusinessRole(models.Model):
     _name = 'sc.business.role'
     _description = '企业业务角色'
     _check_company_auto = True
-    _order = 'company_id, name, id'
+    _order = 'company_id, sequence, name, id'
 
     name = fields.Char('角色名称', required=True)
     code = fields.Char('角色编码', required=True, index=True, copy=False)
     company_id = fields.Many2one('res.company', string='所属公司', required=True, default=lambda self: self.env.company)
+    sequence = fields.Integer(default=10, readonly=True, copy=False)
+    source_kind = fields.Selection(
+        ROLE_SOURCES,
+        string='角色来源',
+        default=ENTERPRISE_SOURCE,
+        required=True,
+        readonly=True,
+        copy=False,
+    )
+    source_key = fields.Char(readonly=True, copy=False)
     description = fields.Text('业务职责说明')
     state = fields.Selection([('enabled', '启用'), ('disabled', '停用')], default='enabled', required=True, readonly=True, copy=False)
     version_ids = fields.One2many('sc.business.role.version', 'role_id', string='授权依据', readonly=True, copy=False)
@@ -65,9 +85,15 @@ class BusinessRole(models.Model):
     def create(self, vals_list):
         _reject_context_defaults(self, {'name', 'code', 'company_id', 'description'})
         _admin(self.env)
+        product_codes = {
+            row["role_code"]
+            for row in load_product_default_roles()["roles"]
+        }
         for vals in vals_list:
             if set(vals) - {'name', 'code', 'company_id', 'description'}:
                 raise AccessError(_('角色版本、状态和分配由受控操作维护。'))
+            if str(vals.get('code') or '').strip() in product_codes:
+                raise ValidationError(_('该角色编码由产品默认角色保留。'))
             _company(self.env, self.env['res.company'].browse(vals.get('company_id') or self.env.company.id))
         return super().create(vals_list)
 
@@ -93,6 +119,86 @@ class BusinessRole(models.Model):
         })
         return {'type': 'ir.actions.act_window', 'res_model': version._name,
                 'res_id': version.id, 'view_mode': 'form', 'target': 'current'}
+
+    @api.model
+    def import_product_default_roles(self, company_ids=None, role_codes=None, reset=False):
+        """Materialize missing product default roles into tenant-owned copies."""
+        catalog = load_product_default_roles()
+        selected_codes = {
+            str(code or "").strip()
+            for code in role_codes or []
+            if str(code or "").strip()
+        }
+        definitions = [
+            row for row in catalog["roles"]
+            if not selected_codes or row["role_code"] in selected_codes
+        ]
+        Company = self.env["res.company"].sudo().with_context(active_test=False)
+        companies = (
+            Company.browse([int(company_id) for company_id in company_ids or [] if int(company_id or 0) > 0])
+            if company_ids
+            else Company.search([])
+        )
+        Version = self.env["sc.business.role.version"].sudo().with_context(active_test=False)
+        created_roles = 0
+        reset_roles = 0
+        created_versions = 0
+        for company in companies:
+            for definition in definitions:
+                role = self.sudo().with_context(active_test=False).search([
+                    ("company_id", "=", company.id),
+                    ("code", "=", definition["role_code"]),
+                ], limit=1)
+                description = _("产品默认角色，来源：%s") % catalog["authority"]
+                if not role:
+                    role = super(BusinessRole, self.sudo().with_context(active_test=False)).create({
+                        "name": definition["label"],
+                        "code": definition["role_code"],
+                        "company_id": company.id,
+                        "sequence": definition["precedence"],
+                        "source_kind": PRODUCT_DEFAULT_SOURCE,
+                        "source_key": definition["role_code"],
+                        "description": description,
+                    })
+                    created_roles += 1
+                elif role.source_kind != PRODUCT_DEFAULT_SOURCE:
+                    raise ValidationError(
+                        _("产品默认角色编码 %s 已属于企业自定义角色，必须先处理编码冲突。")
+                        % definition["role_code"]
+                    )
+                if reset:
+                    super(BusinessRole, role).write({
+                        "name": definition["label"],
+                        "sequence": definition["precedence"],
+                        "source_key": definition["role_code"],
+                        "description": description,
+                        "state": "enabled",
+                    })
+                    reset_roles += 1
+                version, version_created = Version._ensure_product_default_version(role, definition)
+                if version and (reset or not role.current_version_id):
+                    super(BusinessRole, role).write({"current_version_id": version.id})
+                created_versions += int(version_created)
+        self.env.registry.clear_cache()
+        return {
+            "created_roles": created_roles,
+            "reset_roles": reset_roles,
+            "product_versions_created": created_versions,
+            "company_count": len(companies),
+            "role_count": len(definitions),
+        }
+
+    def action_reset_product_default(self):
+        self.ensure_one()
+        self._check_management()
+        if self.source_kind != PRODUCT_DEFAULT_SOURCE or not self.source_key:
+            raise UserError(_('只有产品默认角色可以恢复产品默认。'))
+        self.import_product_default_roles(
+            company_ids=self.company_id.ids,
+            role_codes=[self.source_key],
+            reset=True,
+        )
+        return True
 
     def action_disable(self):
         self._check_management()
@@ -131,6 +237,16 @@ class BusinessRoleVersion(models.Model):
     name = fields.Char('版本名称', compute='_compute_name', store=True)
     role_id = fields.Many2one('sc.business.role', string='企业角色', required=True, ondelete='restrict')
     company_id = fields.Many2one(related='role_id.company_id', store=True, readonly=True)
+    source_kind = fields.Selection(
+        ROLE_SOURCES,
+        string='方案来源',
+        default=ENTERPRISE_SOURCE,
+        required=True,
+        readonly=True,
+        copy=False,
+    )
+    source_key = fields.Char(readonly=True, copy=False)
+    source_digest = fields.Char(readonly=True, copy=False, index=True)
     number = fields.Integer('版本号', required=True, readonly=True, copy=False)
     state = fields.Selection([('draft', '草稿'), ('published', '已发布')], default='draft', required=True, readonly=True, copy=False)
     description = fields.Text('变更说明')
@@ -154,6 +270,36 @@ class BusinessRoleVersion(models.Model):
         self.invalidate_recordset()
         if any(v.state != 'draft' for v in self):
             raise UserError(_('已发布的能力方案不可覆盖，请另建调整草稿。'))
+
+    @api.model
+    def _ensure_product_default_version(self, role, definition):
+        version = self.sudo().with_context(active_test=False).search([
+            ("role_id", "=", role.id),
+            ("source_kind", "=", PRODUCT_DEFAULT_SOURCE),
+            ("source_digest", "=", definition["source_digest"]),
+        ], limit=1)
+        if version:
+            return version, False
+        number = max(role.version_ids.mapped("number") or [0]) + 1
+        version = super(BusinessRoleVersion, self.sudo()).create({
+            "role_id": role.id,
+            "number": number,
+            "description": _("产品默认 · %s") % definition["source_digest"][:12],
+            "source_kind": PRODUCT_DEFAULT_SOURCE,
+            "source_key": definition["role_code"],
+            "source_digest": definition["source_digest"],
+        })
+        snapshot = product_default_authority_snapshot(self.env, definition)
+        super(BusinessRoleVersion, version).write({
+            "state": "published",
+            "authority_snapshot": snapshot,
+            "published_at": fields.Datetime.now(),
+            "published_by": self.env.uid,
+            "published_role_name": role.name,
+            "published_capabilities_text": _("产品默认角色：%s") % definition["label"],
+        })
+        self.env.registry.clear_cache()
+        return version, True
 
     @api.model_create_multi
     def create(self, vals_list):
@@ -237,6 +383,17 @@ class BusinessRoleVersion(models.Model):
         self.ensure_one()
         if self.state != 'published':
             raise UserError(_('只能授权已发布版本。'))
+        if self.source_kind == PRODUCT_DEFAULT_SOURCE:
+            source = self.sudo().authority_snapshot if isinstance(self.sudo().authority_snapshot, dict) else {}
+            groups = self.env["res.groups"].sudo().browse()
+            for xmlid in source.get("group_xmlids") or []:
+                group = self.env.ref(xmlid, raise_if_not_found=False)
+                if not group or str(getattr(group, "_name", "")) != "res.groups":
+                    raise UserError(_('产品默认角色的原生权限来源已失效：%s') % xmlid)
+                groups |= group
+            if sorted(groups.ids) != sorted(source.get("roots") or []):
+                raise UserError(_('产品默认角色版本的原生权限来源发生漂移，禁止静默改变授权。'))
+            return groups
         current = self._resolve_authority()
         snapshot = self.sudo().authority_snapshot
         if {k: v for k, v in current.items() if k != 'capability_facts'} != {k: v for k, v in snapshot.items() if k != 'capability_facts'}:

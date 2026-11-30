@@ -3,19 +3,20 @@
     <record id="view_business_role_tree" model="ir.ui.view">
         <field name="name">sc.business.role.tree</field><field name="model">sc.business.role</field>
         <field name="arch" type="xml"><tree string="企业业务角色" import="1">
-            <field name="name"/><field name="code"/><field name="company_id"/><field name="current_version_id"/><field name="state"/>
+            <field name="name"/><field name="code"/><field name="source_kind"/><field name="company_id"/><field name="current_version_id"/><field name="state"/>
         </tree></field>
     </record>
     <record id="view_business_role_form" model="ir.ui.view">
         <field name="name">sc.business.role.form</field><field name="model">sc.business.role</field>
         <field name="arch" type="xml"><form string="企业业务角色"><header>
             <button name="action_new_version" type="object" string="调整角色能力" invisible="state != 'enabled'" class="oe_highlight"/>
+            <button name="action_reset_product_default" type="object" string="恢复产品默认" invisible="source_kind != 'product_default'" confirm="将从产品默认数据恢复角色名称、说明和默认授权版本；已有用户的授权版本不会被静默改写。"/>
             <button name="action_disable" type="object" string="停用角色" invisible="state != 'enabled'"/>
             <button name="action_enable" type="object" string="启用角色" invisible="state != 'disabled'"/>
             <field name="state" widget="statusbar"/>
         </header><sheet><group>
             <field name="name"/><field name="code" readonly="id"/>
-            <field name="company_id" readonly="id" options="{'no_create': True}"/><field name="current_version_id"/>
+            <field name="company_id" readonly="id" options="{'no_create': True}"/><field name="source_kind"/><field name="current_version_id"/>
             <field name="description"/>
         </group><notebook><page string="能力变更记录"><field name="version_ids"><tree create="0" edit="0" delete="0">
             <field name="name"/><field name="state"/><field name="published_at"/><field name="published_by"/>
