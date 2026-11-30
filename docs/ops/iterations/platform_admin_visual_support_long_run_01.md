@@ -806,3 +806,26 @@ and the raw database log is
 This is classified as `environment_defect`, not a product pass or failure.
 `make local.test.down` and `make local.test.up` preserved the disposable volume
 and restarted PostgreSQL. Exact-head remote CI remains the integration gate.
+
+### Final source and mainline closeout
+
+PR #1060 was merged through the protected squash flow after all required checks
+passed on exact head
+`af1c46b8c6dfc0b69305329f95bd503a87df963b`.
+
+- reviewed base: `1d2a1acc072f47b4186f0c5fb87bb8685b1b0d6b`
+- merged source: `af1c46b8c6dfc0b69305329f95bd503a87df963b`
+- main merge commit: `b130813855c17252203832ae8b7795d48b680ccd`
+- merged at: `2026-11-30T03:20:40Z`
+- required checks: all completed successfully
+- failed or pending required checks: none
+
+The final source scope is therefore closed. The seven platform duties, platform
+and industry capability separation, platform capability scenarios,
+professional capability browser, truthful release operator surface, and
+authorized platform-control write/readback behavior are integrated in main.
+
+Deployment and deployed target-user acceptance were not executed and remain
+separate work. The local main ref was not fast-forwarded because another
+worktree currently owns the `main` branch; remote `origin/main` was read back
+directly at the merge commit above.
