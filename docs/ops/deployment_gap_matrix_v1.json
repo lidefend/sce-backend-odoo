@@ -22,12 +22,13 @@
     {
       "id": "DEP-001",
       "priority": "P0",
-      "status": "open",
+      "status": "partial",
       "title": "生产契约仍强制平台库与目标业务库同库",
       "owner_layer": "P4",
       "current_evidence": [
         "scripts/release/production_db_contract.py",
-        "scripts/release/production_odoo_entrypoint.sh"
+        "scripts/release/test_production_release_contract.py",
+        "docs/ops/production_release_contract_v1.md"
       ],
       "target_requirement": "分离 PLATFORM_CONTROL_DATABASE、TENANT_EFFECTIVE_RELEASE_DB 和 TENANT_BUSINESS_DATABASE 语义，生产启动不得要求平台控制库等于租户业务库。",
       "target_invariant": "platform_control_database_independent",
@@ -37,11 +38,12 @@
     {
       "id": "DEP-002",
       "priority": "P0",
-      "status": "open",
+      "status": "partial",
       "title": "生产 Compose 和数据库目标硬编码单一数据库",
       "owner_layer": "P4",
       "current_evidence": [
         "scripts/release/production_compose_contract.py",
+        "scripts/release/test_production_compose_contract.py",
         "docker-compose.production-candidate.yml"
       ],
       "target_requirement": "正式租户从签名租户清单解析 tenant_id、environment_id、database、role、volumes、namespace 和 release descriptor。",
@@ -241,6 +243,21 @@
       "target_invariant": "tenant_storage_independent",
       "verification": "object namespace isolation, lifecycle retention and restore drill",
       "release_gate": "scale_phase"
+    },
+    {
+      "id": "DEP-016",
+      "priority": "P0",
+      "status": "open",
+      "title": "缺少有效 release snapshot 时导航未证明 fail closed",
+      "owner_layer": "P0",
+      "current_evidence": [
+        "addons/smart_core/delivery/effective_delivery_service.py",
+        "scripts/release/test_production_colocated_release.py"
+      ],
+      "target_requirement": "生产环境 release gate 返回 fail_closed 时，未发布导航、动作和默认落点必须整体拒绝，不得返回可用业务入口。",
+      "target_invariant": "missing_release_snapshot_fails_closed",
+      "verification": "affected runtime negative test with missing, invalid and page-empty release snapshots, including system.init and direct action denial",
+      "release_gate": "first_production_release"
     }
   ]
 }

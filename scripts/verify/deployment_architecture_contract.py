@@ -220,6 +220,7 @@ def validate_payloads(
         "tenant_release_descriptor_required",
         "frontend_database_neutral",
         "lifecycle_state_matches_runtime",
+        "missing_release_snapshot_fails_closed",
     ):
         if invariants.get(invariant) is not True:
             _fail(errors, f"required invariant is not true: {invariant}")

@@ -133,6 +133,7 @@ Production release is not ready until all of the following are proven:
 - lifecycle states match live runtime and authoritative readback;
 - the control plane holds product catalog, tenant versions, entitlements and release tasks;
 - every tenant has a release descriptor;
+- a missing valid release snapshot fails the whole production navigation and action surface closed;
 - production uses immutable images and module artifacts, without source mounts;
 - every tenant has a paired recovery point and successful isolated restore drill;
 - platform administration does not imply business-data access;

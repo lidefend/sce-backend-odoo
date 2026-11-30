@@ -111,6 +111,7 @@ def formal_env(db: str = "sc_migration_rehearsal") -> dict[str, str]:
     env = {
         "TARGET_DB": db,
         "SC_ENVIRONMENT": "migration_rehearsal" if db == "sc_migration_rehearsal" else "production",
+        "SC_DEPLOYMENT_ROLE": contract.database_target_role(db),
         "SC_FILESTORE_SCOPE": db,
         "SC_ALLOW_DEMO_DATA": "0",
         "SC_SOURCE_REVISION": source_sha,
@@ -121,6 +122,10 @@ def formal_env(db: str = "sc_migration_rehearsal") -> dict[str, str]:
         "TARGET_MODULE": "smart_construction_core",
         "PLATFORM_RELEASE_DB": db,
     }
+    if contract.database_target_role(db) == "tenant":
+        env["SC_PLATFORM_CONTROL_DB"] = "sc_platform_control"
+    if contract.TENANT_DATABASE.fullmatch(db):
+        env["SC_TENANT_ID"] = "ten_acme"
     for key, suffix in {
         "SC_DATABASE_VOLUME": "postgres", "SC_REDIS_VOLUME": "redis", "SC_FILESTORE_VOLUME": "filestore",
         "SC_SESSION_VOLUME": "sessions", "SC_TMP_VOLUME": "tmp", "SC_LOG_VOLUME": "logs",
@@ -139,6 +144,18 @@ class DatabaseGuardTests(unittest.TestCase):
         with self.assertRaises(contract.ContractError): contract.validate("init", formal_env("postgres"))
     def test_arbitrary_database_is_forbidden(self):
         with self.assertRaises(contract.ContractError): contract.validate("runtime", formal_env("other_database"))
+    def test_named_tenant_database_is_admitted(self):
+        contract.validate("runtime", formal_env("sc_tenant_acme_prod"))
+    def test_named_tenant_requires_stable_tenant_id(self):
+        env = formal_env("sc_tenant_acme_prod"); env.pop("SC_TENANT_ID")
+        with self.assertRaisesRegex(contract.ContractError, "SC_TENANT_ID"):
+            contract.validate("runtime", env)
+    def test_platform_control_database_is_admitted(self):
+        contract.validate("runtime", formal_env("sc_platform_control"))
+    def test_deployment_role_must_match_database(self):
+        env = formal_env("sc_tenant_acme_prod"); env["SC_DEPLOYMENT_ROLE"] = "platform_control"
+        with self.assertRaisesRegex(contract.ContractError, "SC_DEPLOYMENT_ROLE"):
+            contract.validate("runtime", env)
     def test_production_init_requires_confirmation(self):
         with self.assertRaises(contract.ContractError): contract.validate("init", formal_env("sc_production"))
     def test_production_upgrade_requires_confirmation(self):
@@ -182,12 +199,28 @@ class DatabaseGuardTests(unittest.TestCase):
     def test_filestore_volumes_are_isolated(self):
         env = formal_env(); env["SC_FILESTORE_VOLUME"] = "sce-sc_production-filestore"
         with self.assertRaises(contract.ContractError): contract.validate("runtime", env)
-    def test_platform_database_is_required_explicitly(self):
+    def test_effective_release_database_is_required_explicitly(self):
         env = formal_env(); env.pop("PLATFORM_RELEASE_DB")
         with self.assertRaises(contract.ContractError): contract.validate("runtime", env)
-    def test_platform_database_must_match_business_database(self):
+    def test_effective_release_database_must_match_business_database(self):
         env = formal_env(); env["PLATFORM_RELEASE_DB"] = "sc_platform_core"
         with self.assertRaises(contract.ContractError): contract.validate("runtime", env)
+    def test_new_and_legacy_release_database_names_must_agree(self):
+        env = formal_env(); env["TENANT_EFFECTIVE_RELEASE_DB"] = "sc_tenant_other_prod"
+        with self.assertRaisesRegex(contract.ContractError, "must agree"):
+            contract.validate("runtime", env)
+    def test_platform_control_database_is_required_for_tenant(self):
+        env = formal_env("sc_production"); env.pop("SC_PLATFORM_CONTROL_DB")
+        with self.assertRaisesRegex(contract.ContractError, "SC_PLATFORM_CONTROL_DB"):
+            contract.validate("runtime", env)
+    def test_platform_control_database_must_be_independent(self):
+        env = formal_env("sc_production"); env["SC_PLATFORM_CONTROL_DB"] = env["TARGET_DB"]
+        with self.assertRaisesRegex(contract.ContractError, "independent"):
+            contract.validate("runtime", env)
+    def test_platform_control_database_must_use_formal_identity(self):
+        env = formal_env("sc_production"); env["SC_PLATFORM_CONTROL_DB"] = "sc_platform_core"
+        with self.assertRaisesRegex(contract.ContractError, "sc_platform_control"):
+            contract.validate("runtime", env)
 
 
 class StaticContractTests(unittest.TestCase):
@@ -434,8 +467,23 @@ class StaticContractTests(unittest.TestCase):
         )
     def test_compose_does_not_default_target_database(self): self.assertIn("TARGET_DB:?TARGET_DB is required", self.compose)
     def test_compose_disables_demo(self): self.assertIn('SC_ALLOW_DEMO_DATA: "0"', self.compose)
-    def test_compose_requires_explicit_colocated_platform_database(self):
-        self.assertIn("PLATFORM_RELEASE_DB:?PLATFORM_RELEASE_DB is required", self.compose)
+    def test_compose_requires_explicit_platform_control_and_release_identity(self):
+        self.assertIn(
+            "SC_DEPLOYMENT_ROLE:?SC_DEPLOYMENT_ROLE is required",
+            self.compose,
+        )
+        self.assertIn(
+            "SC_PLATFORM_CONTROL_DB:?SC_PLATFORM_CONTROL_DB is required",
+            self.compose,
+        )
+        self.assertIn(
+            "TENANT_EFFECTIVE_RELEASE_DB: ${TARGET_DB:?TARGET_DB is required}",
+            self.compose,
+        )
+        self.assertIn(
+            "PLATFORM_RELEASE_DB: ${TARGET_DB:?TARGET_DB is required}",
+            self.compose,
+        )
     def test_candidate_source_sha_has_no_hardcoded_default(self):
         self.assertIn("SOURCE_SHA ?=", self.release_make)
         self.assertNotRegex(

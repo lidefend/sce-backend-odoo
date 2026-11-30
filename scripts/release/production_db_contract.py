@@ -11,7 +11,11 @@ import sys
 from pathlib import Path
 
 SAFE_NAME = re.compile(r"^[a-z][a-z0-9_]{2,62}$")
-FORMAL_DATABASES = {"sc_migration_rehearsal", "sc_production"}
+TENANT_DATABASE = re.compile(r"^sc_tenant_[a-z][a-z0-9]*(?:_[a-z0-9]+)*_prod$")
+TENANT_ID = re.compile(r"^ten_[a-z0-9][a-z0-9_-]{2,62}$")
+PLATFORM_CONTROL_DATABASE = "sc_platform_control"
+LEGACY_PRODUCTION_DATABASE = "sc_production"
+MIGRATION_REHEARSAL_DATABASE = "sc_migration_rehearsal"
 RESERVED_DATABASES = {"postgres", "template0", "template1", "sc_prod"}
 MUTATING_ACTIONS = {"init", "install", "upgrade", "configure-platform", "initialize-platform-snapshot"}
 PRODUCTION_CONFIRMATION = "I_ACKNOWLEDGE_SC_PRODUCTION_CHANGE"
@@ -23,6 +27,23 @@ class ContractError(ValueError):
 
 def _truthy(value: str | None) -> bool:
     return (value or "").lower() in {"1", "true", "yes"}
+
+
+def database_target_role(database: str) -> str:
+    """Classify a formal target without relying on one database name."""
+
+    value = str(database or "").strip()
+    if value == MIGRATION_REHEARSAL_DATABASE:
+        return "migration_rehearsal"
+    if value == PLATFORM_CONTROL_DATABASE:
+        return "platform_control"
+    if value == LEGACY_PRODUCTION_DATABASE or TENANT_DATABASE.fullmatch(value):
+        return "tenant"
+    raise ContractError(
+        "database is outside the formal release contract: "
+        "expected sc_migration_rehearsal, sc_platform_control, sc_production, "
+        "or sc_tenant_<tenant>_prod"
+    )
 
 
 def _validate_release_manifest(env: dict[str, str], expected_sha: str) -> None:
@@ -152,24 +173,75 @@ def validate(action: str, env: dict[str, str] | None = None) -> str:
     if not SAFE_NAME.fullmatch(db) or db in RESERVED_DATABASES:
         raise ContractError(f"database name is forbidden: {db}")
 
-    contract_test = env.get("SC_ENVIRONMENT") == "contract_test" and _truthy(env.get("SC_CONTRACT_TEST_MODE"))
-    if db not in FORMAL_DATABASES and not (contract_test and db.startswith("sc_contract_hardening_test_")):
+    contract_test = (
+        env.get("SC_ENVIRONMENT") == "contract_test"
+        and _truthy(env.get("SC_CONTRACT_TEST_MODE"))
+    )
+    if not contract_test:
+        target_role = database_target_role(db)
+    elif db.startswith("sc_contract_hardening_test_"):
+        target_role = "contract_test"
+    else:
         raise ContractError("database is outside the formal release contract")
 
-    if db == "sc_production" and env.get("SC_ENVIRONMENT") != "production":
-        raise ContractError("sc_production requires SC_ENVIRONMENT=production")
-    if db == "sc_migration_rehearsal" and env.get("SC_ENVIRONMENT") != "migration_rehearsal":
+    declared_role = (env.get("SC_DEPLOYMENT_ROLE") or "").strip()
+    if declared_role and declared_role != target_role:
+        raise ContractError(
+            "SC_DEPLOYMENT_ROLE must match the target database role: "
+            f"{target_role}"
+        )
+
+    if target_role in {"tenant", "platform_control"} and env.get("SC_ENVIRONMENT") != "production":
+        raise ContractError("production database requires SC_ENVIRONMENT=production")
+    if target_role == "migration_rehearsal" and env.get("SC_ENVIRONMENT") != "migration_rehearsal":
         raise ContractError("rehearsal database requires SC_ENVIRONMENT=migration_rehearsal")
 
-    platform_db = (env.get("PLATFORM_RELEASE_DB") or "").strip()
-    if not platform_db:
-        raise ContractError("PLATFORM_RELEASE_DB is required")
-    if platform_db != db:
-        raise ContractError("PLATFORM_RELEASE_DB must match the target database")
+    effective_release_db = (env.get("TENANT_EFFECTIVE_RELEASE_DB") or "").strip()
+    legacy_release_db = (env.get("PLATFORM_RELEASE_DB") or "").strip()
+    if effective_release_db and legacy_release_db and effective_release_db != legacy_release_db:
+        raise ContractError(
+            "TENANT_EFFECTIVE_RELEASE_DB and PLATFORM_RELEASE_DB must agree"
+        )
+    release_db = effective_release_db or legacy_release_db
+    if not release_db:
+        raise ContractError(
+            "TENANT_EFFECTIVE_RELEASE_DB or PLATFORM_RELEASE_DB is required"
+        )
+    if release_db != db:
+        raise ContractError(
+            "tenant-local effective release database must match the target database"
+        )
+
+    platform_control_db = (env.get("SC_PLATFORM_CONTROL_DB") or "").strip()
+    if target_role == "tenant":
+        if not platform_control_db:
+            raise ContractError("SC_PLATFORM_CONTROL_DB is required for a tenant")
+        if platform_control_db == db:
+            raise ContractError(
+                "platform control database must be independent from the tenant database"
+            )
+        if platform_control_db != PLATFORM_CONTROL_DATABASE:
+            raise ContractError(
+                "SC_PLATFORM_CONTROL_DB must be sc_platform_control for production tenants"
+            )
+    elif target_role == "platform_control" and platform_control_db not in {"", db}:
+        raise ContractError(
+            "SC_PLATFORM_CONTROL_DB must match the platform control target"
+        )
+
+    if TENANT_DATABASE.fullmatch(db):
+        tenant_id = (env.get("SC_TENANT_ID") or "").strip()
+        if not TENANT_ID.fullmatch(tenant_id):
+            raise ContractError(
+                "SC_TENANT_ID must look like ten_<stable identifier> for a named tenant"
+            )
+    elif env.get("SC_TENANT_ID"):
+        if not TENANT_ID.fullmatch(str(env["SC_TENANT_ID"]).strip()):
+            raise ContractError("SC_TENANT_ID must look like ten_<stable identifier>")
 
     allow_demo = _truthy(env.get("SC_ALLOW_DEMO_DATA"))
-    if db == "sc_production" and allow_demo:
-        raise ContractError("demo/fixture data is forbidden for sc_production")
+    if target_role in {"tenant", "platform_control"} and allow_demo:
+        raise ContractError("demo/fixture data is forbidden for production targets")
     if action in {"runtime", "preflight", "health"} and allow_demo:
         raise ContractError("normal runtime and read-only checks cannot enable demo data")
 
@@ -194,13 +266,19 @@ def validate(action: str, env: dict[str, str] | None = None) -> str:
         if not re.fullmatch(r"[0-9a-f]{40}", expected_sha) or expected_sha != image_sha:
             raise ContractError("EXPECTED_RELEASE_SHA must match the immutable image revision")
         _validate_release_manifest(env, expected_sha)
-        if db == "sc_production" and env.get("SC_PRODUCTION_CHANGE_APPROVED") != PRODUCTION_CONFIRMATION:
-            raise ContractError("explicit sc_production change approval is required")
+        if (
+            target_role in {"tenant", "platform_control"}
+            and env.get("SC_PRODUCTION_CHANGE_APPROVED") != PRODUCTION_CONFIRMATION
+        ):
+            raise ContractError("explicit production change approval is required")
         module = env.get("TARGET_MODULE", "base" if action == "init" else "")
         if action in {"install", "upgrade"} and not re.fullmatch(r"[a-z][a-z0-9_]*", module):
             raise ContractError("TARGET_MODULE is required and invalid")
-        if db == "sc_production" and re.search(r"(?:demo|fixture)", module):
-            raise ContractError("demo/fixture modules are forbidden for sc_production")
+        if (
+            target_role in {"tenant", "platform_control"}
+            and re.search(r"(?:demo|fixture)", module)
+        ):
+            raise ContractError("demo/fixture modules are forbidden for production")
     return db
 
 

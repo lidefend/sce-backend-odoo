@@ -286,6 +286,7 @@ declare -> provision -> activate -> active operation
 - [ ] 数据库登记的 `provisioned/active` 状态与真实运行态一致。
 - [ ] 平台控制库具备产品目录、租户版本和授权控制事实。
 - [ ] 每个租户有独立 `tenant release descriptor`。
+- [ ] 缺少有效发布快照时，生产导航、动作和默认落点整体 fail closed。
 - [ ] 正式运行使用不可变镜像和模块制品，不使用源码挂载。
 - [ ] 每个租户已有成对恢复点及隔离恢复演练证据。
 - [ ] 平台管理员无默认企业业务数据访问权。

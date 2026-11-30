@@ -175,8 +175,8 @@ class ColocatedReleaseStaticTests(unittest.TestCase):
         self.assertNotIn("ProductPolicyCatalogSyncService", method)
 
     def test_formal_synchronization_stops_before_resolving_unapproved_target(self):
-        method = self.policy_sync.split("def synchronize_locked_formal_menu_policy", 1)[1].split(
-            "def sync_construction_menu_product_policies", 1
+        method = self.policy_sync.split("def _normalize_locked_menu_row", 1)[1].split(
+            "\n    def ", 1
         )[0]
         decision_at = method.index("FORMAL_BUSINESS_DECISION_REQUIRED_TARGETS")
         menu_resolution_at = method.index("self.env.ref(menu_xmlid")
@@ -187,8 +187,19 @@ class ColocatedReleaseStaticTests(unittest.TestCase):
         self.assertIn("I_ACKNOWLEDGE_COLOCATED_PLATFORM_CONFIGURATION", self.configure)
         self.assertIn("expected_db != current_db", self.configure)
 
-    def test_formal_compose_has_no_platform_database_default(self):
-        self.assertIn("PLATFORM_RELEASE_DB:?PLATFORM_RELEASE_DB is required", self.compose)
+    def test_formal_compose_separates_control_and_effective_release_identity(self):
+        self.assertIn(
+            "SC_PLATFORM_CONTROL_DB:?SC_PLATFORM_CONTROL_DB is required",
+            self.compose,
+        )
+        self.assertIn(
+            "TENANT_EFFECTIVE_RELEASE_DB: ${TARGET_DB:?TARGET_DB is required}",
+            self.compose,
+        )
+        self.assertIn(
+            "PLATFORM_RELEASE_DB: ${TARGET_DB:?TARGET_DB is required}",
+            self.compose,
+        )
 
     def test_backup_is_paired_and_targets_sc_production(self):
         self.assertEqual(BACKUP.PRODUCTION_DB, "sc_production")

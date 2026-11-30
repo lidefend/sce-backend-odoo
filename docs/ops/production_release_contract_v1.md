@@ -20,10 +20,24 @@ manifest digest；扫描、release manifest 和生产 Compose 只绑定该 regis
 正式名称固定为：
 
 - `sc_migration_rehearsal`：迁移演练库，绝非生产库。
-- `sc_production`：新正式生产库。
+- `sc_platform_control`：独立平台控制库，只保存平台控制事实。
+- `sc_production`：首个正式租户的兼容数据库名，不得成为后续租户的共享库名。
+- `sc_tenant_<tenant_code>_prod`：新增正式企业租户数据库的标准名称。
 - `sc_prod`：只读封存的旧练手库，永远不能作为初始化或升级目标。
 
 每个目标库使用独立的 PostgreSQL、Redis、filestore、session、tmp 和 log 卷，名称为 `sce-<database>-<purpose>`。演练库与正式库不得共享 filestore。没有匹配 filestore 快照的数据库备份不是完整恢复点。
+
+生产目标必须显式声明：
+
+```text
+SC_DEPLOYMENT_ROLE=tenant|platform_control
+SC_PLATFORM_CONTROL_DB=sc_platform_control
+TENANT_EFFECTIVE_RELEASE_DB=<tenant business database>
+PLATFORM_RELEASE_DB=<compatibility alias; must equal TENANT_EFFECTIVE_RELEASE_DB>
+SC_TENANT_ID=ten_<stable tenant identifier>   # required for sc_tenant_* targets
+```
+
+`PLATFORM_RELEASE_DB` 继续表示租户本地生效版次快照载体，不再表示平台控制库。租户业务库必须与平台控制库分离；租户启动时不得通过 ORM 跨库访问平台控制库中的业务记录。`sc_production` 可继续承载首个正式租户，但不得据此创建第二个共享业务库。
 
 ## 运行与管理入口分离
 
@@ -34,21 +48,27 @@ manifest digest；扫描、release manifest 和生产 Compose 只绑定该 regis
 ```sh
 # Safe templates only; secrets remain outside the repository.
 TARGET_DB=sc_migration_rehearsal SC_ENVIRONMENT=migration_rehearsal \
+SC_DEPLOYMENT_ROLE=migration_rehearsal \
+TENANT_EFFECTIVE_RELEASE_DB=sc_migration_rehearsal \
 EXPECTED_RELEASE_SHA=<40-char-commit> make release.production.db.preflight
 
 TARGET_DB=sc_migration_rehearsal SC_ENVIRONMENT=migration_rehearsal \
+SC_DEPLOYMENT_ROLE=migration_rehearsal \
+TENANT_EFFECTIVE_RELEASE_DB=sc_migration_rehearsal \
 EXPECTED_RELEASE_SHA=<40-char-commit> make release.production.db.init
 
 TARGET_DB=sc_migration_rehearsal SC_ENVIRONMENT=migration_rehearsal \
+SC_DEPLOYMENT_ROLE=migration_rehearsal \
+TENANT_EFFECTIVE_RELEASE_DB=sc_migration_rehearsal \
 EXPECTED_RELEASE_SHA=<40-char-commit> TARGET_MODULE=smart_construction_core \
 make release.production.module.upgrade
 ```
 
 `init` 只对当前调用成功创建的数据库拥有失败补偿权。如果随后的 Odoo `base` 初始化失败，命令会重新执行完整门禁、终止该库的残留连接并删除本次创建的数据库，然后返回原初始化失败状态，使同一安全命令可以重试。调用开始前已经存在的数据库永远拒绝初始化且绝不删除；创建前失败不会触发清理。清理自身失败时命令以独立错误码停止并明确报告可能存在孤儿库，不得宣称可以安全重试。仓库不提供通用 drop 入口。
 
-还必须显式提供精确卷变量和候选镜像。`sc_production` 初始化或升级另需一次性确认 `SC_PRODUCTION_CHANGE_APPROVED=I_ACKNOWLEDGE_SC_PRODUCTION_CHANGE`，且镜像 revision 必须等于 `EXPECTED_RELEASE_SHA`。该确认值不得写入 Compose 或版本库。
+还必须显式提供精确卷变量和候选镜像。任何正式租户库或平台控制库的初始化、安装、升级及配置写入，另需一次性确认 `SC_PRODUCTION_CHANGE_APPROVED=I_ACKNOWLEDGE_SC_PRODUCTION_CHANGE`，且镜像 revision 必须等于 `EXPECTED_RELEASE_SHA`。该确认值不得写入 Compose 或版本库。
 
-生产配置设置 `list_db = False`、精确 `dbfilter` 和 `SC_ALLOW_DEMO_DATA=0`。即使调用方尝试启用 demo，`sc_production` 也拒绝 demo/fixture 模块。初始化始终使用 `--without-demo=all`。
+生产配置设置 `list_db = False`、精确 `dbfilter` 和 `SC_ALLOW_DEMO_DATA=0`。即使调用方尝试启用 demo，所有正式生产目标也拒绝 demo/fixture 模块。初始化始终使用 `--without-demo=all`。
 
 ## 发布与回滚边界
 

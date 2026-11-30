@@ -1,0 +1,85 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "2e54a330e6570e4b3f5a72c726e8a4f0c5cc0487",
+  "scope": [
+    "scripts/release/production_compose_contract.py",
+    "scripts/release/test_production_compose_contract.py",
+    "scripts/release/production_db_contract.py",
+    "scripts/release/test_production_release_contract.py",
+    "scripts/release/test_production_db_init.py",
+    "config/ci/path_ownership_v1.json",
+    "scripts/release/test_production_colocated_release.py",
+    "docker-compose.production-candidate.yml",
+    "make/release.mk",
+    "docs/ops/production_release_contract_v1.md",
+    "docs/ops/production_release_contract_v1.en.md",
+    "docs/ops/deployment_architecture_v1.md",
+    "docs/ops/deployment_architecture_v1.en.md",
+    "docs/ops/deployment_topology_v1.json",
+    "docs/ops/deployment_gap_matrix_v1.json",
+    "scripts/verify/deployment_architecture_contract.py",
+    ".agent/goals/PRODUCTION-TARGET-IDENTITY-01-20261130.yaml",
+    ".agent/runs/PRODUCTION-TARGET-IDENTITY-01-20261130/run.json",
+    ".agent/active-runs.json",
+    "docs/ops/iterations/production_target_identity_01_20261130.md"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "repository production contract tests; no database, container, volume or remote write"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.production.target_identity",
+      "reason": "Validate generalized Compose and database target identity contracts, including negative cases."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The final candidate must pass current remote checks before mainline integration."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "not applicable",
+      "reason": "This batch changes contract validation only and does not deploy or qualify a release."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "No runtime contract producer or frontend consumer changes are included."
+    }
+  },
+  "checks": {
+    "production_target_identity": {
+      "target": "verify.production.target_identity",
+      "inputs": [
+        "scripts/release/production_compose_contract.py",
+        "scripts/release/test_production_compose_contract.py",
+        "scripts/release/production_db_contract.py",
+        "scripts/release/test_production_release_contract.py",
+        "scripts/release/test_production_db_init.py",
+        "config/ci/path_ownership_v1.json",
+        "scripts/release/test_production_colocated_release.py",
+        "docker-compose.production-candidate.yml",
+        "make/release.mk",
+        "docs/ops/production_release_contract_v1.md",
+        "docs/ops/production_release_contract_v1.en.md",
+        "docs/ops/deployment_architecture_v1.md",
+        "docs/ops/deployment_architecture_v1.en.md",
+        "docs/ops/deployment_topology_v1.json",
+        "docs/ops/deployment_gap_matrix_v1.json",
+        "scripts/verify/deployment_architecture_contract.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Close DEP-016 so missing production release snapshots fail navigation and action surfaces closed, then continue with multi-tenant route generation.",
+  "id": "PRODUCTION-TARGET-IDENTITY-01-20261130",
+  "branch": "release/deployment-architecture-01-20261130",
+  "status": "active",
+  "goal": ".agent/goals/PRODUCTION-TARGET-IDENTITY-01-20261130.yaml",
+  "record": "docs/ops/iterations/production_target_identity_01_20261130.md"
+}

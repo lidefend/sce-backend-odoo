@@ -466,6 +466,27 @@
       ]
     },
     {
+      "id": "production_target_identity_contract",
+      "patterns": [
+        "docker-compose.production-candidate.yml",
+        "scripts/release/production_compose_contract.py",
+        "scripts/release/production_db_contract.py",
+        "scripts/release/test_production_colocated_release.py",
+        "scripts/release/test_production_compose_contract.py",
+        "scripts/release/test_production_db_init.py",
+        "scripts/release/test_production_release_contract.py"
+      ],
+      "risk": "high",
+      "frontend": false,
+      "backend": false,
+      "backend_runtime": false,
+      "control_plane": true,
+      "tool_checks": [
+        "verify.production.target_identity"
+      ],
+      "local_targeted": true
+    },
+    {
       "id": "build_runtime",
       "patterns": [
         "Dockerfile*",

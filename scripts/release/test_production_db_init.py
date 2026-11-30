@@ -106,6 +106,11 @@ def environment(database: str = "sc_migration_rehearsal") -> dict[str, str]:
     env = {
         "TARGET_DB": database,
         "SC_ENVIRONMENT": "migration_rehearsal" if database == "sc_migration_rehearsal" else "production",
+        "SC_DEPLOYMENT_ROLE": (
+            "migration_rehearsal"
+            if database == "sc_migration_rehearsal"
+            else "tenant"
+        ),
         "SC_FILESTORE_SCOPE": database,
         "SC_ALLOW_DEMO_DATA": "0",
         "SC_SOURCE_REVISION": source_sha,
@@ -116,6 +121,8 @@ def environment(database: str = "sc_migration_rehearsal") -> dict[str, str]:
         "RELEASE_MANIFEST_CHECKSUM_PATH": str(checksum),
         "PLATFORM_RELEASE_DB": database,
     }
+    if database != "sc_migration_rehearsal":
+        env["SC_PLATFORM_CONTROL_DB"] = "sc_platform_control"
     for key, suffix in {
         "SC_DATABASE_VOLUME": "postgres", "SC_REDIS_VOLUME": "redis",
         "SC_FILESTORE_VOLUME": "filestore", "SC_SESSION_VOLUME": "sessions",

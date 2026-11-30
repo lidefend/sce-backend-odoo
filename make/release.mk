@@ -23,7 +23,13 @@ RELEASE_ENV = SC_ENVIRONMENT=release_rehearsal SC_ALLOW_DEMO_DATA=0 DB_NAME=$(RE
 .PHONY: release.production.first_fresh.cleanup.preflight release.production.first_fresh.cleanup.confirm release.production.first_fresh.cleanup release.production.admin.harden release.production.admin_identity.baseline release.production.public_signup.close.plan release.production.public_signup.close.apply release.production.public_signup.close.verify release.production.user_activation.readiness release.production.user_activation.predeploy.plan release.production.user_activation.predeploy.apply release.production.user_activation.predeploy.verify release.production.single_user_activation.plan release.production.single_user_activation.apply release.production.single_user_activation.verify release.production.formal_modules.install_missing ops.user.password-reset ops.user.password-verify
 .PHONY: production.backup.install.preflight production.backup.install production.backup.run production.restore.tool.sync production.candidate.image.sync production.candidate.manifest.sync production.deployment.tool.sync production.tenant.delivery.artifacts.sync production.customer.runtime.config.promote production.release.config.promote production.restore.rehearsal production.restore.cancel production.restore.cleanup production.backup.timer.restore production.acceptance.backup.remote_install production.acceptance.backup.remote_sync production.acceptance.image.remote_import production.acceptance.candidate.remote_import production.acceptance.restore.remote_verify production.acceptance.tenant.remote_install production.acceptance.clone.remote_activate production.acceptance.clone.remote_replace production.acceptance.clone.remote_publish verify.production.acceptance.payload production.acceptance.payload.remote.plan production.acceptance.payload.remote.import production.acceptance.payload.remote.verify production.acceptance.final_image.real_plan verify.production.backup_restore_contract
 .PHONY: verify.production.acceptance.harness acceptance.package.verify verify.production.promotion.config.preflight release.daily_dev.production_acceptance.harness release.production.acceptance.harness release.daily_dev.promotion.config.preflight release.production.promotion.config.preflight
+.PHONY: verify.production.target_identity
 .PHONY: verify.deployment.architecture.contract
+
+verify.production.target_identity:
+	@python3 -m py_compile scripts/release/production_compose_contract.py scripts/release/test_production_compose_contract.py scripts/release/production_db_contract.py scripts/release/test_production_release_contract.py
+	@python3 -m unittest scripts.release.test_production_compose_contract scripts.release.test_production_release_contract
+	@PYTHONPATH=scripts/release python3 scripts/release/test_production_db_init.py
 
 verify.deployment.architecture.contract:
 	@python3 -m py_compile scripts/verify/deployment_architecture_contract.py scripts/verify/test_deployment_architecture_contract.py
@@ -620,8 +626,10 @@ release.production.identity.preflight:
 		--expected-frontend-image-digest "$(EXPECTED_FRONTEND_IMAGE_DIGEST)"
 
 release.production.compose.preflight: release.production.identity.preflight
-	@test "$(PRODUCTION_COMPOSE_PROJECT)" = "sc_production" || (echo "PRODUCTION_COMPOSE_PROJECT must be sc_production"; exit 2)
-	@test "$(TARGET_DB)" = "sc_production" || (echo "TARGET_DB must be sc_production"; exit 2)
+	@test -n "$(PRODUCTION_COMPOSE_PROJECT)" || (echo "PRODUCTION_COMPOSE_PROJECT is required"; exit 2)
+	@test -n "$(TARGET_DB)" || (echo "TARGET_DB is required"; exit 2)
+	@test -n "$(SC_DEPLOYMENT_ROLE)" || (echo "SC_DEPLOYMENT_ROLE is required"; exit 2)
+	@test -n "$(SC_PLATFORM_CONTROL_DB)" || (echo "SC_PLATFORM_CONTROL_DB is required"; exit 2)
 	@test -n "$(ODOO_IMAGE_REF)" || (echo "ODOO_IMAGE_REF is required"; exit 2)
 	@test -n "$(FRONTEND_IMAGE_REF)" || (echo "FRONTEND_IMAGE_REF is required"; exit 2)
 	@test -n "$(EXPECTED_IMAGE_DIGEST)" || (echo "EXPECTED_IMAGE_DIGEST is required"; exit 2)
@@ -634,6 +642,7 @@ release.production.compose.preflight: release.production.identity.preflight
 		--expected-odoo-digest "$(EXPECTED_IMAGE_DIGEST)" \
 		--expected-frontend-digest "$(EXPECTED_FRONTEND_IMAGE_DIGEST)" \
 		--release-manifest "$(RELEASE_MANIFEST_PATH)"
+	@python3 scripts/release/production_db_contract.py preflight
 
 release.production.infrastructure.up: guard.prod.danger release.production.compose.preflight
 	@$(PRODUCTION_CONTRACT_COMPOSE) up -d --wait db redis

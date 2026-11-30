@@ -363,6 +363,10 @@
       "value": true
     },
     {
+      "id": "missing_release_snapshot_fails_closed",
+      "value": true
+    },
+    {
       "id": "shared_postgres_keeps_logical_isolation",
       "value": "p2"
     }
