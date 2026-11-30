@@ -234,6 +234,28 @@ Evidence:
 - `.runtime/local-platform-validation/evidence/tenant-admin-group-provisioned.json`
 - `.runtime/local-platform-validation/evidence/tenant-admin-group-provisioned.png`
 
+## Remote integration corrections
+
+The first exact-head PR run found two declaration-consistency defects:
+
+- the P0 contract fidelity design still referenced the pre-fix hashes for
+  `unified_page_contract_v2_assembler.py` and `ui_contract_v2.py`;
+- the shared daily runtime compose stack required the two tenant provisioning
+  variables from every duty env, while only the platform-control profile owns
+  those values.
+
+The source hashes were refreshed to the reviewed product bytes. The shared
+compose stack now declares intentionally empty defaults for the two
+platform-control provisioning variables, so unrelated duties neither need nor
+silently consume them. The platform-control profile still injects the module
+and administrator-group declarations explicitly.
+
+Correction evidence:
+
+- `verify.frontend.contract_fidelity.plan.unit`: PASS (`45 tests`).
+- `verify.daily.runtime.duty.identity.unit`: PASS (`65 tests`).
+- `verify.daily.runtime.database.duty`: PASS (`268 tests`).
+
 ## Current validation status
 
 - Backend platform duty and capability catalog tests: PASS (`42 tests`).
@@ -244,6 +266,8 @@ Evidence:
 - Native selection reflection guards: PASS (`5 tests`).
 - Incremental path routing: PASS (`311 tests`).
 - CI path ownership registry: PASS (`29 tests`).
+- P0 contract fidelity plan: PASS (`45 tests`).
+- Daily runtime duty identity and database-duty surface: PASS (`333 tests`).
 - Platform runtime and browser user journeys: PASS.
 - ORM integration carrier: `not_run + environment_defect`; Docker could not
   create `sc-local-test-0b1290501e7a_default` because all predefined address
