@@ -24,7 +24,13 @@ RELEASE_ENV = SC_ENVIRONMENT=release_rehearsal SC_ALLOW_DEMO_DATA=0 DB_NAME=$(RE
 .PHONY: production.backup.install.preflight production.backup.install production.backup.run production.restore.tool.sync production.candidate.image.sync production.candidate.manifest.sync production.deployment.tool.sync production.tenant.delivery.artifacts.sync production.customer.runtime.config.promote production.release.config.promote production.restore.rehearsal production.restore.cancel production.restore.cleanup production.backup.timer.restore production.acceptance.backup.remote_install production.acceptance.backup.remote_sync production.acceptance.image.remote_import production.acceptance.candidate.remote_import production.acceptance.restore.remote_verify production.acceptance.tenant.remote_install production.acceptance.clone.remote_activate production.acceptance.clone.remote_replace production.acceptance.clone.remote_publish verify.production.acceptance.payload production.acceptance.payload.remote.plan production.acceptance.payload.remote.import production.acceptance.payload.remote.verify production.acceptance.final_image.real_plan verify.production.backup_restore_contract
 .PHONY: verify.production.acceptance.harness acceptance.package.verify verify.production.promotion.config.preflight release.daily_dev.production_acceptance.harness release.production.acceptance.harness release.daily_dev.promotion.config.preflight release.production.promotion.config.preflight
 .PHONY: verify.production.target_identity
+.PHONY: verify.production.route_manifest
 .PHONY: verify.deployment.architecture.contract
+
+verify.production.route_manifest:
+	@python3 -m py_compile scripts/release/production_route_manifest.py scripts/release/test_production_route_manifest.py
+	@python3 -m unittest scripts.release.test_production_route_manifest
+	@bash -n scripts/release/render_production_gateway_conf.sh
 
 verify.production.target_identity:
 	@python3 -m py_compile scripts/release/production_compose_contract.py scripts/release/test_production_compose_contract.py scripts/release/production_db_contract.py scripts/release/test_production_release_contract.py

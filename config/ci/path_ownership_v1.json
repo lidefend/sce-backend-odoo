@@ -445,6 +445,24 @@
       ]
     },
     {
+      "id": "production_route_manifest",
+      "patterns": [
+        "scripts/release/production_route_manifest.py",
+        "scripts/release/test_production_route_manifest.py",
+        "scripts/release/render_production_gateway_conf.sh",
+        "config/nginx/templates/production-gateway.conf.template"
+      ],
+      "risk": "high",
+      "frontend": false,
+      "backend": false,
+      "backend_runtime": false,
+      "control_plane": true,
+      "tool_checks": [
+        "verify.production.route_manifest"
+      ],
+      "local_targeted": true
+    },
+    {
       "id": "release_gate_fail_closed",
       "patterns": [
         "addons/smart_core/delivery/effective_delivery_service.py",
