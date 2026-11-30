@@ -1849,15 +1849,54 @@ workspace.branch.discard-local: guard.prod.forbid
 workspace.retain-main-only: guard.prod.forbid
 	@python3 scripts/ops/gitee_published_branch_sync.py --retain-main-only --root "$(CURDIR)" --branch "$(EXPECTED_BRANCH)" --head "$(EXPECTED_HEAD)" --main "$(GITEE_EXPECTED_MAIN)" --bundle "$(LOCAL_CLEANUP_BUNDLE)" --plan-sha256 "$(LOCAL_CLEANUP_PLAN_SHA256)" $(if $(filter 1,$(APPLY)),--apply --confirm "$(LOCAL_CLEANUP_CONFIRM)",)
 
-# P4 bounded run lookup and advisory local evidence; never a publication receipt.
-.PHONY: agent.run.resume agent.run.record verify.agent.resume.unit
-agent.run.resume: guard.prod.forbid
+# P4 mandatory historical-pitfall reading and bounded run evidence.
+AGENT_PITFALL_ID ?=
+AGENT_PITFALL_TITLE ?=
+AGENT_PITFALL_SYMPTOM ?=
+AGENT_PITFALL_ROOT_CAUSE ?=
+AGENT_PITFALL_RULE ?=
+AGENT_PITFALL_VERIFICATION ?=
+AGENT_PITFALL_SOURCE ?=
+
+.PHONY: agent.pitfalls.read agent.pitfalls.guard agent.pitfalls.record
+agent.pitfalls.read: guard.prod.forbid
+	@python3 scripts/ops/agent_execution_pitfalls.py read
+
+agent.pitfalls.guard: guard.prod.forbid
+	@python3 scripts/ops/agent_execution_pitfalls.py guard >&2
+
+agent.pitfalls.record: guard.prod.forbid
+	@python3 scripts/ops/agent_execution_pitfalls.py record \
+		--title "$(AGENT_PITFALL_TITLE)" \
+		--symptom "$(AGENT_PITFALL_SYMPTOM)" \
+		--root-cause "$(AGENT_PITFALL_ROOT_CAUSE)" \
+		--rule "$(AGENT_PITFALL_RULE)" \
+		--verification "$(AGENT_PITFALL_VERIFICATION)" \
+		--source "$(AGENT_PITFALL_SOURCE)"
+
+.PHONY: agent.run.resume agent.run.record verify.agent.resume.unit verify.agent.pitfalls.unit
+agent.run.resume: guard.prod.forbid agent.pitfalls.guard
 	@python3 scripts/ops/agent_run_context.py
 
-agent.run.record: guard.prod.forbid
+agent.run.record: guard.prod.forbid agent.pitfalls.guard
+	@if [ "$(AGENT_CHECK_STATUS)" = "failed" ]; then \
+		python3 scripts/ops/agent_execution_pitfalls.py ensure-failure \
+			--check "$(AGENT_CHECK)" \
+			--pitfall-id "$(AGENT_PITFALL_ID)" \
+			--title "$(AGENT_PITFALL_TITLE)" \
+			--symptom "$(AGENT_PITFALL_SYMPTOM)" \
+			--root-cause "$(AGENT_PITFALL_ROOT_CAUSE)" \
+			--rule "$(AGENT_PITFALL_RULE)" \
+			--verification "$(AGENT_PITFALL_VERIFICATION)" \
+			--source "$(AGENT_PITFALL_SOURCE)"; \
+	fi
 	@python3 scripts/ops/agent_run_context.py --record "$(AGENT_CHECK)" --status "$(AGENT_CHECK_STATUS)" --test-count "$(AGENT_TEST_COUNT)" --log "$(AGENT_TEST_LOG)"
 
-verify.agent.resume.unit: guard.prod.forbid
+verify.agent.pitfalls.unit: guard.prod.forbid
+	@python3 -m py_compile scripts/ops/agent_execution_pitfalls.py scripts/verify/test_agent_execution_pitfalls.py
+	@python3 -m unittest scripts.verify.test_agent_execution_pitfalls
+
+verify.agent.resume.unit: guard.prod.forbid verify.agent.pitfalls.unit
 	@python3 -m py_compile scripts/ops/agent_run_context.py scripts/verify/test_agent_run_context.py
 	@python3 -m unittest scripts.verify.test_agent_run_context
 
@@ -1871,7 +1910,7 @@ verify.agent.ledger.unit: guard.prod.forbid
 	@python3 scripts/verify/agent_ledger_consistency_guard.py
 
 .PHONY: agent.run.begin
-agent.run.begin: guard.prod.forbid
+agent.run.begin: guard.prod.forbid agent.pitfalls.guard
 	@python3 scripts/ops/agent_run_context.py --begin "$(AGENT_CHECK)"
 
 .PHONY: integration.cycle verify.integration.cycle.unit

@@ -1,0 +1,50 @@
+schema_version: 1
+goal:
+  id: AGENT-EXECUTION-PITFALL-GATE-20261130
+  title: Force historical pitfall reading and automatic incident capture
+  status: verification_pending
+  formal_product_layer: P4 ops delivery tool
+  layer_target:
+    - agent_execution_knowledge
+    - run_resume_gate
+    - failed_check_incident_capture
+  module:
+    - .agent/EXECUTION_PITFALLS.md
+    - scripts/ops/agent_execution_pitfalls.py
+    - scripts/ops/agent_run_context.py
+    - make/codex.mk
+  standard_vs_user_specific: platform_standard
+  objective: >-
+    Require every execution agent to read one repository-owned historical
+    pitfall source before governed code work, invalidate the reading receipt
+    when the source or history changes, and require every failed check receipt
+    to reference an existing pitfall or automatically append a complete new one.
+  why_here: >-
+    The existing agent.run.resume entry already owns branch identity, run
+    selection and check receipts; extending that P4 mechanism avoids a second
+    governance system.
+  why_not_elsewhere:
+    - Do not put historical lessons into product contracts or frontend defaults.
+    - Do not create a second run ledger or separate incident database.
+    - Do not infer a root cause from a failed log without executor evidence.
+    - Do not record a pending placeholder as a durable pitfall.
+  blast_radius:
+    behavior:
+      - agent.run.resume, begin and record preconditions
+      - failed-check pitfall association and append
+      - local ignored reading receipts
+    exclusions:
+      - product runtime semantics
+      - database schemas or data
+      - frontend rendering
+      - deployment state
+  acceptance:
+    - The initial pitfall baseline covers high-frequency recurring root-cause patterns.
+    - A branch without a matching reading receipt cannot resolve the run.
+    - Any source-hash, branch or receipt-history mismatch forces a re-read.
+    - A failed check without an existing PIT-ID or complete new fact is refused.
+    - A new fact is assigned the next PIT-NNN, appended and acknowledged atomically.
+    - The existing focused and run-context suites pass non-zero.
+  rollback: >-
+    Revert this branch. Existing product source, databases and runtime state
+    are unaffected; local reading receipts are ignored and can be removed.

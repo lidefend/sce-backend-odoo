@@ -703,7 +703,9 @@
       "id": "agent_governance",
       "patterns": [
         ".agent/**",
-        "AGENTS.md"
+        "AGENTS.md",
+        "scripts/ops/agent_execution_pitfalls.py",
+        "scripts/verify/test_agent_execution_pitfalls.py"
       ],
       "risk": "high",
       "frontend": false,
@@ -713,6 +715,8 @@
       "agent_governance": true,
       "tool_checks": [
         "verify.agent.ledger.unit",
+        "verify.agent.pitfalls.unit",
+        "verify.agent.resume.unit",
         "verify.baseline.iteration.execution.policy"
       ]
     },

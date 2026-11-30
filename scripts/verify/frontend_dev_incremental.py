@@ -687,6 +687,12 @@ RULES = (
         "verify.product_view_structure.contract.unit",
     )),
     Rule((
+        ".agent/EXECUTION_PITFALLS.md",
+    ), (
+        "verify.agent.pitfalls.unit",
+        "verify.agent.resume.unit",
+    )),
+    Rule((
         ".agent/",
     ), (
         "verify.agent.ledger.unit",
@@ -2302,6 +2308,13 @@ RULES = (
         "make/frontend.mk",
     ), (
         "verify.frontend.dev.incremental.unit",
+    )),
+    Rule((
+        "scripts/ops/agent_execution_pitfalls.py",
+        "scripts/verify/test_agent_execution_pitfalls.py",
+    ), (
+        "verify.agent.pitfalls.unit",
+        "verify.agent.resume.unit",
     )),
     Rule((
         "scripts/ops/agent_run_context.py",

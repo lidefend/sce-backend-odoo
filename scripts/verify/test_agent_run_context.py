@@ -9,6 +9,7 @@ from scripts.ops.agent_run_context import (RunError, begin, record, resolve_run,
                                            resume_prompt, delta_paths, dependency_state,
                                            declared_check_targets, registration_missing_targets,
                                            DELIVERY_STAGES, DELIVERY_GATE_FIELDS)
+from scripts.ops.agent_execution_pitfalls import write_receipt
 
 
 class RunContextTest(unittest.TestCase):
@@ -36,10 +37,23 @@ class RunContextTest(unittest.TestCase):
         )
         self.write('source/a.py', 'one')
         self.write('tools/test.py', 'tool')
+        self.write(
+            '.agent/EXECUTION_PITFALLS.md',
+            '# Pitfalls\n\n'
+            '- Schema: `sce.agent.execution_pitfalls.v1`\n'
+            '- Reading entry: `make agent.pitfalls.read`\n\n'
+            '### PIT-001 — Test pitfall\n\n'
+            '- 现象：symptom\n'
+            '- 根因：root cause\n'
+            '- 必须：rule\n'
+            '- 验证：verify\n'
+            '- 来源：`source/a.py`\n',
+        )
         self.git('add', '.')
         self.git('commit', '-qm', 'baseline')
         self.base = self.git('rev-parse', 'HEAD')
         self.write('.gitignore', '.runtime/\n')
+        write_receipt(self.root, 'fix/test', action='test')
         self.write('.agent/goal.yaml', 'goal: test')
         self.write('record.md', 'record')
         self.run = {'schema_version': 1, 'id': 'TEST', 'branch': 'fix/test',

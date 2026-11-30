@@ -5,6 +5,8 @@
 - Codex / Cursor / Copilot / 其他 AI 执行体
 
 ## 必须遵守
+- 修改代码前必须运行 `make agent.pitfalls.read`，完整读取
+  `.agent/EXECUTION_PITFALLS.md`；新的踩坑必须通过受管记录入口自动追加并刷新阅读回执。
 - 先声明 `Layer Target / Module / Reason`，再实施改动。
 - 严禁跨层实现功能（业务逻辑不得进入 Page/Frontend，数据库访问不得进入 Scene）。
 - 平台能力统一归属 `addons/smart_core`，行业模块不得重复实现平台内核。
