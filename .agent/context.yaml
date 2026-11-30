@@ -21,6 +21,16 @@ authority:
     - .agent/workflows
   fail_closed_on_conflict: true
 
+execution_pitfalls:
+  source: .agent/EXECUTION_PITFALLS.md
+  schema: sce.agent.execution_pitfalls.v1
+  required_before_code_change: true
+  read_entrypoint: make agent.pitfalls.read
+  guard_entrypoint: make agent.pitfalls.guard
+  record_entrypoint: make agent.pitfalls.record
+  receipt_root: .runtime/agent-pitfalls/
+  failure_record_policy: require_existing_pitfall_or_complete_new_fact
+
 architecture:
   backend:
     type: odoo

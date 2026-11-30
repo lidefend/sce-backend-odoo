@@ -4,13 +4,13 @@ Generated from `test_inventory.csv`.
 
 ## Totals
 
-- Total assets: `1781`
+- Total assets: `1782`
 - Review queue: `4`
 - Unknown runtime: `3`
 - Long-running assets: `251`
 - Manual gate review: `4`
 - Aggregate-covered assets: `225`
-- PR dedupe candidates: `1305`
+- PR dedupe candidates: `1306`
 
 ## By Layer
 
@@ -18,7 +18,7 @@ Generated from `test_inventory.csv`.
 | --- | ---: |
 | governance | 649 |
 | contract | 436 |
-| unit | 363 |
+| unit | 364 |
 | odoo_integration | 164 |
 | e2e | 58 |
 | security | 57 |
@@ -30,7 +30,7 @@ Generated from `test_inventory.csv`.
 
 | Decision Gate | Count |
 | --- | ---: |
-| pr_candidate | 1524 |
+| pr_candidate | 1525 |
 | integration_candidate | 192 |
 | release_candidate | 56 |
 | manual_review | 4 |
@@ -43,7 +43,7 @@ Generated from `test_inventory.csv`.
 
 | Disposition | Count |
 | --- | ---: |
-| deduplicate_before_required | 1305 |
+| deduplicate_before_required | 1306 |
 | covered_by_aggregate | 220 |
 | keep_integration_or_release_only | 191 |
 | keep_release_only | 56 |
@@ -142,7 +142,7 @@ Generated from `test_inventory.csv`.
 
 | Runtime | Count |
 | --- | ---: |
-| <5m | 1526 |
+| <5m | 1527 |
 | 10-30m | 193 |
 | 30-60m | 58 |
 | unknown | 3 |
@@ -154,7 +154,7 @@ Generated from `test_inventory.csv`.
 | --- | ---: |
 | architecture owner | 649 |
 | platform owner | 436 |
-| test owner | 364 |
+| test owner | 365 |
 | backend owner | 164 |
 | qa owner | 58 |
 | security owner | 57 |
@@ -165,7 +165,7 @@ Generated from `test_inventory.csv`.
 
 | Directory | Count |
 | --- | ---: |
-| scripts/verify | 1519 |
+| scripts/verify | 1520 |
 | scripts/ops | 125 |
 | frontend/apps/web/scripts | 63 |
 | scripts/ci | 45 |
@@ -276,7 +276,7 @@ Generated from `test_inventory.csv`.
 | T-ASSET-0a7689dc | contract | `scripts/ci/test_backend_test_suite_dispatch_contract.py` | platform owner |
 | T-ASSET-a09b0856 | unit | `scripts/ci/test_ci_path_ownership.py` | test owner |
 | T-ASSET-a827439b | unit | `scripts/ci/test_ci_risk_classifier.py` | test owner |
-| ... | ... | 1225 more | ... |
+| ... | ... | 1226 more | ... |
 
 ## Dedupe Hotspots
 

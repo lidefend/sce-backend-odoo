@@ -20,6 +20,13 @@ try:
     from scripts.ops.generated_evidence_paths import GENERATED_EVIDENCE_PATH_SET
 except ModuleNotFoundError:
     from generated_evidence_paths import GENERATED_EVIDENCE_PATH_SET
+try:
+    from scripts.ops.agent_execution_pitfalls import (
+        PitfallError,
+        require_acknowledged,
+    )
+except ModuleNotFoundError:
+    from agent_execution_pitfalls import PitfallError, require_acknowledged
 
 
 class RunError(ValueError):
@@ -377,6 +384,10 @@ def read_json(path: Path) -> dict:
 
 
 def resolve_run(root: Path) -> tuple[str, dict] | None:
+    try:
+        require_acknowledged(root)
+    except PitfallError as exc:
+        raise RunError(str(exc)) from exc
     index_path = root / '.agent/active-runs.json'
     if not index_path.exists():
         return None

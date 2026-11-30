@@ -1,0 +1,93 @@
+{
+  "schema_version": 2,
+  "id": "AGENT-EXECUTION-PITFALL-GATE-20261130",
+  "branch": "fix/agent-execution-pitfalls-20261130",
+  "status": "verification_pending",
+  "baseline_sha": "da905ff1890de2f5f7d4cda93161842800a873c1",
+  "goal": ".agent/goals/AGENT-EXECUTION-PITFALL-GATE-20261130.yaml",
+  "record": "docs/ops/iterations/agent_execution_pitfall_gate_20261130.md",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/EXECUTION_PITFALLS.md",
+    ".agent/README.md",
+    ".agent/context.yaml",
+    ".agent/goals/AGENT-EXECUTION-PITFALL-GATE-20261130.yaml",
+    ".agent/runs/AGENT-EXECUTION-PITFALL-GATE-20261130/run.json",
+    "AGENTS.md",
+    "ARCHITECTURE_GUARD.md",
+    "config/ci/path_ownership_v1.json",
+    "docs/ops/iterations/agent_execution_pitfall_gate_20261130.md",
+    "make/codex.mk",
+    "scripts/ops/agent_execution_pitfalls.py",
+    "scripts/ops/agent_run_context.py",
+    "scripts/verify/frontend_dev_incremental.py",
+    "scripts/verify/test_agent_execution_pitfalls.py",
+    "scripts/verify/test_frontend_dev_incremental.py",
+    "scripts/verify/test_agent_run_context.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "existing local Git worktree and standard-library Python; no database, service, credential or runtime write"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.agent.pitfalls.unit verify.agent.resume.unit",
+      "reason": "Validate the new reading receipt, hash invalidation and failed-check recording mechanism."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The mechanism changes repository-wide execution entrypoints and must pass current remote gates."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI",
+      "reason": "This P4 governance change does not request a product release qualification."
+    }
+  },
+  "checks": {
+    "pitfall_gate": {
+      "target": "verify.agent.pitfalls.unit",
+      "inputs": [
+        ".agent/EXECUTION_PITFALLS.md",
+        "make/codex.mk",
+        "scripts/ops/agent_execution_pitfalls.py",
+        "scripts/verify/test_agent_execution_pitfalls.py"
+      ],
+      "kind": "offline"
+    },
+    "agent_run_context": {
+      "target": "verify.agent.resume.unit",
+      "inputs": [
+        ".agent/EXECUTION_PITFALLS.md",
+        "make/codex.mk",
+        "scripts/ops/agent_execution_pitfalls.py",
+        "scripts/ops/agent_run_context.py",
+        "scripts/verify/test_agent_execution_pitfalls.py",
+        "scripts/verify/test_agent_run_context.py"
+      ],
+      "kind": "offline"
+    },
+    "incremental_path_routing": {
+      "target": "verify.frontend.dev.incremental.unit",
+      "inputs": [
+        "config/ci/path_ownership_v1.json",
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py"
+      ],
+      "kind": "offline"
+    },
+    "path_ownership_registry": {
+      "target": "verify.ci.path_ownership.unit",
+      "inputs": [
+        "config/ci/path_ownership_v1.json",
+        "scripts/ci/ci_path_ownership.py",
+        "scripts/ci/test_ci_path_ownership.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Prepare the exact candidate, commit it, publish through the governed PR entrypoint, and verify required exact-head checks."
+}

@@ -3903,6 +3903,26 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
                 self.assertEqual(select_targets([path]), targets)
         self.assertEqual(select_targets(["ARCHITECTURE_GUARD.md"]), [])
 
+    def test_execution_pitfall_sources_route_to_their_own_gate(self) -> None:
+        expected = {
+            ".agent/EXECUTION_PITFALLS.md": [
+                "verify.agent.ledger.unit",
+                "verify.agent.pitfalls.unit",
+                "verify.agent.resume.unit",
+            ],
+            "scripts/ops/agent_execution_pitfalls.py": [
+                "verify.agent.pitfalls.unit",
+                "verify.agent.resume.unit",
+            ],
+            "scripts/verify/test_agent_execution_pitfalls.py": [
+                "verify.agent.pitfalls.unit",
+                "verify.agent.resume.unit",
+            ],
+        }
+        for path, targets in expected.items():
+            with self.subTest(path=path):
+                self.assertEqual(select_targets([path]), targets)
+
     def test_template_consumer_change_recommends_primitive_adapter(self) -> None:
         targets = select_targets(
             ["frontend/apps/web/src/components/template/X2ManyRelationRenderer.vue"]

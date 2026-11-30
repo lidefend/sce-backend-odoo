@@ -35,6 +35,10 @@ Lower-priority records may narrow higher-priority rules but must never relax the
 
 On first entry to a new task (not on every continuation):
 
+0. Run `make agent.pitfalls.read` and read the complete historical pitfall
+   source before any code, contract, test, configuration or fixture mutation.
+   The resulting receipt is bound to the branch, source hash and starting
+   commit.
 1. Read `context.yaml` and select exactly one goal.
 2. Load every active decision related to the goal.
 3. Run the repository preflight required by `AGENTS.md`.
@@ -58,6 +62,12 @@ On first entry to a new task (not on every continuation):
 4. Before handoff update the same run's blockers and `next_exact_step`; preserve original
    logs and record actual results, not inferred passes. Completed batches must have an
    explicit next task/closure boundary, not a vague “continue inventory”.
+
+When a new pitfall is discovered, record its symptom, actual root cause, required
+rule, verification and source evidence. `agent.run.record` refuses a `failed`
+status unless it references an existing `AGENT_PITFALL_ID` or supplies a complete
+new fact. The recording entry appends the next `PIT-NNN` entry and refreshes the
+reading receipt; there is no separate manually maintained incident list.
 
 For a new task only, create goal/run/index metadata after preflight, then resolve it
 before product edits. Missing or invalid records are a bounded context repair, not a
