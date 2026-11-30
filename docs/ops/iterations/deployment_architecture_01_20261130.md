@@ -24,7 +24,7 @@ were inspected read-only to distinguish target architecture from observed state.
 - Daily server: `sc-root` (`hcss-ecs-0d01`)
 - Platform control database: `sc_platform_control`, loopback-only entry ports `18082/18083`
 - Demo tenant: `sc_demo`, public unified entry `18081`
-- Customer development tenant: `sc_tenant_baosheng_dev`, direct local ports `18090/18091`, no declared `/t/baosheng` namespace
+- Customer development tenant: `sc_tenant_<tenant_code>_dev`, tenant-specific direct local ports, no declared tenant namespace
 - Platform database registry: two declared tenants, no active lifecycle transition
 - Current paired recovery tool requires DB dump, filestore archive and manifest; observed duty backup directories contain only `database.dump`
 - Current daily runtimes use mutable local images and source mounts; these are not production release identities

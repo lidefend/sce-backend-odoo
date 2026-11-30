@@ -60,6 +60,19 @@ FILESTORE_IDENTITY_CONFIRMED=true
 - `make ci.local.iteration`: PASS, 9 selected targets and 131 tests
 - `make verify.deployment.architecture.contract verify.docs.links`: PASS, 18 tests
 
+PR #1080 was published for `856f0a0ba36a8d6a286ce100b9886b08ba34b41c`.
+Its first exact-head run failed `public_guard` in
+`tenant_product_payload_boundary_guard`: an earlier deployment handoff record
+contained a fixed customer database and namespace identifier.
+`merge_policy_gate/wait_for_fact_checks` failed only because that fact workflow
+failed. This is a repository-publication boundary defect, not a namespace,
+database or runtime behavior defect.
+
+The handoff record now uses `sc_tenant_<tenant_code>_dev` and describes the
+tenant-specific ports and absent tenant namespace without recording customer
+identity. The affected guard passes, and the complete
+`clean_product_release_scan` passes 14/14 checks.
+
 The initial local iteration selected `verify.daily.permission_truth.capability.orm`
 only because the new Make declarations were temporarily placed in
 `make/dev_test.mk`, which the path registry correctly classifies as
