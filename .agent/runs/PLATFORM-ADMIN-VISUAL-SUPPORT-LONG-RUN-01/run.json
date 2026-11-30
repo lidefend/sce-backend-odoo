@@ -258,7 +258,7 @@
       "runtime_recheck": "not_run: deployment not authorized"
     }
   },
-  "next_exact_step": "Commit the merged-tree cache rebind, publish the clean exact HEAD to PR #1060, run every required check on that HEAD, then perform the protected merge.",
+  "next_exact_step": "Commit the environment-defect record, publish the clean exact HEAD to PR #1060 through the review-only targeted lane, then run every required check on that HEAD and perform the protected merge only if all pass.",
   "stage_identity": {
     "head": "47ccda1f5616ee46ff3e0e6a52ff7c01ee35f375",
     "dirty_scope": [
@@ -453,6 +453,19 @@
       "assembled_contract_cache_version": "ui-contract-v2-demand-driven-snapshot-v154",
       "assembled_contract_cache_digest": "05f997347fd575fdc685b0038e25ab13e50912a3cc34ffe3b7b9e31e93a4b9e7",
       "generated_evidence_preflight": "passed"
+    },
+    "post_sync_local_iteration": {
+      "status": "not_run_environment_defect",
+      "source_head": "10b03974b1fb220836c0b2e066def2f16dbbb84f",
+      "base": "1d2a1acc072f47b4186f0c5fb87bb8685b1b0d6b",
+      "executed_targets_before_block": 12,
+      "test_count_before_block": 189,
+      "blocked_target": "verify.daily.permission_truth.capability.orm",
+      "root_cause": "The worktree-scoped PostgreSQL container has a 64 MiB /dev/shm limit. A parallel query could not resize a 32 MiB shared-memory segment, the backend segfaulted, and PostgreSQL entered recovery mode. All 16 selected ORM setup classes then failed on connection refusal; no product assertion ran.",
+      "classification": "environment_defect",
+      "environment_recovery": "The governed local.test down/up lifecycle preserved the disposable volume and restarted PostgreSQL. The remote exact-head PR checks remain the integration gate; no interrupted local result is claimed as a pass.",
+      "receipt": ".runtime/frontend-dev-validation/executions/20261130T024928Z-338419-604419067/receipt.json",
+      "log": ".runtime/test-baseline/1796007056173303552/odoo.log"
     },
     "pavs04_runtime": {
       "status": "passed",

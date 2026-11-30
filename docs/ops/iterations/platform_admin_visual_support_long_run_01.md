@@ -783,3 +783,26 @@ The combined assembly inputs require a distinct cache identity:
 `make verify.unified_page_contract.v2.assembler` passed, and
 `make ci.delivery.freeze.prepare` regenerated and validated all content-bound
 generated evidence on the merged tree.
+
+### Post-sync ORM environment defect (2026-11-30)
+
+The first exact iteration on merge head
+`10b03974b1fb220836c0b2e066def2f16dbbb84f` passed 12 executed targets and 189
+tests before the worktree-scoped PostgreSQL container failed:
+
+- the container has a 64 MiB `/dev/shm` limit;
+- PostgreSQL could not resize a 32 MiB shared-memory segment during a parallel
+  query;
+- the backend terminated with a segmentation fault and the database entered
+  recovery mode;
+- all 16 selected ORM setup classes then failed on connection refusal, before
+  any product assertion executed.
+
+The receipt is
+`.runtime/frontend-dev-validation/executions/20261130T024928Z-338419-604419067/receipt.json`
+and the raw database log is
+`.runtime/test-baseline/1796007056173303552/odoo.log`.
+
+This is classified as `environment_defect`, not a product pass or failure.
+`make local.test.down` and `make local.test.up` preserved the disposable volume
+and restarted PostgreSQL. Exact-head remote CI remains the integration gate.
