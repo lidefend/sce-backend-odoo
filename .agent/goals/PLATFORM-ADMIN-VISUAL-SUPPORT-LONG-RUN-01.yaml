@@ -21,7 +21,7 @@ goal:
   standard_vs_user_specific: platform_standard_mechanism
   baseline:
     branch: feature/platform-admin-visual-support-long-run-01
-    full_sha: ba8a46bd4397f5393c0ef82be27d93d7761e565f
+    full_sha: 9a2a477591ebfc0ccb5512ac9c015bf5a0b9aa55
     source: main
   objective: >-
     Close the platform-administration product loop through the custom frontend:
@@ -43,7 +43,7 @@ goal:
         - each row is classified implemented, unverified, or real_gap
         - no product, database, permission, deployment, or credential mutation
     - id: PAVS-01
-      status: completed_with_unverified_write_paths
+      status: completed_on_local_platform_control
       objective: >-
         Bind the real platform-control instance and capture positive and negative
         runtime evidence for platform identity, duty projection, native CRUD,
@@ -51,7 +51,7 @@ goal:
       depends_on:
         - PAVS-00
     - id: PAVS-02
-      status: source_fix_validated_pending_deployment
+      status: completed_source_and_local_runtime_verified
       objective: >-
         Repair only gaps reproduced by PAVS-00/PAVS-01, preserving existing Odoo
         native CRUD and the single platform authorization authority.
@@ -66,7 +66,7 @@ goal:
       depends_on:
         - PAVS-02
     - id: PAVS-04
-      status: planned
+      status: completed_on_local_platform_control_deployment_pending
       objective: >-
         Complete one consolidated platform-administrator product journey and
         publish a seven-duty acceptance report with deployment and user-delivery
@@ -94,9 +94,10 @@ goal:
   completion:
     scope: platform_admin_visual_and_support_long_task
     overall_goal: in_progress
-    current_phase: PAVS-03
+    current_phase: PAVS-04
     result_index: .agent/runs/PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01/run.json
-    local_batch_acceptance: not_run
+    local_batch_acceptance: passed
     mainline_integration: not_run
     deployment: not_run
-    target_user_acceptance: not_run
+    target_user_acceptance: local_platform_control_passed
+    deployed_target_user_acceptance: not_run

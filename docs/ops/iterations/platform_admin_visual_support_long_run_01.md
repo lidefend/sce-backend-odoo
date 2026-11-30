@@ -557,9 +557,12 @@ It is therefore a compatibility/declared block, not an accepted native parser.
 The lossless DOM parser and occurrence identity are generic across these views;
 the semantic adapter remains specific to each structure. Frontend
 renderer readiness is separate from parser support: list/table, kanban, pivot,
-graph, and activity are ready; calendar, gantt, and dashboard currently fall
+graph, activity, calendar, and hierarchy are ready; gantt and dashboard fall
 back to readable records; form uses the record-form runtime; search is consumed
-by the collection toolbar rather than as a standalone page.
+by the collection toolbar rather than as a standalone page. The current
+candidate is replayed onto main after PR #1071, so the calendar renderer and
+existing hierarchy browser are inherited as reviewed P1 consumption rather than
+duplicated in this platform-management change.
 
 QWeb is also parsed, but as a template contract rather than a page runtime:
 template identity, `t-name`, `t-call`, `t-set`, control-flow expressions,
@@ -568,12 +571,12 @@ QWeb output explicitly declares `executable=false` and
 `execution_context_required=true`; template existence alone does not create an
 executable page.
 
-Hierarchy is a real installed-module gap, not a hypothetical view type. The
-development database contains hierarchy views on `hr.department`, `hr.employee`
-and `hr.employee.public`, and hierarchy action modes are present in
-`ir.actions.act_window`. The parser now preserves parent/child fields, node
-templates, field/action occurrences and lossless node identity. The candidate
-does not wire hierarchy into a page renderer or data source.
+Hierarchy was an installed-module gap at the earlier platform branch baseline.
+The development database contains hierarchy views on `hr.department`,
+`hr.employee` and `hr.employee.public`. PR #1071 now supplies the lossless
+parent/child fields, node identities and contract projection, and the frontend
+consumes it through the existing hierarchy browser. This platform-management
+candidate reuses that merged path.
 
 Exact parser evidence:
 
@@ -612,3 +615,127 @@ Exact local evidence:
 - the same nine changed smart_core test files run in one process through the CI
   mixed-python runner: 485 tests passed;
 - V2 boundaries file in isolation: 176 tests passed.
+
+## PAVS-04 platform-control visual acceptance
+
+The candidate was replayed onto current main `9a2a477591ebfc0ccb5512ac9c015bf5a0b9aa55`
+and the local platform-control runtime was upgraded from the working tree before
+acceptance. The registered target remained:
+
+- project: `sc-local-platform`
+- database: `sc_platform_control`
+- namespace: `ns_000000000001` / `platform`
+- audience: `platform-admin`
+- entry: `http://127.0.0.1:18092/t/platform/login`
+- platform module set: `smart_core` only
+- frontend build: `75f7f1b239887e6253758b2b084291a0fa77fcbaf972f3a91d285215edb7f731`
+
+### Seven duties and authoritative read models
+
+`system.init` projected all seven duties, and the platform administrator opened
+all seven entries with HTTP 200 and non-empty content:
+
+`platform.home`, `platform.tenant_registry`,
+`platform.maintenance_access`, `platform.job_status`,
+`platform.capability_explorer`, `platform.release_operator`, and
+`platform.subscription`.
+
+Current read-model counts were:
+
+- tenant registry: one registered tenant;
+- maintenance access: zero current grants;
+- operations jobs: zero jobs;
+- capability explorer: 57 native capability candidates bound to all seven
+  platform responsibility scenarios;
+- subscriptions: zero records after the acceptance fixture was cleaned up.
+
+Evidence:
+
+- `.runtime/agent-runs/PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01/pavs04-duty-browser-final/report.json`
+- `.runtime/agent-runs/PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01/pavs04-duty-readback-final/report.json`
+
+The operations task page was rechecked on the upgraded runtime. It no longer
+shows create or batch-import actions, and the list is read-only. The screenshot
+is `pavs04-duty-browser-final/platform.job_status.png`.
+
+### Capability explorer and native action loop
+
+The professional capability browser passed desktop, detail, stale-token
+recovery, mobile, and denied-principal cases:
+
+- 57 entries;
+- seven declared platform scenarios;
+- stale token recovered through the declared reload path;
+- a temporary user with only `base.group_user` was redirected from the
+  explorer route and denied by the handler;
+- the temporary user was deleted and read back as absent.
+
+The native module-action loop also passed:
+
+- authorized dry run HTTP 200;
+- installed module readback unchanged;
+- tampered backend identity HTTP 403;
+- unauthenticated request HTTP 401.
+
+Evidence:
+
+- `.runtime/agent-runs/PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01/pavs04-capability-explorer-final/report.json`
+- `.runtime/agent-runs/PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01/pavs04-native-module-action/report.json`
+
+### Subscription write and readback
+
+The platform subscription form initially exposed a real authorization defect:
+the platform administrator could open the create form but `api.onchange` was
+still gated to the business data-operator group. The P0 handlers now declare the
+existing `PLATFORM_CONTROL_ADMIN_ALLOWED` opt-in for `api.onchange` and
+`api.data.create/write`. This does not bypass Odoo ACL or record rules.
+
+The corrected browser journey then:
+
+1. opened the native subscription view;
+2. loaded the form without permission errors;
+3. created a synthetic subscription through the frontend;
+4. read the row back in the list;
+5. authoritatively read the same record through `api.data`;
+6. deleted the synthetic record and verified zero remaining.
+
+The authoritative readback matched company, plan, state, dates, trial flag, and
+note. Evidence is under
+`.runtime/agent-runs/PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01/pavs04-subscription-create-pass2/`.
+
+### Release operator truthfulness
+
+The platform kernel product intentionally has no business pages. Its release
+freeze action is therefore not executable. The previous surface incorrectly
+reported the action as enabled even though the freeze service failed with
+`RELEASE_PREFLIGHT_BLOCKED:has_product_pages`.
+
+The read model now carries the preflight result into the action:
+
+- `enabled=false`;
+- `reason_code=RELEASE_PREFLIGHT_BLOCKED`;
+- `blocking_checks=["has_product_pages"]`.
+
+The release page renders the disabled action and preserves the authoritative
+`platform.standard` / `v1` release state. Freeze, promote, and rollback were not
+executed on a product with no product pages; that is the correct fail-closed
+result, not a skipped success.
+
+Evidence:
+
+- `.runtime/agent-runs/PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01/pavs04-release-surface-after/report.json`
+- `.runtime/agent-runs/PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01/pavs04-release-surface-after/release-operator.png`
+
+### PAVS-04 local result
+
+The complete affected local iteration passed:
+
+- receipt:
+  `.runtime/frontend-dev-validation/executions/20261130T013918Z-3706831-120967133/receipt.json`
+- 70 targets executed;
+- 2,143 targeted tests;
+- zero blocked, not-run, or unmapped targets.
+
+This closes batch and local platform-control product acceptance. Remote PR
+integration, mainline merge, deployment, and acceptance on a deployed release
+remain separate statuses and are not implied by this result.

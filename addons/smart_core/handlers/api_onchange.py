@@ -39,6 +39,7 @@ class ApiOnchangeHandler(BaseIntentHandler):
     DESCRIPTION = "Contract-driven onchange roundtrip"
     VERSION = "1.1.0"
     REQUIRED_GROUPS = ["smart_core.group_smart_core_data_operator"]
+    PLATFORM_CONTROL_ADMIN_ALLOWED = True
     ACL_MODE = "explicit_check"
     SOURCE_KIND = "odoo_onchange_proxy"
     SOURCE_AUTHORITIES = ("odoo.onchange", "ir.model.fields", "ir.ui.view")

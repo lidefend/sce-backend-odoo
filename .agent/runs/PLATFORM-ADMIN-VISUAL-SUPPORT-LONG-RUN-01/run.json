@@ -3,7 +3,7 @@
   "id": "PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01",
   "branch": "feature/platform-admin-visual-support-long-run-01",
   "status": "verification_pending",
-  "baseline_sha": "ba8a46bd4397f5393c0ef82be27d93d7761e565f",
+  "baseline_sha": "9a2a477591ebfc0ccb5512ac9c015bf5a0b9aa55",
   "goal": ".agent/goals/PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01.yaml",
   "record": "docs/ops/iterations/platform_admin_visual_support_long_run_01.md",
   "scope": [
@@ -16,16 +16,16 @@
     "addons/smart_core/app_config_engine/models/contract_mixin.py",
     "addons/smart_core/app_config_engine/services/contract_governance_filter.py",
     "addons/smart_core/app_config_engine/services/normalizer.py",
-    "addons/smart_core/app_config_engine/services/view_Parser/contract_Parser.py",
-    "addons/smart_core/app_config_engine/services/view_Parser/parsers_hierarchy_qweb.py",
     "addons/smart_core/app_config_engine/services/view_Parser/parsers Tree Form.py",
-    "addons/smart_core/core/unified_page_contract_v2_assembler.py",
-    "addons/smart_core/core/view_orchestration_contract.py",
     "addons/smart_core/core/contract_lifecycle.py",
+    "addons/smart_core/core/unified_page_contract_v2_assembler.py",
     "addons/smart_core/data/platform_capability_scenarios_v1.json",
     "addons/smart_core/delivery/platform_capability_explorer.py",
     "addons/smart_core/delivery/platform_capability_scenarios.py",
+    "addons/smart_core/delivery/release_operator_read_model_service.py",
     "addons/smart_core/delivery/runtime_capability_catalog.py",
+    "addons/smart_core/handlers/api_data_write.py",
+    "addons/smart_core/handlers/api_onchange.py",
     "addons/smart_core/handlers/ui_contract_v2.py",
     "addons/smart_core/handlers/ui_contract_v2_projection.py",
     "addons/smart_core/handlers/execute_button.py",
@@ -34,12 +34,21 @@
     "addons/smart_core/tests/test_contract_mixin_view_surfaces.py",
     "addons/smart_core/tests/test_execute_button_server_action_boundaries.py",
     "addons/smart_core/tests/test_native_view_parser_surfaces.py",
+    "addons/smart_core/tests/test_odoo_native_alignment_boundaries.py",
     "addons/smart_core/tests/test_platform_admin_duty_contract.py",
     "addons/smart_core/tests/test_platform_capability_scenarios.py",
+    "addons/smart_core/tests/test_release_operator_surface_copy_backend.py",
     "addons/smart_core/tests/test_runtime_capability_catalog.py",
     "addons/smart_core/tests/test_ui_contract_v2_boundaries.py",
     "addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py",
     "addons/smart_core/views/platform_company_access_views.xml",
+    "docs/architecture/p0_contract_producer_01/remediation_design.json",
+    "docs/architecture/unified_page_contract_v2/enum_registry.json",
+    "docs/architecture/unified_page_contract_v2/examples/form_project.json",
+    "docs/architecture/unified_page_contract_v2/examples/list_project.json",
+    "docs/architecture/unified_page_contract_v2/examples/nested_form_relation.json",
+    "docs/architecture/unified_page_contract_v2/examples/tree_project.json",
+    "docs/architecture/unified_page_contract_v2/unified_page_contract_v2.schema.json",
     "frontend/apps/web/scripts/p0_c_fix01_action_id_chain_test.ts",
     "frontend/apps/web/scripts/platform_capability_explorer_browser.mjs",
     "frontend/apps/web/scripts/platform_capability_explorer_test.ts",
@@ -55,18 +64,10 @@
     "frontend/apps/web/src/views/PlatformCapabilityExplorerView.vue",
     "docs/ops/iterations/platform_admin_visual_support_long_run_01.md",
     "docs/ops/local_development_environment_v1.md",
-    "docs/architecture/unified_page_contract_v2/enum_registry.json",
-    "docs/architecture/unified_page_contract_v2/examples/form_project.json",
-    "docs/architecture/unified_page_contract_v2/examples/list_project.json",
-    "docs/architecture/unified_page_contract_v2/examples/nested_form_relation.json",
-    "docs/architecture/unified_page_contract_v2/examples/tree_project.json",
-    "docs/architecture/unified_page_contract_v2/unified_page_contract_v2.schema.json",
-    "docs/audit/native/view_orchestration_boundary_20260515.md",
-    "docs/architecture/p0_contract_producer_01/remediation_design.json",
     "docs/engineering_convergence/complexity_budget_report.md",
     "docs/engineering_convergence/split_plan_queue.md",
-    "docs/frontend_productization/component-driver-takeover-inventory-v1.json",
     "docs/frontend_productization/decision-authority-inventory-v1.json",
+    "docs/frontend_productization/rendering-detail/component-driver-takeover-inventory-v1.json",
     "docs/frontend_productization/rendering-detail/contract-v2-render-authority-matrix-v1.json",
     "make/dev.mk",
     "make/guards.mk",
@@ -257,7 +258,7 @@
       "runtime_recheck": "not_run: deployment not authorized"
     }
   },
-  "next_exact_step": "Run the complete affected local iteration, commit the exact candidate, publish it to PR #1060, and require current exact-head remote CI before merge.",
+  "next_exact_step": "Commit the locally accepted candidate, publish it to PR #1060, run every required check on the new exact HEAD, then perform the protected merge.",
   "stage_identity": {
     "head": "ac025922aa00ef11bf444252db930643d9efcd42",
     "dirty_scope": [],
@@ -373,7 +374,7 @@
       "platform-control browser negative identity because no non-management synthetic login is provisioned"
     ],
     "parser_capabilities": {
-      "status": "local_parser_contract_verified_runtime_excluded",
+      "status": "local_parser_contract_and_renderer_verified",
       "hierarchy": {
         "source": "installed web_hierarchy module",
         "views_observed": 3,
@@ -385,7 +386,8 @@
           "action_occurrences",
           "node_occurrences"
         ],
-        "runtime_wired": false
+        "runtime_wired": true,
+        "renderer": "HierarchyBrowser"
       },
       "qweb": {
         "source": "ir.ui.view type=qweb",
@@ -418,17 +420,93 @@
     },
     "local_iteration": {
       "status": "passed",
-      "targets": 62,
-      "receipt": ".runtime/frontend-dev-validation/executions/20261129T134532Z-345467-671420783/receipt.json",
-      "test_count": 1760
+      "source_head": "9c18e4a125198d4356712cd5ebb7773e6f3152df",
+      "targets": 70,
+      "reused_targets": 0,
+      "receipt": ".runtime/frontend-dev-validation/executions/20261130T013918Z-3706831-120967133/receipt.json",
+      "test_count": 2143,
+      "blocked_targets": 0,
+      "not_run_targets": 0,
+      "unmapped_paths": 0
+    },
+    "pavs04_runtime": {
+      "status": "passed",
+      "source_head": "9c18e4a125198d4356712cd5ebb7773e6f3152df",
+      "working_tree_candidate": true,
+      "environment": {
+        "project": "sc-local-platform",
+        "database": "sc_platform_control",
+        "namespace": "ns_000000000001",
+        "namespace_alias": "platform",
+        "audience": "platform-admin",
+        "entry_url": "http://127.0.0.1:18092/t/platform/login",
+        "frontend_build_sha256": "75f7f1b239887e6253758b2b084291a0fa77fcbaf972f3a91d285215edb7f731"
+      },
+      "duties": {
+        "count": 7,
+        "all_entries_http_200": true,
+        "report": ".runtime/agent-runs/PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01/pavs04-duty-browser-final/report.json",
+        "readback": ".runtime/agent-runs/PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01/pavs04-duty-readback-final/report.json"
+      },
+      "read_models": {
+        "tenant_count": 1,
+        "maintenance_access_count": 0,
+        "job_count": 0,
+        "capability_count": 57,
+        "platform_scenario_count": 7
+      },
+      "job_duty_readonly": {
+        "create_hidden": true,
+        "batch_import_hidden": true,
+        "screenshot": ".runtime/agent-runs/PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01/pavs04-duty-browser-final/platform.job_status.png"
+      },
+      "capability_explorer": {
+        "status": "passed",
+        "entries": 57,
+        "stale_recovery": true,
+        "negative_identity_denied": true,
+        "temporary_identity_remaining": 0,
+        "report": ".runtime/agent-runs/PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01/pavs04-capability-explorer-final/report.json"
+      },
+      "native_module_action": {
+        "status": "passed",
+        "authorized_dry_run_http": 200,
+        "tampered_identity_http": 403,
+        "unauthenticated_http": 401,
+        "authoritative_readback_unchanged": true,
+        "report": ".runtime/agent-runs/PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01/pavs04-native-module-action/report.json"
+      },
+      "subscription_write": {
+        "status": "passed",
+        "frontend_create_http": 200,
+        "record_id": 4,
+        "list_readback": true,
+        "authoritative_readback": true,
+        "cleanup_remaining": 0,
+        "report": ".runtime/agent-runs/PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01/pavs04-subscription-create-pass2/report.json"
+      },
+      "release_operator": {
+        "surface_http": 200,
+        "contract_version": "release_operator_surface_v1",
+        "freeze_enabled": false,
+        "freeze_reason_code": "RELEASE_PREFLIGHT_BLOCKED",
+        "freeze_blocking_checks": ["has_product_pages"],
+        "classification": "correctly_not_applicable_for_platform_kernel_without_business_pages",
+        "report": ".runtime/agent-runs/PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01/pavs04-release-surface-after/report.json"
+      },
+      "remaining_environment_limits": [
+        "No deployed release acceptance was performed.",
+        "The platform kernel product intentionally exposes no business pages, so release freeze, promote, and rollback remain disabled until a page-bearing product is selected."
+      ]
     }
   },
   "completion": {
-    "audit_deliverable": "pavs03_local_contract_and_runtime_verified_remote_ci_pending",
+    "audit_deliverable": "pavs04_local_platform_control_acceptance_passed_remote_ci_pending",
     "overall_goal": "in_progress",
-    "batch_product_acceptance": "local_affected_iteration_passed",
+    "batch_product_acceptance": "passed",
     "mainline_integration": "not_run",
     "deployment": "not_run",
-    "target_user_acceptance": "not_run"
+    "target_user_acceptance": "local_platform_control_passed",
+    "deployed_target_user_acceptance": "not_run"
   }
 }

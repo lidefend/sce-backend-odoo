@@ -1064,7 +1064,6 @@ RULES = (
         "verify.unified_page_contract.v2.runtime",
     )),
     Rule((
-        "addons/smart_core/app_config_engine/models/contract_mixin.py",
         "addons/smart_core/app_config_engine/services/view_Parser/parsers_Calendar_Gantt Activity.py",
         "addons/smart_core/app_config_engine/services/view_Parser/contract_Parser.py",
         "addons/smart_core/app_config_engine/services/view_Parser/parsers_hierarchy_qweb.py",
@@ -2082,6 +2081,14 @@ RULES = (
         "addons/smart_core/tests/test_base_handler_type_error.py",
         "addons/smart_core/tests/test_intent_permission_operation_policy.py",
     ), (
+        "verify.intent_group.authorization.unit",
+    )),
+    Rule((
+        "addons/smart_core/handlers/api_data_write.py",
+        "addons/smart_core/handlers/api_onchange.py",
+    ), (
+        "verify.business_config.unit",
+        "verify.onchange.feedback_evaluation.unit",
         "verify.intent_group.authorization.unit",
     )),
     Rule((
