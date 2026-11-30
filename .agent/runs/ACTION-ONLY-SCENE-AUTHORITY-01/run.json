@@ -24,6 +24,8 @@
     "docs/engineering_convergence/complexity_budget_report.md",
     "scripts/verify/test_dev_acceptance_release_identity.py",
     "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+    "scripts/ci/backend_iteration_lanes.py",
+    "scripts/ci/test_backend_iteration_lanes.py",
     "docs/ops/iterations/action_only_scene_authority_01_20261130.md"
   ],
   "environment": {
@@ -216,6 +218,14 @@
       "stage_identity": "fix/action-only-scene-authority-20261130 after cache re-pin",
       "status": "passed",
       "note": "The handler and guard now bind ui-contract-v2-demand-driven-snapshot-v147 to the canonical assembly input digest 8bbad84bee48b38083ee171ecb7c295bff260f153187a4d0c3e2a81bc871c456. Contract fidelity source evidence was re-pinned to the changed handler bytes and its 44-test guard passes.",
+      "artifacts": []
+    },
+    {
+      "layer": "P4 merge evidence recovery",
+      "command": "make verify.backend_iteration_lanes.unit",
+      "stage_identity": "fix/action-only-scene-authority-20261130 after automatic-closure detection fix",
+      "status": "passed",
+      "note": "14 tests passed. Automatic closure now requires all three exact-head plan artifacts instead of treating conditionally skipped workflow jobs as executed suites.",
       "artifacts": []
     }
   ],

@@ -96,3 +96,9 @@ cache identity after the backend capability declaration changed:
 inputs. `make verify.unified_page_contract.v2.assembler` passes after the
 re-pin, and the Contract V2 fidelity source-evidence pin was refreshed with its
 44-test guard passing.
+
+Merge preflight also exposed a P4 evidence-classification defect: the close
+tool treated the presence of conditionally skipped demo/acceptance workflow jobs
+as proof that all backend lanes ran. Automatic closure now requires the three
+exact-head plan artifacts; otherwise the governed receipt lane remains
+mandatory.
