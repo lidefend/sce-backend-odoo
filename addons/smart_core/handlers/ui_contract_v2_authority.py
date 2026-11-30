@@ -7,6 +7,9 @@ from typing import Any, Callable
 from ..core.contract_lifecycle import seal_unified_page_contract, verify_unified_page_contract_integrity
 from ..core import contract_slo_persistence as _slo_store
 from ..core.contract_slo_telemetry import build_observation, emit_observation_line
+from ..core.unified_page_contract_v2_delivery_requirements import (
+    validate_contract_v2_delivery_requirements,
+)
 from ..core.view_orchestration_contract import resolve_published_version_ref
 
 _logger = logging.getLogger(__name__)
@@ -225,6 +228,11 @@ def seal_runtime_contract(
     sink: Callable[[str], Any] | None = None,
     reuse_digests: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
+    # Structural decoding cannot prove that cross-field producer obligations
+    # are complete.  Every fresh, cached and scene delivery crosses this single
+    # runtime boundary, so reject an incomplete final contract here instead of
+    # waiting for the first user click to discover the missing declaration.
+    validate_contract_v2_delivery_requirements(contract)
     # The cached page is structural authority, not a snapshot of user favorites.
     # Both source-cache and assembled-cache paths pass through this boundary.
     search = contract.get("searchContract")

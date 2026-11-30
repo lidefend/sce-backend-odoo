@@ -501,7 +501,7 @@ class TestNodeValidationSnapshotConsumption(unittest.TestCase):
             (0, False, None, "token", 0), (0, False, "key", None, 0),
             (0, False, "key", "token", 1),
         ]:
-            for rejected in (None, "nodes", "capabilities", "references"):
+            for rejected in (None, "nodes", "capabilities", "references", "delivery"):
                 with self.subTest(record=record, create=create, key=key, token=token, rejected=rejected):
                     events = []
                     source = {"nested": {"value": "before"}}
@@ -523,13 +523,14 @@ class TestNodeValidationSnapshotConsumption(unittest.TestCase):
                               time=types.SimpleNamespace(monotonic=lambda: 0), trim_unified_page_contract_v2=trim,
                               validate_final_nodes=lambda env, value, tree, **kw: validate("nodes", value),
                               validate_component_capabilities=lambda value, params: validate("capabilities", value),
-                              validate_delivered_references=lambda value: validate("references", value))
+                              validate_delivered_references=lambda value: validate("references", value),
+                              validate_contract_v2_delivery_requirements=lambda value: validate("delivery", value))
                     if rejected:
                         with self.assertRaisesRegex(ValueError, rejected):
                             exec(program, ns)
                     else:
                         exec(program, ns)
-                    order = ["nodes", "capabilities", "trim", "references"]
+                    order = ["nodes", "capabilities", "trim", "references", "delivery"]
                     expected = order[:order.index(rejected)+1] if rejected else order
                     self.assertEqual(events, (["copy"] if copies else []) + expected)
                     self.assertEqual(ns["node_validation_contract"], {"nested": {"value": "before"}} if copies else None)
@@ -538,6 +539,38 @@ class TestNodeValidationSnapshotConsumption(unittest.TestCase):
 class TestUiContractV2Boundaries(unittest.TestCase):
     def setUp(self):
         self.module = _load_handler()
+
+    def test_runtime_delivery_rejects_an_incomplete_contract_before_sealing(self):
+        contract = {
+            "pageInfo": {"viewType": "kanban"},
+            "layoutContract": {"listProfile": {"columns": ["name"]}},
+            "actionContract": {"actionRuleList": []},
+        }
+        owner = types.SimpleNamespace(
+            env=object(),
+            SOURCE_KIND="test",
+            VERSION="2.7.0",
+            source_authority_contract=lambda: {},
+        )
+        with patch.object(
+            self.module._authority,
+            "seal_unified_page_contract",
+            side_effect=AssertionError("incomplete contract reached sealing"),
+        ):
+            with self.assertRaises(self.module.FormConfigurationError) as raised:
+                self.module._authority.seal_runtime_contract(
+                    owner,
+                    contract,
+                    {},
+                    "scene_contract",
+                    "test.request",
+                    "",
+                    "web_pc",
+                )
+        self.assertEqual(
+            raised.exception.code,
+            "CONTRACT_V2_KANBAN_PRIMARY_FIELD_MISSING",
+        )
 
     def test_handler_fixture_restores_the_shared_assembler_module(self):
         assembler = sys.modules[

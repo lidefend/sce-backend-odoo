@@ -686,3 +686,82 @@ assert.throws(
   'a subview domain must never be combined with a compiled expression from another occurrence',
 );
 console.log('[contract_v2_occurrence_authority_test] native subview relation domain occurrence PASS cases=2');
+
+// Cross-field delivery requirements are part of strict decoding. A shape-valid
+// Kanban or row action that the client cannot execute is not a legal contract.
+const deliveryRequirements = structuredClone(strictSnapshot);
+deliveryRequirements.pageInfo.viewType = 'kanban';
+deliveryRequirements.pageInfo.layoutType = 'kanban';
+deliveryRequirements.layoutContract.layoutType = 'kanban';
+const deliveryWidget = structuredClone(strictField.widgetList[0]);
+deliveryWidget.widgetId = 'field.name.kanban';
+deliveryWidget.ownerContainerId = 'container.name.kanban';
+deliveryWidget.nativeIdentity = undefined as never;
+deliveryWidget.nativeLocator = undefined as never;
+deliveryWidget.occurrenceIndex = undefined as never;
+deliveryWidget.sourcePosition = undefined as never;
+deliveryWidget.fieldCode = 'name';
+deliveryWidget.fieldDescriptor = {
+  schemaVersion: '1.0.0',
+  fieldCode: 'name',
+  label: 'Name',
+  fieldType: 'char',
+  widgetType: 'text',
+  semanticType: 'text',
+} as never;
+deliveryRequirements.layoutContract.containerTree = [{
+  containerId: 'container.name.kanban',
+  containerType: 'group',
+  type: 'group',
+  title: '',
+  span: 24,
+  columns: 1,
+  children: [],
+  widgetList: [deliveryWidget],
+}] as never;
+deliveryRequirements.layoutContract.listProfile = {
+  columns: ['name'],
+  primary_field: 'name',
+} as never;
+deliveryRequirements.statusContract.widgetStatus = [];
+deliveryRequirements.statusContract.buttonStatus = [];
+deliveryRequirements.statusContract.containerStatus = [];
+deliveryRequirements.actionContract.actionRuleList = [{
+  actionId: 'action.open_form',
+  actionKey: 'open_form',
+  triggerType: 'click',
+  sourceWidgetId: 'page.row',
+  targetIds: [],
+  dispatchMode: 'server',
+  targetScope: 'page',
+  refreshMode: 'partial',
+  intent: 'open',
+  target: {
+    model: 'project.project',
+    view_type: 'form',
+    record_entry: {
+      model: 'project.project',
+      record_id: '${id}',
+      entry_intent: 'open',
+      model_write_authority: true,
+      action_id: 676,
+      menu_id: 473,
+    },
+  },
+}] as never;
+decodeContractV2Snapshot(deliveryRequirements);
+
+const missingKanbanTitle = structuredClone(deliveryRequirements);
+delete (missingKanbanTitle.layoutContract.listProfile as Record<string, unknown>).primary_field;
+assert.throws(
+  () => decodeContractV2Snapshot(missingKanbanTitle),
+  /layoutContract\.listProfile\.primary_field is required for a Kanban page/,
+);
+
+const missingRecordEntry = structuredClone(deliveryRequirements);
+delete ((missingRecordEntry.actionContract.actionRuleList[0] as Record<string, unknown>).target as Record<string, unknown>).record_entry;
+assert.throws(
+  () => decodeContractV2Snapshot(missingRecordEntry),
+  /target\.record_entry is required for a native form row-open action/,
+);
+console.log('[contract_v2_occurrence_authority_test] delivery requirements PASS cases=3');

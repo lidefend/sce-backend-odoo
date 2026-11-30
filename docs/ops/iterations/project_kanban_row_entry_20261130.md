@@ -1,0 +1,90 @@
+# Native collection row record-entry contract repair
+
+## Identity
+
+- Baseline: `d767c0b05eea76ffd973f2a55ae9a8a253e6a8ce`
+- Formal Product Layer: P0 platform kernel product
+- Module: `smart_core`
+
+## Observed blocker
+
+After the Kanban title contract was repaired, `demo_full` opened the project
+Kanban successfully. Clicking a project then stopped with:
+
+```text
+actionContract.actionRuleList.action.open_form.target.record_entry
+```
+
+The request already declared `action_id=676` and `menu_id=473`.
+
+## Why the existing gates did not catch it
+
+The failure spans several contracts, but no existing layer owned the complete
+cross-field promise:
+
+| Layer | Existing fact | Why this defect escaped |
+| --- | --- | --- |
+| Backend producer | Page action/menu facts were present | `_complete_native_row_record_entry()` only read `nativeActionContract.identity`; the scene-driven source shape has page action facts but no `nativeActionContract`. |
+| Final delivery | `primary_field` and row actions were independently valid | No final backend check required a Kanban title to be renderable or a native form row-open action to contain a complete `record_entry`. |
+| JSON Schema | `listProfile` used permissive `additionalProperties`; action `target` was an unconstrained object | A missing `primary_field`, `record_entry: null`, or incomplete row target remained schema-valid. |
+| TypeScript decoder | It strictly decoded keys that were present | It did not require `primary_field` for Kanban or require `record_entry` when `page.row` opened a form, so failure moved to the first row click. |
+| Focused tests | Native occurrence and action tests existed | The passing row-target cases carried `nativeActionContract`; no case exercised the scene source shape with page action/menu facts only. |
+| Cache guard | Cache version and input fingerprints were enforced | It proved whether a cached contract could be stale, not whether the assembled contract was semantically executable. |
+| Browser walkthrough | First complete user journey | It was the first gate to consume the combined page + click path, so it exposed the missing cross-field proof rather than a missing UI behavior. |
+
+Structurally valid JSON was therefore mistaken for a complete product promise.
+The consumer correctly stopped; the missing guarantee belonged to the backend
+contract producer and its final delivery gate.
+
+## Backend-first repair
+
+1. `_complete_native_row_record_entry()` now resolves model/action/menu from the
+   page action facts already present on the scene-driven source, publishing a
+   complete `${id}` record entry. Frontend route synthesis remains prohibited.
+2. `validate_contract_v2_delivery_requirements()` owns cross-field delivery
+   obligations:
+   - Kanban requires `primary_field`, membership in projected columns, and a
+     renderable field descriptor.
+   - Native `page.row` form-open actions require model, row identity, intent and
+     write authority; action/menu IDs are validated when present.
+3. The backend calls this validator after trimming and before the assembled
+   cache write. The runtime seal performs the same proof for fresh, cached and
+   scene deliveries. An incomplete contract cannot be promised to a client.
+4. JSON Schema and the TypeScript decoder enforce the same declarations as
+   defense in depth. The frontend still has no authority to repair or infer the
+   missing facts.
+5. The verification-lane planner now accepts a declared covering target for its
+   owned subcheck. Previously, declaring `verify.verification.lane_coverage`
+   still left `audit.verification.lane_coverage.check` unregistered.
+
+## Release criterion
+
+For delivery qualification, backend runtime contracts must be generated per
+configured default product role and pass the same integrity checks before any
+presentation verdict is considered. Presentation can prove consumption; it
+cannot establish or compensate for backend contract completeness.
+
+## Verification
+
+- `verify.unified_page_contract.v2.schema`: PASS, 11 tests.
+- `verify.unified_page_contract.v2.assembler`: PASS, source matrix 4.
+- Delivery requirement unit suite: PASS, 6 tests.
+- `test_ui_contract_v2_boundaries.py`: PASS, 178 tests.
+- `verify.frontend.contract_v2_occurrence_authority.unit`: PASS, including 3
+  defensive decoder cases.
+- `verify.backend.contract_lifecycle.authority`: PASS at L4, 8/8 dimensions.
+- Contract lifecycle/schema declaration sync: PASS, schema SHA
+  `8ef6dd72935d`.
+- `verify.frontend.contract_fidelity.plan.unit`: PASS, 44 tests.
+- `verify.form_structure_authority_unification.unit`: PASS, 267 tests.
+- `make ci.local.iteration` reached the frontend lint lane after all preceding
+  affected gates passed. The local worktree dependency set lacks
+  `vue-eslint-parser`, so that lane is `not_run + environment_defect`; remote
+  exact-head CI remains required.
+
+## Next delivery gate
+
+Add a backend role-matrix contract qualification batch that enumerates the
+product default roles, generates each configured runtime contract and applies
+this validator plus action/target integrity checks. That matrix becomes a
+release condition independent of browser presentation coverage.
