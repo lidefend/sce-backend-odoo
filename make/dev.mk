@@ -160,6 +160,11 @@ local.dev.test: guard.prod.forbid local.dev.ready local.dev.demo_credentials.pre
 	@$(LOCAL_ENV_ISOLATE) $(MAKE) --no-print-directory ENV=dev ENV_FILE="$(LOCAL_DEV_ENV_FILE)" \
 	  SC_ENVIRONMENT=demo SC_ALLOW_DEMO_DATA=1 MODULE="$(MODULE)" TEST_TAGS="$(TEST_TAGS)" test.safe
 
+.PHONY: verify.native_view.frontend_closure.orm
+verify.native_view.frontend_closure.orm: guard.prod.forbid
+	@$(MAKE) --no-print-directory local.test.test \
+	  MODULE=smart_construction_core TEST_TAGS=native_view_frontend_closure
+
 .PHONY: verify.scene.company_route_scope_cache.orm
 verify.scene.company_route_scope_cache.orm: guard.prod.forbid
 	@$(MAKE) --no-print-directory local.test.test \

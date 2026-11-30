@@ -148,6 +148,16 @@ assert.equal(isRowNavigationAction(rowMethodAction), false, 'an object-method ro
   assert.equal(targetQuery.action_id, 348, 'row target keeps the owning action identity');
 }
 
+// 3. Collection record activation is not limited to table and card surfaces.
+for (const viewType of ['calendar', 'hierarchy', 'activity']) {
+  const pushes = drive([headerAction, rowAction], { id: 10, model: 'project.project' }, { viewType });
+  assert.equal(pushes.length, 1, `${viewType} record activation resolves one target`);
+  assert.ok(
+    String(pushes[0].path || '').endsWith('/project.project/10'),
+    `${viewType} record activation opens the clicked record`,
+  );
+}
+
 // 3. Without a declared row placement the runtime must not invent row identity.
 {
   const pushes: Push[] = [];

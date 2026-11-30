@@ -199,7 +199,7 @@ export function useActionViewNavigationRuntime(options: UseActionViewNavigationR
     const store = options.actionContract.value;
     if (!store) return undefined;
     const v2ViewType = String(store.snapshot.pageInfo.viewType || '').trim().toLowerCase();
-    if (!['list', 'tree', 'kanban'].includes(v2ViewType)) return undefined;
+    if (!['list', 'tree', 'kanban', 'calendar', 'hierarchy', 'activity'].includes(v2ViewType)) return undefined;
     const rows = resolveContractV2ActionRules(store);
     const rowAction = rows.find((action) => isRowNavigationAction(action));
     return rowAction ? (rowAction as unknown as Dict) : undefined;

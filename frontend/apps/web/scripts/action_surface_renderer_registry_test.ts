@@ -10,6 +10,7 @@ import {
   resolveActivitySurfaceModel,
   resolveActivitySurfaceModelFromProfile,
 } from '../src/app/contracts/actionViewActivityContract';
+import { resolveCalendarSurfaceModel } from '../src/app/contracts/actionViewCalendarContract';
 import { resolveAnalysisSurfaceModelFromProfile } from '../src/app/contracts/actionViewAnalysisContract';
 import { decodeContractV2Snapshot } from '../src/app/contracts/v2/schema';
 import { createContractV2Store } from '../src/app/contracts/v2/store';
@@ -25,8 +26,9 @@ const readySemantics = [
   'activity',
   'pivot',
   'graph',
+  'calendar',
 ];
-const plannedSemantics = ['calendar', 'gantt', 'dashboard'];
+const plannedSemantics = ['gantt', 'dashboard'];
 
 assert.deepEqual(registeredActionSurfaceSemantics().sort(), [...readySemantics, ...plannedSemantics].sort());
 readySemantics.forEach((semantic) => assert.equal(ACTION_SURFACE_RENDERER_REGISTRY[semantic]?.status, 'ready'));
@@ -45,6 +47,10 @@ plannedSemantics.forEach((semantic) => {
   assert.equal(registration?.outlet, 'standard');
   assert.equal(registration?.reasonCode, '');
 });
+assert.equal(ACTION_SURFACE_RENDERER_REGISTRY.calendar?.status, 'ready');
+assert.equal(ACTION_SURFACE_RENDERER_REGISTRY.calendar?.activeRendererKey, 'core.calendar');
+assert.equal(ACTION_SURFACE_RENDERER_REGISTRY.calendar?.outlet, 'standard');
+assert.equal(ACTION_SURFACE_RENDERER_REGISTRY.calendar?.reasonCode, '');
 const analysisAuthority = (viewType: 'pivot' | 'graph') => ({
   kind: `native_${viewType}_view_projection`,
   authorities: ['ir.ui.view', 'ir.model.fields', 'ir.actions.act_window'],
@@ -106,6 +112,42 @@ assert.equal(activity?.outlet, 'standard');
 assert.equal(activity?.reasonCode, '');
 assert.equal(shouldUseCanonicalCollectionDetail({ viewMode: 'activity', collectionSemantic: 'activity' }), true);
 assert.equal(shouldUseCanonicalCollectionDetail({ viewMode: 'activity', collectionSemantic: '' }), true);
+
+const calendarAuthority = {
+  kind: 'native_calendar_view_projection',
+  authorities: ['ir.ui.view', 'ir.model.fields', 'ir.actions.act_window'],
+  projection_only: true,
+  no_business_fact_authority: true,
+  runtime_carrier: 'ui.contract.v2.layoutContract.calendarProfile',
+};
+const calendarStoreShape = (defaultScale: string) => ({
+  snapshot: {
+    layoutContract: {
+      calendarProfile: {
+        dateStart: 'planned_start',
+        dateStop: 'planned_stop',
+        color: '',
+        defaultScale,
+        eventOpenPopup: false,
+        fieldNames: ['name'],
+        nativeAttrs: {},
+        sourceAuthority: calendarAuthority,
+      },
+    },
+  },
+}) as never;
+const calendarModel = resolveCalendarSurfaceModel(calendarStoreShape('month'), [{
+  id: 9,
+  name: 'Task',
+  planned_start: '2026-08-21 09:00:00',
+  planned_stop: '2026-08-21 10:00:00',
+}]);
+assert.equal(calendarModel.ok, true);
+assert.equal(calendarModel.defaultScale, 'month');
+assert.equal(calendarModel.events.length, 1);
+const unsupportedCalendarScale = resolveCalendarSurfaceModel(calendarStoreShape('week'), []);
+assert.equal(unsupportedCalendarScale.ok, false);
+assert.equal(unsupportedCalendarScale.reasonCode, 'CALENDAR_SCALE_UNSUPPORTED');
 
 const activityModel = resolveActivitySurfaceModelFromProfile({
   fieldOccurrences: [
@@ -238,6 +280,25 @@ const activityFromNormalizedStore = resolveActivitySurfaceModel(activityCarrierS
 assert.equal(activityFromNormalizedStore.ok, true);
 assert.equal(activityFromNormalizedStore.records[0]?.x_subject, 'Review');
 assert.equal(activityFromNormalizedStore.sourceAuthority.runtime_carrier, 'ui.contract.v2.layoutContract.activityProfile');
+
+const calendarCarrierPayload = structuredClone(activityCarrierPayload);
+calendarCarrierPayload.pageInfo.viewType = 'calendar';
+calendarCarrierPayload.pageInfo.layoutType = 'calendar';
+Object.assign(calendarCarrierPayload.layoutContract, {
+  calendarProfile: {
+    dateStart: 'planned_start',
+    dateStop: 'planned_stop',
+    color: '',
+    defaultScale: 'month',
+    eventOpenPopup: false,
+    fieldNames: ['name'],
+    nativeAttrs: { mode: 'month' },
+    sourceAuthority: calendarAuthority,
+  },
+});
+const decodedCalendarCarrier = decodeContractV2Snapshot(calendarCarrierPayload);
+assert.equal(decodedCalendarCarrier.layoutContract.calendarProfile?.color, '');
+assert.equal(decodedCalendarCarrier.layoutContract.calendarProfile?.defaultScale, 'month');
 
 const { activityProfile: omittedActivityProfile, ...layoutWithoutActivityProfile } = activityCarrierPayload.layoutContract;
 assert.ok(omittedActivityProfile);
