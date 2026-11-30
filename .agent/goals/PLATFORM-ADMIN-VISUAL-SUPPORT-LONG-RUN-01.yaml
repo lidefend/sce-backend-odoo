@@ -1,0 +1,103 @@
+schema_version: 1
+goal:
+  id: PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01
+  title: Platform administration visual and support long-task closure
+  status: active
+  kind: long_running_product_closure
+  formal_product_layer: P0
+  supporting_layers:
+    - P1
+    - P4
+  layer_target: >-
+    Platform-control login identity and duties, Odoo-native platform administration,
+    professional Vue management flows, and read-only support diagnostics
+  module:
+    - smart_core
+    - smart_construction_core
+    - smart_construction_scene
+    - frontend
+    - scripts/verify
+    - docs/ops
+  standard_vs_user_specific: platform_standard_mechanism
+  baseline:
+    branch: feature/platform-admin-visual-support-long-run-01
+    full_sha: 61bfc0e213a2ace413bb61953dc5b62bcc777dc4
+    source: main
+  objective: >-
+    Close the platform-administration product loop through the custom frontend:
+    a verified platform administrator can enter the platform control instance,
+    see the seven declared duties, use authoritative native or professional
+    management surfaces, complete permitted writes with readback, and see truthful
+    failure/recovery states without developer intervention. Platform support may
+    use only explicitly authorized read-only diagnostics; enterprise configuration
+    administration remains outside the platform-control instance.
+  phases:
+    - id: PAVS-00
+      status: completed
+      objective: >-
+        Read-only baseline inventory of the seven platform duties, their P0
+        capability/identity declarations, Odoo XMLID/action/model/view/ACL chain,
+        Vue consumers, runtime entry identities, test coverage, and known gaps.
+      exit:
+        - capability-to-entry matrix exists
+        - each row is classified implemented, unverified, or real_gap
+        - no product, database, permission, deployment, or credential mutation
+    - id: PAVS-01
+      status: completed_on_local_platform_control
+      objective: >-
+        Bind the real platform-control instance and capture positive and negative
+        runtime evidence for platform identity, duty projection, native CRUD,
+        professional Vue flows, authoritative readback, and unauthorized denial.
+      depends_on:
+        - PAVS-00
+    - id: PAVS-02
+      status: completed_source_and_local_runtime_verified
+      objective: >-
+        Repair only gaps reproduced by PAVS-00/PAVS-01, preserving existing Odoo
+        native CRUD and the single platform authorization authority.
+      depends_on:
+        - PAVS-01
+    - id: PAVS-03
+      status: local_verified_remote_pending
+      objective: >-
+        Prove the same real objects across P0 declaration, Odoo records and ACL,
+        Vue consumption and readback, and P4 runtime/database/namespace/routing
+        identity without exposing environment configuration in platform business UI.
+      depends_on:
+        - PAVS-02
+    - id: PAVS-04
+      status: completed_on_local_platform_control_deployment_pending
+      objective: >-
+        Complete one consolidated platform-administrator product journey and
+        publish a seven-duty acceptance report with deployment and user-delivery
+        status kept separate.
+      depends_on:
+        - PAVS-03
+  acceptance:
+    - platform control login resolves the platform-admin identity and all seven declared duties
+    - every management action reads and writes authoritative data with authoritative readback
+    - unauthorized tenant and plain identities cannot obtain platform duties
+    - support diagnostics remain read-only and unavailable until an explicit P0 support identity contract exists
+    - read-only duties do not gain artificial write operations
+    - platform and enterprise management domains remain visibly and technically separate
+  exclusions:
+    - a generic switch/configurator for all platform layers
+    - exposing P4 database, container, route, or credential configuration in normal platform administration
+    - enterprise/industry list and form productization work
+    - changing Odoo ACL architecture or inventing a second permission system
+    - deferred role-naming decisions for system_admin and tenant configuration bypass
+    - support-account implementation before an explicit P0 identity contract
+  rollback: >-
+    Revert the phase's owned commits together. PAVS-00 is read-only and removes no
+    data. Runtime acceptance data must be synthetic or restored through the same
+    governed intent and verified against its prior value.
+  completion:
+    scope: platform_admin_visual_and_support_long_task
+    overall_goal: in_progress
+    current_phase: PAVS-04
+    result_index: .agent/runs/PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01/run.json
+    local_batch_acceptance: passed
+    mainline_integration: not_run
+    deployment: not_run
+    target_user_acceptance: local_platform_control_passed
+    deployed_target_user_acceptance: not_run

@@ -1816,6 +1816,8 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
     def test_platform_capability_explorer_selects_its_readonly_unit(self) -> None:
         for path in (
             "addons/smart_core/delivery/platform_capability_explorer.py",
+            "addons/smart_core/delivery/platform_capability_scenarios.py",
+            "addons/smart_core/data/platform_capability_scenarios_v1.json",
             "addons/smart_core/delivery/platform_catalog_action_contract.py",
             "addons/smart_core/handlers/platform_capability_explorer.py",
             "addons/smart_core/tests/test_platform_capability_explorer.py",
@@ -1830,6 +1832,21 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
                     select_targets([path]),
                     ["verify.platform.capability_explorer.unit"],
                 )
+
+    def test_v2_source_side_contract_carriers_select_assembler_chain(self) -> None:
+        expected = [
+            "verify.business_config.formal_list.unit",
+            "verify.contract.entry_equivalence.guard",
+            "verify.form_structure_authority_unification.unit",
+            "verify.unified_page_contract.v2.assembler",
+        ]
+        for path in (
+            "addons/smart_core/app_config_engine/models/contract_mixin.py",
+            "addons/smart_core/app_config_engine/services/contract_governance_filter.py",
+            "addons/smart_core/app_config_engine/services/normalizer.py",
+        ):
+            with self.subTest(path=path):
+                self.assertEqual(select_targets([path]), expected)
         self.assertEqual(
             select_targets([
                 "addons/smart_construction_core/services/product_menu_source.py"
@@ -3017,6 +3034,8 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             "addons/smart_core/app_config_engine/models/app_view_config.py",
             "addons/smart_core/app_config_engine/services/assemblers/page_assembler.py",
             "addons/smart_core/tests/test_odoo_native_alignment_boundaries.py",
+            "scripts/verify/contract_v2_entry_equivalence_guard.py",
+            "scripts/verify/test_contract_v2_entry_equivalence_guard.py",
         ):
             with self.subTest(path=path):
                 targets = select_targets([path])

@@ -134,6 +134,11 @@
     "partial",
     "full"
   ],
+  "actionSelection": [
+    "none",
+    "single",
+    "multi"
+  ],
   "patchStrategy": [
     "incremental",
     "full"

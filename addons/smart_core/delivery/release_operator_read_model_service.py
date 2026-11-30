@@ -1620,6 +1620,13 @@ class ReleaseOperatorReadModelService:
         role_context = self.approval_policy_service.resolve_actor_role_context(self.env.user)
         actor = self._actor_scope(role_context)
         target_scope = self._product_target_scope(identity)
+        freeze_blocking_checks = [
+            _text(check.get("key"))
+            for check in _list(release_pipeline.get("preflight_checks"))
+            if isinstance(check, dict)
+            and _text(check.get("status")) in {"fail", "not_configured"}
+            and _text(check.get("key"))
+        ]
         for row in pending_approval_queue["actions"]:
             approve_action = _dict(row.get("approve_action"))
             if approve_action:
@@ -1639,8 +1646,12 @@ class ReleaseOperatorReadModelService:
             "freeze": configured_management_action(
                 "freeze",
                 action_key=f"freeze:{identity['product_key']}",
-                enabled=True,
-                reason_code="OK",
+                enabled=not freeze_blocking_checks,
+                reason_code=(
+                    "OK"
+                    if not freeze_blocking_checks
+                    else "RELEASE_PREFLIGHT_BLOCKED"
+                ),
                 role_context=role_context,
                 params={
                     "product_key": identity["product_key"],
@@ -1728,6 +1739,7 @@ class ReleaseOperatorReadModelService:
             "promote": self._build_promote_actions(product_key=identity["product_key"], snapshots=candidate_snapshots),
             "rollback": self._build_rollback_action(product_key=identity["product_key"], active_snapshot=active_snapshot),
         }
+        available_operator_actions["freeze"]["blocking_checks"] = freeze_blocking_checks
         for key, action in list(available_operator_actions.items()):
             if key == "promote":
                 available_operator_actions[key] = [

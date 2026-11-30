@@ -7,6 +7,7 @@ import { normalizeActionSemantics } from '@sc/schema';
 import type {
   ContractV2ActionContract,
   ContractV2ActionRule,
+  ContractV2ActionSelection,
   ContractV2AnalysisProfile,
   ContractV2AnalysisSourceAuthority,
   ContractV2ActivityNode,
@@ -2738,6 +2739,19 @@ function decodeFormStructureContract(
   };
 }
 
+function decodeActionSelection(
+  value: unknown,
+  path: string,
+  issues: DecodeIssue[],
+): ContractV2ActionSelection | undefined {
+  if (value === undefined) return undefined;
+  if (value === 'none') return 'none';
+  if (value === 'single') return 'single';
+  if (value === 'multi') return 'multi';
+  issues.push({ path, message: 'must be none, single, or multi' });
+  return undefined;
+}
+
 function decodeActionRule(
   raw: unknown,
   path: string,
@@ -2773,6 +2787,7 @@ function decodeActionRule(
   const entitlementEvaluated = optionalBooleanField(raw, 'entitlementEvaluated', path, issues);
   const authorizationAllowed = optionalBooleanField(raw, 'authorizationAllowed', path, issues);
   const businessAvailable = optionalBooleanField(raw, 'businessAvailable', path, issues);
+  const selection = decodeActionSelection(raw.selection, `${path}.selection`, issues);
   const visibleProfiles = Object.prototype.hasOwnProperty.call(raw, 'visibleProfiles')
     ? decodeUniqueStringArray(raw.visibleProfiles, `${path}.visibleProfiles`, issues)
     : undefined;
@@ -2790,6 +2805,7 @@ function decodeActionRule(
   return {
     ...(reasonMessage !== undefined ? { reasonMessage } : {}),
     ...(optionalString(raw, 'executionScope') ? { executionScope: optionalString(raw, 'executionScope') } : {}),
+    ...(selection ? { selection } : {}),
     actionId,
     ...(actionSemantics ? { actionSemantics } : {}),
     ...(raw.actionSemantics !== undefined && !actionSemantics ? { actionSemanticsInvalid: true } : {}),

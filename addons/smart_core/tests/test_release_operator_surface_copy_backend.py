@@ -505,10 +505,12 @@ class TestReleaseOperatorSurfaceCopyBackend(unittest.TestCase):
             (freeze.get("operation_object") or {}).get("kind"),
             "release_snapshot",
         )
+        self.assertFalse(freeze.get("enabled"))
         self.assertEqual(
             (freeze.get("prerequisites") or {}).get("reason_code"),
-            "OK",
+            "RELEASE_PREFLIGHT_BLOCKED",
         )
+        self.assertEqual(freeze.get("blocking_checks"), ["has_product_pages"])
         self.assertEqual(
             (freeze.get("readback") or {}).get("mode"),
             "authoritative_after_write",
@@ -585,6 +587,25 @@ class TestReleaseOperatorSurfaceCopyBackend(unittest.TestCase):
             (rollback.get("params") or {}).get("target_snapshot_id"),
             7,
         )
+
+    def test_platform_kernel_without_product_pages_disables_freeze(self):
+        env = _Env()
+        env["ir.config_parameter"].params[
+            "smart_core.release_operator.product_base_keys"
+        ] = "platform"
+        service = TARGET.ReleaseOperatorSurfaceService(env)
+        service.read_model_service.audit_service = _AuditTrailService()
+        service.read_model_service.approval_policy_service = _ApprovalPolicyService()
+
+        payload = service.build_surface(
+            product_key="platform.standard",
+            action_limit=5,
+        )
+        freeze = (payload.get("available_actions") or {}).get("freeze") or {}
+
+        self.assertFalse(freeze.get("enabled"))
+        self.assertEqual(freeze.get("reason_code"), "RELEASE_PREFLIGHT_BLOCKED")
+        self.assertEqual(freeze.get("blocking_checks"), ["has_product_pages"])
 
     def test_surface_copy_has_no_legacy_english_operator_labels(self):
         service = TARGET.ReleaseOperatorSurfaceService(_Env())

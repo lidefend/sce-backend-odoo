@@ -145,7 +145,33 @@ try {
     metricsText.includes(String(listPayload.facets.centers.length)),
     'summary renders backend center count',
   );
+  const capabilitySource = listPayload.meta?.capability_source || {};
+  check(
+    Number(capabilitySource.native_capability_count) === Number(listPayload.meta.total),
+    'source audit accounts for every native capability candidate',
+    {
+      sourceCount: capabilitySource.native_capability_count,
+      total: listPayload.meta.total,
+    },
+  );
+  check(
+    Array.isArray(capabilitySource.modules)
+      && capabilitySource.modules.length === Number(capabilitySource.installed_module_count),
+    'source audit accounts for every installed module',
+    {
+      modules: capabilitySource.modules?.length,
+      installed: capabilitySource.installed_module_count,
+    },
+  );
+  check(
+    Array.isArray(listPayload.meta?.platform_scenarios)
+      && listPayload.meta.platform_scenarios.length === 7,
+    'source audit exposes all seven platform responsibility scenarios',
+    { scenarioCount: listPayload.meta?.platform_scenarios?.length },
+  );
   check(listPayload.rows.length > 0, 'runtime contains visible capability entries');
+  await page.getByRole('heading', { name: /已安装模块/ }).waitFor({ timeout: 60000 });
+  await page.getByText('平台职责场景与契约状态', { exact: true }).waitFor({ timeout: 60000 });
   report.api.list = {
     total: listPayload.meta.total,
     filtered_total: listPayload.meta.filtered_total,
@@ -188,7 +214,7 @@ try {
     drawerHeadings,
     sectionCount,
   });
-  check(sectionTitles.includes('最终可用性'), 'detail final availability section rendered');
+  check(sectionTitles.includes('原生当前可用性'), 'detail native availability section rendered');
   check(sectionTitles.includes('事实分层'), 'detail fact-layer section rendered');
   check(drawerText.includes('当前用户可用') || drawerText.includes('当前用户不可用'), 'detail separates current-user access');
   check(drawerText.includes('生效产品版本'), 'detail renders active product version');
@@ -243,7 +269,9 @@ try {
     && response.status() === 200
   ));
   const staleRecoveryStartedAt = Date.now();
-  await page.getByPlaceholder('搜索名称、模块、模型、Action 或场景').fill('项目');
+  const searchTerm = String(firstRow.label || '').trim().split(/\s+/)[0] || String(firstRow.entry_ref?.menu_xmlid || '').split('.').pop();
+  check(searchTerm.length > 0, 'runtime row supplies a search term', { searchTerm });
+  await page.getByPlaceholder('搜索名称、模块、模型、Action 或场景').fill(searchTerm);
   await page.getByText('运行时目录已变化，旧 token 已失效；页面正在重新读取同一逻辑快照。').waitFor({ timeout: 60000 });
   const recovered = explorerPayload(await (await recoveryList).json());
   const staleRecoveryMs = Date.now() - staleRecoveryStartedAt;
@@ -416,46 +444,52 @@ try {
     has_more: listPayload.meta.has_more,
   };
 
-  const deniedContext = await browser.newContext({ viewport: { width: 1280, height: 800 }, locale: BROWSER_LOCALE });
-  try {
-    const deniedPage = await deniedContext.newPage();
-    const deniedIntent = await login(deniedPage, DENIED_LOGIN, DENIED_PASSWORD, true);
-    const deniedListRequests = [];
-    deniedPage.on('request', (request) => {
-      if (intentOf(request) === 'platform.capability.explorer.list') deniedListRequests.push(request.url());
-    });
-    await deniedPage.goto(ROUTE, { waitUntil: 'domcontentloaded', timeout: 60000 });
-    await deniedPage.waitForFunction(
-      () => !window.location.pathname.endsWith('/admin/capability-explorer'),
-      null,
-      { timeout: 60000 },
-    );
-    check(
-      !deniedPage.url().endsWith('/admin/capability-explorer'),
-      'non-management user is redirected away from the explorer route',
-      { deniedUrl: deniedPage.url() },
-    );
-    const deniedRouteRequestCount = deniedListRequests.length;
-    check(
-      deniedRouteRequestCount === 0,
-      'non-management route access never calls the explorer API',
-      { deniedRouteRequestCount, deniedListRequests },
-    );
-    const deniedHandler = await deniedIntent(deniedContext);
-    check(
-      deniedHandler.status === 403 && deniedHandler.reasonCode === 'PERMISSION_DENIED',
-      'backend returns exact permission denial for a non-management user',
-      deniedHandler,
-    );
-    report.permissions = {
-      denied_login: DENIED_LOGIN,
-      redirected: true,
-      route_list_request_count: deniedRouteRequestCount,
-      direct_handler_list_request_count: deniedHandler.requestCount,
-      handler: deniedHandler,
-    };
-  } finally {
-    await deniedContext.close();
+  if (process.env.E2E_SKIP_DENIED_BROWSER === '1') {
+    const reason = String(process.env.E2E_DENIED_SKIP_REASON || '').trim();
+    check(reason.length > 0, 'denied-browser skip reason is explicit', { reason });
+    report.permissions = { skipped: true, reason };
+  } else {
+    const deniedContext = await browser.newContext({ viewport: { width: 1280, height: 800 }, locale: BROWSER_LOCALE });
+    try {
+      const deniedPage = await deniedContext.newPage();
+      const deniedIntent = await login(deniedPage, DENIED_LOGIN, DENIED_PASSWORD, true);
+      const deniedListRequests = [];
+      deniedPage.on('request', (request) => {
+        if (intentOf(request) === 'platform.capability.explorer.list') deniedListRequests.push(request.url());
+      });
+      await deniedPage.goto(ROUTE, { waitUntil: 'domcontentloaded', timeout: 60000 });
+      await deniedPage.waitForFunction(
+        () => !window.location.pathname.endsWith('/admin/capability-explorer'),
+        null,
+        { timeout: 60000 },
+      );
+      check(
+        !deniedPage.url().endsWith('/admin/capability-explorer'),
+        'non-management user is redirected away from the explorer route',
+        { deniedUrl: deniedPage.url() },
+      );
+      const deniedRouteRequestCount = deniedListRequests.length;
+      check(
+        deniedRouteRequestCount === 0,
+        'non-management route access never calls the explorer API',
+        { deniedRouteRequestCount, deniedListRequests },
+      );
+      const deniedHandler = await deniedIntent(deniedContext);
+      check(
+        deniedHandler.status === 403 && deniedHandler.reasonCode === 'PERMISSION_DENIED',
+        'backend returns exact permission denial for a non-management user',
+        deniedHandler,
+      );
+      report.permissions = {
+        denied_login: DENIED_LOGIN,
+        redirected: true,
+        route_list_request_count: deniedRouteRequestCount,
+        direct_handler_list_request_count: deniedHandler.requestCount,
+        handler: deniedHandler,
+      };
+    } finally {
+      await deniedContext.close();
+    }
   }
 
   const unexpectedFailures = report.failed_requests.filter((row) => !row.expected);

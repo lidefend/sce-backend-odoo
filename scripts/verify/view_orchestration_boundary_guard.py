@@ -171,6 +171,8 @@ def main() -> int:
         and "'qweb': {'qweb'}" in contract_mixin
         and "'activity': {'activity'}" in contract_mixin
         and "'dashboard': {'dashboard'}" in contract_mixin
+        and "'hierarchy': {'hierarchy'}" in contract_mixin
+        and "'qweb': {'qweb'}" in contract_mixin
         and '"search": {"search"}' in app_view_config
         and '"activity": {"activity"}' in app_view_config
         and '"dashboard": {"dashboard"}' in app_view_config

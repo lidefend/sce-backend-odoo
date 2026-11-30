@@ -61,7 +61,7 @@ EXPECTED = {
         "intent target button visible modifiers invisible visibleProfiles presentation actionSafety submitPolicy tracePolicy "
         "backendIdentity nativeIdentity sourceTrace presentationAuthority presentationPriority sourceActionKey sourceChannel "
         "permissionConstraints entitlementEvaluated allowed enabled disabled reasonCode actionSemantics "
-        "authorizationAllowed businessAvailable reasonMessage required_params requires_reason executionScope"
+        "authorizationAllowed businessAvailable reasonMessage required_params requires_reason executionScope selection"
     ),
     "dataContract": "mainData tableRows relationRows treeData ganttData dictData pagination dataSource dataMeta",
     "dataMeta": (
@@ -130,6 +130,7 @@ NON_VISUAL = {
     "actionRule.presentationPriority": "presentation selection precedence",
     "actionRule.sourceActionKey": "source action identity",
     "actionRule.sourceChannel": "source channel identity",
+    "actionRule.selection": "action selection scope",
     "actionRule.permissionConstraints": "server permission evidence",
     "actionRule.entitlementEvaluated": "server authorization proof",
     "actionRule.authorizationAllowed": (

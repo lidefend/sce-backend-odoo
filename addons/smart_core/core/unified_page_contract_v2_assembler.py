@@ -1650,6 +1650,13 @@ def _assemble_unified_page_contract_v2(
             client_type=client_type,
             request_id=request_id,
         )
+    elif resolved == "native_surface_projection":
+        contract = _assemble_ui_contract(
+            source,
+            client_type=client_type,
+            request_id=request_id,
+            source_type=resolved,
+        )
     else:
         contract = _assemble_unknown(source, client_type=client_type, request_id=request_id)
     assembled_at = time.monotonic()
@@ -1665,7 +1672,11 @@ def _assemble_unified_page_contract_v2(
     _bind_native_layout_action_references(contract)
     _finalize_layout_dsl(contract)
     actions_bound_at = time.monotonic()
-    if resolved in {"ui.contract", "native_form_projection"}:
+    if resolved in {
+        "ui.contract",
+        "native_form_projection",
+        "native_surface_projection",
+    }:
         _page_composition_contract(contract, source)
     projected_contract = (
         _upgrade_contract_v2_field_descriptors({
@@ -1685,7 +1696,11 @@ def _assemble_unified_page_contract_v2(
     _assert_no_frontend_implementation_identity(projected_contract)
     sealed = seal_unified_page_contract(
         projected_contract,
-        source_payload=payload if resolved not in {"ui.contract", "native_form_projection"} else source,
+        source_payload=payload if resolved not in {
+            "ui.contract",
+            "native_form_projection",
+            "native_surface_projection",
+        } else source,
         source_type=resolved,
         request_id=request_id,
         trace_id=trace_id,
@@ -2498,6 +2513,10 @@ def _assemble_ui_contract(
         contract["statusContract"]["globalStatus"]["effectiveRecordCapabilities"] = deepcopy(
             effective_record_capabilities
         )
+        align_collection_import_with_effective_create(
+            contract,
+            effective_record_capabilities,
+        )
     if effective_render_profile == "create" and effective_record_capabilities.get("create") is not True:
         contract["statusContract"]["globalStatus"]["pageVisible"] = False
         contract["statusContract"]["globalStatus"]["pageAuth"] = "none"
@@ -2606,8 +2625,10 @@ def _assemble_ui_contract(
         view_type=view_type,
     )
     _append_ui_contract_actions(contract, ui, source_widget_id="page.root", main_data=contract["dataContract"]["mainData"])
+    _append_ui_contract_tree_header_actions(contract, ui)
     _append_ui_contract_row_actions(contract, ui)
     _append_registered_kanban_row_action(contract, model=model, view_type=view_type)
+    _ensure_native_surface_policies(contract, source)
     return contract
 
 
@@ -4732,6 +4753,36 @@ def _ui_contract_permission_rights(source: dict[str, Any], ui: dict[str, Any]) -
     return rights
 
 
+def align_collection_import_with_effective_create(
+    contract: dict[str, Any],
+    effective_rights: dict[str, Any],
+) -> None:
+    """Remove list import when the final native creation capability is denied."""
+
+    if effective_rights.get("create") is True:
+        return
+    action_contract = _dict(contract.get("actionContract"))
+    surface_policies = _dict(action_contract.get("surfacePolicies"))
+    capabilities = _dict(surface_policies.get("collection_capabilities"))
+    actions = capabilities.get("actions")
+    if not isinstance(actions, list):
+        return
+    retained = [
+        deepcopy(action)
+        for action in actions
+        if not (
+            isinstance(action, dict)
+            and _text(action.get("action")).lower() == "import"
+            and _text(action.get("scope")).lower() == "collection"
+        )
+    ]
+    capabilities["actions"] = retained
+    capabilities["enabled"] = bool(retained)
+    surface_policies["collection_capabilities"] = capabilities
+    action_contract["surfacePolicies"] = surface_policies
+    contract["actionContract"] = action_contract
+
+
 def _ui_contract_page_auth(source: dict[str, Any], ui: dict[str, Any], render_profile: str, view_type: str) -> str:
     rights = _ui_contract_permission_rights(source, ui)
     record_id = _positive_int(
@@ -5172,6 +5223,11 @@ def _append_actions(contract: dict[str, Any], rows: Any, *, source_widget_id: st
                     "entitlementEvaluated": bool(row.get("entitlement_evaluated")),
                 }],
             }
+        selection = _text(row.get("selection")).lower()
+        if selection and selection not in {"none", "single", "multi"}:
+            raise ValueError("ACTION_SELECTION_SCOPE_INVALID")
+        if selection:
+            action_rule["selection"] = selection
         if native_identity:
             action_rule["nativeIdentity"] = native_identity
         if disabled or authorization_hidden:
@@ -7321,6 +7377,113 @@ def _append_ui_contract_row_actions(contract: dict[str, Any], ui: dict[str, Any]
             "native_identity": deepcopy(native_identity),
         })
     _append_actions(contract, normalized, source_widget_id="page.row")
+
+
+def _ensure_native_surface_policies(
+    contract: dict[str, Any],
+    source: dict[str, Any],
+) -> None:
+    """Publish V2 list-surface policy defaults from native source facts."""
+
+    view_type = _text(_dict(contract.get("pageInfo")).get("viewType")).lower()
+    if view_type not in {"tree", "list"}:
+        return
+    action_contract = _dict(contract.get("actionContract"))
+    surface_policies = _dict(action_contract.get("surfacePolicies"))
+    source_policies = _dict(source.get("surface_policies"))
+    surface_policies = {**deepcopy(source_policies), **surface_policies}
+    surface_policies.setdefault("filters_primary_max", 4)
+    surface_policies.setdefault("filters_max", 8)
+    surface_policies.setdefault("actions_primary_max", 3)
+    surface_policies.setdefault("actions_max", 8)
+    surface_policies.setdefault("delete_mode", "none")
+    surface_policies.setdefault("batch_policy", {
+        "enabled": False,
+        "active_field": "",
+        "archive_value": None,
+        "activate_value": None,
+        "delete_allowed": False,
+        "delete_only_mode": False,
+        "delete_mode": "none",
+        "available_actions": [],
+        "execution_intents": {},
+        "execution_operations": {},
+    })
+    surface_policies.setdefault("selection_policy", {
+        "enabled": True,
+        "mode": "multiple",
+        "scope": "current_page",
+        "requires_batch_action": False,
+        "action_source": "batch_policy.available_actions",
+    })
+    surface_policies.setdefault("collection_capabilities", {
+        "enabled": False,
+        "actions": [],
+    })
+    surface_policies.setdefault("record_open_policy", {
+        "carry_query_mode": "preserve",
+    })
+    action_contract["surfacePolicies"] = surface_policies
+    contract["actionContract"] = action_contract
+
+
+def _append_ui_contract_tree_header_actions(
+    contract: dict[str, Any],
+    ui: dict[str, Any],
+) -> None:
+    """Project tree header buttons through the page header channel."""
+
+    view_type = _text(_dict(contract.get("pageInfo")).get("viewType")).lower()
+    if view_type not in {"tree", "list"}:
+        return
+    views = _dict(ui.get("views"))
+    view = _dict(views.get("tree") or views.get("list"))
+    rows = []
+    for row in _list(view.get("header_buttons")):
+        if not isinstance(row, dict):
+            continue
+        native_identity = _dict(
+            row.get("native_identity") or row.get("nativeIdentity")
+        )
+        locator = _text(
+            native_identity.get("native_locator")
+            or native_identity.get("nativeLocator")
+        )
+        projection_region = _text(
+            native_identity.get("projection_region")
+            or native_identity.get("projectionRegion")
+        )
+        if locator and "/header[" not in locator:
+            raise ValueError("NATIVE_TREE_HEADER_ACTION_LOCATOR_MISMATCH")
+        if projection_region and projection_region != "header_buttons":
+            raise ValueError("NATIVE_TREE_HEADER_ACTION_REGION_MISMATCH")
+        payload = _dict(row.get("payload"))
+        method = _text(
+            payload.get("method")
+            or _dict(row.get("button")).get("name")
+            or row.get("name")
+        )
+        if not method:
+            raise ValueError("NATIVE_TREE_HEADER_ACTION_IDENTITY_MISSING")
+        rows.append({
+            **row,
+            "key": method,
+            "name": method,
+            "button": {
+                **_dict(row.get("button")),
+                "name": method,
+                "type": _text(payload.get("type"), "object"),
+            },
+            "trigger": "click",
+            "target_scope": "page",
+            "source_widget_id": "page.header",
+            "source_channel": "native_tree_toolbar_action",
+        })
+    _append_actions(
+        contract,
+        rows,
+        source_widget_id="page.header",
+    )
 
 
 def _append_registered_kanban_row_action(contract: dict[str, Any], *, model: str, view_type: str) -> None:

@@ -9,10 +9,11 @@ ACTION_VIEW = ROOT / "frontend/apps/web/src/views/ActionView.vue"
 # second, mutually exclusive placement — the list card's leading slot, selected
 # by `standardListOperationsInCard` — so the source carries 11 base projections
 # plus the 3 relocated ones. The declared collection-scope action projection
-# (contract `surfacePolicies.collection_capabilities`, rendered in the same
-# leading slot) is the 15th: it is declared and placed, not a parallel page
-# action. The total stays exact; a 16th tag is one no placement declares.
-EXPECTED_SC_BUTTON_PROJECTIONS = 15
+# (contract `surfacePolicies.collection_capabilities`) and the native tree-toolbar
+# action projection (contract `sourceChannel=native_tree_toolbar_action`) each
+# own one leading-slot placement. The total stays exact; a 17th tag is one no
+# placement declares.
+EXPECTED_SC_BUTTON_PROJECTIONS = 16
 
 
 def validate(source: str | None = None) -> list[str]:
@@ -34,6 +35,7 @@ def validate(source: str | None = None) -> list[str]:
         '<ScDialog\n      :open="businessCategoryCreatePickerVisible"',
         '@close="closeBusinessCategoryCreatePicker"',
         '<template #leading>',
+        'v-for="action in collectionToolbarActions"',
         'v-for="action in collectionActions"',
         "import ScButton from '../components/design-system/ScButton.vue';",
     )

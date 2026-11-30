@@ -1,0 +1,550 @@
+{
+  "schema_version": 2,
+  "id": "PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01",
+  "branch": "feature/platform-admin-visual-support-long-run-01",
+  "status": "verification_pending",
+  "baseline_sha": "1d2a1acc072f47b4186f0c5fb87bb8685b1b0d6b",
+  "goal": ".agent/goals/PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01.yaml",
+  "record": "docs/ops/iterations/platform_admin_visual_support_long_run_01.md",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01.yaml",
+    ".agent/runs/PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01/run.json",
+    ".gitignore",
+    "addons/smart_construction_scene/tests/test_tenant_scene_activation.py",
+    "addons/smart_core/app_config_engine/models/app_view_config.py",
+    "addons/smart_core/app_config_engine/models/contract_mixin.py",
+    "addons/smart_core/app_config_engine/services/contract_governance_filter.py",
+    "addons/smart_core/app_config_engine/services/normalizer.py",
+    "addons/smart_core/app_config_engine/services/view_Parser/parsers Tree Form.py",
+    "addons/smart_core/core/contract_lifecycle.py",
+    "addons/smart_core/core/unified_page_contract_v2_assembler.py",
+    "addons/smart_core/data/platform_capability_scenarios_v1.json",
+    "addons/smart_core/delivery/platform_capability_explorer.py",
+    "addons/smart_core/delivery/platform_capability_scenarios.py",
+    "addons/smart_core/delivery/release_operator_read_model_service.py",
+    "addons/smart_core/delivery/runtime_capability_catalog.py",
+    "addons/smart_core/handlers/api_data_write.py",
+    "addons/smart_core/handlers/api_onchange.py",
+    "addons/smart_core/handlers/ui_contract_v2.py",
+    "addons/smart_core/handlers/ui_contract_v2_projection.py",
+    "addons/smart_core/handlers/execute_button.py",
+    "addons/smart_core/security/intent_authorization.py",
+    "addons/smart_core/tests/test_base_handler_type_error.py",
+    "addons/smart_core/tests/test_contract_mixin_view_surfaces.py",
+    "addons/smart_core/tests/test_execute_button_server_action_boundaries.py",
+    "addons/smart_core/tests/test_native_view_parser_surfaces.py",
+    "addons/smart_core/tests/test_odoo_native_alignment_boundaries.py",
+    "addons/smart_core/tests/test_platform_admin_duty_contract.py",
+    "addons/smart_core/tests/test_platform_capability_scenarios.py",
+    "addons/smart_core/tests/test_release_operator_surface_copy_backend.py",
+    "addons/smart_core/tests/test_runtime_capability_catalog.py",
+    "addons/smart_core/tests/test_ui_contract_v2_boundaries.py",
+    "addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py",
+    "addons/smart_core/views/platform_company_access_views.xml",
+    "docs/architecture/p0_contract_producer_01/remediation_design.json",
+    "docs/architecture/unified_page_contract_v2/enum_registry.json",
+    "docs/architecture/unified_page_contract_v2/examples/form_project.json",
+    "docs/architecture/unified_page_contract_v2/examples/list_project.json",
+    "docs/architecture/unified_page_contract_v2/examples/nested_form_relation.json",
+    "docs/architecture/unified_page_contract_v2/examples/tree_project.json",
+    "docs/architecture/unified_page_contract_v2/unified_page_contract_v2.schema.json",
+    "frontend/apps/web/scripts/p0_c_fix01_action_id_chain_test.ts",
+    "frontend/apps/web/scripts/platform_capability_explorer_browser.mjs",
+    "frontend/apps/web/scripts/platform_capability_explorer_test.ts",
+    "frontend/apps/web/src/api/platformCapabilityExplorer.ts",
+    "frontend/apps/web/src/app/action_runtime/useActionViewActionPresentationRuntime.ts",
+    "frontend/apps/web/src/app/action_runtime/useActionViewActionRuntime.ts",
+    "frontend/apps/web/src/app/action_runtime/useActionViewContractActionButtonRuntime.ts",
+    "frontend/apps/web/src/app/runtime/actionViewContractActionRuntime.ts",
+    "frontend/apps/web/src/app/contracts/v2/schema.ts",
+    "frontend/apps/web/src/app/contracts/v2/types.ts",
+    "frontend/apps/web/src/views/ActionView.vue",
+    "frontend/packages/schema/src/index.ts",
+    "frontend/apps/web/src/views/PlatformCapabilityExplorerView.vue",
+    "docs/ops/iterations/platform_admin_visual_support_long_run_01.md",
+    "docs/ops/local_development_environment_v1.md",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md",
+    "docs/frontend_productization/decision-authority-inventory-v1.json",
+    "docs/frontend_productization/rendering-detail/component-driver-takeover-inventory-v1.json",
+    "docs/frontend_productization/rendering-detail/contract-v2-render-authority-matrix-v1.json",
+    "make/dev.mk",
+    "make/guards.mk",
+    "scripts/dev/local_platform_control.py",
+    "scripts/verify/frontend_action_view_page_actions_guard.py",
+    "scripts/verify/contract_v2_entry_equivalence_guard.py",
+    "scripts/verify/contract_v2_render_authority_matrix.py",
+    "scripts/verify/frontend_dev_incremental.py",
+    "scripts/verify/frontend_v2_policy_projection_guard.py",
+    "scripts/verify/test_frontend_dev_incremental.py",
+    "scripts/verify/test_local_platform_control.py",
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+    "scripts/verify/view_orchestration_boundary_guard.py"
+  ],
+  "environment": {
+    "kind": "runtime",
+    "authority": "Owner explicitly selected the governed local persistent environment and authorized local rebuild/recovery. Runtime evidence is bound to the local sc-local-platform profile; sc-root is not used for this iteration.",
+    "runtime_target": {
+      "platform_control": "local:sc-local-platform:sc_platform_control",
+      "url": "http://127.0.0.1:18092",
+      "tenant_negative": "local:sc-local-platform:sc_platform_control",
+      "deployed_source_revision": "working-tree"
+    }
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration; make verify.agent.ledger.unit; make verify.platform.duty.contract.unit",
+      "reason": "Audit metadata changes require ledger validation; offline duty tests check the inventoried source chain, not runtime acceptance."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "PAVS-02 changes the P0 native platform job views and their regression contract; the exact candidate must pass current-base PR checks."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI",
+      "reason": "This long-task registration does not establish release qualification or deployment authorization."
+    }
+  },
+  "checks": {
+    "ledger": {
+      "target": "verify.agent.ledger.unit",
+      "kind": "offline",
+      "inputs": [
+        ".agent/active-runs.json",
+        ".agent/goals/PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01.yaml",
+        "docs/ops/iterations/platform_admin_visual_support_long_run_01.md",
+        "scripts/verify/agent_ledger_consistency_guard.py",
+        "scripts/verify/test_agent_ledger_consistency_guard.py"
+      ]
+    }
+  },
+  "blockers": [],
+  "results": {
+    "duty_source": {
+      "status": "passed",
+      "layer": "L1/offline",
+      "command": "make verify.platform.duty.contract.unit",
+      "source_head": "a6139d4956623d58f7c2dce668f51547d136137f",
+      "dirty_scope": [
+        ".agent/runs/PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01/run.json",
+        "docs/ops/iterations/platform_admin_visual_support_long_run_01.md"
+      ],
+      "exit_code": 0,
+      "test_count": 39,
+      "duration_seconds": 0.55,
+      "log": ".runtime/agent-runs/PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01/pavs00-duty.log",
+      "log_sha256": "6b47fe3f623e0b74e6071a7e4350def2fff6cd75688cf8a7202ff13d762bd0f1",
+      "limits": "Offline source/metadata assertions only; no runtime or remote CI proof."
+    },
+    "iteration": {
+      "status": "passed",
+      "layer": "L1/offline",
+      "command": "make ci.local.iteration",
+      "source_head": "a6139d4956623d58f7c2dce668f51547d136137f",
+      "dirty_scope": [
+        ".agent/runs/PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01/run.json",
+        "docs/ops/iterations/platform_admin_visual_support_long_run_01.md"
+      ],
+      "exit_code": 0,
+      "test_count": 18,
+      "duration_seconds": 6.6,
+      "log": ".runtime/agent-runs/PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01/pavs00-iteration.log",
+      "log_sha256": "6e2a6b441512fdfdb9d33bdebffdf5312905edc5d54df03c0389ee4e12be3a54",
+      "limits": "Offline source/metadata assertions only; no runtime or remote CI proof.",
+      "receipt": ".runtime/frontend-dev-validation/executions/20261129T093350Z-277-747474272/receipt.json"
+    },
+    "commit": {
+      "status": "passed_after_interactive_recovery",
+      "failure_owner": "environment_defect_recovered",
+      "head": "a6139d4956623d58f7c2dce668f51547d136137f",
+      "error": "Unable to create /home/lidefend/workspace/sce-backend-odoo/.git/worktrees/sce-backend-odoo-agent-worker/index.lock: Read-only file system",
+      "mutations": "The background worker preserved the two owned files; the interactive governed executor committed exactly those files without bypassing Git or the pre-commit gate."
+    },
+    "pavs01_runtime": {
+      "status": "completed_with_unverified_write_paths",
+      "deployed_source_revision": "b4cfb53a4c5ac408e416c6f160c0b64e3a6edff2",
+      "declared_baseline": "1aa7df528186d82749675a38674921c41ac5f8e8",
+      "runtime_identity": {
+        "database": "sc_platform_control",
+        "namespace_id": "ns_000000000001",
+        "namespace_alias": "platform",
+        "audience": "platform-admin",
+        "frontend_build_sha256": "429fa052e4c14236a6fe686caadda9906fe6d2a08e3aed279dca48734425e6ae"
+      },
+      "platform_login": {
+        "target_db": "sc_platform_control",
+        "entry_kind": "platform_admin",
+        "identity_audience": "platform-admin",
+        "is_platform_admin": true,
+        "duty_count": 7,
+        "capability_count": 7
+      },
+      "browser": {
+        "entry_count": 7,
+        "all_rendered": true,
+        "report": ".runtime/agent-runs/PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01/platform-duty-browser-pass/report.json",
+        "screenshots": ".runtime/agent-runs/PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01/platform-duty-browser-pass/",
+        "log": ".runtime/agent-runs/PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01/platform-duty-browser-pass.log"
+      },
+      "capability_explorer_browser": {
+        "status": "passed",
+        "entries": 57,
+        "stale_recovery": true,
+        "report": ".runtime/agent-runs/PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01/platform-explorer-browser-pass2/report.json",
+        "log": ".runtime/agent-runs/PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01/platform-explorer-browser-pass2.log"
+      },
+      "ops_readback": {
+        "platform_duty_http": 200,
+        "tenant_count": 1,
+        "maintenance_count": 5,
+        "maintenance_security_admin": false,
+        "job_count": 0,
+        "release_operator_http": 200,
+        "release_operator_contract": "release_operator_surface_v1",
+        "release_product_key": "platform.standard",
+        "evidence": ".runtime/agent-runs/PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01/pavs01-runtime-readback.json"
+      },
+      "negative_identity": {
+        "login": "sc_test_admin",
+        "tenant_database": "sc_demo",
+        "tenant_platform_group": true,
+        "is_platform_admin": false,
+        "is_tenant_config_admin": true,
+        "audience": "tenant",
+        "duty_keys": [
+          "tenant.config.capability_explorer",
+          "tenant.config.catalogue",
+          "tenant.config.health",
+          "tenant.config.usage"
+        ],
+        "tenant_token_on_platform_http": 401
+      },
+      "confirmed_gap": {
+        "id": "G-01",
+        "observed": "运维任务页面显示“新建”和“批量导入”",
+        "screenshot": ".runtime/agent-runs/PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01/platform-duty-browser-pass/platform.job_status.png"
+      },
+      "unverified": [
+        "subscription write/readback because sc_platform_control currently has zero subscription rows",
+        "release freeze/promote/rollback writes because the platform product has no active candidate or rollback target",
+        "current merged source 1aa7df52 is not deployed; runtime serves b4cfb53a"
+      ]
+    },
+    "pavs02_g01_fix": {
+      "status": "source_fix_passed_runtime_recheck_pending_deployment",
+      "scope": [
+        "addons/smart_core/views/platform_company_access_views.xml",
+        "addons/smart_core/tests/test_platform_admin_duty_contract.py"
+      ],
+      "change": "The sc.ops.job tree and form now disable create/edit/delete and mark every displayed field readonly.",
+      "acl_changed": false,
+      "platform_contract_test": {
+        "target": "verify.platform.duty.contract.unit",
+        "test_count": 40,
+        "status": "passed",
+        "log": ".runtime/agent-runs/PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01/pavs02-duty.log"
+      },
+      "local_iteration": {
+        "status": "passed",
+        "executed_targets": 5,
+        "test_count": 121,
+        "log": ".runtime/agent-runs/PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01/pavs02-iteration.log",
+        "receipt": ".runtime/frontend-dev-validation/executions/20261129T101703Z-2384322-982173331/receipt.json"
+      },
+      "runtime_recheck": "not_run: deployment not authorized"
+    }
+  },
+  "next_exact_step": "Commit the environment-defect record, publish the clean exact HEAD to PR #1060 through the review-only targeted lane, then run every required check on that HEAD and perform the protected merge only if all pass.",
+  "stage_identity": {
+    "head": "47ccda1f5616ee46ff3e0e6a52ff7c01ee35f375",
+    "dirty_scope": [
+      "addons/smart_core/handlers/ui_contract_v2.py",
+      "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+      ".agent/runs/PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01/run.json",
+      "docs/ops/iterations/platform_admin_visual_support_long_run_01.md"
+    ],
+    "baseline_sha": "1d2a1acc072f47b4186f0c5fb87bb8685b1b0d6b"
+  },
+  "phase_result": {
+    "phase": "PAVS-00",
+    "status": "audit_complete_pending_review",
+    "classification_counts": {
+      "implemented": 0,
+      "unverified": 6,
+      "real_gap": 1
+    },
+    "duties": {
+      "platform.home": "unverified",
+      "platform.tenant_registry": "unverified",
+      "platform.maintenance_access": "unverified",
+      "platform.job_status": "real_gap",
+      "platform.capability_explorer": "unverified",
+      "platform.release_operator": "unverified",
+      "platform.subscription": "unverified"
+    },
+    "runtime_result": "not_run; excluded from PAVS-00 offline inventory",
+    "findings": [
+      "G-01: read-only job duty versus editable native view/admin CRUD ACL",
+      "U-01: actual control runtime identity and registry consistency unverified",
+      "U-02: direct native ACL/data negative cases unverified"
+    ],
+    "review": "pending",
+    "pavs01_started": false
+  },
+  "pavs01_phase_result": {
+    "phase": "PAVS-01",
+    "status": "runtime_acceptance_completed_with_unverified_write_paths",
+    "positive_identity": true,
+    "seven_entry_browser_pass": true,
+    "capability_explorer_browser_pass": true,
+    "tenant_group_only_denied": true,
+    "confirmed_gap": "G-01",
+    "deployed_source_matches_declared_baseline": false,
+    "write_operations_executed": [],
+    "review": "pending"
+  },
+  "pavs02_phase_result": {
+    "phase": "PAVS-02",
+    "status": "source_fix_validated_pending_deployment",
+    "reproduced_gap": "G-01",
+    "fixed": true,
+    "acl_changed": false,
+    "runtime_recheck": "not_run",
+    "next_gate": "governed deployment"
+  },
+  "pavs03_phase_result": {
+    "phase": "PAVS-03",
+    "status": "local_contract_and_runtime_verified_remote_ci_pending",
+    "scope": [
+      "native tree header parsing",
+      "V1-free V2 contract source path",
+      "V2 selection and source-channel projection",
+      "list toolbar consumption",
+      "execute_button source-view authorization",
+      "platform-control administrator intent opt-in"
+    ],
+    "runtime": {
+      "profile": "sc-local-platform",
+      "database": "sc_platform_control",
+      "url": "http://127.0.0.1:18092",
+      "module_upgrade": "passed",
+      "services_healthy": ["db", "redis", "odoo", "nginx"]
+    },
+    "contract": {
+      "activate_selection": "multi",
+      "upgrade_selection": "multi",
+      "execution_scope": "record",
+      "source_channel": "native_tree_toolbar_action",
+      "source_widget_id": "page.header",
+      "native_locators": [
+        "/tree[1]/header[1]/button[1]",
+        "/tree[1]/header[1]/button[2]"
+      ],
+      "cache_version": "ui-contract-v2-demand-driven-snapshot-v137",
+      "schema_version": "2.7.0",
+      "schema_sha256": "1488cda2a497e4933d0f94c36521e202f6736dca2882f24a37a51e5a21b633bf"
+    },
+    "frontend": {
+      "toolbar_actions_each_rendered_once": true,
+      "disabled_before_selection": true,
+      "enabled_after_selection": true,
+      "browser_report": ".runtime/agent-runs/PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01/local-platform-native-toolbar-consumption-v137/report.json",
+      "capability_explorer_report": ".runtime/agent-runs/PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01/local-platform-capability-source-final4/report.json",
+      "frontend_build_sha256": "9d44524bc903ef2655a2878308ab7d30db50dea182353303008dc8c870198ee6"
+    },
+    "execution_probe": {
+      "status": "passed",
+      "platform_admin_dry_run_http": 200,
+      "tampered_identity_http": 403,
+      "unauthenticated_http": 401,
+      "authoritative_readback_unchanged": true,
+      "report": ".runtime/agent-runs/PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01/local-platform-native-module-action-final4/report.json"
+    },
+    "cleanup": {
+      "removed": [
+        "V2 handler V1 _resolve_entry_contract fallback",
+        "V2 handler _envelope compatibility wrapper",
+        "always-true native_surface_source branch",
+        "duplicate generic quick-action projection for native tree toolbar actions"
+      ]
+    },
+    "not_run": [
+      "remote exact-head CI",
+      "non-dry-run module install or upgrade mutation",
+      "tenant product module installation",
+      "platform-control browser negative identity because no non-management synthetic login is provisioned"
+    ],
+    "parser_capabilities": {
+      "status": "local_parser_contract_and_renderer_verified",
+      "hierarchy": {
+        "source": "installed web_hierarchy module",
+        "views_observed": 3,
+        "parsed": [
+          "parent_field",
+          "child_field",
+          "node_template",
+          "field_occurrences",
+          "action_occurrences",
+          "node_occurrences"
+        ],
+        "runtime_wired": true,
+        "renderer": "HierarchyBrowser"
+      },
+      "qweb": {
+        "source": "ir.ui.view type=qweb",
+        "parsed": [
+          "template_names",
+          "t-call",
+          "t-set/control-flow expressions",
+          "field occurrences",
+          "button occurrences",
+          "node_occurrences",
+          "inheritance identity"
+        ],
+        "executable": false,
+        "execution_context_required": true,
+        "runtime_wired": false
+      },
+      "evidence": {
+        "parser_tests": 57,
+        "contract_sanitizer_tests": 7,
+        "boundary_guard": "passed",
+        "actual_qweb": "sc_dev_demo ir_ui_view:90 nodes=8 fields=3 expressions=8 executable=false",
+        "actual_hierarchy": "sc_dev_demo ir_ui_view:682 parent_id child_ids template=hierarchy-box nodes=15",
+        "local_iteration": {
+          "status": "passed",
+          "executed_targets": 27,
+          "reused_targets": 39,
+          "receipt": ".runtime/frontend-dev-validation/executions/20261129T163121Z-2003490-420616509/receipt.json"
+        }
+      }
+    },
+    "local_iteration": {
+      "status": "passed",
+      "source_head": "14347cee152fb94b695cad28dce67759e7244035",
+      "dirty_scope": [
+        "addons/smart_core/tests/test_execute_button_server_action_boundaries.py"
+      ],
+      "targets": 70,
+      "executed_targets": 38,
+      "reused_targets": 32,
+      "receipt": ".runtime/frontend-dev-validation/executions/20261130T022709Z-78213-565457840/receipt.json",
+      "test_count": 1079,
+      "blocked_targets": 0,
+      "not_run_targets": 0,
+      "unmapped_paths": 0,
+      "repair": "A stale test still passed collection=True after the handler signature split into source_view_type and collection_execution. The test-only call now uses the current parameters; the corrected authority unit passed 43 tests."
+    },
+    "mainline_resync": {
+      "status": "merged_and_cache_rebound",
+      "previous_main": "61bfc0e213a2ace413bb61953dc5b62bcc777dc4",
+      "current_main": "1d2a1acc072f47b4186f0c5fb87bb8685b1b0d6b",
+      "merge_head": "47ccda1f5616ee46ff3e0e6a52ff7c01ee35f375",
+      "included_main_change": "PR #1074 native QWeb semantic contract",
+      "conflicts": [
+        "docs/engineering_convergence/complexity_budget_report.md",
+        "docs/engineering_convergence/split_plan_queue.md"
+      ],
+      "conflict_resolution": "Governed published-branch synchronization restored both generated reports from exact main before the merge; freeze preparation then regenerated the combined candidate reports.",
+      "assembled_contract_cache_version": "ui-contract-v2-demand-driven-snapshot-v154",
+      "assembled_contract_cache_digest": "05f997347fd575fdc685b0038e25ab13e50912a3cc34ffe3b7b9e31e93a4b9e7",
+      "generated_evidence_preflight": "passed"
+    },
+    "post_sync_local_iteration": {
+      "status": "not_run_environment_defect",
+      "source_head": "10b03974b1fb220836c0b2e066def2f16dbbb84f",
+      "base": "1d2a1acc072f47b4186f0c5fb87bb8685b1b0d6b",
+      "executed_targets_before_block": 12,
+      "test_count_before_block": 189,
+      "blocked_target": "verify.daily.permission_truth.capability.orm",
+      "root_cause": "The worktree-scoped PostgreSQL container has a 64 MiB /dev/shm limit. A parallel query could not resize a 32 MiB shared-memory segment, the backend segfaulted, and PostgreSQL entered recovery mode. All 16 selected ORM setup classes then failed on connection refusal; no product assertion ran.",
+      "classification": "environment_defect",
+      "environment_recovery": "The governed local.test down/up lifecycle preserved the disposable volume and restarted PostgreSQL. The remote exact-head PR checks remain the integration gate; no interrupted local result is claimed as a pass.",
+      "receipt": ".runtime/frontend-dev-validation/executions/20261130T024928Z-338419-604419067/receipt.json",
+      "log": ".runtime/test-baseline/1796007056173303552/odoo.log"
+    },
+    "pavs04_runtime": {
+      "status": "passed",
+      "source_head": "9c18e4a125198d4356712cd5ebb7773e6f3152df",
+      "working_tree_candidate": true,
+      "environment": {
+        "project": "sc-local-platform",
+        "database": "sc_platform_control",
+        "namespace": "ns_000000000001",
+        "namespace_alias": "platform",
+        "audience": "platform-admin",
+        "entry_url": "http://127.0.0.1:18092/t/platform/login",
+        "frontend_build_sha256": "75f7f1b239887e6253758b2b084291a0fa77fcbaf972f3a91d285215edb7f731"
+      },
+      "duties": {
+        "count": 7,
+        "all_entries_http_200": true,
+        "report": ".runtime/agent-runs/PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01/pavs04-duty-browser-final/report.json",
+        "readback": ".runtime/agent-runs/PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01/pavs04-duty-readback-final/report.json"
+      },
+      "read_models": {
+        "tenant_count": 1,
+        "maintenance_access_count": 0,
+        "job_count": 0,
+        "capability_count": 57,
+        "platform_scenario_count": 7
+      },
+      "job_duty_readonly": {
+        "create_hidden": true,
+        "batch_import_hidden": true,
+        "screenshot": ".runtime/agent-runs/PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01/pavs04-duty-browser-final/platform.job_status.png"
+      },
+      "capability_explorer": {
+        "status": "passed",
+        "entries": 57,
+        "stale_recovery": true,
+        "negative_identity_denied": true,
+        "temporary_identity_remaining": 0,
+        "report": ".runtime/agent-runs/PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01/pavs04-capability-explorer-final/report.json"
+      },
+      "native_module_action": {
+        "status": "passed",
+        "authorized_dry_run_http": 200,
+        "tampered_identity_http": 403,
+        "unauthenticated_http": 401,
+        "authoritative_readback_unchanged": true,
+        "report": ".runtime/agent-runs/PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01/pavs04-native-module-action/report.json"
+      },
+      "subscription_write": {
+        "status": "passed",
+        "frontend_create_http": 200,
+        "record_id": 4,
+        "list_readback": true,
+        "authoritative_readback": true,
+        "cleanup_remaining": 0,
+        "report": ".runtime/agent-runs/PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01/pavs04-subscription-create-pass2/report.json"
+      },
+      "release_operator": {
+        "surface_http": 200,
+        "contract_version": "release_operator_surface_v1",
+        "freeze_enabled": false,
+        "freeze_reason_code": "RELEASE_PREFLIGHT_BLOCKED",
+        "freeze_blocking_checks": ["has_product_pages"],
+        "classification": "correctly_not_applicable_for_platform_kernel_without_business_pages",
+        "report": ".runtime/agent-runs/PLATFORM-ADMIN-VISUAL-SUPPORT-LONG-RUN-01/pavs04-release-surface-after/report.json"
+      },
+      "remaining_environment_limits": [
+        "No deployed release acceptance was performed.",
+        "The platform kernel product intentionally exposes no business pages, so release freeze, promote, and rollback remain disabled until a page-bearing product is selected."
+      ]
+    }
+  },
+  "completion": {
+    "audit_deliverable": "pavs04_local_platform_control_acceptance_passed_remote_ci_pending",
+    "overall_goal": "in_progress",
+    "batch_product_acceptance": "passed",
+    "mainline_integration": "not_run",
+    "deployment": "not_run",
+    "target_user_acceptance": "local_platform_control_passed",
+    "deployed_target_user_acceptance": "not_run"
+  }
+}

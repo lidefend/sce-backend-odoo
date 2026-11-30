@@ -66,6 +66,7 @@ class ApiDataWriteHandler(BaseIntentHandler):
     VERSION = "0.6.0"
     ETAG_ENABLED = False
     REQUIRED_GROUPS = ["smart_core.group_smart_core_data_operator"]
+    PLATFORM_CONTROL_ADMIN_ALLOWED = True
     MACHINE_ACCESS = "write"
     ACL_MODE = "explicit_check"
     SOURCE_KIND = "odoo_orm_write_proxy"
@@ -75,6 +76,15 @@ class ApiDataWriteHandler(BaseIntentHandler):
 
     ALLOWED_MODELS = {
         "res.partner": {"name", "email", "phone"},
+        "sc.subscription": {
+            "company_id",
+            "plan_id",
+            "state",
+            "start_date",
+            "end_date",
+            "is_trial",
+            "note",
+        },
     }
 
     def _allowed_models(self) -> Dict[str, set[str]]:
