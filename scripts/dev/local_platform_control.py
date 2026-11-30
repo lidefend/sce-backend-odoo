@@ -27,13 +27,14 @@ SAFE_DATABASE = re.compile(r"^sc_[a-z0-9_]+$")
 SAFE_ROLE = re.compile(r"^sc_[a-z0-9_]+$")
 
 
-def run(command, *, check=True, input_text=None):
+def run(command, *, check=True, input_text=None, env=None):
     result = subprocess.run(
         command,
         cwd=ROOT,
         input=input_text,
         text=True,
         capture_output=True,
+        env=env,
         check=False,
     )
     if check and result.returncode:
@@ -209,6 +210,13 @@ def prepare_env(*, declaration, source_env, target_env):
 
 
 def compose(declaration, env_file, *args, check=True, input_text=None):
+    # ``docker compose --env-file`` does not override variables already present
+    # in the parent process. Strip every identity key declared by the target
+    # file so this profile can never inherit a sibling profile's database/volume
+    # identity from Make or the operator shell.
+    compose_env = os.environ.copy()
+    for key in parse_env(env_file):
+        compose_env.pop(key, None)
     return run([
         "docker",
         "compose",
@@ -219,7 +227,7 @@ def compose(declaration, env_file, *args, check=True, input_text=None):
         "--env-file",
         str(env_file),
         *args,
-    ], check=check, input_text=input_text)
+    ], check=check, input_text=input_text, env=compose_env)
 
 
 def psql(declaration, env_file, database, statement):
@@ -451,6 +459,19 @@ def sync_admin_credential(declaration, env_file):
     return receipt
 
 
+def sync_frontend_build_identity(env_file):
+    """Publish the exact custom-frontend artifact served by this runtime."""
+    fingerprint_path = ROOT / "frontend/apps/web/dist-platform/.build-sha256"
+    try:
+        fingerprint = fingerprint_path.read_text(encoding="utf-8").strip().lower()
+    except OSError as error:
+        raise RuntimeError("LOCAL_PLATFORM_FRONTEND_BUILD_IDENTITY_MISSING") from error
+    if not re.fullmatch(r"[0-9a-f]{64}", fingerprint):
+        raise RuntimeError("LOCAL_PLATFORM_FRONTEND_BUILD_IDENTITY_INVALID")
+    rewrite_env_values(env_file, {"FRONTEND_BUILD_SHA256": fingerprint})
+    return fingerprint
+
+
 def upgrade_module(declaration, env_file):
     env = parse_env(env_file)
     render_config(declaration, env_file)
@@ -586,7 +607,7 @@ def main():
         "action",
         choices=(
             "prepare", "up", "install", "upgrade", "health", "down", "rebuild",
-            "shell",
+            "shell", "sync-build",
         ),
     )
     parser.add_argument("--source-env", required=True)
@@ -605,6 +626,9 @@ def main():
     if args.action == "prepare":
         print(f"LOCAL_PLATFORM_ENV={env_file}")
         return
+    if args.action == "sync-build":
+        print(f"LOCAL_PLATFORM_FRONTEND_BUILD_SHA256={sync_frontend_build_identity(env_file)}")
+        return
     if args.action == "rebuild":
         if os.environ.get("CONFIRM_LOCAL_PLATFORM_REBUILD") != (
             "REBUILD_LOCAL_PLATFORM_CONTROL"
@@ -615,6 +639,7 @@ def main():
         ensure_database(declaration, env_file)
         install_module(declaration, env_file)
         sync_admin_credential(declaration, env_file)
+        sync_frontend_build_identity(env_file)
         start_runtime(declaration, env_file)
         health(declaration, env_file)
         return
@@ -622,6 +647,7 @@ def main():
         compose(declaration, env_file, "up", "-d", "--wait", "db", "redis")
         ensure_database(declaration, env_file)
         sync_admin_credential(declaration, env_file)
+        sync_frontend_build_identity(env_file)
         start_runtime(declaration, env_file)
         health(declaration, env_file)
         return
@@ -630,6 +656,7 @@ def main():
         ensure_database(declaration, env_file)
         install_module(declaration, env_file)
         sync_admin_credential(declaration, env_file)
+        sync_frontend_build_identity(env_file)
         start_runtime(declaration, env_file)
         health(declaration, env_file)
         return
@@ -642,6 +669,7 @@ def main():
         ensure_database(declaration, env_file)
         upgrade_module(declaration, env_file)
         sync_admin_credential(declaration, env_file)
+        sync_frontend_build_identity(env_file)
         start_runtime(declaration, env_file, force_recreate=True)
         health(declaration, env_file)
         return

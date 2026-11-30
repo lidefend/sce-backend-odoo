@@ -958,12 +958,14 @@ local.clean.health: guard.prod.forbid local.clean.require_env
 local.platform: guard.prod.forbid
 	@test -n "$(LOCAL_PLATFORM_ACTION)" || { echo "LOCAL_PLATFORM_ACTION is required" >&2; exit 2; }
 	@python3 -m py_compile scripts/dev/local_platform_control.py
-	@python3 scripts/dev/local_platform_control.py "$(LOCAL_PLATFORM_ACTION)" \
-	  --source-env "$(LOCAL_DEV_ENV_FILE)" --target-env "$(LOCAL_PLATFORM_ENV_FILE)"
 	@case "$(LOCAL_PLATFORM_ACTION)" in \
 	  up|install|upgrade|rebuild) \
+	    python3 scripts/dev/local_platform_control.py prepare \
+	      --source-env "$(LOCAL_DEV_ENV_FILE)" --target-env "$(LOCAL_PLATFORM_ENV_FILE)"; \
 	    $(MAKE) --no-print-directory local.platform.frontend ;; \
 	esac
+	@python3 scripts/dev/local_platform_control.py "$(LOCAL_PLATFORM_ACTION)" \
+	  --source-env "$(LOCAL_DEV_ENV_FILE)" --target-env "$(LOCAL_PLATFORM_ENV_FILE)"
 
 .PHONY: local.platform.frontend
 local.platform.frontend: guard.prod.forbid
@@ -973,6 +975,8 @@ local.platform.frontend: guard.prod.forbid
 	@ENV=dev ENV_FILE="$(LOCAL_PLATFORM_ENV_FILE)" ROOT_DIR="$(ROOT_DIR)" \
 	  FRONTEND_DIST_DIR="$(ROOT_DIR)/frontend/apps/web/dist-platform" \
 	  bash scripts/dev/frontend_static_build.sh
+	@python3 scripts/dev/local_platform_control.py sync-build \
+	  --source-env "$(LOCAL_DEV_ENV_FILE)" --target-env "$(LOCAL_PLATFORM_ENV_FILE)"
 
 .PHONY: local.clean.finance_fixture.ensure
 local.clean.finance_fixture.ensure: guard.prod.forbid local.clean.require_env

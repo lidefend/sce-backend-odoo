@@ -1,0 +1,62 @@
+{
+  "schema_version": 2,
+  "id": "LOCAL-PLATFORM-ONE-SHOT-VALIDATION-20261130",
+  "branch": "codex/local-platform-one-shot-validation-20261130",
+  "status": "verification_pending",
+  "baseline_sha": "6e975ffdd94cb1ea2b1d6d4ce3ca1c84e47bb9d7",
+  "goal": ".agent/goals/LOCAL-PLATFORM-ONE-SHOT-VALIDATION-20261130.yaml",
+  "record": "docs/ops/iterations/local_platform_one_shot_validation_20261130.md",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/LOCAL-PLATFORM-ONE-SHOT-VALIDATION-20261130.yaml",
+    ".agent/runs/LOCAL-PLATFORM-ONE-SHOT-VALIDATION-20261130/run.json",
+    "docs/ops/iterations/local_platform_one_shot_validation_20261130.md",
+    "make/dev.mk",
+    "scripts/dev/local_platform_control.py",
+    "scripts/verify/test_local_platform_control.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "registered sc-local-platform / sc_platform_control / ^sc_platform_control$ / smart_core-only custom frontend"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.local.development_lifecycle.unit local.platform LOCAL_PLATFORM_ACTION=rebuild",
+      "reason": "Prove Compose identity isolation and the platform-kernel-only runtime."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI after publication",
+      "reason": "The local platform lifecycle script is shared delivery tooling."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI",
+      "reason": "This local environment repair does not request release qualification."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "The browser probe consumes the platform frontend and runtime contracts."
+    }
+  },
+  "checks": {
+    "local_platform_lifecycle": {
+      "target": "verify.local.development_lifecycle.unit",
+      "inputs": [
+        "make/dev.mk",
+        "scripts/dev/local_platform_control.py",
+        "scripts/verify/test_local_platform_control.py"
+      ],
+      "readback": {
+        "artifact": ".runtime/local-platform-validation/evidence/summary.json"
+      },
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Commit the environment isolation repair and runtime evidence, then publish the exact candidate for remote integration checks."
+}
