@@ -16,6 +16,7 @@
     "activityNodeOccurrence",
     "activityNode",
     "activityTemplate",
+    "calendarProfile",
     "container",
     "nativeLayoutNode",
     "widget",
@@ -43,9 +44,9 @@
     "deliveryLimitRecord"
   ],
   "summary": {
-    "schemaFieldCount": 363,
-    "renderedOrInteractionAuthorityCount": 223,
-    "validatedNonVisualAuthorityCount": 140,
+    "schemaFieldCount": 371,
+    "renderedOrInteractionAuthorityCount": 232,
+    "validatedNonVisualAuthorityCount": 139,
     "decodedRuntimeAuthorityGapCount": 0,
     "unclassifiedCount": 0
   },
@@ -242,12 +243,6 @@
     {
       "path": "actionRule.requires_reason",
       "classification": "rendered_or_interaction_authority",
-      "consumer": "contractFormPresenter.presentAction / action executor"
-    },
-    {
-      "path": "actionRule.selection",
-      "classification": "validated_non_visual_authority",
-      "reason": "action selection scope",
       "consumer": "contractFormPresenter.presentAction / action executor"
     },
     {
@@ -606,6 +601,46 @@
       "path": "buttonStatus.visible",
       "classification": "rendered_or_interaction_authority",
       "consumer": "contractFormPresenter.presentAction"
+    },
+    {
+      "path": "calendarProfile.color",
+      "classification": "rendered_or_interaction_authority",
+      "consumer": "calendar renderer registry / CalendarPage"
+    },
+    {
+      "path": "calendarProfile.dateStart",
+      "classification": "rendered_or_interaction_authority",
+      "consumer": "calendar renderer registry / CalendarPage"
+    },
+    {
+      "path": "calendarProfile.dateStop",
+      "classification": "rendered_or_interaction_authority",
+      "consumer": "calendar renderer registry / CalendarPage"
+    },
+    {
+      "path": "calendarProfile.defaultScale",
+      "classification": "rendered_or_interaction_authority",
+      "consumer": "calendar renderer registry / CalendarPage"
+    },
+    {
+      "path": "calendarProfile.eventOpenPopup",
+      "classification": "rendered_or_interaction_authority",
+      "consumer": "calendar renderer registry / CalendarPage"
+    },
+    {
+      "path": "calendarProfile.fieldNames",
+      "classification": "rendered_or_interaction_authority",
+      "consumer": "calendar renderer registry / CalendarPage"
+    },
+    {
+      "path": "calendarProfile.nativeAttrs",
+      "classification": "rendered_or_interaction_authority",
+      "consumer": "calendar renderer registry / CalendarPage"
+    },
+    {
+      "path": "calendarProfile.sourceAuthority",
+      "classification": "rendered_or_interaction_authority",
+      "consumer": "calendar renderer registry / CalendarPage"
     },
     {
       "path": "container.children",
@@ -999,6 +1034,11 @@
     },
     {
       "path": "layoutContract.adaptMode",
+      "classification": "rendered_or_interaction_authority",
+      "consumer": "contractFormPresenter / ContractFormDriverHost"
+    },
+    {
+      "path": "layoutContract.calendarProfile",
       "classification": "rendered_or_interaction_authority",
       "consumer": "contractFormPresenter / ContractFormDriverHost"
     },
