@@ -35,13 +35,18 @@ other released pages.
 
 | Gate | Result | Evidence |
 | --- | --- | --- |
-| Scenario composition and projection guard | PASS, 101 tests | `.runtime/agent-runs/P1-WORKSPACE-HOME-SCENARIO-CONVERGENCE-20261130/scenario-composition.log` |
-| Enterprise center catalog | PASS, 198 tests | `.runtime/agent-runs/P1-WORKSPACE-HOME-SCENARIO-CONVERGENCE-20261130/enterprise-center-catalog.log` |
+| Scenario composition and projection guard | PASS, 101 tests | `.runtime/agent-runs/P1-WORKSPACE-HOME-SCENARIO-CONVERGENCE-20261130/scenario-composition-final.log` |
+| Enterprise center catalog | PASS, 198 tests | `.runtime/agent-runs/P1-WORKSPACE-HOME-SCENARIO-CONVERGENCE-20261130/enterprise-center-catalog-final.log` |
 | Scene fact-data boundary | PASS, 1 test | command output in the run ledger |
 | Agent ledger consistency | PASS, 18 tests | command output in the run ledger |
+| Business-entry universe | PASS, 5 tests; 143 pages and 43 business scenarios | command output in the run ledger |
 | Exact-head remote integration | required/pending | protected PR CI |
 | Daily browser acceptance | required/pending after deployment | `wutao` on the daily tenant entry |
 
 The new guard asserts that every direct platform page has a declared scenario,
 that `menu_sc_workspace_home` belongs only to `workspace.home`, and that the
 workbench exposes exactly `workspace.home` and `work.my_queue`.
+
+The source generator now carries `enablement_scope` and `surface_type` into the
+runtime scenario projection. This prevents lifecycle-only configuration
+scenarios from being mistaken for business activation scenarios.

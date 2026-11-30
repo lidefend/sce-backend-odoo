@@ -201,7 +201,7 @@
       "owner_center_name": "项目中心",
       "type": "COMPOSITE",
       "active": true,
-      "sequence": 2,
+      "sequence": 3,
       "intents": {
         "master_data": [
           "smart_construction_core.menu_sc_customer_partner"
@@ -265,7 +265,7 @@
       "owner_center_name": "项目中心",
       "type": "COMPOSITE",
       "active": true,
-      "sequence": 3,
+      "sequence": 4,
       "intents": {
         "handle": [
           "smart_construction_core.menu_sc_product_tender_information_v1",
@@ -343,7 +343,7 @@
       "owner_center_name": "项目中心",
       "type": "COMPOSITE",
       "active": true,
-      "sequence": 4,
+      "sequence": 5,
       "intents": {
         "handle": [
           "smart_construction_core.menu_sc_plan",
@@ -376,7 +376,7 @@
       "owner_center_name": "项目中心",
       "type": "COMPOSITE",
       "active": true,
-      "sequence": 5,
+      "sequence": 6,
       "intents": {
         "handle": [
           "smart_construction_core.menu_sc_construction_diary",
@@ -427,7 +427,7 @@
       "owner_center_name": "项目中心",
       "type": "COMPOSITE",
       "active": true,
-      "sequence": 6,
+      "sequence": 7,
       "intents": {
         "handle": [
           "smart_construction_core.menu_sc_quality_standard_v2",
@@ -496,7 +496,7 @@
       "owner_center_name": "项目中心",
       "type": "COMPOSITE",
       "active": true,
-      "sequence": 7,
+      "sequence": 8,
       "intents": {
         "handle": [
           "smart_construction_core.menu_sc_safety_risk_library_v2",
@@ -583,7 +583,7 @@
       "owner_center_name": "合同中心",
       "type": "COMPOSITE",
       "active": true,
-      "sequence": 8,
+      "sequence": 9,
       "intents": {
         "handle": [
           "smart_construction_core.menu_sc_p1_income_contract",
@@ -625,7 +625,7 @@
       "owner_center_name": "合同中心",
       "type": "COMPOSITE",
       "active": true,
-      "sequence": 9,
+      "sequence": 10,
       "intents": {
         "handle": [
           "smart_construction_core.menu_sc_p1_contract_change"
@@ -649,7 +649,7 @@
       "owner_center_name": "合同中心",
       "type": "COMPOSITE",
       "active": true,
-      "sequence": 10,
+      "sequence": 11,
       "intents": {
         "handle": [
           "smart_construction_core.menu_sc_p1_income_settlement",
@@ -702,7 +702,7 @@
       "owner_center_name": "成本中心",
       "type": "COMPOSITE",
       "active": true,
-      "sequence": 11,
+      "sequence": 12,
       "intents": {
         "handle": [
           "smart_construction_core.menu_sc_p1_project_budget",
@@ -735,7 +735,7 @@
       "owner_center_name": "成本中心",
       "type": "COMPOSITE",
       "active": true,
-      "sequence": 12,
+      "sequence": 13,
       "intents": {
         "view": [
           "smart_construction_core.menu_sc_p1_cost_ledger"
@@ -759,7 +759,7 @@
       "owner_center_name": "成本中心",
       "type": "COMPOSITE",
       "active": true,
-      "sequence": 13,
+      "sequence": 14,
       "intents": {
         "view": [
           "smart_construction_core.menu_sc_p1_profit_analysis"
@@ -783,7 +783,7 @@
       "owner_center_name": "供应链与资源中心",
       "type": "COMPOSITE",
       "active": true,
-      "sequence": 14,
+      "sequence": 15,
       "intents": {
         "master_data": [
           "smart_construction_core.menu_sc_supplier_partner",
@@ -816,7 +816,7 @@
       "owner_center_name": "供应链与资源中心",
       "type": "COMPOSITE",
       "active": true,
-      "sequence": 15,
+      "sequence": 16,
       "intents": {
         "handle": [
           "smart_construction_core.menu_project_material_plan",
@@ -867,7 +867,7 @@
       "owner_center_name": "供应链与资源中心",
       "type": "COMPOSITE",
       "active": true,
-      "sequence": 16,
+      "sequence": 17,
       "intents": {
         "handle": [
           "smart_construction_core.menu_sc_material_inbound",
@@ -927,7 +927,7 @@
       "owner_center_name": "供应链与资源中心",
       "type": "COMPOSITE",
       "active": true,
-      "sequence": 17,
+      "sequence": 18,
       "intents": {
         "handle": [
           "smart_construction_core.menu_sc_material_settlement"
@@ -951,7 +951,7 @@
       "owner_center_name": "供应链与资源中心",
       "type": "COMPOSITE",
       "active": true,
-      "sequence": 18,
+      "sequence": 19,
       "intents": {
         "handle": [
           "smart_construction_core.menu_sc_labor_plan",
@@ -1020,7 +1020,7 @@
       "owner_center_name": "供应链与资源中心",
       "type": "COMPOSITE",
       "active": true,
-      "sequence": 19,
+      "sequence": 20,
       "intents": {
         "handle": [
           "smart_construction_core.menu_sc_equipment_plan",
@@ -1071,7 +1071,7 @@
       "owner_center_name": "供应链与资源中心",
       "type": "COMPOSITE",
       "active": true,
-      "sequence": 20,
+      "sequence": 21,
       "intents": {
         "handle": [
           "smart_construction_core.menu_sc_material_rental_plan",
@@ -1113,7 +1113,7 @@
       "owner_center_name": "供应链与资源中心",
       "type": "COMPOSITE",
       "active": true,
-      "sequence": 21,
+      "sequence": 22,
       "intents": {
         "handle": [
           "smart_construction_core.menu_sc_subcontract_plan",
@@ -1173,7 +1173,7 @@
       "owner_center_name": "财务中心",
       "type": "COMPOSITE",
       "active": true,
-      "sequence": 22,
+      "sequence": 23,
       "intents": {
         "handle": [
           "smart_construction_core.menu_sc_receipt_income",
@@ -1215,7 +1215,7 @@
       "owner_center_name": "财务中心",
       "type": "COMPOSITE",
       "active": true,
-      "sequence": 23,
+      "sequence": 24,
       "intents": {
         "handle": [
           "smart_construction_core.menu_sc_user_payment_apply"
@@ -1239,7 +1239,7 @@
       "owner_center_name": "财务中心",
       "type": "COMPOSITE",
       "active": true,
-      "sequence": 24,
+      "sequence": 25,
       "intents": {
         "handle": [
           "smart_construction_core.menu_sc_payment_execution",
@@ -1272,7 +1272,7 @@
       "owner_center_name": "财务中心",
       "type": "COMPOSITE",
       "active": true,
-      "sequence": 25,
+      "sequence": 26,
       "intents": {
         "handle": [
           "smart_construction_core.menu_sc_reimbursement_request",
@@ -1305,7 +1305,7 @@
       "owner_center_name": "财务中心",
       "type": "COMPOSITE",
       "active": true,
-      "sequence": 26,
+      "sequence": 27,
       "intents": {
         "handle": [
           "smart_construction_core.menu_sc_deduction_bill"
@@ -1329,7 +1329,7 @@
       "owner_center_name": "财务中心",
       "type": "COMPOSITE",
       "active": true,
-      "sequence": 27,
+      "sequence": 28,
       "intents": {
         "handle": [
           "smart_construction_core.menu_sc_product_current_account_v1",
@@ -1371,7 +1371,7 @@
       "owner_center_name": "财务中心",
       "type": "COMPOSITE",
       "active": true,
-      "sequence": 28,
+      "sequence": 29,
       "intents": {
         "view": [
           "smart_construction_core.menu_sc_funding_plan_summary",
@@ -1413,7 +1413,7 @@
       "owner_center_name": "税务中心",
       "type": "COMPOSITE",
       "active": true,
-      "sequence": 29,
+      "sequence": 30,
       "intents": {
         "handle": [
           "smart_construction_core.menu_sc_tax_certificate_registration_user"
@@ -1437,7 +1437,7 @@
       "owner_center_name": "税务中心",
       "type": "COMPOSITE",
       "active": true,
-      "sequence": 30,
+      "sequence": 31,
       "intents": {
         "handle": [
           "smart_construction_core.menu_sc_invoice_prepaid_tax_user"
@@ -1461,7 +1461,7 @@
       "owner_center_name": "税务中心",
       "type": "COMPOSITE",
       "active": true,
-      "sequence": 31,
+      "sequence": 32,
       "intents": {
         "handle": [
           "smart_construction_core.menu_sc_invoice_application_user",
@@ -1503,7 +1503,7 @@
       "owner_center_name": "税务中心",
       "type": "COMPOSITE",
       "active": true,
-      "sequence": 32,
+      "sequence": 33,
       "intents": {
         "handle": [
           "smart_construction_core.menu_sc_invoice_input"
@@ -1527,7 +1527,7 @@
       "owner_center_name": "税务中心",
       "type": "COMPOSITE",
       "active": true,
-      "sequence": 33,
+      "sequence": 34,
       "intents": {
         "handle": [
           "smart_construction_core.menu_sc_tax_deduction_registration_user",
@@ -1560,7 +1560,7 @@
       "owner_center_name": "税务中心",
       "type": "COMPOSITE",
       "active": true,
-      "sequence": 34,
+      "sequence": 35,
       "intents": {
         "handle": [
           "smart_construction_core.menu_sc_product_tax_filing_v1"
@@ -1584,7 +1584,7 @@
       "owner_center_name": "会计账务中心",
       "type": "COMPOSITE",
       "active": true,
-      "sequence": 35,
+      "sequence": 36,
       "intents": {
         "master_data": [
           "account.menu_action_account_form",
@@ -1635,7 +1635,7 @@
       "owner_center_name": "会计账务中心",
       "type": "COMPOSITE",
       "active": true,
-      "sequence": 36,
+      "sequence": 37,
       "intents": {
         "handle": [
           "account.menu_action_move_journal_line_form"
@@ -1670,7 +1670,7 @@
       "owner_center_name": "报表中心",
       "type": "COMPOSITE",
       "active": true,
-      "sequence": 37,
+      "sequence": 38,
       "intents": {
         "view": [
           "smart_construction_core.menu_sc_operating_metrics_project",
@@ -1703,7 +1703,7 @@
       "owner_center_name": "报表中心",
       "type": "COMPOSITE",
       "active": true,
-      "sequence": 38,
+      "sequence": 39,
       "intents": {
         "report": [
           "smart_construction_core.menu_sc_project_operation_statistics_report",
@@ -1763,7 +1763,7 @@
       "owner_center_name": "行政中心",
       "type": "COMPOSITE",
       "active": true,
-      "sequence": 39,
+      "sequence": 40,
       "intents": {
         "master_data": [
           "smart_construction_core.menu_sc_organization_department",
@@ -1805,7 +1805,7 @@
       "owner_center_name": "行政中心",
       "type": "COMPOSITE",
       "active": true,
-      "sequence": 40,
+      "sequence": 41,
       "intents": {
         "handle": [
           "smart_construction_core.menu_sc_product_social_fund_v1",
@@ -1856,7 +1856,7 @@
       "owner_center_name": "行政中心",
       "type": "COMPOSITE",
       "active": true,
-      "sequence": 41,
+      "sequence": 42,
       "intents": {
         "master_data": [
           "smart_construction_core.menu_sc_certificate_registration",
@@ -1889,7 +1889,7 @@
       "owner_center_name": "行政中心",
       "type": "COMPOSITE",
       "active": true,
-      "sequence": 42,
+      "sequence": 43,
       "intents": {
         "master_data": [
           "smart_construction_core.menu_sc_product_office_asset_v1"
@@ -1911,10 +1911,9 @@
       "name": "企业初始化",
       "owner_center": "construction.center.product_configuration",
       "owner_center_name": "产品配置",
-      "enablement_scope": "enterprise_initialization",
       "type": "COMPOSITE",
       "active": true,
-      "sequence": 43,
+      "sequence": 44,
       "intents": {
         "master_data": [
           "smart_construction_core.menu_sc_enterprise_initialization"
@@ -1929,17 +1928,17 @@
           "center_name": "产品配置",
           "center_sequence": 110
         }
-      ]
+      ],
+      "enablement_scope": "enterprise_initialization"
     },
     {
       "key": "config.business_foundation",
       "name": "业务基础配置",
       "owner_center": "construction.center.product_configuration",
       "owner_center_name": "产品配置",
-      "enablement_scope": "configuration",
       "type": "COMPOSITE",
       "active": true,
-      "sequence": 44,
+      "sequence": 45,
       "intents": {
         "master_data": [
           "smart_construction_core.menu_sc_business_category",
@@ -1981,17 +1980,17 @@
           "center_name": "产品配置",
           "center_sequence": 110
         }
-      ]
+      ],
+      "enablement_scope": "configuration"
     },
     {
       "key": "config.enterprise_access",
       "name": "企业人员权限配置",
       "owner_center": "construction.center.product_configuration",
       "owner_center_name": "产品配置",
-      "enablement_scope": "configuration",
       "type": "COMPOSITE",
       "active": true,
-      "sequence": 45,
+      "sequence": 46,
       "intents": {
         "master_data": [
           "smart_construction_core.menu_business_role",
@@ -2046,17 +2045,17 @@
           "center_name": "产品配置",
           "center_sequence": 110
         }
-      ]
+      ],
+      "enablement_scope": "configuration"
     },
     {
       "key": "config.approval",
       "name": "审批策略配置",
       "owner_center": "construction.center.product_configuration",
       "owner_center_name": "产品配置",
-      "enablement_scope": "configuration",
       "type": "COMPOSITE",
       "active": true,
-      "sequence": 46,
+      "sequence": 47,
       "intents": {
         "master_data": [
           "smart_construction_core.menu_sc_approval_scope",
@@ -2080,17 +2079,17 @@
           "center_name": "产品配置",
           "center_sequence": 110
         }
-      ]
+      ],
+      "enablement_scope": "configuration"
     },
     {
       "key": "config.presentation",
       "name": "场景与页面配置",
       "owner_center": "construction.center.product_configuration",
       "owner_center_name": "产品配置",
-      "enablement_scope": "configuration",
       "type": "COMPOSITE",
       "active": true,
-      "sequence": 47,
+      "sequence": 48,
       "intents": {
         "master_data": [
           "smart_construction_core.menu_sc_product_scenario_business_config",
@@ -2132,17 +2131,17 @@
           "center_name": "产品配置",
           "center_sequence": 110
         }
-      ]
+      ],
+      "enablement_scope": "configuration"
     },
     {
       "key": "config.system_governance",
       "name": "系统参数与编码规则",
       "owner_center": "construction.center.product_configuration",
       "owner_center_name": "产品配置",
-      "enablement_scope": "configuration",
       "type": "COMPOSITE",
       "active": true,
-      "sequence": 48,
+      "sequence": 49,
       "intents": {
         "master_data": [
           "smart_construction_core.menu_sc_product_system_parameter_v1",
@@ -2166,11 +2165,12 @@
           "center_name": "产品配置",
           "center_sequence": 110
         }
-      ]
+      ],
+      "enablement_scope": "configuration"
     }
   ],
   "validation": {
-    "scenario_count": 48,
+    "scenario_count": 49,
     "binding_count": 143,
     "unique_menu_count": 143,
     "direct_platform_count": 25

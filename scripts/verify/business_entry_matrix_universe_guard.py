@@ -135,7 +135,12 @@ def validate_documents(scenario, matrix_rows, exposure, policy, fixture_scenario
         errors.append(f"construction.standard policy menu count is not {EXPECTED_PAGES}")
 
     if fixture_scenarios is not None:
-        scenario_keys = {str(row.get("key") or "").strip() for row in scenario.get("scenarios") or []}
+        scenario_keys = {
+            str(row.get("key") or "").strip()
+            for row in scenario.get("scenarios") or []
+            if str(row.get("enablement_scope") or "business.v1").strip()
+            == "business.v1"
+        }
         fixture_keys = {str(key).strip() for key in fixture_scenarios if str(key).strip()}
         if fixture_keys != scenario_keys:
             errors.append(

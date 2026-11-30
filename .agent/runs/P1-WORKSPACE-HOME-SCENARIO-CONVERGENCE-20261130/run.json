@@ -5,10 +5,16 @@
     ".agent/active-runs.json",
     ".agent/goals/P1-WORKSPACE-HOME-SCENARIO-CONVERGENCE-20261130.yaml",
     ".agent/runs/P1-WORKSPACE-HOME-SCENARIO-CONVERGENCE-20261130/run.json",
+    "addons/smart_construction_acceptance_fixture/tools/frontend_productization_fixture.py",
     "addons/smart_construction_core/data/scenario_product_surface.json",
     "addons/smart_construction_scene/tests/test_enterprise_initialization_journey.py",
     "addons/smart_construction_scene/tests/test_tenant_scene_activation.py",
+    "config/product_scenario_organization_v1.json",
+    "docs/product/product_scenario_organization_v1.md",
     "docs/ops/iterations/workspace_home_scenario_convergence_20261130.md",
+    "scripts/audit/build_scenario_product_organization.py",
+    "scripts/verify/business_entry_matrix_universe_guard.py",
+    "scripts/verify/test_business_entry_matrix_universe_guard.py",
     "scripts/verify/scenario_surface_projection_guard.py"
   ],
   "environment": {
