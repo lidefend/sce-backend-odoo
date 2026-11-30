@@ -247,11 +247,12 @@
     {
       "id": "DEP-016",
       "priority": "P0",
-      "status": "open",
+      "status": "closed",
       "title": "缺少有效 release snapshot 时导航未证明 fail closed",
       "owner_layer": "P0",
       "current_evidence": [
         "addons/smart_core/delivery/effective_delivery_service.py",
+        "addons/smart_core/tests/test_release_gate_category_options.py",
         "scripts/release/test_production_colocated_release.py"
       ],
       "target_requirement": "生产环境 release gate 返回 fail_closed 时，未发布导航、动作和默认落点必须整体拒绝，不得返回可用业务入口。",

@@ -2,13 +2,13 @@
   "version": 1,
   "generated_by": "scripts/verify/test_coverage_registry_audit.py --export",
   "counts": {
-    "odoo_tags": 245,
+    "odoo_tags": 246,
     "gated": 5,
-    "on_demand": 102,
+    "on_demand": 103,
     "unwired": 138,
-    "odoo_tag_declarations": 485,
+    "odoo_tag_declarations": 486,
     "gated_declarations": 108,
-    "uncovered_declarations": 377,
+    "uncovered_declarations": 378,
     "ci_unit_scripts": 26,
     "ci_unit_scripts_wired": 26,
     "ci_unit_scripts_unwired": 0
@@ -2591,6 +2591,20 @@
       "owner": "platform-team",
       "evidence": [],
       "disposition": "wire-pending"
+    },
+    {
+      "group": "release_gate_fail_closed",
+      "status": "on-demand",
+      "kind": "odoo_tag",
+      "declarations": 1,
+      "files": [
+        "addons/smart_core/tests/test_release_gate_category_options.py"
+      ],
+      "owner": "platform-team",
+      "evidence": [
+        "make:verify.local.dev.snapshot_gate_fail_closed.orm :: /TestReleaseGateFailClosed (class selection)"
+      ],
+      "disposition": "class-selected"
     },
     {
       "group": "release_runtime_user_preview",

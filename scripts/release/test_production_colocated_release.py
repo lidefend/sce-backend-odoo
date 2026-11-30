@@ -219,8 +219,15 @@ class ColocatedReleaseStaticTests(unittest.TestCase):
         self.assertIn("restore drill containers must be isolated", self.backup)
 
     def test_production_missing_snapshot_withholds_ungated_navigation(self):
-        self.assertIn('if release_gate.get("fail_closed"):', self.system_init)
-        self.assertIn('delivery_payload["nav"] = []', self.system_init)
+        service = (
+            ROOT / "addons/smart_core/delivery/effective_delivery_service.py"
+        ).read_text()
+        self.assertIn('if gate.get("fail_closed") is True:', service)
+        self.assertIn("raise AccessError(reason", service)
+        self.assertLess(
+            service.index("if gate.get(\"fail_closed\") is True:"),
+            service.index("engine = DeliveryEngine(env)"),
+        )
 
     def test_database_matrix_has_fixed_45_request_inventory_and_safe_rejection(self):
         self.assertIn('if len(cases) != 45:', self.matrix)

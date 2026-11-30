@@ -374,6 +374,11 @@ verify.local.dev.user_view_preference.runtime.orm: guard.prod.forbid
 	@$(LOCAL_ENV_ISOLATE) $(MAKE) --no-print-directory ENV=dev ENV_FILE="$(LOCAL_DEV_ENV_FILE)" \
 	  MODULE=smart_core TEST_TAGS="/smart_core:TestUserViewPreferenceRuntime" local.dev.test
 
+.PHONY: verify.local.dev.snapshot_gate_fail_closed.orm
+verify.local.dev.snapshot_gate_fail_closed.orm: guard.prod.forbid
+	@$(LOCAL_ENV_ISOLATE) $(MAKE) --no-print-directory ENV=dev ENV_FILE="$(LOCAL_DEV_ENV_FILE)" \
+	  MODULE=smart_core TEST_TAGS="/smart_core:TestReleaseGateFailClosed" local.dev.test
+
 .PHONY: verify.frontend.acceptance.db_preparation.unit
 verify.frontend.acceptance.db_preparation.unit: guard.prod.forbid
 	@bash -n scripts/db/create.sh scripts/test/frontend_acceptance_db_ensure.sh

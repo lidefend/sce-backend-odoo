@@ -445,6 +445,23 @@
       ]
     },
     {
+      "id": "release_gate_fail_closed",
+      "patterns": [
+        "addons/smart_core/delivery/effective_delivery_service.py",
+        "addons/smart_core/tests/test_release_gate_category_options.py"
+      ],
+      "risk": "high",
+      "frontend": false,
+      "backend": true,
+      "backend_runtime": true,
+      "control_plane": true,
+      "tool_checks": [],
+      "local_runtime_checks": [
+        "verify.local.dev.snapshot_gate_fail_closed.orm"
+      ],
+      "local_targeted": true
+    },
+    {
       "id": "backend_runtime",
       "patterns": [
         "addons/**",

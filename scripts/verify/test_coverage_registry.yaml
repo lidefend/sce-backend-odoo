@@ -1300,7 +1300,8 @@ entries:
   status: on-demand
   owner: construction-product
   dispose: class-selected
-  gate: 'make:verify.changed_tests.orm :: TestProjectTaskFormContract selected from the changed construction test file'
+  gate: 'make:verify.changed_tests.orm :: TestProjectTaskFormContract selected from the changed construction
+    test file'
   reason: The governed changed-test lane selects the complete project.task form contract class whenever
     its test file changes; the batch proves the real native form facts and Contract V2 output.
   review_by: '2026-12-31'
@@ -1368,6 +1369,14 @@ entries:
   reason: Declared test group with no governed selection entry. Recorded as known coverage debt; wire
     it to a gate or retire the group.
   review_by: '2026-12-31'
+- group: release_gate_fail_closed
+  kind: odoo_tag
+  status: on-demand
+  owner: platform-team
+  dispose: class-selected
+  gate: 'make:verify.local.dev.snapshot_gate_fail_closed.orm :: /TestReleaseGateFailClosed (class selection)'
+  reason: Reachable only through a hand-invoked make/test entry; no recurring workflow selects this group.
+    Keep as an on-demand disposition until a scheduled or PR gate selects it.
 - group: release_runtime_user_preview
   kind: odoo_tag
   status: on-demand
