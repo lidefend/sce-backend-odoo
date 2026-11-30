@@ -27,6 +27,7 @@ def _load_handler():
     exc_mod = _install_module(
         "odoo.exceptions",
         AccessError=type("AccessError", (Exception,), {}),
+        MissingError=type("MissingError", (Exception,), {}),
         UserError=type("UserError", (Exception,), {}),
         ValidationError=type("ValidationError", (Exception,), {}),
     )
@@ -135,18 +136,10 @@ class TestApiDataUnlinkIdBoundaries(unittest.TestCase):
         self.assertEqual(result["data"]["deleted_count"], 0)
         self.assertFalse(model.unlinked)
 
-    def test_state_policy_allows_draft_record(self):
-        model = _FakeModel(existing_ids={1}, states={1: "draft"})
+    def test_native_access_allows_dry_run(self):
+        model = _FakeModel(existing_ids={1})
         handler = self.module.ApiDataUnlinkHandler(
-            env={
-                "x.model": model,
-                "__delete_policy__": {
-                    "allowed": True,
-                    "delete_mode": "unlink",
-                    "state_field": "state",
-                    "allowed_states": ["draft", "cancel"],
-                },
-            },
+            env={"x.model": model},
             params={"model": "x.model", "ids": [1], "dry_run": True},
         )
 
@@ -154,19 +147,13 @@ class TestApiDataUnlinkIdBoundaries(unittest.TestCase):
 
         self.assertTrue(result["ok"])
         self.assertFalse(model.unlinked)
+        self.assertEqual(model.access_operation, "unlink")
 
-    def test_state_policy_rejects_submitted_record_without_unlink(self):
-        model = _FakeModel(existing_ids={1}, states={1: "submitted"})
+    def test_native_model_unlink_guard_rejects_without_unlink(self):
+        model = _FakeModel(existing_ids={1})
+        model.unlink_error = self.module.UserError("only draft records can be deleted")
         handler = self.module.ApiDataUnlinkHandler(
-            env={
-                "x.model": model,
-                "__delete_policy__": {
-                    "allowed": True,
-                    "delete_mode": "unlink",
-                    "state_field": "state",
-                    "allowed_states": ["draft", "cancel"],
-                },
-            },
+            env={"x.model": model},
             params={"model": "x.model", "ids": [1]},
         )
 
@@ -210,7 +197,12 @@ class _FakeRecords:
     def check_access_rule(self, operation):
         self.access_rule_operation = operation
 
+    def check_access_rights(self, operation):
+        self.model.check_access_rights(operation)
+
     def unlink(self):
+        if getattr(self.model, "unlink_error", None):
+            raise self.model.unlink_error
         self.model.unlinked = True
 
 

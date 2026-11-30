@@ -355,6 +355,7 @@ class ScenarioActivationCatalogGetHandler(BaseIntentHandler):
 class ScenarioActivationSetHandler(BaseIntentHandler):
     INTENT_TYPE = "scenario.activation.set"
     REQUIRED_GROUPS = ["smart_construction_core.group_sc_cap_business_config_admin"]
+    ACL_MODE = "explicit_check"
     DESCRIPTION = "企业场景启用/停用"
     VERSION = "1.0.0"
     ETAG_ENABLED = False
@@ -473,6 +474,7 @@ class ScenarioActivationSetHandler(BaseIntentHandler):
 class ScenarioCenterActivationSetHandler(BaseIntentHandler):
     INTENT_TYPE = "scenario.activation.centers.set"
     REQUIRED_GROUPS = ["smart_construction_core.group_sc_cap_business_config_admin"]
+    ACL_MODE = "explicit_check"
     DESCRIPTION = "企业业务中心启用"
     VERSION = "1.0.0"
     ETAG_ENABLED = False

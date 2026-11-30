@@ -9,6 +9,7 @@ from typing import Any, Dict
 from odoo.exceptions import AccessError
 
 from ..core.base_handler import BaseIntentHandler
+from ..core.native_operation_proxy import NativeOperationProxy
 try:
     from ..core.project_context import record_scope_denied_response
 except ImportError:  # pragma: no cover - compatibility for lightweight boundary tests
@@ -122,9 +123,10 @@ class FileUploadHandler(BaseIntentHandler):
         trace_id = ""
         if isinstance(self.context, dict):
             trace_id = self.context.get("trace_id") or ""
+        native_operation = NativeOperationProxy(self.env)
 
         try:
-            self.env[model].check_access_rights("write")
+            native_operation.require_model_access(self.env[model], "write")
             record = self.env[model].browse(res_id).exists()
             if not record:
                 return self._err(404, "记录不存在")
@@ -136,7 +138,7 @@ class FileUploadHandler(BaseIntentHandler):
             )
             if not in_scope:
                 return record_scope_denied_response(scope_meta)
-            record.check_access_rule("write")
+            native_operation.require_record_access(record, "write")
             with self.env.cr.savepoint():
                 attachment = self.env["ir.attachment"].create(
                     {

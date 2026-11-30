@@ -3,7 +3,7 @@
 # v0.6: Minimal write intent (create/update)
 
 import logging
-from typing import Any, Dict, List
+from typing import Any, Dict
 
 from odoo.exceptions import AccessError
 
@@ -27,6 +27,7 @@ except ImportError:  # pragma: no cover - compatibility for lightweight boundary
     def record_in_business_scope(env_model, record_id, params=None, context=None):
         return record_in_project_scope(env_model, record_id, selected_record_context_id_from_context(params, context))
 from ..core.request_params import parse_bool, parse_positive_int
+from ..core.native_operation_proxy import NativeOperationProxy
 from ..utils.idempotency import (
     apply_idempotency_identity,
     build_idempotency_conflict_response,
@@ -46,7 +47,6 @@ from ..utils.reason_codes import (
     REASON_USER_ERROR,
     failure_meta_for_reason,
 )
-from ..utils.extension_hooks import call_extension_hook_first
 from ..utils.backend_contract_boundaries import is_business_config_runtime_model
 
 _logger = logging.getLogger(__name__)
@@ -55,8 +55,7 @@ _logger = logging.getLogger(__name__)
 class ApiDataWriteHandler(BaseIntentHandler):
     """
     Intent: api.data.create / api.data.write
-    - 按 allowlist 限定可写 model
-    - 字段白名单写入
+    - Native ACL/record rules and model-owned guards decide authorization
     - 返回固定写入契约
     """
 
@@ -73,85 +72,6 @@ class ApiDataWriteHandler(BaseIntentHandler):
     SOURCE_AUTHORITIES = ("odoo.orm", "ir.model.access", "ir.rule", "ir.model.fields")
     IDEMPOTENCY_WINDOW_SECONDS = 120
     IDEMPOTENCY_EVENT_CODE = "API_DATA_WRITE"
-
-    ALLOWED_MODELS = {
-        "res.partner": {"name", "email", "phone"},
-        "sc.subscription": {
-            "company_id",
-            "plan_id",
-            "state",
-            "start_date",
-            "end_date",
-            "is_trial",
-            "note",
-        },
-    }
-
-    def _allowed_models(self) -> Dict[str, set[str]]:
-        payload = call_extension_hook_first(self.env, "smart_core_api_data_write_allowlist", self.env)
-        if isinstance(payload, dict):
-            out: Dict[str, set[str]] = {}
-            for model_name, fields in payload.items():
-                model = str(model_name or "").strip()
-                if not model:
-                    continue
-                normalized = {str(item).strip() for item in (fields or []) if str(item).strip()}
-                if normalized:
-                    out[model] = normalized
-            if out:
-                self._merge_business_config_custom_fields(out)
-                return out
-        out = {
-            str(model_name): {str(field).strip() for field in (field_names or []) if str(field).strip()}
-            for model_name, field_names in self.ALLOWED_MODELS.items()
-        }
-        self._merge_business_config_custom_fields(out)
-        return out
-
-    def _merge_business_config_custom_fields(self, out: Dict[str, set[str]]) -> None:
-        if "ui.form.field.policy" not in self.env:
-            return
-        policies = self.env["ui.form.field.policy"].sudo().search([
-            ("active", "=", True),
-            ("visible", "=", True),
-            ("field_name", "=like", "x_%"),
-            *self._business_config_policy_company_domain(),
-        ])
-        if not policies:
-            return
-        field_refs = {
-            (str(policy.model or "").strip(), str(policy.field_name or "").strip())
-            for policy in policies
-            if str(policy.model or "").strip() and str(policy.field_name or "").strip()
-        }
-        if not field_refs:
-            return
-        domain = []
-        for model_name, field_name in sorted(field_refs):
-            domain = ["|"] + domain if domain else domain
-            domain.append("&")
-            domain.append(("model", "=", model_name))
-            domain.append(("name", "=", field_name))
-        field_rows = self.env["ir.model.fields"].sudo().search(domain)
-        for field in field_rows:
-            model_name = str(field.model or "").strip()
-            field_name = str(field.name or "").strip()
-            if (
-                not model_name
-                or not field_name.startswith("x_")
-                or field.state != "manual"
-                or getattr(field, "readonly", False)
-                or field.ttype in {"binary", "one2many", "many2many"}
-            ):
-                continue
-            out.setdefault(model_name, set()).add(field_name)
-
-    def _business_config_policy_company_domain(self) -> List[Any]:
-        company = getattr(self.env, "company", None)
-        company_id = int(getattr(company, "id", 0) or 0)
-        if not company_id:
-            return [("company_id", "=", False)]
-        return ["|", ("company_id", "=", False), ("company_id", "=", company_id)]
 
     def _err(self, code: int, message: str, reason_code: str):
         return {
@@ -324,9 +244,6 @@ class ApiDataWriteHandler(BaseIntentHandler):
     def _scope_denied(self, scope_meta: Dict[str, Any]):
         return record_scope_denied_response(scope_meta)
 
-    def _filter_vals(self, vals: Dict[str, Any]) -> Dict[str, Any]:
-        return {k: v for k, v in vals.items() if k in self.ALLOWED_FIELDS}
-
     def handle(self, payload=None, ctx=None):
         payload = payload or {}
         params = self._collect_params(payload)
@@ -337,9 +254,6 @@ class ApiDataWriteHandler(BaseIntentHandler):
             return self._err(400, "缺少参数 model", REASON_MISSING_PARAMS)
         if is_business_config_runtime_model(model):
             return self._err(403, f"运行时配置模型必须通过专用配置入口写入: {model}", REASON_UNSUPPORTED_SOURCE)
-        allowed_fields = self._allowed_models().get(model)
-        if not allowed_fields:
-            return self._err(403, f"模型不允许写入: {model}", REASON_UNSUPPORTED_SOURCE)
         if model not in self.env:
             return self._err(404, f"未知模型: {model}", REASON_NOT_FOUND)
 
@@ -348,13 +262,10 @@ class ApiDataWriteHandler(BaseIntentHandler):
         if not vals:
             return self._err(400, "缺少参数 vals", REASON_MISSING_PARAMS)
 
-        illegal_fields = sorted(set(vals.keys()) - allowed_fields)
-        if illegal_fields:
-            return self._err(400, f"字段不允许写入: {', '.join(illegal_fields)}", REASON_USER_ERROR)
-
-        safe_vals = {k: v for k, v in vals.items() if k in allowed_fields}
-        if not safe_vals:
-            return self._err(400, "vals 中无可写字段", REASON_USER_ERROR)
+        unknown_fields = sorted(set(vals) - set(self.env[model]._fields))
+        if unknown_fields:
+            return self._err(400, f"未知字段: {', '.join(unknown_fields)}", REASON_USER_ERROR)
+        safe_vals = dict(vals)
 
         record_id = 0
         if intent == "api.data.write":
@@ -366,6 +277,7 @@ class ApiDataWriteHandler(BaseIntentHandler):
 
         context = self._get_context(params)
         env_model = self.env[model].with_context(context)
+        native_operation = NativeOperationProxy(self.env)
         current_project_id = self._current_project_id(params)
 
         trace_id = ""
@@ -455,10 +367,7 @@ class ApiDataWriteHandler(BaseIntentHandler):
                     current = rec.write_date and rec.write_date.strftime("%Y-%m-%d %H:%M:%S") or ""
                     if current and current != if_match:
                         return self._err(409, "Record changed", REASON_CONFLICT)
-                env_model.check_access_rights("write")
-                rec.check_access_rule("write")
-                if not dry_run:
-                    rec.write(safe_vals)
+                native_operation.write(rec, safe_vals, dry_run=dry_run)
             except AccessError as ae:
                 _logger.warning("api.data.write AccessError on %s: %s", model, ae)
                 return self._err(403, "无写入权限", REASON_PERMISSION_DENIED)
@@ -516,7 +425,7 @@ class ApiDataWriteHandler(BaseIntentHandler):
                     return self._err(400, "company_id 无效", REASON_USER_ERROR)
                 if target_company_id and target_company_id != scope_company_id:
                     return self._scope_denied(scope_meta)
-                if not target_company_id and "company_id" in allowed_fields:
+                if not target_company_id and "company_id" in env_model._fields:
                     safe_vals["company_id"] = scope_company_id
             scope_operation_strategy = str(scope_meta.get("operation_strategy") or "").strip()
             operation_field = env_model._fields.get("operation_strategy")
@@ -524,7 +433,7 @@ class ApiDataWriteHandler(BaseIntentHandler):
                 scope_operation_strategy
                 and operation_field
                 and not getattr(operation_field, "related", None)
-                and "operation_strategy" in allowed_fields
+                and "operation_strategy" in env_model._fields
             ):
                 incoming_operation_strategy = str(safe_vals.get("operation_strategy") or "").strip()
                 if not incoming_operation_strategy:
@@ -540,7 +449,7 @@ class ApiDataWriteHandler(BaseIntentHandler):
                     return self._err(400, "project_id 无效", REASON_USER_ERROR)
                 if target_project_id and target_project_id != int(current_project_id):
                     return self._scope_denied(scope_meta)
-                if not target_project_id and "project_id" in allowed_fields:
+                if not target_project_id and "project_id" in env_model._fields:
                     safe_vals["project_id"] = int(current_project_id)
             idempotency_fingerprint = self._idempotency_fingerprint(
                 intent=intent,
@@ -601,8 +510,7 @@ class ApiDataWriteHandler(BaseIntentHandler):
                     return {"ok": True, "data": data, "meta": meta}
 
             try:
-                env_model.check_access_rights("create")
-                rec = env_model.create(safe_vals) if not dry_run else None
+                rec = native_operation.create(env_model, safe_vals, dry_run=dry_run)
             except AccessError as ae:
                 _logger.warning("api.data.create AccessError on %s: %s", model, ae)
                 return self._err(403, "无创建权限", REASON_PERMISSION_DENIED)

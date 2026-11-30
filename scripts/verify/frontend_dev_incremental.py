@@ -2418,9 +2418,33 @@ RULES = (
     Rule((
         "scripts/verify/construction_core_extension_policy_maps_split_guard.py",
         "scripts/verify/test_construction_core_extension_policy_maps_split_guard.py",
+        "scripts/verify/construction_core_extension_policy_accessors_split_guard.py",
+        "addons/smart_construction_core/core_extension_policy_accessors.py",
     ), (
         "verify.construction.policy_maps.unit",
     )),
+    Rule((
+        "addons/smart_core/core/native_operation_proxy.py",
+        "addons/smart_core/handlers/api_data_write.py",
+        "addons/smart_core/handlers/api_data_unlink.py",
+        "addons/smart_core/handlers/api_data_batch.py",
+        "addons/smart_core/tests/test_api_data_write_id_boundaries.py",
+        "addons/smart_core/tests/test_api_data_unlink_id_boundaries.py",
+        "addons/smart_core/tests/test_api_data_batch_id_boundaries.py",
+        "scripts/verify/baselines/intent_model_bound_migration_v1.json",
+        "scripts/verify/intent_execution_boundary_guard.py",
+        "scripts/verify/test_intent_execution_boundary_guard.py",
+    ), (
+        "verify.intent.execution_boundary.guard",
+    ), exact_paths=True),
+    Rule((
+        "scripts/ops/registry_audit/registry_export.py",
+        "scripts/ops/registry_audit/generic_policy_metadata.py",
+        "scripts/ops/registry_audit_environment.py",
+        "scripts/verify/test_registry_audit_environment.py",
+    ), (
+        "verify.admin-vis-p3.registry-audit",
+    ), exact_paths=True),
     Rule((
         "scripts/verify/construction_core_extension_capability_rows_split_guard.py",
         "scripts/verify/construction_core_extension_contract_normalizers_split_guard.py",

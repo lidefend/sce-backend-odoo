@@ -22,6 +22,7 @@ except ImportError:  # pragma: no cover - compatibility for lightweight boundary
     def record_in_business_scope(env_model, record_id, params=None, context=None):
         return record_in_project_scope(env_model, record_id, selected_record_context_id_from_context(params, context))
 from ..core.request_params import parse_bool, parse_positive_int
+from ..core.native_operation_proxy import NativeOperationProxy
 from ..core.native_onchange_spec import build_native_onchange_spec, normalize_native_onchange_values, initialize_native_child, onchange_native_child, NativeOnchangeSpecError
 from ..core.draft_feedback import (
     CAPABILITY as FEEDBACK_DRAFT_CAPABILITY,
@@ -473,6 +474,7 @@ class ApiOnchangeHandler(BaseIntentHandler):
 
         context = self._request_context(params)
         env_model = self.env[model].with_context(context)
+        native_operation = NativeOperationProxy(self.env)
         record_id, record_id_error = self._read_record_id(params)
         if record_id_error:
             return record_id_error
@@ -482,7 +484,7 @@ class ApiOnchangeHandler(BaseIntentHandler):
                 return record_scope_denied_response(scope_meta)
 
         try:
-            env_model.check_access_rights("read")
+            native_operation.require_model_access(env_model, "read")
         except AccessError:
             return self._err(403, "permission denied")
 
@@ -518,7 +520,7 @@ class ApiOnchangeHandler(BaseIntentHandler):
                 env_model = env_model.browse(record_id).exists()
                 if not env_model:
                     return self._err(404, "record not found")
-                env_model.check_access_rule("read")
+                native_operation.require_record_access(env_model, "read")
             fields_spec = build_native_onchange_spec(env_model, view_id=view_id or None)
             if any(name not in fields_spec or name not in values for name in changed_fields):
                 raise NativeOnchangeSpecError("changed field absent from view or values")

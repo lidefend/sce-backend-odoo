@@ -1098,6 +1098,18 @@ verify.intent.layered.catalog: guard.prod.forbid verify.intent.capability.matrix
 verify.intent.write.guard: guard.prod.forbid
 	@python3 addons/smart_core/tools/intent_write_guard.py
 
+.PHONY: verify.intent.execution_boundary.guard
+verify.intent.execution_boundary.guard: guard.prod.forbid
+	@python3 -m py_compile \
+	  addons/smart_core/core/native_operation_proxy.py \
+	  scripts/verify/intent_execution_boundary_guard.py \
+	  scripts/verify/test_intent_execution_boundary_guard.py
+	@python3 addons/smart_core/tests/test_api_data_write_id_boundaries.py
+	@python3 addons/smart_core/tests/test_api_data_unlink_id_boundaries.py
+	@python3 addons/smart_core/tests/test_api_data_batch_id_boundaries.py
+	@python3 -m unittest scripts.verify.test_intent_execution_boundary_guard
+	@python3 scripts/verify/intent_execution_boundary_guard.py
+
 .PHONY: verify.intent.acl.mode
 verify.intent.acl.mode: guard.prod.forbid
 	@python3 addons/smart_core/tools/intent_acl_mode_guard.py
@@ -2497,6 +2509,7 @@ verify.capability.orphan.report: guard.prod.forbid
 verify.platform.security.ready: guard.prod.forbid \
 	verify.system_group.business_acl.guard \
 	verify.intent.write.guard \
+	verify.intent.execution_boundary.guard \
 	verify.intent.acl.mode \
 	verify.intent.write.smoke \
 	verify.intent.write.runtime.smoke \

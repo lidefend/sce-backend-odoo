@@ -22,6 +22,7 @@ from ..core.native_action_permission import button_access_mode
 from ..core.page_block_action_contract import build_action_feedback_from_result
 from ..core.contract_version_negotiation import WEB_CLIENT_CONTRACT_CAPABILITIES
 from ..core.request_params import parse_bool
+from ..core.native_operation_proxy import NativeOperationProxy
 from odoo.exceptions import AccessError, UserError
 from odoo import fields
 import logging
@@ -461,6 +462,7 @@ class ExecuteButtonHandler(BaseIntentHandler):
 
             normalized_button_type = _normalized_button_type(button_type)
             env_model = self.env[model]
+            native_operation = NativeOperationProxy(self.env)
             access_mode = (
                 "write"
                 if normalized_button_type == "server"
@@ -468,7 +470,7 @@ class ExecuteButtonHandler(BaseIntentHandler):
                 if normalized_button_type == "action"
                 else authorized_rule.get("_validated_work_item_access_mode") or self._button_access_mode(env_model, method_name)
             )
-            env_model.check_access_rights(access_mode)
+            native_operation.require_model_access(env_model, access_mode)
 
             recordset = env_model.browse(res_ids)
             if not recordset.exists() or (
@@ -493,7 +495,7 @@ class ExecuteButtonHandler(BaseIntentHandler):
                 if not in_scope:
                     return record_scope_denied_response(scope_meta)
 
-            recordset.check_access_rule(access_mode)
+            native_operation.require_record_access(recordset, access_mode)
 
             method = None
             if normalized_button_type == "object":

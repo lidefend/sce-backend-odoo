@@ -1,0 +1,171 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "9b57b93638c93f3a15569cdcbfd4acf7705f1932",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/NATIVE-INTENT-WRITE-AUTHORITY-20261130.yaml",
+    ".agent/runs/NATIVE-INTENT-WRITE-AUTHORITY-20261130/run.json",
+    "ARCHITECTURE_GUARD.md",
+    "addons/smart_construction_core/__init__.py",
+    "addons/smart_construction_core/core_extension.py",
+    "addons/smart_construction_core/core_extension_policy_accessors.py",
+    "addons/smart_construction_core/core_extension_policy_maps.py",
+    "addons/smart_construction_core/handlers/product_system_parameter_change.py",
+    "addons/smart_construction_scene/handlers/scenario_activation.py",
+    "addons/smart_core/core/extension_hook_contracts.py",
+    "addons/smart_core/core/native_operation_proxy.py",
+    "addons/smart_core/handlers/api_data_write.py",
+    "addons/smart_core/handlers/api_data_unlink.py",
+    "addons/smart_core/handlers/api_data_batch.py",
+    "addons/smart_core/handlers/api_onchange.py",
+    "addons/smart_core/handlers/execute_button.py",
+    "addons/smart_core/handlers/file_upload.py",
+    "addons/smart_core/handlers/ui_contract_v2.py",
+    "addons/smart_core/tests/test_api_data_write_id_boundaries.py",
+    "addons/smart_core/tests/test_api_data_unlink_id_boundaries.py",
+    "addons/smart_core/tests/test_api_data_batch_id_boundaries.py",
+    "addons/smart_core/tests/test_api_onchange_record_id_boundaries.py",
+    "addons/smart_core/tests/test_execute_button_server_action_boundaries.py",
+    "addons/smart_core/tests/test_file_upload_boundaries.py",
+    "addons/smart_core/tests/test_lowcode_config_contract_write_authority.py",
+    "addons/smart_core/tests/test_odoo_native_alignment_boundaries.py",
+    "docs/ops/iterations/native_intent_write_authority_20261130.md",
+    "frontend/apps/web/src/app/modifierEngine.ts",
+    "docs/architecture/native_operation_execution_boundary_v1.md",
+    "docs/architecture/p0_contract_producer_01/remediation_design.json",
+    "docs/architecture/ai_development_guard.md",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md",
+    "docs/engineering_convergence/test_inventory.csv",
+    "docs/engineering_convergence/test_inventory_summary.md",
+    "docs/frontend_productization/rendering-detail/component-driver-takeover-inventory-v1.json",
+    "make/guards.mk",
+    "make/dev_test.mk",
+    "scripts/audit/verification_lane_dispositions.json",
+    "scripts/ops/registry_audit/registry_export.py",
+    "scripts/verify/construction_core_extension_policy_maps_split_guard.py",
+    "scripts/verify/frontend_dev_incremental.py",
+    "scripts/verify/baselines/intent_model_bound_migration_v1.json",
+    "scripts/verify/intent_execution_boundary_guard.py",
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+    "scripts/verify/test_intent_execution_boundary_guard.py",
+    "scripts/verify/test_frontend_dev_incremental.py"
+  ],
+  "environment": {
+    "kind": "runtime",
+    "authority": "existing worktree-scoped local test profile and synthetic Odoo test data; no persistent database or deployment writes"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Run affected pure authorization tests, extension-hook guards, policy-map guards and registry audit tests for the current dirty scope."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "This P0/P1 authorization behavior change requires exact-head owning-module integration checks against the current target base."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "not applicable",
+      "reason": "The requested result is an ordinary defect closure verified through local targeted checks, exact-head PR CI, then explicit wutao daily acceptance after merge."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "The modifier runtime correction consumes the backend NewId semantics and belongs to the same P0 intent execution closure."
+    }
+  },
+  "checks": {
+    "generic_write_proxy": {
+      "target": "verify.business_config.unit",
+      "inputs": [
+        "addons/smart_core/handlers/api_data_write.py",
+        "addons/smart_core/core/extension_hook_contracts.py",
+        "addons/smart_core/tests/test_api_data_write_id_boundaries.py",
+        "addons/smart_core/tests/test_lowcode_config_contract_write_authority.py",
+        "addons/smart_construction_core/core_extension.py",
+        "addons/smart_construction_core/core_extension_policy_accessors.py",
+        "addons/smart_construction_core/core_extension_policy_maps.py"
+      ],
+      "kind": "offline"
+    },
+    "intent_acl_mode": {
+      "target": "verify.intent.acl.mode",
+      "inputs": [
+        "addons/smart_core/handlers/api_data_write.py",
+        "addons/smart_core/security/intent_authorization.py",
+        "addons/smart_core/security/intent_permission.py",
+        "addons/smart_core/core/intent_operation_policy.py"
+      ],
+      "kind": "offline"
+    },
+    "intent_execution_boundary": {
+      "target": "verify.intent.execution_boundary.guard",
+      "inputs": [
+        "addons/smart_core/core/native_operation_proxy.py",
+        "scripts/verify/baselines/intent_model_bound_migration_v1.json",
+        "scripts/verify/intent_execution_boundary_guard.py",
+        "scripts/verify/test_intent_execution_boundary_guard.py"
+      ],
+      "kind": "offline"
+    },
+    "extension_hook_contract": {
+      "target": "verify.extension.hook_contracts.unit",
+      "inputs": [
+        "addons/smart_core/core/extension_hook_contracts.py",
+        "addons/smart_construction_core/__init__.py",
+        "addons/smart_construction_core/core_extension.py",
+        "scripts/verify/extension_hook_contract_guard.py",
+        "scripts/verify/test_extension_hook_contract_guard.py"
+      ],
+      "kind": "offline"
+    },
+    "construction_policy_maps": {
+      "target": "verify.construction.policy_maps.unit",
+      "inputs": [
+        "addons/smart_construction_core/core_extension.py",
+        "addons/smart_construction_core/core_extension_policy_maps.py",
+        "scripts/verify/construction_core_extension_policy_maps_split_guard.py",
+        "scripts/verify/test_construction_core_extension_policy_maps_split_guard.py"
+      ],
+      "kind": "offline"
+    },
+    "registry_audit": {
+      "target": "verify.admin-vis-p3.registry-audit",
+      "inputs": [
+        "scripts/ops/registry_audit/registry_export.py",
+        "scripts/ops/registry_audit/generic_policy_metadata.py",
+        "scripts/ops/registry_audit_environment.py",
+        "scripts/verify/test_registry_audit_environment.py"
+      ],
+      "kind": "offline"
+    },
+    "modifier_new_id_semantics": {
+      "target": "verify.frontend.collection_view_semantics.unit",
+      "inputs": [
+        "frontend/apps/web/src/app/modifierEngine.ts",
+        "frontend/apps/web/scripts/native_modifier_test.ts"
+      ],
+      "kind": "offline"
+    },
+    "assembled_contract_cache": {
+      "target": "verify.unified_page_contract.v2.assembler",
+      "inputs": [
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "scripts/verify/unified_page_contract_v2_assembler_guard.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Commit the clean candidate and publish the exact-head PR.",
+  "id": "NATIVE-INTENT-WRITE-AUTHORITY-20261130",
+  "branch": "fix/native-intent-write-authority-20261130",
+  "status": "verification_pending",
+  "goal": ".agent/goals/NATIVE-INTENT-WRITE-AUTHORITY-20261130.yaml",
+  "record": "docs/ops/iterations/native_intent_write_authority_20261130.md"
+}

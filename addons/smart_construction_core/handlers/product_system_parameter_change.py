@@ -58,6 +58,7 @@ class ProductSystemParameterPublishHandler(BaseIntentHandler):
     ETAG_ENABLED = False
     REQUIRED_GROUPS = CONFIG_ADMIN_GROUPS
     TENANT_CONFIG_ADMIN_ALLOWED = True
+    ACL_MODE = "explicit_check"
 
     @staticmethod
     def source_authority_contract() -> dict:
@@ -130,6 +131,7 @@ class ProductSystemParameterRollbackHandler(BaseIntentHandler):
     ETAG_ENABLED = False
     REQUIRED_GROUPS = CONFIG_ADMIN_GROUPS
     TENANT_CONFIG_ADMIN_ALLOWED = True
+    ACL_MODE = "explicit_check"
 
     @staticmethod
     def source_authority_contract() -> dict:

@@ -1551,6 +1551,17 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             ["verify.contract.structure_lock"],
         )
 
+    def test_native_intent_authority_cleanup_paths_have_owning_units(self) -> None:
+        cases = {
+            "addons/smart_construction_core/core_extension_policy_accessors.py":
+                "verify.construction.policy_maps.unit",
+            "scripts/ops/registry_audit/registry_export.py":
+                "verify.admin-vis-p3.registry-audit",
+        }
+        for path, target in cases.items():
+            with self.subTest(path=path):
+                self.assertIn(target, select_targets([path]))
+
     def test_form_section_host_changes_select_ssr_detail_collection(self) -> None:
         self.assertIn(
             "verify.frontend.professional_detail_collection.unit",

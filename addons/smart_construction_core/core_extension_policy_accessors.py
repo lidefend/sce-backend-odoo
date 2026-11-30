@@ -45,12 +45,6 @@ def business_attachment_allowed_models(env):
         out.add(model_name)
     return out
 
-def get_api_data_write_allowlist_contributions(env):
-    return {
-        str(model_name): list(field_names)
-        for model_name, field_names in _policy_maps.API_DATA_WRITE_ALLOWLIST.items()
-    }
-
 def get_api_data_mutation_policy_contribution(env, model_name: str, op: str):
     policy = _policy_maps.API_DATA_MUTATION_POLICIES.get(str(model_name or "").strip())
     if not isinstance(policy, dict):
