@@ -1,4 +1,4 @@
-import type { ChatterTimelineEntry } from '../../api/chatter';
+import type { ChatterAttachment, ChatterTimelineEntry, CollaborationUserOption } from '../../api/chatter';
 import type { ContractV2CollaborationTimelineScope } from '../../app/contracts/v2/types';
 import type { ScIconName } from '../../components/design-system/scIcon';
 import type { NativeChatterAction } from './types';
@@ -88,8 +88,13 @@ export function visibleCollaborationTimeline(entries: readonly ChatterTimelineEn
 
 export function canDownloadCollaborationAttachment(entry: ChatterTimelineEntry): boolean {
   return entry.type === 'attachment'
-    && entry.attachment?.can_download === true
-    && entry.attachment.download_intent === 'file.download';
+    && canDownloadAttachment(entry.attachment);
+}
+
+export function canDownloadAttachment(attachment: ChatterAttachment | undefined): boolean {
+  return attachment?.can_download === true
+    && attachment.download_intent === 'file.download'
+    && Number(attachment.id || 0) > 0;
 }
 
 export function canDeleteCollaborationAttachment(entry: ChatterTimelineEntry): boolean {
@@ -125,6 +130,24 @@ export function canDeleteCollaborationMessage(entry: ChatterTimelineEntry): bool
     && Number(entry.message.id || entry.id || 0) > 0;
 }
 
+export function mergeCollaborationUserOptions(
+  previous: CollaborationUserOption[],
+  incoming: CollaborationUserOption[],
+  selectedIds: number[],
+) {
+  const selected = new Set(selectedIds.map((id) => Number(id)).filter((id) => id > 0));
+  const merged = new Map<number, CollaborationUserOption>();
+  previous.forEach((item) => {
+    const id = Number(item.id || 0);
+    if (id > 0 && selected.has(id)) merged.set(id, item);
+  });
+  incoming.forEach((item) => {
+    const id = Number(item.id || 0);
+    if (id > 0) merged.set(id, item);
+  });
+  return Array.from(merged.values());
+}
+
 export function canExecuteCollaborationCreateAction(
   action: NativeChatterAction | null | undefined,
   mode: string,
@@ -140,6 +163,26 @@ export function canExecuteCollaborationCreateAction(
     && action.mode === mode
     && action.payload?.execute_intent === expectedIntent
   );
+}
+
+export function collaborationActionAllowsNotificationRecipients(
+  action: NativeChatterAction | null | undefined,
+): boolean {
+  return action?.mode === 'message'
+    && action.payload?.allows_notification_recipients === true;
+}
+
+export function collaborationActionDeclaresField(
+  action: NativeChatterAction | null | undefined,
+  name: string,
+): boolean {
+  const fields = action?.payload?.fields;
+  return Array.isArray(fields) && fields.some((field) => (
+    Boolean(field)
+    && typeof field === 'object'
+    && !Array.isArray(field)
+    && (field as Record<string, unknown>).name === name
+  ));
 }
 
 export function formatCollaborationTimelineMeta(value: string): string {
@@ -267,8 +310,18 @@ export interface ParsedMessageInfo {
   author: string;
   body: string;
   changes: ParsedMessageChange[];
+  attachments: ParsedMessageAttachment[];
   at?: string;
   atLabel?: string;
+  icon: ScIconName;
+}
+
+export interface ParsedMessageAttachment {
+  id: number;
+  name: string;
+  mimetype: string;
+  sizeLabel?: string;
+  typeLabel: string;
   icon: ScIconName;
 }
 
@@ -294,6 +347,18 @@ export function parseMessageEntry(entry: ChatterTimelineEntry): ParsedMessageInf
       oldLabel: formatTrackingValue(change.old),
       newLabel: formatTrackingValue(change.new),
     })),
+    attachments: (entry.message?.attachments ?? [])
+      .filter((attachment) => Number(attachment.id || 0) > 0)
+      .map((attachment) => ({
+        id: Number(attachment.id),
+        name: String(attachment.name || '未命名文件'),
+        mimetype: String(attachment.mimetype || ''),
+        sizeLabel: attachment.file_size && attachment.file_size > 0
+          ? formatFileSize(attachment.file_size)
+          : undefined,
+        typeLabel: formatMimeType(attachment.mimetype),
+        icon: getFileIcon(attachment.mimetype),
+      })),
     at: entry.at,
     atLabel: entry.at ? formatCollaborationTimelineMeta(entry.at) : undefined,
     icon: 'chat',

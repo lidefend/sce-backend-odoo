@@ -4,6 +4,7 @@ import base64
 from odoo.tests.common import TransactionCase, tagged
 
 from odoo.addons.smart_core.handlers.chatter_post import ChatterPostHandler
+from odoo.addons.smart_core.handlers.chatter_timeline import ChatterTimelineHandler
 from odoo.addons.smart_core.handlers.file_upload import FileUploadHandler
 
 
@@ -89,7 +90,7 @@ class TestChatterAttachmentLifecycleOrm(TransactionCase):
             },
         ).handle()
 
-    def _post(self, attachment_ids, project=None):
+    def _post(self, attachment_ids, project=None, *, mode="message", body="Comment with evidence"):
         return ChatterPostHandler(
             self._env(),
             context={"trace_id": "chatter-attachment-lifecycle-post"},
@@ -97,10 +98,26 @@ class TestChatterAttachmentLifecycleOrm(TransactionCase):
                 "params": {
                     "model": "project.project",
                     "res_id": (project or self.project).id,
-                    "body": "Comment with evidence",
+                    "body": body,
                     "subject": "Attachment lifecycle",
-                    "mode": "message",
+                    "mode": mode,
                     "attachment_ids": attachment_ids,
+                }
+            },
+        ).handle()
+
+    def _timeline(self, project=None, **params):
+        return ChatterTimelineHandler(
+            self._env(),
+            context={"trace_id": "chatter-attachment-lifecycle-timeline"},
+            payload={
+                "params": {
+                    "model": "project.project",
+                    "res_id": (project or self.project).id,
+                    "include_audit": False,
+                    "scope": "activity",
+                    "limit": 120,
+                    **params,
                 }
             },
         ).handle()
@@ -170,6 +187,47 @@ class TestChatterAttachmentLifecycleOrm(TransactionCase):
             ),
             before,
         )
+
+    def test_timeline_projects_message_and_note_attachments_by_native_relation(self):
+        message_upload = self._upload()
+        note_upload = self._upload()
+        self.assertTrue(message_upload["ok"], message_upload)
+        self.assertTrue(note_upload["ok"], note_upload)
+
+        message_post = self._post([message_upload["data"]["id"]])
+        note_post = self._post(
+            [note_upload["data"]["id"]],
+            mode="note",
+            body="Internal note with evidence",
+        )
+        self.assertTrue(message_post["ok"], message_post)
+        self.assertTrue(note_post["ok"], note_post)
+
+        data, _meta = self._timeline()
+        items = {
+            item["message"]["id"]: item
+            for item in data["items"]
+            if item.get("type") == "message"
+        }
+        message_item = items[message_post["data"]["result"]["message_id"]]
+        note_item = items[note_post["data"]["result"]["message_id"]]
+
+        self.assertEqual(message_item["subtype"], "mail.mt_comment")
+        self.assertEqual(note_item["subtype"], "mail.mt_note")
+        self.assertEqual(
+            [attachment["id"] for attachment in message_item["message"]["attachments"]],
+            [message_upload["data"]["id"]],
+        )
+        self.assertEqual(
+            [attachment["id"] for attachment in note_item["message"]["attachments"]],
+            [note_upload["data"]["id"]],
+        )
+        for attachment in (
+            message_item["message"]["attachments"]
+            + note_item["message"]["attachments"]
+        ):
+            self.assertEqual(attachment["can_download"], True)
+            self.assertEqual(attachment["download_intent"], "file.download")
 
     def test_non_allowlisted_model_fails_before_attachment_creation(self):
         result = FileUploadHandler(

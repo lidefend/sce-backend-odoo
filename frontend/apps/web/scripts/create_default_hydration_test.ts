@@ -353,7 +353,11 @@ assert.deepEqual(
   { '$native.context': { required: true } },
   'a first-render field context must not turn an unbound source context into a page-shaped contract gap',
 );
-assert.throws(() => bindNativeRowParentContext({ '$native.context': {} }, "{'required': True}"));
+assert.deepEqual(
+  bindNativeRowParentContext({ '$native.context': {} }, "{'required': True}"),
+  { '$native.context': {} },
+  'an unresolved raw native context remains unbound evidence instead of blocking an unrelated page',
+);
 console.log('one2many authoritative row frame: passed');
 
 const typedColumns = [

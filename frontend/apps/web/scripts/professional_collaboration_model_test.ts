@@ -1,10 +1,18 @@
 import assert from 'node:assert/strict';
-import { canDeleteCollaborationAttachment, canDeleteCollaborationMessage, canDownloadCollaborationAttachment, canExecuteCollaborationCreateAction, canReplyCollaborationMessage, canUpdateCollaborationActivity, collaborationCapabilityReadiness, collaborationTimelineScopePresentation, collaborationTimelineScopeViews, formatCollaborationTimelineMeta, isCollaborationAuthorityAbsence, parseActivityEntry, parseMessageEntry, visibleCollaborationTimeline } from '../src/pages/contractForm/professionalCollaborationModel';
+import { canDeleteCollaborationAttachment, canDeleteCollaborationMessage, canDownloadAttachment, canDownloadCollaborationAttachment, canExecuteCollaborationCreateAction, canReplyCollaborationMessage, canUpdateCollaborationActivity, collaborationActionAllowsNotificationRecipients, collaborationActionDeclaresField, collaborationCapabilityReadiness, collaborationTimelineScopePresentation, collaborationTimelineScopeViews, formatCollaborationTimelineMeta, isCollaborationAuthorityAbsence, mergeCollaborationUserOptions, parseActivityEntry, parseMessageEntry, visibleCollaborationTimeline } from '../src/pages/contractForm/professionalCollaborationModel';
 import {
+  nativeAttachmentAcceptedTypes,
+  nativeAttachmentMimetypeAllowed,
   nativeAttachmentUploadEnabled,
   nativeChatterActionsFromContract,
+  resolveNativeCollaborationEventsContract,
   resolveNativeTimelineContract,
 } from '../src/pages/contractForm/collaborationContract';
+import {
+  collaborationPollCanRun,
+  collaborationPollRefreshesTimeline,
+  decodeCollaborationPollResponse,
+} from '../src/pages/contractForm/collaborationRealtime';
 
 assert.deepEqual(collaborationCapabilityReadiness({ hasCommentAction: true, hasAttachmentAuthority: true, hasActivityAction: true, hasFollowerAuthority: true }), {
   comment: 'ready', attachment: 'ready', activity: 'ready', follower: 'ready',
@@ -61,11 +69,50 @@ assert.equal(nativeChatterActionsFromContract({ enabled: true, actions: [{ key: 
 assert.equal(nativeChatterActionsFromContract({ enabled: true, actions: [{ key: 'message', intent: 'message', payload: { mode: 'message', execute_intent: 'chatter.post' } }] }, { model: 'x.model', recordId: 1 })[0]?.enabled, true);
 assert.equal(nativeChatterActionsFromContract({ enabled: true, actions: [{ key: 'activity', intent: 'activity', payload: { mode: 'activity', execute_intent: 'chatter.post' } }] }, { model: 'x.model', recordId: 1 })[0]?.enabled, false);
 assert.equal(nativeChatterActionsFromContract({ enabled: true, actions: [{ key: 'activity', intent: 'activity', payload: { mode: 'activity', execute_intent: 'chatter.activity.schedule' } }] }, { model: 'x.model', recordId: 1 })[0]?.enabled, true);
+assert.equal(collaborationActionAllowsNotificationRecipients({ mode: 'message', payload: {} } as never), false);
+assert.equal(collaborationActionAllowsNotificationRecipients({ mode: 'message', payload: { allows_notification_recipients: true } } as never), true);
+assert.equal(collaborationActionAllowsNotificationRecipients({ mode: 'note', payload: { allows_notification_recipients: true } } as never), false);
+assert.equal(collaborationActionAllowsNotificationRecipients({ mode: 'activity', payload: { allows_notification_recipients: true } } as never), false);
+assert.equal(collaborationActionDeclaresField({ payload: {} } as never, 'user_id'), false);
+assert.equal(collaborationActionDeclaresField({ payload: { fields: [] } } as never, 'user_id'), false);
+assert.equal(collaborationActionDeclaresField({ payload: { fields: [{ name: 'summary' }] } } as never, 'user_id'), false);
+assert.equal(collaborationActionDeclaresField({ payload: { fields: [{ name: 'user_id' }] } } as never, 'user_id'), true);
+assert.deepEqual(
+  mergeCollaborationUserOptions(
+    [
+      { id: 2, name: 'Administrator' },
+      { id: 16, name: '李慧敏' },
+    ],
+    [{ id: 16, name: '李慧敏' }],
+    [],
+  ),
+  [{ id: 16, name: '李慧敏' }],
+  'a non-empty search result replaces stale unselected candidates',
+);
+assert.deepEqual(
+  mergeCollaborationUserOptions(
+    [{ id: 16, name: '李慧敏' }],
+    [{ id: 17, name: '刘晓东' }],
+    [16],
+  ),
+  [{ id: 16, name: '李慧敏' }, { id: 17, name: '刘晓东' }],
+  'a selected recipient remains available while the query changes',
+);
 assert.equal(nativeAttachmentUploadEnabled({ enabled: true }), false);
 assert.equal(nativeAttachmentUploadEnabled({ enabled: true, upload: { enabled: false } }), false);
 assert.equal(nativeAttachmentUploadEnabled({ enabled: true, upload: { enabled: true } }), false);
 assert.equal(nativeAttachmentUploadEnabled({ enabled: true, upload: { enabled: true, intent: 'ir.attachment.create' } }), false);
-assert.equal(nativeAttachmentUploadEnabled({ enabled: true, upload: { enabled: true, intent: 'file.upload' } }), true);
+assert.equal(nativeAttachmentUploadEnabled({ enabled: true, upload: { enabled: true, intent: 'file.upload' } }), false);
+assert.equal(nativeAttachmentUploadEnabled({ enabled: true, upload: { enabled: true, intent: 'file.upload', max_bytes: 1024 } }), false);
+assert.equal(nativeAttachmentUploadEnabled({ enabled: true, upload: { enabled: true, intent: 'file.upload', max_bytes: 1024, accepted_types: ['text/plain'] } }), true);
+assert.deepEqual(nativeAttachmentAcceptedTypes({ upload: { accepted_types: [' TEXT/PLAIN ', 'image/*', 'text/plain'] } }), ['text/plain', 'image/*']);
+assert.equal(nativeAttachmentAcceptedTypes({ upload: { accepted_types: ['text/plain', 7] } }), null);
+assert.equal(nativeAttachmentMimetypeAllowed('text/plain; charset=utf-8', ['text/plain']), true);
+assert.equal(nativeAttachmentMimetypeAllowed('image/png', ['image/*']), true);
+assert.equal(nativeAttachmentMimetypeAllowed('application/pdf', ['image/*']), false);
+assert.equal(canDownloadAttachment({ id: 1, can_download: true, download_intent: 'file.download' }), true);
+assert.equal(canDownloadAttachment({ id: 1, can_download: true, download_intent: 'file.preview' }), false);
+assert.equal(canDownloadAttachment({ id: 1, can_download: false, download_intent: 'file.download' }), false);
 assert.deepEqual(resolveNativeTimelineContract({
   timeline: {
     enabled: true,
@@ -100,6 +147,70 @@ assert.equal(resolveNativeTimelineContract({ timeline: {
   enabled: true, intent: 'chatter.timeline', include_audit: 'true', page_size: 40,
   scopes: ['activity'], default_scope: 'activity',
 } }), null, 'the declared audit preference must be a boolean');
+const eventContract = resolveNativeCollaborationEventsContract({
+  events: {
+    enabled: true,
+    mode: 'poll',
+    intent: 'chatter.events.poll',
+    interval_ms: 15000,
+    initial_cursor: 0,
+    pause_when_hidden: true,
+    signal_kind: 'timeline_refresh',
+  },
+});
+assert.deepEqual(eventContract, {
+  enabled: true,
+  mode: 'poll',
+  intent: 'chatter.events.poll',
+  intervalMs: 15000,
+  initialCursor: 0,
+  pauseWhenHidden: true,
+  signalKind: 'timeline_refresh',
+});
+assert.equal(resolveNativeCollaborationEventsContract({}), null, 'missing event polling declaration fails closed');
+assert.equal(resolveNativeCollaborationEventsContract({ events: {
+  enabled: true, mode: 'timeout', intent: 'chatter.events.poll', interval_ms: 15000,
+  initial_cursor: 0, pause_when_hidden: true, signal_kind: 'timeline_refresh',
+} }), null, 'poll mode is exact');
+assert.equal(resolveNativeCollaborationEventsContract({ events: {
+  enabled: true, mode: 'poll', intent: 'chatter.events.poll', interval_ms: 999,
+  initial_cursor: 0, pause_when_hidden: true, signal_kind: 'timeline_refresh',
+} }), null, 'the interval is contract-owned and bounded');
+const eventResponse = decodeCollaborationPollResponse({
+  mode: 'poll',
+  cursor: 12,
+  has_more: false,
+  signals: [{ kind: 'timeline_refresh', event_id: 12, model: 'project.task', res_id: 7 }],
+}, eventContract!, 5);
+assert.equal(collaborationPollRefreshesTimeline({
+  response: eventResponse,
+  contract: eventContract!,
+  model: 'project.task',
+  recordId: 7,
+}), true);
+assert.equal(collaborationPollRefreshesTimeline({
+  response: eventResponse,
+  contract: eventContract!,
+  model: 'project.task',
+  recordId: 8,
+}), false, 'another record never refreshes the active timeline');
+assert.equal(collaborationPollCanRun({ contract: eventContract, active: true, hidden: false }), true);
+assert.equal(collaborationPollCanRun({ contract: eventContract, active: true, hidden: true }), false);
+assert.equal(collaborationPollCanRun({ contract: eventContract, active: false, hidden: false }), false);
+assert.equal(collaborationPollCanRun({
+  contract: { ...eventContract!, pauseWhenHidden: false },
+  active: true,
+  hidden: true,
+}), true, 'the frontend honors a contract that explicitly allows hidden polling');
+assert.throws(() => decodeCollaborationPollResponse({
+  mode: 'poll', cursor: 4, has_more: false, signals: [],
+}, eventContract!, 5), /契约/, 'cursor rollback fails closed');
+assert.throws(() => decodeCollaborationPollResponse({
+  mode: 'poll',
+  cursor: 12,
+  has_more: false,
+  signals: [{ kind: 'timeline_refresh', event_id: 12, model: '', res_id: 7 }],
+}, eventContract!, 5), /契约/, 'unscoped event signals fail closed');
 assert.equal(canReplyCollaborationMessage({ key: 'missing-reply', type: 'message', message: { id: 1 } } as never), false);
 assert.equal(canReplyCollaborationMessage({ key: 'missing-intent', type: 'message', message: { id: 1, can_reply: true } } as never), false);
 assert.equal(canReplyCollaborationMessage({ key: 'wrong-intent', type: 'message', message: { id: 1, can_reply: true, reply_intent: 'mail.message.reply' } } as never), false);
@@ -193,4 +304,38 @@ assert.deepEqual(parsedTracking.changes, [
     newLabel: '028-8601 2000',
   },
 ]);
-console.log(`[professional_collaboration_model_test] PASS existing_cases=52 message_assertions=${messageAssertions}`);
+const parsedMessageWithAttachments = parseMessageEntry({
+  key: 'message-with-attachments',
+  type: 'message',
+  typeLabel: '评论',
+  title: '附件消息',
+  meta: '吴涛 · 2026-11-29T10:00:00',
+  body: '请核对资料',
+  at: '2026-11-29T10:00:00',
+  message: {
+    id: 1670,
+    author_name: '吴涛',
+    attachments: [
+      {
+        id: 12,
+        name: '现场照片.png',
+        mimetype: 'image/png',
+        file_size: 2048,
+        can_download: true,
+        download_intent: 'file.download',
+      },
+      { id: 0, name: 'invalid.json', mimetype: 'application/json' },
+    ],
+  },
+} as never);
+assert.deepEqual(parsedMessageWithAttachments.attachments, [
+  {
+    id: 12,
+    name: '现场照片.png',
+    mimetype: 'image/png',
+    sizeLabel: '2.0 KB',
+    typeLabel: 'PNG 图片',
+    icon: 'file-image',
+  },
+]);
+console.log(`[professional_collaboration_model_test] PASS message_assertions=${messageAssertions}`);

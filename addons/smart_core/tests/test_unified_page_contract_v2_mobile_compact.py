@@ -310,6 +310,72 @@ class TestUnifiedPageContractV2MobileCompact(unittest.TestCase):
         self.assertEqual(compile_relation_domain("[('id', '=', -1)]")["tree"]["kind"], "sequence")
         self.assertEqual(compile_relation_domain("[('id', '=', parent.project_id)]")["dependencies"], ["parent.project_id"])
 
+    def test_native_subview_relation_domains_compile_for_their_own_occurrence(self):
+        from odoo.addons.smart_core.core.native_relation_domain import compile_relation_domain
+
+        fixture = json.loads((REPO_ROOT / "frontend/apps/web/scripts/fixtures/native_relation_domain.json").read_text())
+        subview = {
+            "fields": {
+                "project_id": {
+                    "name": "project_id",
+                    "type": "many2one",
+                    "relation": "project.project",
+                    "domain": fixture["raw"],
+                },
+                "company_id": {
+                    "name": "company_id",
+                    "type": "many2one",
+                    "relation": "res.company",
+                    "domain": "[('active', '=', True)]",
+                },
+            },
+            "tree": {
+                "columns_schema": [
+                    {"name": "project_id", "type": "many2one", "label": "Project"},
+                ],
+                "column_occurrences": [
+                    {"name": "project_id", "field_type": "many2one"},
+                ],
+            },
+        }
+        container_status = []
+        widget_status = []
+        nodes = assembler._normalize_native_layout_nodes(
+            [{
+                "type": "field",
+                "name": "child_ids",
+                "fieldInfo": {
+                    "name": "child_ids",
+                    "type": "one2many",
+                    "relation": "project.task",
+                },
+                "children": [],
+            }],
+            {
+                "child_ids": {
+                    "name": "child_ids",
+                    "type": "one2many",
+                    "relation": "project.task",
+                    "string": "Subtasks",
+                },
+            },
+            layout_type="form",
+            form_subviews={"child_ids": subview},
+            container_status=container_status,
+            widget_status=widget_status,
+        )
+
+        projected = nodes[0]["fieldInfo"]["subview"]
+        self.assertEqual(
+            projected["fields"]["project_id"]["domain_expression"],
+            compile_relation_domain(fixture["raw"]),
+        )
+        self.assertEqual(
+            projected["fields"]["company_id"]["domain_expression"],
+            compile_relation_domain("[('active', '=', True)]"),
+        )
+        self.assertNotIn("domain_expression", subview["fields"]["project_id"])
+
     def test_compiled_relation_domain_survives_final_wire_projection(self):
         from odoo.addons.smart_core.core.native_relation_domain import compile_relation_domain
         for raw in ["[('id', 'not child_of', id)]", "[('company_id', '=', company_id)]", "evil()"]:
@@ -456,10 +522,55 @@ class TestUnifiedPageContractV2MobileCompact(unittest.TestCase):
         self.assertLessEqual(len(trimmed["layoutContract"]["containerTree"]), 4)
 
     def test_complex_view_types_remain_explicit_in_v2_contract(self):
-        for view_type in ("pivot", "graph", "calendar", "gantt", "activity", "dashboard"):
+        for view_type in ("pivot", "graph", "calendar", "gantt", "hierarchy", "activity", "dashboard"):
             with self.subTest(view_type=view_type):
                 source = {"model": "x.report", "view_type": view_type, "fields": {}}
-                if view_type == "activity":
+                if view_type == "calendar":
+                    source["fields"] = {
+                        "name": {"name": "name", "type": "char"},
+                        "date_start": {"name": "date_start", "type": "datetime"},
+                        "date_stop": {"name": "date_stop", "type": "datetime"},
+                    }
+                    source["views"] = {"calendar": {
+                        "date_slots": {"start": "date_start", "stop": "date_stop"},
+                        "color_slots": {"color": ""},
+                        "fields": [
+                            {"name": "name"},
+                            {"name": "date_start"},
+                            {"name": "date_stop"},
+                        ],
+                        "native_attrs": {"default_scale": "month"},
+                    }}
+                elif view_type == "hierarchy":
+                    source["fields"] = {
+                        "name": {"name": "name", "type": "char"},
+                        "parent_id": {"name": "parent_id", "type": "many2one"},
+                    }
+                    source["views"] = {"hierarchy": {
+                        "parent_field": "parent_id",
+                        "child_field": "child_ids",
+                        "label_field": "name",
+                        "order": "name asc",
+                        "fields": [
+                            {
+                                "name": "name",
+                                "label": "Name",
+                                "field_type": "char",
+                                "fieldDescriptor": {"type": "char", "label": "Name"},
+                            },
+                            {
+                                "name": "parent_id",
+                                "label": "Parent",
+                                "field_type": "many2one",
+                                "fieldDescriptor": {"type": "many2one", "label": "Parent"},
+                            },
+                        ],
+                        "node_occurrences": [],
+                        "template_names": ["hierarchy-box"],
+                        "actions": [],
+                        "native_attrs": {},
+                    }}
+                elif view_type == "activity":
                     root = {"tag": "activity", "native_locator": "activity", "occurrence_index": 1,
                             "source_position": 0, "attributes": {"string": "Activities"}, "text": "", "tail": ""}
                     templates = {"tag": "templates", "native_locator": "activity/templates", "occurrence_index": 1,

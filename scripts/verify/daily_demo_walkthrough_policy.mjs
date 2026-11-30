@@ -4,6 +4,7 @@ export function permitsWalkthroughWrite(body, plan, recordId = 0) {
   const p = r?.params || {};
   if (Object.hasOwn(p, 'vals') && Object.hasOwn(p, 'values')) return false;
   if (['payload', 'params', 'data', 'args'].some(key => Object.hasOwn(p, key))) return false;
+  if(r.intent==='chatter.events.poll')return recordId>0&&Object.keys(p).length===1&&Number.isSafeInteger(p.last_event_id)&&p.last_event_id>=0;
   if(plan?.approvalOnly){
     if(plan.key!=='DEMO-DELIVERY-20261026-UI01'||plan.model!=='sc.general.contract'||p.model!==plan.model||recordId<=0||Number(p.res_id)!==recordId)return false;
     if(['chatter.timeline','chatter.followers.list'].includes(r.intent))return true;

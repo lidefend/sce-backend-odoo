@@ -576,6 +576,91 @@
         />
       </template>
     </ListPage>
+    <CalendarPage
+      v-else-if="viewMode === 'calendar'"
+      :title="vm.page.title"
+      :loading="isUiBusy"
+      :model="calendarSurfaceModel"
+      :labels="{
+        eyebrow: t('calendar_surface_eyebrow', '原生日历视图'),
+        previous: t('calendar_surface_previous', '上一月'),
+        today: t('calendar_surface_today', '本月'),
+        next: t('calendar_surface_next', '下一月'),
+        loading: t('calendar_surface_loading', '正在加载日历记录...'),
+        unavailable: t('calendar_surface_unavailable', '日历视图契约不可用'),
+        emptyTitle: t('calendar_surface_empty_title', '暂无日历记录'),
+        emptyHint: t('calendar_surface_empty_hint', '当前筛选范围内没有可显示的数据。'),
+        invalidDates: t('calendar_surface_invalid_dates', '有日期缺失的记录已跳过：'),
+      }"
+      @open-record="handleCollectionRowClick"
+    >
+      <template v-if="showTopActionToolbar" #toolbar>
+        <ActionSurfaceToolbar
+          :loading="isUiBusy"
+          :total-count="listTotalCount"
+          :show-view-switch="showViewSwitch"
+          :view-label="toolbarUiLabel('view_switch', '视图')"
+          :view-modes="vm.page.availableViewModes"
+          :current-view-mode="vm.page.viewMode"
+          :view-mode-labels="toolbarViewModeLabels"
+          :search-value="toolbarSearchDraft"
+          :search-placeholder="toolbarUiLabel('search_placeholder', '搜索关键字')"
+          :clear-label="t('chip_action_clear', '清除')"
+          :show-filter="showToolbarFilter"
+          :filter-label="toolbarUiLabel('filters', '筛选')"
+          :filter-primary="vm.filters.quickFilters.primary"
+          :filter-overflow="vm.filters.quickFilters.overflow"
+          :active-filter-key="activeContractFilterKey"
+          :show-saved-filter="showToolbarSavedFilter"
+          :saved-filter-label="toolbarUiLabel('saved_filters', '收藏夹')"
+          :saved-filter-primary="vm.filters.savedFilters.primary"
+          :saved-filter-overflow="vm.filters.savedFilters.overflow"
+          :active-saved-filter-key="activeSavedFilterKey"
+          :sort-label="toolbarUiLabel('sort', '排序')"
+          :sort-options="displaySortOptions"
+          :sort-value="sortValue"
+          :show-group="showToolbarGroup"
+          :group-label="toolbarUiLabel('group_by', '分组方式')"
+          :group-primary="vm.filters.groupBy.primary"
+          :group-overflow="vm.filters.groupBy.overflow"
+          :custom-filter-enabled="customSearchCapabilities.filterEnabled"
+          :custom-filter-label="customSearchCapabilities.filterLabel"
+          :custom-filter-fields="customFilterFields"
+          :custom-group-enabled="customSearchCapabilities.groupEnabled"
+          :custom-group-label="customSearchCapabilities.groupLabel"
+          :custom-group-fields="customGroupByChips"
+          :favorite-save-enabled="false"
+          :submit-favorite="handleSaveFavorite"
+          :delete-favorite="handleDeleteFavorite"
+          :favorite-context-key="String(actionId)"
+          :favorite-save-label="customSearchCapabilities.favoriteLabel"
+          :active-custom-filter-label="activeCustomFilterLabel"
+          :active-group-label="activeGroupByDisplayLabel || activeGroupByLabel"
+          :active-group-key="toolbarActiveGroupKey"
+          :can-create-record="false"
+          :create-label="toolbarUiLabel('create', '新建')"
+          :active-condition-count="toolbarActiveConditionCount"
+          :ui-labels="toolbarUiLabels"
+          @switch-view="switchViewMode"
+          @search-composition-start="onToolbarSearchCompositionStart"
+          @search-composition-end="onToolbarSearchCompositionEnd"
+          @search-input="onToolbarSearchInput"
+          @search-submit="submitToolbarSearch"
+          @clear-search="clearToolbarSearch"
+          @filter="applyContractFilter"
+          @clear-filter="clearContractFilter"
+          @saved-filter="applySavedFilter"
+          @clear-saved-filter="clearSavedFilter"
+          @sort="handleSort"
+          @group="applyGroupBy"
+          @custom-group="applyCustomGroupBy"
+          @clear-group="clearGroupBy"
+          @custom-filter="applyCustomFilter"
+          @clear-custom-filter="clearCustomFilter"
+          @clear-all="clearAllListConditions"
+        />
+      </template>
+    </CalendarPage>
     <ActivityPage
       v-else-if="viewMode === 'activity'"
       :title="vm.page.title"
@@ -853,6 +938,8 @@ import { intentRequest } from '../api/intents';
 import { useSessionStore } from '../stores/session';
 import ListPage from '../pages/ListPage.vue';
 import KanbanPage from '../pages/KanbanPage.vue';
+import CalendarPage from '../pages/CalendarPage.vue';
+import { resolveCalendarSurfaceModel } from '../app/contracts/actionViewCalendarContract';
 import ActivityPage from '../pages/ActivityPage.vue';
 import { resolveActivitySurfaceModel } from '../app/contracts/actionViewActivityContract';
 import AnalysisPage from '../pages/AnalysisPage.vue';
@@ -1210,6 +1297,7 @@ const traceId = ref('');
 const lastTraceId = ref('');
 const records = ref<Array<Record<string, unknown>>>([]);
 const activitySurfaceModel = computed(() => resolveActivitySurfaceModel(actionContract.value, records.value));
+const calendarSurfaceModel = computed(() => resolveCalendarSurfaceModel(actionContract.value, records.value));
 const analysisSurfaceModel = computed(() => resolveAnalysisSurfaceModel(
   actionContract.value,
   viewMode.value === 'graph' ? 'graph' : 'pivot',

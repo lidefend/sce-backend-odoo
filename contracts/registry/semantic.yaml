@@ -63,6 +63,33 @@ native_widgets:
   analytic_distribution: {status: ready}
   many2many_binary: {status: ready}
   many2one_avatar_user: {status: ready}
+  statusbar_duration:
+    status: fallback
+    reason_code: NATIVE_WIDGET_GENERIC_VISUAL_FALLBACK
+  priority_switch:
+    status: fallback
+    reason_code: NATIVE_WIDGET_GENERIC_VISUAL_FALLBACK
+  project_task_state_selection:
+    status: fallback
+    reason_code: NATIVE_WIDGET_GENERIC_VISUAL_FALLBACK
+  project:
+    status: fallback
+    reason_code: NATIVE_WIDGET_GENERIC_VISUAL_FALLBACK
+  many2many_avatar_user:
+    status: fallback
+    reason_code: NATIVE_WIDGET_GENERIC_VISUAL_FALLBACK
+  subtasks_one2many:
+    status: fallback
+    reason_code: NATIVE_WIDGET_GENERIC_VISUAL_FALLBACK
+  name_with_subtask_count:
+    status: fallback
+    reason_code: NATIVE_WIDGET_GENERIC_VISUAL_FALLBACK
+  priority:
+    status: fallback
+    reason_code: NATIVE_WIDGET_GENERIC_VISUAL_FALLBACK
+  remaining_days:
+    status: fallback
+    reason_code: NATIVE_WIDGET_GENERIC_VISUAL_FALLBACK
   account_type_selection:
     status: fallback
     reason_code: NATIVE_WIDGET_PLATFORM_COMPONENT_SUBSTITUTION
@@ -204,7 +231,7 @@ semantics:
   duration: {category: temporal, applies_to: field, field_types: [float, integer]}
   money: {category: business, applies_to: field, field_types: [monetary, float]}
   percentage: {category: business, applies_to: field, field_types: [float, integer]}
-  status: {category: business, applies_to: field, field_types: [selection, char]}
+  status: {category: business, applies_to: field, field_types: [selection, char, many2one]}
   relation: {category: relation, applies_to: field, field_types: [many2one]}
   relation_collection: {category: relation, applies_to: field, field_types: [many2many]}
   tag_collection: {category: relation, applies_to: field, field_types: [many2many]}

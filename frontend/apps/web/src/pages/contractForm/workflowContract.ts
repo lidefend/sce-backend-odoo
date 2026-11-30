@@ -17,6 +17,15 @@ export type NativeFormStatusbarInput = {
   fallback: NativeStatusbarVm;
 };
 
+export function selectNativeStatusbarOccurrence<T extends { field: string }>(
+  occurrences: readonly T[],
+  preferredField = '',
+): T | undefined {
+  const field = String(preferredField || '').trim();
+  if (field) return occurrences.find((item) => String(item.field || '').trim() === field);
+  return occurrences[0];
+}
+
 export function normalizeWorkflowActionRows(
   workflow: Record<string, unknown>,
   modelName: string,

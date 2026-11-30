@@ -1,8 +1,9 @@
-import { computed, reactive, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import {
   fetchChatterTimeline,
   deleteChatterMessage,
   fetchCollaborationFollowers,
+  pollCollaborationEvents,
   postChatterMessage,
   scheduleChatterActivity,
   searchCollaborationUsers,
@@ -12,9 +13,25 @@ import {
   type CollaborationUserOption,
   type CollaborationFollower,
 } from '../../api/chatter';
+import { fileToBase64, uploadFile } from '../../api/files';
 import type { ContractV2CollaborationTimelineScope } from '../../app/contracts/v2/types';
-import { canDeleteCollaborationMessage, canExecuteCollaborationCreateAction, canUpdateCollaborationActivity, isCollaborationAuthorityAbsence } from './professionalCollaborationModel';
-import type { NativeFollowerContract, NativeTimelineContract } from './collaborationContract';
+import { canDeleteCollaborationMessage, canExecuteCollaborationCreateAction, canUpdateCollaborationActivity, collaborationActionAllowsNotificationRecipients, isCollaborationAuthorityAbsence, mergeCollaborationUserOptions } from './professionalCollaborationModel';
+import {
+  nativeAttachmentAcceptedTypes,
+  nativeAttachmentLabel,
+  nativeAttachmentLabelsFromContract,
+  nativeAttachmentMaxBytes,
+  nativeAttachmentMimetypeAllowed,
+  nativeAttachmentUploadEnabled,
+  type NativeFollowerContract,
+  type NativeTimelineContract,
+} from './collaborationContract';
+import {
+  collaborationPollCanRun,
+  collaborationPollRefreshesTimeline,
+  decodeCollaborationPollResponse,
+  type NativeCollaborationEventsContract,
+} from './collaborationRealtime';
 import type { NativeChatterAction } from './types';
 
 type TimelineScopeState = {
@@ -24,6 +41,14 @@ type TimelineScopeState = {
   loading: boolean;
   loaded: boolean;
   total: number | null;
+};
+
+export type PendingMessageAttachment = {
+  key: string;
+  name: string;
+  size: number;
+  file: File;
+  uploadedId?: number;
 };
 
 function emptyTimelineScopeState(): TimelineScopeState {
@@ -56,7 +81,10 @@ export function useNativeChatterRuntime(params: {
   activeChatterAction: () => NativeChatterAction | null;
   followerContract: () => NativeFollowerContract | null;
   timelineContract: () => NativeTimelineContract | null;
+  eventsContract: () => NativeCollaborationEventsContract | null;
   userSearchIntent: () => 'collaboration.users.search' | null;
+  attachmentContract: () => Record<string, unknown> | null;
+  active?: () => boolean;
 }) {
   const activeMode = ref('');
   const activeLabel = ref('');
@@ -82,6 +110,8 @@ export function useNativeChatterRuntime(params: {
   const activityUpdatingIds = ref<number[]>([]);
   const messageDeletingIds = ref<number[]>([]);
   const replyTarget = ref<{ id: number; author: string; body: string; intent: 'chatter.post' } | null>(null);
+  const messageAttachmentFiles = ref<PendingMessageAttachment[]>([]);
+  const uploadedMessageAttachmentIds = ref<number[]>([]);
   const followers = ref<CollaborationFollower[]>([]);
   const followerCount = ref(0);
   const isFollowing = ref(false);
@@ -91,6 +121,10 @@ export function useNativeChatterRuntime(params: {
   const followerError = ref('');
   let timelineRequestToken = 0;
   let followersLoadedKey = '';
+  let eventPollTimer: ReturnType<typeof setTimeout> | null = null;
+  let eventPollInFlight = false;
+  let eventPollCursor = 0;
+  let eventPollRecordKey = '';
 
   const selectedMentionUsers = computed(() => {
     const selected = new Set(selectedMentionUserIds.value);
@@ -119,7 +153,101 @@ export function useNativeChatterRuntime(params: {
     Object.assign(timelineStates[scope], emptyTimelineScopeState());
   }
 
+  function clearEventPollTimer() {
+    if (eventPollTimer === null) return;
+    clearTimeout(eventPollTimer);
+    eventPollTimer = null;
+  }
+
+  function documentIsHidden() {
+    return typeof document !== 'undefined' && document.visibilityState === 'hidden';
+  }
+
+  function scheduleEventPoll(delayMs?: number) {
+    clearEventPollTimer();
+    const contract = params.eventsContract();
+    if (!contract) {
+      if (params.timelineContract()) error.value = '协作实时契约不完整';
+      return;
+    }
+    if (!collaborationPollCanRun({
+      contract,
+      active: params.active?.() !== false,
+      hidden: documentIsHidden(),
+    })) return;
+    if (!params.model() || !params.recordId()) return;
+    eventPollTimer = setTimeout(() => {
+      eventPollTimer = null;
+      void pollEvents();
+    }, delayMs ?? contract.intervalMs);
+  }
+
+  async function pollEvents() {
+    if (eventPollInFlight) return;
+    const contract = params.eventsContract();
+    if (
+      !contract
+      || !collaborationPollCanRun({
+        contract,
+        active: params.active?.() !== false,
+        hidden: documentIsHidden(),
+      })
+    ) return;
+    const model = params.model();
+    const recordId = params.recordId();
+    if (!model || !recordId) return;
+    const recordKey = `${model}:${recordId}:${contract.intent}:${contract.intervalMs}`;
+    if (eventPollRecordKey !== recordKey) {
+      eventPollRecordKey = recordKey;
+      eventPollCursor = contract.initialCursor;
+    }
+    const requestedCursor = eventPollCursor;
+    eventPollInFlight = true;
+    try {
+      const raw = await pollCollaborationEvents({
+        intent: contract.intent,
+        last_event_id: requestedCursor,
+      });
+      const response = decodeCollaborationPollResponse(raw, contract, requestedCursor);
+      eventPollCursor = response.cursor;
+      if (collaborationPollRefreshesTimeline({
+        response,
+        contract,
+        model,
+        recordId,
+      })) {
+        await loadTimeline(recordId, model);
+      }
+    } catch (err) {
+      const message = err instanceof Error ? err.message : '';
+      if (message.includes('契约') || message.includes('响应')) {
+        error.value = message;
+      }
+    } finally {
+      eventPollInFlight = false;
+      if (params.model() === model && params.recordId() === recordId) {
+        scheduleEventPoll();
+      }
+    }
+  }
+
+  function resetEventPolling() {
+    clearEventPollTimer();
+    eventPollRecordKey = '';
+    eventPollCursor = params.eventsContract()?.initialCursor ?? 0;
+  }
+
+  function handleVisibilityChange() {
+    const contract = params.eventsContract();
+    if (documentIsHidden() && contract?.pauseWhenHidden !== false) {
+      clearEventPollTimer();
+      return;
+    }
+    scheduleEventPoll(0);
+  }
+
   function clearForRecordLoad() {
+    resetEventPolling();
     timelineRequestToken += 1;
     error.value = '';
     unavailable.value = false;
@@ -148,6 +276,8 @@ export function useNativeChatterRuntime(params: {
     activityAssigneeId.value = 0;
     userQuery.value = '';
     replyTarget.value = null;
+    messageAttachmentFiles.value = [];
+    uploadedMessageAttachmentIds.value = [];
   }
 
   function resolveTimelineSelection(requestedScope?: ContractV2CollaborationTimelineScope | null) {
@@ -216,6 +346,7 @@ export function useNativeChatterRuntime(params: {
       state.nextOffset = Number(response.paging?.next_offset || 0);
       state.total = response.counts.total;
       state.loaded = true;
+      scheduleEventPoll(0);
       const followerKey = `${targetModel}:${targetResId}`;
       if (!append && followersLoadedKey !== followerKey) {
         await loadFollowers(targetResId, targetModel);
@@ -329,16 +460,11 @@ export function useNativeChatterRuntime(params: {
     try {
       const response = await searchCollaborationUsers({ intent, query });
       const items = Array.isArray(response.items) ? response.items : [];
-      const merged = new Map<number, CollaborationUserOption>();
-      userOptions.value.forEach((item) => {
-        const id = Number(item.id || 0);
-        if (id) merged.set(id, item);
-      });
-      items.forEach((item) => {
-        const id = Number(item.id || 0);
-        if (id) merged.set(id, item);
-      });
-      userOptions.value = Array.from(merged.values());
+      userOptions.value = mergeCollaborationUserOptions(
+        userOptions.value,
+        items,
+        selectedMentionUserIds.value,
+      );
     } catch (err) {
       error.value = err instanceof Error ? err.message : '协作人员加载失败';
     } finally {
@@ -361,11 +487,21 @@ export function useNativeChatterRuntime(params: {
     error.value = '';
     const mode = action.mode || action.intent;
     if (canExecuteCollaborationCreateAction(action, mode)) {
+      if (activeMode.value && activeMode.value !== mode) {
+        messageAttachmentFiles.value = [];
+        uploadedMessageAttachmentIds.value = [];
+      }
       activeMode.value = mode;
       activeLabel.value = action.label;
+      if (mode === 'activity') {
+        messageAttachmentFiles.value = [];
+        uploadedMessageAttachmentIds.value = [];
+      }
       if (mode === 'activity' && !activityDeadline.value) activityDeadline.value = nextBusinessDateInputValue();
       if (!timeline.value.length && !loading.value) await loadTimeline();
-      if (!userOptions.value.length && !usersLoading.value) await loadUsers('');
+      const needsUserDirectory = mode === 'activity'
+        || collaborationActionAllowsNotificationRecipients(action);
+      if (needsUserDirectory && !userOptions.value.length && !usersLoading.value) await loadUsers('');
       return;
     }
     activeMode.value = '';
@@ -387,6 +523,47 @@ export function useNativeChatterRuntime(params: {
     };
     error.value = '';
     if (!userOptions.value.length && !usersLoading.value) await loadUsers('');
+  }
+
+  function selectMessageAttachment(file: File | null) {
+    if (
+      !file
+      || (activeMode.value !== 'message' && activeMode.value !== 'note')
+      || !params.recordId()
+      || !params.model()
+    ) return;
+    const attachment = params.attachmentContract();
+    const labels = nativeAttachmentLabelsFromContract(attachment);
+    if (!nativeAttachmentUploadEnabled(attachment)) {
+      error.value = '附件上传契约不完整';
+      return;
+    }
+    if (file.size > nativeAttachmentMaxBytes(attachment)) {
+      error.value = nativeAttachmentLabel(labels, 'size_exceeded', '文件过大');
+      return;
+    }
+    const acceptedTypes = nativeAttachmentAcceptedTypes(attachment) || [];
+    if (!nativeAttachmentMimetypeAllowed(file.type || 'application/octet-stream', acceptedTypes)) {
+      error.value = nativeAttachmentLabel(labels, 'type_not_allowed', '文件类型不允许');
+      return;
+    }
+    messageAttachmentFiles.value = [
+      ...messageAttachmentFiles.value,
+      {
+        key: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+        name: file.name,
+        size: file.size,
+        file,
+      },
+    ];
+    error.value = '';
+  }
+
+  function removeMessageAttachment(key: string) {
+    messageAttachmentFiles.value = messageAttachmentFiles.value.filter((item) => item.key !== key);
+    uploadedMessageAttachmentIds.value = messageAttachmentFiles.value
+      .map((item) => Number(item.uploadedId || 0))
+      .filter((id) => id > 0);
   }
 
   async function scheduleActivity() {
@@ -445,6 +622,31 @@ export function useNativeChatterRuntime(params: {
     posting.value = true;
     error.value = '';
     try {
+      const attachmentLabels = nativeAttachmentLabelsFromContract(params.attachmentContract());
+      const attachmentIds: number[] = [];
+      for (const item of messageAttachmentFiles.value) {
+        let uploadedId = Number(item.uploadedId || 0);
+        if (!uploadedId) {
+          const { data, mimetype } = await fileToBase64(item.file);
+          const uploaded = await uploadFile({
+            model,
+            res_id: recordId,
+            name: item.name,
+            mimetype,
+            data,
+          });
+          uploadedId = Number(uploaded?.id || 0);
+          if (!uploadedId) {
+            throw new Error(nativeAttachmentLabel(attachmentLabels, 'upload_failed', '附件上传失败'));
+          }
+          item.uploadedId = uploadedId;
+          uploadedMessageAttachmentIds.value = [
+            ...uploadedMessageAttachmentIds.value,
+            uploadedId,
+          ];
+        }
+        attachmentIds.push(uploadedId);
+      }
       await postChatterMessage({
         intent,
         model,
@@ -452,11 +654,14 @@ export function useNativeChatterRuntime(params: {
         body,
         subject: activeLabel.value,
         mode: activeMode.value === 'note' ? 'note' : 'message',
-        mention_user_ids: selectedMentionUserIds.value,
+        mention_user_ids: activeMode.value === 'note' ? [] : selectedMentionUserIds.value,
+        attachment_ids: attachmentIds,
         parent_id: replyTarget.value?.id,
       });
       draft.value = '';
       selectedMentionUserIds.value = [];
+      messageAttachmentFiles.value = [];
+      uploadedMessageAttachmentIds.value = [];
       replyTarget.value = null;
       error.value = '';
       await loadTimeline();
@@ -518,6 +723,28 @@ export function useNativeChatterRuntime(params: {
     }
   }
 
+  onMounted(() => {
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', handleVisibilityChange);
+    }
+    scheduleEventPoll(0);
+  });
+
+  onBeforeUnmount(() => {
+    clearEventPollTimer();
+    if (typeof document !== 'undefined') {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    }
+  });
+
+  watch(
+    () => params.active?.() !== false,
+    (active) => {
+      if (active) scheduleEventPoll(0);
+      else clearEventPollTimer();
+    },
+  );
+
   return {
     activeMode,
     activeLabel,
@@ -542,6 +769,7 @@ export function useNativeChatterRuntime(params: {
     timelineHasMore,
     activityUpdatingIds,
     messageDeletingIds,
+    messageAttachmentFiles,
     replyTarget,
     followers,
     followerCount,
@@ -560,6 +788,8 @@ export function useNativeChatterRuntime(params: {
     loadUsers,
     selectMentionUser,
     removeMentionUser,
+    selectMessageAttachment,
+    removeMessageAttachment,
     openAction,
     openReply,
     send,

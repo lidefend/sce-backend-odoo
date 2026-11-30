@@ -1,0 +1,41 @@
+schema_version: 1
+goal:
+  id: COLLABORATION-REALTIME-BUS-AUDIT-01
+  title: Audit Odoo 17 Bus integration for shared collaboration runtime
+  status: completed
+  formal_product_layer: P0
+  layer_target: Native Odoo Bus authorization and Vue realtime consumption boundary
+  module:
+    - smart_core
+    - frontend
+  standard_vs_user_specific: platform_standard
+  objective: >-
+    Establish source-backed facts for Odoo 17 Bus transport, authentication,
+    channel authorization, event payloads, reconnect behavior and current custom
+    frontend compatibility before any realtime collaboration implementation.
+  why_here: >-
+    Odoo Bus is a platform transport. smart_core owns the generic backend bridge
+    and shared frontend runtime, while business records remain owned by Odoo.
+  why_not_elsewhere:
+    - No industry or customer semantics are added.
+    - No second WebSocket, notification, message or permission system is introduced.
+    - Discuss, unified inbox and external channels remain later phases.
+  blast_radius:
+    behavior:
+      - read-only inspection of Odoo 17 Bus and current JWT/session boundaries
+      - source-backed channel authorization and event lifecycle conclusions
+      - a bounded recommendation for the smallest future realtime slice
+    exclusions:
+      - product source changes
+      - database, fixture or persistent-runtime writes
+      - deployment
+      - Discuss, inbox, unread center and external channel ingestion
+  acceptance:
+    - Odoo Bus transport and authentication paths are identified by exact source.
+    - Channel subscription and business-record authorization boundaries are explicit.
+    - Event payloads, reconnect/replay behavior and persistence limits are documented.
+    - Current Vue client compatibility gaps and a minimal implementation slice are stated.
+    - No product code is modified in this audit.
+  rollback: >-
+    Revert the audit documentation and run metadata. No product, schema, data or
+    runtime state is changed.

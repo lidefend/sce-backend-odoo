@@ -1,0 +1,216 @@
+{
+  "schema_version": 2,
+  "id": "PROJECT-TASK-RELATION-DOMAIN-01",
+  "branch": "fix/project-task-relation-domain-20261130",
+  "status": "verification_pending",
+  "baseline_sha": "42cdaeef592428e920c3cf54ec87552f280aed4b",
+  "goal": ".agent/goals/PROJECT-TASK-RELATION-DOMAIN-01.yaml",
+  "record": "docs/ops/iterations/project_task_relation_domain_01_20261130.md",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/PROJECT-TASK-RELATION-DOMAIN-01.yaml",
+    ".agent/runs/PROJECT-TASK-RELATION-DOMAIN-01/run.json",
+    "addons/smart_core/core/unified_page_contract_v2_assembler.py",
+    "addons/smart_core/handlers/ui_contract_v2.py",
+    "addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py",
+    "docs/architecture/p0_contract_producer_01/remediation_design.json",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md",
+    "docs/ops/iterations/project_task_relation_domain_01_20261130.md",
+    "frontend/apps/web/scripts/contract_v2_occurrence_authority_test.ts",
+    "frontend/apps/web/src/app/contracts/v2/store.ts",
+    "frontend/apps/web/src/pages/contractForm/nativeLayoutUtils.ts",
+    "frontend/apps/web/src/pages/contractForm/nativeRelationDomain.ts",
+    "frontend/apps/web/src/pages/contractForm/relationDescriptor.ts",
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py"
+  ],
+  "environment": {
+    "kind": "runtime",
+    "authority": "Existing offline Node/Python tests and the registered local.dev sc_dev_demo profile at http://127.0.0.1:18081/t/demo; synthetic task 156 is the only intended persistent fixture write, with authoritative readback and cleanup."
+  },
+  "layer": {
+    "formal_product_layer": "P0 platform kernel product",
+    "layer_target": "Contract V2 normalized relation domain descriptor and shared form consumer",
+    "module": [
+      "frontend",
+      "smart_core"
+    ],
+    "standard_vs_user_specific": "platform standard",
+    "why_here": "The real project.task contract is valid on the wire but fails after normalized field descriptors are consumed by the shared relation-options path.",
+    "why_not_elsewhere": "A project.task special case, frontend fallback, query widening or exception catch would hide a generic Contract V2 consumer defect.",
+    "blast_radius": "Relation domain expression decoding, normalized form field descriptors and relation option loading across Contract V2 forms.",
+    "exclusions": [
+      "permissions and record rules",
+      "relation option business policy",
+      "project.task model or view redesign",
+      "database schema migration",
+      "production deployment"
+    ]
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration plus affected frontend unit, strict typecheck and focused contract tests",
+      "reason": "Validate the exact decoded-contract failure, fail-closed negatives and the shared frontend consumer."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The shared Contract V2 frontend consumer and regression test must integrate against the current target base."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "This ordinary incremental repair does not request release qualification or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "The frontend consumer must be validated against the delivered Contract V2 payload and shared schema."
+    }
+  },
+  "checks": {
+    "decoded_contract_replay": {
+      "target": "verify.frontend.contract_v2_occurrence_authority.unit",
+      "inputs": [
+        "frontend/apps/web/scripts/contract_v2_occurrence_authority_test.ts",
+        "frontend/apps/web/src/app/contracts/v2/schema.ts",
+        "frontend/apps/web/src/app/contracts/v2/store.ts",
+        "frontend/apps/web/src/pages/contractForm/nativeRelationDomain.ts",
+        "frontend/apps/web/src/pages/contractForm/relationDescriptor.ts",
+        "make/frontend.mk"
+      ],
+      "kind": "offline"
+    },
+    "backend_subview_producer": {
+      "target": "verify.p0_contract_producer.p0a.backend_unit",
+      "inputs": [
+        "addons/smart_core/core/unified_page_contract_v2_assembler.py",
+        "addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py"
+      ],
+      "kind": "offline"
+    },
+    "affected_frontend": {
+      "target": "verify.frontend.typecheck.strict",
+      "inputs": [
+        "frontend/apps/web/scripts/contract_v2_occurrence_authority_test.ts",
+        "frontend/apps/web/src/pages/contractForm/nativeRelationDomain.ts",
+        "frontend/apps/web/src/pages/contractForm/relationDescriptor.ts"
+      ],
+      "kind": "offline"
+    }
+  },
+  "results": [
+    {
+      "layer": "L0 identity",
+      "command": "git preflight plus main/origin readback",
+      "stage_identity": "main=42cdaeef592428e920c3cf54ec87552f280aed4b; candidate fix/project-task-relation-domain-20261130",
+      "status": "passed",
+      "note": "Clean baseline and matching remote main established before candidate creation."
+    },
+    {
+      "layer": "diagnosis",
+      "command": "wire contract domainExpression/raw inventory",
+      "stage_identity": ".runtime/project-task-business-journey/post-save-contracts.json",
+      "status": "passed",
+      "note": "18 delivered domainExpression nodes were inspected; all raw values equal the paired domain. The failure is therefore after wire production and inside decoding/consumer pairing."
+    },
+    {
+      "layer": "diagnosis",
+      "command": "decoded real contract replay through Contract V2 store",
+      "stage_identity": "two captured project.task/model/edit responses",
+      "status": "passed",
+      "note": "Top-level normalized field descriptors retain internally consistent domain/domainExpression pairs; the failure is not in the decoder envelope."
+    },
+    {
+      "layer": "diagnosis",
+      "command": "registered local.dev pm1 project.task/156 save replay",
+      "stage_identity": "HEAD=42cdaeef592428e920c3cf54ec87552f280aed4b plus temporary diagnostic-only frontend message",
+      "status": "passed",
+      "note": "The exact failing field is child_ids subview project_id. Its native subview raw domain is the full company/project expression, while the compiled expression retained during subview descriptor merge belongs to the shorter form occurrence. The resulting envelope has domainExpression.raw != domain and correctly fails closed.",
+      "artifacts": [
+        ".runtime/project-task-relation-domain/browser-capture/report.json",
+        ".runtime/project-task-relation-domain/browser-capture/after-save.png"
+      ]
+    },
+    {
+      "layer": "L1 frontend build",
+      "command": "make local.dev.frontend",
+      "stage_identity": "diagnostic source reverted to baseline; local.dev serving restored baseline behavior",
+      "status": "passed",
+      "note": "Frontend build fingerprint dbd419969e65d12648046a8d0a09f6ca4d6fdc3e59caf082663bdcf93adfd286."
+    },
+    {
+      "layer": "L1/L2 producer and consumer",
+      "command": "python3 addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py",
+      "stage_identity": "HEAD=42cdaeef592428e920c3cf54ec87552f280aed4b + approved P0 source changes",
+      "status": "passed",
+      "test_count": 154,
+      "note": "Native subview domains now compile for their own occurrence without mutating the source projection."
+    },
+    {
+      "layer": "L1/L2 consumer",
+      "command": "make verify.frontend.contract_v2_occurrence_authority.unit",
+      "stage_identity": "HEAD=42cdaeef592428e920c3cf54ec87552f280aed4b + frontend regression",
+      "status": "passed",
+      "test_count": 2,
+      "note": "The compiled subview expression is consumed; a missing/mismatched occurrence expression still fails closed."
+    },
+    {
+      "layer": "L2 contract producer",
+      "command": "make verify.p0_contract_producer.p0a.backend_unit",
+      "stage_identity": "HEAD=42cdaeef592428e920c3cf54ec87552f280aed4b + P0 source changes",
+      "status": "passed",
+      "test_count": 32,
+      "note": "P0 contract producer unit families passed."
+    },
+    {
+      "layer": "L1/L2 affected incremental",
+      "command": "make ci.local.iteration",
+      "stage_identity": "HEAD=42cdaeef592428e920c3cf54ec87552f280aed4b + complete owned scope",
+      "status": "passed",
+      "test_count": 340,
+      "note": "17 required affected targets passed across frontend, backend, contract and governance layers. Receipt=.runtime/frontend-dev-validation/executions/20261129T213035Z-862296-191184415/receipt.json."
+    },
+    {
+      "layer": "L1 frontend strict type",
+      "command": "make verify.frontend.typecheck.strict",
+      "stage_identity": "HEAD=42cdaeef592428e920c3cf54ec87552f280aed4b + frontend regression",
+      "status": "passed",
+      "note": "Both regular and strict Vue TypeScript configurations passed."
+    },
+    {
+      "layer": "L3 local.dev runtime",
+      "command": "make local.dev.restart plus pm1 project.task/156 save replay",
+      "stage_identity": "local.dev: sc-local-dev/sc_dev_demo after Python-only code reload",
+      "status": "passed",
+      "note": "Four project.task/edit contracts returned HTTP 200; both top-level and subview domain/domainExpression mismatches were zero; the form displayed 保存成功 and retained the new title. No schema migration was performed.",
+      "artifacts": [
+        ".runtime/project-task-relation-domain/browser-capture/report.json",
+        ".runtime/project-task-relation-domain/browser-capture/after-save.png"
+      ]
+    },
+    {
+      "layer": "separate product entry finding",
+      "command": "pm1 project.task action submission after normal product-entry audit",
+      "stage_identity": "local.dev: sc-local-dev/sc_dev_demo",
+      "status": "not_run",
+      "note": "All three project.task menu entries returned BUSINESS_SCENARIO_CONFIGURATION_MISSING; the direct form route correctly rejected an action without entry authority. This is an independent product configuration/product-surface issue and is excluded from this P0 contract-producer PR.",
+      "artifacts": [
+        ".runtime/project-task-relation-domain/my-work-inventory/report.json",
+        ".runtime/project-task-relation-domain/task-journey/report.json"
+      ]
+    },
+    {
+      "layer": "L5 freeze preparation",
+      "command": "make ci.delivery.freeze.prepare",
+      "stage_identity": "HEAD=42cdaeef592428e920c3cf54ec87552f280aed4b + complete owned scope",
+      "status": "passed",
+      "note": "Generated evidence preflight passed, frontend contract-basis open defects=0, decision-authority projectable gaps=0 and generated reports are current."
+    }
+  ],
+  "blockers": [],
+  "next_exact_step": "Commit the exact reviewed scope and publish one exact-head PR through the governed Make publication entry. The independent project.task scenario-entry configuration gap remains a separate follow-up and is not mixed into this P0 producer PR."
+}

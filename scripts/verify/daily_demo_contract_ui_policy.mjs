@@ -3,6 +3,12 @@ export function permitsContractWrite(body, { enabled, key, recordId, readOnly = 
   if (!enabled && !readOnly) return false;
   const request = body?.params?.intent ? body.params : body;
   const p = request?.params || {};
+  if (request?.intent === 'chatter.events.poll') {
+    return recordId > 0
+      && Object.keys(p).length === 1
+      && Number.isSafeInteger(p.last_event_id)
+      && p.last_event_id >= 0;
+  }
   if (p.model !== 'sc.general.contract') return false;
   // Native onchange works on virtual records; timeline is read-only. Both are
   // limited to this document (or its uniquely named unsaved create values).

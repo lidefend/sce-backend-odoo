@@ -3822,6 +3822,7 @@ class UiContractV2Handler(BaseIntentHandler):
                     "upload_failed": "附件上传失败",
                     "download_failed": "附件下载失败",
                     "size_exceeded": "文件过大",
+                    "type_not_allowed": "文件类型不允许",
                 },
             }
             attachments["download"].update(download_contract)
@@ -3835,9 +3836,18 @@ class UiContractV2Handler(BaseIntentHandler):
             "scopes": ["activity", "todo", "attachments", "audit"],
             "default_scope": "activity",
         }
+        collaboration["events"] = {
+            "enabled": True,
+            "mode": "poll",
+            "intent": "chatter.events.poll",
+            "interval_ms": 15000,
+            "initial_cursor": 0,
+            "pause_when_hidden": True,
+            "signal_kind": "timeline_refresh",
+        }
         collaboration["sourceAuthority"] = {
             "kind": "ui_contract_v2_collaboration_projection",
-            "authorities": ["mail.thread", "mail.followers", "mail.activity", "ir.attachment", "ir.rule", "extension_hook"],
+            "authorities": ["mail.thread", "mail.followers", "mail.activity", "ir.attachment", "ir.rule", "bus.bus", "extension_hook"],
             "projection_only": True,
             "rebuildable": True,
             "no_business_fact_authority": True,

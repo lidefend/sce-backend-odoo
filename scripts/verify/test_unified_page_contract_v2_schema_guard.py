@@ -176,6 +176,15 @@ VALID_COLLABORATION = {
         "scopes": ["activity", "todo", "attachments", "audit"],
         "default_scope": "activity",
     },
+    "events": {
+        "enabled": True,
+        "mode": "poll",
+        "intent": "chatter.events.poll",
+        "interval_ms": 15000,
+        "initial_cursor": 0,
+        "pause_when_hidden": True,
+        "signal_kind": "timeline_refresh",
+    },
     "sourceAuthority": {
         "kind": "ui_contract_v2_collaboration_projection",
         "authorities": [
@@ -184,6 +193,7 @@ VALID_COLLABORATION = {
             "mail.activity",
             "ir.attachment",
             "ir.rule",
+            "bus.bus",
             "extension_hook",
         ],
         "projection_only": True,
@@ -305,6 +315,18 @@ class BusinessPurposeDerivationTest(unittest.TestCase):
         wrong_timeline_intent = copy.deepcopy(VALID_COLLABORATION)
         wrong_timeline_intent["timeline"]["intent"] = "chatter.feed"
         self.assertTrue(list(validator.iter_errors(wrong_timeline_intent)))
+
+        wrong_events_mode = copy.deepcopy(VALID_COLLABORATION)
+        wrong_events_mode["events"]["mode"] = "websocket"
+        self.assertTrue(list(validator.iter_errors(wrong_events_mode)))
+
+        invalid_poll_interval = copy.deepcopy(VALID_COLLABORATION)
+        invalid_poll_interval["events"]["interval_ms"] = 999
+        self.assertTrue(list(validator.iter_errors(invalid_poll_interval)))
+
+        disabled_events_with_timeline = copy.deepcopy(VALID_COLLABORATION)
+        disabled_events_with_timeline["events"]["enabled"] = False
+        self.assertTrue(list(validator.iter_errors(disabled_events_with_timeline)))
 
         undeclared_default_scope = copy.deepcopy(VALID_COLLABORATION)
         undeclared_default_scope["timeline"]["default_scope"] = "audit"

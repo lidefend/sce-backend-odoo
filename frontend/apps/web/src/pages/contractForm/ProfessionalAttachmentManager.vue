@@ -29,6 +29,7 @@
         :disabled="uploading"
         :choose-label="uploading ? uploadingLabel : uploadLabel"
         empty-label=""
+        :accept="acceptedTypes.join(',')"
         @change="onFilesSelected($event)"
       />
       <ScInlineState v-if="error" class="validation-error native-chatter-message" state="error" :label="error" />
@@ -55,7 +56,7 @@ import ScFileField from '../../components/design-system/ScFileField.vue';
 import ScIcon from '../../components/design-system/ScIcon.vue';
 import ScInlineState from '../../components/design-system/ScInlineState.vue';
 export type PendingProfessionalAttachment = { key: string; name: string; size: number; file: File };
-defineProps<{ editable: boolean; enabled: boolean; uploading: boolean; uploadLabel: string; uploadingLabel: string; error: string; pending: PendingProfessionalAttachment[] }>();
+defineProps<{ editable: boolean; enabled: boolean; uploading: boolean; uploadLabel: string; uploadingLabel: string; error: string; pending: PendingProfessionalAttachment[]; acceptedTypes: string[] }>();
 import { ref } from 'vue';
 
 const emit = defineEmits<{ selected: [file: File | null]; remove: [key: string] }>();

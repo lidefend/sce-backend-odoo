@@ -164,6 +164,8 @@ def main() -> int:
     )
     _assert(
         "'search': {'search'}" in contract_mixin
+        and "'hierarchy': {'hierarchy'}" in contract_mixin
+        and "'qweb': {'qweb'}" in contract_mixin
         and "'activity': {'activity'}" in contract_mixin
         and "'dashboard': {'dashboard'}" in contract_mixin
         and "'hierarchy': {'hierarchy'}" in contract_mixin
@@ -172,7 +174,7 @@ def main() -> int:
         and '"activity": {"activity"}' in app_view_config
         and '"dashboard": {"dashboard"}' in app_view_config
         and "test_governed_sanitize_keeps_non_form_view_surface_blocks" in contract_mixin_test,
-        "contract sanitizer must preserve native search/activity/dashboard view surface blocks",
+        "contract sanitizer must preserve native search/hierarchy/qweb/activity/dashboard view surface blocks",
         errors,
     )
     _assert(

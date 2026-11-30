@@ -160,6 +160,11 @@ local.dev.test: guard.prod.forbid local.dev.ready local.dev.demo_credentials.pre
 	@$(LOCAL_ENV_ISOLATE) $(MAKE) --no-print-directory ENV=dev ENV_FILE="$(LOCAL_DEV_ENV_FILE)" \
 	  SC_ENVIRONMENT=demo SC_ALLOW_DEMO_DATA=1 MODULE="$(MODULE)" TEST_TAGS="$(TEST_TAGS)" test.safe
 
+.PHONY: verify.native_view.frontend_closure.orm
+verify.native_view.frontend_closure.orm: guard.prod.forbid
+	@$(MAKE) --no-print-directory local.test.test \
+	  MODULE=smart_construction_core TEST_TAGS=native_view_frontend_closure
+
 .PHONY: verify.scene.company_route_scope_cache.orm
 verify.scene.company_route_scope_cache.orm: guard.prod.forbid
 	@$(MAKE) --no-print-directory local.test.test \
@@ -574,6 +579,22 @@ verify.frontend.professionalization.quality_safety_domain.browser: guard.prod.fo
 verify.frontend.professionalization.collaboration_domain.browser: guard.prod.forbid local.dev.ready
 	@$(LOCAL_ENV_ISOLATE) ENV=dev ENV_FILE="$(LOCAL_DEV_ENV_FILE)" ROOT_DIR="$(ROOT_DIR)" \
 	  bash scripts/verify/frontend_collaboration_domain_browser.sh
+
+.PHONY: verify.local.dev.collaboration_realtime.user_journey
+verify.local.dev.collaboration_realtime.user_journey: guard.prod.forbid local.dev.ready
+	@node --check scripts/verify/local_dev_collaboration_realtime_user_journey.mjs
+	@python3 -m py_compile scripts/verify/local_dev_collaboration_realtime_ids.py scripts/verify/local_dev_collaboration_realtime_fixture.py
+	@bash -n scripts/verify/local_dev_collaboration_realtime_user_journey.sh
+	@$(LOCAL_ENV_ISOLATE) ENV=dev ENV_FILE="$(LOCAL_DEV_ENV_FILE)" ROOT_DIR="$(ROOT_DIR)" \
+	  CANDIDATE_GIT_HEAD="$(shell git rev-parse HEAD)" \
+	  bash scripts/verify/local_dev_collaboration_realtime_user_journey.sh
+
+.PHONY: verify.collaboration_realtime.user_acceptance.unit
+verify.collaboration_realtime.user_acceptance.unit: guard.prod.forbid
+	@python3 -m unittest scripts/verify/test_local_dev_collaboration_realtime_user_journey.py
+	@node --check scripts/verify/local_dev_collaboration_realtime_user_journey.mjs
+	@python3 -c 'import ast, pathlib; [ast.parse(pathlib.Path(path).read_text(encoding="utf-8")) for path in ("scripts/verify/local_dev_collaboration_realtime_ids.py", "scripts/verify/local_dev_collaboration_realtime_fixture.py")]'
+	@bash -n scripts/verify/local_dev_collaboration_realtime_user_journey.sh
 
 .PHONY: verify.frontend.professionalization.base_configuration_domain.browser
 verify.frontend.professionalization.base_configuration_domain.browser: guard.prod.forbid local.dev.ready

@@ -19,6 +19,7 @@ import type {
   ContractV2AdaptMode,
   ContractV2ClientType,
   ContractV2Container,
+  ContractV2CalendarProfile,
   ContractV2ContainerStatus,
   ContractV2ContainerZone,
   ContractV2DataContract,
@@ -71,6 +72,7 @@ import type {
   ContractV2CollaborationChatter,
   ContractV2CollaborationChatterFeatures,
   ContractV2CollaborationContract,
+  ContractV2CollaborationEvents,
   ContractV2CollaborationFileTransfer,
   ContractV2CollaborationFollowerAction,
   ContractV2CollaborationFollowers,
@@ -282,7 +284,7 @@ function decodeDeliveryProfile(value: unknown, path: string, issues: DecodeIssue
 }
 
 function decodeViewType(value: string, path: string, issues: DecodeIssue[]): ContractV2ViewType {
-  if (value === 'form' || value === 'list' || value === 'table' || value === 'kanban' || value === 'tree' || value === 'pivot' || value === 'graph' || value === 'calendar' || value === 'gantt' || value === 'activity' || value === 'dashboard' || value === 'combine') {
+  if (value === 'form' || value === 'list' || value === 'table' || value === 'kanban' || value === 'tree' || value === 'pivot' || value === 'graph' || value === 'calendar' || value === 'gantt' || value === 'hierarchy' || value === 'activity' || value === 'dashboard' || value === 'combine') {
     return value;
   }
   issues.push({ path, message: `unsupported view type ${value || '<empty>'}` });
@@ -290,7 +292,7 @@ function decodeViewType(value: string, path: string, issues: DecodeIssue[]): Con
 }
 
 function decodeLayoutType(value: string, path: string, issues: DecodeIssue[]): ContractV2LayoutType {
-  if (value === 'form' || value === 'table' || value === 'kanban' || value === 'tree' || value === 'pivot' || value === 'graph' || value === 'calendar' || value === 'gantt' || value === 'activity' || value === 'dashboard' || value === 'combine') {
+  if (value === 'form' || value === 'table' || value === 'kanban' || value === 'tree' || value === 'pivot' || value === 'graph' || value === 'calendar' || value === 'gantt' || value === 'hierarchy' || value === 'activity' || value === 'dashboard' || value === 'combine') {
     return value;
   }
   issues.push({ path, message: `unsupported layout type ${value || '<empty>'}` });
@@ -1503,9 +1505,65 @@ function decodeListProfile(
   return profile;
 }
 
+function decodeCalendarProfile(
+  raw: unknown,
+  issues: DecodeIssue[],
+): ContractV2CalendarProfile | undefined {
+  const path = 'layoutContract.calendarProfile';
+  if (raw === undefined) return undefined;
+  if (!isRecord(raw)) {
+    issues.push({ path, message: 'must be an object' });
+    return undefined;
+  }
+  rejectUnknownKeys(raw, [
+    'dateStart', 'dateStop', 'color', 'defaultScale', 'eventOpenPopup',
+    'fieldNames', 'nativeAttrs', 'sourceAuthority',
+  ], path, issues);
+  const dateStart = requiredString(raw, 'dateStart', path, issues);
+  const dateStop = requiredString(raw, 'dateStop', path, issues);
+  const color = requiredDisplayString(raw, 'color', path, issues);
+  const defaultScale = requiredDisplayString(raw, 'defaultScale', path, issues);
+  if (raw.eventOpenPopup !== null && raw.eventOpenPopup !== undefined && typeof raw.eventOpenPopup !== 'boolean') {
+    issues.push({ path: `${path}.eventOpenPopup`, message: 'must be boolean or null' });
+  }
+  const fieldNamesRaw = requiredArray(raw, 'fieldNames', path, issues);
+  const fieldNames = fieldNamesRaw.map((value, index) => {
+    if (typeof value !== 'string' || !value.trim()) {
+      issues.push({ path: `${path}.fieldNames[${index}]`, message: 'must be a non-empty string' });
+      return '';
+    }
+    return value;
+  }).filter(Boolean);
+  const nativeAttrs = requiredRecordValue(raw.nativeAttrs, `${path}.nativeAttrs`, issues);
+  const sourceAuthority = requiredRecordValue(raw.sourceAuthority, `${path}.sourceAuthority`, issues);
+  const authorities = sourceAuthority.authorities;
+  const expectedAuthorities = ['ir.ui.view', 'ir.model.fields', 'ir.actions.act_window'];
+  const validAuthorities = Array.isArray(authorities)
+    && authorities.length === 3
+    && authorities.every((value, index) => value === expectedAuthorities[index]);
+  if (!validAuthorities
+      || sourceAuthority.kind !== 'native_calendar_view_projection'
+      || sourceAuthority.projection_only !== true
+      || sourceAuthority.no_business_fact_authority !== true
+      || sourceAuthority.runtime_carrier !== 'ui.contract.v2.layoutContract.calendarProfile') {
+    issues.push({ path: `${path}.sourceAuthority`, message: 'must bind the native calendar projection authority' });
+  }
+  if (!dateStart || !dateStop || !validAuthorities) return undefined;
+  return {
+    dateStart,
+    dateStop,
+    color,
+    defaultScale,
+    eventOpenPopup: raw.eventOpenPopup === true ? true : raw.eventOpenPopup === false ? false : null,
+    fieldNames,
+    nativeAttrs,
+    sourceAuthority: sourceAuthority as ContractV2CalendarProfile['sourceAuthority'],
+  };
+}
+
 function decodeLayoutContract(source: ContractV2Dictionary, issues: DecodeIssue[]): ContractV2LayoutContract {
   rejectUnknownKeys(source, [
-    'pageId', 'layoutType', 'adaptMode', 'containerTree', 'layoutHints', 'listProfile', 'activityProfile',
+    'pageId', 'layoutType', 'adaptMode', 'containerTree', 'layoutHints', 'listProfile', 'calendarProfile', 'activityProfile',
     'pivotProfile', 'graphProfile',
   ], 'layoutContract', issues);
   const containerTreeRaw = Array.isArray(source.containerTree) ? source.containerTree : [];
@@ -1516,6 +1574,7 @@ function decodeLayoutContract(source: ContractV2Dictionary, issues: DecodeIssue[
     .map((item, index) => decodeContainer(item, `layoutContract.containerTree[${index}]`, issues))
     .filter((item): item is ContractV2Container => Boolean(item));
   const listProfile = decodeListProfile(source.listProfile, issues);
+  const calendarProfile = decodeCalendarProfile(source.calendarProfile, issues);
   return {
     pageId: requiredString(source, 'pageId', 'layoutContract', issues),
     layoutType: decodeLayoutType(requiredString(source, 'layoutType', 'layoutContract', issues), 'layoutContract.layoutType', issues),
@@ -1525,6 +1584,7 @@ function decodeLayoutContract(source: ContractV2Dictionary, issues: DecodeIssue[
     ...(listProfile && Object.keys(listProfile).length
       ? { listProfile }
       : {}),
+    ...(calendarProfile ? { calendarProfile } : {}),
     ...(source.activityProfile !== undefined
       ? { activityProfile: decodeActivityProfile(source.activityProfile, issues) }
       : {}),
@@ -2053,7 +2113,10 @@ function decodeCollaborationActionPayload(
     issues.push({ path, message: 'must be an object' });
     return null;
   }
-  rejectUnknownKeys(raw, ['mode', 'execute_intent', 'activity_type_xmlid', 'fields'], path, issues);
+  rejectUnknownKeys(raw, [
+    'mode', 'execute_intent', 'allows_notification_recipients',
+    'activity_type_xmlid', 'fields',
+  ], path, issues);
   const modeRaw = requiredString(raw, 'mode', path, issues);
   const mode = modeRaw === 'message' || modeRaw === 'note' || modeRaw === 'activity' ? modeRaw : null;
   if (!mode) issues.push({ path: `${path}.mode`, message: 'must be message, note, or activity' });
@@ -2067,6 +2130,12 @@ function decodeCollaborationActionPayload(
     issues.push({ path: `${path}.execute_intent`, message: `must equal ${executeIntent || '<valid action intent>'}` });
   }
   const activityTypeXmlid = optionalCollaborationText(raw, 'activity_type_xmlid', path, issues);
+  const allowsNotificationRecipients = optionalBooleanField(
+    raw,
+    'allows_notification_recipients',
+    path,
+    issues,
+  );
   const fields = raw.fields === undefined
     ? undefined
     : requiredArray(raw, 'fields', path, issues)
@@ -2076,6 +2145,9 @@ function decodeCollaborationActionPayload(
   return {
     mode,
     execute_intent: executeIntentRaw as ContractV2CollaborationActionPayload['execute_intent'],
+    ...(allowsNotificationRecipients !== undefined
+      ? { allows_notification_recipients: allowsNotificationRecipients }
+      : {}),
     ...(activityTypeXmlid !== undefined ? { activity_type_xmlid: activityTypeXmlid } : {}),
     ...(fields ? { fields } : {}),
   };
@@ -2341,6 +2413,57 @@ function decodeCollaborationTimeline(
   };
 }
 
+function decodeCollaborationEvents(
+  raw: unknown,
+  path: string,
+  issues: DecodeIssue[],
+): ContractV2CollaborationEvents | null {
+  if (!isRecord(raw)) {
+    issues.push({ path, message: 'must be an object' });
+    return null;
+  }
+  rejectUnknownKeys(raw, [
+    'enabled', 'mode', 'intent', 'interval_ms', 'initial_cursor',
+    'pause_when_hidden', 'signal_kind',
+  ], path, issues);
+  const mode = requiredString(raw, 'mode', path, issues);
+  if (mode && mode !== 'poll') issues.push({ path: `${path}.mode`, message: 'must equal poll' });
+  const intent = requiredString(raw, 'intent', path, issues);
+  if (intent && intent !== 'chatter.events.poll') {
+    issues.push({ path: `${path}.intent`, message: 'must equal chatter.events.poll' });
+  }
+  const intervalMs = raw.interval_ms;
+  if (
+    typeof intervalMs !== 'number'
+    || !Number.isInteger(intervalMs)
+    || intervalMs < 1000
+    || intervalMs > 60000
+  ) {
+    issues.push({ path: `${path}.interval_ms`, message: 'must be an integer between 1000 and 60000' });
+  }
+  const initialCursor = raw.initial_cursor;
+  if (
+    typeof initialCursor !== 'number'
+    || !Number.isInteger(initialCursor)
+    || initialCursor < 0
+  ) {
+    issues.push({ path: `${path}.initial_cursor`, message: 'must be a non-negative integer' });
+  }
+  const signalKind = requiredString(raw, 'signal_kind', path, issues);
+  if (signalKind && signalKind !== 'timeline_refresh') {
+    issues.push({ path: `${path}.signal_kind`, message: 'must equal timeline_refresh' });
+  }
+  return {
+    enabled: requiredBoolean(raw, 'enabled', path, issues, false),
+    mode: mode as 'poll',
+    intent: intent as 'chatter.events.poll',
+    interval_ms: typeof intervalMs === 'number' ? intervalMs : 0,
+    initial_cursor: typeof initialCursor === 'number' ? initialCursor : 0,
+    pause_when_hidden: requiredBoolean(raw, 'pause_when_hidden', path, issues, false),
+    signal_kind: signalKind as 'timeline_refresh',
+  };
+}
+
 function decodeCollaborationSourceAuthority(
   raw: unknown,
   path: string,
@@ -2356,7 +2479,8 @@ function decodeCollaborationSourceAuthority(
   ], path, issues);
   const authorities = decodeUniqueStringArray(raw.authorities, `${path}.authorities`, issues);
   const allowedAuthorities = new Set([
-    'mail.thread', 'mail.followers', 'mail.activity', 'ir.attachment', 'ir.rule', 'extension_hook',
+    'mail.thread', 'mail.followers', 'mail.activity', 'ir.attachment', 'ir.rule', 'bus.bus',
+    'extension_hook',
   ]);
   authorities.forEach((authority) => {
     if (!allowedAuthorities.has(authority)) issues.push({ path: `${path}.authorities`, message: `unknown authority ${authority}` });
@@ -2391,7 +2515,7 @@ function decodeCollaborationContract(
     return undefined;
   }
   rejectUnknownKeys(raw, [
-    'user_search_intent', 'chatter', 'attachments', 'followers', 'timeline', 'sourceAuthority',
+    'user_search_intent', 'chatter', 'attachments', 'followers', 'timeline', 'events', 'sourceAuthority',
   ], path, issues);
   const userSearchIntent = optionalStringField(raw, 'user_search_intent', path, issues);
   if (userSearchIntent !== undefined && userSearchIntent !== 'collaboration.users.search') {
@@ -2407,6 +2531,7 @@ function decodeCollaborationContract(
     ? undefined
     : decodeCollaborationFollowers(raw.followers, `${path}.followers`, issues) || undefined;
   const timeline = decodeCollaborationTimeline(raw.timeline, `${path}.timeline`, issues);
+  const events = decodeCollaborationEvents(raw.events, `${path}.events`, issues);
   const sourceAuthority = decodeCollaborationSourceAuthority(raw.sourceAuthority, `${path}.sourceAuthority`, issues);
   if (!chatter?.enabled && !attachments?.enabled) {
     issues.push({ path, message: 'must enable chatter or attachments' });
@@ -2414,13 +2539,17 @@ function decodeCollaborationContract(
   if (chatter?.enabled && userSearchIntent !== 'collaboration.users.search') {
     issues.push({ path: `${path}.user_search_intent`, message: 'is required when chatter is enabled' });
   }
-  if (!timeline || !sourceAuthority) return undefined;
+  if (timeline?.enabled && events?.enabled !== true) {
+    issues.push({ path: `${path}.events`, message: 'must be enabled when timeline is enabled' });
+  }
+  if (!timeline || !events || !sourceAuthority) return undefined;
   return {
     ...(userSearchIntent === 'collaboration.users.search' ? { user_search_intent: userSearchIntent } : {}),
     ...(chatter ? { chatter } : {}),
     ...(attachments ? { attachments } : {}),
     ...(followers ? { followers } : {}),
     timeline,
+    events,
     sourceAuthority,
   };
 }
@@ -3644,7 +3773,7 @@ function requiredEnumString<T extends string>(
 }
 
 const NATIVE_ACTION_VIEW_TYPES = [
-  'tree', 'kanban', 'pivot', 'graph', 'calendar', 'gantt', 'activity', 'dashboard', 'form',
+  'tree', 'kanban', 'pivot', 'graph', 'calendar', 'gantt', 'hierarchy', 'activity', 'dashboard', 'form',
 ] as const satisfies readonly ContractV2NativeActionViewType[];
 const NATIVE_ACTION_PROJECTION_STATUSES = ['ready', 'blocked', 'unresolved'] as const;
 const NATIVE_ACTION_RENDERER_STATUSES = ['ready', 'fallback', 'unsupported', 'unknown'] as const;

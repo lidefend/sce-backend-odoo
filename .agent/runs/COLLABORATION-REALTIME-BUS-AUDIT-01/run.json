@@ -1,0 +1,79 @@
+{
+  "schema_version": 2,
+  "id": "COLLABORATION-REALTIME-BUS-AUDIT-01",
+  "branch": "audit/collaboration-realtime-bus-20261129",
+  "status": "completed",
+  "baseline_sha": "e71d4f0bdeeadbde904951355c4d4e86608011c3",
+  "goal": ".agent/goals/COLLABORATION-REALTIME-BUS-AUDIT-01.yaml",
+  "record": "docs/ops/iterations/collaboration_realtime_bus_audit_01_20261129.md",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/COLLABORATION-REALTIME-BUS-AUDIT-01.yaml",
+    ".agent/runs/COLLABORATION-REALTIME-BUS-AUDIT-01/run.json",
+    "docs/ops/iterations/collaboration_realtime_bus_audit_01_20261129.md"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Read-only repository and Odoo 17 container source inspection; no database, service, fixture or deployment writes."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "excluded",
+      "entrypoint": "documentation and identity diff checks",
+      "reason": "This audit changes no product source, contract, tooling or runtime behavior."
+    },
+    "remote_integration": {
+      "status": "excluded",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The audit branch contains documentation and run metadata only; no product integration candidate is produced."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or release.main_full",
+      "reason": "This audit does not request release qualification or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "No shared product target is changed; the audit only establishes source facts for a future batch."
+    }
+  },
+  "checks": {},
+  "results": [
+    {
+      "layer": "L0",
+      "command": "read-only Odoo 17 Bus and Vue authentication source audit",
+      "stage_identity": "main=e71d4f0bdeeadbde904951355c4d4e86608011c3; Odoo=17.0-20260630",
+      "status": "passed",
+      "note": "Identified native WebSocket transport, Odoo session-cookie authentication, partner-channel notification routing, transient bus retention, current JWT/credentials-omit incompatibility and the missing local evented listener."
+    },
+    {
+      "layer": "L1",
+      "command": "git diff --check && make verify.docs.links",
+      "stage_identity": "audit/collaboration-realtime-bus-20261129 documentation scope",
+      "status": "passed",
+      "test_count": 5,
+      "note": "JSON syntax, diff whitespace and repository documentation links are valid."
+    },
+    {
+      "layer": "PR",
+      "command": "PR #1063 professional_quality_checks",
+      "stage_identity": "HEAD=397615ba4d0d0c101d685023e128db5a082bd543",
+      "status": "failed",
+      "failure_owner": "baseline_evidence_defect",
+      "note": "Completed audit run still had active goal status and remained in the active-runs index."
+    },
+    {
+      "layer": "L1",
+      "command": "make verify.agent.ledger.unit",
+      "stage_identity": "audit/collaboration-realtime-bus-20261129 completed lifecycle fix",
+      "status": "passed",
+      "test_count": 18,
+      "note": "Goal/run lifecycle and active-run index are clean."
+    }
+  ],
+  "blockers": [],
+  "next_exact_step": "Separate the evented-runtime prerequisite from the P0 JWT-to-Odoo-session handoff; approve and implement those before opening a Vue WebSocket consumption batch."
+}

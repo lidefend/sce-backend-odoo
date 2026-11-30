@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 from . import test_native_view_permission_projection
+from . import test_native_view_frontend_closure
 from . import test_action_groups_gate
 from . import test_salary_summary_data_scope
 from . import test_payroll_data_space_rules
@@ -55,6 +56,7 @@ from . import test_api_data_search_fields_extension
 from . import test_tender_guarantee_visible_fields
 from . import test_core_extension_v2_finalize
 from . import test_project_ledger_runtime_contract
+from . import test_project_task_form_contract
 from . import test_api_data_write_unlink_idempotency_backend
 from . import test_project_context_resolver
 from . import test_project_structure_component_profile

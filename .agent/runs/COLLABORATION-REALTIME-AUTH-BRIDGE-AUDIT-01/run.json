@@ -1,0 +1,63 @@
+{
+  "schema_version": 2,
+  "id": "COLLABORATION-REALTIME-AUTH-BRIDGE-AUDIT-01",
+  "branch": "audit/collaboration-realtime-auth-bridge-20261129",
+  "status": "completed",
+  "baseline_sha": "a6afb9f25ef88b9e1ab03fdc031a1685db4e9688",
+  "goal": ".agent/goals/COLLABORATION-REALTIME-AUTH-BRIDGE-AUDIT-01.yaml",
+  "record": "docs/ops/iterations/collaboration_realtime_auth_bridge_audit_01_20261129.md",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/COLLABORATION-REALTIME-AUTH-BRIDGE-AUDIT-01.yaml",
+    ".agent/runs/COLLABORATION-REALTIME-AUTH-BRIDGE-AUDIT-01/run.json",
+    "docs/ops/iterations/collaboration_realtime_auth_bridge_audit_01_20261129.md"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Read-only repository, Odoo 17 source and container configuration inspection; no database, cookie, credential, service or deployment writes."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "excluded",
+      "entrypoint": "documentation, JSON and identity diff checks",
+      "reason": "This audit changes no product source, authentication behavior, contract or runtime configuration."
+    },
+    "remote_integration": {
+      "status": "excluded",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The branch contains documentation and run metadata only; no product integration candidate is produced."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or release.main_full",
+      "reason": "This audit does not request release qualification, deployment or user acceptance."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "No shared product target is changed; the audit establishes the future authentication boundary."
+    }
+  },
+  "checks": {},
+  "results": [
+    {
+      "layer": "L0",
+      "command": "read-only JWT, Odoo session, namespace, cookie and company-scope audit",
+      "stage_identity": "main=a6afb9f25ef88b9e1ab03fdc031a1685db4e9688; Odoo=17.0-20260630",
+      "status": "passed",
+      "note": "Existing JWT identity is namespace/audience/database scoped and revocation-aware; Odoo session signatures are not bound to JWT expiry or token version. Standard session handoff would create broader web authority and logout/expiry gaps."
+    },
+    {
+      "layer": "L1",
+      "command": "git diff --check && make verify.docs.links verify.agent.ledger.unit",
+      "stage_identity": "audit/collaboration-realtime-auth-bridge-20261129 documentation scope",
+      "status": "passed",
+      "test_count": 23,
+      "note": "JSON, diff whitespace, documentation links and completed goal/run lifecycle are valid."
+    }
+  ],
+  "blockers": [],
+  "next_exact_step": "Open a separate P0 implementation batch for a JWT-authenticated Odoo Bus poll adapter; keep native WebSocket deferred behind the documented ticket, expiry, revocation and route-scope prerequisites."
+}

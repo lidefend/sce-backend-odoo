@@ -283,6 +283,10 @@ export function resolveContractV2ListProfile(store: ContractV2NormalizedStore | 
   return store ? asDict(store.snapshot.layoutContract.listProfile) : {};
 }
 
+export function resolveContractV2CalendarProfile(store: ContractV2NormalizedStore | null): ContractV2Dictionary {
+  return asDict(store?.snapshot.layoutContract.calendarProfile);
+}
+
 export function resolveContractV2SurfacePolicies(store: ContractV2NormalizedStore | null): ContractV2Dictionary {
   return store ? asDict(store.snapshot.actionContract.surfacePolicies) : {};
 }

@@ -61,6 +61,25 @@ class PathOwnershipRegistryTest(unittest.TestCase):
         })
         self.assertGreater(len(result.tool_checks), len(result.local_tool_checks))
 
+    def test_local_runtime_checks_stay_out_of_remote_tool_checks(self):
+        path = "scripts/verify/local_dev_collaboration_realtime_user_journey.sh"
+        result = ownership.classify_paths([path])
+        self.assertEqual(
+            result.category_for(path).tool_checks,
+            ("verify.collaboration_realtime.user_acceptance.unit",),
+        )
+        self.assertEqual(
+            set(result.local_tool_checks),
+            {
+                "verify.collaboration_realtime.user_acceptance.unit",
+                "verify.local.dev.collaboration_realtime.user_journey",
+            },
+        )
+        self.assertNotIn(
+            "verify.local.dev.collaboration_realtime.user_journey",
+            result.tool_checks,
+        )
+
     def category(self, path: str) -> str:
         result = ownership.classify_paths([path])
         self.assertEqual([], list(result.unknown_paths))
@@ -308,7 +327,7 @@ class PathOwnershipRegistryTest(unittest.TestCase):
         checks = {
             target
             for category in ownership.load_registry().values()
-            for target in category.tool_checks
+            for target in category.tool_checks + category.local_runtime_checks
         }
         self.assertTrue(checks)
         for target in sorted(checks):

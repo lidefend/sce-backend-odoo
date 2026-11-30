@@ -1825,6 +1825,47 @@
       "inferred_example": null
     },
     {
+      "intent": "chatter.events.poll",
+      "owner": {
+        "module": "addons/smart_core/handlers/chatter_events_poll.py",
+        "class": "ChatterEventsPollHandler"
+      },
+      "aliases": [],
+      "stability": "stable",
+      "has_idempotency_window": false,
+      "test_refs": 0,
+      "request_schema_hint": [
+        "last_event_id"
+      ],
+      "response_data_schema_hint": [
+        "cursor",
+        "has_more",
+        "mode",
+        "signals",
+        "signals[]"
+      ],
+      "error_schema_hint": [],
+      "observed_reason_codes": [],
+      "examples": [
+        {
+          "case": "chatter_events_poll_intent_admin",
+          "snapshot_file": "docs/contract/snapshots/chatter_events_poll_intent_admin.json",
+          "request_keys": [
+            "last_event_id"
+          ],
+          "response_data_keys": [
+            "cursor",
+            "has_more",
+            "mode",
+            "signals",
+            "signals[]"
+          ],
+          "response_error_keys": []
+        }
+      ],
+      "inferred_example": null
+    },
+    {
       "intent": "chatter.followers.list",
       "owner": {
         "module": "addons/smart_core/handlers/chatter_followers.py",

@@ -38,11 +38,21 @@ class ViewTypeRenderCoverageGuardTests(unittest.TestCase):
 
     def test_missing_readable_projection_fails(self) -> None:
         evidence = deepcopy(self.evidence)
-        evidence["fallback"]["calendar"]["page"]["rows"] = []
+        evidence["fallback"]["gantt"]["page"]["rows"] = []
         self.assertTrue(any(
-            "calendar readable record projection" in error
+            "gantt readable record projection" in error
             for error in guard.validate_runtime_evidence(evidence)
         ))
+
+    def test_calendar_chain_and_hierarchy_registration_are_required(self) -> None:
+        evidence = deepcopy(self.evidence)
+        evidence["calendar"]["storeCarrier"] = ""
+        evidence["calendar"]["model"]["eventCount"] = 0
+        evidence["hierarchy"]["presentation"]["config"]["tree"] = {}
+        errors = guard.validate_runtime_evidence(evidence)
+        self.assertIn("calendar normalized store carrier is missing", errors)
+        self.assertIn("calendar dedicated resolver did not consume date slots and records", errors)
+        self.assertIn("hierarchy projection did not carry tree/list renderer config", errors)
 
     def test_activity_chain_and_fail_closed_reason_are_required(self) -> None:
         evidence = deepcopy(self.evidence)
@@ -73,6 +83,7 @@ class ViewTypeRenderCoverageGuardTests(unittest.TestCase):
     <article v-for="row in vm.content.advanced?.rows || []"></article>
   </section>
   <ActivityPage v-if="false" v-else-if="viewMode === 'activity'" :model="activitySurfaceModel" />
+  <CalendarPage v-if="false" v-else-if="viewMode === 'calendar'" :model="calendarSurfaceModel" />
   <AnalysisPage v-if="false" v-else-if="viewMode === 'pivot' || viewMode === 'graph'" :model="analysisSurfaceModel" />
 </template>
 <script setup>
@@ -82,9 +93,11 @@ const fake = `import ActivityPage from '../pages/ActivityPage.vue';`;
 """
         errors = guard.validate_action_view_structure(fake_source, activity_page_exists=True)
         self.assertIn("ActionView has no reachable ActivityPage bound to activitySurfaceModel", errors)
+        self.assertIn("ActionView has no reachable CalendarPage bound to calendarSurfaceModel", errors)
         self.assertIn("ActionView has no reachable AnalysisPage bound to analysisSurfaceModel", errors)
         self.assertIn("ActionView has no reachable readable advanced-record fallback surface", errors)
         self.assertIn("ActionView does not statically import ActivityPage", errors)
+        self.assertIn("ActionView does not statically import CalendarPage", errors)
         self.assertIn("ActionView does not statically import AnalysisPage", errors)
 
     def test_marker_only_payload_fails_closed(self) -> None:
@@ -96,6 +109,7 @@ const fake = `import ActivityPage from '../pages/ActivityPage.vue';`;
         errors = guard.validate_runtime_evidence(marker_only)
         self.assertTrue(any("pivot registration" in error for error in errors))
         self.assertIn("activity decoder carrier is missing", errors)
+        self.assertIn("calendar decoder carrier is missing", errors)
 
 
 if __name__ == "__main__":

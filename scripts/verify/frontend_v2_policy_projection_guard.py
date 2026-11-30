@@ -132,8 +132,8 @@ FORBIDDEN_STRICT_TYPE_COMPAT_ALIASES = (
 )
 
 REQUIRED_STRICT_ENUM_TYPE_TOKENS = (
-    "export type ContractV2ViewType = 'form' | 'list' | 'table' | 'kanban' | 'tree' | 'pivot' | 'graph' | 'calendar' | 'gantt' | 'activity' | 'dashboard' | 'combine'",
-    "export type ContractV2LayoutType = 'form' | 'table' | 'kanban' | 'tree' | 'pivot' | 'graph' | 'calendar' | 'gantt' | 'activity' | 'dashboard' | 'combine'",
+    "export type ContractV2ViewType = 'form' | 'list' | 'table' | 'kanban' | 'tree' | 'pivot' | 'graph' | 'calendar' | 'gantt' | 'hierarchy' | 'activity' | 'dashboard' | 'combine'",
+    "export type ContractV2LayoutType = 'form' | 'table' | 'kanban' | 'tree' | 'pivot' | 'graph' | 'calendar' | 'gantt' | 'hierarchy' | 'activity' | 'dashboard' | 'combine'",
     "export type ContractV2AdaptMode = 'pc' | 'mobile'",
     "export type ContractV2TriggerType = 'change' | 'click' | 'select' | 'refresh' | 'add' | 'delete' | 'confirm' | 'submit' | 'blur' | 'focus'",
     "export type ContractV2DispatchMode = 'local' | 'server' | 'serverDebounced' | 'serverBlocking'",
@@ -347,6 +347,7 @@ ALLOWED_STRICT_SCHEMA_SNAKE_CASE_TOKENS = {
     *ALLOWED_STRICT_SURFACE_AUTHORIZATION_TOKENS,
     "harmony_h5",
     "native_activity_view_projection",
+    "native_calendar_view_projection",
     "native_graph_view_projection",
     "native_pivot_view_projection",
     "web_pc",
@@ -401,13 +402,19 @@ ALLOWED_STRICT_SCHEMA_SNAKE_CASE_TOKENS = {
     # Formal runtime collaboration carrier keys and source authority.
     "accepted_types",
     "activity_type_xmlid",
+    "allows_notification_recipients",
     "default_scope",
     "execute_intent",
     "extension_hook",
     "include_audit",
+    "initial_cursor",
+    "interval_ms",
     "list_intent",
     "max_bytes",
     "page_size",
+    "pause_when_hidden",
+    "signal_kind",
+    "timeline_refresh",
     "ui_contract_v2_collaboration_projection",
     "update_intent",
     "user_search_intent",

@@ -646,6 +646,7 @@ import {
   activeChatterSubmitLabel as activeChatterSubmitLabelFromMode,
   nativeActivityFieldLabel,
   nativeAttachmentContractOrNull,
+  nativeAttachmentAcceptedTypes as nativeAttachmentAcceptedTypesFromContract,
   nativeAttachmentLabel,
   nativeAttachmentLabelsFromContract,
   nativeAttachmentMaxBytes as nativeAttachmentMaxBytesFromContract,
@@ -653,6 +654,7 @@ import {
   nativeCollaborationUnavailableMessage as nativeCollaborationUnavailableMessageFromState,
   resolveNativeAttachmentContract,
   resolveNativeChatterContract,
+  resolveNativeCollaborationEventsContract,
   resolveNativeCollaborationUserSearchIntent,
   resolveNativeTimelineContract,
   resolveDeclaredFormGovernance,
@@ -1026,6 +1028,7 @@ const {
   timelineHasMore: chatterTimelineHasMore,
   activityUpdatingIds,
   messageDeletingIds,
+  messageAttachmentFiles,
   replyTarget,
   clearForRecordLoad: clearNativeChatterForRecordLoad,
   closeComposer: closeNativeChatterComposer,
@@ -1035,6 +1038,8 @@ const {
   loadUsers: loadCollaborationUsers,
   selectMentionUser,
   removeMentionUser,
+  selectMessageAttachment,
+  removeMessageAttachment,
   openAction: openNativeChatterAction,
   openReply: replyNativeChatter,
   send: sendNativeChatter,
@@ -1054,9 +1059,14 @@ const {
   activeChatterAction: () => activeChatterAction.value,
   followerContract: () => nativeFollowerContract.value,
   timelineContract: () => resolveNativeTimelineContract(resolveContractV2Collaboration(v2ContractStore.value)),
+  eventsContract: () => resolveNativeCollaborationEventsContract(resolveContractV2Collaboration(v2ContractStore.value)),
+  attachmentContract: () => nativeAttachmentContractOrNull(
+    resolveNativeAttachmentContract(resolveContractV2Collaboration(v2ContractStore.value)),
+  ),
   userSearchIntent: () => resolveNativeCollaborationUserSearchIntent(
     resolveContractV2Collaboration(v2ContractStore.value),
   ),
+  active: () => isComponentActive.value && isFormPageRouteOwner(route.name),
 });
 const attachmentViewerRef = ref<NativeAttachmentViewerLike | null>(null);
 const chatterTimelineLoading = chatterLoading;
@@ -1076,6 +1086,7 @@ const {
   model: () => model.value,
   recordId: () => recordId.value,
   maxBytes: () => nativeAttachmentMaxBytes.value,
+  acceptedTypes: () => nativeAttachmentAcceptedTypes.value,
   canUpload: () => nativeAttachmentUploadEnabled.value,
   resolveLabel: (key, fallback) => resolveNativeAttachmentLabel(key, fallback),
   reloadTimeline: async (resId = recordId.value, targetModel = model.value) => {
@@ -1901,7 +1912,7 @@ async function completeRelationCreateDialog(result: RelationCreatedDialogResult)
 }
 const {
   contractActions, headerActions, bodyActions, contractFieldLabels,
-  contractFieldLabel, activeChatterAction, messageAction, activeActivityAction, nativeAttachmentMaxBytes, nativeAttachmentUploadEnabled, nativeChatterActions, nativeAttachments, nativeFollowerContract,
+  contractFieldLabel, activeChatterAction, messageAction, activeActivityAction, nativeAttachmentMaxBytes, nativeAttachmentAcceptedTypes, nativeAttachmentUploadEnabled, nativeChatterActions, nativeAttachments, nativeFollowerContract,
   nativeCollaborationPanelProps, nativeCollaborationPanelListeners, resolveNativeAttachmentLabel, hasNativeChatterNode, nativeLayoutContainsType,
   contractActionFromNativeRow, resolveNativeActionState, isUnifiedSubmitMethod, isUnifiedSubmitAction,
   primarySubmitAction, primaryCreateFooterAction, runNativeLayoutAction, advancedFieldNames, contractVisibleFields,
@@ -1942,7 +1953,7 @@ const {
   intentConfirmationRef, isContractFieldOrderEditable, isFieldWritable: (...args: Parameters<typeof isFieldWritable>) => isFieldWritable(...args), isMissingRequiredValue,
   isIntakeCreateMode, isQuickIntakeMode,
   layoutContainsType, loadCollaborationUsers, loadMoreNativeChatterTimeline, lowCodeFormLayoutBase,
-  many2oneValue, markFieldChanged, model,
+  many2oneValue, markFieldChanged, messageAttachmentFiles, model,
   nativeFormDesignFieldKeys, nativeFormDesignFieldLabels, nativeLayoutVisibilityRevision,
   navigateActionResponseResult, normalizeActionKind, normalizeActionSafety,
   normalizeRequiredParams,
@@ -1966,7 +1977,7 @@ const {
   resolveInputPlaceholder, resolvePrimaryCreateFooterAction,
   resolveSelectPlaceholder, resolveWorkflowContractFromStore,
   restoreOne2manyRow, rights, route,
-  runAction, runtimeRoleCode, selectMentionUser,
+  runAction, runtimeRoleCode, removeMessageAttachment, selectMentionUser, selectMessageAttachment,
   selectedMentionUsers, selectedRelationOptions, sendNativeChatter,
   session, setBooleanField: (...args: Parameters<typeof setBooleanField>) => setBooleanField(...args), setMany2oneField: (...args: Parameters<typeof setMany2oneField>) => setMany2oneField(...args),
   setOne2manyRowField, createContractFormRecord, setRelationIds: (...args: Parameters<typeof setRelationIds>) => setRelationIds(...args), setRelationKeyword,

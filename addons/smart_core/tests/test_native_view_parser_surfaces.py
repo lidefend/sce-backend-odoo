@@ -326,7 +326,7 @@ class TestNativeViewParserSurfaces(unittest.TestCase):
     def test_calendar_parser_preserves_native_slots_and_fields(self):
         result = self.parser._parse_calendar_view(
             """
-            <calendar date_start="planned_start" date_stop="planned_stop" color="user_id" default_scale="week">
+            <calendar date_start="planned_start" date_stop="planned_stop" color="user_id" mode="week">
                 <field name="name" string="Title"/>
                 <field name="user_id" string="Owner"/>
             </calendar>
@@ -337,7 +337,8 @@ class TestNativeViewParserSurfaces(unittest.TestCase):
         self.assertEqual(result["date_slots"]["stop"], "planned_stop")
         self.assertEqual(result["color_slots"]["color"], "user_id")
         self.assertEqual([row["name"] for row in result["fields"]], ["name", "user_id"])
-        self.assertEqual(result["native_attrs"]["default_scale"], "week")
+        self.assertEqual(result["default_scale"], "week")
+        self.assertEqual(result["mode"], "week")
 
     def test_gantt_parser_preserves_dependency_and_resource_slots(self):
         result = self.parser._parse_gantt_view(

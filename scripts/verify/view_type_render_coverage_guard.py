@@ -20,9 +20,10 @@ ESBUILD = ROOT / "frontend/apps/web/node_modules/.bin/esbuild"
 ACTION_VIEW = ROOT / "frontend/apps/web/src/views/ActionView.vue"
 ACTIVITY_PAGE = ROOT / "frontend/apps/web/src/pages/ActivityPage.vue"
 ANALYSIS_PAGE = ROOT / "frontend/apps/web/src/pages/AnalysisPage.vue"
+CALENDAR_PAGE = ROOT / "frontend/apps/web/src/pages/CalendarPage.vue"
 SCHEMA = ROOT / "docs/architecture/unified_page_contract_v2/unified_page_contract_v2.schema.json"
 ANALYSIS_MODES = ("pivot", "graph")
-FALLBACK_MODES = ("calendar", "gantt", "dashboard")
+FALLBACK_MODES = ("gantt", "dashboard")
 ACTIVITY_CARRIER = "ui.contract.v2.layoutContract.activityProfile"
 
 
@@ -139,6 +140,49 @@ def validate_runtime_evidence(evidence: dict[str, Any]) -> list[str]:
         errors.append("activity dedicated resolver did not consume fields and records")
     if activity.get("missingReasonCode") != "ACTIVITY_SOURCE_AUTHORITY_MISSING":
         errors.append("activity missing profile must fail closed")
+    calendar_registration = _dict(registrations.get("calendar"))
+    expected_calendar = {
+        "semantic": "calendar",
+        "requestedRendererKey": "core.calendar",
+        "activeRendererKey": "core.calendar",
+        "status": "ready",
+        "outlet": "standard",
+        "reasonCode": "",
+    }
+    for key, expected in expected_calendar.items():
+        if calendar_registration.get(key) != expected:
+            errors.append(f"calendar registration {key} must be {expected!r}")
+    calendar = _dict(evidence.get("calendar"))
+    if calendar.get("decodedCarrier") != "ui.contract.v2.layoutContract.calendarProfile":
+        errors.append("calendar decoder carrier is missing")
+    if calendar.get("storeCarrier") != "ui.contract.v2.layoutContract.calendarProfile":
+        errors.append("calendar normalized store carrier is missing")
+    calendar_model = _dict(calendar.get("model"))
+    if calendar_model.get("ok") is not True or calendar_model.get("reasonCode") != "":
+        errors.append("calendar dedicated resolver did not accept the governed carrier")
+    if int(calendar_model.get("eventCount") or 0) < 1 or not calendar_model.get("firstEvent"):
+        errors.append("calendar dedicated resolver did not consume date slots and records")
+    if calendar.get("missingReasonCode") != "CALENDAR_DATE_SLOTS_MISSING":
+        errors.append("calendar missing profile must fail closed")
+    hierarchy_registration = _dict(registrations.get("hierarchy"))
+    expected_hierarchy = {
+        "semantic": "hierarchy_browser",
+        "requestedRendererKey": "core.hierarchy_browser",
+        "activeRendererKey": "core.hierarchy_browser",
+        "status": "ready",
+        "outlet": "component",
+        "reasonCode": "",
+    }
+    for key, expected in expected_hierarchy.items():
+        if hierarchy_registration.get(key) != expected:
+            errors.append(f"hierarchy registration {key} must be {expected!r}")
+    hierarchy = _dict(evidence.get("hierarchy"))
+    presentation = _dict(hierarchy.get("presentation"))
+    if presentation.get("semantic") != "hierarchy_browser":
+        errors.append("hierarchy projection did not select the existing hierarchy browser")
+    config = _dict(presentation.get("config"))
+    if not _dict(config.get("tree")) or not _dict(config.get("list")):
+        errors.append("hierarchy projection did not carry tree/list renderer config")
     return errors
 
 
@@ -152,6 +196,14 @@ def validate_activity_schema(schema: dict[str, Any], evidence: dict[str, Any]) -
     activity_property = _dict(_dict(layout_schema.get("properties")).get("activityProfile"))
     if activity_property.get("$ref") != "#/$defs/activityProfile":
         errors.append("layoutContract.activityProfile schema carrier is not explicit")
+    calendar_payload = _dict(_dict(evidence.get("calendar")).get("payload"))
+    errors.extend(
+        f"calendar payload schema: {error.message}"
+        for error in sorted(validator.iter_errors(calendar_payload), key=lambda item: list(item.path))
+    )
+    calendar_property = _dict(_dict(layout_schema.get("properties")).get("calendarProfile"))
+    if calendar_property.get("$ref") != "#/$defs/calendarProfile":
+        errors.append("layoutContract.calendarProfile schema carrier is not explicit")
     return errors
 
 
@@ -217,6 +269,7 @@ class _ActionViewTemplateParser(HTMLParser):
         self.seen_root_template = False
         self.stack: list[dict[str, bool]] = []
         self.activity_surface = False
+        self.calendar_surface = False
         self.analysis_surface = False
         self.advanced_surface = False
         self.advanced_rows = False
@@ -247,6 +300,9 @@ class _ActionViewTemplateParser(HTMLParser):
         if tag == "activitypage" and not unreachable:
             expression = re.sub(r"\s+", "", attributes.get("v-else-if", ""))
             self.activity_surface = expression == "viewMode==='activity'" and attributes.get(":model") == "activitySurfaceModel"
+        if tag == "calendarpage" and not unreachable:
+            expression = re.sub(r"\s+", "", attributes.get("v-else-if", ""))
+            self.calendar_surface = expression == "viewMode==='calendar'" and attributes.get(":model") == "calendarSurfaceModel"
         if tag == "analysispage" and not unreachable:
             expression = re.sub(r"\s+", "", attributes.get("v-else-if", ""))
             self.analysis_surface = expression == "viewMode==='pivot'||viewMode==='graph'" and attributes.get(":model") == "analysisSurfaceModel"
@@ -267,12 +323,20 @@ class _ActionViewTemplateParser(HTMLParser):
             self.template_depth -= 1
 
 
-def validate_action_view_structure(source: str, *, activity_page_exists: bool, analysis_page_exists: bool = True) -> list[str]:
+def validate_action_view_structure(
+    source: str,
+    *,
+    activity_page_exists: bool,
+    analysis_page_exists: bool = True,
+    calendar_page_exists: bool = True,
+) -> list[str]:
     errors: list[str] = []
     parser = _ActionViewTemplateParser()
     parser.feed(source)
     if not parser.activity_surface:
         errors.append("ActionView has no reachable ActivityPage bound to activitySurfaceModel")
+    if not parser.calendar_surface:
+        errors.append("ActionView has no reachable CalendarPage bound to calendarSurfaceModel")
     if not parser.analysis_surface:
         errors.append("ActionView has no reachable AnalysisPage bound to analysisSurfaceModel")
     if not parser.advanced_surface or not parser.advanced_rows:
@@ -281,12 +345,16 @@ def validate_action_view_structure(source: str, *, activity_page_exists: bool, a
     script = _strip_js_comments_and_strings(script_match.group(1) if script_match else "")
     if not re.search(r"^\s*import\s+ActivityPage\s+from\s+__STRING__\s*;?\s*$", script, flags=re.MULTILINE):
         errors.append("ActionView does not statically import ActivityPage")
+    if not re.search(r"^\s*import\s+CalendarPage\s+from\s+__STRING__\s*;?\s*$", script, flags=re.MULTILINE):
+        errors.append("ActionView does not statically import CalendarPage")
     if not re.search(r"^\s*import\s+AnalysisPage\s+from\s+__STRING__\s*;?\s*$", script, flags=re.MULTILINE):
         errors.append("ActionView does not statically import AnalysisPage")
     if not activity_page_exists:
         errors.append("ActivityPage renderer file is missing")
     if not analysis_page_exists:
         errors.append("AnalysisPage renderer file is missing")
+    if not calendar_page_exists:
+        errors.append("CalendarPage renderer file is missing")
     return errors
 
 
@@ -300,6 +368,7 @@ def validate_current_architecture(root: Path = ROOT) -> list[str]:
         action_view,
         activity_page_exists=(root / ACTIVITY_PAGE.relative_to(ROOT)).is_file(),
         analysis_page_exists=(root / ANALYSIS_PAGE.relative_to(ROOT)).is_file(),
+        calendar_page_exists=(root / CALENDAR_PAGE.relative_to(ROOT)).is_file(),
     ))
     return errors
 
@@ -316,7 +385,9 @@ def main() -> int:
         return 1
     print("[OK] view_type_render_coverage_guard")
     print("- analysis: pivot, graph -> governed profile resolver -> AnalysisPage")
-    print("- fallback: calendar, gantt, dashboard -> core.readable_records")
+    print("- calendar: native profile resolver -> CalendarPage")
+    print("- hierarchy: native hierarchy profile -> existing HierarchyBrowser")
+    print("- fallback: gantt, dashboard -> core.readable_records")
     print("- activity: decoder -> normalized store -> core.activity resolver -> ActivityPage")
     print("- delivery_claims: action_route=false browser_delivery=false")
     return 0

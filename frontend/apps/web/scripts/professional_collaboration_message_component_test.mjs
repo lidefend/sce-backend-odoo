@@ -20,7 +20,29 @@ const pairs = [
 const entries = pairs.map(([author_name, body], i) => ({ key: `m${i}`, type: 'message', typeLabel: '备注',
   title: '标题不得替代正文', meta: '元信息不得替代作者', body, at: '2026-10-28T03:40:21',
   changes: i === 0 ? [{ field: 'name', label: '公司名称', old: '旧企业名称', new: '新企业名称' }] : [],
-  message: { id: i + 1, author_name, can_reply: i !== 0 && i !== 5, reply_intent: 'chatter.post' } }));
+  message: {
+    id: i + 1,
+    author_name,
+    can_reply: i !== 0 && i !== 5,
+    reply_intent: 'chatter.post',
+    attachments: i === 1 ? [
+      {
+        id: 91,
+        name: '现场照片.png',
+        mimetype: 'image/png',
+        file_size: 2048,
+        can_download: true,
+        download_intent: 'file.download',
+      },
+      {
+        id: 92,
+        name: '受限资料.pdf',
+        mimetype: 'application/pdf',
+        can_download: false,
+        download_intent: '',
+      },
+    ] : [],
+  } }));
 const props = { entries, activityUpdatingIds: [], attachmentDeletingIds: [], messageDeletingIds: [],
   attachmentViewLabel: '查看', timelineHasMore: false, timelineLoading: false };
 const harness = `
@@ -29,7 +51,9 @@ ${browserMode ? '' : "import { renderToString } from 'vue/server-renderer';"}
 import Timeline from ${JSON.stringify(`${root}/frontend/apps/web/src/pages/contractForm/ProfessionalCollaborationTimeline.vue`)};
 import { formatCollaborationTimelineMeta } from ${JSON.stringify(`${root}/frontend/apps/web/src/pages/contractForm/professionalCollaborationModel.ts`)};
 const props = ${JSON.stringify(props)};
-${browserMode ? `window.replyKeys = []; props.onReply = entry => window.replyKeys.push(entry.key);
+${browserMode ? `window.replyKeys = []; window.openedAttachmentIds = [];
+props.onReply = entry => window.replyKeys.push(entry.key);
+props.onOpenAttachment = attachment => window.openedAttachmentIds.push(attachment.id);
 window.expectedTime = formatCollaborationTimelineMeta(props.entries[0].at);
 createApp({render:()=>h(Timeline,props)}).mount('#app');` : `export const expectedTime = formatCollaborationTimelineMeta(props.entries[0].at);
 export const render = () => renderToString(createSSRApp({render:()=>h(Timeline,props)}));`}
@@ -69,15 +93,19 @@ if (browserMode) {
     equal(await page.locator('.native-chatter-message-delete').count(), 0);
     equal(await page.locator('.native-chatter-message-body b').count(), 0);
     equal(await page.locator('.native-chatter-message-change').count(), 1);
+    equal(await page.locator('.native-chatter-message-attachment').count(), 2);
+    equal(await page.locator('.native-chatter-message-attachment:not([disabled])').count(), 1);
     equal(await page.locator('.native-chatter-change-label').allTextContents(), ['公司名称']);
     equal(await page.locator('.native-chatter-change-old').allTextContents(), ['旧企业名称']);
     equal(await page.locator('.native-chatter-change-new').allTextContents(), ['新企业名称']);
     await page.locator('.native-chatter-message-reply').first().click();
     equal(await page.evaluate(() => window.replyKeys), ['m1']);
+    await page.locator('.native-chatter-message-attachment:not([disabled])').click();
+    equal(await page.evaluate(() => window.openedAttachmentIds), [91]);
     equal(await page.locator('.native-chatter-message-body').allTextContents(), pairs.map(([, body]) => body));
     equal(requests, []);
     equal(errors, []);
-    console.log(JSON.stringify({ browser: browser.version(), consoleErrors: errors, networkRequests: requests.length, replyKeys: ['m1'] }));
+    console.log(JSON.stringify({ browser: browser.version(), consoleErrors: errors, networkRequests: requests.length, replyKeys: ['m1'], openedAttachmentIds: [91] }));
   } finally { await browser.close(); }
 } else {
   const file = `${root}/.runtime/fepc10-message-component.mjs`;
@@ -92,6 +120,9 @@ if (browserMode) {
   equal((html.match(/native-chatter-message-reply/g) || []).length, 5);
   equal((html.match(/native-chatter-message-delete/g) || []).length, 0);
   equal((html.match(/data-collaboration-entry-type="message"/g) || []).length, 7);
+  equal((html.match(/native-chatter-message-attachment(?:\s|")/g) || []).length, 2);
+  equal((html.match(/native-chatter-message-attachment[^>]*disabled/g) || []).length, 1);
+  equal(content('native-chatter-attachment-size'), ['2.0 KB']);
   equal(content('native-chatter-change-label'), ['公司名称']);
   equal(content('native-chatter-change-old'), ['旧企业名称']);
   equal(content('native-chatter-change-new'), ['新企业名称']);

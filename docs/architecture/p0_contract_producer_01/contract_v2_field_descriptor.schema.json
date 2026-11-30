@@ -43,6 +43,7 @@
         "many2many",
         "binary",
         "json",
+    "properties",
         "many2one_reference",
         "reference"
       ]
@@ -93,6 +94,15 @@
         "analytic_distribution",
         "many2many_binary",
         "many2one_avatar_user",
+    "statusbar_duration",
+    "priority_switch",
+    "priority",
+    "project_task_state_selection",
+    "project",
+    "name_with_subtask_count",
+    "remaining_days",
+    "many2many_avatar_user",
+    "subtasks_one2many",
         "list_activity",
         "res_partner_many2one",
         "field_partner_autocomplete",

@@ -1,0 +1,26 @@
+{
+  "case": "chatter_events_poll_intent_admin",
+  "trace_id": "00000000-0000-4000-8000-000000000000",
+  "exported_at": "2026-11-30T00:00:00Z",
+  "snapshot_schema_version": "1.0.0",
+  "model": null,
+  "view_type": null,
+  "op": "intent.invoke",
+  "user": "admin",
+  "user_fallback": null,
+  "fallback": false,
+  "action": null,
+  "ui_contract": null,
+  "ui_contract_raw": {
+    "mode": "poll",
+    "cursor": 0,
+    "has_more": false,
+    "signals": []
+  },
+  "error": null,
+  "record": null,
+  "record_error": null,
+  "meta_fields": null,
+  "execute_result": null,
+  "execute_error": null
+}

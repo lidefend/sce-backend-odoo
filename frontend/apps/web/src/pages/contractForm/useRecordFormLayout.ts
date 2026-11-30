@@ -26,6 +26,7 @@ import {
   normalizeNativeFormStatusbar,
   normalizeWorkflowPhaseStatusbar,
   resolveStatusbarSelectionValue,
+  selectNativeStatusbarOccurrence,
 } from './workflowContract';
 import type { NativeStatusbarVm } from './types';
 import {
@@ -211,8 +212,10 @@ export function useRecordFormLayout(context: {
   const showNativeDefaultSectionTitle=computed(()=>useNativeFormTree.value&&nativeVisibleFieldNames.value.size>0&&!nativeVisibleSectionTitles.value.length);
   const resolveNativeButtonLabel=(node:NativeFormLayoutNode)=>resolveNativeButtonLabelFromNode(node as NativeLayoutLikeNode,(field)=>context.formData[field]);
   const nativeFavoriteFieldNames=computed(()=>{const names=new Set<string>();collectNativeFavoriteFieldNames(rawNativeFormLayoutNodes.value,names);return names;});
-  const canonicalNativeStatusbar=computed(()=>{
+  type CanonicalNativeStatusbar={field:string;states:Array<{value:string;label:string}>;nodeIdentity:string;node:NativeFormLayoutNode|null};
+  const canonicalNativeStatusbars=computed<CanonicalNativeStatusbar[]>(()=>{
     const queue=[...(resolveContractV2ContainerTree(context.v2ContractStore.value) as NativeFormLayoutNode[])];
+    const occurrences:CanonicalNativeStatusbar[]=[];
     while(queue.length){
       const node=queue.shift() as NativeFormLayoutNode;
       const source=node as Record<string,unknown>;
@@ -230,34 +233,41 @@ export function useRecordFormLayout(context: {
           : Array.isArray(fieldInfo.selection) ? fieldInfo.selection as Array<[string,string]> : [];
         const states=(visible.length?visible:selection.map(item=>String(item[0]??'')))
           .map(value=>{const match=selection.find(item=>String(item[0]??'')===value);return {value,label:String(match?.[1]??value)};});
-        return {field,states,nodeIdentity:nativeNodeIdentity(node),node};
+        occurrences.push({field,states,nodeIdentity:nativeNodeIdentity(node),node});
       }
       for(const key of ['children','pages','tabs','nodes','items'] as const){
         const children=source[key];if(Array.isArray(children))queue.push(...children as NativeFormLayoutNode[]);
       }
     }
-    const fallback=Object.entries(formFields.value).find(([,descriptor])=>String(descriptor.widget||'').trim()==='statusbar');
-    if(fallback){
-      const [field,descriptor]=fallback;
-      const selection=Array.isArray(descriptor.selection)?descriptor.selection:[];
-      return {field,states:selection.map(item=>({value:String(item[0]??''),label:String(item[1]??item[0]??'')})),nodeIdentity:'',node:null};
+    if(!occurrences.length){
+      const fallback=Object.entries(formFields.value).find(([,descriptor])=>String(descriptor.widget||'').trim()==='statusbar');
+      if(fallback){
+        const [field,descriptor]=fallback;
+        const selection=Array.isArray(descriptor.selection)?descriptor.selection:[];
+        occurrences.push({field,states:selection.map(item=>({value:String(item[0]??''),label:String(item[1]??item[0]??'')})),nodeIdentity:'',node:null});
+      }
     }
-    return {field:'',states:[] as Array<{value:string;label:string}>,nodeIdentity:'',node:null};
+    return occurrences;
   });
   const nativeStatusbar=computed<NativeStatusbarVm>(()=>{
     const main=resolveContractV2MainData(context.v2ContractStore.value);
-    const selected=canonicalNativeStatusbar.value;
-    const occurrence=selected.node?runtimeOccurrenceState(selected.node):null;
     const workflow=resolveContractV2WorkflowContract(context.v2ContractStore.value);
     const workflowProjection=normalizeWorkflowPhaseStatusbar(workflow);
+    const workflowSelected=selectNativeStatusbarOccurrence(
+      canonicalNativeStatusbars.value,
+      workflowProjection.visible?workflowProjection.field:'',
+    );
+    if(workflowProjection.visible&&canonicalNativeStatusbars.value.length&&!workflowSelected){
+      throw contractGapError({
+        kind:'contract_defect',
+        missing:'workflowContract.statusbar.field',
+        requiredDeclarationLayer:'P1:smart_construction_core:workflow_contract_service',
+      },'workflowContract.statusbar.field conflicts with the native statusbar occurrence');
+    }
+    const selected=(workflowProjection.visible?workflowSelected:selectNativeStatusbarOccurrence(canonicalNativeStatusbars.value))
+      ||{field:'',states:[] as Array<{value:string;label:string}>,nodeIdentity:'',node:null};
+    const occurrence=selected.node?runtimeOccurrenceState(selected.node):null;
     if(workflowProjection.visible){
-      if(selected.field&&selected.field!==workflowProjection.field){
-        throw contractGapError({
-          kind:'contract_defect',
-          missing:'workflowContract.statusbar.field',
-          requiredDeclarationLayer:'P1:smart_construction_core:workflow_contract_service',
-        },'workflowContract.statusbar.field conflicts with the native statusbar occurrence');
-      }
       return occurrence?.invisible?{...workflowProjection,visible:false,readonly:true}:workflowProjection;
     }
     const workflowStatus=workflow.statusbar&&typeof workflow.statusbar==='object'&&!Array.isArray(workflow.statusbar)
@@ -272,7 +282,9 @@ export function useRecordFormLayout(context: {
   });
   const setStatusbarValue=(value:string)=>{const field=nativeStatusbar.value.field;if(!field||nativeStatusbar.value.readonly)return;
     context.formData[field]=resolveStatusbarSelectionValue(formFields.value[field],value);context.markFieldChanged(field);};
-  const nativeStatusbarNodeIdentity=computed(()=>nativeStatusbar.value.field?canonicalNativeStatusbar.value.nodeIdentity:'');
+  const nativeStatusbarNodeIdentity=computed(()=>nativeStatusbar.value.field
+    ?selectNativeStatusbarOccurrence(canonicalNativeStatusbars.value,nativeStatusbar.value.field)?.nodeIdentity||''
+    :'');
   const modifierMainData=()=>resolveContractV2ModifierValues(context.v2ContractStore.value,context.modifierValues?.() ?? context.formData);
   const evaluateNativeModifierValue=(value:unknown)=>evaluateNativeModifierValueWithResolver(value,(field)=>modifierMainData()[field]);
   const evaluateNativeActionVisibility=(row:Record<string,unknown>)=>isNativeActionVisible({row,currentState:String(context.formData.state||'').trim(),evaluateModifier:evaluateNativeModifierValue,resolveAction:context.contractActionFromNativeRow});

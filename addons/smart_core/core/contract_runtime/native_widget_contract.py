@@ -46,6 +46,7 @@ CANONICAL_WIDGET_BY_FIELD_TYPE = {
     "many2many": "many2many",
     "binary": "binary",
     "json": "json",
+    "properties": "display",
     "many2one_reference": "many2one",
     "reference": "many2one",
 }

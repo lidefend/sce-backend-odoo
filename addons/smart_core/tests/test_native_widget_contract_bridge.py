@@ -16,6 +16,8 @@ from core.contract_runtime.native_widget_contract import (  # noqa: E402
     project_native_field_widget_contract,
 )
 from core.unified_page_contract_v2_assembler import (  # noqa: E402
+    _field_status,
+    hydrate_final_layout_modifier_status,
     _assert_no_frontend_implementation_identity,
     _upgrade_contract_v2_field_descriptors,
     assemble_unified_page_patch_v2,
@@ -63,6 +65,28 @@ class NativeWidgetContractBridgeTest(unittest.TestCase):
         self.assertEqual(status["semanticType"], "status")
         self.assertNotIn("componentKey", status)
 
+        stage_status = project_native_field_widget_contract(
+            field_type="many2one",
+            native_widget_type="statusbar",
+            legacy_descriptor={"type": "many2one"},
+        )
+        self.assertEqual(stage_status["semanticType"], "status")
+        self.assertNotIn("componentKey", stage_status)
+
+        relation = project_native_field_widget_contract(
+            field_type="many2one",
+            legacy_descriptor={"type": "many2one"},
+        )
+        self.assertEqual(relation["semanticType"], "relation")
+
+        properties = project_native_field_widget_contract(
+            field_type="properties",
+            fallback_widget_type="input",
+            legacy_descriptor={"type": "properties", "widget": "input"},
+        )
+        self.assertEqual(properties["widgetType"], "display")
+        self.assertEqual(properties["semanticType"], "readable_value")
+
         activity = project_native_field_widget_contract(
             field_type="one2many",
             native_widget_type="list_activity",
@@ -94,6 +118,86 @@ class NativeWidgetContractBridgeTest(unittest.TestCase):
         self.assertEqual(projection["semanticType"], "percentage")
         self.assertEqual(projection["semanticType"], "percentage")
         self.assertNotIn("componentKey", projection)
+
+    def test_properties_descriptor_is_read_only_display(self) -> None:
+        contract = {
+            "pageInfo": {"model": "project.task", "contractVersion": "2.7.0"},
+            "layoutContract": {
+                "containerTree": [{
+                    "type": "field",
+                    "name": "task_properties",
+                    "widgetList": [{
+                        "widgetId": "field.task_properties.occ.1",
+                        "fieldCode": "task_properties",
+                        "label": "权益",
+                        "widgetType": "display",
+                        "componentConfig": {
+                            "fieldType": "properties",
+                            "semanticType": "readable_value",
+                            "nativeWidget": "",
+                        },
+                        "fieldDescriptor": {
+                            "name": "task_properties",
+                            "type": "properties",
+                            "string": "权益",
+                            "readonly": False,
+                        },
+                    }],
+                }],
+            },
+        }
+        upgraded = _upgrade_contract_v2_field_descriptors(contract)
+        descriptor = upgraded["layoutContract"]["containerTree"][0]["widgetList"][0]["fieldDescriptor"]
+        self.assertEqual(descriptor["fieldType"], "properties")
+        self.assertEqual(descriptor["semanticType"], "readable_value")
+        self.assertTrue(descriptor["readonly"])
+        self.assertTrue(descriptor["technical"])
+        status = _field_status(
+            {"name": "task_properties", "type": "properties"},
+            "field.task_properties.occ.1",
+        )
+        self.assertTrue(status["readonly"])
+        self.assertEqual(status["auth"], "read")
+        nested_status = _field_status(
+            {"name": "task_properties", "fieldInfo": {"type": "properties"}},
+            "field.task_properties.occ.1",
+        )
+        self.assertTrue(nested_status["readonly"])
+        final_contract = {
+            "dataContract": {"mainData": {}, "dataMeta": {}},
+            "layoutContract": {
+                "containerTree": [{
+                    "type": "group",
+                    "children": [{
+                        "type": "field",
+                        "name": "task_properties",
+                        "widgetId": "field.task_properties.occ.1",
+                        "invisible": False,
+                        "readonly": False,
+                        "required": False,
+                        "widgetList": [],
+                    }],
+                    "widgetList": [{
+                        "widgetId": "field.task_properties.occ.1",
+                        "fieldDescriptor": {"fieldType": "properties"},
+                    }],
+                }],
+            },
+            "statusContract": {
+                "widgetStatus": [{
+                    "widgetId": "field.task_properties.occ.1",
+                    "visible": True,
+                    "readonly": False,
+                    "required": False,
+                    "disabled": False,
+                    "auth": "edit",
+                }],
+            },
+        }
+        hydrate_final_layout_modifier_status(final_contract)
+        final_status = final_contract["statusContract"]["widgetStatus"][0]
+        self.assertTrue(final_status["readonly"])
+        self.assertEqual(final_status["auth"], "read")
 
     def test_embedded_widget_node_uses_the_same_contract_bridge(self) -> None:
         ribbon = project_native_embedded_widget_contract("web_ribbon")

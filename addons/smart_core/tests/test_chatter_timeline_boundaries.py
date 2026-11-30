@@ -255,6 +255,80 @@ class TestChatterTimelineBoundaries(unittest.TestCase):
         self.assertEqual(wrong_record, {"can_download": False, "download_intent": ""})
         self.assertEqual(disallowed, {"can_download": False, "download_intent": ""})
 
+    def test_message_attachment_projection_uses_only_authorized_native_relations(self):
+        access_error = self.module.AccessError
+
+        class Attachment:
+            def __init__(self, attachment_id, *, res_id=7, denied=False):
+                self.id = attachment_id
+                self.res_model = "project.project"
+                self.res_id = res_id
+                self.name = f"evidence-{attachment_id}.txt"
+                self.mimetype = "text/plain"
+                self.file_size = attachment_id
+                self.create_date = "2026-11-29T10:00:00"
+                self.create_uid = types.SimpleNamespace(
+                    id=2,
+                    display_name="Uploader",
+                )
+                self.denied = denied
+
+            def check_access_rights(self, mode):
+                if self.denied:
+                    raise access_error("denied")
+
+            def check_access_rule(self, mode):
+                if self.denied:
+                    raise access_error("denied")
+
+        message = types.SimpleNamespace(
+            attachment_ids=[
+                Attachment(11),
+                Attachment(12, denied=True),
+                Attachment(13, res_id=8),
+            ]
+        )
+        handler = self.module.ChatterTimelineHandler(env=_Env({"ir.attachment": object()}))
+        original_allowed_models = self.module.allowed_file_download_models
+        original_download_subject = self.module.resolve_file_download_auth_subject
+        self.module.allowed_file_download_models = lambda env: {"project.project"}
+        self.module.resolve_file_download_auth_subject = (
+            lambda env, attachment: (attachment.res_model, attachment.res_id)
+        )
+        try:
+            projection = handler._message_attachment_projection(
+                message,
+                "project.project",
+                7,
+                is_admin=False,
+                download_allowed_models={"project.project"},
+            )
+        finally:
+            self.module.allowed_file_download_models = original_allowed_models
+            self.module.resolve_file_download_auth_subject = original_download_subject
+
+        self.assertEqual([item["id"] for item in projection], [11, 13])
+        self.assertEqual(
+            projection[0],
+            {
+                "id": 11,
+                "name": "evidence-11.txt",
+                "mimetype": "text/plain",
+                "file_size": 11,
+                "created_by_name": "Uploader",
+                "created_at": "2026-11-29T10:00:00",
+                "can_download": True,
+                "download_intent": "file.download",
+                "can_delete": False,
+                "delete_intent": "",
+            },
+        )
+        self.assertEqual(
+            projection[1]["download_intent"],
+            "",
+            "an attachment from another business record must not inherit download authority",
+        )
+
     def test_missing_target_returns_structured_error(self):
         handler = self.module.ChatterTimelineHandler(env={}, params={}, context={"trace_id": "trace"})
 

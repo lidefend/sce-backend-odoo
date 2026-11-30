@@ -1433,6 +1433,7 @@
         "graph",
         "calendar",
         "gantt",
+        "hierarchy",
         "activity",
         "dashboard",
         "form"
@@ -1594,6 +1595,7 @@
             "graph",
             "calendar",
             "gantt",
+            "hierarchy",
             "activity",
             "dashboard",
             "combine"
@@ -1609,6 +1611,7 @@
             "graph",
             "calendar",
             "gantt",
+            "hierarchy",
             "activity",
             "dashboard",
             "combine"
@@ -1659,6 +1662,7 @@
             "graph",
             "calendar",
             "gantt",
+            "hierarchy",
             "activity",
             "dashboard",
             "combine"
@@ -1684,6 +1688,9 @@
         },
         "activityProfile": {
           "$ref": "#/$defs/activityProfile"
+        },
+        "calendarProfile": {
+          "$ref": "#/$defs/calendarProfile"
         },
         "pivotProfile": {
           "$ref": "#/$defs/pivotProfile"
@@ -1721,6 +1728,95 @@
         },
         "sourceAuthority": {
           "$ref": "#/$defs/pivotSourceAuthority"
+        }
+      }
+    },
+    "calendarProfile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "dateStart",
+        "dateStop",
+        "color",
+        "defaultScale",
+        "eventOpenPopup",
+        "fieldNames",
+        "nativeAttrs",
+        "sourceAuthority"
+      ],
+      "properties": {
+        "dateStart": {
+          "type": "string",
+          "minLength": 1
+        },
+        "dateStop": {
+          "type": "string",
+          "minLength": 1
+        },
+        "color": {
+          "type": "string"
+        },
+        "defaultScale": {
+          "type": "string"
+        },
+        "eventOpenPopup": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "fieldNames": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
+        },
+        "nativeAttrs": {
+          "type": "object"
+        },
+        "sourceAuthority": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "authorities",
+            "projection_only",
+            "no_business_fact_authority",
+            "runtime_carrier"
+          ],
+          "properties": {
+            "kind": {
+              "const": "native_calendar_view_projection"
+            },
+            "authorities": {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "const": "ir.ui.view"
+                },
+                {
+                  "const": "ir.model.fields"
+                },
+                {
+                  "const": "ir.actions.act_window"
+                }
+              ],
+              "items": false,
+              "minItems": 3,
+              "maxItems": 3
+            },
+            "projection_only": {
+              "const": true
+            },
+            "no_business_fact_authority": {
+              "const": true
+            },
+            "runtime_carrier": {
+              "const": "ui.contract.v2.layoutContract.calendarProfile"
+            }
+          }
         }
       }
     },
@@ -4297,6 +4393,7 @@
       "additionalProperties": false,
       "required": [
         "timeline",
+        "events",
         "sourceAuthority"
       ],
       "properties": {
@@ -4314,6 +4411,9 @@
         },
         "timeline": {
           "$ref": "#/$defs/collaborationTimeline"
+        },
+        "events": {
+          "$ref": "#/$defs/collaborationEvents"
         },
         "sourceAuthority": {
           "$ref": "#/$defs/collaborationSourceAuthority"
@@ -4374,6 +4474,36 @@
             "required": [
               "user_search_intent"
             ]
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "timeline"
+            ],
+            "properties": {
+              "timeline": {
+                "required": [
+                  "enabled"
+                ],
+                "properties": {
+                  "enabled": {
+                    "const": true
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "events": {
+                "properties": {
+                  "enabled": {
+                    "const": true
+                  }
+                }
+              }
+            }
           }
         }
       ]
@@ -4563,6 +4693,9 @@
             "chatter.post",
             "chatter.activity.schedule"
           ]
+        },
+        "allows_notification_recipients": {
+          "type": "boolean"
         },
         "activity_type_xmlid": {
           "type": "string",
@@ -4915,6 +5048,45 @@
         }
       ]
     },
+    "collaborationEvents": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "enabled",
+        "mode",
+        "intent",
+        "interval_ms",
+        "initial_cursor",
+        "pause_when_hidden",
+        "signal_kind"
+      ],
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "mode": {
+          "const": "poll"
+        },
+        "intent": {
+          "const": "chatter.events.poll"
+        },
+        "interval_ms": {
+          "type": "integer",
+          "minimum": 1000,
+          "maximum": 60000
+        },
+        "initial_cursor": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "pause_when_hidden": {
+          "type": "boolean"
+        },
+        "signal_kind": {
+          "const": "timeline_refresh"
+        }
+      }
+    },
     "collaborationSourceAuthority": {
       "type": "object",
       "additionalProperties": false,
@@ -4939,6 +5111,7 @@
               "mail.activity",
               "ir.attachment",
               "ir.rule",
+              "bus.bus",
               "extension_hook"
             ]
           },

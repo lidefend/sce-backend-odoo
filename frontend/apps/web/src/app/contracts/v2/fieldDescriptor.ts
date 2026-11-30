@@ -83,7 +83,7 @@ const OPTIONAL_KEYS = [
 const FIELD_TYPES = new Set([
   'char', 'text', 'html', 'integer', 'float', 'monetary', 'boolean', 'date',
   'datetime', 'selection', 'many2one', 'one2many', 'many2many', 'binary',
-  'json', 'many2one_reference', 'reference',
+  'json', 'properties', 'many2one_reference', 'reference',
 ]);
 const FIXED_RELATION_FIELD_TYPES = new Set([
   'many2one', 'one2many', 'many2many',

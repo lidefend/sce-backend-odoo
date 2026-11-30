@@ -24,7 +24,7 @@ EXPECTED = {
     "nativeActionSearch": "viewId viewXmlId authority profileRef",
     "nativeActionReadinessAxis": "status reasonCodes",
     "pageInfo": "pageId sceneKey pageName model viewType layoutType renderMode contractVersion clientType deliveryProfile",
-    "layoutContract": "pageId layoutType adaptMode containerTree layoutHints listProfile activityProfile graphProfile pivotProfile",
+    "layoutContract": "pageId layoutType adaptMode containerTree layoutHints listProfile activityProfile calendarProfile graphProfile pivotProfile",
     "activityProfile": (
         "activityTypeSlots deadlineSlots assigneeSlots fieldOccurrences nativeAttrs nodeOccurrences template "
         "templateQwebPresent actions actionCount sourceAuthority"
@@ -37,6 +37,7 @@ EXPECTED = {
     "activityNodeOccurrence": "tag native_locator occurrence_index source_position attributes text tail",
     "activityNode": "tag native_locator occurrence_index source_position attributes text tail children",
     "activityTemplate": "native_locator occurrence_index nodes names",
+    "calendarProfile": "dateStart dateStop color defaultScale eventOpenPopup fieldNames nativeAttrs sourceAuthority",
     "container": "containerId containerType title span styleToken zone type name label string children widgetList",
     "nativeLayoutNode": (
         "type name string label title text displayLabel semanticTitle semanticAnchor containerId containerType span "
@@ -209,6 +210,7 @@ CONSUMERS = {
     "pageInfo": "page runtime / contractFormPresenter.identity",
     "layoutContract": "contractFormPresenter / ContractFormDriverHost",
     "activityProfile": "activity renderer registry",
+    "calendarProfile": "calendar renderer registry / CalendarPage",
     "activitySourceAuthority": "activity decoder authority guard",
     "activityFieldOccurrence": "activity renderer registry",
     "activityNodeOccurrence": "activity renderer registry",

@@ -47,6 +47,20 @@ const readyMoney = {
   digits: [16, 2],
   currencyField: 'currency_id',
 };
+const readyProperties = decodeContractV2FieldDescriptor({
+  schemaVersion: '1.0.0',
+  fieldCode: 'task_properties',
+  label: '权益',
+  fieldType: 'properties',
+  widgetType: 'display',
+  semanticType: 'readable_value',
+}).descriptor;
+assert.equal(readyProperties.fieldType, 'properties');
+assert.equal(readyProperties.semanticType, 'readable_value');
+assert.equal(presentDeclaredBusinessValue({
+  field: { name: 'task_properties', type: 'properties' },
+  value: [],
+}).kind, 'empty');
 const pageBlockSourceAuthority = {
   kind: 'page_block_data_producer',
   authorities: ['odoo_model_fields', 'page_orchestration', 'semantic_registry'],

@@ -117,6 +117,31 @@ class NativeWidgetProvenanceTest(unittest.TestCase):
         self.assertEqual(resolution["semantic"], "number")
         self.assertNotIn("componentKey", resolution)
 
+    def test_project_task_center_widgets_publish_generic_fallbacks(self):
+        for widget, field_type, resolved_type, semantic in (
+            ("name_with_subtask_count", "char", "input", "text"),
+            ("priority", "selection", "select", "choice"),
+            ("remaining_days", "date", "date", "date"),
+            ("remaining_days", "datetime", "datetime", "datetime"),
+        ):
+            with self.subTest(widget=widget, field_type=field_type):
+                resolution = resolve_widget_contract(
+                    {
+                        "widget": widget,
+                        "widget_source": WIDGET_SOURCE_NATIVE_EXPLICIT,
+                        "type": field_type,
+                    },
+                    resolved_widget_type=resolved_type,
+                    semantic_widget_type=resolved_type,
+                )
+                self.assertEqual(resolution["provenance"]["resolutionStatus"], "fallback")
+                self.assertEqual(
+                    resolution["provenance"]["reasonCode"],
+                    "NATIVE_WIDGET_GENERIC_VISUAL_FALLBACK",
+                )
+                self.assertEqual(resolution["semantic"], semantic)
+                self.assertNotIn("componentKey", resolution)
+
     def test_common_base_odoo_field_widgets_publish_generic_semantics(self):
         for widget, field_type, resolved_type, semantic in (
             ("boolean_favorite", "boolean", "boolean", "boolean"),

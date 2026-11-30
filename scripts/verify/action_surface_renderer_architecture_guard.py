@@ -23,7 +23,7 @@ def main() -> int:
     for semantic in ("table", "card", "workflow_board", "hierarchy_browser", "hierarchy_planner", "pivot", "graph", "calendar", "gantt", "activity", "dashboard"):
         if f"semantic: '{semantic}'" not in registry:
             errors.append(f"missing renderer registration: {semantic}")
-    for semantic in ("calendar", "gantt", "dashboard"):
+    for semantic in ("gantt", "dashboard"):
         marker = f"semantic: '{semantic}'"
         row = next((line for line in registry.splitlines() if marker in line), "")
         if "status: 'fallback'" not in row or "core.readable_records" not in row:
@@ -39,6 +39,15 @@ def main() -> int:
             target = v2_types if chain_marker == f"{semantic}Profile" else action_view
             if chain_marker not in target:
                 errors.append(f"analysis renderer terminal chain missing: {semantic}:{chain_marker}")
+    calendar_row = next((line for line in registry.splitlines() if "semantic: 'calendar'" in line), "")
+    if ("status: 'ready'" not in calendar_row
+            or "activeRendererKey: 'core.calendar'" not in calendar_row
+            or "outlet: 'standard'" not in calendar_row):
+        errors.append("calendar renderer must use the native ready standard outlet")
+    for calendar_marker in ("calendarProfile", "CalendarPage", "resolveCalendarSurfaceModel"):
+        target = v2_types if calendar_marker == "calendarProfile" else action_view
+        if calendar_marker not in target:
+            errors.append(f"calendar renderer terminal chain missing: {calendar_marker}")
     activity_row = next((line for line in registry.splitlines() if "semantic: 'activity'" in line), "")
     if "status: 'ready'" not in activity_row or "activeRendererKey: 'core.activity'" not in activity_row or "outlet: 'standard'" not in activity_row:
         errors.append("activity renderer must use the native ready standard outlet")

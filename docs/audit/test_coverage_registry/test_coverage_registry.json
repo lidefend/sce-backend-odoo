@@ -2,13 +2,13 @@
   "version": 1,
   "generated_by": "scripts/verify/test_coverage_registry_audit.py --export",
   "counts": {
-    "odoo_tags": 243,
+    "odoo_tags": 245,
     "gated": 5,
-    "on_demand": 101,
-    "unwired": 137,
-    "odoo_tag_declarations": 481,
-    "gated_declarations": 107,
-    "uncovered_declarations": 374,
+    "on_demand": 102,
+    "unwired": 138,
+    "odoo_tag_declarations": 485,
+    "gated_declarations": 108,
+    "uncovered_declarations": 377,
     "ci_unit_scripts": 26,
     "ci_unit_scripts_wired": 26,
     "ci_unit_scripts_unwired": 0
@@ -18,7 +18,7 @@
       "group": "sc_gate",
       "status": "gated",
       "kind": "odoo_tag",
-      "declarations": 76,
+      "declarations": 77,
       "files": [
         "addons/sc_norm_engine/tests/test_boq_norm_link.py",
         "addons/smart_construction_acceptance_fixture/tests/test_acceptance_fixture_guard.py",
@@ -69,6 +69,7 @@
         "addons/smart_construction_core/tests/test_project_salary_product.py",
         "addons/smart_construction_core/tests/test_project_special_tax_deduction.py",
         "addons/smart_construction_core/tests/test_project_state_transition_validation.py",
+        "addons/smart_construction_core/tests/test_project_task_form_contract.py",
         "addons/smart_construction_core/tests/test_quality_acceptance_capability.py",
         "addons/smart_construction_core/tests/test_record_rule_behavior_gate.py",
         "addons/smart_construction_core/tests/test_role_regression_minimal.py",
@@ -557,6 +558,19 @@
       "files": [
         "addons/smart_construction_core/tests/test_action_groups_gate.py",
         "addons/smart_construction_core/tests/test_tier_action_groups_union.py"
+      ],
+      "owner": "construction-product",
+      "evidence": [],
+      "disposition": "wire-pending"
+    },
+    {
+      "group": "smart_construction_core",
+      "status": "unwired",
+      "kind": "odoo_tag",
+      "declarations": 2,
+      "files": [
+        "addons/smart_construction_core/tests/test_auth_signup_policy_isolation.py",
+        "addons/smart_construction_core/tests/test_native_view_frontend_closure.py"
       ],
       "owner": "construction-product",
       "evidence": [],
@@ -1847,6 +1861,20 @@
       "disposition": "wire-pending"
     },
     {
+      "group": "native_view_frontend_closure",
+      "status": "on-demand",
+      "kind": "odoo_tag",
+      "declarations": 1,
+      "files": [
+        "addons/smart_construction_core/tests/test_native_view_frontend_closure.py"
+      ],
+      "owner": "construction-product",
+      "evidence": [
+        "make:verify.native_view.frontend_closure.orm :: native_view_frontend_closure"
+      ],
+      "disposition": "class-selected"
+    },
+    {
       "group": "norm",
       "status": "unwired",
       "kind": "odoo_tag",
@@ -2449,6 +2477,18 @@
       "disposition": "wire-pending"
     },
     {
+      "group": "project_task_form_contract",
+      "status": "unwired",
+      "kind": "odoo_tag",
+      "declarations": 1,
+      "files": [
+        "addons/smart_construction_core/tests/test_project_task_form_contract.py"
+      ],
+      "owner": "construction-product",
+      "evidence": [],
+      "disposition": "class-selected"
+    },
+    {
       "group": "quality_acceptance",
       "status": "unwired",
       "kind": "odoo_tag",
@@ -2861,18 +2901,6 @@
       "declarations": 1,
       "files": [
         "addons/smart_construction_bootstrap/tests/test_locale_baseline.py"
-      ],
-      "owner": "construction-product",
-      "evidence": [],
-      "disposition": "wire-pending"
-    },
-    {
-      "group": "smart_construction_core",
-      "status": "unwired",
-      "kind": "odoo_tag",
-      "declarations": 1,
-      "files": [
-        "addons/smart_construction_core/tests/test_auth_signup_policy_isolation.py"
       ],
       "owner": "construction-product",
       "evidence": [],

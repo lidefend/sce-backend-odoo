@@ -1,8 +1,8 @@
 import type { ActionSemantics } from '@sc/schema';
 export type ContractV2ClientType = 'web_pc' | 'wx_mini' | 'harmony_h5';
 export type ContractV2DeliveryProfile = 'full' | 'mobile_compact' | 'mobile_primary';
-export type ContractV2ViewType = 'form' | 'list' | 'table' | 'kanban' | 'tree' | 'pivot' | 'graph' | 'calendar' | 'gantt' | 'activity' | 'dashboard' | 'combine';
-export type ContractV2LayoutType = 'form' | 'table' | 'kanban' | 'tree' | 'pivot' | 'graph' | 'calendar' | 'gantt' | 'activity' | 'dashboard' | 'combine';
+export type ContractV2ViewType = 'form' | 'list' | 'table' | 'kanban' | 'tree' | 'pivot' | 'graph' | 'calendar' | 'gantt' | 'hierarchy' | 'activity' | 'dashboard' | 'combine';
+export type ContractV2LayoutType = 'form' | 'table' | 'kanban' | 'tree' | 'pivot' | 'graph' | 'calendar' | 'gantt' | 'hierarchy' | 'activity' | 'dashboard' | 'combine';
 export type ContractV2AdaptMode = 'pc' | 'mobile';
 export type ContractV2TriggerType = 'change' | 'click' | 'select' | 'refresh' | 'add' | 'delete' | 'confirm' | 'submit' | 'blur' | 'focus';
 export type ContractV2DispatchMode = 'local' | 'server' | 'serverDebounced' | 'serverBlocking';
@@ -199,6 +199,7 @@ export type ContractV2NativeActionViewType =
   | 'graph'
   | 'calendar'
   | 'gantt'
+  | 'hierarchy'
   | 'activity'
   | 'dashboard'
   | 'form';
@@ -796,6 +797,23 @@ export interface ContractV2AnalysisProfile {
   sourceAuthority: ContractV2AnalysisSourceAuthority;
 }
 
+export interface ContractV2CalendarProfile {
+  dateStart: string;
+  dateStop: string;
+  color: string;
+  defaultScale: string;
+  eventOpenPopup: boolean | null;
+  fieldNames: string[];
+  nativeAttrs: ContractV2Dictionary;
+  sourceAuthority: {
+    kind: 'native_calendar_view_projection';
+    authorities: ['ir.ui.view', 'ir.model.fields', 'ir.actions.act_window'];
+    projection_only: true;
+    no_business_fact_authority: true;
+    runtime_carrier: 'ui.contract.v2.layoutContract.calendarProfile';
+  };
+}
+
 export interface ContractV2LayoutContract {
   pageId: string;
   layoutType: ContractV2LayoutType;
@@ -804,6 +822,7 @@ export interface ContractV2LayoutContract {
   layoutHints: ContractV2Dictionary;
   /** Current native List projection, including column occurrence identity. */
   listProfile?: ContractV2ListProfile;
+  calendarProfile?: ContractV2CalendarProfile;
   activityProfile?: ContractV2ActivityProfile;
   pivotProfile?: ContractV2AnalysisProfile;
   graphProfile?: ContractV2AnalysisProfile;
@@ -981,11 +1000,13 @@ export type ContractV2CollaborationActionExecuteIntent =
   | 'chatter.activity.schedule';
 export type ContractV2CollaborationFileTransferIntent = 'file.upload' | 'file.download';
 export type ContractV2CollaborationTimelineIntent = 'chatter.timeline';
+export type ContractV2CollaborationEventsIntent = 'chatter.events.poll';
 export type ContractV2CollaborationTimelineScope = 'activity' | 'todo' | 'attachments' | 'audit';
 
 export interface ContractV2CollaborationActionPayload {
   mode: ContractV2CollaborationActionIntent;
   execute_intent: ContractV2CollaborationActionExecuteIntent;
+  allows_notification_recipients?: boolean;
   activity_type_xmlid?: string;
   fields?: ContractV2CollaborationActionField[];
 }
@@ -1056,9 +1077,19 @@ export interface ContractV2CollaborationTimeline {
   default_scope: ContractV2CollaborationTimelineScope;
 }
 
+export interface ContractV2CollaborationEvents {
+  enabled: boolean;
+  mode: 'poll';
+  intent: ContractV2CollaborationEventsIntent;
+  interval_ms: number;
+  initial_cursor: number;
+  pause_when_hidden: boolean;
+  signal_kind: 'timeline_refresh';
+}
+
 export interface ContractV2CollaborationSourceAuthority {
   kind: 'ui_contract_v2_collaboration_projection';
-  authorities: Array<'mail.thread' | 'mail.followers' | 'mail.activity' | 'ir.attachment' | 'ir.rule' | 'extension_hook'>;
+  authorities: Array<'mail.thread' | 'mail.followers' | 'mail.activity' | 'ir.attachment' | 'ir.rule' | 'bus.bus' | 'extension_hook'>;
   projection_only: true;
   rebuildable: true;
   no_business_fact_authority: true;
@@ -1071,6 +1102,7 @@ export interface ContractV2CollaborationContract {
   attachments?: ContractV2CollaborationAttachments;
   followers?: ContractV2CollaborationFollowers;
   timeline: ContractV2CollaborationTimeline;
+  events: ContractV2CollaborationEvents;
   sourceAuthority: ContractV2CollaborationSourceAuthority;
 }
 

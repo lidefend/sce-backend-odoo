@@ -15,6 +15,30 @@ class ProfessionalCollaborationGuardTests(unittest.TestCase):
                 return value.replace("collaborationTimelineScopeViews", "unscopedTimelineViews")
             return value
         self.assertTrue(any("declared timeline scopes" in item for item in validate(read_text)))
+    def test_collaboration_realtime_must_consume_contract_interval(self):
+        def read_text(path):
+            value = (ROOT / path).read_text(encoding="utf-8")
+            if path.endswith("useNativeChatterRuntime.ts"):
+                return value.replace("contract.intervalMs", "15000")
+            return value
+        self.assertTrue(any("declared intent, cursor and interval" in item for item in validate(read_text)))
+    def test_collaboration_realtime_must_pause_when_hidden(self):
+        def read_text(path):
+            value = (ROOT / path).read_text(encoding="utf-8")
+            if path.endswith("useNativeChatterRuntime.ts"):
+                return value.replace(
+                    "document.addEventListener('visibilitychange'",
+                    "document.addEventListener('unrelated-event'",
+                )
+            return value
+        self.assertTrue(any("pause while the page is hidden" in item for item in validate(read_text)))
+    def test_collaboration_realtime_must_match_record_identity(self):
+        def read_text(path):
+            value = (ROOT / path).read_text(encoding="utf-8")
+            if path.endswith("collaborationRealtime.ts"):
+                return value.replace("signal.resId === params.recordId", "true")
+            return value
+        self.assertTrue(any("exact intent and record identity" in item for item in validate(read_text)))
     def test_collaboration_timeline_must_send_an_explicit_scope(self):
         def read_text(path):
             value = (ROOT / path).read_text(encoding="utf-8")
@@ -70,9 +94,19 @@ class ProfessionalCollaborationGuardTests(unittest.TestCase):
         def read_text(path):
             value = (ROOT / path).read_text(encoding="utf-8")
             if path.endswith("professionalCollaborationModel.ts"):
-                return value.replace("entry.attachment.download_intent === 'file.download'", "Boolean(entry.attachment.download_intent)")
+                return value.replace("attachment.download_intent === 'file.download'", "Boolean(attachment.download_intent)")
             return value
         self.assertTrue(any("exact backend intent" in item for item in validate(read_text)))
+    def test_message_attachment_cannot_bypass_download_authority(self):
+        def read_text(path):
+            value = (ROOT / path).read_text(encoding="utf-8")
+            if path.endswith("ProfessionalCollaborationTimeline.vue"):
+                return value.replace(
+                    "canOpenMessageAttachment(entry, attachment.id)",
+                    "Boolean(attachment.id)",
+                )
+            return value
+        self.assertTrue(any("message attachments" in item for item in validate(read_text)))
     def test_attachment_delete_cannot_use_a_non_authoritative_intent(self):
         def read_text(path):
             value = (ROOT / path).read_text(encoding="utf-8")
@@ -98,7 +132,7 @@ class ProfessionalCollaborationGuardTests(unittest.TestCase):
         def read_text(path):
             value = (ROOT / path).read_text(encoding="utf-8")
             if path.endswith("useNativeAttachmentRuntime.ts"):
-                return value.replace(" || !params.canUpload()", "", 1)
+                return value.replace(" || !params.canUpload()", "")
             return value
         self.assertTrue(any("upload handlers" in item for item in validate(read_text)))
     def test_attachment_upload_cannot_accept_an_unrelated_intent(self):
@@ -207,6 +241,30 @@ class ProfessionalCollaborationGuardTests(unittest.TestCase):
                 return value.replace("searchCollaborationUsers({ intent, query })", "searchCollaborationUsers({ intent: 'collaboration.users.search', query })")
             return value
         self.assertTrue(any("resolved exact intent" in item for item in validate(read_text)))
+    def test_collaboration_user_search_results_cannot_be_hidden_by_stale_candidates(self):
+        def read_text(path):
+            value = (ROOT / path).read_text(encoding="utf-8")
+            if path.endswith("useNativeChatterRuntime.ts"):
+                return value.replace(
+                    "userOptions.value = mergeCollaborationUserOptions(\n"
+                    "        userOptions.value,\n"
+                    "        items,\n"
+                    "        selectedMentionUserIds.value,\n"
+                    "      );",
+                    "const merged = new Map<number, CollaborationUserOption>();\n"
+                    "      userOptions.value.forEach((item) => merged.set(item.id, item));\n"
+                    "      items.forEach((item) => merged.set(item.id, item));\n"
+                    "      userOptions.value = Array.from(merged.values());",
+                )
+            return value
+        self.assertTrue(any("query-scoped candidate merge" in item for item in validate(read_text)))
+    def test_collaboration_user_search_must_retain_selected_recipients(self):
+        def read_text(path):
+            value = (ROOT / path).read_text(encoding="utf-8")
+            if path.endswith("professionalCollaborationModel.ts"):
+                return value.replace("if (id > 0 && selected.has(id)) merged.set(id, item);", "if (id > 0) merged.set(id, item);")
+            return value
+        self.assertTrue(any("retain selected users" in item for item in validate(read_text)))
     def test_collaboration_user_search_projection_is_required(self):
         def read_text(path):
             value = (ROOT / path).read_text(encoding="utf-8")
@@ -214,6 +272,24 @@ class ProfessionalCollaborationGuardTests(unittest.TestCase):
                 return value.replace('collaboration["user_search_intent"] = "collaboration.users.search"', "")
             return value
         self.assertTrue(any("user search authority" in item for item in validate(read_text)))
+    def test_note_mode_cannot_show_notification_recipients(self):
+        def read_text(path):
+            value = (ROOT / path).read_text(encoding="utf-8")
+            if path.endswith("ProfessionalCollaborationComposer.vue"):
+                return value.replace(
+                    'v-if="notificationRecipientsEnabled && selectedMentionUsers.length"',
+                    'v-if="selectedMentionUsers.length"',
+                    1,
+                )
+            return value
+        self.assertTrue(any("note mode" in item for item in validate(read_text)))
+    def test_message_attachment_retry_must_keep_completed_upload_ids(self):
+        def read_text(path):
+            value = (ROOT / path).read_text(encoding="utf-8")
+            if path.endswith("useNativeChatterRuntime.ts"):
+                return value.replace("item.uploadedId = uploadedId;", "")
+            return value
+        self.assertTrue(any("retries must preserve" in item for item in validate(read_text)))
     def test_missing_user_search_authority_cannot_hide_activity_summary(self):
         def read_text(path):
             value = (ROOT / path).read_text(encoding="utf-8")
