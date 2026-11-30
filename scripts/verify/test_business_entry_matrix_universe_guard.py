@@ -65,7 +65,17 @@ class BusinessEntryAcceptanceUniverseGuardTest(unittest.TestCase):
         self.assertEqual(report["counts"]["matrix_action_rows"], guard.EXPECTED_ACTION_ROWS)
         self.assertEqual(report["counts"]["scene_rows"], 1)
         self.assertEqual(report["counts"]["declared_units"], guard.EXPECTED_PAGES)
-        self.assertEqual(report["counts"]["fixture_scenarios"], 48)
+        scenario = json.loads(guard.SCENARIO_PATH.read_text(encoding="utf-8"))
+        business_scenario_count = sum(
+            1
+            for row in scenario["scenarios"]
+            if str(row.get("enablement_scope") or "business.v1").strip()
+            == "business.v1"
+        )
+        self.assertEqual(
+            report["counts"]["fixture_scenarios"],
+            business_scenario_count,
+        )
 
     def test_complete_fixture_is_accepted(self):
         scenario, matrix, exposure, policy = self._documents()

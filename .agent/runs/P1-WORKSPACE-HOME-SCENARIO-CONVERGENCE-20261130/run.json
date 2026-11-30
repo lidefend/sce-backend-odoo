@@ -1,0 +1,75 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "99a9df0d7897e3b7b68aaa17e4e5733aa9dadb91",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/P1-WORKSPACE-HOME-SCENARIO-CONVERGENCE-20261130.yaml",
+    ".agent/runs/P1-WORKSPACE-HOME-SCENARIO-CONVERGENCE-20261130/run.json",
+    "addons/smart_construction_acceptance_fixture/tools/frontend_productization_fixture.py",
+    "addons/smart_construction_core/data/scenario_product_surface.json",
+    "addons/smart_construction_scene/tests/test_enterprise_initialization_journey.py",
+    "addons/smart_construction_scene/tests/test_company_route_scope_cache.py",
+    "addons/smart_construction_scene/tests/test_tenant_scene_activation.py",
+    "addons/smart_construction_core/tests/test_product_policy_fact_authority.py",
+    "config/product_scenario_organization_v1.json",
+    "docs/product/product_scenario_organization_v1.md",
+    "docs/ops/iterations/workspace_home_scenario_convergence_20261130.md",
+    "scripts/audit/build_scenario_product_organization.py",
+    "scripts/verify/business_entry_matrix_universe_guard.py",
+    "scripts/verify/test_business_entry_matrix_universe_guard.py",
+    "scripts/verify/scenario_surface_projection_guard.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "existing repository Make tools and product scenario declarations; no persistent database writes"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.backend.iteration",
+      "reason": "Run scenario composition, catalog contract, static guard and governance checks."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Run owning-module ORM and current product integration gates before merge."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "not applicable",
+      "reason": "The selected daily deployment is explicitly verified after exact-head PR integration."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "The advanced scenario list consumes the center/scenario catalog produced by P1."
+    }
+  },
+  "checks": {
+    "scenario_product_composition": {
+      "target": "verify.nav01.native_authority.unit",
+      "inputs": [
+        "addons/smart_construction_core/data/scenario_product_surface.json",
+        "scripts/verify/scenario_surface_projection_guard.py"
+      ],
+      "kind": "offline"
+    },
+    "enterprise_center_catalog": {
+      "target": "verify.admin_close_01.backend.unit",
+      "inputs": [
+        "addons/smart_construction_core/data/scenario_product_surface.json",
+        "addons/smart_construction_scene/tests/test_tenant_scene_activation.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Commit the role homepage scenario convergence and publish the exact-head PR.",
+  "id": "P1-WORKSPACE-HOME-SCENARIO-CONVERGENCE-20261130",
+  "branch": "fix/workspace-home-scenario-convergence-20261130",
+  "status": "verification_pending",
+  "goal": ".agent/goals/P1-WORKSPACE-HOME-SCENARIO-CONVERGENCE-20261130.yaml",
+  "record": "docs/ops/iterations/workspace_home_scenario_convergence_20261130.md"
+}

@@ -338,8 +338,11 @@ class TestActualPublicationConsumers(unittest.TestCase):
             "construction.center.product_configuration",
             {center["key"] for center in centers},
         )
-        self.assertEqual(centers[0]["scene_keys"], ["work.my_queue"])
-        self.assertEqual(centers[0]["scene_count"], 1)
+        self.assertEqual(
+            centers[0]["scene_keys"],
+            ["workspace.home", "work.my_queue"],
+        )
+        self.assertEqual(centers[0]["scene_count"], 2)
         self.assertTrue(centers[0]["recommended"])
         self.assertEqual(
             result["center_activation"]["apply_label"],

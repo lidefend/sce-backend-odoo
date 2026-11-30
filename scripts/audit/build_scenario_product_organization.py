@@ -98,8 +98,10 @@ def scenario(
     exclusions=(),
     context="当前公司",
     references=(),
+    enablement_scope=None,
+    surface_type="COMPOSITE",
 ):
-    return {
+    row = {
         "key": key,
         "name": name,
         "owner_center": owner_center,
@@ -114,21 +116,45 @@ def scenario(
         "exclusions": list(exclusions),
         "context": context,
         "references": list(references),
+        "surface_type": surface_type,
     }
+    if enablement_scope is not None:
+        row["enablement_scope"] = enablement_scope
+    return row
 
 
 SCENARIOS = [
     scenario(
+        "workspace.home",
+        "角色首页",
+        "workspace.home.workbench",
+        "让当前用户查看自己的角色入口、业务提示和建议下一步。",
+        ["all_authenticated"],
+        ["已登录且处于有效企业上下文", "角色工作空间已发布"],
+        ["workspace.home"],
+        "显示当前角色可用的工作台入口和提示。",
+        [
+            page(
+                "smart_construction_core.menu_sc_workspace_home",
+                "查看当前角色的首页入口和工作提示。",
+                "独立",
+            ),
+        ],
+        next_steps=["待办和消息按目标办理打开对应业务场景，完成后返回角色首页。"],
+        exclusions=["角色首页不产生项目、合同、资金等业务事实。"],
+        references=["所有已授权业务场景可把自己的待办、消息和结果链接投影到工作台。"],
+        surface_type="SCENE",
+    ),
+    scenario(
         "work.my_queue",
         "处理我的工作与消息",
         "workspace.home.workbench",
-        "让当前用户从自己的角色首页发现并处理待办、提醒和消息。",
+        "让当前用户集中处理本人的待办、提醒和消息。",
         ["all_authenticated"],
         ["已登录且处于有效企业上下文", "角色工作空间已发布"],
-        [],
+        ["sc.workbench.item", "mail.notification"],
         "用户进入具体业务事项，或完成消息查看。",
         [
-            page("smart_construction_core.menu_sc_workspace_home", "查看当前角色的首页入口和工作提示。", "先办"),
             page("smart_construction_core.menu_sc_my_work", "查看本人跨业务待办、审批和最近事项。", "并列"),
             page("smart_construction_core.menu_sc_workbench_my_todo_fact", "处理本人的待办事项并进入来源业务。", "并列"),
             page("smart_construction_core.menu_sc_product_message_notification_v1", "查看业务消息并返回对应办理。", "并列"),
@@ -1643,7 +1669,7 @@ def validate_organization(product_pages):
         unknown_roles = sorted(set(scenario_row["roles"]) - allowed_roles)
         if unknown_roles:
             errors.append(f"{key} has unknown roles: {unknown_roles}")
-        if not scenario_row["result_objects"] and key != "work.my_queue":
+        if not scenario_row["result_objects"]:
             errors.append(f"{key} must declare result objects")
         for row in scenario_row["pages"]:
             menu_xmlid = row["menu_xmlid"]
@@ -1957,17 +1983,20 @@ def build_runtime_surface(payload):
                 ),
             })
             binding_count += 1
-        scenarios.append({
+        runtime_scenario = {
             "key": scenario_row["key"],
             "name": scenario_row["name"],
             "owner_center": scenario_row["owner_center"],
             "owner_center_name": CENTER_BY_STABLE_KEY[scenario_row["owner_center"]]["name"],
-            "type": "COMPOSITE",
+            "type": str(scenario_row.get("surface_type") or "COMPOSITE"),
             "active": True,
             "sequence": scenario_sequence,
             "intents": intents,
             "bindings": bindings,
-        })
+        }
+        if scenario_row.get("enablement_scope"):
+            runtime_scenario["enablement_scope"] = scenario_row["enablement_scope"]
+        scenarios.append(runtime_scenario)
     return {
         "schema": "construction.scenario_product_surface.v2",
         "status": "APPROVED_AS_PROJECTION_INPUT",

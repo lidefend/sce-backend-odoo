@@ -16,7 +16,7 @@
     "errors": [],
     "released_page_count": 143,
     "organized_page_count": 143,
-    "scenario_count": 48,
+    "scenario_count": 49,
     "unique_page_count": 143,
     "duplicate_page_count": 0,
     "unassigned_page_count": 0,
@@ -24,10 +24,10 @@
   },
   "scenarios": [
     {
-      "key": "work.my_queue",
-      "name": "处理我的工作与消息",
+      "key": "workspace.home",
+      "name": "角色首页",
       "owner_center": "workspace.home.workbench",
-      "objective": "让当前用户从自己的角色首页发现并处理待办、提醒和消息。",
+      "objective": "让当前用户查看自己的角色入口、业务提示和建议下一步。",
       "roles": [
         "all_authenticated"
       ],
@@ -35,8 +35,10 @@
         "已登录且处于有效企业上下文",
         "角色工作空间已发布"
       ],
-      "result_objects": [],
-      "result": "用户进入具体业务事项，或完成消息查看。",
+      "result_objects": [
+        "workspace.home"
+      ],
+      "result": "显示当前角色可用的工作台入口和提示。",
       "pages": [
         {
           "menu_xmlid": "smart_construction_core.menu_sc_workspace_home",
@@ -50,12 +52,44 @@
           "alternative_group": "",
           "page_output": "显示当前角色可用的工作台入口和提示",
           "preceding_or_related": "本组独立维护项，无同组前置",
-          "following": "待办和消息按目标办理打开对应业务场景，完成后返回工作台",
+          "following": "待办和消息按目标办理打开对应业务场景，完成后返回角色首页",
           "entry_context_and_return": "必须/可选事实：必须已有：当前公司；可选择或新建：可新建或选择角色首页对应的业务记录；续办时携带 业务记录 ID；结果展示：显示当前角色可用的工作台入口和提示后到工作台/角色首页回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
           "scenario_sequence": 0,
           "page_sequence": 0
-        },
+        }
+      ],
+      "dependencies": [],
+      "next_steps": [
+        "待办和消息按目标办理打开对应业务场景，完成后返回角色首页。"
+      ],
+      "exclusions": [
+        "角色首页不产生项目、合同、资金等业务事实。"
+      ],
+      "context": "当前公司",
+      "references": [
+        "所有已授权业务场景可把自己的待办、消息和结果链接投影到工作台。"
+      ],
+      "surface_type": "SCENE"
+    },
+    {
+      "key": "work.my_queue",
+      "name": "处理我的工作与消息",
+      "owner_center": "workspace.home.workbench",
+      "objective": "让当前用户集中处理本人的待办、提醒和消息。",
+      "roles": [
+        "all_authenticated"
+      ],
+      "prerequisites": [
+        "已登录且处于有效企业上下文",
+        "角色工作空间已发布"
+      ],
+      "result_objects": [
+        "sc.workbench.item",
+        "mail.notification"
+      ],
+      "result": "用户进入具体业务事项，或完成消息查看。",
+      "pages": [
         {
           "menu_xmlid": "smart_construction_core.menu_sc_my_work",
           "purpose": "查看本人跨业务待办、审批和最近事项。",
@@ -71,8 +105,8 @@
           "following": "待办和消息按目标办理打开对应业务场景，完成后返回工作台",
           "entry_context_and_return": "必须/可选事实：必须已有：当前公司；可选择或新建：可新建或选择我的工作对应的业务记录；续办时携带 project.project ID；结果展示：返回当前用户的跨业务工作和最近事项后到工作台/我的工作回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 0,
-          "page_sequence": 1
+          "scenario_sequence": 1,
+          "page_sequence": 0
         },
         {
           "menu_xmlid": "smart_construction_core.menu_sc_workbench_my_todo_fact",
@@ -89,8 +123,8 @@
           "following": "待办和消息按目标办理打开对应业务场景，完成后返回工作台",
           "entry_context_and_return": "必须/可选事实：必须已有：当前公司；可选择或新建：可新建或选择待办事项对应的业务记录；续办时携带 sc.workbench.item ID；结果展示：产生或更新工作台待办处理状态后到工作台/待办事项回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 0,
-          "page_sequence": 2
+          "scenario_sequence": 1,
+          "page_sequence": 1
         },
         {
           "menu_xmlid": "smart_construction_core.menu_sc_product_message_notification_v1",
@@ -107,8 +141,8 @@
           "following": "待办和消息按目标办理打开对应业务场景，完成后返回工作台",
           "entry_context_and_return": "必须/可选事实：必须已有：当前公司；可选择或新建：可新建或选择消息通知对应的业务记录；续办时携带 mail.notification ID；结果展示：返回当前用户消息并保留已读状态后到工作台/消息通知回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 0,
-          "page_sequence": 3
+          "scenario_sequence": 1,
+          "page_sequence": 2
         }
       ],
       "dependencies": [],
@@ -121,7 +155,8 @@
       "context": "当前公司",
       "references": [
         "所有已授权业务场景可把自己的待办、消息和结果链接投影到工作台。"
-      ]
+      ],
+      "surface_type": "COMPOSITE"
     },
     {
       "key": "project.initiation",
@@ -159,7 +194,7 @@
           "following": "维护结果供同组办理面引用；项目进入投标阶段：project.tender；项目进入计划阶段：project.planning；项目建立后可编制预算：cost.budgeting",
           "entry_context_and_return": "必须/可选事实：必须已有：当前公司及客户维护权限；可新建或更新客户；续办时携带 res.partner ID；结果展示：产生或更新 res.partner 业务记录（客户档案）后到项目中心/客商管理回读；执行返回：有来源则回原来源，无来源则回该列表；项目立项主归属；投标场景引用同一客户身份。",
           "shared_reference": "项目立项主归属；投标场景引用同一客户身份。",
-          "scenario_sequence": 1,
+          "scenario_sequence": 2,
           "page_sequence": 0
         },
         {
@@ -177,7 +212,7 @@
           "following": "同组后续：项目启停管理；项目进入投标阶段：project.tender；项目进入计划阶段：project.planning；项目建立后可编制预算：cost.budgeting",
           "entry_context_and_return": "必须/可选事实：必须已有：有效企业上下文；客户档案可用；项目必填字段和公司范围已满足；可选择或新建：可新建或选择新项目立项对应的业务记录；续办时携带 project.project ID；结果展示：产生或更新 project.project 业务记录（新项目立项）后到项目中心/项目创建回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 1,
+          "scenario_sequence": 2,
           "page_sequence": 1
         },
         {
@@ -195,7 +230,7 @@
           "following": "同组后续：项目启停管理；项目进入投标阶段：project.tender；项目进入计划阶段：project.planning；项目建立后可编制预算：cost.budgeting",
           "entry_context_and_return": "必须/可选事实：必须已有：有效企业上下文；客户档案可用；项目必填字段和公司范围已满足；可选择或新建：可新建或选择快速创建项目对应的业务记录；续办时携带 project.project ID；结果展示：产生或更新 project.project 业务记录（快速创建项目）后到项目中心/项目创建回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 1,
+          "scenario_sequence": 2,
           "page_sequence": 2
         },
         {
@@ -213,7 +248,7 @@
           "following": "项目进入投标阶段：project.tender；项目进入计划阶段：project.planning；项目建立后可编制预算：cost.budgeting",
           "entry_context_and_return": "必须/可选事实：必须已有：目标项目；选择已有项目调整启停状态；续办时携带 project_id；结果展示：产生或更新 project.project 业务记录（项目启停管理）后到项目中心/项目创建回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 1,
+          "scenario_sequence": 2,
           "page_sequence": 3
         },
         {
@@ -231,7 +266,7 @@
           "following": "以当前页面显示查询或回读结果；项目进入投标阶段：project.tender；项目进入计划阶段：project.planning；项目建立后可编制预算：cost.budgeting",
           "entry_context_and_return": "必须/可选事实：必须已有：当前公司及项目查询权限；选择查询范围，不新建项目；续办时携带 project_id 和筛选上下文；结果展示：返回项目台账的当前查询结果后到项目中心/项目台账回读；执行返回：有来源则回原来源，无来源则回该列表；项目立项结果回读；工作台和报表按项目身份继续引用。",
           "shared_reference": "项目立项结果回读；工作台和报表按项目身份继续引用。",
-          "scenario_sequence": 1,
+          "scenario_sequence": 2,
           "page_sequence": 4
         }
       ],
@@ -247,7 +282,8 @@
       "context": "当前公司；新建项目时补全项目组织、客户和责任人",
       "references": [
         "项目台账被工作台、报表和多个业务场景引用。"
-      ]
+      ],
+      "surface_type": "COMPOSITE"
     },
     {
       "key": "project.tender",
@@ -290,7 +326,7 @@
           "following": "同组后续：投标项目；中标后进入合同登记：contract.registration，携带项目、招标和中标记录",
           "entry_context_and_return": "必须/可选事实：必须已有：当前公司；可新建招标机会；续办时携带 tender.opportunity ID；结果展示：产生或更新 tender.opportunity 业务记录（招标信息）后到项目中心/招投标管理回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 2,
+          "scenario_sequence": 3,
           "page_sequence": 0
         },
         {
@@ -308,7 +344,7 @@
           "following": "同组后续：开标记录；中标后进入合同登记：contract.registration，携带项目、招标和中标记录",
           "entry_context_and_return": "必须/可选事实：必须已有：启用项目；新建投标记录后产生 tender.bid；续办时携带 bid ID；结果展示：产生或更新 tender.bid 业务记录（投标项目）后到项目中心/招投标管理回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 2,
+          "scenario_sequence": 3,
           "page_sequence": 1
         },
         {
@@ -326,7 +362,7 @@
           "following": "同组后续：开标记录；中标后进入合同登记：contract.registration，携带项目、招标和中标记录",
           "entry_context_and_return": "必须/可选事实：必须已有：当前公司＋投标项目；依赖：已建立投标项目 tender.bid；标书与报名费、保证金可并列准备；可选择或新建：可新建或选择标书管理对应的业务记录；续办时携带 tender.document ID；结果展示：产生或更新 tender.document 业务记录（标书管理）后到项目中心/招投标管理回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 2,
+          "scenario_sequence": 3,
           "page_sequence": 2
         },
         {
@@ -344,7 +380,7 @@
           "following": "同组后续：开标记录；中标后进入合同登记：contract.registration，携带项目、招标和中标记录",
           "entry_context_and_return": "必须/可选事实：必须已有：当前公司＋投标项目；依赖：已建立投标项目 tender.bid；报名费与标书、保证金可并列准备；可选择或新建：可新建或选择投标报名费申请对应的业务记录；续办时携带 tender.doc.purchase ID；结果展示：产生或更新 tender.doc.purchase 业务记录（投标报名费申请）后到项目中心/招投标管理回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 2,
+          "scenario_sequence": 3,
           "page_sequence": 3
         },
         {
@@ -362,7 +398,7 @@
           "following": "同组后续：开标记录；中标后进入合同登记：contract.registration，携带项目、招标和中标记录",
           "entry_context_and_return": "必须/可选事实：必须已有：当前公司＋投标项目；依赖：已建立投标项目 tender.bid；保证金与标书、报名费可并列准备；可选择或新建：可新建或选择投标保证金对应的业务记录；续办时携带 tender.guarantee ID；结果展示：产生或更新 tender.guarantee 业务记录（投标保证金）后到项目中心/招投标管理回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 2,
+          "scenario_sequence": 3,
           "page_sequence": 4
         },
         {
@@ -380,7 +416,7 @@
           "following": "同组后续：中标管理；中标后进入合同登记：contract.registration，携带项目、招标和中标记录",
           "entry_context_and_return": "必须/可选事实：必须已有：当前公司＋投标项目；前置办理：投标项目；可选择或新建：可新建或选择开标记录对应的业务记录；续办时携带 tender.opening ID；结果展示：产生或更新 tender.opening 业务记录（开标记录）后到项目中心/招投标管理回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 2,
+          "scenario_sequence": 3,
           "page_sequence": 5
         },
         {
@@ -398,7 +434,7 @@
           "following": "中标后进入合同登记：contract.registration，携带项目、招标和中标记录",
           "entry_context_and_return": "必须/可选事实：必须已有：当前公司＋投标项目；前置办理：开标记录；可选择或新建：可新建或选择中标管理对应的业务记录；续办时携带 tender.bid ID；结果展示：产生或更新 tender.bid 业务记录（中标管理）后到项目中心/招投标管理回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 2,
+          "scenario_sequence": 3,
           "page_sequence": 6
         }
       ],
@@ -412,7 +448,8 @@
         "合同登记本身不在投标场景完成。"
       ],
       "context": "当前公司＋投标项目；从项目中心进入，完成后回项目台账",
-      "references": []
+      "references": [],
+      "surface_type": "COMPOSITE"
     },
     {
       "key": "project.planning",
@@ -450,7 +487,7 @@
           "following": "同组后续：计划汇报；计划结果供现场记录、成本和报表使用",
           "entry_context_and_return": "必须/可选事实：必须已有：启用中的项目；项目组织或责任人；计划周期；可选择或新建：可新建或选择计划管理对应的业务记录；续办时携带 sc.plan ID；结果展示：产生或更新 sc.plan 业务记录（计划管理）后到项目中心/进度与施工回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 3,
+          "scenario_sequence": 4,
           "page_sequence": 0
         },
         {
@@ -468,7 +505,7 @@
           "following": "计划结果供现场记录、成本和报表使用",
           "entry_context_and_return": "必须/可选事实：必须已有：当前公司＋项目；前置办理：计划管理；可选择或新建：可新建或选择计划汇报对应的业务记录；续办时携带 sc.plan.report ID；结果展示：形成计划执行汇报记录后到项目中心/进度与施工回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 3,
+          "scenario_sequence": 4,
           "page_sequence": 1
         }
       ],
@@ -480,7 +517,8 @@
       ],
       "exclusions": [],
       "context": "当前公司＋项目；从项目中心进入，完成后回项目台账",
-      "references": []
+      "references": [],
+      "surface_type": "COMPOSITE"
     },
     {
       "key": "project.delivery_record",
@@ -520,7 +558,7 @@
           "following": "签证事实转入合同变更：contract.change，携带项目、签证和原始附件；进度和资源事实供成本归集与报表使用",
           "entry_context_and_return": "必须/可选事实：必须已有：启用中的项目；项目组织；现场责任人和施工周期；可选择或新建：可新建或选择施工日志对应的业务记录；续办时携带 sc.construction.diary ID；结果展示：产生或更新 sc.construction.diary 业务记录（施工日志）后到项目中心/施工管理回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 4,
+          "scenario_sequence": 5,
           "page_sequence": 0
         },
         {
@@ -538,7 +576,7 @@
           "following": "签证事实转入合同变更：contract.change，携带项目、签证和原始附件；进度和资源事实供成本归集与报表使用",
           "entry_context_and_return": "必须/可选事实：必须已有：当前公司＋项目；基于项目实际进度事实；施工日志可同期记录，不要求先办施工日志；可选择或新建：可新建或选择施工进度对应的业务记录；续办时携带 project.progress.entry ID；结果展示：产生或更新 project.progress.entry 业务记录（施工进度）后到项目中心/施工管理回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 4,
+          "scenario_sequence": 5,
           "page_sequence": 1
         },
         {
@@ -556,7 +594,7 @@
           "following": "签证事实转入合同变更：contract.change，携带项目、签证和原始附件；进度和资源事实供成本归集与报表使用",
           "entry_context_and_return": "必须/可选事实：必须已有：当前公司＋项目；基于已形成项目资料；可随业务发生归档，不要求先办施工日志；可选择或新建：可新建或选择工程资料对应的业务记录；续办时携带 sc.project.document ID；结果展示：产生或更新 sc.project.document 业务记录（工程资料）后到项目中心/施工管理回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 4,
+          "scenario_sequence": 5,
           "page_sequence": 2
         },
         {
@@ -574,7 +612,7 @@
           "following": "签证事实转入合同变更：contract.change，携带项目、签证和原始附件；进度和资源事实供成本归集与报表使用",
           "entry_context_and_return": "必须/可选事实：必须已有：当前公司＋项目；基于现场签证事实；施工日志和工程资料可作依据，不要求先办某一页面；可选择或新建：可新建或选择签证变更对应的业务记录；续办时携带 sc.site.variation ID；结果展示：产生或更新 sc.site.variation 业务记录（签证变更）后到项目中心/施工管理回读；执行返回：有来源则回原来源，无来源则回该列表；项目中心保留签证事实；合同中心引用为变更依据。",
           "shared_reference": "项目中心保留签证事实；合同中心引用为变更依据。",
-          "scenario_sequence": 4,
+          "scenario_sequence": 5,
           "page_sequence": 3
         }
       ],
@@ -588,7 +626,8 @@
       ],
       "exclusions": [],
       "context": "当前公司＋项目；从项目中心进入，完成后回项目台账",
-      "references": []
+      "references": [],
+      "surface_type": "COMPOSITE"
     },
     {
       "key": "project.quality",
@@ -630,7 +669,7 @@
           "following": "维护结果供同组办理面引用；关闭的质量事实供项目台账和经营报表使用",
           "entry_context_and_return": "必须/可选事实：必须已有：当前公司及质量配置权限；可新建或更新质量标准；续办时携带 sc.check.standard ID；结果展示：产生或更新 sc.check.standard 业务记录（质量标准）后到项目中心/质量管理回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 5,
+          "scenario_sequence": 6,
           "page_sequence": 0
         },
         {
@@ -648,7 +687,7 @@
           "following": "同组后续：质量检查；关闭的质量事实供项目台账和经营报表使用",
           "entry_context_and_return": "必须/可选事实：必须已有：启用中的项目；质量标准和检查责任人；现场检查范围；可选择或新建：可新建或选择质量验收对应的业务记录；续办时携带 sc.quality.acceptance ID；结果展示：产生或更新 sc.quality.acceptance 业务记录（质量验收）后到项目中心/施工管理回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 5,
+          "scenario_sequence": 6,
           "page_sequence": 1
         },
         {
@@ -666,7 +705,7 @@
           "following": "同组后续：质量整改；关闭的质量事实供项目台账和经营报表使用",
           "entry_context_and_return": "必须/可选事实：必须已有：当前公司＋项目；前置办理：质量验收；可选择或新建：可新建或选择质量检查对应的业务记录；续办时携带 sc.quality.issue ID；结果展示：产生或更新 sc.quality.issue 业务记录（质量检查）后到项目中心/质量管理回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 5,
+          "scenario_sequence": 6,
           "page_sequence": 2
         },
         {
@@ -684,7 +723,7 @@
           "following": "同组后续：质量整改；关闭的质量事实供项目台账和经营报表使用",
           "entry_context_and_return": "必须/可选事实：必须已有：当前公司＋项目；依赖：质量检查或问题记录；现场影像作为问题与整改证据；可选择或新建：可新建或选择现场影像对应的业务记录；续办时携带 sc.site.photo.batch ID；结果展示：产生或更新 sc.site.photo.batch 业务记录（现场影像）后到项目中心/质量管理回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 5,
+          "scenario_sequence": 6,
           "page_sequence": 3
         },
         {
@@ -702,7 +741,7 @@
           "following": "同组后续：质量复验；关闭的质量事实供项目台账和经营报表使用",
           "entry_context_and_return": "必须/可选事实：必须已有：当前公司＋项目；前置办理：质量检查；可选择或新建：可新建或选择质量整改对应的业务记录；续办时携带 sc.quality.rectification ID；结果展示：产生或更新 sc.quality.rectification 业务记录（质量整改）后到项目中心/质量管理回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 5,
+          "scenario_sequence": 6,
           "page_sequence": 4
         },
         {
@@ -720,7 +759,7 @@
           "following": "关闭的质量事实供项目台账和经营报表使用",
           "entry_context_and_return": "必须/可选事实：必须已有：当前公司＋项目；前置办理：质量整改；可选择或新建：可新建或选择质量复验对应的业务记录；续办时携带 sc.quality.recheck ID；结果展示：形成质量复验结论和关闭状态后到项目中心/质量管理回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 5,
+          "scenario_sequence": 6,
           "page_sequence": 5
         }
       ],
@@ -732,7 +771,8 @@
       ],
       "exclusions": [],
       "context": "当前公司＋项目；从项目中心进入，完成后回质量列表",
-      "references": []
+      "references": [],
+      "surface_type": "COMPOSITE"
     },
     {
       "key": "project.safety",
@@ -775,7 +815,7 @@
           "following": "维护结果供同组办理面引用；关闭的安全事实供项目台账和经营风险分析使用",
           "entry_context_and_return": "必须/可选事实：必须已有：当前公司及安全配置权限；可维护风险分类和风险库；续办时携带风险库 ID；结果展示：产生或更新 sc.risk.library 业务记录（风险库）后到项目中心/安全管理回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 6,
+          "scenario_sequence": 7,
           "page_sequence": 0
         },
         {
@@ -793,7 +833,7 @@
           "following": "维护结果供同组办理面引用；关闭的安全事实供项目台账和经营风险分析使用",
           "entry_context_and_return": "必须/可选事实：必须已有：启用项目及安全维护权限；可维护项目危险源；续办时携带危险源 ID；结果展示：产生或更新 sc.hazard.source 业务记录（危险源）后到项目中心/安全管理回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 6,
+          "scenario_sequence": 7,
           "page_sequence": 1
         },
         {
@@ -811,7 +851,7 @@
           "following": "同组后续：安全交底；关闭的安全事实供项目台账和经营风险分析使用",
           "entry_context_and_return": "必须/可选事实：必须已有：启用中的项目；安全责任人和项目风险范围；可选择或新建：可新建或选择安全方案对应的业务记录；续办时携带 sc.safety.plan ID；结果展示：产生或更新 sc.safety.plan 业务记录（安全方案）后到项目中心/安全管理回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 6,
+          "scenario_sequence": 7,
           "page_sequence": 2
         },
         {
@@ -829,7 +869,7 @@
           "following": "同组后续：安全巡检；关闭的安全事实供项目台账和经营风险分析使用",
           "entry_context_and_return": "必须/可选事实：必须已有：当前公司＋项目；前置办理：安全方案；可选择或新建：可新建或选择安全交底对应的业务记录；续办时携带 sc.safety.disclosure ID；结果展示：产生或更新 sc.safety.disclosure 业务记录（安全交底）后到项目中心/安全管理回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 6,
+          "scenario_sequence": 7,
           "page_sequence": 3
         },
         {
@@ -847,7 +887,7 @@
           "following": "同组后续：安全检查；关闭的安全事实供项目台账和经营风险分析使用",
           "entry_context_and_return": "必须/可选事实：必须已有：当前公司＋项目；前置办理：安全交底；可选择或新建：可新建或选择安全巡检对应的业务记录；续办时携带 sc.safety.patrol.task ID；结果展示：产生或更新 sc.safety.patrol.task 业务记录（安全巡检）后到项目中心/安全管理回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 6,
+          "scenario_sequence": 7,
           "page_sequence": 4
         },
         {
@@ -865,7 +905,7 @@
           "following": "同组后续：安全整改；关闭的安全事实供项目台账和经营风险分析使用",
           "entry_context_and_return": "必须/可选事实：必须已有：当前公司＋项目；前置办理：安全巡检；可选择或新建：可新建或选择安全检查对应的业务记录；续办时携带 sc.safety.issue ID；结果展示：产生或更新 sc.safety.issue 业务记录（安全检查）后到项目中心/施工管理回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 6,
+          "scenario_sequence": 7,
           "page_sequence": 5
         },
         {
@@ -883,7 +923,7 @@
           "following": "同组后续：安全复验；关闭的安全事实供项目台账和经营风险分析使用",
           "entry_context_and_return": "必须/可选事实：必须已有：当前公司＋项目；前置办理：安全检查；可选择或新建：可新建或选择安全整改对应的业务记录；续办时携带 sc.safety.rectification ID；结果展示：产生或更新 sc.safety.rectification 业务记录（安全整改）后到项目中心/安全管理回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 6,
+          "scenario_sequence": 7,
           "page_sequence": 6
         },
         {
@@ -901,7 +941,7 @@
           "following": "关闭的安全事实供项目台账和经营风险分析使用",
           "entry_context_and_return": "必须/可选事实：必须已有：当前公司＋项目；前置办理：安全整改；可选择或新建：可新建或选择安全复验对应的业务记录；续办时携带 sc.safety.recheck ID；结果展示：形成安全复验结论和关闭状态后到项目中心/安全管理回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 6,
+          "scenario_sequence": 7,
           "page_sequence": 7
         }
       ],
@@ -913,7 +953,8 @@
       ],
       "exclusions": [],
       "context": "当前公司＋项目；从项目中心进入，完成后回安全列表",
-      "references": []
+      "references": [],
+      "surface_type": "COMPOSITE"
     },
     {
       "key": "contract.registration",
@@ -954,7 +995,7 @@
           "following": "合同变更：contract.change；合同结算：contract.settlement；支出合同可进入付款申请：finance.payment_approval",
           "entry_context_and_return": "必须/可选事实：必须已有：公司、项目、发包人；可新建收入合同；续办时携带 construction.contract ID；结果展示：产生或更新 construction.contract.income 业务记录（收入合同）后到合同中心/收入合同回读；执行返回：有来源则回原来源，无来源则回该列表；合同登记主归属；结算、开票和收款场景引用同一合同。",
           "shared_reference": "合同登记主归属；结算、开票和收款场景引用同一合同。",
-          "scenario_sequence": 7,
+          "scenario_sequence": 8,
           "page_sequence": 0
         },
         {
@@ -972,7 +1013,7 @@
           "following": "合同变更：contract.change；合同结算：contract.settlement；支出合同可进入付款申请：finance.payment_approval",
           "entry_context_and_return": "必须/可选事实：必须已有：公司、项目、相对方；可新建支出合同；续办时携带 construction.contract ID；结果展示：产生或更新 construction.contract.expense 业务记录（支出合同）后到合同中心/支出合同回读；执行返回：有来源则回原来源，无来源则回该列表；合同登记主归属；结算、进项和付款场景引用同一合同。",
           "shared_reference": "合同登记主归属；结算、进项和付款场景引用同一合同。",
-          "scenario_sequence": 7,
+          "scenario_sequence": 8,
           "page_sequence": 1
         },
         {
@@ -990,7 +1031,7 @@
           "following": "合同变更：contract.change；合同结算：contract.settlement；支出合同可进入付款申请：finance.payment_approval",
           "entry_context_and_return": "必须/可选事实：必须已有：公司；项目可选；可新建日常合同；续办时携带 sc.general.contract ID；结果展示：产生或更新 sc.general.contract 业务记录（日常合同）后到合同中心/日常合同回读；执行返回：有来源则回原来源，无来源则回该列表；合同登记主归属；日常合同结算引用同一合同。",
           "shared_reference": "合同登记主归属；日常合同结算引用同一合同。",
-          "scenario_sequence": 7,
+          "scenario_sequence": 8,
           "page_sequence": 2
         }
       ],
@@ -1004,7 +1045,8 @@
       ],
       "exclusions": [],
       "context": "当前公司；收入/支出合同可带项目和客户/供应商；完成后回合同列表",
-      "references": []
+      "references": [],
+      "surface_type": "COMPOSITE"
     },
     {
       "key": "contract.change",
@@ -1041,7 +1083,7 @@
           "following": "变更结果进入合同结算：contract.settlement",
           "entry_context_and_return": "必须/可选事实：必须已有：已确认合同；项目或合同上下文；变更依据和金额资料；可选择或新建：可新建或选择合同变更对应的业务记录；续办时携带 sc.contract.change ID；结果展示：产生或更新 sc.contract.change 业务记录（合同变更）后到合同中心/合同变更回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 8,
+          "scenario_sequence": 9,
           "page_sequence": 0
         }
       ],
@@ -1054,7 +1096,8 @@
       ],
       "exclusions": [],
       "context": "当前公司＋合同＋项目；从合同中心进入，可回看来源签证",
-      "references": []
+      "references": [],
+      "surface_type": "COMPOSITE"
     },
     {
       "key": "contract.settlement",
@@ -1094,7 +1137,7 @@
           "following": "按需进入收款登记：finance.receipt；需要销项开票时进入 tax.output_invoice；结果供成本归集与会计记账",
           "entry_context_and_return": "必须/可选事实：必须已有：已确认收入合同及其项目；续办时携带合同 ID 和结算单 ID；结果展示：产生或更新 sc.settlement.order 业务记录（收入结算）后到合同中心/收入结算回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 9,
+          "scenario_sequence": 10,
           "page_sequence": 0
         },
         {
@@ -1112,7 +1155,7 @@
           "following": "按需进入付款申请：finance.payment_approval；取得进项发票时进入 tax.input_invoice；结果供成本归集与会计记账",
           "entry_context_and_return": "必须/可选事实：必须已有：已确认支出合同及其项目；续办时携带合同 ID 和结算单 ID；结果展示：产生或更新 sc.settlement.order 业务记录（支出结算）后到合同中心/支出结算回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 9,
+          "scenario_sequence": 10,
           "page_sequence": 1
         },
         {
@@ -1130,7 +1173,7 @@
           "following": "按日常合同方向分流：支出进入付款申请，收入进入收款登记；结果供成本归集与会计记账",
           "entry_context_and_return": "必须/可选事实：必须已有：公司及日常合同；项目按日常合同可选；续办时携带 general_contract ID 和结算单 ID；结果展示：产生或更新 sc.settlement.order 业务记录（日常合同结算）后到合同中心/日常合同结算回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 9,
+          "scenario_sequence": 10,
           "page_sequence": 2
         },
         {
@@ -1148,7 +1191,7 @@
           "following": "按来源合同类型回读收付款和开票结果，不复制其他结算页面的后续",
           "entry_context_and_return": "必须/可选事实：必须已有：当前公司＋合同＋项目；前置办理：收入结算、支出结算或日常合同结算；可选择或新建：仅选择查询范围或业务对象，不新建业务记录；续办时携带 sc.settlement.order ID 和筛选上下文；结果展示：返回结算单的当前查询结果后到合同中心/结算单回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 9,
+          "scenario_sequence": 10,
           "page_sequence": 3
         }
       ],
@@ -1164,7 +1207,8 @@
       ],
       "exclusions": [],
       "context": "当前公司＋合同＋项目；从合同中心进入，完成后回结算单列表",
-      "references": []
+      "references": [],
+      "surface_type": "COMPOSITE"
     },
     {
       "key": "cost.budgeting",
@@ -1202,7 +1246,7 @@
           "following": "同组后续：成本计划编制；采购与资源计划引用成本计划：supply.procurement、resource.labor、resource.equipment",
           "entry_context_and_return": "必须/可选事实：必须已有：启用中的项目；项目清单或预算基础；成本科目和审批策略；可选择或新建：可新建或选择项目预算对应的业务记录；续办时携带 project.cost.plan ID；结果展示：产生或更新 project.cost.plan 业务记录（项目预算）后到成本中心/项目预算回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 10,
+          "scenario_sequence": 11,
           "page_sequence": 0
         },
         {
@@ -1220,7 +1264,7 @@
           "following": "采购与资源计划引用成本计划：supply.procurement、resource.labor、resource.equipment",
           "entry_context_and_return": "必须/可选事实：必须已有：当前公司＋项目；前置办理：项目预算；可选择或新建：可新建或选择成本计划编制对应的业务记录；续办时携带 project.cost.plan ID；结果展示：产生或更新 project.cost.plan 业务记录（成本计划编制）后到成本中心/成本计划编制回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 10,
+          "scenario_sequence": 11,
           "page_sequence": 1
         }
       ],
@@ -1232,7 +1276,8 @@
       ],
       "exclusions": [],
       "context": "当前公司＋项目；从成本中心进入，完成后回成本计划列表",
-      "references": []
+      "references": [],
+      "surface_type": "COMPOSITE"
     },
     {
       "key": "cost.collection",
@@ -1269,7 +1314,7 @@
           "following": "以当前页面显示查询或回读结果；实际成本供项目盈亏分析：cost.analysis 和报表中心",
           "entry_context_and_return": "必须/可选事实：必须已有：有效成本计划；合同或资源结算事实；项目成本归属条件；可选择或新建：仅选择查询范围或业务对象，不新建业务记录；续办时携带 project.cost.ledger ID 和筛选上下文；结果展示：返回成本归集的当前查询结果后到成本中心/成本归集回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 11,
+          "scenario_sequence": 12,
           "page_sequence": 0
         }
       ],
@@ -1285,7 +1330,8 @@
       ],
       "exclusions": [],
       "context": "当前公司＋项目；从成本中心进入，完成后回成本台账",
-      "references": []
+      "references": [],
+      "surface_type": "COMPOSITE"
     },
     {
       "key": "cost.analysis",
@@ -1322,7 +1368,7 @@
           "following": "以当前页面显示查询或回读结果；分析结果供经营报表：reporting.operating_review",
           "entry_context_and_return": "必须/可选事实：必须已有：项目收入事实；目标成本和实际成本；可选择或新建：仅选择查询范围或业务对象，不新建业务记录；续办时携带 project.profit.compare ID 和筛选上下文；结果展示：返回项目盈亏分析的当前查询结果后到成本中心/项目盈亏分析回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 12,
+          "scenario_sequence": 13,
           "page_sequence": 0
         }
       ],
@@ -1335,7 +1381,8 @@
       ],
       "exclusions": [],
       "context": "当前公司＋项目；从成本中心进入，完成后回分析列表",
-      "references": []
+      "references": [],
+      "surface_type": "COMPOSITE"
     },
     {
       "key": "supply.supplier_management",
@@ -1371,7 +1418,7 @@
           "following": "合格供应商供采购、分包和结算引用",
           "entry_context_and_return": "必须/可选事实：必须已有：有效企业上下文；供应商主体资料；准入或停用依据；可选择或新建：可新建或选择供应商档案对应的业务记录；续办时携带 res.partner ID；结果展示：产生或更新 res.partner 业务记录（供应商档案）后到供应链与资源中心/采购与供应商回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 13,
+          "scenario_sequence": 14,
           "page_sequence": 0
         },
         {
@@ -1389,7 +1436,7 @@
           "following": "合格供应商供采购、分包和结算引用",
           "entry_context_and_return": "必须/可选事实：必须已有：当前公司；依赖：已登记供应商身份；黑名单更新不新建平行供应商；可选择或新建：可新建或选择客商黑名单对应的业务记录；续办时携带 res.partner ID；结果展示：产生或更新 res.partner 业务记录（客商黑名单）后到供应链与资源中心/采购与供应商回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 13,
+          "scenario_sequence": 14,
           "page_sequence": 1
         }
       ],
@@ -1399,7 +1446,8 @@
       ],
       "exclusions": [],
       "context": "当前公司；从供应链与资源中心进入，完成后回供应商列表",
-      "references": []
+      "references": [],
+      "surface_type": "COMPOSITE"
     },
     {
       "key": "supply.procurement",
@@ -1439,7 +1487,7 @@
           "following": "同组后续：采购申请；验收入库：supply.inventory，携带采购申请、供应商和验收记录",
           "entry_context_and_return": "必须/可选事实：必须已有：启用中的项目；合格供应商；材料需求和成本控制；可选择或新建：可新建或选择材料计划对应的业务记录；续办时携带 project.material.plan ID；结果展示：产生或更新 project.material.plan 业务记录（材料计划）后到供应链与资源中心/材料管理回读；执行返回：有来源则回原来源，无来源则回该列表；采购场景主归属；成本场景引用材料计划作为成本控制依据。",
           "shared_reference": "采购场景主归属；成本场景引用材料计划作为成本控制依据。",
-          "scenario_sequence": 14,
+          "scenario_sequence": 15,
           "page_sequence": 0
         },
         {
@@ -1457,7 +1505,7 @@
           "following": "同组后续：材料进场验收；验收入库：supply.inventory，携带采购申请、供应商和验收记录",
           "entry_context_and_return": "必须/可选事实：必须已有：当前公司＋项目；前置办理：材料计划；可选择或新建：可新建或选择采购申请对应的业务记录；续办时携带 sc.material.purchase.request ID；结果展示：产生或更新 sc.material.purchase.request 业务记录（采购申请）后到供应链与资源中心/材料管理回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 14,
+          "scenario_sequence": 15,
           "page_sequence": 1
         },
         {
@@ -1475,7 +1523,7 @@
           "following": "同组后续：材料进场验收；验收入库：supply.inventory，携带采购申请、供应商和验收记录",
           "entry_context_and_return": "必须/可选事实：必须已有：当前公司＋项目；依赖：已审批采购申请和采购范围；询价结果供验收使用；可选择或新建：可新建或选择询比价对应的业务记录；续办时携带 sc.material.rfq ID；结果展示：产生或更新 sc.material.rfq 业务记录（询比价）后到供应链与资源中心/材料管理回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 14,
+          "scenario_sequence": 15,
           "page_sequence": 2
         },
         {
@@ -1493,7 +1541,7 @@
           "following": "验收入库：supply.inventory，携带采购申请、供应商和验收记录",
           "entry_context_and_return": "必须/可选事实：必须已有：当前公司＋项目；前置办理：采购申请；可选择或新建：可新建或选择材料进场验收对应的业务记录；续办时携带 sc.material.acceptance ID；结果展示：产生或更新 sc.material.acceptance 业务记录（材料进场验收）后到供应链与资源中心/材料管理回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 14,
+          "scenario_sequence": 15,
           "page_sequence": 3
         }
       ],
@@ -1507,7 +1555,8 @@
       ],
       "exclusions": [],
       "context": "当前公司＋项目；从供应链与资源中心进入，完成后回材料管理列表",
-      "references": []
+      "references": [],
+      "surface_type": "COMPOSITE"
     },
     {
       "key": "supply.inventory",
@@ -1545,7 +1594,7 @@
           "following": "材料消耗和结算事实进入材料结算、成本归集和报表",
           "entry_context_and_return": "必须/可选事实：必须已有：材料验收或库存来源；项目/仓库范围；经办人和数量；可选择或新建：可新建或选择材料入库对应的业务记录；续办时携带 sc.material.inbound ID；结果展示：产生或更新 sc.material.inbound 业务记录（材料入库）后到供应链与资源中心/材料收发回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 15,
+          "scenario_sequence": 16,
           "page_sequence": 0
         },
         {
@@ -1563,7 +1612,7 @@
           "following": "材料消耗和结算事实进入材料结算、成本归集和报表",
           "entry_context_and_return": "必须/可选事实：必须已有：当前公司＋项目/仓库；基于现有库存或实际领用需求；不要求先办理当期材料入库；可选择或新建：可新建或选择材料出库对应的业务记录；续办时携带 sc.material.outbound ID；结果展示：产生或更新 sc.material.outbound 业务记录（材料出库）后到供应链与资源中心/材料收发回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 15,
+          "scenario_sequence": 16,
           "page_sequence": 1
         },
         {
@@ -1581,7 +1630,7 @@
           "following": "材料消耗和结算事实进入材料结算、成本归集和报表",
           "entry_context_and_return": "必须/可选事实：必须已有：当前公司＋项目/仓库；基于调出方现有库存和调入项目；不要求先办理当期材料入库；可选择或新建：可新建或选择材料调拨对应的业务记录；续办时携带 sc.material.outbound ID；结果展示：产生或更新 sc.material.outbound 业务记录（材料调拨）后到供应链与资源中心/材料管理回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 15,
+          "scenario_sequence": 16,
           "page_sequence": 2
         },
         {
@@ -1599,7 +1648,7 @@
           "following": "材料消耗和结算事实进入材料结算、成本归集和报表",
           "entry_context_and_return": "必须/可选事实：必须已有：当前公司＋项目/仓库；基于原领用、验收或库存事实；不要求先办理当期材料入库；可选择或新建：可新建或选择材料退货对应的业务记录；续办时携带 sc.material.supplier.return ID；结果展示：产生或更新 sc.material.supplier.return 业务记录（材料退货）后到供应链与资源中心/材料收发回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 15,
+          "scenario_sequence": 16,
           "page_sequence": 3
         },
         {
@@ -1617,7 +1666,7 @@
           "following": "材料消耗和结算事实进入材料结算、成本归集和报表",
           "entry_context_and_return": "必须/可选事实：必须已有：当前公司＋项目/仓库；基于库存差异或现场损耗事实；不要求先办理当期材料入库；可选择或新建：可新建或选择材料损耗对应的业务记录；续办时携带 sc.material.outbound ID；结果展示：产生或更新 sc.material.outbound 业务记录（材料损耗）后到供应链与资源中心/材料管理回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 15,
+          "scenario_sequence": 16,
           "page_sequence": 4
         }
       ],
@@ -1629,7 +1678,8 @@
       ],
       "exclusions": [],
       "context": "当前公司＋项目/仓库；从供应链与资源中心进入，完成后回材料收发列表",
-      "references": []
+      "references": [],
+      "surface_type": "COMPOSITE"
     },
     {
       "key": "material.settlement",
@@ -1667,7 +1717,7 @@
           "following": "材料结算进入付款申请：finance.payment_approval；成本事实进入：cost.collection",
           "entry_context_and_return": "必须/可选事实：必须已有：采购/验收/库存事实；供应商；结算数量和价格；可选择或新建：可新建或选择材料结算对应的业务记录；续办时携带 sc.material.settlement ID；结果展示：产生或更新 sc.material.settlement 业务记录（材料结算）后到供应链与资源中心/材料管理回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 16,
+          "scenario_sequence": 17,
           "page_sequence": 0
         }
       ],
@@ -1681,7 +1731,8 @@
       ],
       "exclusions": [],
       "context": "当前公司＋项目＋供应商；从供应链与资源中心进入，完成后回材料结算列表",
-      "references": []
+      "references": [],
+      "surface_type": "COMPOSITE"
     },
     {
       "key": "resource.labor",
@@ -1723,7 +1774,7 @@
           "following": "同组后续：劳务申请；劳务结算进入付款申请：finance.payment_approval，并供成本归集",
           "entry_context_and_return": "必须/可选事实：必须已有：启用项目、劳务需求和计划权限；可新建劳务计划；实际用量不作为计划前置；续办时携带 sc.labor.plan ID；结果展示：产生或更新 sc.labor.plan 业务记录（劳务计划）后到供应链与资源中心/劳务管理回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 17,
+          "scenario_sequence": 18,
           "page_sequence": 0
         },
         {
@@ -1741,7 +1792,7 @@
           "following": "同组后续：劳务成本登记；劳务结算进入付款申请：finance.payment_approval，并供成本归集",
           "entry_context_and_return": "必须/可选事实：必须已有：当前公司＋项目；前置办理：劳务计划；可选择或新建：可新建或选择劳务申请对应的业务记录；续办时携带 sc.labor.request ID；结果展示：产生或更新 sc.labor.request 业务记录（劳务申请）后到供应链与资源中心/劳务管理回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 17,
+          "scenario_sequence": 18,
           "page_sequence": 1
         },
         {
@@ -1759,7 +1810,7 @@
           "following": "维护结果供同组办理面引用；劳务结算进入付款申请：finance.payment_approval，并供成本归集",
           "entry_context_and_return": "必须/可选事实：必须已有：当前公司、项目及实名制维护权限；可新建或更新劳务人员资料；续办时携带 sc.labor.worker ID；结果展示：产生或更新 sc.labor.worker 业务记录（劳务实名制）后到项目中心/劳务成本回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 17,
+          "scenario_sequence": 18,
           "page_sequence": 2
         },
         {
@@ -1777,7 +1828,7 @@
           "following": "同组后续：劳务扣款明细；劳务结算进入付款申请：finance.payment_approval，并供成本归集",
           "entry_context_and_return": "必须/可选事实：必须已有：当前公司＋项目；前置办理：劳务申请；可选择或新建：可新建或选择劳务成本登记对应的业务记录；续办时携带 sc.labor.usage ID；结果展示：产生或更新 sc.labor.usage 业务记录（劳务成本登记）后到项目中心/劳务成本回读；执行返回：有来源则回原来源，无来源则回该列表；项目中心回读劳务成本；劳务场景引用为结算依据。",
           "shared_reference": "项目中心回读劳务成本；劳务场景引用为结算依据。",
-          "scenario_sequence": 17,
+          "scenario_sequence": 18,
           "page_sequence": 3
         },
         {
@@ -1795,7 +1846,7 @@
           "following": "同组后续：劳务结算；劳务结算进入付款申请：finance.payment_approval，并供成本归集",
           "entry_context_and_return": "必须/可选事实：必须已有：当前公司＋项目；条件步骤：存在应扣减事项时办理；无扣款事项不影响劳务结算；可选择或新建：可新建或选择劳务扣款明细对应的业务记录；续办时携带 sc.labor.deduction ID；结果展示：产生或更新 sc.labor.deduction 业务记录（劳务扣款明细）后到项目中心/劳务成本回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 17,
+          "scenario_sequence": 18,
           "page_sequence": 4
         },
         {
@@ -1813,7 +1864,7 @@
           "following": "劳务结算进入付款申请：finance.payment_approval，并供成本归集",
           "entry_context_and_return": "必须/可选事实：必须已有：启用项目、已确认劳务用量/成本；无扣款时可直接结算，有扣款时引用实际扣款记录；续办时携带结算单 ID；结果展示：产生或更新 sc.labor.settlement 业务记录（劳务结算）后到供应链与资源中心/劳务管理回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 17,
+          "scenario_sequence": 18,
           "page_sequence": 5
         }
       ],
@@ -1826,7 +1877,8 @@
       ],
       "exclusions": [],
       "context": "当前公司＋项目；从供应链与资源中心进入，可回看项目劳务成本",
-      "references": []
+      "references": [],
+      "surface_type": "COMPOSITE"
     },
     {
       "key": "resource.equipment",
@@ -1866,7 +1918,7 @@
           "following": "同组后续：设备申请；设备结算进入付款申请：finance.payment_approval，并供成本归集",
           "entry_context_and_return": "必须/可选事实：必须已有：启用项目、施工计划和设备需求；可新建设备计划；实际台班不作为计划前置；续办时携带 sc.equipment.plan ID；结果展示：产生或更新 sc.equipment.plan 业务记录（设备计划）后到供应链与资源中心/机械设备回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 18,
+          "scenario_sequence": 19,
           "page_sequence": 0
         },
         {
@@ -1884,7 +1936,7 @@
           "following": "同组后续：机械台班登记；设备结算进入付款申请：finance.payment_approval，并供成本归集",
           "entry_context_and_return": "必须/可选事实：必须已有：当前公司＋项目；前置办理：设备计划；可选择或新建：可新建或选择设备申请对应的业务记录；续办时携带 sc.equipment.request ID；结果展示：产生或更新 sc.equipment.request 业务记录（设备申请）后到供应链与资源中心/机械设备回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 18,
+          "scenario_sequence": 19,
           "page_sequence": 1
         },
         {
@@ -1902,7 +1954,7 @@
           "following": "同组后续：设备结算；设备结算进入付款申请：finance.payment_approval，并供成本归集",
           "entry_context_and_return": "必须/可选事实：必须已有：当前公司＋项目；前置办理：设备申请；可选择或新建：可新建或选择机械台班登记对应的业务记录；续办时携带 sc.equipment.usage ID；结果展示：产生或更新 sc.equipment.usage 业务记录（机械台班登记）后到项目中心/机械成本回读；执行返回：有来源则回原来源，无来源则回该列表；项目中心回读机械台班成本；设备场景引用为结算依据。",
           "shared_reference": "项目中心回读机械台班成本；设备场景引用为结算依据。",
-          "scenario_sequence": 18,
+          "scenario_sequence": 19,
           "page_sequence": 2
         },
         {
@@ -1920,7 +1972,7 @@
           "following": "设备结算进入付款申请：finance.payment_approval，并供成本归集",
           "entry_context_and_return": "必须/可选事实：必须已有：当前公司＋项目；前置办理：机械台班登记；可选择或新建：可新建或选择设备结算对应的业务记录；续办时携带 sc.equipment.settlement ID；结果展示：产生或更新 sc.equipment.settlement 业务记录（设备结算）后到供应链与资源中心/机械设备回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 18,
+          "scenario_sequence": 19,
           "page_sequence": 3
         }
       ],
@@ -1933,7 +1985,8 @@
       ],
       "exclusions": [],
       "context": "当前公司＋项目；从供应链与资源中心进入，可回看项目机械成本",
-      "references": []
+      "references": [],
+      "surface_type": "COMPOSITE"
     },
     {
       "key": "resource.rental",
@@ -1972,7 +2025,7 @@
           "following": "同组后续：租赁单；租赁结算进入付款申请：finance.payment_approval，并供成本归集",
           "entry_context_and_return": "必须/可选事实：必须已有：启用中的项目；租赁供应商或资源；周转材料使用计划；可选择或新建：可新建或选择租赁计划对应的业务记录；续办时携带 sc.material.rental.plan ID；结果展示：产生或更新 sc.material.rental.plan 业务记录（租赁计划）后到供应链与资源中心/周转材料租赁回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 19,
+          "scenario_sequence": 20,
           "page_sequence": 0
         },
         {
@@ -1990,7 +2043,7 @@
           "following": "同组后续：租赁结算；租赁结算进入付款申请：finance.payment_approval，并供成本归集",
           "entry_context_and_return": "必须/可选事实：必须已有：当前公司＋项目＋供应商；前置办理：租赁计划；可选择或新建：可新建或选择租赁单对应的业务记录；续办时携带 sc.material.rental.order ID；结果展示：产生或更新 sc.material.rental.order 业务记录（租赁单）后到供应链与资源中心/周转材料租赁回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 19,
+          "scenario_sequence": 20,
           "page_sequence": 1
         },
         {
@@ -2008,7 +2061,7 @@
           "following": "租赁结算进入付款申请：finance.payment_approval，并供成本归集",
           "entry_context_and_return": "必须/可选事实：必须已有：当前公司＋项目＋供应商；前置办理：租赁单；可选择或新建：可新建或选择租赁结算对应的业务记录；续办时携带 sc.material.rental.settlement ID；结果展示：产生或更新 sc.material.rental.settlement 业务记录（租赁结算）后到供应链与资源中心/周转材料租赁回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 19,
+          "scenario_sequence": 20,
           "page_sequence": 2
         }
       ],
@@ -2021,7 +2074,8 @@
       ],
       "exclusions": [],
       "context": "当前公司＋项目＋供应商；从供应链与资源中心进入，完成后回租赁列表",
-      "references": []
+      "references": [],
+      "surface_type": "COMPOSITE"
     },
     {
       "key": "resource.subcontract",
@@ -2063,7 +2117,7 @@
           "following": "同组后续：分包申请；分包签证依据进入：contract.change；分包结算进入付款申请：finance.payment_approval",
           "entry_context_and_return": "必须/可选事实：必须已有：启用中的项目；合格分包方；分包范围、价格和合同依据；可选择或新建：可新建或选择分包计划对应的业务记录；续办时携带 sc.subcontract.plan ID；结果展示：产生或更新 sc.subcontract.plan 业务记录（分包计划）后到供应链与资源中心/专业分包回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 20,
+          "scenario_sequence": 21,
           "page_sequence": 0
         },
         {
@@ -2081,7 +2135,7 @@
           "following": "同组后续：分包成本登记；分包签证依据进入：contract.change；分包结算进入付款申请：finance.payment_approval",
           "entry_context_and_return": "必须/可选事实：必须已有：当前公司＋项目＋分包方；前置办理：分包计划；可选择或新建：可新建或选择分包申请对应的业务记录；续办时携带 sc.subcontract.request ID；结果展示：产生或更新 sc.subcontract.request 业务记录（分包申请）后到供应链与资源中心/专业分包回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 20,
+          "scenario_sequence": 21,
           "page_sequence": 1
         },
         {
@@ -2099,7 +2153,7 @@
           "following": "同组后续：分包签证费用；分包签证依据进入：contract.change；分包结算进入付款申请：finance.payment_approval",
           "entry_context_and_return": "必须/可选事实：必须已有：当前公司＋项目＋分包方；前置办理：分包申请；可选择或新建：可新建或选择分包成本登记对应的业务记录；续办时携带 sc.subcontract.register ID；结果展示：产生或更新 sc.subcontract.register 业务记录（分包成本登记）后到项目中心/分包成本回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 20,
+          "scenario_sequence": 21,
           "page_sequence": 2
         },
         {
@@ -2117,7 +2171,7 @@
           "following": "同组后续：分包结算；分包签证依据进入：contract.change；分包结算进入付款申请：finance.payment_approval",
           "entry_context_and_return": "必须/可选事实：必须已有：当前公司＋项目＋分包方；条件步骤：发生分包签证时办理；无签证事项不影响分包结算；可选择或新建：可新建或选择分包签证费用对应的业务记录；续办时携带 sc.site.variation ID；结果展示：产生或更新 sc.site.variation 业务记录（分包签证费用）后到项目中心/分包成本回读；执行返回：有来源则回原来源，无来源则回该列表；项目中心保留分包签证成本事实；分包场景引用为结算依据。",
           "shared_reference": "项目中心保留分包签证成本事实；分包场景引用为结算依据。",
-          "scenario_sequence": 20,
+          "scenario_sequence": 21,
           "page_sequence": 3
         },
         {
@@ -2135,7 +2189,7 @@
           "following": "分包签证依据进入：contract.change；分包结算进入付款申请：finance.payment_approval",
           "entry_context_and_return": "必须/可选事实：必须已有：启用项目、分包登记/履约确认；无签证时可直接结算，有签证时引用实际签证记录；续办时携带结算单 ID；结果展示：产生或更新 sc.subcontract.settlement 业务记录（分包结算）后到供应链与资源中心/专业分包回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 20,
+          "scenario_sequence": 21,
           "page_sequence": 4
         }
       ],
@@ -2151,7 +2205,8 @@
         "分包合同权威仍属于合同中心；本场景不另建合同事实。"
       ],
       "context": "当前公司＋项目＋分包方；从供应链与资源中心进入，可回看项目分包成本",
-      "references": []
+      "references": [],
+      "surface_type": "COMPOSITE"
     },
     {
       "key": "finance.receipt",
@@ -2188,7 +2243,7 @@
           "following": "收款结果进入资金台账：finance.cash_ledger，并供会计记账",
           "entry_context_and_return": "必须/可选事实：必须已有：当前公司、客户和资金账户；项目可选；续办时携带收款单 ID，合同/结算依据按实际带入；结果展示：产生或更新 sc.receipt.income 业务记录（收款登记）后到财务中心/收款登记回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 21,
+          "scenario_sequence": 22,
           "page_sequence": 0
         },
         {
@@ -2206,7 +2261,7 @@
           "following": "收款结果进入资金台账：finance.cash_ledger，并供会计记账",
           "entry_context_and_return": "必须/可选事实：必须已有：当前公司、付款客户和资金账户；不要求项目；续办时携带收款单 ID；结果展示：产生或更新 sc.receipt.income 业务记录（公司收入）后到财务中心/公司收入回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 21,
+          "scenario_sequence": 22,
           "page_sequence": 1
         },
         {
@@ -2224,7 +2279,7 @@
           "following": "收款结果进入资金台账：finance.cash_ledger，并供会计记账",
           "entry_context_and_return": "必须/可选事实：必须已有：当前公司、项目和进度款依据；续办时携带收款单 ID；结果展示：产生或更新 sc.receipt.income 业务记录（工程进度款收入登记）后到财务中心/工程进度款收入登记回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 21,
+          "scenario_sequence": 22,
           "page_sequence": 2
         }
       ],
@@ -2236,7 +2291,8 @@
       ],
       "exclusions": [],
       "context": "当前公司＋项目/客户；从财务中心进入，完成后回收款列表",
-      "references": []
+      "references": [],
+      "surface_type": "COMPOSITE"
     },
     {
       "key": "finance.payment_approval",
@@ -2273,7 +2329,7 @@
           "following": "审批完成转实付登记：finance.payment_execution，携带付款申请和收款方",
           "entry_context_and_return": "必须/可选事实：必须已有：有效合同/结算或费用依据；收款方、金额和资金用途；适用的审批策略；可选择或新建：可新建或选择付款申请对应的业务记录；续办时携带 payment.request ID；结果展示：产生或更新 payment.request 业务记录（付款申请）后到财务中心/付款申请回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 22,
+          "scenario_sequence": 23,
           "page_sequence": 0
         }
       ],
@@ -2292,7 +2348,8 @@
         "申请审批不等于已经付款；付款必须在实付登记确认。"
       ],
       "context": "当前公司＋项目＋合同/结算；从财务中心进入，完成后回付款申请列表",
-      "references": []
+      "references": [],
+      "surface_type": "COMPOSITE"
     },
     {
       "key": "finance.payment_execution",
@@ -2328,7 +2385,7 @@
           "following": "实际付款进入资金台账、成本归集和会计记账",
           "entry_context_and_return": "必须/可选事实：必须已有：已审批付款申请、资金账户和实际付款事实；续办时携带付款申请 ID 和实付登记 ID；结果展示：产生或更新 sc.payment.execution 业务记录（实付登记）后到财务中心/实付登记回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 23,
+          "scenario_sequence": 24,
           "page_sequence": 0
         },
         {
@@ -2346,7 +2403,7 @@
           "following": "实际付款进入资金台账、成本归集和会计记账",
           "entry_context_and_return": "必须/可选事实：必须已有：当前公司、资金账户和公司支出依据；不要求已有付款申请；续办时携带公司支出记录 ID；结果展示：产生或更新 sc.payment.execution 业务记录（公司支出）后到财务中心/公司支出回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 23,
+          "scenario_sequence": 24,
           "page_sequence": 1
         }
       ],
@@ -2358,7 +2415,8 @@
       ],
       "exclusions": [],
       "context": "当前公司＋付款申请；从财务中心进入，完成后回实付列表",
-      "references": []
+      "references": [],
+      "surface_type": "COMPOSITE"
     },
     {
       "key": "finance.expense_advance",
@@ -2395,7 +2453,7 @@
           "following": "需付款的报销或备用金进入：finance.payment_approval → finance.payment_execution",
           "entry_context_and_return": "必须/可选事实：必须已有：当前公司、经办人和费用依据；项目按费用归属可选；续办时携带 sc.expense.claim ID；结果展示：产生或更新 sc.expense.claim 业务记录（费用报销）后到财务中心/费用报销回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 24,
+          "scenario_sequence": 25,
           "page_sequence": 0
         },
         {
@@ -2413,7 +2471,7 @@
           "following": "需付款的报销或备用金进入：finance.payment_approval → finance.payment_execution",
           "entry_context_and_return": "必须/可选事实：必须已有：当前公司、经办人和备用金依据；项目按业务归属可选；续办时携带 sc.expense.claim ID；结果展示：产生或更新 sc.expense.claim 业务记录（备用金）后到财务中心/备用金回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 24,
+          "scenario_sequence": 25,
           "page_sequence": 1
         }
       ],
@@ -2423,7 +2481,8 @@
       ],
       "exclusions": [],
       "context": "当前公司＋项目；从财务中心进入，完成后回费用列表",
-      "references": []
+      "references": [],
+      "surface_type": "COMPOSITE"
     },
     {
       "key": "finance.deduction",
@@ -2460,7 +2519,7 @@
           "following": "扣款结果进入资金台账和会计记账",
           "entry_context_and_return": "必须/可选事实：必须已有：扣款来源事实；被扣款对象；金额与依据；可选择或新建：可新建或选择公司&项目扣款对应的业务记录；续办时携带 sc.expense.claim ID；结果展示：产生或更新 sc.expense.claim 业务记录（公司&项目扣款）后到财务中心/公司&项目扣款回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 25,
+          "scenario_sequence": 26,
           "page_sequence": 0
         }
       ],
@@ -2473,7 +2532,8 @@
       ],
       "exclusions": [],
       "context": "当前公司＋项目/往来对象；从财务中心进入，完成后回扣款列表",
-      "references": []
+      "references": [],
+      "surface_type": "COMPOSITE"
     },
     {
       "key": "finance.intercompany",
@@ -2512,7 +2572,7 @@
           "following": "往来结果进入资金台账、成本确认和会计记账",
           "entry_context_and_return": "必须/可选事实：必须已有：往来单位和项目；借还款或退款依据；资金账户；可选择或新建：可新建或选择往来款登记对应的业务记录；续办时携带 sc.current.account.workspace ID；结果展示：产生或更新 sc.current.account.workspace 业务记录（往来款登记）后到财务中心/往来款登记回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 26,
+          "scenario_sequence": 27,
           "page_sequence": 0
         },
         {
@@ -2530,7 +2590,7 @@
           "following": "往来结果进入资金台账、成本确认和会计记账",
           "entry_context_and_return": "必须/可选事实：必须已有：往来单位和项目；借还款或退款依据；资金账户；可选择或新建：可新建或选择公司&项目退款对应的业务记录；续办时携带 sc.company.project.refund.workspace ID；结果展示：产生或更新 sc.company.project.refund.workspace 业务记录（公司&项目退款）后到财务中心/公司&项目退款回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 26,
+          "scenario_sequence": 27,
           "page_sequence": 1
         },
         {
@@ -2548,7 +2608,7 @@
           "following": "往来结果进入资金台账、成本确认和会计记账",
           "entry_context_and_return": "必须/可选事实：必须已有：往来单位和项目；借还款或退款依据；资金账户；可选择或新建：可新建或选择班组借/扣款登记对应的业务记录；续办时携带 sc.team.loan.deduction.workspace ID；结果展示：产生或更新 sc.team.loan.deduction.workspace 业务记录（班组借/扣款登记）后到项目中心/班组借/扣款回读；执行返回：有来源则回原来源，无来源则回该列表；项目中心提供项目入口；财务往来场景负责主办理。",
           "shared_reference": "项目中心提供项目入口；财务往来场景负责主办理。",
-          "scenario_sequence": 26,
+          "scenario_sequence": 27,
           "page_sequence": 2
         }
       ],
@@ -2558,7 +2618,8 @@
       ],
       "exclusions": [],
       "context": "当前公司＋项目/往来对象；从财务中心进入，可回看项目往来",
-      "references": []
+      "references": [],
+      "surface_type": "COMPOSITE"
     },
     {
       "key": "finance.cash_ledger",
@@ -2597,7 +2658,7 @@
           "following": "作为同组办理面的查阅依据；资金台账供会计报表和经营分析使用",
           "entry_context_and_return": "必须/可选事实：必须已有：收付款和账户事实；资金计划期间；可选择或新建：仅选择查询范围或业务对象，不新建业务记录；续办时携带 project.funding.baseline ID 和筛选上下文；结果展示：返回资金汇总的当前查询结果后到财务中心/资金汇总回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 27,
+          "scenario_sequence": 28,
           "page_sequence": 0
         },
         {
@@ -2615,7 +2676,7 @@
           "following": "以当前页面显示查询或回读结果；资金台账供会计报表和经营分析使用",
           "entry_context_and_return": "必须/可选事实：必须已有：收付款和账户事实；资金计划期间；可选择或新建：仅选择查询范围或业务对象，不新建业务记录；续办时携带 payment.ledger ID 和筛选上下文；结果展示：返回支付台账的当前查询结果后到财务中心/支付台账回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 27,
+          "scenario_sequence": 28,
           "page_sequence": 1
         },
         {
@@ -2633,7 +2694,7 @@
           "following": "以当前页面显示查询或回读结果；资金台账供会计报表和经营分析使用",
           "entry_context_and_return": "必须/可选事实：必须已有：收付款和账户事实；资金计划期间；可选择或新建：仅选择查询范围或业务对象，不新建业务记录；续办时携带 sc.treasury.ledger ID 和筛选上下文；结果展示：返回资金台账的当前查询结果后到财务中心/资金台账回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 27,
+          "scenario_sequence": 28,
           "page_sequence": 2
         }
       ],
@@ -2646,7 +2707,8 @@
       ],
       "exclusions": [],
       "context": "当前公司；从财务中心进入，完成后回资金台账",
-      "references": []
+      "references": [],
+      "surface_type": "COMPOSITE"
     },
     {
       "key": "tax.external_certificate",
@@ -2682,7 +2744,7 @@
           "following": "无已发布后续办理面；完成后在本页或默认列表回读本页结果",
           "entry_context_and_return": "必须/可选事实：必须已有：公司税务资料；项目跨区域经营信息；可选择或新建：可新建或选择外经证对应的业务记录；续办时携带 sc.tax.certificate.registration ID；结果展示：产生或更新 sc.tax.certificate.registration 业务记录（外经证）后到税务中心/外经证回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 28,
+          "scenario_sequence": 29,
           "page_sequence": 0
         }
       ],
@@ -2690,7 +2752,8 @@
       "next_steps": [],
       "exclusions": [],
       "context": "当前公司＋项目；从税务中心进入，完成后回外经证列表",
-      "references": []
+      "references": [],
+      "surface_type": "COMPOSITE"
     },
     {
       "key": "tax.prepayment",
@@ -2726,7 +2789,7 @@
           "following": "预缴结果进入税额抵扣和税务申报",
           "entry_context_and_return": "必须/可选事实：必须已有：项目税务信息；预缴依据和缴款凭证；可选择或新建：可新建或选择预缴登记对应的业务记录；续办时携带 sc.invoice.registration ID；结果展示：产生或更新 sc.invoice.registration 业务记录（预缴登记）后到税务中心/预缴登记回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 29,
+          "scenario_sequence": 30,
           "page_sequence": 0
         }
       ],
@@ -2738,7 +2801,8 @@
       ],
       "exclusions": [],
       "context": "当前公司＋项目；从税务中心进入，完成后回预缴列表",
-      "references": []
+      "references": [],
+      "surface_type": "COMPOSITE"
     },
     {
       "key": "tax.output_invoice",
@@ -2776,7 +2840,7 @@
           "following": "同组后续：销项开票；发票结果进入税务台账、会计记账和税务申报",
           "entry_context_and_return": "必须/可选事实：必须已有：已确认收入依据；客户开票信息；税率和开票条件；可选择或新建：可新建或选择开票申请对应的业务记录；续办时携带 sc.invoice.registration ID；结果展示：产生或更新 sc.invoice.registration 业务记录（开票申请）后到税务中心/开票申请回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 30,
+          "scenario_sequence": 31,
           "page_sequence": 0
         },
         {
@@ -2794,7 +2858,7 @@
           "following": "发票结果进入税务台账、会计记账和税务申报",
           "entry_context_and_return": "必须/可选事实：必须已有：当前公司＋项目＋客户；前置办理：开票申请；可选择或新建：可新建或选择销项开票对应的业务记录；续办时携带 sc.invoice.registration ID；结果展示：产生或更新 sc.invoice.registration 业务记录（销项开票）后到税务中心/销项开票回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 30,
+          "scenario_sequence": 31,
           "page_sequence": 1
         },
         {
@@ -2812,7 +2876,7 @@
           "following": "发票结果进入税务台账、会计记账和税务申报",
           "entry_context_and_return": "必须/可选事实：必须已有：当前公司＋项目＋客户；依赖：原销项发票及其登记事实；红冲不改变原发票历史；可选择或新建：可新建或选择发票红冲对应的业务记录；续办时携带 sc.output.invoice.adjustment ID；结果展示：产生或更新 sc.output.invoice.adjustment 业务记录（发票红冲）后到税务中心/发票红冲回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 30,
+          "scenario_sequence": 31,
           "page_sequence": 2
         }
       ],
@@ -2825,7 +2889,8 @@
       ],
       "exclusions": [],
       "context": "当前公司＋项目＋客户；从税务中心进入，完成后回发票列表",
-      "references": []
+      "references": [],
+      "surface_type": "COMPOSITE"
     },
     {
       "key": "tax.input_invoice",
@@ -2861,7 +2926,7 @@
           "following": "进项发票进入税额抵扣和会计记账",
           "entry_context_and_return": "必须/可选事实：必须已有：供应商/分包方发票；材料、劳务或分包结算依据；可选择或新建：可新建或选择进项发票对应的业务记录；续办时携带 sc.invoice.registration ID；结果展示：产生或更新 sc.invoice.registration 业务记录（进项发票）后到税务中心/进项发票回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 31,
+          "scenario_sequence": 32,
           "page_sequence": 0
         }
       ],
@@ -2874,7 +2939,8 @@
       ],
       "exclusions": [],
       "context": "当前公司＋项目＋供应商；从税务中心进入，完成后回进项发票列表",
-      "references": []
+      "references": [],
+      "surface_type": "COMPOSITE"
     },
     {
       "key": "tax.deduction",
@@ -2911,7 +2977,7 @@
           "following": "抵扣结果进入税务申报和会计记账",
           "entry_context_and_return": "必须/可选事实：必须已有：有效进项发票；项目/公司抵扣归属；可抵扣税额；可选择或新建：可新建或选择税额抵扣对应的业务记录；续办时携带 sc.tax.deduction.registration ID；结果展示：产生或更新 sc.tax.deduction.registration 业务记录（税额抵扣）后到税务中心/税额抵扣回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 32,
+          "scenario_sequence": 33,
           "page_sequence": 0
         },
         {
@@ -2929,7 +2995,7 @@
           "following": "抵扣结果进入税务申报和会计记账",
           "entry_context_and_return": "必须/可选事实：必须已有：有效进项发票；项目/公司抵扣归属；可抵扣税额；可选择或新建：可新建或选择项目专项抵扣对应的业务记录；续办时携带 sc.tax.deduction.registration ID；结果展示：产生或更新 sc.tax.deduction.registration 业务记录（项目专项抵扣）后到税务中心/项目专项抵扣回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 32,
+          "scenario_sequence": 33,
           "page_sequence": 1
         }
       ],
@@ -2941,7 +3007,8 @@
       ],
       "exclusions": [],
       "context": "当前公司＋项目；从税务中心进入，完成后回抵扣列表",
-      "references": []
+      "references": [],
+      "surface_type": "COMPOSITE"
     },
     {
       "key": "tax.filing",
@@ -2977,7 +3044,7 @@
           "following": "申报结果进入税务报表、会计报表和经营分析",
           "entry_context_and_return": "必须/可选事实：必须已有：有效税期；发票、预缴和抵扣事实；可选择或新建：可新建或选择税务申报对应的业务记录；续办时携带 sc.tax.filing ID；结果展示：形成税务申报记录和申报状态后到税务中心/税务申报回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 33,
+          "scenario_sequence": 34,
           "page_sequence": 0
         }
       ],
@@ -2992,7 +3059,8 @@
       ],
       "exclusions": [],
       "context": "当前公司＋税期；从税务中心进入，完成后回税务申报列表",
-      "references": []
+      "references": [],
+      "surface_type": "COMPOSITE"
     },
     {
       "key": "accounting.foundation",
@@ -3031,7 +3099,7 @@
           "following": "基础配置供凭证记账、对账和会计账簿使用",
           "entry_context_and_return": "必须/可选事实：必须已有：企业会计准则和本位币；公司经营范围；分析维度要求；可选择或新建：可新建或选择会计科目表对应的业务记录；续办时携带 account.account ID；结果展示：产生或更新 account.account 业务记录（会计科目表）后到会计账务中心/会计科目表回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 34,
+          "scenario_sequence": 35,
           "page_sequence": 0
         },
         {
@@ -3049,7 +3117,7 @@
           "following": "基础配置供凭证记账、对账和会计账簿使用",
           "entry_context_and_return": "必须/可选事实：必须已有：当前公司；可选择或新建：可新建或选择日记账对应的业务记录；续办时携带 account.journal ID；结果展示：产生或更新 account.journal 业务记录（日记账）后到会计账务中心/日记账回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 34,
+          "scenario_sequence": 35,
           "page_sequence": 1
         },
         {
@@ -3067,7 +3135,7 @@
           "following": "基础配置供凭证记账、对账和会计账簿使用",
           "entry_context_and_return": "必须/可选事实：必须已有：当前公司；可选择或新建：可新建或选择分析账户对应的业务记录；续办时携带 account.analytic.account ID；结果展示：产生或更新 account.analytic.account 业务记录（分析账户）后到会计账务中心/分析账户回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 34,
+          "scenario_sequence": 35,
           "page_sequence": 2
         },
         {
@@ -3085,7 +3153,7 @@
           "following": "基础配置供凭证记账、对账和会计账簿使用",
           "entry_context_and_return": "必须/可选事实：必须已有：当前公司；可选择或新建：可新建或选择分析分配模型对应的业务记录；续办时携带 account.analytic.distribution.model ID；结果展示：产生或更新 account.analytic.distribution.model 业务记录（分析分配模型）后到会计账务中心/分析分配模型回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 34,
+          "scenario_sequence": 35,
           "page_sequence": 3
         }
       ],
@@ -3095,7 +3163,8 @@
       ],
       "exclusions": [],
       "context": "当前公司；从会计账务中心进入，完成后回会计基础列表",
-      "references": []
+      "references": [],
+      "surface_type": "COMPOSITE"
     },
     {
       "key": "accounting.entry_posting",
@@ -3131,7 +3200,7 @@
           "following": "会计分录供会计报表和经营分析使用",
           "entry_context_and_return": "必须/可选事实：必须已有：会计基础配置；有效会计期间；业务或手工记账依据；可选择或新建：可新建或选择日记账分录对应的业务记录；续办时携带 account.move ID；结果展示：产生或更新 account.move 业务记录（日记账分录）后到会计账务中心/日记账分录回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 35,
+          "scenario_sequence": 36,
           "page_sequence": 0
         },
         {
@@ -3149,7 +3218,7 @@
           "following": "以当前页面显示查询或回读结果；会计分录供会计报表和经营分析使用",
           "entry_context_and_return": "必须/可选事实：必须已有：当前公司＋会计期间；前置办理：日记账分录；可选择或新建：仅选择查询范围或业务对象，不新建业务记录；续办时携带 account.move.line ID 和筛选上下文；结果展示：返回日记账项目的当前查询结果后到会计账务中心/日记账项目回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 35,
+          "scenario_sequence": 36,
           "page_sequence": 1
         }
       ],
@@ -3163,7 +3232,8 @@
       ],
       "exclusions": [],
       "context": "当前公司＋会计期间；从会计账务中心进入，完成后回分录列表",
-      "references": []
+      "references": [],
+      "surface_type": "COMPOSITE"
     },
     {
       "key": "reporting.project_portfolio",
@@ -3201,7 +3271,7 @@
           "following": "以当前页面显示查询或回读结果；点击项目后进入项目台账或对应业务办理面；返回工作台",
           "entry_context_and_return": "必须/可选事实：必须已有：已授权项目范围；项目及经营指标事实；可选择或新建：仅选择查询范围或业务对象，不新建业务记录；续办时携带 sc.operating.metrics.project ID 和筛选上下文；结果展示：返回项目经营指标和异常结果后到工作台/数据总览回读；执行返回：有来源则回原来源，无来源则回该列表；工作台展示经营指标；报表场景负责口径解释。",
           "shared_reference": "工作台展示经营指标；报表场景负责口径解释。",
-          "scenario_sequence": 36,
+          "scenario_sequence": 37,
           "page_sequence": 0
         },
         {
@@ -3219,7 +3289,7 @@
           "following": "以当前页面显示查询或回读结果；点击项目后进入项目台账或对应业务办理面；返回工作台",
           "entry_context_and_return": "必须/可选事实：必须已有：已授权项目范围；项目及经营指标事实；可选择或新建：仅选择查询范围或业务对象，不新建业务记录；续办时携带 project.project ID 和筛选上下文；结果展示：返回按阶段组织的项目卡片后到工作台/项目看板回读；执行返回：有来源则回原来源，无来源则回该列表；工作台提供项目卡片；项目台账和报表继续办理或分析。",
           "shared_reference": "工作台提供项目卡片；项目台账和报表继续办理或分析。",
-          "scenario_sequence": 36,
+          "scenario_sequence": 37,
           "page_sequence": 1
         }
       ],
@@ -3233,7 +3303,8 @@
       ],
       "exclusions": [],
       "context": "当前用户授权公司/项目范围；从工作台或报表中心进入，返回来源处",
-      "references": []
+      "references": [],
+      "surface_type": "COMPOSITE"
     },
     {
       "key": "reporting.operating_review",
@@ -3277,7 +3348,7 @@
           "following": "以当前页面显示查询或回读结果；报表异常按来源返回项目、成本、资金、税务或资源办理面",
           "entry_context_and_return": "必须/可选事实：必须已有：已发布的经营事实；当前公司/项目授权范围；口径已声明；可选择或新建：仅选择查询范围或业务对象，不新建业务记录；续办时携带 sc.operating.metrics.project ID 和筛选上下文；结果展示：返回项目经营统计查询结果后到报表中心/项目报表回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 37,
+          "scenario_sequence": 38,
           "page_sequence": 0
         },
         {
@@ -3295,7 +3366,7 @@
           "following": "以当前页面显示查询或回读结果；报表异常按来源返回项目、成本、资金、税务或资源办理面",
           "entry_context_and_return": "必须/可选事实：必须已有：已发布的经营事实；当前公司/项目授权范围；口径已声明；可选择或新建：仅选择查询范围或业务对象，不新建业务记录；续办时携带 sc.comprehensive.cost.summary ID 和筛选上下文；结果展示：返回综合成本统计查询结果后到报表中心/成本报表回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 37,
+          "scenario_sequence": 38,
           "page_sequence": 1
         },
         {
@@ -3313,7 +3384,7 @@
           "following": "以当前页面显示查询或回读结果；报表异常按来源返回项目、成本、资金、税务或资源办理面",
           "entry_context_and_return": "必须/可选事实：必须已有：已发布的经营事实；当前公司/项目授权范围；口径已声明；可选择或新建：仅选择查询范围或业务对象，不新建业务记录；续办时携带 sc.fund.daily.summary ID 和筛选上下文；结果展示：返回资金日报查询结果后到报表中心/资金报表回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 37,
+          "scenario_sequence": 38,
           "page_sequence": 2
         },
         {
@@ -3331,7 +3402,7 @@
           "following": "以当前页面显示查询或回读结果；报表异常按来源返回项目、成本、资金、税务或资源办理面",
           "entry_context_and_return": "必须/可选事实：必须已有：已发布的经营事实；当前公司/项目授权范围；口径已声明；可选择或新建：仅选择查询范围或业务对象，不新建业务记录；续办时携带 sc.tax.filing ID 和筛选上下文；结果展示：返回税务申报查询结果后到报表中心/税务报表回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 37,
+          "scenario_sequence": 38,
           "page_sequence": 3
         },
         {
@@ -3349,7 +3420,7 @@
           "following": "以当前页面显示查询或回读结果；报表异常按来源返回项目、成本、资金、税务或资源办理面",
           "entry_context_and_return": "必须/可选事实：必须已有：已发布的经营事实；当前公司/项目授权范围；口径已声明；可选择或新建：仅选择查询范围或业务对象，不新建业务记录；续办时携带 sc.labor.subcontract.report ID 和筛选上下文；结果展示：返回劳务分包分析结果后到报表中心/劳务分包报表回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 37,
+          "scenario_sequence": 38,
           "page_sequence": 4
         }
       ],
@@ -3365,7 +3436,8 @@
       ],
       "exclusions": [],
       "context": "当前公司；从报表中心或工作台进入，完成后返回原报表",
-      "references": []
+      "references": [],
+      "surface_type": "COMPOSITE"
     },
     {
       "key": "admin.organization",
@@ -3403,7 +3475,7 @@
           "following": "同组后续：人员档案；人员进入：config.enterprise_access 配置角色和公司范围",
           "entry_context_and_return": "必须/可选事实：必须已有：当前企业；合法上级部门；岗位和人员资料；可选择或新建：可新建或选择部门管理对应的业务记录；续办时携带 hr.department ID；结果展示：产生或更新 hr.department 业务记录（部门管理）后到行政中心/部门管理回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 38,
+          "scenario_sequence": 39,
           "page_sequence": 0
         },
         {
@@ -3421,7 +3493,7 @@
           "following": "同组后续：人员档案；人员进入：config.enterprise_access 配置角色和公司范围",
           "entry_context_and_return": "必须/可选事实：必须已有：当前企业；依赖：目标部门；岗位登记后供人员维护选择；可选择或新建：可新建或选择岗位管理对应的业务记录；续办时携带 hr.job ID；结果展示：产生或更新 hr.job 业务记录（岗位管理）后到行政中心/岗位管理回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 38,
+          "scenario_sequence": 39,
           "page_sequence": 1
         },
         {
@@ -3439,7 +3511,7 @@
           "following": "人员进入：config.enterprise_access 配置角色和公司范围",
           "entry_context_and_return": "必须/可选事实：必须已有：当前企业；前置办理：部门管理；可选择或新建：可新建或选择人员档案对应的业务记录；续办时携带 res.users ID；结果展示：产生或更新 res.users 业务记录（人员档案）后到行政中心/人员档案回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 38,
+          "scenario_sequence": 39,
           "page_sequence": 2
         }
       ],
@@ -3449,7 +3521,8 @@
       ],
       "exclusions": [],
       "context": "当前企业；从行政中心或企业初始化进入，完成后返回原上下文",
-      "references": []
+      "references": [],
+      "surface_type": "COMPOSITE"
     },
     {
       "key": "admin.payroll",
@@ -3487,7 +3560,7 @@
           "following": "同组后续：工资薪酬；薪资发放进入资金台账、成本归集和会计记账",
           "entry_context_and_return": "必须/可选事实：必须已有：人员与岗位档案；薪酬规则和期间；项目薪资归属；可选择或新建：可新建或选择社保公积对应的业务记录；续办时携带 sc.hr.payroll.document ID；结果展示：产生或更新社保公积金业务记录后到行政中心/社保公积回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 39,
+          "scenario_sequence": 40,
           "page_sequence": 0
         },
         {
@@ -3505,7 +3578,7 @@
           "following": "同组后续：薪资发放登记；薪资发放进入资金台账、成本归集和会计记账",
           "entry_context_and_return": "必须/可选事实：必须已有：当前公司＋项目/人员；前置办理：社保公积；可选择或新建：可新建或选择工资薪酬对应的业务记录；续办时携带 sc.hr.payroll.document ID；结果展示：产生或更新 sc.hr.payroll.document 业务记录（工资薪酬）后到行政中心/工资薪酬回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 39,
+          "scenario_sequence": 40,
           "page_sequence": 1
         },
         {
@@ -3523,7 +3596,7 @@
           "following": "同组后续：薪资发放登记；薪资发放进入资金台账、成本归集和会计记账",
           "entry_context_and_return": "必须/可选事实：必须已有：当前公司＋项目/人员；依赖：已核算工资薪酬及项目人员范围；项目薪资清单供后续发放；可选择或新建：可新建或选择薪资核算清单对应的业务记录；续办时携带 sc.hr.payroll.document ID；结果展示：产生或更新 sc.hr.payroll.document 业务记录（薪资核算清单）后到项目中心/项目薪资回读；执行返回：有来源则回原来源，无来源则回该列表；项目中心回读项目薪资；行政薪酬场景引用为发放依据。",
           "shared_reference": "项目中心回读项目薪资；行政薪酬场景引用为发放依据。",
-          "scenario_sequence": 39,
+          "scenario_sequence": 40,
           "page_sequence": 2
         },
         {
@@ -3541,7 +3614,7 @@
           "following": "薪资发放进入资金台账、成本归集和会计记账",
           "entry_context_and_return": "必须/可选事实：必须已有：当前公司＋项目/人员；前置办理：工资薪酬；可选择或新建：可新建或选择薪资发放登记对应的业务记录；续办时携带 sc.hr.salary.payment ID；结果展示：产生或更新 sc.hr.salary.payment 业务记录（薪资发放登记）后到项目中心/项目薪资回读；执行返回：有来源则回原来源，无来源则回该列表；项目中心回读薪资发放；行政薪酬场景负责主办理。",
           "shared_reference": "项目中心回读薪资发放；行政薪酬场景负责主办理。",
-          "scenario_sequence": 39,
+          "scenario_sequence": 40,
           "page_sequence": 3
         }
       ],
@@ -3553,7 +3626,8 @@
       ],
       "exclusions": [],
       "context": "当前公司＋项目/人员；从行政中心进入，完成后回薪酬列表",
-      "references": []
+      "references": [],
+      "surface_type": "COMPOSITE"
     },
     {
       "key": "admin.documents",
@@ -3588,7 +3662,7 @@
           "following": "无已发布后续办理面；完成后在本页或默认列表回读本页结果",
           "entry_context_and_return": "必须/可选事实：必须已有：当前公司；可选择或新建：可新建或选择证书管理对应的业务记录；续办时携带 sc.document.admin.document ID；结果展示：产生或更新 sc.document.admin.document 业务记录（证书管理）后到行政中心/证书管理回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 40,
+          "scenario_sequence": 41,
           "page_sequence": 0
         },
         {
@@ -3606,7 +3680,7 @@
           "following": "无已发布后续办理面；完成后在本页或默认列表回读本页结果",
           "entry_context_and_return": "必须/可选事实：必须已有：当前公司；可选择或新建：可新建或选择制度文件对应的业务记录；续办时携带 sc.document.admin.document ID；结果展示：产生或更新 sc.document.admin.document 业务记录（制度文件）后到行政中心/制度文件回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 40,
+          "scenario_sequence": 41,
           "page_sequence": 1
         }
       ],
@@ -3614,7 +3688,8 @@
       "next_steps": [],
       "exclusions": [],
       "context": "当前公司；从行政中心进入，完成后回文档列表",
-      "references": []
+      "references": [],
+      "surface_type": "COMPOSITE"
     },
     {
       "key": "admin.assets",
@@ -3649,7 +3724,7 @@
           "following": "无已发布后续办理面；完成后在本页或默认列表回读本页结果",
           "entry_context_and_return": "必须/可选事实：必须已有：当前公司；可选择或新建：可新建或选择办公资产对应的业务记录；续办时携带 sc.office.asset ID；结果展示：产生或更新 sc.office.asset 业务记录（办公资产）后到行政中心/办公资产回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 41,
+          "scenario_sequence": 42,
           "page_sequence": 0
         }
       ],
@@ -3657,7 +3732,8 @@
       "next_steps": [],
       "exclusions": [],
       "context": "当前公司；从行政中心进入，完成后回资产列表",
-      "references": []
+      "references": [],
+      "surface_type": "COMPOSITE"
     },
     {
       "key": "config.enterprise_initialization",
@@ -3693,7 +3769,7 @@
           "following": "无已发布后续办理面；完成后在本页或默认列表回读本页结果",
           "entry_context_and_return": "必须/可选事实：必须已有：当前企业；配置管理员权限；可选择或新建：可新建或选择企业初始化对应的业务记录；续办时携带 res.company ID；结果展示：产生或更新 res.company 业务记录（企业初始化）后到产品配置/企业初始化回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 42,
+          "scenario_sequence": 43,
           "page_sequence": 0
         }
       ],
@@ -3701,7 +3777,9 @@
       "next_steps": [],
       "exclusions": [],
       "context": "当前企业；从产品配置进入，完成后返回本事项",
-      "references": []
+      "references": [],
+      "surface_type": "COMPOSITE",
+      "enablement_scope": "enterprise_initialization"
     },
     {
       "key": "config.business_foundation",
@@ -3740,7 +3818,7 @@
           "following": "同组后续：数据字典",
           "entry_context_and_return": "必须/可选事实：必须已有：当前企业；配置管理员权限；可选择或新建：可新建或选择业务分类字典对应的业务记录；续办时携带 sc.business.category ID；结果展示：产生或更新 sc.business.category 业务记录（业务分类字典）后到产品配置/业务分类字典回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 43,
+          "scenario_sequence": 44,
           "page_sequence": 0
         },
         {
@@ -3760,7 +3838,7 @@
           "following": "同组后续：预算类型",
           "entry_context_and_return": "必须/可选事实：必须已有：当前企业；前置办理：业务分类字典；可选择或新建：可新建或选择数据字典对应的业务记录；续办时携带 sc.dictionary ID；结果展示：产生或更新 sc.dictionary 业务记录（数据字典）后到产品配置/数据字典回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 43,
+          "scenario_sequence": 44,
           "page_sequence": 1
         },
         {
@@ -3780,7 +3858,7 @@
           "following": "同组后续：阶段要求配置",
           "entry_context_and_return": "必须/可选事实：必须已有：当前企业；前置办理：数据字典；可选择或新建：可新建或选择预算类型对应的业务记录；续办时携带 project.cost.code ID；结果展示：产生或更新 project.cost.code 业务记录（预算类型）后到产品配置/预算类型回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 43,
+          "scenario_sequence": 44,
           "page_sequence": 2
         },
         {
@@ -3800,7 +3878,7 @@
           "following": "无已发布后续办理面；完成后在本页或默认列表回读本页结果",
           "entry_context_and_return": "必须/可选事实：必须已有：当前企业；前置办理：预算类型；可选择或新建：可新建或选择阶段要求配置对应的业务记录；续办时携带 sc.project.stage.requirement.item ID；结果展示：产生或更新 sc.project.stage.requirement.item 业务记录（阶段要求配置）后到产品配置/阶段要求配置回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 43,
+          "scenario_sequence": 44,
           "page_sequence": 3
         }
       ],
@@ -3808,7 +3886,9 @@
       "next_steps": [],
       "exclusions": [],
       "context": "当前企业；从产品配置进入，完成后返回本事项",
-      "references": []
+      "references": [],
+      "surface_type": "COMPOSITE",
+      "enablement_scope": "configuration"
     },
     {
       "key": "config.enterprise_access",
@@ -3847,7 +3927,7 @@
           "following": "同组后续：企业角色分配；用户获得权限后可进入对应业务场景；企业场景启用与用户权限分别判断",
           "entry_context_and_return": "必须/可选事实：必须已有：企业管理员权限；已建立用户、员工、部门和岗位；可分配角色和允许公司；可选择或新建：可新建或选择企业业务角色对应的业务记录；续办时携带 sc.business.role ID；结果展示：产生或更新 sc.business.role 业务记录（企业业务角色）后到产品配置/企业业务角色回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 44,
+          "scenario_sequence": 45,
           "page_sequence": 0
         },
         {
@@ -3867,7 +3947,7 @@
           "following": "同组后续：数据权限；用户获得权限后可进入对应业务场景；企业场景启用与用户权限分别判断",
           "entry_context_and_return": "必须/可选事实：必须已有：当前企业；前置办理：企业业务角色；可选择或新建：可新建或选择企业角色分配对应的业务记录；续办时携带 sc.user.role.assignment ID；结果展示：产生或更新 sc.user.role.assignment 业务记录（企业角色分配）后到产品配置/企业角色分配回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 44,
+          "scenario_sequence": 45,
           "page_sequence": 1
         },
         {
@@ -3886,7 +3966,7 @@
           "following": "同组后续：角色授权调整；用户获得权限后可进入对应业务场景；企业场景启用与用户权限分别判断",
           "entry_context_and_return": "必须/可选事实：必须已有：目标用户及其当前角色、公司范围；只能选择已有 res.users，不在权限页新建用户；续办时携带 user_id；结果展示：更新目标用户的业务角色和允许公司范围后到产品配置/数据权限回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 44,
+          "scenario_sequence": 45,
           "page_sequence": 2
         },
         {
@@ -3906,7 +3986,7 @@
           "following": "用户获得权限后可进入对应业务场景；企业场景启用与用户权限分别判断",
           "entry_context_and_return": "必须/可选事实：必须已有：当前企业；前置办理：数据权限；可选择或新建：可新建或选择角色授权调整对应的业务记录；续办时携带 sc.business.role.change ID；结果展示：产生或更新 sc.business.role.change 业务记录（角色授权调整）后到产品配置/角色授权调整回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 44,
+          "scenario_sequence": 45,
           "page_sequence": 3
         },
         {
@@ -3926,7 +4006,7 @@
           "following": "以当前页面显示查询或回读结果；用户获得权限后可进入对应业务场景；企业场景启用与用户权限分别判断",
           "entry_context_and_return": "必须/可选事实：必须已有：当前企业；前置办理：角色授权调整；可选择或新建：仅选择查询范围或业务对象，不新建业务记录；续办时携带 sc.business.role.event ID 和筛选上下文；结果展示：返回企业角色授权记录的当前查询结果后到产品配置/企业角色授权记录回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 44,
+          "scenario_sequence": 45,
           "page_sequence": 4
         }
       ],
@@ -3941,7 +4021,9 @@
       "context": "当前企业；从产品配置或企业初始化进入，完成后返回原用户列表",
       "references": [
         "与 admin.organization 的人员维护使用同一 res.users 身份。"
-      ]
+      ],
+      "surface_type": "COMPOSITE",
+      "enablement_scope": "configuration"
     },
     {
       "key": "config.approval",
@@ -3978,7 +4060,7 @@
           "following": "同组后续：流程审批配置；审批策略被付款、结算、采购、合同和资源场景消费",
           "entry_context_and_return": "必须/可选事实：必须已有：目标业务模型或业务类别；审批角色；企业审批规则；可选择或新建：可新建或选择审批岗位人员对应的业务记录；续办时携带 sc.approval.scope ID；结果展示：产生或更新 sc.approval.scope 业务记录（审批岗位人员）后到产品配置/审批岗位人员回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 45,
+          "scenario_sequence": 46,
           "page_sequence": 0
         },
         {
@@ -3997,7 +4079,7 @@
           "following": "审批策略被付款、结算、采购、合同和资源场景消费",
           "entry_context_and_return": "必须/可选事实：必须已有：当前企业；前置办理：审批岗位人员；可选择或新建：可新建或选择流程审批配置对应的业务记录；续办时携带 sc.approval.policy ID；结果展示：产生或更新 sc.approval.policy 业务记录（流程审批配置）后到产品配置/流程审批配置回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 45,
+          "scenario_sequence": 46,
           "page_sequence": 1
         }
       ],
@@ -4007,7 +4089,9 @@
       ],
       "exclusions": [],
       "context": "当前企业；从产品配置进入，完成后回审批策略列表",
-      "references": []
+      "references": [],
+      "surface_type": "COMPOSITE",
+      "enablement_scope": "configuration"
     },
     {
       "key": "config.presentation",
@@ -4046,7 +4130,7 @@
           "following": "重新进入目标业务页面，以同一业务身份回读呈现结果",
           "entry_context_and_return": "必须/可选事实：必须已有：已发布产品入口；字段/表单/菜单契约；管理员权限；可选择或新建：可新建或选择业务场景对应的业务记录；续办时携带 sc.product.scenario ID；结果展示：产生或更新 sc.product.scenario 业务记录（业务场景）后到产品配置/业务场景回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 46,
+          "scenario_sequence": 47,
           "page_sequence": 0
         },
         {
@@ -4065,7 +4149,7 @@
           "following": "重新进入目标业务页面，以同一业务身份回读呈现结果",
           "entry_context_and_return": "必须/可选事实：必须已有：当前企业；可选择或新建：可新建或选择表单配置对应的业务记录；续办时携带 ui.business.config.contract ID；结果展示：产生或更新 ui.business.config.contract 业务记录（表单配置）后到产品配置/表单配置回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 46,
+          "scenario_sequence": 47,
           "page_sequence": 1
         },
         {
@@ -4084,7 +4168,7 @@
           "following": "重新进入目标业务页面，以同一业务身份回读呈现结果",
           "entry_context_and_return": "必须/可选事实：必须已有：当前企业；可选择或新建：可新建或选择字段管理对应的业务记录；续办时携带 ui.form.field.policy ID；结果展示：产生或更新 ui.form.field.policy 业务记录（字段管理）后到产品配置/字段管理回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 46,
+          "scenario_sequence": 47,
           "page_sequence": 2
         },
         {
@@ -4103,7 +4187,7 @@
           "following": "重新进入目标业务页面，以同一业务身份回读呈现结果",
           "entry_context_and_return": "必须/可选事实：必须已有：当前企业；可选择或新建：可新建或选择菜单配置对应的业务记录；续办时携带 ui.menu.config.policy ID；结果展示：产生或更新 ui.menu.config.policy 业务记录（菜单配置）后到产品配置/菜单配置回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 46,
+          "scenario_sequence": 47,
           "page_sequence": 3
         }
       ],
@@ -4115,7 +4199,9 @@
         "不得通过呈现配置修改模型、权限或业务状态规则。"
       ],
       "context": "当前企业；从产品配置进入，完成后返回产品配置",
-      "references": []
+      "references": [],
+      "surface_type": "COMPOSITE",
+      "enablement_scope": "configuration"
     },
     {
       "key": "config.system_governance",
@@ -4152,7 +4238,7 @@
           "following": "系统参数保存后供对应的已声明业务能力消费",
           "entry_context_and_return": "必须/可选事实：必须已有：当前企业；可选择或新建：可新建或选择系统参数对应的业务记录；续办时携带 sc.product.system.settings ID；结果展示：产生或更新 sc.product.system.settings 业务记录（系统参数）后到产品配置/系统参数回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 47,
+          "scenario_sequence": 48,
           "page_sequence": 0
         },
         {
@@ -4171,7 +4257,7 @@
           "following": "配置被后续新建业务单据消费",
           "entry_context_and_return": "必须/可选事实：必须已有：当前企业；可选择或新建：可新建或选择编码规则对应的业务记录；续办时携带 ir.sequence ID；结果展示：产生或更新 ir.sequence 业务记录（编码规则）后到产品配置/编码规则回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
-          "scenario_sequence": 47,
+          "scenario_sequence": 48,
           "page_sequence": 1
         }
       ],
@@ -4181,7 +4267,9 @@
       ],
       "exclusions": [],
       "context": "当前企业；从产品配置进入，完成后返回产品配置",
-      "references": []
+      "references": [],
+      "surface_type": "COMPOSITE",
+      "enablement_scope": "configuration"
     }
   ],
   "workbench_routes": [

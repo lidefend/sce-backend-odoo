@@ -326,6 +326,54 @@ class ScenarioSurfaceProjectionGuard(unittest.TestCase):
         self.assertEqual(len(scenario_keys), len(set(scenario_keys)))
         self.assertTrue(all(scenario_keys))
 
+    def test_every_direct_platform_page_has_a_declared_scenario(self):
+        bindings_by_menu = {}
+        for scenario in self.surface["scenarios"]:
+            for binding in scenario.get("bindings") or []:
+                bindings_by_menu.setdefault(binding["menu_key"], set()).add(
+                    scenario["key"]
+                )
+        direct_menus = {
+            row["menu_xmlid"] for row in self.surface["direct_platform_pages"]
+        }
+        self.assertEqual(
+            direct_menus - set(bindings_by_menu),
+            set(),
+            "direct platform pages must not bypass declared scenario management",
+        )
+
+    def test_role_home_is_an_independent_workbench_scenario(self):
+        role_home_menu = (
+            "smart_construction_core.menu_sc_workspace_home"
+        )
+        bound_scenarios = [
+            scenario["key"]
+            for scenario in self.surface["scenarios"]
+            if any(
+                binding["menu_key"] == role_home_menu
+                for binding in scenario.get("bindings") or []
+            )
+        ]
+        self.assertEqual(bound_scenarios, ["workspace.home"])
+        role_home = next(
+            scenario
+            for scenario in self.surface["scenarios"]
+            if scenario["key"] == "workspace.home"
+        )
+        self.assertEqual(
+            role_home["owner_center"],
+            "workspace.home.workbench",
+        )
+        workbench_scenarios = [
+            scenario["key"]
+            for scenario in self.surface["scenarios"]
+            if scenario["owner_center"] == "workspace.home.workbench"
+        ]
+        self.assertEqual(
+            workbench_scenarios,
+            ["workspace.home", "work.my_queue"],
+        )
+
     def test_projection_groups_complete_released_surface_with_no_unmapped(self):
         result = PROJ.project_scenario_navigation(surface=self.surface, authorized_leaves=self.leaves)
         self.assertTrue(result["ok"])

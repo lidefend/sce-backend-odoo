@@ -1,0 +1,45 @@
+schema_version: 1
+goal:
+  id: P1-WORKSPACE-HOME-SCENARIO-CONVERGENCE-20261130
+  title: Converge role homepage into the enterprise scenario management model
+  status: active
+  kind: product_defect_closure
+  baseline_sha: 99a9df0d7897e3b7b68aaa17e4e5733aa9dadb91
+  formal_product_layer: P1 construction industry standard product
+  layer_target: product scenario composition and advanced enterprise management
+  module:
+    - smart_construction_core
+    - smart_construction_scene
+  standard_vs_user_specific: construction_standard
+  objective: >-
+    Make the role homepage a first-class scenario under the workbench center so
+    it appears in advanced enterprise management, can be enabled or disabled
+    independently, and follows the same center/scenario rules as every other
+    released page.
+  why_here: >-
+    smart_construction_core owns the product scenario surface and
+    smart_construction_scene consumes that declaration for center grouping and
+    enablement. The role homepage is currently hidden inside a composite
+    scenario even though its menu declares workspace.home as the scene root.
+  why_not_elsewhere:
+    - The frontend must not add a role-homepage name or grouping exception.
+    - The catalog handler must not synthesize a scenario from a menu label.
+    - Runtime enablement data must not compensate for an incomplete product declaration.
+  blast_radius:
+    behavior:
+      - workspace.home is a distinct scenario owned by workspace.home.workbench
+      - work.my_queue retains only my work, todo and notification pages
+      - advanced management lists 角色首页 under 工作台
+      - disabling 角色首页 does not disable the remaining workbench scenarios
+    exclusions:
+      - permission or access-grant changes
+      - customer data migration
+      - frontend-specific page exceptions
+      - production deployment
+  acceptance:
+    - The product surface guard proves role homepage ownership and independent binding.
+    - Focused backend catalog tests pass with role homepage in the workbench center.
+    - Exact-head PR gates pass.
+    - Daily browser acceptance shows 角色首页 under 工作台 and independent operation.
+  rollback: Restore the role homepage binding to work.my_queue and remove the distinct workspace.home scenario.
+  next_exact_step: Split workspace.home from work.my_queue and enforce the declaration through the scenario projection guard.

@@ -37,6 +37,7 @@ FIXTURE_SCOPE_ENV = "SC_ACCEPTANCE_FIXTURE_SCOPE"
 # default or a role/menu authorization list. New product scenarios are NOT
 # automatically opted into by this fixture.
 FIXTURE_BUSINESS_SCENARIOS = (
+    "workspace.home",
     "work.my_queue",
     "project.initiation",
     "project.tender",
