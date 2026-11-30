@@ -1,6 +1,7 @@
 {
   "schema_version": 1,
   "branches": {
+    "fix/enterprise-center-contract-closure-20261130": ".agent/runs/P1-ENTERPRISE-CENTER-CONTRACT-CLOSURE-20261130/run.json",
     "fix/enterprise-center-lifecycle-20261130": ".agent/runs/P1-ENTERPRISE-CENTER-LIFECYCLE-CLOSURE-20261130/run.json",
     "fix/daily-nginx-production-template-isolation-20261130": ".agent/runs/DAILY-NGINX-TEMPLATE-ISOLATION-01-20261130/run.json",
     "release/deployment-architecture-01-20261130": ".agent/runs/PLATFORM-NAMESPACE-ENROLLMENT-01-20261130/run.json",

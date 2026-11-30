@@ -311,6 +311,7 @@ def _catalog(env, company_id=0):
             "selection_count_label": "个业务中心",
             "scene_count_label": "个业务场景",
             "apply_label": "启用所选业务中心",
+            "clear_label": "停用全部业务场景",
             "advanced_label": "高级：单独选择业务场景",
             "intent": "scenario.activation.centers.set",
             "recommended_center_keys": [
