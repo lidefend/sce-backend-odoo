@@ -196,6 +196,7 @@
     "fix/project-task-center-widgets-20261130": ".agent/runs/PROJECT-TASK-CENTER-WIDGETS-01/run.json",
     "fix/project-task-relation-domain-20261130": ".agent/runs/PROJECT-TASK-RELATION-DOMAIN-01/run.json",
     "fix/project-task-statusbar-m2o-20261130": ".agent/runs/PROJECT-TASK-STATUSBAR-M2O-01/run.json",
+    "fix/project-kanban-primary-field-20261130": ".agent/runs/PROJECT-KANBAN-PRIMARY-FIELD-20261130/run.json",
     "fix/quick-incremental-execution": ".agent/runs/QUICK-INCREMENTAL-EXECUTION/run.json",
     "fix/quick-input-scoped-reuse": ".agent/runs/QUICK-INPUT-SCOPED-REUSE/run.json",
     "fix/release-candidate-dispatch-evidence-20261122": ".agent/runs/MAIN-SCHEDULED-CI-RECOVERY-03/run.json",

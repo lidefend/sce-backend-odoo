@@ -3040,6 +3040,44 @@ class TestUiContractV2Boundaries(unittest.TestCase):
                 "action_source": "batch_policy.available_actions",
             },
         )
+        self.assertEqual(
+            source_contract["list_profile"]["primary_field"],
+            source_contract["list_profile"]["row_primary"],
+        )
+
+    def test_business_list_profile_publishes_declared_primary_field(self):
+        handler = self.module.UiContractV2Handler(env=object())
+        source_contract = {
+            "views": {
+                "tree": {
+                    "columns": [
+                        {"name": "project_code"},
+                        {"name": "name"},
+                        {"name": "lifecycle_state"},
+                    ],
+                },
+            },
+            "list_profile": {
+                "row_primary": "name",
+                "row_secondary": "project_code",
+                "status_field": "lifecycle_state",
+            },
+        }
+
+        handler._merge_business_list_profile(
+            source_contract,
+            common_fields=[],
+            amount_fields=[],
+            note_field="",
+            status_field="lifecycle_state",
+            label_for=lambda name: name,
+            type_for=lambda name: "char",
+        )
+
+        profile = source_contract["list_profile"]
+        self.assertEqual(profile["primary_field"], "name")
+        self.assertEqual(profile["row_primary"], "name")
+        self.assertEqual(profile["status_field"], "lifecycle_state")
 
     def test_business_list_profile_preserves_business_config_column_order(self):
         class _Config:

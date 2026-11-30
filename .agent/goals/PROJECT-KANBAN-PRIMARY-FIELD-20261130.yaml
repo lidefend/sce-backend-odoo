@@ -1,0 +1,39 @@
+schema_version: 1
+goal:
+  id: PROJECT-KANBAN-PRIMARY-FIELD-20261130
+  title: Publish the declared list primary field in the final business list contract
+  status: active
+  formal_product_layer: P0 platform kernel product
+  layer_target: Contract V2 business list profile production
+  module:
+    - smart_core
+  standard_vs_user_specific: platform_standard
+  objective: >-
+    Ensure the final business list-profile projection publishes the same
+    primary field fact already selected as row_primary, so the standard
+    frontend can render Kanban/list surfaces without a contract-gap stop.
+  why_here: >-
+    UiContractV2Handler owns the final business list-profile merge and already
+    computes row_primary. The final projection must retain the declared
+    primary_field alias consumed by the common frontend contract.
+  why_not_elsewhere:
+    - Do not infer a fallback title in the frontend.
+    - Do not hardcode project.project or Kanban-specific fields in shared code.
+    - Do not create a second list-profile carrier.
+  blast_radius:
+    behavior:
+      - final Contract V2 listProfile.primary_field
+      - standard Kanban/list title-field consumption
+    exclusions:
+      - business permissions
+      - workflow semantics
+      - menu publication
+      - database schema or data migration
+      - deployment
+  acceptance:
+    - The final list profile publishes primary_field equal to row_primary.
+    - Project Kanban opens through the standard frontend without ContractGapError.
+    - Existing list-profile tests and affected contract gates pass.
+  rollback: >-
+    Revert the handler projection and focused test. No persistent data change is
+    involved.
