@@ -2,7 +2,8 @@
 
 ## Scope
 
-- Baseline main: `5e6e7d2737b8734df2c74cc2f1d7569cc5713a31`
+- Original baseline main: `5e6e7d2737b8734df2c74cc2f1d7569cc5713a31`
+- Rebased candidate base: `9a2a477591ebfc0ccb5512ac9c015bf5a0b9aa55`
 - Branch: `fix/action-only-scene-authority-20261130`
 - Formal Product Layer: P0 platform kernel product
 - Layer Target: Execute-button contract authority and action-only route provenance
@@ -102,3 +103,15 @@ tool treated the presence of conditionally skipped demo/acceptance workflow jobs
 as proof that all backend lanes ran. Automatic closure now requires the three
 exact-head plan artifacts; otherwise the governed receipt lane remains
 mandatory.
+
+Mainline advanced to `9a2a47759` while the first PR was under full backend
+verification. The governed published-branch sync appended that exact main,
+regenerated the allowed generated-report conflict, and moved the assembled
+contract cache from main's v149 to v150 with digest
+`9686f382748cf44fb745186b6d088d08d91725b69a90b9304ceb1526907560d5`.
+The merged-base cross-stack guard also added the new `view.hierarchy.v1`
+capability to the backend Web client replay and both shipped acceptance
+requests.
+
+After synchronization, `make ci.local.iteration` passed 34 affected targets
+across frontend, backend, contract and governance layers.

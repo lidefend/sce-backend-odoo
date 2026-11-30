@@ -3,7 +3,7 @@
   "id": "ACTION-ONLY-SCENE-AUTHORITY-01",
   "branch": "fix/action-only-scene-authority-20261130",
   "status": "verification_pending",
-  "baseline_sha": "5e6e7d2737b8734df2c74cc2f1d7569cc5713a31",
+  "baseline_sha": "9a2a477591ebfc0ccb5512ac9c015bf5a0b9aa55",
   "goal": ".agent/goals/ACTION-ONLY-SCENE-AUTHORITY-01.yaml",
   "record": "docs/ops/iterations/action_only_scene_authority_01_20261130.md",
   "scope": [
@@ -20,6 +20,8 @@
     "addons/smart_construction_scene/core_extension.py",
     "addons/smart_construction_scene/services/business_scene_enablement.py",
     "addons/smart_construction_scene/tests/test_company_route_scope_cache.py",
+    "config/acceptance/backend_contract_instance_v1.json",
+    "config/acceptance/backend_contract_instance_daily_v1.json",
     "docs/architecture/p0_contract_producer_01/remediation_design.json",
     "docs/engineering_convergence/complexity_budget_report.md",
     "scripts/verify/test_dev_acceptance_release_identity.py",
@@ -227,6 +229,34 @@
       "status": "passed",
       "note": "14 tests passed. Automatic closure now requires all three exact-head plan artifacts instead of treating conditionally skipped workflow jobs as executed suites.",
       "artifacts": []
+    },
+    {
+      "layer": "mainline resynchronization",
+      "command": "make workspace.branch.sync-github-published ... APPLY=1",
+      "stage_identity": "old_head=9f54a3c1a43dbb814ff4e290a9f3fdd558cef0b9 main=9a2a477591ebfc0ccb5512ac9c015bf5a0b9aa55 merged=a6585b498a17f6211890bafec933ffef3885aa6e",
+      "status": "passed",
+      "note": "The governed published-branch sync appended the exact reviewed main. Only the generated complexity report required the allowed intermediate resolution; it was regenerated afterward.",
+      "artifacts": [
+        "/home/lidefend/workspace/sce-backend-odoo/.git/codex/recovery/published-sync-9f54a3c1a43dbb814ff4e290a9f3fdd558cef0b9-9a2a477591ebfc0ccb5512ac9c015bf5a0b9aa55.bundle"
+      ]
+    },
+    {
+      "layer": "merged-base cross-stack capability recovery",
+      "command": "make verify.frontend.acceptance.environment.guard verify.frontend.contract_fidelity.plan.unit",
+      "stage_identity": "fix/action-only-scene-authority-20261130 at a6585b49 plus owned dirty scope",
+      "status": "passed",
+      "note": "The cross-stack guard identified the new view.hierarchy.v1 frontend capability. The backend Web client declaration and both shipped acceptance requests now include it. Contract fidelity source pins are aligned with cache v150.",
+      "artifacts": []
+    },
+    {
+      "layer": "merged-base local iteration",
+      "command": "make ci.local.iteration",
+      "stage_identity": "fix/action-only-scene-authority-20261130 at a6585b49 plus owned dirty scope",
+      "status": "passed",
+      "note": "34 affected targets passed across frontend, backend, contract and governance after synchronization to main 9a2a47759.",
+      "artifacts": [
+        ".runtime/frontend-dev-validation/executions/20261130T004041Z-3020385-822382849/receipt.json"
+      ]
     }
   ],
   "blockers": [],
@@ -238,5 +268,5 @@
       "reason": "The acceptance fixture and form contract are inconsistent with the task readiness guard. This is independent of action-only route authority and must be repaired in a separate P1 topic."
     }
   ],
-  "next_exact_step": "Commit the cache re-pin, update PR #1072 to the new exact head and monitor all required checks."
+  "next_exact_step": "Commit the post-sync owned scope, push PR #1072 to the new exact head and monitor all required checks and full backend closures."
 }
