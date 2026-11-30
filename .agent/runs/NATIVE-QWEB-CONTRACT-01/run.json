@@ -146,14 +146,21 @@
     {
       "layer": "local targeted iteration",
       "command": "make ci.local.iteration",
-      "stage_identity": "fix/native-qweb-semantic-contract-20261130 dirty scope",
+      "stage_identity": "fix/native-qweb-semantic-contract-20261130 HEAD d1ebc345b9e14bc9fdd0d9994b859605313cce3d plus Odoo test-loader fix",
       "status": "passed",
-      "note": "All 26 required targets are covered: 21 affected targets executed and 5 valid unchanged receipts reused, with no blocked, failed or not-run target.",
+      "note": "All 26 required targets passed after correcting the Odoo test loader so contract_runtime is registered as a package.",
       "artifacts": [
-        ".runtime/frontend-dev-validation/executions/20261130T021606Z-4139429-627670750/receipt.json"
+        ".runtime/frontend-dev-validation/executions/20261130T022749Z-87151-980646173/receipt.json"
       ]
+    },
+    {
+      "layer": "exact-head PR integration",
+      "command": "PR #1074 required CI at d1ebc345b9e14bc9fdd0d9994b859605313cce3d",
+      "stage_identity": "d1ebc345b9e14bc9fdd0d9994b859605313cce3d",
+      "status": "failed",
+      "note": "smart_core backend suite failed because the offline assembler test loader reused a loaded contract_runtime module without package search paths. Product QWeb tests passed. The loader is corrected by a follow-up commit; the old exact-head result remains failed."
     }
   ],
   "blockers": [],
-  "next_exact_step": "Run make ci.delivery.freeze.prepare, commit the reviewed candidate, publish the backend-only QWeb semantic contract PR, then monitor exact-head required CI."
+  "next_exact_step": "Run make ci.delivery.freeze.prepare, commit the Odoo test-loader correction, update PR #1074, and monitor the new exact-head required CI."
 }

@@ -65,14 +65,20 @@ The projection is exercised against the real industry Kanban surfaces:
   display-order/dependency-field distinction.
 - `make verify.unified_page_contract.v2.schema`: PASS.
 - `make verify.view.orchestration_boundary_guard`: PASS.
-- `make ci.local.iteration`: PASS, 21 affected targets executed and 5 unchanged
-  receipts reused; all 26 required targets are covered with no failed, blocked
-  or not-run target.
+- `make ci.local.iteration`: PASS after the remote harness correction, all 26
+  required targets executed with no failed, blocked or not-run target.
 
 The first incremental attempt exposed two verification findings, both corrected
 before the passing receipt: the semantic walker flattened each node subtree more
 than once, and the P0 source-evidence hash pins still represented the prior
 candidate. Neither was waived or hidden by a retry.
+
+The first exact-head PR run (`d1ebc345b9e14bc9fdd0d9994b859605313cce3d`)
+then exposed a third validation-layer defect: under the real Odoo test process,
+the offline assembler loader reused an already-loaded `contract_runtime` module
+without package search paths, causing seven setup errors. The product QWeb tests
+passed. The loader now explicitly registers `contract_runtime.__path__`; a new
+exact-head PR run is required and the failed result remains recorded.
 
 Status remains local batch verification only. Exact-head remote CI, merge,
 deployment and user acceptance have not been claimed.

@@ -26,6 +26,11 @@ def _load_assembler():
         types.ModuleType("odoo.addons.smart_core.core"),
     )
     core_pkg.__path__ = [str(CORE_DIR)]
+    contract_runtime_pkg = sys.modules.setdefault(
+        "odoo.addons.smart_core.core.contract_runtime",
+        types.ModuleType("odoo.addons.smart_core.core.contract_runtime"),
+    )
+    contract_runtime_pkg.__path__ = [str(CORE_DIR / "contract_runtime")]
     for module_name in (
         "odoo.addons.smart_core.core.source_authority",
         "odoo.addons.smart_core.core.unified_page_contract_v2_assembler",
