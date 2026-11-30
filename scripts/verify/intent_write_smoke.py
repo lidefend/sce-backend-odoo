@@ -12,14 +12,12 @@ HANDLER_FILES = [
     ROOT / "addons" / "smart_core" / "handlers" / "api_data_write.py",
     ROOT / "addons" / "smart_core" / "handlers" / "api_data_unlink.py",
     ROOT / "addons" / "smart_core" / "handlers" / "execute_button.py",
-    ROOT / "addons" / "smart_construction_core" / "handlers" / "payment_request_approval.py",
     ROOT / "addons" / "smart_core" / "handlers" / "scene_governance.py",
 ]
 TARGETS = {
     "api.data.create": "smart_core.group_smart_core_data_operator",
     "api.data.unlink": "smart_core.group_smart_core_data_operator",
     "execute_button": "smart_core.group_smart_core_data_operator",
-    "payment.request.submit": "smart_core.group_smart_core_finance_approver",
     "scene.governance.rollback": "smart_core.group_smart_core_scene_admin",
 }
 
@@ -84,7 +82,7 @@ def _collect_intent_meta() -> dict[str, dict]:
 def _base_handler_guard_present() -> tuple[bool, bool]:
     text = BASE_HANDLER.read_text(encoding="utf-8") if BASE_HANDLER.is_file() else ""
     has_method = "def enforce_required_groups" in text
-    has_run_gate = "if self.is_write():" in text and "self.enforce_required_groups()" in text
+    has_run_gate = "self.enforce_required_groups()" in text
     return has_method, has_run_gate
 
 

@@ -615,7 +615,7 @@ try {
     submit,
     (response) => {
       const request = requestOf(response);
-      return ['execute_button', 'payment.request.submit'].includes(request.intent)
+      return request.intent === 'execute_button'
         && String(request.params?.model || '') === 'payment.request';
     },
     'submit-approval',

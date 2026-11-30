@@ -82,10 +82,11 @@ SEMANTIC_PRESENTATION_VOCABULARY: dict[str, dict[str, Any]] = {
                         "rounding": "currency",
                         "emptyBehavior": "preserve_last_total",
                     },
-                    "actionRefs": {
-                        "search": "payment.request.settlement.search",
-                        "preview": "payment.request.settlement.preview",
-                        "introduce": "payment.request.add.settlement.lines",
+                    "actionModel": "payment.request",
+                    "actionMethods": {
+                        "search": "action_search_settlement_sources",
+                        "preview": "action_preview_settlement_source",
+                        "introduce": "action_introduce_settlement_lines",
                     },
                     "introduceDialog": {
                         "purpose": "payment-settlement-introduce",

@@ -12,7 +12,7 @@
   "scope_manifest": {
     "product_domain_and_security": [
       "addons/smart_construction_core/__manifest__.py",
-      "addons/smart_construction_core/handlers/payment_request_available_actions.py",
+      "addons/smart_construction_core/services/payment_request_action_projection.py",
       "addons/smart_construction_core/models/core/payment_execution.py",
       "addons/smart_construction_core/models/core/payment_ledger.py",
       "addons/smart_construction_core/models/core/payment_request.py",
@@ -77,11 +77,8 @@
     ],
     "capability_and_field_governance": [
       "config/p1_payment_request_capability_contract_v1.json",
-      "config/p1_payment_request_field_completeness_v1.json",
       "docs/product/p1_payment_request_industry_benchmark_v1.md",
-      "scripts/verify/p1_payment_request_capability_contract_v1.py",
-      "scripts/verify/p1_payment_request_field_completeness_guard.py",
-      "scripts/verify/test_p1_payment_request_field_completeness_guard.py"
+      "scripts/verify/p1_payment_request_capability_contract_v1.py"
     ],
     "synthetic_fixture_exemptions": [
       "scripts/ci/personal_data_false_positives.json"

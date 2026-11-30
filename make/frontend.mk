@@ -2032,3 +2032,7 @@ verify.frontend.release.unit: verify.acceptance.disposable.unit
 
 # Current decoder changes must exercise the backend-schema projection guard in PR CI.
 verify.frontend.pr.unit: verify.unified_page_contract.v2.stable_projection
+
+.PHONY: verify.frontend.native_action_execution.unit
+verify.frontend.native_action_execution.unit: guard.prod.forbid
+	@node --test --test-reporter=tap frontend/apps/web/scripts/native_action_execution_test.mjs

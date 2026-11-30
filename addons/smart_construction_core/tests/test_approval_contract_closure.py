@@ -384,6 +384,12 @@ class TestApprovalContractClosure(BusinessTransactionCase):
             ),
             True,
         )
+        current = self._current_review_item(reviewer_env, payment._name, payment.id, review.id)
+        self.assertIsNotNone(current, "Payment work card must retain assigned review authority")
+        for action in current["actions"]:
+            self.assertEqual(action["intent"], "execute_button")
+            self.assertEqual(action["params"]["meta"], {"work_item_origin": origin})
+            self.assertNotIn("action_id", action["params"]["meta"])
         payment_data = self._final_contract(reviewer_env, payment._name, payment.id)
         self.assertEqual(payment_data["pageInfo"]["model"], payment._name)
         self.assertEqual(payment_data["dataContract"]["mainData"]["id"], payment.id)

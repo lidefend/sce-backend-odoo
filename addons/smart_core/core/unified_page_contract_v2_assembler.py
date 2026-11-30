@@ -5320,6 +5320,7 @@ def _append_actions(contract: dict[str, Any], rows: Any, *, source_widget_id: st
         declared_semantics = declared_action_semantics(row.get("action_semantics"))
         if declared_semantics is not None:
             action_rule["actionSemantics"] = declared_semantics
+        _bind_declared_action_input_contract(action_rule, _declared_action_input_contract(row))
         contract["actionContract"]["actionRuleList"].append(action_rule)
         contract["actionContract"]["dependencyGraph"].setdefault(source_id, []).append(action_id)
         contract["statusContract"]["buttonStatus"].append({
@@ -7117,6 +7118,7 @@ def _append_ui_contract_actions(
                 ),
                 "native_identity": deepcopy(native_identity),
                 "action_semantics": _row_declared_action_semantics(row, policy),
+                **_declared_action_input_contract(row),
             }
         )
     _append_actions(contract, normalized, source_widget_id=source_widget_id)

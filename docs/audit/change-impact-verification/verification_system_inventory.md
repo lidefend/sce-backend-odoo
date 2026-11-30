@@ -2,8 +2,8 @@
 
 ## 1. 身份与口径
 
-- 源码 HEAD：`7169230580faaeae971695ac232c1d27173ad121`
-- 源码 tree：`3eed77292d6a0a7be3d236a68830d61174a518b2`
+- 源码 HEAD：`855942e1c44c858581c335a96d508ce0aeed811c`
+- 源码 tree：`bbff2db3b4818689032b0b765ae880543242e591`
 - 类型：P4 只读审计，不执行产品门禁、不写数据库、不改变断言。
 - 验证项：workflow job、四个 gate anchor 可达的 Make target、其实际执行的脚本、
   acceptance suite，以及 guard registry 中的完整脚本生命周期。
@@ -22,17 +22,17 @@
 
 | 指标 | 值 |
 | --- | ---: |
-| 盘点条目总数 | 2411 |
+| 盘点条目总数 | 2631 |
 | 已关联 obligation 的条目 | 0 |
 | 已关联具体 assertion 的条目 | 0 |
 | 已人工审阅语义的条目 | 23 |
-| 重复覆盖分析为 UNKNOWN 的条目 | 2411 |
+| 重复覆盖分析为 UNKNOWN 的条目 | 2631 |
 
 `responsibility_status_counts`：
 
 - `manually_characterized_not_assertion_verified`：23
-- `partially_characterized_not_assertion_verified`：1014
-- `unknown`：1374
+- `partially_characterized_not_assertion_verified`：1104
+- `unknown`：1504
 
 重要限制：P4-00 是调用面和责任边界盘点，不是完整 assertion-level 审计。除 workflow job 的人工
 归纳外，脚本的“验证什么”主要来自文件自身声明；传递调用、真实服务依赖、具体断言和重复覆盖
@@ -42,41 +42,42 @@
 
 | 指标 | 数量 |
 | --- | ---: |
-| 原 Make 解析器定义计数 | 2460 |
-| 归一化后的真实 Make target | 2460 |
+| 原 Make 解析器定义计数 | 2630 |
+| 归一化后的真实 Make target | 2630 |
 | 原解析器非 target 变量形状节点 | 0 |
-| `.PHONY` target | 2332 |
+| `.PHONY` target | 2502 |
 | gate anchor | 4 |
-| 原仪器 anchor 可达节点并集 | 246 |
-| 归一化后的真实 target | 240 |
-| 原仪器非 target 变量形状节点 | 6 |
-| 非 anchor 可达 target | 2220 |
-| 零引用 target | 670 |
-| `scripts/**` 在盘脚本 | 2494 |
-| guard registry 脚本 | 1605 |
-| anchor 可达实际脚本项 | 543 |
-| 全仓零引用脚本 | 104 |
-| recipe 引用不存在资产的 target | 22 |
+| 原仪器 anchor 可达节点并集 | 281 |
+| 归一化后的真实 target | 273 |
+| 原仪器非 target 变量形状节点 | 8 |
+| 非 anchor 可达 target | 2357 |
+| 零引用 target | 647 |
+| `scripts/**` 在盘脚本 | 2588 |
+| guard registry 脚本 | 1684 |
+| anchor 可达实际脚本项 | 646 |
+| 全仓零引用脚本 | 103 |
+| recipe 引用不存在资产的 target | 0 |
 
 四个 gate anchor：
 
-- `ci.local.quick.run`：155 个可达 target
-- `ci.professional.backend.shard-verify`：102 个可达 target
-- `verify.frontend.pr.unit`：53 个可达 target
-- `verify.frontend.release.audit`：112 个可达 target
+- `ci.local.quick.run`：164 个可达 target
+- `ci.professional.backend.shard-verify`：112 个可达 target
+- `verify.frontend.pr.unit`：70 个可达 target
+- `verify.frontend.release.audit`：132 个可达 target
 
 ## 3. Lane 结构与实际覆盖面
 
 | lane | 可达 target | 脚本 | 静态成本等级 |
 | --- | ---: | ---: | --- |
-| `local.iteration` | 12 | 17 | bounded |
-| `local.quick` | 156 | 274 | very_high |
-| `remote.professional.backend.verify` | 102 | 211 | very_high |
+| `local.iteration` | 5 | 10 | bounded |
+| `local.quick` | 165 | 290 | very_high |
+| `remote.professional.backend.verify` | 112 | 228 | very_high |
 | `remote.professional.backend.tests` | 6 | 9 | high |
 | `remote.professional.backend.reports` | 4 | 9 | high |
 | `remote.standard_backend` | 5 | 9 | high |
-| `remote.frontend.standard` | 53 | 32 | high |
-| `remote.frontend.full` | 112 | 109 | very_high |
+| `remote.frontend.standard` | 70 | 45 | high |
+| `remote.frontend.full` | 132 | 120 | very_high |
+| `runtime.acceptance.business_scenes` | 2 | 1 | bounded |
 | `runtime.feedback.acceptance` | 8 | 2 | bounded |
 | `deployment.postverify` | 4 | 0 | bounded |
 
@@ -88,6 +89,8 @@
 
 | workflow | job | 它证明什么 | 推断层 |
 | --- | --- | --- | --- |
+| `.github/workflows/auxiliary_backend_suite.yml` | `acceptance` | the exact steps declared by this workflow job; no semantic profile is registered | unknown |
+| `.github/workflows/auxiliary_backend_suite.yml` | `demo` | the exact steps declared by this workflow job; no semantic profile is registered | unknown |
 | `.github/workflows/backend_test_suite.yml` | `backend_suite` | planned Odoo/Python module tests in isolated databases and records non-zero execution receipts | L1, L3, L4 |
 | `.github/workflows/backend_test_suite.yml` | `plan` | backend module scope, reuse decision and frozen execution-plan identity | L4 |
 | `.github/workflows/backend_test_suite.yml` | `verify_coverage` | planned module identities equal executed plus independently authorized reused test evidence | L4 |
@@ -100,7 +103,10 @@
 | `.github/workflows/merge_policy_gate.yml` | `fast` | cheap governance, security and release-version integrity for the FAST lane | L4 |
 | `.github/workflows/merge_policy_gate.yml` | `merge_policy_gate` | exact-head completion of the declared fact workflows and final merge-policy aggregation | L4 |
 | `.github/workflows/merge_policy_gate.yml` | `wait_for_fact_checks` | exact-head completion of public_guard, professional_quality_gate and frontend_release_gate | L4 |
+| `.github/workflows/professional_quality_gate.yml` | `backend_acceptance_suite` | the exact steps declared by this workflow job; no semantic profile is registered | unknown |
+| `.github/workflows/professional_quality_gate.yml` | `backend_demo_suite` | the exact steps declared by this workflow job; no semantic profile is registered | unknown |
 | `.github/workflows/professional_quality_gate.yml` | `backend_impact_suite` | the reusable backend suite selected from exact base/head trees | L1, L3, L4 |
+| `.github/workflows/professional_quality_gate.yml` | `contract_checks` | the exact steps declared by this workflow job; no semantic profile is registered | unknown |
 | `.github/workflows/professional_quality_gate.yml` | `professional_authorization` | repository/actor authorization, risk classification and backend impact planning | L4 |
 | `.github/workflows/professional_quality_gate.yml` | `professional_quality_checks` | mode-selected static, contract, backend, generated-report and governance checks | L1, L3, L4 |
 | `.github/workflows/professional_quality_gate.yml` | `professional_quality_gate` | all required professional jobs ran and their selected outcomes agree with the impact plan | L4 |
@@ -180,12 +186,12 @@ L1、L2、L3 风险同时存在，不能因为主要路径属于一类而降级�
 | --- | --- | --- | --- |
 | `backend_contract` | 后端契约、单测与影响面套件 | merge, deployment | no evidence adapter |
 | `frontend_contract` | 前端组件、契约消费与发布单测 | merge, deployment | no evidence adapter |
-| `frontend_presentation` | 纯呈现组件的轻量页面证据：页面身份、契约消费、零写入、零运行错误与响应式无溢出 | merge, deployment | presentation_header |
+| `frontend_presentation` | 纯呈现组件的轻量页面证据：页面身份、契约消费、零写入、零运行错误与响应式无溢出 | deployment | presentation_header |
 | `governance_static` | 静态守卫、结构锁与治理清单 | merge, deployment | no evidence adapter |
 | `daily_runtime_entry` | 日常入口、双实例分流、发布身份与 Odoo 运行态验收 | deployment | entry_verify |
 | `path_namespace_identity` | 路径命名空间身份、跨域重放、退出与公司边界 | deployment | path_ns_c |
-| `list_surface_structure` | 列表页结构、几何与运行时错误浏览器验收 | merge, deployment | list_surface |
-| `relation_roundtrip` | 关系字段回环、入口与操作恢复浏览器验收 | merge, deployment | relation_roundtrip |
+| `list_surface_structure` | 列表页结构、几何与运行时错误浏览器验收 | deployment | list_surface |
+| `relation_roundtrip` | 关系字段回环、入口与操作恢复浏览器验收 | deployment | relation_roundtrip |
 
 `acceptance_evolution` 只决定路径需要哪些 suite 和证据 adapter；实际命令仍由 suite
 entrypoint 执行。`validation_delivery_plan` 是只读计划/证据诊断，不是执行器、不是通过回执，
@@ -214,12 +220,12 @@ entrypoint 执行。`validation_delivery_plan` 是只读计划/证据诊断，�
 
 | 资源类 | anchor target 数 |
 | --- | ---: |
-| `browser` | 24 |
-| `container` | 27 |
-| `database_or_orm` | 48 |
-| `frontend_toolchain` | 56 |
+| `browser` | 25 |
+| `container` | 33 |
+| `database_or_orm` | 59 |
+| `frontend_toolchain` | 59 |
 | `network` | 2 |
-| `static_or_unknown` | 83 |
+| `static_or_unknown` | 95 |
 
 仓库当前 lane telemetry 没有实际运行记录，所以本基线不编造 target 耗时。可引用的实测历史区间
 仅限 `docs/ops/ci_feedback_latency_v1.md`：
@@ -248,10 +254,10 @@ entrypoint 执行。`validation_delivery_plan` 是只读计划/证据诊断，�
 
 guard registry 生命周期统计：
 
-- `file_reference_only`：169
-- `gate_enforced`：247
-- `manual_or_non_gate_dispatch`：1097
-- `orphan`：92
+- `file_reference_only`：168
+- `gate_enforced`：267
+- `manual_or_non_gate_dispatch`：1166
+- `orphan`：83
 
 - `manual_or_non_gate_dispatch`、`file_reference_only`、`orphan`、`unwired` 不是 merge gate。
 - 零引用 target、零引用脚本和 missing-asset target 只能说明“当前没有自动执行路径”，不能说明
@@ -269,11 +275,15 @@ guard registry 生命周期统计：
 | `scripts/verify/acceptance_evolution_binding_guard.py` | gate_enforced | L1, L2, L3, L4 | Bind the acceptance surface to every code change. A change is only "covered" when the paths it touches are declared in the acceptance evolution registry and the acceptance suites t |
 | `scripts/verify/action_view_responsibility_map_guard.py` | gate_enforced | L1, L3, L4 | no docstring |
 | `scripts/verify/auth_credential_frontend_guard.py` | gate_enforced | L2, L4 | no docstring |
+| `scripts/verify/backend_authority_closure_guard.py` | gate_enforced | L1, L3, L4 | Validate the source-bound backend authority closure map. |
+| `scripts/verify/backend_contract_boundary_guard.py` | gate_enforced | L1, L2, L3, L4 | no docstring |
 | `scripts/verify/backend_contract_lifecycle_authority_guard.py` | gate_enforced | L1, L4 | no docstring |
 | `scripts/verify/backend_model_field_declaration_guard.py` | gate_enforced | L3, L4 | Fail closed on any field declared by more than one class block. One field fact has exactly one declaration site. A second class that re-declares the same field does not override th |
 | `scripts/verify/backend_model_field_declarations.py` | gate_enforced | L3, L4 | Canonical scanner for backend model field declarations. Odoo merges same-name field definitions from every class block on a model attribute by attribute. Two declarations are there |
 | `scripts/verify/baseline_iteration_execution_policy_guard.py` | gate_enforced | L1, L2, L3, L4 | Lock the repository's baseline-backed iteration execution policy. |
 | `scripts/verify/branch_governance_consistency_guard.py` | gate_enforced | L3, L4 | Fail when documented and executable write-branch policy diverges. |
+| `scripts/verify/business_config_user_language_guard.py` | gate_enforced | L1, L3 | Guard user-facing low-code business config wording. This guard intentionally checks only phrases that have already been replaced in the default user path. It does not ban technical |
+| `scripts/verify/close_02_backend_contract_samples_validate.py` | gate_enforced | L1 | Validate raw CLOSE-02 V2 contracts and field-query sample invariants. |
 | `scripts/verify/collection_capability_rights_projection_test.py` | gate_enforced | L3, L4 | Falsifiable, container-free assertions for the collection-capability rule. The list surface publishes one declared action list; ``import`` may only appear there when the caller's * |
 | `scripts/verify/collection_view_semantics_guard.py` | gate_enforced | L1, L2, L3 | no docstring |
 | `scripts/verify/construction_core_extension_actor_roles_split_guard.py` | gate_enforced | L3, L4 | no docstring |
@@ -289,6 +299,7 @@ guard registry 生命周期统计：
 | `scripts/verify/construction_core_extension_responsibility_map_guard.py` | gate_enforced | L1, L2, L3, L4 | no docstring |
 | `scripts/verify/construction_core_extension_service_builders_split_guard.py` | gate_enforced | L1, L3, L4 | no docstring |
 | `scripts/verify/construction_core_extension_system_init_rows_split_guard.py` | gate_enforced | L1, L3, L4 | no docstring |
+| `scripts/verify/contract_fidelity_plan_guard.py` | gate_enforced | L1, L3, L4 | Fail-closed consistency guard for the FE-CONTRACT-FIDELITY-02 plan. This guard validates planning artifacts only. It does not implement or claim the future Contract Fidelity Guard, |
 | `scripts/verify/contract_form_action_plan_builder_guard.py` | gate_enforced | unknown | no docstring |
 | `scripts/verify/contract_form_behavior_regression_runbook_guard.py` | gate_enforced | L1, L2, L4 | no docstring |
 | `scripts/verify/contract_form_onchange_normalization_guard.py` | gate_enforced | L1, L4 | no docstring |
@@ -327,7 +338,6 @@ guard registry 生命周期统计：
 | `scripts/verify/fact_source_coverage_guard.py` | gate_enforced | L1, L3, L4 | Fail-closed check that the money fact of every product model has one source. The company ceiling guard owns the question "which rows may this caller read". This guard owns the adja |
 | `scripts/verify/file_line_budget_uniform_guard.py` | gate_enforced | L4 | Keep file line budgets in one place, and keep them advisory. Two regressions this guard exists to stop: 1. A guard freezing its own numeric line budget again. That is how one file  |
 | `scripts/verify/formal_product_field_purity_guard.py` | gate_enforced | L4 | Fail closed when customer migration aliases enter the standard product. |
-| `scripts/verify/frontend_acceptance_login_probe.py` | gate_enforced | L1 | Fail-fast, secret-safe HTTP login probe for the governed acceptance route. |
 | `scripts/verify/frontend_action_view_page_actions_guard.py` | gate_enforced | L1, L2, L3 | no docstring |
 | `scripts/verify/frontend_auth_surface_guard.py` | gate_enforced | L1, L2 | no docstring |
 | `scripts/verify/frontend_boq_import_preview_guard.py` | gate_enforced | L2, L3 | G3.2 BOQ 导入预检快照只读投影前端守卫。 校验三件套（API 封装 / presentation Model / 只读面板组件）与单测的 契约准入标记： - API 封装必须走专用 intent（project.boq.import.preview.fetch）， 不得绕过 intent 直接调用通用 data 通道； - Model 必须实现四态视 |
@@ -337,7 +347,7 @@ guard registry 生命周期统计：
 | `scripts/verify/frontend_dashboard_state_guard.py` | gate_enforced | L2 | no docstring |
 | `scripts/verify/frontend_decision_authority.py` | gate_enforced | L1, L2, L3, L4 | Single authority for the frontend decision-authority ledger. Why this module exists ---------------------- The product goal is: "a customised frontend derives everything except ren |
 | `scripts/verify/frontend_decision_authority_guard.py` | gate_enforced | L1, L2, L3, L4 | Fail-closed guard for the frontend decision-authority ledger. The guard answers one decidable question: *does every frontend decision inside the declared scopes either come from th |
-| `scripts/verify/frontend_dev_incremental.py` | gate_enforced | L1, L2, L3, L4 | Run the smallest registered frontend checks affected by live source changes. This is a development feedback tool. It deliberately never builds a candidate, captures browser evidenc |
+| `scripts/verify/frontend_dev_incremental.py` | gate_enforced | L1, L2, L3, L4 | Run the smallest registered checks affected by cross-layer source changes. This is a development feedback tool. It deliberately never builds a candidate, captures browser evidence, |
 | `scripts/verify/frontend_dev_process_isolation_guard.py` | gate_enforced | L1 | no docstring |
 | `scripts/verify/frontend_form_header_action_primitives_guard.py` | gate_enforced | L1, L3, L4 | no docstring |
 | `scripts/verify/frontend_low_code_field_create_dialog_guard.py` | gate_enforced | L1, L2, L3 | no docstring |
@@ -348,17 +358,20 @@ guard registry 生命周期统计：
 | `scripts/verify/frontend_page_contract_orchestration_consumption_guard.py` | gate_enforced | L1, L2, L3 | no docstring |
 | `scripts/verify/frontend_primitive_adapter_guard.py` | gate_enforced | L1, L2, L3, L4 | no docstring |
 | `scripts/verify/frontend_primitive_port_guard.py` | gate_enforced | L1, L2, L3 | no docstring |
+| `scripts/verify/frontend_product_language_guard.py` | gate_enforced | L4 | Aggregate the product-language guards used by frontend release targets. |
 | `scripts/verify/frontend_product_page_header_guard.py` | gate_enforced | L1, L2, L3, L4 | no docstring |
 | `scripts/verify/frontend_product_page_pattern_guard.py` | gate_enforced | L1, L2, L3 | no docstring |
 | `scripts/verify/frontend_professional_audit_guard.py` | gate_enforced | L1, L3 | no docstring |
 | `scripts/verify/frontend_professional_base_field_guard.py` | gate_enforced | L1, L2, L3 | no docstring |
 | `scripts/verify/frontend_professional_business_value_guard.py` | gate_enforced | L1, L2, L3 | no docstring |
-| `scripts/verify/frontend_professional_collaboration_guard.py` | gate_enforced | L1, L2, L3 | no docstring |
+| `scripts/verify/frontend_professional_collaboration_guard.py` | gate_enforced | L1, L2, L3, L4 | no docstring |
 | `scripts/verify/frontend_professional_component_registry_guard.py` | gate_enforced | L1, L2, L3, L4 | no docstring |
-| `scripts/verify/frontend_professional_detail_collection_guard.py` | gate_enforced | L1, L2, L3 | no docstring |
+| `scripts/verify/frontend_professional_detail_collection_guard.py` | gate_enforced | L1, L2, L3, L4 | no docstring |
 | `scripts/verify/frontend_professional_relation_field_guard.py` | gate_enforced | L1, L2, L3, L4 | no docstring |
 | `scripts/verify/frontend_professional_relation_lifecycle_guard.py` | gate_enforced | L1, L2, L3, L4 | no docstring |
 | `scripts/verify/frontend_professional_workflow_guard.py` | gate_enforced | L1, L2, L3, L4 | no docstring |
+| `scripts/verify/frontend_project_domain_rollout.py` | gate_enforced | L1, L3, L4 | Audit the formal project-center frontend rollout from runtime authority. |
+| `scripts/verify/frontend_project_domain_rollout_report.py` | gate_enforced | L1, L3, L4 | Create deterministic checked-in project-domain rollout evidence. |
 | `scripts/verify/frontend_relational_action_primitives_guard.py` | gate_enforced | L2, L3 | no docstring |
 | `scripts/verify/frontend_release_audit.py` | gate_enforced | L1, L2, L3, L4 | no docstring |
 | `scripts/verify/frontend_release_ci_guard.py` | gate_enforced | L1, L2, L3, L4 | no docstring |
@@ -383,8 +396,11 @@ guard registry 生命周期统计：
 | `scripts/verify/local_dev_runtime_projection_cache_identity_probe.py` | gate_enforced | L1, L3 | Read-only runtime probe for assembled-cache identity invalidation (P0/P4). The record-free assembled hit returns after re-sealing; it does not re-run the entitlement, policy, actio |
 | `scripts/verify/local_dev_runtime_record_form_probe.py` | gate_enforced | L1, L3, L4 | Uninstrumented read-only probe for record-bound form requests (P4 diagnostic). The role-matrix and contract-request probes intentionally instrument SQL, ``copy.deepcopy`` and GC to |
 | `scripts/verify/login_envelope_consumption_guard.py` | gate_enforced | L1, L4 | Fail-closed guard for login-envelope token consumers under ``scripts/``. Declared shape (addons/smart_core/handlers/login.py): the login intent publishes the bearer token at ``data |
+| `scripts/verify/low_code_workbench_product_guard.py` | gate_enforced | L1, L2, L4 | Guard the LC-PRO-01 workbench product and safe-open contract. |
+| `scripts/verify/lowcode_config_boundary_guard.py` | gate_enforced | L1, L3, L4 | no docstring |
 | `scripts/verify/menu_config_tree_editor_behavior_guard.sh` | gate_enforced | unknown | no docstring |
 | `scripts/verify/narrow_importer_group_guard.py` | gate_enforced | L4 | Static fail-closed guard for the signed tenant-payload importer group. |
+| `scripts/verify/native_selection_declaration_guard.py` | gate_enforced | unknown | Reject static Odoo Selection declarations that cannot reflect to metadata. |
 | `scripts/verify/native_view_workflow_action_coverage_guard.py` | gate_enforced | L1, L3, L4 | Every native object button on a workflow-adopted model is accounted for. The workflow contract publishes a subset of the native form actions. Anything the contract does not publish |
 | `scripts/verify/page_contract_v1_zero_residue_guard.py` | gate_enforced | L1, L4 | no docstring |
 | `scripts/verify/platform_database_governance_guard.py` | gate_enforced | L3, L4 | Fail-closed guard for the platform database governance product capability. Owns one question only: is the database governance declaration still the single source, and does the plat |
@@ -400,7 +416,7 @@ guard registry 生命周期统计：
 | `scripts/verify/sc_data_scope_ceiling_generate.py` | gate_enforced | L2, L3, L4 | Generate the global company-scope ceilings from the data-scope declaration. scripts/verify/data_scope_declarations.json is the single source: an ``enforced`` entry contributes its  |
 | `scripts/verify/sc_data_scope_rule_coverage_guard.py` | gate_enforced | L1, L3, L4 | Fail-closed check that every product-owned company model is accounted for. The registered 744-model registry is inspection scope, not a rewrite list. This guard reads source only ( |
 | `scripts/verify/scenario_center_projection_guard.py` | gate_enforced | L3 | Pure guard for the scenario-center navigation projection. Exercises ``project_authorized_nav_with_env`` against a fake Odoo environment: centers come from scenario-entry compositio |
-| `scripts/verify/scenario_surface_projection_guard.py` | gate_enforced | L1, L3 | Static guard for the scenario product surface projection. Pure Python (no Odoo). Loads the P1 scenario surface contract and the released 92 menu identities from product_menu_source |
+| `scripts/verify/scenario_surface_projection_guard.py` | gate_enforced | L1, L3 | Static guard for the scenario product surface projection. Pure Python (no Odoo). Loads the P1 scenario surface contract and every released standard menu identity from product_menu_ |
 | `scripts/verify/static_suite_frontend_toolchain_guard.py` | gate_enforced | L1, L4 | The remote required backend gate must not need the frontend toolchain. ``verify.contract.architecture.suite`` is a prerequisite of ``ci.professional.backend.shard-verify``, which ` |
 | `scripts/verify/system_performance_baseline.py` | gate_enforced | L1, L2, L3, L4 | Normalize already-produced managed performance probes into one system baseline record. P4 owns load declaration, collection, comparison and the delivery gate (``docs/ops/runtime_pe |
 | `scripts/verify/tenant_data_responsibility_boundary.py` | gate_enforced | L4 | Verify that release module sets do not contain demo, fixture, or unresolved data. |
@@ -413,10 +429,13 @@ guard registry 生命周期统计：
 | `scripts/verify/tenant_product_legacy_boundary.py` | gate_enforced | unknown | Fail closed when customer history implementation leaks into product runtime. |
 | `scripts/verify/tenant_product_payload_boundary_guard.py` | gate_enforced | L4 | no docstring |
 | `scripts/verify/test_acceptance_evolution_binding_guard.py` | gate_enforced | L1, L2, L3, L4 | no docstring |
+| `scripts/verify/test_acceptance_evolution_integration.py` | gate_enforced | L1, L2, L4 | no docstring |
+| `scripts/verify/test_backend_authority_closure_guard.py` | gate_enforced | L3 | no docstring |
 | `scripts/verify/test_backend_model_field_declaration_guard.py` | gate_enforced | L3 | no docstring |
 | `scripts/verify/test_baseline_iteration_execution_policy_guard.py` | gate_enforced | L1, L4 | no docstring |
 | `scripts/verify/test_branch_governance_consistency_guard.py` | gate_enforced | L3, L4 | no docstring |
-| `scripts/verify/test_common_env_explicit_path.py` | gate_enforced | unknown | no docstring |
+| `scripts/verify/test_common_env_explicit_path.py` | gate_enforced | L3 | no docstring |
+| `scripts/verify/test_contract_fidelity_plan_guard.py` | gate_enforced | L1, L2, L3, L4 | no docstring |
 | `scripts/verify/test_contract_gate_case_normalisation.py` | gate_enforced | L1, L3 | Unit lock on the contract gate's declared per-case volatile response keys. The gate compares a regenerated snapshot against the tracked reference. A case whose response carries a v |
 | `scripts/verify/test_contract_v2_entry_equivalence_guard.py` | gate_enforced | L1, L3 | Falsification test for the contract-v2 entry-equivalence guard. The guard reads shipped carriers (a TypeScript contract client, the backend entry branch, the permission resolver an |
 | `scripts/verify/test_controlled_main_cutover.py` | gate_enforced | L4 | no docstring |
@@ -444,12 +463,13 @@ guard registry 生命周期统计：
 | `scripts/verify/test_frontend_professional_audit_guard.py` | gate_enforced | L3 | no docstring |
 | `scripts/verify/test_frontend_professional_base_field_guard.py` | gate_enforced | L2, L3 | no docstring |
 | `scripts/verify/test_frontend_professional_business_value_guard.py` | gate_enforced | L1, L2, L3 | no docstring |
-| `scripts/verify/test_frontend_professional_collaboration_guard.py` | gate_enforced | L1, L2, L3 | no docstring |
+| `scripts/verify/test_frontend_professional_collaboration_guard.py` | gate_enforced | L1, L2, L3, L4 | no docstring |
 | `scripts/verify/test_frontend_professional_component_registry_guard.py` | gate_enforced | L1, L2, L3, L4 | no docstring |
 | `scripts/verify/test_frontend_professional_detail_collection_guard.py` | gate_enforced | L1, L2, L3 | no docstring |
 | `scripts/verify/test_frontend_professional_relation_field_guard.py` | gate_enforced | L2, L3, L4 | no docstring |
 | `scripts/verify/test_frontend_professional_relation_lifecycle_guard.py` | gate_enforced | L1, L2, L3, L4 | no docstring |
 | `scripts/verify/test_frontend_professional_workflow_guard.py` | gate_enforced | L2, L3, L4 | no docstring |
+| `scripts/verify/test_frontend_project_domain_rollout.py` | gate_enforced | L1, L3 | no docstring |
 | `scripts/verify/test_frontend_relational_action_primitives_guard.py` | gate_enforced | L2, L3 | no docstring |
 | `scripts/verify/test_frontend_release_audit.py` | gate_enforced | L2, L3, L4 | no docstring |
 | `scripts/verify/test_frontend_release_ci_guard.py` | gate_enforced | L1, L2, L3, L4 | no docstring |
@@ -461,7 +481,7 @@ guard registry 生命周期统计：
 | `scripts/verify/test_gitee_to_github_mirror.py` | gate_enforced | L4 | no docstring |
 | `scripts/verify/test_gitee_webhook_ci.py` | gate_enforced | L4 | no docstring |
 | `scripts/verify/test_github_actions_security_guard.py` | gate_enforced | L3, L4 | no docstring |
-| `scripts/verify/test_group_assignment.py` | gate_enforced | L4 | no docstring |
+| `scripts/verify/test_group_assignment.py` | gate_enforced | L3, L4 | no docstring |
 | `scripts/verify/test_guard_registry_audit.py` | gate_enforced | L4 | no docstring |
 | `scripts/verify/test_js_contract_consumer_markers.py` | gate_enforced | L1 | Regression tests for shared JavaScript contract-consumer markers. |
 | `scripts/verify/test_layout_vocabulary_lint.py` | gate_enforced | L1, L2, L3, L4 | Focused tests for the delivered form-structure vocabulary lint. Positive case: the real repository payload surface must be self-consistent. Negative cases: every assertion below mu |
@@ -470,15 +490,21 @@ guard registry 生命周期统计：
 | `scripts/verify/test_local_dev_runtime_record_form_probe.py` | gate_enforced | L1, L3 | Non-zero tests for the record-form probe's metric and semantic helpers. The probe runs inside ``odoo shell``; these tests import only its pure helpers, so no runtime, database or n |
 | `scripts/verify/test_local_quick_evidence.py` | gate_enforced | L1, L2, L3, L4 | no docstring |
 | `scripts/verify/test_menu_metadata_batch.py` | gate_enforced | L1, L3 | Exercise the production batching and permission consumer without Odoo boot. |
+| `scripts/verify/test_native_action_contract.py` | gate_enforced | L1, L3, L4 | no docstring |
+| `scripts/verify/test_native_action_search_view.py` | gate_enforced | L1, L3 | no docstring |
+| `scripts/verify/test_native_action_view_set.py` | gate_enforced | unknown | no docstring |
 | `scripts/verify/test_native_form_declarations.py` | gate_enforced | L3 | Current native form and interaction declarations. |
+| `scripts/verify/test_native_occurrence_contract.py` | gate_enforced | L1, L3 | no docstring |
+| `scripts/verify/test_native_selection_declaration_guard.py` | gate_enforced | unknown | no docstring |
 | `scripts/verify/test_native_view_workflow_action_coverage_guard.py` | gate_enforced | L1, L3, L4 | Pin the native-button coverage guard to a two-way, fail-closed registry. An uncovered native object button must be registered; a registration that has outlived its gap (method decl |
+| `scripts/verify/test_native_widget_provenance.py` | gate_enforced | L1, L3 | no docstring |
 | `scripts/verify/test_onchange_feedback_evaluation_schema.py` | gate_enforced | L1 | Validate the controlled draft-feedback schema with positive and negative cases. |
 | `scripts/verify/test_path_ns_c_s4_browser_probe_credentials.py` | gate_enforced | L1, L2 | Guard the S4 browser probe's per-entry credential contract. The probe signs the same-name ``admin`` into two namespaces. It must never carry a literal password: each entry's secret |
 | `scripts/verify/test_platform_database_governance.py` | gate_enforced | L3, L4 | Pure decision tests for the platform database governance vocabulary. The module under test imports nothing from odoo, so these tests drive it with plain values. Real ORM enforcemen |
 | `scripts/verify/test_pr_publish_preflight.py` | gate_enforced | L3, L4 | no docstring |
 | `scripts/verify/test_product_release_version_guard.py` | gate_enforced | unknown | no docstring |
 | `scripts/verify/test_repository_clean_history_guard.py` | gate_enforced | L1, L3, L4 | no docstring |
-| `scripts/verify/test_role_surface_exposure_declaration_guard.py` | gate_enforced | L1 | no docstring |
+| `scripts/verify/test_role_surface_exposure_declaration_guard.py` | gate_enforced | L1, L3 | no docstring |
 | `scripts/verify/test_sc_data_scope_ceiling_generate.py` | gate_enforced | L2, L3 | Negative controls for the derived company-scope ceiling generator. |
 | `scripts/verify/test_sc_data_scope_rule_coverage_guard.py` | gate_enforced | L1, L3, L4 | Negative controls for the data-scope rule coverage guard. |
 | `scripts/verify/test_static_suite_frontend_toolchain_guard.py` | gate_enforced | L2, L4 | no docstring |
@@ -489,7 +515,7 @@ guard registry 生命周期统计：
 | `scripts/verify/test_tenant_extension_storage_guard.py` | gate_enforced | L3, L4 | no docstring |
 | `scripts/verify/test_tenant_payload_v1.py` | gate_enforced | L3, L4 | no docstring |
 | `scripts/verify/test_tenant_product_payload_boundary_guard.py` | gate_enforced | L4 | no docstring |
-| `scripts/verify/test_unified_page_contract_v2_schema_guard.py` | gate_enforced | L3 | Pin the Web business-purpose derivation check to an exact predicate. `DECLARED_BUSINESS_PURPOSES` must be the complement of `NON_BUSINESS_PURPOSES`. Matching only the `ACTION_PURPO |
+| `scripts/verify/test_unified_page_contract_v2_schema_guard.py` | gate_enforced | L1, L3, L4 | Pin the Web business-purpose derivation check to an exact predicate. `DECLARED_BUSINESS_PURPOSES` must be the complement of `NON_BUSINESS_PURPOSES`. Matching only the `ACTION_PURPO |
 | `scripts/verify/test_user_permission_view_contract_boundary_guard.py` | gate_enforced | L1, L3 | Offline safety tests for the read-only personnel contract probe. |
 | `scripts/verify/test_web_unified_page_contract_v2_guard_row_identity.py` | gate_enforced | L1, L4 | Self-test: the row-activation identity guard must reject placement inference. The guard previously only asserted that the literal string ``row_click`` existed in the navigation run |
 | `scripts/verify/test_workflow_action_semantics_completeness_guard.py` | gate_enforced | L1, L3, L4 | Pin the approval-verdict check to a real control-flow use. `can_review` must decide whether an approval action is offered. Counting a bare mention would also accept a verdict that  |
@@ -518,7 +544,7 @@ guard registry 生命周期统计：
 
 `verification_execution_graph.json` 包含 workflow → job → step → make target → script →
 resource/evidence 的有向边，并保留 Make prerequisite、recursive make、acceptance suite entrypoint
-和证据权威节点。共 1073 个节点、2224 条边。
+和证据权威节点。共 1256 个节点、2616 条边。
 
 ## 14. 结论边界
 

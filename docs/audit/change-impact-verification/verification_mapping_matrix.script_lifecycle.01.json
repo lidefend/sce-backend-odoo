@@ -7,6 +7,668 @@
         "answer_grades": {
           "defects_it_can_detect": "conservative_inference",
           "duplicate_or_overlap": "unknown",
+          "services_and_database_dependencies": "unknown",
+          "what_it_actually_executes": "observed_recipe_reference",
+          "what_it_can_prove": "conservative_boundary",
+          "what_it_cannot_prove": "conservative_boundary",
+          "what_it_verifies": "unknown",
+          "what_triggers_it": "observed_declaration"
+        },
+        "call_chain_status": "direct_recipe_or_workflow_reference_only",
+        "defects_it_can_detect": "A violation of declarations in the executed files, subject to the unknown transitive-call and assertion analysis recorded here",
+        "duplicate_or_overlap": {
+          "reason": "P4-00 has no obligation-to-assertion graph. Shared targets/scripts are observable, but actual duplicate assertions are not established.",
+          "status": "UNKNOWN"
+        },
+        "evidence_profile": {
+          "duplicate_or_overlap": {
+            "level": "unknown",
+            "reason": "assertion/obligation graph not built in P4-00"
+          },
+          "execution_edges": {
+            "basis": "workflow/Make recipe/registry declaration",
+            "level": "observed_declaration",
+            "transitive_runtime_calls": "unknown"
+          },
+          "layer_hints": {
+            "is_obligation": false,
+            "level": "static_inference"
+          },
+          "resource_dependencies": {
+            "level": "unknown",
+            "runtime_verified": false,
+            "source": "not_statically_detected"
+          },
+          "semantic_responsibility": {
+            "level": "unknown",
+            "manual_reviewed": false,
+            "source": "not_declared"
+          }
+        },
+        "responsibility_status": "unknown",
+        "services_and_database_dependencies": [
+          {
+            "evidence_tokens": [],
+            "kind": "not_statically_detected"
+          }
+        ],
+        "what_it_actually_executes": [
+          "scripts/verify/contract_product_menu_release_audit.py"
+        ],
+        "what_it_can_prove": "Only an explicit manual invocation can prove its encoded assertions; it is not dispatched by the automated gate graph.",
+        "what_it_cannot_prove": [
+          "it does not prove real browser rendering or interaction for this surface",
+          "it does not prove ORM persistence, permissions or business-state outcome",
+          "it does not prove behavior outside the assertions encoded by the executed files",
+          "it does not make historical PASS evidence current when declared inputs, identity or environment changed"
+        ],
+        "what_it_verifies": "scripts/verify/contract_product_menu_release_audit.py: no stable semantic summary is declared; assertion scope requires source tracing",
+        "what_triggers_it": {
+          "gate_enforced": false,
+          "make_targets": [
+            "verify.contract_product_menu.release"
+          ],
+          "workflows": []
+        }
+      },
+      "execution_role": "guard_or_probe",
+      "layer_hints": [
+        "L1",
+        "L4"
+      ],
+      "lifecycle": "manual_or_non_gate_dispatch",
+      "path": "scripts/verify/contract_product_menu_release_audit.py",
+      "referenced_by_files": [
+        "make/runtime_ops.mk",
+        "scripts/release/test_locked_menu_policy_contract.py"
+      ],
+      "referenced_by_make_targets": [
+        "verify.contract_product_menu.release"
+      ],
+      "referenced_by_workflows": [],
+      "resources": [],
+      "status": "active",
+      "summary": ""
+    },
+    {
+      "boundary_answers": {
+        "answer_grades": {
+          "defects_it_can_detect": "conservative_inference",
+          "duplicate_or_overlap": "unknown",
+          "services_and_database_dependencies": "unknown",
+          "what_it_actually_executes": "observed_recipe_reference",
+          "what_it_can_prove": "conservative_boundary",
+          "what_it_cannot_prove": "conservative_boundary",
+          "what_it_verifies": "declared_metadata",
+          "what_triggers_it": "observed_declaration"
+        },
+        "call_chain_status": "direct_recipe_or_workflow_reference_only",
+        "defects_it_can_detect": "A violation of declarations in the executed files, subject to the unknown transitive-call and assertion analysis recorded here",
+        "duplicate_or_overlap": {
+          "reason": "P4-00 has no obligation-to-assertion graph. Shared targets/scripts are observable, but actual duplicate assertions are not established.",
+          "status": "UNKNOWN"
+        },
+        "evidence_profile": {
+          "duplicate_or_overlap": {
+            "level": "unknown",
+            "reason": "assertion/obligation graph not built in P4-00"
+          },
+          "execution_edges": {
+            "basis": "workflow/Make recipe/registry declaration",
+            "level": "observed_declaration",
+            "transitive_runtime_calls": "unknown"
+          },
+          "layer_hints": {
+            "is_obligation": false,
+            "level": "static_inference"
+          },
+          "resource_dependencies": {
+            "level": "unknown",
+            "runtime_verified": false,
+            "source": "not_statically_detected"
+          },
+          "semantic_responsibility": {
+            "level": "declared_metadata",
+            "manual_reviewed": false,
+            "source": "module docstring/header comment"
+          }
+        },
+        "responsibility_status": "partially_characterized_not_assertion_verified",
+        "services_and_database_dependencies": [
+          {
+            "evidence_tokens": [],
+            "kind": "not_statically_detected"
+          }
+        ],
+        "what_it_actually_executes": [
+          "scripts/verify/contract_production_chain_guard.py"
+        ],
+        "what_it_can_prove": "Only an explicit manual invocation can prove its encoded assertions; it is not dispatched by the automated gate graph.",
+        "what_it_cannot_prove": [
+          "it does not prove real browser rendering or interaction for this surface",
+          "it does not prove ORM persistence, permissions or business-state outcome",
+          "it does not by itself establish delivery governance",
+          "it does not prove behavior outside the assertions encoded by the executed files",
+          "it does not make historical PASS evidence current when declared inputs, identity or environment changed"
+        ],
+        "what_it_verifies": "Guard: enforce ui.contract as sole production contract intent chain.",
+        "what_triggers_it": {
+          "gate_enforced": false,
+          "make_targets": [
+            "verify.contract.production_chain.guard",
+            "verify.extension.consumers.unit"
+          ],
+          "workflows": []
+        }
+      },
+      "execution_role": "guard_or_probe",
+      "layer_hints": [
+        "L1"
+      ],
+      "lifecycle": "manual_or_non_gate_dispatch",
+      "path": "scripts/verify/contract_production_chain_guard.py",
+      "referenced_by_files": [
+        "make/dev_test.mk"
+      ],
+      "referenced_by_make_targets": [
+        "verify.contract.production_chain.guard",
+        "verify.extension.consumers.unit"
+      ],
+      "referenced_by_workflows": [],
+      "resources": [],
+      "status": "active",
+      "summary": "Guard: enforce ui.contract as sole production contract intent chain."
+    },
+    {
+      "boundary_answers": {
+        "answer_grades": {
+          "defects_it_can_detect": "conservative_inference",
+          "duplicate_or_overlap": "unknown",
+          "services_and_database_dependencies": "static_inference",
+          "what_it_actually_executes": "observed_recipe_reference",
+          "what_it_can_prove": "conservative_boundary",
+          "what_it_cannot_prove": "conservative_boundary",
+          "what_it_verifies": "unknown",
+          "what_triggers_it": "observed_declaration"
+        },
+        "call_chain_status": "direct_recipe_or_workflow_reference_only",
+        "defects_it_can_detect": "A violation of declarations in the executed files, subject to the unknown transitive-call and assertion analysis recorded here",
+        "duplicate_or_overlap": {
+          "reason": "P4-00 has no obligation-to-assertion graph. Shared targets/scripts are observable, but actual duplicate assertions are not established.",
+          "status": "UNKNOWN"
+        },
+        "evidence_profile": {
+          "duplicate_or_overlap": {
+            "level": "unknown",
+            "reason": "assertion/obligation graph not built in P4-00"
+          },
+          "execution_edges": {
+            "basis": "workflow/Make recipe/registry declaration",
+            "level": "observed_declaration",
+            "transitive_runtime_calls": "unknown"
+          },
+          "layer_hints": {
+            "is_obligation": false,
+            "level": "static_inference"
+          },
+          "resource_dependencies": {
+            "level": "static_inference",
+            "runtime_verified": false,
+            "source": "keyword/source scan"
+          },
+          "semantic_responsibility": {
+            "level": "unknown",
+            "manual_reviewed": false,
+            "source": "not_declared"
+          }
+        },
+        "responsibility_status": "unknown",
+        "services_and_database_dependencies": [
+          {
+            "evidence_tokens": [
+              "DB_NAME",
+              "db_name"
+            ],
+            "kind": "database"
+          },
+          {
+            "evidence_tokens": [
+              "http://",
+              "urlopen"
+            ],
+            "kind": "network"
+          },
+          {
+            "evidence_tokens": [
+              "artifacts/"
+            ],
+            "kind": "filesystem_evidence"
+          }
+        ],
+        "what_it_actually_executes": [
+          "scripts/verify/contract_projection_cache_runtime_probe.py"
+        ],
+        "what_it_can_prove": "Only an explicit manual invocation can prove its encoded assertions; it is not dispatched by the automated gate graph.",
+        "what_it_cannot_prove": [
+          "it does not prove real browser rendering or interaction for this surface",
+          "it does not by itself establish delivery governance",
+          "it does not prove behavior outside the assertions encoded by the executed files",
+          "it does not make historical PASS evidence current when declared inputs, identity or environment changed"
+        ],
+        "what_it_verifies": "scripts/verify/contract_projection_cache_runtime_probe.py: no stable semantic summary is declared; assertion scope requires source tracing",
+        "what_triggers_it": {
+          "gate_enforced": false,
+          "make_targets": [
+            "local.clean.contract_projection_cache.probe"
+          ],
+          "workflows": []
+        }
+      },
+      "execution_role": "guard_or_probe",
+      "layer_hints": [
+        "L1",
+        "L3"
+      ],
+      "lifecycle": "manual_or_non_gate_dispatch",
+      "path": "scripts/verify/contract_projection_cache_runtime_probe.py",
+      "referenced_by_files": [
+        "make/dev.mk"
+      ],
+      "referenced_by_make_targets": [
+        "local.clean.contract_projection_cache.probe"
+      ],
+      "referenced_by_workflows": [],
+      "resources": [
+        {
+          "evidence_tokens": [
+            "DB_NAME",
+            "db_name"
+          ],
+          "kind": "database"
+        },
+        {
+          "evidence_tokens": [
+            "http://",
+            "urlopen"
+          ],
+          "kind": "network"
+        },
+        {
+          "evidence_tokens": [
+            "artifacts/"
+          ],
+          "kind": "filesystem_evidence"
+        }
+      ],
+      "status": "active",
+      "summary": ""
+    },
+    {
+      "boundary_answers": {
+        "answer_grades": {
+          "defects_it_can_detect": "conservative_inference",
+          "duplicate_or_overlap": "unknown",
+          "services_and_database_dependencies": "unknown",
+          "what_it_actually_executes": "observed_recipe_reference",
+          "what_it_can_prove": "conservative_boundary",
+          "what_it_cannot_prove": "conservative_boundary",
+          "what_it_verifies": "declared_metadata",
+          "what_triggers_it": "observed_declaration"
+        },
+        "call_chain_status": "direct_recipe_or_workflow_reference_only",
+        "defects_it_can_detect": "A violation of declarations in the executed files, subject to the unknown transitive-call and assertion analysis recorded here",
+        "duplicate_or_overlap": {
+          "reason": "P4-00 has no obligation-to-assertion graph. Shared targets/scripts are observable, but actual duplicate assertions are not established.",
+          "status": "UNKNOWN"
+        },
+        "evidence_profile": {
+          "duplicate_or_overlap": {
+            "level": "unknown",
+            "reason": "assertion/obligation graph not built in P4-00"
+          },
+          "execution_edges": {
+            "basis": "workflow/Make recipe/registry declaration",
+            "level": "observed_declaration",
+            "transitive_runtime_calls": "unknown"
+          },
+          "layer_hints": {
+            "is_obligation": false,
+            "level": "static_inference"
+          },
+          "resource_dependencies": {
+            "level": "unknown",
+            "runtime_verified": false,
+            "source": "not_statically_detected"
+          },
+          "semantic_responsibility": {
+            "level": "declared_metadata",
+            "manual_reviewed": false,
+            "source": "module docstring/header comment"
+          }
+        },
+        "responsibility_status": "partially_characterized_not_assertion_verified",
+        "services_and_database_dependencies": [
+          {
+            "evidence_tokens": [],
+            "kind": "not_statically_detected"
+          }
+        ],
+        "what_it_actually_executes": [
+          "scripts/verify/contract_schema_declaration_sync.py"
+        ],
+        "what_it_can_prove": "When the named entry exits successfully, the executed commands and their non-zero assertions passed under the declared trigger and prerequisites.",
+        "what_it_cannot_prove": [
+          "it does not prove real browser rendering or interaction for this surface",
+          "it does not prove ORM persistence, permissions or business-state outcome",
+          "it does not prove behavior outside the assertions encoded by the executed files",
+          "it does not make historical PASS evidence current when declared inputs, identity or environment changed"
+        ],
+        "what_it_verifies": "Derive the producer's Contract V2 schema declaration from the schema authority. The sealed contract publishes ``schemaId``/``schemaVersion``/``schemaSha256``/ ``normativeStatus`` inside ``meta.lifecycle``. Those bindings are outside the semantic ``contractSha256`` coverage, so they must be produced from the schema authority instead of being hand-maintained next to it. This entry is the single derivation path: * ``schemaSha256`` <- bytes of ``docs/architecture/unified_page_contract_v2/unified_page_contract_v2.schema.json`` * ``schemaVersion`` <- ``registryVersion`` of the normative enum registry * ``normativeStatus`` <- ``normativeStatus`` of the normative enum registry * ``schemaId`` <- the stable producer protocol identifier (not derivable) ``meta.lifecycle.integrity.contractSha256`` carried by those examples is not a hand-maintained binding either: it is the body seal itself, so it is recomputed here with the sealing authority (``contract_lifecycle.payload_sha256`` over ``contract_semantic_payload``) instead of being re-implemented. A commit that edits an example body without resealing it leaves a seal that does not verify, which is exactly what ``verify.backend.contract_lifecycl",
+        "what_triggers_it": {
+          "gate_enforced": true,
+          "make_targets": [
+            "contract.schema.declaration.sync",
+            "verify.backend.contract_lifecycle.authority",
+            "verify.contract.schema.declaration.sync"
+          ],
+          "workflows": []
+        }
+      },
+      "execution_role": "guard_or_probe",
+      "layer_hints": [
+        "L1",
+        "L4"
+      ],
+      "lifecycle": "gate_enforced",
+      "path": "scripts/verify/contract_schema_declaration_sync.py",
+      "referenced_by_files": [
+        "make/dev_test.mk",
+        "scripts/verify/test_contract_schema_declaration_sync.py"
+      ],
+      "referenced_by_make_targets": [
+        "contract.schema.declaration.sync",
+        "verify.backend.contract_lifecycle.authority",
+        "verify.contract.schema.declaration.sync"
+      ],
+      "referenced_by_workflows": [],
+      "resources": [],
+      "status": "active",
+      "summary": "Derive the producer's Contract V2 schema declaration from the schema authority. The sealed contract publishes ``schemaId``/``schemaVersion``/``schemaSha256``/ ``normativeStatus`` inside ``meta.lifecycle``. Those bindings are outside the semantic ``contractSha256`` coverage, so they must be produced from the schema authority instead of being hand-maintained next to it. This entry is the single derivation path: * ``schemaSha256`` <- bytes of ``docs/architecture/unified_page_contract_v2/unified_page_contract_v2.schema.json`` * ``schemaVersion`` <- ``registryVersion`` of the normative enum registry * ``normativeStatus`` <- ``normativeStatus`` of the normative enum registry * ``schemaId`` <- the stable producer protocol identifier (not derivable) ``meta.lifecycle.integrity.contractSha256`` carried by those examples is not a hand-maintained binding either: it is the body seal itself, so it is recomputed here with the sealing authority (``contract_lifecycle.payload_sha256`` over ``contract_semantic_payload``) instead of being re-implemented. A commit that edits an example body without resealing it leaves a seal that does not verify, which is exactly what ``verify.backend.contract_lifecycl"
+    },
+    {
+      "boundary_answers": {
+        "answer_grades": {
+          "defects_it_can_detect": "conservative_inference",
+          "duplicate_or_overlap": "unknown",
+          "services_and_database_dependencies": "unknown",
+          "what_it_actually_executes": "unknown",
+          "what_it_can_prove": "conservative_boundary",
+          "what_it_cannot_prove": "conservative_boundary",
+          "what_it_verifies": "unknown",
+          "what_triggers_it": "observed_declaration"
+        },
+        "call_chain_status": "unknown",
+        "defects_it_can_detect": "A violation of declarations in the executed files, subject to the unknown transitive-call and assertion analysis recorded here",
+        "duplicate_or_overlap": {
+          "reason": "P4-00 has no obligation-to-assertion graph. Shared targets/scripts are observable, but actual duplicate assertions are not established.",
+          "status": "UNKNOWN"
+        },
+        "evidence_profile": {
+          "duplicate_or_overlap": {
+            "level": "unknown",
+            "reason": "assertion/obligation graph not built in P4-00"
+          },
+          "execution_edges": {
+            "basis": "workflow/Make recipe/registry declaration",
+            "level": "unknown",
+            "transitive_runtime_calls": "unknown"
+          },
+          "layer_hints": {
+            "is_obligation": false,
+            "level": "static_inference"
+          },
+          "resource_dependencies": {
+            "level": "unknown",
+            "runtime_verified": false,
+            "source": "not_statically_detected"
+          },
+          "semantic_responsibility": {
+            "level": "unknown",
+            "manual_reviewed": false,
+            "source": "not_declared"
+          }
+        },
+        "responsibility_status": "unknown",
+        "services_and_database_dependencies": [
+          {
+            "evidence_tokens": [],
+            "kind": "not_statically_detected"
+          }
+        ],
+        "what_it_actually_executes": [],
+        "what_it_can_prove": "Only an explicit manual invocation can prove its encoded assertions; it is not dispatched by the automated gate graph.",
+        "what_it_cannot_prove": [
+          "it does not prove real browser rendering or interaction for this surface",
+          "it does not prove ORM persistence, permissions or business-state outcome",
+          "it does not prove behavior outside the assertions encoded by the executed files",
+          "it does not make historical PASS evidence current when declared inputs, identity or environment changed"
+        ],
+        "what_it_verifies": "scripts/verify/contract_settlement_payment_closure_audit.py: no stable semantic summary is declared; assertion scope requires source tracing",
+        "what_triggers_it": {
+          "gate_enforced": false,
+          "make_targets": [],
+          "workflows": []
+        }
+      },
+      "execution_role": "guard_or_probe",
+      "layer_hints": [
+        "L1",
+        "L3",
+        "L4"
+      ],
+      "lifecycle": "file_reference_only",
+      "path": "scripts/verify/contract_settlement_payment_closure_audit.py",
+      "referenced_by_files": [
+        "scripts/ops/validate_contract_settlement_payment_closure.sh"
+      ],
+      "referenced_by_make_targets": [],
+      "referenced_by_workflows": [],
+      "resources": [],
+      "status": "active",
+      "summary": ""
+    },
+    {
+      "boundary_answers": {
+        "answer_grades": {
+          "defects_it_can_detect": "conservative_inference",
+          "duplicate_or_overlap": "unknown",
+          "services_and_database_dependencies": "unknown",
+          "what_it_actually_executes": "observed_recipe_reference",
+          "what_it_can_prove": "conservative_boundary",
+          "what_it_cannot_prove": "conservative_boundary",
+          "what_it_verifies": "declared_metadata",
+          "what_triggers_it": "observed_declaration"
+        },
+        "call_chain_status": "direct_recipe_or_workflow_reference_only",
+        "defects_it_can_detect": "A violation of declarations in the executed files, subject to the unknown transitive-call and assertion analysis recorded here",
+        "duplicate_or_overlap": {
+          "reason": "P4-00 has no obligation-to-assertion graph. Shared targets/scripts are observable, but actual duplicate assertions are not established.",
+          "status": "UNKNOWN"
+        },
+        "evidence_profile": {
+          "duplicate_or_overlap": {
+            "level": "unknown",
+            "reason": "assertion/obligation graph not built in P4-00"
+          },
+          "execution_edges": {
+            "basis": "workflow/Make recipe/registry declaration",
+            "level": "observed_declaration",
+            "transitive_runtime_calls": "unknown"
+          },
+          "layer_hints": {
+            "is_obligation": false,
+            "level": "static_inference"
+          },
+          "resource_dependencies": {
+            "level": "unknown",
+            "runtime_verified": false,
+            "source": "not_statically_detected"
+          },
+          "semantic_responsibility": {
+            "level": "declared_metadata",
+            "manual_reviewed": false,
+            "source": "module docstring/header comment"
+          }
+        },
+        "responsibility_status": "partially_characterized_not_assertion_verified",
+        "services_and_database_dependencies": [
+          {
+            "evidence_tokens": [],
+            "kind": "not_statically_detected"
+          }
+        ],
+        "what_it_actually_executes": [
+          "scripts/verify/contract_slo_telemetry_runtime_probe.py"
+        ],
+        "what_it_can_prove": "Only an explicit manual invocation can prove its encoded assertions; it is not dispatched by the automated gate graph.",
+        "what_it_cannot_prove": [
+          "it does not prove real browser rendering or interaction for this surface",
+          "it does not prove ORM persistence, permissions or business-state outcome",
+          "it does not prove behavior outside the assertions encoded by the executed files",
+          "it does not make historical PASS evidence current when declared inputs, identity or environment changed"
+        ],
+        "what_it_verifies": "Runtime half of the contract SLO telemetry gap. Run with: make verify.backend.contract_slo_telemetry.runtime This script is executed by ``odoo shell`` against the isolated contract-lifecycle profile (project ``sc-contract-lifecycle-v1``, database ``sc_contract_lifecycle``). It drives real ``ui.contract.v2`` deliveries through the production handler, captures the ``contractSlo`` line the production sink actually emits, and binds each observation back through the declaration consumer (``contract_slo_telemetry``), so a passing run means the runtime delivery path emitted a schema-valid, identity-complete observation rather than that a string merely appeared. Baseline first: the normal path must emit ``success`` before any injected state is treated as detected. Injection proof lives outside this script (neuter the emission boundary, prove zero lines, restore byte-identical); this script only records the healthy baseline into a machine-readable report consumed by the host-side schema guard.",
+        "what_triggers_it": {
+          "gate_enforced": false,
+          "make_targets": [
+            "verify.backend.contract_slo_telemetry.runtime",
+            "verify.backend.contract_slo_telemetry.runtime.run"
+          ],
+          "workflows": []
+        }
+      },
+      "execution_role": "guard_or_probe",
+      "layer_hints": [
+        "L1",
+        "L3",
+        "L4"
+      ],
+      "lifecycle": "manual_or_non_gate_dispatch",
+      "path": "scripts/verify/contract_slo_telemetry_runtime_probe.py",
+      "referenced_by_files": [
+        "make/dev_test.mk"
+      ],
+      "referenced_by_make_targets": [
+        "verify.backend.contract_slo_telemetry.runtime",
+        "verify.backend.contract_slo_telemetry.runtime.run"
+      ],
+      "referenced_by_workflows": [],
+      "resources": [],
+      "status": "active",
+      "summary": "Runtime half of the contract SLO telemetry gap. Run with: make verify.backend.contract_slo_telemetry.runtime This script is executed by ``odoo shell`` against the isolated contract-lifecycle profile (project ``sc-contract-lifecycle-v1``, database ``sc_contract_lifecycle``). It drives real ``ui.contract.v2`` deliveries through the production handler, captures the ``contractSlo`` line the production sink actually emits, and binds each observation back through the declaration consumer (``contract_slo_telemetry``), so a passing run means the runtime delivery path emitted a schema-valid, identity-complete observation rather than that a string merely appeared. Baseline first: the normal path must emit ``success`` before any injected state is treated as detected. Injection proof lives outside this script (neuter the emission boundary, prove zero lines, restore byte-identical); this script only records the healthy baseline into a machine-readable report consumed by the host-side schema guard."
+    },
+    {
+      "boundary_answers": {
+        "answer_grades": {
+          "defects_it_can_detect": "conservative_inference",
+          "duplicate_or_overlap": "unknown",
+          "services_and_database_dependencies": "static_inference",
+          "what_it_actually_executes": "observed_recipe_reference",
+          "what_it_can_prove": "conservative_boundary",
+          "what_it_cannot_prove": "conservative_boundary",
+          "what_it_verifies": "declared_metadata",
+          "what_triggers_it": "observed_declaration"
+        },
+        "call_chain_status": "direct_recipe_or_workflow_reference_only",
+        "defects_it_can_detect": "A violation of declarations in the executed files, subject to the unknown transitive-call and assertion analysis recorded here",
+        "duplicate_or_overlap": {
+          "reason": "P4-00 has no obligation-to-assertion graph. Shared targets/scripts are observable, but actual duplicate assertions are not established.",
+          "status": "UNKNOWN"
+        },
+        "evidence_profile": {
+          "duplicate_or_overlap": {
+            "level": "unknown",
+            "reason": "assertion/obligation graph not built in P4-00"
+          },
+          "execution_edges": {
+            "basis": "workflow/Make recipe/registry declaration",
+            "level": "observed_declaration",
+            "transitive_runtime_calls": "unknown"
+          },
+          "layer_hints": {
+            "is_obligation": false,
+            "level": "static_inference"
+          },
+          "resource_dependencies": {
+            "level": "static_inference",
+            "runtime_verified": false,
+            "source": "keyword/source scan"
+          },
+          "semantic_responsibility": {
+            "level": "declared_metadata",
+            "manual_reviewed": false,
+            "source": "module docstring/header comment"
+          }
+        },
+        "responsibility_status": "partially_characterized_not_assertion_verified",
+        "services_and_database_dependencies": [
+          {
+            "evidence_tokens": [
+              "container"
+            ],
+            "kind": "container"
+          }
+        ],
+        "what_it_actually_executes": [
+          "scripts/verify/contract_slo_telemetry_runtime_probe_schema_guard.py"
+        ],
+        "what_it_can_prove": "Only an explicit manual invocation can prove its encoded assertions; it is not dispatched by the automated gate graph.",
+        "what_it_cannot_prove": [
+          "it does not prove real browser rendering or interaction for this surface",
+          "it does not prove ORM persistence, permissions or business-state outcome",
+          "it does not prove behavior outside the assertions encoded by the executed files",
+          "it does not make historical PASS evidence current when declared inputs, identity or environment changed"
+        ],
+        "what_it_verifies": "Host-side guard for the contract SLO telemetry runtime probe report. Consumes the JSON the in-container probe writes and asserts the runtime half of the L5 gap with a non-zero test count, so a \"zero tests\" run can never be mistaken for a pass. It re-checks the recorded evidence independently of the probe's own PASS marker.",
+        "what_triggers_it": {
+          "gate_enforced": false,
+          "make_targets": [
+            "verify.backend.contract_slo_telemetry.runtime"
+          ],
+          "workflows": []
+        }
+      },
+      "execution_role": "guard_or_probe",
+      "layer_hints": [
+        "L1",
+        "L3",
+        "L4"
+      ],
+      "lifecycle": "manual_or_non_gate_dispatch",
+      "path": "scripts/verify/contract_slo_telemetry_runtime_probe_schema_guard.py",
+      "referenced_by_files": [
+        "make/dev_test.mk"
+      ],
+      "referenced_by_make_targets": [
+        "verify.backend.contract_slo_telemetry.runtime"
+      ],
+      "referenced_by_workflows": [],
+      "resources": [
+        {
+          "evidence_tokens": [
+            "container"
+          ],
+          "kind": "container"
+        }
+      ],
+      "status": "active",
+      "summary": "Host-side guard for the contract SLO telemetry runtime probe report. Consumes the JSON the in-container probe writes and asserts the runtime half of the L5 gap with a non-zero test count, so a \"zero tests\" run can never be mistaken for a pass. It re-checks the recorded evidence independently of the probe's own PASS marker."
+    },
+    {
+      "boundary_answers": {
+        "answer_grades": {
+          "defects_it_can_detect": "conservative_inference",
+          "duplicate_or_overlap": "unknown",
           "services_and_database_dependencies": "static_inference",
           "what_it_actually_executes": "observed_recipe_reference",
           "what_it_can_prove": "conservative_boundary",
@@ -278,7 +940,9 @@
       "path": "scripts/verify/contract_v2_entry_equivalence_guard.py",
       "referenced_by_files": [
         "make/dev_test.mk",
-        "scripts/verify/test_contract_v2_entry_equivalence_guard.py"
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_contract_v2_entry_equivalence_guard.py",
+        "scripts/verify/test_frontend_dev_incremental.py"
       ],
       "referenced_by_make_targets": [
         "verify.contract.entry_equivalence.guard"
@@ -369,7 +1033,9 @@
       "lifecycle": "manual_or_non_gate_dispatch",
       "path": "scripts/verify/contract_v2_render_authority_matrix.py",
       "referenced_by_files": [
-        "make/frontend.mk"
+        "make/frontend.mk",
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py"
       ],
       "referenced_by_make_targets": [
         "verify.frontend.contract_v2_render_authority.unit"
@@ -2007,7 +2673,9 @@
       "path": "scripts/verify/daily_demo_contract_api_acceptance.py",
       "referenced_by_files": [
         "make/role_authority.mk",
-        "scripts/verify/test_daily_demo_contract_api_acceptance.py"
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_daily_demo_contract_api_acceptance.py",
+        "scripts/verify/test_frontend_dev_incremental.py"
       ],
       "referenced_by_make_targets": [
         "daily.demo.contract.api_acceptance"
@@ -2312,6 +2980,118 @@
       ],
       "status": "active",
       "summary": "One-shot repair of the observed Demo project manager; no ACL or seed replay."
+    },
+    {
+      "boundary_answers": {
+        "answer_grades": {
+          "defects_it_can_detect": "conservative_inference",
+          "duplicate_or_overlap": "unknown",
+          "services_and_database_dependencies": "static_inference",
+          "what_it_actually_executes": "observed_recipe_reference",
+          "what_it_can_prove": "conservative_boundary",
+          "what_it_cannot_prove": "conservative_boundary",
+          "what_it_verifies": "declared_metadata",
+          "what_triggers_it": "observed_declaration"
+        },
+        "call_chain_status": "direct_recipe_or_workflow_reference_only",
+        "defects_it_can_detect": "A violation of declarations in the executed files, subject to the unknown transitive-call and assertion analysis recorded here",
+        "duplicate_or_overlap": {
+          "reason": "P4-00 has no obligation-to-assertion graph. Shared targets/scripts are observable, but actual duplicate assertions are not established.",
+          "status": "UNKNOWN"
+        },
+        "evidence_profile": {
+          "duplicate_or_overlap": {
+            "level": "unknown",
+            "reason": "assertion/obligation graph not built in P4-00"
+          },
+          "execution_edges": {
+            "basis": "workflow/Make recipe/registry declaration",
+            "level": "observed_declaration",
+            "transitive_runtime_calls": "unknown"
+          },
+          "layer_hints": {
+            "is_obligation": false,
+            "level": "static_inference"
+          },
+          "resource_dependencies": {
+            "level": "static_inference",
+            "runtime_verified": false,
+            "source": "keyword/source scan"
+          },
+          "semantic_responsibility": {
+            "level": "declared_metadata",
+            "manual_reviewed": false,
+            "source": "module docstring/header comment"
+          }
+        },
+        "responsibility_status": "partially_characterized_not_assertion_verified",
+        "services_and_database_dependencies": [
+          {
+            "evidence_tokens": [
+              "cursor()"
+            ],
+            "kind": "database"
+          },
+          {
+            "evidence_tokens": [
+              "SSH"
+            ],
+            "kind": "network"
+          }
+        ],
+        "what_it_actually_executes": [
+          "scripts/verify/daily_demo_runtime_performance.py"
+        ],
+        "what_it_can_prove": "Only an explicit manual invocation can prove its encoded assertions; it is not dispatched by the automated gate graph.",
+        "what_it_cannot_prove": [
+          "it does not prove real browser rendering or interaction for this surface",
+          "it does not prove behavior outside the assertions encoded by the executed files",
+          "it does not make historical PASS evidence current when declared inputs, identity or environment changed"
+        ],
+        "what_it_verifies": "P4 daily diagnosis: rollback-only shell probes; bounded native HTTP profiler controls.",
+        "what_triggers_it": {
+          "gate_enforced": false,
+          "make_targets": [
+            "audit.daily.demo.runtime_performance"
+          ],
+          "workflows": []
+        }
+      },
+      "execution_role": "guard_or_probe",
+      "layer_hints": [
+        "L1",
+        "L2",
+        "L3",
+        "L4"
+      ],
+      "lifecycle": "manual_or_non_gate_dispatch",
+      "path": "scripts/verify/daily_demo_runtime_performance.py",
+      "referenced_by_files": [
+        "make/role_authority.mk",
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py",
+        "scripts/verify/test_local_dev_runtime_performance.py"
+      ],
+      "referenced_by_make_targets": [
+        "audit.daily.demo.runtime_performance"
+      ],
+      "referenced_by_workflows": [],
+      "resources": [
+        {
+          "evidence_tokens": [
+            "cursor()"
+          ],
+          "kind": "database"
+        },
+        {
+          "evidence_tokens": [
+            "SSH"
+          ],
+          "kind": "network"
+        }
+      ],
+      "status": "active",
+      "summary": "P4 daily diagnosis: rollback-only shell probes; bounded native HTTP profiler controls."
     },
     {
       "boundary_answers": {
@@ -3187,7 +3967,8 @@
       "lifecycle": "manual_or_non_gate_dispatch",
       "path": "scripts/verify/delivery_business_success_ready.py",
       "referenced_by_files": [
-        "make/dev_test.mk"
+        "make/dev_test.mk",
+        "scripts/verify/frontend_dev_incremental.py"
       ],
       "referenced_by_make_targets": [
         "verify.delivery.business.success.ready"
@@ -3737,7 +4518,8 @@
       "lifecycle": "manual_or_non_gate_dispatch",
       "path": "scripts/verify/delivery_simulation_ready.py",
       "referenced_by_files": [
-        "make/dev_test.mk"
+        "make/dev_test.mk",
+        "scripts/verify/frontend_dev_incremental.py"
       ],
       "referenced_by_make_targets": [
         "verify.delivery.simulation.ready"
@@ -4312,6 +5094,7 @@
       "lifecycle": "manual_or_non_gate_dispatch",
       "path": "scripts/verify/demo_scenario_step.py",
       "referenced_by_files": [
+        "scripts/verify/frontend_dev_incremental.py",
         "scripts/verify/test_demo_scenario_step.py"
       ],
       "referenced_by_make_targets": [
@@ -4491,7 +5274,9 @@
       "path": "scripts/verify/demo_usage_foundation_role_scope_probe.py",
       "referenced_by_files": [
         "make/dev_test.mk",
-        "scripts/verify/test_demo_usage_foundation_role_scope_probe.py"
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_demo_usage_foundation_role_scope_probe.py",
+        "scripts/verify/test_frontend_dev_incremental.py"
       ],
       "referenced_by_make_targets": [
         "verify.demo.usage_foundation_role_scope.smoke",
@@ -4508,6 +5293,105 @@
       ],
       "status": "active",
       "summary": "Read-only demo role/scope startup acceptance (P4 delivery tooling, runtime). Consumes the public login/system.init/my.work.summary contract for the F2 account set declared in the role-scope manifest. It only reads runtime state: it never writes a database, never seeds a fact, and never fabricates a first-screen. Role codes and company scope are asserted against the authoritative manifest; my.work.summary counts are recorded, not invented."
+    },
+    {
+      "boundary_answers": {
+        "answer_grades": {
+          "defects_it_can_detect": "conservative_inference",
+          "duplicate_or_overlap": "unknown",
+          "services_and_database_dependencies": "static_inference",
+          "what_it_actually_executes": "observed_recipe_reference",
+          "what_it_can_prove": "conservative_boundary",
+          "what_it_cannot_prove": "conservative_boundary",
+          "what_it_verifies": "declared_metadata",
+          "what_triggers_it": "observed_declaration"
+        },
+        "call_chain_status": "direct_recipe_or_workflow_reference_only",
+        "defects_it_can_detect": "A violation of declarations in the executed files, subject to the unknown transitive-call and assertion analysis recorded here",
+        "duplicate_or_overlap": {
+          "reason": "P4-00 has no obligation-to-assertion graph. Shared targets/scripts are observable, but actual duplicate assertions are not established.",
+          "status": "UNKNOWN"
+        },
+        "evidence_profile": {
+          "duplicate_or_overlap": {
+            "level": "unknown",
+            "reason": "assertion/obligation graph not built in P4-00"
+          },
+          "execution_edges": {
+            "basis": "workflow/Make recipe/registry declaration",
+            "level": "observed_declaration",
+            "transitive_runtime_calls": "unknown"
+          },
+          "layer_hints": {
+            "is_obligation": false,
+            "level": "static_inference"
+          },
+          "resource_dependencies": {
+            "level": "static_inference",
+            "runtime_verified": false,
+            "source": "keyword/source scan"
+          },
+          "semantic_responsibility": {
+            "level": "declared_metadata",
+            "manual_reviewed": false,
+            "source": "module docstring/header comment"
+          }
+        },
+        "responsibility_status": "partially_characterized_not_assertion_verified",
+        "services_and_database_dependencies": [
+          {
+            "evidence_tokens": [
+              "PostgreS",
+              "postgres"
+            ],
+            "kind": "database"
+          }
+        ],
+        "what_it_actually_executes": [
+          "scripts/verify/deployment_architecture_contract.py"
+        ],
+        "what_it_can_prove": "Only an explicit manual invocation can prove its encoded assertions; it is not dispatched by the automated gate graph.",
+        "what_it_cannot_prove": [
+          "it does not prove real browser rendering or interaction for this surface",
+          "it does not prove behavior outside the assertions encoded by the executed files",
+          "it does not make historical PASS evidence current when declared inputs, identity or environment changed"
+        ],
+        "what_it_verifies": "Fail-closed contract for the formal deployment architecture.",
+        "what_triggers_it": {
+          "gate_enforced": false,
+          "make_targets": [
+            "verify.deployment.architecture.contract"
+          ],
+          "workflows": []
+        }
+      },
+      "execution_role": "guard_or_probe",
+      "layer_hints": [
+        "L1",
+        "L3",
+        "L4"
+      ],
+      "lifecycle": "manual_or_non_gate_dispatch",
+      "path": "scripts/verify/deployment_architecture_contract.py",
+      "referenced_by_files": [
+        "make/release.mk",
+        "scripts/verify/test_deployment_architecture_contract.py"
+      ],
+      "referenced_by_make_targets": [
+        "verify.deployment.architecture.contract"
+      ],
+      "referenced_by_workflows": [],
+      "resources": [
+        {
+          "evidence_tokens": [
+            "PostgreS",
+            "postgres"
+          ],
+          "kind": "database"
+        }
+      ],
+      "status": "active",
+      "summary": "Fail-closed contract for the formal deployment architecture."
     },
     {
       "boundary_answers": {
@@ -5337,7 +6221,10 @@
       "lifecycle": "manual_or_non_gate_dispatch",
       "path": "scripts/verify/docs_links.py",
       "referenced_by_files": [
-        "make/dev_test.mk"
+        "make/dev_test.mk",
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_docs_links.py",
+        "scripts/verify/test_frontend_dev_incremental.py"
       ],
       "referenced_by_make_targets": [
         "verify.docs.links"
@@ -6495,6 +7382,96 @@
         "answer_grades": {
           "defects_it_can_detect": "conservative_inference",
           "duplicate_or_overlap": "unknown",
+          "services_and_database_dependencies": "unknown",
+          "what_it_actually_executes": "observed_recipe_reference",
+          "what_it_can_prove": "conservative_boundary",
+          "what_it_cannot_prove": "conservative_boundary",
+          "what_it_verifies": "declared_metadata",
+          "what_triggers_it": "observed_declaration"
+        },
+        "call_chain_status": "direct_recipe_or_workflow_reference_only",
+        "defects_it_can_detect": "A violation of declarations in the executed files, subject to the unknown transitive-call and assertion analysis recorded here",
+        "duplicate_or_overlap": {
+          "reason": "P4-00 has no obligation-to-assertion graph. Shared targets/scripts are observable, but actual duplicate assertions are not established.",
+          "status": "UNKNOWN"
+        },
+        "evidence_profile": {
+          "duplicate_or_overlap": {
+            "level": "unknown",
+            "reason": "assertion/obligation graph not built in P4-00"
+          },
+          "execution_edges": {
+            "basis": "workflow/Make recipe/registry declaration",
+            "level": "observed_declaration",
+            "transitive_runtime_calls": "unknown"
+          },
+          "layer_hints": {
+            "is_obligation": false,
+            "level": "static_inference"
+          },
+          "resource_dependencies": {
+            "level": "unknown",
+            "runtime_verified": false,
+            "source": "not_statically_detected"
+          },
+          "semantic_responsibility": {
+            "level": "declared_metadata",
+            "manual_reviewed": false,
+            "source": "module docstring/header comment"
+          }
+        },
+        "responsibility_status": "partially_characterized_not_assertion_verified",
+        "services_and_database_dependencies": [
+          {
+            "evidence_tokens": [],
+            "kind": "not_statically_detected"
+          }
+        ],
+        "what_it_actually_executes": [
+          "scripts/verify/extension_hook_contract_guard.py"
+        ],
+        "what_it_can_prove": "Only an explicit manual invocation can prove its encoded assertions; it is not dispatched by the automated gate graph.",
+        "what_it_cannot_prove": [
+          "it does not prove real browser rendering or interaction for this surface",
+          "it does not prove ORM persistence, permissions or business-state outcome",
+          "it does not by itself establish delivery governance",
+          "it does not prove behavior outside the assertions encoded by the executed files",
+          "it does not make historical PASS evidence current when declared inputs, identity or environment changed"
+        ],
+        "what_it_verifies": "Validate explicit invocation and provider contracts for smart_core hooks.",
+        "what_triggers_it": {
+          "gate_enforced": false,
+          "make_targets": [
+            "verify.extension.hook_contracts.unit"
+          ],
+          "workflows": []
+        }
+      },
+      "execution_role": "guard_or_probe",
+      "layer_hints": [
+        "L1"
+      ],
+      "lifecycle": "manual_or_non_gate_dispatch",
+      "path": "scripts/verify/extension_hook_contract_guard.py",
+      "referenced_by_files": [
+        "make/dev_test.mk",
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_extension_hook_contract_guard.py",
+        "scripts/verify/test_extension_runtime_context.py"
+      ],
+      "referenced_by_make_targets": [
+        "verify.extension.hook_contracts.unit"
+      ],
+      "referenced_by_workflows": [],
+      "resources": [],
+      "status": "active",
+      "summary": "Validate explicit invocation and provider contracts for smart_core hooks."
+    },
+    {
+      "boundary_answers": {
+        "answer_grades": {
+          "defects_it_can_detect": "conservative_inference",
+          "duplicate_or_overlap": "unknown",
           "services_and_database_dependencies": "static_inference",
           "what_it_actually_executes": "observed_recipe_reference",
           "what_it_can_prove": "conservative_boundary",
@@ -6558,6 +7535,7 @@
         "what_triggers_it": {
           "gate_enforced": false,
           "make_targets": [
+            "verify.extension.modules_guard.unit",
             "verify.extension_modules.guard"
           ],
           "workflows": []
@@ -6568,9 +7546,12 @@
       "lifecycle": "manual_or_non_gate_dispatch",
       "path": "scripts/verify/extension_modules_guard.sh",
       "referenced_by_files": [
-        "make/dev_test.mk"
+        "make/dev_test.mk",
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_extension_modules_guard.py"
       ],
       "referenced_by_make_targets": [
+        "verify.extension.modules_guard.unit",
         "verify.extension_modules.guard"
       ],
       "referenced_by_workflows": [],
@@ -9845,11 +10826,17 @@
       "lifecycle": "file_reference_only",
       "path": "scripts/verify/fixtures/sc_migration_failure_fixture/__init__.py",
       "referenced_by_files": [
+        "scripts/audit/test_native_scene_inventory.py",
         "scripts/audit/verification_lane_coverage.py",
+        "scripts/ci/backend_impact_plan.py",
         "scripts/ci/run_mixed_python_tests.py",
+        "scripts/ci/test_backend_impact_plan.py",
+        "scripts/dev/local_test_runner.py",
+        "scripts/ops/change_impact_graph.py",
         "scripts/verify/backend_business_fact_model_audit.py",
         "scripts/verify/contract_production_chain_guard.py",
         "scripts/verify/controller_delegate_guard.py",
+        "scripts/verify/extension_hook_contract_guard.py",
         "scripts/verify/frontend_dev_incremental.py",
         "scripts/verify/industry_module_product_boundary_guard.py",
         "scripts/verify/lowcode_config_boundary_guard.py",
@@ -9857,6 +10844,9 @@
         "scripts/verify/product_menu_runtime_closeout_guard.py",
         "scripts/verify/project_scope_contract_matrix_audit.py",
         "scripts/verify/scene_core_api_boundary_guard.py",
+        "scripts/verify/test_extension_hook_contract_guard.py",
+        "scripts/verify/test_extension_runtime_context.py",
+        "scripts/verify/test_frontend_dev_incremental.py",
         "scripts/verify/test_gitee_ci_acceptance.py",
         "scripts/verify/test_industry_module_product_boundary_guard.py",
         "scripts/verify/test_test_coverage_registry_audit.py",
@@ -9949,14 +10939,19 @@
         "make/guards.mk",
         "make/release.mk",
         "scripts/audit/boundary_lint.sh",
+        "scripts/audit/native_scene_inventory.py",
         "scripts/audit/tenant_pro_03_data_responsibility_inventory.py",
+        "scripts/audit/test_build_scenario_product_organization.py",
+        "scripts/audit/test_native_scene_inventory.py",
         "scripts/ci/backend_impact_plan.py",
         "scripts/ci/backend_test_receipt.py",
         "scripts/ci/generate_module_dependency_map.py",
         "scripts/ci/test_backend_impact_plan.py",
         "scripts/ci/test_backend_test_receipt.py",
         "scripts/ci/test_ci_risk_classifier.py",
+        "scripts/dev/enterprise_reconstruction.py",
         "scripts/dev/frontend_acceptance_module_upgrade.py",
+        "scripts/dev/local_test_inputs.py",
         "scripts/dev/local_test_runner.py",
         "scripts/e2e/e2e_boq_import_fixed_data_preflight.py",
         "scripts/e2e/e2e_boq_to_wbs_task_preflight.py",
@@ -9970,12 +10965,7 @@
         "scripts/ops/test_local_quick_evidence.py",
         "scripts/ops/test_promote_product_ten_center_policy.py",
         "scripts/ops/test_quick_input_scope.py",
-        "scripts/release/customer_package_preflight.py",
-        "scripts/release/product_module_matrix.py",
-        "scripts/release/production_customer_package.py",
-        "scripts/release/production_formal_module_state.py",
-        "scripts/release/production_maintenance_config.py",
-        "scripts/release/release_readiness_report.py"
+        "scripts/release/customer_package_preflight.py"
       ],
       "referenced_by_make_targets": [
         "check-external-addons",
@@ -12913,7 +13903,7 @@
         "what_triggers_it": {
           "gate_enforced": false,
           "make_targets": [
-            "verify.acceptance.runtime.baseline_rebuild.unit",
+            "verify.acceptance.runtime.tooling.unit",
             "verify.frontend.acceptance.environment.guard"
           ],
           "workflows": []
@@ -12933,7 +13923,7 @@
         "make/guards.mk"
       ],
       "referenced_by_make_targets": [
-        "verify.acceptance.runtime.baseline_rebuild.unit",
+        "verify.acceptance.runtime.tooling.unit",
         "verify.frontend.acceptance.environment.guard"
       ],
       "referenced_by_workflows": [],
@@ -13019,7 +14009,7 @@
         "what_it_actually_executes": [
           "scripts/verify/frontend_acceptance_login_probe.py"
         ],
-        "what_it_can_prove": "When the named entry exits successfully, the executed commands and their non-zero assertions passed under the declared trigger and prerequisites.",
+        "what_it_can_prove": "Only an explicit manual invocation can prove its encoded assertions; it is not dispatched by the automated gate graph.",
         "what_it_cannot_prove": [
           "it does not prove real browser rendering or interaction for this surface",
           "it does not prove ORM persistence, permissions or business-state outcome",
@@ -13029,14 +14019,12 @@
         ],
         "what_it_verifies": "Fail-fast, secret-safe HTTP login probe for the governed acceptance route.",
         "what_triggers_it": {
-          "gate_enforced": true,
+          "gate_enforced": false,
           "make_targets": [
             "acceptance.runtime.login_probe.internal",
+            "verify.frontend.acceptance_login_probe.unit",
             "verify.frontend.activity_surface.browser.internal",
-            "verify.frontend.delivery_hardening.release.browser",
-            "verify.frontend.delivery_hardening.release.performance_probe",
-            "verify.frontend.page_identity.browser",
-            "verify.frontend.release.unit"
+            "verify.frontend.release_tools.unit"
           ],
           "workflows": []
         }
@@ -13045,22 +14033,23 @@
       "layer_hints": [
         "L1"
       ],
-      "lifecycle": "gate_enforced",
+      "lifecycle": "manual_or_non_gate_dispatch",
       "path": "scripts/verify/frontend_acceptance_login_probe.py",
       "referenced_by_files": [
         "make/dev.mk",
         "make/runtime_ops.mk",
+        "scripts/verify/frontend_dev_incremental.py",
         "scripts/verify/test_acceptance_evolution_binding_guard.py",
         "scripts/verify/test_frontend_acceptance_login_probe.py",
+        "scripts/verify/test_frontend_delivery_hardening_guard.py",
+        "scripts/verify/test_frontend_dev_incremental.py",
         "scripts/verify/test_frontend_release_local_entry.py"
       ],
       "referenced_by_make_targets": [
         "acceptance.runtime.login_probe.internal",
+        "verify.frontend.acceptance_login_probe.unit",
         "verify.frontend.activity_surface.browser.internal",
-        "verify.frontend.delivery_hardening.release.browser",
-        "verify.frontend.delivery_hardening.release.performance_probe",
-        "verify.frontend.page_identity.browser",
-        "verify.frontend.release.unit"
+        "verify.frontend.release_tools.unit"
       ],
       "referenced_by_workflows": [],
       "resources": [
@@ -14574,10 +15563,15 @@
       "path": "scripts/verify/frontend_build_fingerprint.sh",
       "referenced_by_files": [
         "make/codex.mk",
+        "scripts/dev/backend_acceptance_up.sh",
+        "scripts/dev/frontend_static_build.sh",
         "scripts/ops/daily_runtime_frontend_build_align.py",
+        "scripts/ops/r10_performance_ab_lifecycle.py",
         "scripts/ops/test_daily_runtime_frontend_build_align.py",
         "scripts/verify/frontend_release_ci_guard.py",
-        "scripts/verify/frontend_static_release_audit.py"
+        "scripts/verify/frontend_static_release_audit.py",
+        "scripts/verify/test_acceptance_artifact.py",
+        "scripts/verify/test_local_dev_frontend_quick.py"
       ],
       "referenced_by_make_targets": [],
       "referenced_by_workflows": [],
@@ -15245,7 +16239,9 @@
       "path": "scripts/verify/frontend_collection_aggregate_footer_guard.py",
       "referenced_by_files": [
         "make/frontend.mk",
-        "scripts/verify/test_frontend_collection_aggregate_footer_guard.py"
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_collection_aggregate_footer_guard.py",
+        "scripts/verify/test_frontend_dev_incremental.py"
       ],
       "referenced_by_make_targets": [
         "verify.frontend.collection_aggregate_footer.unit"
@@ -15724,7 +16720,9 @@
       "path": "scripts/verify/frontend_collection_row_cell_guard.py",
       "referenced_by_files": [
         "make/frontend.mk",
-        "scripts/verify/test_frontend_collection_row_cell_guard.py"
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_collection_row_cell_guard.py",
+        "scripts/verify/test_frontend_dev_incremental.py"
       ],
       "referenced_by_make_targets": [
         "verify.frontend.collection_row_cell.unit"
@@ -16098,6 +17096,96 @@
       ],
       "status": "active",
       "summary": ""
+    },
+    {
+      "boundary_answers": {
+        "answer_grades": {
+          "defects_it_can_detect": "conservative_inference",
+          "duplicate_or_overlap": "unknown",
+          "services_and_database_dependencies": "unknown",
+          "what_it_actually_executes": "observed_recipe_reference",
+          "what_it_can_prove": "conservative_boundary",
+          "what_it_cannot_prove": "conservative_boundary",
+          "what_it_verifies": "declared_metadata",
+          "what_triggers_it": "observed_declaration"
+        },
+        "call_chain_status": "direct_recipe_or_workflow_reference_only",
+        "defects_it_can_detect": "A violation of declarations in the executed files, subject to the unknown transitive-call and assertion analysis recorded here",
+        "duplicate_or_overlap": {
+          "reason": "P4-00 has no obligation-to-assertion graph. Shared targets/scripts are observable, but actual duplicate assertions are not established.",
+          "status": "UNKNOWN"
+        },
+        "evidence_profile": {
+          "duplicate_or_overlap": {
+            "level": "unknown",
+            "reason": "assertion/obligation graph not built in P4-00"
+          },
+          "execution_edges": {
+            "basis": "workflow/Make recipe/registry declaration",
+            "level": "observed_declaration",
+            "transitive_runtime_calls": "unknown"
+          },
+          "layer_hints": {
+            "is_obligation": false,
+            "level": "static_inference"
+          },
+          "resource_dependencies": {
+            "level": "unknown",
+            "runtime_verified": false,
+            "source": "not_statically_detected"
+          },
+          "semantic_responsibility": {
+            "level": "declared_metadata",
+            "manual_reviewed": false,
+            "source": "module docstring/header comment"
+          }
+        },
+        "responsibility_status": "partially_characterized_not_assertion_verified",
+        "services_and_database_dependencies": [
+          {
+            "evidence_tokens": [],
+            "kind": "not_statically_detected"
+          }
+        ],
+        "what_it_actually_executes": [
+          "scripts/verify/frontend_console_guard.py"
+        ],
+        "what_it_can_prove": "Only an explicit manual invocation can prove its encoded assertions; it is not dispatched by the automated gate graph.",
+        "what_it_cannot_prove": [
+          "it does not execute a contract/schema/decoder assertion for this surface",
+          "it does not prove real browser rendering or interaction for this surface",
+          "it does not prove ORM persistence, permissions or business-state outcome",
+          "it does not by itself establish delivery governance",
+          "it does not prove behavior outside the assertions encoded by the executed files",
+          "it does not make historical PASS evidence current when declared inputs, identity or environment changed"
+        ],
+        "what_it_verifies": "Keep browser console access behind the shared logger.",
+        "what_triggers_it": {
+          "gate_enforced": false,
+          "make_targets": [
+            "verify.frontend.console.guard"
+          ],
+          "workflows": []
+        }
+      },
+      "execution_role": "guard_or_probe",
+      "layer_hints": [
+        "L2"
+      ],
+      "lifecycle": "manual_or_non_gate_dispatch",
+      "path": "scripts/verify/frontend_console_guard.py",
+      "referenced_by_files": [
+        "make/frontend.mk",
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_console_guard.py"
+      ],
+      "referenced_by_make_targets": [
+        "verify.frontend.console.guard"
+      ],
+      "referenced_by_workflows": [],
+      "resources": [],
+      "status": "active",
+      "summary": "Keep browser console access behind the shared logger."
     },
     {
       "boundary_answers": {
@@ -16901,7 +17989,8 @@
       "lifecycle": "manual_or_non_gate_dispatch",
       "path": "scripts/verify/frontend_contract_route_guard.py",
       "referenced_by_files": [
-        "make/dev_test.mk"
+        "make/dev_test.mk",
+        "scripts/verify/frontend_dev_incremental.py"
       ],
       "referenced_by_make_targets": [
         "verify.frontend.contract_route.guard"
@@ -17535,6 +18624,7 @@
         "what_triggers_it": {
           "gate_enforced": true,
           "make_targets": [
+            "refresh.generated_reports",
             "verify.frontend.decision_authority.export",
             "verify.frontend.decision_authority.unit"
           ],
@@ -17551,11 +18641,15 @@
       "lifecycle": "gate_enforced",
       "path": "scripts/verify/frontend_decision_authority.py",
       "referenced_by_files": [
+        "make/ci.mk",
         "make/frontend.mk",
         "scripts/verify/frontend_decision_authority_guard.py",
-        "scripts/verify/test_frontend_decision_authority_guard.py"
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_decision_authority_guard.py",
+        "scripts/verify/test_frontend_dev_incremental.py"
       ],
       "referenced_by_make_targets": [
+        "refresh.generated_reports",
         "verify.frontend.decision_authority.export",
         "verify.frontend.decision_authority.unit"
       ],
@@ -17653,7 +18747,9 @@
       "referenced_by_files": [
         "make/frontend.mk",
         "scripts/verify/frontend_decision_authority.py",
-        "scripts/verify/test_frontend_decision_authority_guard.py"
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_decision_authority_guard.py",
+        "scripts/verify/test_frontend_dev_incremental.py"
       ],
       "referenced_by_make_targets": [
         "verify.frontend.decision_authority.guard",
@@ -17731,9 +18827,11 @@
           "gate_enforced": false,
           "make_targets": [
             "verify.frontend.delivery_hardening.guard",
-            "verify.frontend.release.unit"
+            "verify.frontend.release_tools.unit"
           ],
-          "workflows": []
+          "workflows": [
+            ".github/workflows/professional_quality_gate.yml"
+          ]
         }
       },
       "execution_role": "guard_or_probe",
@@ -17746,14 +18844,20 @@
       "lifecycle": "manual_or_non_gate_dispatch",
       "path": "scripts/verify/frontend_delivery_hardening_guard.py",
       "referenced_by_files": [
+        ".github/workflows/professional_quality_gate.yml",
         "make/frontend.mk",
-        "scripts/verify/test_frontend_delivery_hardening_guard.py"
+        "scripts/ci/test_ci_risk_workflow_contract.py",
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_delivery_hardening_guard.py",
+        "scripts/verify/test_frontend_dev_incremental.py"
       ],
       "referenced_by_make_targets": [
         "verify.frontend.delivery_hardening.guard",
-        "verify.frontend.release.unit"
+        "verify.frontend.release_tools.unit"
       ],
-      "referenced_by_workflows": [],
+      "referenced_by_workflows": [
+        ".github/workflows/professional_quality_gate.yml"
+      ],
       "resources": [
         {
           "evidence_tokens": [
@@ -17765,1080 +18869,9 @@
       ],
       "status": "active",
       "summary": ""
-    },
-    {
-      "boundary_answers": {
-        "answer_grades": {
-          "defects_it_can_detect": "conservative_inference",
-          "duplicate_or_overlap": "unknown",
-          "services_and_database_dependencies": "unknown",
-          "what_it_actually_executes": "observed_recipe_reference",
-          "what_it_can_prove": "conservative_boundary",
-          "what_it_cannot_prove": "conservative_boundary",
-          "what_it_verifies": "declared_metadata",
-          "what_triggers_it": "observed_declaration"
-        },
-        "call_chain_status": "direct_recipe_or_workflow_reference_only",
-        "defects_it_can_detect": "A violation of declarations in the executed files, subject to the unknown transitive-call and assertion analysis recorded here",
-        "duplicate_or_overlap": {
-          "reason": "P4-00 has no obligation-to-assertion graph. Shared targets/scripts are observable, but actual duplicate assertions are not established.",
-          "status": "UNKNOWN"
-        },
-        "evidence_profile": {
-          "duplicate_or_overlap": {
-            "level": "unknown",
-            "reason": "assertion/obligation graph not built in P4-00"
-          },
-          "execution_edges": {
-            "basis": "workflow/Make recipe/registry declaration",
-            "level": "observed_declaration",
-            "transitive_runtime_calls": "unknown"
-          },
-          "layer_hints": {
-            "is_obligation": false,
-            "level": "static_inference"
-          },
-          "resource_dependencies": {
-            "level": "unknown",
-            "runtime_verified": false,
-            "source": "not_statically_detected"
-          },
-          "semantic_responsibility": {
-            "level": "declared_metadata",
-            "manual_reviewed": false,
-            "source": "module docstring/header comment"
-          }
-        },
-        "responsibility_status": "partially_characterized_not_assertion_verified",
-        "services_and_database_dependencies": [
-          {
-            "evidence_tokens": [],
-            "kind": "not_statically_detected"
-          }
-        ],
-        "what_it_actually_executes": [
-          "scripts/verify/frontend_delivery_hardening_runtime_ids.py"
-        ],
-        "what_it_can_prove": "Only an explicit manual invocation can prove its encoded assertions; it is not dispatched by the automated gate graph.",
-        "what_it_cannot_prove": [
-          "it does not prove real browser rendering or interaction for this surface",
-          "it does not prove ORM persistence, permissions or business-state outcome",
-          "it does not by itself establish delivery governance",
-          "it does not prove behavior outside the assertions encoded by the executed files",
-          "it does not make historical PASS evidence current when declared inputs, identity or environment changed"
-        ],
-        "what_it_verifies": "Resolve stable FE-B06 browser targets without hard-coded database ids.",
-        "what_triggers_it": {
-          "gate_enforced": false,
-          "make_targets": [
-            "verify.frontend.delivery_hardening.browser",
-            "verify.frontend.form_canvas_wide_grid.audit",
-            "verify.frontend.page_width_contract.audit",
-            "verify.frontend.product_design_system.audit",
-            "verify.frontend.shell_usability.browser",
-            "verify.frontend.workspace_content_alignment.audit"
-          ],
-          "workflows": []
-        }
-      },
-      "execution_role": "guard_or_probe",
-      "layer_hints": [
-        "L1",
-        "L2",
-        "L3"
-      ],
-      "lifecycle": "manual_or_non_gate_dispatch",
-      "path": "scripts/verify/frontend_delivery_hardening_runtime_ids.py",
-      "referenced_by_files": [
-        "make/dev.mk",
-        "make/runtime_ops.mk",
-        "scripts/dev/frontend_acceptance_operation_entry.sh",
-        "scripts/dev/frontend_acceptance_runtime.sh",
-        "scripts/ops/daily_runtime_record_identity_resolve.py",
-        "scripts/ops/test_daily_runtime_record_identity_resolve.py",
-        "scripts/release/tenant_rc_runtime_acceptance.sh",
-        "scripts/verify/frontend_release_navigation_policy_guard.py",
-        "scripts/verify/test_dev_acceptance_release_identity.py",
-        "scripts/verify/test_frontend_delivery_hardening_guard.py",
-        "scripts/verify/test_frontend_probe_toolchain_guard.py",
-        "scripts/verify/test_frontend_release_local_entry.py",
-        "scripts/verify/test_frontend_release_navigation_policy_guard.py"
-      ],
-      "referenced_by_make_targets": [
-        "verify.frontend.delivery_hardening.browser",
-        "verify.frontend.form_canvas_wide_grid.audit",
-        "verify.frontend.page_width_contract.audit",
-        "verify.frontend.product_design_system.audit",
-        "verify.frontend.shell_usability.browser",
-        "verify.frontend.workspace_content_alignment.audit"
-      ],
-      "referenced_by_workflows": [],
-      "resources": [],
-      "status": "active",
-      "summary": "Resolve stable FE-B06 browser targets without hard-coded database ids."
-    },
-    {
-      "boundary_answers": {
-        "answer_grades": {
-          "defects_it_can_detect": "conservative_inference",
-          "duplicate_or_overlap": "unknown",
-          "services_and_database_dependencies": "static_inference",
-          "what_it_actually_executes": "observed_recipe_reference",
-          "what_it_can_prove": "conservative_boundary",
-          "what_it_cannot_prove": "conservative_boundary",
-          "what_it_verifies": "unknown",
-          "what_triggers_it": "observed_declaration"
-        },
-        "call_chain_status": "direct_recipe_or_workflow_reference_only",
-        "defects_it_can_detect": "A violation of declarations in the executed files, subject to the unknown transitive-call and assertion analysis recorded here",
-        "duplicate_or_overlap": {
-          "reason": "P4-00 has no obligation-to-assertion graph. Shared targets/scripts are observable, but actual duplicate assertions are not established.",
-          "status": "UNKNOWN"
-        },
-        "evidence_profile": {
-          "duplicate_or_overlap": {
-            "level": "unknown",
-            "reason": "assertion/obligation graph not built in P4-00"
-          },
-          "execution_edges": {
-            "basis": "workflow/Make recipe/registry declaration",
-            "level": "observed_declaration",
-            "transitive_runtime_calls": "unknown"
-          },
-          "layer_hints": {
-            "is_obligation": false,
-            "level": "static_inference"
-          },
-          "resource_dependencies": {
-            "level": "static_inference",
-            "runtime_verified": false,
-            "source": "keyword/source scan"
-          },
-          "semantic_responsibility": {
-            "level": "unknown",
-            "manual_reviewed": false,
-            "source": "not_declared"
-          }
-        },
-        "responsibility_status": "unknown",
-        "services_and_database_dependencies": [
-          {
-            "evidence_tokens": [
-              "aria"
-            ],
-            "kind": "browser"
-          },
-          {
-            "evidence_tokens": [
-              "artifacts/"
-            ],
-            "kind": "filesystem_evidence"
-          }
-        ],
-        "what_it_actually_executes": [
-          "scripts/verify/frontend_delivery_ui_inventory.py"
-        ],
-        "what_it_can_prove": "Only an explicit manual invocation can prove its encoded assertions; it is not dispatched by the automated gate graph.",
-        "what_it_cannot_prove": [
-          "it does not prove ORM persistence, permissions or business-state outcome",
-          "it does not by itself establish delivery governance",
-          "it does not prove behavior outside the assertions encoded by the executed files",
-          "it does not make historical PASS evidence current when declared inputs, identity or environment changed"
-        ],
-        "what_it_verifies": "scripts/verify/frontend_delivery_ui_inventory.py: no stable semantic summary is declared; assertion scope requires source tracing",
-        "what_triggers_it": {
-          "gate_enforced": false,
-          "make_targets": [
-            "verify.frontend.delivery_hardening.inventory"
-          ],
-          "workflows": []
-        }
-      },
-      "execution_role": "guard_or_probe",
-      "layer_hints": [
-        "L1",
-        "L2",
-        "L3"
-      ],
-      "lifecycle": "manual_or_non_gate_dispatch",
-      "path": "scripts/verify/frontend_delivery_ui_inventory.py",
-      "referenced_by_files": [
-        "make/frontend.mk"
-      ],
-      "referenced_by_make_targets": [
-        "verify.frontend.delivery_hardening.inventory"
-      ],
-      "referenced_by_workflows": [],
-      "resources": [
-        {
-          "evidence_tokens": [
-            "aria"
-          ],
-          "kind": "browser"
-        },
-        {
-          "evidence_tokens": [
-            "artifacts/"
-          ],
-          "kind": "filesystem_evidence"
-        }
-      ],
-      "status": "active",
-      "summary": ""
-    },
-    {
-      "boundary_answers": {
-        "answer_grades": {
-          "defects_it_can_detect": "conservative_inference",
-          "duplicate_or_overlap": "unknown",
-          "services_and_database_dependencies": "static_inference",
-          "what_it_actually_executes": "observed_recipe_reference",
-          "what_it_can_prove": "conservative_boundary",
-          "what_it_cannot_prove": "conservative_boundary",
-          "what_it_verifies": "declared_metadata",
-          "what_triggers_it": "observed_declaration"
-        },
-        "call_chain_status": "direct_recipe_or_workflow_reference_only",
-        "defects_it_can_detect": "A violation of declarations in the executed files, subject to the unknown transitive-call and assertion analysis recorded here",
-        "duplicate_or_overlap": {
-          "reason": "P4-00 has no obligation-to-assertion graph. Shared targets/scripts are observable, but actual duplicate assertions are not established.",
-          "status": "UNKNOWN"
-        },
-        "evidence_profile": {
-          "duplicate_or_overlap": {
-            "level": "unknown",
-            "reason": "assertion/obligation graph not built in P4-00"
-          },
-          "execution_edges": {
-            "basis": "workflow/Make recipe/registry declaration",
-            "level": "observed_declaration",
-            "transitive_runtime_calls": "unknown"
-          },
-          "layer_hints": {
-            "is_obligation": false,
-            "level": "static_inference"
-          },
-          "resource_dependencies": {
-            "level": "static_inference",
-            "runtime_verified": false,
-            "source": "keyword/source scan"
-          },
-          "semantic_responsibility": {
-            "level": "declared_metadata",
-            "manual_reviewed": false,
-            "source": "module docstring/header comment"
-          }
-        },
-        "responsibility_status": "partially_characterized_not_assertion_verified",
-        "services_and_database_dependencies": [
-          {
-            "evidence_tokens": [
-              "aria"
-            ],
-            "kind": "browser"
-          }
-        ],
-        "what_it_actually_executes": [
-          "scripts/verify/frontend_detail_form_productization_guard.py"
-        ],
-        "what_it_can_prove": "Only an explicit manual invocation can prove its encoded assertions; it is not dispatched by the automated gate graph.",
-        "what_it_cannot_prove": [
-          "it does not prove ORM persistence, permissions or business-state outcome",
-          "it does not prove behavior outside the assertions encoded by the executed files",
-          "it does not make historical PASS evidence current when declared inputs, identity or environment changed"
-        ],
-        "what_it_verifies": "Guard the shared detail/form product baseline without encoding business-specific fields.",
-        "what_triggers_it": {
-          "gate_enforced": false,
-          "make_targets": [
-            "verify.frontend.detail_form_productization.guard"
-          ],
-          "workflows": []
-        }
-      },
-      "execution_role": "guard_or_probe",
-      "layer_hints": [
-        "L1",
-        "L2",
-        "L3",
-        "L4"
-      ],
-      "lifecycle": "manual_or_non_gate_dispatch",
-      "path": "scripts/verify/frontend_detail_form_productization_guard.py",
-      "referenced_by_files": [
-        "make/frontend.mk"
-      ],
-      "referenced_by_make_targets": [
-        "verify.frontend.detail_form_productization.guard"
-      ],
-      "referenced_by_workflows": [],
-      "resources": [
-        {
-          "evidence_tokens": [
-            "aria"
-          ],
-          "kind": "browser"
-        }
-      ],
-      "status": "active",
-      "summary": "Guard the shared detail/form product baseline without encoding business-specific fields."
-    },
-    {
-      "boundary_answers": {
-        "answer_grades": {
-          "defects_it_can_detect": "conservative_inference",
-          "duplicate_or_overlap": "unknown",
-          "services_and_database_dependencies": "static_inference",
-          "what_it_actually_executes": "observed_recipe_reference",
-          "what_it_can_prove": "conservative_boundary",
-          "what_it_cannot_prove": "conservative_boundary",
-          "what_it_verifies": "declared_metadata",
-          "what_triggers_it": "observed_declaration"
-        },
-        "call_chain_status": "direct_recipe_or_workflow_reference_only",
-        "defects_it_can_detect": "A violation of declarations in the executed files, subject to the unknown transitive-call and assertion analysis recorded here",
-        "duplicate_or_overlap": {
-          "reason": "P4-00 has no obligation-to-assertion graph. Shared targets/scripts are observable, but actual duplicate assertions are not established.",
-          "status": "UNKNOWN"
-        },
-        "evidence_profile": {
-          "duplicate_or_overlap": {
-            "level": "unknown",
-            "reason": "assertion/obligation graph not built in P4-00"
-          },
-          "execution_edges": {
-            "basis": "workflow/Make recipe/registry declaration",
-            "level": "observed_declaration",
-            "transitive_runtime_calls": "unknown"
-          },
-          "layer_hints": {
-            "is_obligation": false,
-            "level": "static_inference"
-          },
-          "resource_dependencies": {
-            "level": "static_inference",
-            "runtime_verified": false,
-            "source": "keyword/source scan"
-          },
-          "semantic_responsibility": {
-            "level": "declared_metadata",
-            "manual_reviewed": false,
-            "source": "module docstring/header comment"
-          }
-        },
-        "responsibility_status": "partially_characterized_not_assertion_verified",
-        "services_and_database_dependencies": [
-          {
-            "evidence_tokens": [
-              "esbuild",
-              "node_modules",
-              "vite",
-              "vue-tsc"
-            ],
-            "kind": "frontend_toolchain"
-          }
-        ],
-        "what_it_actually_executes": [
-          "scripts/verify/frontend_dev_incremental.py"
-        ],
-        "what_it_can_prove": "When the named entry exits successfully, the executed commands and their non-zero assertions passed under the declared trigger and prerequisites.",
-        "what_it_cannot_prove": [
-          "it does not prove real browser rendering or interaction for this surface",
-          "it does not prove ORM persistence, permissions or business-state outcome",
-          "it does not prove behavior outside the assertions encoded by the executed files",
-          "it does not make historical PASS evidence current when declared inputs, identity or environment changed"
-        ],
-        "what_it_verifies": "Run the smallest registered frontend checks affected by live source changes. This is a development feedback tool. It deliberately never builds a candidate, captures browser evidence, refreshes generated reports, or computes a candidate fingerprint. Those operations remain part of the one-shot exact-head publication qualification flow.",
-        "what_triggers_it": {
-          "gate_enforced": true,
-          "make_targets": [
-            "ci.local.iteration",
-            "verify.frontend.dev.incremental",
-            "verify.frontend.dev.incremental.execute",
-            "verify.frontend.dev.incremental.plan",
-            "verify.frontend.dev.incremental.unit",
-            "verify.frontend.dev.watch"
-          ],
-          "workflows": []
-        }
-      },
-      "execution_role": "guard_or_probe",
-      "layer_hints": [
-        "L1",
-        "L2",
-        "L3",
-        "L4"
-      ],
-      "lifecycle": "gate_enforced",
-      "path": "scripts/verify/frontend_dev_incremental.py",
-      "referenced_by_files": [
-        "make/ci.mk",
-        "make/frontend.mk",
-        "scripts/ci/test_ci_risk_classifier.py",
-        "scripts/verify/baseline_iteration_execution_policy_guard.py",
-        "scripts/verify/test_baseline_iteration_execution_policy_guard.py",
-        "scripts/verify/test_frontend_dev_incremental.py"
-      ],
-      "referenced_by_make_targets": [
-        "ci.local.iteration",
-        "verify.frontend.dev.incremental",
-        "verify.frontend.dev.incremental.execute",
-        "verify.frontend.dev.incremental.plan",
-        "verify.frontend.dev.incremental.unit",
-        "verify.frontend.dev.watch"
-      ],
-      "referenced_by_workflows": [],
-      "resources": [
-        {
-          "evidence_tokens": [
-            "esbuild",
-            "node_modules",
-            "vite",
-            "vue-tsc"
-          ],
-          "kind": "frontend_toolchain"
-        }
-      ],
-      "status": "active",
-      "summary": "Run the smallest registered frontend checks affected by live source changes. This is a development feedback tool. It deliberately never builds a candidate, captures browser evidence, refreshes generated reports, or computes a candidate fingerprint. Those operations remain part of the one-shot exact-head publication qualification flow."
-    },
-    {
-      "boundary_answers": {
-        "answer_grades": {
-          "defects_it_can_detect": "conservative_inference",
-          "duplicate_or_overlap": "unknown",
-          "services_and_database_dependencies": "static_inference",
-          "what_it_actually_executes": "observed_recipe_reference",
-          "what_it_can_prove": "conservative_boundary",
-          "what_it_cannot_prove": "conservative_boundary",
-          "what_it_verifies": "unknown",
-          "what_triggers_it": "observed_declaration"
-        },
-        "call_chain_status": "direct_recipe_or_workflow_reference_only",
-        "defects_it_can_detect": "A violation of declarations in the executed files, subject to the unknown transitive-call and assertion analysis recorded here",
-        "duplicate_or_overlap": {
-          "reason": "P4-00 has no obligation-to-assertion graph. Shared targets/scripts are observable, but actual duplicate assertions are not established.",
-          "status": "UNKNOWN"
-        },
-        "evidence_profile": {
-          "duplicate_or_overlap": {
-            "level": "unknown",
-            "reason": "assertion/obligation graph not built in P4-00"
-          },
-          "execution_edges": {
-            "basis": "workflow/Make recipe/registry declaration",
-            "level": "observed_declaration",
-            "transitive_runtime_calls": "unknown"
-          },
-          "layer_hints": {
-            "is_obligation": false,
-            "level": "static_inference"
-          },
-          "resource_dependencies": {
-            "level": "static_inference",
-            "runtime_verified": false,
-            "source": "keyword/source scan"
-          },
-          "semantic_responsibility": {
-            "level": "unknown",
-            "manual_reviewed": false,
-            "source": "not_declared"
-          }
-        },
-        "responsibility_status": "unknown",
-        "services_and_database_dependencies": [
-          {
-            "evidence_tokens": [
-              "ODOO_DBFILTER"
-            ],
-            "kind": "database"
-          }
-        ],
-        "what_it_actually_executes": [
-          "scripts/verify/frontend_dev_process_isolation_guard.py"
-        ],
-        "what_it_can_prove": "When the named entry exits successfully, the executed commands and their non-zero assertions passed under the declared trigger and prerequisites.",
-        "what_it_cannot_prove": [
-          "it does not prove real browser rendering or interaction for this surface",
-          "it does not prove ORM persistence, permissions or business-state outcome",
-          "it does not by itself establish delivery governance",
-          "it does not prove behavior outside the assertions encoded by the executed files",
-          "it does not make historical PASS evidence current when declared inputs, identity or environment changed"
-        ],
-        "what_it_verifies": "scripts/verify/frontend_dev_process_isolation_guard.py: no stable semantic summary is declared; assertion scope requires source tracing",
-        "what_triggers_it": {
-          "gate_enforced": true,
-          "make_targets": [
-            "verify.frontend.runtime_environment.unit"
-          ],
-          "workflows": []
-        }
-      },
-      "execution_role": "guard_or_probe",
-      "layer_hints": [
-        "L1"
-      ],
-      "lifecycle": "gate_enforced",
-      "path": "scripts/verify/frontend_dev_process_isolation_guard.py",
-      "referenced_by_files": [
-        "make/frontend.mk"
-      ],
-      "referenced_by_make_targets": [
-        "verify.frontend.runtime_environment.unit"
-      ],
-      "referenced_by_workflows": [],
-      "resources": [
-        {
-          "evidence_tokens": [
-            "ODOO_DBFILTER"
-          ],
-          "kind": "database"
-        }
-      ],
-      "status": "active",
-      "summary": ""
-    },
-    {
-      "boundary_answers": {
-        "answer_grades": {
-          "defects_it_can_detect": "conservative_inference",
-          "duplicate_or_overlap": "unknown",
-          "services_and_database_dependencies": "unknown",
-          "what_it_actually_executes": "observed_recipe_reference",
-          "what_it_can_prove": "conservative_boundary",
-          "what_it_cannot_prove": "conservative_boundary",
-          "what_it_verifies": "unknown",
-          "what_triggers_it": "observed_declaration"
-        },
-        "call_chain_status": "direct_recipe_or_workflow_reference_only",
-        "defects_it_can_detect": "A violation of declarations in the executed files, subject to the unknown transitive-call and assertion analysis recorded here",
-        "duplicate_or_overlap": {
-          "reason": "P4-00 has no obligation-to-assertion graph. Shared targets/scripts are observable, but actual duplicate assertions are not established.",
-          "status": "UNKNOWN"
-        },
-        "evidence_profile": {
-          "duplicate_or_overlap": {
-            "level": "unknown",
-            "reason": "assertion/obligation graph not built in P4-00"
-          },
-          "execution_edges": {
-            "basis": "workflow/Make recipe/registry declaration",
-            "level": "observed_declaration",
-            "transitive_runtime_calls": "unknown"
-          },
-          "layer_hints": {
-            "is_obligation": false,
-            "level": "unknown"
-          },
-          "resource_dependencies": {
-            "level": "unknown",
-            "runtime_verified": false,
-            "source": "not_statically_detected"
-          },
-          "semantic_responsibility": {
-            "level": "unknown",
-            "manual_reviewed": false,
-            "source": "not_declared"
-          }
-        },
-        "responsibility_status": "unknown",
-        "services_and_database_dependencies": [
-          {
-            "evidence_tokens": [],
-            "kind": "not_statically_detected"
-          }
-        ],
-        "what_it_actually_executes": [
-          "scripts/verify/frontend_error_context_contract_guard.py"
-        ],
-        "what_it_can_prove": "Only an explicit manual invocation can prove its encoded assertions; it is not dispatched by the automated gate graph.",
-        "what_it_cannot_prove": [
-          "it does not execute a contract/schema/decoder assertion for this surface",
-          "it does not prove real browser rendering or interaction for this surface",
-          "it does not prove ORM persistence, permissions or business-state outcome",
-          "it does not by itself establish delivery governance",
-          "it does not prove behavior outside the assertions encoded by the executed files",
-          "it does not make historical PASS evidence current when declared inputs, identity or environment changed"
-        ],
-        "what_it_verifies": "scripts/verify/frontend_error_context_contract_guard.py: no stable semantic summary is declared; assertion scope requires source tracing",
-        "what_triggers_it": {
-          "gate_enforced": false,
-          "make_targets": [
-            "verify.frontend.error_context.contract.guard"
-          ],
-          "workflows": []
-        }
-      },
-      "execution_role": "guard_or_probe",
-      "layer_hints": [],
-      "lifecycle": "manual_or_non_gate_dispatch",
-      "path": "scripts/verify/frontend_error_context_contract_guard.py",
-      "referenced_by_files": [
-        "make/dev_test.mk"
-      ],
-      "referenced_by_make_targets": [
-        "verify.frontend.error_context.contract.guard"
-      ],
-      "referenced_by_workflows": [],
-      "resources": [],
-      "status": "active",
-      "summary": ""
-    },
-    {
-      "boundary_answers": {
-        "answer_grades": {
-          "defects_it_can_detect": "conservative_inference",
-          "duplicate_or_overlap": "unknown",
-          "services_and_database_dependencies": "unknown",
-          "what_it_actually_executes": "unknown",
-          "what_it_can_prove": "conservative_boundary",
-          "what_it_cannot_prove": "conservative_boundary",
-          "what_it_verifies": "declared_metadata",
-          "what_triggers_it": "observed_declaration"
-        },
-        "call_chain_status": "unknown",
-        "defects_it_can_detect": "A violation of declarations in the executed files, subject to the unknown transitive-call and assertion analysis recorded here",
-        "duplicate_or_overlap": {
-          "reason": "P4-00 has no obligation-to-assertion graph. Shared targets/scripts are observable, but actual duplicate assertions are not established.",
-          "status": "UNKNOWN"
-        },
-        "evidence_profile": {
-          "duplicate_or_overlap": {
-            "level": "unknown",
-            "reason": "assertion/obligation graph not built in P4-00"
-          },
-          "execution_edges": {
-            "basis": "workflow/Make recipe/registry declaration",
-            "level": "unknown",
-            "transitive_runtime_calls": "unknown"
-          },
-          "layer_hints": {
-            "is_obligation": false,
-            "level": "static_inference"
-          },
-          "resource_dependencies": {
-            "level": "unknown",
-            "runtime_verified": false,
-            "source": "not_statically_detected"
-          },
-          "semantic_responsibility": {
-            "level": "declared_metadata",
-            "manual_reviewed": false,
-            "source": "module docstring/header comment"
-          }
-        },
-        "responsibility_status": "partially_characterized_not_assertion_verified",
-        "services_and_database_dependencies": [
-          {
-            "evidence_tokens": [],
-            "kind": "not_statically_detected"
-          }
-        ],
-        "what_it_actually_executes": [],
-        "what_it_can_prove": "Only an explicit manual invocation can prove its encoded assertions; it is not dispatched by the automated gate graph.",
-        "what_it_cannot_prove": [
-          "it does not prove real browser rendering or interaction for this surface",
-          "it does not prove ORM persistence, permissions or business-state outcome",
-          "it does not by itself establish delivery governance",
-          "it does not prove behavior outside the assertions encoded by the executed files",
-          "it does not make historical PASS evidence current when declared inputs, identity or environment changed"
-        ],
-        "what_it_verifies": "Exact transient browser document cleanup; never fixture provisioning.",
-        "what_triggers_it": {
-          "gate_enforced": false,
-          "make_targets": [],
-          "workflows": []
-        }
-      },
-      "execution_role": "guard_or_probe",
-      "layer_hints": [
-        "L1",
-        "L2",
-        "L3"
-      ],
-      "lifecycle": "file_reference_only",
-      "path": "scripts/verify/frontend_expense_probe_cleanup.py",
-      "referenced_by_files": [
-        "scripts/dev/frontend_acceptance_runtime.sh",
-        "scripts/verify/test_frontend_standard_preview.py"
-      ],
-      "referenced_by_make_targets": [],
-      "referenced_by_workflows": [],
-      "resources": [],
-      "status": "active",
-      "summary": "Exact transient browser document cleanup; never fixture provisioning."
-    },
-    {
-      "boundary_answers": {
-        "answer_grades": {
-          "defects_it_can_detect": "conservative_inference",
-          "duplicate_or_overlap": "unknown",
-          "services_and_database_dependencies": "unknown",
-          "what_it_actually_executes": "unknown",
-          "what_it_can_prove": "conservative_boundary",
-          "what_it_cannot_prove": "conservative_boundary",
-          "what_it_verifies": "declared_metadata",
-          "what_triggers_it": "observed_declaration"
-        },
-        "call_chain_status": "unknown",
-        "defects_it_can_detect": "A violation of declarations in the executed files, subject to the unknown transitive-call and assertion analysis recorded here",
-        "duplicate_or_overlap": {
-          "reason": "P4-00 has no obligation-to-assertion graph. Shared targets/scripts are observable, but actual duplicate assertions are not established.",
-          "status": "UNKNOWN"
-        },
-        "evidence_profile": {
-          "duplicate_or_overlap": {
-            "level": "unknown",
-            "reason": "assertion/obligation graph not built in P4-00"
-          },
-          "execution_edges": {
-            "basis": "workflow/Make recipe/registry declaration",
-            "level": "unknown",
-            "transitive_runtime_calls": "unknown"
-          },
-          "layer_hints": {
-            "is_obligation": false,
-            "level": "static_inference"
-          },
-          "resource_dependencies": {
-            "level": "unknown",
-            "runtime_verified": false,
-            "source": "not_statically_detected"
-          },
-          "semantic_responsibility": {
-            "level": "declared_metadata",
-            "manual_reviewed": false,
-            "source": "module docstring/header comment"
-          }
-        },
-        "responsibility_status": "partially_characterized_not_assertion_verified",
-        "services_and_database_dependencies": [
-          {
-            "evidence_tokens": [],
-            "kind": "not_statically_detected"
-          }
-        ],
-        "what_it_actually_executes": [],
-        "what_it_can_prove": "Only an explicit manual invocation can prove its encoded assertions; it is not dispatched by the automated gate graph.",
-        "what_it_cannot_prove": [
-          "it does not execute a contract/schema/decoder assertion for this surface",
-          "it does not prove real browser rendering or interaction for this surface",
-          "it does not prove ORM persistence, permissions or business-state outcome",
-          "it does not by itself establish delivery governance",
-          "it does not prove behavior outside the assertions encoded by the executed files",
-          "it does not make historical PASS evidence current when declared inputs, identity or environment changed"
-        ],
-        "what_it_verifies": "One-off recovery of the intercepted-request probe, never a general cleanup tool.",
-        "what_triggers_it": {
-          "gate_enforced": false,
-          "make_targets": [],
-          "workflows": []
-        }
-      },
-      "execution_role": "guard_or_probe",
-      "layer_hints": [
-        "L3"
-      ],
-      "lifecycle": "file_reference_only",
-      "path": "scripts/verify/frontend_favorite_probe_recovery.py",
-      "referenced_by_files": [
-        "scripts/dev/frontend_acceptance_runtime.sh",
-        "scripts/verify/test_frontend_standard_preview.py"
-      ],
-      "referenced_by_make_targets": [],
-      "referenced_by_workflows": [],
-      "resources": [],
-      "status": "active",
-      "summary": "One-off recovery of the intercepted-request probe, never a general cleanup tool."
-    },
-    {
-      "boundary_answers": {
-        "answer_grades": {
-          "defects_it_can_detect": "conservative_inference",
-          "duplicate_or_overlap": "unknown",
-          "services_and_database_dependencies": "static_inference",
-          "what_it_actually_executes": "observed_recipe_reference",
-          "what_it_can_prove": "conservative_boundary",
-          "what_it_cannot_prove": "conservative_boundary",
-          "what_it_verifies": "unknown",
-          "what_triggers_it": "observed_declaration"
-        },
-        "call_chain_status": "direct_recipe_or_workflow_reference_only",
-        "defects_it_can_detect": "A violation of declarations in the executed files, subject to the unknown transitive-call and assertion analysis recorded here",
-        "duplicate_or_overlap": {
-          "reason": "P4-00 has no obligation-to-assertion graph. Shared targets/scripts are observable, but actual duplicate assertions are not established.",
-          "status": "UNKNOWN"
-        },
-        "evidence_profile": {
-          "duplicate_or_overlap": {
-            "level": "unknown",
-            "reason": "assertion/obligation graph not built in P4-00"
-          },
-          "execution_edges": {
-            "basis": "workflow/Make recipe/registry declaration",
-            "level": "observed_declaration",
-            "transitive_runtime_calls": "unknown"
-          },
-          "layer_hints": {
-            "is_obligation": false,
-            "level": "static_inference"
-          },
-          "resource_dependencies": {
-            "level": "static_inference",
-            "runtime_verified": false,
-            "source": "keyword/source scan"
-          },
-          "semantic_responsibility": {
-            "level": "unknown",
-            "manual_reviewed": false,
-            "source": "not_declared"
-          }
-        },
-        "responsibility_status": "unknown",
-        "services_and_database_dependencies": [
-          {
-            "evidence_tokens": [
-              "DB_NAME"
-            ],
-            "kind": "database"
-          },
-          {
-            "evidence_tokens": [
-              "http://"
-            ],
-            "kind": "network"
-          }
-        ],
-        "what_it_actually_executes": [
-          "scripts/verify/frontend_finance_center_browser.sh"
-        ],
-        "what_it_can_prove": "Only an explicit manual invocation can prove its encoded assertions; it is not dispatched by the automated gate graph.",
-        "what_it_cannot_prove": [
-          "it does not execute a contract/schema/decoder assertion for this surface",
-          "it does not prove real browser rendering or interaction for this surface",
-          "it does not prove behavior outside the assertions encoded by the executed files",
-          "it does not make historical PASS evidence current when declared inputs, identity or environment changed"
-        ],
-        "what_it_verifies": "scripts/verify/frontend_finance_center_browser.sh: no stable semantic summary is declared; assertion scope requires source tracing",
-        "what_triggers_it": {
-          "gate_enforced": false,
-          "make_targets": [
-            "verify.frontend.professionalization.finance_center.browser"
-          ],
-          "workflows": []
-        }
-      },
-      "execution_role": "guard_or_probe",
-      "layer_hints": [
-        "L2",
-        "L3",
-        "L4"
-      ],
-      "lifecycle": "manual_or_non_gate_dispatch",
-      "path": "scripts/verify/frontend_finance_center_browser.sh",
-      "referenced_by_files": [
-        "make/dev.mk"
-      ],
-      "referenced_by_make_targets": [
-        "verify.frontend.professionalization.finance_center.browser"
-      ],
-      "referenced_by_workflows": [],
-      "resources": [
-        {
-          "evidence_tokens": [
-            "DB_NAME"
-          ],
-          "kind": "database"
-        },
-        {
-          "evidence_tokens": [
-            "http://"
-          ],
-          "kind": "network"
-        }
-      ],
-      "status": "active",
-      "summary": ""
-    },
-    {
-      "boundary_answers": {
-        "answer_grades": {
-          "defects_it_can_detect": "conservative_inference",
-          "duplicate_or_overlap": "unknown",
-          "services_and_database_dependencies": "unknown",
-          "what_it_actually_executes": "observed_recipe_reference",
-          "what_it_can_prove": "conservative_boundary",
-          "what_it_cannot_prove": "conservative_boundary",
-          "what_it_verifies": "declared_metadata",
-          "what_triggers_it": "observed_declaration"
-        },
-        "call_chain_status": "direct_recipe_or_workflow_reference_only",
-        "defects_it_can_detect": "A violation of declarations in the executed files, subject to the unknown transitive-call and assertion analysis recorded here",
-        "duplicate_or_overlap": {
-          "reason": "P4-00 has no obligation-to-assertion graph. Shared targets/scripts are observable, but actual duplicate assertions are not established.",
-          "status": "UNKNOWN"
-        },
-        "evidence_profile": {
-          "duplicate_or_overlap": {
-            "level": "unknown",
-            "reason": "assertion/obligation graph not built in P4-00"
-          },
-          "execution_edges": {
-            "basis": "workflow/Make recipe/registry declaration",
-            "level": "observed_declaration",
-            "transitive_runtime_calls": "unknown"
-          },
-          "layer_hints": {
-            "is_obligation": false,
-            "level": "static_inference"
-          },
-          "resource_dependencies": {
-            "level": "unknown",
-            "runtime_verified": false,
-            "source": "not_statically_detected"
-          },
-          "semantic_responsibility": {
-            "level": "declared_metadata",
-            "manual_reviewed": false,
-            "source": "module docstring/header comment"
-          }
-        },
-        "responsibility_status": "partially_characterized_not_assertion_verified",
-        "services_and_database_dependencies": [
-          {
-            "evidence_tokens": [],
-            "kind": "not_statically_detected"
-          }
-        ],
-        "what_it_actually_executes": [
-          "scripts/verify/frontend_finance_center_rollout.py"
-        ],
-        "what_it_can_prove": "Only an explicit manual invocation can prove its encoded assertions; it is not dispatched by the automated gate graph.",
-        "what_it_cannot_prove": [
-          "it does not execute a contract/schema/decoder assertion for this surface",
-          "it does not prove real browser rendering or interaction for this surface",
-          "it does not prove ORM persistence, permissions or business-state outcome",
-          "it does not by itself establish delivery governance",
-          "it does not prove behavior outside the assertions encoded by the executed files",
-          "it does not make historical PASS evidence current when declared inputs, identity or environment changed"
-        ],
-        "what_it_verifies": "Audit the formal finance-center frontend rollout from runtime authority.",
-        "what_triggers_it": {
-          "gate_enforced": false,
-          "make_targets": [
-            "verify.frontend.professionalization.finance_center.runtime"
-          ],
-          "workflows": []
-        }
-      },
-      "execution_role": "guard_or_probe",
-      "layer_hints": [
-        "L3"
-      ],
-      "lifecycle": "manual_or_non_gate_dispatch",
-      "path": "scripts/verify/frontend_finance_center_rollout.py",
-      "referenced_by_files": [
-        "make/dev_test.mk",
-        "scripts/verify/test_frontend_finance_center_rollout.py"
-      ],
-      "referenced_by_make_targets": [
-        "verify.frontend.professionalization.finance_center.runtime"
-      ],
-      "referenced_by_workflows": [],
-      "resources": [],
-      "status": "active",
-      "summary": "Audit the formal finance-center frontend rollout from runtime authority."
-    },
-    {
-      "boundary_answers": {
-        "answer_grades": {
-          "defects_it_can_detect": "conservative_inference",
-          "duplicate_or_overlap": "unknown",
-          "services_and_database_dependencies": "unknown",
-          "what_it_actually_executes": "observed_recipe_reference",
-          "what_it_can_prove": "conservative_boundary",
-          "what_it_cannot_prove": "conservative_boundary",
-          "what_it_verifies": "declared_metadata",
-          "what_triggers_it": "observed_declaration"
-        },
-        "call_chain_status": "direct_recipe_or_workflow_reference_only",
-        "defects_it_can_detect": "A violation of declarations in the executed files, subject to the unknown transitive-call and assertion analysis recorded here",
-        "duplicate_or_overlap": {
-          "reason": "P4-00 has no obligation-to-assertion graph. Shared targets/scripts are observable, but actual duplicate assertions are not established.",
-          "status": "UNKNOWN"
-        },
-        "evidence_profile": {
-          "duplicate_or_overlap": {
-            "level": "unknown",
-            "reason": "assertion/obligation graph not built in P4-00"
-          },
-          "execution_edges": {
-            "basis": "workflow/Make recipe/registry declaration",
-            "level": "observed_declaration",
-            "transitive_runtime_calls": "unknown"
-          },
-          "layer_hints": {
-            "is_obligation": false,
-            "level": "static_inference"
-          },
-          "resource_dependencies": {
-            "level": "unknown",
-            "runtime_verified": false,
-            "source": "not_statically_detected"
-          },
-          "semantic_responsibility": {
-            "level": "declared_metadata",
-            "manual_reviewed": false,
-            "source": "module docstring/header comment"
-          }
-        },
-        "responsibility_status": "partially_characterized_not_assertion_verified",
-        "services_and_database_dependencies": [
-          {
-            "evidence_tokens": [],
-            "kind": "not_statically_detected"
-          }
-        ],
-        "what_it_actually_executes": [
-          "scripts/verify/frontend_finance_center_rollout_report.py"
-        ],
-        "what_it_can_prove": "Only an explicit manual invocation can prove its encoded assertions; it is not dispatched by the automated gate graph.",
-        "what_it_cannot_prove": [
-          "it does not execute a contract/schema/decoder assertion for this surface",
-          "it does not prove real browser rendering or interaction for this surface",
-          "it does not prove ORM persistence, permissions or business-state outcome",
-          "it does not prove behavior outside the assertions encoded by the executed files",
-          "it does not make historical PASS evidence current when declared inputs, identity or environment changed"
-        ],
-        "what_it_verifies": "Create deterministic checked-in finance-center rollout evidence.",
-        "what_triggers_it": {
-          "gate_enforced": false,
-          "make_targets": [
-            "verify.frontend.professionalization.finance_center.runtime"
-          ],
-          "workflows": []
-        }
-      },
-      "execution_role": "guard_or_probe",
-      "layer_hints": [
-        "L3",
-        "L4"
-      ],
-      "lifecycle": "manual_or_non_gate_dispatch",
-      "path": "scripts/verify/frontend_finance_center_rollout_report.py",
-      "referenced_by_files": [
-        "make/dev_test.mk"
-      ],
-      "referenced_by_make_targets": [
-        "verify.frontend.professionalization.finance_center.runtime"
-      ],
-      "referenced_by_workflows": [],
-      "resources": [],
-      "status": "active",
-      "summary": "Create deterministic checked-in finance-center rollout evidence."
     }
   ],
   "part": "script_lifecycle",
   "schema": "change_impact_verification.mapping_part.v1",
-  "source_head": "7169230580faaeae971695ac232c1d27173ad121"
+  "source_head": "855942e1c44c858581c335a96d508ce0aeed811c"
 }

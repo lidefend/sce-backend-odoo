@@ -1,16 +1,12 @@
 # -*- coding: utf-8 -*-
 
 import base64
-from unittest.mock import Mock
 
 from odoo.exceptions import AccessError
 from odoo.tests.common import tagged
 from .business_case import BusinessTransactionCase
 
-from odoo.addons.smart_construction_core.handlers.payment_request_approval import (
-    PaymentRequestApproveHandler,
-    PaymentRequestSubmitHandler,
-)
+from odoo.addons.smart_core.handlers.execute_button import ExecuteButtonHandler
 
 
 @tagged("sc_smoke", "payment_request_permission")
@@ -36,16 +32,16 @@ class TestPaymentRequestPermission(BusinessTransactionCase):
             login="u_non_approver",
             group_xmlids=["base.group_user"],
         )
-        handler = PaymentRequestSubmitHandler(self.env(user=user.id), payload={})
+        handler = ExecuteButtonHandler(self.env(user=user.id), payload={})
         with self.assertRaises(AccessError):
-            handler.run(payload={"params": {"id": 1}})
+            handler.run()
 
     def test_submit_allowed_for_finance_approver(self):
         user = self._create_user(
             login="u_fin_approver",
             group_xmlids=["base.group_user", "smart_core.group_smart_core_finance_approver"],
         )
-        handler = PaymentRequestSubmitHandler(self.env(user=user.id), payload={})
+        handler = ExecuteButtonHandler(self.env(user=user.id), payload={})
         result = handler.run(payload={"params": {}})
         self.assertIsInstance(result, dict)
         self.assertFalse(result.get("ok"))
@@ -75,13 +71,15 @@ class TestPaymentRequestPermission(BusinessTransactionCase):
             login="u_payment_configured_reviewer",
             group_xmlids=["base.group_user"],
         )
-        handler = PaymentRequestApproveHandler(self.env(user=reviewer.id), payload={})
-        pending = Mock(can_review=True)
-        not_pending = Mock(can_review=False)
-
-        handler._assert_required_groups(pending)
-        with self.assertRaises(AccessError):
-            handler._assert_required_groups(not_pending)
+        # Configured reviewer authority belongs to the model, not an intent role gate.
+        from unittest.mock import patch
+        from odoo.exceptions import ValidationError
+        requests = self.env(user=reviewer.id)["payment.request"]
+        with patch.object(type(requests), "mapped", return_value=[True]):
+            requests._assert_finance_approve_access()
+        with patch.object(type(requests), "mapped", return_value=[False]):
+            with self.assertRaises(ValidationError):
+                requests._assert_finance_approve_access()
 
     def test_business_initiator_can_submit_without_funding_baseline_acl(self):
         user = self._create_user(

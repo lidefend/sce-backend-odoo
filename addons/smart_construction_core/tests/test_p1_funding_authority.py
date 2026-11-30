@@ -498,11 +498,11 @@ class TestP1FundingAuthority(BusinessTransactionCase):
                 self.assertEqual(request.funding_baseline_id, baseline)
 
     def test_receive_native_partner_decision_matches_available_and_submit(self):
-        from odoo.addons.smart_construction_core.handlers.payment_request_available_actions import PaymentRequestAvailableActionsHandler
+        from odoo.addons.smart_construction_core.services.payment_request_action_projection import PaymentActionProjection
         self._draft(total=1000.0).action_activate()
         partner, contract = self._commercial_basis("收款共源策略", direction="out")
         params = self.env["ir.config_parameter"].sudo()
-        handler = PaymentRequestAvailableActionsHandler(self.env, payload={})
+        handler = PaymentActionProjection(self.env, payload={})
         for index, (risk, global_force, code_force) in enumerate(((False, False, False), (True, False, False), (True, False, True), (True, True, False))):
             partner.write({"sc_blacklisted": risk, "sc_blacklist_level": "blocked", "sc_blacklist_reason": "收款风险须复核"})
             params.set_param("sc.payment.force_block_all", global_force)

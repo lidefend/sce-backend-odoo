@@ -170,11 +170,11 @@ def _load_handler_module():
     _install_idempotency_stub()
     _load_service_module()
 
-    module_name = "odoo.addons.smart_construction_core.handlers.boq_line_patch"
+    module_name = "odoo.addons.smart_construction_core.services.boq_quantity_operation"
     sys.modules.pop(module_name, None)
     spec = importlib.util.spec_from_file_location(
         module_name,
-        _ROOT / "handlers" / "boq_line_patch.py",
+        _ROOT / "services" / "boq_quantity_operation.py",
     )
     module = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = module
@@ -362,7 +362,7 @@ def _seeded_env(*, state="draft", frozen=False, quantity=3.0, price=10.0,
 
 
 def _handler(env, params):
-    return mod.BoqLinePatchHandler(env=env, params=params, payload={}, context={})
+    return mod.BoqQuantityOperation(env=env, payload=params, context={})
 
 
 def _run(env, params):

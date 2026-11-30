@@ -3,8 +3,8 @@
 from odoo.tests.common import tagged
 from .business_case import BusinessTransactionCase
 
-from odoo.addons.smart_construction_core.handlers.payment_request_available_actions import (
-    PaymentRequestAvailableActionsHandler,
+from odoo.addons.smart_construction_core.services.payment_request_action_projection import (
+    PaymentActionProjection,
 )
 from odoo.addons.smart_core.handlers.reason_codes import (
     REASON_BUSINESS_RULE_FAILED,
@@ -78,7 +78,7 @@ class TestPaymentRequestAvailableActionsBackend(BusinessTransactionCase):
         payment = self._create_payment_request_minimal()
         partner = payment.partner_id
         params = self.env["ir.config_parameter"].sudo()
-        handler = PaymentRequestAvailableActionsHandler(self.env, payload={})
+        handler = PaymentActionProjection(self.env, payload={})
         for active, blacklisted, level in ((True, False, "attention"), (True, True, "restricted"), (True, True, "blocked"), (False, False, "attention")):
             with self.subTest(active=active, blacklisted=blacklisted, level=level), self.env.cr.savepoint():
                 partner.write({"active": active, "sc_blacklisted": blacklisted, "sc_blacklist_level": level, "sc_blacklist_reason": "Native test risk"})
@@ -108,14 +108,14 @@ class TestPaymentRequestAvailableActionsBackend(BusinessTransactionCase):
         # TransactionCase rolls back parameters and fixtures; this is not a live policy edit.
 
     def test_available_actions_missing_id(self):
-        handler = PaymentRequestAvailableActionsHandler(self.env, payload={})
+        handler = PaymentActionProjection(self.env, payload={})
         result = handler.handle({"request_id": "req-pr-actions-missing"})
         self.assertFalse(result.get("ok"))
         self.assertEqual(int(result.get("code") or 0), 400)
         self.assertEqual(((result.get("error") or {}).get("reason_code")), REASON_MISSING_PARAMS)
 
     def test_available_actions_not_found(self):
-        handler = PaymentRequestAvailableActionsHandler(self.env, payload={})
+        handler = PaymentActionProjection(self.env, payload={})
         result = handler.handle({"id": 999999999})
         self.assertFalse(result.get("ok"))
         self.assertEqual(int(result.get("code") or 0), 404)
@@ -134,7 +134,7 @@ class TestPaymentRequestAvailableActionsBackend(BusinessTransactionCase):
             ["base.group_user", "smart_construction_core.group_sc_cap_finance_user"],
         )
         payment.project_id.user_id = finance_user
-        handler = PaymentRequestAvailableActionsHandler(
+        handler = PaymentActionProjection(
             self.env(user=finance_user.id), payload={}
         )
         result = handler.handle({"id": payment.id})
@@ -148,10 +148,10 @@ class TestPaymentRequestAvailableActionsBackend(BusinessTransactionCase):
         by_key = {str(item.get("key") or ""): item for item in actions if isinstance(item, dict)}
         submit = by_key.get("submit") or {}
         self.assertEqual(submit.get("label"), "提交审批")
-        self.assertEqual(submit.get("execute_intent"), "payment.request.execute")
-        self.assertEqual((submit.get("execute_params") or {}).get("id"), payment.id)
-        self.assertEqual((submit.get("execute_params") or {}).get("action"), "submit")
-        self.assertTrue(bool(submit.get("idempotency_required")))
+        self.assertEqual(submit.get("execute_intent"), "execute_button")
+        self.assertEqual((submit.get("execute_params") or {}).get("res_id"), payment.id)
+        self.assertEqual(((submit.get("execute_params") or {}).get("button") or {}).get("name"), "action_submit")
+        self.assertFalse(bool(submit.get("idempotency_required")))
         self.assertEqual(submit.get("reason_code"), REASON_OK)
         self.assertTrue(bool(submit.get("allowed")))
         self.assertEqual(submit.get("current_state"), "draft")
@@ -260,7 +260,7 @@ class TestPaymentRequestAvailableActionsBackend(BusinessTransactionCase):
         self.env["sc.approval.policy"]._start_submission_review(payment)
         payment.invalidate_recordset(["review_ids", "validation_status"])
         self.assertTrue(payment.review_ids)
-        result = PaymentRequestAvailableActionsHandler(
+        result = PaymentActionProjection(
             self.env(user=finance_user.id), payload={}
         ).handle({"id": payment.id})
         self.assertTrue(result.get("ok"))
@@ -290,7 +290,7 @@ class TestPaymentRequestAvailableActionsBackend(BusinessTransactionCase):
             "payment_submit_finance_manager",
             ["base.group_user", "smart_construction_core.group_sc_role_finance_manager"],
         )
-        result = PaymentRequestAvailableActionsHandler(
+        result = PaymentActionProjection(
             self.env(user=manager.id), payload={"id": payment.id}
         ).handle({"id": payment.id})
         self.assertTrue(result.get("ok"))
@@ -311,7 +311,7 @@ class TestPaymentRequestAvailableActionsBackend(BusinessTransactionCase):
             (payment.id,),
         )
         payment.invalidate_recordset(["state", "validation_status"])
-        result = PaymentRequestAvailableActionsHandler(
+        result = PaymentActionProjection(
             self.env(user=manager.id), payload={"id": payment.id}
         ).handle({"id": payment.id})
         done = next(
@@ -334,7 +334,7 @@ class TestPaymentRequestAvailableActionsBackend(BusinessTransactionCase):
             ("请补充合同签章页", payment.id),
         )
         payment.invalidate_recordset(["state", "reject_reason"])
-        result = PaymentRequestAvailableActionsHandler(
+        result = PaymentActionProjection(
             self.env(user=finance_user.id), payload={"id": payment.id}
         ).handle({"id": payment.id})
         self.assertTrue(result.get("ok"))

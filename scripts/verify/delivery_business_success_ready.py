@@ -6,6 +6,8 @@ import json
 import time
 from pathlib import Path
 
+from native_action_probe import action_rules, execute_action, payment_entry
+
 from python_http_smoke_utils import env_value, extract_login_token, get_base_url, http_post_json, obtain_runtime_probe_token
 
 
@@ -31,13 +33,14 @@ def _intent(
     params: dict | None = None,
     context: dict | None = None,
     anonymous: bool = False,
+    meta: dict | None = None,
 ):
     headers: dict[str, str] = {}
     if token:
         headers["Authorization"] = f"Bearer {token}"
     if anonymous:
         headers["X-Anonymous-Intent"] = "1"
-    payload = {"intent": intent, "params": params or {}}
+    payload = {"intent": intent, "params": params or {}, "meta": meta or {}}
     if isinstance(context, dict):
         payload["context"] = context
     ts0 = time.perf_counter()
@@ -88,25 +91,16 @@ def _extract_business_state(intent: str, payload: dict) -> str:
     return "ok" if payload.get("ok") is True else "unknown"
 
 
+def _execute_payment(intent_url, token, record_id, method, params=None):
+    return execute_action(lambda intent, params, **kw: _intent(intent_url, token, intent, params, **kw),
+                          "payment.request", record_id, method, payment_entry(), params)
+
+
 def _available_action_keys(intent_url: str, token: str, payment_request_id: int) -> list[str]:
-    status, payload, _ = _intent(
-        intent_url,
-        token,
-        "payment.request.available_actions",
-        {"id": int(payment_request_id)},
-    )
-    if status >= 400 or payload.get("ok") is not True:
-        return []
-    data = payload.get("data") if isinstance(payload.get("data"), dict) else {}
-    actions = data.get("actions") if isinstance(data.get("actions"), list) else []
-    out: list[str] = []
-    for item in actions:
-        if not isinstance(item, dict) or not item.get("allowed"):
-            continue
-        key = str(item.get("key") or "").strip().lower()
-        if key:
-            out.append(key)
-    return out
+    rows = action_rules(lambda intent, params: _intent(intent_url, token, intent, params),
+                        "payment.request", payment_request_id, payment_entry())
+    return [row["button"]["name"] for row in rows
+            if row.get("allowed") is True and row.get("enabled") is True and row.get("button", {}).get("name")]
 
 
 def _list_payment_request_ids(intent_url: str, token: str, limit: int = 50) -> list[int]:
@@ -211,7 +205,7 @@ def main() -> int:
                     if candidate_id <= 0 or candidate_id in seen:
                         continue
                     seen.add(candidate_id)
-                    if "submit" in _available_action_keys(intent_url, actor_token, candidate_id):
+                    if "action_submit" in _available_action_keys(intent_url, actor_token, candidate_id):
                         selected_id = candidate_id
                         break
                 if selected_id > 0:
@@ -271,15 +265,15 @@ def main() -> int:
             for actor in actor_tokens:
                 actor_login = str(actor["login"])
                 actor_token = str(actor["token"])
-                st, body, ms = _intent(intent_url, actor_token, "payment.request.submit", {"id": int(payment_request_id)})
+                st, body, ms = _execute_payment(intent_url, actor_token, int(payment_request_id), "action_submit")
                 ok_row = _ok_2xx(st, body)
                 timeline.append(
                     {
                         "step_name": "payment.submit",
-                        "intent_used": "payment.request.submit",
+                        "intent_used": "execute_button",
                         "actor_login": actor_login,
                         "http_status": int(st),
-                        "business_state_after": _extract_business_state("payment.request.submit", body),
+                        "business_state_after": _extract_business_state("execute_button", body),
                         "latency_ms": round(ms, 2),
                         "ok": ok_row,
                     }
@@ -290,7 +284,7 @@ def main() -> int:
                     payment_token = actor_token
                     break
             if not submit_success:
-                warnings.append("payment.request.submit unavailable, fallback to owner.payment.request.submit")
+                warnings.append("native submit unavailable, fallback to owner.payment.request.submit")
                 fallback_payload = dict(owner_payment_fallback or {})
                 if not fallback_payload:
                     fallback_payload = {
@@ -346,25 +340,25 @@ def main() -> int:
                     errors.append("payment.submit must be 2xx + ok=true")
 
             allowed = _available_action_keys(intent_url, payment_token, payment_request_id) if payment_token else []
-            close_candidates = [name for name in ("approve", "reject", "done") if name in allowed] if submit_success else []
+            close_candidates = [name for name in ("action_approval_decision", "action_approval_reject", "action_done") if name in allowed] if submit_success else []
             if submit_success and not close_candidates:
                 warnings.append("no allowed approval action found; trying fallback order approve/reject/done")
-                close_candidates = ["approve", "reject", "done"]
+                close_candidates = ["action_approval_decision", "action_approval_reject", "action_done"]
 
             close_success = False
             for action in close_candidates if submit_success else []:
-                params = {"id": int(payment_request_id)}
-                if action == "reject":
+                params = {}
+                if action == "action_approval_reject":
                     params["reason"] = "delivery business smoke"
-                st, body, ms = _intent(intent_url, payment_token, f"payment.request.{action}", params)
+                st, body, ms = _execute_payment(intent_url, payment_token, int(payment_request_id), action, params)
                 ok_row = _ok_2xx(st, body)
                 timeline.append(
                     {
                         "step_name": f"payment.{action}",
-                        "intent_used": f"payment.request.{action}",
+                        "intent_used": "execute_button",
                         "actor_login": payment_actor,
                         "http_status": int(st),
-                        "business_state_after": _extract_business_state(f"payment.request.{action}", body),
+                        "business_state_after": _extract_business_state("execute_button", body),
                         "latency_ms": round(ms, 2),
                         "ok": ok_row,
                     }

@@ -1,0 +1,28 @@
+{
+  "action": null,
+  "case": "product_system_parameter_rollback_intent_admin",
+  "error": {
+    "code": "CHANGE_NOT_FOUND",
+    "message": "未找到当前公司的参数变更记录。",
+    "reason_code": "CHANGE_NOT_FOUND"
+  },
+  "execute_error": null,
+  "execute_result": null,
+  "fallback": false,
+  "meta_fields": null,
+  "model": null,
+  "op": "intent.invoke",
+  "record": null,
+  "record_error": null,
+  "snapshot_schema_version": "1.0.0",
+  "trace_id": "product_system_parameter_rollback_intent_admin",
+  "ui_contract": null,
+  "ui_contract_raw": {
+    "message": "未找到当前公司的参数变更记录。",
+    "reason_code": "CHANGE_NOT_FOUND",
+    "success": false
+  },
+  "user": "__system__",
+  "user_fallback": null,
+  "view_type": null
+}

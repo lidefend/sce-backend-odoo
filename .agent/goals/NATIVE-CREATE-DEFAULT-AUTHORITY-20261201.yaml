@@ -5,16 +5,22 @@ goal:
   status: active
   kind: product_defect_closure
   baseline_sha: 8cb31392be2002433dbaae9e6aa77396b097b2ed
-  formal_product_layer: P0 platform kernel, with P1 business-role behavior as the affected product surface
+  formal_product_layer: P0 unified execution and P1 native business commands, with frontend contract consumers
   layer_target: generic native mutation and unified intent authorization execution
   module:
     - smart_core
+    - smart_construction_core
+    - frontend
   standard_vs_user_specific: platform_standard
   objective: >-
     Prevent the generic api.data create proxy from materializing unsupplied
     readonly model defaults into the create payload. Readonly defaults such as
     role state and source kind must be applied by the native model create()
     transaction, never fabricated as caller-owned values by the platform.
+    Owner follow-up retires all 12 model-bound public intents without migration
+    allowances or aliases, preserving payment/settlement/BOQ capabilities through
+    current native action contracts and execute_button. Keep one intent group gate
+    and native ACL, project/company scope and domain invariants authoritative.
   why_here: >-
     api.data is the P0 generic native ORM proxy. Its default preparation is a
     platform mechanism and must preserve model-owned field authority.
@@ -30,7 +36,7 @@ goal:
       - business role create succeeds when contract, ACL and record rules allow it
     exclusions:
       - ACL, groups, record rules and role assignments
-      - frontend contract or renderer changes
+      - unrelated frontend product redesign
       - business-role lifecycle semantics
   validation:
     local:

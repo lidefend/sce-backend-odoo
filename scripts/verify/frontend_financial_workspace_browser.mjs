@@ -207,7 +207,7 @@ async function main() {
     try {
       await page.locator('.financial-workspace__status[data-state="submit"]').waitFor({ timeout: 45000 });
     } catch (error) {
-      const actionWire = runtime.responses.filter((item) => item.intent === 'payment.request.execute').at(-1);
+      const actionWire = runtime.responses.filter((item) => item.intent === 'execute_button').at(-1);
       throw new Error(`J06 state did not refresh; wire=${JSON.stringify(actionWire)} body=${(await page.locator('body').innerText()).slice(0, 2500)} cause=${error.message}`);
     }
     check(await page.locator('.template-page-header-actions button').filter({ hasText: /^提交$/ }).count() === 0, 'J06 submit action remained after authoritative reload');

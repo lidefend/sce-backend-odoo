@@ -1,0 +1,402 @@
+{
+  "action": null,
+  "case": "product_system_parameter_catalog_intent_admin",
+  "error": null,
+  "execute_error": null,
+  "execute_result": null,
+  "fallback": false,
+  "meta_fields": null,
+  "model": null,
+  "op": "intent.invoke",
+  "record": null,
+  "record_error": null,
+  "snapshot_schema_version": "1.0.0",
+  "trace_id": "product_system_parameter_catalog_intent_admin",
+  "ui_contract": null,
+  "ui_contract_raw": {
+    "categories": [
+      {
+        "key": "business_rules",
+        "label": "业务规则"
+      },
+      {
+        "key": "finance_accounting",
+        "label": "财务与会计"
+      },
+      {
+        "key": "notification_collaboration",
+        "label": "通知与协作"
+      },
+      {
+        "key": "data_attachment",
+        "label": "数据与附件"
+      },
+      {
+        "key": "integration",
+        "label": "集成"
+      },
+      {
+        "key": "feature_switches",
+        "label": "功能开关"
+      }
+    ],
+    "guardrails": [
+      "no_raw_ir_config_parameter_in_user_entry",
+      "no_credential_material_or_deployment_identity",
+      "company_scope_required",
+      "change_set_required_for_mutation",
+      "impact_preview_required",
+      "audit_and_rollback_required"
+    ],
+    "objective": "以产品批准的参数目录约束受控系统参数：每个参数必须有业务名称、说明、类型、默认值、允许值、作用范围、影响说明与维护角色；变更必须走变更集与影响预览，具备审计与回滚。原始 ir.config_parameter、部署密钥、数据库地址与认证信息永不进入产品页面。",
+    "parameters": [
+      {
+        "allowed_values": [
+          "account_move",
+          "purchase_order",
+          "stock_move",
+          "disabled"
+        ],
+        "authority": "res.company.sc_cost_from_account_move",
+        "available": true,
+        "category": "business_rules",
+        "current_value": "account_move",
+        "default": "account_move",
+        "description": "成本台账只能选择一个自动归集来源，避免同一成本重复计入。",
+        "impact": {
+          "risk_level": "medium",
+          "summary": "变更后，新的成本业务将按所选来源自动归集；历史单据不受影响。",
+          "surfaces": [
+            "成本台账",
+            "采购入库",
+            "库存入库"
+          ]
+        },
+        "key": "cost_ledger_source",
+        "label": "成本台账自动归集来源",
+        "maintainer_role": "business_config_admin",
+        "max": null,
+        "min": null,
+        "scope": "company",
+        "status": "available",
+        "type": "selection"
+      },
+      {
+        "allowed_values": [
+          "single",
+          "multi",
+          "disabled"
+        ],
+        "authority": "sc.approval.policy",
+        "available": true,
+        "category": "business_rules",
+        "current_value": "multi",
+        "default": "single",
+        "description": "控制业务单据的审批流转方式。审批岗位、组织负责人与金额/范围条件由审批规则（tier.review）声明。",
+        "impact": {
+          "risk_level": "high",
+          "summary": "切换审批模式会改变后续单据的提交与审核判断；审批岗位、组织负责人与金额/范围条件仍由审批规则（tier.review）决定。",
+          "surfaces": [
+            "审批流程",
+            "付款申请审批链"
+          ]
+        },
+        "key": "approval_mode",
+        "label": "审批模式",
+        "maintainer_role": "business_config_admin",
+        "max": null,
+        "min": null,
+        "scope": "company",
+        "status": "available",
+        "type": "selection"
+      },
+      {
+        "allowed_values": [
+          "net30",
+          "net60",
+          "advance",
+          "custom"
+        ],
+        "authority": "res.company.sc_default_payment_terms",
+        "available": true,
+        "category": "business_rules",
+        "current_value": "net30",
+        "default": "net30",
+        "description": "新建采购、销售等业务单据时默认采用的付款条件。",
+        "impact": {
+          "risk_level": "low",
+          "summary": "影响新建采购、销售等单据的默认付款条件；历史单据不受影响。",
+          "surfaces": [
+            "采购",
+            "销售"
+          ]
+        },
+        "key": "default_payment_terms",
+        "label": "默认付款条件",
+        "maintainer_role": "business_config_admin",
+        "max": null,
+        "min": null,
+        "scope": "company",
+        "status": "available",
+        "type": "selection"
+      },
+      {
+        "allowed_values": [
+          "CNY",
+          "USD",
+          "HKD"
+        ],
+        "authority": "sc.product.system.settings",
+        "available": false,
+        "category": "finance_accounting",
+        "default": "CNY",
+        "description": "公司记账使用的本位币。",
+        "impact": {
+          "risk_level": "high",
+          "summary": "本位币变更会影响财务核算与资金报表的币种口径。",
+          "surfaces": [
+            "财务",
+            "资金"
+          ]
+        },
+        "key": "company_currency",
+        "label": "本位币",
+        "maintainer_role": "business_config_admin",
+        "max": null,
+        "min": null,
+        "scope": "company",
+        "status": "planned",
+        "type": "selection"
+      },
+      {
+        "allowed_values": [],
+        "authority": "sc.product.system.settings",
+        "available": false,
+        "category": "finance_accounting",
+        "default": 0.09,
+        "description": "新建业务单据时默认采用的税率。",
+        "impact": {
+          "risk_level": "medium",
+          "summary": "影响新建单据的默认税率。",
+          "surfaces": [
+            "财务",
+            "税务"
+          ]
+        },
+        "key": "tax_rate",
+        "label": "默认税率",
+        "maintainer_role": "business_config_admin",
+        "max": 1,
+        "min": 0,
+        "scope": "company",
+        "status": "planned",
+        "type": "number"
+      },
+      {
+        "allowed_values": [
+          "in_app",
+          "email",
+          "both"
+        ],
+        "authority": "sc.product.system.settings",
+        "available": false,
+        "category": "notification_collaboration",
+        "default": "in_app",
+        "description": "系统提醒与协作消息的发送渠道。",
+        "impact": {
+          "risk_level": "low",
+          "summary": "影响审批提醒与协作消息的送达方式。",
+          "surfaces": [
+            "通知中心"
+          ]
+        },
+        "key": "notification_channels",
+        "label": "通知渠道",
+        "maintainer_role": "business_config_admin",
+        "max": null,
+        "min": null,
+        "scope": "company",
+        "status": "planned",
+        "type": "selection"
+      },
+      {
+        "allowed_values": [],
+        "authority": "sc.product.system.settings",
+        "available": false,
+        "category": "notification_collaboration",
+        "default": true,
+        "description": "逾期事项是否自动升级提醒。",
+        "impact": {
+          "risk_level": "low",
+          "summary": "控制逾期事项的自动升级提醒行为。",
+          "surfaces": [
+            "风险与提醒"
+          ]
+        },
+        "key": "overdue_escalation",
+        "label": "逾期升级",
+        "maintainer_role": "business_config_admin",
+        "max": null,
+        "min": null,
+        "scope": "company",
+        "status": "planned",
+        "type": "boolean"
+      },
+      {
+        "allowed_values": [],
+        "authority": "sc.product.system.settings",
+        "available": false,
+        "category": "data_attachment",
+        "default": 20,
+        "description": "单个附件的最大允许大小。",
+        "impact": {
+          "risk_level": "low",
+          "summary": "影响单个附件上传的大小上限。",
+          "surfaces": [
+            "附件上传"
+          ]
+        },
+        "key": "attachment_size_limit",
+        "label": "附件大小上限（MB）",
+        "maintainer_role": "business_config_admin",
+        "max": 1024,
+        "min": 1,
+        "scope": "company",
+        "status": "planned",
+        "type": "number"
+      },
+      {
+        "allowed_values": [],
+        "authority": "sc.product.system.settings",
+        "available": false,
+        "category": "data_attachment",
+        "default": 1095,
+        "description": "业务附件与数据的保留时长。",
+        "impact": {
+          "risk_level": "medium",
+          "summary": "影响业务附件与数据的保留周期。",
+          "surfaces": [
+            "数据归档"
+          ]
+        },
+        "key": "retention_days",
+        "label": "数据保留天数",
+        "maintainer_role": "business_config_admin",
+        "max": 3650,
+        "min": 30,
+        "scope": "company",
+        "status": "planned",
+        "type": "number"
+      },
+      {
+        "allowed_values": [
+          "disabled",
+          "enabled"
+        ],
+        "authority": "sc.product.system.settings",
+        "available": false,
+        "category": "integration",
+        "default": "disabled",
+        "description": "银行账户同步连接器的开关。",
+        "impact": {
+          "risk_level": "medium",
+          "summary": "控制银行账户同步连接器的启用状态。",
+          "surfaces": [
+            "资金账户"
+          ]
+        },
+        "key": "bank_connector",
+        "label": "银行连接器",
+        "maintainer_role": "business_config_admin",
+        "max": null,
+        "min": null,
+        "scope": "company",
+        "status": "planned",
+        "type": "selection"
+      },
+      {
+        "allowed_values": [
+          "disabled",
+          "enabled"
+        ],
+        "authority": "sc.product.system.settings",
+        "available": false,
+        "category": "integration",
+        "default": "disabled",
+        "description": "发票接口连接器的开关。",
+        "impact": {
+          "risk_level": "medium",
+          "summary": "控制发票接口连接器的启用状态。",
+          "surfaces": [
+            "发票"
+          ]
+        },
+        "key": "invoice_connector",
+        "label": "发票连接器",
+        "maintainer_role": "business_config_admin",
+        "max": null,
+        "min": null,
+        "scope": "company",
+        "status": "planned",
+        "type": "selection"
+      },
+      {
+        "allowed_values": [
+          "disabled",
+          "pilot",
+          "full"
+        ],
+        "authority": "sc.product.system.settings",
+        "available": false,
+        "category": "feature_switches",
+        "default": "disabled",
+        "description": "试点模块的灰度发布范围。",
+        "impact": {
+          "risk_level": "medium",
+          "summary": "控制试点模块的灰度发布范围。",
+          "surfaces": [
+            "功能开关"
+          ]
+        },
+        "key": "module_gray_release",
+        "label": "模块灰度",
+        "maintainer_role": "business_config_admin",
+        "max": null,
+        "min": null,
+        "scope": "company",
+        "status": "planned",
+        "type": "selection"
+      },
+      {
+        "allowed_values": [],
+        "authority": "sc.product.system.settings",
+        "available": false,
+        "category": "feature_switches",
+        "default": false,
+        "description": "是否开启试点功能。",
+        "impact": {
+          "risk_level": "low",
+          "summary": "控制试点功能的启用状态。",
+          "surfaces": [
+            "功能开关"
+          ]
+        },
+        "key": "pilot_switch",
+        "label": "试点开关",
+        "maintainer_role": "business_config_admin",
+        "max": null,
+        "min": null,
+        "scope": "company",
+        "status": "planned",
+        "type": "boolean"
+      }
+    ],
+    "reason_code": "OK",
+    "schema_version": "product_system_parameter_catalog.v1",
+    "status": "locked",
+    "success": true
+  },
+  "user": "__system__",
+  "user_fallback": null,
+  "view_type": null
+}

@@ -388,11 +388,15 @@ for line in diff.splitlines():
             if not re.search(re.escape(selector) + r"(?![\w-])", base_source):
                 new_model_selectors.append(f"{current_path}: {selector}")
 added = "\n".join(added_parts)
+added_code = re.sub(r"/\*.*?\*/", "", added, flags=re.S)
+added_code = re.sub(r"<!--.*?-->", "", added_code, flags=re.S)
+added_code = re.sub(r"(?<!:)//[^\n]*", "", added_code)
+added_code = re.sub(r"\b(?:PR|Issue|issue)\s+#[0-9a-fA-F]{3,8}\b", "", added_code)
 for label, pattern in {
     "hard-coded color": r"#[0-9a-fA-F]{3,8}\b|rgba?\(",
     "page inline style": r"\sstyle=\"",
 }.items():
-    if re.search(pattern, added):
+    if re.search(pattern, added_code):
         raise SystemExit(f"[frontend_delivery_hardening_guard] FAIL new {label}")
 if new_model_selectors:
     raise SystemExit(

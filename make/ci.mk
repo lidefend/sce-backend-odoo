@@ -1394,7 +1394,7 @@ verify.boq.dangerous.import.capability: guard.prod.forbid
 
 .PHONY: verify.boq.line.patch.capability
 verify.boq.line.patch.capability: guard.prod.forbid
-	@python3 -m py_compile addons/smart_construction_core/services/boq_line_patch_service.py addons/smart_construction_core/handlers/boq_line_patch.py addons/smart_construction_core/core_extension_intent_handlers.py addons/smart_construction_core/tests/test_boq_line_patch_handler.py
+	@python3 -m py_compile addons/smart_construction_core/services/boq_line_patch_service.py addons/smart_construction_core/services/boq_quantity_operation.py addons/smart_construction_core/core_extension_intent_handlers.py addons/smart_construction_core/tests/test_boq_line_patch_handler.py
 	@python3 addons/smart_construction_core/tests/test_boq_line_patch_handler.py
 
 .PHONY: verify.overview.rich.text.patch.capability

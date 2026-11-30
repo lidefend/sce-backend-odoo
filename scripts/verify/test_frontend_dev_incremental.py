@@ -2698,6 +2698,12 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
                 "verify.frontend.typecheck.strict",
         } <= frontend_targets)
 
+    def test_retired_handler_deletions_require_native_execution_proof(self):
+        for name in ("payment_request_approval", "payment_request_execute", "boq_line_patch"):
+            targets = select_targets([f"addons/smart_construction_core/handlers/{name}.py"])
+            self.assertIn("verify.native_business.execution.orm", targets)
+            self.assertIn("verify.intent.execution_boundary.guard", targets)
+
     def test_authorization_boundary_paths_select_their_owning_checks(self) -> None:
         for name in ("load_metadata", "load_view", "meta_describe"):
             self.assertIn("verify.intent_group.authorization.unit",
@@ -2714,8 +2720,10 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             ["verify.permission_check.availability.unit"],
         )
         self.assertEqual(
-            select_targets(["addons/smart_construction_core/handlers/payment_request_approval.py"]),
-            ["verify.payment.authorization_boundary.orm"],
+            select_targets(["addons/smart_construction_core/models/core/payment_request.py"]),
+            ["verify.payment.approval_state_machine.unit", "verify.payment.authorization_boundary.orm",
+             "verify.payment.work_projection.orm", "verify.workflow_contract.be_close_01.orm",
+             "verify.workflow_contract.be_close_01.unit"],
         )
 
     def test_capability_identity_paths_select_their_owning_check(self) -> None:

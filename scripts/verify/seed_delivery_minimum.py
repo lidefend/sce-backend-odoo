@@ -6,6 +6,8 @@ import base64
 import json
 from pathlib import Path
 
+from native_action_probe import action_rules, execute_action, payment_entry
+
 from python_http_smoke_utils import env_value, extract_login_token, get_base_url, http_post_json, obtain_runtime_probe_token
 
 
@@ -113,24 +115,10 @@ def _attach_minimum_file(intent_url: str, token: str, payment_request_id: int) -
 
 
 def _available_action_keys(intent_url: str, token: str, payment_request_id: int) -> list[str]:
-    status, payload = _intent(
-        intent_url,
-        token,
-        "payment.request.available_actions",
-        {"id": int(payment_request_id)},
-    )
-    if status >= 400 or payload.get("ok") is not True:
-        return []
-    data = payload.get("data") if isinstance(payload.get("data"), dict) else {}
-    actions = data.get("actions") if isinstance(data.get("actions"), list) else []
-    out: list[str] = []
-    for item in actions:
-        if not isinstance(item, dict) or not item.get("allowed"):
-            continue
-        key = str(item.get("key") or "").strip().lower()
-        if key:
-            out.append(key)
-    return out
+    rows = action_rules(lambda intent, params: _intent(intent_url, token, intent, params),
+                        "payment.request", payment_request_id, payment_entry())
+    return [row["button"]["name"] for row in rows
+            if row.get("allowed") is True and row.get("enabled") is True and row.get("button", {}).get("name")]
 
 
 def _find_submit_candidate(intent_url: str, token: str, limit: int = 30) -> tuple[int, str]:
@@ -150,7 +138,7 @@ def _find_submit_candidate(intent_url: str, token: str, limit: int = 30) -> tupl
         # fallback: probe known ID range when list access is blocked
         for rec_id in range(1, 201):
             actions = _available_action_keys(intent_url, token, rec_id)
-            if "submit" in actions:
+            if "action_submit" in actions:
                 return rec_id, f"submit_candidate_probe={rec_id}"
         return 0, f"list_failed status={status}"
     rows = (((payload.get("data") or {}).get("records")) or [])
@@ -160,15 +148,8 @@ def _find_submit_candidate(intent_url: str, token: str, limit: int = 30) -> tupl
         rec_id = int(row.get("id") or 0)
         if rec_id <= 0:
             continue
-        st, body = _intent(intent_url, token, "payment.request.available_actions", {"id": rec_id})
-        if st >= 400 or body.get("ok") is not True:
-            continue
-        actions = (((body.get("data") or {}).get("actions")) or [])
-        for item in actions:
-            if not isinstance(item, dict):
-                continue
-            if str(item.get("key") or "").strip().lower() == "submit" and bool(item.get("allowed")):
-                return rec_id, f"submit_candidate={rec_id}"
+        if "action_submit" in _available_action_keys(intent_url, token, rec_id):
+            return rec_id, f"submit_candidate={rec_id}"
     return 0, "no_submit_candidate"
 
 
@@ -183,7 +164,7 @@ def _ensure_payment_request(intent_url: str, token: str) -> tuple[int, str]:
     # proves this actor cannot submit the flow. The owner fallback remains the
     # deterministic non-mutating path for that environment.
     payment_id = _first_id(intent_url, token, "payment.request", ["id", "state"], [["state", "=", "draft"]])
-    if payment_id > 0 and "submit" in _available_action_keys(intent_url, token, payment_id):
+    if payment_id > 0 and "action_submit" in _available_action_keys(intent_url, token, payment_id):
         return payment_id, "existing_draft_submit_allowed"
     if payment_id > 0:
         debug.append(f"existing_draft_not_submittable={payment_id}")
@@ -204,7 +185,7 @@ def _ensure_payment_request(intent_url: str, token: str) -> tuple[int, str]:
         debug.append(str(getattr(_create_payment_request, "last_error", "")))
         return 0, ";".join([item for item in debug if item])
     _attach_minimum_file(intent_url, token, created_id)
-    if "submit" not in _available_action_keys(intent_url, token, created_id):
+    if "action_submit" not in _available_action_keys(intent_url, token, created_id):
         debug.append(f"created_not_submittable={created_id}")
         return 0, ";".join([item for item in debug if item])
     return created_id, ";".join(debug)
@@ -259,7 +240,7 @@ def main() -> int:
     if payment_request_id <= 0:
         for row in tokens:
             candidate_id, candidate_debug = _ensure_payment_request(intent_url, str(row["token"]))
-            if candidate_id > 0 and "submit" in _available_action_keys(intent_url, str(row["token"]), candidate_id):
+            if candidate_id > 0 and "action_submit" in _available_action_keys(intent_url, str(row["token"]), candidate_id):
                 payment_request_id = candidate_id
                 seed_debug = candidate_debug
                 token = str(row["token"])

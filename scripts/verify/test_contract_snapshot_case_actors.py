@@ -19,7 +19,6 @@ PRIVILEGED_INTENTS = {
     "file.upload",
     "global.message.read",
     "global.message.send",
-    "payment.request.submit",
     "risk.action.execute",
     "scene.governance.export_contract",
     "scene.governance.pin_stable",

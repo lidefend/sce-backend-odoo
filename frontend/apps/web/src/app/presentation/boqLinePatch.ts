@@ -2,7 +2,7 @@
  * BOQ 行内联编辑（工程量 patch）编辑会话投影 Model（G7.2 前端切片）。
  *
  * 数据契约：contracts/domain/boq-line-patch.yaml v1（写域，safe_degradation 语义）。
- * 消费 intent：project.boq.line.patch（写，单阶段协议——expected 基线已承担
+ * 消费原生动作：execute_button / action_patch_quantity（写，单阶段协议——expected 基线已承担
  * 并发防护，无需 preview 干跑）。
  *
  * 编辑会话状态机（双击进入 / Enter 或失焦提交 / Esc 取消）：

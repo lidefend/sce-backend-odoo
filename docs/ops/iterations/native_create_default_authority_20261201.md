@@ -55,11 +55,12 @@ Public envelopes remain distinct: api.data.create/write include an idempotency
 protocol; api.data retains the existing form/list envelope. Shared native execution
 does not by itself establish complete protocol convergence.
 
-Twelve model-bound public intents remain registered migration debt. Payment action
-projection and settlement contract normalizers still produce their names, and the
-BOQ patch frontend still consumes its specialized concurrency protocol. Removing
-those names requires producer/consumer migration and business regression; none is
-reported retired by this change.
+Owner follow-up retires all twelve model-bound public intents. Payment lifecycle
+uses the existing native methods; settlement operations and BOQ quantity operations
+are exposed by native model methods. Live consumers resolve current V2 action
+identity and call execute_button. The migration allowance is deleted; no aliases
+or compatibility dispatcher remain. Historical blocked probes are not runtime
+coverage and remain blocked by the existing probe lifecycle registry.
 
 Known evidence limitation: the generic guard proves declared call sites, not all
 Python control flow. Authenticated ORM request-chain tests complement it. Browser,
@@ -116,3 +117,108 @@ follow-up uses targeted checks; no full final iteration pass is claimed. Earlier
 54 business-role, 101 capability, 5 registry/dispatcher and 58 permission unit
 cases establish the unchanged authorization behavior. Exact-head remote
 integration and deployed browser/token acceptance remain pending.
+
+
+## Retirement follow-up verification
+
+The real native action tests exposed missing required_params in the canonical
+runtime action projection (PIT-061). Fixed the shared assembler, retaining rejection
+of undeclared parameters. Initial test template preparation also exposed model
+import ordering; the extension now loads after its base models. The next real run
+executed 34 tests: business chains passed, with two permission-test assertion errors
+(no production authorization bypass); corrected both to the observed native
+AccessError. The final rerun passed 34 tests: `.runtime/test-baseline/1796064691080029836/receipt.json`.
+A subsequent work-card source fix is validated separately below.
+
+Local passed: 203 payment state-machine cases, 158 V2 assembly cases, 17 BOQ service
+cases, strict frontend type checks, settlement amount browser unit, five native
+client cases, 314 incremental selector cases, backend authority map, cache v161
+assembler guard. Logs are under `.runtime/native-create-default-authority/retirement-*`.
+
+Known independent baseline failure: platform_company_access_manifest.guard reaches
+unchanged pack_controller.py usage-counter access and fails its existing token
+exclusion. This change does not modify that controller or widen company access.
+The preceding stale workflow group expectation was corrected to the already
+published capability group in ACLs and native menus. Do not report the whole guard
+or full local iteration as passed until their actual final results are available.
+
+Remote exact candidate integration remains required; no persistent database upgrade,
+deployment or user acceptance is claimed.
+
+
+Work-card follow-up passed 16 ORM cases with template reuse:
+`.runtime/test-baseline/1796064905673330094/receipt.json`. Existing payment review
+cards now carry the validated current tier.review source for both detail and
+native execution, avoiding an added menu-access requirement. Header action
+production/consumption and My Work static guards passed in
+`.runtime/native-create-default-authority/retirement-work-ui.log`.
+
+Final supporting checks: 14 probe/tool unit cases and frontend static production build passed. Source-derived intent catalogs were regenerated after retirement. Existing catalog inferred-example validation fails for 12 unrelated intents; canonical snapshot also reveals 13 existing intents missing from the previous export baseline. These failures remain explicit, without accepting unrelated baseline changes. The P1 field completeness declaration guard also fails existing model/form expectations. No complete local iteration pass is claimed.
+
+
+## 交接记录（2026-12-01，所有者要求准备交接）
+
+### 精确工作区与当前状态
+
+- 仓库：`/home/lidefend/workspace/sce-backend-odoo-enterprise-center-lifecycle-20261130`。
+- 分支：`fix/native-create-default-authority-20261201`；HEAD：`855942e1c44c858581c335a96d508ce0aeed811c`。
+- 基线：`8cb31392be2002433dbaae9e6aa77396b097b2ed`。
+- 本轮退役改动仍在工作树，尚未提交或推送。全部范围见同一 run.json 的 scope；不要重置或清理。
+- PR #1089 仍 OPEN，远端 HEAD 为上述旧 HEAD；不代表当前未提交改动的集成验证。
+- 所有者明确不要求独立复核。本次交接不扩展任务、不发布、不部署。
+
+### 已实现的结果与关键文件
+
+12 个模型绑定公共意图直接退役：删除五个旧 handler 文件及注册、删除迁移预算文件，不保留别名或兼容转发。业务能力保留为原生模型方法，通过统一 execute_button 调用。
+
+- P0：`BaseIntentHandler.run` 统一意图组校验（已在当前 HEAD）；本轮补齐 `unified_page_contract_v2_assembler.py` 的动作 required_params 传递，execute_button 保留结构化业务错误码，契约缓存升至 v161。
+- P1：`models/support/native_business_operations.py` 承接结算查询、预览、引入及 BOQ 数量修改；必须在基础模型注册后导入。`services/native_business_action_contract.py` 负责声明；付款生命周期继续调用既有原生方法。新的投影/结算/BOQ service 不再是 intent handler。
+- 权限职责：公共入口校验意图组；执行器校验当前动作身份和来源；原生 ACL、记录规则、业务状态约束继续执行。没有授权缓存或客户端权限兜底。
+- 工作台：已有付款卡片也绑定当前有效 tier.review 来源，避免额外要求菜单权限。
+- 前端：`api/executeModelAction.ts` 每次读取当前契约身份并调用 executeButton；付款、结算对话框和 BOQ 消费统一入口，缺失/歧义/拒绝的动作立即停止。
+- P4：更新有效探针、退役守卫和增量选测映射。已标记 blocked_legacy 的历史探针未恢复运行。
+
+### 可复用证据与未完成项
+
+详细日志见本记录前文和 run.json 的 retirement_validation。关键证据：
+
+- 原生业务/权限 ORM 34 项通过：`.runtime/test-baseline/1796064691080029836/receipt.json`。
+- 工作台来源及审批 ORM 16 项通过：`.runtime/test-baseline/1796064905673330094/receipt.json`；与上一组有重叠，不计为 50 项独立测试。
+- 158 项装配、23 项运行契约、5 项守卫、17 项 BOQ service、203 项付款状态机通过；前端严格类型、5 项原生客户端、结算金额浏览器单元、构建通过；314 项选测和 14 项探针测试通过。原始日志在 `.runtime/native-create-default-authority/retirement-*`。
+- `ci.delivery.freeze.prepare` 通过，日志 `retirement-freeze-final.log`；之后有交接元数据改动，不能称最终冻结候选。
+- 最后增量回执：`.runtime/frontend-dev-validation/executions/20261130T190134Z-358246-919893773/receipt.json`。前 14 个目标通过，包括业务角色 ORM、关联多态契约和关联动作集成；第 15 个 `verify.daily.permission_truth.capability.orm` 因交接中断，剩余目标未执行。不要把这一轮记为通过，也不要将未执行误报为无既有定向证据。
+- 中断 attempt：`.runtime/test-baseline/1796065580288248183`，只有原始日志，无成功回执；不计通过。已停止对应独立测试 carrier 并确认不再运行。编排进程退出；数据库/Redis 服务和可复用模板保留，没有清理其他工作树。
+
+仍失败的守卫：P1 字段完整性与既有声明不一致；平台公司访问守卫拒绝未改动的 usage-counter 访问；目录推导示例缺 12 个其他意图；重新导出的目录比退役后旧快照多 13 个既有意图。后两项分别见 retirement-catalog.log、retirement-catalog-final.log。未直接接受无关基线变化或弱化守卫。初次增量缺路径映射已修复，最终轮已进入实际执行。
+
+### 接手后的唯一下一步
+
+先运行 `make agent.pitfalls.read`、`make agent.run.resume`，读取当前 run 和上述中断回执。核对当前工作树差异与 scope，按声明输入复用证据；处理已知守卫差异后，使用既有 `make ci.local.iteration` 续跑受影响目标。不得因交接重建环境、默认全量 Quick 或全模块 ORM；模块基线由精确候选远端 CI 承担。ORM 执行期间不要改源码或交接元数据，否则会失效源指纹。
+
+提交/更新 PR 尚未执行。后续只有完成范围及证据核对后再冻结干净提交、通过受管 Make 发布，并读取新 HEAD 对当前 Base 的检查。当前只能报告实现与定向验证结果，不能报告完整收口、主线合并、部署或产品验收。
+
+## Field acceptance boundary cleanup (2026-12-01 continuation)
+
+The existing payment field-completeness JSON had become a second source of
+runtime presentation facts. It duplicated field labels, editability, surface
+profiles, list columns and form-section expectations. Its guard and unit test
+required those copies, and the browser acceptance probe and an ORM test also
+consumed the same matrix. This created circular evidence rather than an
+independent fact-layer proof.
+
+The file, guard, guard test, Make invocation and all active consumers were
+deleted. Field completeness is now evaluated directly from ORM `_fields` and
+`sc_ui_usage`, native views and published product contracts, normalized
+Contract V2, and browser `data-field-name` readback against the current
+Contract V2 layout.
+
+The static project-scope guard remains. Deleted paths retain a selector rule so
+an accidental reintroduction is detectable. `verify.guard.registry`,
+`verify.generated_reports.guard`, frontend syntax checks and the full
+`make ci.local.iteration` passed.
+
+Current full incremental receipt:
+`.runtime/frontend-dev-validation/executions/20261130T211630Z-1195352-516897542/receipt.json`
+(102 required targets resolved: 38 executed and 64 validly reused; 963 tests
+executed in the final pass plus the referenced reusable receipts). This is
+local evidence only; exact-head remote CI remains required.

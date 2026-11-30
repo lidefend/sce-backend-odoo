@@ -1345,7 +1345,7 @@ class TestUnifiedPageContractV2MobileCompact(unittest.TestCase):
 
     def test_declared_business_semantics_survive_runtime_projection_and_conflict(self):
         import ast
-        source = REPO_ROOT / "addons/smart_construction_core/handlers/payment_request_available_actions.py"
+        source = REPO_ROOT / "addons/smart_construction_core/services/payment_request_action_projection.py"
         tree = ast.parse(source.read_text())
         cls = next(node for node in tree.body if isinstance(node, ast.ClassDef))
         specs = next(ast.literal_eval(node.value) for node in cls.body
@@ -1370,7 +1370,7 @@ class TestUnifiedPageContractV2MobileCompact(unittest.TestCase):
         self.assertEqual(finished["button"]["name"], "action_done")
         self.assertEqual(finished["actionSemantics"], {
             "kind": "business", "purpose": "complete", "executor": "contract.action",
-            "origin": "payment.request.available_actions",
+            "origin": "payment_available_actions",
         })
         duplicate = deepcopy(submit)
         duplicate["actionSemantics"]["purpose"] = "approve"
@@ -1911,6 +1911,21 @@ class TestUnifiedPageContractV2MobileCompact(unittest.TestCase):
         self.assertTrue(status["visible"])
         self.assertTrue(status["disabled"])
         self.assertEqual(status["reasonCode"], "WAITING_FOR_REQUIRED_FACTS")
+
+    def test_runtime_model_action_preserves_declared_inputs_without_workflow_semantics(self):
+        contract = assembler.assemble_unified_page_contract_v2(
+            {"model": "x.document", "view_type": "form", "views": {"form": {"layout": []}}},
+            source_type="ui.contract", client_type="web_pc", request_id="test.model.inputs",
+        )
+        contract["runtimeContract"]["businessActions"] = [{
+            "key": "apply_lines", "method": "action_apply_lines", "kind": "object",
+            "allowed": True, "enabled": True, "required_params": ["selection"],
+        }]
+        assembler.project_runtime_business_actions(contract)
+        rule = next(row for row in contract["actionContract"]["actionRuleList"]
+                    if row.get("actionKey") == "apply_lines")
+        self.assertEqual(rule["required_params"], ["selection"])
+        self.assertNotIn("actionSemantics", rule)
 
     def test_runtime_business_action_is_promoted_to_normalized_authority(self):
         contract = assembler.assemble_unified_page_contract_v2(
@@ -5674,7 +5689,7 @@ class TestUnifiedPageContractV2MobileCompact(unittest.TestCase):
                 "method": "action_approval_reject",
                 "action_semantics": {
                     "kind": "business", "purpose": "reject",
-                    "executor": "contract.action", "origin": "payment.request.available_actions",
+                    "executor": "contract.action", "origin": "payment_available_actions",
                 },
                 "required_params": ["reason"],
                 "requires_reason": True,
@@ -5783,7 +5798,7 @@ class TestUnifiedPageContractV2MobileCompact(unittest.TestCase):
             }],
             [self._method_rule("action_submit", {
                 "kind": "business", "purpose": "submit",
-                "executor": "contract.action", "origin": "payment.request.available_actions",
+                "executor": "contract.action", "origin": "payment_available_actions",
             })],
         )
         assembler.project_workflow_action_semantics(contract)
@@ -5791,7 +5806,7 @@ class TestUnifiedPageContractV2MobileCompact(unittest.TestCase):
             contract["actionContract"]["actionRuleList"][0]["actionSemantics"],
             {
                 "kind": "business", "purpose": "submit",
-                "executor": "contract.action", "origin": "payment.request.available_actions",
+                "executor": "contract.action", "origin": "payment_available_actions",
             },
         )
         self.assertEqual(

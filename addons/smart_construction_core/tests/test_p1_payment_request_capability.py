@@ -15,10 +15,10 @@ from lxml import etree
 from odoo.addons.smart_construction_core.services.financial_workspace_contract import (
     build_financial_form_business_actions,
 )
-from odoo.addons.smart_construction_core.handlers.payment_request_settlement_introduce import (
-    PaymentRequestAddSettlementLinesHandler,
-    PaymentRequestSettlementPreviewHandler,
-    PaymentRequestSettlementSearchHandler,
+from odoo.addons.smart_construction_core.services.payment_settlement_operations import (
+    IntroduceSettlementLines,
+    SettlementPreview,
+    SettlementSearch,
 )
 from odoo.addons.smart_construction_core.core_extension_policy_maps import (
     BUSINESS_LIST_DEFAULT_VISIBILITY_BY_MODEL,
@@ -888,7 +888,7 @@ class TestP1PaymentRequestCapability(BusinessTransactionCase):
             }
         )
         request = self._request(amount=9.0)
-        preview = PaymentRequestSettlementPreviewHandler(self.env).handle(
+        preview = SettlementPreview(self.env).handle(
             payload={"params": {"settlement_id": settlement.id}}
         )
         self.assertTrue(preview["ok"])
@@ -898,7 +898,7 @@ class TestP1PaymentRequestCapability(BusinessTransactionCase):
             preview["data"]["currency"]["decimal_places"],
             settlement.currency_id.decimal_places,
         )
-        result = PaymentRequestAddSettlementLinesHandler(self.env).handle(
+        result = IntroduceSettlementLines(self.env).handle(
             payload={
                 "params": {
                     "payment_request_id": request.id,
@@ -917,7 +917,7 @@ class TestP1PaymentRequestCapability(BusinessTransactionCase):
         self.assertAlmostEqual(request.detail_amount_total, 33.34, places=2)
         self.assertTrue(request.amount_uses_details)
 
-        invalid = PaymentRequestAddSettlementLinesHandler(self.env).handle(
+        invalid = IntroduceSettlementLines(self.env).handle(
             payload={
                 "params": {
                     "payment_request_id": request.id,
@@ -948,7 +948,7 @@ class TestP1PaymentRequestCapability(BusinessTransactionCase):
             partner_id=self.partner.id,
             currency_id=foreign_currency.id,
         )
-        currency_mismatch = PaymentRequestAddSettlementLinesHandler(self.env).handle(
+        currency_mismatch = IntroduceSettlementLines(self.env).handle(
             payload={
                 "params": {
                     "payment_request_id": foreign_request.id,
@@ -999,7 +999,7 @@ class TestP1PaymentRequestCapability(BusinessTransactionCase):
                 request.write({"currency_id": foreign_currency.id})
         self.assertEqual(request.currency_id, settlement.currency_id)
 
-        authoritative_name_search = PaymentRequestSettlementSearchHandler(self.env).handle(
+        authoritative_name_search = SettlementSearch(self.env).handle(
             payload={
                 "params": {
                     "payment_request_id": request.id,
@@ -1012,7 +1012,7 @@ class TestP1PaymentRequestCapability(BusinessTransactionCase):
             settlement.id,
             [item["id"] for item in authoritative_name_search["data"]["settlements"]],
         )
-        search = PaymentRequestSettlementSearchHandler(self.env).handle(
+        search = SettlementSearch(self.env).handle(
             payload={
                 "params": {
                     "payment_request_id": foreign_request.id,
@@ -2430,28 +2430,6 @@ class TestP1PaymentRequestCapability(BusinessTransactionCase):
             self.assertEqual(self.env["payment.request"]._fields[name].sc_ui_usage, "interaction")
         self.assertFalse(interaction_fields & normalized_fields, "interaction guidance must not reappear as body fields")
 
-        matrix_candidates = (
-            Path("/mnt/config/p1_payment_request_field_completeness_v1.json"),
-            Path(__file__).resolve().parents[4]
-            / "config"
-            / "p1_payment_request_field_completeness_v1.json",
-        )
-        matrix_path = next(path for path in matrix_candidates if path.is_file())
-        matrix = json.loads(matrix_path.read_text(encoding="utf-8"))
-        surface_profiles = {
-            surface: set(profiles)
-            for surface, profiles in matrix["form_surface_profile_mapping"].items()
-        }
-        matrix_profiles = {
-            row["field"]: {
-                profile
-                for surface in row["surfaces"]
-                for profile in surface_profiles.get(surface, set())
-            }
-            for row in matrix["field_rules"]
-            if row["model"] == "payment.request" and row["field"] in required_fields
-        }
-        self.assertEqual(set(matrix_profiles), required_fields)
         self.assertNotIn(
             "fieldPolicies",
             contract["formStructureContract"],

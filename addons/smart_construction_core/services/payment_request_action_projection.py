@@ -6,7 +6,6 @@ from uuid import uuid4
 
 from odoo.exceptions import AccessError
 from odoo.addons.smart_core.core.form_configuration_compiler import FormConfigurationError
-from odoo.addons.smart_core.core.base_handler import BaseIntentHandler
 from odoo.addons.smart_core.core.project_context import (
     project_scope_denied_response,
 )
@@ -30,8 +29,15 @@ from odoo.addons.smart_construction_core.services.capability_registry import (
 )
 
 
-class PaymentRequestAvailableActionsHandler(BaseIntentHandler):
-    INTENT_TYPE = "payment.request.available_actions"
+class PaymentActionProjection:
+    def __init__(self, env, *, payload=None, context=None, request=None):
+        self.env = env
+        self.context = dict(getattr(env, "context", {}) or {})
+        self.context.update(context or {})
+        self.params = payload or {}
+        self.request = request
+
+    OPERATION_NAME = "payment_available_actions"
     DESCRIPTION = "Describe available payment request actions for current user"
     VERSION = "1.0.0"
     ETAG_ENABLED = False
@@ -39,9 +45,9 @@ class PaymentRequestAvailableActionsHandler(BaseIntentHandler):
     _ACTION_SPECS = [
         {
             "key": "submit",
-            "action_semantics": {"kind": "business", "purpose": "submit", "executor": "contract.action", "origin": "payment.request.available_actions"},
+            "action_semantics": {"kind": "business", "purpose": "submit", "executor": "contract.action", "origin": "payment_available_actions"},
             "label": "提交审批",
-            "intent": "payment.request.submit",
+            "intent": "execute_button",
             "method": "action_submit",
             "allowed_states": {"draft", "rejected"},
             "delivery_priority": 10,
@@ -49,9 +55,9 @@ class PaymentRequestAvailableActionsHandler(BaseIntentHandler):
         },
         {
             "key": "approve",
-            "action_semantics": {"kind": "business", "purpose": "approve", "executor": "contract.action", "origin": "payment.request.available_actions"},
+            "action_semantics": {"kind": "business", "purpose": "approve", "executor": "contract.action", "origin": "payment_available_actions"},
             "label": "审批",
-            "intent": "payment.request.approve",
+            "intent": "execute_button",
             "method": "action_approval_decision",
             "allowed_states": {"submit", "approve"},
             "delivery_priority": 20,
@@ -59,9 +65,9 @@ class PaymentRequestAvailableActionsHandler(BaseIntentHandler):
         },
         {
             "key": "reject",
-            "action_semantics": {"kind": "business", "purpose": "reject", "executor": "contract.action", "origin": "payment.request.available_actions"},
+            "action_semantics": {"kind": "business", "purpose": "reject", "executor": "contract.action", "origin": "payment_available_actions"},
             "label": "驳回",
-            "intent": "payment.request.reject",
+            "intent": "execute_button",
             "method": "action_approval_reject",
             "allowed_states": {"submit", "approve"},
             "required_params": ["reason"],
@@ -80,16 +86,16 @@ class PaymentRequestAvailableActionsHandler(BaseIntentHandler):
         },
         {
             "key": "done",
-            "action_semantics": {"kind": "business", "purpose": "complete", "executor": "contract.action", "origin": "payment.request.available_actions"},
+            "action_semantics": {"kind": "business", "purpose": "complete", "executor": "contract.action", "origin": "payment_available_actions"},
             "label": "完成",
-            "intent": "payment.request.done",
+            "intent": "execute_button",
             "method": "action_done",
             "allowed_states": {"approved"},
             "delivery_priority": 40,
             "presentation": {"tier": "primary", "semantic": "default"},
         },
     ]
-    _EXECUTE_INTENT = "payment.request.execute"
+    _EXECUTE_INTENT = "execute_button"
     _NEXT_STATE_HINT = {
         "reject": "rejected",
         "done": "done",
@@ -312,7 +318,7 @@ class PaymentRequestAvailableActionsHandler(BaseIntentHandler):
                 **failure_meta_for_reason(reason_code),
             },
             "code": int(code),
-            "meta": {"intent": self.INTENT_TYPE, "trace_id": trace_id, "source_authority": self.SOURCE_AUTHORITY},
+            "meta": {"intent": self.OPERATION_NAME, "trace_id": trace_id, "source_authority": self.SOURCE_AUTHORITY},
         }
 
     def _next_state_hint(self, record, action_key):
@@ -384,10 +390,8 @@ class PaymentRequestAvailableActionsHandler(BaseIntentHandler):
             if action_key == "submit" and method_ok and state_ok and block and authorization_allowed:
                 blocked_message = block["message"]
                 suggested_action = block["next_step"]
-        execute_payload = {
-            "id": int(record.id or 0),
-            "action": action_key,
-        }
+        execute_payload = {"model": "payment.request", "res_id": int(record.id or 0),
+                           "button": {"name": method_name, "type": "object"}}
         required_params = list(spec.get("required_params") or [])
         role_fact = self._role_fact_for_action(record, action_key)
         required_group_xmlid = str(role_fact.get("required_group_xmlid") or "")
@@ -416,7 +420,7 @@ class PaymentRequestAvailableActionsHandler(BaseIntentHandler):
             "allowed_by_precheck": bool(precheck_ok),
             "execute_intent": self._EXECUTE_INTENT,
             "execute_params": execute_payload,
-            "idempotency_required": True,
+            "idempotency_required": False,
             "requires_reason": "reason" in required_params,
             "blocked_message": blocked_message,
             "warning_message": warning_message,
@@ -511,5 +515,5 @@ class PaymentRequestAvailableActionsHandler(BaseIntentHandler):
                 "actions": actions,
                 "primary_action_key": primary_action_key,
             },
-            "meta": {"intent": self.INTENT_TYPE, "trace_id": trace_id, "source_authority": self.SOURCE_AUTHORITY},
+            "meta": {"intent": self.OPERATION_NAME, "trace_id": trace_id, "source_authority": self.SOURCE_AUTHORITY},
         }

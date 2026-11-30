@@ -4,8 +4,8 @@ from __future__ import annotations
 from odoo.exceptions import AccessError
 from odoo.addons.smart_core.delivery.runtime_route_authority import build_runtime_route_authority
 
-from odoo.addons.smart_construction_core.handlers.payment_request_available_actions import (
-    PaymentRequestAvailableActionsHandler,
+from odoo.addons.smart_construction_core.services.payment_request_action_projection import (
+    PaymentActionProjection,
 )
 
 
@@ -39,7 +39,7 @@ class PaymentRequestWorkItemService:
         self.params = params or {}
         self.context = context or {}
         self.PaymentRequest = env[self.MODEL]
-        self._action_handler = PaymentRequestAvailableActionsHandler(env, payload={})
+        self._action_handler = PaymentActionProjection(env, payload={})
         self._action_specs = list(self._action_handler._ACTION_SPECS)
         self._state_labels = dict(self.PaymentRequest._fields["state"].selection or [])
         self._allowed_actions_cache = {}
@@ -100,7 +100,7 @@ class PaymentRequestWorkItemService:
                         "key": str(action.get("key") or ""),
                         "label": str(action.get("label") or ""),
                         "intent": str(action.get("execute_intent") or ""),
-                        "params": dict(action.get("execute_params") or {}),
+                        "params": {**dict(action.get("execute_params") or {}), "meta": self._record_target_context()},
                         "requires_reason": bool(action.get("requires_reason")),
                         "reason_label": "拒绝原因" if action.get("requires_reason") else "",
                         "reason_help": "请说明拒绝原因，提交后会写入正式审批记录。" if action.get("requires_reason") else "",
@@ -267,7 +267,7 @@ class PaymentRequestWorkItemService:
             "actions": list(actions or []),
             "completed_event": dict(completed_event or {}),
             "target": self._target(record),
-            "source_authority": "payment.request + payment.request.available_actions",
+            "source_authority": "payment.request + native action projection",
         }
 
     def _todo(self):

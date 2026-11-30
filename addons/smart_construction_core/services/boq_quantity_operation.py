@@ -4,7 +4,7 @@
 数据契约：contracts/domain/boq-line-patch.yaml v1。
 单阶段协议（区别于危险导入的两阶段确认——单行单字段常规写，expected
 基线已承担并发防护，无需 preview 干跑）：
-- project.boq.line.patch：expected_quantity 基线比对（并发漂移防护）→
+- action_patch_quantity：expected_quantity 基线比对（并发漂移防护）→
   claim/complete 幂等（G7-INFRA 定式，claim 前置于基线比对——响应丢失后
   的原样重试命中 replay 分支直接返回首次结果，基线比对仅对首次执行生效，
   与 G7.1 层序修正同源）→ savepoint 内 write(quantity) → 服务端 compute
@@ -15,7 +15,7 @@
 - 复用既有组 cost_user / cost_manager（boq.line ACL 已读写改/全权；
   单行常规写不新造组——G7.2-A 审计 §11.1）；
 - 无 kill switch：回退面 = 版本状态闸（published/superseded 即锁，
-  ORM write 守卫兜底）+ ACL + intent 不注册即不可达；
+  ORM write 守卫兜底）+ ACL + 统一执行器的新鲜契约授权；
 - 仅 draft/validated 版本可写；冻结项目拒绝（P0_BOQ_FROZEN 同源）；
 - 写入口径仅 quantity 单字段（price/imported_amount 维持导入通道）。
 """
@@ -26,7 +26,6 @@ import time
 from uuid import uuid4
 
 from odoo import fields
-from odoo.addons.smart_core.core.base_handler import BaseIntentHandler
 from odoo.addons.smart_core.utils.idempotency import (
     apply_idempotency_identity,
     build_idempotency_conflict_response,
@@ -63,8 +62,15 @@ def _to_int(value):
         return 0
 
 
-class BoqLinePatchHandler(BaseIntentHandler):
-    INTENT_TYPE = "project.boq.line.patch"
+class BoqQuantityOperation:
+    def __init__(self, env, *, payload=None, context=None, request=None):
+        self.env = env
+        self.context = dict(getattr(env, "context", {}) or {})
+        self.context.update(context or {})
+        self.params = payload or {}
+        self.request = request
+
+    OPERATION_NAME = "boq_quantity"
     DESCRIPTION = "BOQ 行内联编辑（工程量 patch，服务端权威重算）"
     MACHINE_ACCESS = "write"
     VERSION = "1.0.0"
@@ -95,7 +101,7 @@ class BoqLinePatchHandler(BaseIntentHandler):
 
     def _meta(self, ts0):
         return {
-            "intent": self.INTENT_TYPE,
+            "intent": self.OPERATION_NAME,
             "elapsed_ms": int((time.time() - ts0) * 1000),
             "trace_id": str((self.context or {}).get("trace_id") or ""),
             "source_authority": self.SOURCE_AUTHORITY,
@@ -121,7 +127,7 @@ class BoqLinePatchHandler(BaseIntentHandler):
 
     def _fingerprint(self, *, line_id, expected_quantity, new_quantity, idem_key):
         payload = {
-            "intent": self.INTENT_TYPE,
+            "intent": self.OPERATION_NAME,
             "db": self.env.cr.dbname,
             "user_id": int(self.env.user.id or 0),
             "company_id": (
@@ -233,7 +239,7 @@ class BoqLinePatchHandler(BaseIntentHandler):
 
         if claim.get("mode") == "conflict":
             payload_resp = build_idempotency_conflict_response(
-                intent_type=self.INTENT_TYPE,
+                intent_type=self.OPERATION_NAME,
                 request_id=request_id,
                 idempotency_key=idem_key,
                 trace_id=trace_id,
@@ -243,7 +249,7 @@ class BoqLinePatchHandler(BaseIntentHandler):
             return payload_resp
         if claim.get("mode") == "in_flight":
             payload_resp = build_idempotency_in_flight_response(
-                intent_type=self.INTENT_TYPE,
+                intent_type=self.OPERATION_NAME,
                 request_id=request_id,
                 idempotency_key=idem_key,
                 trace_id=trace_id,
@@ -271,7 +277,7 @@ class BoqLinePatchHandler(BaseIntentHandler):
             return {
                 "ok": True,
                 "data": replay_data,
-                "meta": {"intent": self.INTENT_TYPE, "source_authority": self.SOURCE_AUTHORITY},
+                "meta": {"intent": self.OPERATION_NAME, "source_authority": self.SOURCE_AUTHORITY},
             }
 
         # ---- expected 基线比对（claim 之后：漂移路径释放幂等行为 failed）----
@@ -421,5 +427,5 @@ class BoqLinePatchHandler(BaseIntentHandler):
         return {
             "ok": True,
             "data": data,
-            "meta": {"intent": self.INTENT_TYPE, "source_authority": self.SOURCE_AUTHORITY},
+            "meta": {"intent": self.OPERATION_NAME, "source_authority": self.SOURCE_AUTHORITY},
         }

@@ -74,6 +74,7 @@ export type SettlementIntroduceContract = Readonly<{
   recordRequiredMessage: string;
   payloadFields: SettlementIntroducePayloadFields;
   actions: SettlementIntroduceActions;
+  actionModel: string;
 }>;
 
 export type SettlementIntroduceContractResolution =
@@ -139,9 +140,10 @@ const REQUIRED_PAYLOAD_PATHS: readonly string[] = Object.freeze([
 
 /** Action identities remain the contract's decision, never a frontend guess. */
 const REQUIRED_ACTION_PATHS: readonly string[] = Object.freeze([
-  'actionRefs.search',
-  'actionRefs.preview',
-  'actionRefs.introduce',
+  'actionModel',
+  'actionMethods.search',
+  'actionMethods.preview',
+  'actionMethods.introduce',
 ]);
 
 /** The collection entry label is declared next to the component, not here. */
@@ -185,10 +187,11 @@ export function resolveSettlementIntroduceContract(
   const dialog = asRecord(config[DIALOG_CONFIG_KEY]);
   const payloadFields = asRecord(dialog.payloadFields);
   const columnLabels = asRecord(dialog.columnLabels);
-  const actions = asRecord(config.actionRefs);
+  const actions = asRecord(config.actionMethods);
   return Object.freeze({
     ready: true as const,
     contract: Object.freeze({
+      actionModel: readPath(config, 'actionModel'),
       purpose: readPath(config, `${DIALOG_CONFIG_KEY}.purpose`),
       buttonLabel: readPath(config, 'introduceLabel'),
       title: readPath(config, `${DIALOG_CONFIG_KEY}.title`),

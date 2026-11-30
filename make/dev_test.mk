@@ -3235,3 +3235,17 @@ verify.capability.maturity: guard.prod.forbid
 .PHONY: contract.product_scenario.generate
 contract.product_scenario.generate: guard.prod.forbid
 	@python3 scripts/audit/build_scenario_product_organization.py
+
+.PHONY: verify.native_business.execution.orm
+verify.native_business.execution.orm: guard.prod.forbid
+	@$(MAKE) --no-print-directory local.test.test MODULE=smart_construction_core TEST_TAGS=native_business_execution
+
+.PHONY: verify.native_business.retirement.unit
+verify.native_business.retirement.unit: guard.prod.forbid
+	@python3 -m unittest scripts.verify.test_native_action_probe scripts.verify.test_construction_intent_contribution_registry scripts.verify.test_contract_snapshot_case_actors
+	@node --check scripts/verify/local_dev_payment_request_full_chain.mjs
+	@node --check scripts/verify/local_dev_payment_settlement_component_journey.mjs
+
+.PHONY: verify.native_business.declarations.guard
+verify.native_business.declarations.guard: guard.prod.forbid
+	@python3 scripts/verify/project_scope_contract_matrix_audit.py

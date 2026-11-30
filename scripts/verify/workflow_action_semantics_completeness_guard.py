@@ -37,7 +37,7 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[2]
 SCHEMA = ROOT / "docs/architecture/unified_page_contract_v2/unified_page_contract_v2.schema.json"
 WORKFLOW_SERVICE = ROOT / "addons/smart_construction_core/models/support/workflow_contract_service.py"
-PAYMENT_ACTIONS = ROOT / "addons/smart_construction_core/handlers/payment_request_available_actions.py"
+PAYMENT_ACTIONS = ROOT / "addons/smart_construction_core/services/payment_request_action_projection.py"
 FINANCIAL_WORKSPACE = ROOT / "addons/smart_construction_core/services/financial_workspace_contract.py"
 CAPABILITY_REGISTRY = ROOT / "addons/smart_construction_core/services/capability_registry.py"
 ROLE_CATALOG = ROOT / "addons/smart_construction_core/data/product_menu_source.json"

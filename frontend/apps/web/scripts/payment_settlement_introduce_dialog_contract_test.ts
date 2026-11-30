@@ -13,7 +13,8 @@ const declaredField = {
   componentConfig: {
     fieldType: 'one2many',
     introduceLabel: '从结算单引入',
-    actionRefs: {
+    actionModel: 'payment.request',
+    actionMethods: {
       search: 'search.ref',
       preview: 'preview.ref',
       introduce: 'introduce.ref',

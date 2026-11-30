@@ -3934,7 +3934,7 @@ class PaymentApprovalStateMachineTests(unittest.TestCase):
         button = next(button for button in buttons if button.get('name') == 'action_approval_decision')
         self.assertIn('can_review', button.get('invisible'))
         self.assertEqual(button.get('groups'), 'smart_construction_core.group_sc_cap_finance_manager')
-        source = ROOT / 'addons/smart_construction_core/handlers/payment_request_available_actions.py'
+        source = ROOT / 'addons/smart_construction_core/services/payment_request_action_projection.py'
         tree = ast.parse(source.read_text())
         value = next(n.value for n in ast.walk(tree) if isinstance(n, ast.Assign)
                      and any(getattr(t, 'id', None) == '_ACTION_SPECS' for t in n.targets))
@@ -3956,7 +3956,7 @@ class PaymentApprovalStateMachineTests(unittest.TestCase):
         self.assertEqual(rec.state, 'submit')
 
     def producer(self):
-        source = ROOT / 'addons/smart_construction_core/handlers/payment_request_available_actions.py'
+        source = ROOT / 'addons/smart_construction_core/services/payment_request_action_projection.py'
         tree = ast.parse(source.read_text())
         names = {'_evaluate_prerequisites', '_authorization_for_action', '_next_state_hint'}
         methods = [n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name in names]
@@ -4027,13 +4027,13 @@ class PaymentApprovalStateMachineTests(unittest.TestCase):
             rec.action_approval_reject(reason='denied')
         self.assertEqual(rec.state, 'submit')
 
-    def test_reject_intent_targets_review_decision_instead_of_callback(self):
-        path = ROOT / 'addons/smart_construction_core/handlers/payment_request_approval.py'
-        cls = next(n for n in ast.parse(path.read_text()).body
-                   if isinstance(n, ast.ClassDef) and n.name == 'PaymentRequestRejectHandler')
-        method = next(ast.literal_eval(n.value) for n in cls.body if isinstance(n, ast.Assign)
-                      and any(getattr(t, 'id', None) == 'ACTION_METHOD' for t in n.targets))
-        self.assertEqual(method, 'action_approval_reject')
+    def test_reject_projection_targets_native_decision_instead_of_callback(self):
+        tree = ast.parse((ROOT / 'addons/smart_construction_core/services/payment_request_action_projection.py').read_text())
+        value = next(n.value for n in ast.walk(tree) if isinstance(n, ast.Assign)
+                     and any(getattr(t, 'id', None) == '_ACTION_SPECS' for t in n.targets))
+        spec = next(row for row in ast.literal_eval(value) if row['key'] == 'reject')
+        self.assertEqual(spec["method"], "action_approval_reject")
+        self.assertEqual(spec["intent"], "execute_button")
 
     def test_rejection_callback_without_rejected_chain_is_inert(self):
         rec = self.rejecting_record()

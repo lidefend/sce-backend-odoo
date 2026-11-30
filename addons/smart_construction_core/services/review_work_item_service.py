@@ -58,7 +58,7 @@ class CurrentWorkItemService:
             identity = (review.model, review.res_id)
             origin = {"source": "tier.review", "id": review.id}
             try:
-                if identity in existing or not authorize_review_origin(review_env, origin, model=review.model, record_id=review.res_id):
+                if not authorize_review_origin(review_env, origin, model=review.model, record_id=review.res_id):
                     continue
                 record = review_env[review.model].browse(review.res_id)
                 if not record_in_business_scope(review_env[review.model], record.id, self.params, self.context)[0]:
@@ -66,6 +66,19 @@ class CurrentWorkItemService:
                 label, business_type = str(record.display_name), str(record._description)
                 target = {"model": review.model, "record_id": record.id, "work_item_origin": origin,
                           "route": "/r/%s/%s?%s" % (review.model, record.id, urlencode({"work_item_source": origin["source"], "work_item_id": origin["id"]}))}
+                if identity in existing:
+                    # Existing payment cards must carry the same assigned-review
+                    # authority as detail navigation, without requiring menu access.
+                    for item in todo["items"]:
+                        item_target = item.get("target") or {}
+                        if (item_target.get("model"), item_target.get("record_id")) != identity:
+                            continue
+                        item["target"] = target
+                        for action in item.get("actions") or []:
+                            if action.get("intent") == "execute_button":
+                                action["params"] = {**action.get("params", {}),
+                                                    "meta": {"work_item_origin": dict(origin)}}
+                    continue
                 todo["items"].append({
                     "key": "%s:%s" % identity, "section": "todo", "business_type": business_type,
                     "record": {"label": label}, "state": {"key": "pending", "label": "待我审批"},

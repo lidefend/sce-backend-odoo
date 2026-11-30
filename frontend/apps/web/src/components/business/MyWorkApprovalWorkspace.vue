@@ -271,7 +271,7 @@ async function confirmAction() {
   dialogError.value = '';
   try {
     const result = await executeProductMyWorkAction(action, reason.value);
-    if (result.success === false) throw new Error(result.message || '操作失败');
+    if (result?.success === false) throw new Error(result.message || '操作失败');
     feedback.value = `${item.record.label}已${action.label}，工作项已同步刷新。`;
     feedbackError.value = false;
     closeDialog();

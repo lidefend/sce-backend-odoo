@@ -85,7 +85,7 @@ assert.equal(sent.data.params.nav_mode,'targeted');
 assert.deepEqual(sent.data.params.accepted_contract_versions,capturedParams.accepted_contract_versions);
 assert.equal(capturedParams.nav_mode,'full');
 
-await request(context,'payment.request.available_actions',{id:19});
+await request(context,'ui.contract.v2',{id:19});
 assert.deepEqual(sent.data.params,{id:19});
 await assert.rejects(bindAuthenticatedIntent(response(8),7),/principal mismatch/);
 await assert.rejects(bindAuthenticatedIntent(response(7,200,undefined,{}),7),/request missing/);
@@ -114,8 +114,8 @@ let nonStartupCalls=0;
 await assert.rejects(request({request:{post:async()=>{
  nonStartupCalls+=1;
  throw Object.assign(new Error('Bearer secret'),{code:'ECONNRESET'});
-}}},'payment.request.available_actions',{}),
- error=>/^payment\.request\.available_actions: authenticated probe transport failed \(ECONNRESET\)$/
+}}},'ui.contract.v2',{}),
+ error=>/^ui\.contract\.v2: authenticated probe transport failed \(ECONNRESET\)$/
    .test(error.message) && !error.message.includes('secret'));
 assert.equal(nonStartupCalls,1);
 const next = await bindAuthenticatedIntent(response(8),8);

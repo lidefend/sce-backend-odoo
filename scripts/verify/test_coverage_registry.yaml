@@ -1061,14 +1061,7 @@ entries:
   reason: Declared test group with no governed selection entry. Recorded as known coverage debt; wire
     it to a gate or retire the group.
   review_by: '2026-12-31'
-- group: payment_request_approval_backend
-  kind: odoo_tag
-  status: unwired
-  owner: construction-product
-  dispose: wire-pending
-  reason: Declared test group with no governed selection entry. Recorded as known coverage debt; wire
-    it to a gate or retire the group.
-  review_by: '2026-12-31'
+
 - group: payment_request_available_actions_backend
   kind: odoo_tag
   status: unwired
@@ -1983,3 +1976,11 @@ entries:
   gate: 'make:verify.local.dev.workspace.feedback.orm :: workspace_processing_feedback'
   reason: Reachable only through a hand-invoked make/test entry; no recurring workflow selects this group.
     Keep as an on-demand disposition until a scheduled or PR gate selects it.
+
+- group: native_business_execution
+  kind: odoo_tag
+  status: on-demand
+  owner: construction-product
+  dispose: class-selected
+  gate: 'make:verify.native_business.execution.orm :: native_business_execution'
+  reason: Real native contract and execution journeys replace model-bound public operation intents.

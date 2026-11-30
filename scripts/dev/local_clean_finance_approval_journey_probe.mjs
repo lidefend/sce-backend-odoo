@@ -166,9 +166,9 @@ async function approveFromMyWork(page, loginName, requestName, reviewId, stepInd
 
   const responsePromise = page.waitForResponse((response) => {
     const request = requestOf(response);
-    return request.intent === 'payment.request.execute'
+    return request.intent === 'execute_button'
       && Number(request.params?.id || request.params?.res_id || 0) === REQUEST_ID
-      && String(request.params?.action || '') === 'approve';
+      && String(request.params?.button?.name || '') === 'action_approval_decision';
   }, { timeout: 45000 });
   await card.getByRole('button', { name: '审批', exact: true }).click();
   const dialog = page.getByRole('dialog').last();

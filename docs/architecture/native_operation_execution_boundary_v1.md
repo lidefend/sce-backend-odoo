@@ -24,11 +24,11 @@ Adding another generic execution intent requires an architecture change and a
 corresponding boundary-registry update. A new `api.data.*` operation is denied by
 default.
 
-Existing model-bound intent names are frozen migration debt in
-`scripts/verify/baselines/intent_model_bound_migration_v1.json`. They may only
-shrink. New public intents or aliases beginning with a declared Odoo model name
-are denied; their model must move into `params.model` and execution must use a
-generic operation.
+The twelve model-bound public intents are retired. Their registrations, aliases,
+handler dispatch and compatibility budget are removed. New public intents or
+aliases beginning with a declared Odoo model name are denied. Business capabilities
+remain in native model methods, called through `execute_button` with a fresh
+`ui.contract.v2` action identity. There is no migration allowance.
 
 ## Responsibility
 
@@ -69,7 +69,7 @@ These are not generic CRUD and must not be folded into `NativeOperationProxy`.
 - generic source kinds cannot appear under an unregistered intent;
 - new `api.data.*` operations fail until explicitly classified;
 - new model-bound public intents fail immediately;
-- stale model-bound migration entries fail so the debt cannot silently drift;
+- model-bound public intent budget is unconditionally zero;
 - intent and alias declarations remain unique.
 
 The multipurpose `api.data` handler is a public mutation entry used by the web
@@ -77,8 +77,10 @@ client, not a read-only exception. Its initial create, retry create and write
 must use `NativeOperationProxy`; direct ORM mutation calls in those methods are
 rejected by the AST guard. This converges native execution, not the public
 request/response envelopes: `api.data.create/write` retain their independently
-declared idempotency envelope. The 12 model-bound migration entries remain debt
-until their producers and consumers have actually migrated.
+declared idempotency envelope. Payment lifecycle methods are reused directly;
+settlement search/preview/introduction and BOQ quantity editing are model-owned
+operations under the same native action executor. BOQ baseline checks, idempotency,
+amount recomputation and audit remain domain-owned.
 
 The guard is part of `verify.platform.security.ready`.
 

@@ -186,10 +186,10 @@ try {
     check(beforeApproval.state === 'submit' && ['waiting', 'pending'].includes(String(beforeApproval.validation_status)), `review ${review.review_id} receives the pending payment request`, { beforeApproval, review });
     await shot(approvalPage, `approval-${index + 1}-pending`);
     const approvalResponse = approvalPage.waitForResponse((response) => {
-      if (intentName(response) !== 'payment.request.execute') return false;
+      if (intentName(response) !== 'execute_button') return false;
       try {
         const payload = JSON.parse(response.request().postData() || '{}');
-        return payload?.params?.id === requestId && payload?.params?.action === 'approve';
+        return payload?.params?.res_id === requestId && payload?.params?.button?.name === 'action_approval_decision';
       } catch { return false; }
     }, { timeout: 45000 });
     await approvalCard.getByRole('button', { name: '审批', exact: true }).click();

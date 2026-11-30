@@ -85,6 +85,18 @@ def platform_usage_value(env, company, key: str, default: Any = None) -> Any:
     return platform_usage_map(env, company).get(str(key or "").strip(), default)
 
 
+def platform_bump_usage(env, company, key: str, delta: int = 1) -> bool:
+    """Bump a platform usage counter through its P0-owned access boundary."""
+
+    if not company:
+        return False
+    usage = env.get("sc.usage.counter")
+    if usage is None:
+        return False
+    usage.bump(company, str(key or "").strip(), int(delta or 0))
+    return True
+
+
 def start_platform_ops_job(env, vals: dict[str, Any]):
     payload = dict(vals or {})
     payload.setdefault("status", "running")

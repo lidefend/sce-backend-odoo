@@ -570,21 +570,15 @@ def build_financial_form_business_actions(env, model_name, record_id):
     record = _safe_record(env[model].browse(int(record_id or 0)))
     if not record:
         return None
-    from odoo.addons.smart_construction_core.handlers.payment_request_available_actions import (
-        PaymentRequestAvailableActionsHandler,
+    from odoo.addons.smart_construction_core.services.payment_request_action_projection import (
+        PaymentActionProjection,
     )
-    result = PaymentRequestAvailableActionsHandler(env, payload={"id": int(record.id)}).run(
+    result = PaymentActionProjection(env, payload={"id": int(record.id)}).handle(
         payload={"id": int(record.id)}
     )
     data = result.get("data") if isinstance(result, dict) else {}
     rows = data.get("actions") if isinstance(data, dict) and isinstance(data.get("actions"), list) else []
     primary_key = str(data.get("primary_action_key") or "") if isinstance(data, dict) else ""
-    method_aliases = {
-        "submit": ["action_submit"],
-        "approve": ["action_approve", "action_set_approved", "validate_tier"],
-        "reject": ["action_approval_reject", "action_on_tier_rejected"],
-        "done": ["action_done"],
-    }
     actions = []
     for row in rows:
         if not isinstance(row, dict):
@@ -593,7 +587,7 @@ def build_financial_form_business_actions(env, model_name, record_id):
         if not action_key:
             continue
         declared_method = str(row.get("method") or "").strip()
-        methods = [declared_method] if declared_method else list(method_aliases.get(action_key, []))
+        methods = [declared_method] if declared_method else []
         for method in filter(None, methods):
             label = str(row.get("label") or action_key)
             business_available = bool(row.get("business_available"))
@@ -606,12 +600,13 @@ def build_financial_form_business_actions(env, model_name, record_id):
                 blocked_message = str(row.get("handoff_hint") or "当前角色无权执行该动作。")
             actions.append({
                 "key": f"payment_{action_key}", "action_key": action_key, "label": label,
-                "kind": "mutation", "level": "header", "source_widget_id": "page.header",
+                "kind": "object", "name": method, "payload": {"method": method, "type": "object"},
+                "level": "header", "source_widget_id": "page.header",
                 "selection": "none", "visible_profiles": ["edit", "readonly"], "method": method,
                 # Actor authorization controls product exposure. Business-state
                 # unavailability remains representable as visible+disabled.
                 "visible": authorization_allowed,
-                "intent": str(row.get("execute_intent") or row.get("intent") or "payment.request.execute"),
+                "intent": str(row.get("execute_intent") or row.get("intent") or "execute_button"),
                 "allowed": executable, "enabled": executable, "disabled": not executable,
                 "business_available": business_available,
                 "authorization_allowed": authorization_allowed,
@@ -632,13 +627,6 @@ def build_financial_form_business_actions(env, model_name, record_id):
                 "action_safety": {"classification": "danger", "requires_confirm": True,
                                   "confirm_message": f"确认{label}后，系统将重新读取付款申请及上下游金额状态。",
                                   "reason_code": "BUSINESS_STATE_TRANSITION"},
-                "mutation": {"type": "record_action", "model": "payment.request", "operation": action_key,
-                             "intent": str(row.get("execute_intent") or row.get("intent") or "payment.request.execute"),
-                             "requires_record": True,
-                             "params": {"id": "$record_id", "action": "$operation",
-                                        "reason": "$params.reason"},
-                             "payload_schema": {"id": "record_id",
-                                                "reason": "string" if bool(row.get("requires_reason")) else ""}},
                 "refresh_policy": {"on_success": ["scene_projection"], "mode": "reload_record", "scope": "record"},
             })
 

@@ -15,6 +15,7 @@
       :is="rendererComponent"
       v-if="rendererComponent"
       :config="descriptor.config"
+      :action-meta="actionMeta"
       :preference-scope="preferenceScope"
       :reason-code="descriptor.reasonCode"
       @open-record="emit('open-record', $event)"
@@ -31,7 +32,7 @@ import type { ActionSurfaceRendererDescriptor } from '../../app/renderers/action
 import { ACTION_SURFACE_RENDERER_COMPONENTS } from './actionSurfaceRendererComponents';
 
 type Dict = Record<string, unknown>;
-const props = withDefaults(defineProps<{ descriptor: ActionSurfaceRendererDescriptor; preferenceScope?: string }>(), {
+const props = withDefaults(defineProps<{ descriptor: ActionSurfaceRendererDescriptor; preferenceScope?: string; actionMeta?: Dict }>(), {
   preferenceScope: 'default',
 });
 const emit = defineEmits<{

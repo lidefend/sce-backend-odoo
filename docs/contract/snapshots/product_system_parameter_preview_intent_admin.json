@@ -1,0 +1,26 @@
+{
+  "action": null,
+  "case": "product_system_parameter_preview_intent_admin",
+  "error": null,
+  "execute_error": null,
+  "execute_result": null,
+  "fallback": false,
+  "meta_fields": null,
+  "model": null,
+  "op": "intent.invoke",
+  "record": null,
+  "record_error": null,
+  "snapshot_schema_version": "1.0.0",
+  "trace_id": "product_system_parameter_preview_intent_admin",
+  "ui_contract": null,
+  "ui_contract_raw": {
+    "ok": false,
+    "parameter": "snapshot.unknown_parameter",
+    "reason": "unknown_parameter",
+    "reason_code": "UNKNOWN_PARAMETER",
+    "success": false
+  },
+  "user": "__system__",
+  "user_fallback": null,
+  "view_type": null
+}

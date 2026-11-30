@@ -58,10 +58,11 @@ const contract = {
   cancelLabel: '取消',
   confirmLabel: '确认引入',
   recordRequiredMessage: '请先保存付款申请',
+  actionModel: 'payment.request',
   actions: {
-    search: 'payment.request.settlement.search',
-    preview: 'payment.request.settlement.preview',
-    introduce: 'payment.request.add.settlement.lines',
+    search: 'action_search_settlement_sources',
+    preview: 'action_preview_settlement_source',
+    introduce: 'action_introduce_settlement_lines',
   },
   payloadFields: {
     record: 'payment_request_id',
@@ -74,7 +75,7 @@ const contract = {
   },
 };
 
-const adapter = { currentRecordId: 701 };
+const adapter = { currentRecordId: 701, actionMeta: { action_id: 11, menu_id: 12 } };
 const open = ref(false);
 const app = createApp({
   render: () => h(PaymentSettlementIntroduceDialog, {
@@ -112,6 +113,19 @@ setTimeout(() => {
   plugins: [{
     name: 'actual-vue-sfc',
     setup(builder) {
+      // Component amount tests supply a contract fixture; the real native action
+      // client and HTTP executor remain under test.
+      builder.onResolve({ filter: /app\/contracts\/v2\/client$/ }, () => ({ path: 'contract-fixture', namespace: 'fixture' }));
+      builder.onLoad({ filter: /.*/, namespace: 'fixture' }, () => ({ contents: `
+        export async function loadModelContractV2(model, options) {
+          if (model !== 'payment.request' || options.recordId !== 701 || options.actionId !== 11 || options.menuId !== 12) throw Error('invalid fixture authority');
+          return { snapshot: { actionContract: { actionRuleList: ['action_search_settlement_sources', 'action_preview_settlement_source', 'action_introduce_settlement_lines'].map(name => ({
+            button: {name, type: 'object'}, actionId: name, backendIdentity: 'object:' + name,
+            sourceWidgetId: 'field.outflow_line_ids', sourceChannel: 'runtime_business_action',
+            allowed: true, enabled: true, disabled: false,
+          })) } } };
+        }
+      `, loader: 'js' }));
       builder.onLoad({ filter: /\.vue$/ }, (args) => {
         const { descriptor } = parse(fs.readFileSync(args.path, 'utf8'), { filename: args.path });
         return {
@@ -238,8 +252,14 @@ try {
   await page.route('**/api/v1/intent', async (route) => {
     const payload = JSON.parse(route.request().postData() || '{}');
     requestIntents.push(String(payload.intent || ''));
+    assert.equal(payload.intent, 'execute_button');
+    assert.equal(payload.params.model, 'payment.request');
+    assert.equal(payload.params.res_id, 701);
+    const method = payload.params.button.name;
+    assert.equal(payload.params.button.backend_identity, 'object:' + method);
+    assert.equal(payload.params.button.source_widget_id, 'field.outflow_line_ids');
     let data;
-    if (payload.intent === 'payment.request.settlement.search') {
+    if (method === 'action_search_settlement_sources') {
       data = {
         settlements: [{
           id: 91,
@@ -252,14 +272,14 @@ try {
           line_count: 1,
         }],
       };
-    } else if (payload.intent === 'payment.request.settlement.preview') {
+    } else if (method === 'action_preview_settlement_source') {
       data = preview;
     } else {
       throw new Error(`unexpected intent ${payload.intent}`);
     }
     const responseBody = JSON.stringify({
       ok: true,
-      data,
+      data: { result: { raw_action: data } },
       meta: { trace_id: 'trace-dialog-amount' },
     }).replace(JSON.stringify(NON_FINITE_AMOUNT_SENTINEL), '1e999');
     await route.fulfill({
@@ -318,7 +338,7 @@ try {
   assert.ok(!historyAmounts[5].includes('55.5'), historyAmounts[5]);
   assert.ok(!historyAmounts[6].includes('66.6'), historyAmounts[6]);
 
-  assert.equal(requestIntents.filter((intent) => intent === 'payment.request.add.settlement.lines').length, 0);
+  assert.deepEqual(requestIntents, ['execute_button', 'execute_button']);
   assert.deepEqual(errors, []);
 
   await page.setViewportSize({ width: 390, height: 844 });

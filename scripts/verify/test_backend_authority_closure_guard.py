@@ -65,10 +65,10 @@ class BackendAuthorityClosureGuardTest(unittest.TestCase):
         mapping = copy.deepcopy(self.mapping)
         gap = next(item for item in mapping["known_gaps"] if item["id"] == "BE-U01-G03")
         gap["refs"].append({
-            "path": "addons/smart_construction_core/handlers/payment_request_approval.py",
+            "path": "addons/smart_construction_core/models/core/payment_request.py",
             "kind": "python_symbol_excludes",
-            "value": "_BasePaymentApprovalHandler._assert_required_groups",
-            "forbidden_tokens": ["required ="],
+            "value": "PaymentRequest._assert_finance_approve_access",
+            "forbidden_tokens": ["self._has_finance_approve_access()"],
         })
         errors = guard.validate(mapping)
         self.assertTrue(any("forbidden Python symbol token is present" in item for item in errors), errors)

@@ -20,9 +20,6 @@ class IntentExecutionBoundaryGuardTest(unittest.TestCase):
             "GENERIC_EXECUTION_SOURCE_KINDS = frozenset({'odoo_orm_write_proxy'})\n",
             encoding="utf-8",
         )
-        baseline = root / guard.MODEL_BOUND_MIGRATION_PATH
-        baseline.parent.mkdir(parents=True)
-        baseline.write_text('{"schema_version": 1, "intents": {}}\n', encoding="utf-8")
         model = root / "addons/example/models/payment_request.py"
         model.parent.mkdir(parents=True)
         model.write_text(
@@ -83,12 +80,17 @@ class IntentExecutionBoundaryGuardTest(unittest.TestCase):
     def test_new_model_bound_public_intent_is_rejected(self):
         root = self._root(
             """
-            class PaymentRequestApproveHandler:
+            class ApprovePayment:
                 INTENT_TYPE = "payment.request.approve"
             """
         )
         errors = guard.inspect(root)["errors"]
         self.assertTrue(any("new model-bound public intent is forbidden" in error for error in errors))
+
+    def test_retired_intent_cannot_return_as_alias(self):
+        root = self._root('class Handler:\n    INTENT_TYPE = "api.data.create"\n    ALIASES = ["payment.request.approve"]\n    SOURCE_KIND = "odoo_orm_write_proxy"\n    def handle(self):\n        return NativeOperationProxy(self.env)\n')
+        self.assertTrue(any("new model-bound public intent is forbidden" in error
+                            for error in guard.inspect(root)["errors"]))
 
     def _data_root(self, create_call="NativeOperationProxy(self.env).create(model, vals)",
                    retry_call="NativeOperationProxy(self.env).create(model, retry_vals)",

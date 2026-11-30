@@ -1,5 +1,5 @@
 id: boq-line-patch
-version: 1
+version: 2
 
 entity: BoqLinePatchDecision
 
@@ -10,11 +10,15 @@ identity:
   type: float
   note: >-
     客户端视角的行当前工程量（基线）；服务端与 DB 当前值 round(6) 比对，
-    不一致即 BASELINE_MISMATCH（409 语义）——并发漂移防护，比 ETag 轻，
+    不一致即 BASELINE_MISMATCH（结构化业务错误）——并发漂移防护，比 ETag 轻，
     与 confirm_token 摘要比对同思路。
 
-intents:
-  project.boq.line.patch:
+native_actions:
+  action_patch_quantity:
+    intent: execute_button
+    model: project.boq.line
+    parameters: action_params.patch
+    authority: ui.contract.v2 actionId/backendIdentity/sourceWidgetId
     access: smart_construction_core.group_sc_cap_cost_user / group_sc_cap_cost_manager
     semantic: 常规单行写（expected 基线 + 幂等 + 审计 + 服务端权威重算）
 
@@ -34,7 +38,7 @@ fields:
     note: 执行后投影（DB/ORM 重读为权威）；金额链由服务端 compute 权威重算（amount/amount_leaf/qty_remain/version.total_amount），前端不形成金额事实。
   idempotency_key:
     type: string
-    note: 写 intent 必填（缺省回退 request_id）；去重权威 sc.idempotency.record（write-idempotency.yaml v1 定式）。
+    note: 工程量命令必填（缺省回退 request_id）；去重权威 sc.idempotency.record（write-idempotency.yaml v1 定式）。
 
 decision_semantics:
   scope: >-
@@ -46,7 +50,7 @@ decision_semantics:
     单行常规写与 replace/update 批量重写不同风险级，不新造组）。
   no_kill_switch: >-
     回退面 = 版本状态闸（published/superseded 即锁，ORM write 守卫兜底）
-    + ACL + intent 不注册即不可达；写入范围仅 quantity，无批量重写危险面。
+    + ACL + 新鲜动作契约授权；写入范围仅 quantity，无批量重写危险面。
   idempotency_ordering: >-
     claim 前置于基线比对（G7.1 层序定式）：指纹绑定客户端提供的
     expected/new + line_id，响应丢失后的原样重试命中 replay 分支直接返回
@@ -65,7 +69,7 @@ safe_degradation:
   baseline_mismatch: expected 与 DB 当前值不一致（行被并发修改）→ ok=false + BASELINE_MISMATCH（reload_and_retry）+ 幂等行落 failed。
   qty_below_done: 新工程量低于累计完成量 → ok=false + QTY_BELOW_DONE（fix_input）+ 幂等行落 failed。
   patch_error: 执行异常 → savepoint 整体回滚 + 幂等行落 failed（允许接管重试）→ ok=false + PATCH_ERROR（retry）。
-  idempotency_conflict / in_flight: 同 write-idempotency.yaml v1（409 语义）。
+  idempotency_conflict / in_flight: 同 write-idempotency.yaml v1（结构化业务错误）。
 
 notes: >-
   G7 切片 3（G7_LAUNCH_SCOPING §4/§11 批准路径：后端先行，前端可编辑
