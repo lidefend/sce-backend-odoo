@@ -46,6 +46,7 @@
     "scripts/dev/local_platform_control.py",
     "scripts/verify/frontend_dev_incremental.py",
     "scripts/verify/native_selection_declaration_guard.py",
+    "scripts/verify/test_coverage_registry.yaml",
     "scripts/verify/test_frontend_dev_incremental.py",
     "scripts/verify/test_native_selection_declaration_guard.py",
     "scripts/verify/test_local_platform_control.py"
@@ -186,6 +187,16 @@
         "config/ops/daily_runtime_database_duties.v1.json",
         "scripts/ops/daily_runtime_database_duty.py",
         "scripts/ops/test_daily_runtime_database_duty.py"
+      ],
+      "kind": "offline"
+    },
+    "test_coverage_registry": {
+      "target": "verify.test.coverage.registry",
+      "inputs": [
+        "docs/audit/test_coverage_registry/test_coverage_registry.json",
+        "scripts/verify/test_coverage_registry.yaml",
+        "scripts/verify/test_coverage_registry_audit.py",
+        "scripts/verify/test_test_coverage_registry_audit.py"
       ],
       "kind": "offline"
     }

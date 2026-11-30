@@ -2907,7 +2907,8 @@
       "owner": "platform-team",
       "evidence": [
         "make:verify.local.dev.platform_database_governance.orm :: platform_database_governance,selection_reflection_metadata"
-      ]
+      ],
+      "disposition": "class-selected"
     },
     {
       "group": "settlement_native_structure",

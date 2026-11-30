@@ -255,6 +255,9 @@ Correction evidence:
 - `verify.frontend.contract_fidelity.plan.unit`: PASS (`45 tests`).
 - `verify.daily.runtime.duty.identity.unit`: PASS (`65 tests`).
 - `verify.daily.runtime.database.duty`: PASS (`268 tests`).
+- `verify.test.coverage.registry`: PASS (`21 tests`); the new
+  `selection_reflection_metadata` group is explicitly dispositioned as
+  class-selected ORM coverage.
 
 ## Current validation status
 
@@ -268,6 +271,7 @@ Correction evidence:
 - CI path ownership registry: PASS (`29 tests`).
 - P0 contract fidelity plan: PASS (`45 tests`).
 - Daily runtime duty identity and database-duty surface: PASS (`333 tests`).
+- Test coverage registry: PASS (`21 tests`).
 - Platform runtime and browser user journeys: PASS.
 - ORM integration carrier: `not_run + environment_defect`; Docker could not
   create `sc-local-test-0b1290501e7a_default` because all predefined address
