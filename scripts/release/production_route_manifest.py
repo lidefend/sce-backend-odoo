@@ -11,6 +11,8 @@ from pathlib import Path
 
 
 SCHEMA_VERSION = "production_route_manifest.v1"
+NAMESPACE_SCHEMA_VERSION = "platform_namespace_projection.v1"
+BINDING_SCHEMA_VERSION = "production_route_upstream_bindings.v1"
 NAMESPACE_ID = re.compile(r"^ns_[0-9a-f]{12}$")
 TENANT_ID = re.compile(r"^ten_[a-z0-9][a-z0-9_-]{2,62}$")
 ALIAS = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}$")
@@ -30,6 +32,15 @@ TOP_LEVEL_KEYS = {
     "missing_namespace",
 }
 ENTRY_KEYS = {"kind", "namespace_id", "alias", "path_prefix", "audience", "upstream"}
+NAMESPACE_KEYS = {
+    "namespace_id",
+    "alias",
+    "alias_kind",
+    "audience",
+    "lifecycle_state",
+    "duty_key",
+}
+BINDING_KEYS = {"duty_key", "upstream", "tenant_id"}
 
 
 class RouteManifestError(ValueError):
@@ -81,6 +92,162 @@ def load_manifest(path: Path) -> dict:
     if not isinstance(payload, dict):
         raise RouteManifestError("route manifest must be a JSON object")
     return payload
+
+
+def compose_manifest(
+    namespace_projection: dict,
+    upstream_bindings: dict,
+    *,
+    environment_id: str,
+    route_version: str,
+) -> dict:
+    """Join control-plane namespace facts with runtime upstream bindings."""
+
+    _walk_for_database_keys(namespace_projection, "namespaces")
+    _walk_for_database_keys(upstream_bindings, "bindings")
+    if not isinstance(namespace_projection, dict) or set(namespace_projection) != {
+        "schema_version",
+        "environment_id",
+        "namespaces",
+    }:
+        raise RouteManifestError("namespace projection field set is invalid")
+    if namespace_projection.get("schema_version") != NAMESPACE_SCHEMA_VERSION:
+        raise RouteManifestError(f"namespace schema_version must be {NAMESPACE_SCHEMA_VERSION}")
+    if namespace_projection.get("environment_id") != environment_id:
+        raise RouteManifestError("namespace projection environment mismatch")
+    if not isinstance(upstream_bindings, dict) or set(upstream_bindings) != {
+        "schema_version",
+        "environment_id",
+        "bindings",
+    }:
+        raise RouteManifestError("upstream binding field set is invalid")
+    if upstream_bindings.get("schema_version") != BINDING_SCHEMA_VERSION:
+        raise RouteManifestError(f"binding schema_version must be {BINDING_SCHEMA_VERSION}")
+    if upstream_bindings.get("environment_id") != environment_id:
+        raise RouteManifestError("upstream binding environment mismatch")
+
+    bindings = upstream_bindings.get("bindings")
+    if not isinstance(bindings, list) or not bindings:
+        raise RouteManifestError("bindings must be a non-empty list")
+    by_duty: dict[str, dict] = {}
+    binding_upstreams: set[str] = set()
+    for index, binding in enumerate(bindings):
+        if not isinstance(binding, dict) or set(binding) != BINDING_KEYS:
+            raise RouteManifestError(f"bindings[{index}] field set is invalid")
+        duty_key = str(binding.get("duty_key") or "")
+        upstream = str(binding.get("upstream") or "")
+        tenant_id = str(binding.get("tenant_id") or "")
+        if not re.fullmatch(r"^[a-z][a-z0-9_]{1,62}$", duty_key):
+            raise RouteManifestError(f"bindings[{index}].duty_key is invalid")
+        if not UPSTREAM.fullmatch(upstream) or not 1 <= int(upstream.rsplit(":", 1)[1]) <= 65535:
+            raise RouteManifestError(f"bindings[{index}].upstream is invalid")
+        if duty_key in by_duty:
+            raise RouteManifestError(f"duplicate duty_key binding: {duty_key}")
+        if upstream in binding_upstreams:
+            raise RouteManifestError(f"duplicate upstream binding: {upstream}")
+        if tenant_id and not TENANT_ID.fullmatch(tenant_id):
+            raise RouteManifestError(f"bindings[{index}].tenant_id is invalid")
+        by_duty[duty_key] = binding
+        binding_upstreams.add(upstream)
+
+    namespaces = namespace_projection.get("namespaces")
+    if not isinstance(namespaces, list) or not namespaces:
+        raise RouteManifestError("namespaces must be a non-empty list")
+    active: list[dict] = []
+    seen_namespace_ids: set[str] = set()
+    seen_aliases: set[str] = set()
+    seen_duties: set[str] = set()
+    for index, namespace in enumerate(namespaces):
+        if not isinstance(namespace, dict) or set(namespace) != NAMESPACE_KEYS:
+            raise RouteManifestError(f"namespaces[{index}] field set is invalid")
+        namespace_id = str(namespace.get("namespace_id") or "")
+        alias = str(namespace.get("alias") or "")
+        duty_key = str(namespace.get("duty_key") or "")
+        if not NAMESPACE_ID.fullmatch(namespace_id) or not ALIAS.fullmatch(alias):
+            raise RouteManifestError(f"namespaces[{index}] identity is invalid")
+        if not re.fullmatch(r"^[a-z][a-z0-9_]{1,62}$", duty_key):
+            raise RouteManifestError(f"namespaces[{index}].duty_key is invalid")
+        if namespace.get("alias_kind") != "path":
+            raise RouteManifestError(f"namespaces[{index}].alias_kind must be path")
+        if namespace_id in seen_namespace_ids or alias in seen_aliases or duty_key in seen_duties:
+            raise RouteManifestError("namespace projection contains duplicate identity")
+        seen_namespace_ids.add(namespace_id)
+        seen_aliases.add(alias)
+        seen_duties.add(duty_key)
+        if namespace.get("lifecycle_state") not in {
+            "declared",
+            "provisioned",
+            "active",
+            "suspended",
+            "retired",
+        }:
+            raise RouteManifestError(f"namespaces[{index}].lifecycle_state is invalid")
+        if namespace.get("lifecycle_state") == "active":
+            active.append(namespace)
+    active_duties = {str(item["duty_key"]) for item in active}
+    if active_duties != set(by_duty):
+        raise RouteManifestError("upstream bindings must exactly cover active namespaces")
+    platform = [
+        item for item in active
+        if item.get("audience") == "platform-admin"
+    ]
+    tenants = [
+        item for item in active
+        if item.get("audience") == "tenant"
+    ]
+    if len(platform) != 1 or len(platform) + len(tenants) != len(active):
+        raise RouteManifestError("exactly one active platform namespace is required")
+    if not tenants:
+        raise RouteManifestError("at least one active tenant namespace is required")
+    platform_binding = by_duty[str(platform[0]["duty_key"])]
+    if str(platform_binding.get("tenant_id") or ""):
+        raise RouteManifestError("platform upstream binding cannot carry tenant_id")
+
+    entries = []
+    for namespace in active:
+        alias = str(namespace["alias"])
+        binding = by_duty[str(namespace["duty_key"])]
+        if namespace.get("audience") == "platform-admin":
+            entries.append({
+                "kind": "platform_control",
+                "namespace_id": namespace["namespace_id"],
+                "alias": alias,
+                "path_prefix": PLATFORM_PREFIX,
+                "audience": "platform-admin",
+                "upstream": binding["upstream"],
+            })
+        else:
+            tenant_id = str(binding.get("tenant_id") or "")
+            if not tenant_id:
+                raise RouteManifestError(f"tenant binding requires tenant_id: {namespace['duty_key']}")
+            entries.append({
+                "kind": "tenant",
+                "tenant_id": tenant_id,
+                "namespace_id": namespace["namespace_id"],
+                "alias": alias,
+                "path_prefix": f"{TENANT_PREFIX}/{alias}",
+                "audience": "tenant",
+                "upstream": binding["upstream"],
+            })
+    return validate_manifest({
+        "schema_version": SCHEMA_VERSION,
+        "environment_id": environment_id,
+        "route_version": route_version,
+        "entries": entries,
+        "client_database_hint": {
+            "headers": [
+                "X-Odoo-Database",
+                "X-Odoo-DB",
+                "X-DB",
+                "X-Odoo-DB-Locked",
+            ],
+            "query": "db",
+            "action": "reject",
+            "status": 409,
+        },
+        "unknown_namespace": {"status": 404, "code": "NS_UNKNOWN_NAMESPACE"},
+        "missing_namespace": {"status": 400, "code": "NS_NAMESPACE_REQUIRED"},
+    })
 
 
 def validate_manifest(manifest: dict) -> dict:
@@ -257,17 +424,48 @@ def render_outputs(manifest: dict, output_dir: Path) -> dict:
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("action", choices=("validate", "render"))
-    parser.add_argument("--manifest", required=True, type=Path)
+    parser.add_argument("action", choices=("validate", "render", "compose"))
+    parser.add_argument("--manifest", type=Path)
+    parser.add_argument("--namespaces", type=Path)
+    parser.add_argument("--bindings", type=Path)
+    parser.add_argument("--environment-id")
+    parser.add_argument("--route-version")
     parser.add_argument("--output-dir", type=Path)
+    parser.add_argument("--output", type=Path)
     args = parser.parse_args()
     try:
-        manifest = validate_manifest(load_manifest(args.manifest))
+        if args.action == "compose":
+            if not args.namespaces or not args.bindings or not args.environment_id or not args.route_version:
+                raise RouteManifestError(
+                    "compose requires --namespaces, --bindings, --environment-id and --route-version"
+                )
+            manifest = compose_manifest(
+                load_manifest(args.namespaces),
+                load_manifest(args.bindings),
+                environment_id=args.environment_id,
+                route_version=args.route_version,
+            )
+            if args.output is None:
+                raise RouteManifestError("--output is required for compose")
+            args.output.parent.mkdir(parents=True, exist_ok=True)
+            args.output.write_text(
+                json.dumps(manifest, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
+                encoding="utf-8",
+            )
+            result = {
+                "manifest_path": str(args.output),
+                "route_version": manifest["route_version"],
+                "route_checksum": checksum(manifest),
+            }
+        else:
+            if args.manifest is None:
+                raise RouteManifestError(f"{args.action} requires --manifest")
+            manifest = validate_manifest(load_manifest(args.manifest))
         if args.action == "render":
             if args.output_dir is None:
                 raise RouteManifestError("--output-dir is required for render")
             result = render_outputs(manifest, args.output_dir)
-        else:
+        elif args.action == "validate":
             result = {
                 "route_version": manifest["route_version"],
                 "route_checksum": checksum(manifest),

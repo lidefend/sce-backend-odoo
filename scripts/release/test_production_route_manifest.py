@@ -62,6 +62,58 @@ def manifest() -> dict:
     }
 
 
+def namespace_projection() -> dict:
+    return {
+        "schema_version": routes.NAMESPACE_SCHEMA_VERSION,
+        "environment_id": "prod",
+        "namespaces": [
+            {
+                "namespace_id": "ns_000000000001",
+                "alias": "platform",
+                "alias_kind": "path",
+                "audience": "platform-admin",
+                "lifecycle_state": "active",
+                "duty_key": "platform_control",
+            },
+            {
+                "namespace_id": "ns_000000000002",
+                "alias": "acme",
+                "alias_kind": "path",
+                "audience": "tenant",
+                "lifecycle_state": "active",
+                "duty_key": "tenant_acme",
+            },
+            {
+                "namespace_id": "ns_000000000003",
+                "alias": "retired",
+                "alias_kind": "path",
+                "audience": "tenant",
+                "lifecycle_state": "retired",
+                "duty_key": "tenant_retired",
+            },
+        ],
+    }
+
+
+def upstream_bindings() -> dict:
+    return {
+        "schema_version": routes.BINDING_SCHEMA_VERSION,
+        "environment_id": "prod",
+        "bindings": [
+            {
+                "duty_key": "platform_control",
+                "upstream": "platform-edge:80",
+                "tenant_id": "",
+            },
+            {
+                "duty_key": "tenant_acme",
+                "upstream": "tenant-edge-acme:80",
+                "tenant_id": "ten_acme",
+            },
+        ],
+    }
+
+
 class ProductionRouteManifestTests(unittest.TestCase):
     def test_valid_manifest_renders_every_upstream(self) -> None:
         rendered = routes.render_nginx_maps(manifest())
@@ -179,6 +231,115 @@ class ProductionRouteManifestTests(unittest.TestCase):
             "nginx -t",
         ):
             self.assertIn(marker, script)
+
+    def test_namespace_projection_and_bindings_compose(self) -> None:
+        composed = routes.compose_manifest(
+            namespace_projection(),
+            upstream_bindings(),
+            environment_id="prod",
+            route_version="prod-routes-20261130-02",
+        )
+        self.assertEqual(len(composed["entries"]), 2)
+        self.assertEqual(
+            {item["alias"] for item in composed["entries"]},
+            {"platform", "acme"},
+        )
+        self.assertNotIn("retired", routes.render_nginx_maps(composed))
+        self.assertIn('"acme" "tenant-edge-acme:80";', routes.render_nginx_maps(composed))
+
+    def test_bindings_must_exactly_cover_active_namespaces(self) -> None:
+        for mutate in (
+            lambda payload: payload["bindings"].pop(),
+            lambda payload: payload["bindings"].append({
+                "duty_key": "tenant_extra",
+                "upstream": "tenant-edge-extra:80",
+                "tenant_id": "ten_extra",
+            }),
+        ):
+            bindings = upstream_bindings()
+            mutate(bindings)
+            with self.assertRaisesRegex(routes.RouteManifestError, "exactly cover"):
+                routes.compose_manifest(
+                    namespace_projection(),
+                    bindings,
+                    environment_id="prod",
+                    route_version="prod-routes-20261130-02",
+                )
+
+    def test_environment_must_agree_across_projection_bindings_and_request(self) -> None:
+        for object_name in ("namespaces", "bindings"):
+            projection = namespace_projection()
+            bindings = upstream_bindings()
+            if object_name == "namespaces":
+                projection["environment_id"] = "uat"
+            else:
+                bindings["environment_id"] = "uat"
+            with self.subTest(object_name=object_name), self.assertRaisesRegex(
+                routes.RouteManifestError,
+                "environment mismatch",
+            ):
+                routes.compose_manifest(
+                    projection,
+                    bindings,
+                    environment_id="prod",
+                    route_version="prod-routes-20261130-02",
+                )
+
+    def test_duplicate_duty_and_upstream_bindings_are_rejected(self) -> None:
+        for field, value in (("duty_key", "tenant_acme"), ("upstream", "tenant-edge-acme:80")):
+            bindings = upstream_bindings()
+            bindings["bindings"].append({
+                "duty_key": "tenant_other",
+                "upstream": "tenant-edge-other:80",
+                "tenant_id": "ten_other",
+            })
+            bindings["bindings"][-1][field] = value
+            with self.subTest(field=field), self.assertRaises(routes.RouteManifestError):
+                routes.compose_manifest(
+                    namespace_projection(),
+                    bindings,
+                    environment_id="prod",
+                    route_version="prod-routes-20261130-02",
+                )
+
+    def test_tenant_binding_requires_tenant_id(self) -> None:
+        bindings = upstream_bindings()
+        bindings["bindings"][1]["tenant_id"] = ""
+        with self.assertRaisesRegex(routes.RouteManifestError, "tenant_id"):
+            routes.compose_manifest(
+                namespace_projection(),
+                bindings,
+                environment_id="prod",
+                route_version="prod-routes-20261130-02",
+            )
+
+    def test_platform_binding_cannot_carry_tenant_id(self) -> None:
+        bindings = upstream_bindings()
+        bindings["bindings"][0]["tenant_id"] = "ten_platform"
+        with self.assertRaisesRegex(routes.RouteManifestError, "cannot carry tenant_id"):
+            routes.compose_manifest(
+                namespace_projection(),
+                bindings,
+                environment_id="prod",
+                route_version="prod-routes-20261130-02",
+            )
+
+    def test_database_identity_is_rejected_from_projection_and_bindings(self) -> None:
+        for document_name in ("projection", "bindings"):
+            projection = namespace_projection()
+            bindings = upstream_bindings()
+            target = projection["namespaces"][1] if document_name == "projection" else bindings["bindings"][1]
+            target["database_name"] = "sc_tenant_acme_prod"
+            with self.subTest(document_name=document_name), self.assertRaisesRegex(
+                routes.RouteManifestError,
+                "database identity is forbidden",
+            ):
+                routes.compose_manifest(
+                    projection,
+                    bindings,
+                    environment_id="prod",
+                    route_version="prod-routes-20261130-02",
+                )
 
 
 if __name__ == "__main__":

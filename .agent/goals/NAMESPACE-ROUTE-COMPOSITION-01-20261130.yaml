@@ -1,0 +1,31 @@
+schema_version: 1
+goal:
+  id: NAMESPACE-ROUTE-COMPOSITION-01-20261130
+  title: 命名空间控制事实与运行上游的正式路由组合
+  status: active
+  kind: formal_release_routing
+  baseline_sha: fc8f663d8af08b053de003b8df5f0f5945c433f0
+  scope:
+    - scripts/release/production_route_manifest.py
+    - scripts/release/test_production_route_manifest.py
+    - docs/ops/deployment_gap_matrix_v1.json
+    - .agent/goals/NAMESPACE-ROUTE-COMPOSITION-01-20261130.yaml
+    - .agent/runs/NAMESPACE-ROUTE-COMPOSITION-01-20261130/run.json
+    - .agent/active-runs.json
+    - docs/ops/iterations/namespace_route_composition_01_20261130.md
+  outcome: 从控制面命名空间导出与运行上游绑定组合出无数据库名的正式路由清单
+  acceptance:
+    - 控制面导出只含 namespace_id、alias、audience、duty_key 和生命周期
+    - 上游绑定按 duty_key 一一对应平台或租户运行入口
+    - 停用或退役命名空间不进入活跃路由
+    - 多余、缺失、重复或环境不一致的绑定失败关闭
+    - 组合结果继续经过现有多租户清单和 Nginx map 验证
+    - 本批不读写平台控制数据库
+  exclusions:
+    - 不创建或更新 sc.platform.namespace
+    - 不修改运行实例或 Nginx
+    - 不执行生产部署
+  rollback:
+    action: 回退组合入口和测试
+    production_effect: none
+  next_exact_step: 增加受控命名空间登记入口，并在平台控制库登记正式客户命名空间

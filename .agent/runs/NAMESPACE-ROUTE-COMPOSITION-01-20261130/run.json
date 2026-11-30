@@ -1,0 +1,58 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "fc8f663d8af08b053de003b8df5f0f5945c433f0",
+  "scope": [
+    "scripts/release/production_route_manifest.py",
+    "scripts/release/test_production_route_manifest.py",
+    "docs/ops/deployment_gap_matrix_v1.json",
+    ".agent/goals/NAMESPACE-ROUTE-COMPOSITION-01-20261130.yaml",
+    ".agent/runs/NAMESPACE-ROUTE-COMPOSITION-01-20261130/run.json",
+    ".agent/active-runs.json",
+    "docs/ops/iterations/namespace_route_composition_01_20261130.md"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "pure route composition tests; no database or runtime write"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "verify.production.route_manifest",
+      "reason": "Validate namespace projection, binding closure and generated route identity."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Run current integration checks before merge."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "not applicable",
+      "reason": "This batch composes route artifacts but does not deploy them."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "The route manifest is the only generated carrier of frontend namespace runtime configuration."
+    }
+  },
+  "checks": {
+    "production_route_manifest": {
+      "target": "verify.production.route_manifest",
+      "inputs": [
+        "scripts/release/production_route_manifest.py",
+        "scripts/release/test_production_route_manifest.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Add the controlled namespace registration entry and enroll the formal customer namespace in the platform control database.",
+  "id": "NAMESPACE-ROUTE-COMPOSITION-01-20261130",
+  "branch": "release/deployment-architecture-01-20261130",
+  "status": "active",
+  "goal": ".agent/goals/NAMESPACE-ROUTE-COMPOSITION-01-20261130.yaml",
+  "record": "docs/ops/iterations/namespace_route_composition_01_20261130.md"
+}
