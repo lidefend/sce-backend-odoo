@@ -160,7 +160,7 @@ def _business_center_catalog(surface, business_scenarios):
             "enabled_scene_count": enabled_scene_count,
             "status": state,
             "status_label": state_label,
-            "default_selected": center_key in RECOMMENDED_CENTER_KEYS,
+            "recommended": center_key in RECOMMENDED_CENTER_KEYS,
             "enable_allowed": released,
         })
     return rows
@@ -306,7 +306,7 @@ def _catalog(env, company_id=0):
         "center_activation": {
             "contract_version": CENTER_ACTIVATION_VERSION,
             "title": "最后一步：选择企业业务中心",
-            "description": "请先完成企业信息、部门、岗位、人员与账号、业务角色与允许公司。推荐选中仅代表提交前的建议，不代表已经启用。",
+            "description": "请先完成企业信息、部门、岗位、人员与账号、业务角色与允许公司。推荐标记仅表示建议，不代表已经选中或启用。",
             "selection_label": "已选择业务中心",
             "selection_count_label": "个业务中心",
             "scene_count_label": "个业务场景",
@@ -316,7 +316,7 @@ def _catalog(env, company_id=0):
             "recommended_center_keys": [
                 center["key"]
                 for center in business_centers
-                if center["default_selected"]
+                if center["recommended"]
             ],
         },
         "company_id": company_id,

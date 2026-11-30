@@ -53,7 +53,7 @@
                   :label="center.name"
                   @update:checked="toggleCenter(center.key)"
                 />
-                <span v-if="center.default_selected" class="scenario-activation-panel__recommended">推荐</span>
+                <span v-if="center.recommended" class="scenario-activation-panel__recommended">推荐</span>
               </div>
               <p class="scenario-activation-panel__center-meta">
                 {{ center.scene_count }} 个业务场景 · {{ center.status_label }}
@@ -64,14 +64,16 @@
             </article>
           </div>
           <div class="scenario-activation-panel__center-actions">
-            <p>推荐选中只代表本次准备启用的范围，提交前不会改变企业当前状态。</p>
+            <p>推荐标记只表示建议；只有勾选并保存后才会改变企业当前状态。</p>
             <ScButton
               variant="primary"
               type="button"
-              :disabled="busy || selectedCenters.some(center => !center.enable_allowed)"
+              :disabled="busy || !centerSelectionDirty || selectedCenters.some(center => !center.enable_allowed)"
               @click="applyCenters"
             >
-              {{ selectedCenters.length ? centerActivation?.apply_label : centerActivation?.clear_label }}
+              {{ centerSelectionDirty && !selectedCenters.length
+                ? centerActivation?.clear_label
+                : centerActivation?.apply_label }}
             </ScButton>
           </div>
         </section>
@@ -164,6 +166,17 @@ const {
 const selectedCenters = computed(() => businessCenters.value.filter(center => selectedCenterKeys.value.includes(center.key)));
 const selectedSceneCount = computed(() => new Set(selectedCenters.value.flatMap(center => center.scene_keys)).size);
 const scenarioGroups = computed(() => groupScenariosByCenter(rows.value, businessCenters.value));
+const centerSelectionDirty = computed(() => {
+  const selected = new Set(selectedCenterKeys.value);
+  const active = new Set(
+    businessCenters.value
+      .filter(center => center.enabled_scene_count > 0)
+      .map(center => center.key),
+  );
+  if (selected.size !== active.size
+    || [...selected].some(key => !active.has(key))) return true;
+  return selectedCenters.value.some(center => center.enabled_scene_count < center.scene_count);
+});
 
 const catalogEmptyLabel = computed(() => {
   if (!rows.value.length) {

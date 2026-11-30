@@ -340,7 +340,7 @@ class TestActualPublicationConsumers(unittest.TestCase):
         )
         self.assertEqual(centers[0]["scene_keys"], ["work.my_queue"])
         self.assertEqual(centers[0]["scene_count"], 1)
-        self.assertTrue(centers[0]["default_selected"])
+        self.assertTrue(centers[0]["recommended"])
         self.assertEqual(
             result["center_activation"]["recommended_center_keys"],
             [

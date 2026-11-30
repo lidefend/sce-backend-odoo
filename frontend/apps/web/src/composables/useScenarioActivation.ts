@@ -64,7 +64,7 @@ export type ScenarioBusinessCenter = {
   enabled_scene_count: number;
   status: 'enabled' | 'partial' | 'not_enabled' | 'blocked';
   status_label: string;
-  default_selected: boolean;
+  recommended: boolean;
   enable_allowed: boolean;
 };
 export type ScenarioCenterActivation = {
@@ -219,7 +219,7 @@ function requireCatalog(value: Catalog): Catalog {
       || center.enabled_scene_count < 0 || center.enabled_scene_count > center.scene_count
       || !['enabled', 'partial', 'not_enabled', 'blocked'].includes(center.status)
       || typeof center.status_label !== 'string' || !center.status_label
-      || typeof center.default_selected !== 'boolean'
+      || typeof center.recommended !== 'boolean'
       || typeof center.enable_allowed !== 'boolean')
     || new Set(value.business_centers.map(center => center.key)).size !== value.business_centers.length
     || value.business_centers.some(center => center.scene_keys.some(
@@ -424,12 +424,9 @@ export function useScenarioActivation() {
       rows.value = catalog.business_scenarios;
       businessCenters.value = catalog.business_centers;
       centerActivation.value = catalog.center_activation;
-      selectedCenterKeys.value = Array.from(new Set([
-        ...catalog.center_activation.recommended_center_keys,
-        ...catalog.business_centers
-          .filter(center => center.status === 'enabled' || center.status === 'partial')
-          .map(center => center.key),
-      ]));
+      selectedCenterKeys.value = catalog.business_centers
+        .filter(center => center.enabled_scene_count > 0)
+        .map(center => center.key);
       actor.value = catalog.actor;
       targetScope.value = catalog.target_scope;
       companyId = catalog.company_id;

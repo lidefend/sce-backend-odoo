@@ -673,13 +673,13 @@ const catalogResponse = (company = 1, actions = true) => ({
     enabled_scene_count: 0,
     status: 'not_enabled',
     status_label: '未启用',
-    default_selected: true,
+    recommended: true,
     enable_allowed: true,
   }],
   center_activation: {
     contract_version: 'scenario_center_activation.v1',
     title: '最后一步：选择企业业务中心',
-    description: '请先完成企业信息、部门、岗位、人员与账号、业务角色与允许公司。推荐选中不代表已经启用。',
+    description: '请先完成企业信息、部门、岗位、人员与账号、业务角色与允许公司。推荐标记仅表示建议，不代表已经选中或启用。',
     selection_label: '已选择业务中心',
     selection_count_label: '个业务中心',
     scene_count_label: '个业务场景',
@@ -690,6 +690,22 @@ const catalogResponse = (company = 1, actions = true) => ({
     recommended_center_keys: ['construction.center.project'],
   },
 });
+const centerStateCatalog = (enabled: boolean) => ({
+  ...catalogResponse(),
+  business_scenarios: catalogResponse().business_scenarios.map(row => ({
+    ...row,
+    status_label: enabled ? '企业已启用' : '未启用',
+    actions: enabled
+      ? [{ key: 'disable', label: '停用', enabled: false }]
+      : [{ key: 'enable', label: '启用', enabled: true }],
+  })),
+  business_centers: catalogResponse().business_centers.map(center => ({
+    ...center,
+    enabled_scene_count: enabled ? center.scene_count : 0,
+    status: enabled ? 'enabled' : 'not_enabled',
+    status_label: enabled ? '已启用' : '未启用',
+  })),
+});
 const flush = () => new Promise(resolve => setTimeout(resolve, 0));
 pending.at(-1)!.settle(catalogResponse());
 await flush();
@@ -699,7 +715,11 @@ assert.equal(management.targetScope.value?.company_id, 1);
 assert.equal(management.rows.value[0].product_qualification.status, 'qualified');
 assert.equal(management.catalogCardinality.value?.published_page_count, 132);
 assert.equal(management.catalogCardinality.value?.business_scenario_count, 1);
-assert.deepEqual(management.selectedCenterKeys.value, ['construction.center.project']);
+assert.deepEqual(
+  management.selectedCenterKeys.value,
+  [],
+  'a recommendation must not masquerade as an enabled or checked center',
+);
 assert.equal(management.businessCenters.value[0].status, 'not_enabled');
 assert.deepEqual(
   groupScenariosByCenter(management.rows.value, management.businessCenters.value).map(group => [
@@ -708,6 +728,8 @@ assert.deepEqual(
   ]),
   [['construction.center.project', ['project.management']]],
 );
+management.toggleCenter('construction.center.project');
+assert.deepEqual(management.selectedCenterKeys.value, ['construction.center.project']);
 
 const validCenterReadback = (centerKeys: string[], sceneKeys: string[]) => ({
   contract_version: 'scenario_center_activation.v1',
@@ -760,9 +782,10 @@ centerApplyRequest.request.settle(
 await flush();
 assert.equal(management.centerReadback.value?.enabled_scene_count, 1);
 assert.equal(centerBootstraps, 1);
-pending.at(-1)!.settle(catalogResponse());
+pending.at(-1)!.settle(centerStateCatalog(true));
 await centerApplyRequest.result;
 session.loadAppInit = originalCenterBootstrap;
+assert.deepEqual(management.selectedCenterKeys.value, ['construction.center.project']);
 
 management.selectedCenterKeys.value = [];
 const clearBootstrap = session.loadAppInit;
@@ -778,22 +801,14 @@ clearRequest.request.settle(validCenterReadback([], []));
 await flush();
 assert.equal(management.centerReadback.value?.enabled_scene_count, 0);
 assert.equal(pending.at(-1)!.intent, 'scenario.activation.catalog.get');
-pending.at(-1)!.settle({
-  ...catalogResponse(),
-  business_scenarios: catalogResponse().business_scenarios.map(row => ({
-    ...row,
-    status_label: '未启用',
-    actions: [{ key: 'enable', label: '启用', enabled: true }],
-  })),
-  business_centers: catalogResponse().business_centers.map(center => ({
-    ...center,
-    enabled_scene_count: 0,
-    status: 'not_enabled',
-    status_label: '未启用',
-  })),
-});
+pending.at(-1)!.settle(centerStateCatalog(false));
 await clearRequest.result;
 session.loadAppInit = clearBootstrap;
+assert.deepEqual(
+  management.selectedCenterKeys.value,
+  [],
+  'a cleared center must remain unchecked after the authoritative reread',
+);
 
 // The client never constructs an action absent from the server contract.
 const beforeInvented = pending.length;
@@ -1015,7 +1030,7 @@ pending.at(-1)!.settle({
     enabled_scene_count: 0,
     status: 'blocked',
     status_label: '产品未就绪',
-    default_selected: true,
+    recommended: true,
     enable_allowed: false,
   }],
   center_activation: {
@@ -1125,13 +1140,13 @@ const unavailableCatalog = (disabled: boolean) => ({
     enabled_scene_count: disabled ? 0 : 1,
     status: 'blocked',
     status_label: disabled ? '未启用' : '部分启用',
-    default_selected: true,
+    recommended: true,
     enable_allowed: false,
   }],
   center_activation: {
     contract_version: 'scenario_center_activation.v1',
     title: '最后一步：选择企业业务中心',
-    description: '请先完成企业信息、部门、岗位、人员与账号、业务角色与允许公司。推荐选中不代表已经启用。',
+    description: '请先完成企业信息、部门、岗位、人员与账号、业务角色与允许公司。推荐标记仅表示建议，不代表已经选中或启用。',
     selection_label: '已选择业务中心',
     selection_count_label: '个业务中心',
     scene_count_label: '个业务场景',
