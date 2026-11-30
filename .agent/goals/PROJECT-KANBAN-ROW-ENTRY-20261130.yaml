@@ -1,0 +1,40 @@
+schema_version: 1
+goal:
+  id: PROJECT-KANBAN-ROW-ENTRY-20261130
+  title: Complete native collection row record entry from page action facts
+  status: active
+  formal_product_layer: P0 platform kernel product
+  layer_target: Contract V2 native row-open action projection
+  module:
+    - smart_core
+  standard_vs_user_specific: platform_standard
+  objective: >-
+    Complete the default native collection row-open target from action and menu
+    facts already present on the page when no NativeActionContract is emitted,
+    and enforce the final delivery requirements that such a contract must meet.
+  why_here: >-
+    The shared assembler owns row action projection and must publish the formal
+    record_entry consumed by the standard frontend.
+  why_not_elsewhere:
+    - Do not construct a record route in the frontend.
+    - Do not hardcode project.project or Kanban ids.
+    - Do not add a second collection action path.
+  blast_radius:
+    behavior:
+      - actionContract open_form target.record_entry
+      - final Contract V2 Kanban title completeness
+      - final Contract V2 native row-open completeness
+      - collection row click navigation
+      - strict frontend decoder rejection of incomplete delivery contracts
+    exclusions:
+      - permissions
+      - business workflow state
+      - database schema or data migration
+      - deployment
+  acceptance:
+    - Row open publishes model, record id placeholder, action id and menu id from page facts.
+    - Kanban delivery publishes a title field declared by the projected columns and field descriptor.
+    - Schema, decoder, backend final delivery and the guarded producer reject incomplete cross-field contracts.
+    - Project Kanban card click reaches the project dashboard.
+  rollback: >-
+    Revert the assembler fallback and focused test. No persistent data change is involved.

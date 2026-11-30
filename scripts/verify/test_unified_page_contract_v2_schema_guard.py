@@ -219,6 +219,20 @@ def collaboration_validator() -> Draft202012Validator:
         "$defs": schema["$defs"],
     })
 
+def layout_validator() -> Draft202012Validator:
+    schema = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
+    return Draft202012Validator({
+        "$ref": "#/$defs/layoutContract",
+        "$defs": schema["$defs"],
+    })
+
+def action_rule_validator() -> Draft202012Validator:
+    schema = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
+    return Draft202012Validator({
+        "$ref": "#/$defs/actionRule",
+        "$defs": schema["$defs"],
+    })
+
 
 CONTROLLED = (
     "export const ACTION_PURPOSES = Object.freeze(['save_draft', 'submit', 'return'] as const);\n"
@@ -332,6 +346,75 @@ class BusinessPurposeDerivationTest(unittest.TestCase):
         undeclared_default_scope["timeline"]["default_scope"] = "audit"
         undeclared_default_scope["timeline"]["scopes"] = ["activity"]
         self.assertTrue(list(validator.iter_errors(undeclared_default_scope)))
+
+    def test_kanban_layout_requires_a_declared_primary_field(self) -> None:
+        validator = layout_validator()
+        base = {
+            "pageId": "page.project.kanban",
+            "layoutType": "kanban",
+            "adaptMode": "pc",
+            "containerTree": [],
+            "layoutHints": {},
+            "listProfile": {
+                "columns": ["name", "stage_id"],
+                "primary_field": "name",
+            },
+        }
+        self.assertEqual(list(validator.iter_errors(base)), [])
+
+        missing_profile = copy.deepcopy(base)
+        missing_profile.pop("listProfile")
+        self.assertTrue(list(validator.iter_errors(missing_profile)))
+
+        missing_title = copy.deepcopy(base)
+        missing_title["listProfile"].pop("primary_field")
+        self.assertTrue(list(validator.iter_errors(missing_title)))
+
+        empty_title = copy.deepcopy(base)
+        empty_title["listProfile"]["primary_field"] = ""
+        self.assertTrue(list(validator.iter_errors(empty_title)))
+
+    def test_native_form_row_action_requires_a_complete_record_entry(self) -> None:
+        validator = action_rule_validator()
+        base = {
+            "actionId": "action.open_form",
+            "actionKey": "open_form",
+            "sourceWidgetId": "page.row",
+            "triggerType": "click",
+            "targetIds": [],
+            "dispatchMode": "server",
+            "targetScope": "page",
+            "refreshMode": "partial",
+            "target": {
+                "model": "project.project",
+                "view_type": "form",
+                "record_entry": {
+                    "model": "project.project",
+                    "record_id": "${id}",
+                    "entry_intent": "open",
+                    "model_write_authority": True,
+                    "action_id": 676,
+                    "menu_id": 473,
+                },
+            },
+        }
+        self.assertEqual(list(validator.iter_errors(base)), [])
+
+        missing_entry = copy.deepcopy(base)
+        missing_entry["target"].pop("record_entry")
+        self.assertTrue(list(validator.iter_errors(missing_entry)))
+
+        null_entry = copy.deepcopy(base)
+        null_entry["target"]["record_entry"] = None
+        self.assertTrue(list(validator.iter_errors(null_entry)))
+
+        missing_write_authority = copy.deepcopy(base)
+        missing_write_authority["target"]["record_entry"].pop("model_write_authority")
+        self.assertTrue(list(validator.iter_errors(missing_write_authority)))
+
+        explicit_scene = copy.deepcopy(missing_entry)
+        explicit_scene["target"]["scene_key"] = "project.management"
+        self.assertEqual(list(validator.iter_errors(explicit_scene)), [])
 
 
 if __name__ == "__main__":

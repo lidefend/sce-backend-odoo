@@ -2626,7 +2626,7 @@ def _assemble_ui_contract(
     )
     _append_ui_contract_actions(contract, ui, source_widget_id="page.root", main_data=contract["dataContract"]["mainData"])
     _append_ui_contract_tree_header_actions(contract, ui)
-    _append_ui_contract_row_actions(contract, ui)
+    _append_ui_contract_row_actions(contract, ui, source=source)
     _append_registered_kanban_row_action(contract, model=model, view_type=view_type)
     _ensure_native_surface_policies(contract, source)
     return contract
@@ -7129,6 +7129,8 @@ def _complete_native_row_record_entry(
     ui: dict[str, Any],
     row: dict[str, Any],
     target: dict[str, Any],
+    *,
+    source: dict[str, Any] | None = None,
 ) -> None:
     """Complete the default native row-open target from declared page facts.
 
@@ -7152,16 +7154,34 @@ def _complete_native_row_record_entry(
     page_info = _dict(contract.get("pageInfo"))
     native_action = _dict(contract.get("nativeActionContract"))
     action_identity = _dict(native_action.get("identity"))
-    model = _text(action_identity.get("model") or page_info.get("model"))
-    action_id = _positive_int(action_identity.get("actionId"), 0)
+    source_row = _dict(source)
+    source_action = _dict(source_row.get("action") or ui.get("action"))
+    model = _text(action_identity.get("model") or page_info.get("model") or source_row.get("model"))
+    action_id = _positive_int(
+        action_identity.get("actionId")
+        or source_row.get("action_id")
+        or source_row.get("actionId")
+        or source_action.get("id")
+        or source_action.get("action_id")
+        or source_action.get("actionId"),
+        0,
+    )
     global_status = _dict(_dict(contract.get("statusContract")).get("globalStatus"))
     model_rights = _dict(global_status.get("modelRights"))
     write_authority = model_rights.get("write")
     if not model or not action_id or not isinstance(write_authority, bool):
         return
 
-    source_context = _dict(_ui_source_context({}, ui).get("context"))
+    source_context = _dict(_ui_source_context(source_row, ui).get("context"))
     menu_id = _positive_int(source_context.get("active_menu_id"), 0)
+    if not menu_id:
+        menu_id = _positive_int(
+            source_row.get("menu_id")
+            or source_row.get("menuId")
+            or source_action.get("menu_id")
+            or source_action.get("menuId"),
+            0,
+        )
     if not menu_id:
         entry_refs = [
             item for item in _list(native_action.get("entryRefs"))
@@ -7200,7 +7220,12 @@ def _row_open_view_available(contract: dict[str, Any]) -> bool:
     return False
 
 
-def _append_ui_contract_row_actions(contract: dict[str, Any], ui: dict[str, Any]) -> None:
+def _append_ui_contract_row_actions(
+    contract: dict[str, Any],
+    ui: dict[str, Any],
+    *,
+    source: dict[str, Any] | None = None,
+) -> None:
     views = _dict(ui.get("views"))
     rows: list[dict[str, Any]] = []
     active_view_type = _text(_dict(contract.get("pageInfo")).get("viewType")).lower()
@@ -7319,7 +7344,7 @@ def _append_ui_contract_row_actions(contract: dict[str, Any], ui: dict[str, Any]
                 "target": payload.get("target"),
             }
             button = {}
-            _complete_native_row_record_entry(contract, ui, row, target)
+            _complete_native_row_record_entry(contract, ui, row, target, source=source)
         else:
             target = deepcopy(_dict(row.get("target")))
             button = deepcopy(_dict(row.get("button")))

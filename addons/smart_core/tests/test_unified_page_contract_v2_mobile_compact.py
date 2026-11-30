@@ -298,6 +298,59 @@ class TestUnifiedPageContractV2MobileCompact(unittest.TestCase):
         )
         self.assertIs(readonly_target["record_entry"]["model_write_authority"], False)
 
+    def test_native_collection_row_open_uses_page_action_when_action_contract_is_absent(self):
+        source = {
+            "model": "project.project",
+            "view_type": "tree",
+            "action_id": 676,
+            "menu_id": 473,
+            "fields": {"name": {"name": "name", "type": "char", "string": "Name"}},
+            "permissions": {"read": True, "write": True},
+            "context": {"active_menu_id": 473},
+            "views": {
+                "tree": {
+                    "row_actions": [{
+                        "key": "open_form",
+                        "intent": "open",
+                        "payload": {"view_mode": "form"},
+                    }],
+                    "columns": ["name"],
+                },
+                "form": {
+                    "capabilities": {
+                        "modelRights": {
+                            "read": True,
+                            "write": True,
+                            "create": True,
+                            "unlink": False,
+                        },
+                    },
+                },
+            },
+        }
+
+        contract = assembler.assemble_unified_page_contract_v2(
+            source,
+            source_type="ui.contract",
+            client_type="web_pc",
+            request_id="test.native.row.record-entry-page-action",
+        )
+        row_action = next(
+            row for row in contract["actionContract"]["actionRuleList"]
+            if row.get("sourceWidgetId") == "page.row"
+        )
+        self.assertEqual(
+            row_action["target"]["record_entry"],
+            {
+                "model": "project.project",
+                "record_id": "${id}",
+                "entry_intent": "open",
+                "model_write_authority": True,
+                "action_id": 676,
+                "menu_id": 473,
+            },
+        )
+
     def test_native_relation_domain_wire_and_rejection(self):
         from odoo.addons.smart_core.core.native_relation_domain import compile_relation_domain
         fixture = json.loads((REPO_ROOT / "frontend/apps/web/scripts/fixtures/native_relation_domain.json").read_text())

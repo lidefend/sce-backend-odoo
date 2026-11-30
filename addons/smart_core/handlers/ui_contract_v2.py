@@ -104,7 +104,7 @@ REASON_SCENE_ACTION_BINDING_INVALID = _authority.REASON_SCENE_ACTION_BINDING_INV
 # contract on the delivery face.  Every change to the assembly inputs must
 # re-pin this literal, and scripts/verify/unified_page_contract_v2_assembler_guard.py
 # fails closed on a drift instead of letting the cache hide the change.
-ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v155"
+ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v156"
 
 
 def _create_defaults_fingerprint(env, model_name, params, ui_params):
@@ -1534,6 +1534,13 @@ class UiContractV2Handler(BaseIntentHandler):
         )
         contract_trimmed_at = time.monotonic()
         validate_delivered_references(contract_v2)
+        from ..core.unified_page_contract_v2_delivery_requirements import (
+            validate_contract_v2_delivery_requirements,
+        )
+        # The backend owns the promise that the final wire contract is complete.
+        # This runs after trimming and before the assembled cache write; the
+        # frontend decoder remains a defensive second check, not the authority.
+        validate_contract_v2_delivery_requirements(contract_v2)
         # Filled from the seal result below. The stored entry references this
         # exact dict, so the next hit carries the digests this request paid for
         # without a second walk over the payload.
