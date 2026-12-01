@@ -65,8 +65,8 @@ def main() -> int:
     assignments = _literal_assignments(tree)
     if assignments.get("INTENT_TYPE") != "ui.contract.v2":
         _fail(errors, "handler INTENT_TYPE must be ui.contract.v2")
-    if "UiContractHandler" not in source:
-        _fail(errors, "v2 intent must use ui.contract as source authority")
+    if "UiContractV2Handler" not in source:
+        _fail(errors, "v2 intent must use UiContractV2Handler as source authority")
     if "assemble_unified_page_contract_v2" not in source:
         _fail(errors, "v2 intent must assemble Unified Page Contract v2")
     if "trim_unified_page_contract_v2" not in source:

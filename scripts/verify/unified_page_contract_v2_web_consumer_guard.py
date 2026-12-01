@@ -142,7 +142,7 @@ def main() -> int:
     ))
     require_tokens(errors, navigation_runtime_source, "web v2 navigation runtime", (
         "resolveContractV2ActionRules(store)",
-        "['list', 'tree', 'kanban'].includes(v2ViewType)",
+        "['list', 'tree', 'kanban', 'calendar', 'hierarchy', 'activity'].includes(v2ViewType)",
     ))
     require_tokens(errors, shape_runtime_source, "web v2 shape runtime", (
         "resolveContractV2FieldWidgets",

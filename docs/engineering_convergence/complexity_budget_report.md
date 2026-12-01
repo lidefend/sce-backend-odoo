@@ -16,8 +16,8 @@ Generated from repository source files. This report is informational during the 
 | 7092 | Python source | `scripts/verify/frontend_scene_component_bridge_guard.py` |
 | 6920 | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
 | 6606 | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
-| 6278 | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
-| 5883 | Python source | `scripts/verify/frontend_dev_incremental.py` |
+| 6282 | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
+| 5888 | Python source | `scripts/verify/frontend_dev_incremental.py` |
 | 5309 | Python source | `addons/smart_core/app_config_engine/services/assemblers/page_assembler.py` |
 | 5294 | Python source | `scripts/verify/business_config_approval_runtime_smoke.py` |
 | 5028 | JavaScript source | `scripts/verify/local_dev_candidate_visual_smoke.mjs` |
@@ -41,7 +41,7 @@ Generated from repository source files. This report is informational during the 
 | 2767 | Python source | `addons/smart_core/delivery/platform_capability_explorer.py` |
 | 2750 | Python source | `addons/smart_core/handlers/api_data.py` |
 | 2747 | Python source | `addons/smart_construction_core/tests/test_p1_payment_request_capability.py` |
-| 2520 | Python source | `addons/smart_core/tests/test_odoo_native_alignment_boundaries.py` |
+| 2524 | Python source | `addons/smart_core/tests/test_odoo_native_alignment_boundaries.py` |
 | 2472 | Python source | `scripts/verify/test_frontend_professional_component_registry_guard.py` |
 | 2342 | Python source | `scripts/verify/backend_business_fact_model_audit.py` |
 | 2327 | YAML workflow | `scripts/verify/registry.yaml` |
@@ -292,8 +292,8 @@ Generated from repository source files. This report is informational during the 
 | 7092 | split_plan_required | Python source | `scripts/verify/frontend_scene_component_bridge_guard.py` |
 | 6920 | split_plan_required | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
 | 6606 | split_plan_required | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
-| 6278 | split_plan_required | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
-| 5883 | split_plan_required | Python source | `scripts/verify/frontend_dev_incremental.py` |
+| 6282 | split_plan_required | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
+| 5888 | split_plan_required | Python source | `scripts/verify/frontend_dev_incremental.py` |
 | 5309 | split_plan_required | Python source | `addons/smart_core/app_config_engine/services/assemblers/page_assembler.py` |
 | 5294 | split_plan_required | Python source | `scripts/verify/business_config_approval_runtime_smoke.py` |
 | 5028 | split_plan_required | JavaScript source | `scripts/verify/local_dev_candidate_visual_smoke.mjs` |
@@ -317,7 +317,7 @@ Generated from repository source files. This report is informational during the 
 | 2767 | split_plan_required | Python source | `addons/smart_core/delivery/platform_capability_explorer.py` |
 | 2750 | split_plan_required | Python source | `addons/smart_core/handlers/api_data.py` |
 | 2747 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_p1_payment_request_capability.py` |
-| 2520 | split_plan_required | Python source | `addons/smart_core/tests/test_odoo_native_alignment_boundaries.py` |
+| 2524 | split_plan_required | Python source | `addons/smart_core/tests/test_odoo_native_alignment_boundaries.py` |
 | 2472 | split_plan_required | Python source | `scripts/verify/test_frontend_professional_component_registry_guard.py` |
 | 2342 | split_plan_required | Python source | `scripts/verify/backend_business_fact_model_audit.py` |
 | 2327 | split_plan_required | YAML workflow | `scripts/verify/registry.yaml` |

@@ -2,6 +2,15 @@
 """Pure canonical projection for Odoo field metadata used by native contracts."""
 
 
+def project_declared_field_temporal(field_type):
+    normalized = str(field_type or "").strip().lower()
+    if normalized == "date":
+        return {"kind": "date", "timezoneAuthority": "not_applicable"}
+    if normalized == "datetime":
+        return {"kind": "datetime", "timezoneAuthority": "user"}
+    return None
+
+
 def project_native_field_descriptor(
     field_name,
     metadata=None,
@@ -48,6 +57,9 @@ def project_native_field_descriptor(
             out.pop("digits", None)
     if field_type == "monetary":
         out["currency_field"] = str(meta.get("currency_field") or "currency_id").strip()
+    temporal = project_declared_field_temporal(field_type)
+    if temporal:
+        out["temporal"] = temporal
     for key in (
         "change_default",
         "definition_record",

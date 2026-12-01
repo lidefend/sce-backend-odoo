@@ -243,6 +243,7 @@
     "fix/daily-runtime-product-version-ssh-20261129": ".agent/runs/DAILY-RUNTIME-PRODUCT-VERSION-SSH-20261129/run.json",
     "fix/daily-runtime-product-version-reuse-20261129": ".agent/runs/DAILY-RUNTIME-PRODUCT-VERSION-REUSE-20261129/run.json",
     "fix/daily-runtime-product-version-no-write-20261129": ".agent/runs/DAILY-RUNTIME-PRODUCT-VERSION-NO-WRITE-20261129/run.json",
-    "fix/main-scheduled-ci-long-chain-20261202": ".agent/runs/MAIN-SCHEDULED-CI-LONG-CHAIN-20261202/run.json"
+    "fix/main-scheduled-ci-long-chain-20261202": ".agent/runs/MAIN-SCHEDULED-CI-LONG-CHAIN-20261202/run.json",
+    "fix/main-scheduled-ci-long-chain-02-20261202": ".agent/runs/MAIN-SCHEDULED-CI-LONG-CHAIN-02-20261202/run.json"
   }
 }

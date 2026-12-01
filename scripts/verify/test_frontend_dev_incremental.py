@@ -2402,6 +2402,10 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             select_targets(["scripts/verify/unified_page_contract_v2_intent_guard.py"]),
             ["verify.unified_page_contract.v2.intent"],
         )
+        self.assertEqual(
+            select_targets(["scripts/verify/unified_page_contract_v2_web_consumer_guard.py"]),
+            ["verify.unified_page_contract.v2.web_consumer"],
+        )
 
     def test_native_occurrence_paths_select_producer_and_decoder_gates(self) -> None:
         expected = {

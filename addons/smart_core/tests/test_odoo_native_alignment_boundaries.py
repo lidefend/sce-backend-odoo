@@ -1793,6 +1793,10 @@ class TestOdooNativeAlignmentBoundaries(TransactionCase):
             "client_type": "web_pc",
             "accepted_contract_versions": ["2.7.x"],
             "client_contract_capabilities": [
+                "view.form.v1",
+                "container_tree.v2",
+                "data_source.v2",
+                "action_rule.v2",
                 "form.feedback.message.v1",
                 "form.feedback.draft.v1",
                 "form.navigation.anchor.v1",
