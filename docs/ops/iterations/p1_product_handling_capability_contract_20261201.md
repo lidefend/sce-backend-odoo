@@ -242,6 +242,11 @@ The `REQUEST_CHANGES` findings bound to
    native references and action/model mismatches are blockers, and a negative
    test proves a valid default capability cannot pass when a tile override
    targets another action while retaining the original menu.
+5. Follow-up review caught that the matrix assigned `render_profile=create` to
+   empty tree/kanban requests. Collection requests now remain `readonly`;
+   `create` is limited to a form with no record. Collection assertions also
+   require display-profile delivery and reject a page closed by
+   `FORM_CREATE_NOT_ALLOWED`.
 
 Local evidence for this remediation:
 
@@ -250,6 +255,7 @@ Local evidence for this remediation:
 | Effective scene maturity negative case | passed, 1 focused test | `.runtime/agent-runs/P1-PRODUCT-HANDLING-CAPABILITY-CONTRACT-20261201/review-effective-scene-maturity.log` |
 | Business role ORM family | passed, 63 tests | `.runtime/agent-runs/P1-PRODUCT-HANDLING-CAPABILITY-CONTRACT-20261201/review-business-role-full.log` |
 | Record-aware product matrix | passed, 2 tests, 0 issues | `.runtime/agent-runs/P1-PRODUCT-HANDLING-CAPABILITY-CONTRACT-20261201/review-product-capability-full.log` |
+| Collection request semantics follow-up | passed, 1 test, 0 issues, 7 tree + 2 kanban display requests | `.runtime/agent-runs/P1-PRODUCT-HANDLING-CAPABILITY-CONTRACT-20261201/review-product-matrix-collection-semantics.log` |
 | Modifier/collection contract lane | passed, including 3739 modifier differential cases | `make verify.frontend.collection_view_semantics.unit` |
 | Collaboration action-label wiring | passed, 1 Node test executable | `make verify.frontend.native_collaboration_presentation.unit` |
 | Frontend strict typecheck | passed | `make verify.frontend.typecheck.strict` |

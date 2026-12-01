@@ -900,7 +900,20 @@ class TestProductCapabilityContractMatrix(TransactionCase):
             )
 
     @staticmethod
-    def _assert_collection_alignment(env, action, model, view, contract):
+    def _assert_collection_alignment(
+        env,
+        action,
+        model,
+        view,
+        contract,
+        *,
+        render_profile,
+    ):
+        if render_profile != "readonly":
+            raise AssertionError(
+                "collection contract must use display semantics, got %r"
+                % render_profile
+            )
         try:
             context = ast.literal_eval(str(action.context or "{}"))
         except (SyntaxError, ValueError):
@@ -919,6 +932,22 @@ class TestProductCapabilityContractMatrix(TransactionCase):
             .get("effectiveRecordCapabilities")
             or {}
         )
+        global_status = (
+            (contract.get("statusContract") or {}).get("globalStatus") or {}
+        )
+        source_context = (
+            (contract.get("dataContract") or {}).get("dataMeta") or {}
+        ).get("sourceContext") or {}
+        delivered_profile = str(
+            source_context.get("renderProfile")
+            or source_context.get("render_profile")
+            or ""
+        ).strip().lower()
+        if delivered_profile and delivered_profile != "readonly":
+            raise AssertionError(
+                "collection contract delivered render profile %r"
+                % delivered_profile
+            )
         expected = {
             "read": bool(model.check_access_rights("read", raise_exception=False)),
             "create": bool(
@@ -938,6 +967,15 @@ class TestProductCapabilityContractMatrix(TransactionCase):
                 and not view_denials["delete"]
             ),
         }
+        if expected["read"] and (
+            global_status.get("pageVisible") is False
+            or global_status.get("pageAuth") == "none"
+            or global_status.get("reasonCode") == "FORM_CREATE_NOT_ALLOWED"
+        ):
+            raise AssertionError(
+                "collection page was closed by a form-create denial: %r"
+                % global_status
+            )
         for operation, value in expected.items():
             if value is False and effective.get(operation) is not False:
                 raise AssertionError(
@@ -1514,7 +1552,11 @@ class TestProductCapabilityContractMatrix(TransactionCase):
                     record = model.with_context(active_test=False).search(
                         [], limit=1
                     ) if view_type == "form" else model.browse()
-                    render_profile = "readonly" if record else "create"
+                    render_profile = (
+                        "create"
+                        if view_type == "form" and not record
+                        else "readonly"
+                    )
                     contract = self._contract_for(
                         actor,
                         action,
@@ -1589,7 +1631,12 @@ class TestProductCapabilityContractMatrix(TransactionCase):
                         observed_search_contracts += 1
                     if view_type == "tree":
                         self._assert_collection_alignment(
-                            actor, action, model, view, contract
+                            actor,
+                            action,
+                            model,
+                            view,
+                            contract,
+                            render_profile=render_profile,
                         )
                     if view_type == "form":
                         render_profile = "edit" if record else "create"
