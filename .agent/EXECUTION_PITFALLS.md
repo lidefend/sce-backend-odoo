@@ -540,3 +540,11 @@
 - 必须：页面有效能力必须至少按 模型ACL ∩ 记录规则 ∩ 原生View能力 ∩ 动作context 收紧；编辑请求在 write=false 时必须发布 effectiveRenderProfile=readonly。不得新增可独立维护的 pageReadonly 第二事实；安全执行边界仍由ACL、记录规则、字段权限和执行器承担。
 - 验证：python3 addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py; make verify.product_capability_contract.orm
 - 来源：.runtime/test-baseline/1796122097559219337/receipt.json; .runtime/test-baseline/1796122097559219337/odoo.log#native_form_denials_by_entry
+
+### PIT-066 — 平台持久化动作必须由契约进入前端行为与文案
+
+- 现象：form.save 规则使用 submit 触发器，被前端只接受 click 的过滤逻辑丢弃；页面随后用 rights 推导保存资格并硬编码保存草稿文案，契约语义没有真正到达用户操作。
+- 根因：前端把动作构建限制为 click，并在归一化 actionSemantics 时漏传 intent/target；兼容页头保留了第二套保存状态与文案来源。
+- 必须：form.save 不得因 triggerType=submit 被过滤；其 label、enabled、purpose、executor、target 必须从 Contract V2 原样消费。缺失或非法语义必须 ContractGapError 停机，不得由 rights、字段状态或硬编码文案补造保存入口。
+- 验证：make verify.frontend.contract_header_action.unit; make verify.frontend.contract_basis.unit; make verify.frontend.product_page_header.unit; make verify.frontend.create_record_user_journey.unit
+- 来源：frontend/apps/web/src/pages/contractForm/contractActionPresentation.ts; frontend/apps/web/scripts/contract_header_action_presentation_test.ts; frontend/apps/web/src/pages/ContractFormPage.vue

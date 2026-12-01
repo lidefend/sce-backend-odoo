@@ -60,6 +60,11 @@ declares view modes; Odoo resolves explicit action views or model default views.
 - Non-native actions are checked for stable identity, intent, source channel and source trace. Business/object execution requires semantics declared by the single shared vocabulary.
 - Page-level state is computed as the intersection of model ACL, record rules, native View capabilities and action-context restrictions. `<form edit="false">` now lowers `effectiveRecordCapabilities.write` for every view family and, on an edit request, lowers `effectiveRenderProfile` to `readonly`.
 - The real `menu_sc_enterprise_initialization` form is the representative page-readonly sample: its effective native form declares `create`, `edit` and `delete` denied, and Contract V2 projects all three denials.
+- The form consumer now requires `effectiveRecordCapabilities`; an existing contract that omits the effective verdict raises `ContractGapError` instead of silently disabling the page.
+- `buildContractFormActions` retains the platform `form.save` rule even though its trigger is `submit`, and carries the full target/intent into semantics validation. Save availability now comes from that declared action rather than rights alone.
+- Save button labels, “save before submit” guidance, validation feedback and collaboration copy consume the declared `form.save` label. Dispatch identity remains the stable technical `record.save` executor.
+- Native modifier evaluation now resolves every declared field through `resolveDeclaredModifierFieldValue(snapshot, live, field)`, so live form values and the contract snapshot use one ordered authority.
+- The frontend contract-basis ledger now binds page effective state and platform form persistence: 45 declaration bindings, 9 mechanism exemptions, 3 registered logic sites and 0 open defects.
 
 ## Backend Conclusion
 
@@ -165,6 +170,23 @@ No unsupported omission is silently counted as passed.
 | Contract V2 mobile/compact boundaries | passed, 163 tests | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
 | Representative action-control ORM | passed, 1 test, 0 issues | `.runtime/test-baseline/1796122455894522305/receipt.json` |
 | Contract V2 assembler guard | passed | `make verify.unified_page_contract.v2.assembler` |
+| Frontend strict typecheck | passed | `make verify.frontend.typecheck.strict` |
+| Frontend lint | passed, 0 warnings | `make verify.frontend.lint.src` |
+| Contract header/save action | passed, including `form.save purpose=save_draft` | `make verify.frontend.contract_header_action.unit` |
+| Frontend contract basis | passed, 45 bindings, 0 open defects | `make verify.frontend.contract_basis.unit` |
+| Product page header | passed, 78 unit tests and header guard | `make verify.frontend.product_page_header.unit` |
+| Native collaboration copy | passed | `make verify.frontend.native_collaboration_presentation.unit` |
+| Create/save user journey | passed | `make verify.frontend.create_record_user_journey.unit` |
+| Node component/embedded consumption | passed, 48 cases | `make verify.frontend.node_component.unit` |
+| Canonical form presenter | passed, 177 core cases plus declared-action cases | `make verify.frontend.canonical_form_presenter.unit` |
+
+`verify.frontend.quick.gate` passed every affected page/action/relation/modifier
+gate and reached the static build. The build is `not_run + environment_defect`
+because `.env.dev` is absent:
+
+```text
+frontend static build env file not found: .env.dev
+```
 
 `ci.local.iteration` reached the product test plan but the disposable
 PostgreSQL test container crashed while preparing the
@@ -190,17 +212,18 @@ independently. Exact-head remote CI remains mandatory.
 
 ## Status
 
-Backend product-handling contract matrix: passed for the recorded candidate
-inputs.
+Backend product-handling contract matrix and frontend contract consumption:
+passed for the recorded candidate inputs.
 
 Native action family regression and role ORM family passed. Browser/user
-acceptance is explicitly `not_run` for this round by owner decision.
+acceptance is explicitly `not_run`.
 
 Completion dimensions:
 
-- Batch validation: passed at the affected backend family level.
+- Batch validation: passed at the affected backend and frontend family level.
 - Local full iteration: `not_run + environment_defect` because of the test
   PostgreSQL shared-memory crash.
 - Mainline integration: pending exact-head remote CI and protected merge.
 - Deployment: not run.
-- User acceptance: `not_run` by owner decision for this backend-only round.
+- User acceptance: `not_run`; the frontend gates prove contract consumption,
+  not a browser user journey.

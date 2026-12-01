@@ -51,8 +51,8 @@ function activateTdesignRow(context: unknown): void {
     <div v-if="table.rows.length" class="scene-relation-table__viewport">
       <component
         :is="driverTable"
-        class="scene-tdesign-table"
         v-if="componentModel === 'vue' && driverTable"
+        class="scene-tdesign-table"
         :data="tdesignRows"
         :columns="tdesignColumns"
         row-key="id"

@@ -50,6 +50,7 @@ export function useRecordFormActions(dependencies: ActionDependencies) {
     collectWritableValues,
     comparableFieldValue,
     contract,
+    contractSaveAction,
     contractActionRuleKey,
     contractActionConfirmationPrompt,
     contractFieldSequenceFromOrder,
@@ -122,6 +123,7 @@ export function useRecordFormActions(dependencies: ActionDependencies) {
     validationFieldErrors,
     writeContractFormRecord,
   } = dependencies;
+  const declaredSaveLabel = () => String(contractSaveAction.value?.label || '');
 
   // ---------------------------------------------------------------------------
   // Save-operation ownership across awaits
@@ -433,7 +435,10 @@ export function useRecordFormActions(dependencies: ActionDependencies) {
     );
     validationErrors.value = payload.messages;
     validationFieldErrors.value = payload.fieldErrors;
-    submissionFeedback.value = { kind: 'warn', message: '请先补充必填信息，再保存草稿或提交。' };
+    submissionFeedback.value = {
+      kind: 'warn',
+      message: `请先补充必填信息，再${declaredSaveLabel()}或提交。`,
+    };
     await focusFirstValidationError();
     return { ok: false, coveredFieldNames: [], superseded: false };
   }
@@ -479,6 +484,7 @@ export function useRecordFormActions(dependencies: ActionDependencies) {
       one2manyIssues: one2manyValidation.value.issues,
       model: operation.model,
       recordId: operation.recordId,
+      saveLabel: declaredSaveLabel(),
       resolvePendingInlineRelationCreates: () => saveOperationOwnsSurface(operation)
         ? resolvePendingInlineRelationCreates() : Promise.resolve(['保存上下文已变化']),
       resolvePendingMany2manyTagCreates: () => saveOperationOwnsSurface(operation)

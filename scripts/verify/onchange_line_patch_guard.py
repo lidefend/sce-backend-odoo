@@ -59,7 +59,7 @@ def main() -> int:
         'const rowState = String(patch.row_state || \'\').trim().toLowerCase();',
         'messages.push(`处理建议：${formRuntimeCommandHintLabel(patch.command_hint)}`);',
         'linePatches: Array.isArray(response?.line_patches) ? response.line_patches : [],',
-        'context.onchangeLinePatches.value=linePatches',
+        'context.onchangeLinePatches.value = linePatches;',
         'context.applyOnchangeLinePatches(linePatches)',
     ]
     for marker in form_markers:

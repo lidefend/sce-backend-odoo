@@ -373,6 +373,7 @@ import { isHudEnabled, isSceneBlocksDebugEnabled } from '../config/debug';
 import { config } from '../config';
 import { intentRequest } from '../api/intents';
 import { ApiError } from '../api/client';
+import { contractGapError } from '../app/contract/contractGap';
 import type { ChatterTimelineEntry } from '../api/chatter';
 import { executeButton } from '../api/executeButton';
 import { triggerOnchange } from '../api/onchange';
@@ -1422,6 +1423,7 @@ const submissionReadinessState = computed(() => {
 });
 const rights = computed(() => {
   const denied = { read: false, write: false, create: false, unlink: false, duplicate: false };
+  if (!v2ContractStore.value) return denied;
   // The page does not judge its own access: the store owns the single verdict
   // derived from the contract's declared status, so the action surfaces and this
   // form can never disagree about a declared refusal.
@@ -1430,7 +1432,11 @@ const rights = computed(() => {
   }
   const authoritative = resolveContractV2EffectiveFormCapabilities(v2ContractStore.value);
   if (!authoritative) {
-    return denied;
+    throw contractGapError({
+      kind: 'contract_defect',
+      missing: 'statusContract.globalStatus.effectiveRecordCapabilities',
+      requiredDeclarationLayer: 'P0:smart_core:unified_page_contract_v2_status',
+    }, '页面有效操作能力未声明');
   }
   const unlinkState = recordActionStates.value.find((state) => state.operation === 'unlink');
   return {
@@ -1441,10 +1447,39 @@ const rights = computed(() => {
     duplicate: authoritative.duplicate,
   };
 });
+const saveActionRequired = computed(() => (
+  !isConfigurationPreview.value
+  && (renderProfile.value === 'create' || renderProfile.value === 'edit')
+));
+const contractSaveAction = computed(() => {
+  if (!v2ContractStore.value) return null;
+  const action = contractActions.value.find((candidate) => (
+    candidate.authorityActionId === 'form.save'
+  )) || null;
+  if (!saveActionRequired.value) return action;
+  if (!action) {
+    throw contractGapError({
+      kind: 'contract_defect',
+      missing: 'actionContract.actionRuleList[actionId=form.save]',
+      requiredDeclarationLayer: 'P0:smart_core:form_persistence_action',
+    }, '可编辑表单未声明保存动作');
+  }
+  const semantics = action.actionSemantics;
+  if (
+    semantics?.kind !== 'persistence'
+    || semantics.executor !== 'record.save'
+    || (semantics.purpose !== 'save' && semantics.purpose !== 'save_draft')
+  ) {
+    throw contractGapError({
+      kind: 'contract_defect',
+      missing: 'actionContract.actionRuleList[actionId=form.save].actionSemantics',
+      requiredDeclarationLayer: 'P0:smart_core:action_semantics_vocabulary',
+    }, '保存动作语义声明非法');
+  }
+  return action;
+});
 const canSave = computed(() => (
-  !isConfigurationPreview.value && (renderProfile.value === 'edit'
-    ? rights.value.write
-    : renderProfile.value === 'create' && rights.value.create)
+  !isConfigurationPreview.value && Boolean(contractSaveAction.value?.enabled)
 ));
 const { driverConfig: contractFormDriverConfig, changeDriver: changeContractFormDriver } = useContractFormComponentDriverRuntime({
   actionId: () => actionId.value || 0, model: () => model.value, renderMode: () => renderProfile.value,
@@ -1571,7 +1606,9 @@ const pageDisplaySubtitle = computed(() => {
 const suppressPageHeaderTitle = computed(() => false);
 const currentRenderProfileLabel = computed(() => renderProfileLabel(renderProfile.value));
 const intakeCreateButtonLabel = computed(() => {
-  return busy.value && busyKind.value === 'save' ? formUiLabel('saving') : formUiLabel('save');
+  return busy.value && busyKind.value === 'save'
+    ? formUiLabel('saving')
+    : String(contractSaveAction.value?.label || '');
 });
 const submitButtonLabel = computed(() => resolveSubmitButtonLabel({
   busy: busy.value,
@@ -1580,7 +1617,7 @@ const submitButtonLabel = computed(() => resolveSubmitButtonLabel({
   hasFooterAction: Boolean(primaryCreateFooterAction.value),
   hasPrimarySubmitAction: Boolean(primarySubmitAction.value),
   recordId: recordId.value,
-  saveLabel: formUiLabel('save'),
+  saveLabel: String(contractSaveAction.value?.label || ''),
   savingLabel: formUiLabel('saving'),
 }));
 const primaryBusinessActionState = computed(() => resolvePrimaryBusinessActionState({
@@ -1599,13 +1636,7 @@ const showDraftSaveAction = computed(() => {
 });
 const draftSaveButtonLabel = computed(() => {
   if (busy.value && busyKind.value === 'save') return formUiLabel('saving');
-  const declaredLabel = String(declaredFormGovernance.value.primary_action_label || '').trim();
-  // A dispatch entry records a handling context, so its declared label holds for
-  // the record surface too; every other contract keeps the generic create/edit
-  // wording it has always used.
-  const dispatchContext = isDispatchContextGovernance(declaredFormGovernance.value);
-  if (declaredLabel && (!recordId.value || dispatchContext)) return declaredLabel;
-  return '保存草稿';
+  return String(contractSaveAction.value?.label || '');
 });
 const showDiscardAction = computed(() => !isIntakeCreateMode.value && Boolean(recordId.value) && hasChanges.value);
 const groupedHeaderActions = computed(() => groupContractHeaderActions({
@@ -1616,6 +1647,7 @@ const groupedHeaderActions = computed(() => groupContractHeaderActions({
 const headerBusinessActionPresentation = computed(() => presentContractHeaderActions({
   direct: groupedHeaderActions.value.direct, overflow: groupedHeaderActions.value.overflow,
   excludedKeys: new Set([
+    contractSaveAction.value?.key,
     primaryCreateFooterAction.value?.key,
     primarySubmitAction.value?.key,
   ].filter((key): key is string => Boolean(key))),
@@ -1735,7 +1767,10 @@ const isQuickSubmitDisabled = computed(() => {
 const primaryFormActionDisabled = computed(() => primaryBusinessActionState.value.disabled);
 const primaryFormActionHint = computed(() => {
   if (primarySubmitAction.value && !primarySubmitAction.value.enabled) return primarySubmitAction.value.hint;
-  return primarySubmitAction.value && recordId.value && hasChanges.value ? '请先保存草稿，再提交审批' : '';
+  const saveLabel = String(contractSaveAction.value?.label || '').trim();
+  return primarySubmitAction.value && recordId.value && hasChanges.value && saveLabel
+    ? `请先${saveLabel}，再提交审批`
+    : '';
 });
 const primaryBusinessFormAction = computed(() => (
   !recordId.value ? primaryCreateFooterAction.value : primarySubmitAction.value
@@ -1927,7 +1962,7 @@ const {
   runtimeState, setStatusbarValue, showNativeDefaultSectionTitle, useNativeFormTree, layoutNodes,
   nativeFieldSchemasForNodes, nativeRequiredEditableFieldNames, collectSceneValidationPrecheckErrors, onTemplateFieldChange, relationFieldAdapter,
 } = useRecordActionPresentation({
-  modifierValues: formModifierValues,
+  modifierValues: formModifierValues, contractSaveAction,
   beginActionFeedback: actionFeedback.begin,
   ErrorCodes, actionId, activeChatterLabel,
   activeChatterMode, activityAssigneeId, activityDeadline,
@@ -2157,7 +2192,7 @@ const {
   buildSaveRecordPayload, busy, busyKind, busyActionIdentity,
   canSave, captureIntakeAutosave, clearIntakeAutosave, closeContractPromptAction,
   collectSceneValidationPrecheckErrors, collectWritableValues,
-  comparableFieldValue, contract, contractActionConfirmationPrompt, contractActionRuleKey,
+  comparableFieldValue, contract, contractSaveAction, contractActionConfirmationPrompt, contractActionRuleKey,
   contractFieldSequenceFromOrder, contractModeFeedback, contractV2ActionRules,
   createContractFormRecord, currentFormDesignFieldKeys, currentFormOrderedFieldKeys,
   dirtyFieldSet, draggingFieldLabel, effectiveFieldGroupTitleForDraft,

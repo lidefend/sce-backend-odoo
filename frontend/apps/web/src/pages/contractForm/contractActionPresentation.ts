@@ -82,7 +82,9 @@ export function buildContractFormActions(params: {
       if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return;
       const row = raw as Record<string, unknown>;
       const triggerType = String(row.triggerType || row.trigger_type || '').trim();
-      if (triggerType && triggerType !== 'click') return;
+      const platformPersistence = String(row.actionId || '').trim() === 'form.save'
+        && String(row.sourceChannel || row.source_channel || '').trim() === 'platform_form_action';
+      if (triggerType && triggerType !== 'click' && !platformPersistence) return;
       const key = String(row.actionKey || row.key || row.actionId || '').trim();
       if (!key) return;
       const target = parseMaybeJsonRecord(row.target);
@@ -207,7 +209,12 @@ export function buildContractFormActions(params: {
     const actionId = authorizedWindowTarget?.actionId ?? (requiresAuthorizedResolution ? null : requestedActionId);
     const menuId = authorizedWindowTarget?.menuId ?? (requiresAuthorizedResolution ? null : requestedMenuId);
     const openUrl = String(payload.url || row.url || '').trim();
-    if (effectiveKind === 'open' && !actionId && !openUrl) continue;
+    if (
+      effectiveKind === 'open'
+      && !actionId
+      && !openUrl
+      && authorityActionId !== 'form.save'
+    ) continue;
     const methodName = detectObjectMethodFromActionKey(key, String(payload.method || row.method || '').trim());
     const selectionRaw = String(row.selection || 'none').trim().toLowerCase();
     const selection = selectionRaw === 'single' || selectionRaw === 'multi' ? selectionRaw : 'none';
@@ -299,7 +306,13 @@ export function buildContractFormActions(params: {
       domainRaw: String(payload.domain_raw || '').trim(),
       target: String(payload.target || targetRaw.target || '').trim(),
       url: openUrl,
-      actionSemantics: normalizeActionSemantics({ actionId: authorityActionId, backendIdentity, actionSemantics: row.actionSemantics }),
+      actionSemantics: normalizeActionSemantics({
+        actionId: authorityActionId,
+        backendIdentity,
+        actionSemantics: row.actionSemantics,
+        intent: String(row.intent || '').trim(),
+        target: targetRaw,
+      }),
       enabled,
       authorizationAllowed,
       requiresSavedRecord,

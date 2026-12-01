@@ -122,8 +122,17 @@ if (
     fail("the projection does not declare the container field-grid column count")
 if "CONTAINER_GRID_COLUMNS_DEFAULT = 2" not in assembler:
     fail("the projection does not resolve an undeclared field grid against the official two-column default")
+projection_import = re.search(
+    r"from\s+\.\.core\.unified_page_contract_v2_assembler\s+import\s+"
+    r"(?:\(([\s\S]*?)\)|([^\n]+))",
+    projection,
+)
+imported_names = (
+    (projection_import.group(1) or projection_import.group(2))
+    if projection_import else ""
+)
 if (
-    "from ..core.unified_page_contract_v2_assembler import declare_container_columns" not in projection
+    "declare_container_columns" not in imported_names
     or "declare_container_columns(node)" not in projection
 ):
     fail("the projection does not complete the field-grid declaration for a late-appended grid container")

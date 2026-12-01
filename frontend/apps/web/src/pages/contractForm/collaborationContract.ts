@@ -249,14 +249,16 @@ export function nativeCollaborationUnavailableMessage(params: {
   model: string;
   renderProfile: string;
   hasAttachments: boolean;
+  saveLabel: string;
   authorityDenied?: boolean;
 }) {
   if (params.authorityDenied) return '当前记录不在所选业务范围内，暂不显示协作日志。';
   if (params.recordId && params.model) return '';
   if (params.renderProfile === 'create') {
+    const submitText = `${params.saveLabel}或提交`;
     return params.hasAttachments
-      ? '保存草稿或提交生成单据后，可记录沟通、记录备注和安排计划；附件会随保存草稿或提交一起上传。'
-      : '保存草稿或提交生成单据后，可记录沟通、记录备注和安排计划。';
+      ? `${submitText}生成单据后，可记录沟通、记录备注和安排计划；附件会随${submitText}一起上传。`
+      : `${submitText}生成单据后，可记录沟通、记录备注和安排计划。`;
   }
   return '当前记录尚未加载完成，暂不能写入协作日志。';
 }

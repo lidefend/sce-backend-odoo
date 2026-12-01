@@ -157,7 +157,12 @@ function fieldValue(field: SceneField): string {
                     {{ field.label }}<span v-if="field.required" aria-hidden="true">*</span>
                   </label>
 
-                  <div v-if="field.readonly" class="scene-readonly-value" :id="field.id" data-readonly-fact>
+                  <div
+                    v-if="field.readonly"
+                    :id="field.id"
+                    class="scene-readonly-value"
+                    data-readonly-fact
+                  >
                     <span>{{ field.value || '无' }}</span>
                     <small v-if="field.source">来源：{{ field.source }}</small>
                   </div>

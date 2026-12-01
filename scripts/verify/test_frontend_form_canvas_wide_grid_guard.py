@@ -94,7 +94,7 @@ class ReadonlyGridGuardTests(unittest.TestCase):
         target = '/addons/smart_core/handlers/ui_contract_v2_projection.py'
         for rewrite in (
             lambda value: value.replace('declare_container_columns(node)', 'declared_layout_columns(node)'),
-            lambda value: value.replace('from ..core.unified_page_contract_v2_assembler import declare_container_columns\n', '', 1),
+            lambda value: value.replace('    declare_container_columns,\n', '', 1),
         ):
             with self.assertRaisesRegex(SystemExit, 'late-appended grid container'):
                 self.run_guard(target=target, rewriter=rewrite)

@@ -59,10 +59,17 @@ assert.deepEqual(resolveNativeFollowerContract({
 }, 'exact backend intents and action authority project into the professional component');
 
 assert.equal(nativeCollaborationUnavailableMessage({
-  recordId: 1, model: 'res.users', renderProfile: 'detail', hasAttachments: true,
+  recordId: 1, model: 'res.users', renderProfile: 'detail', hasAttachments: true, saveLabel: '保存草稿',
 }), '', 'a loaded record keeps the collaboration panel without an unavailable message');
 assert.equal(nativeCollaborationUnavailableMessage({
-  recordId: 1, model: 'res.users', renderProfile: 'detail', hasAttachments: true, authorityDenied: true,
+  recordId: 1, model: 'res.users', renderProfile: 'detail', hasAttachments: true, saveLabel: '保存草稿', authorityDenied: true,
 }), '当前记录不在所选业务范围内，暂不显示协作日志。', 'an authority-absent record projects the declared neutral state instead of a record-level error');
+assert.ok(nativeCollaborationUnavailableMessage({
+  recordId: 0,
+  model: 'res.users',
+  renderProfile: 'create',
+  hasAttachments: true,
+  saveLabel: '暂存',
+}).includes('暂存或提交'), 'create-flow collaboration copy must consume the declared save label');
 
 console.log('native collaboration presentation tests passed');

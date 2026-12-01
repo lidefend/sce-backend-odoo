@@ -93,6 +93,7 @@ export function useRecordActionPresentation(dependencies: PresentationDependenci
     resolveNativeAttachmentLabel,
   } = useRecordCollaborationPresentation({
     v2ContractStore, recordId, model, renderProfile, busy,
+    saveLabel: dependencies.contractSaveAction,
     configurationPreview: computed(() => Boolean(route.query.preview_token)),
     activeChatterMode, activeChatterLabel, chatterDraft, replyTarget, activitySummary, activityDeadline, activityNote,
     collaborationUserQuery, collaborationUserOptions, collaborationUserChoices, collaborationUsersLoading,

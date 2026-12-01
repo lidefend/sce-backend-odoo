@@ -370,6 +370,7 @@ class CachedFavoriteRuntimeTests(unittest.TestCase):
             'logging': logging,
             'seal_unified_page_contract': seal,
             'verify_unified_page_contract_integrity': lambda _sealed: (True, ''),
+            'validate_contract_v2_delivery_requirements': lambda _contract: None,
             'build_observation': lambda **kwargs: kwargs,
             'emit_observation_line': lambda _observation, **_kwargs: True,
             'resolve_published_version_ref': lambda *_args, **_kwargs: '',

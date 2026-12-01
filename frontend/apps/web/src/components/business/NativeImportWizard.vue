@@ -1,5 +1,10 @@
 <template>
-  <ScDialog v-if="contract && labels" :open="visible" :busy="busy" :title="labels.title" :close-label="labels.cancel_label"
+  <ScDialog
+    v-if="contract && labels"
+    :open="visible"
+    :busy="busy"
+    :title="labels.title"
+    :close-label="labels.cancel_label"
     panel-class="native-import-wizard" data-dialog-purpose="native-import" @close="cancel">
     <template v-if="completed">
       <h3>{{ labels.result_label }}</h3>
@@ -11,14 +16,21 @@
       <a v-for="item in templates" :key="item.template" :href="item.template" download>{{ item.label }}</a>
     </div>
     <ScButton v-if="updateExport?.enabled" :disabled="busy" @click="exportUpdateFile">{{ updateExport.label }}</ScButton>
-    <ScFileField :key="session" :accept="labels.file_accept" :choose-label="labels.choose_file_label"
+    <ScFileField
+      :key="session"
+      :accept="labels.file_accept"
+      :choose-label="labels.choose_file_label"
       :empty-label="labels.empty_file_label" :disabled="busy" @change="selectFile" />
     <ScDisclosure :title="labels.options_label" :disabled="busy">
       <div v-for="field in optionFields" :key="field.name" class="native-import-wizard__column">
-        <ScCheckbox v-if="field.type === 'boolean'" :checked="Boolean(options[field.name])"
+        <ScCheckbox
+          v-if="field.type === 'boolean'"
+          :checked="Boolean(options[field.name])"
           :disabled="busy" @update:checked="changeOption(field.name, $event)">{{ field.label }}</ScCheckbox>
         <template v-else><label :for="`import-option-${field.name}`">{{ field.label }}</label>
-          <ScInput :id="`import-option-${field.name}`" :model-value="String(options[field.name] ?? '')"
+          <ScInput
+            :id="`import-option-${field.name}`"
+            :model-value="String(options[field.name] ?? '')"
             :disabled="busy" @update:model-value="changeOption(field.name, $event)" /></template>
       </div>
     </ScDisclosure>
@@ -27,7 +39,10 @@
     <div class="native-import-wizard__mapping">
       <div v-for="(header, index) in contract.headers" :key="index" class="native-import-wizard__column" :data-import-column="index">
         <label :for="`native-import-column-${index}`">{{ labels.column_label }}：{{ header }}</label>
-        <ScSelect :id="`native-import-column-${index}`" :model-value="mapping[index] || ''" :options="fieldOptions"
+        <ScSelect
+          :id="`native-import-column-${index}`"
+          :model-value="mapping[index] || ''"
+          :options="fieldOptions"
           :disabled="busy" :aria-label="`${labels.field_label}：${header}`" @update:model-value="changeMapping(index, $event)" />
         <small>{{ labels.preview_label }}</small>
         <ul><li v-for="(value, row) in contract.preview[index] || []" :key="row">{{ value }}</li></ul>

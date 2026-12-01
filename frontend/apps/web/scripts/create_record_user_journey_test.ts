@@ -419,6 +419,7 @@ async function validateEdit(values: Record<string, unknown>, visible = true) {
   return validateBeforeSaveRecord({
     model: 'x.document',
     recordId: 501,
+    saveLabel: '保存草稿',
     collectSceneValidationPrecheckErrors: () => [],
     collectWritableValues: () => values,
     formData: { title: 'Existing title', owner_id: false, ...values },

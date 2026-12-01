@@ -44,7 +44,7 @@ def main() -> int:
         # The declared value domain has exactly one rule, owned by the engine.
         'export function resolveDeclaredModifierFieldValue(',
         "live[name] !== undefined",
-        'valueField ? resolveFieldValue(valueField) : row.value',
+        'valueField ? resolve(valueField) : row.value',
     ]
     for marker in engine_markers:
         if marker not in engine:

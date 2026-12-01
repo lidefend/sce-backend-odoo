@@ -58,6 +58,25 @@ class ProductPageHeaderGuardTest(unittest.TestCase):
         with patch("pathlib.Path.read_text", altered):
             self.assertTrue(any("status-interactive" in item for item in validate()))
 
+    def test_save_label_must_come_from_the_declared_form_action(self):
+        real = Path.read_text
+
+        def altered(path, *args, **kwargs):
+            value = real(path, *args, **kwargs)
+            if path.name == "ContractFormPage.vue":
+                return value.replace(
+                    "return String(contractSaveAction.value?.label || '');",
+                    "return '保存草稿';",
+                )
+            return value
+
+        with patch("pathlib.Path.read_text", altered):
+            failures = validate()
+        self.assertTrue(
+            any("invents a save-draft label" in item for item in failures),
+            failures,
+        )
+
     def test_adapter_must_single_source_its_fixed_presentation_mode(self):
         real = Path.read_text
 
