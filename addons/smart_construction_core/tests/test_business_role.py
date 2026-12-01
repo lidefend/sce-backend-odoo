@@ -172,6 +172,35 @@ class TestBusinessRole(BusinessTransactionCase):
             "ATOMIC_CAPABILITY_VALIDATOR_NOT_IMPLEMENTED",
         )
 
+    def test_scene_maturity_validates_the_effective_tile_payload(self):
+        menu = self.env.ref("smart_construction_core.menu_business_role")
+        action = menu.action
+        other_action = self.env.ref(
+            "smart_construction_core.menu_sc_workspace_my_project"
+        ).action
+        self.assertEqual(menu.action, action)
+        self.assertNotEqual(action.id, other_action.id)
+        capability = self.env.ref(
+            "smart_construction_core.sc_cap_business_role_manage"
+        ).with_user(self.admin)
+        default_maturity = capability._atomic_capability_maturity()
+        self.assertTrue(default_maturity["mature"], default_maturity)
+        scene = self.env["sc.scene"].create({
+            "code": "test.scene.effective.maturity",
+            "name": "Effective tile maturity",
+            "is_test": True,
+            "tile_ids": [(0, 0, {
+                "capability_id": capability.id,
+                "payload_override": {"action_id": other_action.id},
+            })],
+        })
+        status, issues, _validation = scene._validate_scene()
+        self.assertEqual(status, "fail", issues)
+        self.assertIn(
+            "ATOMIC_CAPABILITY_IMMATURE",
+            {issue.get("code") for issue in issues},
+        )
+
     def test_atomic_capability_contract_matches_database_entry(self):
         from odoo.addons.smart_core.handlers.ui_contract_v2 import UiContractV2Handler
 

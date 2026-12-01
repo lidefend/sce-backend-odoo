@@ -313,7 +313,7 @@ class ScCapability(models.Model):
                 resolved["native_reference_error"] = "NATIVE_REFERENCE_INVALID"
         return resolved
 
-    def _atomic_capability_maturity(self, user=None):
+    def _atomic_capability_maturity(self, user=None, *, payload=None):
         """Derive maturity from Odoo model/view/action/menu/ACL facts.
 
         The capability record contributes only its stable audit identity and
@@ -343,7 +343,21 @@ class ScCapability(models.Model):
                 "checks": [],
                 "blockers": ["ATOMIC_CAPABILITY_VALIDATOR_NOT_IMPLEMENTED"],
             }
-        payload = self._resolve_payload(self.default_payload or {})
+        payload = self._resolve_payload(self.default_payload if payload is None else payload)
+        if payload.get("native_reference_error"):
+            return {
+                "capability": self.key,
+                "family": family,
+                "applicable": True,
+                "mature": False,
+                "reason_code": "ATOMIC_NATIVE_REFERENCE_INVALID",
+                "checks": [{
+                    "check": "native_references_valid",
+                    "passed": False,
+                    "detail": payload["native_reference_error"],
+                }],
+                "blockers": ["ATOMIC_NATIVE_REFERENCE_INVALID"],
+            }
         native_bound = any(
             payload.get(key)
             for key in ("action_id", "menu_id", "action_xmlid", "menu_xmlid", "model")
@@ -410,6 +424,11 @@ class ScCapability(models.Model):
                 "checks": checks,
                 "blockers": blockers,
             }
+        check(
+            "action_model_matches",
+            model_name == str(getattr(action, "res_model", "") or "").strip(),
+            "%s == %s" % (model_name, action.res_model),
+        )
         model = actor.env[model_name].with_user(actor)
         module_name = str(getattr(model, "_module", "") or "").strip()
         module = actor.env["ir.module.module"].sudo().search(
@@ -892,7 +911,11 @@ class ScScene(models.Model):
                     "message": _("Capability is inactive."),
                     "detail": {"tile_id": tile.id, "capability_key": cap.key},
                 })
-            maturity = cap._atomic_capability_maturity(user=self.env.user)
+            payload = tile._merge_payload(cap.default_payload or {}, tile.payload_override or {})
+            maturity = cap._atomic_capability_maturity(
+                user=self.env.user,
+                payload=payload,
+            )
             if cap.maturity_family and not maturity.get("mature"):
                 issues.append({
                     "code": "ATOMIC_CAPABILITY_IMMATURE",
@@ -922,7 +945,6 @@ class ScScene(models.Model):
                         "detail": {"tile_id": tile.id, "capability_key": cap.key, "group_ids": missing},
                     })
 
-            payload = tile._merge_payload(cap.default_payload or {}, tile.payload_override or {})
             menu_xmlid = payload.get("menu_xmlid")
             if menu_xmlid:
                 if not self.env.ref(menu_xmlid, raise_if_not_found=False):

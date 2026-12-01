@@ -98,6 +98,25 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
                 self.assertNotIn("verify.lane.telemetry.unit", select_iteration_targets([path]))
                 self.assertEqual(select_iteration_targets([path]), [])
 
+    def test_shared_form_guard_tools_map_to_their_nonzero_gates(self):
+        cases = {
+            "scripts/verify/frontend_form_canvas_wide_grid_guard.py":
+                "verify.frontend.form_canvas_layout.guard",
+            "scripts/verify/test_frontend_form_canvas_wide_grid_guard.py":
+                "verify.frontend.form_canvas_layout.guard",
+            "scripts/verify/modifiers_runtime_guard.py":
+                "verify.frontend.modifiers_runtime.guard",
+            "scripts/verify/onchange_line_patch_guard.py":
+                "verify.frontend.onchange_line_patch.guard",
+            "scripts/verify/relation_read_closure_guard.py":
+                "verify.frontend.relation_read_closure.guard",
+            "scripts/verify/x2many_inline_edit_guard.py":
+                "verify.frontend.x2many_inline_edit.guard",
+        }
+        for path, target in cases.items():
+            with self.subTest(path=path):
+                self.assertIn(target, select_targets([path]))
+
     def test_release_tool_tests_remain_in_full_lane_without_selecting_full_lane(self):
         from scripts.audit.verification_lane_coverage import parse_make
         _targets, _recipes, prerequisites, _phony = parse_make(Path(__file__).resolve().parents[2])

@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
+import { computed, type ComputedRef } from 'vue';
 import { shouldShowNativeCollaborationPanel } from '../src/pages/contractForm/collaborationPresentation';
 import { nativeCollaborationUnavailableMessage, resolveNativeFollowerContract } from '../src/pages/contractForm/collaborationContract';
+import { useRecordActionPresentation } from '../src/pages/contractForm/useRecordActionPresentation';
 
 assert.equal(shouldShowNativeCollaborationPanel({
   hasChatterActions: true,
@@ -71,5 +73,31 @@ assert.ok(nativeCollaborationUnavailableMessage({
   hasAttachments: true,
   saveLabel: '暂存',
 }).includes('暂存或提交'), 'create-flow collaboration copy must consume the declared save label');
+
+let wiredSaveLabel: ComputedRef<string> | undefined;
+const emptyHook = () => ({});
+const actionPresentationDependencies = new Proxy<Record<string, unknown>>({
+  contractSaveAction: computed(() => ({ label: '暂存' })),
+  useRecordCollaborationPresentation: (context: { saveLabel: ComputedRef<string> }) => {
+    wiredSaveLabel = context.saveLabel;
+    return {};
+  },
+  useRecordContractSemantics: emptyHook,
+  useRecordFormLayout: emptyHook,
+  useRecordFormFieldSchemas: emptyHook,
+}, {
+  get: (target, key) => Reflect.get(target, key),
+});
+useRecordActionPresentation(actionPresentationDependencies);
+assert.equal(wiredSaveLabel?.value, '暂存', 'the action presentation layer passes the declared save label to collaboration');
+const wiredCreateMessage = nativeCollaborationUnavailableMessage({
+  recordId: 0,
+  model: 'res.users',
+  renderProfile: 'create',
+  hasAttachments: true,
+  saveLabel: wiredSaveLabel?.value || '',
+});
+assert.ok(wiredCreateMessage.includes('暂存或提交'), 'the wired create-flow copy keeps the contract save label');
+assert.equal(wiredCreateMessage.includes('[object Object]'), false, 'the save action object is never stringified into user copy');
 
 console.log('native collaboration presentation tests passed');

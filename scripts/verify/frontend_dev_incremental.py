@@ -240,6 +240,18 @@ AUDITED_TEST_PRODUCER_OWNERS = {
 RULES = (
     Rule(("scripts/verify/list_surface_clean_guard.py",),
          ("verify.page_contract_gate_wiring.unit",)),
+    Rule((
+        "scripts/verify/frontend_form_canvas_wide_grid_guard.py",
+        "scripts/verify/test_frontend_form_canvas_wide_grid_guard.py",
+    ), ("verify.frontend.form_canvas_layout.guard",)),
+    Rule(("scripts/verify/modifiers_runtime_guard.py",),
+         ("verify.frontend.modifiers_runtime.guard",)),
+    Rule(("scripts/verify/onchange_line_patch_guard.py",),
+         ("verify.frontend.onchange_line_patch.guard",)),
+    Rule(("scripts/verify/relation_read_closure_guard.py",),
+         ("verify.frontend.relation_read_closure.guard",)),
+    Rule(("scripts/verify/x2many_inline_edit_guard.py",),
+         ("verify.frontend.x2many_inline_edit.guard",)),
     Rule(("scripts/ci/lane_telemetry.py",),
          ("verify.lane.telemetry.unit",)),
     *(Rule(tuple(producers), (target,), exact_paths=True)

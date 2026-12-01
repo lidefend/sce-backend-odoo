@@ -9,6 +9,7 @@ from pathlib import Path
 
 from odoo.modules.module import get_module_path
 from odoo.tests.common import TransactionCase, tagged
+from odoo.tools.safe_eval import safe_eval
 
 
 @tagged("post_install", "-at_install", "product_capability_contract")
@@ -114,10 +115,9 @@ class TestProductCapabilityContractMatrix(TransactionCase):
         if menu:
             params["menu_id"] = menu.id
         if model:
-            params.update({
-                "model": model,
-                "record_id": record_id,
-            })
+            params["model"] = model
+        if record_id:
+            params["record_id"] = record_id
         result = UiContractV2Handler(
             env=env,
             su_env=self.env,
@@ -131,6 +131,33 @@ class TestProductCapabilityContractMatrix(TransactionCase):
         if not isinstance(contract, dict):
             raise AssertionError("contract payload is missing")
         return contract
+
+    @staticmethod
+    def _assert_contract_record_identity(
+        contract,
+        *,
+        model,
+        record_id,
+        render_profile,
+    ):
+        page_info = contract.get("pageInfo") or {}
+        main_data = (contract.get("dataContract") or {}).get("mainData") or {}
+        bound_id = main_data.get("id")
+        if page_info.get("model") != model:
+            raise AssertionError(
+                "%s contract model %r does not match %r"
+                % (render_profile, page_info.get("model"), model)
+            )
+        if int(record_id or 0) > 0:
+            if bound_id != int(record_id):
+                raise AssertionError(
+                    "%s contract did not bind record %s; mainData.id=%r"
+                    % (render_profile, record_id, bound_id)
+                )
+        elif bound_id not in (None, False, 0):
+            raise AssertionError(
+                "create contract unexpectedly bound record %r" % bound_id
+            )
 
     def _model_contract_for(self, env, model, *, view_type="form"):
         cache = getattr(self, "_model_contract_cache", {})
@@ -164,12 +191,63 @@ class TestProductCapabilityContractMatrix(TransactionCase):
         )
 
     @staticmethod
-    def _native_buttons(view):
+    def _button_groups_allow(actor, groups):
+        tokens = [
+            token.strip()
+            for token in str(groups or "").split(",")
+            if token.strip()
+        ]
+        if not tokens:
+            return True
+        positives = [token for token in tokens if not token.startswith("!")]
+        negatives = [token[1:] for token in tokens if token.startswith("!")]
+        actor_groups = actor.user.groups_id
+
+        def in_group(xmlid):
+            group = actor.ref(xmlid, raise_if_not_found=False)
+            return bool(group) and group in actor_groups
+
+        return (
+            (not positives or any(in_group(token) for token in positives))
+            and not any(in_group(token) for token in negatives)
+        )
+
+    @staticmethod
+    def _native_buttons(view, *, actor=None, record=None):
         if not view:
             return []
         rows = []
         for button in view._get_combined_arch().iter("button"):
             if button.get("special"):
+                continue
+            if actor and not TestProductCapabilityContractMatrix._button_groups_allow(
+                actor,
+                button.get("groups"),
+            ):
+                continue
+            invisible = str(button.get("invisible") or "").strip()
+            if invisible and record:
+                names = {
+                    node.id
+                    for node in ast.walk(ast.parse(invisible, mode="eval"))
+                    if isinstance(node, ast.Name)
+                }
+                values = {
+                    name: record[name]
+                    for name in names
+                    if name in record._fields
+                }
+                if safe_eval(
+                    invisible,
+                    values,
+                    {"true": True, "false": False, "none": None},
+                ):
+                    continue
+            if (
+                record
+                and not record.id
+                and "oe_stat_button" in str(button.get("class") or "")
+            ):
                 continue
             name = str(button.get("name") or "").strip()
             button_type = str(button.get("type") or "object").strip()
@@ -1436,6 +1514,7 @@ class TestProductCapabilityContractMatrix(TransactionCase):
                     record = model.with_context(active_test=False).search(
                         [], limit=1
                     ) if view_type == "form" else model.browse()
+                    render_profile = "readonly" if record else "create"
                     contract = self._contract_for(
                         actor,
                         action,
@@ -1443,8 +1522,15 @@ class TestProductCapabilityContractMatrix(TransactionCase):
                         view_type,
                         op="action_open",
                         record_id=record.id if record else 0,
-                        render_profile="readonly",
+                        render_profile=render_profile,
                     )
+                    if view_type == "form":
+                        self._assert_contract_record_identity(
+                            contract,
+                            model=action.res_model,
+                            record_id=record.id if record else 0,
+                            render_profile=render_profile,
+                        )
                     action_authority = self._assert_contract_action_authority(
                         contract
                     )
@@ -1513,6 +1599,12 @@ class TestProductCapabilityContractMatrix(TransactionCase):
                             menu,
                             view_type,
                             op="action_open",
+                            record_id=record.id if record else 0,
+                            render_profile=render_profile,
+                        )
+                        self._assert_contract_record_identity(
+                            editable_contract,
+                            model=action.res_model,
                             record_id=record.id if record else 0,
                             render_profile=render_profile,
                         )
@@ -1605,7 +1697,15 @@ class TestProductCapabilityContractMatrix(TransactionCase):
                                 view, contract
                             )
                         )
-                    native_buttons = self._native_buttons(view)
+                    native_buttons = self._native_buttons(
+                        view,
+                        actor=actor,
+                        record=(
+                            record or model.new({})
+                            if view_type == "form"
+                            else None
+                        ),
+                    )
                     contract_buttons = self._contract_buttons(contract)
                     contract_by_identity = {
                         (button["type"], button["name"]): button
