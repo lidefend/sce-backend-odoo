@@ -1,0 +1,57 @@
+schema_version: 1
+goal:
+  id: BACKEND-EXECUTION-CHAIN-GOVERNANCE-20261202
+  title: Establish one normative backend execution chain and converge intent handlers
+  status: active
+  kind: architecture_convergence
+  baseline_sha: 363154ec7f4dfcfbefa8744e08ea5f2230433981
+  formal_product_layer: P0 platform kernel, with P1 consumer cleanup and P4 audit tooling
+  layer_target: backend intent transport, dispatch, handler registry and native execution authority
+  module:
+    - smart_core
+    - smart_construction_core
+  standard_vs_user_specific: platform_standard
+  objective: >-
+    Establish one authoritative backend execution chain for authenticated product
+    operations, classify every execution surface by responsibility, remove
+    duplicate transports and handlers, and ensure every mutation is governed by
+    native Odoo ACLs, record rules and model-owned business rules.
+  why_here: >-
+    smart_core owns the intent transport, handler registry, permission gate,
+    transaction envelope and generic native-operation proxy. P1 modules may
+    contribute declared domain capabilities but must not create a parallel
+    execution authority.
+  why_not_elsewhere:
+    - The frontend must not compensate for missing backend intent or permission declarations.
+    - Industry modules must not register replacement generic CRUD handlers or duplicate app-shell intents.
+    - Domain services must not become an alternate HTTP execution entry.
+    - Configuration and collaboration commands keep their explicit semantics instead of collapsing into generic CRUD.
+  blast_radius:
+    behavior:
+      - authenticated product operations use one intent transport
+      - generic mutations use the closed NativeOperationProxy surface
+      - domain commands retain explicit identity and execute model-owned services under the actor environment
+      - handler and alias ownership becomes unique and fail-closed
+      - direct business endpoints are retired, delegated or explicitly classified
+    exclusions:
+      - frontend rendering changes
+      - business model or workflow redesign
+      - deployment, database migration and production credentials
+  validation:
+    local:
+      - static execution-chain inventory and duplicate/alias guard
+      - focused controller, router, permission and native-operation tests
+      - affected owning-module ORM coverage non-zero
+    remote:
+      - exact-head required protected PR checks
+  acceptance:
+    - Exactly one authenticated intent transport is registered.
+    - Every business handler has one execution family, one owner and one canonical identity.
+    - Duplicate intent or alias registration fails closed.
+    - No generic handler owns a model/field allowlist.
+    - Every direct business route is retired, delegated or explicitly classified as infrastructure.
+    - Mutation handlers cannot use a superuser environment as an authorization bypass.
+  rollback: >-
+    Revert the phase commit set. Do not rewrite tenant data or disable native Odoo
+    access rules during rollback.
+  next_exact_step: Finish phase-0 inventory and obtain owner confirmation of the execution-family taxonomy before product code changes.

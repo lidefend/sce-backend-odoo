@@ -1,0 +1,75 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "363154ec7f4dfcfbefa8744e08ea5f2230433981",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/BACKEND-EXECUTION-CHAIN-GOVERNANCE-20261202.yaml",
+    ".agent/runs/BACKEND-EXECUTION-CHAIN-GOVERNANCE-20261202/run.json",
+    "docs/architecture/backend_execution_chain_convergence_v1.md",
+    "docs/ops/iterations/backend_execution_chain_convergence_20261202.md"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "repository source scan and existing local verification tools; no database, service, deployment or credential writes"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.docs.links verify.agent.ledger.unit",
+      "reason": "Phase 0 records an evidence-backed architecture baseline and does not change product behavior before owner confirmation."
+    },
+    "remote_integration": {
+      "status": "excluded",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "No product code or executable contract changes exist in phase 0; remote integration becomes required when implementation starts."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Phase 0 does not change release eligibility."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Future implementation phases can change shared intent or contract surfaces; this run requires the backend receipt before frontend validation."
+    }
+  },
+  "checks": {
+    "docs_links": {
+      "target": "verify.docs.links",
+      "inputs": [
+        "docs/architecture/backend_execution_chain_convergence_v1.md",
+        "docs/ops/iterations/backend_execution_chain_convergence_20261202.md"
+      ],
+      "kind": "offline"
+    },
+    "agent_ledger": {
+      "target": "verify.agent.ledger.unit",
+      "inputs": [
+        ".agent/active-runs.json",
+        ".agent/goals/BACKEND-EXECUTION-CHAIN-GOVERNANCE-20261202.yaml",
+        ".agent/runs/BACKEND-EXECUTION-CHAIN-GOVERNANCE-20261202/run.json"
+      ],
+      "kind": "offline"
+    },
+    "existing_intent_boundary": {
+      "target": "verify.intent.execution_boundary.guard",
+      "inputs": [
+        "addons/smart_core/core/native_operation_proxy.py",
+        "scripts/verify/intent_execution_boundary_guard.py",
+        "scripts/verify/test_intent_execution_boundary_guard.py",
+        "make/dev_test.mk"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Complete phase-0 inventory and obtain owner confirmation of the execution-family taxonomy and direct-route exceptions before product code changes.",
+  "id": "BACKEND-EXECUTION-CHAIN-GOVERNANCE-20261202",
+  "branch": "refactor/backend-execution-chain-governance-20261202",
+  "status": "active",
+  "goal": ".agent/goals/BACKEND-EXECUTION-CHAIN-GOVERNANCE-20261202.yaml",
+  "record": "docs/ops/iterations/backend_execution_chain_convergence_20261202.md"
+}
