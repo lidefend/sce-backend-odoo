@@ -1131,6 +1131,10 @@ console.log('[contract_header_action_presentation_test] PASS state_derived_adapt
     kind: 'persistence', purpose: 'save_draft', executor: 'record.save',
     origin: 'platform_form_action', operation: 'write',
   });
+  const persistedSave = makeAction('form.save', 'Store changes', {
+    kind: 'persistence', purpose: 'save', executor: 'record.save',
+    origin: 'platform_form_action', operation: 'write',
+  });
   const impostor = makeAction('unknown', '保存并审批');
   const present = (actions: typeof save[], renderProfile: 'edit' | 'readonly' = 'edit') => resolveCanonicalHeaderActionPresentation({
     floorplan: null, actions, renderProfile, rendererActive: true, dirty: true,
@@ -1139,6 +1143,8 @@ console.log('[contract_header_action_presentation_test] PASS state_derived_adapt
   assert.equal(present([save, impostor]).direct.find((item) => item.tier === 'primary')?.key, 'form.save');
   assert.equal(present([impostor]).direct.some((item) => item.tier === 'primary'), false);
   assert.equal(present([save], 'readonly').direct.length, 0);
+  assert.equal(present([persistedSave]).direct[0]?.tier, 'primary');
+  assert.equal(present([persistedSave]).direct[0]?.actionRef.actionSemantics?.purpose, 'save');
   console.log('[contract_action_intent] PASS label_independence=2 readonly=1 zero_primary=1');
 }
 
@@ -1165,7 +1171,8 @@ print(json.dumps(rows))
   assert.equal(produced[2].length, 0);
   for (const [index, operation] of ['create', 'write'].entries()) {
     const rule = decodeContractV2ActionRule(produced[index][0]);
-    assert.equal(rule.label, '保存草稿');
+    assert.equal(rule.label, '保存');
+    assert.equal(rule.actionSemantics?.purpose, 'save');
     assert.equal(rule.actionSemantics?.operation, operation);
     assert.equal(rule.target?.operation, operation);
     assert.equal(rule.backendIdentity, 'contract_action:form.save');

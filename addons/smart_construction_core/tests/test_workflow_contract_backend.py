@@ -397,6 +397,49 @@ class TestWorkflowContractBackend(BusinessTransactionCase):
                     "%s workflow action %s points to missing method %s" % (model_name, action_key, method_name),
                 )
 
+    def test_every_workflow_profile_declares_draft_persistence(self):
+        profiles = self.service.profile_by_model()
+        self.assertTrue(profiles)
+        for model_name, profile in profiles.items():
+            with self.subTest(model=model_name):
+                self.assertEqual(
+                    profile.get("form_governance", {}).get("primary_action_purpose"),
+                    "save_draft",
+                )
+
+    def test_every_workflow_profile_exposes_one_submit_action_from_draft(self):
+        profiles = self.service.profile_by_model()
+        for model_name, profile in profiles.items():
+            if self.service.profile_document_scope(model_name) != "business_document":
+                continue
+            draft_states = {
+                raw_state
+                for raw_state, phase in profile.get("state_phase", {}).items()
+                if phase == "draft"
+            }
+            with self.subTest(model=model_name):
+                self.assertIn("submit", profile.get("method_by_action", {}))
+                self.assertTrue(any(
+                    "submit" in (profile.get("state_actions", {}).get(raw_state) or [])
+                    for raw_state in draft_states
+                ))
+                self.assertNotIn("direct_handling", profile)
+
+    def test_non_document_workflow_objects_are_explicitly_classified(self):
+        profiles = self.service.profile_by_model()
+        classified = {
+            model_name
+            for model_name in profiles
+            if self.service.profile_document_scope(model_name) != "business_document"
+        }
+        self.assertEqual(classified, set(self.service.NON_DOCUMENT_PROFILE_SCOPE))
+
+    def test_native_odoo_operational_models_keep_their_native_boundary(self):
+        profiles = self.service.profile_by_model()
+        for model_name in ("account.move", "purchase.order", "stock.picking"):
+            with self.subTest(model=model_name):
+                self.assertNotIn(model_name, profiles)
+
     def test_industry_layer_owns_no_profile_for_a_foreign_model(self):
         """A user/product module publishes its own workflow projection.
 

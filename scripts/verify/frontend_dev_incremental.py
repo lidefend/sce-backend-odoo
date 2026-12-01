@@ -2998,11 +2998,13 @@ RULES = (
         "verify.frontend.canonical_form_presenter.unit",
     )),
     Rule((
+        "addons/smart_core/core/action_semantics_vocabulary.py",
         "addons/smart_core/core/unified_page_contract_v2_assembler.py",
         "addons/smart_core/core/unified_page_contract_v2_delivery_requirements.py",
         "addons/smart_core/handlers/ui_contract_v2_authority.py",
         "addons/smart_core/tests/test_unified_page_contract_v2_delivery_requirements.py",
         "addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py",
+        "frontend/packages/schema/src/actionSemantics.ts",
     ), (
         "verify.unified_page_contract.v2.assembler",
         "verify.unified_page_contract.v2.action",

@@ -10,6 +10,7 @@ from ..services.product_default_roles import (
 )
 
 from odoo.exceptions import AccessError, UserError, ValidationError
+from odoo.addons.smart_core.core import unified_page_contract_v2_assembler
 from odoo.addons.smart_core.handlers.api_data import ApiDataHandler
 from odoo.tests.common import tagged
 from .business_case import BusinessTransactionCase
@@ -59,6 +60,40 @@ class TestBusinessRole(BusinessTransactionCase):
             result = intent_router.route_intent_payload(payload, ctx)
             decisions.assert_called_once()
             return result
+
+    def test_business_role_form_saves_instead_of_claiming_a_draft_lifecycle(self):
+        source = {
+            "model": "sc.business.role",
+            "view_type": "form",
+            "head": {"model": "sc.business.role", "render_profile": "create"},
+            "permissions": {"read": True, "create": True, "write": False},
+            "fields": {"name": {"name": "name", "type": "char"}},
+            "views": {
+                "form": {
+                    "layout": [{
+                        "type": "sheet",
+                        "children": [{"type": "field", "name": "name"}],
+                    }],
+                },
+            },
+        }
+        contract = unified_page_contract_v2_assembler.assemble_unified_page_contract_v2(
+            source,
+            source_type="ui.contract",
+            client_type="web_pc",
+            request_id="test.business-role.persisted-save",
+        )
+        save = next(
+            row for row in contract["actionContract"]["actionRuleList"]
+            if row["actionId"] == "form.save"
+        )
+        self.assertEqual(save["label"], "保存")
+        self.assertEqual(save["actionSemantics"]["purpose"], "save")
+        self.assertEqual(save["actionSemantics"]["executor"], "record.save")
+        self.assertFalse(any(
+            (row.get("actionSemantics") or {}).get("purpose") == "submit"
+            for row in contract["actionContract"]["actionRuleList"]
+        ))
 
     def test_authenticated_request_chain_creates_updates_and_reads_role(self):
         from odoo.addons.smart_core.controllers.intent_dispatcher import _normalize_result_shape
