@@ -50,6 +50,16 @@ declares view modes; Odoo resolves explicit action views or model default views.
 - Contract V2 now carries resolved default view IDs for every declared action view mode instead of publishing `viewId=0` as ready.
 - Native form projection now retains the action identity, ordered view set and menu entry refs instead of dropping them during canonicalization.
 - The comprehensive cost action declares `graph`; its missing graph view is now supplied by a real Odoo graph view rather than deleting the declared product intent.
+- Relation authority is validated per native occurrence. A readonly occurrence no longer poisons an editable occurrence of the same field, and a child subview cannot change its parent field's authority by reusing a field name.
+- Subview relation creation is now tightened from native `policies.can_create`, `capabilities.can_create` and `create=false`. `edit=false` no longer incorrectly denies creation.
+- A tightened relation authority is written consistently to `fieldInfo`, node `componentConfig`, widget `componentConfig` and the delivered `fieldDescriptor`; no consumer receives a stale copy.
+- Embedded native widgets remain `type=widget` layout nodes. Their occurrence identity, semantic type, option resolution, payload schema and payload source authority are checked separately from field descriptors.
+- Editable Contract V2 forms are checked separately from readonly native action projections. This exposes the platform persistence action instead of hiding it behind a readonly contract.
+- `form.save` now has a constrained semantic contract: `save` or `save_draft`, executor `record.save`, matching create/write target, stable backend identity, source trace and button status. A form that publishes `submit` must publish `save_draft` for persistence.
+- Contract-derived tree row navigation no longer claims `native_tree_row_action` without a native button occurrence. It is published as `contract_tree_row_action`.
+- Non-native actions are checked for stable identity, intent, source channel and source trace. Business/object execution requires semantics declared by the single shared vocabulary.
+- Page-level state is computed as the intersection of model ACL, record rules, native View capabilities and action-context restrictions. `<form edit="false">` now lowers `effectiveRecordCapabilities.write` for every view family and, on an edit request, lowers `effectiveRenderProfile` to `readonly`.
+- The real `menu_sc_enterprise_initialization` form is the representative page-readonly sample: its effective native form declares `create`, `edit` and `delete` denied, and Contract V2 projects all three denials.
 
 ## Backend Conclusion
 
@@ -76,21 +86,85 @@ issue_count=0
 Receipt:
 
 ```text
-.runtime/test-baseline/1796115654608940887/receipt.json
+.runtime/test-baseline/1796122455894522305/receipt.json
 ```
+
+The representative action-control matrix then exercised eight formal product
+entries without claiming exhaustive page coverage:
+
+```text
+scope_count=142
+row_count=8
+view_count=16
+view_types={form: 7, tree: 7, kanban: 2}
+search_contract_count=7
+button_count=73
+button_types={object: 43, action: 30}
+relation_field_count=72
+subview_relation_field_count=38
+embedded_widget_count=1
+embedded_widgets=[web_ribbon]
+persistence_action_purposes={save: 2, save_draft: 1}
+persistence_actions=[
+  project_tender: save,
+  cost_ledger: save,
+  income_contract: save_draft
+]
+action_authority_rule_evaluations={native: 137, non_native: 5597}
+native_form_denials={create: 1, write: 1, unlink: 1}
+native_form_denials_by_entry={
+  enterprise_initialization: [create, unlink, write]
+}
+issue_count=0
+```
+
+Receipt:
+
+```text
+.runtime/test-baseline/1796122455894522305/receipt.json
+```
+
+This proves the representative mechanism for model-backed views, search,
+collection capabilities, object/window-action buttons, parent and subview
+relations, and a native embedded widget. It is not a percentage claim over all
+652 object buttons, 34 action buttons or every runtime action produced by
+Python.
+
+## Element Coverage and Exclusions
+
+| Capability family | Current evidence | Coverage conclusion |
+|---|---|---|
+| Window/model/form/tree/kanban | 142/142 formal entries for action/view identity; 16 real views in the representative action-control sample | Established for the declared product entries and representative controls |
+| Search/filter/group | 7 real search contracts; declared search fields, filters and group-by fields checked | Established for the representative sample |
+| Object button | 43 real buttons; method callable, contract identity and execution boundary covered by `execute_button` tests | Representative mechanism established; not all 652 static buttons |
+| Window-action button | 30 real buttons; target action identity checked | Representative mechanism established; not all 34 static action buttons |
+| Relation field / subview | 72 parent occurrences and 38 subview relation occurrences | Representative mechanism established without field-name collapse |
+| Embedded native widget | `web_ribbon` real node; registry/payload/fail-closed unit evidence for `sc_insight_banner`, `sc_stage_requirements` and `sc_next_actions` | Carrier mechanism established; payload-bearing product record sample remains follow-up |
+| Server action | Execution/dispatcher boundary tests exist; no representative user-facing product matrix row | Conditional / not product-matrix complete |
+| Client action | Existing compatibility path; no first-class Contract V2 family sample | Omission |
+| URL/report action | Specialized assembler tests exist; no first-class Contract V2 target and product row | Omission |
+| Import/export | Collection negative gate exists; no positive real import/export product sample | Omission |
+| Activity/attachment | Collaboration contract presence exists; no representative execution journey in this backend matrix | Omission |
+| Automation/cron/projection | Operational or read-only infrastructure | Excluded from user-facing atomic action coverage |
+
+No unsupported omission is silently counted as passed.
 
 ## Validation
 
 | Gate | Result | Evidence |
 |---|---|---|
-| Product handling contract matrix | passed, 142/142 | `.runtime/agent-runs/P1-PRODUCT-HANDLING-CAPABILITY-CONTRACT-20261201/product_capability_contract_orm.log` |
-| Native action family ORM | passed, 27 tests | `.runtime/agent-runs/P1-PRODUCT-HANDLING-CAPABILITY-CONTRACT-20261201/native_action_family_orm.log` |
-| Business role ORM | passed, 62 tests | `.runtime/agent-runs/P1-PRODUCT-HANDLING-CAPABILITY-CONTRACT-20261201/business_role_orm.log` |
+| Product handling contract matrix | passed, 142/142 plus representative controls | `.runtime/test-baseline/1796122455894522305/receipt.json` |
+| Native action family ORM | passed, 27 tests | `.runtime/test-baseline/1796122080708775236/receipt.json` |
+| Business role ORM | passed, 62 tests | `.runtime/test-baseline/1796122218984560800/receipt.json` |
 | Execute-button authority | passed, 43 tests | `.runtime/agent-runs/P1-PRODUCT-HANDLING-CAPABILITY-CONTRACT-20261201/execute_button_authority_unit.log` |
 | Navigation delivery | passed, 182 tests | `.runtime/agent-runs/P1-PRODUCT-HANDLING-CAPABILITY-CONTRACT-20261201/navigation_delivery_unit.log` |
 | Frontend incremental planner | passed, 314 tests | current command output |
 | Test coverage registry | passed | current command output |
 | Guard registry | passed | current command output |
+| Relation/subview unit boundary | passed, 28 tests | `addons/smart_core/tests/test_relation_entry_contract.py` |
+| Contract V2 mobile/compact boundaries | passed, 163 tests | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
+| Representative action-control ORM | passed, 1 test, 0 issues | `.runtime/test-baseline/1796122455894522305/receipt.json` |
+| Contract V2 assembler guard | passed | `make verify.unified_page_contract.v2.assembler` |
 
 `ci.local.iteration` reached the product test plan but the disposable
 PostgreSQL test container crashed while preparing the

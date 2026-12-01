@@ -714,6 +714,111 @@ def _declared_container_zone(node: dict[str, Any], inherited_zone: str) -> str:
     return inherited_zone
 
 
+def _relation_subview_create_denied(value: Any) -> bool:
+    subview = _dict(value)
+    if not subview:
+        return False
+    modifiers = _dict(subview.get("modifiers"))
+    attributes = _dict(subview.get("attributes"))
+    capabilities = _dict(subview.get("capabilities"))
+    policies = _dict(subview.get("policies"))
+    if _modifier_true(modifiers.get("readonly")) or _modifier_true(
+        attributes.get("readonly")
+    ):
+        return True
+    for source in (subview, modifiers, attributes):
+        if "create" in source:
+            candidate = source.get("create")
+            if candidate is False or (
+                isinstance(candidate, str)
+                and candidate.strip().lower() in {"0", "false"}
+            ):
+                return True
+    for source in (subview, capabilities, policies):
+        if "can_create" in source and _modifier_true(source.get("can_create")) is False:
+            return True
+    for key in ("tree", "list", "form", "kanban"):
+        if _relation_subview_create_denied(subview.get(key)):
+            return True
+    return False
+
+
+def _relation_entry_owners(node: dict[str, Any]) -> list[tuple[dict[str, Any], str, dict[str, Any]]]:
+    owners: list[tuple[dict[str, Any], str, dict[str, Any]]] = []
+
+    def collect(source: Any, key: str) -> None:
+        source_dict = _dict(source)
+        entry = _dict(source_dict.get(key))
+        if entry:
+            owners.append((source_dict, key, entry))
+
+    collect(node.get("componentConfig"), "relationEntry")
+    field_info = _dict(node.get("fieldInfo"))
+    collect(field_info, "relationEntry")
+    collect(field_info, "relation_entry")
+    for widget in _list(node.get("widgetList")):
+        if not isinstance(widget, dict):
+            continue
+        collect(widget.get("componentConfig"), "relationEntry")
+        collect(widget.get("fieldDescriptor"), "relationEntry")
+    return owners
+
+
+def _tighten_relation_entry_authority(nodes: list[Any]) -> None:
+    for node in nodes if isinstance(nodes, list) else []:
+        if not isinstance(node, dict):
+            continue
+        if _text(node.get("type") or node.get("kind")).lower() == "field":
+            field_info = _dict(node.get("fieldInfo"))
+            owners = _relation_entry_owners(node)
+            if owners:
+                fingerprints = {
+                    json.dumps(entry, sort_keys=True, separators=(",", ":"), default=str)
+                    for _source, _key, entry in owners
+                }
+                if len(fingerprints) != 1:
+                    raise ValueError(
+                        "field relationEntry carriers disagree for %s"
+                        % _text(node.get("name") or node.get("fieldCode"), "unknown")
+                    )
+                entry = deepcopy(owners[0][2])
+                present, readonly_value = _field_modifier_constraint(
+                    node, "readonly"
+                )
+                parent_readonly = present and _modifier_true(readonly_value)
+                subview_readonly = (
+                    any(
+                        _relation_subview_create_denied(_dict(source).get("subview"))
+                        for source, _key, _entry in owners
+                    )
+                    or _relation_subview_create_denied(field_info.get("subview"))
+                    or any(
+                        _relation_subview_create_denied(value)
+                        for source, _key, _entry in owners
+                        for value in _dict(_dict(source).get("subviews")).values()
+                    )
+                    or any(
+                        _relation_subview_create_denied(value)
+                        for value in _dict(field_info.get("subviews")).values()
+                    )
+                )
+                if (
+                    entry.get("can_create") is True
+                    and (parent_readonly or subview_readonly)
+                ):
+                    entry["can_create"] = False
+                    entry["create_mode"] = "disabled"
+                    entry["reason_code"] = (
+                        "RELATION_ENTRY_READONLY_AUTHORITY"
+                        if parent_readonly
+                        else "RELATION_ENTRY_CREATE_DENIED_BY_SUBVIEW"
+                    )
+                    for source, key, _original in owners:
+                        source[key] = deepcopy(entry)
+        _tighten_relation_entry_authority(node.get("children"))
+        _tighten_relation_entry_authority(node.get("widgetList"))
+
+
 def _finalize_layout_dsl(contract: dict[str, Any]) -> None:
     layout = _dict(contract.get("layoutContract"))
     roots = layout.get("containerTree")
@@ -800,6 +905,7 @@ def _finalize_layout_dsl(contract: dict[str, Any]) -> None:
 
     normalize(roots, "layoutContract.containerTree")
     bind_owners(roots, "layoutContract.containerTree")
+    _tighten_relation_entry_authority(roots)
     layout["containerTree"] = roots
     contract["layoutContract"] = layout
 
@@ -2521,6 +2627,15 @@ def _assemble_ui_contract(
         contract["statusContract"]["globalStatus"]["effectiveRecordCapabilities"] = deepcopy(
             effective_record_capabilities
         )
+        if (
+            view_type == "form"
+            and effective_render_profile == "edit"
+            and effective_record_capabilities.get("write") is not True
+        ):
+            effective_render_profile = "readonly"
+            contract["statusContract"]["globalStatus"][
+                "effectiveRenderProfile"
+            ] = effective_render_profile
         align_collection_import_with_effective_create(
             contract,
             effective_record_capabilities,
@@ -2772,6 +2887,7 @@ def _assemble_native_form_projection(
                 "capabilities": _dict(owned_marker.get("capabilities")),
                 "subviews": _dict(owned_marker.get("subviews")),
                 "header_buttons": _list(owned_marker.get("headerButtons")),
+                "stat_buttons": _list(actions.get("statButtons")),
             }
         },
         "header_buttons": _list(owned_marker.get("headerButtons")),
@@ -4751,25 +4867,43 @@ def _ui_contract_permission_rights(source: dict[str, Any], ui: dict[str, Any]) -
                 rights = dict(resolved)
                 break
     view_type = _text(ui.get("view_type") or source.get("view_type") or _dict(ui.get("head")).get("view_type")).split(",")[0].strip()
-    if rights and view_type in {
-        "tree", "list", "kanban", "pivot", "graph", "calendar", "gantt",
-        "hierarchy", "activity",
-    }:
-        # A model ACL is necessary but not sufficient for a collection's
-        # create entry. Consume the same native view/entry restrictions that
-        # the target form enforces; never grant rights from presentation.
+    if rights and view_type:
+        # Model ACL is necessary but not sufficient. Native view capabilities
+        # and action-context denials are page/operation facts and must narrow the
+        # same effective rights consumed by the terminal. This applies to forms
+        # as well as collections: ``<form edit="false">`` is page-level readonly.
         context = _dict(_ui_source_context(source, ui).get("context"))
-        allowed = rights.get("create") is True
-        if "create" in context:
-            allowed = allowed and _modifier_true(context["create"])
-        if _modifier_true(context.get("no_create")):
-            allowed = False
         views = _dict(ui.get("views"))
-        for kind in {view_type, "tree" if view_type == "list" else view_type, "form"}:
-            capabilities = _dict(_dict(views.get(kind)).get("capabilities"))
-            if "can_create" in capabilities:
-                allowed = allowed and _modifier_true(capabilities["can_create"])
-        rights["create"] = allowed
+        if view_type in {
+            "tree", "list", "kanban", "pivot", "graph", "calendar", "gantt",
+            "hierarchy", "activity",
+        }:
+            capability_kinds = {
+                view_type,
+                "tree" if view_type == "list" else view_type,
+                "form",
+            }
+        else:
+            capability_kinds = {view_type}
+        for operation, capability_key, context_key, context_denial_key in (
+            ("create", "can_create", "create", "no_create"),
+            ("write", "can_write", "edit", "no_edit"),
+            ("unlink", "can_delete", "delete", "no_delete"),
+        ):
+            allowed = rights.get(operation) is True
+            if context_key in context:
+                allowed = allowed and _modifier_true(context[context_key])
+            if _modifier_true(context.get(context_denial_key)):
+                allowed = False
+            for kind in capability_kinds:
+                capabilities = _dict(
+                    _dict(views.get(kind)).get("capabilities")
+                )
+                if capability_key in capabilities:
+                    allowed = allowed and _modifier_true(
+                        capabilities[capability_key]
+                    )
+            rights[operation] = allowed
     return rights
 
 
@@ -5138,6 +5272,8 @@ def _positive_int(value: Any, fallback: int = 0) -> int:
 def _modifier_true(value: Any) -> bool:
     if value is True:
         return True
+    if isinstance(value, dict):
+        return value.get("kind") == "static" and value.get("value") is True
     if isinstance(value, (int, float)) and not isinstance(value, bool):
         return value == 1
     if isinstance(value, str):
@@ -7564,6 +7700,22 @@ def _append_ui_contract_row_actions(
                     "object",
                 ),
             )
+        source_channel = _text(
+            row.get("_source_channel"), "native_row_action"
+        )
+        action_intent = _text(row.get("intent"), "open").lower()
+        if (
+            source_channel.startswith("native_")
+            and not native_identity
+            and action_intent in {"open", "url"}
+            and not button
+        ):
+            # Generic row navigation has no native button occurrence. Publish it
+            # as contract-derived behavior instead of mislabelling it as a
+            # native action authority.
+            source_channel = source_channel.replace(
+                "native_", "contract_", 1
+            )
         normalized.append({
             "key": key,
             "name": row.get("name") or key,
@@ -7593,7 +7745,7 @@ def _append_ui_contract_row_actions(
             ),
             "permission_constraints": permission_constraints,
             "entitlement_evaluated": entitlement_evaluated,
-            "source_channel": _text(row.get("_source_channel"), "native_row_action"),
+            "source_channel": source_channel,
             "presentation_authority": _text(row.get("presentation_authority"), "native_contract"),
             "presentation_priority": _positive_int(row.get("presentation_priority"), 100),
             "native_identity": deepcopy(native_identity),

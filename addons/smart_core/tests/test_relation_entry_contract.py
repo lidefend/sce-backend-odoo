@@ -410,6 +410,44 @@ class TestRelationEntryContract(unittest.TestCase):
         self.assertEqual(entry.get("reason_code"), "PAGE_ENTRY_READONLY")
         self.assertFalse((entry.get("inline_create") or {}).get("enabled"))
 
+    def test_one_readonly_occurrence_does_not_poison_another_field_occurrence(self):
+        self.assembler.include_relation_search_dialogs = False
+        self.assembler._build_relation_entry_map = lambda models: {
+            model: {
+                "model": model,
+                "can_read": True,
+                "can_create": True,
+                "can_open": True,
+            }
+            for model in models
+        }
+        data = {
+            "fields": {
+                "project_id": {
+                    "type": "many2one",
+                    "relation": "project.project",
+                }
+            },
+            "views": {
+                "form": {
+                    "layout": [{
+                        "type": "group",
+                        "children": [
+                            {"type": "field", "name": "project_id"},
+                            {
+                                "type": "field",
+                                "name": "project_id",
+                                "readonly": True,
+                            },
+                        ],
+                    }]
+                }
+            },
+            "context": {},
+        }
+        self.assembler._inject_relation_entry_contract(data, "x.document")
+        self.assertTrue(data["fields"]["project_id"]["relation_entry"]["can_create"])
+
     def test_build_relation_entry_quick_mode_for_dictionary(self):
         descriptor = {"relation": "sc.dictionary", "domain": "[('type','=','project_type')]"}
         base_entry = {"model": "sc.dictionary", "action_id": None, "menu_id": None, "can_read": True, "can_create": True}

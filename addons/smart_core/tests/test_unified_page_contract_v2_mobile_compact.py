@@ -1238,6 +1238,129 @@ class TestUnifiedPageContractV2MobileCompact(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "duplicate layout widgetId: field.name"):
             assembler._finalize_layout_dsl(contract)
 
+    def test_contract_derived_row_navigation_does_not_claim_native_authority(self):
+        contract = {
+            "pageInfo": {"viewType": "tree"},
+            "actionContract": {
+                "actionRuleList": [],
+                "dependencyGraph": {},
+            },
+            "statusContract": {"buttonStatus": []},
+        }
+        ui = {
+            "permissions": {"effective": {"rights": {"write": True}}},
+            "views": {
+                "tree": {
+                    "row_actions": [{
+                        "key": "open_form",
+                        "name": "open_form",
+                        "label": "打开",
+                        "intent": "open",
+                        "kind": "open",
+                        "trigger": "row_click",
+                        "level": "row",
+                        "target": {"view_type": "form"},
+                    }],
+                },
+            },
+        }
+        assembler._append_ui_contract_row_actions(contract, ui, source={})
+        rule = contract["actionContract"]["actionRuleList"][0]
+        self.assertEqual(rule["sourceChannel"], "contract_tree_row_action")
+        self.assertNotIn("nativeIdentity", rule)
+
+    def test_relation_subview_creation_authority_reaches_every_contract_carrier(self):
+        for subview in (
+            {"policies": {"can_create": False}},
+            {"capabilities": {"can_create": False}},
+            {"tree": {"capabilities": {"can_create": False}}},
+            {"tree": {"attributes": {"create": "false"}}},
+        ):
+            with self.subTest(subview=subview):
+                relation_entry = {
+                    "can_read": True,
+                    "can_create": True,
+                    "create_mode": "page",
+                }
+                contract = {
+                    "layoutContract": {
+                        "containerTree": [{
+                            "type": "field",
+                            "name": "line_ids",
+                            "containerId": "field.line_ids",
+                            "fieldInfo": {
+                                "relation_entry": deepcopy(relation_entry),
+                                "subview": deepcopy(subview),
+                            },
+                            "componentConfig": {
+                                "relationEntry": deepcopy(relation_entry),
+                                "subview": deepcopy(subview),
+                            },
+                            "widgetList": [{
+                                "widgetId": "field.line_ids",
+                                "componentConfig": {
+                                    "relationEntry": deepcopy(relation_entry),
+                                },
+                                "fieldDescriptor": {
+                                    "relationEntry": deepcopy(relation_entry),
+                                },
+                            }],
+                        }],
+                    },
+                }
+                assembler._finalize_layout_dsl(contract)
+                node = contract["layoutContract"]["containerTree"][0]
+                carriers = (
+                    node["fieldInfo"]["relation_entry"],
+                    node["componentConfig"]["relationEntry"],
+                    node["widgetList"][0]["componentConfig"]["relationEntry"],
+                    node["widgetList"][0]["fieldDescriptor"]["relationEntry"],
+                )
+                for carrier in carriers:
+                    self.assertFalse(carrier["can_create"])
+                    self.assertEqual(carrier["create_mode"], "disabled")
+                    self.assertEqual(
+                        carrier["reason_code"],
+                        "RELATION_ENTRY_CREATE_DENIED_BY_SUBVIEW",
+                    )
+
+    def test_relation_subview_edit_denial_does_not_deny_creation(self):
+        relation_entry = {
+            "can_read": True,
+            "can_create": True,
+            "create_mode": "page",
+        }
+        contract = {
+            "layoutContract": {
+                "containerTree": [{
+                    "type": "field",
+                    "name": "line_ids",
+                    "containerId": "field.line_ids",
+                    "fieldInfo": {
+                        "relation_entry": deepcopy(relation_entry),
+                        "subview": {
+                            "tree": {
+                                "attributes": {"edit": "false"},
+                                "capabilities": {
+                                    "can_create": True,
+                                    "can_write": False,
+                                },
+                            },
+                        },
+                    },
+                    "componentConfig": {
+                        "relationEntry": deepcopy(relation_entry),
+                    },
+                }],
+            },
+        }
+        assembler._finalize_layout_dsl(contract)
+        self.assertTrue(
+            contract["layoutContract"]["containerTree"][0]["componentConfig"][
+                "relationEntry"
+            ]["can_create"]
+        )
+
     def test_form_structure_source_roles_normalize_to_canonical_wire_roles(self):
         for source_role, canonical_role in form_structure_roles.FORM_STRUCTURE_SOURCE_ROLE_MAP.items():
             with self.subTest(source_role=source_role):
@@ -3980,6 +4103,52 @@ class TestUnifiedPageContractV2MobileCompact(unittest.TestCase):
                     self.assertIs(rights["read"], True)
                     self.assertIs(rights["write"], True)
                     self.assertEqual(source, original)
+
+    def test_form_native_can_write_false_publishes_page_readonly(self):
+        source = {
+            "model": "res.partner",
+            "view_type": "form",
+            "record_id": 7,
+            "render_profile": "edit",
+            "context": {},
+            "fields": {
+                "name": {
+                    "name": "name",
+                    "type": "char",
+                    "string": "Name",
+                },
+            },
+            "head": {
+                "permissions": {
+                    "read": True,
+                    "write": True,
+                    "create": True,
+                    "unlink": True,
+                },
+            },
+            "views": {
+                "form": {
+                    "capabilities": {
+                        "can_create": True,
+                        "can_write": False,
+                        "can_delete": True,
+                    },
+                    "layout": [],
+                },
+            },
+        }
+        full = assembler.assemble_unified_page_contract_v2(
+            source,
+            source_type="ui.contract",
+            client_type="web_pc",
+            request_id="test.form.native.edit.false",
+        )
+        status = full["statusContract"]["globalStatus"]
+        self.assertIs(
+            status["effectiveRecordCapabilities"]["write"],
+            False,
+        )
+        self.assertEqual(status["effectiveRenderProfile"], "readonly")
 
     def test_collection_create_preserves_effective_verdict_and_tree_alias(self):
         source = {

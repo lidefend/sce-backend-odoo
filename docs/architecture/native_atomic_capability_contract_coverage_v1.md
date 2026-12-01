@@ -109,3 +109,69 @@ invalid as the maintained source.
 - `addons/smart_core/handlers/execute_button.py`
 - `addons/smart_core/core/navigation_entry_target.py`
 - `addons/smart_construction_core/models/support/scene_orchestration.py`
+
+## 8. Current Representative Evidence (2026-12-01)
+
+The product-handling matrix now has two complementary checks:
+
+1. all 142 formal product entries are checked for menu, action, model, declared
+   view mode, resolved view/source identity and Contract V2 target alignment;
+2. eight representative entries are checked for actual page control facts:
+
+```text
+views=16 (form=7, tree=7, kanban=2)
+search contracts=7
+buttons=73 (object=43, action=30)
+parent relation occurrences=72
+subview relation occurrences=38
+embedded native widgets=1 (web_ribbon)
+persistence purposes={save: 2, save_draft: 1}
+native action-rule evaluations=137
+non-native action-rule evaluations=5597
+native form denials=1 create / 1 write / 1 unlink
+issues=0
+```
+
+This establishes the mechanism for the model-backed view family and its common
+controls. It does not establish complete coverage by dividing these samples by
+the static repository-wide counts. In particular, the following remain
+explicitly outside the current product-matrix pass:
+
+- server actions and server-derived user actions;
+- first-class client, URL and report action targets in Contract V2;
+- positive import/export command samples;
+- activity and attachment execution rather than contract presence;
+- every one of the statically declared buttons and runtime-returned actions.
+
+Embedded widgets are carried as `layoutContract` node objects, never as fields.
+A `web_ribbon` native occurrence is proven in the real product matrix. The
+payload-bearing widget bridge is proven by focused unit tests for
+`insight_summary.v1` and `action_list.v1`, including provider absence and
+fail-closed status. A real product-record payload journey remains a follow-up
+before claiming full embedded-widget product acceptance.
+
+The contract action set is checked in both directions. Native action rows need a
+native occurrence identity. Contract-derived row navigation is labelled as
+contract-derived rather than native. Executable non-native actions need a stable
+identity, source trace and a semantics declaration from the single vocabulary.
+Platform `form.save` must be `save`, or `save_draft` whenever the same form
+publishes `submit`.
+
+Page-level state is an effective verdict, not another independent declaration:
+
+```text
+effective page operation
+  = model ACL
+  ∩ record rule
+  ∩ native View capability
+  ∩ action-context restriction
+  ∩ requested/effective render profile
+```
+
+For example, `<form edit="false">` becomes
+`views.form.capabilities.can_write=false`, then narrows
+`statusContract.globalStatus.effectiveRecordCapabilities.write` and, for an edit
+request, `effectiveRenderProfile=readonly`. The security boundary remains ACL,
+record rules, field permissions and the executor; the view capability controls
+the product interaction surface and must not be treated as a substitute for
+server authorization.
