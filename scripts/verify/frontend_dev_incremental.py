@@ -116,6 +116,9 @@ IMPLICIT_OFFLINE_TARGET_SUFFIXES = (
     ".policy",
     ".unit",
 )
+IMPLICIT_OFFLINE_TARGETS = frozenset({
+    "verify.test.isolation",
+})
 REGISTRY_AUDIT_TARGET = "verify.test.coverage.registry"
 REGISTRY_AUDIT_SELECTOR_PATHS = {
     ".github/workflows/professional_quality_gate.yml",
@@ -233,6 +236,7 @@ AUDITED_TEST_PRODUCER_OWNERS = {
     'verify.system.permission.concurrency.unit': ('scripts/verify/test_system_permission_concurrency_probe.py',),
     'verify.system.permission_role.inventory.unit': ('scripts/verify/test_system_permission_role_inventory.py',),
     'verify.system.permission_role.runtime_probe.unit': ('scripts/verify/test_system_permission_runtime_observation.py',),
+    'verify.test.isolation': ('scripts/verify/test_isolation_probe.py',),
     'verify.tenant_rc.clean_profile.unit': ('scripts/release/test_customer_package_preflight.py', 'scripts/release/test_tenant_rc_profile_rehearsal.py'),
     'verify.user_permission_view_contract_boundary.unit': ('scripts/verify/test_user_permission_view_contract_boundary_guard.py',),
 }
@@ -2678,6 +2682,18 @@ RULES = (
         "verify.frontend.collection_row_cell.unit",
     )),
     Rule((
+        "scripts/verify/isolation_probe.py",
+        "scripts/verify/test_isolation_probe.py",
+    ), (
+        "verify.test.isolation",
+    )),
+    Rule((
+        "scripts/verify/frontend_professional_audit_guard.py",
+        "scripts/verify/test_frontend_professional_audit_guard.py",
+    ), (
+        "verify.frontend.professional_audit.unit",
+    )),
+    Rule((
         "scripts/verify/frontend_collection_aggregate_footer_guard.py",
         "scripts/verify/test_frontend_collection_aggregate_footer_guard.py",
     ), (
@@ -4118,6 +4134,7 @@ def implicitly_registered_offline_targets(targets: set[str]) -> set[str]:
         target
         for target in targets
         if target.endswith(IMPLICIT_OFFLINE_TARGET_SUFFIXES)
+        or target in IMPLICIT_OFFLINE_TARGETS
         or target in {"daily.candidate.sentinel.test", "daily.candidate.clone_rehearsal.test"}
     }
 

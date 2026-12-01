@@ -23,6 +23,25 @@ class IsolationProbeTests(unittest.TestCase):
             ):
                 self.assertEqual(main(["first", "second"]), 1)
 
+    def test_reordered_independent_logs_pass(self):
+        forward = "Ran 2 tests in 0.001s\nOK\n[alpha] PASS\n[beta] PASS\n"
+        reverse = "[beta] PASS\nRan 2 tests in 0.002s\n[alpha] PASS\nOK\n"
+        with patch(
+            "scripts.verify.isolation_probe.run_modules",
+            side_effect=[(0, forward), (0, reverse)],
+        ):
+            self.assertEqual(main(["first", "second"]), 0)
+
+    def test_changed_result_content_does_not_pass(self):
+        with patch(
+            "scripts.verify.isolation_probe.run_modules",
+            side_effect=[
+                (0, "Ran 1 test in 0.001s\nOK\n[alpha] PASS\n"),
+                (0, "Ran 1 test in 0.001s\nOK\n[alpha] FAIL\n"),
+            ],
+        ):
+            self.assertEqual(main(["first"]), 1)
+
     def test_order_independent_modules_pass(self):
         self.assertEqual(
             main([
