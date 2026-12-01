@@ -1264,3 +1264,42 @@ assert.equal(resolvePrimaryCreateFooterAction({ actions: declaredHeaderSubmit.ma
 assert.equal(resolvePrimaryCreateFooterAction({ actions: declaredHeaderSubmit.map(action => ({ ...action, actionSemantics: undefined })) }), null);
 assert.equal(resolvePrimaryCreateFooterAction({ actions: [...declaredHeaderSubmit, ...declaredHeaderSubmit] }), null);
 console.log('[declared-header-create-submit] PASS cases=4');
+
+const platformSaveRule = {
+  actionId: 'form.save',
+  actionKey: 'form.save',
+  sourceActionKey: 'form.save',
+  backendIdentity: 'contract_action:form.save',
+  label: '保存草稿',
+  intent: 'api.data',
+  triggerType: 'submit',
+  sourceWidgetId: 'page.root',
+  sourceChannel: 'platform_form_action',
+  targetScope: 'page',
+  target: { model: 'x.document', operation: 'write' },
+  button: {},
+  actionSemantics: {
+    kind: 'persistence',
+    purpose: 'save_draft',
+    executor: 'record.save',
+    origin: 'platform_form_action',
+    operation: 'write',
+  },
+  allowed: true,
+  enabled: true,
+  disabled: false,
+  entitlementEvaluated: true,
+};
+const platformSaveActions = buildContractFormActions({
+  model: 'x.document',
+  recordId: 7,
+  renderProfile: 'edit',
+  sceneReadyActions: [],
+  v2ButtonStatus: explicitStatuses(platformSaveRule),
+  v2ActionRuleList: [platformSaveRule],
+});
+assert.equal(platformSaveActions.length, 1);
+assert.equal(platformSaveActions[0].authorityActionId, 'form.save');
+assert.equal(platformSaveActions[0].label, '保存草稿');
+assert.equal(platformSaveActions[0].actionSemantics?.purpose, 'save_draft');
+console.log('[platform-form-save] PASS action=form.save purpose=save_draft');

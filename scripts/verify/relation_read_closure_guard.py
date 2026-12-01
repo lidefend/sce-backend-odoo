@@ -45,7 +45,7 @@ def main() -> int:
         "def _safe_can_read(model_name):",
         'check_access_rights("read", raise_exception=False)',
         '"can_read": _safe_can_read(relation)',
-        'reason_code = "RELATION_READ_FORBIDDEN"',
+        'reason_code = reason_code or "RELATION_READ_FORBIDDEN"',
         '"can_read": can_read',
         "def _apply_access_policy(self, data, model_name=\"\"):",
         'mode = "block"',

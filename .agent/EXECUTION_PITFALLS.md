@@ -516,3 +516,35 @@
 - 必须：生成型跟踪文件必须先写同目录临时文件，命令成功后再原子替换；失败时保留原文件并输出明确的环境前置错误。
 - 验证：失败命令后目标文件保持原 blob；成功命令后临时文件被替换且无残留；受管 git diff 不出现无关空文件。
 - 来源：.runtime/test-baseline/1796087222173595678 and make/ci.mk audit.workflow_state.inventory
+
+### PIT-063 — 关系字段验证不得按字段名合并 occurrence
+
+- 现象：project_type_id 同时存在只读与可编辑原生 occurrence，测试用第一个只读 occurrence 覆盖同名可编辑 occurrence，误报 relation can_create 越权。
+- 根因：验证代码和页面装配辅助逻辑把字段名当作全局身份，丢失了 model、subview scope 与 native occurrence 三层边界。
+- 必须：关系权限必须按 owner model 和 occurrence 验证；字段级 relationEntry 仅在当前节点内收紧，不得由同名子视图或另一 occurrence 反向污染。子视图创建权限须同时消费 policies/capabilities 的 create 事实，edit=false 不得推断 create=false。
+- 验证：make local.test.test MODULE=smart_construction_core TEST_TAGS=/smart_construction_core:TestProductCapabilityContractMatrix.test_all_product_action_controls_align_with_native_contract_facts
+- 来源：.runtime/test-baseline/1796120279024817601/receipt.json; .runtime/test-baseline/1796120431239816944/receipt.json
+
+### PIT-064 — 契约行为验收必须双向且区分只读与可编辑契约
+
+- 现象：产品矩阵全部使用 readonly 契约，导致平台保存草稿动作从未进入测试；改看 editable 契约后又发现 contract-derived open_form 被错误标成 native row action，且业务/UI动作缺少统一声明边界。
+- 根因：只验证原生到契约的单向覆盖，没有验证契约私有动作的来源、身份和语义；同时把只读投影误当成完整交付面。
+- 必须：契约行为必须双向验证：每个原生 occurrence 必须在契约中可追踪，每个非原生动作必须有稳定身份、source channel、source trace；业务执行必须使用统一 actionSemantics 词汇。保存/提交等持久化行为必须在 create/edit 契约验证，contract 生成的导航不得冒充 native authority。
+- 验证：make local.test.test MODULE=smart_construction_core TEST_TAGS=/smart_construction_core:TestProductCapabilityContractMatrix.test_all_product_action_controls_align_with_native_contract_facts; python3 addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py
+- 来源：.runtime/test-baseline/1796121076751220256/receipt.json; .runtime/test-baseline/1796121246042416720/receipt.json
+
+### PIT-065 — 页面级状态必须是多事实交集而不能只读单一静态声明
+
+- 现象：原生表单已声明 edit=false，但只读能力只在列表类视图收紧，表单仍可能以 write=true 进入前端；页面级只读没有被完整表达。
+- 根因：把模型权限、View capability、动作 context 与 render profile 分开判断，没有在 Contract V2 中形成唯一 effective verdict。
+- 必须：页面有效能力必须至少按 模型ACL ∩ 记录规则 ∩ 原生View能力 ∩ 动作context 收紧；编辑请求在 write=false 时必须发布 effectiveRenderProfile=readonly。不得新增可独立维护的 pageReadonly 第二事实；安全执行边界仍由ACL、记录规则、字段权限和执行器承担。
+- 验证：python3 addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py; make verify.product_capability_contract.orm
+- 来源：.runtime/test-baseline/1796122097559219337/receipt.json; .runtime/test-baseline/1796122097559219337/odoo.log#native_form_denials_by_entry
+
+### PIT-066 — 平台持久化动作必须由契约进入前端行为与文案
+
+- 现象：form.save 规则使用 submit 触发器，被前端只接受 click 的过滤逻辑丢弃；页面随后用 rights 推导保存资格并硬编码保存草稿文案，契约语义没有真正到达用户操作。
+- 根因：前端把动作构建限制为 click，并在归一化 actionSemantics 时漏传 intent/target；兼容页头保留了第二套保存状态与文案来源。
+- 必须：form.save 不得因 triggerType=submit 被过滤；其 label、enabled、purpose、executor、target 必须从 Contract V2 原样消费。缺失或非法语义必须 ContractGapError 停机，不得由 rights、字段状态或硬编码文案补造保存入口。
+- 验证：make verify.frontend.contract_header_action.unit; make verify.frontend.contract_basis.unit; make verify.frontend.product_page_header.unit; make verify.frontend.create_record_user_journey.unit
+- 来源：frontend/apps/web/src/pages/contractForm/contractActionPresentation.ts; frontend/apps/web/scripts/contract_header_action_presentation_test.ts; frontend/apps/web/src/pages/ContractFormPage.vue

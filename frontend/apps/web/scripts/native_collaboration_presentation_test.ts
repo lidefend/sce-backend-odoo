@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
+import { computed, type ComputedRef } from 'vue';
 import { shouldShowNativeCollaborationPanel } from '../src/pages/contractForm/collaborationPresentation';
 import { nativeCollaborationUnavailableMessage, resolveNativeFollowerContract } from '../src/pages/contractForm/collaborationContract';
+import { useRecordActionPresentation } from '../src/pages/contractForm/useRecordActionPresentation';
 
 assert.equal(shouldShowNativeCollaborationPanel({
   hasChatterActions: true,
@@ -59,10 +61,43 @@ assert.deepEqual(resolveNativeFollowerContract({
 }, 'exact backend intents and action authority project into the professional component');
 
 assert.equal(nativeCollaborationUnavailableMessage({
-  recordId: 1, model: 'res.users', renderProfile: 'detail', hasAttachments: true,
+  recordId: 1, model: 'res.users', renderProfile: 'detail', hasAttachments: true, saveLabel: '保存草稿',
 }), '', 'a loaded record keeps the collaboration panel without an unavailable message');
 assert.equal(nativeCollaborationUnavailableMessage({
-  recordId: 1, model: 'res.users', renderProfile: 'detail', hasAttachments: true, authorityDenied: true,
+  recordId: 1, model: 'res.users', renderProfile: 'detail', hasAttachments: true, saveLabel: '保存草稿', authorityDenied: true,
 }), '当前记录不在所选业务范围内，暂不显示协作日志。', 'an authority-absent record projects the declared neutral state instead of a record-level error');
+assert.ok(nativeCollaborationUnavailableMessage({
+  recordId: 0,
+  model: 'res.users',
+  renderProfile: 'create',
+  hasAttachments: true,
+  saveLabel: '暂存',
+}).includes('暂存或提交'), 'create-flow collaboration copy must consume the declared save label');
+
+let wiredSaveLabel: ComputedRef<string> | undefined;
+const emptyHook = () => ({});
+const actionPresentationDependencies = new Proxy<Record<string, unknown>>({
+  contractSaveAction: computed(() => ({ label: '暂存' })),
+  useRecordCollaborationPresentation: (context: { saveLabel: ComputedRef<string> }) => {
+    wiredSaveLabel = context.saveLabel;
+    return {};
+  },
+  useRecordContractSemantics: emptyHook,
+  useRecordFormLayout: emptyHook,
+  useRecordFormFieldSchemas: emptyHook,
+}, {
+  get: (target, key) => Reflect.get(target, key),
+});
+useRecordActionPresentation(actionPresentationDependencies);
+assert.equal(wiredSaveLabel?.value, '暂存', 'the action presentation layer passes the declared save label to collaboration');
+const wiredCreateMessage = nativeCollaborationUnavailableMessage({
+  recordId: 0,
+  model: 'res.users',
+  renderProfile: 'create',
+  hasAttachments: true,
+  saveLabel: wiredSaveLabel?.value || '',
+});
+assert.ok(wiredCreateMessage.includes('暂存或提交'), 'the wired create-flow copy keeps the contract save label');
+assert.equal(wiredCreateMessage.includes('[object Object]'), false, 'the save action object is never stringified into user copy');
 
 console.log('native collaboration presentation tests passed');

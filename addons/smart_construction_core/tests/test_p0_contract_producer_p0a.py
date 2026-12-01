@@ -4,6 +4,7 @@ import json
 
 from odoo.tests import TransactionCase, tagged
 
+from odoo.addons.smart_core.core.contract_version_negotiation import WEB_CLIENT_CONTRACT_CAPABILITIES
 from odoo.addons.smart_core.core.page_block_data_contract import field_descriptor
 from odoo.addons.smart_core.core.unified_page_contract_v2_assembler import (
     _strict_field_descriptor,
@@ -565,14 +566,7 @@ class TestP0ContractDescriptorConformanceEvidence(TransactionCase):
         common = {
             "client_type": "web_pc",
             "accepted_contract_versions": ["2.7.x"],
-            "client_contract_capabilities": [
-                "container_tree.v2",
-                "data_source.v2",
-                "action_rule.v2",
-                "relation_entry.v2",
-                "status_contract.v2",
-                "page_block_data.v1",
-            ],
+            "client_contract_capabilities": list(WEB_CLIENT_CONTRACT_CAPABILITIES),
             "action_id": action.id,
             "menu_id": menu.id,
             "scene_key": "projects.ledger",
@@ -671,8 +665,7 @@ class TestPolymorphicReferenceContractEvidence(TransactionCase):
             'record_id': notification.id, 'render_profile': 'readonly',
             'contract_surface': 'user', 'source_mode': 'governance_pipeline',
             'client_type': 'web_pc', 'accepted_contract_versions': ['2.7.x'],
-            'client_contract_capabilities': ['container_tree.v2', 'data_source.v2', 'action_rule.v2',
-                                             'relation_entry.v2', 'status_contract.v2', 'page_block_data.v1'],
+            'client_contract_capabilities': list(WEB_CLIENT_CONTRACT_CAPABILITIES),
             'action_id': action.id, 'menu_id': menu.id, 'delivery_profile': 'full',
         })
         result = result.to_legacy_dict() if hasattr(result, 'to_legacy_dict') else result

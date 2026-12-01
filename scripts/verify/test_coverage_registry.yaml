@@ -225,6 +225,15 @@ entries:
   reason: Declared test group with no governed selection entry. Recorded as known coverage debt; wire
     it to a gate or retire the group.
   review_by: '2026-12-31'
+- group: product_capability_contract
+  kind: odoo_tag
+  status: on-demand
+  owner: construction-product
+  dispose: class-selected
+  gate: 'make:verify.product_capability_contract.orm :: product_capability_contract'
+  reason: Every formal product handling menu must bind to a window action whose model,
+    complete native view set, search view, and delivered Contract V2 identity agree
+    with the database facts.
 - group: capability_registry
   kind: odoo_tag
   status: on-demand

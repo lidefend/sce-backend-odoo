@@ -157,8 +157,29 @@ class BusinessRole(models.Model):
                 'capability_line_ids': [(0, 0, {'capability_key': key}) for key in
                                         self.current_version_id.capability_line_ids.mapped('capability_key')],
             })
-        return {'type': 'ir.actions.act_window', 'res_model': version._name,
-                'res_id': version.id, 'view_mode': 'form', 'target': 'current'}
+        action = self.env['ir.actions.act_window']._for_xml_id(
+            'smart_construction_core.action_business_role_version'
+        )
+        action.update({
+            'name': _('业务权限配置'),
+            'res_model': version._name,
+            'res_id': version.id,
+            'menu_id': self.env.ref(
+                'smart_construction_core.menu_business_role_version_config'
+            ).id,
+            'view_mode': 'form',
+            'views': [
+                (self.env.ref(
+                    'smart_construction_core.view_business_role_version_form'
+                ).id, 'form'),
+            ],
+            'context': {
+                **self.env.context,
+                'default_role_id': self.id,
+            },
+            'target': 'current',
+        })
+        return action
 
     @api.model
     def import_product_default_roles(self, company_ids=None, role_codes=None, reset=False):

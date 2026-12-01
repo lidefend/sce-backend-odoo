@@ -37,6 +37,7 @@ export function useRecordCollaborationPresentation(context: {
   recordId: ComputedRef<number | null>;
   model: ComputedRef<string>;
   renderProfile: ComputedRef<string>;
+  saveLabel: ComputedRef<string>;
   configurationPreview?: ComputedRef<boolean>;
   busy: ComputedRef<boolean>;
   activeChatterMode: MutableRef<string>;
@@ -111,6 +112,7 @@ export function useRecordCollaborationPresentation(context: {
     model: context.model.value,
     renderProfile: context.renderProfile.value,
     hasAttachments: Boolean(nativeAttachments.value),
+    saveLabel: context.saveLabel.value,
     authorityDenied: context.chatterUnavailable.value,
   }));
   const activeChatterSubmitLabel = computed(() => activeChatterSubmitLabelFromMode(context.activeChatterMode.value, context.activeChatterLabel.value));

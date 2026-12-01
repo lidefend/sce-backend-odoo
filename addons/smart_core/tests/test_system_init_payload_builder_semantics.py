@@ -342,6 +342,8 @@ class TestSystemInitPayloadBuilderSemantics(unittest.TestCase):
                         "workbench": {"schema_version": "v1", "texts": {"title": "工作台诊断"}},
                         "action": {"schema_version": "v1", "texts": {"title": "动作页"}},
                         "platform_capability_explorer": {"schema_version": "v1", "texts": {"title": "平台能力浏览器"}},
+                        "business_config": {"schema_version": "v1", "texts": {"title": "业务配置工作台"}},
+                        "menu_config": {"schema_version": "v1", "texts": {"title": "菜单配置"}},
                     },
                 },
             }
@@ -351,7 +353,13 @@ class TestSystemInitPayloadBuilderSemantics(unittest.TestCase):
         pages = page_contracts.get("pages") or {}
         self.assertEqual(page_contracts.get("schema_version"), "v1")
         self.assertEqual(page_contracts.get("contract_version"), "page_contracts_v1")
-        self.assertEqual(set(pages.keys()), {"home", "my_work", "workbench", "platform_capability_explorer"})
+        self.assertEqual(
+            set(pages.keys()),
+            {
+                "home", "my_work", "workbench", "platform_capability_explorer",
+                "business_config", "menu_config",
+            },
+        )
         self.assertNotIn("action", pages)
         default_route = payload.get("default_route") or {}
         self.assertEqual(default_route.get("scene_key"), "workspace.home")

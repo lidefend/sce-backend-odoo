@@ -219,7 +219,10 @@ type SurfaceAction = { key: string; label: string; action_id: number; menu_id: n
 type VisibleEntry = { key: string; node: WorksheetNode; record: WorksheetDict | null; ordinal: number; rowKind: string };
 type NavigationTreeNode = { key: string; id: number; levelKey?: string; code: string; label: string; children: NavigationTreeNode[] };
 
-const props = withDefaults(defineProps<{ config: Dict; preferenceScope?: string; actionMeta?: Dict }>(), { preferenceScope: 'default' });
+const props = withDefaults(
+  defineProps<{ config: Dict; preferenceScope?: string; actionMeta?: Dict }>(),
+  { preferenceScope: 'default', actionMeta: () => ({}) },
+);
 const emit = defineEmits<{ 'open-record': [row: WorksheetDict]; 'open-action': [action: SurfaceAction] }>();
 const componentId = useId();
 const navigationPaneId = `worksheet-navigation-${componentId}`;

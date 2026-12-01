@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { computed } from 'vue';
+import { computed, type ComputedRef } from 'vue';
 import { resolveContractV2FormFieldMap } from '../../app/contracts/v2';
 import { resolveContractV2ModifierValues } from '../../app/contracts/v2/store';
 import { businessRowErrorKey } from '../../app/businessValidationError';
@@ -12,7 +12,9 @@ import { resolveNativeContractActionState, isUnifiedSubmitAction, isUnifiedSubmi
 import { resolveContractFormReadContext } from './contractRuntimeVm';
 import { fieldType } from './fieldUtils';
 
-type PresentationDependencies = Record<string, any>;
+type PresentationDependencies = Record<string, any> & {
+  contractSaveAction: ComputedRef<ContractAction | null>;
+};
 
 /** Owns authoritative action presentation and field interaction adapters. */
 export function useRecordActionPresentation(dependencies: PresentationDependencies) {
@@ -38,6 +40,7 @@ export function useRecordActionPresentation(dependencies: PresentationDependenci
   const isFieldWritable = dependencies.isFieldWritable;
   const setTechnicalCompanionTextField = dependencies.setTechnicalCompanionTextField;
   const formFields = computed(() => resolveContractV2FormFieldMap(v2ContractStore.value));
+  const contractSaveLabel = computed(() => String(dependencies.contractSaveAction.value?.label || '').trim());
 
   const contractActions = computed<ContractAction[]>(() => {
     const sceneReadyActions = useSceneFormAugmentations.value && Array.isArray(sceneReadyFormSurface.value.actions)
@@ -93,6 +96,7 @@ export function useRecordActionPresentation(dependencies: PresentationDependenci
     resolveNativeAttachmentLabel,
   } = useRecordCollaborationPresentation({
     v2ContractStore, recordId, model, renderProfile, busy,
+    saveLabel: contractSaveLabel,
     configurationPreview: computed(() => Boolean(route.query.preview_token)),
     activeChatterMode, activeChatterLabel, chatterDraft, replyTarget, activitySummary, activityDeadline, activityNote,
     collaborationUserQuery, collaborationUserOptions, collaborationUserChoices, collaborationUsersLoading,

@@ -34,6 +34,7 @@ import { ACTION_SURFACE_RENDERER_COMPONENTS } from './actionSurfaceRendererCompo
 type Dict = Record<string, unknown>;
 const props = withDefaults(defineProps<{ descriptor: ActionSurfaceRendererDescriptor; preferenceScope?: string; actionMeta?: Dict }>(), {
   preferenceScope: 'default',
+  actionMeta: () => ({}),
 });
 const emit = defineEmits<{
   'open-record': [row: Dict];

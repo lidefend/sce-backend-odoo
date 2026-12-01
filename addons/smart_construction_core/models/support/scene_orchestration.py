@@ -53,6 +53,25 @@ class ScCapability(models.Model):
     ui_hint = fields.Char()
     intent = fields.Char(help="Intent to execute, e.g. ui.contract / api.data / execute_button")
     required_flag = fields.Char(help="Entitlement flag required to use this capability")
+    operations = fields.Char(
+        default="read",
+        help="Comma-separated native model operations required by this capability.",
+    )
+    maturity_family = fields.Selection(
+        [
+            ("window_form", "Window / Model / Views"),
+            ("object_action", "Object Action"),
+            ("server_action", "Server Action"),
+            ("client_action", "Client Action"),
+            ("url_action", "URL Action"),
+            ("report_action", "Report Action"),
+            ("collection_command", "Collection Command"),
+            ("collaboration", "Collaboration"),
+            ("projection", "Projection"),
+            ("automation", "Automation"),
+        ],
+        help="Native capability family used by the maturity validator.",
+    )
     default_payload = fields.Json()
     required_group_ids = fields.Many2many("res.groups", string="Required Groups")
     role_scope = fields.Char(help="Comma-separated role codes, e.g. project_manager,finance_manager")
@@ -293,6 +312,254 @@ class ScCapability(models.Model):
             except (TypeError, ValueError, KeyError):
                 resolved["native_reference_error"] = "NATIVE_REFERENCE_INVALID"
         return resolved
+
+    def _atomic_capability_maturity(self, user=None, *, payload=None):
+        """Derive maturity from Odoo model/view/action/menu/ACL facts.
+
+        The capability record contributes only its stable audit identity and
+        native references. This method never treats the payload as a replacement
+        for Odoo metadata and never grants authority by itself.
+        """
+        self.ensure_one()
+        actor = (user or self.env.user).with_user(user or self.env.user)
+        family = str(self.maturity_family or "").strip()
+        if not family:
+            return {
+                "capability": self.key,
+                "family": "",
+                "applicable": False,
+                "mature": False,
+                "reason_code": "ATOMIC_CAPABILITY_FAMILY_UNDECLARED",
+                "checks": [],
+                "blockers": ["ATOMIC_CAPABILITY_FAMILY_UNDECLARED"],
+            }
+        if family != "window_form":
+            return {
+                "capability": self.key,
+                "family": family,
+                "applicable": False,
+                "mature": False,
+                "reason_code": "ATOMIC_CAPABILITY_VALIDATOR_NOT_IMPLEMENTED",
+                "checks": [],
+                "blockers": ["ATOMIC_CAPABILITY_VALIDATOR_NOT_IMPLEMENTED"],
+            }
+        payload = self._resolve_payload(self.default_payload if payload is None else payload)
+        if payload.get("native_reference_error"):
+            return {
+                "capability": self.key,
+                "family": family,
+                "applicable": True,
+                "mature": False,
+                "reason_code": "ATOMIC_NATIVE_REFERENCE_INVALID",
+                "checks": [{
+                    "check": "native_references_valid",
+                    "passed": False,
+                    "detail": payload["native_reference_error"],
+                }],
+                "blockers": ["ATOMIC_NATIVE_REFERENCE_INVALID"],
+            }
+        native_bound = any(
+            payload.get(key)
+            for key in ("action_id", "menu_id", "action_xmlid", "menu_xmlid", "model")
+        )
+        if not native_bound:
+            return {
+                "capability": self.key,
+                "applicable": False,
+                "mature": False,
+                "reason_code": "ATOMIC_NATIVE_REFERENCE_MISSING",
+                "checks": [],
+                "blockers": ["ATOMIC_NATIVE_REFERENCE_MISSING"],
+            }
+
+        checks = []
+        blockers = []
+
+        def check(name, passed, detail=""):
+            row = {"check": name, "passed": bool(passed)}
+            if detail:
+                row["detail"] = str(detail)
+            checks.append(row)
+            if not passed:
+                blockers.append(name)
+
+        action = actor.env.ref(
+            str(payload.get("action_xmlid") or ""),
+            raise_if_not_found=False,
+        ) if payload.get("action_xmlid") else actor.env["ir.actions.actions"].browse(
+            int(payload.get("action_id") or 0)
+        ).exists()
+        check("action_registered", bool(action), payload.get("action_xmlid") or payload.get("action_id"))
+        if not action:
+            return {
+                "capability": self.key,
+                "applicable": True,
+                "mature": False,
+                "reason_code": blockers[0],
+                "checks": checks,
+                "blockers": blockers,
+            }
+        if action._name != "ir.actions.act_window":
+            return {
+                "capability": self.key,
+                "family": family,
+                "applicable": False,
+                "mature": False,
+                "reason_code": "ATOMIC_CAPABILITY_FAMILY_MISMATCH",
+                "action_id": action.id,
+                "action_type": action._name,
+                "checks": checks,
+                "blockers": ["ATOMIC_CAPABILITY_FAMILY_MISMATCH"],
+            }
+
+        model_name = str(payload.get("model") or action.res_model or "").strip()
+        check("action_model_declared", bool(model_name), model_name)
+        check("model_registered", bool(model_name) and model_name in actor.env, model_name)
+        if not model_name or model_name not in actor.env:
+            return {
+                "capability": self.key,
+                "applicable": True,
+                "mature": False,
+                "reason_code": blockers[0],
+                "checks": checks,
+                "blockers": blockers,
+            }
+        check(
+            "action_model_matches",
+            model_name == str(getattr(action, "res_model", "") or "").strip(),
+            "%s == %s" % (model_name, action.res_model),
+        )
+        model = actor.env[model_name].with_user(actor)
+        module_name = str(getattr(model, "_module", "") or "").strip()
+        module = actor.env["ir.module.module"].sudo().search(
+            [("name", "=", module_name)], limit=1
+        )
+        check("module_installed", bool(module) and module.state == "installed", module_name)
+        check("fields_registered", bool(model._fields), "%s fields" % len(model._fields))
+
+        menu = actor.env.ref(
+            str(payload.get("menu_xmlid") or ""),
+            raise_if_not_found=False,
+        ) if payload.get("menu_xmlid") else actor.env["ir.ui.menu"].browse(
+            int(payload.get("menu_id") or 0)
+        ).exists()
+        check("menu_registered", bool(menu), payload.get("menu_xmlid") or payload.get("menu_id"))
+        check("menu_action_bound", bool(menu and menu.action == action), _("菜单与动作绑定"))
+        action_groups = getattr(action, "groups_id", actor.env["res.groups"])
+        menu_groups = getattr(menu, "groups_id", actor.env["res.groups"])
+        check("action_groups_allow_actor", not action_groups or bool(action_groups & actor.groups_id), "")
+        check("menu_groups_allow_actor", not menu_groups or bool(menu_groups & actor.groups_id), "")
+
+        view_modes = [
+            value.strip()
+            for value in str(getattr(action, "view_mode", "") or "").split(",")
+            if value.strip()
+        ]
+        effective_views = {}
+        form_buttons = set()
+        for view_type in view_modes:
+            declared_view = action.view_id if action.view_id and action.view_id.type == view_type else None
+            if not declared_view:
+                declared_view = actor.env["ir.ui.view"].sudo().search([
+                    ("model", "=", model_name),
+                    ("type", "=", view_type),
+                    ("active", "=", True),
+                ], order="priority,id", limit=1)
+            check("view_%s_registered" % view_type, bool(declared_view), view_type)
+            if declared_view:
+                effective_views[view_type] = declared_view.id
+                if view_type == "form":
+                    arch = declared_view._get_combined_arch()
+                    for button in arch.iter("button"):
+                        name = str(button.get("name") or "").strip()
+                        button_type = str(button.get("type") or "object").strip()
+                        if not name:
+                            continue
+                        form_buttons.add((name, button_type))
+                        if button_type == "object":
+                            check(
+                                "method_callable_%s" % name,
+                                callable(getattr(model, name, None)),
+                                name,
+                            )
+
+        for operation in self._csv_items(self.operations) or ["read"]:
+            check(
+                "acl_%s" % operation,
+                bool(model.check_access_rights(operation, raise_exception=False)),
+                model_name,
+            )
+        record_rule_count = actor.env["ir.rule"].sudo().with_context(
+            active_test=False
+        ).search_count([("model_id.model", "=", model_name)])
+        check("record_rules_registered", record_rule_count > 0, str(record_rule_count))
+        reason_code = blockers[0] if blockers else "ATOMIC_CAPABILITY_MATURE"
+        return {
+            "capability": self.key,
+            "family": family,
+            "applicable": True,
+            "mature": not blockers,
+            "reason_code": reason_code,
+            "model": model_name,
+            "action_id": action.id,
+            "menu_id": menu.id if menu else 0,
+            "view_ids": effective_views,
+            "form_buttons": [
+                {"method": method, "type": button_type}
+                for method, button_type in sorted(form_buttons)
+            ],
+            "checks": checks,
+            "blockers": blockers,
+        }
+
+    def atomic_contract_alignment(self, contract, *, view_type="form"):
+        """Compare delivered native buttons with their effective database view."""
+        maturity = self._atomic_capability_maturity()
+        blockers = list(maturity.get("blockers") or [])
+        if maturity.get("family") != "window_form":
+            return {
+                "capability": self.key,
+                "status": "NOT_APPLICABLE",
+                "blockers": blockers,
+            }
+        native_buttons = {
+            (row["method"], row["type"])
+            for row in maturity.get("form_buttons") or []
+            if isinstance(row, dict)
+        } if view_type == "form" else set()
+        contract_methods = set()
+        rules = ((contract or {}).get("actionContract") or {}).get("actionRuleList") or []
+        for rule in rules:
+            button = rule.get("button") if isinstance(rule, dict) else None
+            if not isinstance(button, dict):
+                continue
+            if str(rule.get("actionId") or rule.get("actionKey") or "").startswith("current_form_"):
+                continue
+            name = str(button.get("name") or "").strip()
+            if name.startswith("current_form_"):
+                continue
+            button_type = str(button.get("type") or "object").strip()
+            if name:
+                contract_methods.add((name, button_type))
+        if view_type == "form":
+            missing = sorted(native_buttons - contract_methods)
+            extra = sorted(contract_methods - native_buttons)
+            if missing:
+                blockers.append("CONTRACT_NATIVE_BUTTON_MISSING")
+            if extra:
+                blockers.append("CONTRACT_NATIVE_BUTTON_UNDECLARED")
+            return {
+                "capability": self.key,
+                "status": "MATCHED" if not blockers else "MISMATCH",
+                "missing_buttons": missing,
+                "extra_buttons": extra,
+                "blockers": blockers,
+            }
+        return {
+            "capability": self.key,
+            "status": "MATCHED" if not blockers else "MISMATCH",
+            "blockers": blockers,
+        }
 
     def _is_readonly_semantic(self) -> bool:
         self.ensure_one()
@@ -644,6 +911,21 @@ class ScScene(models.Model):
                     "message": _("Capability is inactive."),
                     "detail": {"tile_id": tile.id, "capability_key": cap.key},
                 })
+            payload = tile._merge_payload(cap.default_payload or {}, tile.payload_override or {})
+            maturity = cap._atomic_capability_maturity(
+                user=self.env.user,
+                payload=payload,
+            )
+            if cap.maturity_family and not maturity.get("mature"):
+                issues.append({
+                    "code": "ATOMIC_CAPABILITY_IMMATURE",
+                    "message": _("Capability database facts are incomplete."),
+                    "detail": {
+                        "tile_id": tile.id,
+                        "capability_key": cap.key,
+                        "blockers": maturity.get("blockers") or [],
+                    },
+                })
             if cap.intent and cap.intent not in allowed_intents:
                 issues.append({
                     "code": "INTENT_NOT_ALLOWED",
@@ -663,7 +945,6 @@ class ScScene(models.Model):
                         "detail": {"tile_id": tile.id, "capability_key": cap.key, "group_ids": missing},
                     })
 
-            payload = tile._merge_payload(cap.default_payload or {}, tile.payload_override or {})
             menu_xmlid = payload.get("menu_xmlid")
             if menu_xmlid:
                 if not self.env.ref(menu_xmlid, raise_if_not_found=False):

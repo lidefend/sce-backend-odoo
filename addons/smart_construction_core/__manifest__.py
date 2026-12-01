@@ -55,6 +55,7 @@
         'security/sc_scene_rules.xml',
         'security/business_role_security.xml',
         'data/sc_scene_seed.xml',
+        'data/sc_business_role_capability_seed.xml',
         'data/view_orchestration_contract_data.xml',
         'data/formal_list_contract_sync.xml',
         'views/res_groups_menu_views.xml',

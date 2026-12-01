@@ -13,7 +13,12 @@ const props = withDefaults(
     driverLoader?: SceneUiDriverLoader;
     tokenProfile?: SceneDesignTokenProfileId;
   }>(),
-  { density: 'compact', fallbackKit: 'sc-native', tokenProfile: 'enterprise-neutral' },
+  {
+    density: 'compact',
+    fallbackKit: 'sc-native',
+    driverLoader: undefined,
+    tokenProfile: 'enterprise-neutral',
+  },
 );
 
 const runtime = shallowRef<SceneUiDriverRuntime | null>(null);

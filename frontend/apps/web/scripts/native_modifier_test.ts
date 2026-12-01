@@ -48,6 +48,21 @@ assert.equal(
   false,
   'the shared snapshot/live resolver applies the same NewId semantics',
 );
+assert.equal(
+  evaluateNativeModifierValue(
+    { kind: 'field_truthy', field: 'line_ids' },
+    (name) => name === 'line_ids'
+      ? resolveDeclaredModifierFieldValue({ line_ids: [] }, null, name)
+      : undefined,
+  ),
+  false,
+  'the already-projected one2many value stays authoritative after deleting the last row',
+);
+assert.deepEqual(
+  resolveDeclaredModifierFieldValue({ line_ids: [] }, { line_ids: [11] }, 'line_ids'),
+  [11],
+  'the raw form snapshot would overwrite the live one2many projection if passed as a second source',
+);
 // Explicit empty relation values are valid; missing dependencies must fail closed.
 for (const empty of [false, '']) {
   assert.equal(nativeModifierRelationValue(empty, 'many2one'), false, `many2one empty ${String(empty)}`);

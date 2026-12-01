@@ -44,7 +44,7 @@ def main() -> int:
         # The declared value domain has exactly one rule, owned by the engine.
         'export function resolveDeclaredModifierFieldValue(',
         "live[name] !== undefined",
-        'valueField ? resolveFieldValue(valueField) : row.value',
+        'valueField ? resolve(valueField) : row.value',
     ]
     for marker in engine_markers:
         if marker not in engine:
@@ -79,7 +79,7 @@ def main() -> int:
         )
     if 'resolveDeclaredModifierFieldValue' not in native_layout:
         errors.append('nativeLayoutUtils must re-export resolveDeclaredModifierFieldValue')
-    if 'resolveDeclaredModifierFieldValue(modifierMainData(),context.formData,field)' not in form_layout:
+    if 'resolveDeclaredModifierFieldValue(modifierMainData(),null,field)' not in form_layout:
         errors.append(
             'useRecordFormLayout must resolve declared modifiers through '
             'resolveDeclaredModifierFieldValue',

@@ -96,6 +96,7 @@ export async function validateBeforeSaveRecord(params: {
   /** Business model the saved values belong to; part of every error target. */
   model: string;
   recordId: number | null;
+  saveLabel: string;
   resolvePendingInlineRelationCreates: () => Promise<string[]>;
   resolvePendingMany2manyTagCreates: () => Promise<string[]>;
 }): Promise<SaveRecordValidationResult> {
@@ -155,7 +156,10 @@ export async function validateBeforeSaveRecord(params: {
         showOne2manyErrors: false,
         validationErrors: requiredValidation.messages,
         fieldErrors: requiredValidation.fieldErrors,
-        submissionFeedback: { kind: 'warn', message: '请先补充必填信息，再保存草稿或提交。' },
+        submissionFeedback: {
+          kind: 'warn',
+          message: `请先补充必填信息，再${params.saveLabel}或提交。`,
+        },
       };
     }
   }

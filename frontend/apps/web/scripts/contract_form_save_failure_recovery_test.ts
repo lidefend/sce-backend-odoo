@@ -85,6 +85,7 @@ function buildHarness(options: {
       links: [[6, 0, [...((options.formData.links as number[]) ?? [])]]],
     }),
     contract: ref({}),
+    contractSaveAction: ref({ label: '保存' }),
     comparableFieldValue: (_name: string, value: unknown) => JSON.stringify(value ?? null),
     createContractFormRecord: async (params: CreateCall) => {
       calls.creates.push(params);

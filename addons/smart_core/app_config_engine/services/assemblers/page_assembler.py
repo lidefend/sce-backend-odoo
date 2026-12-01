@@ -51,6 +51,24 @@ _RELATION_SEARCH_DIALOG_HOT_CACHE_MAX = 256
 # 原样消费（缺失或非法即 ContractGapError 停机），不得再自造第二套参数来源。
 RELATION_ENTRY_PAGE_SIZE = 20
 
+
+def _static_modifier_is_true(value):
+    if value is True:
+        return True
+    if isinstance(value, str):
+        token = value.strip().lower()
+        if token in {"1", "true"}:
+            return True
+        if token.startswith("{"):
+            try:
+                value = json.loads(token)
+            except (TypeError, ValueError):
+                return False
+    if isinstance(value, dict):
+        return value.get("kind") == "static" and value.get("value") is True
+    return False
+
+
 # P0 声明：关系目标的需求阶段。四类消费必须分开声明、分开物化，不得再由
 # 「源模型存在关系字段」统一触发完整搜索弹窗装配。
 #   permission     关系目标的 ACL / 记录规则 / 删除策略 / 写权限事实（导航与
@@ -903,11 +921,45 @@ class PageAssembler:
         permissions_root = data["permissions"] if isinstance(data.get("permissions"), dict) else {}
         effective_permissions = permissions_root.get("effective") if isinstance(permissions_root.get("effective"), dict) else {}
         effective_rights = effective_permissions.get("rights") if isinstance(effective_permissions.get("rights"), dict) else {}
+        operation_context = effective_context if isinstance(effective_context, dict) else {}
+        active_head = data.get("head") if isinstance(data.get("head"), dict) else {}
+        active_view_type = str(
+            data.get("view_type")
+            or active_head.get("view_type")
+            or ""
+        ).split(",")[0].strip()
+        if active_view_type == "list":
+            active_view_type = "tree"
+        active_views = data.get("views") if isinstance(data.get("views"), dict) else {}
+        active_view = (
+            active_views.get(active_view_type)
+            if isinstance(active_views.get(active_view_type), dict)
+            else {}
+        )
+        active_view_caps = (
+            active_view.get("capabilities")
+            if isinstance(active_view.get("capabilities"), dict)
+            else {}
+        )
+        operation_capability_keys = {
+            "create": "can_create",
+            "write": "can_write",
+            "unlink": "can_delete",
+        }
         runtime_rights = {
-            "read": env[model].check_access_rights("read", raise_exception=False),
-            "write": env[model].check_access_rights("write", raise_exception=False),
-            "create": env[model].check_access_rights("create", raise_exception=False),
-            "unlink": env[model].check_access_rights("unlink", raise_exception=False),
+            operation: bool(
+                env[model].check_access_rights(operation, raise_exception=False)
+                and self._entry_context_allows(
+                    operation_context,
+                    *self._ENTRY_CAPABILITY_KEYS[operation],
+                )
+                and (
+                    operation not in operation_capability_keys
+                    or active_view_caps.get(operation_capability_keys[operation])
+                    is not False
+                )
+            )
+            for operation in ("read", "write", "create", "unlink")
         }
         effective_rights.update(runtime_rights)
         effective_permissions["rights"] = effective_rights
@@ -1042,10 +1094,18 @@ class PageAssembler:
                     row.get("viewType") or row.get("view_type")
                 )
                 row_view_id = int(row.get("viewId") or row.get("view_id") or 0)
+                if not row_view_id:
+                    row_view_id = int(
+                        resolved_view_ids_by_type.get(row_view_type) or 0
+                    )
+                    if row_view_id:
+                        row["viewId"] = row_view_id
                 if row_view_id:
                     row["viewXmlId"] = self._view_xmlid(env, row_view_id)
                 row["projectionStatus"] = (
-                    "ready" if row_view_type in view_projection_contracts else "unresolved"
+                    "ready"
+                    if row_view_id and row_view_type in view_projection_contracts
+                    else "unresolved"
                 )
                 if client_capabilities is None:
                     row["rendererStatus"] = "unknown"
@@ -3851,10 +3911,12 @@ class PageAssembler:
                 continue
             relation = str(desc.get("relation") or "").strip()
             if relation and relation in relation_entry_map:
-                effective_desc = desc
+                # Field authority is model-scoped. View occurrences and child
+                # subview fields may reuse the same field name for another model;
+                # they must narrow their own occurrence, never the parent field.
+                effective_desc = dict(desc)
                 layout_override = layout_relation_overrides.get(str(field_name or "").strip())
                 if isinstance(layout_override, dict):
-                    effective_desc = dict(desc)
                     options = effective_desc.get("widget_options")
                     options = dict(options) if isinstance(options, dict) else {}
                     options["relation_entry"] = dict(layout_override)
@@ -4091,6 +4153,25 @@ class PageAssembler:
             relation = native_relation["relation_model"] or relation
         can_read = bool(entry.get("can_read", True))
         can_create = bool(entry.get("can_create"))
+        native_model_field = (
+            self.env[model_name]._fields.get(field_name)
+            if model_name and model_name in self.env
+            else None
+        )
+        modifiers = (
+            descriptor.get("modifiers")
+            if isinstance(descriptor.get("modifiers"), dict)
+            else {}
+        )
+        descriptor_readonly = (
+            _static_modifier_is_true(descriptor.get("readonly"))
+            or _static_modifier_is_true(modifiers.get("readonly"))
+        )
+        if (
+            descriptor_readonly
+            or bool(getattr(native_model_field, "readonly", False))
+        ):
+            can_create = False
         has_page = bool(entry.get("action_id"))
         default_vals = {}
         create_mode = "disabled"
@@ -4241,7 +4322,10 @@ class PageAssembler:
         # payload 中的 readonly 事实自相矛盾（例：payment.request.funding_baseline_id
         # 视图 readonly="1" 且模型 readonly=True，却曾发布 can_create=true）。
         # 查看/搜索入口（has_page/can_open）保留，只收敛新建能力。
-        if descriptor.get("readonly") is True:
+        if (
+            descriptor_readonly
+            or bool(getattr(native_model_field, "readonly", False))
+        ):
             can_create = False
         projection_cache = relation_projection_cache if isinstance(relation_projection_cache, dict) else {}
         inline_cache_key = (

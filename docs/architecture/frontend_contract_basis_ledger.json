@@ -590,6 +590,34 @@
       "regressionGuard": "verify.frontend.contract_shape_projection.unit",
       "behaviourTest": "frontend/apps/web/scripts/contract_shape_projection_test.ts",
       "stopDetail": "The visible primary-action budget consumes a declared non-negative integer. Missing, fractional, string or negative values stop with ContractGapError; the former default of 4 and floor behavior are forbidden, while explicit zero remains valid."
+    },
+    {
+      "surface": "Page effective record capabilities and render profile",
+      "declared": "statusContract.globalStatus.effectiveRecordCapabilities and effectiveRenderProfile",
+      "declaredBy": "addons/smart_core/core/unified_page_contract_v2_assembler.py",
+      "declaredMethod": "_ui_contract_permission_rights",
+      "declaredSymbol": "rights[operation] = allowed",
+      "consumedBy": "frontend/apps/web/src/pages/ContractFormPage.vue",
+      "consumedSymbol": "resolveContractV2EffectiveFormCapabilities",
+      "onMissing": "stop",
+      "stopSymbol": "contractGapError",
+      "regressionGuard": "verify.frontend.contract_record_action_state.unit",
+      "behaviourTest": "scripts/verify/frontend_contract_record_action_state.test.mjs",
+      "stopDetail": "Page writability is the effective intersection published by Contract V2. An existing contract without effectiveRecordCapabilities stops with ContractGapError; the page no longer substitutes rights from route profile, field state or a frontend default."
+    },
+    {
+      "surface": "Platform form persistence action",
+      "declared": "actionContract.actionRuleList[actionId=form.save] label and actionSemantics",
+      "declaredBy": "addons/smart_core/core/unified_page_contract_v2_assembler.py",
+      "declaredMethod": "_append_standard_form_save_action",
+      "declaredSymbol": "action_id = \"form.save\"",
+      "consumedBy": "frontend/apps/web/src/pages/ContractFormPage.vue",
+      "consumedSymbol": "const contractSaveAction = computed",
+      "onMissing": "stop",
+      "stopSymbol": "contractGapError",
+      "regressionGuard": "verify.frontend.product_page_header.unit",
+      "behaviourTest": "frontend/apps/web/scripts/contract_header_action_presentation_test.ts",
+      "stopDetail": "Create/edit forms consume the declared form.save action, label, enabled state and persistence semantics. Missing action or undeclared save/save_draft semantics stops with ContractGapError; the page no longer invents 保存草稿 or derives save availability from rights alone."
     }
   ],
   "registeredMechanismExemptions": [

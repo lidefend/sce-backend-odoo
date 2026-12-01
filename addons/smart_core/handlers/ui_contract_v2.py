@@ -104,7 +104,7 @@ REASON_SCENE_ACTION_BINDING_INVALID = _authority.REASON_SCENE_ACTION_BINDING_INV
 # contract on the delivery face.  Every change to the assembly inputs must
 # re-pin this literal, and scripts/verify/unified_page_contract_v2_assembler_guard.py
 # fails closed on a drift instead of letting the cache hide the change.
-ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v162"
+ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v166"
 
 
 def _create_defaults_fingerprint(env, model_name, params, ui_params):
@@ -4657,6 +4657,11 @@ class UiContractV2Handler(BaseIntentHandler):
         form_view = views.get("form") if isinstance(views.get("form"), dict) else {}
         fields = source.get("fields")
         layout = form_view.get("layout")
+        stat_buttons = (
+            form_view.get("stat_buttons")
+            if isinstance(form_view.get("stat_buttons"), list)
+            else []
+        )
         if not isinstance(fields, dict) or not isinstance(layout, list) or not layout:
             raise ValueError("native form projection final carrier is incomplete")
         # Native slots describe structure; resolved orchestration supplies the
@@ -4691,6 +4696,21 @@ class UiContractV2Handler(BaseIntentHandler):
                 "title": deepcopy(source.get("title")),
                 "head": deepcopy(source.get("head") if isinstance(source.get("head"), dict) else {}),
                 "formViewId": deepcopy((source.get("view_ids_by_type") or {}).get("form")),
+                "actionIdentity": deepcopy(
+                    source.get("action_identity")
+                    if isinstance(source.get("action_identity"), dict)
+                    else {}
+                ),
+                "actionViewSet": deepcopy(
+                    source.get("action_view_set")
+                    if isinstance(source.get("action_view_set"), dict)
+                    else {}
+                ),
+                "actionEntryRefs": deepcopy(
+                    source.get("action_entry_refs")
+                    if isinstance(source.get("action_entry_refs"), list)
+                    else []
+                ),
                 "recordId": deepcopy(source.get("record_id") or source.get("recordId")),
                 "renderProfile": deepcopy(source.get("render_profile") or source.get("renderProfile")),
                 "domain": deepcopy(source.get("domain") if isinstance(source.get("domain"), list) else []),
@@ -4707,6 +4727,7 @@ class UiContractV2Handler(BaseIntentHandler):
             ),
             "actions": {
                 "buttons": deepcopy(source.get("buttons") if isinstance(source.get("buttons"), list) else []),
+                "statButtons": deepcopy(stat_buttons),
                 "businessActions": deepcopy(
                     source.get("business_actions") if isinstance(source.get("business_actions"), list) else []
                 ),

@@ -1514,7 +1514,7 @@ verify.frontend.native_section_navigation.unit: guard.prod.forbid
 	@node --test --test-reporter=tap /tmp/native-section-navigation-test.mjs
 
 verify.frontend.native_collaboration_presentation.unit: guard.prod.forbid
-	@frontend/apps/web/node_modules/.bin/esbuild frontend/apps/web/scripts/native_collaboration_presentation_test.ts --bundle --platform=node --format=esm --outfile=/tmp/native-collaboration-presentation-test.mjs >/dev/null
+	@frontend/apps/web/node_modules/.bin/esbuild frontend/apps/web/scripts/native_collaboration_presentation_test.ts --bundle --platform=node --format=esm --define:import.meta.env='{}' --alias:vue=./frontend/apps/web/node_modules/vue/dist/vue.runtime.esm-bundler.js --outfile=/tmp/native-collaboration-presentation-test.mjs >/dev/null
 	@node --test --test-reporter=tap /tmp/native-collaboration-presentation-test.mjs
 
 .PHONY: verify.form_structure_authority_unification.unit

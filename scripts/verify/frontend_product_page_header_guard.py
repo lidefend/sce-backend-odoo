@@ -662,6 +662,19 @@ def validate() -> list[str]:
     for marker in ('actions-in-header', '@canonical-save="saveRecord()"', ':status-interactive="!isConfigurationPreview && nativeStatusbar.visible && !nativeStatusbar.readonly"'):
         if marker not in contract_page:
             failures.append(f"ContractForm does not project direct edit actions into header: {marker}")
+    for marker in (
+        "const contractSaveAction = computed",
+        "semantics?.kind !== 'persistence'",
+        "semantics.executor !== 'record.save'",
+        "Boolean(contractSaveAction.value?.enabled)",
+        "String(contractSaveAction.value?.label || '')",
+    ):
+        if marker not in contract_page:
+            failures.append(
+                f"ContractForm save authority is not sourced from the declared form.save action: {marker}"
+            )
+    if "return '保存草稿';" in contract_page:
+        failures.append("ContractForm invents a save-draft label outside Contract V2")
     if ":deep(.template-page-header" in contract_page_style:
         failures.append("ContractForm page must not patch shared header internals through deep selectors")
     for stale_selector in ("template-page-header-main", "template-page-header-status", "template-page-header-actions"):

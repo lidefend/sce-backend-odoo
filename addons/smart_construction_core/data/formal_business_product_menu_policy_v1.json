@@ -6745,7 +6745,8 @@
               "target_scene_key": "",
               "title": "企业角色授权记录",
               "view_modes": [
-                "tree"
+                "tree",
+                "form"
               ],
               "visible_menu_path": "智慧施工管理平台 / 产品配置 / 企业角色授权记录",
               "sequence": 48
@@ -18730,7 +18731,8 @@
               "target_scene_key": "",
               "title": "企业角色授权记录",
               "view_modes": [
-                "tree"
+                "tree",
+                "form"
               ],
               "visible_menu_path": "智慧施工管理平台 / 产品配置 / 企业角色授权记录",
               "sequence": 48

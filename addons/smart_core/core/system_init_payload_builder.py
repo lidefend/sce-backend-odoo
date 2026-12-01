@@ -57,6 +57,8 @@ class SystemInitPayloadBuilder:
         "my_work",
         "workbench",
         "platform_capability_explorer",
+        "business_config",
+        "menu_config",
     )
 
     @classmethod

@@ -70,7 +70,7 @@ def main() -> int:
     engine_markers = [
         'export function buildOne2ManyInlineCommands(params: {',
         "mode: 'onchange' | 'write';",
-        'commands.push([0, 0, values]);',
+        "commands.push([0, params.mode === 'onchange' ? row.key! : 0, values]);",
         'commands.push([1, id, values]);',
         'commands.push([2, id]);',
     ]

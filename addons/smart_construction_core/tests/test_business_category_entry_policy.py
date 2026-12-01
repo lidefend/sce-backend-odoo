@@ -13,6 +13,8 @@ spec = importlib.util.spec_from_file_location("category_hook_facts", MODULE / "c
 hook_facts = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(hook_facts)
 CATEGORY = "smart_construction_core.menu_sc_business_category"
+ROLE_VERSION_ACTION = "smart_construction_core.action_business_role_version"
+ROLE_VERSION_MENU = "smart_construction_core.menu_business_role_version_config"
 
 
 class CategoryEntryPolicyTest(unittest.TestCase):
@@ -73,6 +75,25 @@ class CategoryEntryPolicyTest(unittest.TestCase):
             role = policy.ROLE_SURFACE_OVERRIDES[name]
             for key in ("admin_menu_xmlids", "primary_menu_xmlids", "role_home_menu_xmlids", "contextual_menu_xmlids"):
                 self.assertNotIn(CATEGORY, role.get(key, []), (name, key))
+
+    def test_role_version_editor_uses_a_hidden_declared_route_carrier(self):
+        role = policy.ROLE_SURFACE_OVERRIDES["business_config_admin"]
+        bindings = [
+            row for row in role["admin_action_authorities"]
+            if row.get("action_xmlid") == ROLE_VERSION_ACTION
+        ]
+        self.assertEqual(len(bindings), 1)
+        self.assertEqual(bindings[0]["menu_xmlid"], ROLE_VERSION_MENU)
+        self.assertEqual(bindings[0]["allowed_operation"], "write")
+
+        tree = ET.parse(MODULE / "views/support/business_role_views.xml")
+        menu = tree.find(".//menuitem[@id='menu_business_role_version_config']")
+        self.assertIsNotNone(menu)
+        self.assertEqual(menu.get("active"), "False")
+        self.assertEqual(menu.get("action"), "action_business_role_version")
+        action = tree.find(".//record[@id='action_business_role_version']")
+        self.assertEqual(action.find("field[@name='res_model']").text, "sc.business.role.version")
+        self.assertEqual(action.find("field[@name='view_mode']").text, "tree,form")
 
     def test_contract_operator_event_entry_keeps_native_capability_boundary(self):
         import csv
