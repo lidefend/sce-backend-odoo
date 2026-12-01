@@ -1,0 +1,51 @@
+schema_version: 1
+goal:
+  id: FORM-PERSISTENCE-SEMANTICS-20261201
+  title: separate_record_save_from_save_draft
+  status: active
+  formal_product_layer: P0
+  supporting_layer: P1
+  layer_target: unified_page_contract_v2_persistence_semantics
+  module:
+    - smart_core
+    - smart_construction_core
+    - frontend_schema
+  baseline:
+    branch: main
+    full_sha: 6d0fd91c784fb30738e2f26e52ad24da17e523d9
+    source: exact_merged_main_after_pr_1089
+  objective: >-
+    Separate ordinary record persistence from save-draft semantics. A
+    configuration entity such as sc.business.role has no draft lifecycle, so
+    saving it must publish record.save with purpose=save and label=保存. A form
+    that explicitly owns a draft-before-submit lifecycle may continue to
+    declare purpose=save_draft and label=保存草稿; submit remains an independent
+    business action.
+  product_boundary:
+    standard_vs_user_specific: platform_mechanism_plus_construction_standard
+    why_here: >-
+      smart_core owns the shared action vocabulary and Contract V2 projection.
+      smart_construction_core owns the declaration that its business-role form
+      is an immediately persisted configuration record rather than a workflow
+      document.
+    why_not_elsewhere:
+      - the frontend must consume the declared label and purpose
+      - submit must remain a separate contract.action business intent
+      - no API execution path or permission gate is changed
+      - no database row, schema migration, deployment or runtime configuration is changed
+    blast_radius:
+      - action semantics vocabulary and schema projection
+      - frontend action-semantics decoder
+      - sc.business.role form.save contract label and purpose
+      - related unit, contract and browser assertions
+  exclusions:
+    - no global relabel of forms that explicitly retain draft-before-submit semantics
+    - no new intent, permission gate or execution whitelist
+    - no production or daily-server mutation before merge and exact-head CI
+    - no historical compatibility alias beyond the existing legacy contract consumer
+  rollback:
+    - revert the candidate commit; the prior contract continues to emit save_draft
+  next_exact_step: >-
+    Implement declared persistence purpose in the shared contract producer,
+    declare save for sc.business.role, update P0/P1/frontend tests, then run the
+    affected local iteration and exact-head PR CI.

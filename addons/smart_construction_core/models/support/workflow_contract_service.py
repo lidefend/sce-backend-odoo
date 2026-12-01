@@ -10,6 +10,10 @@ from odoo.tools.float_utils import float_compare
 from odoo.addons.smart_construction_core.services.workflow_contract_profile_registry import (
     external_workflow_contract_profiles,
 )
+from odoo.addons.smart_construction_core.services.workflow_surface_classification import (
+    PROFILE_SURFACE_KIND_BY_MODEL,
+    PROFILE_SURFACE_KINDS,
+)
 
 _logger = logging.getLogger(__name__)
 
@@ -165,6 +169,8 @@ class ScWorkflowContractService(models.AbstractModel):
         "sc.approval.policy",
         "business_model_methods",
     )
+    SURFACE_KINDS = PROFILE_SURFACE_KINDS
+    SURFACE_KIND_BY_MODEL = PROFILE_SURFACE_KIND_BY_MODEL
 
     PROFILE_BY_MODEL = {
         "payment.request": {
@@ -180,7 +186,7 @@ class ScWorkflowContractService(models.AbstractModel):
                 "cancel": "cancelled",
             },
             "state_actions": {
-                "draft": ["save_draft", "submit", "cancel"],
+                "draft": ["submit", "cancel"],
                 "submit": ["approve", "reject", "cancel"],
                 "approve": ["approve", "reject", "cancel"],
                 "approved": ["done", "cancel"],
@@ -220,7 +226,7 @@ class ScWorkflowContractService(models.AbstractModel):
                 "cancel": "cancelled",
             },
             "state_actions": {
-                "draft": ["save_draft", "submit", "cancel"],
+                "draft": ["submit", "cancel"],
                 "submit": ["approve", "reject", "cancel"],
                 "approve": ["complete", "cancel"],
             },
@@ -251,7 +257,7 @@ class ScWorkflowContractService(models.AbstractModel):
                 "cancel": "cancelled",
             },
             "state_actions": {
-                "draft": ["save_draft", "submit", "cancel"],
+                "draft": ["submit", "cancel"],
                 "submit": ["approve", "reject", "cancel"],
                 "approved": ["complete", "cancel"],
             },
@@ -654,7 +660,6 @@ class ScWorkflowContractService(models.AbstractModel):
             "state_actions": {"draft": ["submit", "cancel"], "submitted": ["submit", "cancel"], "approved": ["confirm_settlement", "cancel"], "cancel": ["reopen"]},
             "action_domains": {"submit": [("validation_status", "not in", ["waiting", "pending", "validated"])]},
             "approval_actions": ["approve", "reject"],
-            "direct_handling": {"draft": ["confirm_settlement"]},
             "method_by_action": {"confirm_settlement": "action_confirm", "submit": "action_submit", "approve": "validate_tier", "reject": "reject_tier", "cancel": "action_cancel", "reopen": "action_reset_draft"},
         },
         **_in_progress_done_profiles((
@@ -747,7 +752,6 @@ class ScWorkflowContractService(models.AbstractModel):
                 "rejected": ["submit", "cancel"],
             },
             "approval_actions": ["approve", "reject"],
-            "direct_handling": {"draft": ["complete"]},
             "method_by_action": {
                 "submit": "action_submit",
                 "approve": "validate_tier",
@@ -942,7 +946,6 @@ class ScWorkflowContractService(models.AbstractModel):
             "field_editable_phases": ["approved"],
             "action_domains": {"submit": [("validation_status", "not in", ["waiting", "pending", "validated"])]},
             "approval_actions": ["approve", "reject"],
-            "direct_handling": {"draft": ["accept_result", "reject_result"]},
             "method_by_action": {
                 "submit": "action_submit",
                 "approve": "validate_tier",
@@ -960,7 +963,6 @@ class ScWorkflowContractService(models.AbstractModel):
             "state_actions": {"draft": ["submit", "cancel"], "submitted": ["submit", "approve", "reject", "cancel"], "approved": ["complete", "cancel"], "cancel": ["reopen"]},
             "action_domains": {"submit": [("validation_status", "not in", ["waiting", "pending", "validated"])]},
             "approval_actions": ["approve", "reject"],
-            "direct_handling": {"draft": ["complete"]},
             "method_by_action": {
                 "approve": "validate_tier",
                 "reject": "reject_tier",
@@ -976,7 +978,6 @@ class ScWorkflowContractService(models.AbstractModel):
             "state_phase": {"draft": "draft", "submitted": "under_review", "approved": "approved", "issued": "done", "cancel": "cancelled"},
             "state_actions": {"draft": ["submit", "cancel"], "submitted": ["approve", "reject", "cancel"], "approved": ["complete", "cancel"], "cancel": ["reopen"]},
             "approval_actions": ["approve", "reject"],
-            "direct_handling": {"draft": ["complete"]},
             "method_by_action": {
                 "submit": "action_submit",
                 "approve": "validate_tier",
@@ -993,7 +994,6 @@ class ScWorkflowContractService(models.AbstractModel):
             "state_actions": {"draft": ["submit", "cancel"], "submitted": ["submit", "cancel"], "approved": ["activate", "cancel"], "active": ["return_rental", "cancel"], "returned": ["complete"]},
             "action_domains": {"submit": [("validation_status", "not in", ["waiting", "pending", "validated"])]},
             "approval_actions": ["approve", "reject"],
-            "direct_handling": {"draft": ["activate"]},
             "method_by_action": {"submit": "action_submit", "approve": "validate_tier", "reject": "reject_tier", "activate": "action_activate", "return_rental": "action_return", "complete": "action_settle", "cancel": "action_cancel"},
             "label_by_action": {"activate": "确认租赁", "return_rental": "确认退还", "complete": "完成结算"},
         },
@@ -1003,7 +1003,6 @@ class ScWorkflowContractService(models.AbstractModel):
             "state_actions": {"draft": ["submit", "cancel"], "submitted": ["submit", "cancel"], "approved": ["confirm_settlement", "cancel"], "confirmed": ["complete", "cancel"]},
             "action_domains": {"submit": [("validation_status", "not in", ["waiting", "pending", "validated"])]},
             "approval_actions": ["approve", "reject"],
-            "direct_handling": {"draft": ["confirm_settlement"]},
             "method_by_action": {"submit": "action_submit", "approve": "validate_tier", "reject": "reject_tier", "confirm_settlement": "action_confirm", "complete": "action_paid", "cancel": "action_cancel"},
             "label_by_action": {"confirm_settlement": "确认结算", "complete": "确认支付"},
         },
@@ -1013,7 +1012,6 @@ class ScWorkflowContractService(models.AbstractModel):
             "state_actions": {"draft": ["submit", "cancel"], "submitted": ["submit", "cancel"], "approved": ["complete", "cancel"], "cancel": ["reopen"]},
             "action_domains": {"submit": [("validation_status", "not in", ["waiting", "pending", "validated"])]},
             "approval_actions": ["approve", "reject"],
-            "direct_handling": {"draft": ["complete"]},
             "method_by_action": {"submit": "action_submit", "approve": "validate_tier", "reject": "reject_tier", "complete": "action_confirm", "cancel": "action_cancel", "reopen": "action_reset_draft"},
             "label_by_action": {"complete": "确认结算"},
         },
@@ -1023,7 +1021,6 @@ class ScWorkflowContractService(models.AbstractModel):
             "state_actions": {"draft": ["submit", "cancel"], "submitted": ["submit", "cancel"], "approved": ["complete", "cancel"], "cancel": ["reopen"]},
             "action_domains": {"submit": [("validation_status", "not in", ["waiting", "pending", "validated"])]},
             "approval_actions": ["approve", "reject"],
-            "direct_handling": {"draft": ["complete"]},
             "method_by_action": {"submit": "action_submit", "approve": "validate_tier", "reject": "reject_tier", "complete": "action_confirm", "cancel": "action_cancel", "reopen": "action_reset_draft"},
             "label_by_action": {"complete": "确认登记"},
         },
@@ -1033,7 +1030,6 @@ class ScWorkflowContractService(models.AbstractModel):
             "state_actions": {"draft": ["submit", "cancel"], "submitted": ["submit", "cancel"], "approved": ["complete", "cancel"], "cancel": ["reopen"]},
             "action_domains": {"submit": [("validation_status", "not in", ["waiting", "pending", "validated"])]},
             "approval_actions": ["approve", "reject"],
-            "direct_handling": {"draft": ["complete"]},
             "method_by_action": {"submit": "action_submit", "approve": "validate_tier", "reject": "reject_tier", "complete": "action_confirm", "cancel": "action_cancel", "reopen": "action_reset_draft"},
             "label_by_action": {"complete": "确认结算"},
         },
@@ -1043,7 +1039,6 @@ class ScWorkflowContractService(models.AbstractModel):
             "state_actions": {"draft": ["submit", "cancel"], "submitted": ["submit", "cancel"], "approved": ["complete", "cancel"], "cancel": ["reopen"]},
             "action_domains": {"submit": [("validation_status", "not in", ["waiting", "pending", "validated"])]},
             "approval_actions": ["approve", "reject"],
-            "direct_handling": {"draft": ["complete"]},
             "method_by_action": {"submit": "action_submit", "approve": "validate_tier", "reject": "reject_tier", "complete": "action_confirm", "cancel": "action_cancel", "reopen": "action_reset_draft"},
             "label_by_action": {"complete": "确认考勤"},
         },
@@ -1053,7 +1048,6 @@ class ScWorkflowContractService(models.AbstractModel):
             "state_actions": {"draft": ["submit", "cancel"], "submitted": ["submit", "cancel"], "approved": ["complete", "cancel"], "cancel": ["reopen"]},
             "action_domains": {"submit": [("validation_status", "not in", ["waiting", "pending", "validated"])]},
             "approval_actions": ["approve", "reject"],
-            "direct_handling": {"draft": ["complete"]},
             "method_by_action": {"submit": "action_submit", "approve": "validate_tier", "reject": "reject_tier", "complete": "action_confirm", "cancel": "action_cancel", "reopen": "action_reset_draft"},
             "label_by_action": {"complete": "确认用工"},
         },
@@ -1063,7 +1057,6 @@ class ScWorkflowContractService(models.AbstractModel):
             "state_actions": {"draft": ["submit", "cancel"], "submitted": ["submit", "cancel"], "approved": ["complete", "cancel"], "cancel": ["reopen"]},
             "action_domains": {"submit": [("validation_status", "not in", ["waiting", "pending", "validated"])]},
             "approval_actions": ["approve", "reject"],
-            "direct_handling": {"draft": ["complete"]},
             "method_by_action": {"submit": "action_submit", "approve": "validate_tier", "reject": "reject_tier", "complete": "action_confirm", "cancel": "action_cancel", "reopen": "action_reset_draft"},
             "label_by_action": {"complete": "确认结算"},
         },
@@ -1074,7 +1067,6 @@ class ScWorkflowContractService(models.AbstractModel):
             "action_domains": {"submit": [("validation_status", "not in", ["waiting", "pending", "validated"])]},
             "approval_actions": ["approve", "reject"],
             "field_editable_phases": ["approved"],
-            "direct_handling": {"draft": ["complete"]},
             "method_by_action": {
                 "submit": "action_submit",
                 "approve": "validate_tier",
@@ -1091,7 +1083,6 @@ class ScWorkflowContractService(models.AbstractModel):
             "state_actions": {"draft": ["submit", "cancel"], "submitted": ["submit"], "approved": ["complete", "cancel"], "rejected": ["submit", "cancel"]},
             "action_domains": {"submit": [("validation_status", "not in", ["waiting", "pending", "validated"])], "cancel": [("validation_status", "not in", ["waiting", "pending"])]},
             "approval_actions": ["approve", "reject"],
-            "direct_handling": {"draft": ["complete"]},
             "method_by_action": {"submit": "action_submit", "approve": "validate_tier", "reject": "reject_tier", "complete": "action_confirm", "cancel": "action_cancel"},
             "label_by_action": {"complete": "确认红冲"},
         },
@@ -1101,7 +1092,6 @@ class ScWorkflowContractService(models.AbstractModel):
             "state_actions": {"draft": ["submit", "cancel"], "review": ["submit", "cancel"], "approved": ["complete", "cancel"], "done": ["reopen", "cancel"], "cancel": ["reopen"]},
             "action_domains": {"submit": [("validation_status", "not in", ["waiting", "pending", "validated"])]},
             "approval_actions": ["approve", "reject"],
-            "direct_handling": {"draft": ["complete"]},
             "method_by_action": {"submit": "action_submit", "approve": "validate_tier", "reject": "reject_tier", "complete": "action_archive", "cancel": "action_cancel", "reopen": "action_reset_to_draft"},
             "label_by_action": {"complete": "归档", "cancel": "作废"},
         },
@@ -1131,7 +1121,6 @@ class ScWorkflowContractService(models.AbstractModel):
             "state_actions": {"draft": ["submit", "cancel"], "submitted": ["submit"], "approved": ["complete"], "rejected": ["submit", "cancel", "reopen"], "cancel": ["reopen"]},
             "action_domains": {"submit": [("validation_status", "not in", ["waiting", "pending", "validated"])]},
             "approval_actions": ["approve", "reject"],
-            "direct_handling": {"draft": ["complete"]},
             "method_by_action": {"submit": "action_submit", "approve": "validate_tier", "reject": "reject_tier", "complete": "action_confirm", "reopen": "action_reset_draft", "cancel": "action_cancel"},
             "label_by_action": {"complete": "确认入账"},
         },
@@ -1148,7 +1137,6 @@ class ScWorkflowContractService(models.AbstractModel):
         "advance_warranty": {"label": "推进阶段", "intent": "server.object", "kind": "transition", "action_semantics": {"kind": "business", "purpose": "advance_phase", "executor": "contract.action", "origin": "workflow.contract.service"}},
         "close": {"label": "关闭记录", "intent": "server.object", "kind": "transition", "action_semantics": {"kind": "business", "purpose": "close_record", "executor": "contract.action", "origin": "workflow.contract.service"}},
 
-        "save_draft": {"label": "保存草稿", "intent": "data.write", "method": None, "kind": "save"},
         "submit": {"label": "提交审批", "intent": "server.object", "kind": "transition", "action_semantics": {"kind": "business", "purpose": "submit", "executor": "contract.action", "origin": "workflow.contract.service"}},
         "approve": {"label": "审批通过", "intent": "server.object", "kind": "approval", "action_semantics": {"kind": "business", "purpose": "approve", "executor": "contract.action", "origin": "workflow.contract.service"}},
         "reject": {"label": "审批驳回", "intent": "server.object", "kind": "approval", "action_semantics": {"kind": "business", "purpose": "reject", "executor": "contract.action", "origin": "workflow.contract.service"}},
@@ -1236,7 +1224,54 @@ class ScWorkflowContractService(models.AbstractModel):
 
     @api.model
     def profile_by_model(self):
-        merged = {name: dict(profile) for name, profile in self.PROFILE_BY_MODEL.items()}
+        def with_declared_surface_kind(model_name, profile):
+            normalized = dict(profile)
+            declared_kind = str(normalized.get("surface_kind") or "").strip()
+            registry_kind = self.SURFACE_KIND_BY_MODEL.get(model_name)
+            if declared_kind and registry_kind and declared_kind != registry_kind:
+                raise ValueError(
+                    "WORKFLOW_PROFILE_SURFACE_KIND_CONFLICT:%s:%s:%s"
+                    % (model_name, declared_kind, registry_kind)
+                )
+            surface_kind = declared_kind or registry_kind
+            if not surface_kind:
+                raise ValueError("WORKFLOW_PROFILE_SURFACE_KIND_UNDECLARED:%s" % model_name)
+            if surface_kind not in self.SURFACE_KINDS:
+                raise ValueError(
+                    "WORKFLOW_PROFILE_SURFACE_KIND_INVALID:%s:%s"
+                    % (model_name, surface_kind)
+                )
+            normalized["surface_kind"] = surface_kind
+            governance = dict(normalized.get("form_governance") or {})
+            if surface_kind != "business_document":
+                if governance.get("primary_action_purpose"):
+                    raise ValueError(
+                        "WORKFLOW_PROFILE_NON_DOCUMENT_HAS_PRIMARY_PURPOSE:%s"
+                        % model_name
+                    )
+                return normalized
+            method_by_action = normalized.get("method_by_action") or {}
+            draft_states = {
+                raw_state
+                for raw_state, phase in (normalized.get("state_phase") or {}).items()
+                if phase == "draft"
+            }
+            if "submit" not in method_by_action or not any(
+                "submit" in (normalized.get("state_actions", {}).get(raw_state) or [])
+                for raw_state in draft_states
+            ):
+                raise ValueError(
+                    "WORKFLOW_PROFILE_BUSINESS_DOCUMENT_SUBMIT_UNDECLARED:%s"
+                    % model_name
+                )
+            governance.setdefault("primary_action_purpose", "save_draft")
+            normalized["form_governance"] = governance
+            return normalized
+
+        merged = {
+            name: with_declared_surface_kind(name, profile)
+            for name, profile in self.PROFILE_BY_MODEL.items()
+        }
         for model_name, profile in self._external_profile_by_model().items():
             if model_name in merged:
                 continue
@@ -1247,8 +1282,16 @@ class ScWorkflowContractService(models.AbstractModel):
                     model_name,
                 )
                 continue
-            merged[model_name] = profile
+            merged[model_name] = with_declared_surface_kind(model_name, profile)
         return merged
+
+    @api.model
+    def profile_surface_kind(self, model_name):
+        """Return the explicit runtime-surface classification for a profile."""
+        profile = self.profile_by_model().get(str(model_name or "").strip())
+        if not profile:
+            raise ValueError("WORKFLOW_PROFILE_NOT_PUBLISHED:%s" % model_name)
+        return profile["surface_kind"]
 
     @api.model
     def describe_model_actions(self, model_name):
@@ -1384,28 +1427,9 @@ class ScWorkflowContractService(models.AbstractModel):
         return "editable"
 
     @api.model
-    def _handles_without_approval(self, record, approval_phase):
-        """Direct handling is offered only while nothing is waiting for approval.
-
-        One-step handling replaces the submission step of a business that has no
-        approval rule. A configured rule, a live/rejected instance or a missing
-        policy service keeps the two-step contract exactly as declared.
-        """
-        if approval_phase in ("waiting", "pending"):
-            return False
-        if "sc.approval.policy" not in self.env:
-            return False
-        company = getattr(record, "company_id", False) or self.env.company
-        return not self.env["sc.approval.policy"].is_approval_required(record._name, company=company)
-
     def _available_actions(self, record, profile, raw_state, business_phase, approval_phase, evidence_gate):
         del business_phase
         keys = list(profile.get("state_actions", {}).get(raw_state, []))
-        direct_handling = (profile.get("direct_handling") or {}).get(raw_state)
-        if direct_handling and self._handles_without_approval(record, approval_phase):
-            keys = [key for key in direct_handling if key not in keys] + [
-                key for key in keys if key != "submit"
-            ]
         if approval_phase in ("waiting", "pending"):
             for key in profile.get("approval_actions", []):
                 if key not in keys:

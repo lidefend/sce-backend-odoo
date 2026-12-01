@@ -39,7 +39,6 @@ class SmartCoreWorkflowContract(models.AbstractModel):
         "advance_closing": {"label": "推进阶段", "intent": "server.object", "kind": "transition", "action_semantics": {"kind": "business", "purpose": "advance_phase", "executor": "contract.action", "origin": "workflow.contract.service"}},
         "advance_warranty": {"label": "推进阶段", "intent": "server.object", "kind": "transition", "action_semantics": {"kind": "business", "purpose": "advance_phase", "executor": "contract.action", "origin": "workflow.contract.service"}},
         "close": {"label": "关闭记录", "intent": "server.object", "kind": "transition", "action_semantics": {"kind": "business", "purpose": "close_record", "executor": "contract.action", "origin": "workflow.contract.service"}},
-        "save_draft": {"label": "保存草稿", "intent": "data.write", "method": None, "kind": "save"},
         "submit": {"label": "提交审批", "intent": "server.object", "kind": "transition", "action_semantics": {"kind": "business", "purpose": "submit", "executor": "contract.action", "origin": "workflow.contract.service"}},
         "approve": {"label": "审批通过", "intent": "server.object", "kind": "approval", "action_semantics": {"kind": "business", "purpose": "approve", "executor": "contract.action", "origin": "workflow.contract.service"}},
         "reject": {"label": "审批驳回", "intent": "server.object", "kind": "approval", "action_semantics": {"kind": "business", "purpose": "reject", "executor": "contract.action", "origin": "workflow.contract.service"}},
@@ -96,6 +95,8 @@ class SmartCoreWorkflowContract(models.AbstractModel):
             "actions": self._declared_actions(profile),
             "submissionRequirements": list(profile.get("submission_requirements") or []),
         }
+        if isinstance(profile.get("form_governance"), dict):
+            contract["form_governance"] = dict(profile["form_governance"])
         self._assert_workflow_contract_consistency(contract)
         return contract
 
@@ -134,6 +135,8 @@ class SmartCoreWorkflowContract(models.AbstractModel):
             "actions": self._declared_actions(profile),
             "availableActions": actions,
         }
+        if isinstance(profile.get("form_governance"), dict):
+            contract["form_governance"] = dict(profile["form_governance"])
         self._assert_workflow_contract_consistency(contract)
         return contract
 
@@ -199,23 +202,10 @@ class SmartCoreWorkflowContract(models.AbstractModel):
         return "editable"
 
     @api.model
-    def _handles_without_approval(self, record, approval_phase):
-        if approval_phase in ("waiting", "pending"):
-            return False
-        payload = call_extension_hook_first(
-            self.env, "smart_core_workflow_approval_required", self.env, record
-        )
-        return payload is False
-
     @api.model
     def _available_actions(self, record, profile, raw_state, business_phase, approval_phase, evidence_gate):
         del business_phase
         keys = list(profile.get("state_actions", {}).get(raw_state, []))
-        direct_handling = (profile.get("direct_handling") or {}).get(raw_state)
-        if direct_handling and self._handles_without_approval(record, approval_phase):
-            keys = [key for key in direct_handling if key not in keys] + [
-                key for key in keys if key != "submit"
-            ]
         if approval_phase in ("waiting", "pending"):
             for key in profile.get("approval_actions", []):
                 if key not in keys:

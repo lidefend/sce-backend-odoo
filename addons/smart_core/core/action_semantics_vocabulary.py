@@ -24,7 +24,7 @@ from __future__ import annotations
 
 DECLARATIONS = {
     "persistence": {
-        "record.save": frozenset({"save_draft"}),
+        "record.save": frozenset({"save", "save_draft"}),
     },
     "business": {
         "contract.action": frozenset(

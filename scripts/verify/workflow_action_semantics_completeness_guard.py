@@ -57,7 +57,7 @@ APPROVAL_VERDICT_MARKER = "can_review"
 # Actions whose method is owned by platform persistence instead of a business
 # authority.  They keep the platform's own declaration (`record.save`), so they
 # are the only keys allowed to resolve no method and declare no purpose.
-PLATFORM_PERSISTENCE_KEYS = {"save_draft"}
+PLATFORM_PERSISTENCE_KEYS = set()
 
 # A method-binding action the Web may execute must be classified: it either
 # declares a published business purpose, or it is registered here as navigation

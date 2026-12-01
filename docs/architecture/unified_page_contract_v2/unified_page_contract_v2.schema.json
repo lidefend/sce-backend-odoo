@@ -3907,6 +3907,7 @@
                 },
                 "purpose": {
                   "enum": [
+                    "save",
                     "save_draft",
                     "submit",
                     "approve",
@@ -3954,6 +3955,7 @@
                         },
                         "purpose": {
                           "enum": [
+                            "save",
                             "save_draft"
                           ]
                         }

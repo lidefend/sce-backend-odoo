@@ -2643,6 +2643,7 @@ def _assemble_ui_contract(
     _append_ui_contract_row_actions(contract, ui, source=source)
     _append_registered_kanban_row_action(contract, model=model, view_type=view_type)
     _ensure_native_surface_policies(contract, source)
+    reconcile_form_persistence_action(contract)
     return contract
 
 
@@ -4930,6 +4931,15 @@ def _append_standard_form_save_action(
         return
     form_governance = _dict(source.get("form_governance"))
     governed_primary_label = _text(form_governance.get("primary_action_label"))
+    persistence_purpose = _text(form_governance.get("primary_action_purpose")) or "save"
+    if not action_semantics_purpose_is_declared(
+        "persistence",
+        persistence_purpose,
+        "record.save",
+    ):
+        raise ValueError(
+            f"FORM_PERSISTENCE_PURPOSE_UNSUPPORTED: {persistence_purpose}"
+        )
     action_id = "form.save"
     backend_identity = "contract_action:form.save"
     contract["actionContract"]["actionRuleList"].append({
@@ -4937,16 +4947,16 @@ def _append_standard_form_save_action(
         "actionKey": action_id,
         "sourceActionKey": action_id,
         "backendIdentity": backend_identity,
-        # The entry declares what saving means when it publishes form_governance
-        # (e.g. a transient dispatch entry records a handling context, a project
-        # intake creates a project). The assembler consumes that declaration
-        # instead of inventing business wording; only entries without a declared
-        # label keep the generic draft wording.
-        "label": governed_primary_label or "保存草稿",
+        # The entry declares what saving means when it publishes form_governance.
+        # Generic persistence means "save"; "save_draft" is selected only by an
+        # explicit declaration or by a contract that also declares submit.
+        "label": governed_primary_label or (
+            "保存草稿" if persistence_purpose == "save_draft" else "保存"
+        ),
         "intent": "api.data",
         "target": {"model": _text(source.get("model") or ui.get("model")), "operation": required_right},
         "actionSemantics": {
-            "kind": "persistence", "purpose": "save_draft", "executor": "record.save",
+            "kind": "persistence", "purpose": persistence_purpose, "executor": "record.save",
             "origin": "platform_form_action", "operation": required_right,
         },
         "button": {},
@@ -4982,6 +4992,64 @@ def _append_standard_form_save_action(
         "visible": True,
         "disabled": False,
     })
+
+
+def reconcile_form_persistence_action(contract: dict[str, Any]) -> dict[str, Any]:
+    """Keep ordinary save and draft-before-submit meanings globally consistent.
+
+    The platform persistence action always targets record create/write. Its
+    business meaning is:
+
+    - ``save_draft`` only when the owning form/workflow declaration explicitly
+      selects that purpose;
+    - ``save`` for every other persisted form.
+
+    An explicit ``form_governance.primary_action_purpose`` remains authoritative.
+    The label follows that purpose only when the form owner did not declare one.
+    """
+    rules = [
+        row for row in _list(_dict(contract.get("actionContract")).get("actionRuleList"))
+        if isinstance(row, dict)
+    ]
+    save_rule = next((
+        row for row in rules
+        if row.get("actionId") == "form.save"
+        and _dict(row.get("actionSemantics")).get("executor") == "record.save"
+    ), None)
+    if save_rule is None:
+        return contract
+
+    runtime_governance = _dict(_dict(contract.get("runtimeContract")).get("governance"))
+    workflow = _dict(contract.get("workflowContract"))
+    runtime_form_governance = _dict(runtime_governance.get("form_governance"))
+    workflow_form_governance = _dict(workflow.get("form_governance"))
+    form_governance = {
+        **workflow_form_governance,
+        **runtime_form_governance,
+    }
+    declared_purpose = _text(form_governance.get("primary_action_purpose"))
+    declared_label = _text(form_governance.get("primary_action_label"))
+    if declared_purpose and not action_semantics_purpose_is_declared(
+        "persistence",
+        declared_purpose,
+        "record.save",
+    ):
+        raise ValueError(
+            f"FORM_PERSISTENCE_PURPOSE_UNSUPPORTED: {declared_purpose}"
+        )
+
+    purpose = declared_purpose or "save"
+    semantics = dict(_dict(save_rule.get("actionSemantics")))
+    semantics.update({
+        "kind": "persistence",
+        "purpose": purpose,
+        "executor": "record.save",
+        "origin": "platform_form_action",
+    })
+    save_rule["actionSemantics"] = semantics
+    if not declared_label:
+        save_rule["label"] = "保存草稿" if purpose == "save_draft" else "保存"
+    return contract
 
 
 def _default_values_from_context(context: dict[str, Any]) -> dict[str, Any]:
@@ -5343,7 +5411,7 @@ def project_runtime_business_actions(contract: dict[str, Any]) -> dict[str, Any]
     runtime = _dict(contract.get("runtimeContract"))
     business_actions = _list(runtime.get("businessActions"))
     if not business_actions:
-        return contract
+        return reconcile_form_persistence_action(contract)
 
     existing_runtime_keys = {
         _text(trace.get("sourceActionKey") or trace.get("actionKey"))
@@ -5399,7 +5467,7 @@ def project_runtime_business_actions(contract: dict[str, Any]) -> dict[str, Any]
                 projected.append(runtime_action)
         _append_actions(contract, projected, source_widget_id="page.header")
         _merge_action_rules_by_backend_identity(contract)
-    return contract
+    return reconcile_form_persistence_action(contract)
 
 
 def _action_rule_declared_method(rule: dict[str, Any]) -> str:
@@ -5462,7 +5530,7 @@ def project_workflow_action_semantics(contract: dict[str, Any]) -> dict[str, Any
         elif declared_action_meaning(current) != declared_action_meaning(semantics):
             ambiguous.add(method)
     if not declared and not ambiguous and not declared_inputs:
-        return contract
+        return reconcile_form_persistence_action(contract)
     action_contract = _dict(contract.get("actionContract"))
     rules = _list(action_contract.get("actionRuleList"))
     if not isinstance(rules, list):
@@ -5496,6 +5564,7 @@ def project_workflow_action_semantics(contract: dict[str, Any]) -> dict[str, Any
         input_contract = declared_inputs.get(method)
         if input_contract:
             _bind_declared_action_input_contract(rule, input_contract)
+    reconcile_form_persistence_action(contract)
     return contract
 
 

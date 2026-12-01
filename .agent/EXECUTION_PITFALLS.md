@@ -508,3 +508,11 @@
 - 必须：退役专用意图必须用真实规范契约驱动统一执行器；所有原生动作参数声明必须贯穿规范投影，禁止放宽未声明参数校验
 - 验证：verify.unified_page_contract.v2.runtime; verify.native_business.execution.orm; 伪造身份和未声明参数保持拒绝
 - 来源：.runtime/test-baseline/1796064104058194662/receipt.json
+
+### PIT-062 — 审计输出在 Odoo 前置检查前被截断
+
+- 现象：local.dev Odoo 未运行时执行 verify.workflow_contract.backend，audit.workflow_state.inventory 先把已跟踪的 sc_demo inventory 文档截断为空，随后才因 service not running 失败。
+- 根因：Make recipe 直接在命令启动前用 shell 重定向写入最终文件，环境或执行失败不会恢复原文件。
+- 必须：生成型跟踪文件必须先写同目录临时文件，命令成功后再原子替换；失败时保留原文件并输出明确的环境前置错误。
+- 验证：失败命令后目标文件保持原 blob；成功命令后临时文件被替换且无残留；受管 git diff 不出现无关空文件。
+- 来源：.runtime/test-baseline/1796087222173595678 and make/ci.mk audit.workflow_state.inventory

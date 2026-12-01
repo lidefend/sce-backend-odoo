@@ -1,6 +1,7 @@
 /** Terminal-independent meaning. Execution target and applicability stay on the
  * existing action rule; this declaration grants no capability or permission. */
 export const ACTION_PURPOSES = Object.freeze([
+  'save',
   'save_draft',
   'submit',
   'approve',
@@ -21,7 +22,7 @@ export type ActionPurpose = (typeof ACTION_PURPOSES)[number];
 /** Purposes owned by platform persistence and the shared client commands. The
  * business subset below is derived from this, so the vocabulary is never
  * restated: a purpose is added in ACTION_PURPOSES and classified here. */
-export const NON_BUSINESS_PURPOSES = Object.freeze(['save_draft', 'discard_changes', 'return'] as const);
+export const NON_BUSINESS_PURPOSES = Object.freeze(['save', 'save_draft', 'discard_changes', 'return'] as const);
 
 /** Purposes a business action may declare. Persistence (`record.save`) and the
  * client commands keep their own kind, so they are excluded from this subset. */
@@ -66,7 +67,7 @@ export function normalizeActionSemantics(rule: {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
   const row = raw as Record<string, unknown>;
   if (typeof row.origin !== 'string' || !row.origin.trim()) return undefined;
-  if (row.kind === 'persistence' && row.purpose === 'save_draft' && row.executor === 'record.save'
+  if (row.kind === 'persistence' && (row.purpose === 'save' || row.purpose === 'save_draft') && row.executor === 'record.save'
     && rule.actionId === 'form.save' && rule.backendIdentity === 'contract_action:form.save'
     && row.origin === 'platform_form_action'
     && rule.intent === 'api.data' && (row.operation === 'create' || row.operation === 'write')

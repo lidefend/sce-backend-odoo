@@ -1308,9 +1308,9 @@ class TestUnifiedPageContractV2MobileCompact(unittest.TestCase):
         )
 
         save = next(row for row in allowed["actionContract"]["actionRuleList"] if row["actionId"] == "form.save")
-        self.assertEqual(save["label"], "保存草稿")
+        self.assertEqual(save["label"], "保存")
         self.assertEqual(save["actionSemantics"], {
-            "kind": "persistence", "purpose": "save_draft", "executor": "record.save",
+            "kind": "persistence", "purpose": "save", "executor": "record.save",
             "origin": "platform_form_action", "operation": "create",
         })
         self.assertEqual(save["target"], {"model": "x.document", "operation": "create"})
@@ -1341,7 +1341,52 @@ class TestUnifiedPageContractV2MobileCompact(unittest.TestCase):
         # producer, which left every declared label unimplemented; the invariant
         # is "the assembler honours the declaration, it does not invent business".
         self.assertEqual(save["label"], "创建业务对象")
+        self.assertEqual(save["actionSemantics"]["purpose"], "save")
         self.assertEqual(save["presentation"]["tier"], "primary")
+
+    def test_ui_contract_v2_create_form_uses_declared_persistence_purpose(self):
+        full = assembler.assemble_unified_page_contract_v2(
+            {
+                "model": "sc.business.role",
+                "view_type": "form",
+                "head": {"render_profile": "create"},
+                "permissions": {"read": True, "write": False, "create": True},
+                "form_governance": {
+                    "primary_action_label": "保存",
+                    "primary_action_purpose": "save",
+                },
+                "fields": {"name": {"name": "name", "type": "char"}},
+            },
+            source_type="ui.contract",
+            client_type="web_pc",
+            request_id="test.web.create.persisted-save",
+        )
+
+        save = next(row for row in full["actionContract"]["actionRuleList"] if row["actionId"] == "form.save")
+        self.assertEqual(save["label"], "保存")
+        self.assertEqual(save["actionSemantics"], {
+            "kind": "persistence", "purpose": "save", "executor": "record.save",
+            "origin": "platform_form_action", "operation": "create",
+        })
+        self.assertNotIn("submit", {
+            (row.get("actionSemantics") or {}).get("purpose")
+            for row in full["actionContract"]["actionRuleList"]
+        })
+
+        with self.assertRaisesRegex(ValueError, "FORM_PERSISTENCE_PURPOSE_UNSUPPORTED"):
+            assembler.assemble_unified_page_contract_v2(
+                {
+                    "model": "sc.business.role",
+                    "view_type": "form",
+                    "head": {"render_profile": "create"},
+                    "permissions": {"read": True, "create": True},
+                    "form_governance": {"primary_action_purpose": "submit"},
+                    "fields": {"name": {"name": "name", "type": "char"}},
+                },
+                source_type="ui.contract",
+                client_type="web_pc",
+                request_id="test.web.create.invalid-persistence-purpose",
+            )
 
     def test_declared_business_semantics_survive_runtime_projection_and_conflict(self):
         import ast
@@ -1353,6 +1398,7 @@ class TestUnifiedPageContractV2MobileCompact(unittest.TestCase):
         contract = assembler.assemble_unified_page_contract_v2({
             "model": "payment.request", "view_type": "form", "head": {"render_profile": "edit"},
             "permissions": {"read": True, "write": True},
+            "form_governance": {"primary_action_purpose": "save_draft"},
             "fields": {"name": {"name": "name", "type": "char"}},
         }, source_type="ui.contract", client_type="web_pc", request_id="act.business")
         contract["runtimeContract"]["businessActions"] = [

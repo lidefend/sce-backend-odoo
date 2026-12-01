@@ -21,11 +21,12 @@ class TestWorkflowContractPlatform(TransactionCase):
                 "before": "approved",
             },
             "state_actions": {
-                "after": ["save_draft"],
+                "after": ["submit"],
             },
             "method_by_action": {
-                "save_draft": None,
+                "submit": "action_submit",
             },
+            "form_governance": {"primary_action_purpose": "save_draft"},
         }
         cls.registered = register_workflow_contract_profile(
             "res.currency",
@@ -47,9 +48,13 @@ class TestWorkflowContractPlatform(TransactionCase):
         self.assertEqual(contract["approvalPhase"], "none")
         self.assertEqual(
             {row["key"] for row in contract["availableActions"]},
-            {"save_draft"},
+            {"submit"},
         )
         self.assertEqual(contract["availableActions"][0]["reason_code"], "OK")
+        self.assertEqual(
+            contract["form_governance"],
+            {"primary_action_purpose": "save_draft"},
+        )
 
     def test_platform_injection_is_the_contract_carrier(self):
         currency = self.env["res.currency"].create({"name": "WCI", "symbol": "W"})
@@ -85,4 +90,8 @@ class TestWorkflowContractPlatform(TransactionCase):
         self.assertEqual(
             contract["statusContract"]["globalStatus"]["approvalPhase"],
             "none",
+        )
+        self.assertEqual(
+            contract["workflowContract"]["form_governance"],
+            {"primary_action_purpose": "save_draft"},
         )
