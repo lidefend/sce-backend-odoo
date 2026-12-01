@@ -19,7 +19,7 @@ class TestDataPermissionSurface(TransactionCase):
         contract = self.env.ref("smart_construction_core.business_config_contract_data_permission_form_v1")
         self.assertEqual(contract.action_id, action)
         authority = contract.contract_json["view_orchestration"]["context"]
-        self.assertEqual(authority["role_authority"], "res.groups")
+        self.assertEqual(authority["role_authority"], "sc.business.role")
         self.assertEqual(authority["project_scope_authority"], "sc.project.member.assignment")
 
     def test_entry_authority_preserves_existing_business_admin_maintenance(self):
@@ -156,8 +156,12 @@ class TestDataPermissionSurface(TransactionCase):
             )[0]
             self.assertNotEqual(node.get("readonly"), "1")
         self.assertTrue(
-            arch.xpath("//group[@name='sc_permission_business_roles']/field[@name='sc_user_permission_group_ids']")
+            arch.xpath("//group[@name='sc_permission_business_roles']/field[@name='sc_business_role_ids']")
         )
+        self.assertTrue(
+            arch.xpath("//group[@name='sc_permission_business_roles']/button[@name='action_sc_manage_business_roles']")
+        )
+        self.assertFalse(arch.xpath("//field[@name='sc_user_permission_group_ids']"))
         self.assertFalse(arch.xpath("//field[@name='sc_user_role_group_ids']"))
         self.assertTrue(
             arch.xpath("//group[@name='sc_permission_project_scope']/field[@name='sc_project_member_assignment_ids']")

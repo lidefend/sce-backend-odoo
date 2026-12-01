@@ -17,7 +17,7 @@ Generated from repository source files. This report is informational during the 
 | 6920 | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
 | 6437 | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
 | 6237 | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
-| 5824 | Python source | `scripts/verify/frontend_dev_incremental.py` |
+| 5841 | Python source | `scripts/verify/frontend_dev_incremental.py` |
 | 5294 | Python source | `scripts/verify/business_config_approval_runtime_smoke.py` |
 | 5225 | Python source | `addons/smart_core/app_config_engine/services/assemblers/page_assembler.py` |
 | 5028 | JavaScript source | `scripts/verify/local_dev_candidate_visual_smoke.mjs` |
@@ -151,6 +151,7 @@ Generated from repository source files. This report is informational during the 
 | 1209 | JavaScript source | `scripts/verify/local_dev_workspace_feedback.mjs` |
 | 1208 | Python source | `scripts/ops/daily_candidate_data_sentinel.py` |
 | 1204 | Python source | `addons/smart_construction_core/models/support/product_policy_sync.py` |
+| 1203 | Python source | `addons/smart_construction_core/tests/test_business_role.py` |
 | 1199 | Python source | `scripts/ops/safe_branch_sync_main.py` |
 | 1199 | JavaScript source | `scripts/verify/frontend_form_system_audit.mjs` |
 | 1192 | Python source | `addons/smart_core/tests/test_business_config_change_set.py` |
@@ -164,7 +165,6 @@ Generated from repository source files. This report is informational during the 
 | 1158 | Python source | `addons/smart_construction_core/tests/test_role_surface_project_member.py` |
 | 1157 | Python source | `scripts/verify/fact_source_coverage_guard.py` |
 | 1150 | Python source | `addons/smart_core/utils/tenant_payload_import_service.py` |
-| 1148 | Python source | `addons/smart_construction_core/tests/test_business_role.py` |
 | 1145 | Python source | `scripts/verify/visible_data_usability_matrix_probe.py` |
 | 1134 | Python source | `addons/smart_core/handlers/ui_contract_v2_projection.py` |
 | 1133 | Python source | `scripts/verify/test_local_development_lifecycle.py` |
@@ -211,6 +211,7 @@ Generated from repository source files. This report is informational during the 
 | 950 | Python source | `addons/smart_core/model/ui_tenant_extension_field.py` |
 | 948 | Python source | `scripts/ops/test_daily_runtime_duty_edition_release.py` |
 | 942 | Python source | `scripts/audit/test_verification_lane_coverage.py` |
+| 940 | Python source | `addons/smart_construction_core/tests/test_capability_registry_service.py` |
 | 940 | Python source | `scripts/verify/test_local_quick_evidence.py` |
 | 939 | Python source | `scripts/ci/test_backend_test_suite_dispatch_contract.py` |
 | 920 | Python source | `scripts/ci/backend_suite_plan.py` |
@@ -218,7 +219,6 @@ Generated from repository source files. This report is informational during the 
 | 914 | Python source | `scripts/verify/test_contract_fidelity_plan_guard.py` |
 | 910 | Python source | `addons/smart_construction_core/models/core/equipment_management.py` |
 | 907 | JavaScript source | `scripts/verify/frontend_color_role_browser_audit.mjs` |
-| 905 | Python source | `addons/smart_construction_core/tests/test_capability_registry_service.py` |
 | 900 | Python source | `scripts/verify/frontend_decision_authority.py` |
 | 897 | Python source | `addons/smart_core/utils/idempotency.py` |
 | 889 | Python source | `addons/smart_core/handlers/ui_contract.py` |
@@ -292,7 +292,7 @@ Generated from repository source files. This report is informational during the 
 | 6920 | split_plan_required | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
 | 6437 | split_plan_required | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
 | 6237 | split_plan_required | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
-| 5824 | split_plan_required | Python source | `scripts/verify/frontend_dev_incremental.py` |
+| 5841 | split_plan_required | Python source | `scripts/verify/frontend_dev_incremental.py` |
 | 5294 | split_plan_required | Python source | `scripts/verify/business_config_approval_runtime_smoke.py` |
 | 5225 | split_plan_required | Python source | `addons/smart_core/app_config_engine/services/assemblers/page_assembler.py` |
 | 5028 | split_plan_required | JavaScript source | `scripts/verify/local_dev_candidate_visual_smoke.mjs` |

@@ -281,9 +281,13 @@ class TestEnterpriseSetupNativeContracts(unittest.TestCase):
             self.assertIsNotNone(field)
             self.assertNotEqual(field.get("readonly"), "1")
         role_field = form.find(
-            ".//group[@name='sc_permission_business_roles']/field[@name='sc_user_permission_group_ids']"
+            ".//group[@name='sc_permission_business_roles']/field[@name='sc_business_role_ids']"
         )
-        self.assertIn("sc_assignable_user_permission", role_field.get("domain"))
+        self.assertEqual(role_field.get("readonly"), "1")
+        role_action = form.find(
+            ".//group[@name='sc_permission_business_roles']/button[@name='action_sc_manage_business_roles']"
+        )
+        self.assertEqual(role_action.get("type"), "object")
         assignment_field = form.find(
             ".//group[@name='sc_permission_project_scope']/field[@name='sc_project_member_assignment_ids']"
         )

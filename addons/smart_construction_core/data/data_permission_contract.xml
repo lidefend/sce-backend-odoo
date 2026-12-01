@@ -55,7 +55,7 @@
                     'source': 'smart_construction_core.product_release',
                     'source_status': 'product_release',
                     'identity_authority': 'res.users',
-                    'role_authority': 'res.groups',
+                    'role_authority': 'sc.business.role',
                     'project_scope_authority': 'sc.project.member.assignment'
                 },
                 'views': {

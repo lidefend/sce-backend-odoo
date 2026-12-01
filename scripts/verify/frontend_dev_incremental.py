@@ -3330,6 +3330,23 @@ RULES = (
         "verify.runtime_user_management.orm",
     )),
     Rule((
+        "addons/smart_construction_core/data/data_permission_contract.xml",
+        "addons/smart_construction_core/models/support/runtime_user_management.py",
+        "addons/smart_construction_core/tests/test_data_permission_native_lowcode.py",
+        "addons/smart_construction_core/tests/test_data_permission_surface.py",
+        "addons/smart_construction_core/views/support/runtime_user_management_views.xml",
+    ), (
+        "verify.runtime_user_management.orm",
+        "verify.user_permission_view_contract_boundary.unit",
+        "verify.changed_tests.orm",
+    )),
+    Rule((
+        "scripts/verify/user_permission_view_contract_boundary_guard.py",
+        "scripts/verify/test_user_permission_view_contract_boundary_guard.py",
+    ), (
+        "verify.user_permission_view_contract_boundary.unit",
+    )),
+    Rule((
         "addons/smart_construction_core/tests/test_product_job.py",
     ), (
         "verify.product_job.orm",
