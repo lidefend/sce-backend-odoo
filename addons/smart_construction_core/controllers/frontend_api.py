@@ -92,12 +92,7 @@ def _load_user_basic(db: str, uid: int) -> dict | None:
 # ------- 控制器 -------
 
 class FrontendAPI(http.Controller):
-    EXECUTION_TRANSPORT = "business_compatibility"
-    EXECUTION_TRANSPORT_BY_METHOD = {
-        "api_login": "authentication",
-        "api_logout": "authentication",
-        "api_session_get": "authentication",
-    }
+    EXECUTION_TRANSPORT = "authentication"
 
     @http.route('/api/login', type='json', auth='public', csrf=False, cors='*', methods=['POST'])
     def api_login(self, **kwargs):
@@ -156,28 +151,3 @@ class FrontendAPI(http.Controller):
             'user': user,
             'meta': _meta(trace_id),
         }
-
-    @http.route('/api/menu/tree', type='json', auth='user', csrf=False, cors='*', methods=['POST'])
-    def api_menu_tree(self, **kwargs):
-        trace_id = get_trace_id(request.httprequest.headers)
-        """从我们模块根菜单（external id：smart_construction_enterprise.menu_sc_root）返回可见树。"""
-        try:
-            root = request.env.ref('smart_construction_enterprise.menu_sc_root').sudo()
-        except Exception:
-            return _error_resp(BAD_REQUEST, '未找到业务根菜单。', trace_id)
-
-        def serialize(menu):
-            children = menu.child_id.sorted(lambda m: m.sequence or 10)
-            return {
-                'id': menu.id,
-                'name': menu.name,
-                'action': menu.action and menu.action.id or None,
-                'children': [serialize(ch) for ch in children],
-            }
-
-        return {'ok': True, 'menu': serialize(root), 'meta': _meta(trace_id)}
-
-    @http.route('/api/user_menus', type='json', auth='user', csrf=False, cors='*', methods=['POST'])
-    def api_user_menus(self, **kwargs):
-        """等价于 /api/menu/tree，保持向后兼容。"""
-        return self.api_menu_tree()

@@ -37,11 +37,7 @@ EXECUTION_TRANSPORTS = frozenset({
 # corresponding entry so the baseline can only shrink.
 LEGACY_BUSINESS_ROUTE_BASELINE = frozenset({
     "CapabilityMatrixController.capability_matrix",
-    "ExecuteController.execute_button",
-    "FrontendAPI.api_menu_tree",
-    "FrontendAPI.api_user_menus",
     "InsightController.get_insight",
-    "MetaController.describe_model",
     "MetaController.describe_project_capabilities",
     "PortalDashboardController.portal_dashboard",
     "PortalExecuteButtonController.portal_execute_button_contract",
@@ -51,7 +47,6 @@ LEGACY_BUSINESS_ROUTE_BASELINE = frozenset({
     "SceneController.my_scenes",
     "SceneTemplateController.export_scenes",
     "SceneTemplateController.import_scenes",
-    "UiContractController.ui_contract",
 })
 
 

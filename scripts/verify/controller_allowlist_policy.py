@@ -8,8 +8,6 @@ CONTROLLER_ROUTE_POLICY = {
         "/api/login": {"type": "json", "auth": "public", "csrf": False, "methods": {"POST"}, "cors": "*"},
         "/api/logout": {"type": "json", "auth": "public", "csrf": False, "methods": {"POST"}, "cors": "*"},
         "/api/session/get": {"type": "json", "auth": "public", "csrf": False, "methods": {"POST"}, "cors": "*"},
-        "/api/menu/tree": {"type": "json", "auth": "user", "csrf": False, "methods": {"POST"}, "cors": "*"},
-        "/api/user_menus": {"type": "json", "auth": "user", "csrf": False, "methods": {"POST"}, "cors": "*"},
     },
     "scene_template_controller.py": {
         "/api/scenes/export": {"type": "http", "auth": "public", "csrf": False, "methods": {"GET"}},

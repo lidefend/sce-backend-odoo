@@ -172,19 +172,32 @@ This failure is classified as `environment_defect` under concurrent long-chain
 CI load. It is not converted into a full-target PASS.
 
 The transport registry is now declared on every controller and checked by the
-same boundary entry. All 51 routes resolve as:
+same boundary entry. All 46 routes currently resolve as:
 
 - one `business_intent` route;
 - 10 `authentication` routes;
 - 20 `platform_control` routes;
 - three `public_product_catalog` routes;
 - one `runtime_reference` route;
-- 16 frozen `business_compatibility` routes.
+- 11 frozen `business_compatibility` routes.
 
-The 16 direct-business compatibility routes are an explicit only-shrink
+The compatibility routes are an explicit only-shrink
 baseline. Adding another one fails the guard. Authentication, platform control,
 catalog and runtime-reference remain explicit non-business-intent transports.
 The boundary entry now passes 74 tests with zero route-classification errors.
+
+Five direct routes were retired first because their unique intent successors
+already exist and no current product consumer remains:
+
+- `/api/execute_button` -> intent `execute_button`;
+- `/api/menu/tree` and `/api/user_menus` -> `app.init` / `system.init`;
+- `/api/meta/describe_model` -> intent `meta.describe_model`;
+- `/api/ui/contract`, which already returned a permanent 410 response.
+
+The controller transport guard now reports 46 routes, 11 compatibility routes
+and zero errors. The frontend API smoke entry follows login with
+`/api/v1/intent` and `app.init`, so it verifies the supported business entry
+instead of the retired menu route.
 
 Mutation authority is now closed at the base handler. The `su_env` property
 raises for every mutation-capable execution family; projection families retain
@@ -202,8 +215,8 @@ Validation for this increment:
 - `verify.native_business.execution.orm`: 7 real ORM cases passed after the
   lazy signature mapping was corrected.
 
-Retiring the 16 compatibility routes remains pending. No database migration,
-deployment or user acceptance was performed.
+Retiring the remaining 11 compatibility routes remains pending. No database
+migration, deployment or user acceptance was performed.
 
 ## Mainline Impact Repair
 
@@ -236,5 +249,5 @@ The affected class set passed 136 tests in a disposable `local.test` database:
 
 ## Next Exact Step
 
-Retire or delegate the 16 frozen direct-business compatibility routes while
+Retire or delegate the remaining 11 frozen direct-business compatibility routes while
 preserving the actor-only mutation environment and native permission chain.

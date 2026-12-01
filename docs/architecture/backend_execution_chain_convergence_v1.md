@@ -208,12 +208,19 @@ boundary. Explicit handler declarations are validated; unknown values fail
 closed.
 
 The transport registry now requires every controller class to declare one
-execution transport. The current 51 routes resolve as one business intent entry,
+execution transport. The current 46 routes resolve as one business intent entry,
 10 authentication routes, 20 platform-control routes, three public product
-catalog routes, one runtime reference and 16 explicitly frozen direct-business
+catalog routes, one runtime reference and 11 explicitly frozen direct-business
 compatibility routes. New direct-business routes fail the guard; retiring one
-requires removing its exact baseline entry. The 16 compatibility routes are
+requires removing its exact baseline entry. The compatibility routes are
 migration debt, not an alternate supported execution model.
+
+The direct `/api/execute_button`, `/api/menu/tree`, `/api/user_menus`,
+`/api/meta/describe_model` and `/api/ui/contract` construction-module routes
+have been retired. Their successors are the existing `execute_button`,
+`app.init`/`system.init`, `meta.describe_model` and `system.init` intent
+surfaces. `/api/ui/contract` had already been a permanent 410 response and had
+no remaining product consumer.
 
 Mutation authority is now enforced by the execution-family contract. The
 ordinary `su_env` property raises for every mutation-capable family. A
@@ -222,12 +229,6 @@ read-only projection and route-authority work; `execute_button` is the sole
 current declaration and uses that environment only to load the action contract.
 The final object/button execution still uses the actor `env`, native ACLs and
 record rules.
-execution transport. The current 51 routes resolve as one business intent entry,
-10 authentication routes, 20 platform-control routes, three public product
-catalog routes, one runtime reference and 16 explicitly frozen direct-business
-compatibility routes. New direct-business routes fail the guard; retiring one
-requires removing its exact baseline entry. The 16 compatibility routes are
-migration debt, not an alternate supported execution model.
 
 ### Phase 2: Retire duplicate business routes
 

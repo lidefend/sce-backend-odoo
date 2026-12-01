@@ -2,6 +2,22 @@
   "schema_version": "ci-path-ownership/v1",
   "categories": [
     {
+      "id": "backend_execution_transport_tooling",
+      "patterns": [
+        "scripts/verify/controller_allowlist_policy.py",
+        "scripts/verify/frontend_api_smoke.py"
+      ],
+      "risk": "standard",
+      "frontend": false,
+      "backend": false,
+      "backend_runtime": false,
+      "control_plane": true,
+      "tool_checks": [
+        "verify.intent.execution_boundary.guard"
+      ],
+      "local_targeted": true
+    },
+    {
       "id": "collaboration_realtime_user_acceptance",
       "patterns": [
         "scripts/verify/local_dev_collaboration_realtime_fixture.py",
