@@ -1,0 +1,65 @@
+schema_version: 1
+
+goal:
+  id: MAIN-SCHEDULED-CI-LONG-CHAIN-02-20261202
+  title: repair_second_scheduled_ci_failure_chain
+  status: active
+  formal_product_layer: P0+P4
+  layer_target: temporal field contract projection and scheduled-CI verification guards
+  module:
+    - scripts/verify
+    - addons/smart_core/utils
+    - addons/smart_core/tests
+    - .agent
+    - docs/ops/iterations
+  standard_vs_user_specific: repository_delivery_mechanism
+  objective: >-
+    Repair the independent failures exposed by the exact-main operator full
+    audit at bb4cbf9d07681c96fe08aa36efc865cdfe742e2a: stale v2 intent/web
+    consumer guards, an incomplete web_pc test capability list, and a P0
+    native field projection that drops date temporal authority before Contract
+    V2 validation.
+  product_result: >-
+    Native date/datetime descriptors always carry temporal kind and timezone
+    authority. The v2 guards follow current implementations, and the focused
+    form-settings ORM journey declares the complete web_pc form capability set.
+  why_here: >-
+    The temporal defect belongs to the P0 canonical native field descriptor.
+    The remaining defects are stale P4 guards and a test-client capability
+    mismatch; the handler correctly fails closed when an explicit client
+    capability set omits view.form.v1.
+  why_not_elsewhere:
+    - Do not weaken native action contract renderer capability checks.
+    - Do not let the frontend invent missing temporal semantics.
+    - Do not remove the failing ORM/browser assertions or relax capabilities.
+    - Do not treat aggregate or release-candidate failures as independent roots.
+  blast_radius:
+    behavior:
+      - native date/datetime descriptors retain temporal kind and timezone authority
+      - the v2 intent and web consumer guards recognize current implementations
+      - the focused native-alignment test client declares its active form renderer capability
+    exclusions:
+      - no business rule, permission or data change
+      - no contract schema version change
+      - no database migration, deployment or customer data change
+  validation:
+    required:
+      - make verify.unified_page_contract.v2.intent
+      - make verify.unified_page_contract.v2.assembler
+      - make verify.unified_page_contract.v2.web_consumer
+      - make verify.p0_contract_producer.p0a.backend_unit
+      - make verify.frontend.dev.incremental.unit
+      - focused form-settings ORM method with non-zero execution
+      - make verify.unified_page_contract.v2.professional_backend
+      - make ci.local.iteration
+      - exact-head required PR CI
+      - exact-main operator full audit after merge
+  rollback: >-
+    Revert the native descriptor temporal projection, both guard updates and
+    test capability fixture together. No data rollback is required.
+  completion:
+    batch: verification_pending
+    mainline_integration: not_run
+    scheduled_release: not_run
+    deployment: not_applicable
+    user_acceptance: not_applicable

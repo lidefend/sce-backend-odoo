@@ -3,6 +3,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from .native_field_descriptor import project_declared_field_temporal
+
 
 _PROJECT_FORM_PAGE_PRESERVE_FIELDS: set[str] = set()
 _BUSINESS_DETAIL_RELATION_FIELDS: set[str] = set()
@@ -25,15 +27,6 @@ def _safe_lower(value: Any) -> str:
 
 def _as_dict(value: Any) -> dict:
     return dict(value) if isinstance(value, dict) else {}
-
-
-def project_declared_field_temporal(field_type: Any) -> dict[str, str] | None:
-    normalized = _safe_lower(field_type)
-    if normalized == "date":
-        return {"kind": "date", "timezoneAuthority": "not_applicable"}
-    if normalized == "datetime":
-        return {"kind": "datetime", "timezoneAuthority": "user"}
-    return None
 
 
 def is_technical_field(name: str, descriptor: dict) -> bool:

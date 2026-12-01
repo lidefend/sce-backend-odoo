@@ -342,7 +342,7 @@
     {
       "surface": "Date and datetime temporal kind and timezone authority",
       "declared": "fieldDescriptor.temporal",
-      "declaredBy": "addons/smart_core/utils/contract_governance_field_semantics.py",
+      "declaredBy": "addons/smart_core/utils/native_field_descriptor.py",
       "declaredMethod": "project_declared_field_temporal",
       "declaredSymbol": "\"timezoneAuthority\": \"user\"",
       "consumedBy": "frontend/apps/web/src/app/presentation/businessValuePresentation.ts",
