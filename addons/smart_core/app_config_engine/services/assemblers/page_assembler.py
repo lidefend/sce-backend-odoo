@@ -2199,6 +2199,7 @@ class PageAssembler:
             meta = relation_fields.get(column) if isinstance(relation_fields.get(column), dict) else {}
             if not meta:
                 continue
+            temporal = project_declared_field_temporal(meta.get("type"))
             column_nodes.append({
                 "name": column,
                 "label": str(meta.get("string") or column).strip() or column,
@@ -2207,6 +2208,7 @@ class PageAssembler:
                 "required": bool(meta.get("required")),
                 "readonly": bool(meta.get("readonly")),
                 **({"selection": meta.get("selection")} if isinstance(meta.get("selection"), list) else {}),
+                **({"temporal": temporal} if temporal else {}),
             })
         if not column_nodes:
             return {}

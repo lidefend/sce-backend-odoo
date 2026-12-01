@@ -1790,6 +1790,7 @@ class _TreeFormParserMixin:
         return fields_map if isinstance(fields_map, dict) else {}
 
     def _business_x2many_tree_columns(self, columns, relation_fields):
+        from odoo.addons.smart_core.utils.native_field_descriptor import project_declared_field_temporal
         out = []
         for col in columns or []:
             name = col.get('name') if isinstance(col, dict) else col
@@ -1799,6 +1800,7 @@ class _TreeFormParserMixin:
             if not self._is_business_edit_x2many_column(name, meta, ttype, col if isinstance(col, dict) else {}):
                 continue
             selection = meta.get('selection')
+            temporal = project_declared_field_temporal(ttype)
             out.append({
                 'name': name,
                 'label': meta.get('string') or (col.get('label') if isinstance(col, dict) else name),
@@ -1807,6 +1809,7 @@ class _TreeFormParserMixin:
                 'readonly': bool(meta.get('readonly')),
                 'selection': selection if isinstance(selection, list) else [],
                 'surface_role': 'business_read' if bool(meta.get('readonly')) else 'business_edit',
+                **({'temporal': temporal} if temporal else {}),
             })
         return out
 

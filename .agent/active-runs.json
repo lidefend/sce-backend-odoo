@@ -245,6 +245,7 @@
     "fix/daily-runtime-product-version-no-write-20261129": ".agent/runs/DAILY-RUNTIME-PRODUCT-VERSION-NO-WRITE-20261129/run.json",
     "fix/main-scheduled-ci-long-chain-20261202": ".agent/runs/MAIN-SCHEDULED-CI-LONG-CHAIN-20261202/run.json",
     "fix/main-scheduled-ci-long-chain-02-20261202": ".agent/runs/MAIN-SCHEDULED-CI-LONG-CHAIN-02-20261202/run.json",
-    "fix/main-scheduled-ci-long-chain-03-20261202": ".agent/runs/MAIN-SCHEDULED-CI-LONG-CHAIN-03-20261202/run.json"
+    "fix/main-scheduled-ci-long-chain-03-20261202": ".agent/runs/MAIN-SCHEDULED-CI-LONG-CHAIN-03-20261202/run.json",
+    "fix/main-scheduled-ci-long-chain-04-20261202": ".agent/runs/MAIN-SCHEDULED-CI-LONG-CHAIN-04-20261202/run.json"
   }
 }

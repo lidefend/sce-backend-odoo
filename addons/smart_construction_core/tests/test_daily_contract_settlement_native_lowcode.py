@@ -524,6 +524,32 @@ class TestDailyContractSettlementNativeLowcode(TransactionCase):
     def test_the_rendered_field_set_is_pinned(self):
         self.assertEqual(self._rendered_fields(self._native_contract()), self._source_field_order())
 
+    def test_relation_subview_date_columns_keep_temporal_authority(self):
+        contract = self._native_contract()
+        payment_request_field = next(
+            node
+            for node in self._walk(contract["layoutContract"]["containerTree"])
+            if node.get("type") == "field" and node.get("name") == "payment_request_ids"
+        )
+        subviews = [
+            (carrier or {}).get("subview") or {}
+            for carrier in (
+                payment_request_field.get("fieldDescriptor"),
+                payment_request_field.get("fieldInfo"),
+                payment_request_field.get("componentConfig"),
+            )
+        ]
+        columns = next(
+            subview["tree"]["columns"]
+            for subview in subviews
+            if (subview.get("tree") or {}).get("columns")
+        )
+        date_request = next(column for column in columns if column.get("name") == "date_request")
+        self.assertEqual(
+            date_request.get("temporal"),
+            {"kind": "date", "timezoneAuthority": "not_applicable"},
+        )
+
     def test_the_native_arch_declares_every_business_section_identity(self):
         self.assertEqual(self._arch_sections(), self.NATIVE_SECTIONS)
 

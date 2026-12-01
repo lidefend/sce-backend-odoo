@@ -1,0 +1,157 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "1eee22575605f2c931ad8cb93468d9ac9a040865",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/MAIN-SCHEDULED-CI-LONG-CHAIN-04-20261202.yaml",
+    ".agent/runs/MAIN-SCHEDULED-CI-LONG-CHAIN-04-20261202/run.json",
+    "docs/ops/iterations/main_scheduled_ci_long_chain_04_20261202.md",
+    "docs/architecture/p0_contract_producer_01/remediation_design.json",
+    "addons/smart_core/app_config_engine/services/assemblers/page_assembler.py",
+    "addons/smart_core/app_config_engine/services/view_Parser/parsers Tree Form.py",
+    "addons/smart_core/handlers/ui_contract_v2.py",
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+    "addons/smart_construction_core/data/sc_business_role_capability_seed.xml",
+    "addons/smart_construction_core/tests/test_business_role.py",
+    "addons/smart_construction_core/tests/test_core_extension_v2_finalize.py",
+    "addons/smart_construction_core/tests/test_company_project_refund_feedback.py",
+    "addons/smart_construction_core/tests/test_context_workspace_native_lowcode.py",
+    "addons/smart_construction_core/tests/test_daily_contract_settlement_native_lowcode.py",
+    "scripts/verify/platform_database_governance_guard.py",
+    "scripts/verify/test_platform_database_governance.py",
+    "scripts/verify/frontend_dev_incremental.py",
+    "scripts/verify/test_frontend_dev_incremental.py"
+  ],
+  "environment": {
+    "kind": "runtime",
+    "authority": "existing repository offline tools plus disposable local.test ORM profile; no persistent data writes"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "focused capability, temporal and contract tests plus make ci.local.iteration",
+      "reason": "Prove the P0 projection, P1 declaration data and P4 guard/test fixes on the exact worktree."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Validate the candidate against the current protected main base."
+    },
+    "scheduled_release": {
+      "status": "required",
+      "entrypoint": "make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "The objective is recovery of the exact-main operator full audit; its six workflows remain the release-qualification gate."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "The temporal field descriptor feeds the frontend contract; the same-run backend contract receipt is required."
+    }
+  },
+  "formula": {
+    "formal_product_layer": "P0 + P1 + P4",
+    "layer_target": "temporal subviews, business-role capability keys and exact-main guards",
+    "module": [
+      "addons/smart_core",
+      "addons/smart_construction_core",
+      "scripts/verify"
+    ],
+    "standard_vs_user_specific": "platform and industry standard plus repository delivery mechanism",
+    "why_here": "The failures originate in the contract projection, capability declaration data and verification mechanism.",
+    "why_not_elsewhere": [
+      "The frontend must continue to fail closed on missing temporal authority.",
+      "The capability-key convention remains the declaration authority.",
+      "Database lifecycle writes retain platform-manager, superuser and declaration checks."
+    ],
+    "blast_radius": "Relation subview date columns, three governance capability keys, authorized native database lifecycle callers and focused test client declarations."
+  },
+  "gate_preflight": {
+    "exact_base_head_identity": {
+      "state": "passed",
+      "target": "git identity check",
+      "reason": "Current remote and local main are exactly 1eee22575605f2c931ad8cb93468d9ac9a040865."
+    },
+    "owning_module_baseline_coverage": {
+      "state": "required",
+      "target": "affected smart_core and smart_construction_core ORM families plus remote module baseline",
+      "reason": "P0 projection and P1 declaration data change."
+    },
+    "existing_affected_test_families": {
+      "state": "required",
+      "target": "capability lint, core extension, refund feedback, context workspace and settlement native lowcode",
+      "reason": "These are the exact failing families in the current operator audit."
+    },
+    "focused_changed_tests": {
+      "state": "required",
+      "target": "listed focused ORM methods and verify.platform.database.governance.guard",
+      "reason": "Non-zero proof for each changed owner surface."
+    },
+    "contract_schema_consumer": {
+      "state": "required",
+      "target": "verify.unified_page_contract.v2.professional_backend",
+      "reason": "Relation subview temporal data is consumed by Contract V2."
+    },
+    "frontend_lint_type_build": {
+      "state": "excluded",
+      "target": "not_applicable",
+      "reason": "No frontend source changes; the fail-closed consumer remains unchanged."
+    },
+    "runtime_browser_journey": {
+      "state": "required",
+      "target": "exact-main frontend_release_gate after merge",
+      "reason": "The original failure is the governed settlement browser journey."
+    },
+    "remote_required_gates": {
+      "state": "required",
+      "target": "exact-head PR required checks",
+      "reason": "Publication and protected merge gate."
+    }
+  },
+  "checks": {
+    "database_governance": {
+      "target": "verify.platform.database.governance.guard",
+      "inputs": [
+        "scripts/verify/platform_database_governance_guard.py",
+        "scripts/verify/test_platform_database_governance.py",
+        "addons/smart_core/models/platform_tenant_management.py",
+        "addons/smart_core/models/platform_namespace.py"
+      ],
+      "kind": "offline"
+    },
+    "relation_temporal": {
+      "target": "verify.product_capability_contract.orm",
+      "inputs": [
+        "addons/smart_core/app_config_engine/services/assemblers/page_assembler.py",
+        "addons/smart_construction_core/tests/test_daily_contract_settlement_native_lowcode.py"
+      ],
+      "kind": "runtime"
+    },
+    "role_capabilities": {
+      "target": "verify.capability.lint",
+      "inputs": [
+        "addons/smart_construction_core/data/sc_business_role_capability_seed.xml",
+        "addons/smart_construction_core/tests/test_business_role.py"
+      ],
+      "kind": "runtime"
+    },
+    "client_contracts": {
+      "target": "verify.company_project_refund.feedback.orm",
+      "inputs": [
+        "addons/smart_construction_core/tests/test_core_extension_v2_finalize.py",
+        "addons/smart_construction_core/tests/test_company_project_refund_feedback.py",
+        "addons/smart_construction_core/tests/test_context_workspace_native_lowcode.py"
+      ],
+      "kind": "runtime"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Commit the verified candidate, publish the exact-head PR and require all current required checks to pass.",
+  "id": "MAIN-SCHEDULED-CI-LONG-CHAIN-04-20261202",
+  "goal_id": "MAIN-SCHEDULED-CI-LONG-CHAIN-04-20261202",
+  "branch": "fix/main-scheduled-ci-long-chain-04-20261202",
+  "status": "verification_pending",
+  "goal": ".agent/goals/MAIN-SCHEDULED-CI-LONG-CHAIN-04-20261202.yaml",
+  "record": "docs/ops/iterations/main_scheduled_ci_long_chain_04_20261202.md"
+}
