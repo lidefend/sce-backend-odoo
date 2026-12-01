@@ -207,13 +207,17 @@ class DeliveryTests(unittest.TestCase):
         f.env.company = f.record.env.company
         module, handler = self.handler()
         handler._uses_native_form_source = lambda params: False
-        source = {'source_type': 'ui.contract', 'ui_data': {'model': 'res.partner'}, 'ui_meta': {},
+        source = {'source_type': 'native_surface_projection', 'ui_data': {'model': 'res.partner'}, 'ui_meta': {},
             '_assembled_v2': {'cache_version': module.ASSEMBLED_CONTRACT_CACHE_VERSION,
               'client_type': 'wx_mini', 'delivery_profile': 'mobile_compact',
               'limit_params': handler._trim_limit_params({})[0], 'contract': contract([]),
               'source_contract': {}, 'node_validation_contract': contract([]),
               'node_validation_native_tree': []}}
-        cache = SimpleNamespace(get_assembled=lambda *a, **kw: source, get=lambda *a, **kw: copy.deepcopy(source))
+        cache = SimpleNamespace(
+            get_assembled=lambda *a, **kw: source,
+            get=lambda *a, **kw: copy.deepcopy(source),
+            put=lambda *a, **kw: None,
+        )
         with patch.object(module, 'build_projection_cache_key', return_value='fixture'), patch.object(
                 module, 'build_projection_source_token', return_value='source'), patch.object(
                 module, 'CONTRACT_PROJECTION_HOT_CACHE', cache), patch.object(
@@ -267,14 +271,18 @@ class DeliveryTests(unittest.TestCase):
         handler._uses_native_form_source = lambda params: False
         pretrim = copy.deepcopy(f.contract)
         fixtures.validate_final_nodes(f.env, pretrim, f.native)
-        source = {'source_type': 'ui.contract', 'ui_data': {'model': 'res.partner'}, 'ui_meta': {},
+        source = {'source_type': 'native_surface_projection', 'ui_data': {'model': 'res.partner'}, 'ui_meta': {},
             '_assembled_v2': {'cache_version': getattr(self, 'cache_version', module.ASSEMBLED_CONTRACT_CACHE_VERSION),
               'client_type': 'wx_mini', 'delivery_profile': 'mobile_compact',
               'limit_params': handler._trim_limit_params({})[0], 'contract': contract([]),
               'source_contract': {}, 'node_validation_contract': pretrim,
               'node_validation_native_tree': f.native}}
-        cache = SimpleNamespace(get_assembled=lambda *a, **kw: source, get=lambda *a, **kw: copy.deepcopy(source),
-                                put_generated=lambda k, t, factory: factory())
+        cache = SimpleNamespace(
+            get_assembled=lambda *a, **kw: source,
+            get=lambda *a, **kw: copy.deepcopy(source),
+            put=lambda *a, **kw: None,
+            put_generated=lambda k, t, factory: factory(),
+        )
         for uid, caps in ((39, []), (40, CAPS), (39, [])):
             f.record.env.uid = uid
             with patch.object(module, 'build_projection_cache_key', return_value='fixture'), patch.object(

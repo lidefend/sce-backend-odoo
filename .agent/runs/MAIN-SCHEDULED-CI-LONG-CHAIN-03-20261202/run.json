@@ -1,0 +1,130 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "a13d670bf1d977a3c4e6c6ae11c54b99f3abc2cd",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/MAIN-SCHEDULED-CI-LONG-CHAIN-03-20261202.yaml",
+    ".agent/runs/MAIN-SCHEDULED-CI-LONG-CHAIN-03-20261202/run.json",
+    "docs/ops/iterations/main_scheduled_ci_long_chain_03_20261202.md",
+    "addons/smart_core/tests/test_node_component_capabilities.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "existing repository offline unit tools; no database or service writes"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "node component capabilities unit, professional backend contract and make ci.local.iteration",
+      "reason": "Prove the cache test fixture and its parent contract suite on the exact worktree."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The smart_core test fixture change must pass current required PR checks."
+    },
+    "scheduled_release": {
+      "status": "required",
+      "entrypoint": "make release.main_full EXPECTED_MAIN=<exact-main-sha> or natural schedule",
+      "reason": "The objective is exact-main full-release recovery; the prior audit failed on this unit."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "No shared product contract target changes; retain the fail-closed declaration for scope expansion."
+    }
+  },
+  "formula": {
+    "formal_product_layer": "P4",
+    "layer_target": "contract projection cache test fixture",
+    "module": [
+      "addons/smart_core/tests"
+    ],
+    "standard_vs_user_specific": "repository delivery mechanism",
+    "why_here": "The production handler and cache are correct; the test double is stale.",
+    "why_not_elsewhere": [
+      "Do not weaken production cache behavior.",
+      "Do not remove existing assertions."
+    ],
+    "blast_radius": "Two cache stubs and their source identities in one focused unit test module."
+  },
+  "gate_preflight": {
+    "exact_base_head_identity": {
+      "state": "passed",
+      "target": "git identity check",
+      "reason": "Exact current main and branch resolved before mutation."
+    },
+    "owning_module_baseline_coverage": {
+      "state": "excluded",
+      "target": "not_applicable",
+      "reason": "Only existing test fixture code changes."
+    },
+    "existing_affected_test_families": {
+      "state": "required",
+      "target": "verify.node_component_capabilities.unit",
+      "reason": "Exact failed family."
+    },
+    "focused_changed_tests": {
+      "state": "required",
+      "target": "verify.node_component_capabilities.unit",
+      "reason": "All 17 tests must pass non-zero."
+    },
+    "contract_schema_consumer": {
+      "state": "required",
+      "target": "verify.unified_page_contract.v2.professional_backend",
+      "reason": "Parent contract consumer suite."
+    },
+    "frontend_lint_type_build": {
+      "state": "excluded",
+      "target": "not_applicable",
+      "reason": "No frontend source change."
+    },
+    "runtime_browser_journey": {
+      "state": "excluded",
+      "target": "not_applicable",
+      "reason": "No product or user-visible source change; exact-main full audit remains required."
+    },
+    "remote_required_gates": {
+      "state": "required",
+      "target": "exact-head PR required checks",
+      "reason": "Publication and merge gate."
+    }
+  },
+  "checks": {
+    "node_component_capabilities": {
+      "target": "verify.node_component_capabilities.unit",
+      "inputs": [
+        "addons/smart_core/tests/test_node_component_capabilities.py",
+        "addons/smart_core/core/node_component_capabilities.py",
+        "make/contract.mk"
+      ],
+      "kind": "offline"
+    },
+    "professional_backend_contract": {
+      "target": "verify.unified_page_contract.v2.professional_backend",
+      "inputs": [
+        "addons/smart_core/tests/test_node_component_capabilities.py",
+        "make/ci.mk"
+      ],
+      "kind": "offline"
+    },
+    "scheduled_gates": {
+      "target": "verify.ci.scheduled_gates",
+      "inputs": [
+        "make/ci.mk",
+        "addons/smart_core/tests/test_node_component_capabilities.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Commit the reviewed candidate, publish the exact-head PR and require all current required checks to pass.",
+  "id": "MAIN-SCHEDULED-CI-LONG-CHAIN-03-20261202",
+  "goal_id": "MAIN-SCHEDULED-CI-LONG-CHAIN-03-20261202",
+  "branch": "fix/main-scheduled-ci-long-chain-03-20261202",
+  "status": "verification_pending",
+  "goal": ".agent/goals/MAIN-SCHEDULED-CI-LONG-CHAIN-03-20261202.yaml",
+  "record": "docs/ops/iterations/main_scheduled_ci_long_chain_03_20261202.md"
+}
