@@ -1,0 +1,43 @@
+schema_version: 1
+
+goal:
+  id: P1-CUSTOM-ROLE-CAPABILITY-CONFIG-20261201
+  title: "Configure enterprise roles through packages and concrete capabilities"
+  status: active
+  formal_product_layer: P1 construction industry standard product
+  layer_target: enterprise role composition, capability bundles and personnel assignment surface
+  module:
+    - smart_construction_core
+  standard_vs_user_specific: construction_industry_standard
+  objective: >-
+    Let an enterprise administrator create a custom role, add product-owned
+    capability packages or concrete capabilities, publish an immutable authority
+    snapshot and assign that role to a user without exposing native groups or
+    internal version management.
+  why_here:
+    - Enterprise construction role composition and capability bundles are P1 product defaults.
+    - The affected models, views and authorization contracts belong to smart_construction_core.
+  why_not_elsewhere:
+    - smart_core owns the generic native execution proxy but not construction role semantics.
+    - P2 owns confirmed customer differences, not the standard role configuration mechanism.
+    - P3 may persist enterprise choices, but must not become the capability authorization authority.
+    - P4 may verify and project the surface but must not implement permission semantics.
+  blast_radius:
+    - Business capability composition contract and package catalog.
+    - Enterprise role/version forms and personnel data-permission entry.
+    - Native group source projection through the existing role assignment model.
+    - Capability registry, role authority and data-permission ORM tests.
+  acceptance:
+    - Product default role suggestions never block an enterprise custom role.
+    - Capability packages expand to concrete verified capabilities.
+    - Sensitive or unmapped capabilities remain explicitly unavailable to composition.
+    - The role editor presents capability configuration without asking users to manage versions.
+    - Personnel authorization selects enterprise roles rather than native groups.
+    - A custom role grants verified native groups and remains bounded by native ACL and scope.
+    - Privileged platform or system configuration groups cannot be reached through a business capability.
+  exclusions:
+    - No customer-specific role assignment.
+    - No frontend source change.
+    - No production or persistent development database write.
+    - No automatic migration of existing user assignments.
+  rollback: Revert this branch and restore the prior role configuration and personnel data-permission views.

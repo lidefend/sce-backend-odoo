@@ -1,0 +1,188 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "e64e3ea53706a241d984f703ad6b8354227e555b",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/P1-CUSTOM-ROLE-CAPABILITY-CONFIG-20261201.yaml",
+    ".agent/runs/P1-CUSTOM-ROLE-CAPABILITY-CONFIG-20261201/run.json",
+    "addons/smart_construction_core/data/data_permission_contract.xml",
+    "addons/smart_construction_core/models/support/business_role.py",
+    "addons/smart_construction_core/models/support/runtime_user_management.py",
+    "addons/smart_construction_core/services/business_capability_authorization.py",
+    "addons/smart_construction_core/services/business_role_capabilities.py",
+    "addons/smart_construction_core/services/capability_registry.py",
+    "addons/smart_construction_core/tests/test_business_role.py",
+    "addons/smart_construction_core/tests/test_capability_registry_service.py",
+    "addons/smart_construction_core/tests/test_data_permission_native_lowcode.py",
+    "addons/smart_construction_core/tests/test_data_permission_surface.py",
+    "addons/smart_construction_core/tests/test_enterprise_setup_native_contracts.py",
+    "addons/smart_construction_core/views/support/business_role_views.xml",
+    "addons/smart_construction_core/views/support/runtime_user_management_views.xml",
+    "docs/architecture/business_role_capability_configuration_v1.md",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md",
+    "docs/ops/iterations/p1_custom_role_capability_config_20261201.md",
+    "scripts/verify/frontend_dev_incremental.py",
+    "scripts/verify/test_business_capability_authorization.py",
+    "scripts/verify/user_permission_view_contract_boundary_guard.py"
+  ],
+  "environment": {
+    "kind": "runtime",
+    "authority": "existing governed worktree-scoped local.test profile; disposable synthetic databases only"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.business_capability.authorization.unit, verify.business_capability.authorization.orm, verify.business_role.orm and verify.changed_tests.orm",
+      "reason": "Prove capability package composition, enterprise-role publication, native group projection, assignment and personnel surfaces in isolated tests."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Role authorization contract and data-permission form changes affect the integrated product and existing ORM families."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI",
+      "reason": "This is an ordinary incremental P1 candidate and does not qualify a release or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "The frontend consumes the changed native form and field contract; no frontend source is changed."
+    }
+  },
+  "checks": {
+    "role_authorization_unit": {
+      "target": "verify.business_capability.authorization.unit",
+      "inputs": [
+        "addons/smart_construction_core/services/business_capability_authorization.py",
+        "scripts/verify/test_business_capability_authorization.py",
+        "make/role_authority.mk"
+      ],
+      "kind": "offline"
+    },
+    "business_role_orm": {
+      "target": "verify.business_role.orm",
+      "inputs": [
+        "addons/smart_construction_core/models/support/business_role.py",
+        "addons/smart_construction_core/services",
+        "addons/smart_construction_core/tests/test_business_role.py",
+        "addons/smart_construction_core/tests/business_case.py",
+        "addons/smart_construction_core/__manifest__.py",
+        "make/role_authority.mk",
+        "make/dev.mk"
+      ],
+      "kind": "runtime"
+    },
+    "capability_authorization_orm": {
+      "target": "verify.business_capability.authorization.orm",
+      "inputs": [
+        "addons/smart_construction_core/services",
+        "addons/smart_construction_core/tests/test_capability_registry_service.py",
+        "addons/smart_construction_core/__manifest__.py",
+        "make/role_authority.mk",
+        "make/dev.mk"
+      ],
+      "kind": "runtime"
+    },
+    "capability_authorization_orm_retry": {
+      "target": "verify.business_capability.authorization.orm",
+      "inputs": [
+        "addons/smart_construction_core/services",
+        "addons/smart_construction_core/tests/test_capability_registry_service.py",
+        "addons/smart_construction_core/__manifest__.py",
+        "make/role_authority.mk",
+        "make/dev.mk"
+      ],
+      "kind": "runtime"
+    },
+    "changed_orm": {
+      "target": "verify.changed_tests.orm",
+      "inputs": [
+        "addons/smart_construction_core/models/support",
+        "addons/smart_construction_core/services",
+        "addons/smart_construction_core/tests/test_business_role.py",
+        "addons/smart_construction_core/tests/test_capability_registry_service.py",
+        "addons/smart_construction_core/tests/test_data_permission_native_lowcode.py",
+        "addons/smart_construction_core/tests/test_data_permission_surface.py",
+        "addons/smart_construction_core/tests/test_enterprise_setup_native_contracts.py",
+        "addons/smart_construction_core/views/support",
+        "addons/smart_construction_core/__manifest__.py",
+        "scripts/dev",
+        "make/dev.mk",
+        "make/role_authority.mk"
+      ],
+      "kind": "runtime"
+    },
+    "changed_orm_retry2": {
+      "target": "verify.changed_tests.orm",
+      "inputs": [
+        "addons/smart_construction_core/models/support",
+        "addons/smart_construction_core/services",
+        "addons/smart_construction_core/tests/test_business_role.py",
+        "addons/smart_construction_core/tests/test_capability_registry_service.py",
+        "addons/smart_construction_core/tests/test_data_permission_native_lowcode.py",
+        "addons/smart_construction_core/tests/test_data_permission_surface.py",
+        "addons/smart_construction_core/tests/test_enterprise_setup_native_contracts.py",
+        "addons/smart_construction_core/views/support",
+        "addons/smart_construction_core/__manifest__.py",
+        "scripts/dev",
+        "make/dev.mk",
+        "make/role_authority.mk"
+      ],
+      "kind": "runtime"
+    },
+    "permission_view_contract_unit": {
+      "target": "verify.user_permission_view_contract_boundary.unit",
+      "inputs": [
+        "scripts/verify/user_permission_view_contract_boundary_guard.py",
+        "scripts/verify/test_user_permission_view_contract_boundary_guard.py",
+        "make/runtime_ops.mk"
+      ],
+      "kind": "offline"
+    }
+    ,
+    "frontend_dev_incremental_unit": {
+      "target": "verify.frontend.dev.incremental.unit",
+      "inputs": [
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py",
+        "make/frontend.mk",
+        "make/dev.mk"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [
+    "PR #1091 exposed a missing CapabilityCompositionError import; the local fix must be pushed and all checks revalidated on the new exact head."
+  ],
+  "next_exact_step": "Commit and push the name-binding fix, then verify all required PR checks on the new exact head.",
+  "id": "P1-CUSTOM-ROLE-CAPABILITY-CONFIG-20261201",
+  "branch": "fix/custom-role-capability-assignment-20261201",
+  "status": "active",
+  "goal": ".agent/goals/P1-CUSTOM-ROLE-CAPABILITY-CONFIG-20261201.yaml",
+  "record": "docs/ops/iterations/p1_custom_role_capability_config_20261201.md",
+  "evidence": {
+    "role_authorization_unit": ".runtime/agent-runs/P1-CUSTOM-ROLE-CAPABILITY-CONFIG-20261201/role-authorization-unit.log",
+    "permission_view_contract_unit": ".runtime/agent-runs/P1-CUSTOM-ROLE-CAPABILITY-CONFIG-20261201/permission-view-contract-unit.log",
+    "frontend_dev_incremental_unit": ".runtime/agent-runs/P1-CUSTOM-ROLE-CAPABILITY-CONFIG-20261201/frontend-dev-incremental-unit.log",
+    "business_role_orm": ".runtime/agent-runs/P1-CUSTOM-ROLE-CAPABILITY-CONFIG-20261201/business-role-orm-rerun1.log",
+    "capability_authorization_orm": ".runtime/agent-runs/P1-CUSTOM-ROLE-CAPABILITY-CONFIG-20261201/capability-authorization-orm-rerun1.log",
+    "changed_orm": ".runtime/agent-runs/P1-CUSTOM-ROLE-CAPABILITY-CONFIG-20261201/changed-tests-orm-rerun2.log",
+    "local_iteration": ".runtime/frontend-dev-validation/executions/20261201T043126Z-3604141-488598590/receipt.json",
+    "local_iteration_log": ".runtime/agent-runs/P1-CUSTOM-ROLE-CAPABILITY-CONFIG-20261201/local-iteration-final2.log",
+    "failed_attempts": [
+      ".runtime/agent-runs/P1-CUSTOM-ROLE-CAPABILITY-CONFIG-20261201/capability-authorization-orm.log",
+      ".runtime/agent-runs/P1-CUSTOM-ROLE-CAPABILITY-CONFIG-20261201/changed-tests-orm.log",
+      ".runtime/agent-runs/P1-CUSTOM-ROLE-CAPABILITY-CONFIG-20261201/changed-tests-orm-rerun1.log",
+      ".runtime/agent-runs/P1-CUSTOM-ROLE-CAPABILITY-CONFIG-20261201/local-iteration-final.log"
+    ],
+    "freeze_prepare": ".runtime/agent-runs/P1-CUSTOM-ROLE-CAPABILITY-CONFIG-20261201/freeze-prepare-final.log"
+    ,
+    "pr_1091_first_failure": "https://github.com/lidefend/sce-backend-odoo/actions/runs/46578153058/job/142405880549",
+    "pr_1091_fix_validation": ".runtime/agent-runs/P1-CUSTOM-ROLE-CAPABILITY-CONFIG-20261201/pr1091-fix1.log"
+  }
+}

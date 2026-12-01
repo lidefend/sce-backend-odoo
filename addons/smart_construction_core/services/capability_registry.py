@@ -6,7 +6,11 @@ import re
 import time
 from typing import Any
 
-from .business_capability_authorization import composition_surface, resolve_composition
+from .business_capability_authorization import (
+    CapabilityCompositionError,
+    composition_surface,
+    resolve_composition,
+)
 from .business_role_capabilities import AUTHORIZATIONS
 
 from odoo import _
@@ -18,6 +22,7 @@ from odoo.addons.smart_construction_scene.services.capability_scene_targets impo
 )
 
 CAPABILITY_KEY_REGEX = re.compile(r"^[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$")
+CAPABILITY_PACKAGE_KEY_REGEX = re.compile(r"^[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$")
 
 RUNTIME_ORCHESTRATION_SCENE_KEYS = {
     "project.plan_bootstrap",
@@ -34,6 +39,136 @@ CAPABILITY_GROUPS: list[dict[str, Any]] = [
     {"key": "material_management", "label": "物资管理", "icon": "boxes", "sequence": 70},
     {"key": "others", "label": "常用入口", "icon": "grid", "sequence": 80},
 ]
+
+CAPABILITY_PACKAGES: list[dict[str, Any]] = [
+    {
+        "key": "project.view",
+        "label": "项目查看",
+        "group_key": "project_management",
+        "description": "查看项目台账、看板、生命周期、任务、文档、风险和周报。",
+        "capabilities": [
+            "project.list.open",
+            "project.board.open",
+            "project.dashboard.enter",
+            "project.lifecycle.open",
+            "project.task.list",
+            "project.task.board",
+            "project.document.open",
+            "project.risk.list",
+            "project.weekly_report.open",
+        ],
+    },
+    {
+        "key": "project.operate",
+        "label": "项目执行办理",
+        "group_key": "project_management",
+        "description": "办理项目立项、执行结构、执行推进、计划填报和施工日志。",
+        "capabilities": [
+            "project.initiation.enter",
+            "project.structure.manage",
+            "project.execution.advance",
+            "construction.plan.manage",
+            "construction.plan.report",
+            "construction.diary.open",
+        ],
+    },
+    {
+        "key": "finance.view",
+        "label": "财务查看",
+        "group_key": "finance_management",
+        "description": "查看付款申请、收付款、资金、结算、发票和经营指标。",
+        "capabilities": [
+            "finance.payment_request.list",
+            "finance.ledger.payment",
+            "finance.ledger.treasury",
+            "finance.settlement.order",
+            "finance.invoice.list",
+            "finance.plan.funding",
+            "finance.metrics.operating",
+            "finance.exception.monitor",
+        ],
+    },
+    {
+        "key": "cost.view",
+        "label": "成本查看",
+        "group_key": "cost_management",
+        "description": "查看成本台账和项目盈亏分析。",
+        "capabilities": ["cost.ledger.open", "cost.profit.compare"],
+    },
+    {
+        "key": "cost.operate",
+        "label": "成本办理",
+        "group_key": "cost_management",
+        "description": "维护预算、工程量和进度填报。",
+        "capabilities": [
+            "cost.budget.manage",
+            "cost.boq.manage",
+            "cost.progress.report",
+        ],
+    },
+    {
+        "key": "contract.view",
+        "label": "合同查看",
+        "group_key": "contract_management",
+        "description": "查看收入合同和支出合同。",
+        "capabilities": ["contract.income.track", "contract.expense.track"],
+    },
+    {
+        "key": "resource.view",
+        "label": "物资与资源查看",
+        "group_key": "material_management",
+        "description": "查看物资、采购、劳务和机械设备。",
+        "capabilities": [
+            "material.catalog.open",
+            "material.procurement.list",
+            "labor.request.list",
+            "labor.attendance.list",
+            "labor.settlement.list",
+            "equipment.request.list",
+            "equipment.usage.list",
+            "equipment.settlement.list",
+        ],
+    },
+    {
+        "key": "quality.view",
+        "label": "质量闭环",
+        "group_key": "project_management",
+        "description": "登记质量问题并办理整改和复验。",
+        "capabilities": [
+            "quality.issue.list",
+            "quality.rectification.list",
+            "quality.recheck.list",
+        ],
+    },
+    {
+        "key": "safety.view",
+        "label": "安全闭环",
+        "group_key": "project_management",
+        "description": "登记安全问题并办理整改和复验。",
+        "capabilities": [
+            "safety.issue.list",
+            "safety.rectification.list",
+            "safety.recheck.list",
+        ],
+    },
+]
+
+
+def capability_packages():
+    """Return product-owned capability bundles as selectable role shortcuts."""
+    return [deepcopy(item) for item in CAPABILITY_PACKAGES]
+
+
+def resolve_capability_package(package_key: str) -> list[str]:
+    key = str(package_key or "").strip()
+    package = next(
+        (item for item in CAPABILITY_PACKAGES if item["key"] == key),
+        None,
+    )
+    if package is None:
+        raise ValueError("UNKNOWN_CAPABILITY_PACKAGE:" + key)
+    return resolve_role_capabilities(package["capabilities"])
+
 
 def _cap(
     key: str,
@@ -170,11 +305,16 @@ def capability_groups() -> list[dict[str, Any]]:
 
 
 def capability_definitions() -> list[dict[str, Any]]:
+    packages_by_capability: dict[str, list[str]] = {}
+    for package in CAPABILITY_PACKAGES:
+        for key in package["capabilities"]:
+            packages_by_capability.setdefault(key, []).append(package["key"])
     out: list[dict[str, Any]] = []
     for idx, item in enumerate(_CAPABILITIES, start=1):
         row = deepcopy(item)
         if row["key"] in AUTHORIZATIONS:
             row["authorization"] = deepcopy(AUTHORIZATIONS[row["key"]])
+        row["package_keys"] = list(packages_by_capability.get(row["key"], []))
         row["role_composition"] = composition_surface(row)
         row.setdefault("sequence", idx * 10)
         out.append(row)
@@ -262,6 +402,7 @@ def _capability_access(
 ) -> tuple[bool, bool, str, str]:
     required_roles = [str(x).strip() for x in (defn.get("required_roles") or []) if str(x).strip()]
     required_groups = [str(x).strip() for x in (defn.get("required_groups") or []) if str(x).strip()]
+    authorization = defn.get("authorization")
 
     # Read-entry bindings use the native action, not a copied model/role table.
     # Record rules and write authorization remain in the actual ORM operation.
@@ -275,6 +416,20 @@ def _capability_access(
         allowed = bool(_published_query_pair(user, action.id, published_pairs_by_action_id))
         return True, allowed, "" if allowed else "NAVIGATION_AUTHORITY_DENIED", "" if allowed else _("该原生入口未获当前有效交付准入")
 
+    if isinstance(authorization, dict) and authorization.get("native_groups"):
+        if not user:
+            return True, False, "PERMISSION_DENIED", _("需要登录后查询")
+        missing_groups = [
+            xmlid for xmlid in authorization["native_groups"]
+            if not _is_group_member(user, xmlid)
+        ]
+        if missing_groups:
+            return True, False, "PERMISSION_DENIED", _("缺少权限组: %s") % ",".join(missing_groups)
+        return True, True, "", ""
+
+    # Legacy product-default entries that have no assignable authorization yet
+    # retain their role surface. They are deliberately absent from the enterprise
+    # role editor until a verified authorization contract is added.
     if required_roles and not (set(required_roles) & role_codes):
         return False, False, "ROLE_SCOPE_MISMATCH", _("角色范围不匹配")
 
@@ -527,6 +682,26 @@ def lint_registry(env=None) -> list[dict[str, Any]]:
                     issues.append({"code": "QUERY_ACTION_INVALID", "capability_key": key})
         elif not scene_key:
             issues.append({"code": "ENTRY_TARGET_SCENE_REQUIRED", "capability_key": key})
+
+    for package in CAPABILITY_PACKAGES:
+        package_key = str(package.get("key") or "").strip()
+        if not package_key or not CAPABILITY_PACKAGE_KEY_REGEX.match(package_key):
+            issues.append({"code": "CAPABILITY_PACKAGE_KEY_INVALID", "package_key": package_key})
+        group_key = str(package.get("group_key") or "").strip()
+        if group_key not in group_keys:
+            issues.append({
+                "code": "CAPABILITY_PACKAGE_GROUP_UNKNOWN",
+                "package_key": package_key,
+                "group_key": group_key,
+            })
+        try:
+            resolve_capability_package(package_key)
+        except (CapabilityCompositionError, ValueError) as error:
+            issues.append({
+                "code": "CAPABILITY_PACKAGE_INVALID",
+                "package_key": package_key,
+                "detail": str(error),
+            })
 
     if len(capability_definitions()) < 30:
         issues.append({"code": "CAPABILITY_COUNT_TOO_LOW", "count": len(capability_definitions()), "min": 30})

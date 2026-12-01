@@ -42,12 +42,18 @@ class BusinessCapabilityAuthorizationTests(unittest.TestCase):
     def test_public_contract_hides_execution_mapping(self):
         surface = m.composition_surface(capability())
         self.assertTrue(surface['composable'])
-        self.assertEqual(set(surface), {'contract_version', 'composable', 'reason_code', 'operations'})
+        self.assertEqual(set(surface), {
+            'contract_version', 'composable', 'reason_code', 'operations',
+            'sensitive', 'requires_separate_authorization',
+        })
+        self.assertNotIn('native_groups', surface)
+        self.assertNotIn('native_model_access', surface)
 
-    def test_fixed_standard_role_does_not_qualify_custom_roles(self):
+    def test_fixed_standard_role_is_only_a_product_recommendation(self):
         row = capability()
         row['required_roles'] = ['pm']
-        self.assertEqual(m.composition_surface(row)['reason_code'], 'FIXED_ROLE_DEPENDENCY')
+        self.assertEqual(m.composition_surface(row)['reason_code'], '')
+        self.assertEqual(m.resolve_composition([row], [row['key']]), [row['key']])
 
     def test_unverified_or_malformed_mapping_is_not_composable(self):
         for changes in ({'state': 'draft'}, {'version': 'v0'}, {'operations': []},
@@ -58,10 +64,12 @@ class BusinessCapabilityAuthorizationTests(unittest.TestCase):
             with self.subTest(changes=changes):
                 self.assertFalse(m.composition_surface(capability(**changes))['composable'])
 
-    def test_approval_and_sensitive_operations_require_separate_authority(self):
+    def test_approval_and_sensitive_operations_expose_separate_risk(self):
         for changes in ({'sensitive': True}, {'operations': ['approve']}):
-            self.assertEqual(m.composition_surface(capability(**changes))['reason_code'],
-                             'SEPARATE_AUTHORIZATION_REQUIRED')
+            surface = m.composition_surface(capability(**changes))
+            self.assertTrue(surface['composable'])
+            self.assertTrue(surface['sensitive'])
+            self.assertTrue(surface['requires_separate_authorization'])
 
     def test_native_qualification_boundary_must_be_complete_and_typed(self):
         for changes in ({'native_group_edges': {}}, {'native_group_edges': []},

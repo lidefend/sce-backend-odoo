@@ -48,11 +48,44 @@ class TestCapabilityRegistryService(TransactionCase):
     def test_existing_entry_catalog_is_not_implicitly_assignable(self):
         definitions = capability_registry.capability_definitions()
         self.assertTrue(definitions)
-        for row in definitions:
-            self.assertEqual(row['role_composition']['composable'], row['key'] == 'project.list.open', row['key'])
+        composable = {
+            row["key"] for row in definitions
+            if row["role_composition"]["composable"]
+        }
+        self.assertIn("project.list.open", composable)
+        self.assertIn("finance.payment_request.list", composable)
+        self.assertIn("quality.issue.list", composable)
+        self.assertNotIn("contract.settlement.audit", composable)
+        self.assertNotIn("governance.capability.matrix", composable)
         from ..services.business_capability_authorization import CapabilityCompositionError
         with self.assertRaises(CapabilityCompositionError):
             capability_registry.resolve_role_capabilities(['contract.settlement.audit'])
+
+    def test_product_required_roles_do_not_block_enterprise_role_composition(self):
+        definition = next(
+            row for row in capability_registry.capability_definitions()
+            if row["key"] == "project.initiation.enter"
+        )
+        self.assertTrue(definition["required_roles"])
+        self.assertTrue(definition["role_composition"]["composable"])
+        self.assertEqual(
+            capability_registry.resolve_role_capabilities(["project.initiation.enter"]),
+            ["project.initiation.enter", "project.list.open"],
+        )
+
+    def test_capability_packages_expand_to_verified_capabilities(self):
+        packages = capability_registry.capability_packages()
+        self.assertTrue(packages)
+        package_by_key = {row["key"]: row for row in packages}
+        self.assertIn("project.view", package_by_key)
+        resolved = capability_registry.resolve_capability_package("project.view")
+        self.assertIn("project.list.open", resolved)
+        self.assertIn("project.risk.list", resolved)
+        self.assertEqual(
+            set(package_by_key["project.view"]["capabilities"]),
+            set(resolved),
+        )
+        self.assertFalse(capability_registry.lint_registry(self.env))
 
     def test_composition_verdict_survives_runtime_projection(self):
         from ..core_extension_capability_rows import normalize_capability_row
@@ -626,6 +659,8 @@ class TestQueryCapabilityNativeAcl(TransactionCase):
         user = self._actor(
             [
                 'smart_construction_core.group_sc_cap_project_read',
+                'smart_construction_core.group_sc_cap_project_workspace_read',
+                'smart_construction_core.group_sc_cap_entry_scope_p03',
                 'smart_construction_core.group_sc_cap_finance_read',
                 'smart_construction_core.group_sc_cap_contract_read',
             ],

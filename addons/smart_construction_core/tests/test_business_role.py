@@ -2,6 +2,7 @@
 from copy import deepcopy
 from types import SimpleNamespace
 from unittest.mock import patch
+from ..services import capability_registry
 from ..services.business_role_capabilities import AUTHORIZATIONS
 from ..services.product_default_roles import (
     SOURCE_KIND as PRODUCT_DEFAULT_SOURCE,
@@ -291,6 +292,60 @@ class TestBusinessRole(BusinessTransactionCase):
             self.env['sc.business.role.version'].with_user(self.admin).create({'role_id': role.id}).action_publish()
         self.assertEqual((role.state, bool(role.current_version_id)), ('enabled', False))
         self.assertFalse(role.assignment_ids)
+
+    def test_custom_role_package_grants_native_capability(self):
+        role = self._role()
+        version = self.env['sc.business.role.version'].with_user(self.admin).create({
+            'role_id': role.id,
+            'capability_package_key': 'project.view',
+        })
+        version.action_apply_capability_package()
+        keys = set(version.capability_line_ids.mapped('capability_key'))
+        self.assertIn('project.list.open', keys)
+        self.assertIn('project.risk.list', keys)
+        version.action_publish()
+
+        user = self._subject('custom_role_package_subject')
+        assignment = self._assignment(role, user)
+        assignment.action_activate()
+
+        self.assertTrue(user.has_group('smart_construction_core.group_sc_cap_project_read'))
+        self.assertTrue(user.has_group('smart_construction_core.group_sc_cap_entry_scope_p11'))
+        self.assertTrue(user.has_group('smart_construction_core.group_sc_cap_entry_scope_p01'))
+        self.assertFalse(user.has_group('smart_construction_core.group_sc_cap_finance_read'))
+        self.assertTrue(
+            self.env['project.project'].with_user(user).check_access_rights(
+                'read', raise_exception=False
+            )
+        )
+        verdict = capability_registry.capability_authorization_for_user(
+            user.with_user(user),
+            'project.risk.list',
+        )
+        self.assertEqual(verdict['state'], 'allow', verdict)
+        self.assertEqual(role.configuration_state, 'effective')
+
+    def test_business_role_page_uses_roles_not_native_groups(self):
+        user = self._subject('data_permission_role_surface')
+        user.sc_runtime_user_managed = True
+        action = user.with_user(self.admin).action_sc_manage_business_roles()
+        self.assertEqual(action['res_model'], 'sc.user.role.assignment')
+        self.assertEqual(action['domain'], [('user_id', '=', user.id)])
+        self.assertEqual(action['context']['default_user_id'], user.id)
+        self.assertEqual(
+            self.env.ref(
+                'smart_construction_core.view_sc_user_business_role_assignment_form'
+            ).model,
+            'sc.user.role.assignment',
+        )
+        draft_role = self.Roles.create({
+            'name': 'Unconfigured role',
+            'code': 'unconfigured_role',
+            'company_id': self.company.id,
+        })
+        with self.assertRaisesRegex(ValidationError, '已发布版本'):
+            self._assignment(draft_role, user)
+        self.assertEqual(draft_role.configuration_state, 'unconfigured')
 
     def test_import_cannot_forge_assignment_state(self):
         role = self._role()

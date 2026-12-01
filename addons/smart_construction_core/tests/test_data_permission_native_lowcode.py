@@ -69,7 +69,7 @@ class TestDataPermissionNativeLowcode(TransactionCase):
         "source": "smart_construction_core.product_release",
         "source_status": "product_release",
         "identity_authority": "res.users",
-        "role_authority": "res.groups",
+        "role_authority": "sc.business.role",
         "project_scope_authority": "sc.project.member.assignment",
     }
 
@@ -98,7 +98,7 @@ class TestDataPermissionNativeLowcode(TransactionCase):
     RENDERED_FIELDS = {
         "view_sc_data_permission_user_form": (
             "name", "login", "active", "company_id", "company_ids",
-            "sc_user_permission_group_ids", "sc_project_member_assignment_ids",
+            "sc_business_role_ids", "sc_project_member_assignment_ids",
         ),
     }
 
@@ -109,7 +109,7 @@ class TestDataPermissionNativeLowcode(TransactionCase):
     ARCH_FIELDS = {
         "view_sc_data_permission_user_form": (
             "name", "login", "active", "company_id", "company_ids",
-            "sc_user_permission_group_ids", "sc_project_member_assignment_ids",
+            "sc_business_role_ids", "sc_project_member_assignment_ids",
         ),
     }
 
@@ -123,6 +123,7 @@ class TestDataPermissionNativeLowcode(TransactionCase):
             ("name", "1", False),
             ("login", "1", False),
             ("active", "1", False),
+            ("sc_business_role_ids", "1", False),
             ("sc_project_member_assignment_ids", "not id", False),
         ),
     }
@@ -137,7 +138,8 @@ class TestDataPermissionNativeLowcode(TransactionCase):
             ("group", "", None, None),
             ("group", "人员身份", "sc_permission_identity", None),
             ("group", "主公司与允许公司", "sc_permission_company_scope", None),
-            ("group", "业务权限角色", "sc_permission_business_roles", None),
+            ("group", "企业业务角色", "sc_permission_business_roles", None),
+            ("button", "分配或调整企业角色", "action_sc_manage_business_roles", None),
             ("group", "项目数据范围", "sc_permission_project_scope", None),
         ),
     }
@@ -459,8 +461,8 @@ class TestDataPermissionNativeLowcode(TransactionCase):
                     modifiers.append((attributes.get("name"), readonly, invisible))
                 self.assertEqual(tuple(modifiers), self.DELIVERED_MODIFIERS[view_xmlid])
 
-    def test_the_delivered_container_keeps_the_native_groups_and_no_button(self):
-        """The retired body declared four sections; the arch declares four groups."""
+    def test_the_delivered_container_keeps_the_native_groups_and_role_action(self):
+        """The page carries native groups plus the governed role-assignment action."""
         for contract_xmlid, (action_xmlid, model, view_xmlid, _title) in self.ENTRIES.items():
             with self.subTest(contract=contract_xmlid):
                 data = self._native_contract(model, action_xmlid, view_xmlid)
@@ -472,8 +474,18 @@ class TestDataPermissionNativeLowcode(TransactionCase):
                     [node for node in self._walk(
                         (data.get("layoutContract") or {}).get("containerTree") or [])
                      if node.get("type") == "button"],
-                    [],
+                    self._role_assignment_buttons(data),
                 )
+
+    def _role_assignment_buttons(self, data):
+        return [
+            node for node in self._walk(
+                (data.get("layoutContract") or {}).get("containerTree") or []
+            )
+            if node.get("type") == "button"
+            and (node.get("attributes") or {}).get("name")
+            == "action_sc_manage_business_roles"
+        ]
 
     # -- native arch ---------------------------------------------------------
 
@@ -485,7 +497,10 @@ class TestDataPermissionNativeLowcode(TransactionCase):
                 arch = self._arch(view_xmlid)
                 groups = [node.get("name") for node in arch.iter("group") if node.get("name")]
                 self.assertEqual(tuple(groups), self.DECLARED_GROUPS)
-                self.assertEqual(list(arch.iter("button")), [])
+                self.assertEqual(
+                    [node.get("name") for node in arch.iter("button")],
+                    ["action_sc_manage_business_roles"],
+                )
 
     def test_the_arch_declares_every_rendered_business_field(self):
         for contract_xmlid, (_action, model, view_xmlid, _title) in self.ENTRIES.items():

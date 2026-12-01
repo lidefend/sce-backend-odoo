@@ -6,7 +6,7 @@ Navigation prerequisites are deliberately not interpreted as grants.
 """
 
 
-VERSION = "business.capability.authorization.v1"
+VERSION = "business.capability.authorization.v2"
 OPERATIONS = frozenset({"read", "create", "write", "unlink", "submit", "approve", "import", "export"})
 
 
@@ -22,21 +22,37 @@ def _native_boundary(contract):
     """Trusted, explicit qualification boundary; never an ACL implementation."""
     graph = contract.get('native_group_edges')
     access = contract.get('native_model_access')
-    return (
-        isinstance(graph, dict) and bool(graph)
-        and _strings(list(graph))
-        and all(_strings(edges) for edges in graph.values())
-        and set(contract.get('native_groups', [])) <= set(graph)
-        and isinstance(access, dict) and bool(access)
-        and _strings(list(access))
-        and all(_strings(ops) and bool(ops) and set(ops) <= {'read', 'write', 'create', 'unlink'}
-                for ops in access.values())
+    graph_valid = (
+        graph is None
+        or (
+            isinstance(graph, dict) and bool(graph)
+            and _strings(list(graph))
+            and all(_strings(edges) for edges in graph.values())
+            and set(contract.get('native_groups', [])) <= set(graph)
+        )
+    )
+    access_valid = (
+        access is None
+        or (
+            isinstance(access, dict) and bool(access)
+            and _strings(list(access))
+            and all(
+                _strings(ops) and bool(ops)
+                and set(ops) <= {'read', 'write', 'create', 'unlink'}
+                for ops in access.values()
+            )
+        )
+    )
+    return graph_valid and access_valid and (
+        contract.get('acl_scope') == 'native_group_closure'
+        or (isinstance(access, dict) and bool(access))
     )
 
 
 def composition_surface(definition):
     """Public business-only verdict; no native group or evidence internals."""
     reason = "AUTHORIZATION_UNDECLARED"
+    sensitive = False
     contract = definition.get("authorization")
     if definition.get("identity_kind") != "business_capability" or definition.get("business_capability") is not True:
         reason = "NOT_BUSINESS_CAPABILITY"
@@ -60,15 +76,18 @@ def composition_surface(definition):
             and contract.get("scope_policy") == "company_and_record_rules"
             and type(contract.get("sensitive")) is bool
         ):
-            # Role-code predicates cannot be satisfied by arbitrary enterprise roles.
-            reason = "FIXED_ROLE_DEPENDENCY" if definition.get("required_roles") else ""
-            if contract["sensitive"] or "approve" in contract["operations"]:
-                reason = "SEPARATE_AUTHORIZATION_REQUIRED"
+            # Product default roles are recommendations, not dependencies of the
+            # authorization contract. Enterprise roles are admitted solely by the
+            # verified capability mapping and still execute through native ACL.
+            reason = ""
+            sensitive = bool(contract["sensitive"] or "approve" in contract["operations"])
     return {
         "contract_version": VERSION,
         "composable": not bool(reason),
         "reason_code": reason,
         "operations": list(contract["operations"]) if not reason else [],
+        "sensitive": bool(sensitive),
+        "requires_separate_authorization": bool(sensitive),
     }
 
 

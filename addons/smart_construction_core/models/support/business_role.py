@@ -38,8 +38,25 @@ def _company(env, company):
 
 
 def _capability_choices(self):
-    return [(row['key'], row['label']) for row in capability_registry.capability_definitions()
-            if row['role_composition']['composable']]
+    groups = {
+        row["key"]: row["label"]
+        for row in capability_registry.capability_groups()
+    }
+    return [
+        (
+            row["key"],
+            "%s / %s" % (groups.get(row["group_key"], row["group_key"]), row["label"]),
+        )
+        for row in capability_registry.capability_definitions()
+        if row["role_composition"]["composable"]
+    ]
+
+
+def _capability_package_choices(self):
+    return [
+        (row["key"], "%s · %s" % (row["label"], row["description"]))
+        for row in capability_registry.capability_packages()
+    ]
 
 
 class BusinessRole(models.Model):
@@ -63,10 +80,29 @@ class BusinessRole(models.Model):
     source_key = fields.Char(readonly=True, copy=False)
     description = fields.Text('业务职责说明')
     state = fields.Selection([('enabled', '启用'), ('disabled', '停用')], default='enabled', required=True, readonly=True, copy=False)
+    configuration_state = fields.Selection(
+        [
+            ('unconfigured', '权限配置未完成'),
+            ('pending', '权限配置待发布'),
+            ('effective', '当前权限配置已生效'),
+        ],
+        compute='_compute_configuration_state',
+        string='权限配置状态',
+    )
     version_ids = fields.One2many('sc.business.role.version', 'role_id', string='授权依据', readonly=True, copy=False)
     current_version_id = fields.Many2one('sc.business.role.version', string='当前发布方案', readonly=True, copy=False, ondelete='restrict')
     assignment_ids = fields.One2many('sc.user.role.assignment', 'role_id', string='用户分配', readonly=True, copy=False)
     _sql_constraints = [('company_code_unique', 'unique(company_id,code)', '角色编码在公司内必须唯一。')]
+
+    @api.depends('current_version_id', 'version_ids.state')
+    def _compute_configuration_state(self):
+        for role in self:
+            if not role.current_version_id:
+                role.configuration_state = 'unconfigured'
+            elif role.version_ids.filtered(lambda version: version.state == 'draft'):
+                role.configuration_state = 'pending'
+            else:
+                role.configuration_state = 'effective'
 
     def _lock(self):
         if self.ids:
@@ -112,11 +148,15 @@ class BusinessRole(models.Model):
     def action_new_version(self):
         self.ensure_one()
         self._check_management()
-        version = self.env['sc.business.role.version'].create({
-            'role_id': self.id,
-            'capability_line_ids': [(0, 0, {'capability_key': key}) for key in
-                                    self.current_version_id.capability_line_ids.mapped('capability_key')],
-        })
+        draft = self.version_ids.filtered(lambda version: version.state == 'draft').sorted('number', reverse=True)[:1]
+        if draft:
+            version = draft
+        else:
+            version = self.env['sc.business.role.version'].create({
+                'role_id': self.id,
+                'capability_line_ids': [(0, 0, {'capability_key': key}) for key in
+                                        self.current_version_id.capability_line_ids.mapped('capability_key')],
+            })
         return {'type': 'ir.actions.act_window', 'res_model': version._name,
                 'res_id': version.id, 'view_mode': 'form', 'target': 'current'}
 
@@ -250,6 +290,11 @@ class BusinessRoleVersion(models.Model):
     number = fields.Integer('版本号', required=True, readonly=True, copy=False)
     state = fields.Selection([('draft', '草稿'), ('published', '已发布')], default='draft', required=True, readonly=True, copy=False)
     description = fields.Text('变更说明')
+    capability_package_key = fields.Selection(
+        _capability_package_choices,
+        string='加入能力包',
+        help='能力包只是产品维护的能力组合入口，加入后仍展开为可审计的具体能力。',
+    )
     capability_line_ids = fields.One2many('sc.business.role.capability', 'version_id', string='业务能力组合')
     published_role_name = fields.Char('发布时角色名称', readonly=True, copy=False)
     published_capabilities_text = fields.Text('发布时业务职责', readonly=True, copy=False)
@@ -303,14 +348,14 @@ class BusinessRoleVersion(models.Model):
 
     @api.model_create_multi
     def create(self, vals_list):
-        _reject_context_defaults(self, {'role_id', 'description', 'capability_line_ids'})
+        _reject_context_defaults(self, {'role_id', 'description', 'capability_line_ids', 'capability_package_key'})
         _admin(self.env)
         roles = self.env['sc.business.role'].browse(list(dict.fromkeys(v.get('role_id') for v in vals_list))).exists()
         roles._check_management()
         prepared = []
         next_numbers = {}
         for vals in vals_list:
-            if set(vals) - {'role_id', 'description', 'capability_line_ids'}:
+            if set(vals) - {'role_id', 'description', 'capability_line_ids', 'capability_package_key'}:
                 raise AccessError(_('版本号、发布状态及授权快照由系统维护。'))
             role = roles.filtered(lambda r: r.id == vals.get('role_id'))
             role.ensure_one()
@@ -323,13 +368,33 @@ class BusinessRoleVersion(models.Model):
 
     def write(self, vals):
         self._check_edit()
-        if set(vals) - {'description', 'capability_line_ids'}:
+        if set(vals) - {'description', 'capability_line_ids', 'capability_package_key'}:
             raise AccessError(_('版本身份、发布状态和授权快照不可直接修改。'))
         return super().write(vals)
 
     def unlink(self):
         self._check_edit()
         return super().unlink()
+
+    def action_apply_capability_package(self):
+        self.ensure_one()
+        self._check_edit()
+        package_key = str(self.capability_package_key or '').strip()
+        if not package_key:
+            raise UserError(_('请先选择能力包。'))
+        try:
+            package_keys = capability_registry.resolve_capability_package(package_key)
+        except (CapabilityCompositionError, ValueError) as error:
+            raise ValidationError(_('能力包不可使用：%s') % error) from error
+        existing = set(self.capability_line_ids.mapped('capability_key'))
+        self.write({
+            'capability_line_ids': [
+                (0, 0, {'capability_key': key})
+                for key in package_keys
+                if key not in existing
+            ],
+        })
+        return True
 
     def _resolve_authority(self):
         self.ensure_one()
@@ -350,27 +415,42 @@ class BusinessRoleVersion(models.Model):
             for xmlid in mapping['native_groups']:
                 capability_roots |= self.env.ref(xmlid)
             capability_closure = capability_roots | capability_roots.trans_implied_ids
-            declared = self.env['res.groups'].sudo().browse()
-            for xmlid, edges in mapping['native_group_edges'].items():
-                group = self.env.ref(xmlid)
-                declared |= group
-                if set(group.implied_ids.ids) != {self.env.ref(edge).id for edge in edges}:
-                    raise ValidationError(_('能力的原生组继承与平台验证声明不一致。'))
-            if capability_closure - base_groups != declared - base_groups:
-                raise ValidationError(_('能力包含平台未验证的原生组。'))
-            access = self.env['ir.model.access'].sudo().search([
-                ('active', '=', True), ('group_id', 'in', (capability_closure - base_groups).ids),
-            ])
-            actual = {}
-            for row in access:
-                operations = {op for op in ('read', 'write', 'create', 'unlink') if row['perm_' + op]}
-                if operations:
-                    actual.setdefault(row.model_id.model, set()).update(operations)
-            expected = {model: set(ops) for model, ops in mapping['native_model_access'].items()}
-            if actual != expected:
-                raise ValidationError(_('能力的模型权限与平台验证声明不一致。'))
+            if isinstance(mapping.get('native_group_edges'), dict):
+                declared = self.env['res.groups'].sudo().browse()
+                for xmlid, edges in mapping['native_group_edges'].items():
+                    group = self.env.ref(xmlid)
+                    declared |= group
+                    if set(group.implied_ids.ids) != {self.env.ref(edge).id for edge in edges}:
+                        raise ValidationError(_('能力的原生组继承与平台验证声明不一致。'))
+                if capability_closure - base_groups != declared - base_groups:
+                    raise ValidationError(_('能力包含平台未验证的原生组。'))
+            if isinstance(mapping.get('native_model_access'), dict):
+                access = self.env['ir.model.access'].sudo().search([
+                    ('active', '=', True), ('group_id', 'in', (capability_closure - base_groups).ids),
+                ])
+                actual = {}
+                for row in access:
+                    operations = {op for op in ('read', 'write', 'create', 'unlink') if row['perm_' + op]}
+                    if operations:
+                        actual.setdefault(row.model_id.model, set()).update(operations)
+                expected = {model: set(ops) for model, ops in mapping['native_model_access'].items()}
+                if actual != expected:
+                    raise ValidationError(_('能力的模型权限与平台验证声明不一致。'))
             roots |= capability_roots
         closure = roots | roots.trans_implied_ids
+        privileged = self.env['res.groups'].sudo().browse([
+            group.id
+            for xmlid in (
+                'base.group_erp_manager',
+                'base.group_system',
+                'smart_core.group_smart_core_admin',
+                'smart_construction_core.group_sc_cap_config_admin',
+                'smart_construction_core.group_sc_cap_business_config_admin',
+            )
+            if (group := self.env.ref(xmlid, raise_if_not_found=False))
+        ])
+        if privileged & closure:
+            raise ValidationError(_('业务能力不能授予平台或系统配置特权。'))
         acl = self.env['ir.model.access'].sudo().search([('active', '=', True), ('group_id', 'in', (closure - base_groups).ids)])
         return {'keys': resolved, 'mappings': mappings, 'roots': sorted(roots.ids),
                 'capability_facts': {key: {'label': definitions[key]['label'],
@@ -460,6 +540,11 @@ class UserRoleAssignment(models.Model):
     version_id = fields.Many2one('sc.business.role.version', string='授权依据', required=True, ondelete='restrict')
     user_id = fields.Many2one('res.users', string='用户', required=True, ondelete='restrict')
     company_id = fields.Many2one(related='role_id.company_id', store=True, readonly=True, string='所属公司')
+    role_configuration_state = fields.Selection(
+        related='role_id.configuration_state',
+        string='角色权限状态',
+        readonly=True,
+    )
     state = fields.Selection([('draft', '待生效'), ('active', '已生效'), ('revoked', '已撤销')], default='draft', readonly=True, required=True, copy=False)
     note = fields.Text('授权说明')
     _sql_constraints = [('role_user_unique', 'unique(role_id,user_id)', '该用户已有此角色的分配记录。')]

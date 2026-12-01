@@ -3,22 +3,22 @@
     <record id="view_business_role_tree" model="ir.ui.view">
         <field name="name">sc.business.role.tree</field><field name="model">sc.business.role</field>
         <field name="arch" type="xml"><tree string="企业业务角色" import="1">
-            <field name="name"/><field name="code"/><field name="source_kind"/><field name="company_id"/><field name="current_version_id"/><field name="state"/>
+            <field name="name"/><field name="code"/><field name="source_kind"/><field name="company_id"/><field name="configuration_state"/><field name="state"/>
         </tree></field>
     </record>
     <record id="view_business_role_form" model="ir.ui.view">
         <field name="name">sc.business.role.form</field><field name="model">sc.business.role</field>
         <field name="arch" type="xml"><form string="企业业务角色"><header>
-            <button name="action_new_version" type="object" string="调整角色能力" invisible="state != 'enabled'" class="oe_highlight"/>
+            <button name="action_new_version" type="object" string="配置业务权限" invisible="state != 'enabled'" class="oe_highlight"/>
             <button name="action_reset_product_default" type="object" string="恢复产品默认" invisible="source_kind != 'product_default'" confirm="将从产品默认数据恢复角色名称、说明和默认授权版本；已有用户的授权版本不会被静默改写。"/>
             <button name="action_disable" type="object" string="停用角色" invisible="state != 'enabled'"/>
             <button name="action_enable" type="object" string="启用角色" invisible="state != 'disabled'"/>
             <field name="state" widget="statusbar"/>
         </header><sheet><group>
             <field name="name"/><field name="code" readonly="id"/>
-            <field name="company_id" readonly="id" options="{'no_create': True}"/><field name="source_kind"/><field name="current_version_id"/>
+            <field name="company_id" readonly="id" options="{'no_create': True}"/><field name="source_kind"/><field name="configuration_state"/>
             <field name="description"/>
-        </group><notebook><page string="能力变更记录"><field name="version_ids"><tree create="0" edit="0" delete="0">
+        </group><notebook><page string="权限配置记录"><field name="version_ids"><tree create="0" edit="0" delete="0">
             <field name="name"/><field name="state"/><field name="published_at"/><field name="published_by"/>
         </tree></field></page><page string="用户分配"><field name="assignment_ids"><tree create="0" edit="0" delete="0">
             <field name="user_id"/><field name="company_id"/><field name="version_id"/><field name="state"/>
@@ -32,17 +32,22 @@
     </record>
     <record id="view_business_role_version_form" model="ir.ui.view">
         <field name="name">sc.business.role.version.form</field><field name="model">sc.business.role.version</field>
-        <field name="arch" type="xml"><form string="角色能力方案"><header>
-            <button name="action_publish" type="object" string="发布能力调整" invisible="state != 'draft'" class="oe_highlight" confirm="发布不改变已有用户的权限；请另外预览受影响用户并确认授权调整。"/>
+        <field name="arch" type="xml"><form string="业务权限配置"><header>
+            <button name="action_publish" type="object" string="发布业务权限" invisible="state != 'draft'" class="oe_highlight" confirm="发布不改变已有用户的权限；请另外预览受影响用户并确认授权调整。"/>
             <field name="state" widget="statusbar"/>
         </header><sheet><group>
             <field name="role_id" readonly="id" options="{'no_create': True}"/>
-            <field name="company_id"/><field name="description" readonly="state != 'draft'"/>
+            <field name="company_id"/><field name="description" string="配置说明" readonly="state != 'draft'"/>
             <field name="published_at"/><field name="published_by"/>
             <field name="published_role_name" invisible="state != 'published'"/>
             <field name="published_capabilities_text" invisible="state != 'published'"/>
-        </group><field name="capability_line_ids" readonly="state != 'draft'"><tree editable="bottom">
-            <field name="capability_key"/>
+        </group>
+        <group string="按能力包快速配置" invisible="state != 'draft'">
+            <field name="capability_package_key"/>
+            <button name="action_apply_capability_package" type="object" string="加入所选能力包" class="btn-secondary"/>
+        </group>
+        <field name="capability_line_ids" string="具体业务能力" readonly="state != 'draft'"><tree editable="bottom">
+            <field name="capability_key" string="具体业务能力"/>
         </tree></field></sheet></form></field>
     </record>
     <record id="view_user_role_assignment_tree" model="ir.ui.view">

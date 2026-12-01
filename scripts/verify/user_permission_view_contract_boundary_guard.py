@@ -62,7 +62,7 @@ DATA_PERMISSION_FIELD_LABELS = {
 }
 
 DATA_PERMISSION_REQUIRED_FIELDS = {
-    "sc_user_permission_group_ids",
+    "sc_business_role_ids",
     "sc_project_member_assignment_ids",
 }
 

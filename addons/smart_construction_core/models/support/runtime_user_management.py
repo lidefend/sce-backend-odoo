@@ -56,6 +56,12 @@ class ResUsers(models.Model):
         inverse="_inverse_sc_user_permission_group_ids",
         store=False,
     )
+    sc_business_role_ids = fields.Many2many(
+        "sc.business.role",
+        string="企业业务角色",
+        compute="_compute_sc_business_role_ids",
+        store=False,
+    )
 
     @api.model
     def _sc_initialize_account_defaults(self, defaults):
@@ -187,6 +193,39 @@ class ResUsers(models.Model):
 
     def _inverse_sc_user_permission_group_ids(self):
         self._inverse_assignable_user_groups("sc_user_permission_group_ids")
+
+    @api.depends("sc_group_authority_state")
+    def _compute_sc_business_role_ids(self):
+        Assignment = self.env["sc.user.role.assignment"].sudo()
+        for user in self:
+            user.sc_business_role_ids = Assignment.search([
+                ("user_id", "=", user.id),
+                ("state", "=", "active"),
+            ]).role_id
+
+    def action_sc_manage_business_roles(self):
+        self.ensure_one()
+        self._sc_check_runtime_user_management_targets()
+        tree = self.env.ref(
+            "smart_construction_core.view_sc_user_business_role_assignment_tree"
+        )
+        form = self.env.ref(
+            "smart_construction_core.view_sc_user_business_role_assignment_form"
+        )
+        return {
+            "type": "ir.actions.act_window",
+            "name": _("配置企业业务角色"),
+            "res_model": "sc.user.role.assignment",
+            "view_mode": "tree,form",
+            "views": [(tree.id, "tree"), (form.id, "form")],
+            "domain": [("user_id", "=", self.id)],
+            "context": {
+                "default_user_id": self.id,
+                "active_test": False,
+                "sc_runtime_user_management": True,
+            },
+            "target": "current",
+        }
 
     @api.model
     def _sc_runtime_user_management_allowed(self):
