@@ -8,7 +8,8 @@
   operation execution and direct HTTP execution surfaces.
 - Module: `smart_core`, `smart_construction_core`.
 - Standard vs User-Specific: platform standard.
-- Baseline: `363154ec7f4dfcfbefa8744e08ea5f2230433981`.
+- Original baseline: `363154ec7f4dfcfbefa8744e08ea5f2230433981`.
+- Current replay base: `bb4cbf9d07681c96fe08aa36efc865cdfe742e2a`.
 - Branch: `refactor/backend-execution-chain-governance-20261202`.
 
 ## Phase 0 Result
