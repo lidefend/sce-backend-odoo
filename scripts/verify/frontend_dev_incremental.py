@@ -3155,6 +3155,11 @@ RULES = (
         "verify.unified_page_contract.v2.intent",
     )),
     Rule((
+        "scripts/verify/unified_page_contract_v2_web_consumer_guard.py",
+    ), (
+        "verify.unified_page_contract.v2.web_consumer",
+    )),
+    Rule((
         "frontend/apps/web/src/app/modifierEngine.ts",
         "frontend/apps/web/scripts/native_modifier_test.ts",
         "frontend/apps/web/src/app/contracts/actionViewSurfaceContract.ts",

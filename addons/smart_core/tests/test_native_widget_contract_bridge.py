@@ -22,9 +22,23 @@ from core.unified_page_contract_v2_assembler import (  # noqa: E402
     _upgrade_contract_v2_field_descriptors,
     assemble_unified_page_patch_v2,
 )
+from utils.native_field_descriptor import project_native_field_descriptor  # noqa: E402
 
 
 class NativeWidgetContractBridgeTest(unittest.TestCase):
+    def test_native_temporal_descriptor_keeps_declared_authority(self) -> None:
+        for field_type, expected in (
+            ("date", {"kind": "date", "timezoneAuthority": "not_applicable"}),
+            ("datetime", {"kind": "datetime", "timezoneAuthority": "user"}),
+        ):
+            with self.subTest(field_type=field_type):
+                descriptor = project_native_field_descriptor(
+                    "declared_date",
+                    {"type": field_type, "string": "Date"},
+                )
+                self.assertEqual(descriptor["type"], field_type)
+                self.assertEqual(descriptor["temporal"], expected)
+
     def test_daterange_preserves_native_expression_and_projects_date_semantics(self) -> None:
         projection = project_native_field_widget_contract(
             field_type="date",
