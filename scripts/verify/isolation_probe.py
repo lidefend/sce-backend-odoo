@@ -17,6 +17,11 @@ def run_modules(prefix: list[str], modules: list[str]) -> tuple[int, str]:
     return run(prefix + modules)
 
 
+def result_content(text: str) -> str:
+    """Compare result-bearing lines without treating log sequence as outcome."""
+    return "\n".join(sorted(normalize(text).splitlines()))
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("modules", nargs="+")
@@ -43,8 +48,8 @@ def main(argv: list[str] | None = None) -> int:
             f"!= reversed exit={reverse_code}"
         )
         return 1
-    if normalize(forward_out) != normalize(reverse_out):
-        print("[isolation-probe] FAIL forward output != reversed output")
+    if result_content(forward_out) != result_content(reverse_out):
+        print("[isolation-probe] FAIL forward result content != reversed result content")
         return 1
 
     print(

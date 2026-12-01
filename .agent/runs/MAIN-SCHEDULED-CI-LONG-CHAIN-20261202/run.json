@@ -1,0 +1,169 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "363154ec7f4dfcfbefa8744e08ea5f2230433981",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/MAIN-SCHEDULED-CI-LONG-CHAIN-20261202.yaml",
+    ".agent/runs/MAIN-SCHEDULED-CI-LONG-CHAIN-20261202/run.json",
+    "docs/ops/iterations/main_scheduled_ci_long_chain_20261202.md",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md",
+    "scripts/verify/isolation_probe.py",
+    "scripts/verify/test_isolation_probe.py",
+    "scripts/verify/frontend_professional_audit_guard.py",
+    "scripts/verify/test_frontend_professional_audit_guard.py",
+    "scripts/verify/frontend_dev_incremental.py",
+    "scripts/verify/test_frontend_dev_incremental.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "existing repository Make and Python verification tools; no database or service writes for the initial repair"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "focused verification-tool tests, make verify.test.baseline, make verify.frontend.release.unit and make ci.local.iteration",
+      "reason": "Prove the two P4 repairs, their negative cases and the affected scheduled gate consumers on the exact worktree."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The verification changes must pass public_guard, merge_policy_gate, professional_quality_gate and frontend_release_gate on the PR HEAD."
+    },
+    "scheduled_release": {
+      "status": "required",
+      "entrypoint": "natural schedule on exact main or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "The objective is scheduled-release recovery; post-merge qualification must be read from the exact main identity and kept distinct from PR integration."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "No shared product contract target is changed; retain the fail-closed handoff declaration for any future scope expansion."
+    }
+  },
+  "formula": {
+    "formal_product_layer": "P4",
+    "layer_target": "governed scheduled-CI verification and frontend release evidence tooling",
+    "module": [
+      "scripts/verify"
+    ],
+    "standard_vs_user_specific": "repository delivery mechanism",
+    "why_here": "The failures are deterministic verification-tool defects, not product behavior failures.",
+    "why_not_elsewhere": [
+      "Changing the audit UI would preserve a retired string contract.",
+      "Weakening or removing scheduled gates is prohibited.",
+      "Downstream aggregate failures must remain cascades until producer checks pass."
+    ],
+    "blast_radius": "Only the offline test baseline isolation probe and professional-audit release guard, plus their focused negative tests."
+  },
+  "gate_preflight": {
+    "exact_base_head_identity": {
+      "state": "passed",
+      "target": "git identity check",
+      "reason": "Baseline main and candidate branch were resolved before mutation."
+    },
+    "owning_module_baseline_coverage": {
+      "state": "excluded",
+      "target": "not_applicable",
+      "reason": "No P0/P1 model, service, permission, workflow or product runtime behavior is changed."
+    },
+    "existing_affected_test_families": {
+      "state": "required",
+      "target": "scripts.verify.test_isolation_probe, scripts.verify.test_frontend_professional_audit_guard",
+      "reason": "Both existing test families own the changed assertions."
+    },
+    "focused_changed_tests": {
+      "state": "required",
+      "target": "focused unittest and owning Make targets",
+      "reason": "Each tool repair requires positive and negative regression coverage."
+    },
+    "contract_schema_consumer": {
+      "state": "excluded",
+      "target": "not_applicable",
+      "reason": "No declaration or consumer contract changes."
+    },
+    "frontend_lint_type_build": {
+      "state": "excluded",
+      "target": "not_applicable",
+      "reason": "No frontend source changes; the existing full frontend release unit gate is still consumed."
+    },
+    "runtime_browser_journey": {
+      "state": "excluded",
+      "target": "not_applicable",
+      "reason": "No user-visible behavior or source changes; post-merge scheduled full audit retains browser evidence responsibility."
+    },
+    "remote_required_gates": {
+      "state": "required",
+      "target": "exact-head PR required checks",
+      "reason": "Publication and merge require current PR identity and all required checks."
+    }
+  },
+  "checks": {
+    "isolation_probe_focused": {
+      "target": "verify.test.isolation",
+      "inputs": [
+        "scripts/verify/isolation_probe.py",
+        "scripts/verify/test_isolation_probe.py",
+        "scripts/verify/determinism_probe.py",
+        "scripts/verify/test_guard_registry_audit.py"
+      ],
+      "kind": "offline"
+    },
+    "professional_audit_focused": {
+      "target": "verify.frontend.professional_audit.unit",
+      "inputs": [
+        "scripts/verify/frontend_professional_audit_guard.py",
+        "scripts/verify/test_frontend_professional_audit_guard.py",
+        "frontend/apps/web/src/pages/contractForm/NativeCollaborationPanel.vue",
+        "frontend/apps/web/src/pages/contractForm/professionalCollaborationModel.ts"
+      ],
+      "kind": "offline"
+    },
+    "offline_baseline": {
+      "target": "verify.test.baseline",
+      "inputs": [
+        "scripts/verify/test_baseline_manifest.json",
+        "scripts/verify/isolation_probe.py",
+        "scripts/verify/test_isolation_probe.py"
+      ],
+      "kind": "offline"
+    },
+    "frontend_release_units": {
+      "target": "verify.frontend.release.unit",
+      "inputs": [
+        "make/frontend.mk",
+        "make/runtime_ops.mk",
+        "scripts/verify/frontend_professional_audit_guard.py",
+        "scripts/verify/test_frontend_professional_audit_guard.py"
+      ],
+      "kind": "offline"
+    },
+    "incremental_planner": {
+      "target": "verify.frontend.dev.incremental.unit",
+      "inputs": [
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py"
+      ],
+      "kind": "offline"
+    },
+    "scheduled_gates": {
+      "target": "verify.ci.scheduled_gates",
+      "inputs": [
+        "make/ci.mk",
+        "scripts/verify/isolation_probe.py",
+        "scripts/verify/frontend_professional_audit_guard.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Commit the reviewed candidate, publish the exact-head PR and require all four current required checks to pass.",
+  "id": "MAIN-SCHEDULED-CI-LONG-CHAIN-20261202",
+  "goal_id": "MAIN-SCHEDULED-CI-LONG-CHAIN-20261202",
+  "branch": "fix/main-scheduled-ci-long-chain-20261202",
+  "status": "verification_pending",
+  "goal": ".agent/goals/MAIN-SCHEDULED-CI-LONG-CHAIN-20261202.yaml",
+  "record": "docs/ops/iterations/main_scheduled_ci_long_chain_20261202.md"
+}

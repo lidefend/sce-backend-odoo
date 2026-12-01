@@ -4,7 +4,12 @@ import re
 
 ROOT = Path(__file__).resolve().parents[2]
 
-def audit_timeline_ownership_errors(driver: str, surface: str, collaboration: str) -> list[str]:
+def audit_timeline_ownership_errors(
+    driver: str,
+    surface: str,
+    collaboration: str,
+    collaboration_model: str,
+) -> list[str]:
     errors = []
     for source, enabled, owner in ((driver, "false", "task compatibility"), (surface, "auditVisible", "native surface")):
         template = re.sub(r"<!--[\s\S]*?-->", "", source.split("<script", 1)[0])
@@ -24,8 +29,13 @@ def audit_timeline_ownership_errors(driver: str, surface: str, collaboration: st
     if ':audit-declared="auditDeclared"' not in surface_template:
         errors.append("native surface must forward the declared audit authorization")
     collaboration_template = re.sub(r"<!--[\s\S]*?-->", "", collaboration.split("<script", 1)[0])
-    if "auditEvents.length || auditDeclared === true" not in collaboration_template:
-        errors.append("declared audit region must not depend on runtime events")
+    collaboration_script = collaboration.split("<script", 1)[1]
+    if "auditAuthorized: props.showAuditTimeline !== false && props.auditDeclared === true" not in collaboration_script:
+        errors.append("declared audit scope must consume contract authorization")
+    if "auditEvents.length" in collaboration_template:
+        errors.append("declared audit scope must not depend on runtime events")
+    if "scope !== 'audit' || input.auditAuthorized" not in collaboration_model:
+        errors.append("audit scope must be filtered by contract authorization")
     return errors
 
 def validate(read_text=lambda path: (ROOT / path).read_text(encoding="utf-8")) -> list[str]:
@@ -33,6 +43,7 @@ def validate(read_text=lambda path: (ROOT / path).read_text(encoding="utf-8")) -
     event = read_text("frontend/apps/web/src/pages/contractForm/ProfessionalAuditEvent.vue")
     timeline = read_text("frontend/apps/web/src/pages/contractForm/ProfessionalAuditTimeline.vue")
     model = read_text("frontend/apps/web/src/pages/contractForm/professionalAuditModel.ts")
+    collaboration_model = read_text("frontend/apps/web/src/pages/contractForm/professionalCollaborationModel.ts")
     driver = read_text("frontend/apps/web/src/pages/contractForm/ContractFormDriverHost.vue")
     surface = read_text("frontend/apps/web/src/pages/contractForm/CanonicalNativeFormSurface.vue")
     task = read_text("frontend/apps/web/src/pages/contractForm/ObjectTaskPage.vue")
@@ -45,7 +56,7 @@ def validate(read_text=lambda path: (ROOT / path).read_text(encoding="utf-8")) -
         failures.append("task audit surface bypasses professional audit authority")
     if "ProfessionalAuditTimeline" not in collaboration or "resolveProfessionalAuditEvents" not in collaboration:
         failures.append("workspace collaboration hides or bypasses professional audit events")
-    failures.extend(audit_timeline_ownership_errors(driver, surface, collaboration))
+    failures.extend(audit_timeline_ownership_errors(driver, surface, collaboration, collaboration_model))
     for forbidden in ("payment.request", "project.project", "action_id", "menu_id", "付款", "项目"):
         if forbidden in model or forbidden in event or forbidden in timeline:
             failures.append(f"audit components contain forbidden product special case {forbidden}")

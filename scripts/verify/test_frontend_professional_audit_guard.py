@@ -12,7 +12,9 @@ class ProfessionalAuditGuardTests(unittest.TestCase):
             ("CanonicalNativeFormSurface.vue", ':show-audit-timeline="auditVisible"', ':show-audit-timeline="true"', "native surface audit timeline ownership"),
             ("CanonicalNativeFormSurface.vue", ':show-audit-timeline="auditVisible"', '', "native surface audit timeline ownership"),
             ("CanonicalNativeFormSurface.vue", ':audit-declared="auditDeclared"', '', "declared audit authorization"),
-            ("NativeCollaborationPanel.vue", 'auditEvents.length || auditDeclared === true', 'auditEvents.length', "declared audit region must not depend on runtime events"),
+            ("NativeCollaborationPanel.vue", 'auditAuthorized: props.showAuditTimeline !== false && props.auditDeclared === true', 'auditAuthorized: props.showAuditTimeline !== false', "declared audit scope must consume contract authorization"),
+            ("professionalCollaborationModel.ts", "scope !== 'audit' || input.auditAuthorized", "scope !== 'audit' || true", "audit scope must be filtered by contract authorization"),
+            ("NativeCollaborationPanel.vue", '<ProfessionalAuditTimeline', '<ProfessionalAuditTimeline v-if="auditEvents.length"', "declared audit scope must not depend on runtime events"),
             ("CanonicalNativeFormSurface.vue", '<NativeCollaborationPanel', '<MissingPanel', "exactly one collaboration panel"),
             ("CanonicalNativeFormSurface.vue", 'v-bind="collaborationPanelProps"', 'v-bind="{}"', "authoritative collaboration props"),
         )

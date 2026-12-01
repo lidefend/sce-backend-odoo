@@ -3852,6 +3852,26 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             ["verify.frontend.list_optional_columns.unit"],
         )
 
+    def test_scheduled_ci_tools_route_to_their_owning_units(self) -> None:
+        for path in (
+            "scripts/verify/isolation_probe.py",
+            "scripts/verify/test_isolation_probe.py",
+        ):
+            with self.subTest(path=path):
+                self.assertEqual(
+                    select_targets([path]),
+                    ["verify.test.isolation"],
+                )
+        for path in (
+            "scripts/verify/frontend_professional_audit_guard.py",
+            "scripts/verify/test_frontend_professional_audit_guard.py",
+        ):
+            with self.subTest(path=path):
+                self.assertEqual(
+                    select_targets([path]),
+                    ["verify.frontend.professional_audit.unit"],
+                )
+
     def test_narrative_documentation_is_not_an_unmapped_product_path(self) -> None:
         # Writing an iteration record is a documentation-only change, which the
         # recorded reuse decision says does not invalidate a unit. Reporting it as

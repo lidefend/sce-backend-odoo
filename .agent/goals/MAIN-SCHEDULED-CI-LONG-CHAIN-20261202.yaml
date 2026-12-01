@@ -1,0 +1,62 @@
+schema_version: 1
+
+goal:
+  id: MAIN-SCHEDULED-CI-LONG-CHAIN-20261202
+  title: repair_mainline_scheduled_ci_long_chain
+  status: active
+  formal_product_layer: P4
+  layer_target: governed scheduled-CI verification and frontend release evidence tooling
+  module:
+    - scripts/verify
+    - .agent
+    - docs/ops/iterations
+  standard_vs_user_specific: repository_delivery_mechanism
+  objective: >-
+    Restore the natural mainline scheduled-CI release lane by repairing the two
+    independently reproduced root failures on exact main
+    363154ec7f4dfcfbefa8744e08ea5f2230433981: order-independent test-output
+    comparison and the stale professional-audit source guard. Preserve all
+    existing product assertions, workflow dependencies and release evidence
+    requirements.
+  product_result: >-
+    The offline formal-release baseline and full frontend release gate execute
+    their existing assertions against the current contract-driven implementation
+    without accepting reordered log lines as test-result drift or requiring a
+    retired audit binding.
+  why_here: >-
+    Both reproduced failures are in P4 verification code. The product test suite
+    passes, and the audit UI already consumes contract authorization through the
+    collaboration timeline scope model; the stale source-string guard no longer
+    recognizes that mechanism.
+  why_not_elsewhere:
+    - Do not change product models, contracts, permissions or customer behavior.
+    - Do not change the current audit UI to satisfy a retired source-string check.
+    - Do not remove either failing gate, relax exact-head identity or skip dynamic release evidence.
+    - Do not treat downstream merge_policy_gate or release_candidate_gate failures as independent roots.
+  blast_radius:
+    behavior:
+      - isolation probe compares normalized result content without depending on independent log-line sequence
+      - professional-audit guard validates the current contract-authorized scope mechanism
+      - negative tests continue to reject runtime-event-only audit visibility and missing scope authorization
+    exclusions:
+      - no product or customer behavior
+      - no persistent database, fixture, deployment or runtime mutation
+      - no workflow success weakening
+  validation:
+    required:
+      - focused non-zero unit tests for both verification tools
+      - make verify.test.baseline
+      - make verify.frontend.release.unit
+      - make ci.local.iteration
+      - exact-head required PR CI
+      - exact-main scheduled or operator full audit after merge
+  rollback: >-
+    Revert the two verification-tool repairs and their tests together. The
+    previous guards remain independently recoverable; no product data rollback
+    is required.
+  completion:
+    batch: verification_pending
+    mainline_integration: not_run
+    scheduled_release: not_run
+    deployment: not_applicable
+    user_acceptance: not_applicable
