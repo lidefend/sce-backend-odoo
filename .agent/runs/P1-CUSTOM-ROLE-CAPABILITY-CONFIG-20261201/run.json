@@ -28,7 +28,7 @@
   ],
   "environment": {
     "kind": "runtime",
-    "authority": "existing governed worktree-scoped local.test profile; disposable synthetic databases only"
+    "authority": "disposable local.test databases plus the owner-authorized daily demo tenant for post-deployment role acceptance"
   },
   "verification_responsibility": {
     "local_targeted": {
@@ -156,13 +156,11 @@
       "kind": "offline"
     }
   },
-  "blockers": [
-    "PR #1091 exposed a missing CapabilityCompositionError import; the local fix must be pushed and all checks revalidated on the new exact head."
-  ],
-  "next_exact_step": "Commit and push the name-binding fix, then verify all required PR checks on the new exact head.",
+  "blockers": [],
+  "next_exact_step": "No further action for this topic; continue product work from current main and preserve the evidence references.",
   "id": "P1-CUSTOM-ROLE-CAPABILITY-CONFIG-20261201",
   "branch": "fix/custom-role-capability-assignment-20261201",
-  "status": "active",
+  "status": "completed",
   "goal": ".agent/goals/P1-CUSTOM-ROLE-CAPABILITY-CONFIG-20261201.yaml",
   "record": "docs/ops/iterations/p1_custom_role_capability_config_20261201.md",
   "evidence": {
@@ -183,6 +181,14 @@
     "freeze_prepare": ".runtime/agent-runs/P1-CUSTOM-ROLE-CAPABILITY-CONFIG-20261201/freeze-prepare-final.log"
     ,
     "pr_1091_first_failure": "https://github.com/lidefend/sce-backend-odoo/actions/runs/46578153058/job/142405880549",
-    "pr_1091_fix_validation": ".runtime/agent-runs/P1-CUSTOM-ROLE-CAPABILITY-CONFIG-20261201/pr1091-fix1.log"
+    "pr_1091_fix_validation": ".runtime/agent-runs/P1-CUSTOM-ROLE-CAPABILITY-CONFIG-20261201/pr1091-fix1.log",
+    "pull_request": "https://github.com/lidefend/sce-backend-odoo/pull/1091",
+    "merged_head": "34ef8c478db4fda710b756d2fbd14c620cc73dbc",
+    "daily_release": ".runtime/final-acceptance/daily-deployed/release-resume/main/34ef8c478db4fda710b756d2fbd14c620cc73dbc/release.json",
+    "daily_release_log": ".runtime/agent-runs/P1-CUSTOM-ROLE-CAPABILITY-CONFIG-20261201/daily-runtime-release-resume.log",
+    "daily_role_contract": ".runtime/agent-runs/P1-CUSTOM-ROLE-CAPABILITY-CONFIG-20261201/daily-role-readback.log",
+    "daily_role_journey": ".runtime/agent-runs/P1-CUSTOM-ROLE-CAPABILITY-CONFIG-20261201/daily-role-journey-final.log",
+    "daily_role_committed_readback": ".runtime/agent-runs/P1-CUSTOM-ROLE-CAPABILITY-CONFIG-20261201/daily-role-committed-readback.log",
+    "daily_wutao_http": ".runtime/agent-runs/P1-CUSTOM-ROLE-CAPABILITY-CONFIG-20261201/daily-wutao-http-role.log"
   }
 }

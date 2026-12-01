@@ -74,9 +74,8 @@ Three source-adjacent test rounds failed before convergence:
    before exercising product behavior. The helper was corrected and the exact
    role target passed 57 tests; the original failed iteration log is retained.
 
-No persistent database or deployment mutation has been performed. The local
-candidate is committed. Exact-head PR CI, independent review, merge, deployment
-and user acceptance remain pending.
+The local implementation was merged through PR #1091 as main
+`34ef8c478db4fda710b756d2fbd14c620cc73dbc` and deployed to the daily runtime.
 
 ## PR #1091 remote integration
 
@@ -85,4 +84,35 @@ The first exact-head remote run found one product binding defect:
 it. The local source fix now imports the exception explicitly.
 `verify.python_name_binding`, the 13 authorization unit tests and the 21
 capability ORM tests passed on the fix candidate. The first remote failure is
-retained as evidence; all required checks must rerun on the new exact head.
+retained as evidence. Every required check then passed on exact head
+`a91dae9595ae9512704d1748009b3db7f1aec1d2`.
+
+## Mainline and deployment
+
+- PR #1091 merged by squash at `34ef8c478db4fda710b756d2fbd14c620cc73dbc`.
+- Daily bundle sync, product version `1.0.0-rc.37`, frontend build, `demo` and
+  `platform_control` refresh/upgrade, source revision alignment, published face,
+  entry verification and build identity all passed.
+- The first deployment attempt stopped only because the optional published-face
+  login was not supplied. A resume from that exact step, with established daily
+  principal `wutao`, passed without repeating the already completed upgrades.
+
+## Daily user acceptance
+
+The owner authorized real daily demo user data for acceptance:
+
+- `wutao` authenticated through the daily HTTP tenant entry.
+- The data-permission contract exposed `sc_business_role_ids` and
+  `action_sc_manage_business_roles`, with no native permission-group selector.
+- The runtime exposed nine capability packages and 46 composable capabilities.
+- `wutao` created and published role
+  `demo_custom_role_probe_20261201` from the `project.view` package.
+- The package expanded to nine concrete capabilities.
+- Assignment to `demo_audit` produced native project read access and the project
+  entry capability; `project.risk.list` resolved to `allow`.
+- Revocation restored the target user's exact baseline native groups.
+- Cross-process readback confirmed the role remains published and effective,
+  while the assignment remains revoked and `demo_audit` has no residual project
+  read or project-entry authority.
+
+No customer or production tenant data was changed.
