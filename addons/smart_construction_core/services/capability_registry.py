@@ -6,7 +6,11 @@ import re
 import time
 from typing import Any
 
-from .business_capability_authorization import composition_surface, resolve_composition
+from .business_capability_authorization import (
+    CapabilityCompositionError,
+    composition_surface,
+    resolve_composition,
+)
 from .business_role_capabilities import AUTHORIZATIONS
 
 from odoo import _

@@ -157,12 +157,12 @@
     }
   },
   "blockers": [
-    "Exact-head remote integration CI and independent review remain pending."
+    "PR #1091 exposed a missing CapabilityCompositionError import; the local fix must be pushed and all checks revalidated on the new exact head."
   ],
-  "next_exact_step": "Publish the clean candidate through the governed PR lane and verify all required checks against the exact head.",
+  "next_exact_step": "Commit and push the name-binding fix, then verify all required PR checks on the new exact head.",
   "id": "P1-CUSTOM-ROLE-CAPABILITY-CONFIG-20261201",
   "branch": "fix/custom-role-capability-assignment-20261201",
-  "status": "verification_pending",
+  "status": "active",
   "goal": ".agent/goals/P1-CUSTOM-ROLE-CAPABILITY-CONFIG-20261201.yaml",
   "record": "docs/ops/iterations/p1_custom_role_capability_config_20261201.md",
   "evidence": {
@@ -181,5 +181,8 @@
       ".runtime/agent-runs/P1-CUSTOM-ROLE-CAPABILITY-CONFIG-20261201/local-iteration-final.log"
     ],
     "freeze_prepare": ".runtime/agent-runs/P1-CUSTOM-ROLE-CAPABILITY-CONFIG-20261201/freeze-prepare-final.log"
+    ,
+    "pr_1091_first_failure": "https://github.com/lidefend/sce-backend-odoo/actions/runs/46578153058/job/142405880549",
+    "pr_1091_fix_validation": ".runtime/agent-runs/P1-CUSTOM-ROLE-CAPABILITY-CONFIG-20261201/pr1091-fix1.log"
   }
 }

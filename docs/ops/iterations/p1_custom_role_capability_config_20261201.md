@@ -77,3 +77,12 @@ Three source-adjacent test rounds failed before convergence:
 No persistent database or deployment mutation has been performed. The local
 candidate is committed. Exact-head PR CI, independent review, merge, deployment
 and user acceptance remain pending.
+
+## PR #1091 remote integration
+
+The first exact-head remote run found one product binding defect:
+`capability_registry.py` caught `CapabilityCompositionError` without importing
+it. The local source fix now imports the exception explicitly.
+`verify.python_name_binding`, the 13 authorization unit tests and the 21
+capability ORM tests passed on the fix candidate. The first remote failure is
+retained as evidence; all required checks must rerun on the new exact head.
