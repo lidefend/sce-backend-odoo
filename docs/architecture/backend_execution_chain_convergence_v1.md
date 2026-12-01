@@ -1,6 +1,6 @@
 # Backend Execution Chain Convergence v1
 
-Status: Phase 1 registration enforcement implemented; execution-family,
+Status: Phase 1 registration and execution-family enforcement implemented;
 transport and mutation-authority convergence remain in progress.
 
 ## 1. Objective
@@ -196,6 +196,16 @@ extension loading now reject duplicate canonical names, alias/canonical
 collisions, duplicate aliases within one declaration, and extension entries that
 were not declared by the handler. The atomic registration boundary prevents a
 failed alias from leaving a partial canonical entry.
+
+The execution-family half is also implemented. Every concrete handler resolves
+one of the eight families through a declarative P0 contract before the unified
+`run()` authorization entry. Generic intents, configuration intents, native
+source authority, authentication, collaboration, files and platform operations
+are classified before the generic write fallback. Each resolved contract records
+whether the family is mutation-capable, which transport owns it, its source
+kind and authorities, its result envelope and the mandatory native permission
+boundary. Explicit handler declarations are validated; unknown values fail
+closed.
 
 ### Phase 2: Retire duplicate business routes
 

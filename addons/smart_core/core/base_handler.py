@@ -6,6 +6,7 @@ from odoo import api, SUPERUSER_ID
 from odoo.exceptions import AccessError
 from ..security.intent_authorization import authorize_handler
 import  inspect
+from .execution_family import handler_execution_contract
 from .intent_operation_policy import is_write_intent, preview_write_error
 
 _logger = logging.getLogger(__name__)
@@ -56,6 +57,14 @@ class BaseIntentHandler:
     # implement machine_access_for(params) from their own authoritative operation
     # contract; the central scope gate never guesses from intent names.
     MACHINE_ACCESS = "deny"
+
+    @classmethod
+    def execution_contract(cls) -> Dict[str, Any]:
+        return handler_execution_contract(cls)
+
+    @classmethod
+    def execution_family(cls) -> str:
+        return str(cls.execution_contract()["family"])
 
     @classmethod
     def machine_access_for(cls, params=None) -> str:
@@ -133,6 +142,7 @@ class BaseIntentHandler:
                 non_idempotent=bool(getattr(self, "NON_IDEMPOTENT_ALLOWED", "")))
             if denied:
                 return denied
+        self.execution_contract()
         # Single intent-group gate for both routed and direct execution.
         # Re-evaluate every execution; payload/context cannot supply a decision.
         self.enforce_required_groups()

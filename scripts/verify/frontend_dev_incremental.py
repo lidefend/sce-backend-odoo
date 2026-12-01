@@ -556,8 +556,12 @@ RULES = (
         "verify.extension.native_alignment.orm",
     )),
     Rule((
+        "addons/smart_core/core/base_handler.py",
         "addons/smart_core/core/extension_loader.py",
+        "addons/smart_core/core/execution_family.py",
         "addons/smart_core/core/handler_registry.py",
+        "addons/smart_core/tests/__init__.py",
+        "addons/smart_core/tests/test_execution_family_catalog.py",
         "addons/smart_core/tests/test_extension_runtime_context.py",
         "scripts/verify/test_extension_runtime_context.py",
     ), (
@@ -2504,6 +2508,8 @@ RULES = (
         "verify.construction.policy_maps.unit",
     )),
     Rule((
+        "addons/smart_core/core/base_handler.py",
+        "addons/smart_core/core/execution_family.py",
         "addons/smart_core/core/native_operation_proxy.py",
         "addons/smart_core/handlers/api_data_write.py",
         "addons/smart_core/handlers/api_data_unlink.py",
@@ -2513,6 +2519,7 @@ RULES = (
         "addons/smart_core/tests/test_api_data_batch_id_boundaries.py",
         "scripts/verify/baselines/intent_model_bound_migration_v1.json",
         "scripts/verify/intent_execution_boundary_guard.py",
+        "scripts/verify/test_execution_family_contract.py",
         "scripts/verify/test_handler_registry_conflicts.py",
         "scripts/verify/test_intent_execution_boundary_guard.py",
     ), (

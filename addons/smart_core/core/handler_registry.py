@@ -113,6 +113,9 @@ def register_handler_declaration(
     aliases = _declared_aliases(handler_cls)
     if intent_type in aliases:
         raise IntentRegistrationError(intent_type, handler_cls, handler_cls)
+    execution_family = getattr(handler_cls, "execution_family", None)
+    if callable(execution_family):
+        execution_family()
     keys = (intent_type, *aliases)
     for key in keys:
         previous = registry.get(key)

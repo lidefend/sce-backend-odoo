@@ -4,7 +4,7 @@ Generated from repository source files. This report is informational during the 
 
 ## Summary
 
-- Scanned files: `5476`
+- Scanned files: `5479`
 - Files requiring split plan: `91`
 - Files above warning threshold: `175`
 
@@ -17,7 +17,7 @@ Generated from repository source files. This report is informational during the 
 | 6920 | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
 | 6606 | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
 | 6278 | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
-| 5884 | Python source | `scripts/verify/frontend_dev_incremental.py` |
+| 5891 | Python source | `scripts/verify/frontend_dev_incremental.py` |
 | 5309 | Python source | `addons/smart_core/app_config_engine/services/assemblers/page_assembler.py` |
 | 5294 | Python source | `scripts/verify/business_config_approval_runtime_smoke.py` |
 | 5028 | JavaScript source | `scripts/verify/local_dev_candidate_visual_smoke.mjs` |
@@ -293,7 +293,7 @@ Generated from repository source files. This report is informational during the 
 | 6920 | split_plan_required | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
 | 6606 | split_plan_required | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
 | 6278 | split_plan_required | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
-| 5884 | split_plan_required | Python source | `scripts/verify/frontend_dev_incremental.py` |
+| 5891 | split_plan_required | Python source | `scripts/verify/frontend_dev_incremental.py` |
 | 5309 | split_plan_required | Python source | `addons/smart_core/app_config_engine/services/assemblers/page_assembler.py` |
 | 5294 | split_plan_required | Python source | `scripts/verify/business_config_approval_runtime_smoke.py` |
 | 5028 | split_plan_required | JavaScript source | `scripts/verify/local_dev_candidate_visual_smoke.mjs` |

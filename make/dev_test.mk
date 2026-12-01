@@ -1105,9 +1105,12 @@ verify.intent.dispatcher_permission.orm: guard.prod.forbid
 .PHONY: verify.intent.execution_boundary.guard
 verify.intent.execution_boundary.guard: guard.prod.forbid
 	@python3 -m py_compile \
+	  addons/smart_core/core/base_handler.py \
+	  addons/smart_core/core/execution_family.py \
 	  addons/smart_core/core/handler_registry.py \
 	  addons/smart_core/core/extension_loader.py \
 	  addons/smart_core/core/native_operation_proxy.py \
+	  scripts/verify/test_execution_family_contract.py \
 	  scripts/verify/test_handler_registry_conflicts.py \
 	  scripts/verify/test_extension_runtime_context.py \
 	  scripts/verify/intent_execution_boundary_guard.py \
@@ -1115,6 +1118,7 @@ verify.intent.execution_boundary.guard: guard.prod.forbid
 	@python3 addons/smart_core/tests/test_api_data_write_id_boundaries.py
 	@python3 addons/smart_core/tests/test_api_data_unlink_id_boundaries.py
 	@python3 addons/smart_core/tests/test_api_data_batch_id_boundaries.py
+	@python3 -m unittest scripts.verify.test_execution_family_contract
 	@python3 -m unittest scripts.verify.test_handler_registry_conflicts
 	@python3 -m unittest scripts.verify.test_extension_runtime_context
 	@python3 -m unittest scripts.verify.test_intent_execution_boundary_guard

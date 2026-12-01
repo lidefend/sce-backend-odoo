@@ -1,0 +1,57 @@
+from __future__ import annotations
+
+import importlib
+import inspect
+import pkgutil
+from pathlib import Path
+
+from odoo.tests.common import TransactionCase, tagged
+
+from odoo.addons.smart_core.core.base_handler import BaseIntentHandler
+from odoo.addons.smart_core.core.execution_family import EXECUTION_FAMILIES
+@tagged("post_install", "-at_install", "sc_gate", "extension_runtime_context")
+class TestExecutionFamilyCatalog(TransactionCase):
+    def test_every_declared_handler_resolves_one_execution_contract(self):
+        addons_root = Path(__file__).resolve().parents[2]
+        handler_modules = []
+        for handlers_dir in sorted(addons_root.glob("*/handlers")):
+            package_name = "odoo.addons.%s.handlers" % handlers_dir.parent.name
+            try:
+                package = importlib.import_module(package_name)
+            except ModuleNotFoundError:
+                continue
+            handler_modules.append(package)
+            for module_info in pkgutil.walk_packages(
+                package.__path__,
+                prefix=package.__name__ + ".",
+            ):
+                module_name = module_info.name.rsplit(".", 1)[-1]
+                if module_name.startswith(("_", "test_", "tests", "tmp_")):
+                    continue
+                handler_modules.append(importlib.import_module(module_info.name))
+
+        handlers = {}
+        for module in handler_modules:
+            for _, candidate in inspect.getmembers(module, inspect.isclass):
+                if candidate is BaseIntentHandler or not issubclass(candidate, BaseIntentHandler):
+                    continue
+                intent = str(getattr(candidate, "INTENT_TYPE", "") or "").strip()
+                if not intent or intent == BaseIntentHandler.INTENT_TYPE:
+                    continue
+                handlers[candidate] = intent
+
+        self.assertGreaterEqual(len(handlers), 100)
+        families = set()
+        for handler, intent in handlers.items():
+            with self.subTest(intent=intent, handler=handler.__name__):
+                contract = handler.execution_contract()
+                families.add(contract["family"])
+                self.assertIn(contract["family"], EXECUTION_FAMILIES)
+                self.assertIn(
+                    contract["transport"],
+                    {"intent", "authentication", "platform_control"},
+                )
+                self.assertTrue(contract["native_permission_required"])
+                self.assertTrue(contract["authority_sources"])
+                self.assertEqual(contract["result_contract"], "intent_envelope_v1")
+        self.assertEqual(families, EXECUTION_FAMILIES)

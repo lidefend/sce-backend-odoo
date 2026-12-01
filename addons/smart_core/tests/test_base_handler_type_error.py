@@ -18,6 +18,7 @@ def _load_base_handler():
     odoo_mod.SUPERUSER_ID = 1
     exc_mod = types.ModuleType("odoo.exceptions")
     exc_mod.AccessError = Exception
+    exc_mod.MissingError = Exception
 
     addons_mod = types.ModuleType("odoo.addons")
     smart_core_mod = types.ModuleType("odoo.addons.smart_core")
@@ -41,6 +42,20 @@ def _load_base_handler():
     policy_module = importlib.util.module_from_spec(policy_spec)
     sys.modules[policy_name] = policy_module
     policy_spec.loader.exec_module(policy_module)
+
+    execution_family_name = "odoo.addons.smart_core.core.execution_family"
+    execution_family_module = types.ModuleType(execution_family_name)
+    execution_family_module.handler_execution_contract = lambda handler_cls: {
+        "family": "projection_read",
+        "explicit": False,
+        "mutation_capable": False,
+        "transport": "intent",
+        "source_kind": "",
+        "authority_sources": ["odoo.env"],
+        "result_contract": "intent_envelope_v1",
+        "native_permission_required": True,
+    }
+    sys.modules[execution_family_name] = execution_family_module
 
     base_name = "odoo.addons.smart_core.core.base_handler"
     sys.modules.pop(base_name, None)

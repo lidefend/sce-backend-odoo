@@ -4,20 +4,20 @@ Generated from `test_inventory.csv`.
 
 ## Totals
 
-- Total assets: `1785`
+- Total assets: `1786`
 - Review queue: `4`
 - Unknown runtime: `3`
 - Long-running assets: `251`
 - Manual gate review: `4`
 - Aggregate-covered assets: `225`
-- PR dedupe candidates: `1309`
+- PR dedupe candidates: `1310`
 
 ## By Layer
 
 | Layer | Count |
 | --- | ---: |
 | governance | 647 |
-| contract | 438 |
+| contract | 439 |
 | unit | 366 |
 | odoo_integration | 164 |
 | e2e | 58 |
@@ -30,7 +30,7 @@ Generated from `test_inventory.csv`.
 
 | Decision Gate | Count |
 | --- | ---: |
-| pr_candidate | 1528 |
+| pr_candidate | 1529 |
 | integration_candidate | 192 |
 | release_candidate | 56 |
 | manual_review | 4 |
@@ -43,7 +43,7 @@ Generated from `test_inventory.csv`.
 
 | Disposition | Count |
 | --- | ---: |
-| deduplicate_before_required | 1309 |
+| deduplicate_before_required | 1310 |
 | covered_by_aggregate | 220 |
 | keep_integration_or_release_only | 191 |
 | keep_release_only | 56 |
@@ -142,7 +142,7 @@ Generated from `test_inventory.csv`.
 
 | Runtime | Count |
 | --- | ---: |
-| <5m | 1530 |
+| <5m | 1531 |
 | 10-30m | 193 |
 | 30-60m | 58 |
 | unknown | 3 |
@@ -153,7 +153,7 @@ Generated from `test_inventory.csv`.
 | Owner | Count |
 | --- | ---: |
 | architecture owner | 647 |
-| platform owner | 438 |
+| platform owner | 439 |
 | test owner | 367 |
 | backend owner | 164 |
 | qa owner | 58 |
@@ -165,7 +165,7 @@ Generated from `test_inventory.csv`.
 
 | Directory | Count |
 | --- | ---: |
-| scripts/verify | 1522 |
+| scripts/verify | 1523 |
 | scripts/ops | 125 |
 | frontend/apps/web/scripts | 64 |
 | scripts/ci | 45 |
@@ -276,7 +276,7 @@ Generated from `test_inventory.csv`.
 | T-ASSET-33ece664 | unit | `scripts/ci/test_backend_test_receipt.py` | test owner |
 | T-ASSET-0a7689dc | contract | `scripts/ci/test_backend_test_suite_dispatch_contract.py` | platform owner |
 | T-ASSET-a09b0856 | unit | `scripts/ci/test_ci_path_ownership.py` | test owner |
-| ... | ... | 1229 more | ... |
+| ... | ... | 1230 more | ... |
 
 ## Dedupe Hotspots
 

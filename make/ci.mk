@@ -453,7 +453,7 @@ verify.enterprise.initialization.journey.orm: guard.prod.forbid
 verify.extension.runtime_context.orm: guard.prod.forbid
 	@LOCAL_TEST_TEMPLATE_MODULE=smart_construction_bundle \
 	  $(MAKE) --no-print-directory local.test.test \
-	  MODULE=smart_core TEST_TAGS=/smart_core:TestExtensionRuntimeContext
+	  MODULE=smart_core TEST_TAGS=/smart_core:TestExecutionFamilyCatalog,/smart_core:TestExtensionRuntimeContext
 
 verify.extension.native_alignment.orm: guard.prod.forbid
 	@LOCAL_TEST_TEMPLATE_MODULE=smart_construction_bundle \

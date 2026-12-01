@@ -5,12 +5,19 @@
     ".agent/active-runs.json",
     ".agent/goals/BACKEND-EXECUTION-CHAIN-GOVERNANCE-20261202.yaml",
     ".agent/runs/BACKEND-EXECUTION-CHAIN-GOVERNANCE-20261202/run.json",
+    "addons/smart_core/core/base_handler.py",
     "addons/smart_core/core/extension_loader.py",
+    "addons/smart_core/core/execution_family.py",
     "addons/smart_core/core/handler_registry.py",
+    "addons/smart_core/tests/__init__.py",
+    "addons/smart_core/tests/test_base_handler_type_error.py",
+    "addons/smart_core/tests/test_execution_family_catalog.py",
     "docs/architecture/backend_execution_chain_convergence_v1.md",
     "docs/ops/iterations/backend_execution_chain_convergence_20261202.md",
+    "make/ci.mk",
     "make/dev_test.mk",
     "scripts/verify/test_extension_runtime_context.py",
+    "scripts/verify/test_execution_family_contract.py",
     "scripts/verify/frontend_dev_incremental.py",
     "scripts/verify/test_handler_registry_conflicts.py"
   ],
@@ -21,8 +28,8 @@
   "verification_responsibility": {
     "local_targeted": {
       "status": "required",
-      "entrypoint": "make verify.docs.links verify.agent.ledger.unit verify.intent.execution_boundary.guard verify.frontend.dev.incremental.unit",
-      "reason": "Phase 1 changes the P0 handler and extension registries, so the exact local set includes the execution-boundary guard, its registry lifecycle tests and the governance records."
+      "entrypoint": "make verify.docs.links verify.agent.ledger.unit verify.intent.execution_boundary.guard verify.extension.runtime_context.orm verify.frontend.dev.incremental.unit",
+      "reason": "Phase 1 changes the P0 handler, extension and execution-family contracts, so the exact local set includes offline boundary tests, the owning ORM contract and the governance records."
     },
     "remote_integration": {
       "status": "required",
@@ -63,16 +70,32 @@
     "existing_intent_boundary": {
       "target": "verify.intent.execution_boundary.guard",
       "inputs": [
+        "addons/smart_core/core/base_handler.py",
         "addons/smart_core/core/extension_loader.py",
+        "addons/smart_core/core/execution_family.py",
         "addons/smart_core/core/handler_registry.py",
         "addons/smart_core/core/native_operation_proxy.py",
         "scripts/verify/test_extension_runtime_context.py",
+        "scripts/verify/test_execution_family_contract.py",
         "scripts/verify/test_handler_registry_conflicts.py",
         "scripts/verify/intent_execution_boundary_guard.py",
         "scripts/verify/test_intent_execution_boundary_guard.py",
         "make/dev_test.mk"
       ],
       "kind": "offline"
+    },
+    "execution_family_orm": {
+      "target": "verify.extension.runtime_context.orm",
+      "inputs": [
+        "addons/smart_core/core/base_handler.py",
+        "addons/smart_core/core/execution_family.py",
+        "addons/smart_core/core/handler_registry.py",
+        "addons/smart_core/tests/__init__.py",
+        "addons/smart_core/tests/test_execution_family_catalog.py",
+        "addons/smart_core/tests/test_extension_runtime_context.py",
+        "make/ci.mk"
+      ],
+      "kind": "runtime"
     },
     "incremental_planner": {
       "target": "verify.frontend.dev.incremental.unit",
@@ -87,7 +110,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Add the execution-family declaration contract and transport registry after validating the fail-closed intent and alias registry in the exact candidate.",
+  "next_exact_step": "Add the transport registry and classify every authenticated business controller before retiring or delegating direct business routes.",
   "id": "BACKEND-EXECUTION-CHAIN-GOVERNANCE-20261202",
   "branch": "refactor/backend-execution-chain-governance-20261202",
   "status": "active",

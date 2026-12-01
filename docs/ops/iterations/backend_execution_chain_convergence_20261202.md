@@ -139,22 +139,54 @@ execution-boundary tests, 315 planner cases and 18 agent-ledger cases unchanged.
 The machine receipt is
 `.runtime/frontend-dev-validation/executions/20261201T195718Z-221457-825559015/receipt.json`.
 
-Execution-family declarations, transport classification and mutation-safe
-`su_env` enforcement remain pending. No database migration, deployment or user
-acceptance was performed.
+The next increment adds the machine-readable execution-family contract. The
+affected offline boundary entry now passes 68 tests, including decisions for
+generic native operations, configuration lifecycle, authentication,
+collaboration, file transport, platform operations, model-owned commands,
+projection reads and invalid explicit declarations.
+
+The real Odoo catalog test imports every repository handler package, resolves at
+least 100 concrete handler classes and asserts that all eight execution families
+are represented. It passed 7 tests through the disposable `local.test` profile:
+
+```text
+make verify.extension.runtime_context.orm
+```
+
+The original log is
+`.runtime/agent-runs/BACKEND-EXECUTION-CHAIN-GOVERNANCE-20261202/execution-family-extension-runtime-orm-final.log`.
+
+The first full incremental run for this increment stopped in
+`verify.daily.permission_truth.capability.orm`: the server logged HTTP 200 for
+`system.init`, while the client raised `requests`/`urllib3` `TimeoutError` in
+`TestIntentSmoke.test_system_init_intent`. There was no permission, registry or
+contract assertion failure. The exact failing test then passed in isolation:
+
+```text
+make local.test.test MODULE=smart_core \
+  TEST_TAGS=/smart_core:TestIntentSmoke.test_system_init_intent \
+  LOCAL_TEST_TEMPLATE_MODULE=smart_construction_bundle
+```
+
+This failure is classified as `environment_defect` under concurrent long-chain
+CI load. It is not converted into a full-target PASS.
+
+Transport classification and mutation-safe `su_env` enforcement remain pending.
+No database migration, deployment or user acceptance was performed.
 
 ## Status
 
 - Phase 0 static inventory: complete.
 - Runtime registry reconciliation: not run.
-- Product code changes: Phase 1 fail-closed identity registry implemented.
+- Product code changes: Phase 1 fail-closed identity registry and
+  execution-family contract implemented.
 - PR: not created.
 - Deployment: not run.
 - User acceptance: not run.
 
 ## Next Exact Step
 
-Add the machine-readable execution-family declaration contract and transport
-registry against the now fail-closed intent and alias catalog. Transport
-migration and `su_env` restriction follow the command taxonomy in section 7 of
+Add the transport registry and classify every authenticated business controller
+before retiring or delegating direct business routes. Mutation-safe `su_env`
+restriction follows the command taxonomy in section 7 of
 `docs/architecture/backend_execution_chain_convergence_v1.md`.
