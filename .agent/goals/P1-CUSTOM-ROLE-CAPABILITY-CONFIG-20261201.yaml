@@ -3,7 +3,7 @@ schema_version: 1
 goal:
   id: P1-CUSTOM-ROLE-CAPABILITY-CONFIG-20261201
   title: "Configure enterprise roles through packages and concrete capabilities"
-  status: active
+  status: completed
   formal_product_layer: P1 construction industry standard product
   layer_target: enterprise role composition, capability bundles and personnel assignment surface
   module:
@@ -38,6 +38,7 @@ goal:
   exclusions:
     - No customer-specific role assignment.
     - No frontend source change.
-    - No production or persistent development database write.
+    - No production data write.
     - No automatic migration of existing user assignments.
+    - The owner explicitly authorized a controlled daily demo-data role journey after deployment.
   rollback: Revert this branch and restore the prior role configuration and personnel data-permission views.
