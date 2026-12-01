@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "baseline_sha": "bb4cbf9d07681c96fe08aa36efc865cdfe742e2a",
+  "baseline_sha": "a13d670bf1d977a3c4e6c6ae11c54b99f3abc2cd",
   "scope": [
     ".agent/active-runs.json",
     ".agent/goals/BACKEND-EXECUTION-CHAIN-GOVERNANCE-20261202.yaml",

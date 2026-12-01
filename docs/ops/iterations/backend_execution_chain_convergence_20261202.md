@@ -9,7 +9,7 @@
 - Module: `smart_core`, `smart_construction_core`.
 - Standard vs User-Specific: platform standard.
 - Original baseline: `363154ec7f4dfcfbefa8744e08ea5f2230433981`.
-- Current replay base: `bb4cbf9d07681c96fe08aa36efc865cdfe742e2a`.
+- Current replay base: `a13d670bf1d977a3c4e6c6ae11c54b99f3abc2cd`.
 - Branch: `refactor/backend-execution-chain-governance-20261202`.
 
 ## Phase 0 Result

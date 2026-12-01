@@ -4,7 +4,7 @@ goal:
   title: Establish one normative backend execution chain and converge intent handlers
   status: active
   kind: architecture_convergence
-  baseline_sha: bb4cbf9d07681c96fe08aa36efc865cdfe742e2a
+  baseline_sha: a13d670bf1d977a3c4e6c6ae11c54b99f3abc2cd
   formal_product_layer: P0 platform kernel, with P1 consumer cleanup and P4 audit tooling
   layer_target: backend intent transport, dispatch, handler registry and native execution authority
   module:
