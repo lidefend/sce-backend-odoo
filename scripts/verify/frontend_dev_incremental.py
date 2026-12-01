@@ -2971,6 +2971,7 @@ RULES = (
     )),
     Rule((
         "addons/smart_construction_core/models/support/workflow_contract_service.py",
+        "addons/smart_construction_core/services/workflow_surface_classification.py",
         "addons/smart_construction_core/views/core/payment_request_views.xml",
     ), (
         "verify.approval.contract_closure.orm",

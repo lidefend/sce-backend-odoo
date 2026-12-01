@@ -401,6 +401,8 @@ class TestWorkflowContractBackend(BusinessTransactionCase):
         profiles = self.service.profile_by_model()
         self.assertTrue(profiles)
         for model_name, profile in profiles.items():
+            if profile["surface_kind"] != "business_document":
+                continue
             with self.subTest(model=model_name):
                 self.assertEqual(
                     profile.get("form_governance", {}).get("primary_action_purpose"),
@@ -410,7 +412,7 @@ class TestWorkflowContractBackend(BusinessTransactionCase):
     def test_every_workflow_profile_exposes_one_submit_action_from_draft(self):
         profiles = self.service.profile_by_model()
         for model_name, profile in profiles.items():
-            if self.service.profile_document_scope(model_name) != "business_document":
+            if profile["surface_kind"] != "business_document":
                 continue
             draft_states = {
                 raw_state
@@ -428,11 +430,125 @@ class TestWorkflowContractBackend(BusinessTransactionCase):
     def test_non_document_workflow_objects_are_explicitly_classified(self):
         profiles = self.service.profile_by_model()
         classified = {
-            model_name
-            for model_name in profiles
-            if self.service.profile_document_scope(model_name) != "business_document"
+            model_name: profile["surface_kind"]
+            for model_name, profile in profiles.items()
+            if profile["surface_kind"] != "business_document"
         }
-        self.assertEqual(classified, set(self.service.NON_DOCUMENT_PROFILE_SCOPE))
+        self.assertEqual(
+            classified,
+            {
+                "sc.dashboard.cockpit.fact": "projection",
+                "sc.workbench.item": "projection",
+                "sc.workflow.instance": "governance",
+                "sc.edition.release.snapshot": "product_configuration",
+                "project.risk.action": "operational_task",
+                "sc.hazard.source": "master_data",
+                "sc.safety.patrol.task": "operational_task",
+            },
+        )
+        for model_name in classified:
+            with self.subTest(model=model_name):
+                self.assertIsNone(
+                    profiles[model_name].get("form_governance", {}).get("primary_action_purpose")
+                )
+
+    def test_every_workflow_profile_has_one_explicit_surface_kind(self):
+        profiles = self.service.profile_by_model()
+        self.assertEqual(
+            len(self.service.SURFACE_KIND_BY_MODEL),
+            len(self.service.PROFILE_BY_MODEL),
+        )
+        self.assertEqual(
+            set(self.service.SURFACE_KIND_BY_MODEL),
+            set(self.service.PROFILE_BY_MODEL),
+        )
+        for model_name, profile in profiles.items():
+            with self.subTest(model=model_name):
+                self.assertIn(profile.get("surface_kind"), self.service.SURFACE_KINDS)
+        self.assertEqual(
+            sum(
+                profile["surface_kind"] == "business_document"
+                for profile in profiles.values()
+            ),
+            62,
+        )
+
+    def test_profile_surface_kind_requires_an_explicit_declaration(self):
+        from odoo.addons.smart_core.utils import contract_governance
+        from odoo.addons.smart_core.utils import contract_governance_registry
+
+        registered = contract_governance.register_workflow_contract_profile(
+            "res.partner",
+            {
+                "state_field": "state",
+                "state_phase": {"draft": "draft"},
+                "state_actions": {"draft": ["cancel"]},
+                "method_by_action": {"cancel": "write"},
+            },
+            source="unit.test",
+        )
+        self.assertTrue(registered)
+        try:
+            with self.assertRaisesRegex(
+                ValueError,
+                "WORKFLOW_PROFILE_SURFACE_KIND_UNDECLARED:res.partner",
+            ):
+                self.service.profile_by_model()
+        finally:
+            contract_governance_registry._WORKFLOW_CONTRACT_PROFILE_REGISTRY.pop("res.partner", None)
+            contract_governance_registry._WORKFLOW_CONTRACT_PROFILE_SOURCES.pop("res.partner", None)
+
+    def test_business_document_without_submit_is_not_published(self):
+        from odoo.addons.smart_core.utils import contract_governance
+        from odoo.addons.smart_core.utils import contract_governance_registry
+
+        registered = contract_governance.register_workflow_contract_profile(
+            "res.partner",
+            {
+                "surface_kind": "business_document",
+                "state_field": "state",
+                "state_phase": {"draft": "draft"},
+                "state_actions": {"draft": ["cancel"]},
+                "method_by_action": {"cancel": "write"},
+            },
+            source="unit.test",
+        )
+        self.assertTrue(registered)
+        try:
+            with self.assertRaisesRegex(
+                ValueError,
+                "WORKFLOW_PROFILE_BUSINESS_DOCUMENT_SUBMIT_UNDECLARED:res.partner",
+            ):
+                self.service.profile_by_model()
+        finally:
+            contract_governance_registry._WORKFLOW_CONTRACT_PROFILE_REGISTRY.pop("res.partner", None)
+            contract_governance_registry._WORKFLOW_CONTRACT_PROFILE_SOURCES.pop("res.partner", None)
+
+    def test_workflow_profile_rejects_an_unknown_surface_kind(self):
+        from odoo.addons.smart_core.utils import contract_governance
+        from odoo.addons.smart_core.utils import contract_governance_registry
+
+        registered = contract_governance.register_workflow_contract_profile(
+            "res.partner",
+            {
+                "surface_kind": "unknown_surface",
+                "state_field": "state",
+                "state_phase": {"draft": "draft"},
+                "state_actions": {"draft": ["cancel"]},
+                "method_by_action": {"cancel": "write"},
+            },
+            source="unit.test",
+        )
+        self.assertTrue(registered)
+        try:
+            with self.assertRaisesRegex(
+                ValueError,
+                "WORKFLOW_PROFILE_SURFACE_KIND_INVALID:res.partner:unknown_surface",
+            ):
+                self.service.profile_by_model()
+        finally:
+            contract_governance_registry._WORKFLOW_CONTRACT_PROFILE_REGISTRY.pop("res.partner", None)
+            contract_governance_registry._WORKFLOW_CONTRACT_PROFILE_SOURCES.pop("res.partner", None)
 
     def test_native_odoo_operational_models_keep_their_native_boundary(self):
         profiles = self.service.profile_by_model()
@@ -474,6 +590,7 @@ class TestWorkflowContractBackend(BusinessTransactionCase):
         registered = contract_governance.register_workflow_contract_profile(
             "res.partner",
             {
+                "surface_kind": "business_document",
                 "state_field": "state",
                 "state_phase": {"draft": "draft"},
                 "state_actions": {"draft": ["submit"]},

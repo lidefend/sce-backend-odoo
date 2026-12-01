@@ -14,6 +14,7 @@
     "addons/smart_core/tests/test_workflow_contract_platform.py",
     "addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py",
     "addons/smart_construction_core/models/support/workflow_contract_service.py",
+    "addons/smart_construction_core/services/workflow_surface_classification.py",
     "addons/smart_construction_core/tests/test_business_role.py",
     "addons/smart_construction_core/tests/test_workflow_contract_backend.py",
     "docs/architecture/unified_page_contract_v2/unified_page_contract_v2.schema.json",
@@ -103,10 +104,10 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Run the affected local iteration, freeze the exact candidate, publish through the governed PR entry, and verify the exact deployed contract after merge.",
+  "next_exact_step": "Commit the locally validated candidate, publish it through the governed PR entry, wait for exact-head required CI, merge, then verify the deployed contract and visible semantics.",
   "id": "FORM-PERSISTENCE-SEMANTICS-20261201",
   "branch": "fix/form-persistence-semantics-20261201",
-  "status": "active",
+  "status": "verification_pending",
   "goal": ".agent/goals/FORM-PERSISTENCE-SEMANTICS-20261201.yaml",
   "record": "docs/ops/iterations/form_persistence_semantics_20261201.md"
 }
