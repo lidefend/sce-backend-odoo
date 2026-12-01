@@ -1042,10 +1042,18 @@ class PageAssembler:
                     row.get("viewType") or row.get("view_type")
                 )
                 row_view_id = int(row.get("viewId") or row.get("view_id") or 0)
+                if not row_view_id:
+                    row_view_id = int(
+                        resolved_view_ids_by_type.get(row_view_type) or 0
+                    )
+                    if row_view_id:
+                        row["viewId"] = row_view_id
                 if row_view_id:
                     row["viewXmlId"] = self._view_xmlid(env, row_view_id)
                 row["projectionStatus"] = (
-                    "ready" if row_view_type in view_projection_contracts else "unresolved"
+                    "ready"
+                    if row_view_id and row_view_type in view_projection_contracts
+                    else "unresolved"
                 )
                 if client_capabilities is None:
                     row["rendererStatus"] = "unknown"

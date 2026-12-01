@@ -1220,6 +1220,10 @@ verify.contract.version.evolution.drill: guard.prod.forbid
 verify.product.capability.matrix.ready: guard.prod.forbid
 	@python3 scripts/verify/product_capability_matrix_ready.py
 
+.PHONY: verify.product_capability_contract.orm
+verify.product_capability_contract.orm: guard.prod.forbid
+	@$(MAKE) --no-print-directory local.test.test MODULE=smart_construction_core TEST_TAGS=product_capability_contract
+
 .PHONY: verify.capability.asset.map verify.scene.compression.model verify.scene.domain.taxonomy.guard verify.button.semantic.report verify.capability.dormant.explain.guard verify.phasex.p1
 verify.capability.asset.map: guard.prod.forbid
 	@python3 scripts/verify/capability_asset_map_report.py

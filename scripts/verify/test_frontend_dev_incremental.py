@@ -3084,6 +3084,8 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
                 self.assertIn("verify.unified_page_contract.v2.assembler", targets)
                 self.assertIn("verify.contract.entry_equivalence.guard", targets)
                 self.assertIn("verify.form_structure_authority_unification.unit", targets)
+                if path.endswith("/assemblers/page_assembler.py"):
+                    self.assertIn("verify.native_action.family.orm", targets)
 
     def test_contract_runtime_carriers_route_to_their_own_executors(self) -> None:
         expected = {

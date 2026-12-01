@@ -531,6 +531,10 @@ verify.native_action.contract.unit: guard.prod.forbid
 	  scripts/verify/test_native_action_contract.py
 	@python3 -m unittest scripts.verify.test_native_action_contract
 
+.PHONY: verify.native_action.family.orm
+verify.native_action.family.orm: guard.prod.forbid verify.native_action.view_set.unit verify.native_action.search_view.unit verify.native_action.contract.unit
+	@$(MAKE) --no-print-directory local.test.test MODULE=smart_core TEST_TAGS=native_action_view_set,native_action_search_view,native_action_contract
+
 .PHONY: verify.native_occurrence.contract.unit
 verify.native_occurrence.contract.unit: guard.prod.forbid
 	@python3 -m py_compile \

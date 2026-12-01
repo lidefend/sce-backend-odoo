@@ -132,6 +132,23 @@
         </field>
     </record>
 
+    <record id="view_sc_comprehensive_cost_summary_graph" model="ir.ui.view">
+        <field name="name">sc.comprehensive.cost.summary.graph</field>
+        <field name="model">sc.comprehensive.cost.summary</field>
+        <field name="arch" type="xml">
+            <graph string="成本统计表（综合）" type="bar">
+                <field name="project_name"/>
+                <field name="receipt_amount" type="measure"/>
+                <field name="material_cost_amount" type="measure"/>
+                <field name="expense_cost_amount" type="measure"/>
+                <field name="salary_cost_amount" type="measure"/>
+                <field name="total_cost_amount" type="measure"/>
+                <field name="profit_amount" type="measure"/>
+                <field name="paid_amount" type="measure"/>
+            </graph>
+        </field>
+    </record>
+
     <record id="action_sc_comprehensive_cost_summary" model="ir.actions.act_window">
         <field name="name">成本统计表（综合）</field>
         <field name="res_model">sc.comprehensive.cost.summary</field>

@@ -2,6 +2,7 @@
 from copy import deepcopy
 from types import SimpleNamespace
 from unittest.mock import patch
+from lxml import etree
 from ..services import capability_registry
 from ..services.business_role_capabilities import AUTHORIZATIONS
 from ..services.product_default_roles import (
@@ -95,6 +96,208 @@ class TestBusinessRole(BusinessTransactionCase):
             (row.get("actionSemantics") or {}).get("purpose") == "submit"
             for row in contract["actionContract"]["actionRuleList"]
         ))
+
+    def test_role_version_action_keeps_declared_route_identity(self):
+        role = self._role()
+        action = role.with_user(self.admin).action_new_version()
+        declared_action = self.env.ref(
+            'smart_construction_core.action_business_role_version'
+        )
+        declared_menu = self.env.ref(
+            'smart_construction_core.menu_business_role_version_config'
+        )
+        version = self.env['sc.business.role.version'].browse(action['res_id'])
+        self.assertEqual(action['id'], declared_action.id)
+        self.assertEqual(action['menu_id'], declared_menu.id)
+        self.assertEqual(action['name'], '业务权限配置')
+        self.assertEqual(action['res_model'], version._name)
+        self.assertEqual(action['view_mode'], 'form')
+        self.assertEqual(
+            action['views'][0][0],
+            self.env.ref(
+                'smart_construction_core.view_business_role_version_form'
+            ).id,
+        )
+        self.assertEqual(version.role_id, role)
+        self.assertFalse(declared_menu.active)
+        self.assertEqual(declared_menu.action, declared_action)
+
+        from odoo.addons.smart_core.core.navigation_entry_target import (
+            normalize_odoo_action_result,
+        )
+        normalized = normalize_odoo_action_result(
+            self.env,
+            action,
+            source_model=role._name,
+            source_record_id=role.id,
+        )
+        refs = normalized["entry_target"]["compatibility_refs"]
+        self.assertEqual(refs["action_id"], declared_action.id)
+        self.assertEqual(refs["menu_id"], declared_menu.id)
+        self.assertEqual(refs["model"], version._name)
+        self.assertEqual(refs["view_modes"], ["form"])
+        self.assertEqual(
+            normalized["entry_target"]["record_entry"]["record_id"],
+            version.id,
+        )
+
+    def test_atomic_capability_maturity_is_derived_from_database_facts(self):
+        capability_keys = (
+            "sc_cap_business_role_manage",
+            "sc_cap_business_role_version_manage",
+            "sc_cap_business_role_assignment_manage",
+            "sc_cap_business_role_audit_read",
+        )
+        results = {
+            key: self.env.ref(
+                "smart_construction_core.%s" % key
+            ).with_user(self.admin)._atomic_capability_maturity()
+            for key in capability_keys
+        }
+        self.assertTrue(all(row["mature"] for row in results.values()), results)
+        self.assertEqual(
+            {row["reason_code"] for row in results.values()},
+            {"ATOMIC_CAPABILITY_MATURE"},
+        )
+        unsupported_family = self.env[
+            "sc.capability"
+        ].with_user(self.admin).new({
+            "key": "business.role.report.test",
+            "maturity_family": "report_action",
+        })
+        unsupported = unsupported_family._atomic_capability_maturity()
+        self.assertFalse(unsupported["mature"])
+        self.assertEqual(
+            unsupported["reason_code"],
+            "ATOMIC_CAPABILITY_VALIDATOR_NOT_IMPLEMENTED",
+        )
+
+    def test_atomic_capability_contract_matches_database_entry(self):
+        from odoo.addons.smart_core.handlers.ui_contract_v2 import UiContractV2Handler
+
+        role = self._role()
+        version_action = role.action_new_version()
+        role_action = self.env.ref("smart_construction_core.action_business_role")
+        role_menu = self.env.ref("smart_construction_core.menu_business_role")
+        version = self.env["sc.business.role.version"].browse(version_action["res_id"])
+        version_action_record = self.env.ref(
+            "smart_construction_core.action_business_role_version"
+        )
+        version_menu = self.env.ref(
+            "smart_construction_core.menu_business_role_version_config"
+        )
+        role_capability = self.env.ref(
+            "smart_construction_core.sc_cap_business_role_manage"
+        ).with_user(self.admin)
+        version_capability = self.env.ref(
+            "smart_construction_core.sc_cap_business_role_version_manage"
+        ).with_user(self.admin)
+
+        def contract_for(model, record_id, action_id, menu_id):
+            result = UiContractV2Handler(
+                env=self.Roles.env,
+                su_env=self.env,
+                context={"allowed_company_ids": self.company.ids},
+                payload={"params": {
+                    "op": "model",
+                    "model": model,
+                    "view_type": "form",
+                    "record_id": record_id,
+                    "render_profile": "edit",
+                    "action_id": action_id,
+                    "menu_id": menu_id,
+                    "delivery_profile": "full",
+                    "client_type": "web_pc",
+                    "accepted_contract_versions": ["2.7.x"],
+                }},
+            ).handle()
+            envelope = result.to_legacy_dict() if hasattr(result, "to_legacy_dict") else result
+            self.assertTrue(envelope["ok"], envelope)
+            return envelope["data"]
+
+        role_contract = contract_for(
+            "sc.business.role", role.id, role_action.id, role_menu.id
+        )
+        role_result = role_capability.atomic_contract_alignment(role_contract)
+        self.assertEqual(
+            role_result["status"],
+            "MATCHED",
+            role_result,
+        )
+
+        draft_contract = contract_for(
+            "sc.business.role.version",
+            version.id,
+            version_action_record.id,
+            version_menu.id,
+        )
+        draft_result = version_capability.atomic_contract_alignment(draft_contract)
+        self.assertEqual(
+            draft_result["status"],
+            "MATCHED",
+            draft_result,
+        )
+
+        version.write({"capability_package_key": "project.view"})
+        version.action_apply_capability_package()
+        applied_contract = contract_for(
+            "sc.business.role.version",
+            version.id,
+            version_action_record.id,
+            version_menu.id,
+        )
+        applied_result = version_capability.atomic_contract_alignment(applied_contract)
+        self.assertEqual(applied_result["status"], "MATCHED", applied_result)
+        version.action_publish()
+        self.assertEqual(version.state, "published")
+        published_contract = contract_for(
+            "sc.business.role.version",
+            version.id,
+            version_action_record.id,
+            version_menu.id,
+        )
+        published_result = version_capability.atomic_contract_alignment(
+            published_contract
+        )
+        self.assertEqual(published_result["status"], "MATCHED", published_result)
+
+    def test_business_role_handling_scenes_are_ordered_database_facts(self):
+        expected = {
+            "sc_scene_business_role_configuration": (
+                "business.role.configuration",
+                ("business.role.manage", "business.role.version.manage", "business.role.audit.read"),
+            ),
+            "sc_scene_business_role_assignment": (
+                "business.role.assignment",
+                ("business.role.version.manage", "business.role.assignment.manage", "business.role.audit.read"),
+            ),
+        }
+        for xmlid, (scene_code, capability_keys) in expected.items():
+            scene = self.env.ref("smart_construction_core.%s" % xmlid).with_user(
+                self.admin
+            )
+            self.assertEqual(scene.code, scene_code)
+            self.assertEqual(scene.layout, "flow")
+            self.assertEqual(
+                tuple(scene.tile_ids.sorted("sequence").mapped("capability_id.key")),
+                capability_keys,
+            )
+            status, issues, validation = scene._validate_scene()
+            self.assertEqual(status, "pass", issues)
+            self.assertTrue(validation)
+
+    def test_business_role_event_has_read_only_detail_contract(self):
+        action = self.env.ref('smart_construction_core.action_business_role_event')
+        view = self.env.ref('smart_construction_core.view_business_role_event_form')
+        self.assertEqual(action.view_mode, 'tree,form')
+        self.assertEqual(view.model, 'sc.business.role.event')
+        arch = etree.fromstring(view.arch_db.encode())
+        self.assertEqual(arch.get('create'), '0')
+        self.assertEqual(arch.get('edit'), '0')
+        self.assertEqual(arch.get('delete'), '0')
+        self.assertTrue(arch.xpath("//field[@name='summary']"))
+        self.assertFalse(arch.xpath("//field[@name='capability_keys']"))
+        self.assertFalse(arch.xpath("//field[@name='details']"))
 
     def test_authenticated_request_chain_creates_updates_and_reads_role(self):
         from odoo.addons.smart_core.controllers.intent_dispatcher import _normalize_result_shape

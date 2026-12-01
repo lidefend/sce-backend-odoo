@@ -297,6 +297,14 @@ ROLE_SURFACE_OVERRIDES = {
         "denied_menu_xmlids": [],
         "admin_action_authorities": [
             {
+                "action_xmlid": "smart_construction_core.action_business_role_version",
+                "menu_xmlid": "smart_construction_core.menu_business_role_version_config",
+                "allowed_operation": "write",
+                "required_capability": "business_config_admin",
+                "context_requirements": {},
+                "source": "business_config.role_version_editor",
+            },
+            {
                 "action_xmlid": "smart_construction_core.action_sc_runtime_user_management",
                 "menu_xmlid": "smart_construction_core.menu_sc_runtime_user_management",
                 "allowed_operation": "write",

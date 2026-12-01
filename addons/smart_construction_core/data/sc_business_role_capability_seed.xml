@@ -1,0 +1,130 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+    <data noupdate="0">
+        <record id="sc_cap_business_role_manage" model="sc.capability">
+            <field name="sequence">610</field>
+            <field name="key">business.role.manage</field>
+            <field name="name">企业业务角色</field>
+            <field name="group_id" ref="smart_construction_core.sc_cap_group_governance"/>
+            <field name="ui_label">企业业务角色</field>
+            <field name="ui_hint">维护企业自定义角色及启停生命周期</field>
+            <field name="intent">ui.contract</field>
+            <field name="maturity_family">window_form</field>
+            <field name="operations">read,create,write</field>
+            <field name="default_payload" eval="{'model': 'sc.business.role', 'action_xmlid': 'smart_construction_core.action_business_role', 'menu_xmlid': 'smart_construction_core.menu_business_role'}"/>
+            <field name="required_group_ids" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_business_config_admin')])]"/>
+            <field name="tags">business_role,configuration</field>
+            <field name="status">ga</field>
+        </record>
+
+        <record id="sc_cap_business_role_version_manage" model="sc.capability">
+            <field name="sequence">620</field>
+            <field name="key">business.role.version.manage</field>
+            <field name="name">角色权限方案</field>
+            <field name="group_id" ref="smart_construction_core.sc_cap_group_governance"/>
+            <field name="ui_label">角色权限方案</field>
+            <field name="ui_hint">配置能力包并发布角色权限版本</field>
+            <field name="intent">ui.contract</field>
+            <field name="maturity_family">window_form</field>
+            <field name="operations">read,write</field>
+            <field name="default_payload" eval="{'model': 'sc.business.role.version', 'action_xmlid': 'smart_construction_core.action_business_role_version', 'menu_xmlid': 'smart_construction_core.menu_business_role_version_config'}"/>
+            <field name="required_group_ids" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_business_config_admin')])]"/>
+            <field name="tags">business_role,configuration,version</field>
+            <field name="status">ga</field>
+        </record>
+
+        <record id="sc_cap_business_role_assignment_manage" model="sc.capability">
+            <field name="sequence">630</field>
+            <field name="key">business.role.assignment.manage</field>
+            <field name="name">企业角色分配</field>
+            <field name="group_id" ref="smart_construction_core.sc_cap_group_governance"/>
+            <field name="ui_label">企业角色分配</field>
+            <field name="ui_hint">为企业用户生效或移除业务角色职责</field>
+            <field name="intent">ui.contract</field>
+            <field name="maturity_family">window_form</field>
+            <field name="operations">read,create,write</field>
+            <field name="default_payload" eval="{'model': 'sc.user.role.assignment', 'action_xmlid': 'smart_construction_core.action_user_role_assignment', 'menu_xmlid': 'smart_construction_core.menu_user_role_assignment'}"/>
+            <field name="required_group_ids" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_business_config_admin')])]"/>
+            <field name="tags">business_role,assignment</field>
+            <field name="status">ga</field>
+        </record>
+
+        <record id="sc_cap_business_role_audit_read" model="sc.capability">
+            <field name="sequence">640</field>
+            <field name="key">business.role.audit.read</field>
+            <field name="name">企业角色授权记录</field>
+            <field name="group_id" ref="smart_construction_core.sc_cap_group_governance"/>
+            <field name="ui_label">企业角色授权记录</field>
+            <field name="ui_hint">查看角色发布、授权和撤销历史事实</field>
+            <field name="intent">ui.contract</field>
+            <field name="maturity_family">window_form</field>
+            <field name="operations">read</field>
+            <field name="default_payload" eval="{'model': 'sc.business.role.event', 'action_xmlid': 'smart_construction_core.action_business_role_event', 'menu_xmlid': 'smart_construction_core.menu_business_role_event'}"/>
+            <field name="required_group_ids" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_business_config_admin')])]"/>
+            <field name="tags">business_role,audit,read</field>
+            <field name="status">ga</field>
+        </record>
+
+        <record id="sc_scene_business_role_configuration" model="sc.scene">
+            <field name="sequence">610</field>
+            <field name="code">business.role.configuration</field>
+            <field name="name">企业业务角色配置</field>
+            <field name="layout">flow</field>
+            <field name="state">draft</field>
+            <field name="version">v1</field>
+            <field name="target_group_ids" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_business_config_admin')])]"/>
+        </record>
+        <record id="sc_scene_business_role_configuration_capability" model="sc.scene.tile">
+            <field name="sequence">10</field>
+            <field name="scene_id" ref="sc_scene_business_role_configuration"/>
+            <field name="capability_id" ref="sc_cap_business_role_manage"/>
+            <field name="title">选择企业角色</field>
+            <field name="subtitle">创建或打开企业自定义角色</field>
+        </record>
+        <record id="sc_scene_business_role_configuration_version" model="sc.scene.tile">
+            <field name="sequence">20</field>
+            <field name="scene_id" ref="sc_scene_business_role_configuration"/>
+            <field name="capability_id" ref="sc_cap_business_role_version_manage"/>
+            <field name="title">配置并发布权限</field>
+            <field name="subtitle">加入能力包并发布新的权限版本</field>
+        </record>
+        <record id="sc_scene_business_role_configuration_audit" model="sc.scene.tile">
+            <field name="sequence">30</field>
+            <field name="scene_id" ref="sc_scene_business_role_configuration"/>
+            <field name="capability_id" ref="sc_cap_business_role_audit_read"/>
+            <field name="title">核对授权记录</field>
+            <field name="subtitle">回读本次角色授权历史</field>
+        </record>
+
+        <record id="sc_scene_business_role_assignment" model="sc.scene">
+            <field name="sequence">620</field>
+            <field name="code">business.role.assignment</field>
+            <field name="name">企业业务角色分配</field>
+            <field name="layout">flow</field>
+            <field name="state">draft</field>
+            <field name="version">v1</field>
+            <field name="target_group_ids" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_business_config_admin')])]"/>
+        </record>
+        <record id="sc_scene_business_role_assignment_version" model="sc.scene.tile">
+            <field name="sequence">10</field>
+            <field name="scene_id" ref="sc_scene_business_role_assignment"/>
+            <field name="capability_id" ref="sc_cap_business_role_version_manage"/>
+            <field name="title">选择已发布权限</field>
+            <field name="subtitle">确认角色权限版本已经发布</field>
+        </record>
+        <record id="sc_scene_business_role_assignment_users" model="sc.scene.tile">
+            <field name="sequence">20</field>
+            <field name="scene_id" ref="sc_scene_business_role_assignment"/>
+            <field name="capability_id" ref="sc_cap_business_role_assignment_manage"/>
+            <field name="title">授权企业用户</field>
+            <field name="subtitle">创建、预览并生效用户角色职责</field>
+        </record>
+        <record id="sc_scene_business_role_assignment_audit" model="sc.scene.tile">
+            <field name="sequence">30</field>
+            <field name="scene_id" ref="sc_scene_business_role_assignment"/>
+            <field name="capability_id" ref="sc_cap_business_role_audit_read"/>
+            <field name="title">核对授权记录</field>
+            <field name="subtitle">回读用户角色生效或撤销历史</field>
+        </record>
+    </data>
+</odoo>

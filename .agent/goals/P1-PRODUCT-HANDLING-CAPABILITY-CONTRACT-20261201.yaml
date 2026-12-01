@@ -1,0 +1,50 @@
+schema_version: 1
+
+goal:
+  id: P1-PRODUCT-HANDLING-CAPABILITY-CONTRACT-20261201
+  title: "Deliver product handling capabilities by database facts and contract alignment"
+  status: active
+  formal_product_layer: P1 construction industry product surface with supporting P0 contract projection
+  layer_target: >-
+    Every formal product handling menu in the construction standard product,
+    the native action/model/view facts it binds, Contract V2 projection identity,
+    and the role capability catalog needed to compose those facts.
+  module:
+    - smart_core
+    - smart_construction_core
+  standard_vs_user_specific: construction_industry_standard
+  objective: >-
+    Establish one backend delivery conclusion for all product-facing handling
+    capabilities: each explicit product menu must bind to a window action whose
+    target model, complete native view set, search view, and delivered Contract V2
+    identity agree with current Odoo database facts. Atomic capabilities may also
+    be buttons or other native actions and do not require menus; menu entry is
+    required only when the capability is a product handling entry.
+  why_here:
+    - smart_construction_core owns the formal handling menu/action/view facts and the role capability catalog.
+    - smart_core owns generic Contract V2 assembly and must preserve already-resolved native action and view identity.
+    - The product conclusion must be derived from Odoo facts rather than page-by-page browser symptoms.
+  why_not_elsewhere:
+    - The frontend must not infer action identity, view identity, permissions or missing configuration.
+    - Browser appearance is an excluded acceptance layer for this round and cannot replace backend facts.
+    - Verification tooling may classify defects but must not silently repair action or view configuration.
+    - JSON remains a generated transport/projection/evidence format, not a maintained product fact source.
+  blast_radius:
+    - Contract V2 native action identity for list/form and all supported native view types.
+    - Search-view identity carried through the native action contract.
+    - Role version route identity, role-audit detail and database-derived capability maturity.
+    - Comprehensive cost graph view required by its existing action view_mode.
+  acceptance:
+    - The formal product handling inventory contains 142 explicit menu entries.
+    - Every entry resolves a menu, a window action, the declared model and an installed owning module.
+    - Every action view_mode type is present in the delivered ordered view set with a real view ID.
+    - Every explicit action view and action search view matches the current model/view registry.
+    - Native form projections retain action identity, ordered view set and menu entry references.
+    - The Product Contract V2 action, model, menu and view identities match the database facts.
+    - make verify.product_capability_contract.orm reports 142/142 aligned with a non-zero receipt.
+  exclusions:
+    - No browser or user-acceptance gate is run in this round.
+    - Disabled business scenarios remain disabled.
+    - No production, customer tenant, platform control or persistent acceptance database mutation.
+    - No automatic deletion or rewriting of action facts discovered to be incomplete; fixes require explicit classification.
+  rollback: Revert this branch to restore the previous Contract V2 view identity and role capability behavior.

@@ -4691,6 +4691,21 @@ class UiContractV2Handler(BaseIntentHandler):
                 "title": deepcopy(source.get("title")),
                 "head": deepcopy(source.get("head") if isinstance(source.get("head"), dict) else {}),
                 "formViewId": deepcopy((source.get("view_ids_by_type") or {}).get("form")),
+                "actionIdentity": deepcopy(
+                    source.get("action_identity")
+                    if isinstance(source.get("action_identity"), dict)
+                    else {}
+                ),
+                "actionViewSet": deepcopy(
+                    source.get("action_view_set")
+                    if isinstance(source.get("action_view_set"), dict)
+                    else {}
+                ),
+                "actionEntryRefs": deepcopy(
+                    source.get("action_entry_refs")
+                    if isinstance(source.get("action_entry_refs"), list)
+                    else []
+                ),
                 "recordId": deepcopy(source.get("record_id") or source.get("recordId")),
                 "renderProfile": deepcopy(source.get("render_profile") or source.get("renderProfile")),
                 "domain": deepcopy(source.get("domain") if isinstance(source.get("domain"), list) else []),

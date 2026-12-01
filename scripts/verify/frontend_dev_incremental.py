@@ -2315,6 +2315,7 @@ RULES = (
     )),
     Rule((
         "addons/smart_construction_core/models/support/scene_orchestration.py",
+        "addons/smart_construction_core/data/sc_business_role_capability_seed.xml",
         "addons/smart_construction_core/tests/test_scene_publish_usage_backend.py",
     ), (
         "verify.scene.publication_authority.orm",
@@ -3245,6 +3246,11 @@ RULES = (
         "verify.contract.entry_equivalence.guard",
     )),
     Rule((
+        "addons/smart_core/app_config_engine/services/assemblers/page_assembler.py",
+    ), (
+        "verify.native_action.family.orm",
+    )),
+    Rule((
         "addons/smart_construction_core/data/runtime_user_defaults.xml",
         "addons/smart_construction_core/models/support/organization_department.py",
         "addons/smart_construction_core/models/support/runtime_user_management.py",
@@ -3306,6 +3312,13 @@ RULES = (
         "addons/smart_construction_core/views/support/business_role_views.xml",
         "addons/smart_construction_core/tests/test_business_role.py",
     ), ("verify.business_role.orm",)),
+    Rule((
+        "addons/smart_construction_core/views/projection/comprehensive_cost_summary_views.xml",
+    ), (
+        "verify.product_capability_contract.orm",
+        "verify.unified_page_contract.v2.assembler",
+        "verify.smart_construction_core.module_baseline",
+    )),
     Rule((
         "addons/smart_construction_core/services/business_capability_authorization.py",
         "addons/smart_construction_core/services/capability_registry.py",
