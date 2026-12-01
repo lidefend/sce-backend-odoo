@@ -447,7 +447,10 @@ class TestCoreExtensionV2Finalize(TransactionCase):
             "render_profile": "edit",
             "client_type": "web_pc",
             "accepted_contract_versions": ["2.7.x"],
-            "client_contract_capabilities": list(NODE_CAPABILITIES.values()),
+            "client_contract_capabilities": [
+                "view.form.v1",
+                *NODE_CAPABILITIES.values(),
+            ],
         }
         source, _meta = handler._dispatch_native_surface_source(
             self.env,
@@ -896,7 +899,10 @@ class TestCoreExtensionV2Finalize(TransactionCase):
                 "render_profile": "edit",
                 "client_type": "web_pc",
                 "accepted_contract_versions": ["2.7.x"],
-                "client_contract_capabilities": list(NODE_CAPABILITIES.values()),
+                "client_contract_capabilities": [
+                    "view.form.v1",
+                    *NODE_CAPABILITIES.values(),
+                ],
             })
             result = result.to_legacy_dict() if hasattr(result, "to_legacy_dict") else result
             self.assertTrue(result.get("ok", True), result.get("error"))

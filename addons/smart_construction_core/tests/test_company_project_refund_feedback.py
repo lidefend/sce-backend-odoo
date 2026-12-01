@@ -326,6 +326,7 @@ class TestCompanyProjectRefundFeedback(CompanyRefundFeedbackAssertions, Transact
             "render_profile": "create",
             "client_type": "web_pc", "accepted_contract_versions": ["2.7.x"],
             "client_contract_capabilities": [
+                "view.form.v1",
                 "form.feedback.message.v1",
                 "form.feedback.draft.v1",
             ],

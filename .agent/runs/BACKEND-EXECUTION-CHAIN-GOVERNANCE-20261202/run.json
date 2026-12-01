@@ -20,6 +20,11 @@
     "addons/smart_construction_core/controllers/scene_controller.py",
     "addons/smart_construction_core/controllers/scene_template_controller.py",
     "addons/smart_construction_core/controllers/ui_contract_controller.py",
+    "addons/smart_construction_core/data/sc_business_role_capability_seed.xml",
+    "addons/smart_construction_core/tests/test_business_role.py",
+    "addons/smart_construction_core/tests/test_company_project_refund_feedback.py",
+    "addons/smart_construction_core/tests/test_context_workspace_native_lowcode.py",
+    "addons/smart_construction_core/tests/test_core_extension_v2_finalize.py",
     "addons/smart_core/core/base_handler.py",
     "addons/smart_core/core/extension_loader.py",
     "addons/smart_core/core/execution_family.py",
@@ -58,8 +63,8 @@
   "verification_responsibility": {
     "local_targeted": {
       "status": "required",
-      "entrypoint": "make verify.docs.links verify.agent.ledger.unit verify.intent.execution_boundary.guard verify.intent_group.authorization.unit verify.extension.runtime_context.orm verify.native_business.execution.orm verify.unified_page_contract.v2.assembler verify.frontend.contract_fidelity.plan.unit verify.frontend.dev.incremental.unit",
-      "reason": "Phase 1 changes the P0 handler, extension, execution-family, transport and mutation-authority contracts, so the exact local set includes offline boundary tests, actor/metadata environment tests, owning ORM contracts, planner selection and governance records."
+      "entrypoint": "make verify.docs.links verify.agent.ledger.unit verify.intent.execution_boundary.guard verify.intent_group.authorization.unit verify.extension.runtime_context.orm verify.native_business.execution.orm verify.unified_page_contract.v2.assembler verify.frontend.contract_fidelity.plan.unit verify.frontend.dev.incremental.unit; make local.test.test MODULE=smart_construction_core TEST_TAGS=/smart_construction_core:TestCapabilityLintGate,/smart_construction_core:TestBusinessRole,/smart_construction_core:TestCoreExtensionV2Finalize,/smart_construction_core:TestCompanyProjectRefundFeedback,/smart_construction_core:TestContextWorkspaceNativeLowcode",
+      "reason": "Phase 1 changes the P0 handler, extension, execution-family, transport and mutation-authority contracts. Mainline-impact repair also validates the P1 capability-key facts and the form-contract tests whose client declarations now include the shipped view.form.v1 capability."
     },
     "remote_integration": {
       "status": "required",
@@ -162,6 +167,18 @@
         "scripts/verify/unified_page_contract_v2_assembler_guard.py"
       ],
       "kind": "offline"
+    },
+    "affected_contract_orm": {
+      "target": "verify.business_role.orm",
+      "inputs": [
+        "addons/smart_construction_core/data/sc_business_role_capability_seed.xml",
+        "addons/smart_construction_core/tests/test_business_role.py",
+        "make/role_authority.mk"
+      ],
+      "kind": "runtime",
+      "readback": {
+        "artifact": ".runtime/agent-runs/BACKEND-EXECUTION-CHAIN-GOVERNANCE-20261202/affected-contract-orm.readback.json"
+      }
     },
     "contract_fidelity_plan": {
       "target": "verify.frontend.contract_fidelity.plan.unit",

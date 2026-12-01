@@ -1515,7 +1515,8 @@ class TestContextWorkspaceNativeLowcode(BusinessTransactionCase):
             env, action_key, view_key, patches,
             diff_summary="标签、显隐与顺序按受管配置生效")
         _rejected_validation, rejected_preview = self.preview_form_configuration(
-            env, change_set, expect_ok=False, client_capabilities=[])
+            env, change_set, expect_ok=False,
+            client_capabilities=["view.form.v1"])
         self.assertIn("COMPONENT_CAPABILITY_REQUIRED", str(rejected_preview),
                       "preview must fail closed when the client cannot consume the candidate component")
         _validated, previewed = self.preview_form_configuration(env, change_set)

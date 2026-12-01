@@ -205,6 +205,24 @@ Validation for this increment:
 Retiring the 16 compatibility routes remains pending. No database migration,
 deployment or user acceptance was performed.
 
+## Mainline Impact Repair
+
+The first exact-head backend impact run exposed five mainline-facing failures.
+Four were test-client declaration drift: the shipped renderer advertises
+`view.form.v1`, while the affected form-contract tests supplied only node
+capabilities and were therefore correctly denied by the Action View renderer
+gate. The tests now declare the same renderer capability as the production web
+client. The remaining failure was a P1 default-data defect: three business-role
+capability keys had four segments and violated the repository's three-segment
+capability naming convention. The keys are now
+`business.role_version.manage`, `business.role_assignment.manage` and
+`business.role_audit.read`.
+
+The affected class set passed 136 tests in a disposable `local.test` database:
+`TestCapabilityLintGate`, `TestBusinessRole`,
+`TestCoreExtensionV2Finalize`, `TestCompanyProjectRefundFeedback` and
+`TestContextWorkspaceNativeLowcode`.
+
 ## Status
 
 - Phase 0 static inventory: complete.
