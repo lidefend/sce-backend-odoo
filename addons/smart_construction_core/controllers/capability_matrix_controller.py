@@ -8,6 +8,7 @@ from .api_base import fail_from_exception, ok
 
 
 class CapabilityMatrixController(http.Controller):
+    EXECUTION_TRANSPORT = "business_compatibility"
 
     @http.route("/api/contract/capability_matrix", type="http", auth="user", methods=["GET", "POST"], csrf=False)
     def capability_matrix(self, **params):

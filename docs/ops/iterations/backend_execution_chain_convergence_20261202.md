@@ -171,22 +171,37 @@ make local.test.test MODULE=smart_core \
 This failure is classified as `environment_defect` under concurrent long-chain
 CI load. It is not converted into a full-target PASS.
 
-Transport classification and mutation-safe `su_env` enforcement remain pending.
-No database migration, deployment or user acceptance was performed.
+The transport registry is now declared on every controller and checked by the
+same boundary entry. All 51 routes resolve as:
+
+- one `business_intent` route;
+- 10 `authentication` routes;
+- 20 `platform_control` routes;
+- three `public_product_catalog` routes;
+- one `runtime_reference` route;
+- 16 frozen `business_compatibility` routes.
+
+The 16 direct-business compatibility routes are an explicit only-shrink
+baseline. Adding another one fails the guard. Authentication, platform control,
+catalog and runtime-reference remain explicit non-business-intent transports.
+The boundary entry now passes 74 tests with zero route-classification errors.
+
+Migrating or retiring the 16 compatibility routes and mutation-safe `su_env`
+enforcement remain pending. No database migration, deployment or user acceptance
+was performed.
 
 ## Status
 
 - Phase 0 static inventory: complete.
 - Runtime registry reconciliation: not run.
-- Product code changes: Phase 1 fail-closed identity registry and
-  execution-family contract implemented.
+- Product code changes: Phase 1 fail-closed identity registry,
+  execution-family contract and controller transport registry implemented.
 - PR: not created.
 - Deployment: not run.
 - User acceptance: not run.
 
 ## Next Exact Step
 
-Add the transport registry and classify every authenticated business controller
-before retiring or delegating direct business routes. Mutation-safe `su_env`
-restriction follows the command taxonomy in section 7 of
+Retire or delegate the 16 frozen direct-business compatibility routes, then
+enforce mutation-safe `su_env` according to the command taxonomy in section 7 of
 `docs/architecture/backend_execution_chain_convergence_v1.md`.

@@ -2508,6 +2508,15 @@ RULES = (
         "verify.construction.policy_maps.unit",
     )),
     Rule((
+        "addons/smart_core/core/execution_transport.py",
+        "addons/smart_core/controllers",
+        "addons/smart_construction_core/controllers",
+        "scripts/verify/controller_execution_transport_guard.py",
+        "scripts/verify/test_controller_execution_transport_guard.py",
+    ), (
+        "verify.intent.execution_boundary.guard",
+    )),
+    Rule((
         "addons/smart_core/core/base_handler.py",
         "addons/smart_core/core/execution_family.py",
         "addons/smart_core/core/native_operation_proxy.py",

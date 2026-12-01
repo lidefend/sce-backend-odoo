@@ -440,6 +440,7 @@ def _risk_level(diff_v2, mode):
 
 
 class SceneTemplateController(http.Controller):
+    EXECUTION_TRANSPORT = "business_compatibility"
     @http.route("/api/scenes/export", type="http", auth="public", methods=["GET"], csrf=False)
     def export_scenes(self, **params):
         try:

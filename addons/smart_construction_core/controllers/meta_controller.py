@@ -13,6 +13,7 @@ _logger = logging.getLogger(__name__)
 
 
 class MetaController(http.Controller):
+    EXECUTION_TRANSPORT = "business_compatibility"
 
     @http.route("/api/meta/describe_model", type="http", auth="user", methods=["GET", "POST"], csrf=False)
     def describe_model(self, **params):

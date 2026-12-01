@@ -54,4 +54,4 @@ goal:
   rollback: >-
     Revert the phase commit set. Do not rewrite tenant data or disable native Odoo
     access rules during rollback.
-  next_exact_step: Add the transport registry and classify every authenticated business controller before retiring or delegating direct business routes.
+  next_exact_step: Retire or delegate the 16 frozen business-compatibility routes and enforce mutation-safe su_env without adding a parallel permission gate.

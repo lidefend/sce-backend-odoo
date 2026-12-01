@@ -8,6 +8,7 @@ from .api_base import fail_from_exception, ok
 
 
 class PortalDashboardController(http.Controller):
+    EXECUTION_TRANSPORT = "business_compatibility"
 
     @http.route("/api/contract/portal_dashboard", type="http", auth="user", methods=["GET", "POST"], csrf=False)
     def portal_dashboard(self, **params):

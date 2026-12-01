@@ -41,6 +41,7 @@ def _legacy_response_headers():
 
 
 class SceneController(http.Controller):
+    EXECUTION_TRANSPORT = "business_compatibility"
     @http.route("/api/scenes/my", type="http", auth="public", methods=["GET"], csrf=False)
     def my_scenes(self, **params):
         try:

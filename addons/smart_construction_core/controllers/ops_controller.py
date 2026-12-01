@@ -16,6 +16,7 @@ from .pack_controller import PackController
 
 
 class OpsController(http.Controller):
+    EXECUTION_TRANSPORT = "platform_control"
     @http.route("/api/ops/packs/batch_upgrade", type="http", auth="public", methods=["POST"], csrf=False)
     def batch_upgrade(self, **params):
         try:

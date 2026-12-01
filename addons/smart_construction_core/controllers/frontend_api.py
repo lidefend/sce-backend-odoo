@@ -92,6 +92,12 @@ def _load_user_basic(db: str, uid: int) -> dict | None:
 # ------- 控制器 -------
 
 class FrontendAPI(http.Controller):
+    EXECUTION_TRANSPORT = "business_compatibility"
+    EXECUTION_TRANSPORT_BY_METHOD = {
+        "api_login": "authentication",
+        "api_logout": "authentication",
+        "api_session_get": "authentication",
+    }
 
     @http.route('/api/login', type='json', auth='public', csrf=False, cors='*', methods=['POST'])
     def api_login(self, **kwargs):

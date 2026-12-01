@@ -16,6 +16,7 @@ def _get_json_body():
 
 
 class PreferenceController(http.Controller):
+    EXECUTION_TRANSPORT = "business_compatibility"
     @http.route("/api/preferences/get", type="http", auth="public", methods=["GET", "POST"], csrf=False)
     def pref_get(self, **params):
         try:

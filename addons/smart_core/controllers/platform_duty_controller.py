@@ -74,6 +74,7 @@ def _namespace_id(env) -> str:
 
 
 class PlatformDutyController(http.Controller):
+    EXECUTION_TRANSPORT = "platform_control"
     @http.route(ROUTE, type="http", auth="public", methods=["GET"], csrf=False)
     def platform_duty(self, **params):
         try:

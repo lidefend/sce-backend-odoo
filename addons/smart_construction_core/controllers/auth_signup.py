@@ -15,6 +15,7 @@ _logger = logging.getLogger(__name__)
 
 
 class ScAuthSignup(AuthSignupHome):
+    EXECUTION_TRANSPORT = "authentication"
     def _password_recovery_self_service_enabled(self):
         value = request.env["ir.config_parameter"].sudo().get_param(
             "sc.password_recovery.self_service_enabled",

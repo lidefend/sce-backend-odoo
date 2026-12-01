@@ -301,6 +301,7 @@ def _normalize_result_shape(res: Any) -> Dict[str, Any]:
 # ===================== 控制器 =====================
 
 class IntentDispatcher(http.Controller):
+    EXECUTION_TRANSPORT = "business_intent"
     SOURCE_KIND = SOURCE_KIND
     SOURCE_AUTHORITIES = SOURCE_AUTHORITIES
     NO_BUSINESS_FACT_AUTHORITY = NO_BUSINESS_FACT_AUTHORITY

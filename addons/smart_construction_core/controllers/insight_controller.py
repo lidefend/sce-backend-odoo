@@ -10,6 +10,7 @@ from ..services.insight.project_insight_service import ProjectInsightService
 
 
 class InsightController(http.Controller):
+    EXECUTION_TRANSPORT = "business_compatibility"
 
     @http.route("/api/insight", type="http", auth="user", methods=["GET"], csrf=False)
     def get_insight(self, **params):

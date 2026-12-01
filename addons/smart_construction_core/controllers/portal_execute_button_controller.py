@@ -17,6 +17,7 @@ _logger = logging.getLogger(__name__)
 
 
 class PortalExecuteButtonController(http.Controller):
+    EXECUTION_TRANSPORT = "business_compatibility"
     @http.route(
         "/api/contract/portal_execute_button",
         type="http",

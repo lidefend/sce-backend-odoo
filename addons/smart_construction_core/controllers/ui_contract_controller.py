@@ -6,6 +6,7 @@ from .api_base import fail
 
 
 class UiContractController(http.Controller):
+    EXECUTION_TRANSPORT = "business_compatibility"
 
     @http.route("/api/ui/contract", type="http", auth="user", methods=["GET", "POST"], csrf=False)
     def ui_contract(self, **params):

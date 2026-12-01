@@ -15,6 +15,7 @@ _logger = logging.getLogger(__name__)
 
 
 class ExecuteController(http.Controller):
+    EXECUTION_TRANSPORT = "business_compatibility"
 
     @http.route("/api/execute_button", type="http", auth="user", methods=["POST"], csrf=False)
     def execute_button(self, **params):

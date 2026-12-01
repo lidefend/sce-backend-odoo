@@ -16,6 +16,7 @@ from .scene_template_controller import _apply_pack, _pack_hash
 
 
 class PackController(http.Controller):
+    EXECUTION_TRANSPORT = "platform_control"
     @http.route("/api/packs/publish", type="http", auth="public", methods=["POST"], csrf=False)
     def publish_pack(self, **params):
         try:
