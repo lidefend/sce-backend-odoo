@@ -65,6 +65,7 @@ declares view modes; Odoo resolves explicit action views or model default views.
 - Save button labels, “save before submit” guidance, validation feedback and collaboration copy consume the declared `form.save` label. Dispatch identity remains the stable technical `record.save` executor.
 - Native modifier evaluation now resolves every declared field through `resolveDeclaredModifierFieldValue(snapshot, live, field)`, so live form values and the contract snapshot use one ordered authority.
 - The frontend contract-basis ledger now binds page effective state and platform form persistence: 45 declaration bindings, 9 mechanism exemptions, 3 registered logic sites and 0 open defects.
+- P0 contract-producer source-evidence hashes were re-pinned to the current assembler and Contract V2 handler after the semantic changes, preventing stale source authority.
 
 ## Backend Conclusion
 
@@ -179,6 +180,7 @@ No unsupported omission is silently counted as passed.
 | Create/save user journey | passed | `make verify.frontend.create_record_user_journey.unit` |
 | Node component/embedded consumption | passed, 48 cases | `make verify.frontend.node_component.unit` |
 | Canonical form presenter | passed, 177 core cases plus declared-action cases | `make verify.frontend.canonical_form_presenter.unit` |
+| P0 contract fidelity plan | passed, 44 tests | `make verify.frontend.contract_fidelity.plan.unit` |
 
 `verify.frontend.quick.gate` passed every affected page/action/relation/modifier
 gate and reached the static build. The build is `not_run + environment_defect`

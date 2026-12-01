@@ -30,6 +30,7 @@
     "docs/architecture/action_semantics_v1.md",
     "docs/architecture/atomic_capability_and_user_handling_v1.md",
     "docs/architecture/native_atomic_capability_contract_coverage_v1.md",
+    "docs/architecture/p0_contract_producer_01/remediation_design.json",
     "docs/architecture/frontend_contract_basis_ledger.json",
     "docs/audit/test_coverage_registry/test_coverage_registry.json",
     "docs/engineering_convergence/complexity_budget_report.md",
