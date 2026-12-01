@@ -74,5 +74,6 @@ Three source-adjacent test rounds failed before convergence:
    before exercising product behavior. The helper was corrected and the exact
    role target passed 57 tests; the original failed iteration log is retained.
 
-No persistent database or deployment mutation has been performed. The next step
-is the clean candidate commit, independent review and exact-head PR CI.
+No persistent database or deployment mutation has been performed. The local
+candidate is committed. Exact-head PR CI, independent review, merge, deployment
+and user acceptance remain pending.

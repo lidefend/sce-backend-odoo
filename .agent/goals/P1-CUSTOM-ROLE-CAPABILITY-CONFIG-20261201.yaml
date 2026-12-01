@@ -3,7 +3,7 @@ schema_version: 1
 goal:
   id: P1-CUSTOM-ROLE-CAPABILITY-CONFIG-20261201
   title: "Configure enterprise roles through packages and concrete capabilities"
-  status: active
+  status: verification_pending
   formal_product_layer: P1 construction industry standard product
   layer_target: enterprise role composition, capability bundles and personnel assignment surface
   module:

@@ -156,11 +156,13 @@
       "kind": "offline"
     }
   },
-  "blockers": [],
-  "next_exact_step": "Prepare generated evidence, commit the exact candidate, run independent review and publish through the governed PR lane.",
+  "blockers": [
+    "Exact-head remote integration CI and independent review remain pending."
+  ],
+  "next_exact_step": "Publish the clean candidate through the governed PR lane and verify all required checks against the exact head.",
   "id": "P1-CUSTOM-ROLE-CAPABILITY-CONFIG-20261201",
   "branch": "fix/custom-role-capability-assignment-20261201",
-  "status": "active",
+  "status": "verification_pending",
   "goal": ".agent/goals/P1-CUSTOM-ROLE-CAPABILITY-CONFIG-20261201.yaml",
   "record": "docs/ops/iterations/p1_custom_role_capability_config_20261201.md",
   "evidence": {
