@@ -5,8 +5,14 @@
     ".agent/active-runs.json",
     ".agent/goals/BACKEND-EXECUTION-CHAIN-GOVERNANCE-20261202.yaml",
     ".agent/runs/BACKEND-EXECUTION-CHAIN-GOVERNANCE-20261202/run.json",
+    "addons/smart_core/core/extension_loader.py",
+    "addons/smart_core/core/handler_registry.py",
     "docs/architecture/backend_execution_chain_convergence_v1.md",
-    "docs/ops/iterations/backend_execution_chain_convergence_20261202.md"
+    "docs/ops/iterations/backend_execution_chain_convergence_20261202.md",
+    "make/dev_test.mk",
+    "scripts/verify/test_extension_runtime_context.py",
+    "scripts/verify/frontend_dev_incremental.py",
+    "scripts/verify/test_handler_registry_conflicts.py"
   ],
   "environment": {
     "kind": "offline",
@@ -15,13 +21,13 @@
   "verification_responsibility": {
     "local_targeted": {
       "status": "required",
-      "entrypoint": "make verify.docs.links verify.agent.ledger.unit",
-      "reason": "Phase 0 records an evidence-backed architecture baseline and does not change product behavior before owner confirmation."
+      "entrypoint": "make verify.docs.links verify.agent.ledger.unit verify.intent.execution_boundary.guard verify.frontend.dev.incremental.unit",
+      "reason": "Phase 1 changes the P0 handler and extension registries, so the exact local set includes the execution-boundary guard, its registry lifecycle tests and the governance records."
     },
     "remote_integration": {
-      "status": "excluded",
+      "status": "required",
       "entrypoint": "exact-head required PR CI",
-      "reason": "No product code or executable contract changes exist in phase 0; remote integration becomes required when implementation starts."
+      "reason": "Phase 1 changes runtime intent registration in smart_core; remote exact-head CI is required before integration."
     },
     "scheduled_release": {
       "status": "excluded",
@@ -57,16 +63,31 @@
     "existing_intent_boundary": {
       "target": "verify.intent.execution_boundary.guard",
       "inputs": [
+        "addons/smart_core/core/extension_loader.py",
+        "addons/smart_core/core/handler_registry.py",
         "addons/smart_core/core/native_operation_proxy.py",
+        "scripts/verify/test_extension_runtime_context.py",
+        "scripts/verify/test_handler_registry_conflicts.py",
         "scripts/verify/intent_execution_boundary_guard.py",
         "scripts/verify/test_intent_execution_boundary_guard.py",
         "make/dev_test.mk"
       ],
       "kind": "offline"
+    },
+    "incremental_planner": {
+      "target": "verify.frontend.dev.incremental.unit",
+      "inputs": [
+        "config/ci/path_ownership_v1.json",
+        "make/frontend.mk",
+        "scripts/ops/incremental_execution.py",
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py"
+      ],
+      "kind": "offline"
     }
   },
   "blockers": [],
-  "next_exact_step": "Complete phase-0 inventory and obtain owner confirmation of the execution-family taxonomy and direct-route exceptions before product code changes.",
+  "next_exact_step": "Add the execution-family declaration contract and transport registry after validating the fail-closed intent and alias registry in the exact candidate.",
   "id": "BACKEND-EXECUTION-CHAIN-GOVERNANCE-20261202",
   "branch": "refactor/backend-execution-chain-governance-20261202",
   "status": "active",

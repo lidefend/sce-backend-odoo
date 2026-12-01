@@ -83,26 +83,77 @@ extension_loader and handler_registry
 
 | Check | Result | Evidence |
 | --- | --- | --- |
-| `verify.docs.links` | passed, 5 tests | `.runtime/agent-runs/BACKEND-EXECUTION-CHAIN-GOVERNANCE-20261202/docs-links.log` |
-| `verify.agent.ledger.unit` | passed, 18 tests | `.runtime/agent-runs/BACKEND-EXECUTION-CHAIN-GOVERNANCE-20261202/agent-ledger-rerun.log` |
-| `verify.intent.execution_boundary.guard` | passed, 35 tests | `.runtime/agent-runs/BACKEND-EXECUTION-CHAIN-GOVERNANCE-20261202/intent-boundary.log` |
+| `verify.docs.links` | passed, 5 tests | `.runtime/agent-runs/BACKEND-EXECUTION-CHAIN-GOVERNANCE-20261202/docs-links-phase1.log` |
+| `verify.agent.ledger.unit` | passed, 18 tests | `.runtime/agent-runs/BACKEND-EXECUTION-CHAIN-GOVERNANCE-20261202/agent-ledger-phase1.log` |
+| `verify.intent.execution_boundary.guard` | passed, 58 tests | `.runtime/agent-runs/BACKEND-EXECUTION-CHAIN-GOVERNANCE-20261202/intent-boundary-phase1.log` |
 
 All three checks are registered in the active run and currently resolve as
 reusable for the same HEAD and declared inputs. These are local governance
 receipts, not PR integration or release evidence.
 
+## Phase 1 Progress
+
+The first identity-registry convergence is implemented:
+
+- platform handler auto-registration no longer warns and overwrites on duplicate
+  canonical intents or aliases;
+- canonical and alias ownership is preflighted as one declaration and published
+  atomically, so a failed alias collision leaves no partial handler entry;
+- extension loading rejects undeclared names and normalizes declared aliases
+  through the same ownership rule;
+- empty, malformed and duplicate aliases fail closed.
+
+The affected `verify.intent.execution_boundary.guard` entry passed with 58 tests
+across the generic native operation boundaries, registry conflict cases,
+extension lifecycle cases and the existing execution-boundary guard.
+
+The owning-module runtime lane then loaded the real `smart_core` registry through
+the isolated `local.test` profile:
+
+```text
+make local.test.test MODULE=smart_core TEST_TAGS=extension_runtime_context
+```
+
+The disposable attempt database
+`sc_test_8a2ebaf70936_f0ba63f48410` passed 6 tests with `source_unchanged=true`.
+The original log is
+`.runtime/test-baseline/1796154750605668019/odoo.log`; its machine receipt is
+`.runtime/test-baseline/1796154750605668019/receipt.json`. This verifies that the
+real handler catalog still builds and is isolated by Odoo Registry.
+
+`verify.changed_tests.orm` was not used as the result owner because it correctly
+rejected the mixed production-plus-test change as outside its test-only lane.
+The owning-module `local.test` result above is the runtime evidence instead.
+
+The default incremental entry then passed with no unmapped paths:
+
+```text
+make ci.local.iteration
+```
+
+It executed six targets and reported 147 tests: 101 permission-truth ORM cases,
+2 extension-lifecycle ORM cases, 6 extension-runtime ORM cases, 17 extension
+runtime unit cases and 21 test-coverage registry cases. It also reused the 58
+execution-boundary tests, 315 planner cases and 18 agent-ledger cases unchanged.
+The machine receipt is
+`.runtime/frontend-dev-validation/executions/20261201T195718Z-221457-825559015/receipt.json`.
+
+Execution-family declarations, transport classification and mutation-safe
+`su_env` enforcement remain pending. No database migration, deployment or user
+acceptance was performed.
+
 ## Status
 
 - Phase 0 static inventory: complete.
 - Runtime registry reconciliation: not run.
-- Product code changes: not started.
+- Product code changes: Phase 1 fail-closed identity registry implemented.
 - PR: not created.
 - Deployment: not run.
 - User acceptance: not run.
 
 ## Next Exact Step
 
-Confirm the four decisions in section 7 of
-`docs/architecture/backend_execution_chain_convergence_v1.md`; then implement the
-machine-readable execution-family inventory and fail-closed registry guard before
-migrating routes or handlers.
+Add the machine-readable execution-family declaration contract and transport
+registry against the now fail-closed intent and alias catalog. Transport
+migration and `su_env` restriction follow the command taxonomy in section 7 of
+`docs/architecture/backend_execution_chain_convergence_v1.md`.

@@ -2513,6 +2513,7 @@ RULES = (
         "addons/smart_core/tests/test_api_data_batch_id_boundaries.py",
         "scripts/verify/baselines/intent_model_bound_migration_v1.json",
         "scripts/verify/intent_execution_boundary_guard.py",
+        "scripts/verify/test_handler_registry_conflicts.py",
         "scripts/verify/test_intent_execution_boundary_guard.py",
     ), (
         "verify.intent.execution_boundary.guard",

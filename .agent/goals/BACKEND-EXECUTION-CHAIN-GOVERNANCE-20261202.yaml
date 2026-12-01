@@ -54,4 +54,4 @@ goal:
   rollback: >-
     Revert the phase commit set. Do not rewrite tenant data or disable native Odoo
     access rules during rollback.
-  next_exact_step: Finish phase-0 inventory and obtain owner confirmation of the execution-family taxonomy before product code changes.
+  next_exact_step: Add the execution-family declaration contract and transport registry after validating the fail-closed intent and alias registry in the exact candidate.

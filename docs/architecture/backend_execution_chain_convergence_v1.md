@@ -1,6 +1,7 @@
 # Backend Execution Chain Convergence v1
 
-Status: discovery baseline; implementation taxonomy requires owner confirmation.
+Status: Phase 1 registration enforcement implemented; execution-family,
+transport and mutation-authority convergence remain in progress.
 
 ## 1. Objective
 
@@ -184,10 +185,17 @@ No product behavior changes in this phase.
 ### Phase 1: One transport and one identity registry
 
 - canonical transport registry;
-- duplicate intent/alias registration fails closed;
+- duplicate intent/alias registration fails closed and publishes canonical and
+  alias ownership atomically;
 - handler-family declaration is required;
 - every other route is retired, delegated or infrastructure-only;
 - direct mutation use declares its owner and reason.
+
+The identity half of Phase 1 is implemented: both platform auto-registration and
+extension loading now reject duplicate canonical names, alias/canonical
+collisions, duplicate aliases within one declaration, and extension entries that
+were not declared by the handler. The atomic registration boundary prevents a
+failed alias from leaving a partial canonical entry.
 
 ### Phase 2: Retire duplicate business routes
 
@@ -225,4 +233,7 @@ No product behavior changes in this phase.
 4. `su_env` is unavailable to mutation handlers and allowed only for explicitly
    classified read-only metadata/projection work.
 
-Implementation must not start until these boundaries are confirmed.
+The fail-closed identity registry is implemented without relying on these
+remaining ownership decisions. Transport migration, execution-family assignment
+and mutation-environment enforcement remain pending until the command taxonomy is
+fixed.
