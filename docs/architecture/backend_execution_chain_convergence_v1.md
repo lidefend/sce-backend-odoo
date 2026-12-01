@@ -1,8 +1,7 @@
 # Backend Execution Chain Convergence v1
 
-Status: Phase 1 registration, execution-family and transport registry enforcement
-implemented; direct-route migration and mutation-authority convergence remain in
-progress.
+Status: Phase 1 registration, execution-family, transport and mutation-authority
+enforcement implemented; direct-route migration remains in progress.
 
 ## 1. Objective
 
@@ -209,6 +208,20 @@ boundary. Explicit handler declarations are validated; unknown values fail
 closed.
 
 The transport registry now requires every controller class to declare one
+execution transport. The current 51 routes resolve as one business intent entry,
+10 authentication routes, 20 platform-control routes, three public product
+catalog routes, one runtime reference and 16 explicitly frozen direct-business
+compatibility routes. New direct-business routes fail the guard; retiring one
+requires removing its exact baseline entry. The 16 compatibility routes are
+migration debt, not an alternate supported execution model.
+
+Mutation authority is now enforced by the execution-family contract. The
+ordinary `su_env` property raises for every mutation-capable family. A
+mutation-capable handler may opt into `metadata_env` only for explicitly
+read-only projection and route-authority work; `execute_button` is the sole
+current declaration and uses that environment only to load the action contract.
+The final object/button execution still uses the actor `env`, native ACLs and
+record rules.
 execution transport. The current 51 routes resolve as one business intent entry,
 10 authentication routes, 20 platform-control routes, three public product
 catalog routes, one runtime reference and 16 explicitly frozen direct-business

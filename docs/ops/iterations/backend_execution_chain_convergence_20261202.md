@@ -186,22 +186,37 @@ baseline. Adding another one fails the guard. Authentication, platform control,
 catalog and runtime-reference remain explicit non-business-intent transports.
 The boundary entry now passes 74 tests with zero route-classification errors.
 
-Migrating or retiring the 16 compatibility routes and mutation-safe `su_env`
-enforcement remain pending. No database migration, deployment or user acceptance
-was performed.
+Mutation authority is now closed at the base handler. The `su_env` property
+raises for every mutation-capable execution family; projection families retain
+their existing metadata access. The mutation-only `metadata_env` exception
+requires an explicit read-only declaration and the current `execute_button`
+implementation uses it only to load the action contract and route authority.
+Final button execution remains on the actor `env`.
+
+Validation for this increment:
+
+- `verify.intent_group.authorization.unit`: 61 tests passed, including denial of
+  `su_env` reads and writes for mutation handlers and the declared read-only
+  metadata exception;
+- `verify.execute_button.authority.unit`: 43 tests passed;
+- `verify.native_business.execution.orm`: 7 real ORM cases passed after the
+  lazy signature mapping was corrected.
+
+Retiring the 16 compatibility routes remains pending. No database migration,
+deployment or user acceptance was performed.
 
 ## Status
 
 - Phase 0 static inventory: complete.
 - Runtime registry reconciliation: not run.
 - Product code changes: Phase 1 fail-closed identity registry,
-  execution-family contract and controller transport registry implemented.
+  execution-family contract, controller transport registry and mutation-safe
+  superuser boundary implemented.
 - PR: not created.
 - Deployment: not run.
 - User acceptance: not run.
 
 ## Next Exact Step
 
-Retire or delegate the 16 frozen direct-business compatibility routes, then
-enforce mutation-safe `su_env` according to the command taxonomy in section 7 of
-`docs/architecture/backend_execution_chain_convergence_v1.md`.
+Retire or delegate the 16 frozen direct-business compatibility routes while
+preserving the actor-only mutation environment and native permission chain.

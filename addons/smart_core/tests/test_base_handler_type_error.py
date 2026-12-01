@@ -45,16 +45,20 @@ def _load_base_handler():
 
     execution_family_name = "odoo.addons.smart_core.core.execution_family"
     execution_family_module = types.ModuleType(execution_family_name)
-    execution_family_module.handler_execution_contract = lambda handler_cls: {
-        "family": "projection_read",
-        "explicit": False,
-        "mutation_capable": False,
-        "transport": "intent",
-        "source_kind": "",
-        "authority_sources": ["odoo.env"],
-        "result_contract": "intent_envelope_v1",
-        "native_permission_required": True,
-    }
+    def execution_contract(handler_cls):
+        mutation_capable = bool(getattr(handler_cls, "STUB_MUTATION_CAPABLE", False))
+        return {
+            "family": "native_business_command" if mutation_capable else "projection_read",
+            "explicit": False,
+            "mutation_capable": mutation_capable,
+            "transport": "intent",
+            "source_kind": "",
+            "authority_sources": ["odoo.env"],
+            "result_contract": "intent_envelope_v1",
+            "native_permission_required": True,
+        }
+
+    execution_family_module.handler_execution_contract = execution_contract
     sys.modules[execution_family_name] = execution_family_module
 
     base_name = "odoo.addons.smart_core.core.base_handler"
@@ -107,6 +111,39 @@ class TestBaseHandlerTypeError(unittest.TestCase):
             def handle(self):
                 return {"ok": True}
         self.assertTrue(Handler(env=_FakeEnv()).run(payload={"params": {"op": "read", "preview_token": "test"}})["ok"])
+
+    def test_projection_handler_can_use_superuser_metadata_environment(self):
+        class Handler(self.base.BaseIntentHandler):
+            INTENT_TYPE = "read.intent"
+
+        handler = Handler(env=_FakeEnv())
+        self.assertIs(handler.su_env, handler._su_env)
+
+    def test_mutation_handler_cannot_access_superuser_environment(self):
+        class Handler(self.base.BaseIntentHandler):
+            INTENT_TYPE = "business.command"
+            STUB_MUTATION_CAPABLE = True
+
+        handler = Handler(env=_FakeEnv())
+        with self.assertRaisesRegex(Exception, "SUPERUSER_ENV_NOT_AUTHORIZED_FOR_MUTATION"):
+            _ = handler.su_env
+        with self.assertRaisesRegex(Exception, "SUPERUSER_ENV_NOT_AUTHORIZED_FOR_MUTATION"):
+            handler.su_env = object()
+
+    def test_mutation_handler_metadata_environment_requires_explicit_read_only_declaration(self):
+        class UndeclaredHandler(self.base.BaseIntentHandler):
+            INTENT_TYPE = "business.command"
+            STUB_MUTATION_CAPABLE = True
+
+        class DeclaredHandler(self.base.BaseIntentHandler):
+            INTENT_TYPE = "business.command"
+            STUB_MUTATION_CAPABLE = True
+            READ_ONLY_METADATA_ENV_ALLOWED = True
+
+        with self.assertRaisesRegex(Exception, "READ_ONLY_METADATA_ENV_NOT_DECLARED"):
+            _ = UndeclaredHandler(env=_FakeEnv()).metadata_env
+        declared = DeclaredHandler(env=_FakeEnv())
+        self.assertIs(declared.metadata_env, declared._su_env)
 
     def test_internal_type_error_is_not_swallowed_by_signature_fallback(self):
         calls = []

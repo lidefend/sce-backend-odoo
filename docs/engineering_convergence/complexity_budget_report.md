@@ -170,11 +170,11 @@ Generated from repository source files. This report is informational during the 
 | 1145 | Python source | `scripts/verify/visible_data_usability_matrix_probe.py` |
 | 1134 | Python source | `addons/smart_core/handlers/ui_contract_v2_projection.py` |
 | 1133 | Python source | `scripts/verify/test_local_development_lifecycle.py` |
+| 1132 | Python source | `addons/smart_core/tests/test_execute_button_server_action_boundaries.py` |
 | 1131 | Python source | `scripts/release/test_release_publication.py` |
 | 1128 | Python source | `addons/smart_construction_core/models/support/approval_policy.py` |
-| 1128 | Python source | `addons/smart_core/tests/test_execute_button_server_action_boundaries.py` |
+| 1121 | Python source | `addons/smart_core/handlers/execute_button.py` |
 | 1121 | Python source | `scripts/release/production_backup_restore.py` |
-| 1120 | Python source | `addons/smart_core/handlers/execute_button.py` |
 | 1117 | Python source | `scripts/ops/codex_agent_controller.py` |
 | 1110 | Python source | `addons/smart_core/handlers/load_contract.py` |
 | 1100 | Python source | `scripts/ci/test_backend_suite_plan.py` |

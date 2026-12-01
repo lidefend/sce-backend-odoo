@@ -57,6 +57,10 @@ class BaseIntentHandler:
     # implement machine_access_for(params) from their own authoritative operation
     # contract; the central scope gate never guesses from intent names.
     MACHINE_ACCESS = "deny"
+    # Mutation handlers cannot obtain a superuser environment. The one explicit
+    # contract below exposes a read-only metadata projection for execute_button;
+    # the ordinary su_env property remains unavailable to every mutation family.
+    READ_ONLY_METADATA_ENV_ALLOWED = False
 
     @classmethod
     def execution_contract(cls) -> Dict[str, Any]:
@@ -83,8 +87,9 @@ class BaseIntentHandler:
             raise RuntimeError(f"{self.__class__.__name__} requires a valid env")
 
         self.env = env
-         # 显式构造超级环境（不要调用 env.sudo()）
-        self.su_env = su_env or api.Environment(env.cr, SUPERUSER_ID, dict(env.context or {}))
+        # 显式构造超级环境（不要调用 env.sudo()）。Property access below
+        # enforces the execution-family boundary; mutation handlers cannot use it.
+        self._su_env = su_env or api.Environment(env.cr, SUPERUSER_ID, dict(env.context or {}))
         self.request = request
         self.context = (env.context or {}).copy()
         if context:
@@ -102,6 +107,24 @@ class BaseIntentHandler:
             self.path_params = self.context.get("path_params") or {}
         else:
             self.path_params = {}
+
+    @property
+    def su_env(self):
+        if self.execution_contract()["mutation_capable"]:
+            raise AccessError("SUPERUSER_ENV_NOT_AUTHORIZED_FOR_MUTATION")
+        return self._su_env
+
+    @su_env.setter
+    def su_env(self, value):
+        if self.execution_contract()["mutation_capable"]:
+            raise AccessError("SUPERUSER_ENV_NOT_AUTHORIZED_FOR_MUTATION")
+        self._su_env = value
+
+    @property
+    def metadata_env(self):
+        if not bool(self.READ_ONLY_METADATA_ENV_ALLOWED):
+            raise AccessError("READ_ONLY_METADATA_ENV_NOT_DECLARED")
+        return self._su_env
     # ---- 权限校验（按需覆盖/增强）----
     def _check_permissions(self):
         # Handler-specific checks only; REQUIRED_GROUPS belongs to run().
@@ -142,7 +165,7 @@ class BaseIntentHandler:
                 non_idempotent=bool(getattr(self, "NON_IDEMPOTENT_ALLOWED", "")))
             if denied:
                 return denied
-        self.execution_contract()
+        execution_contract = self.execution_contract()
         # Single intent-group gate for both routed and direct execution.
         # Re-evaluate every execution; payload/context cannot supply a decision.
         self.enforce_required_groups()
@@ -169,9 +192,25 @@ class BaseIntentHandler:
             "ctx": mapped_ctx,
             "context": mapped_ctx,
             "env": self.env,
-            "su_env": self.su_env,
             "request": self.request,
         }
+        parameter_names = {
+            param.name for param in sig.parameters.values()
+            if param.name != "self"
+        }
+        accepts_kwargs = any(
+            param.kind == inspect.Parameter.VAR_KEYWORD
+            for param in sig.parameters.values()
+        )
+        mutation_capable = bool(execution_contract.get("mutation_capable"))
+        if "su_env" in parameter_names and mutation_capable:
+            raise AccessError("SUPERUSER_ENV_NOT_AUTHORIZED_FOR_MUTATION")
+        if "su_env" in parameter_names or (accepts_kwargs and not mutation_capable):
+            mapping["su_env"] = self.su_env
+        if (
+            "metadata_env" in parameter_names or accepts_kwargs
+        ) and bool(getattr(self, "READ_ONLY_METADATA_ENV_ALLOWED", False)):
+            mapping["metadata_env"] = self.metadata_env
 
         # 仅传入对方签名里声明的参数；若 handler 接收 **kwargs，则显式提供完整运行上下文。
         kwargs = {}

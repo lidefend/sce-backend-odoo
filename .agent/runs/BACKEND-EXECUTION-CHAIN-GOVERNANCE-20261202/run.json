@@ -34,7 +34,9 @@
     "addons/smart_core/controllers/user_activation.py",
     "addons/smart_core/tests/__init__.py",
     "addons/smart_core/tests/test_base_handler_type_error.py",
+    "addons/smart_core/tests/test_execute_button_server_action_boundaries.py",
     "addons/smart_core/tests/test_execution_family_catalog.py",
+    "addons/smart_core/handlers/execute_button.py",
     "docs/architecture/backend_execution_chain_convergence_v1.md",
     "docs/ops/iterations/backend_execution_chain_convergence_20261202.md",
     "make/ci.mk",
@@ -53,8 +55,8 @@
   "verification_responsibility": {
     "local_targeted": {
       "status": "required",
-      "entrypoint": "make verify.docs.links verify.agent.ledger.unit verify.intent.execution_boundary.guard verify.extension.runtime_context.orm verify.frontend.dev.incremental.unit",
-      "reason": "Phase 1 changes the P0 handler, extension, execution-family and controller transport contracts, so the exact local set includes offline boundary tests, the owning ORM contract, planner selection and governance records."
+      "entrypoint": "make verify.docs.links verify.agent.ledger.unit verify.intent.execution_boundary.guard verify.intent_group.authorization.unit verify.extension.runtime_context.orm verify.native_business.execution.orm verify.frontend.dev.incremental.unit",
+      "reason": "Phase 1 changes the P0 handler, extension, execution-family, transport and mutation-authority contracts, so the exact local set includes offline boundary tests, actor/metadata environment tests, owning ORM contracts, planner selection and governance records."
     },
     "remote_integration": {
       "status": "required",
@@ -103,6 +105,7 @@
         "addons/smart_core/core/handler_registry.py",
         "addons/smart_core/core/native_operation_proxy.py",
         "addons/smart_core/controllers",
+        "addons/smart_core/handlers/execute_button.py",
         "scripts/verify/controller_execution_transport_guard.py",
         "scripts/verify/test_controller_execution_transport_guard.py",
         "scripts/verify/test_extension_runtime_context.py",
@@ -111,6 +114,16 @@
         "scripts/verify/intent_execution_boundary_guard.py",
         "scripts/verify/test_intent_execution_boundary_guard.py",
         "make/dev_test.mk"
+      ],
+      "kind": "offline"
+    },
+    "intent_group_su_env": {
+      "target": "verify.intent_group.authorization.unit",
+      "inputs": [
+        "addons/smart_core/core/base_handler.py",
+        "addons/smart_core/tests/test_base_handler_type_error.py",
+        "addons/smart_core/tests/test_execute_button_server_action_boundaries.py",
+        "addons/smart_core/security/intent_authorization.py"
       ],
       "kind": "offline"
     },
@@ -127,6 +140,16 @@
       ],
       "kind": "runtime"
     },
+    "native_business_su_env_orm": {
+      "target": "verify.native_business.execution.orm",
+      "inputs": [
+        "addons/smart_core/core/base_handler.py",
+        "addons/smart_core/handlers/execute_button.py",
+        "addons/smart_construction_core/tests/test_native_business_execution.py",
+        "make/dev_test.mk"
+      ],
+      "kind": "runtime"
+    },
     "incremental_planner": {
       "target": "verify.frontend.dev.incremental.unit",
       "inputs": [
@@ -140,7 +163,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Retire or delegate the 16 frozen business-compatibility routes and enforce mutation-safe su_env without adding a parallel permission gate.",
+  "next_exact_step": "Retire or delegate the 16 frozen business-compatibility routes while preserving the actor-only mutation environment and native permission chain.",
   "id": "BACKEND-EXECUTION-CHAIN-GOVERNANCE-20261202",
   "branch": "refactor/backend-execution-chain-governance-20261202",
   "status": "active",

@@ -16,6 +16,10 @@ class _BaseIntentHandler:
         self.params = self.payload.get("params", self.payload) if isinstance(self.payload, dict) else {}
         self.context = context or {}
 
+    @property
+    def metadata_env(self):
+        return self.su_env
+
 
 class _Action:
     _name = "ir.actions.server"

@@ -51,6 +51,7 @@ class ExecuteButtonHandler(BaseIntentHandler):
     PLATFORM_CONTROL_ADMIN_ALLOWED = True
     ACL_MODE = "explicit_check"
     NON_IDEMPOTENT_ALLOWED = "button methods can trigger business side effects beyond replay-safe scope"
+    READ_ONLY_METADATA_ENV_ALLOWED = True
     SOURCE_KIND = "odoo_model_button_proxy"
     SOURCE_AUTHORITIES = (
         "ui.contract.v2.actionContract",
@@ -88,7 +89,7 @@ class ExecuteButtonHandler(BaseIntentHandler):
 
         result = UiContractV2Handler(
             self.env,
-            su_env=self.su_env,
+            su_env=self.metadata_env,
             request=self.request,
             context=self.context,
             payload={
@@ -128,7 +129,7 @@ class ExecuteButtonHandler(BaseIntentHandler):
 
         result = RouteAuthorityValidateHandler(
             self.env,
-            su_env=self.su_env,
+            su_env=self.metadata_env,
             request=self.request,
             context=self.context,
             payload={"params": {"action_id": action_id}},
@@ -201,7 +202,7 @@ class ExecuteButtonHandler(BaseIntentHandler):
 
                 def validate_entry(parent_action_id, parent_menu_id, parent_model):
                     result = RouteAuthorityValidateHandler(
-                        self.env, su_env=self.su_env, request=self.request, context=self.context,
+                        self.env, su_env=self.metadata_env, request=self.request, context=self.context,
                         payload={"params": {"action_id": parent_action_id}},
                     ).handle()
                     envelope = result.to_legacy_dict() if hasattr(result, "to_legacy_dict") else result
