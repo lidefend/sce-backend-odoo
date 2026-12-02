@@ -135,30 +135,6 @@ class PortalLifecycleContractIntentHandler(_ProductProjectionHandler):
         ))
 
 
-class PortalExecuteButtonContractIntentHandler(_ProductProjectionHandler):
-    EXECUTION_POLICIES = ('read',)
-    INTENT_TYPE = "portal.action.contract"
-    DESCRIPTION = "Project the allowed portal action contract"
-    SOURCE_KIND = "portal_action_contract_projection"
-    SOURCE_AUTHORITIES = (
-        "project.project",
-        "portal.action.registry",
-        "ir.model.access",
-        "ir.rule",
-    )
-
-    def handle(self, payload=None, ctx=None):
-        from ..services.portal_execute_button_service import PortalExecuteButtonService
-
-        model = self.get_str("model") or None
-        method = self.get_str("method") or None
-        res_id = self.get_int("res_id") or self.get_int("record_id") or None
-        data = PortalExecuteButtonService(self.env).build_contract(
-            model=model,
-            res_id=res_id,
-            method=method,
-        )
-        return self._ok(data)
 
 
 def _preference_payload(preference):

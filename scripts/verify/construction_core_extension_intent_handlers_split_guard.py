@@ -46,7 +46,6 @@ HANDLER_MODULES = {
         "CapabilityMatrixIntentHandler",
         "PortalDashboardIntentHandler",
         "PortalLifecycleContractIntentHandler",
-        "PortalExecuteButtonContractIntentHandler",
         "ProjectCapabilitiesIntentHandler",
         "ProjectInsightIntentHandler",
         "ScenePreferenceGetIntentHandler",

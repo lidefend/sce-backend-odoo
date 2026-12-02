@@ -16,7 +16,6 @@ ALLOWED_OPS = {
     "meta.describe_project_capabilities",
     "contract.capability_matrix",
     "contract.portal_dashboard",
-    "contract.portal_execute_button",
     "intent.invoke",
 }
 ALLOWED_VIEW_TYPES = {"form", "list", "kanban"}

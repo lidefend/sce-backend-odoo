@@ -467,3 +467,24 @@ source_unchanged=true、隔离库 cleanup=absent；不冒充后续 clean SHA 的
 失败根因：旧夹具未经过共享门禁/缺少声明（PIT-055）；Odoo Environment
 必须调用 env(context=...) 而非 with_context（PIT-017），保留 v1 失败日志。
 现存远端主线 517385a9 全量通过；本分支远端集成仍待完成。
+
+### 门户演示执行与历史报告退役
+
+移除仅返回提示的 portal ping 模型方法、独立 HTTP、服务、只读契约、扩展钩子和
+门户按钮消费者。门户工作台与生命周期投影保留。快照工具的 execute_method 原始
+方法旁路同步移除，原生执行只用已有 intent.invoke + 新鲜动作契约授权。
+旧快照作为历史材料保留，已移除要求演示方法永存的守卫及专用验证入口。
+
+12 项安装态投影 ORM 通过：portal-retirement-orm-v1.log，
+.runtime/test-baseline/1796221152829169307/receipt.json；注册表和模型断言确认
+演示入口不再可执行，其他投影和偏好功能仍通过。静态边界、行业守卫、扩展消费者、
+两个扩展拆分守卫通过。真实模块删除触发一次隔离模板更新，未修改持久库。
+
+P4 历史 semantic/week2/phasex 报告链退役：它把旧快照的固定能力数量和报告存在
+冒充当前行为，再逐层汇总。实际发现 system.init 历史数量漂移，原始失败保存在
+portal-retirement-exporter-v1.log 与 historical-semantic-drift.json（PIT-009）。
+不修改旧快照使其变绿，不以删除报告宣称行为通过。当前准入继续由受影响真实测试、
+精确 PR 集成与精确 main 发布资格分别承担；产品交付清单移除过时 phasex 汇总项。
+
+portal-retirement-final-focused.log：执行边界、行业守卫、扩展消费者与 331 项选测测试全部通过。
+提交门禁发现 3 条已退役目标仍留在僵尸面登记名册（PIT-009）；同步删除登记，不提高冻结上限。

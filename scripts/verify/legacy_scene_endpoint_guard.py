@@ -16,6 +16,7 @@ SCAN_ROOTS = (
 )
 PATTERN = re.compile(r"/api/scenes/my")
 RETIRED_PATTERNS = {
+    "/api/portal/execute_button": re.compile(r"/api/portal/execute_button"),
     "/api/insight": re.compile(r"/api/insight(?:\?|[\"'\\s])"),
     "/api/contract/capability_matrix": re.compile(r"/api/contract/capability_matrix"),
     "/api/contract/portal_dashboard": re.compile(r"/api/contract/portal_dashboard"),

@@ -1278,10 +1278,6 @@ verify.catalog.runtime.source.rules.guard: guard.prod.forbid
 verify.phasex.p2: guard.prod.forbid verify.role.capability.diff.report verify.runtime.trend.report verify.catalog.runtime.explain.report verify.catalog.runtime.source.rules.guard
 	@echo "[OK] verify.phasex.p2 done"
 
-.PHONY: verify.semantic.behavior.guard.report
-verify.semantic.behavior.guard.report: guard.prod.forbid
-	@python3 scripts/verify/semantic_behavior_guard_report.py
-
 .PHONY: verify.product.capability.matrix.v2.report
 verify.product.capability.matrix.v2.report: guard.prod.forbid
 	@python3 scripts/verify/product_capability_matrix_v2_report.py
@@ -1293,17 +1289,11 @@ verify.stress.regression.policy.guard: guard.prod.forbid
 verify.system.stability.stress.regression: guard.prod.forbid verify.stress.regression.policy.guard
 	@python3 scripts/verify/system_stability_stress_regression.py
 
-.PHONY: verify.sprint.week1.audit.report verify.sprint.week2.final.report
+.PHONY: verify.sprint.week1.audit.report
 verify.sprint.week1.audit.report: guard.prod.forbid
 	@$(MAKE) verify.capability.dormant.explain.guard
 	@python3 scripts/verify/sprint_week1_audit_report.py
 
-verify.sprint.week2.final.report: guard.prod.forbid
-	@python3 scripts/verify/sprint_week2_final_report.py
-
-.PHONY: verify.phasex.operating.summary
-verify.phasex.operating.summary: guard.prod.forbid
-	@python3 scripts/verify/phasex_operating_summary_report.py
 
 verify.bundle.installation.ready: guard.prod.forbid
 	@PYTHONPATH=scripts/verify python3 scripts/verify/test_python_http_smoke_db_routing.py

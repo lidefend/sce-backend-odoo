@@ -1879,8 +1879,6 @@ def smart_core_native_view_widget_payload(env, request):
     return ProjectNativeViewWidgetPayloadService(env).build(request)
 
 
-def smart_core_build_portal_execute_button_contract(env, model, res_id, method):
-    return _service_builders.build_portal_execute_button_contract(env, model, res_id, method)
 
 
 def smart_core_build_project_execution_service(env):

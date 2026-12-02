@@ -7,7 +7,6 @@ from odoo.addons.smart_construction_core.handlers.product_surface_projection imp
     CapabilityMatrixIntentHandler,
     PortalDashboardIntentHandler,
     PortalLifecycleContractIntentHandler,
-    PortalExecuteButtonContractIntentHandler,
     ProjectCapabilitiesIntentHandler,
     ProjectInsightIntentHandler,
     ScenePreferenceGetIntentHandler,
@@ -80,15 +79,12 @@ class TestProductSurfaceProjectionHandlers(TransactionCase):
         self.assertFalse(result["ok"])
         self.assertEqual(result["code"], 404)
 
-    def test_portal_action_contract_projects_native_access(self):
-        data = self._run(PortalExecuteButtonContractIntentHandler, {
-            "model": "project.project",
-            "res_id": self.project.id,
-            "method": "action_portal_ping",
-        })
-        self.assertTrue(data["allowed"])
-        self.assertEqual(data["target"]["model"], "project.project")
-        self.assertEqual(data["target"]["res_id"], self.project.id)
+    def test_ping_only_portal_execution_is_retired(self):
+        from odoo.addons.smart_core.core.extension_loader import handlers_for_env
+        self.assertNotIn("portal.action.contract", handlers_for_env(self.env))
+        self.assertNotIn("sc.execute_button.service", self.env.registry.models)
+        self.assertFalse(hasattr(self.project, "action_portal_ping"))
+        self.assertFalse(hasattr(self.project, "action_portal_demo_ping"))
 
     def test_scene_preference_get_is_read_only(self):
         data = self._run(ScenePreferenceGetIntentHandler, {})

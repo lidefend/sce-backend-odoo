@@ -63,14 +63,6 @@
     return intent("portal.dashboard", {});
   }
 
-  function getPortalExecuteButton(params) {
-    return intent("portal.action.contract", params || {});
-  }
-
-  function executePortalButton(payload) {
-    return jsonRequest("/api/portal/execute_button", payload);
-  }
-
   root.api = {
     intent,
     listProjects,
@@ -78,7 +70,5 @@
     getPortalContract,
     getCapabilityMatrix,
     getPortalDashboard,
-    getPortalExecuteButton,
-    executePortalButton,
   };
 })();

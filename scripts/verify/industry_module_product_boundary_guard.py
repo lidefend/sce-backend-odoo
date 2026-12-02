@@ -63,10 +63,6 @@ REQUIRED_PACKAGE_DIRS = (
     "smart_construction_scene/profiles",
     "smart_construction_scene/providers",
 )
-PORTAL_EXECUTE_LEGACY_ALLOWLIST = {
-    "addons/smart_construction_core/models/support/portal_execute.py",
-    "addons/smart_construction_core/services/portal_execute_button_service.py",
-}
 
 
 def _manifest(module: str) -> dict:
@@ -451,56 +447,8 @@ def verify_python_package_boundaries() -> list[str]:
     return errors
 
 
-def verify_portal_execute_demo_boundary() -> list[str]:
-    errors: list[str] = []
-    service = ADDONS / "smart_construction_core" / "services/portal_execute_button_service.py"
-    snapshot = ROOT / "docs/contract/snapshots/portal_execute_button_pm.json"
-    service_text = service.read_text(encoding="utf-8") if service.is_file() else ""
-    snapshot_text = snapshot.read_text(encoding="utf-8") if snapshot.is_file() else ""
-
-    if 'method = method or "action_portal_demo_ping"' in service_text:
-        errors.append("smart_construction_core: portal execute default method must not use action_portal_demo_ping")
-    if '"portal_demo_ping"' in snapshot_text or '"action_portal_demo_ping"' in snapshot_text:
-        errors.append("docs/contract: portal execute PM snapshot must use product portal ping semantics")
-
-    for path in (ADDONS / "smart_construction_core").rglob("*.py"):
-        relative = path.relative_to(ROOT).as_posix()
-        text = path.read_text(encoding="utf-8", errors="ignore")
-        if "action_portal_demo_ping" not in text:
-            continue
-        if relative not in PORTAL_EXECUTE_LEGACY_ALLOWLIST:
-            errors.append(f"smart_construction_core: legacy portal demo method leaks outside historical method anchors: {relative}")
-    return errors
 
 
-def verify_portal_execute_legacy_method_anchor_boundary() -> list[str]:
-    allowed_hits = {
-        "addons/smart_construction_core/models/support/portal_execute.py": 1,
-        "addons/smart_construction_core/services/portal_execute_button_service.py": 1,
-    }
-    errors: list[str] = []
-    module_root = ADDONS / "smart_construction_core"
-    actual_hits: dict[str, int] = {}
-    for path in module_root.rglob("*.py"):
-        relative = path.relative_to(ROOT).as_posix()
-        if "migrations" in path.parts or "tests" in path.parts:
-            continue
-        count = path.read_text(encoding="utf-8", errors="ignore").count("action_portal_demo_ping")
-        if count:
-            actual_hits[relative] = count
-    for relative, count in sorted(actual_hits.items()):
-        if allowed_hits.get(relative) != count:
-            errors.append(
-                "smart_construction_core: action_portal_demo_ping must stay limited "
-                f"to explicit portal execute historical method anchors: {relative}"
-            )
-    for relative, count in sorted(allowed_hits.items()):
-        if actual_hits.get(relative) != count:
-            errors.append(
-                "smart_construction_core: expected portal execute historical method anchor "
-                f"{relative} count={count}"
-            )
-    return errors
 
 
 def verify_static_navigation_product_labels() -> list[str]:
@@ -974,7 +922,6 @@ def verify_core_api_controller_exception_observability() -> list[str]:
     guarded_paths = (
         ADDONS / "smart_construction_core" / "controllers" / "frontend_api.py",
         ADDONS / "smart_construction_core" / "controllers" / "execute_controller.py",
-        ADDONS / "smart_construction_core" / "controllers" / "portal_execute_button_controller.py",
         ADDONS / "smart_construction_core" / "controllers" / "meta_controller.py",
     )
     for path in guarded_paths:
@@ -1314,15 +1261,9 @@ def verify_core_runtime_demo_residual_allowlist() -> list[str]:
             "sc_demo_showcase",
             "sc_demo_showcase_ready",
         },
-        "models/support/portal_execute.py": {
-            "action_portal_demo_ping",
-        },
         "models/support/runtime_user_management.py": {
             '"Demo"',
             '"demo_"',
-        },
-        "services/portal_execute_button_service.py": {
-            "action_portal_demo_ping",
         },
     }
     forbidden_tokens = ("demo_", "_demo", "sc_demo", "Demo", "演示", "试点")
@@ -1795,8 +1736,6 @@ def main() -> int:
     errors.extend(verify_production_token_boundary())
     errors.extend(verify_legacy_temporary_account_boundary())
     errors.extend(verify_python_package_boundaries())
-    errors.extend(verify_portal_execute_demo_boundary())
-    errors.extend(verify_portal_execute_legacy_method_anchor_boundary())
     errors.extend(verify_static_navigation_product_labels())
     errors.extend(verify_business_category_alias_placeholder_boundary())
     errors.extend(verify_historical_verify_script_wording())

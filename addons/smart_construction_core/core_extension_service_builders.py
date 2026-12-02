@@ -50,16 +50,6 @@ def get_project_insight(env, record, scene):
     return ProjectInsightService(env).get_insight(record, scene=scene)
 
 
-def build_portal_execute_button_contract(env, model, res_id, method):
-    from odoo.addons.smart_construction_core.services.portal_execute_button_service import (
-        PortalExecuteButtonService,
-    )
-
-    return PortalExecuteButtonService(env).build_contract(
-        model=model,
-        res_id=res_id,
-        method=method,
-    )
 
 
 def build_project_execution_service(env):

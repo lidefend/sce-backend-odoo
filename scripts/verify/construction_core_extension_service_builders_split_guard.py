@@ -77,11 +77,6 @@ def _install_service_stubs() -> None:
         "ProjectInsightService",
         {"get_insight": lambda self, record, scene: {"record": record, "scene": scene}},
     )
-    install_class(
-        "odoo.addons.smart_construction_core.services.portal_execute_button_service",
-        "PortalExecuteButtonService",
-        {"build_contract": lambda self, model, res_id, method: {"model": model, "res_id": res_id, "method": method}},
-    )
     for module_name, class_name in [
         ("odoo.addons.smart_construction_core.services.project_execution_service", "ProjectExecutionService"),
         ("odoo.addons.smart_construction_core.services.project_dashboard_service", "ProjectDashboardService"),
@@ -126,10 +121,8 @@ def main() -> int:
             "def describe_project_capabilities(",
             "def build_portal_dashboard(",
             "def build_capability_matrix(",
-            "def build_portal_execute_button_contract(",
             "def build_project_execution_service(",
             "def build_settlement_slice_service(",
-            "PortalExecuteButtonService(env).build_contract(",
         ]:
             if token not in service_text:
                 errors.append(f"service builder module missing token: {token}")
@@ -151,9 +144,6 @@ def main() -> int:
             errors.append("service builders must preserve capability matrix builder")
         if builders.get_project_insight({"env": True}, "record-1", "scene-1") != {"record": "record-1", "scene": "scene-1"}:
             errors.append("service builders must preserve project insight delegation")
-        contract = builders.build_portal_execute_button_contract({"env": True}, "m", 7, "run")
-        if contract != {"model": "m", "res_id": 7, "method": "run"}:
-            errors.append("service builders must preserve execute button contract builder")
         if builders.build_settlement_slice_service({"env": True}).__class__.__name__ != "SettlementSliceService":
             errors.append("service builders must preserve settlement slice service builder")
 

@@ -35,7 +35,6 @@ EXECUTION_TRANSPORTS = frozenset({
 # New direct business routes are rejected; retiring one requires deleting the
 # corresponding entry so the baseline can only shrink.
 LEGACY_BUSINESS_ROUTE_BASELINE = frozenset({
-    "PortalExecuteButtonController.portal_execute_button",
     "SceneController.my_scenes",
     "SceneTemplateController.export_scenes",
     "SceneTemplateController.import_scenes",
