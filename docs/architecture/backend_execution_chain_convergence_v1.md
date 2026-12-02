@@ -395,3 +395,8 @@ P0 提供共同机制，行业业务域拥有各自事实与流程，P2 承载�
 分类矛盾、未经授权写入、旁路执行、无实际执行的成功响应及声明未被消费均为阻断项。
 静态守卫通过、Handler 全部分到类别、单元测试通过、四条路由清零均不能单独代替这一结论。
 本地精准验证、精确 HEAD PR 集成与精确 main 发布资格仍分层记录；不授权部署或持久数据迁移。
+
+
+### 门户运输层归属（2026-12-02）
+
+门户行业契约由 P1 `portal.lifecycle.contract` Handler 调用唯一生命周期投影服务，经 P0 intent 的身份、权限、响应边界返回。可选门户模块负责页面呈现与认证桥接，不再拥有独立 `/api/portal/contract` 业务 API 或另一份行业投影服务。`page_carrier` 仅标识 `/portal/` 页面载体；认证桥接仍为 authentication，API 不可冒充页面载体。运输守卫扫描 `addons/*/controllers` 和 `customer_addons/*/controllers`，新增模块不能绕过声明检查。分类不授予权限，不替代运行态认证、ACL 或实际副作用检查。

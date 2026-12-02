@@ -62,7 +62,7 @@ def _matrix_meta_exists(lifecycle: dict) -> bool:
 
 errors: list[str] = []
 try:
-    from odoo.addons.smart_construction_portal.services.portal_contract_service import PortalContractService
+    from odoo.addons.smart_construction_core.services.portal_lifecycle_contract_service import PortalContractService
     from odoo.addons.smart_construction_core.services.capability_matrix_service import CapabilityMatrixService
 
     lifecycle = PortalContractService(env).build_lifecycle_dashboard(  # noqa: F821

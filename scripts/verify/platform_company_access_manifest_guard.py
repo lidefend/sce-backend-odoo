@@ -196,7 +196,7 @@ FORBIDDEN_DIRECT_SYSTEM_ADMIN_CHECKS = {
     "addons/smart_construction_core/handlers/app_catalog.py",
     "addons/smart_construction_core/handlers/app_open.py",
     "addons/smart_construction_core/models/support/scene_orchestration.py",
-    "addons/smart_construction_portal/services/portal_contract_service.py",
+    "addons/smart_construction_core/services/portal_lifecycle_contract_service.py",
 }
 GENERAL_AUTHENTICATED_NAVIGATION_SURFACES = {
     "addons/smart_core/controllers/platform_menu_api.py",

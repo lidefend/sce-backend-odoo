@@ -30,10 +30,6 @@
     }).then((res) => res.json());
   }
 
-  function getJson(url) {
-    return fetch(withToken(url), {credentials: "same-origin"}).then((res) => res.json());
-  }
-
   function intent(intentName, params) {
     return jsonRequest("/api/v1/intent", {
       intent: intentName,
@@ -56,8 +52,7 @@
   }
 
   function getPortalContract(route) {
-    const encoded = encodeURIComponent(route || "/portal/lifecycle");
-    return getJson(`/api/portal/contract?route=${encoded}`);
+    return intent("portal.lifecycle.contract", {route: route || "/portal/lifecycle"});
   }
 
   function getCapabilityMatrix() {

@@ -77,6 +77,45 @@ class ControllerExecutionTransportGuardTest(unittest.TestCase):
         self.assertTrue(any("new direct business transport routes" in error
                             for error in guard.inspect(root)["errors"]))
 
+    def test_additional_module_route_cannot_escape_inventory(self):
+        root = self._root("")
+        path = root / "addons/smart_construction_portal/controllers/portal.py"
+        path.parent.mkdir(parents=True)
+        path.write_text(dedent('''
+            class PortalController:
+                @http.route("/portal/dashboard", auth="public")
+                def page(self):
+                    pass
+        '''))
+        self.assertTrue(any("missing EXECUTION_TRANSPORT" in error
+                            for error in guard.inspect(root)["errors"]))
+
+    def test_customer_module_route_cannot_escape_inventory(self):
+        root = self._root("")
+        path = root / "customer_addons/example/controllers/api.py"
+        path.parent.mkdir(parents=True)
+        path.write_text(dedent('''
+            class CustomerController:
+                @http.route("/api/custom/write", auth="user")
+                def execute(self):
+                    pass
+        '''))
+        self.assertFalse(guard.inspect(root)["ok"])
+
+    def test_page_carrier_does_not_hide_api_or_authentication_route(self):
+        for route, accepted in (("/portal/dashboard", True),
+                                ("/api/portal/contract", False),
+                                ("/portal/bridge", False)):
+            with self.subTest(route=route):
+                root = self._root(f'''
+                    class PageController:
+                        EXECUTION_TRANSPORT = "page_carrier"
+                        @http.route("{route}", auth="public")
+                        def page(self):
+                            pass
+                ''')
+                self.assertEqual(guard.inspect(root)["ok"], accepted)
+
     def test_wrong_platform_transport_fails(self):
         root = self._root("""
             class Controller:

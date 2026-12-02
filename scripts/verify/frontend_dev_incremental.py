@@ -242,6 +242,13 @@ AUDITED_TEST_PRODUCER_OWNERS = {
 }
 
 RULES = (
+    Rule((
+        "addons/smart_construction_core/services/portal_lifecycle_contract_service.py",
+        "addons/smart_construction_portal/controllers/portal_controller.py",
+        "addons/smart_construction_portal/services/",
+        "addons/smart_construction_portal/tests/test_portal_contract_dashboard.py",
+        "addons/smart_construction_portal/static/src/services/api.js",
+    ), ("verify.product_surface_projection.orm", "verify.intent.execution_boundary.guard")),
     Rule(("scripts/verify/list_surface_clean_guard.py",),
          ("verify.page_contract_gate_wiring.unit",)),
     Rule((

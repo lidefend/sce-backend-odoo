@@ -169,6 +169,7 @@ def get_intent_handler_contributions():
         from odoo.addons.smart_construction_core.handlers.product_surface_projection import (
             CapabilityMatrixIntentHandler,
             PortalDashboardIntentHandler,
+            PortalLifecycleContractIntentHandler,
             PortalExecuteButtonContractIntentHandler,
             ProjectCapabilitiesIntentHandler,
             ProjectInsightIntentHandler,
@@ -201,6 +202,7 @@ def get_intent_handler_contributions():
         ("project.capabilities", ProjectCapabilitiesIntentHandler),
         ("project.insight", ProjectInsightIntentHandler),
         ("portal.dashboard", PortalDashboardIntentHandler),
+        ("portal.lifecycle.contract", PortalLifecycleContractIntentHandler),
         ("portal.action.contract", PortalExecuteButtonContractIntentHandler),
         ("scene.preference.get", ScenePreferenceGetIntentHandler),
         ("scene.preference.set", ScenePreferenceSetIntentHandler),

@@ -9,10 +9,7 @@ from typing import Any
 
 
 ROOT = Path(__file__).resolve().parents[2]
-MODULE_PATHS = (
-    "addons/smart_core/controllers",
-    "addons/smart_construction_core/controllers",
-)
+MODULE_ROOTS = ("addons", "customer_addons")
 TRANSPORT_FIELD = "EXECUTION_TRANSPORT"
 
 BUSINESS_INTENT = "business_intent"
@@ -22,6 +19,7 @@ BUSINESS_COMPATIBILITY = "business_compatibility"
 PUBLIC_PRODUCT_CATALOG = "public_product_catalog"
 RUNTIME_REFERENCE = "runtime_reference"
 FILE_TRANSPORT = "file_transport"
+PAGE_CARRIER = "page_carrier"
 EXECUTION_TRANSPORTS = frozenset({
     BUSINESS_INTENT,
     AUTHENTICATION,
@@ -30,6 +28,7 @@ EXECUTION_TRANSPORTS = frozenset({
     PUBLIC_PRODUCT_CATALOG,
     RUNTIME_REFERENCE,
     FILE_TRANSPORT,
+    PAGE_CARRIER,
 })
 
 # The current direct-business transport debt is frozen at these exact owners.
@@ -102,11 +101,14 @@ def _validate_expected_family(path: str, auth: str, transport: str) -> str:
         "/web/signup",
         "/web/reset_password",
         "/sc/auth/activate/<string:token>",
+        "/portal/bridge",
         "/api/login",
         "/api/logout",
         "/api/session/get",
     }:
         return "" if transport == AUTHENTICATION else "authentication route has wrong transport"
+    if transport == PAGE_CARRIER:
+        return "" if path.startswith("/portal/") else "page carrier cannot expose an API route"
     if path.startswith(("/api/ops/", "/api/packs/")):
         return "" if transport == PLATFORM_CONTROL else "platform operation route has wrong transport"
     if path.startswith("/api/capabilities/"):
@@ -121,8 +123,9 @@ def _validate_expected_family(path: str, auth: str, transport: str) -> str:
 def inspect(root: Path = ROOT) -> dict[str, Any]:
     errors: list[str] = []
     routes: list[dict[str, str]] = []
-    for relative_dir in MODULE_PATHS:
-        directory = root / relative_dir
+    directories = sorted(directory for module_root in MODULE_ROOTS
+                         for directory in (root / module_root).glob("*/controllers"))
+    for directory in directories:
         for path in sorted(directory.rglob("*.py")):
             if path.name == "__init__.py":
                 continue

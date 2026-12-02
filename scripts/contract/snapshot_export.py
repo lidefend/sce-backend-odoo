@@ -730,7 +730,7 @@ def export_snapshot():
         elif op == "ui.contract":
             if not args.route:
                 raise SystemExit("route required for ui.contract")
-            from odoo.addons.smart_construction_portal.services.portal_contract_service import (
+            from odoo.addons.smart_construction_core.services.portal_lifecycle_contract_service import (
                 PortalContractService,
             )
 

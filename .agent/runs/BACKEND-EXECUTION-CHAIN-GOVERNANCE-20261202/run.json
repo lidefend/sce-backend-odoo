@@ -90,7 +90,16 @@
     "docs/audit/test_coverage_registry/test_coverage_registry.json",
     "docs/engineering_convergence/complexity_budget_report.md",
     "docs/engineering_convergence/split_plan_queue.md",
-    "addons/smart_core/tests/test_api_data_write_id_boundaries.py"
+    "addons/smart_core/tests/test_api_data_write_id_boundaries.py",
+    "addons/smart_construction_portal/controllers/portal_controller.py",
+    "addons/smart_construction_portal/services/__init__.py",
+    "addons/smart_construction_portal/services/portal_contract_service.py",
+    "addons/smart_construction_portal/tests/test_portal_contract_dashboard.py",
+    "scripts/contract/snapshot_export.py",
+    "scripts/verify/lifecycle_audit_export.py",
+    "scripts/verify/platform_company_access_manifest_guard.py",
+    "scripts/verify/portal_bridge_e2e_smoke.js",
+    "addons/smart_construction_core/services/portal_lifecycle_contract_service.py"
   ],
   "environment": {
     "kind": "runtime",
@@ -99,13 +108,13 @@
   "verification_responsibility": {
     "local_targeted": {
       "status": "required",
-      "entrypoint": "make verify.docs.links verify.agent.ledger.unit verify.intent.execution_boundary.guard verify.intent_group.authorization.unit verify.extension.runtime_context.orm verify.native_business.execution.orm verify.unified_page_contract.v2.assembler verify.frontend.contract_fidelity.plan.unit verify.frontend.dev.incremental.unit; make local.test.test MODULE=smart_construction_core TEST_TAGS=/smart_construction_core:TestCapabilityLintGate,/smart_construction_core:TestBusinessRole,/smart_construction_core:TestCoreExtensionV2Finalize,/smart_construction_core:TestCompanyProjectRefundFeedback,/smart_construction_core:TestContextWorkspaceNativeLowcode; make local.test.test MODULE=smart_construction_core TEST_TAGS=/smart_construction_core:TestApiDataWriteUnlinkIdempotencyBackend,/smart_construction_core:TestProductSurfaceProjectionHandlers; make verify.smart_owner_core.extension_module_baseline; make local.test.test MODULE=smart_construction_core TEST_TAGS=/smart_construction_core:TestRiskActionExecuteBackend",
+      "entrypoint": "make verify.docs.links verify.agent.ledger.unit verify.intent.execution_boundary.guard verify.intent_group.authorization.unit verify.extension.runtime_context.orm verify.native_business.execution.orm verify.unified_page_contract.v2.assembler verify.frontend.contract_fidelity.plan.unit verify.frontend.dev.incremental.unit; make local.test.test MODULE=smart_construction_core TEST_TAGS=/smart_construction_core:TestCapabilityLintGate,/smart_construction_core:TestBusinessRole,/smart_construction_core:TestCoreExtensionV2Finalize,/smart_construction_core:TestCompanyProjectRefundFeedback,/smart_construction_core:TestContextWorkspaceNativeLowcode; make local.test.test MODULE=smart_construction_core TEST_TAGS=/smart_construction_core:TestApiDataWriteUnlinkIdempotencyBackend,/smart_construction_core:TestProductSurfaceProjectionHandlers; make verify.smart_owner_core.extension_module_baseline; make local.test.test MODULE=smart_construction_core TEST_TAGS=/smart_construction_core:TestRiskActionExecuteBackend; make local.test.test MODULE=smart_construction_portal TEST_TAGS=/smart_construction_portal:TestPortalLifecycleDashboardContract",
       "reason": "Take over existing P0/P1 runtime execution convergence and uncommitted P1 projection/preference migration. Reconcile deterministic affected evidence, run nonzero targeted authorization/transport/projection tests and ci.local.iteration. Full owning smart_core and smart_construction_core module baselines are deferred_remote. Owner scope is domain registration/isolation and explicit unavailable behavior only, not owner business feature implementation; product packaging remains undecided. Risk command changes require actual actor ACL/record-rule rejection and permitted model mutation proof."
     },
     "remote_integration": {
       "status": "required",
       "entrypoint": "exact-head required PR CI",
-      "reason": "P0 execution registry and P1 projection/configuration mutation changes require exact-head PR integration with affected owning-module baseline coverage (deferred_remote locally)."
+      "reason": "P0 execution transport, P1 projection/configuration mutation, and optional portal controller/service migration require exact-head PR integration with owning-module coverage for smart_core, smart_construction_core and smart_construction_portal; owner registration retains its separate scoped coverage. Full module coverage is deferred_remote locally."
     },
     "scheduled_release": {
       "status": "excluded",

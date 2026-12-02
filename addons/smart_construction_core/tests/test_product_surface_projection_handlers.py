@@ -6,6 +6,7 @@ from odoo.exceptions import AccessError
 from odoo.addons.smart_construction_core.handlers.product_surface_projection import (
     CapabilityMatrixIntentHandler,
     PortalDashboardIntentHandler,
+    PortalLifecycleContractIntentHandler,
     PortalExecuteButtonContractIntentHandler,
     ProjectCapabilitiesIntentHandler,
     ProjectInsightIntentHandler,
@@ -60,6 +61,24 @@ class TestProductSurfaceProjectionHandlers(TransactionCase):
         data = self._run(PortalDashboardIntentHandler, {})
         self.assertEqual(data["schema_version"], "portal-dashboard-v1")
         self.assertIsInstance(data.get("entries"), list)
+
+    def test_lifecycle_contract_resolves_through_installed_registry(self):
+        from odoo.addons.smart_core.core.intent_router import resolve_handler
+
+        handler_cls = resolve_handler("portal.lifecycle.contract", self.env)
+        self.assertIs(handler_cls, PortalLifecycleContractIntentHandler)
+        data = self._run(handler_cls, {"route": "/portal/lifecycle"})
+        self.assertEqual(data["schema_version"], "portal-lifecycle-v1")
+        self.assertEqual(data["profile"]["company_id"], self.env.company.id)
+        self.assertNotIn("login", data["profile"])
+        self.assertNotIn("db", data["profile"])
+
+    def test_lifecycle_contract_respects_disabled_configuration(self):
+        self.env["ir.config_parameter"].sudo().set_param("sc.portal.lifecycle.enabled", "0")
+        result = PortalLifecycleContractIntentHandler(self.env).run()
+        result = result.to_legacy_dict() if hasattr(result, "to_legacy_dict") else result
+        self.assertFalse(result["ok"])
+        self.assertEqual(result["code"], 404)
 
     def test_portal_action_contract_projects_native_access(self):
         data = self._run(PortalExecuteButtonContractIntentHandler, {

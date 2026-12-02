@@ -117,6 +117,21 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertIn(target, select_targets([path]))
 
+    def test_portal_lifecycle_inputs_select_real_projection_and_transport_guards(self):
+        for path in (
+            "addons/smart_construction_core/services/portal_lifecycle_contract_service.py",
+            "addons/smart_construction_portal/controllers/portal_controller.py",
+            "addons/smart_construction_portal/services/portal_contract_service.py",
+            "addons/smart_construction_portal/tests/test_portal_contract_dashboard.py",
+            "addons/smart_construction_portal/static/src/services/api.js",
+        ):
+            with self.subTest(path=path):
+                targets = select_iteration_targets([path])
+                self.assertIn("verify.product_surface_projection.orm", targets)
+                self.assertIn("verify.intent.execution_boundary.guard", targets)
+        self.assertNotIn("verify.product_surface_projection.orm",
+                         select_iteration_targets(["docs/unrelated.md"]))
+
     def test_release_tool_tests_remain_in_full_lane_without_selecting_full_lane(self):
         from scripts.audit.verification_lane_coverage import parse_make
         _targets, _recipes, prerequisites, _phony = parse_make(Path(__file__).resolve().parents[2])

@@ -329,3 +329,12 @@ Inherited candidate validation passed 43 affected targets with receipt `.runtime
 - 原始日志统一位于本 run 的 `.runtime/agent-runs/BACKEND-EXECUTION-CHAIN-GOVERNANCE-20261202/handler-identity-*`。下一步继续职责/效果声明及安装态全量对账；此前主线复验仍运行，未宣称收口。
 
 合并后身份收敛的 `make ci.local.iteration` 已退出 0：实际执行 49 个受影响目标，回执状态 passed，测试计数 1392。回执 `.runtime/frontend-dev-validation/executions/20261202T095850Z-1999892-42674771/receipt.json`；完整日志 `identity-convergence-iteration.log`。本地精准验证已通过，未替代后端候选的远端集成、完整模块覆盖或整个架构退出标准。
+
+
+### 门户执行入口收敛（2026-12-02，验证中）
+
+P1 生命周期契约服务迁到 `smart_construction_core/services/portal_lifecycle_contract_service.py`，保留原投影行为；新增已登记的 `portal.lifecycle.contract` 薄 Handler。门户客户端及 smoke 调用迁入 `/api/v1/intent`，删除旧直达业务 API；快照和审计工具直接导入同一服务。门户页与认证桥接分别显式声明 page_carrier/authentication；运输守卫扩展到所有 addons/customer_addons 模块。非用户定制；不更改业主域、不改变持久数据库或部署。
+
+静态 `verify.intent.execution_boundary.guard` 与 `verify.platform_company_access_manifest.guard` 通过：43 条路由，原有兼容业务路由仍 4 条；新增模块漏声明、客户模块漏声明、API/认证伪装为 page_carrier 均有负例。真实 ORM 将验证安装态 intent 解析、租户公司绑定、敏感字段默认不返回及禁用配置，既有门户契约测试验证迁移服务的原行为。三层责任：本地定向；P0/P1 及门户 owning-module 覆盖待远端；本专题尚未获得主线发布资格。
+
+门户定向验证完成：`verify.product_surface_projection.orm` 12 项通过，回执 `.runtime/test-baseline/1796206779796265526/receipt.json`；原 `TestPortalLifecycleDashboardContract` 4 项通过，回执 `.runtime/test-baseline/1796206930612010175/receipt.json`。两次均源码未变、一次性库已清理；选测单元 320 项通过。此处仅记录该切面本地证明，最终受影响增量与远端 owning-module 覆盖继续承担集成责任。

@@ -112,6 +112,24 @@ class PortalDashboardIntentHandler(_ProductProjectionHandler):
         return self._ok(data)
 
 
+class PortalLifecycleContractIntentHandler(_ProductProjectionHandler):
+    INTENT_TYPE = "portal.lifecycle.contract"
+    DESCRIPTION = "Project the lifecycle dashboard contract through the intent boundary"
+    SOURCE_KIND = "portal_lifecycle_contract_projection"
+    SOURCE_AUTHORITIES = ("lifecycle_capability_matrix", "res.company", "res.users", "ir.config_parameter")
+
+    def handle(self, payload=None, ctx=None):
+        from ..services.portal_lifecycle_contract_service import PortalContractService
+
+        enabled = self.env["ir.config_parameter"].sudo().get_param("sc.portal.lifecycle.enabled", "1")
+        if str(enabled).strip().lower() not in {"1", "true", "yes", "on"}:
+            return self.err(404, "Portal disabled")
+        return self._ok(PortalContractService(self.env).build_lifecycle_dashboard(
+            route=self.get_str("route", "/portal/lifecycle"),
+            trace_id=(self.context or {}).get("trace_id"),
+        ))
+
+
 class PortalExecuteButtonContractIntentHandler(_ProductProjectionHandler):
     INTENT_TYPE = "portal.action.contract"
     DESCRIPTION = "Project the allowed portal action contract"

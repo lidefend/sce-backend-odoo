@@ -13,6 +13,7 @@ BUSINESS_COMPATIBILITY = "business_compatibility"
 PUBLIC_PRODUCT_CATALOG = "public_product_catalog"
 RUNTIME_REFERENCE = "runtime_reference"
 FILE_TRANSPORT = "file_transport"
+PAGE_CARRIER = "page_carrier"
 
 EXECUTION_TRANSPORTS = frozenset({
     BUSINESS_INTENT,
@@ -22,6 +23,7 @@ EXECUTION_TRANSPORTS = frozenset({
     PUBLIC_PRODUCT_CATALOG,
     RUNTIME_REFERENCE,
     FILE_TRANSPORT,
+    PAGE_CARRIER,
 })
 
 BUSINESS_TRANSPORTS = frozenset({
