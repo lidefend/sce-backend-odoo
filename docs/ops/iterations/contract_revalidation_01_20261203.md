@@ -126,4 +126,7 @@ full_bytes=4739 restore_ms=0.333 unchanged_response_bytes=0
 - 本地实现与定向/受管 ORM 验证已完成。最终 `make ci.local.iteration` 通过 41 个受影响
   目标，回执：
   `.runtime/frontend-dev-validation/executions/20261202T220106Z-2903275-125761584/receipt.json`。
+- 提交后的 clean HEAD `e49f73bb75024b8bc26961e7ceb552c146626b4b` 再次通过增量门禁：
+  13 个未变目标复用，19 个目标实际执行并全部退出 0；回执
+  `.runtime/frontend-dev-validation/executions/20261202T221014Z-2972731-197439573/receipt.json`。
 - 远端 PR、精确 HEAD 必需门禁、主线集成、部署、版本发布和用户验收均未开始。
