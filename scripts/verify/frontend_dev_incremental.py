@@ -341,6 +341,11 @@ RULES = (
         "addons/smart_license_core/hooks.py",
     ), ("verify.smart_license_core.extension_module_baseline", "verify.extension.lifecycle.orm")),
     Rule((
+        "addons/smart_owner_core/handlers/owner_payment_request.py",
+        "addons/smart_owner_core/services/capability_registry_owner.py",
+        "addons/smart_owner_core/tests/test_core_extension_contract.py",
+    ), ("verify.smart_owner_core.extension_module_baseline",)),
+    Rule((
         "addons/smart_owner_core/__manifest__.py",
         "addons/smart_owner_core/__init__.py",
         "addons/smart_owner_core/hooks.py",
@@ -562,6 +567,7 @@ RULES = (
         "addons/smart_core/core/handler_registry.py",
         "addons/smart_core/tests/__init__.py",
         "addons/smart_core/tests/test_execution_family_catalog.py",
+        "addons/smart_core/handlers/session_bootstrap.py",
         "addons/smart_core/tests/test_extension_runtime_context.py",
         "scripts/verify/test_extension_runtime_context.py",
     ), (
@@ -1355,6 +1361,12 @@ RULES = (
         "verify.industry_product_configuration.capability.guards",
     )),
     Rule((
+        "scripts/verify/scene_admin_smoke.py",
+        "scripts/verify/legacy_scene_endpoint_guard.py",
+    ), (
+        "verify.scene.legacy_endpoint.guard",
+    )),
+    Rule((
         "scripts/dev/changed_odoo_tests.py",
         "scripts/dev/run_changed_odoo_tests.py",
         "scripts/verify/test_changed_odoo_tests.py",
@@ -2131,6 +2143,9 @@ RULES = (
         "addons/smart_core/core/base_handler.py",
         "addons/smart_core/tests/test_base_handler_type_error.py",
         "addons/smart_core/tests/test_intent_permission_operation_policy.py",
+        "addons/smart_core/core/intent_operation_policy.py",
+        "addons/smart_core/tests/test_intent_operation_policy.py",
+        "addons/smart_core/tests/test_http_result_policy.py",
         "addons/smart_core/handlers/load_metadata.py",
         "addons/smart_core/handlers/load_view.py",
         "addons/smart_core/handlers/meta_describe.py",

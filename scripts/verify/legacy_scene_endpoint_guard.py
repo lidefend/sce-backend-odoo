@@ -15,6 +15,15 @@ SCAN_ROOTS = (
     ROOT / "scripts",
 )
 PATTERN = re.compile(r"/api/scenes/my")
+RETIRED_PATTERNS = {
+    "/api/insight": re.compile(r"/api/insight(?:\?|[\"'\\s])"),
+    "/api/contract/capability_matrix": re.compile(r"/api/contract/capability_matrix"),
+    "/api/contract/portal_dashboard": re.compile(r"/api/contract/portal_dashboard"),
+    "/api/contract/portal_execute_button": re.compile(r"/api/contract/portal_execute_button"),
+    "/api/meta/project_capabilities": re.compile(r"/api/meta/project_capabilities"),
+    "/api/preferences/get": re.compile(r"/api/preferences/get"),
+    "/api/preferences/set": re.compile(r"/api/preferences/set"),
+}
 ALLOWLIST = {
     "addons/smart_construction_core/controllers/scene_controller.py",
     "addons/smart_construction_core/static/src/config/role_entry_map.js",
@@ -65,6 +74,9 @@ def main() -> int:
             hits.add(rel)
             if rel not in ALLOWLIST:
                 violations.append(f"{rel}: unexpected /api/scenes/my usage")
+        for route, pattern in RETIRED_PATTERNS.items():
+            if pattern.search(text):
+                violations.append(f"{rel}: retired route {route} still has a consumer")
 
     missing_allowlist = sorted(ALLOWLIST - hits)
     if missing_allowlist:

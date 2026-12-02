@@ -172,14 +172,14 @@ This failure is classified as `environment_defect` under concurrent long-chain
 CI load. It is not converted into a full-target PASS.
 
 The transport registry is now declared on every controller and checked by the
-same boundary entry. All 46 routes currently resolve as:
+same boundary entry. All 39 routes currently resolve as:
 
 - one `business_intent` route;
 - 10 `authentication` routes;
 - 20 `platform_control` routes;
 - three `public_product_catalog` routes;
 - one `runtime_reference` route;
-- 11 frozen `business_compatibility` routes.
+- four frozen `business_compatibility` routes.
 
 The compatibility routes are an explicit only-shrink
 baseline. Adding another one fails the guard. Authentication, platform control,
@@ -194,10 +194,22 @@ already exist and no current product consumer remains:
 - `/api/meta/describe_model` -> intent `meta.describe_model`;
 - `/api/ui/contract`, which already returned a permanent 410 response.
 
-The controller transport guard now reports 46 routes, 11 compatibility routes
-and zero errors. The frontend API smoke entry follows login with
+The controller transport guard reported 46 routes and 11 compatibility routes
+at that checkpoint. The frontend API smoke entry follows login with
 `/api/v1/intent` and `app.init`, so it verifies the supported business entry
 instead of the retired menu route.
+
+The portal projection family was then moved behind five thin P1 intents:
+`capability.matrix`, `project.capabilities`, `project.insight`,
+`portal.dashboard` and `portal.action.contract`. The portal JavaScript
+now consumes those intents, and the corresponding direct construction-module
+controllers were retired. The user preference endpoints were moved behind
+`scene.preference.get` and `scene.preference.set`, and both product frontend
+clients now consume those intents. The transport guard now reports 39 routes,
+four compatibility routes and zero errors.
+
+The four remaining compatibility entries are `/api/portal/execute_button`,
+`/api/scenes/my`, `/api/scenes/export` and `/api/scenes/import`.
 
 Mutation authority is now closed at the base handler. The `su_env` property
 raises for every mutation-capable execution family; projection families retain
@@ -215,7 +227,7 @@ Validation for this increment:
 - `verify.native_business.execution.orm`: 7 real ORM cases passed after the
   lazy signature mapping was corrected.
 
-Retiring the remaining 11 compatibility routes remains pending. No database
+Retiring the remaining four compatibility routes remains pending. No database
 migration, deployment or user acceptance was performed.
 
 ## Mainline Impact Repair
@@ -249,5 +261,51 @@ The affected class set passed 136 tests in a disposable `local.test` database:
 
 ## Next Exact Step
 
-Retire or delegate the remaining 11 frozen direct-business compatibility routes while
+Retire or delegate the remaining four frozen direct-business compatibility routes while
 preserving the actor-only mutation environment and native permission chain.
+
+
+## Owner takeover and final architecture requirement
+
+The owner requires whole-chain architectural convergence, especially Handler responsibility, and supersedes prior experimental approaches as the target design. Section 8 of the existing architecture standard records ten evidence-backed mechanism gaps, the target Handler responsibility/effect model and final exit conditions. Existing implementation is not presumed conformant. Original evidence remains historical; obsolete execution paths must be removed once their authoritative replacement is verified.
+
+Inherited candidate validation passed 43 affected targets with receipt `.runtime/frontend-dev-validation/executions/20261202T084826Z-1480247-743781703/receipt.json`; raw log `takeover-iteration.log` under this run. This proves the selected existing assertions, not final architectural closure. The source inventory is `takeover-whole-chain-static.json`. Next work starts with canonical identity and explicit execution declarations, not merely the four registered legacy routes.
+
+
+### 2026-12-02 接管续进：操作身份与实际执行
+
+所有者确认创建/编辑统一维护、权限驱动交互、操作身份分离；已写入架构标准 §8.4。
+创建与更新共享内部实现但使用独立注册类，bootstrap/app.init/auth.login 由安装态注册表
+统一解析。固定命令不再接受任意 op 参数降级写权限、预览限制或回滚判断。
+基类来源响应消费执行描述的 kind/authorities；项目洞察保留模型身份并拒绝非项目模型。
+偏好写入先验证所有输入再执行一次 actor 环境写入，非管理员跨用户目标不能覆盖他人记录。
+内部额外游标提交失败现在传播失败并关闭游标，不再返回业务成功。
+
+验证证据（均为本工作树已登记一次性测试或离线检查）：
+- 安装态身份与注册：8 tests PASS，`.runtime/test-baseline/1796202856861318890/receipt.json`。
+- 实际创建/更新、缺失 ID 拒绝、幂等与投影：18 tests PASS，`.runtime/test-baseline/1796203239327300660/receipt.json`。
+- 加入来源契约、真实普通用户偏好隔离与无部分写入断言：20 tests PASS，`.runtime/test-baseline/1796203360280530421/receipt.json`。
+- `verify.intent_group.authorization.unit`、执行边界、台账与文档检查通过；固定操作负例及失败回滚检查纳入受管目标。
+- `verify.extension.consumers.unit` 通过，包含 canonical alias 分发与提交失败不得返回成功的回归。
+- 日志均在 `.runtime/agent-runs/BACKEND-EXECUTION-CHAIN-GOVERNANCE-20261202/`，分别为
+  `canonical-operation-orm.log`、`canonical-mutation-projection-orm.log`、`source-authority-actor-orm.log`、
+  `fixed-operation-policy.log` 和 `canonical-dispatch-transaction.log`。
+
+这是已完成的局部机制验证，不是整体架构收口。§8.2 的显式 family/effect 全量迁移、
+业务 sudo 与跨 Handler 调用、剩余业务路由/控制面定责、占位成功退役仍需实施和验证。
+主线六条全量长链属于独立已合并版本 58c69ef83baa84522adfb602efb6280d5cf5c06c；
+不能把其结果作为本分支当前未提交候选的集成证据。
+
+增量预检首次拒绝把带参数的 local.test 命令登记为 verify check；属于验证元数据缺陷（PIT-055），已移回 local_targeted 执行责任，保留实际回执，复用既有投影 verify 目标。失败日志：`operation-convergence-iteration.log`。
+
+第二次增量预检发现 operation policy 与 session.bootstrap 缺少选测映射（验证工具覆盖缺陷，PIT-055）。已补对应权限/事务单测与安装态注册回归映射，并验证无关文档不会选择该 ORM；日志 `operation-convergence-iteration-v2.log`。
+
+
+操作身份候选增量验证通过：54 个受影响目标，回执 `.runtime/frontend-dev-validation/executions/20261202T092537Z-1749757-544334418/receipt.json`，原始日志 `operation-convergence-iteration-v3.log`；包含模块生命周期和实际注册验证，exit 0。
+后续范围依所有者裁定：业主仅保留独立域/扩展体系并明确未实现，不补建业务功能，产品发布方式待专项分析。已纳入架构标准 §8.5。
+下一批应用已暂存的业主不可用语义与风险命令 actor ACL/record-rule 修正；上述 54 目标证据对应本批之前的候选，新的受影响验证单独记录，不继承为新代码通过。
+
+
+业主域最小边界验证通过：7 tests，`.runtime/test-baseline/1796204831995340225/receipt.json`；预留注册保留、角色检查正常，实际调用返回 FEATURE_NOT_IMPLEMENTED/501，能力目录 coming_soon，未实现任何业主业务流程。
+风险命令原生权限验证通过：5 tests，`.runtime/test-baseline/1796204719585899512/receipt.json`；移除业务 sudo，允许项目成员执行自身项目动作，拒绝只读角色写入和跨项目写入，失败后实际记录状态不变。
+上述回执均 source_unchanged=true，测试载体清理完成；日志 `owner-domain-reservation-orm.log` 与 `risk-actor-orm.log`。主线性能复验由另一已登记工作树负责，不作为本候选证据。

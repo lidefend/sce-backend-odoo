@@ -72,6 +72,7 @@ CONFIGURATION_INTENTS = frozenset(
 ) | frozenset({
     "search.favorite.set",
     "search.favorite.delete",
+    "scene.preference.set",
     "user.view.preference.set",
 })
 

@@ -10,7 +10,7 @@ from typing import Dict, Any
 from werkzeug.exceptions import Unauthorized, Forbidden, BadRequest, NotFound
 from odoo.exceptions import AccessError, MissingError, AccessDenied
 
-from ..core.intent_router import route_intent_payload
+from ..core.intent_router import canonical_intent_name, route_intent_payload
 from ..core.context import RequestContext
 from ..core.http_result_policy import (
     normalize_result_ok,
@@ -56,15 +56,6 @@ def source_authority_contract() -> Dict[str, Any]:
 # ✅ 匿名白名单（仅在“匿名请求”识别为真时生效；见 _is_anon_req）
 ANON_ALLOWLIST = set(ANONYMOUS_INTENTS)
 
-# ✅ 意图别名：统一规范后再做白名单与分发
-INTENT_ALIASES = {
-    "bootstrap": "session.bootstrap",
-    "app.init": "system.init",
-    "system.init": "system.init",
-    "auth.login": "login",
-    "auth.machine.token": "auth.machine.token",
-}
-
 API_VERSION = "v1"
 CONTRACT_VERSION = "1.0.0"
 SCHEMA_VERSION = "1.0.0"
@@ -84,7 +75,7 @@ def _schema_version_for_intent(intent_name: str | None) -> str:
     return INTENT_SCHEMA_VERSIONS.get(str(intent_name or "").strip(), SCHEMA_VERSION)
 
 def _canon_intent(name: str) -> str:
-    return INTENT_ALIASES.get(name or "", name or "")
+    return canonical_intent_name(name or "", request.env)
 
 # ===================== CORS 工具 =====================
 

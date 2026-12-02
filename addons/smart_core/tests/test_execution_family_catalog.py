@@ -11,6 +11,25 @@ from odoo.addons.smart_core.core.base_handler import BaseIntentHandler
 from odoo.addons.smart_core.core.execution_family import EXECUTION_FAMILIES
 @tagged("post_install", "-at_install", "sc_gate", "extension_runtime_context")
 class TestExecutionFamilyCatalog(TransactionCase):
+    def test_installed_aliases_match_http_and_direct_resolution(self):
+        from odoo.addons.smart_core.core.extension_loader import handlers_for_env
+        from odoo.addons.smart_core.core.intent_router import canonical_intent_name, resolve_handler
+
+        registry = handlers_for_env(self.env)
+        for alias, canonical in (
+            ("bootstrap", "session.bootstrap"),
+            ("app.init", "system.init"),
+            ("auth.login", "login"),
+        ):
+            with self.subTest(alias=alias):
+                self.assertEqual(canonical_intent_name(alias, self.env), canonical)
+                self.assertIs(registry[alias], registry[canonical])
+                self.assertIs(resolve_handler(alias, self.env), resolve_handler(canonical, self.env))
+        self.assertNotIn("bootstrap", registry["system.init"].ALIASES)
+        for operation in ("api.data.create", "api.data.write"):
+            self.assertEqual(canonical_intent_name(operation, self.env), operation)
+        self.assertIsNot(registry["api.data.create"], registry["api.data.write"])
+
     def test_every_declared_handler_resolves_one_execution_contract(self):
         addons_root = Path(__file__).resolve().parents[2]
         handler_modules = []

@@ -65,8 +65,9 @@ def normalize_intent_operation(intent_name: str, params: Dict[str, Any] | None =
     if intent.startswith("api.data."):
         suffix = intent.split(".", 2)[-1].strip().lower()
         return suffix or op or "read"
-    if op:
-        return op
+    # Only the generic multi-operation protocols above own params.op.
+    # A business command cannot downgrade authorization, preview protection or
+    # transaction handling by sending an unrelated op=read parameter.
     tokens = [token for token in re.split(r"[._:-]+", intent) if token]
     if "create" in tokens:
         return "create"

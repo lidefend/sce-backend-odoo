@@ -38,8 +38,13 @@ Rules:
 - No raw action dicts at top-level.
 - UI consumes only envelope; action is nested in data.action.
 
-## 3) Intent: P2 Task Readiness (api.data)
-Endpoint: `/api/insight?model=project.task&id=...&scene=task.entry`
+## 3) Intent: Project Insight
+Endpoint: `/api/v1/intent`
+Intent: `project.insight`
+Input: `{ "project_id": ..., "scene": "..." }`
+
+The current handler supports `project.project`. Task-scoped insight requires a
+declared successor intent rather than a direct HTTP route.
 Returns:
 - readiness: { status, missing_fields, blockers, recommended_action }
 - ui_model: { hero, next_best, more }

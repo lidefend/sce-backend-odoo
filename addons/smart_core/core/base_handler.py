@@ -32,7 +32,18 @@ class BaseIntentHandler:
 
     @classmethod
     def source_authority_contract(cls) -> Dict[str, Any]:
-        return source_authority_contract()
+        execution = cls.execution_contract()
+        declared = getattr(cls, "SOURCE_AUTHORITY", {})
+        contract = dict(declared) if isinstance(declared, dict) else {}
+        contract.update({
+            "kind": execution["source_kind"],
+            "authorities": list(execution["authority_sources"]),
+            "no_business_fact_authority": bool(cls.NO_BUSINESS_FACT_AUTHORITY),
+            "runtime_carrier": "base_intent_handler",
+        })
+        if execution["family"] == "projection_read":
+            contract.setdefault("projection_only", True)
+        return contract
 
     """
     统一的意图处理基类

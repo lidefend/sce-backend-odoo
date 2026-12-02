@@ -48,6 +48,13 @@ def resolve_handler(intent: str, env=None) -> Optional[Type[BaseIntentHandler]]:
         return h
     return None
 
+
+def canonical_intent_name(intent: str, env) -> str:
+    """Resolve public aliases from the same installed registry used to execute."""
+    key = _normalize_intent_key(intent)
+    handler = resolve_handler(key, env)
+    return str(handler.INTENT_TYPE) if handler is not None else key
+
 # ---------- 工具：按 db/context 构造 env/su_env ----------
 def _build_envs(params: Dict[str, Any], add_ctx: Dict[str, Any], intent: str = "") -> Tuple[api.Environment, api.Environment, Any]:
     """
@@ -139,6 +146,7 @@ def _dispatch(intent: str, params: dict, context: dict, meta: Optional[Dict[str,
         if extra_cr is not None:
             extra_cr.close()
         return {"ok": False, "error": {"code": 404, "message": f"Unknown intent: {intent}"}}
+    intent = str(handler_cls.INTENT_TYPE)
     dispatch_succeeded = False
     dispatch_result = None
     try:
@@ -185,13 +193,21 @@ def _dispatch(intent: str, params: dict, context: dict, meta: Optional[Dict[str,
             try:
                 if dispatch_succeeded:
                     _logger.info("[intent_router] commit extra cursor intent=%s db=%s", intent, env.cr.dbname)
-                    extra_cr.commit()
+                    try:
+                        extra_cr.commit()
+                    except Exception:
+                        # A response is not successful unless its owned transaction
+                        # commits. Preserve the failure and still close the cursor.
+                        try:
+                            extra_cr.rollback()
+                        except Exception:
+                            _logger.exception("[intent] rollback after commit failure (db=%s)", env.cr.dbname)
+                        raise
                 else:
                     _logger.info("[intent_router] rollback extra cursor intent=%s db=%s", intent, env.cr.dbname)
                     extra_cr.rollback()
+            finally:
                 extra_cr.close()
-            except Exception:
-                _logger.exception("[intent] close cursor failed (db=%s)", env.cr.dbname)
 
 def route_intent_payload(payload: dict, ctx, observe=None) -> dict:
     """

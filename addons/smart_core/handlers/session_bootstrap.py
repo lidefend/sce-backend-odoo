@@ -15,6 +15,7 @@ class SessionBootstrapHandler(BaseIntentHandler):
     需要提供 X-Bootstrap-Secret 或 params.secret 与 SC_BOOTSTRAP_SECRET 匹配。
     """
     INTENT_TYPE = "session.bootstrap"
+    ALIASES = ["bootstrap"]
     DESCRIPTION = "Bootstrap a session token for tests (dev/test only)."
     REQUIRED_GROUPS = []
     SOURCE_KIND = "dev_test_auth_bootstrap_proxy"

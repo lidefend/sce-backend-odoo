@@ -129,12 +129,12 @@ class RiskActionExecuteHandler(BaseIntentHandler):
                 }
             )
 
-        RiskAction = self.env["project.risk.action"].sudo()
+        RiskAction = self.env["project.risk.action"]
         registry = getattr(self.env, "registry", None)
         models = getattr(registry, "models", {}) if registry is not None else {}
         exception_model_available = "sc.evidence.exception" in models
         if exception_model_available:
-            ExceptionModel = self.env["sc.evidence.exception"].sudo()
+            ExceptionModel = self.env["sc.evidence.exception"]
             exception = ExceptionModel.browse(exception_id) if exception_id > 0 else ExceptionModel.browse()
             if exception_id > 0 and not exception.exists():
                 return self._error(

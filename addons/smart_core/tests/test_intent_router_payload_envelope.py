@@ -134,6 +134,7 @@ class TestIntentRouterPayloadEnvelope(unittest.TestCase):
 
     def test_locked_database_normalization_keeps_router_registry_on_effective_db(self):
         class Handler:
+            INTENT_TYPE = "demo.intent"
             pass
 
         router = _load_router(_FakeRequest(), Handler)
@@ -159,6 +160,7 @@ class TestIntentRouterPayloadEnvelope(unittest.TestCase):
     def test_preview_blocks_legacy_run_override_before_execution(self):
         calls = []
         class Handler:
+            INTENT_TYPE = "demo.intent"
             NON_IDEMPOTENT_ALLOWED = "legacy mutation"
             def __init__(self, **kwargs):
                 pass
@@ -176,6 +178,7 @@ class TestIntentRouterPayloadEnvelope(unittest.TestCase):
         seen = {}
 
         class Handler:
+            INTENT_TYPE = "demo.intent"
             def __init__(self, **kwargs):
                 seen["init_payload"] = kwargs.get("payload")
                 self.registry = None
@@ -211,6 +214,7 @@ class TestIntentRouterPayloadEnvelope(unittest.TestCase):
         seen = {}
 
         class Handler:
+            INTENT_TYPE = "demo.intent"
             def __init__(self, **kwargs):
                 seen["init_payload"] = kwargs.get("payload")
                 self.registry = None
@@ -237,6 +241,7 @@ class TestIntentRouterPayloadEnvelope(unittest.TestCase):
 
     def test_machine_credential_payload_cannot_select_another_registry(self):
         class Handler:
+            INTENT_TYPE = "demo.intent"
             pass
 
         router = _load_router(_FakeRequest(), Handler)
@@ -255,6 +260,7 @@ class TestIntentRouterPayloadEnvelope(unittest.TestCase):
 
     def test_extra_cursor_rolls_back_when_handler_returns_error_result(self):
         class Handler:
+            INTENT_TYPE = "demo.intent"
             def __init__(self, **kwargs):
                 self.registry = None
                 self.cr = None
@@ -280,6 +286,7 @@ class TestIntentRouterPayloadEnvelope(unittest.TestCase):
 
     def test_extra_cursor_rolls_back_when_handler_returns_string_false_ok(self):
         class Handler:
+            INTENT_TYPE = "demo.intent"
             def __init__(self, **kwargs):
                 self.registry = None
                 self.cr = None
@@ -305,6 +312,7 @@ class TestIntentRouterPayloadEnvelope(unittest.TestCase):
 
     def test_extra_cursor_rolls_back_when_handler_raises(self):
         class Handler:
+            INTENT_TYPE = "demo.intent"
             def __init__(self, **kwargs):
                 self.registry = None
                 self.cr = None
@@ -330,6 +338,7 @@ class TestIntentRouterPayloadEnvelope(unittest.TestCase):
 
     def test_extra_cursor_commits_when_handler_returns_success_result(self):
         class Handler:
+            INTENT_TYPE = "demo.intent"
             def __init__(self, **kwargs):
                 self.registry = None
                 self.cr = None
@@ -352,6 +361,42 @@ class TestIntentRouterPayloadEnvelope(unittest.TestCase):
         self.assertEqual(tracking_cr.commits, 1)
         self.assertEqual(tracking_cr.rollbacks, 0)
         self.assertEqual(tracking_cr.closed, 1)
+
+
+    def test_extra_cursor_commit_failure_cannot_return_success(self):
+        class Handler:
+            INTENT_TYPE = "demo.intent"
+            def __init__(self, **kwargs):
+                pass
+            def run(self, **kwargs):
+                return {"ok": True}
+
+        class FailingCursor(_TrackingCursor):
+            def commit(self):
+                super().commit()
+                raise RuntimeError("commit rejected")
+
+        router = _load_router(_FakeRequest(), Handler)
+        cursor = FailingCursor()
+        env = _FakeEnv()
+        env.cr = cursor
+        router._build_envs = lambda params, context, intent="": (env, object(), cursor)
+        with self.assertRaisesRegex(RuntimeError, "commit rejected"):
+            router._dispatch("demo.intent", {}, {})
+        self.assertEqual((cursor.commits, cursor.rollbacks, cursor.closed), (1, 1, 1))
+
+    def test_alias_dispatch_uses_registered_canonical_identity(self):
+        seen = []
+        class Handler:
+            INTENT_TYPE = "demo.canonical"
+            def __init__(self, **kwargs):
+                pass
+            def run(self, payload=None, **kwargs):
+                seen.append(payload["intent"])
+                return {"ok": True}
+        router = _load_router(_FakeRequest(), Handler)
+        self.assertTrue(router._dispatch("demo.intent", {}, {})["ok"])
+        self.assertEqual(seen, ["demo.canonical"])
 
 
 if __name__ == "__main__":

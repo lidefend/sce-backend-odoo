@@ -52,7 +52,7 @@
   }
 
   function getProjectCapabilities(projectId) {
-    return getJson(`/api/meta/project_capabilities?project_id=${projectId}`);
+    return intent("project.capabilities", {project_id: projectId});
   }
 
   function getPortalContract(route) {
@@ -61,17 +61,15 @@
   }
 
   function getCapabilityMatrix() {
-    return getJson("/api/contract/capability_matrix");
+    return intent("capability.matrix", {});
   }
 
   function getPortalDashboard() {
-    return getJson("/api/contract/portal_dashboard");
+    return intent("portal.dashboard", {});
   }
 
   function getPortalExecuteButton(params) {
-    const query = new URLSearchParams(params || {}).toString();
-    const url = query ? `/api/contract/portal_execute_button?${query}` : "/api/contract/portal_execute_button";
-    return getJson(url);
+    return intent("portal.action.contract", params || {});
   }
 
   function executePortalButton(payload) {

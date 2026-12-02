@@ -28,8 +28,6 @@ def main():
     intent_url = f"{base_url}/api/v1/intent"
     scenes_url = f"{base_url}/api/scenes/my"
     scenes_url_tests = f"{scenes_url}?include_tests=1"
-    pref_get_url = f"{base_url}/api/preferences/get"
-    pref_set_url = f"{base_url}/api/preferences/set"
     export_url = f"{base_url}/api/scenes/export"
     import_url = f"{base_url}/api/scenes/import"
 
@@ -127,11 +125,20 @@ def main():
 
         # preference set/get should round-trip
         status, pref_set = http_post_json(
-            pref_set_url, {"default_scene": default_scene}, headers=auth_header
+            intent_url,
+            {
+                "intent": "scene.preference.set",
+                "params": {"default_scene": default_scene},
+            },
+            headers=auth_header,
         )
-        require_ok(status, pref_set, "preferences.set")
-        status, pref_get = http_get_json(pref_get_url, headers=auth_header)
-        require_ok(status, pref_get, "preferences.get")
+        require_ok(status, pref_set, "scene.preference.set")
+        status, pref_get = http_post_json(
+            intent_url,
+            {"intent": "scene.preference.get", "params": {}},
+            headers=auth_header,
+        )
+        require_ok(status, pref_get, "scene.preference.get")
         pref_default = (pref_get.get("data") or {}).get("default_scene")
         if pref_default != default_scene:
             raise RuntimeError("preferences default_scene mismatch")

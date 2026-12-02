@@ -4,7 +4,7 @@ Generated from repository source files. This report is informational during the 
 
 ## Summary
 
-- Scanned files: `5480`
+- Scanned files: `5477`
 - Files requiring split plan: `91`
 - Files above warning threshold: `175`
 
@@ -16,8 +16,8 @@ Generated from repository source files. This report is informational during the 
 | 7092 | Python source | `scripts/verify/frontend_scene_component_bridge_guard.py` |
 | 6920 | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
 | 6606 | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
-| 6282 | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
-| 5905 | Python source | `scripts/verify/frontend_dev_incremental.py` |
+| 6299 | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
+| 5920 | Python source | `scripts/verify/frontend_dev_incremental.py` |
 | 5309 | Python source | `addons/smart_core/app_config_engine/services/assemblers/page_assembler.py` |
 | 5294 | Python source | `scripts/verify/business_config_approval_runtime_smoke.py` |
 | 5028 | JavaScript source | `scripts/verify/local_dev_candidate_visual_smoke.mjs` |
@@ -58,7 +58,7 @@ Generated from repository source files. This report is informational during the 
 | 2040 | Python source | `addons/smart_core/app_config_engine/services/view_Parser/parsers Tree Form.py` |
 | 2021 | Python source | `addons/smart_core/tests/test_delivery_menu_entry_target.py` |
 | 2004 | Python source | `addons/smart_construction_core/tests/test_project_authorization_foundation.py` |
-| 1995 | YAML workflow | `scripts/verify/test_coverage_registry.yaml` |
+| 2000 | YAML workflow | `scripts/verify/test_coverage_registry.yaml` |
 | 1980 | Python source | `addons/smart_construction_core/models/core/project_core.py` |
 | 1977 | TypeScript source | `frontend/apps/web/src/stores/session.ts` |
 | 1948 | Python source | `addons/smart_core/handlers/system_init.py` |
@@ -292,8 +292,8 @@ Generated from repository source files. This report is informational during the 
 | 7092 | split_plan_required | Python source | `scripts/verify/frontend_scene_component_bridge_guard.py` |
 | 6920 | split_plan_required | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
 | 6606 | split_plan_required | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
-| 6282 | split_plan_required | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
-| 5905 | split_plan_required | Python source | `scripts/verify/frontend_dev_incremental.py` |
+| 6299 | split_plan_required | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
+| 5920 | split_plan_required | Python source | `scripts/verify/frontend_dev_incremental.py` |
 | 5309 | split_plan_required | Python source | `addons/smart_core/app_config_engine/services/assemblers/page_assembler.py` |
 | 5294 | split_plan_required | Python source | `scripts/verify/business_config_approval_runtime_smoke.py` |
 | 5028 | split_plan_required | JavaScript source | `scripts/verify/local_dev_candidate_visual_smoke.mjs` |
@@ -334,7 +334,7 @@ Generated from repository source files. This report is informational during the 
 | 2040 | split_plan_required | Python source | `addons/smart_core/app_config_engine/services/view_Parser/parsers Tree Form.py` |
 | 2021 | split_plan_required | Python source | `addons/smart_core/tests/test_delivery_menu_entry_target.py` |
 | 2004 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_project_authorization_foundation.py` |
-| 1995 | split_plan_required | YAML workflow | `scripts/verify/test_coverage_registry.yaml` |
+| 2000 | split_plan_required | YAML workflow | `scripts/verify/test_coverage_registry.yaml` |
 | 1980 | split_plan_required | Python source | `addons/smart_construction_core/models/core/project_core.py` |
 | 1977 | split_plan_required | TypeScript source | `frontend/apps/web/src/stores/session.ts` |
 | 1948 | split_plan_required | Python source | `addons/smart_core/handlers/system_init.py` |

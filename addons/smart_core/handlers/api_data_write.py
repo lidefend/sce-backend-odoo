@@ -52,15 +52,13 @@ from ..utils.backend_contract_boundaries import is_business_config_runtime_model
 _logger = logging.getLogger(__name__)
 
 
-class ApiDataWriteHandler(BaseIntentHandler):
+class _ApiDataMutationHandler(BaseIntentHandler):
     """
     Intent: api.data.create / api.data.write
     - Native ACL/record rules and model-owned guards decide authorization
     - 返回固定写入契约
     """
 
-    INTENT_TYPE = "api.data.create"
-    ALIASES = ["api.data.write"]
     DESCRIPTION = "Portal Shell v0.6 minimal write intent (create/update)"
     VERSION = "0.6.0"
     ETAG_ENABLED = False
@@ -68,7 +66,6 @@ class ApiDataWriteHandler(BaseIntentHandler):
     PLATFORM_CONTROL_ADMIN_ALLOWED = True
     MACHINE_ACCESS = "write"
     ACL_MODE = "explicit_check"
-    SOURCE_KIND = "odoo_orm_write_proxy"
     SOURCE_AUTHORITIES = ("odoo.orm", "ir.model.access", "ir.rule", "ir.model.fields")
     IDEMPOTENCY_WINDOW_SECONDS = 120
     IDEMPOTENCY_EVENT_CODE = "API_DATA_WRITE"
@@ -555,3 +552,15 @@ class ApiDataWriteHandler(BaseIntentHandler):
             return {"ok": True, "data": data, "meta": meta}
 
         return self._err(400, f"未知写入意图: {intent}", REASON_UNSUPPORTED_SOURCE)
+
+
+class ApiDataCreateHandler(_ApiDataMutationHandler):
+    INTENT_TYPE = "api.data.create"
+    SOURCE_KIND = "odoo_orm_write_proxy"
+    DESCRIPTION = "Create through the native ORM operation proxy"
+
+
+class ApiDataWriteHandler(_ApiDataMutationHandler):
+    INTENT_TYPE = "api.data.write"
+    SOURCE_KIND = "odoo_orm_write_proxy"
+    DESCRIPTION = "Update through the native ORM operation proxy"

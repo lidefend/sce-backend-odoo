@@ -481,6 +481,7 @@ verify.product.fullstack.ready: guard.prod.forbid verify.product.release.ready v
 	@echo "[OK] verify.product.fullstack.ready done"
 
 verify.scene.legacy_endpoint.guard: guard.prod.forbid
+	@python3 -m py_compile scripts/verify/scene_admin_smoke.py
 	@python3 scripts/verify/legacy_scene_endpoint_guard.py
 
 verify.scene.legacy_contract.guard: guard.prod.forbid
@@ -1237,6 +1238,10 @@ verify.product.capability.matrix.ready: guard.prod.forbid
 .PHONY: verify.product_capability_contract.orm
 verify.product_capability_contract.orm: guard.prod.forbid
 	@$(MAKE) --no-print-directory local.test.test MODULE=smart_construction_core TEST_TAGS=product_capability_contract
+
+.PHONY: verify.product_surface_projection.orm
+verify.product_surface_projection.orm: guard.prod.forbid
+	@$(MAKE) --no-print-directory local.test.test MODULE=smart_construction_core TEST_TAGS=product_surface_projection
 
 .PHONY: verify.capability.asset.map verify.scene.compression.model verify.scene.domain.taxonomy.guard verify.button.semantic.report verify.capability.dormant.explain.guard verify.phasex.p1
 verify.capability.asset.map: guard.prod.forbid
@@ -3228,6 +3233,8 @@ verify.product.retired_views.source_contract: guard.prod.forbid
 
 .PHONY: verify.intent_group.authorization.unit
 verify.intent_group.authorization.unit: guard.prod.forbid
+	@python3 addons/smart_core/tests/test_intent_operation_policy.py
+	@python3 addons/smart_core/tests/test_http_result_policy.py
 	@python3 addons/smart_core/tests/test_metadata_handler_boundaries.py
 	@python3 addons/smart_core/tests/test_load_view_handler.py
 	@python3 addons/smart_core/tests/test_base_handler_type_error.py

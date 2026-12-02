@@ -54,4 +54,4 @@ goal:
   rollback: >-
     Revert the phase commit set. Do not rewrite tenant data or disable native Odoo
     access rules during rollback.
-  next_exact_step: Retire or delegate the 16 frozen business-compatibility routes while preserving the actor-only mutation environment and native permission chain.
+  next_exact_step: Establish the final whole-chain architecture defined in standard section 8; earlier experimental approaches are superseded, and existing implementation must satisfy final acceptance.

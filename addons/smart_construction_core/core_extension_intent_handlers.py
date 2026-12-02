@@ -166,6 +166,15 @@ def get_intent_handler_contributions():
         from odoo.addons.smart_construction_core.handlers.dashboard_company_enter import (
             DashboardCompanyEnterHandler,
         )
+        from odoo.addons.smart_construction_core.handlers.product_surface_projection import (
+            CapabilityMatrixIntentHandler,
+            PortalDashboardIntentHandler,
+            PortalExecuteButtonContractIntentHandler,
+            ProjectCapabilitiesIntentHandler,
+            ProjectInsightIntentHandler,
+            ScenePreferenceGetIntentHandler,
+            ScenePreferenceSetIntentHandler,
+        )
     except Exception as e:
         _logger.warning("[get_intent_handler_contributions] import handler failed: %s", e)
         return []
@@ -173,6 +182,7 @@ def get_intent_handler_contributions():
     mapping = [
         ("system.ping.construction", SystemPingConstructionHandler),
         ("capability.describe", CapabilityDescribeHandler),
+        ("capability.matrix", CapabilityMatrixIntentHandler),
         ("my.work.summary", MyWorkSummaryHandler),
         ("my.work.complete", MyWorkCompleteHandler),
         ("my.work.complete_batch", MyWorkCompleteBatchHandler),
@@ -188,6 +198,12 @@ def get_intent_handler_contributions():
         (APPROVAL_POLICY_INTENTS["config_set"], ApprovalPolicyConfigSetHandler),
         (APPROVAL_POLICY_INTENTS["steps_set"], ApprovalPolicyStepsSetHandler),
         ("project.dashboard", ProjectDashboardHandler),
+        ("project.capabilities", ProjectCapabilitiesIntentHandler),
+        ("project.insight", ProjectInsightIntentHandler),
+        ("portal.dashboard", PortalDashboardIntentHandler),
+        ("portal.action.contract", PortalExecuteButtonContractIntentHandler),
+        ("scene.preference.get", ScenePreferenceGetIntentHandler),
+        ("scene.preference.set", ScenePreferenceSetIntentHandler),
         ("project.dashboard.open", ProjectDashboardOpenHandler),
         ("project.dashboard.enter", ProjectDashboardEnterHandler),
         ("project.entry.context.resolve", ProjectEntryContextResolveHandler),

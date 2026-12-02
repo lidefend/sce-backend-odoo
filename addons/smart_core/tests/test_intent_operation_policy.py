@@ -42,6 +42,18 @@ class TestIntentOperationPolicy(unittest.TestCase):
         self.assertTrue(self.policy.is_write_intent("ui.business_config.contract.save", {}))
         self.assertTrue(self.policy.is_write_intent("ui.business_config.contract.publish", {}))
 
+    def test_payload_operation_cannot_downgrade_a_fixed_command(self):
+        for intent in ("api.data.create", "api.data.write", "api.data.unlink",
+                       "execute_button", "ui.business_config.contract.publish",
+                       "scene.preference.set"):
+            for params in ({"op": "read"}, {"params": {"op": "read"}},
+                           {"payload": {"op": "list"}}):
+                with self.subTest(intent=intent, params=params):
+                    self.assertTrue(self.policy.is_write_intent(intent, params))
+                    denied = self.policy.preview_write_error(
+                        intent, params, {"preview_token": "unpublished"})
+                    self.assertEqual(denied["error"]["code"], "CONFIG_PREVIEW_READ_ONLY")
+
     def test_write_detection_uses_intent_tokens_not_substrings(self):
         self.assertFalse(self.policy.is_write_intent("settlement.enter", {}))
         self.assertEqual(self.policy.access_mode_for_intent("settlement.block.fetch", {}), "read")

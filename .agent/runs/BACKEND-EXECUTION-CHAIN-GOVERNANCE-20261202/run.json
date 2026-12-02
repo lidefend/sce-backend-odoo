@@ -21,11 +21,17 @@
     "addons/smart_construction_core/controllers/scene_controller.py",
     "addons/smart_construction_core/controllers/scene_template_controller.py",
     "addons/smart_construction_core/controllers/ui_contract_controller.py",
+    "addons/smart_construction_core/core_extension_intent_handlers.py",
     "addons/smart_construction_core/data/sc_business_role_capability_seed.xml",
+    "addons/smart_construction_core/handlers/product_surface_projection.py",
+    "addons/smart_construction_core/static/src/js/insight/insight_service.js",
+    "addons/smart_construction_core/tests/__init__.py",
     "addons/smart_construction_core/tests/test_business_role.py",
     "addons/smart_construction_core/tests/test_company_project_refund_feedback.py",
     "addons/smart_construction_core/tests/test_context_workspace_native_lowcode.py",
     "addons/smart_construction_core/tests/test_core_extension_v2_finalize.py",
+    "addons/smart_construction_core/tests/test_product_surface_projection_handlers.py",
+    "addons/smart_construction_portal/static/src/services/api.js",
     "addons/smart_core/core/base_handler.py",
     "addons/smart_core/core/extension_loader.py",
     "addons/smart_core/core/execution_family.py",
@@ -56,29 +62,52 @@
     "scripts/verify/controller_execution_transport_guard.py",
     "scripts/verify/controller_allowlist_policy.py",
     "scripts/verify/frontend_api_smoke.py",
+    "scripts/verify/construction_core_extension_intent_handlers_split_guard.py",
     "scripts/verify/test_controller_execution_transport_guard.py",
+    "scripts/verify/test_coverage_registry.yaml",
     "scripts/verify/test_handler_registry_conflicts.py",
-    "scripts/verify/unified_page_contract_v2_assembler_guard.py"
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+    "docs/architecture/scene_orchestration_v0_1.md",
+    "docs/p2/p2_api_intent_contract.md",
+    "scripts/verify/legacy_scene_endpoint_guard.py",
+    "scripts/verify/scene_admin_smoke.py",
+    "addons/smart_core/core/intent_router.py",
+    "addons/smart_core/handlers/session_bootstrap.py",
+    "addons/smart_core/handlers/login.py",
+    "addons/smart_core/handlers/system_init.py",
+    "addons/smart_core/handlers/api_data_write.py",
+    "addons/smart_construction_core/tests/test_api_data_write_unlink_idempotency_backend.py",
+    "addons/smart_core/core/intent_operation_policy.py",
+    "addons/smart_core/tests/test_intent_operation_policy.py",
+    "addons/smart_core/tests/test_http_result_policy.py",
+    "addons/smart_core/tests/test_intent_router_payload_envelope.py",
+    "scripts/verify/test_frontend_dev_incremental.py",
+    "addons/smart_owner_core/handlers/owner_payment_request.py",
+    "addons/smart_owner_core/services/capability_registry_owner.py",
+    "addons/smart_owner_core/tests/test_core_extension_contract.py",
+    "addons/smart_construction_core/handlers/risk_action_execute.py",
+    "addons/smart_construction_core/tests/test_risk_action_execute_backend.py",
+    "docs/audit/test_coverage_registry/test_coverage_registry.json"
   ],
   "environment": {
-    "kind": "offline",
-    "authority": "repository source scan and existing local verification tools; no database, service, deployment or credential writes"
+    "kind": "runtime",
+    "authority": "registered worktree-scoped disposable local.test for synthetic ORM tests plus source/contract tooling; no persistent database writes or deployment"
   },
   "verification_responsibility": {
     "local_targeted": {
       "status": "required",
-      "entrypoint": "make verify.docs.links verify.agent.ledger.unit verify.intent.execution_boundary.guard verify.intent_group.authorization.unit verify.extension.runtime_context.orm verify.native_business.execution.orm verify.unified_page_contract.v2.assembler verify.frontend.contract_fidelity.plan.unit verify.frontend.dev.incremental.unit; make local.test.test MODULE=smart_construction_core TEST_TAGS=/smart_construction_core:TestCapabilityLintGate,/smart_construction_core:TestBusinessRole,/smart_construction_core:TestCoreExtensionV2Finalize,/smart_construction_core:TestCompanyProjectRefundFeedback,/smart_construction_core:TestContextWorkspaceNativeLowcode",
-      "reason": "Phase 1 changes the P0 handler, extension, execution-family, transport and mutation-authority contracts. Mainline-impact repair also validates the P1 capability-key facts and the form-contract tests whose client declarations now include the shipped view.form.v1 capability."
+      "entrypoint": "make verify.docs.links verify.agent.ledger.unit verify.intent.execution_boundary.guard verify.intent_group.authorization.unit verify.extension.runtime_context.orm verify.native_business.execution.orm verify.unified_page_contract.v2.assembler verify.frontend.contract_fidelity.plan.unit verify.frontend.dev.incremental.unit; make local.test.test MODULE=smart_construction_core TEST_TAGS=/smart_construction_core:TestCapabilityLintGate,/smart_construction_core:TestBusinessRole,/smart_construction_core:TestCoreExtensionV2Finalize,/smart_construction_core:TestCompanyProjectRefundFeedback,/smart_construction_core:TestContextWorkspaceNativeLowcode; make local.test.test MODULE=smart_construction_core TEST_TAGS=/smart_construction_core:TestApiDataWriteUnlinkIdempotencyBackend,/smart_construction_core:TestProductSurfaceProjectionHandlers; make verify.smart_owner_core.extension_module_baseline; make local.test.test MODULE=smart_construction_core TEST_TAGS=/smart_construction_core:TestRiskActionExecuteBackend",
+      "reason": "Take over existing P0/P1 runtime execution convergence and uncommitted P1 projection/preference migration. Reconcile deterministic affected evidence, run nonzero targeted authorization/transport/projection tests and ci.local.iteration. Full owning smart_core and smart_construction_core module baselines are deferred_remote. Owner scope is domain registration/isolation and explicit unavailable behavior only, not owner business feature implementation; product packaging remains undecided. Risk command changes require actual actor ACL/record-rule rejection and permitted model mutation proof."
     },
     "remote_integration": {
       "status": "required",
       "entrypoint": "exact-head required PR CI",
-      "reason": "Phase 1 changes runtime intent registration in smart_core; remote exact-head CI is required before integration."
+      "reason": "P0 execution registry and P1 projection/configuration mutation changes require exact-head PR integration with affected owning-module baseline coverage (deferred_remote locally)."
     },
     "scheduled_release": {
       "status": "excluded",
       "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
-      "reason": "Phase 0 does not change release eligibility."
+      "reason": "This branch targets protected integration of backend execution convergence. Exact-main release qualification remains a separate responsibility tracked by MAIN-SCHEDULED-CI-LONG-CHAIN-06-20261202; PR success does not grant it."
     }
   },
   "channel_handoff": {
@@ -93,7 +122,9 @@
       "target": "verify.docs.links",
       "inputs": [
         "docs/architecture/backend_execution_chain_convergence_v1.md",
-        "docs/ops/iterations/backend_execution_chain_convergence_20261202.md"
+        "docs/ops/iterations/backend_execution_chain_convergence_20261202.md",
+        "docs/architecture/scene_orchestration_v0_1.md",
+        "docs/p2/p2_api_intent_contract.md"
       ],
       "kind": "offline"
     },
@@ -121,13 +152,21 @@
         "scripts/verify/controller_execution_transport_guard.py",
         "scripts/verify/controller_allowlist_policy.py",
         "scripts/verify/frontend_api_smoke.py",
+        "scripts/verify/construction_core_extension_intent_handlers_split_guard.py",
         "scripts/verify/test_controller_execution_transport_guard.py",
         "scripts/verify/test_extension_runtime_context.py",
         "scripts/verify/test_execution_family_contract.py",
         "scripts/verify/test_handler_registry_conflicts.py",
         "scripts/verify/intent_execution_boundary_guard.py",
         "scripts/verify/test_intent_execution_boundary_guard.py",
-        "make/dev_test.mk"
+        "make/dev_test.mk",
+        "scripts/verify/legacy_scene_endpoint_guard.py",
+        "scripts/verify/scene_admin_smoke.py",
+        "addons/smart_core/core/intent_router.py",
+        "addons/smart_core/handlers/session_bootstrap.py",
+        "addons/smart_core/handlers/login.py",
+        "addons/smart_core/handlers/system_init.py",
+        "addons/smart_core/handlers/api_data_write.py"
       ],
       "kind": "offline"
     },
@@ -137,7 +176,10 @@
         "addons/smart_core/core/base_handler.py",
         "addons/smart_core/tests/test_base_handler_type_error.py",
         "addons/smart_core/tests/test_execute_button_server_action_boundaries.py",
-        "addons/smart_core/security/intent_authorization.py"
+        "addons/smart_core/security/intent_authorization.py",
+        "addons/smart_core/core/intent_operation_policy.py",
+        "addons/smart_core/tests/test_intent_operation_policy.py",
+        "addons/smart_core/tests/test_http_result_policy.py"
       ],
       "kind": "offline"
     },
@@ -150,9 +192,17 @@
         "addons/smart_core/tests/__init__.py",
         "addons/smart_core/tests/test_execution_family_catalog.py",
         "addons/smart_core/tests/test_extension_runtime_context.py",
-        "make/ci.mk"
+        "make/ci.mk",
+        "addons/smart_core/core/intent_router.py",
+        "addons/smart_core/handlers/session_bootstrap.py",
+        "addons/smart_core/handlers/login.py",
+        "addons/smart_core/handlers/system_init.py",
+        "addons/smart_core/handlers/api_data_write.py"
       ],
-      "kind": "runtime"
+      "kind": "runtime",
+      "readback": {
+        "artifact": ".runtime/agent-runs/BACKEND-EXECUTION-CHAIN-GOVERNANCE-20261202/execution-family-route-retirement.readback.json"
+      }
     },
     "native_business_su_env_orm": {
       "target": "verify.native_business.execution.orm",
@@ -186,6 +236,20 @@
         "artifact": ".runtime/agent-runs/BACKEND-EXECUTION-CHAIN-GOVERNANCE-20261202/affected-contract-orm.readback.json"
       }
     },
+    "product_surface_projection_orm": {
+      "target": "verify.product_surface_projection.orm",
+      "inputs": [
+        "addons/smart_construction_core/core_extension_intent_handlers.py",
+        "addons/smart_construction_core/handlers/product_surface_projection.py",
+        "addons/smart_construction_core/tests/test_product_surface_projection_handlers.py",
+        "addons/smart_construction_core/tests/__init__.py",
+        "make/dev_test.mk"
+      ],
+      "kind": "runtime",
+      "readback": {
+        "artifact": ".runtime/agent-runs/BACKEND-EXECUTION-CHAIN-GOVERNANCE-20261202/product-surface-projection.readback.json"
+      }
+    },
     "contract_fidelity_plan": {
       "target": "verify.frontend.contract_fidelity.plan.unit",
       "inputs": [
@@ -206,10 +270,37 @@
         "scripts/verify/test_frontend_dev_incremental.py"
       ],
       "kind": "offline"
+    },
+    "extension_consumers": {
+      "target": "verify.extension.consumers.unit",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_core/core/intent_router.py",
+        "addons/smart_core/tests/test_intent_router_payload_envelope.py",
+        "addons/smart_core/core/base_handler.py",
+        "addons/smart_core/core/intent_operation_policy.py",
+        "addons/smart_core/handlers/login.py",
+        "addons/smart_core/handlers/system_init.py",
+        "make/dev_test.mk"
+      ]
+    },
+    "owner_domain_reservation": {
+      "target": "verify.smart_owner_core.extension_module_baseline",
+      "kind": "runtime",
+      "inputs": [
+        "addons/smart_owner_core/handlers/owner_payment_request.py",
+        "addons/smart_owner_core/services/capability_registry_owner.py",
+        "addons/smart_owner_core/tests/test_core_extension_contract.py",
+        "addons/smart_core/core/base_handler.py",
+        "addons/smart_core/core/execution_family.py",
+        "addons/smart_core/core/handler_registry.py"
+      ]
     }
   },
-  "blockers": [],
-  "next_exact_step": "Retire or delegate the remaining 11 frozen business-compatibility routes while preserving the actor-only mutation environment and native permission chain.",
+  "blockers": [
+    "Whole-chain architecture remains incomplete: canonical alias conflict, inferred handler responsibilities/effects, direct elevated mutations, cross-handler handle bypasses, incomplete transport coverage, placeholder successes and split transaction authority. See architecture standard section 8."
+  ],
+  "next_exact_step": "Implement the final architecture from section 8: unify canonical identity and explicit handler execution declarations first, then converge effect/authorization/transaction consumers and retire redundant execution surfaces with actual runtime proof. Earlier experiment plans are superseded.",
   "id": "BACKEND-EXECUTION-CHAIN-GOVERNANCE-20261202",
   "branch": "refactor/backend-execution-chain-governance-20261202",
   "status": "active",

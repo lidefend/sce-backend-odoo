@@ -1208,14 +1208,14 @@ def _merge_missing_scenes_from_registry(
 
 class SystemInitHandler(BaseIntentHandler):
     """
-    意图：system.init（别名：app.init / bootstrap）
+    意图：system.init（别名：app.init）
     一次性初始化：用户/环境、导航、默认首页契约（无数据）、可选预取
     """
     INTENT_TYPE = "system.init"
     DESCRIPTION = "系统初始化（用户/环境、导航、首页契约、可用意图清单），只读，支持细粒度 ETag"
     VERSION = "1.0.0"
     ETAG_ENABLED = True
-    ALIASES = ["app.init", "bootstrap"]
+    ALIASES = ["app.init"]
     REQUIRED_GROUPS = []  # 登录用户可用
     SOURCE_KIND = "odoo_native_startup_surface_projection"
     SOURCE_AUTHORITIES = (

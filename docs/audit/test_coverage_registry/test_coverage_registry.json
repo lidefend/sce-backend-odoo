@@ -2,13 +2,13 @@
   "version": 1,
   "generated_by": "scripts/verify/test_coverage_registry_audit.py --export",
   "counts": {
-    "odoo_tags": 248,
+    "odoo_tags": 249,
     "gated": 5,
-    "on_demand": 107,
+    "on_demand": 108,
     "unwired": 136,
-    "odoo_tag_declarations": 489,
+    "odoo_tag_declarations": 490,
     "gated_declarations": 108,
-    "uncovered_declarations": 381,
+    "uncovered_declarations": 382,
     "ci_unit_scripts": 26,
     "ci_unit_scripts_wired": 26,
     "ci_unit_scripts_unwired": 0
@@ -2364,6 +2364,20 @@
       "owner": "construction-product",
       "evidence": [],
       "disposition": "wire-pending"
+    },
+    {
+      "group": "product_surface_projection",
+      "status": "on-demand",
+      "kind": "odoo_tag",
+      "declarations": 1,
+      "files": [
+        "addons/smart_construction_core/tests/test_product_surface_projection_handlers.py"
+      ],
+      "owner": "construction-product",
+      "evidence": [
+        "make:verify.product_surface_projection.orm :: product_surface_projection"
+      ],
+      "disposition": "class-selected"
     },
     {
       "group": "product_system_parameter_change",

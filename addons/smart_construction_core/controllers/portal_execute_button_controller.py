@@ -18,22 +18,6 @@ _logger = logging.getLogger(__name__)
 
 class PortalExecuteButtonController(http.Controller):
     EXECUTION_TRANSPORT = "business_compatibility"
-    @http.route(
-        "/api/contract/portal_execute_button",
-        type="http",
-        auth="user",
-        methods=["GET"],
-        csrf=False,
-    )
-    def portal_execute_button_contract(self, **params):
-        model = (params.get("model") or "").strip() or None
-        method = (params.get("method") or "").strip() or None
-        res_id = params.get("res_id") or params.get("record_id")
-        res_id = int(res_id) if str(res_id or "").isdigit() else None
-
-        service = PortalExecuteButtonService(request.env)
-        data = service.build_contract(model=model, res_id=res_id, method=method)
-        return ok(data, status=200)
 
     @http.route(
         "/api/portal/execute_button",

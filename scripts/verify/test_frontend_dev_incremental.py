@@ -2727,6 +2727,23 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             self.assertIn("verify.native_business.execution.orm", targets)
             self.assertIn("verify.intent.execution_boundary.guard", targets)
 
+    def test_owner_domain_behavior_selects_its_own_module(self):
+        for path in ("handlers/owner_payment_request.py", "services/capability_registry_owner.py",
+                     "tests/test_core_extension_contract.py"):
+            targets = select_targets(["addons/smart_owner_core/" + path])
+            self.assertIn("verify.smart_owner_core.extension_module_baseline", targets)
+            self.assertNotIn("verify.smart_construction_core.module_baseline", targets)
+
+    def test_operation_policy_and_bootstrap_select_runtime_owners(self):
+        for path in ("core/intent_operation_policy.py", "tests/test_intent_operation_policy.py",
+                     "tests/test_http_result_policy.py"):
+            self.assertIn("verify.intent_group.authorization.unit",
+                          select_targets(["addons/smart_core/" + path]))
+        self.assertIn("verify.extension.runtime_context.orm",
+                      select_targets(["addons/smart_core/handlers/session_bootstrap.py"]))
+        self.assertNotIn("verify.extension.runtime_context.orm",
+                         select_targets(["docs/architecture/backend_execution_chain_convergence_v1.md"]))
+
     def test_authorization_boundary_paths_select_their_owning_checks(self) -> None:
         for name in ("load_metadata", "load_view", "meta_describe"):
             self.assertIn("verify.intent_group.authorization.unit",

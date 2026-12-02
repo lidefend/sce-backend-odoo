@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 
-from odoo.tests.common import TransactionCase, tagged
+from odoo.tests.common import TransactionCase, tagged, new_test_user
+from odoo.exceptions import AccessError
 
 from odoo.addons.smart_construction_core.handlers.risk_action_execute import RiskActionExecuteHandler
 from odoo.addons.smart_core.handlers.reason_codes import REASON_MISSING_PARAMS, REASON_OK
@@ -58,3 +59,41 @@ class TestRiskActionExecuteBackend(TransactionCase):
         self.assertTrue(close.get("ok"))
         action.invalidate_recordset(["state", "note"])
         self.assertEqual(action.state, "closed")
+
+    def test_read_only_actor_cannot_mutate_through_handler(self):
+        actor = new_test_user(
+            self.env, login="risk_readonly_actor",
+            groups="base.group_user,smart_core.group_smart_core_data_operator,smart_construction_core.group_sc_cap_project_read",
+        )
+        project = self.env["project.project"].create({"name": "Reader risk", "user_id": actor.id})
+        risk = self.env["project.risk.action"].create({"name": "Protected risk", "project_id": project.id})
+        actor_env = self.env(user=actor)
+        self.assertFalse(actor_env["project.risk.action"].check_access_rights("write", raise_exception=False))
+        with self.assertRaises(AccessError):
+            RiskActionExecuteHandler(actor_env, payload={}).run({
+                "intent": "risk.action.execute",
+                "params": {"action": "claim", "risk_action_id": risk.id},
+            })
+        self.assertEqual(risk.state, "open")
+        self.assertFalse(risk.owner_id)
+
+    def test_writer_cannot_mutate_another_projects_risk(self):
+        actor = new_test_user(
+            self.env, login="risk_scoped_writer",
+            groups="base.group_user,smart_core.group_smart_core_data_operator,smart_construction_core.group_sc_cap_project_user",
+        )
+        own_project = self.env["project.project"].create({"name": "Own risk scope", "user_id": actor.id})
+        other_project = self._create_project()
+        own = self.env["project.risk.action"].create({"name": "Own risk", "project_id": own_project.id})
+        other = self.env["project.risk.action"].create({"name": "Other risk", "project_id": other_project.id})
+        actor_env = self.env(user=actor)
+        result = RiskActionExecuteHandler(actor_env, payload={}).run({
+            "intent": "risk.action.execute", "params": {"action": "claim", "risk_action_id": own.id},
+        })
+        self.assertTrue(result.get("ok"), result)
+        self.assertEqual(own.owner_id, actor)
+        with self.assertRaises(AccessError):
+            RiskActionExecuteHandler(actor_env, payload={}).run({
+                "intent": "risk.action.execute", "params": {"action": "claim", "risk_action_id": other.id},
+            })
+        self.assertEqual(other.state, "open")

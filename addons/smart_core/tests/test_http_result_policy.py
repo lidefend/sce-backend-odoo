@@ -121,6 +121,13 @@ class TestHttpResultPolicy(unittest.TestCase):
             "rollback",
         )
 
+    def test_command_failure_rolls_back_despite_read_operation_parameter(self):
+        for intent in ("execute_button", "ui.business_config.contract.publish",
+                       "scene.preference.set"):
+            with self.subTest(intent=intent):
+                self.assertEqual(self.policy.result_transaction_action(
+                    intent, {"op": "read"}, {"ok": False}, 400), "rollback")
+
     def test_read_transaction_action_does_not_touch_cursor(self):
         self.assertEqual(
             self.policy.result_transaction_action("api.data", {"op": "list", "model": "x.model"}, {"ok": True}, 200),

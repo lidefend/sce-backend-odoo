@@ -228,6 +228,7 @@ class LoginHandler(BaseIntentHandler):
     - 登录为写语义，不参与 ETag/304
     """
     INTENT_TYPE  = "login"   # 兼容历史；亦可注册别名见文末
+    ALIASES = ["auth.login"]
     DESCRIPTION  = "用户登录处理器"
     VERSION      = "2.2.0"
     ETAG_ENABLED = False

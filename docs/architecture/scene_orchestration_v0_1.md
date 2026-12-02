@@ -52,8 +52,10 @@ Exports scenes (and optionally capabilities) as a template JSON.
 ### `POST /api/scenes/import`
 Imports scene templates. Supports `mode=merge|replace`.
 
-### `POST /api/preferences/get` / `POST /api/preferences/set`
-Gets/sets user-level defaults (e.g., default scene, pinned tiles).
+### `POST /api/v1/intent`
+Use intents `scene.preference.get` / `scene.preference.set` to read or update
+user-level defaults such as the default scene and pinned tiles. Clients do not
+call preference-specific HTTP routes.
 
 ## Backend Extension Hooks
 If `sc.core.extension_modules` includes `smart_construction_core`, smart_core `system.init`
