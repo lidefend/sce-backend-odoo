@@ -23,7 +23,7 @@ test.payment-settlement.component-profile.orm: guard.prod.forbid
 verify.orm.guard.self_test: guard.prod.forbid
 	@bash scripts/ci/orm_result_guard.sh --self-test
 
-.PHONY: verify.e2e.contract verify.e2e.scene verify.e2e.scene_admin verify.e2e.capability_smoke verify.e2e.marketplace_smoke verify.e2e.subscription_smoke verify.e2e.ops_batch_smoke verify.capability.lint verify.frontend_api verify.frontend.intent_channel.guard verify.scene.legacy_endpoint.guard verify.scene.legacy_contract.guard verify.scene.legacy.contract.guard verify.scene.legacy_docs.guard verify.scene.legacy_auth.smoke verify.scene.legacy_deprecation.smoke verify.scene.legacy.bundle verify.scene.legacy.all verify.scene.runtime_boundary.gate verify.scene.contract_path.gate verify.intent.router.purity verify.scene.definition.semantics verify.scene.catalog.source.guard verify.scene.catalog.runtime_alignment.guard verify.scene.catalog.governance.guard verify.load_view.access.contract.guard verify.model.ui_dependency.guard verify.business.shape.guard verify.controller.delegate.guard verify.controller.allowlist.routes.guard verify.controller.route.policy.guard verify.controller.boundary.report verify.controller.boundary.baseline.guard verify.controller.boundary.guard verify.business.core_journey.guard verify.role.capability_floor.guard verify.role.capability_floor.prod_like verify.role.capability_floor.prod_like.schema.guard verify.contract.assembler.semantic.smoke verify.contract.assembler.semantic.strict verify.contract.assembler.semantic.schema.guard verify.project.form.contract.surface.guard verify.runtime.surface.dashboard.report verify.runtime.surface.dashboard.schema.guard verify.runtime.surface.dashboard.strict.guard verify.capability.core.health.report verify.capability.core.health.schema.guard verify.scene.contract.semantic.v2.guard verify.phase_next.evidence.bundle verify.phase_next.evidence.bundle.strict verify.business.capability_baseline.report verify.business.capability_baseline.report.schema.guard verify.business.capability_baseline.report.guard verify.business.capability_baseline.guard verify.contract.evidence.export verify.contract.evidence.schema.guard verify.contract.evidence.guard verify.baseline.policy_integrity.guard verify.scene.demo_leak.guard verify.contract.ordering.smoke verify.contract.catalog.determinism verify.contract.envelope verify.contract.envelope.guard verify.seed.demo.import_boundary.guard verify.seed.demo.isolation verify.boundary.guard verify.contract.snapshot verify.system_init.snapshot_equivalence verify.mode.filter verify.capability.schema verify.scene.schema verify.backend.architecture.full verify.backend.architecture.full.report verify.backend.architecture.full.report.schema.guard verify.backend.architecture.full.report.guard verify.backend.architecture.full.report.guard.schema.guard verify.backend.evidence.manifest verify.backend.evidence.manifest.schema.guard verify.backend.evidence.manifest.guard verify.extension_modules.guard verify.test_seed_dependency.guard verify.contract_drift.guard verify.intent.side_effect_policy_guard verify.baseline.freeze_guard verify.business.increment.preflight verify.business.increment.preflight.strict verify.business.increment.readiness verify.business.increment.readiness.strict verify.business.increment.readiness.brief verify.business.increment.readiness.brief.strict verify.docs.inventory verify.docs.links verify.docs.temp_guard verify.docs.contract_sync verify.docs.product_boundary verify.docs.all verify.boundary.import_guard verify.boundary.import_guard.schema.guard verify.boundary.import_guard.strict.guard verify.backend.boundary_guard verify.scene.provider.guard verify.capability.provider.guard verify.capability.registry.smoke verify.scene.hud.trace.smoke verify.scene.meta.trace.smoke verify.contract.governance.coverage verify.scene_capability.contract.guard verify.contract.governance.brief verify.contract.scene_coverage.brief verify.contract.scene_coverage.guard verify.contract.mode.smoke verify.contract.api.mode.smoke verify.contract.preflight verify.round.v0_6.mini verify.intent.capability.matrix.report verify.write_intent.permission.audit verify.scene.intent.matrix.report verify.etag.validation.report verify.auto_degrade.smoke.report verify.scene.drift.smoke.report verify.capability.orphan.report verify.platform.kernel.ready audit.intent.surface policy.apply.extension_modules policy.ensure.extension_modules
+.PHONY: verify.e2e.contract verify.e2e.scene verify.e2e.scene_admin verify.e2e.capability_smoke verify.e2e.marketplace_smoke verify.e2e.subscription_smoke verify.e2e.ops_batch_smoke verify.capability.lint verify.frontend_api verify.frontend.intent_channel.guard verify.scene.legacy_endpoint.guard verify.scene.catalog_auth.smoke verify.scene.runtime_boundary.gate verify.scene.contract_path.gate verify.intent.router.purity verify.scene.definition.semantics verify.scene.catalog.source.guard verify.scene.catalog.runtime_alignment.guard verify.scene.catalog.governance.guard verify.load_view.access.contract.guard verify.model.ui_dependency.guard verify.business.shape.guard verify.controller.delegate.guard verify.controller.allowlist.routes.guard verify.controller.route.policy.guard verify.controller.boundary.report verify.controller.boundary.baseline.guard verify.controller.boundary.guard verify.business.core_journey.guard verify.role.capability_floor.guard verify.role.capability_floor.prod_like verify.role.capability_floor.prod_like.schema.guard verify.contract.assembler.semantic.smoke verify.contract.assembler.semantic.strict verify.contract.assembler.semantic.schema.guard verify.project.form.contract.surface.guard verify.runtime.surface.dashboard.report verify.runtime.surface.dashboard.schema.guard verify.runtime.surface.dashboard.strict.guard verify.capability.core.health.report verify.capability.core.health.schema.guard verify.scene.contract.semantic.v2.guard verify.phase_next.evidence.bundle verify.phase_next.evidence.bundle.strict verify.business.capability_baseline.report verify.business.capability_baseline.report.schema.guard verify.business.capability_baseline.report.guard verify.business.capability_baseline.guard verify.contract.evidence.export verify.contract.evidence.schema.guard verify.contract.evidence.guard verify.baseline.policy_integrity.guard verify.scene.demo_leak.guard verify.contract.ordering.smoke verify.contract.catalog.determinism verify.contract.envelope verify.contract.envelope.guard verify.seed.demo.import_boundary.guard verify.seed.demo.isolation verify.boundary.guard verify.contract.snapshot verify.system_init.snapshot_equivalence verify.mode.filter verify.capability.schema verify.scene.schema verify.backend.architecture.full verify.backend.architecture.full.report verify.backend.architecture.full.report.schema.guard verify.backend.architecture.full.report.guard verify.backend.architecture.full.report.guard.schema.guard verify.backend.evidence.manifest verify.backend.evidence.manifest.schema.guard verify.backend.evidence.manifest.guard verify.extension_modules.guard verify.test_seed_dependency.guard verify.contract_drift.guard verify.intent.side_effect_policy_guard verify.baseline.freeze_guard verify.business.increment.preflight verify.business.increment.preflight.strict verify.business.increment.readiness verify.business.increment.readiness.strict verify.business.increment.readiness.brief verify.business.increment.readiness.brief.strict verify.docs.inventory verify.docs.links verify.docs.temp_guard verify.docs.contract_sync verify.docs.product_boundary verify.docs.all verify.boundary.import_guard verify.boundary.import_guard.schema.guard verify.boundary.import_guard.strict.guard verify.backend.boundary_guard verify.scene.provider.guard verify.capability.provider.guard verify.capability.registry.smoke verify.scene.hud.trace.smoke verify.scene.meta.trace.smoke verify.contract.governance.coverage verify.scene_capability.contract.guard verify.contract.governance.brief verify.contract.scene_coverage.brief verify.contract.scene_coverage.guard verify.contract.mode.smoke verify.contract.api.mode.smoke verify.contract.preflight verify.round.v0_6.mini verify.intent.capability.matrix.report verify.write_intent.permission.audit verify.scene.intent.matrix.report verify.etag.validation.report verify.auto_degrade.smoke.report verify.scene.drift.smoke.report verify.capability.orphan.report verify.platform.kernel.ready audit.intent.surface policy.apply.extension_modules policy.ensure.extension_modules
 verify.e2e.contract: guard.prod.forbid check-compose-project check-compose-env
 	@$(RUN_ENV) bash scripts/verify/e2e_contract_guard.sh
 	@$(RUN_ENV) python3 scripts/e2e/e2e_contract_smoke.py
@@ -484,26 +484,14 @@ verify.scene.legacy_endpoint.guard: guard.prod.forbid
 	@python3 -m py_compile scripts/verify/scene_admin_smoke.py
 	@python3 scripts/verify/legacy_scene_endpoint_guard.py
 
-verify.scene.legacy_contract.guard: guard.prod.forbid
-	@python3 scripts/verify/scene_legacy_contract_guard.py
 
-verify.scene.legacy.contract.guard: verify.scene.legacy_contract.guard
-	@echo "[OK] verify.scene.legacy.contract.guard alias -> verify.scene.legacy_contract.guard"
 
-verify.scene.legacy_docs.guard: guard.prod.forbid
-	@python3 scripts/verify/scene_legacy_docs_guard.py
 
-verify.scene.legacy_auth.smoke: guard.prod.forbid check-compose-project check-compose-env
-	@$(RUN_ENV) python3 scripts/verify/scene_legacy_auth_smoke.py
+verify.scene.catalog_auth.smoke: guard.prod.forbid check-compose-project check-compose-env
+	@$(RUN_ENV) python3 scripts/verify/scene_catalog_auth_smoke.py
 
-verify.scene.legacy_deprecation.smoke: guard.prod.forbid check-compose-project check-compose-env
-	@$(RUN_ENV) python3 scripts/verify/scene_legacy_deprecation_smoke.py
 
-verify.scene.legacy.bundle: guard.prod.forbid verify.scene.legacy_contract.guard verify.scene.legacy_docs.guard verify.scene.legacy_auth.smoke verify.scene.legacy_deprecation.smoke
-	@echo "[OK] verify.scene.legacy.bundle done"
 
-verify.scene.legacy.all: guard.prod.forbid verify.scene.legacy_endpoint.guard verify.scene.legacy.bundle
-	@echo "[OK] verify.scene.legacy.all done"
 
 verify.intent.router.purity: guard.prod.forbid
 	@python3 scripts/verify/intent_router_purity_guard.py
@@ -1065,7 +1053,7 @@ verify.frontend.scene_governance_consumption.guard: guard.prod.forbid
 verify.scene.base_contract_asset_coverage.guard: guard.prod.forbid
 	@python3 scripts/verify/scene_base_contract_asset_coverage_guard.py
 
-verify.scene.contract_path.gate: guard.prod.forbid verify.scene.runtime_boundary.gate verify.scene.legacy.bundle
+verify.scene.contract_path.gate: guard.prod.forbid verify.scene.runtime_boundary.gate verify.intent.execution_boundary.guard verify.scene.catalog_auth.smoke
 	@echo "[OK] verify.scene.contract_path.gate done"
 
 verify.seed.demo.import_boundary.guard: guard.prod.forbid
@@ -2655,6 +2643,9 @@ verify.extension.consumers.unit: guard.prod.forbid
 	@python3 -m unittest scripts.verify.test_contract_snapshot_execute_authority
 	@python3 -m unittest scripts.verify.test_contract_snapshot_field_selection
 	@python3 -m unittest scripts.verify.test_smart_core_boundary_guard
+	@python3 addons/smart_construction_core/tests/test_scene_template_serialization_boundaries.py
+	@python3 scripts/verify/construction_core_extension_intent_handlers_split_guard.py
+	@python3 scripts/verify/construction_core_extension_service_builders_split_guard.py
 
 verify.test_seed_dependency.guard: guard.prod.forbid
 	@bash scripts/verify/test_seed_dependency_guard.sh
@@ -3162,6 +3153,7 @@ verify.product_configuration.capability: verify.industry_product_configuration.c
 verify.industry_product_configuration.capability.guards: guard.prod.forbid verify.capability.provider.guard verify.frontend.decision_authority.unit verify.frontend.contract_basis.unit
 	@python3 -m py_compile scripts/verify/local_dev_capability_ids.py
 	@python3 scripts/verify/construction_core_extension_intent_handlers_split_guard.py
+	@python3 scripts/verify/construction_core_extension_service_builders_split_guard.py
 
 .PHONY: verify.industry_product_configuration.capability.rename_recovery
 verify.industry_product_configuration.capability.rename_recovery: guard.prod.forbid verify.frontend.dev.incremental.unit verify.changed.odoo.tests.unit verify.ci.path_ownership.unit
@@ -3269,3 +3261,19 @@ verify.native_business.declarations.guard: guard.prod.forbid
 .PHONY: verify.business_config.change_set.orm
 verify.business_config.change_set.orm: guard.prod.forbid
 	@$(MAKE) --no-print-directory local.test.test MODULE=smart_core TEST_TAGS=business_config_change_set
+
+.PHONY: verify.configuration_pack.orm
+verify.configuration_pack.orm: guard.prod.forbid
+	@$(MAKE) --no-print-directory local.test.test MODULE=smart_construction_core TEST_TAGS=configuration_pack_execution
+
+.PHONY: verify.native_sidebar.scene_contract.unit
+verify.native_sidebar.scene_contract.unit: guard.prod.forbid
+	@python3 -m unittest scripts.verify.test_native_sidebar_scene_contract
+
+.PHONY: verify.intent.smoke_transport.unit verify.portal.lifecycle.orm
+verify.intent.smoke_transport.unit: guard.prod.forbid
+	@python3 -m unittest scripts.verify.test_intent_smoke_transport
+	@python3 -m py_compile scripts/e2e/e2e_scene_smoke.py scripts/verify/capability_smoke.py scripts/verify/marketplace_smoke.py scripts/verify/ops_batch_smoke.py scripts/verify/scene_catalog_auth_smoke.py scripts/verify/scene_admin_smoke.py scripts/verify/subscription_smoke.py
+
+verify.portal.lifecycle.orm: guard.prod.forbid
+	@$(MAKE) --no-print-directory local.test.test MODULE=smart_construction_portal TEST_TAGS=/smart_construction_portal:TestPortalLifecycleDashboardContract

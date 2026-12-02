@@ -34,11 +34,7 @@ EXECUTION_TRANSPORTS = frozenset({
 # The current direct-business transport debt is frozen at these exact owners.
 # New direct business routes are rejected; retiring one requires deleting the
 # corresponding entry so the baseline can only shrink.
-LEGACY_BUSINESS_ROUTE_BASELINE = frozenset({
-    "SceneController.my_scenes",
-    "SceneTemplateController.export_scenes",
-    "SceneTemplateController.import_scenes",
-})
+LEGACY_BUSINESS_ROUTE_BASELINE = frozenset()
 
 
 def _string_attr(nodes: list[ast.stmt]) -> str:
@@ -108,7 +104,7 @@ def _validate_expected_family(path: str, auth: str, transport: str) -> str:
         return "" if transport == AUTHENTICATION else "authentication route has wrong transport"
     if transport == PAGE_CARRIER:
         return "" if path.startswith("/portal/") else "page carrier cannot expose an API route"
-    if path.startswith(("/api/ops/", "/api/packs/")):
+    if path.startswith("/api/ops/"):
         return "" if transport == PLATFORM_CONTROL else "platform operation route has wrong transport"
     if path.startswith("/api/capabilities/"):
         return "" if transport == PUBLIC_PRODUCT_CATALOG else "public catalog route has wrong transport"

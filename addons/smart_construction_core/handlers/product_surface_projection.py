@@ -210,3 +210,26 @@ class ScenePreferenceSetIntentHandler(_ProductProjectionHandler):
         else:
             preference = Preference.create({"user_id": self.env.user.id, **values})
         return self._ok(_preference_payload(preference))
+
+
+class SceneCatalogIntentHandler(_ProductProjectionHandler):
+    EXECUTION_POLICIES = ('read',)
+    INTENT_TYPE = "scene.catalog"
+    SOURCE_KIND = "native_scene_catalog_projection"
+    SOURCE_AUTHORITIES = ("sc.scene", "sc.user.preference", "ir.model.access", "ir.rule")
+
+    def handle(self, payload=None, ctx=None):
+        from odoo.addons.smart_core.security.platform_admin import user_is_tenant_config_admin
+        include_tests = self.get_bool("include_tests", False) and user_is_tenant_config_admin(self.env.user)
+        domain = [("active", "=", True), ("state", "=", "published")]
+        if not include_tests:
+            domain.append(("is_test", "=", False))
+        scenes = self.env["sc.scene"].search(domain, order="sequence, id")
+        visible = {scene.id: scene.to_public_dict(self.env.user) for scene in scenes if scene._user_allowed(self.env.user)}
+        rows = list(visible.values())
+        pref = self.env["sc.user.preference"].search([("user_id", "=", self.env.uid)], limit=1)
+        preferred = visible.get(pref.default_scene_id.id) if pref else None
+        default = preferred["code"] if preferred else None
+        if not default:
+            default = next((row["code"] for row in rows if row.get("is_default")), rows[0]["code"] if rows else None)
+        return self._ok({"scenes": rows, "count": len(rows), "default_scene": default})

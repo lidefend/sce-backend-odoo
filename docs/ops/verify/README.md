@@ -14,15 +14,12 @@
       - `make verify.contract.preflight CONTRACT_PREFLIGHT_STRICT_VIEW_TYPES=0`
   - Contract preflight includes scene runtime boundary gate:
     - `make verify.scene.runtime_boundary.gate`
-  - Contract preflight includes legacy contract bundle checks:
-    - `make verify.scene.legacy.bundle`
-  - Contract preflight can be run as a single scene contract path gate:
+  - The scene contract path gate combines runtime boundaries, execution ownership and anonymous catalog rejection:
     - `make verify.scene.contract_path.gate`
-  - Full legacy endpoint aggregate (includes endpoint usage guard):
-    - `make verify.scene.legacy.all`
-    - legacy endpoint `/api/scenes/my` is deprecated; successor is `/api/v1/intent` with `intent=app.init`; sunset date `2026-04-30`.
-  - Any docs mentioning `/api/scenes/my` must include deprecated + successor migration semantics; enforced by:
-    - `make verify.scene.legacy_docs.guard`
+    - `make verify.scene.catalog_auth.smoke`
+  - `make verify.scene.legacy_endpoint.guard` rejects consumers of retired business HTTP routes.
+  - Configuration command behavior: `make verify.configuration_pack.orm`.
+  - Native sidebar consumption of backend catalog defaults: `make verify.native_sidebar.scene_contract.unit`.
 
 - `make verify.scene.r3.runtime.quick`
   - One-shot daily acceptance for scene productization runtime quality.
@@ -101,7 +98,7 @@
     - `artifacts/backend/delivery_mainline_run_summary.json`
     - `artifacts/backend/delivery_mainline_run_summary.md`
 - `make verify.boundary.guard`
-  - Aggregates scene runtime boundary + legacy contract path checks.
+  - Aggregates scene runtime and canonical execution path boundaries.
 - `make verify.docs.product_boundary`
   - Runs the product-boundary guard unit tests first, then checks the live repository catalog.
   - Verifies `docs/product/formal_product_boundary_v1.md` is structurally complete.

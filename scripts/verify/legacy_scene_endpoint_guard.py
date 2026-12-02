@@ -16,6 +16,10 @@ SCAN_ROOTS = (
 )
 PATTERN = re.compile(r"/api/scenes/my")
 RETIRED_PATTERNS = {
+    "/api/scenes/import": re.compile(r"/api/scenes/import"),
+    "/api/scenes/export": re.compile(r"/api/scenes/export"),
+    "/api/packs/": re.compile(r"/api/packs/"),
+    "/api/ops/packs/": re.compile(r"/api/ops/packs/"),
     "/api/portal/execute_button": re.compile(r"/api/portal/execute_button"),
     "/api/insight": re.compile(r"/api/insight(?:\?|[\"'\\s])"),
     "/api/contract/capability_matrix": re.compile(r"/api/contract/capability_matrix"),
@@ -25,17 +29,7 @@ RETIRED_PATTERNS = {
     "/api/preferences/get": re.compile(r"/api/preferences/get"),
     "/api/preferences/set": re.compile(r"/api/preferences/set"),
 }
-ALLOWLIST = {
-    "addons/smart_construction_core/controllers/scene_controller.py",
-    "addons/smart_construction_core/static/src/config/role_entry_map.js",
-    "addons/smart_construction_core/static/src/js/sc_sidebar.js",
-    "scripts/e2e/e2e_scene_smoke.py",
-    "scripts/verify/marketplace_smoke.py",
-    "scripts/verify/scene_admin_smoke.py",
-    "scripts/verify/scene_legacy_auth_smoke.py",
-    "scripts/verify/scene_legacy_deprecation_smoke.py",
-    "scripts/verify/scene_legacy_docs_guard.py",
-}
+ALLOWLIST = set()
 
 
 def _iter_files():

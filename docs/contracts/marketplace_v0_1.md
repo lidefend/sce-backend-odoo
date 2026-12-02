@@ -27,20 +27,24 @@ installed, and upgraded in a local registry.
 
 ## APIs
 
-### Publish
-`POST /api/packs/publish`
+All commands use `POST /api/v1/intent` with `{ "intent": "...", "params": {...} }`.
+Configuration writes require the configuration role and native actor ACL/record rules.
+Installation and dependency facts are scoped to the authorized current company.
 
-Input: delivery pack payload (v0.2)  
+### Publish
+`intent=pack.publish`
+
+Input: delivery pack payload (v0.2)
 Output: registry record created/updated
 
 ### Catalog
-`GET /api/packs/catalog`
+`intent=pack.catalog`
 
 Filters: `pack_type`, `industry_code`, `channel`, `vendor`
 
 ### Install / Upgrade
-`POST /api/packs/install`  
-`POST /api/packs/upgrade`
+`intent=pack.install`
+`intent=pack.upgrade`
 
 Required:
 - `pack_id`
@@ -56,3 +60,6 @@ Dependency rules:
 When `strict=true`:
 - missing group xmlids, menu/action xmlids, or capability keys fail import
 - import returns `MAPPING_ERROR` with issues list
+
+Batch upgrade uses `pack.batch_upgrade` and authorized `company_ids`; failure rolls back the request.
+There is no rollback command: reapplying the current pack is not restoration of a previous version.

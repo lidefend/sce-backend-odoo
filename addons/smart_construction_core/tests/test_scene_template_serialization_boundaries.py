@@ -12,7 +12,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[3]
-MODULE_PATH = ROOT / "addons/smart_construction_core/controllers/scene_template_controller.py"
+MODULE_PATH = ROOT / "addons/smart_construction_core/services/scene_template_apply_service.py"
 
 
 def _install_module(name, **attrs):
@@ -64,7 +64,7 @@ def _load_module():
     api_base.ok = lambda *args, **kwargs: {}
 
     spec = importlib.util.spec_from_file_location(
-        "odoo.addons.smart_construction_core.controllers.scene_template_controller",
+        "odoo.addons.smart_construction_core.services.scene_template_apply_service",
         MODULE_PATH,
     )
     module = importlib.util.module_from_spec(spec)

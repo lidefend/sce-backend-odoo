@@ -11,6 +11,16 @@ _logger = logging.getLogger(__name__)
 def get_intent_handler_contributions():
     """Return construction intent handler contributions for platform loader."""
     try:
+        from odoo.addons.smart_construction_core.handlers.configuration_pack import (
+            ConfigurationPackBatchUpgradeHandler,
+            SceneConfigurationAuditHandler,
+            SceneTemplateExportHandler,
+            SceneTemplateImportHandler,
+            ConfigurationPackPublishHandler,
+            ConfigurationPackCatalogHandler,
+            ConfigurationPackInstallHandler,
+            ConfigurationPackUpgradeHandler,
+        )
         from odoo.addons.smart_construction_core.handlers.baseline_readiness import BaselineReadinessHandler
         from odoo.addons.smart_construction_core.handlers.system_ping_construction import (
             SystemPingConstructionHandler,
@@ -172,14 +182,23 @@ def get_intent_handler_contributions():
             PortalLifecycleContractIntentHandler,
             ProjectCapabilitiesIntentHandler,
             ProjectInsightIntentHandler,
+            SceneCatalogIntentHandler,
             ScenePreferenceGetIntentHandler,
             ScenePreferenceSetIntentHandler,
         )
     except Exception as e:
-        _logger.warning("[get_intent_handler_contributions] import handler failed: %s", e)
-        return []
+        raise RuntimeError("Construction handler contribution import failed") from e
 
     mapping = [
+        ("scene.catalog", SceneCatalogIntentHandler),
+        ("pack.batch_upgrade", ConfigurationPackBatchUpgradeHandler),
+        ("scene.audit.search", SceneConfigurationAuditHandler),
+        ('scene.template.export', SceneTemplateExportHandler),
+        ('scene.template.import', SceneTemplateImportHandler),
+        ('pack.publish', ConfigurationPackPublishHandler),
+        ('pack.catalog', ConfigurationPackCatalogHandler),
+        ('pack.install', ConfigurationPackInstallHandler),
+        ('pack.upgrade', ConfigurationPackUpgradeHandler),
         ("system.ping.construction", SystemPingConstructionHandler),
         ("capability.describe", CapabilityDescribeHandler),
         ("capability.matrix", CapabilityMatrixIntentHandler),

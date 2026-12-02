@@ -18,6 +18,11 @@ CI = ROOT / "make/ci.mk"
 
 
 HANDLER_MODULES = {
+    "odoo.addons.smart_construction_core.handlers.configuration_pack": [
+        "SceneTemplateExportHandler", "SceneTemplateImportHandler", "ConfigurationPackPublishHandler",
+        "ConfigurationPackCatalogHandler", "ConfigurationPackInstallHandler", "ConfigurationPackUpgradeHandler",
+        "ConfigurationPackBatchUpgradeHandler", "SceneConfigurationAuditHandler",
+    ],
     "odoo.addons.smart_construction_core.handlers.baseline_readiness": ["BaselineReadinessHandler"],
     "odoo.addons.smart_construction_core.handlers.system_ping_construction": ["SystemPingConstructionHandler"],
     "odoo.addons.smart_construction_core.handlers.capability_describe": ["CapabilityDescribeHandler"],
@@ -48,6 +53,7 @@ HANDLER_MODULES = {
         "PortalLifecycleContractIntentHandler",
         "ProjectCapabilitiesIntentHandler",
         "ProjectInsightIntentHandler",
+        "SceneCatalogIntentHandler",
         "ScenePreferenceGetIntentHandler",
         "ScenePreferenceSetIntentHandler",
     ],

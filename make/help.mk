@@ -22,8 +22,6 @@ help:
 	@echo "  make verify.scene.delivery.readiness.role_matrix   # 角色矩阵严格验收（pm/executive/finance/ops）"
 	@echo "  make verify.scene.delivery.readiness.role_company_matrix   # 角色+公司双矩阵严格验收"
 	@echo "  make verify.scene.delivery.readiness"
-	@echo "  make verify.scene.legacy.bundle | verify.scene.legacy.all"
-	@echo "  make verify.scene.legacy.contract.guard   # alias to verify.scene.legacy_contract.guard"
 	@echo "  make verify.scene.contract_path.gate"
 	@echo "  make verify.boundary.guard | verify.contract.snapshot"
 	@echo "  make verify.mode.filter | verify.capability.schema | verify.scene.schema"

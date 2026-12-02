@@ -1,6 +1,6 @@
 /** @odoo-module **/
 
-import { buildDomainSections, buildMenuSections, normalizeMenus, parseActionId } from "../src/js/sc_sidebar";
+import { declaredSceneTiles, buildDomainSections, buildMenuSections, normalizeMenus, parseActionId } from "../src/js/sc_sidebar";
 
 QUnit.module("smart_construction_core.sidebar");
 
@@ -76,4 +76,13 @@ QUnit.test("buildMenuSections handles id children via map", function (assert) {
   assert.strictEqual(sections.length, 2);
   assert.strictEqual(sections[1].children.length, 1);
   assert.strictEqual(sections[1].children[0].actionId, 20);
+});
+
+QUnit.test("scene entries consume the declared default and never invent a fallback", function (assert) {
+  const first = { code: "first", is_default: true, tiles: [{ key: "wrong" }] };
+  const selected = { code: "selected", tiles: [{ key: "right" }] };
+  assert.strictEqual(declaredSceneTiles({ scenes: [first, selected], default_scene: "selected" }), selected.tiles);
+  assert.throws(() => declaredSceneTiles({ scenes: [first] }), /SCENE_DEFAULT_NOT_DECLARED/);
+  assert.throws(() => declaredSceneTiles(null), /SCENE_CATALOG_MISSING/);
+  assert.deepEqual(declaredSceneTiles({ scenes: [], default_scene: null }), []);
 });

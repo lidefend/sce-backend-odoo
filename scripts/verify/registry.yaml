@@ -1512,12 +1512,6 @@ entries:
   date: '2026-07-20'
   review_by: '2026-09-30'
   reason: unreferenced by make/CI at R7 first-round onboarding
-- script: scene_legacy_assertions.py
-  status: active
-  owner: platform-team
-  date: '2026-07-20'
-  wire_or_retire: file-consumed
-  reason: consumed only by scripts/tests; no governed make/workflow entry
 - script: serve_frontend_acceptance.py
   status: orphan
   owner: platform-team

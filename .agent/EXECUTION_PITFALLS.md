@@ -604,3 +604,11 @@
 - 必须：由后端显式声明已授权快照中的原生_rec_name，V2 schema与decoder验证并由页面消费；禁止前端猜测字段。
 - 验证：真实fixture用户UI handler测试、V2组装/schema/decoder、page_identity、冻结browser。
 - 来源：MAIN-SCHEDULED-CI-LONG-CHAIN-06-20261202 identity-failure-30e68cbbc
+
+### PIT-074 — 配置命令迁移必须验证真实安装和重复升级
+
+- 现象：旧 pack 升级将 datetime 对象直接写入 Json 字段，安装成功后再次升级抛出序列化错误。
+- 根因：原 HTTP 实现只有入口与 dry-run 检查，未覆盖实际升级历史持久化。
+- 必须：迁移配置执行链必须验证正式登记测试身份下的实际写入和重复执行；Json 历史时间显式序列化，不能靠 sudo 或仅静态通过掩盖缺陷。
+- 验证：verify.configuration_pack.orm：实际安装、升级历史字符串、安装记录复用及无登记拒绝。
+- 来源：.runtime/agent-runs/BACKEND-EXECUTION-CHAIN-GOVERNANCE-20261202/configuration-transport-orm-v3.log

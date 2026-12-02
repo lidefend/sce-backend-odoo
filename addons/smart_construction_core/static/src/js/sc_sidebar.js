@@ -5,7 +5,6 @@ import { registry } from "@web/core/registry";
 import { useService } from "@web/core/utils/hooks";
 import { ScCompanySwitcherSidebar } from "./sc_company_switcher_sidebar";
 import { DOMAIN_NAV_MAP, PINNED_ENTRIES } from "@smart_construction_core/config/domain_nav_map";
-import { ROLE_ENTRY_MAP } from "@smart_construction_core/config/role_entry_map";
 
 const mainComponents = registry.category("main_components");
 const ROOT_XMLID = "smart_construction_core.menu_sc_root";
@@ -24,7 +23,6 @@ const DEBUG_ENABLED = Boolean(
   (window.odoo && window.odoo.__DEBUG__) || /\bdebug\b/.test(window.location.search || "")
 );
 const ENABLE_ROLE_ENTRIES = getConfigFlag("sc_role_entries", true);
-const ROLE_ENTRY_INDEX = buildRoleEntryIndex(ROLE_ENTRY_MAP);
 
 export class ScSidebarHeader extends Component {
   static template = "smart_construction_core.ScSidebarHeader";
@@ -64,6 +62,7 @@ export class ScSidebar extends Component {
       recentMenus: [],
       favoriteMenus: [],
       roleEntries: [],
+      roleEntryError: "",
       enableRoleEntries: ENABLE_ROLE_ENTRIES,
       pinnedEntries: [],
       debugMessage: "",
@@ -320,7 +319,13 @@ export class ScSidebar extends Component {
     }
     this.state.sections = domainSections;
     if (this.state.enableRoleEntries) {
-      this.state.roleEntries = await buildRoleEntriesFromScenes(this.menuMap, this.orm);
+      try {
+        this.state.roleEntries = await buildRoleEntriesFromScenes(this.menuMap, this.orm);
+        this.state.roleEntryError = "";
+      } catch (error) {
+        this.state.roleEntries = [];
+        this.state.roleEntryError = "场景入口暂不可用";
+      }
     } else {
       this.state.roleEntries = [];
     }
@@ -1104,85 +1109,11 @@ function buildPinnedEntries(config, menus, menuMap) {
     .filter((entry) => entry && entry.name);
 }
 
-async function buildRoleEntries(config, menuMap, orm) {
-  const entries = Array.isArray(config) ? config : [];
-  const out = [];
-  for (const entry of entries) {
-    if (!entry) continue;
-    const key = entry.key || "";
-    const label = entry.label || "";
-    if (!key || !label) continue;
-    const action = entry.default_action || {};
-    const menuXmlid = action.menu_xmlid || "";
-    const actionXmlid = action.action_xmlid || "";
-    let menuNode = null;
-    let menuId = null;
-    let actionId = null;
-    let menuContext = null;
-    let disabled = false;
-    if (menuXmlid) {
-      menuNode = findMenuByXmlid(null, menuMap, menuXmlid);
-    }
-    if (menuNode) {
-      menuId = menuNode.id;
-      if (menuNode.context) menuContext = menuNode.context;
-      const resolved = resolveNodeAction(menuNode, menuMap);
-      actionId = resolved.actionId;
-      disabled = resolved.disabled;
-    }
-    if (actionXmlid && orm) {
-      const overrideId = await resolveActionXmlid(orm, actionXmlid);
-      if (overrideId) {
-        actionId = overrideId;
-        disabled = false;
-      } else {
-        // Fall back to action xmlid when res_id cannot be resolved (no access).
-        actionId = actionXmlid;
-        disabled = false;
-      }
-    }
-    if (!actionId) {
-      disabled = true;
-    }
-    if (disabled || !actionId) continue;
-    const quickActions = [];
-    const quickList = Array.isArray(entry.quick_actions) ? entry.quick_actions.slice(0, 2) : [];
-    for (const quick of quickList) {
-      if (!quick || !quick.label || !quick.action_xmlid) continue;
-      const quickId = await resolveActionXmlid(orm, quick.action_xmlid);
-      if (!quickId) continue;
-      quickActions.push({
-        label: quick.label,
-        actionId: quickId,
-        actionXmlid: quick.action_xmlid,
-      });
-    }
-    out.push({
-      key,
-      label,
-      icon: entry.icon || "",
-      menuId,
-      actionId,
-      actionXmlid,
-      menuContext,
-      quickActions,
-    });
-  }
-  return out;
-}
-
-function buildRoleEntryIndex(config) {
-  const map = {};
-  const entries = Array.isArray(config) ? config : [];
-  for (const entry of entries) {
-    if (entry && entry.key) map[entry.key] = entry;
-  }
-  return map;
-}
-
 async function fetchScenesPayload() {
   try {
-    const resp = await fetch("/api/scenes/my", { credentials: "include" });
+    const resp = await fetch("/api/v1/intent", { method: "POST", credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ intent: "scene.catalog", params: {} }) });
     if (!resp.ok) return null;
     const payload = await resp.json();
     if (!payload || payload.ok !== true) return null;
@@ -1192,18 +1123,16 @@ async function fetchScenesPayload() {
   }
 }
 
+export function declaredSceneTiles(payload) {
+  if (!payload || !Array.isArray(payload.scenes)) throw new Error("SCENE_CATALOG_MISSING");
+  if (!payload.scenes.length) return [];
+  const scene = payload.scenes.find((item) => item.code === payload.default_scene);
+  if (!scene || !Array.isArray(scene.tiles)) throw new Error("SCENE_DEFAULT_NOT_DECLARED");
+  return scene.tiles;
+}
+
 async function buildRoleEntriesFromScenes(menuMap, orm) {
-  const payload = await fetchScenesPayload();
-  if (!payload || !Array.isArray(payload.scenes)) {
-    return buildRoleEntries(ROLE_ENTRY_MAP, menuMap, orm);
-  }
-  const scenes = payload.scenes || [];
-  const defaultScene =
-    scenes.find((scene) => scene && scene.is_default) || scenes[0] || null;
-  if (!defaultScene || !Array.isArray(defaultScene.tiles)) {
-    return buildRoleEntries(ROLE_ENTRY_MAP, menuMap, orm);
-  }
-  return buildSceneEntries(defaultScene.tiles, menuMap, orm);
+  return buildSceneEntries(declaredSceneTiles(await fetchScenesPayload()), menuMap, orm);
 }
 
 async function buildSceneEntries(tiles, menuMap, orm) {
@@ -1214,8 +1143,7 @@ async function buildSceneEntries(tiles, menuMap, orm) {
     const label = tile.title || "";
     if (!key || !label) continue;
     const payload = tile.payload || {};
-    const fallback = ROLE_ENTRY_INDEX[key] || {};
-    const icon = tile.icon || fallback.icon || "";
+    const icon = tile.icon || "";
     const quickActions = [];
     let menuNode = null;
     let menuId = null;

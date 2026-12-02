@@ -2,13 +2,13 @@
   "version": 1,
   "generated_by": "scripts/verify/test_coverage_registry_audit.py --export",
   "counts": {
-    "odoo_tags": 249,
+    "odoo_tags": 250,
     "gated": 5,
-    "on_demand": 109,
-    "unwired": 135,
-    "odoo_tag_declarations": 491,
+    "on_demand": 112,
+    "unwired": 133,
+    "odoo_tag_declarations": 492,
     "gated_declarations": 108,
-    "uncovered_declarations": 383,
+    "uncovered_declarations": 384,
     "ci_unit_scripts": 26,
     "ci_unit_scripts_wired": 26,
     "ci_unit_scripts_unwired": 0
@@ -1079,6 +1079,19 @@
       "disposition": "class-selected"
     },
     {
+      "group": "configuration_pack_execution",
+      "status": "on-demand",
+      "kind": "odoo_tag",
+      "declarations": 1,
+      "files": [
+        "addons/smart_construction_core/tests/test_configuration_pack_execution.py"
+      ],
+      "owner": "construction-product",
+      "evidence": [
+        "make:verify.configuration_pack.orm :: configuration_pack_execution"
+      ]
+    },
+    {
       "group": "contract_assembly_determinism",
       "status": "gated",
       "kind": "odoo_tag",
@@ -1093,14 +1106,16 @@
     },
     {
       "group": "contract_dashboard",
-      "status": "unwired",
+      "status": "on-demand",
       "kind": "odoo_tag",
       "declarations": 1,
       "files": [
         "addons/smart_construction_portal/tests/test_portal_contract_dashboard.py"
       ],
       "owner": "construction-product",
-      "evidence": [],
+      "evidence": [
+        "make:verify.portal.lifecycle.orm :: /TestPortalLifecycleDashboardContract (class selection)"
+      ],
       "disposition": "wire-pending"
     },
     {
@@ -2975,14 +2990,16 @@
     },
     {
       "group": "smart_construction_portal",
-      "status": "unwired",
+      "status": "on-demand",
       "kind": "odoo_tag",
       "declarations": 1,
       "files": [
         "addons/smart_construction_portal/tests/test_portal_contract_dashboard.py"
       ],
       "owner": "construction-product",
-      "evidence": [],
+      "evidence": [
+        "make:verify.portal.lifecycle.orm :: /TestPortalLifecycleDashboardContract (class selection)"
+      ],
       "disposition": "wire-pending"
     },
     {

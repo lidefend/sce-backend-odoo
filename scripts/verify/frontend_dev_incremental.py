@@ -83,6 +83,7 @@ COVERING_CHECK_TARGETS = {
     "audit.verification.lane_coverage.check": ("verify.verification.lane_coverage",),
 }
 NODE_TOOL_REQUIREMENTS = {
+    "verify.native_sidebar.scene_contract.unit": "node",
     "verify.frontend.professional_relation_lifecycle.unit": "esbuild",
     "verify.frontend.lint.scripts": "eslint",
     "verify.frontend.lint.src": "eslint",
@@ -372,6 +373,20 @@ RULES = (
         "addons/smart_core/core/intent_router.py",
         "addons/smart_core/security/intent_permission.py",
     ), ("verify.business_config.change_set.orm",)),
+    Rule(("addons/smart_construction_core/tests/test_configuration_pack_execution.py",), ("verify.configuration_pack.orm",)),
+    Rule(("addons/smart_construction_core/tests/test_scene_template_serialization_boundaries.py",), ("verify.extension.consumers.unit",)),
+    Rule(("scripts/verify/test_native_sidebar_scene_contract.py", "addons/smart_construction_core/static/src/js/sc_sidebar.js", "addons/smart_construction_core/static/src/xml/sc_sidebar.xml", "addons/smart_construction_core/static/tests/sc_sidebar_tests.js"), ("verify.native_sidebar.scene_contract.unit",)),
+    Rule(("addons/smart_construction_core/core_extension_service_builders.py", "scripts/verify/construction_core_extension_service_builders_split_guard.py", "scripts/contract/export_all.sh"), ("verify.extension.consumers.unit",)),
+    Rule(("addons/smart_construction_core/models/support/portal_execute.py", "addons/smart_construction_core/services/execute_button_service.py", "addons/smart_construction_core/services/portal_execute_button_service.py", "addons/smart_construction_portal/static/src/pages/dashboard.js", "addons/smart_construction_portal/views/portal_templates.xml"), ("verify.intent.execution_boundary.guard", "verify.portal.lifecycle.orm")),
+    Rule(("addons/smart_construction_core/static/src/config/role_entry_map.js",), ("verify.native_sidebar.scene_contract.unit",)),
+    Rule(("addons/smart_core/tools/intent_acl_mode_guard.py",), ("verify.intent.acl.mode",)),
+    Rule(("addons/smart_core/tools/intent_write_guard.py",), ("verify.intent.write.guard",)),
+    Rule(("scripts/verify/intent_permission_matrix_report.py",), ("verify.intent.permission.matrix.guard",)),
+    Rule(("scripts/verify/intent_cases_integrity_guard.py",), ("verify.contract.catalog",)),
+    Rule(("scripts/verify/scene_intent_consistency_guard.py",), ("verify.scene.intent.consistency",)),
+    Rule(("scripts/common/scene_legacy_contract.py", "scripts/verify/scene_legacy_assertions.py", "scripts/verify/scene_legacy_auth_smoke.py", "scripts/verify/scene_legacy_contract_guard.py", "scripts/verify/scene_legacy_deprecation_smoke.py", "scripts/verify/scene_legacy_docs_guard.py", "scripts/verify/portal_execute_button.sh"), ("verify.scene.legacy_endpoint.guard", "audit.verification.lane_coverage.check")),
+    Rule(("scripts/verify/baselines/semantic_behavior_guard_baseline.json", "scripts/verify/semantic_behavior_guard_report.py", "scripts/verify/sprint_week2_final_report.py", "scripts/verify/phasex_operating_summary_report.py"), ("audit.verification.lane_coverage.check",)),
+    Rule(("scripts/e2e/e2e_scene_smoke.py", "scripts/verify/capability_smoke.py", "scripts/verify/intent_smoke_utils.py", "scripts/verify/marketplace_smoke.py", "scripts/verify/ops_batch_smoke.py", "scripts/verify/scene_catalog_auth_smoke.py", "scripts/verify/scene_admin_smoke.py", "scripts/verify/subscription_smoke.py", "scripts/verify/test_intent_smoke_transport.py"), ("verify.intent.smoke_transport.unit", "verify.scene.legacy_endpoint.guard")),
     # Baseline debt families retain explicit owning-module coverage. Unknown
     # paths still fail closed; these entries do not authorize generic skips.
     Rule((
@@ -2258,7 +2273,7 @@ RULES = (
     Rule(("scripts/verify/baselines/business_core_journey_guard.json",), ("verify.business.core_journey.guard",)),
     Rule(("scripts/verify/test_contract_snapshot_principal.py",), ("verify.contract.catalog",)),
     Rule(("scripts/verify/platform_company_access_manifest_guard.py", "scripts/verify/test_platform_company_access_manifest_guard.py"), ("verify.platform_company_access_manifest.guard",)),
-    Rule(("addons/smart_construction_core/controllers/pack_controller.py",), ("verify.platform_company_access_manifest.guard",)),
+    Rule(("addons/smart_construction_core/services/configuration_pack_service.py", "addons/smart_construction_core/services/scene_template_service.py", "addons/smart_construction_core/services/scene_template_apply_service.py", "addons/smart_construction_core/handlers/configuration_pack.py"), ("verify.platform_company_access_manifest.guard", "verify.intent.execution_boundary.guard", "verify.configuration_pack.orm")),
     Rule(("scripts/verify/project_scope_contract_matrix_audit.py",), ("verify.native_business.declarations.guard",)),
     Rule((
         "addons/smart_construction_core/handlers/project_context_resolver.py",
