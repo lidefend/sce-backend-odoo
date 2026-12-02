@@ -50,15 +50,15 @@
 | `verify.frontend.native_form_structure_responsibility.unit` | passed | 18 |
 | `verify.frontend.form_canvas_layout.unit` | passed | 125 |
 | `verify.frontend.startup_performance.unit` | passed | 55 |
-| `verify.frontend.page_identity` | passed | 67 |
+| `verify.frontend.page_identity` | passed | 79 |
 | `verify.frontend.scene_component_bridge.guard` | passed | 14 |
 
 契约台账：45 个声明绑定、9 个传输/渲染机制豁免、3 个已登记逻辑站点、0 个未闭合契约缺陷。
 
-`make ci.local.iteration` 通过：16 个变更路径，frontend/governance 两层，24 个受影响目标退出码均为 0，包含 lint、strict typecheck、契约守卫和本地增量 receipt：
+`make ci.local.iteration` 通过：15 个变更路径，frontend/governance 两层，22 个受影响目标退出码均为 0，包含 lint、strict typecheck、契约守卫和本地增量 receipt：
 
-- `.runtime/agent-runs/FRONTEND-RUNTIME-EXECUTION-EFFICIENCY-20261203/ci-local-iteration-pr1106-fix-final.log`
-- `.runtime/frontend-dev-validation/executions/20261202T200830Z-2195920-294545921/receipt.json`
+- `.runtime/agent-runs/FRONTEND-RUNTIME-EXECUTION-EFFICIENCY-20261203/ci-local-iteration-page-identity-fix-final-2.log`
+- `.runtime/frontend-dev-validation/executions/20261202T203730Z-2373349-181926790/receipt.json`
 
 lint 仅保留既有 3 条测试文件 `vue/one-component-per-file` warning；新增/修改文件无 lint error。现有体积 advisory 未由本批次扩大范围处理。
 
@@ -71,10 +71,28 @@ PR #1106 首轮 `frontend_release_gate` 在 `verify.frontend.scene_component_bri
 纠正措施：撤销 `store.ts` 和对应缓存测试变更，保持该模块纯度；selector 索引改在 Presenter 的单次装配内构建。
 两项相关本地守卫重新通过，待新精确 HEAD 远端检查确认。
 
+## 评审身份发布回归修复
+
+独立评审在 `438692e03` 发现 P1 产品回归：`usePublishedPageIdentity` 将已解析的
+`ProductPageIdentity` 传给仍要求 `PageIdentityInput` 的发布入口，coordinator 二次解析后
+把正常业务页的全局标题、浏览器标题和面包屑退回“工作台”。
+
+定点修复保留 computed identity 与浅监听，只将发布参数恢复为 `input.value`；`onTitle`
+继续复用第一次解析结果。新增回归直接经过
+`usePublishedPageIdentity → pageIdentityRuntime → coordinator`，覆盖：
+
+- 首次列表和详情发布时，全局 `title/documentTitle/breadcrumbs/source` 与 composable 结果一致；
+- 响应式记录标题和面包屑变化后同步刷新；
+- 失活期间不发布，重新激活发布最新身份；
+- 路由切换后的新身份发布，以及旧路由发布被拒绝。
+
+`verify.frontend.page_identity` 通过 79 个 assertion；相关错误在修复前可稳定复现。
+
 ## 证据边界
 
 - 本轮消除的是重复派生、重复 modifier 合并、O(n²) 结构顺序查找和重复深监听；没有进行浏览器 A/B，因此不宣称端到端点击时延或产品验收通过。
-- PR #1106 已创建；首轮失败已定位并修复，新精确 HEAD 的四项远端必需检查仍待执行，尚未合并。
+- PR #1106 已创建；`438692e03` 的远端门禁曾全绿，但独立评审发现的身份发布回归必须由新的
+  HEAD 重新取得四项必需检查，旧绿灯不能承接。
 - 未改数据库、权限、业务数据、运行环境或部署配置。
 
 ## 回退

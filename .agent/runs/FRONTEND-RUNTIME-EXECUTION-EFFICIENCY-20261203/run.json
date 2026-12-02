@@ -31,7 +31,8 @@
     "frontend/apps/web/src/pages/contractForm/ContractFormNativeCanvas.vue",
     "frontend/apps/web/scripts/contract_shape_projection_test.ts",
     "frontend/apps/web/scripts/canonical_form_presenter_test.ts",
-    "frontend/apps/web/scripts/contract_v2_occurrence_authority_test.ts"
+    "frontend/apps/web/scripts/contract_v2_occurrence_authority_test.ts",
+    "scripts/verify/frontend_page_identity_lifecycle_smoke.js"
   ],
   "exclude_preexisting_dirty_paths": [],
   "environment": {
@@ -175,5 +176,5 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Commit the collaboration-boundary fix, push PR #1106, and wait for the new exact-head required checks."
+  "next_exact_step": "Commit the page-identity publication fix, push PR #1106, and wait for the new exact-head required checks."
 }

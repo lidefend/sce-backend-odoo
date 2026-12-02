@@ -16,7 +16,7 @@ export function usePublishedPageIdentity(
   const identity = computed(() => resolveProductPageIdentity(input.value));
   watch([identity, () => options.active?.() ?? true], ([value, active]) => {
     if (!active) return;
-    publishPageIdentity(options.routeKey(), value);
+    publishPageIdentity(options.routeKey(), input.value);
     options.onTitle?.(value.title);
   }, { immediate: options.immediate });
   return identity;

@@ -8,7 +8,9 @@ const ts = require('../../frontend/apps/web/node_modules/typescript');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const APP_DIR = path.join(ROOT, 'frontend/apps/web/src/app');
+const VUE = require(path.join(ROOT, 'frontend/apps/web/node_modules/vue'));
 const cache = new Map();
+let assertionCount = 0;
 
 function loadTs(moduleName, importerDir = APP_DIR) {
   const unresolved = path.resolve(importerDir, moduleName);
@@ -37,6 +39,7 @@ function loadTs(moduleName, importerDir = APP_DIR) {
       if (request === './resolvers/sceneRegistry') return { getSceneByKey: () => null };
     }
     if (request.startsWith('.')) return loadTs(request, path.dirname(sourcePath));
+    if (request === 'vue') return VUE;
     if (!request.startsWith('@')) return require(request);
     throw new Error(`unsupported lifecycle smoke import: ${request}`);
   };
@@ -45,12 +48,13 @@ function loadTs(moduleName, importerDir = APP_DIR) {
 }
 
 function equal(actual, expected, label) {
+  assertionCount += 1;
   if (JSON.stringify(actual) !== JSON.stringify(expected)) {
     throw new Error(`${label}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`);
   }
 }
 
-function main() {
+async function main() {
   const { buildActionPageIdentity, buildContractFormPageIdentity } = loadTs('pageIdentityAdapters');
   const { resolveProductPageIdentity } = loadTs('pageIdentity');
   const sourceRecord = { id: 17, name: 'DOC-017', display_name: 'Document / Project / DOC-017' };
@@ -131,7 +135,93 @@ function main() {
     'legacy action title input cannot become page identity',
   );
 
-  console.log('[frontend_page_identity_lifecycle_smoke] PASS assertions=33');
+  const { beginPageIdentity, clearPageIdentity, publishPageIdentity, usePageIdentityRuntime } = loadTs('pageIdentityRuntime');
+  const { usePublishedPageIdentity } = loadTs('usePublishedPageIdentity');
+  const routeKey = VUE.ref('/a/payment-request');
+  const active = VUE.ref(true);
+  const pageInput = VUE.ref({
+    kind: 'list',
+    actionName: '付款申请',
+    breadcrumbs: [{ label: '资金管理', to: '/m/1' }],
+  });
+  beginPageIdentity(routeKey.value, { fallbackTitle: 'loading' });
+  const composedIdentity = usePublishedPageIdentity(VUE.computed(() => pageInput.value), {
+    routeKey: () => routeKey.value,
+    active: () => active.value,
+    immediate: true,
+  });
+  const runtimeIdentity = usePageIdentityRuntime();
+  await VUE.nextTick();
+  equal(
+    {
+      title: runtimeIdentity.identity.value.title,
+      documentTitle: runtimeIdentity.identity.value.documentTitle,
+      breadcrumbs: runtimeIdentity.identity.value.breadcrumbs,
+      source: runtimeIdentity.identity.value.source,
+    },
+    {
+      title: composedIdentity.value.title,
+      documentTitle: composedIdentity.value.documentTitle,
+      breadcrumbs: composedIdentity.value.breadcrumbs,
+      source: composedIdentity.value.source,
+    },
+    'composable list publication preserves the resolved global identity',
+  );
+  equal(runtimeIdentity.identity.value.title, '付款申请', 'composable list publication does not fall back to workbench');
+
+  pageInput.value = {
+    kind: 'detail',
+    actionName: '付款申请',
+    recordDisplayName: '付款申请示例',
+    breadcrumbs: [
+      { label: '资金管理', to: '/m/1' },
+      { label: '付款申请', to: '/a/payment-request' },
+    ],
+  };
+  await VUE.nextTick();
+  equal(runtimeIdentity.identity.value.title, '付款申请示例', 'reactive detail identity refreshes through the composable');
+  equal(
+    runtimeIdentity.identity.value.breadcrumbs,
+    composedIdentity.value.breadcrumbs,
+    'reactive detail breadcrumbs refresh through the composable',
+  );
+  equal(runtimeIdentity.identity.value.source, composedIdentity.value.source, 'detail publication preserves identity source');
+
+  const retainedTitle = runtimeIdentity.identity.value.title;
+  active.value = false;
+  pageInput.value = {
+    kind: 'detail',
+    actionName: '付款申请',
+    recordDisplayName: '失活期间不应发布',
+  };
+  await VUE.nextTick();
+  equal(runtimeIdentity.identity.value.title, retainedTitle, 'inactive composable does not publish');
+  active.value = true;
+  await VUE.nextTick();
+  equal(runtimeIdentity.identity.value.title, '失活期间不应发布', 'reactivated composable publishes the latest identity');
+
+  routeKey.value = '/r/payment-request/2';
+  beginPageIdentity(routeKey.value, { kind: 'detail', actionName: '付款申请', state: 'loading' });
+  pageInput.value = {
+    kind: 'detail',
+    actionName: '付款申请',
+    recordDisplayName: 'FE-A-PR-002',
+  };
+  await VUE.nextTick();
+  equal(runtimeIdentity.identity.value.title, 'FE-A-PR-002', 'route switch publishes the new active identity');
+  const currentIdentity = runtimeIdentity.identity.value;
+  equal(
+    publishPageIdentity('/a/payment-request', { kind: 'detail', actionName: '付款申请', recordDisplayName: 'STALE' }),
+    false,
+    'old route publication is rejected after a route switch',
+  );
+  equal(runtimeIdentity.identity.value, currentIdentity, 'rejected old route publication leaves global identity unchanged');
+  clearPageIdentity();
+
+  console.log(`[frontend_page_identity_lifecycle_smoke] PASS assertions=${assertionCount}`);
 }
 
-main();
+main().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});
