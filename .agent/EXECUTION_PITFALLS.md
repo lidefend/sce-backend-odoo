@@ -572,3 +572,11 @@
 - 必须：关系子表 column 构建必须优先消费当前 row/business column 的已声明 temporal，再回退 descriptor temporal；不得依据字段类型在前端重新推导。测试必须覆盖 descriptor 尚未到达的 occurrence。
 - 验证：make verify.frontend.collection_view_semantics.unit; exact-head frontend_release_gate authoritative browser; exact-main full audit.
 - 来源：exact-main run 46812740568 failure-contract: all date_request carriers include temporal, while frontend relation column loses it before async descriptors; final merged main 0c90222.
+
+### PIT-070 — 交付硬化聚焦入口必须先启动依赖服务并对命令失败保留原错误
+
+- 现象：delivery_hardening browser/performance 目标在本地工作树未启动 acceptance 后端时静默 Error 2；单独执行 operation entry 才显示 acceptance.module.upgrade DENY module upgrade requires a clean checkout。
+- 根因：Make recipe 先执行 release_snapshot/runtime_ids，后启动 backend.acceptance.up；同时 snapshot 在 set -e 的命令替换中执行，失败时子命令诊断还未打印 shell 就退出。dirty checkout 又被模块升级入口正确拒绝。
+- 必须：聚焦交付硬化入口必须按 fixture -> 建立 cleanup -> backend.acceptance.up -> snapshot/runtime IDs -> frontend/browser 排序；任何 prerequisite 变化先 commit 到 clean exact HEAD 再运行需要模块升级或运行态证据的入口；命令替换不得吞掉首个错误。
+- 验证：python3 scripts/verify/test_frontend_release_local_entry.py; clean HEAD make verify.frontend.delivery_hardening.release.performance_probe SC_ACCEPTANCE_RUNTIME_PROFILE=local
+- 来源：PR #1103 run 46819853248 failure-contract; local sc-fe-r2-p1-01 sc_frontend_acceptance focused recovery 2026-12-02

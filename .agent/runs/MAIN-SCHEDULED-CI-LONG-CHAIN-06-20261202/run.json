@@ -39,7 +39,10 @@
     "scripts/verify/unified_page_contract_v2_assembler_guard.py",
     "scripts/ci/ci_risk_classifier.py",
     "scripts/ci/test_ci_risk_classifier.py",
-    "scripts/ci/test_ci_risk_workflow_contract.py"
+    "scripts/ci/test_ci_risk_workflow_contract.py",
+    "scripts/verify/frontend_delivery_hardening_browser.mjs",
+    "scripts/verify/test_frontend_release_local_entry.py",
+    "make/runtime_ops.mk"
   ],
   "environment": {
     "kind": "runtime",
@@ -48,8 +51,8 @@
   "verification_responsibility": {
     "local_targeted": {
       "status": "required",
-      "entrypoint": "focused settlement contract ORM test, full carrier assertion and make ci.local.iteration",
-      "reason": "Prove every temporal carrier on the exact settlement-order relation subview."
+      "entrypoint": "make verify.frontend.release_tools.unit; make verify.frontend.delivery_hardening.guard; make ci.local.iteration",
+      "reason": "Current delta owns P4 browser diagnostics and acceptance prerequisite ordering; existing product change tests retain their recorded input-bound evidence."
     },
     "remote_integration": {
       "status": "required",
@@ -106,10 +109,27 @@
         "addons/smart_construction_core/tests/test_daily_contract_settlement_native_lowcode.py"
       ],
       "kind": "runtime"
+    },
+    "company_switch_failure_diagnostic": {
+      "target": "verify.frontend.delivery_hardening.guard",
+      "inputs": [
+        "scripts/verify/frontend_delivery_hardening_browser.mjs"
+      ],
+      "kind": "offline"
+    },
+    "delivery_hardening_resource_order": {
+      "target": "verify.frontend.release_tools.unit",
+      "inputs": [
+        "make/runtime_ops.mk",
+        "scripts/verify/test_frontend_release_local_entry.py"
+      ],
+      "kind": "offline"
     }
   },
-  "blockers": [],
-  "next_exact_step": "Commit and verify the clean exact candidate, publish through make pr.publish, require the authoritative exact-head frontend release step, then merge and run the six-workflow exact-main audit.",
+  "blockers": [
+    "PR #1103 authoritative frontend release reached the company-switch phase but the page entered initialization error after a successful system.init response"
+  ],
+  "next_exact_step": "Validate and commit the inherited P4 diagnostics and startup ordering, then run the registered disposable failure probe on the clean candidate to locate the company-switch initialization failure before PR publication.",
   "id": "MAIN-SCHEDULED-CI-LONG-CHAIN-06-20261202",
   "goal_id": "MAIN-SCHEDULED-CI-LONG-CHAIN-06-20261202",
   "branch": "fix/main-scheduled-ci-long-chain-08-20261202",

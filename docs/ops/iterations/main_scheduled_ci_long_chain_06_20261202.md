@@ -183,3 +183,62 @@ described the pre-validation `one2manyUtils.ts` bytes. The governed refresh
 entry regenerated the inventory, its 18 tests passed, and the iteration reused
 only the six upstream results whose declared inputs were unchanged. No product
 assertion, gate, or test was removed or weakened.
+
+## PR #1103 authoritative browser observation
+
+The first PR #1103 run proved the new routing works: the authoritative frontend
+release command actually executed instead of being skipped. It then failed in
+the delivery-hardening company-switch performance phase after 18 minutes:
+
+```text
+locator('.workspace-scope-panel' ... 公司空间).waitFor(hidden)
+Timeout 45000ms exceeded
+```
+
+The run artifact shows the expected company-switch `system.init` response was
+observed with HTTP 200 and the indicator moved to `FE Company B`, but the
+frontend entered its initialization error state and kept the company panel open.
+Later `merge_policy_gate` failures are consequential because they wait for the
+frontend gate; they are not independent defects.
+
+The browser tool now records a bounded company-switch failure diagnostic: URL,
+status-panel error text, trigger labels, request intent/company/operation
+identity, and response status/error fields. It excludes response product data.
+This is diagnostic hardening only and does not weaken the wait or the gate.
+
+Local focused reproduction also exposed a P4 prerequisite-ordering defect:
+delivery-hardening recipes read runtime IDs or release snapshots before starting
+the acceptance backend. On a clean remote runner an earlier setup step happened
+to leave the backend online; in an isolated worktree the hidden dependency
+failed. The affected browser, performance-probe and release-browser recipes now
+use this order:
+
+```text
+fixture -> cleanup trap -> backend.acceptance.up -> snapshot/runtime IDs
+-> frontend.acceptance.up -> browser
+```
+
+The release-snapshot wrapper also now preserves and prints a failed nested
+command's output before propagating its status. Previously `set -e` inside a
+command substitution could exit the recipe without the underlying diagnostic.
+PIT-070 records both failures.
+
+## Sole-executor takeover
+
+Candidate: `58f42cc2539a42243a3528ab9f4ff109f86b3a61` plus the six inherited dirty paths. All inherited changes are preserved and reviewed as this task's continuation. Formal Product Layer: P4; Layer Target/Module: browser verification and `make/runtime_ops.mk`; platform validation mechanism, not customer policy. These tools own observation and prerequisite ordering; no product semantics belong here. Blast radius: delivery-hardening diagnostics and acceptance startup only; P0-P3 behavior, other worktrees and deployment are excluded from this delta.
+
+The inherited diagnostic called `.catch()` on Playwright's synchronous `postDataJSON()`. It now catches synchronous parsing errors through a promise boundary. A real Node execution of the extracted company-switch helper tests both valid and malformed request JSON, preserving the original timeout and state-panel diagnostic without response product data.
+
+| Gate | Responsibility | State / rationale |
+| --- | --- | --- |
+| L0 exact base/head and dirty scope | current branch, PR 1103 | required; current remote head equals local HEAD, base `0c90222aac5a712377545022d6d248eeff11e70f` |
+| L1/L2 tool regression | release_tools.unit, delivery_hardening.guard, ci.local.iteration | required; first two passed, iteration pending |
+| Owning module ORM | remote integration for existing product delta | no new P0/P1 change in takeover; no local full module rerun |
+| Contract/schema and frontend source build | existing candidate evidence plus remote CI | no new contract/frontend application source change in takeover |
+| Runtime browser failure | governed disposable failure probe | required; diagnosis pending |
+| Remote integration | exact-head PR required checks | failed frontend, consequential merge gate; public/professional passed on original HEAD |
+| Scheduled release | release.main_full on exact merged main | required; pending integration |
+
+Original logs: `.runtime/agent-runs/MAIN-SCHEDULED-CI-LONG-CHAIN-06-20261202/takeover-release-tools-v2.log` and `takeover-hardening-guard.log`. Direct `verify.frontend.delivery_hardening.release.performance_probe` failed at the Compose identity guard before runtime writes (`takeover-performance-probe.log`, environment/entrypoint defect, PIT-017/PIT-018). Use the existing disposable wrapper that supplies registered identity; do not manually assemble environment variables. The disposable profile contains synthetic acceptance data only and owns its exact project/volumes, with its existing cleanup and retention receipt.
+
+Takeover local validation completed: `make ci.local.iteration` passed all 23 executed targets, test count 562; receipt `.runtime/frontend-dev-validation/executions/20261202T065002Z-463705-893317888/receipt.json`, raw log `takeover-iteration-pty.log`. The first pipe-backed session was terminated by SIGTERM with no final receipt; a detached attempt also did not survive. A terminal-backed execution completed successfully. Neither interrupted attempt is counted as PASS. This commit is a local diagnostic candidate only; no publication or release qualification is claimed.
