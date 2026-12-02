@@ -29,7 +29,7 @@ P1_PROJECT_LAYOUT_PATH = ROOT / "addons/smart_construction_core/core_extension_p
 # the version literal the handler serves to a digest of the code that produces
 # the assembled contract; on drift this guard fails closed and the author
 # re-pins both values deliberately instead of the cache hiding the change.
-ASSEMBLED_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v173"
+ASSEMBLED_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v174"
 ASSEMBLED_CACHE_HANDLER = "addons/smart_core/handlers/ui_contract_v2.py"
 ASSEMBLED_CACHE_MODULE = "addons/smart_core/utils/load_contract_response_cache.py"
 ASSEMBLED_CACHE_INPUTS = (
@@ -98,7 +98,7 @@ ASSEMBLED_CACHE_INPUTS = (
     "addons/smart_core/utils/contract_governance_field_semantics.py",
     "addons/smart_core/utils/native_field_descriptor.py",
 )
-ASSEMBLED_CACHE_INPUTS_SHA256 = "17e28a83f39a2d04ab74f3a8e57c8992371f42aa3072a8cd0e995e900ad5dc62"
+ASSEMBLED_CACHE_INPUTS_SHA256 = "cdf9ea17e1a73dedf4c0a4b06a224e4e5a0e29be6465f0a4de267d481a109d92"
 
 # Cache layers are deliberately separated:
 #   * dynamic per-request computation owns record facts, permission verdicts and
@@ -841,6 +841,13 @@ def main() -> int:
     scene_contract = target.assemble_unified_page_contract_v2(scene_source, source_type="scene_contract")
     page_contract = target.assemble_unified_page_contract_v2(page_source, source_type="page_orchestration")
     ui_contract = target.assemble_unified_page_contract_v2(ui_source, source_type="ui.contract")
+    identity_source = deepcopy(ui_source)
+    identity_source["record_identity"] = {"source": "native_model_rec_name", "titleField": "document_code"}
+    identity_contract = target.assemble_unified_page_contract_v2(identity_source, source_type="ui.contract")
+    if identity_contract["dataContract"]["dataMeta"].get("recordIdentity") != identity_source["record_identity"]:
+        fail(errors, "native record identity must survive V2 projection without a guessed field name")
+    if list(schema_validator.iter_errors(identity_contract)):
+        fail(errors, "native record identity projection must satisfy the formal schema")
     onchange_patch = target.assemble_unified_page_patch_v2(onchange_source, action_id="project.name.change")
 
     widget_projection_cases = (

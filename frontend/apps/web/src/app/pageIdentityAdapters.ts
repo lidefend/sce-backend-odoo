@@ -9,6 +9,10 @@ function actionName(action: BusinessMetadata): string {
 }
 
 function formPrimaryFields(contract: BusinessMetadata): unknown[] {
+  const dataContract = contract?.dataContract as Record<string, unknown> | undefined;
+  const dataMeta = dataContract?.dataMeta as Record<string, unknown> | undefined;
+  const identity = dataMeta?.recordIdentity as { source?: string; titleField?: string } | undefined;
+  if (identity?.source === 'native_model_rec_name') return [identity.titleField].filter(Boolean);
   const views = contract?.views && typeof contract.views === 'object' ? contract.views as Record<string, unknown> : {};
   const form = views.form && typeof views.form === 'object' ? views.form as Record<string, unknown> : {};
   const profile = form.profile && typeof form.profile === 'object' ? form.profile as Record<string, unknown> : {};

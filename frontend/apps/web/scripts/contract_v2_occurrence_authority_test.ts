@@ -598,6 +598,13 @@ assert.equal(requiredSchemas.nativeRequiredEditableFieldNames(), null, 'no nativ
 console.log('[native-required-coverage] PASS cases=7');
 
 // Selected action form identity survives decoding/normalization; malformed IDs fail closed.
+const recordIdentitySnapshot = structuredClone(snapshot);
+recordIdentitySnapshot.dataContract.dataMeta.recordIdentity = { source: 'native_model_rec_name', titleField: 'code' };
+assert.equal(decodeContractV2Snapshot(recordIdentitySnapshot).dataContract.dataMeta.recordIdentity?.titleField, 'code');
+for (const recordIdentity of [{}, { source: 'guessed', titleField: 'name' }, { source: 'native_model_rec_name', titleField: '' }, null]) {
+  recordIdentitySnapshot.dataContract.dataMeta.recordIdentity = recordIdentity as never;
+  assert.throws(() => decodeContractV2Snapshot(recordIdentitySnapshot));
+}
 const { resolveContractV2SourceContext } = await import('../src/app/contracts/v2/store');
 const selectedForm = structuredClone(snapshot);
 selectedForm.dataContract.dataMeta.sourceContext = { formViewId: 731 };

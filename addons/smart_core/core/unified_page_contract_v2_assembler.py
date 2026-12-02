@@ -2596,6 +2596,14 @@ def _assemble_ui_contract(
     if form_structure_contract and form_structure_applied:
         contract["formStructureContract"] = deepcopy(form_structure_contract)
     contract["dataContract"]["dataMeta"]["fieldCount"] = len(fields)
+    record_identity = _dict(source.get("record_identity"))
+    if record_identity:
+        title_field = _text(record_identity.get("titleField"))
+        if record_identity.get("source") != "native_model_rec_name" or not title_field:
+            raise ValueError("record identity requires native model field authority")
+        contract["dataContract"]["dataMeta"]["recordIdentity"] = {
+            "source": "native_model_rec_name", "titleField": title_field,
+        }
     form_capabilities = _dict(form_layout.get("capabilities"))
     for key in (
         "modelRights",
@@ -2875,6 +2883,7 @@ def _assemble_native_form_projection(
         "action_schema": _dict(actions.get("actionSchema")),
         "collaboration": _dict(runtime.get("collaboration")),
         "record_version": _dict(runtime.get("recordVersion")),
+        "record_identity": _dict(runtime.get("recordIdentity")),
         "data_sources": _dict(runtime.get("dataSources")),
         "business_operation_profile": _dict(runtime.get("businessOperationProfile")),
         "form_governance": deepcopy(_dict(source.get("form_governance"))),

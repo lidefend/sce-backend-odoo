@@ -76,6 +76,29 @@ class TestScenarioNavigationMaintenance(TransactionCase):
         convert_file(self.env, "smart_construction_core", "data/product_scenario_seed.xml", {},
                      mode="update", noupdate=False)
 
+    def test_record_navigation_identity_survives_v2_projection(self):
+        from odoo.addons.smart_core.handlers.ui_contract_v2 import UiContractV2Handler
+        from odoo.addons.smart_core.core.node_component_capabilities import NODE_CAPABILITIES, DRAFT_FEEDBACK_CAPABILITY
+
+        finance = self.env.ref("smart_construction_acceptance_fixture.fe_user_finance")
+        record = self.env.ref("smart_construction_acceptance_fixture.fe_delivery_hardening_payment_request_a")
+        actor_env = self.env(user=finance.id, su=False, context=dict(
+            self.env.context, allowed_company_ids=[record.company_id.id]))
+        result = UiContractV2Handler(actor_env, su_env=self.env["ir.model"].sudo().env).handle({
+            "op": "action_open", "action_id": self.env.ref(
+                "smart_construction_core.action_payment_request_user_payment_apply").id,
+            "record_id": record.id, "view_type": "form", "render_profile": "readonly",
+            "client_type": "web_pc", "accepted_contract_versions": ["2.7.x"],
+            "client_contract_capabilities": ["view.form.v1", "view.tree.v1", *NODE_CAPABILITIES.values(), DRAFT_FEEDBACK_CAPABILITY],
+        })
+        result = result.to_legacy_dict() if hasattr(result, "to_legacy_dict") else result
+        self.assertTrue(result.get("ok", True), result.get("error"))
+        data = result["data"]["dataContract"]
+        self.assertEqual(data["dataMeta"]["recordIdentity"], {
+            "source": "native_model_rec_name", "titleField": record._rec_name,
+        })
+        self.assertEqual(data["mainData"][record._rec_name], record[record._rec_name])
+
     def test_system_init_selected_company_keeps_navigation_and_record_scope_aligned(self):
         finance = self.env.ref("smart_construction_acceptance_fixture.fe_user_finance")
         company_a = self.env.ref("smart_construction_acceptance_fixture.fe_company_a")

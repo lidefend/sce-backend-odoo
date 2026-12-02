@@ -295,3 +295,31 @@ dashboard quick-link name. P4 verification repair uses exact accessible name;
 keyboard focus/Enter and subsequent product assertions remain intact. Performance
 report and failure trace archived in `performance-pass-281553b1b/` under this run.
 This is not yet a complete browser PASS or main release qualification.
+
+
+## V2 record navigation identity
+
+At 30e68cbbc performance passed again (settlement median 766ms) and the mobile
+keyboard opened the correct payment record. J10 then timed out on its record
+identity: the shell title was the generic 付款申请详情. Trace proves mainData.name
+exists, but pageIdentityAdapters only consumes the retired views.form.profile.
+
+Formal Product Layer: P0 contract production/schema plus P4 declared identity
+consumption. The authenticated UI handler declares the model-native _rec_name
+only when that field already exists in the authorized hydrated snapshot. V2
+projects it as dataMeta.recordIdentity; schema/decoder validate the declaration
+and the page identity adapter consumes it without guessing name/code fields.
+No extra record read, expanded field visibility or user-specific rule. Existing
+current-draft precedence and denied/missing-record suppression remain intact.
+Assembled contract cache bumped from v173 to v174 and input digest refreshed.
+
+Required: actual fixture-user UI handler regression; assembler/schema and strict
+V2 decoder tests; page identity runtime tests; affected local iteration; clean
+browser and current-head remote/full-main gates. Full owning smart_core baseline
+remains deferred_remote. Raw failure retained under identity-failure-30e68cbbc.
+
+Actual fixture-user UI handler regression passed with one ORM test, source unchanged and disposable cleanup verified, receipt `.runtime/test-baseline/1796198531924755889/receipt.json`. The preceding attempt failed because the native-form marker dropped the new identity; its runtime carrier and canonical projection are now covered by this end-to-end handler assertion. Assembler/schema, strict decoder and page identity tests passed.
+
+Owner requested a durable configuration/model-design standard for record titles. Added section 2.7 to the existing backend model field declaration standard and linked the existing form configuration runbook. It distinguishes id, native _rec_name title field, identity_fields structure role and entry title, with model example, activation requirements and actual runtime acceptance; no low-code title override is claimed.
+
+Record-title candidate affected iteration passed: 54 targets executed, 1519 test observations, receipt `.runtime/frontend-dev-validation/executions/20261202T082139Z-1263138-761065728/receipt.json`. The 16-test actual fixture class passed on the final handler implementation (record fact object as native metadata authority). Schema lifecycle declarations/examples, the four changed design source digests and the render-authority matrix were explicitly synchronized and validated. Full main qualification is still pending.

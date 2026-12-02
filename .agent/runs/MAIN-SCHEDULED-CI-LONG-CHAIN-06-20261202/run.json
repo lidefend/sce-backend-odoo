@@ -48,7 +48,13 @@
     "scripts/dev/frontend_release_disposable.py",
     "scripts/verify/test_frontend_release_disposable.py",
     "frontend/apps/web/src/pages/contractForm/useRecordRelationshipFields.ts",
-    "frontend/apps/web/scripts/professional_relation_lifecycle_model_test.ts"
+    "frontend/apps/web/scripts/professional_relation_lifecycle_model_test.ts",
+    "frontend/apps/web/src/app/pageIdentityAdapters.ts",
+    "frontend/apps/web/scripts/contract_v2_occurrence_authority_test.ts",
+    "scripts/verify/frontend_page_identity_lifecycle_smoke.js",
+    "scripts/verify/frontend_v2_policy_projection_guard.py",
+    "docs/architecture/backend_model_field_declaration_standard_v1.md",
+    "docs/architecture/native_view_contract/form_structure_contract_standardization_runbook_v1.md"
   ],
   "environment": {
     "kind": "runtime",
@@ -141,10 +147,10 @@
     }
   },
   "blockers": [
-    "Normal performance passed at 281553b1b; J10 mobile keyboard locator ambiguously matched the shortcut and dashboard label. Exact accessible-name selector repair pending browser validation.",
-    "Exact-head remote PR and exact-main full release remain pending."
+    "J10 record identity fallback: V2 record contains native name but page identity reads only retired views.form.profile; explicit native identity projection and consumption pending ORM/browser proof.",
+    "Exact-head PR and exact-main full release remain pending."
   ],
-  "next_exact_step": "Run clean normal disposable browser for exact mobile shortcut selector, then prepare/publish PR candidate.",
+  "next_exact_step": "Validate native record identity projection, schema/decoder and page identity consumption, then normal frozen browser.",
   "id": "MAIN-SCHEDULED-CI-LONG-CHAIN-06-20261202",
   "goal_id": "MAIN-SCHEDULED-CI-LONG-CHAIN-06-20261202",
   "branch": "fix/main-scheduled-ci-long-chain-08-20261202",

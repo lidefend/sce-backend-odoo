@@ -596,3 +596,11 @@
 - 必须：先用真实CPU采样定位热点；用响应式缓存复用契约投影并验证契约替换及嵌套变更失效；禁止放宽性能阈值。
 - 验证：make verify.frontend.professional_relation_lifecycle.unit; make ci.local.iteration; 正常冻结候选disposable browser。
 - 来源：MAIN-SCHEDULED-CI-LONG-CHAIN-06-20261202 settlement-cpu-8c6a3a500
+
+### PIT-073 — V2表单身份消费仍依赖旧views.form.profile
+
+- 现象：详情数据已有name但标题退化为付款申请详情，J10记录身份断言超时。
+- 根因：后端V2未投影原生记录身份，页面适配器仅读取旧契约profile。
+- 必须：由后端显式声明已授权快照中的原生_rec_name，V2 schema与decoder验证并由页面消费；禁止前端猜测字段。
+- 验证：真实fixture用户UI handler测试、V2组装/schema/decoder、page_identity、冻结browser。
+- 来源：MAIN-SCHEDULED-CI-LONG-CHAIN-06-20261202 identity-failure-30e68cbbc

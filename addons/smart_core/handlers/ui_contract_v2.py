@@ -104,7 +104,7 @@ REASON_SCENE_ACTION_BINDING_INVALID = _authority.REASON_SCENE_ACTION_BINDING_INV
 # contract on the delivery face.  Every change to the assembly inputs must
 # re-pin this literal, and scripts/verify/unified_page_contract_v2_assembler_guard.py
 # fails closed on a drift instead of letting the cache hide the change.
-ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v173"
+ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v174"
 
 
 def _create_defaults_fingerprint(env, model_name, params, ui_params):
@@ -1342,6 +1342,11 @@ class UiContractV2Handler(BaseIntentHandler):
         record_snapshot_hydrated_at = time.monotonic()
         if hydrated_record:
             source_contract["record"] = hydrated_record
+            identity_field = str(getattr(record_fact_record, "_rec_name", "") or "").strip()
+            if identity_field and identity_field in hydrated_record:
+                source_contract["record_identity"] = {
+                    "source": "native_model_rec_name", "titleField": identity_field,
+                }
         hook_payload = call_extension_hook_first(
             self.env,
             "smart_core_finalize_projected_contract_data",
@@ -4746,6 +4751,7 @@ class UiContractV2Handler(BaseIntentHandler):
                 "collaboration": deepcopy(
                     source.get("collaboration") if isinstance(source.get("collaboration"), dict) else {}
                 ),
+                "recordIdentity": deepcopy(source.get("record_identity") or {}),
                 "recordVersion": deepcopy(
                     source.get("record_version") if isinstance(source.get("record_version"), dict) else {}
                 ),

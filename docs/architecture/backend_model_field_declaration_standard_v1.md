@@ -108,6 +108,91 @@ Do not patch Odoo's native implementation to change this rule. The source under
 read-only dependencies. Product declarations live in the owning repository
 module and must conform to the native reflection rule.
 
+### 2.7 记录标题字段：模型声明、配置边界与生效验收
+
+本节是后续模型设计和表单配置的标准。记录标题指用户在详情页、活动页签及
+浏览器标题中识别一条记录的名称；它不等于数据库主键，也不承担唯一性或授权判断。
+本次 V2 投影补齐的执行证据见
+[主线长链收口记录](../ops/iterations/main_scheduled_ci_long_chain_06_20261202.md)；
+规范已明确，不代表该修复已完成主线发布资格验证。
+
+| 概念 | 权威声明 | 用途 |
+| --- | --- | --- |
+| 记录唯一标识 | 原生模型 `id`；领域契约的 `identity.field: id` | 关联、路由、读取和写入目标 |
+| 记录显示标题 | 模型 `_rec_name` 指定的一个字段 | 当前记录的可读标题；不保证唯一 |
+| 表单身份字段集合 | 已发布结构配置 `view_orchestration.views.form.identity_fields` | 标记字段的 identity 结构职责；可以有多个，不选择标题字段、不决定标题优先级 |
+| 页面/入口名称 | action/menu、已发布表单 `title` 等入口声明 | “付款申请”等对象/入口名称，不是每条记录的单据号 |
+
+#### 模型设计怎么用
+
+自有模型应在唯一的模型定义处明确选择一个稳定、可读、适合目标角色看到的标题字段。
+使用原生默认 `name` 的模型可以沿用该约定；例如 `payment.request.name` 表示“申请单号”。
+需要使用其他字段时，明确声明 `_rec_name`，不能依赖前端扫描 `name/code/number` 猜测。
+
+```python
+class ExampleDocument(models.Model):
+    _name = "example.document"
+    _description = "业务单据"
+    _rec_name = "document_no"
+
+    document_no = fields.Char(
+        string="单据号", required=True, copy=False, index=True,
+    )
+```
+
+示例不自动生成编号，也不自动保证唯一；编号规则、唯一性约束和公司范围由所属业务模型
+另行定义。优先使用业务编号或短名称。需要组合标题时，由模型定义一个具有正确依赖的
+计算字段并将 `_rec_name` 指向它，前端不拼接业务字段。不为标题复制已有事实字段，
+不在扩展类重复定义同名字段。继承 Odoo/OCA 模型应保留其原生显示名约定，变更须有业务依据。
+
+`string=` 修改字段标签，`help=` 修改帮助文本；两者都不会改变记录标题来源。
+仅修改 `display_name`/名称格式化方法也不等于修改本标准的标题字段。
+
+#### 配置怎么用
+
+在适用的正式结构配置中，`identity_fields: ['document_no', 'partner_id']` 表示这两个
+字段属于身份语义，不表示“依次尝试它们作为标题”，也不改变字段的原生位置。
+该配置中的字段必须真实存在，并遵守对应结构模式的分组及字段归属规则。
+已有的原生结构权威模式按其规则配置，不为本节新增一套业务结构覆盖。
+
+当前没有“只在低代码配置中填写一个标题字段，就覆盖模型 `_rec_name`”的能力。
+配置人员需要改变每条记录的标题来源时，应提交所属模型的声明变更；不能把
+`identity_fields`、表单 `title` 或旧 `views.form.profile.title_field` 当作 V2 标题覆盖开关。
+后续若提供可配置标题权威，必须单独定义优先级、作用范围、权限与失效规则，并补齐
+生产、解码及运行时验收，不能以隐式兼容逻辑上线。
+
+#### 怎样确认已经生效
+
+以下三段必须同时成立：
+
+1. **模型事实**：已加载模型的 `_rec_name` 指向真实字段；目标记录有业务值，目标角色
+   有权读取该记录及字段。新增字段/计算依赖等改动须通过受管模块升级和相应 ORM 验证。
+2. **授权投影**：实际详情请求的 `dataContract.mainData` 含该字段，并有
+   `dataContract.dataMeta.recordIdentity = {source: 'native_model_rec_name', titleField: 'document_no'}`。
+   此运行时属性表达的是标题字段声明，不能当作新的记录主键。字段是否作为可编辑控件
+   展示不是身份权威；若正文省略该字段，仍须验证授权快照是否携带它。没有携带时，
+   应修复所属 P0 取数/投影链路，不能让前端添加字段猜测或绕过字段权限。
+3. **实际消费**：目标角色通过真实发布入口打开该记录，详情外壳标题、活动页签和
+   document title 使用声明字段的值；切换记录、公司或角色后不得保留旧标题。
+
+当前草稿中的同名字段值优先于已读取快照；主动清空时不能又从旧快照补回。
+新建、记录不存在、无权访问及空标题分别遵守既有页面状态规则。通用对象标题是安全
+降级结果，不能当作“记录标题配置已生效”的证据。敏感字段不会因被选作标题而获得额外权限。
+
+| 排查现象 | 检查位置 |
+| --- | --- |
+| 修改标签或 `identity_fields` 后标题没变 | 是否误把标签/结构职责当成 `_rec_name` 声明 |
+| 仍显示“某对象详情” | 运行中的模型声明、授权快照字段、V2 `recordIdentity` 是否齐全 |
+| 一些角色有标题、另一些没有 | 该角色的记录/字段访问权及实际返回快照；禁止提权补标题 |
+| 改模型后仍显示旧结果 | 模块加载、受管缓存失效及当前请求对应的源版本 |
+| 标题来自上一条记录或上一家公司 | 当前路由、记录和会话上下文绑定；不得复用旧请求结果 |
+
+验收至少覆盖默认 `name`、显式非 `name` 字段、正文未包含标题控件、草稿覆盖/清空、
+不存在/拒绝访问，以及记录/公司切换。使用 `make verify.frontend.page_identity`、
+`make verify.frontend.contract_v2_occurrence_authority.unit`、
+`make verify.unified_page_contract.v2.assembler`，并运行所属模型真实 ORM 和受影响浏览器旅程。
+静态声明正确或单测通过均不能替代实际入口验收。
+
 ## 3. Gates
 
 | Gate | Command | What it proves |

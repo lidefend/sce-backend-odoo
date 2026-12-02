@@ -317,6 +317,8 @@ def _form_structure_schema_values(schema_payload: dict, field: str) -> list[str]
 
 
 ALLOWED_STRICT_SCHEMA_SNAKE_CASE_TOKENS = {
+    # Formal dataMeta.recordIdentity.source enum, not a legacy carrier key.
+    "native_model_rec_name",
     # V2.7 validates semantics against the generated independent specification.
     # These names identify that specification; they do not select a renderer.
     "NODE_SEMANTICS",

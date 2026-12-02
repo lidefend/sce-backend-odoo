@@ -911,6 +911,7 @@ export interface ContractV2SourceContext {
 }
 
 export interface ContractV2DataMeta extends ContractV2Dictionary {
+  recordIdentity?: { source: 'native_model_rec_name'; titleField: string };
   businessOperationProfile?: ContractV2Dictionary;
   visibleFields?: ContractV2VisibleFields;
   fieldGroups?: ContractV2FieldGroups;
