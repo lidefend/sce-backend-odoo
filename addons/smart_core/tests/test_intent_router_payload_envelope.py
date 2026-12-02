@@ -363,6 +363,33 @@ class TestIntentRouterPayloadEnvelope(unittest.TestCase):
         self.assertEqual(tracking_cr.closed, 1)
 
 
+    def test_extra_cursor_uses_the_same_http_outcome_for_all_result_shapes(self):
+        from types import SimpleNamespace
+        cases = [
+            ({"ok": True, "code": 500}, False),
+            ({"error": {"code": 403}}, False),
+            (({}, 422), False),
+            (SimpleNamespace(to_legacy_dict=lambda: {"ok": False, "code": 500}), False),
+            (SimpleNamespace(status_code=503, headers={}, get_data=lambda: b"failed"), False),
+            (SimpleNamespace(status_code=200, headers={}, get_data=lambda: b"ok"), True),
+            (({}, 201), True),
+        ]
+        for returned, success in cases:
+            with self.subTest(result=returned, success=success):
+                class Handler:
+                    INTENT_TYPE = "demo.intent"
+                    def __init__(self, **kwargs):
+                        pass
+                    def run(self, **kwargs):
+                        return returned
+                router = _load_router(_FakeRequest(), Handler)
+                cursor = _TrackingCursor()
+                env = _FakeEnv()
+                env.cr = cursor
+                router._build_envs = lambda *a, **kw: (env, object(), cursor)
+                self.assertIs(router._dispatch("demo.intent", {}, {}), returned)
+                self.assertEqual((cursor.commits, cursor.rollbacks, cursor.closed), (int(success), int(not success), 1))
+
     def test_extra_cursor_commit_failure_cannot_return_success(self):
         class Handler:
             INTENT_TYPE = "demo.intent"

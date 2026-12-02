@@ -357,3 +357,17 @@ P1 生命周期契约服务迁到 `smart_construction_core/services/portal_lifec
 显式职责增量 v2 在第 21 个目标的契约保真检查失败（PIT-009）。逐项核对 source_evidence，发现 ui_contract、chatter_timeline、file_download、file_upload、chatter_attachment_delete 五个文件都仅新增显式职责，但仍保留旧摘要。已按当前真实内容更新这五项，不改断言。v3 的摘要脚本因额外不匹配而主动拒绝写入，外层仍误启动验证；该未修复运行已中断，不计通过。复验使用 v4 日志并先执行廉价保真检查。
 
 增量 v4 在选测单元发现 10 个失败（PIT-055）：新增 Handler 注册检查未纳入旧的精确预期集合，且后端执行边界 guard 被默认归为 governance/shared，误进入前端通道。现依据实际 Make recipe 将该 guard 明确归后端，并逐项补齐旧测试的新增检查预期，保留全部原行为专项与无关路径负例。`verify.frontend.dev.incremental.unit` 321 项通过，日志 `explicit-family-selection-v5.log`。整个受影响增量尚待通过，未宣布架构收口。
+
+增量 v5 的第 25 个目标因持久开发环境缺模型阻断：`verify.industry_business_model_02.data_audit` 在 sc_dev_demo 读取 construction.work.breakdown 时 KeyError（PIT-017）；原始日志保留于 `.runtime/agent-runs/INDUSTRY-BUSINESS-MODEL-02/data_audit_raw.log`。逐项回查选测输入，唯一命中变更为 my_work_summary.py 新增 EXECUTION_FAMILY=projection_read，业务模型/关系/数据均未变。本 run 显式排除该目标的本地增量执行，状态 not_run + environment_defect，不标通过；保留 industry_business_model_02 精准 ORM 与远端 owning-module 覆盖。未对持久库迁移、安装模块或造数据；该排除不构成真实数据验收。
+
+显式职责阶段增量 v6 退出 0：53 个目标实际执行、12 个复用，测试计数 1162；回执 `20261202T115246Z-2798385-645815728/receipt.json`。持久开发库 data_audit 仍 not_run + environment_defect，不计通过。
+
+### 请求事务与响应归一化（本地受影响验证通过）
+
+实际登记开发运行器 Odoo 源码证明 `_serve_db` 委托 `service.model.retrying`，后者统一 flush/commit 并处理并发重试；旧控制器“HTTP 不会自动提交”的注释与提前 commit 均与实际所有权不符。只读源码证据见 `transaction-draft/installed-odoo-transaction-source.json`，未连接数据库写入。
+
+P0 标准请求事务由 Odoo 负责成功提交；intent 适配器按响应事实回滚失败，不再按名称推断。统一既有结果归一化供 HTTP 与独立游标消费，覆盖 JSON、Response、元组和类型化结果；转换异常不再变成隐式成功，显式 token 错误也不能被重写为成功。删除控制器内的提前 commit，保留框架在响应序列化后提交；独立游标仍在自身边界提交/回滚/关闭。草案诊断已复现旧源码失败，应用后仅登记检查才形成正式验证。后续效果声明和跨 Handler 调用仍未完成。
+
+事务阶段登记精准验证通过：authorization/extension consumers/runtime performance 三个入口退出 0（`transaction-targeted.log`），其中响应/真实控制器方法 23 项、路由 13 项。选测依赖覆盖 HTTP 结果策略、控制器与路由的实际消费者；选测 322 项及执行/运输守卫通过（`transaction-selector.log`），无关文档负例仍保持。完整受影响增量待执行，远端模块集成尚未执行。
+
+事务阶段 `make ci.local.iteration` 退出 0：66 个目标执行通过，1650 项测试；回执 `.runtime/frontend-dev-validation/executions/20261202T121248Z-2954642-356115236/receipt.json`，原始日志 `transaction-iteration.log`。请求提前提交已移除，响应失败与独立游标提交判定共用结果事实。既有持久库 data_audit 的 not_run 环境限制保留；远端 owning-module 集成尚待候选发布，不能宣称整体架构收口。下一阶段删除无注册消费者的旧 P1 app 入口，迁移其测试到实际 P0 入口并禁止回流。

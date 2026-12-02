@@ -2785,6 +2785,29 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             self.assertIn("verify.smart_owner_core.extension_module_baseline", targets)
             self.assertNotIn("verify.smart_construction_core.module_baseline", targets)
 
+    def test_transaction_outcome_consumers_select_behavioral_checks(self):
+        cases = {
+            "addons/smart_core/core/http_result_policy.py": {
+                "verify.extension.consumers.unit",
+                "verify.intent_group.authorization.unit",
+                "verify.local.dev.runtime.performance.unit",
+            },
+            "addons/smart_core/controllers/intent_dispatcher.py": {
+                "verify.intent_group.authorization.unit",
+                "verify.local.dev.runtime.performance.unit",
+            },
+            "addons/smart_core/core/intent_router.py": {
+                "verify.extension.consumers.unit",
+                "verify.local.dev.runtime.performance.unit",
+            },
+        }
+        for path, required in cases.items():
+            with self.subTest(path=path):
+                self.assertTrue(required <= set(select_targets([path])))
+        self.assertNotIn("verify.local.dev.runtime.performance.unit", select_targets([
+            "docs/architecture/backend_execution_chain_convergence_v1.md",
+        ]))
+
     def test_operation_policy_and_bootstrap_select_runtime_owners(self):
         for path in ("core/intent_operation_policy.py", "tests/test_intent_operation_policy.py",
                      "tests/test_http_result_policy.py"):

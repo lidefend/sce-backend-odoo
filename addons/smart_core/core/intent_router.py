@@ -9,7 +9,7 @@ import odoo
 from .base_handler import BaseIntentHandler
 from .intent_operation_policy import preview_write_error
 from .extension_loader import handlers_for_env
-from .http_result_policy import result_is_success
+from .http_result_policy import execution_result_succeeded
 from .request_identity import request_uid
 
 _logger = logging.getLogger(__name__)
@@ -185,7 +185,7 @@ def _dispatch(intent: str, params: dict, context: dict, meta: Optional[Dict[str,
         )
         mark("handler_run")
         dispatch_result = result
-        dispatch_succeeded = result_is_success(result)
+        dispatch_succeeded = execution_result_succeeded(result)
         return result
     finally:
         # 若新开了 cursor：成功请求要提交，否则关闭时会隐式回滚。

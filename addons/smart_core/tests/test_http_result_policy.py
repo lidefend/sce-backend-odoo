@@ -107,31 +107,50 @@ class TestHttpResultPolicy(unittest.TestCase):
         self.policy.normalize_result_ok(payload)
         self.assertIs(payload["ok"], True)
 
-    def test_write_transaction_action_commits_only_successful_writes(self):
+    def test_successful_write_defers_commit_to_odoo_request_owner(self):
         self.assertEqual(
-            self.policy.result_transaction_action("api.data.write", {"model": "x.model"}, {"ok": True}, 200),
-            "commit",
+            self.policy.response_requires_rollback({'ok': True}, 200),
+            False,
         )
         self.assertEqual(
-            self.policy.result_transaction_action("api.data.write", {"model": "x.model"}, {"ok": False}, 400),
-            "rollback",
+            self.policy.response_requires_rollback({'ok': False}, 400),
+            True,
         )
         self.assertEqual(
-            self.policy.result_transaction_action("api.data.write", {"model": "x.model"}, {"ok": "false"}, 200),
-            "rollback",
+            self.policy.response_requires_rollback({'ok': 'false'}, 200),
+            True,
         )
 
     def test_command_failure_rolls_back_despite_read_operation_parameter(self):
         for intent in ("execute_button", "ui.business_config.contract.publish",
                        "scene.preference.set"):
             with self.subTest(intent=intent):
-                self.assertEqual(self.policy.result_transaction_action(
-                    intent, {"op": "read"}, {"ok": False}, 400), "rollback")
+                self.assertEqual(self.policy.response_requires_rollback({'ok': False}, 400), True)
+
+    def test_typed_failure_flags_and_broken_conversion_cannot_become_success(self):
+        from types import SimpleNamespace
+        self.assertFalse(self.policy.execution_result_succeeded(SimpleNamespace(ok="false", data={})))
+        with self.assertRaises(TypeError):
+            self.policy.execution_result_succeeded(SimpleNamespace(to_legacy_dict=lambda: []))
+        def broken():
+            raise ValueError("conversion failed")
+        with self.assertRaisesRegex(ValueError, "conversion failed"):
+            self.policy.execution_result_succeeded(SimpleNamespace(to_legacy_dict=broken))
+
+    def test_token_payload_cannot_erase_explicit_failure(self):
+        payload = self.policy.normalize_result_shape({"token": "", "ok": False, "error": {"code": 401}})
+        self.assertFalse(payload["ok"])
+        self.assertFalse(self.policy.execution_result_succeeded(payload))
+
+    def test_failure_rollback_uses_response_facts_only(self):
+        for result, status in (({"ok": False}, 200), ({"ok": True}, 500), (None, 403)):
+            with self.subTest(result=result, status=status):
+                self.assertTrue(self.policy.response_requires_rollback(result, status))
 
     def test_read_transaction_action_does_not_touch_cursor(self):
         self.assertEqual(
-            self.policy.result_transaction_action("api.data", {"op": "list", "model": "x.model"}, {"ok": True}, 200),
-            "none",
+            self.policy.response_requires_rollback({'ok': True}, 200),
+            False,
         )
 
     def test_normalize_error_result_builds_envelope_for_malformed_errors(self):
@@ -161,6 +180,89 @@ class TestHttpResultPolicy(unittest.TestCase):
 
         self.assertEqual(normalized["error"]["code"], "INTENT_NOT_FOUND")
         self.assertEqual(normalized["error"]["message"], "missing")
+
+
+class TestIntentControllerTransactionOwner(unittest.TestCase):
+    """Execute the shipped HTTP method with a cursor and transport boundary."""
+
+    def invoke(self, result, *, serialization_error=False, intent="project.initiation.enter"):
+        import ast
+        import time
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+
+        source = Path(__file__).resolve().parents[1] / "controllers" / "intent_dispatcher.py"
+        tree = ast.parse(source.read_text())
+        owner = next(node for node in tree.body if isinstance(node, ast.ClassDef) and node.name == "IntentDispatcher")
+        method = next(node for node in owner.body if isinstance(node, ast.FunctionDef) and node.name == "handle_intent")
+        method.decorator_list = []
+        cursor = Mock(dbname="sc_test")
+        error_response = SimpleNamespace(status_code=500, headers={})
+        def serialize(data, *, status, headers):
+            if serialization_error:
+                raise ValueError("serialization failed after handler mutation")
+            return SimpleNamespace(status_code=status, headers=headers, data=data)
+        request = SimpleNamespace(
+            httprequest=SimpleNamespace(headers={}, method="POST", get_json=lambda **kw: {"intent": intent, "params": {}}),
+            session=SimpleNamespace(db="sc_test"), env=SimpleNamespace(cr=cursor),
+            make_json_response=serialize,
+            make_response=lambda data, *, status: SimpleNamespace(status_code=status, headers={}, data=data),
+        )
+        policy = _load_policy()
+        ns = dict(request=request, time=time, Dict=dict, Any=object, _logger=Mock(), API_VERSION="v1",
+            get_trace_id=lambda headers: "test", _canon_intent=lambda name: name,
+            _is_anon_req=lambda headers: False, RequestContext=SimpleNamespace(from_payload=lambda payload: SimpleNamespace()),
+            check_intent_permission=lambda ctx: None, route_intent_payload=lambda *a, **kw: result,
+            _is_response=lambda row: hasattr(row, "status_code"), _normalize_result_shape=lambda row: row,
+            normalize_result_ok=policy.normalize_result_ok, _cors_headers=lambda: {},
+            result_http_status=policy.result_http_status, result_is_success=policy.result_is_success,
+            response_requires_rollback=policy.response_requires_rollback,
+            normalize_error_result=lambda row, *a, **kw: row, map_http_status_to_code=lambda status: "ERROR",
+            build_error_envelope=lambda **kw: {}, _contract_version_for_intent=lambda name: "1",
+            _schema_version_for_intent=lambda name: "1", _rollback_request_env=lambda *a: cursor.rollback(),
+            _error_response=lambda *a, **kw: error_response, INTERNAL_ERROR="INTERNAL_ERROR")
+        for node in ast.walk(method):
+            if isinstance(node, ast.ExceptHandler) and node.type:
+                for symbol in ast.walk(node.type):
+                    if isinstance(symbol, ast.Name) and symbol.id != "Exception":
+                        ns[symbol.id] = type(symbol.id, (Exception,), {})
+        exec(compile(ast.Module(body=[method], type_ignores=[]), str(source), "exec"), ns)
+        return ns["handle_intent"](SimpleNamespace()), cursor
+
+    def test_successful_mutation_never_commits_before_response_serialization(self):
+        response, cursor = self.invoke({"ok": True, "data": {}}, intent="api.data.write")
+        self.assertEqual(response.status_code, 200)
+        cursor.commit.assert_not_called()
+        cursor.rollback.assert_not_called()
+
+    def test_failure_envelope_rolls_back_even_without_a_write_name(self):
+        response, cursor = self.invoke({"ok": False, "error": {"code": 422, "message": "rejected"}})
+        self.assertEqual(response.status_code, 422)
+        cursor.rollback.assert_called_once_with()
+        cursor.commit.assert_not_called()
+
+    def test_raw_response_failure_rolls_back_and_success_defers_commit(self):
+        from types import SimpleNamespace
+        for status in (200, 304, 403, 500):
+            with self.subTest(status=status):
+                raw = SimpleNamespace(status_code=status, headers={})
+                response, cursor = self.invoke(raw)
+                self.assertIs(response, raw)
+                self.assertEqual(cursor.rollback.call_count, int(status >= 400))
+                cursor.commit.assert_not_called()
+
+    def test_not_modified_defers_commit_to_request_owner(self):
+        response, cursor = self.invoke({"ok": True, "code": 304, "meta": {"etag": "version"}})
+        self.assertEqual(response.status_code, 304)
+        self.assertEqual(response.data, "")
+        cursor.commit.assert_not_called()
+        cursor.rollback.assert_not_called()
+
+    def test_serialization_failure_cannot_follow_an_early_commit(self):
+        response, cursor = self.invoke({"ok": True, "data": {}}, serialization_error=True, intent="api.data.write")
+        self.assertEqual(response.status_code, 500)
+        cursor.rollback.assert_called_once_with()
+        cursor.commit.assert_not_called()
 
 
 if __name__ == "__main__":

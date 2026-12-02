@@ -590,6 +590,7 @@ RULES = (
     )),
     Rule((
         "addons/smart_core/core/intent_router.py",
+        "addons/smart_core/core/http_result_policy.py",
         "addons/smart_core/handlers/login.py",
         "addons/smart_core/handlers/terminal_shell_v2.py",
         "addons/smart_core/handlers/ui_contract_v2_adapters.py",
@@ -829,6 +830,10 @@ RULES = (
     )),
     Rule((
         "scripts/verify/daily_demo_runtime_performance.py",
+        "scripts/verify/test_local_dev_runtime_performance.py",
+        "addons/smart_core/core/http_result_policy.py",
+        "addons/smart_core/core/intent_router.py",
+        "addons/smart_core/controllers/intent_dispatcher.py",
     ), (
         "verify.local.dev.runtime.performance.unit",
     )),
@@ -2174,6 +2179,8 @@ RULES = (
         "addons/smart_core/core/intent_operation_policy.py",
         "addons/smart_core/tests/test_intent_operation_policy.py",
         "addons/smart_core/tests/test_http_result_policy.py",
+        "addons/smart_core/core/http_result_policy.py",
+        "addons/smart_core/controllers/intent_dispatcher.py",
         "addons/smart_core/handlers/load_metadata.py",
         "addons/smart_core/handlers/load_view.py",
         "addons/smart_core/handlers/meta_describe.py",

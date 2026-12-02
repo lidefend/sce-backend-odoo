@@ -73,9 +73,12 @@ import kernel; it is not a reason to add model-bound public CRUD intents.
 8. Native ACLs and record rules are always enforced in the actor environment.
    A superuser environment may support explicitly read-only metadata/projection
    work, but cannot authorize a mutation.
-9. The intent controller owns transaction commit/rollback and the response
-   envelope. Direct business endpoints must not create a parallel transaction
-   or error contract.
+9. Odoo's request transaction runner owns successful request commit and retry,
+   including response serialization. The intent adapter normalizes results and
+   rolls back failure responses before returning, independent of intent names.
+   An explicitly opened cursor owns its commit/rollback/close and uses the same
+   result interpretation. Direct business endpoints cannot create a parallel
+   transaction or error contract.
 10. Configuration, collaboration and file commands retain their semantic
     command identity; they must not be flattened into `api.data.write`.
 
