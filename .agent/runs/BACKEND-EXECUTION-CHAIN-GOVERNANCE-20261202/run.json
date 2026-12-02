@@ -244,9 +244,11 @@
     "scripts/contract/export_all.sh",
     "scripts/contract/snapshot_export.py",
     "scripts/e2e/e2e_scene_smoke.py",
+    "scripts/ops/change_impact_acceptance.py",
     "scripts/ops/incremental_execution.py",
     "scripts/ops/registry_audit/registry_export.py",
     "scripts/ops/safe_branch_sync_main.py",
+    "scripts/ops/test_change_impact_acceptance.py",
     "scripts/ops/test_safe_branch_sync_main.py",
     "scripts/verify/baselines/semantic_behavior_guard_baseline.json",
     "scripts/verify/capability_smoke.py",
@@ -1096,7 +1098,7 @@
   "blockers": [
     "Exact candidate local aggregate, independent review and required PR 1095 CI pending. Main 517385a9 is merged locally without rewriting published history. Persistent industry audit remains not_run + environment_defect."
   ],
-  "next_exact_step": "Configuration role 13, projection 12 and change-set 31 ORM passed. Freeze and resume governed pr.push to existing PR 1095, then exact-head integration and independent review before protected merge.",
+  "next_exact_step": "Validate live change-impact acceptance assertions without historical report-byte gate (PIT-020), then resume final candidate publication; 19 completed aggregate target logs retained, no pass claimed for failed aggregate.",
   "id": "BACKEND-EXECUTION-CHAIN-GOVERNANCE-20261202",
   "branch": "refactor/backend-execution-chain-governance-20261202",
   "status": "active",

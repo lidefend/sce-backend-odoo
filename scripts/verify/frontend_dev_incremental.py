@@ -2205,6 +2205,7 @@ RULES = (
         "scripts/ops/change_impact_graph.py",
         "scripts/ops/change_impact_evidence.py",
         "scripts/ops/change_impact_acceptance.py",
+        "scripts/ops/test_change_impact_acceptance.py",
         "scripts/ops/test_change_impact_planner.py",
         "scripts/ops/test_change_impact_graph.py",
         "scripts/ops/test_change_impact_evidence.py",
