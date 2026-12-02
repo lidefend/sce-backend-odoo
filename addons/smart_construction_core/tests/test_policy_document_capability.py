@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
-from odoo.addons.smart_core.core.node_component_capabilities import NODE_CAPABILITIES, DRAFT_FEEDBACK_CAPABILITY
 import ast
 
 from odoo.exceptions import ValidationError
 from odoo.tests.common import TransactionCase, tagged
+from odoo.addons.smart_core.core.contract_version_negotiation import WEB_CLIENT_CONTRACT_CAPABILITIES
 
 
 @tagged("post_install", "-at_install", "sc_gate", "policy_document")
@@ -60,7 +60,7 @@ class TestDocumentNativeLowcode(TransactionCase):
     def contract(self, action_key, **extra):
         from odoo.addons.smart_core.handlers.ui_contract_v2 import UiContractV2Handler
         action = self.ref(action_key)
-        result = UiContractV2Handler(self.env, su_env=self.env["ir.model"].sudo().env).handle({"client_type": "web_pc", "accepted_contract_versions": ["2.7.x"], "client_contract_capabilities": ["view.form.v1", "view.tree.v1", *NODE_CAPABILITIES.values(), DRAFT_FEEDBACK_CAPABILITY],
+        result = UiContractV2Handler(self.env, su_env=self.env["ir.model"].sudo().env).handle({"client_type": "web_pc", "accepted_contract_versions": ["2.7.x"], "client_contract_capabilities": list(WEB_CLIENT_CONTRACT_CAPABILITIES),
             "op": "model", "model": action.res_model, "action_id": action.id,
             "view_id": 0,
             "view_type": "form", "render_profile": "create", **extra,
@@ -88,7 +88,7 @@ class TestDocumentNativeLowcode(TransactionCase):
             ("action_sc_product_policy_document_v1", ["document_title", "policy_version"], expected),
         ):
             entry = self.ref(key)
-            result = UiContractV2Handler(self.env, su_env=self.env["ir.model"].sudo().env).handle({"client_type": "web_pc", "accepted_contract_versions": ["2.7.x"], "client_contract_capabilities": ["view.form.v1", "view.tree.v1", *NODE_CAPABILITIES.values(), DRAFT_FEEDBACK_CAPABILITY],
+            result = UiContractV2Handler(self.env, su_env=self.env["ir.model"].sudo().env).handle({"client_type": "web_pc", "accepted_contract_versions": ["2.7.x"], "client_contract_capabilities": list(WEB_CLIENT_CONTRACT_CAPABILITIES),
                 "op": "action_open", "action_id": entry.id, "view_type": "tree", "contract_surface": "user",
             })
             envelope = result.to_legacy_dict() if hasattr(result, "to_legacy_dict") else result
@@ -144,7 +144,13 @@ class TestDocumentNativeLowcode(TransactionCase):
         def bind(node, **change):
             return {"target": node["nativeLocator"], "expected": {"type": node["type"], "name": node.get("name"), "occurrence_index": node.get("occurrenceIndex")}, **change}
         def call(cls, **params):
-            result = cls(self.env).handle(payload={"params": {"role_key": role, **params}})
+            result = cls(self.env).handle(payload={"params": {
+                "role_key": role,
+                "client_type": "web_pc",
+                "accepted_contract_versions": ["2.7.x"],
+                "client_contract_capabilities": list(WEB_CLIENT_CONTRACT_CAPABILITIES),
+                **params,
+            }})
             self.assertTrue(result.get("ok"), result)
             return result["data"]
         before = self.env["sc.document.admin.document"].search([]).read(["write_date", "state"])

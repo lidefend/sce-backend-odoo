@@ -71,6 +71,36 @@ behavior; the exact temporal ORM method, assembler/professional backend stack,
 database governance guard and the final 36-target local iteration all passed
 after the cleanup.
 
+## PR shard follow-up
+
+PR #1098 run `46770776504`, job `backend_impact_suite / backend_suite (1)`
+(`143084131425`), initially logged transient database connection failures, but its
+uploaded execution observation proves the terminal cause was four deterministic
+contract failures: `4 failed, 0 error(s) of 1907 tests`.
+
+All four failures returned the same contract refusal,
+`REQUESTED_VIEW_RENDERER_UNSUPPORTED` at `nativeActionContract.viewSet`, because
+the test requests declared a `web_pc` client without `view.form.v1`. The product
+consumer remains fail-closed. The P4 fixture repair uses the canonical
+`WEB_CLIENT_CONTRACT_CAPABILITIES` declaration in:
+
+- `addons/smart_construction_core/tests/test_p1_payment_request_capability.py`
+- `addons/smart_construction_core/tests/test_policy_document_capability.py`
+- `addons/smart_construction_core/tests/test_tender_award_fact.py`
+
+Original execution artifact:
+`.runtime/agent-runs/MAIN-SCHEDULED-CI-LONG-CHAIN-04-20261202/pr-1098-product-1-artifact.zip`
+(SHA256 `5405723f0ef32daa03fe5edf77ea6ff6f5b607e60332febb5e9fe50400bdbf8a`).
+
+| Entrypoint | Result | Evidence |
+| --- | --- | --- |
+| four original failing methods | PASS, 4 tests | `.runtime/test-baseline/1796169380230897869/receipt.json` |
+| `verify.changed_tests.orm` | PASS, 237 tests across 13 classes | `.runtime/test-baseline/1796169452207232027/receipt.json` |
+| `ci.local.iteration` after fixture repair | PASS, 38 targets, 1,366 tests | `.runtime/frontend-dev-validation/executions/20261202T000058Z-1891928-766547616/receipt.json` |
+
+The exact PR head remains invalidated until these fixture changes are committed and
+checked by a new exact-head remote run.
+
 ## Current state
 
 - Batch: `verification_pending` until clean commit and exact-head PR CI.

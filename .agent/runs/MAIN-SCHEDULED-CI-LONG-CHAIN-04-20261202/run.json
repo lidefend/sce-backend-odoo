@@ -17,6 +17,9 @@
     "addons/smart_construction_core/tests/test_company_project_refund_feedback.py",
     "addons/smart_construction_core/tests/test_context_workspace_native_lowcode.py",
     "addons/smart_construction_core/tests/test_daily_contract_settlement_native_lowcode.py",
+    "addons/smart_construction_core/tests/test_p1_payment_request_capability.py",
+    "addons/smart_construction_core/tests/test_policy_document_capability.py",
+    "addons/smart_construction_core/tests/test_tender_award_fact.py",
     "scripts/verify/platform_database_governance_guard.py",
     "scripts/verify/test_platform_database_governance.py",
     "scripts/verify/frontend_dev_incremental.py",
@@ -144,10 +147,19 @@
         "addons/smart_construction_core/tests/test_context_workspace_native_lowcode.py"
       ],
       "kind": "runtime"
+    },
+    "changed_backend_tests": {
+      "target": "verify.changed_tests.orm",
+      "inputs": [
+        "addons/smart_construction_core/tests/test_p1_payment_request_capability.py",
+        "addons/smart_construction_core/tests/test_policy_document_capability.py",
+        "addons/smart_construction_core/tests/test_tender_award_fact.py"
+      ],
+      "kind": "runtime"
     }
   },
   "blockers": [],
-  "next_exact_step": "Commit the verified candidate, publish the exact-head PR and require all current required checks to pass.",
+  "next_exact_step": "Commit the exact client-capability fixture repair, publish it to PR #1098, and require all checks on the new exact head to pass.",
   "id": "MAIN-SCHEDULED-CI-LONG-CHAIN-04-20261202",
   "goal_id": "MAIN-SCHEDULED-CI-LONG-CHAIN-04-20261202",
   "branch": "fix/main-scheduled-ci-long-chain-04-20261202",
