@@ -2788,6 +2788,11 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             self.assertIn("verify.smart_owner_core.extension_module_baseline", targets)
             self.assertNotIn("verify.smart_construction_core.module_baseline", targets)
 
+    def test_company_authority_guard_and_tests_share_the_same_owner(self):
+        for filename in ("platform_company_access_manifest_guard.py", "test_platform_company_access_manifest_guard.py"):
+            self.assertIn("verify.platform_company_access_manifest.guard",
+                          select_targets(["scripts/verify/" + filename]))
+
     def test_retired_app_entries_select_live_navigation_and_retirement_guard(self):
         for name in ("app_catalog", "app_nav", "app_open"):
             targets = set(select_targets([f"addons/smart_construction_core/handlers/{name}.py"]))

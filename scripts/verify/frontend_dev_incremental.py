@@ -2239,7 +2239,7 @@ RULES = (
     Rule(("scripts/verify/intent_write_smoke.py",), ("verify.intent.write.smoke",)),
     Rule(("scripts/verify/baselines/business_core_journey_guard.json",), ("verify.business.core_journey.guard",)),
     Rule(("scripts/verify/test_contract_snapshot_principal.py",), ("verify.contract.catalog",)),
-    Rule(("scripts/verify/platform_company_access_manifest_guard.py",), ("verify.platform_company_access_manifest.guard",)),
+    Rule(("scripts/verify/platform_company_access_manifest_guard.py", "scripts/verify/test_platform_company_access_manifest_guard.py"), ("verify.platform_company_access_manifest.guard",)),
     Rule(("addons/smart_construction_core/controllers/pack_controller.py",), ("verify.platform_company_access_manifest.guard",)),
     Rule(("scripts/verify/project_scope_contract_matrix_audit.py",), ("verify.native_business.declarations.guard",)),
     Rule((

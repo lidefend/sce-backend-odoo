@@ -393,3 +393,5 @@ P0 标准请求事务由 Odoo 负责成功提交；intent 适配器按响应事�
 另证实事务阶段 dirty 回执的 runtime/authority 摘要与随后 5f682b395 提交完全一致，但 dirty 来源不能作为后续已变更源码的跨轮复用锚。后续按精准测试 → 提交冻结 → aggregate 验证执行，让既有 clean 回执复用机制生效，不重写旧回执或创建平行证据引擎。当前将先提交已定向验证源码，再运行干净候选的受影响增量。
 
 显式 offline 接线复验曾因参数误加到 print_plan 而非 execute_targets 失败（PIT-055，validation-convergence-unit-v2.log）；已修复实际调用边界，v3 登记入口 329 项通过、退出 0。三个 offline 检查完整输入保守覆盖 core、scripts、config、contracts、make 与 Makefile，避免借后缀推断运行属性。
+
+干净 b2eadb9a4 增量在执行前阻断：公司权限守卫测试文件缺少选测 owner（PIT-055，retirement-validation-clean-iteration.log）。生产守卫已有映射，现补齐其测试文件到相同入口，并增加对应选测回归。该次未启动目标执行、不记通过。
