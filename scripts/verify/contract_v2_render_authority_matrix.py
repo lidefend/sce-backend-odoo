@@ -66,7 +66,7 @@ EXPECTED = {
     "dataContract": "mainData tableRows relationRows treeData ganttData dictData pagination dataSource dataMeta",
     "dataMeta": (
         "businessOperationProfile visibleFields fieldGroups sourceContext nativeModifierFieldTypes "
-        "nativeModifierRelationSnapshots"
+        "nativeModifierRelationSnapshots recordIdentity"
     ),
     "visibleFields": "fields sourceAuthority",
     "fieldGroups": "groups sourceAuthority",
@@ -296,7 +296,8 @@ def build() -> dict:
             rows.append({
                 "path": path,
                 "classification": "rendered_or_interaction_authority",
-                "consumer": CONSUMERS[definition],
+                "consumer": ("pageIdentityAdapters.formPrimaryFields / resolveProductPageIdentity"
+                             if path == "dataMeta.recordIdentity" else CONSUMERS[definition]),
             })
     unclassified = sorted({row["classification"] for row in rows} - {
         "decoded_runtime_authority_gap",

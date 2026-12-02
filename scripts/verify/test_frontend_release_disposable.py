@@ -14,6 +14,17 @@ import frontend_release_disposable as runner
 
 
 class DisposableReleaseTest(unittest.TestCase):
+    def test_cpu_profile_is_bounded_to_failure_probe_and_preserves_isolation(self):
+        with patch.dict(os.environ, {'DELIVERY_HARDENING_CPU_PROFILE': 'settlement_detail',
+                                     'DB_PASSWORD': 'untrusted', 'FRONTEND_URL': 'untrusted'}, clear=True):
+            self.assertEqual(runner.isolated_environment(True),
+                             {'DELIVERY_HARDENING_CPU_PROFILE': 'settlement_detail'})
+            with self.assertRaisesRegex(ValueError, 'failure-probe'):
+                runner.isolated_environment(False)
+            os.environ['DELIVERY_HARDENING_CPU_PROFILE'] = '../../untrusted'
+            with self.assertRaises(ValueError):
+                runner.isolated_environment(True)
+
     def test_make_accepts_disposable_profile_before_runtime(self):
         result = subprocess.run(["make", "-n", "acceptance.runtime.carrier.provision",
                                  "SC_ACCEPTANCE_RUNTIME_PROFILE=disposable"],

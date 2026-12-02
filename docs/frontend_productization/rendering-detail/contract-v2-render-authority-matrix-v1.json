@@ -44,8 +44,8 @@
     "deliveryLimitRecord"
   ],
   "summary": {
-    "schemaFieldCount": 373,
-    "renderedOrInteractionAuthorityCount": 233,
+    "schemaFieldCount": 374,
+    "renderedOrInteractionAuthorityCount": 234,
     "validatedNonVisualAuthorityCount": 140,
     "decodedRuntimeAuthorityGapCount": 0,
     "unclassifiedCount": 0
@@ -933,6 +933,11 @@
       "classification": "validated_non_visual_authority",
       "reason": "native modifier relation identity bindings",
       "consumer": "ContractV2 store / form and collection policy adapters"
+    },
+    {
+      "path": "dataMeta.recordIdentity",
+      "classification": "rendered_or_interaction_authority",
+      "consumer": "pageIdentityAdapters.formPrimaryFields / resolveProductPageIdentity"
     },
     {
       "path": "dataMeta.sourceContext",

@@ -3046,6 +3046,13 @@ function decodeSourceContext(value: unknown, issues: DecodeIssue[]): ContractV2S
 
 function decodeDataMeta(value: unknown, issues: DecodeIssue[]): ContractV2DataMeta {
   const row = asRecord(value);
+  if (row.recordIdentity !== undefined) {
+    const identity = row.recordIdentity;
+    if (!isRecord(identity) || identity.source !== 'native_model_rec_name'
+      || typeof identity.titleField !== 'string' || !identity.titleField.trim()) {
+      issues.push({ path: 'dataContract.dataMeta.recordIdentity', message: 'must declare a native model title field' });
+    }
+  }
   const businessOperationProfile = optionalRecord(row, 'businessOperationProfile', 'dataContract.dataMeta', issues);
   const sourceContext = decodeSourceContext(row.sourceContext, issues);
   if (row.nativeModifierFieldTypes !== undefined) {

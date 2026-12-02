@@ -556,3 +556,51 @@
 - 必须：所有 date/datetime 原生字段节点必须同时从字段类型投影 temporal 到 fieldInfo 和 canonical field node；契约测试必须覆盖 type=field 根节点，不能只扫 tree column 或 fieldInfo。
 - 验证：python3 addons/smart_core/tests/test_unified_page_contract_v2_kanban_action_registry.py; make local.test.test MODULE=smart_construction_core TEST_TAGS=/smart_construction_core:TestDailyContractSettlementNativeLowcode; exact-head and exact-main frontend_release_gate browser.
 - 来源：exact-main run 46805527025 failure-contract.json: payment.request containerTree type=field date_request fieldInfo.temporal present, node temporal absent
+
+### PIT-068 — 契约生产或消费改动不能用 focused diagnostic 代替 PR release browser
+
+- 现象：PR #1102 的 frontend_release_gate 为绿，但 authoritative frontend release command 被 skipped；只有 focused payment-request diagnostic 运行。合并后的 exact-main 全量浏览器立即复现 ContractGapError。
+- 根因：risk classifier 已把 contract schema、assembler、decoder 和通用 relation consumer 标成 contract diagnostic，但 PR effective lane 把 full 降为 standard，并让 focused diagnostic 成为替代，而不是要求 authoritative release browser；初版修复还漏掉了 page assembler、view parser 和 contract lifecycle 生产者。
+- 必须：任何 Contract V2 producer/projection service/decoder、schema、form/relation composition consumer 路径在 PR 中都必须输出 frontend_contract_release_required=true 并运行权威 frontend release command；focused diagnostic 只能在 full 之外补充，不能替代。范围覆盖 `app_config_engine/**`、契约生命周期、Contract V2 core/handler/utils/model 族及前端 canonical consumer。
+- 验证：python3 -m unittest scripts.ci.test_ci_risk_classifier scripts.ci.test_ci_risk_workflow_contract; exact-head PR frontend_release_gate step Run the single authoritative frontend release command 必须 success 而非 skipped.
+- 来源：PR #1102 run 46811605829 frontend_release_gate: authoritative release step skipped; exact-main run 46812740568 failed the same browser path.
+
+### PIT-069 — 关系子表列必须在异步 descriptor 到达前消费 occurrence temporal
+
+- 现象：exact-main payment.request 契约中每个 date_request occurrence 都已有 temporal，前端仍在首帧抛 field.date_request.temporal；relation field descriptor 异步加载完成后才恢复正常。
+- 根因：one2manyColumnsFromSubview 只从 async descriptor 读取 temporal，忽略当前 subview row/column occurrence 已声明的 temporal，导致 column 的声明字段在首帧暂态丢失。
+- 必须：关系子表 column 构建必须优先消费当前 row/business column 的已声明 temporal，再回退 descriptor temporal；不得依据字段类型在前端重新推导。测试必须覆盖 descriptor 尚未到达的 occurrence。
+- 验证：make verify.frontend.collection_view_semantics.unit; exact-head frontend_release_gate authoritative browser; exact-main full audit.
+- 来源：exact-main run 46812740568 failure-contract: all date_request carriers include temporal, while frontend relation column loses it before async descriptors; final merged main 0c90222.
+
+### PIT-070 — 交付硬化聚焦入口必须先启动依赖服务并对命令失败保留原错误
+
+- 现象：delivery_hardening browser/performance 目标在本地工作树未启动 acceptance 后端时静默 Error 2；单独执行 operation entry 才显示 acceptance.module.upgrade DENY module upgrade requires a clean checkout。
+- 根因：Make recipe 先执行 release_snapshot/runtime_ids，后启动 backend.acceptance.up；同时 snapshot 在 set -e 的命令替换中执行，失败时子命令诊断还未打印 shell 就退出。dirty checkout 又被模块升级入口正确拒绝。
+- 必须：聚焦交付硬化入口必须按 fixture -> 建立 cleanup -> backend.acceptance.up -> snapshot/runtime IDs -> frontend/browser 排序；任何 prerequisite 变化先 commit 到 clean exact HEAD 再运行需要模块升级或运行态证据的入口；命令替换不得吞掉首个错误。
+- 验证：python3 scripts/verify/test_frontend_release_local_entry.py; clean HEAD make verify.frontend.delivery_hardening.release.performance_probe SC_ACCEPTANCE_RUNTIME_PROFILE=local
+- 来源：PR #1103 run 46819853248 failure-contract; local sc-fe-r2-p1-01 sc_frontend_acceptance focused recovery 2026-12-02
+
+### PIT-071 — 公司切换的启动契约必须绑定同一授权公司作用域
+
+- 现象：切换B公司后system.init返回200但record_context公司为B而导航principal_scope仍为A，前端拒绝初始化。
+- 根因：认证环境的allowed_company_ids仍以令牌默认公司A开头；record_context消费请求company_id，导航生产却消费env.company，形成两种公司身份。
+- 必须：system.init必须在交付资格和导航装配前，将已授权且属于凭据范围的选中公司排到allowed_company_ids首位；不得扩大公司集合或放宽前端身份校验。
+- 验证：真实ORM验证A/B/A导航和记录作用域一致、凭据范围拒绝；一次性浏览器公司切换；精确HEAD集成与main全量发布资格。
+- 来源：e5dd8aac679dafbf367aa6f65d45e4107ca87e1e disposable failure.zip system.init principal_scope company 2 versus requested/record company 3; PR 1103 original run 46819853248
+
+### PIT-072 — 关联明细渲染反复投影全量字段契约导致性能超限
+
+- 现象：公司切换修复后结算详情中位耗时2780ms，关联读取仅约90ms。
+- 根因：单元格读取通过普通函数反复生成全量字段描述映射，CPU采样约1.7秒耗于同一投影。
+- 必须：先用真实CPU采样定位热点；用响应式缓存复用契约投影并验证契约替换及嵌套变更失效；禁止放宽性能阈值。
+- 验证：make verify.frontend.professional_relation_lifecycle.unit; make ci.local.iteration; 正常冻结候选disposable browser。
+- 来源：MAIN-SCHEDULED-CI-LONG-CHAIN-06-20261202 settlement-cpu-8c6a3a500
+
+### PIT-073 — V2表单身份消费仍依赖旧views.form.profile
+
+- 现象：详情数据已有name但标题退化为付款申请详情，J10记录身份断言超时。
+- 根因：后端V2未投影原生记录身份，页面适配器仅读取旧契约profile。
+- 必须：由后端显式声明已授权快照中的原生_rec_name，V2 schema与decoder验证并由页面消费；禁止前端猜测字段。
+- 验证：真实fixture用户UI handler测试、V2组装/schema/decoder、page_identity、冻结browser。
+- 来源：MAIN-SCHEDULED-CI-LONG-CHAIN-06-20261202 identity-failure-30e68cbbc

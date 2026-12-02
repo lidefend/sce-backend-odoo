@@ -63,6 +63,11 @@ function main() {
   };
   const identity = (overrides = {}) => resolveProductPageIdentity(buildContractFormPageIdentity({ ...input, ...overrides }));
   equal(identity().title, 'DOC-017', 'body-omitted identity uses authorized contract data');
+  const v2IdentityContract = { dataContract: { dataMeta: { recordIdentity: { source: 'native_model_rec_name', titleField: 'code' } } } };
+  equal(identity({ contract: v2IdentityContract, recordData: { code: 'CODE-V2-017' } }).title,
+    'CODE-V2-017', 'V2 declared non-name identity survives without legacy form profiles');
+  equal(identity({ contract: v2IdentityContract, recordData: { code: 'CODE-V2-017' }, formData: { code: '' } }).title,
+    'Document详情', 'cleared V2 identity is not backfilled from the source record');
   equal(identity().documentTitle.startsWith('DOC-017 - '), true, 'document title shares contract identity');
   equal(identity().breadcrumbs.slice(-1)[0].label, 'DOC-017', 'breadcrumb shares contract identity');
   equal(identity({ isEdit: true }).title, 'DOC-017', 'edit keeps body-omitted contract identity');

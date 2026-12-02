@@ -4426,6 +4426,23 @@
         },
         "sourceContext": {
           "$ref": "#/$defs/sourceContext"
+        },
+        "recordIdentity": {
+          "type": "object",
+          "required": [
+            "source",
+            "titleField"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "source": {
+              "const": "native_model_rec_name"
+            },
+            "titleField": {
+              "type": "string",
+              "pattern": "\\S"
+            }
+          }
         }
       }
     },
