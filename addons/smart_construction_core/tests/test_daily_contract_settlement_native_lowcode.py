@@ -524,6 +524,60 @@ class TestDailyContractSettlementNativeLowcode(TransactionCase):
     def test_the_rendered_field_set_is_pinned(self):
         self.assertEqual(self._rendered_fields(self._native_contract()), self._source_field_order())
 
+    def test_relation_subview_date_columns_keep_temporal_authority(self):
+        contract = self._native_contract()
+
+        def walk(value):
+            if isinstance(value, dict):
+                yield value
+                for nested in value.values():
+                    yield from walk(nested)
+            elif isinstance(value, list):
+                for nested in value:
+                    yield from walk(nested)
+
+        expected = {"kind": "date", "timezoneAuthority": "not_applicable"}
+        date_request_nodes = [
+            node
+            for node in walk(contract["layoutContract"])
+            if node.get("name") == "date_request"
+            and (
+                node.get("type") == "date"
+                or node.get("field_type") == "date"
+                or node.get("ttype") == "date"
+            )
+        ]
+        self.assertGreaterEqual(len(date_request_nodes), 6)
+        for node in date_request_nodes:
+            self.assertEqual(node.get("temporal"), expected, node)
+
+    def test_payment_request_field_node_keeps_temporal_authority(self):
+        from odoo.addons.smart_core.core.unified_page_contract_v2_assembler import (
+            _native_field_node,
+        )
+
+        node = _native_field_node(
+            {
+                "type": "field",
+                "name": "date_request",
+                "fieldInfo": {
+                    "name": "date_request",
+                    "type": "date",
+                    "widget": "date",
+                    "temporal": {
+                        "kind": "date",
+                        "timezoneAuthority": "not_applicable",
+                    },
+                },
+            },
+            {"name": "date_request", "type": "date", "widget": "date"},
+            layout_type="form",
+        )
+        self.assertEqual(
+            node.get("temporal"),
+            {"kind": "date", "timezoneAuthority": "not_applicable"},
+        )
+
     def test_the_native_arch_declares_every_business_section_identity(self):
         self.assertEqual(self._arch_sections(), self.NATIVE_SECTIONS)
 

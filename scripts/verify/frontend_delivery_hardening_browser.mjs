@@ -609,7 +609,55 @@ async function selectCompany(page, label) {
   await companyOption.click();
   const initializedResponse = await initialized;
   check(initializedResponse.ok(), `company switch system.init failed: HTTP ${initializedResponse.status()}`);
-  await companyPanel.waitFor({ state: 'hidden', timeout: 45000 });
+  try {
+    await companyPanel.waitFor({ state: 'hidden', timeout: 45000 });
+  } catch (error) {
+    const requestBody = await Promise.resolve().then(
+      () => initializedResponse.request().postDataJSON(),
+    ).catch(() => ({}));
+    const responseBody = await initializedResponse.json().catch(() => ({}));
+    const responseError = responseBody?.error || responseBody?.data?.error || responseBody?.result?.error || null;
+    const statePanels = await page.locator('.sc-state-panel:visible').allInnerTexts()
+      .then((rows) => rows.map((row) => row.trim().slice(0, 600)))
+      .catch(() => []);
+    const companyTriggerLabels = await page.locator(
+      '[data-semantic-component="WorkspaceContextIndicator"] button',
+    ).evaluateAll((nodes) => nodes.map(
+      (node) => node.getAttribute('aria-label') || node.textContent?.trim() || '',
+    )).catch(() => []);
+    const diagnostic = {
+      url: page.url(),
+      statePanels,
+      companyTriggerLabels,
+    };
+    throw new Error(`${error instanceof Error ? error.message : String(error)} diagnostic=${JSON.stringify({
+      target_company: label,
+      request: {
+        intent: requestBody?.intent || '',
+        company_id: Number(
+          requestBody?.context?.company_id
+          || requestBody?.params?.context?.company_id
+          || requestBody?.params?.company_id
+          || 0,
+        ),
+        operation_strategy: String(
+          requestBody?.context?.operation_strategy
+          || requestBody?.params?.context?.operation_strategy
+          || requestBody?.params?.operation_strategy
+          || '',
+        ),
+        keys: Object.keys(requestBody || {}).sort(),
+      },
+      response: {
+        status: initializedResponse.status(),
+        keys: Object.keys(responseBody || {}).sort(),
+        success: responseBody?.success ?? null,
+        code: responseError?.code || responseError?.reason_code || '',
+        message: responseError?.message || responseError?.reason || '',
+      },
+      ...diagnostic,
+    })}`);
+  }
   await contextIndicator.getByRole('button', { name: `切换公司：${label}`, exact: true }).waitFor({ state: 'visible', timeout: 45000 });
   return true;
 }
@@ -956,7 +1004,7 @@ async function main() {
     // J10: narrow-screen keyboard path and native dialog focus containment/restore.
     await page.setViewportSize({ width: 390, height: 844 });
     await login(page, FINANCE_LOGIN, true);
-    await page.getByRole('button', { name: '我的工作' }).focus();
+    await page.getByRole('button', { name: '我的工作', exact: true }).focus();
     await page.keyboard.press('Enter');
     await page.locator('.product-work').waitFor({ timeout: 45000 });
     await page.locator('.count-card[data-section-key="todo"]').press('Enter');
@@ -1257,7 +1305,21 @@ async function main() {
             // checks contradict each other.
             await returnToMyWorkInRetainedDocument(page);
             const requestOffset = performanceRequests.length;
-            samples.push(await time(() => navigateSpa(page, route, readySelector)));
+            const cpuSession = i === 0 && process.env.DELIVERY_HARDENING_CPU_PROFILE === name
+              ? await context.newCDPSession(page) : null;
+            if (cpuSession) {
+              await cpuSession.send('Profiler.enable');
+              await cpuSession.send('Profiler.start');
+            }
+            try {
+              samples.push(await time(() => navigateSpa(page, route, readySelector)));
+            } finally {
+              if (cpuSession) {
+                const { profile } = await cpuSession.send('Profiler.stop');
+                fs.writeFileSync(path.join(OUT, `${name}.cpuprofile`), JSON.stringify(profile));
+                await cpuSession.detach();
+              }
+            }
             requestSamples.push(performanceRequests.slice(requestOffset));
           }
         }

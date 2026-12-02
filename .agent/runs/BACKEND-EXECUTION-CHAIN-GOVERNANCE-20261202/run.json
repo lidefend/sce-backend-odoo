@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "baseline_sha": "a13d670bf1d977a3c4e6c6ae11c54b99f3abc2cd",
+  "baseline_sha": "58c69ef83baa84522adfb602efb6280d5cf5c06c",
   "scope": [
     ".agent/active-runs.json",
     ".agent/goals/BACKEND-EXECUTION-CHAIN-GOVERNANCE-20261202.yaml",
@@ -87,7 +87,9 @@
     "addons/smart_owner_core/tests/test_core_extension_contract.py",
     "addons/smart_construction_core/handlers/risk_action_execute.py",
     "addons/smart_construction_core/tests/test_risk_action_execute_backend.py",
-    "docs/audit/test_coverage_registry/test_coverage_registry.json"
+    "docs/audit/test_coverage_registry/test_coverage_registry.json",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md"
   ],
   "environment": {
     "kind": "runtime",

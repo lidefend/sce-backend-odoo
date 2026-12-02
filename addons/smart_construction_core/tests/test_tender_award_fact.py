@@ -4,6 +4,7 @@ from odoo.exceptions import UserError
 from odoo.tests.common import TransactionCase, tagged
 
 from odoo.addons.smart_core.handlers.ui_contract_v2 import UiContractV2Handler
+from odoo.addons.smart_core.core.contract_version_negotiation import WEB_CLIENT_CONTRACT_CAPABILITIES
 
 
 @tagged("post_install", "-at_install", "tender_award_fact")
@@ -251,14 +252,7 @@ class TestTenderAwardFact(TransactionCase):
                 "client_type": "web_pc",
                 "render_profile": "create",
                 "accepted_contract_versions": ["2.7.x"],
-                "client_contract_capabilities": [
-                    "container_tree.v2",
-                    "data_source.v2",
-                    "action_rule.v2",
-                    "relation_entry.v2",
-                    "status_contract.v2",
-                    "form_layout.children_owner.v1",
-                ],
+                "client_contract_capabilities": list(WEB_CLIENT_CONTRACT_CAPABILITIES),
             }
         )
         envelope = result.to_legacy_dict() if hasattr(result, "to_legacy_dict") else result
@@ -346,14 +340,7 @@ class TestTenderAwardFact(TransactionCase):
                 "source_mode": "governance_pipeline",
                 "delivery_profile": "full",
                 "accepted_contract_versions": ["2.7.x"],
-                "client_contract_capabilities": [
-                    "container_tree.v2",
-                    "data_source.v2",
-                    "action_rule.v2",
-                    "relation_entry.v2",
-                    "status_contract.v2",
-                    "form_layout.children_owner.v1",
-                ],
+                "client_contract_capabilities": list(WEB_CLIENT_CONTRACT_CAPABILITIES),
             }
         )
         envelope = result.to_legacy_dict() if hasattr(result, "to_legacy_dict") else result

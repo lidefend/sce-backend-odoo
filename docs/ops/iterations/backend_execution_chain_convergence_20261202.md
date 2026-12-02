@@ -309,3 +309,12 @@ Inherited candidate validation passed 43 affected targets with receipt `.runtime
 业主域最小边界验证通过：7 tests，`.runtime/test-baseline/1796204831995340225/receipt.json`；预留注册保留、角色检查正常，实际调用返回 FEATURE_NOT_IMPLEMENTED/501，能力目录 coming_soon，未实现任何业主业务流程。
 风险命令原生权限验证通过：5 tests，`.runtime/test-baseline/1796204719585899512/receipt.json`；移除业务 sudo，允许项目成员执行自身项目动作，拒绝只读角色写入和跨项目写入，失败后实际记录状态不变。
 上述回执均 source_unchanged=true，测试载体清理完成；日志 `owner-domain-reservation-orm.log` 与 `risk-actor-orm.log`。主线性能复验由另一已登记工作树负责，不作为本候选证据。
+
+
+### 主线合并检查点（2026-12-02）
+
+- 后端已实现检查点：`85f0fe74779dcb04168fdc63c4fe5d986db02992`；合入主线 `58c69ef83baa84522adfb602efb6280d5cf5c06c`，当前 run baseline 同步到该主线，避免将主线已有改动计入专题范围。
+- 三处测试冲突保留主线实际 Web 客户端能力集合及缺少 draft 能力的负例；保留双方 system.init 的身份别名与公司作用域修复。
+- 首次合并检查命中 `PIT-009`：装配输入组合变化，沿用主线 v174 的输入摘要不成立。已将缓存版本提升至 v175，并按实际合并源码重新生成输入摘要和 handler 来源哈希；未放宽守卫。原始失败：`.runtime/agent-runs/BACKEND-EXECUTION-CHAIN-GOVERNANCE-20261202/main-merge-targeted.log`。
+- 修复后 `make verify.unified_page_contract.v2.assembler verify.intent_group.authorization.unit verify.extension.consumers.unit verify.frontend.dev.incremental.unit` 退出 0；选测单元 319 项通过。原始日志：`.runtime/agent-runs/BACKEND-EXECUTION-CHAIN-GOVERNANCE-20261202/main-merge-targeted-v2.log`。生成报告由登记入口刷新。
+- 本检查点仅证明上述合并相关断言；前序 ORM 证据保留原候选身份，不能冒充合并后远端集成。完整执行职责、实际副作用和事务权威收敛仍未完成，继续按架构标准第 8 节推进。

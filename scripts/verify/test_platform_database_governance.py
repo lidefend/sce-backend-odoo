@@ -23,6 +23,9 @@ def load(relative, name):
 governance = load(
     "addons/smart_core/security/database_governance.py", "governance_under_test"
 )
+governance_guard = load(
+    "scripts/verify/platform_database_governance_guard.py", "governance_guard_under_test"
+)
 DECLARATION = ROOT / "addons/smart_core/data/tenant/database_strategy.v1.json"
 
 
@@ -173,6 +176,26 @@ class TestPlatformDatabaseGovernanceMaintenanceAccess(unittest.TestCase):
     def test_maintenance_access_is_never_a_business_data_grant(self):
         self.assertFalse(governance.MAINTENANCE_ACCESS_GRANTS_BUSINESS_DATA_SCOPE)
         self.assertFalse(governance.maintenance_access_grants_business_data_scope())
+
+
+class TestPlatformDatabaseGovernanceGuard(unittest.TestCase):
+    def test_repository_guard_has_no_failures(self):
+        self.assertEqual(governance_guard.check(), [])
+
+    def test_unexpected_production_caller_is_visible(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "addons").mkdir()
+            (root / "addons" / "unauthorized.py").write_text(
+                "registry._register_database()\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(
+                governance_guard._production_callers(
+                    root, "_register_database"
+                ),
+                ["addons/unauthorized.py"],
+            )
 
 
 if __name__ == "__main__":

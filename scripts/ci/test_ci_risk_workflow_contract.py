@@ -718,6 +718,12 @@ class CIRiskWorkflowContractTests(unittest.TestCase):
             if step.get("name") == "Resolve effective frontend lane"
         )
         self.assertIn('if [ "${GITHUB_EVENT_NAME}" = "schedule" ]', effective["run"])
+        self.assertIn(
+            'contract_release=\'${{ steps.risk.outputs.frontend_contract_release_required }}\'',
+            effective["run"],
+        )
+        self.assertIn('[ "${contract_release}" = "true" ]', effective["run"])
+        self.assertIn('contract_diagnostic=\'false\'', effective["run"])
         self.assertIn("mode='full'", effective["run"])
 
         public = self.text("public_guard.yml")

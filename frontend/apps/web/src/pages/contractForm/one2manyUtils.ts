@@ -131,6 +131,37 @@ export function one2manyColumnsFromSubview(
   subview: unknown,
   resolveDescriptor: (column: string) => FieldDescriptor | null | undefined,
 ) {
+  const temporalDeclaration = (fieldName: string, ...values: unknown[]): FieldDescriptor['temporal'] | undefined => {
+    for (const value of values) {
+      if (value === undefined || value === null) continue;
+      if (typeof value !== 'object' || Array.isArray(value)) {
+        throw contractGapError({
+          kind: 'contract_defect',
+          missing: `field.${fieldName}.temporal`,
+          requiredDeclarationLayer: 'P0:smart_core:temporal_kind_and_timezone_authority_projection',
+        }, `字段 ${fieldName} 的 temporal 声明无效`);
+      }
+      const row = value as Record<string, unknown>;
+      if (
+        row.kind === 'date'
+        && row.timezoneAuthority === 'not_applicable'
+      ) {
+        return { kind: 'date', timezoneAuthority: 'not_applicable' };
+      }
+      if (
+        row.kind === 'datetime'
+        && (row.timezoneAuthority === 'user' || row.timezoneAuthority === 'record')
+      ) {
+        return { kind: 'datetime', timezoneAuthority: row.timezoneAuthority };
+      }
+      throw contractGapError({
+        kind: 'contract_defect',
+        missing: `field.${fieldName}.temporal`,
+        requiredDeclarationLayer: 'P0:smart_core:temporal_kind_and_timezone_authority_projection',
+      }, `字段 ${fieldName} 的 temporal kind 与 timezoneAuthority 不匹配`);
+    }
+    return undefined;
+  };
   const tree = subview && typeof subview === 'object' && !Array.isArray(subview)
     ? (subview as Record<string, unknown>).tree
     : undefined;
@@ -168,6 +199,7 @@ export function one2manyColumnsFromSubview(
           selection: one2manySelectionOptions(descriptor?.selection),
         };
         const businessColumn = businessColumnsByName.get(normalized);
+        const temporal = temporalDeclaration(normalized, businessColumn?.temporal, descriptor?.temporal);
         out.push({
           name: normalized,
           ...one2manyNativeWidget(businessColumn),
@@ -180,7 +212,7 @@ export function one2manyColumnsFromSubview(
           required: businessColumn?.required === undefined ? descriptorSemantics.required : Boolean(businessColumn.required),
           readonly: businessColumn?.readonly === undefined ? descriptorSemantics.readonly : Boolean(businessColumn.readonly),
           selection: one2manySelectionOptions(businessColumn?.selection) || descriptorSemantics.selection,
-          ...(descriptor?.temporal ? { temporal: descriptor.temporal } : {}),
+          ...(temporal ? { temporal } : {}),
           ...(descriptor?.unit ? { unit: descriptor.unit } : {}),
         });
         return;
@@ -191,6 +223,12 @@ export function one2manyColumnsFromSubview(
       if (!colName) return;
       const businessColumn = businessColumnsByName.get(colName) || {};
       const descriptor = resolveDescriptor(colName);
+      const temporal = temporalDeclaration(
+        colName,
+        row.temporal,
+        businessColumn.temporal,
+        descriptor?.temporal,
+      );
       const attributes = row.attributes && typeof row.attributes === 'object' && !Array.isArray(row.attributes)
         ? row.attributes as Record<string, unknown>
         : {};
@@ -239,7 +277,7 @@ export function one2manyColumnsFromSubview(
         occurrenceIndex: occurrenceIndex > 0 ? occurrenceIndex : undefined,
         modifiers: Object.keys(modifiers).length ? modifiers : undefined,
         selection: one2manySelectionOptions(row.selection || businessColumn.selection || descriptor?.selection),
-        ...(descriptor?.temporal ? { temporal: descriptor.temporal } : {}),
+        ...(temporal ? { temporal } : {}),
         ...(descriptor?.unit ? { unit: descriptor.unit } : {}),
       });
     });

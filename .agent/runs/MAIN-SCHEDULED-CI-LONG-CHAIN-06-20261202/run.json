@@ -1,0 +1,160 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "0c90222aac5a712377545022d6d248eeff11e70f",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/EXECUTION_PITFALLS.md",
+    ".agent/goals/MAIN-SCHEDULED-CI-LONG-CHAIN-06-20261202.yaml",
+    ".agent/runs/MAIN-SCHEDULED-CI-LONG-CHAIN-06-20261202/run.json",
+    ".github/workflows/frontend_release_gate.yml",
+    "docs/architecture/p0_contract_producer_01/remediation_design.json",
+    "docs/architecture/unified_page_contract_v2/unified_page_contract_v2.schema.json",
+    "docs/architecture/unified_page_contract_v2/examples/form_project.json",
+    "docs/architecture/unified_page_contract_v2/examples/list_project.json",
+    "docs/architecture/unified_page_contract_v2/examples/nested_form_relation.json",
+    "docs/architecture/unified_page_contract_v2/examples/tree_project.json",
+    "docs/ops/iterations/main_scheduled_ci_long_chain_06_20261202.md",
+    "frontend/apps/web/src/app/contracts/v2/schema.ts",
+    "frontend/apps/web/src/app/contracts/v2/types.ts",
+    "frontend/apps/web/src/pages/contractForm/one2manyUtils.ts",
+    "frontend/apps/web/scripts/collection_view_semantics_test.ts",
+    "scripts/verify/p0_contract_producer_descriptor_evidence.py",
+    "scripts/verify/test_contract_fidelity_plan_guard.py",
+    "scripts/verify/contract_v2_render_authority_matrix.py",
+    "docs/frontend_productization/rendering-detail/contract-v2-render-authority-matrix-v1.json",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md",
+    "docs/frontend_productization/decision-authority-inventory-v1.json",
+    "docs/frontend_productization/rendering-detail/component-driver-takeover-inventory-v1.json",
+    "addons/smart_core/app_config_engine/services/assemblers/page_assembler.py",
+    "addons/smart_core/app_config_engine/services/view_Parser/parsers Tree Form.py",
+    "addons/smart_core/core/contract_lifecycle.py",
+    "addons/smart_core/core/unified_page_contract_v2_assembler.py",
+    "addons/smart_core/handlers/ui_contract_v2.py",
+    "addons/smart_core/tests/test_unified_page_contract_v2_kanban_action_registry.py",
+    "addons/smart_construction_core/tests/test_daily_contract_settlement_native_lowcode.py",
+    "config/frontend/acceptance_environments_v1.json",
+    "docs/planning/custom-frontend-integration/G1_BASELINE_EVIDENCE.json",
+    "scripts/verify/test_frontend_acceptance_runtime_profile.py",
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+    "scripts/ci/ci_risk_classifier.py",
+    "scripts/ci/test_ci_risk_classifier.py",
+    "scripts/ci/test_ci_risk_workflow_contract.py",
+    "scripts/verify/frontend_delivery_hardening_browser.mjs",
+    "scripts/verify/test_frontend_release_local_entry.py",
+    "make/runtime_ops.mk",
+    "addons/smart_core/handlers/system_init.py",
+    "addons/smart_construction_acceptance_fixture/tests/test_scenario_navigation_maintenance.py",
+    "scripts/dev/frontend_release_disposable.py",
+    "scripts/verify/test_frontend_release_disposable.py",
+    "frontend/apps/web/src/pages/contractForm/useRecordRelationshipFields.ts",
+    "frontend/apps/web/scripts/professional_relation_lifecycle_model_test.ts",
+    "frontend/apps/web/src/app/pageIdentityAdapters.ts",
+    "frontend/apps/web/scripts/contract_v2_occurrence_authority_test.ts",
+    "scripts/verify/frontend_page_identity_lifecycle_smoke.js",
+    "scripts/verify/frontend_v2_policy_projection_guard.py",
+    "docs/architecture/backend_model_field_declaration_standard_v1.md",
+    "docs/architecture/native_view_contract/form_structure_contract_standardization_runbook_v1.md"
+  ],
+  "environment": {
+    "kind": "runtime",
+    "authority": "existing disposable local.test ORM profile plus offline contract tools; no persistent data writes"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.product.entry_publication.unit; make verify.frontend.professional_relation_lifecycle.unit; make ci.local.iteration",
+      "reason": "P0 native record identity and selected-company startup plus P4 reactive relation projection validated by 54 affected targets / 1519 test observations and actual fixture class 16 tests. Clean 11c54b337 disposable delivery-hardening passed J09-J11, 68 responsive pages, zero blocking accessibility findings and all seven performance budgets. Full smart_core baseline remains deferred_remote."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI; verify.smart_core.close_02.module_baseline deferred_remote; backend acceptance suite for smart_construction_acceptance_fixture",
+      "reason": "P0 system.init behavior changes invalidate smart_core owning-module baseline; remote integration covers all affected existing families and the acceptance fixture startup regressions."
+    },
+    "scheduled_release": {
+      "status": "required",
+      "entrypoint": "make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "The objective is recovery of the exact-main operator full audit; its six workflows remain the release-qualification gate."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "The missing temporal descriptor is consumed by the fail-closed frontend contract decoder."
+    }
+  },
+  "checks": {
+    "settlement_temporal_carriers": {
+      "target": "verify.contract.subviews.guard",
+      "inputs": [
+        "addons/smart_core/app_config_engine/services/assemblers/page_assembler.py",
+        "addons/smart_core/app_config_engine/services/view_Parser/parsers Tree Form.py",
+        "addons/smart_construction_core/tests/test_daily_contract_settlement_native_lowcode.py"
+      ],
+      "kind": "runtime"
+    },
+    "assembled_contract_cache": {
+      "target": "verify.unified_page_contract.v2.assembler",
+      "inputs": [
+        "addons/smart_core/app_config_engine/services/assemblers/page_assembler.py",
+        "addons/smart_core/app_config_engine/services/view_Parser/parsers Tree Form.py",
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "scripts/verify/unified_page_contract_v2_assembler_guard.py"
+      ],
+      "kind": "offline"
+    },
+    "acceptance_profile_ports": {
+      "target": "verify.acceptance.runtime.tooling.unit",
+      "inputs": [
+        "config/frontend/acceptance_environments_v1.json",
+        "docs/planning/custom-frontend-integration/G1_BASELINE_EVIDENCE.json",
+        "scripts/verify/test_frontend_acceptance_runtime_profile.py"
+      ],
+      "kind": "offline"
+    },
+    "field_node_temporal_authority": {
+      "target": "verify.changed_tests.orm",
+      "inputs": [
+        "addons/smart_core/core/unified_page_contract_v2_assembler.py",
+        "addons/smart_core/tests/test_unified_page_contract_v2_kanban_action_registry.py",
+        "addons/smart_construction_core/tests/test_daily_contract_settlement_native_lowcode.py"
+      ],
+      "kind": "runtime"
+    },
+    "company_switch_failure_diagnostic": {
+      "target": "verify.frontend.delivery_hardening.guard",
+      "inputs": [
+        "scripts/verify/frontend_delivery_hardening_browser.mjs"
+      ],
+      "kind": "offline"
+    },
+    "delivery_hardening_resource_order": {
+      "target": "verify.frontend.release_tools.unit",
+      "inputs": [
+        "make/runtime_ops.mk",
+        "scripts/verify/test_frontend_release_local_entry.py"
+      ],
+      "kind": "offline"
+    },
+    "relation_projection_cache": {
+      "target": "verify.frontend.professional_relation_lifecycle.unit",
+      "inputs": [
+        "frontend/apps/web/src/pages/contractForm/useRecordRelationshipFields.ts",
+        "frontend/apps/web/scripts/professional_relation_lifecycle_model_test.ts"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [
+    "Exact-head PR integration and independent review remain pending.",
+    "Exact-main six-workflow release qualification remains pending."
+  ],
+  "next_exact_step": "Prepare generated evidence, freeze and publish PR 1103; verify current-head PR gates and independent review before protected merge, then exact-main six-workflow audit.",
+  "id": "MAIN-SCHEDULED-CI-LONG-CHAIN-06-20261202",
+  "goal_id": "MAIN-SCHEDULED-CI-LONG-CHAIN-06-20261202",
+  "branch": "fix/main-scheduled-ci-long-chain-08-20261202",
+  "status": "active",
+  "goal": ".agent/goals/MAIN-SCHEDULED-CI-LONG-CHAIN-06-20261202.yaml",
+  "record": "docs/ops/iterations/main_scheduled_ci_long_chain_06_20261202.md"
+}

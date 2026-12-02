@@ -701,6 +701,14 @@ RULES = (
         "verify.semantic.registry.lint",
     )),
     Rule((
+        "addons/smart_core/utils/contract_governance.py",
+        "scripts/verify/ui_contract_v2_responsibility_map_guard.py",
+        "docs/engineering_convergence/ui_contract_v2_responsibility_map.md",
+    ), (
+        "verify.contract.architecture.suite",
+        "verify.unified_page_contract.v2.assembler",
+    )),
+    Rule((
         "contracts/generated/contract_structure_fingerprint.json",
     ), (
         "verify.contract.structure_lock",
@@ -1321,6 +1329,12 @@ RULES = (
     ), (
         "verify.native_selection.reflection.guard",
         "verify.smart_core.close_02.module_baseline",
+    )),
+    Rule((
+        "scripts/verify/platform_database_governance_guard.py",
+        "scripts/verify/test_platform_database_governance.py",
+    ), (
+        "verify.platform.database.governance.guard",
     )),
     Rule((
         "addons/smart_core/models/platform_database_registry.py",

@@ -44,8 +44,8 @@
     "deliveryLimitRecord"
   ],
   "summary": {
-    "schemaFieldCount": 372,
-    "renderedOrInteractionAuthorityCount": 232,
+    "schemaFieldCount": 374,
+    "renderedOrInteractionAuthorityCount": 234,
     "validatedNonVisualAuthorityCount": 140,
     "decodedRuntimeAuthorityGapCount": 0,
     "unclassifiedCount": 0
@@ -935,6 +935,11 @@
       "consumer": "ContractV2 store / form and collection policy adapters"
     },
     {
+      "path": "dataMeta.recordIdentity",
+      "classification": "rendered_or_interaction_authority",
+      "consumer": "pageIdentityAdapters.formPrimaryFields / resolveProductPageIdentity"
+    },
+    {
       "path": "dataMeta.sourceContext",
       "classification": "rendered_or_interaction_authority",
       "consumer": "ContractV2 store / form and collection policy adapters"
@@ -1491,6 +1496,11 @@
     },
     {
       "path": "nativeLayoutNode.styleToken",
+      "classification": "rendered_or_interaction_authority",
+      "consumer": "contractFormPresenter / canonicalNativeFormBridge / NativeFormTreeRenderer"
+    },
+    {
+      "path": "nativeLayoutNode.temporal",
       "classification": "rendered_or_interaction_authority",
       "consumer": "contractFormPresenter / canonicalNativeFormBridge / NativeFormTreeRenderer"
     },

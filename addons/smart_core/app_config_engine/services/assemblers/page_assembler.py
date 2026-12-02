@@ -2199,6 +2199,7 @@ class PageAssembler:
             meta = relation_fields.get(column) if isinstance(relation_fields.get(column), dict) else {}
             if not meta:
                 continue
+            temporal = project_declared_field_temporal(meta.get("type"))
             column_nodes.append({
                 "name": column,
                 "label": str(meta.get("string") or column).strip() or column,
@@ -2207,6 +2208,7 @@ class PageAssembler:
                 "required": bool(meta.get("required")),
                 "readonly": bool(meta.get("readonly")),
                 **({"selection": meta.get("selection")} if isinstance(meta.get("selection"), list) else {}),
+                **({"temporal": temporal} if temporal else {}),
             })
         if not column_nodes:
             return {}
@@ -4627,12 +4629,14 @@ class PageAssembler:
             name = rec_name if rec_name in fields_map else "display_name"
             descriptor = fields_map.get(name) or {}
             if descriptor.get("string") and descriptor.get("type"):
+                temporal = project_declared_field_temporal(descriptor.get("type"))
                 columns = [{
                     "name": name,
                     "label": descriptor["string"],
                     "type": descriptor["type"],
                     "widget": descriptor["type"],
                     "optional": "",
+                    **({"temporal": temporal} if temporal else {}),
                 }]
             read_fields = list(dict.fromkeys(["id", "display_name", name]))
         if not relation or (model_name and relation == model_name):
@@ -4658,12 +4662,18 @@ class PageAssembler:
                 label = str(row.get("label") or row.get("string") or name).strip()
                 if not name or name == "id":
                     continue
+                temporal = (
+                    row.get("temporal")
+                    if isinstance(row.get("temporal"), dict)
+                    else project_declared_field_temporal(row.get("type"))
+                )
                 columns.append({
                     "name": name,
                     "label": label or name,
                     "type": row.get("type") or "",
                     "widget": row.get("widget") or "",
                     "optional": row.get("optional") or "",
+                    **({"temporal": temporal} if temporal else {}),
                 })
                 if name not in read_fields:
                     read_fields.append(name)

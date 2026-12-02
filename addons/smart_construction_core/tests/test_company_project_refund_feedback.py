@@ -10,6 +10,7 @@ from odoo.exceptions import AccessError
 from odoo.tests.common import HttpCase, TransactionCase, tagged
 
 from odoo.addons.smart_core.core import draft_feedback, native_advisory
+from odoo.addons.smart_core.core.contract_version_negotiation import WEB_CLIENT_CONTRACT_CAPABILITIES
 from odoo.addons.smart_core.core.form_configuration_compiler import FormConfigurationError
 from odoo.addons.smart_core.tests.test_intent_smoke import setup_test_entry_namespace
 
@@ -326,9 +327,7 @@ class TestCompanyProjectRefundFeedback(CompanyRefundFeedbackAssertions, Transact
             "render_profile": "create",
             "client_type": "web_pc", "accepted_contract_versions": ["2.7.x"],
             "client_contract_capabilities": [
-                "view.form.v1",
-                "form.feedback.message.v1",
-                "form.feedback.draft.v1",
+                *WEB_CLIENT_CONTRACT_CAPABILITIES,
             ],
         })
         payload = result.to_legacy_dict() if hasattr(result, "to_legacy_dict") else result
@@ -642,8 +641,7 @@ class TestCompanyProjectRefundFeedbackHttp(
             },
             "client_type": "web_pc", "accepted_contract_versions": ["2.7.x"],
             "client_contract_capabilities": capabilities if capabilities is not None else [
-                "form.feedback.message.v1",
-                "form.feedback.draft.v1",
+                *WEB_CLIENT_CONTRACT_CAPABILITIES,
             ],
             "feedback_evaluation": block,
         }

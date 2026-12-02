@@ -22,7 +22,8 @@ CI = ROOT / "make/ci.mk"
 
 REQUIRED_METHODS = [
     "handle",
-    "_resolve_entry_contract",
+    "_handle_contract",
+    "_dispatch_native_surface_source",
     "_inject_action_window_contract",
     "_inject_business_category_form_policy",
     "_form_structure_governance",
@@ -77,10 +78,11 @@ def main() -> int:
 
     for token in [
         "UI Contract V2 Responsibility Map",
-        "Current size: 4,086 lines",
+        "Current size: 4,871 lines",
         "Stage 3 form layout governance helper split",
-        "Stage 4 contract authority helper split",
+        "Stage 6 native source dispatch",
         "Stage 5 Form Structure Builder Split",
+        "Stage 6 Native Source Dispatch",
         "## Public Entry Points",
         "## Responsibility Bands",
         "## Current Side-Effect Boundaries",
@@ -104,7 +106,8 @@ def main() -> int:
         "`ui_contract_v2_form_structure.py` owns form structure contract assembly",
         "`ui_contract_v2.py` is locked at `<=4086` lines",
         "Do not move these responsibilities before behavior coverage exists",
-        "UiContractHandler",
+        "UiContractV2Handler._handle_contract",
+        "`_dispatch_native_surface_source`",
         "PageAssembler",
         "record snapshot hydration",
         "view XML parsing",
@@ -129,7 +132,7 @@ def main() -> int:
             if name not in methods:
                 errors.append(f"UiContractV2Handler missing method: {name}")
         for token in [
-            "UiContractHandler(",
+            "result = self._handle_contract(payload, ctx)",
             "assemble_unified_page_contract_v2(",
             "trim_unified_page_contract_v2(",
             "call_extension_hook_first(",
@@ -143,7 +146,7 @@ def main() -> int:
             "return _adapters.headers_from_request(self.request, _logger)",
             "return _adapters.trim_limit_params(params)",
             "return _adapters.ui_contract_params(params)",
-            "return _adapters.envelope(result)",
+            "_dispatch_native_surface_source(",
             "return _adapters.error_result(",
             "return _adapters.safe_eval_action_value(value, default)",
             "return _adapters.allowed_models_from_hook(env, hook_name)",

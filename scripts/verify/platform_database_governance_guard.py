@@ -14,14 +14,16 @@ A missing layer, a lifecycle state without a legal entry, a maintenance access
 that could grant business scope, or a capability that hardcodes its own role or
 purpose vocabulary instead of consuming the declaration all fail here.
 
-The managed lifecycle entry must also keep exactly one production caller: the
-governed ops tool under ``scripts/ops/``. A registration row that only the model
-tests ever move is a declared fact without an environment fact, which is the
-gap this guard closes.
+The managed lifecycle entry must keep an explicit caller allowlist. The governed
+ops entry turns a declaration into an environment fact; the native platform
+management surface is also authorized to perform the same operation after its
+own platform-manager and superuser checks. Any other production caller fails
+closed.
 """
 from __future__ import annotations
 
 import importlib.util
+import re
 import sys
 from pathlib import Path
 
@@ -39,12 +41,18 @@ REQUIRED_MAINTENANCE_ENTRIES = (
     "_assert_access_authorized",
 )
 
-#: The governed ops entries are the only production callers of the managed
-#: entries: registration resolves role/purpose from the onboarding declaration,
-#: and the lifecycle entry turns a declared state into a real environment fact.
+#: The first caller is the governed ops entry that proves the environment path.
+#: Additional callers must be the native platform management surface and retain
+#: its platform-manager plus superuser governed-principal checks.
 MANAGED_ENTRY_CALLERS = {
-    "_register_database": "scripts/ops/platform_database_register.py",
-    "_apply_operation": "scripts/ops/platform_database_lifecycle_apply.py",
+    "_register_database": (
+        "scripts/ops/platform_database_register.py",
+        "addons/smart_core/models/platform_tenant_management.py",
+    ),
+    "_apply_operation": (
+        "scripts/ops/platform_database_lifecycle_apply.py",
+        "addons/smart_core/models/platform_namespace.py",
+    ),
 }
 OPS_ENTRY_VOCABULARY = {
     "scripts/ops/platform_database_register.py": "odoo.addons.smart_core.security.data_space_provisioning",
@@ -143,7 +151,8 @@ def check(root: Path = ROOT) -> list[str]:
     # The managed entries must be reachable from a governed ops entry, and from
     # nothing else: an ops tool the platform never wired is a declaration with no
     # environment fact, and a second caller would be an unaudited writer.
-    for managed_entry, ops_entry in MANAGED_ENTRY_CALLERS.items():
+    for managed_entry, allowed_callers in MANAGED_ENTRY_CALLERS.items():
+        ops_entry = allowed_callers[0]
         ops_path = root / ops_entry
         if not ops_path.is_file():
             failures.append(f"{ops_entry}: governed ops entry for {managed_entry} is missing")
@@ -158,14 +167,31 @@ def check(root: Path = ROOT) -> list[str]:
             failures.append(f"{ops_entry}: must consume the declaration through {vocabulary}")
         if "addons/smart_core/security/" in ops_source:
             failures.append(f"{ops_entry}: must not reach the declaration by filesystem path")
-        second_callers = [
+        for caller in allowed_callers[1:]:
+            caller_path = root / caller
+            if not caller_path.is_file():
+                failures.append(f"{caller}: authorized caller for {managed_entry} is missing")
+                continue
+            caller_source = caller_path.read_text(encoding="utf-8")
+            if "_assert_platform_manager" not in caller_source:
+                failures.append(
+                    f"{caller}: authorized caller for {managed_entry} lacks its platform-manager gate"
+                )
+            if not re.search(
+                r"with_user\(\s*SUPERUSER_ID\s*\)\.sudo\(\)",
+                caller_source,
+            ):
+                failures.append(
+                    f"{caller}: authorized caller for {managed_entry} lacks the governed principal"
+                )
+        undeclared_callers = [
             caller
             for caller in _production_callers(root, managed_entry)
-            if caller != ops_entry
+            if caller not in allowed_callers
         ]
-        if second_callers:
+        if undeclared_callers:
             failures.append(
-                f"managed entry {managed_entry} has a second production caller: {second_callers}"
+                f"managed entry {managed_entry} has undeclared production callers: {undeclared_callers}"
             )
     # The platform layer must never decide a tenant, a purpose or an
     # initialization rule for itself.

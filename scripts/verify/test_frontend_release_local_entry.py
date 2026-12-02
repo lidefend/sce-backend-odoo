@@ -655,6 +655,44 @@ function fakePage({dirty = false, unexpected = false, duplicate = false, wrongRo
         self.assertIn("requestCompanyId === expectedCompanyId", helper)
         self.assertIn("name: `切换公司：${label}`, exact: true", helper)
 
+    def test_company_switch_failure_keeps_diagnostic_with_synchronous_request_json(self) -> None:
+        program = r"""
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const source = fs.readFileSync('scripts/verify/frontend_delivery_hardening_browser.mjs', 'utf8');
+const helper = 'async function selectCompany(' + source.split('async function selectCompany(')[1].split('async function navigateSpa(')[0];
+const check = (ok, message) => assert.ok(ok, message);
+const TARGETS = {companies: {a: 1, b: 2}};
+const select = eval('(' + helper.trim() + ')');
+(async () => {
+  for (const invalidJson of [false, true]) {
+    const locator = {
+      waitFor: async ({state}) => { if (state === 'hidden') throw new Error('panel still open'); },
+      count: async () => 1, click: async () => {}, getAttribute: async () => null,
+      getByRole: () => locator, locator: () => locator, filter: () => locator, first: () => locator,
+      allInnerTexts: async () => ['initialization contract gap'], evaluateAll: async () => ['FE Company B'],
+    };
+    const page = {
+      locator: () => locator, getByRole: () => locator, url: () => 'http://example.test/',
+      waitForResponse: async () => ({ok: () => true, status: () => 200,
+        request: () => ({postDataJSON: () => {
+          if (invalidJson) throw new Error('invalid JSON');
+          return {intent: 'system.init', context: {company_id: 2}};
+        }}), json: async () => ({data: {private_product_data: 'must-not-leak'}}),
+      }),
+    };
+    await assert.rejects(select(page, 'FE Company B'), error => {
+      assert.match(error.message, /panel still open/);
+      assert.match(error.message, /initialization contract gap/);
+      assert.doesNotMatch(error.message, /must-not-leak|catch is not a function/);
+      if (!invalidJson) assert.match(error.message, /"company_id":2/);
+      return true;
+    });
+  }
+})().catch(error => { console.error(error); process.exit(1); });
+"""
+        subprocess.run(['node', '-e', program], cwd=ROOT, check=True, capture_output=True, text=True)
+
     def test_fixture_publishes_before_enablement_and_stops_on_publication_failure(self) -> None:
         # Execute the real shell orchestrator with transport and guards stubbed.
         source = ROOT / "scripts/test/frontend_productization_fixture.sh"
@@ -792,6 +830,33 @@ function fakePage({dirty = false, unexpected = false, duplicate = false, wrongRo
             )[0]
             self.assertIn("frontend_page_identity_runtime_metadata.py", operation)
             self.assertIn("ODOO_SHELL_RUN_ISOLATED=1", operation)
+
+    def test_delivery_hardening_starts_backend_before_snapshot_and_runtime_ids(self) -> None:
+        runtime_make = (ROOT / "make/runtime_ops.mk").read_text(encoding="utf-8")
+        snapshot_target = runtime_make.split(
+            "acceptance.frontend.release_snapshot:", 1
+        )[1].split("\n\n", 1)[0]
+        self.assertIn("set +e;", snapshot_target)
+        self.assertLess(
+            snapshot_target.index("set +e;"),
+            snapshot_target.index("output="),
+        )
+        self.assertIn('test "$$status" -eq 0 || exit "$$status"', snapshot_target)
+        for target_name, requires_snapshot in (
+            ("verify.frontend.delivery_hardening.browser:", False),
+            ("verify.frontend.delivery_hardening.release.performance_probe:", True),
+            ("verify.frontend.delivery_hardening.release.browser:", True),
+        ):
+            block = runtime_make.rsplit(target_name, 1)[1].split("\n\n", 1)[0]
+            fixture = block.index("acceptance.frontend.fixture")
+            backend = block.index("backend.acceptance.up")
+            runtime_ids = block.index("target_output=")
+            self.assertLess(fixture, backend, target_name)
+            self.assertLess(backend, runtime_ids, target_name)
+            if requires_snapshot:
+                snapshot = block.index("acceptance.frontend.release_snapshot")
+                self.assertLess(backend, snapshot, target_name)
+                self.assertLess(snapshot, runtime_ids, target_name)
 
     def test_my_work_approval_local_lane_uses_managed_5180_profile(self) -> None:
         runtime_make = (ROOT / "make/runtime_ops.mk").read_text(encoding="utf-8")

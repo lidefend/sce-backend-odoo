@@ -90,10 +90,16 @@ jobs:
           set -euo pipefail
           mode='${{ steps.risk.outputs.frontend_mode }}'
           contract_diagnostic='${{ steps.risk.outputs.frontend_contract_diagnostic_required }}'
-          if [ "${GITHUB_EVENT_NAME}" = "schedule" ] || [ "${CANDIDATE_REQUESTED}" = "true" ]; then
+          contract_release='${{ steps.risk.outputs.frontend_contract_release_required }}'
+          if [ "${GITHUB_EVENT_NAME}" = "schedule" ] || \
+            [ "${CANDIDATE_REQUESTED}" = "true" ] || \
+            [ "${contract_release}" = "true" ]; then
             mode='full'
           elif [ "${CANDIDATE_REQUESTED}" != "true" ] && [ "${mode}" = "full" ]; then
             mode='standard'
+          fi
+          if [ "${mode}" = "full" ]; then
+            contract_diagnostic='false'
           fi
           printf 'frontend_mode=%s\n' "${mode}" >> "${GITHUB_OUTPUT}"
           printf 'run_contract_diagnostic=%s\n' "${contract_diagnostic}" >> "${GITHUB_OUTPUT}"

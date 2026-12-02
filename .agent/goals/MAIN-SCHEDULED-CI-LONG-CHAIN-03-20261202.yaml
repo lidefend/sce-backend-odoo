@@ -1,0 +1,53 @@
+schema_version: 1
+
+goal:
+  id: MAIN-SCHEDULED-CI-LONG-CHAIN-03-20261202
+  title: repair_third_scheduled_ci_failure_chain
+  status: active
+  formal_product_layer: P4
+  layer_target: contract projection cache test fixture
+  module:
+    - addons/smart_core/tests
+    - .agent
+    - docs/ops/iterations
+  standard_vs_user_specific: repository_delivery_mechanism
+  objective: >-
+    Repair the third independent exact-main full-audit failure at
+    a13d670bf1d977a3c4e6c6ae11c54b99f3abc2cd: the node component capability
+    cache tests use a partial fake cache that lacks the current put interface
+    and the current native surface source identity.
+  product_result: >-
+    The cache ownership tests exercise the real hot-cache interface while still
+    proving that cached pretim contracts are revalidated per request and that
+    legacy cache hits avoid reassembly and trim.
+  why_here: >-
+    The production handler and cache behavior are correct; only the P4 test
+    double is stale relative to the current cache interface and source type.
+  why_not_elsewhere:
+    - Do not add production cache compatibility branches for a test double.
+    - Do not remove the no-reassembly or per-request capability assertions.
+    - Do not treat downstream release-condition failures as independent roots.
+  blast_radius:
+    behavior:
+      - the test cache stub exposes put
+      - cached fixtures use the current native surface source identity
+    exclusions:
+      - no product runtime, contract, permission or data change
+      - no database migration or deployment
+  validation:
+    required:
+      - make verify.node_component_capabilities.unit
+      - make verify.unified_page_contract.v2.professional_backend
+      - make verify.ci.scheduled_gates
+      - make ci.local.iteration
+      - exact-head required PR CI
+      - exact-main operator full audit after merge
+  rollback: >-
+    Revert the cache fixture changes together. No product or data rollback is
+    required.
+  completion:
+    batch: verification_pending
+    mainline_integration: not_run
+    scheduled_release: not_run
+    deployment: not_applicable
+    user_acceptance: not_applicable

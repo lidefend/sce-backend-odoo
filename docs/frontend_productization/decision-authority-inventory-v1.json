@@ -680,7 +680,7 @@
       "literal": "allow",
       "path": "frontend/apps/web/src/app/contracts/v2/schema.ts",
       "lines": [
-        1948
+        1975
       ],
       "occurrences": 1,
       "classification": "contract-derived",
@@ -693,7 +693,7 @@
       "literal": "coming_soon",
       "path": "frontend/apps/web/src/app/contracts/v2/schema.ts",
       "lines": [
-        1948
+        1975
       ],
       "occurrences": 1,
       "classification": "contract-derived",
@@ -706,7 +706,7 @@
       "literal": "deny",
       "path": "frontend/apps/web/src/app/contracts/v2/schema.ts",
       "lines": [
-        1948
+        1975
       ],
       "occurrences": 1,
       "classification": "contract-derived",
@@ -719,7 +719,7 @@
       "literal": "draft",
       "path": "frontend/apps/web/src/app/contracts/v2/schema.ts",
       "lines": [
-        1637
+        1664
       ],
       "occurrences": 1,
       "classification": "contract-derived",
@@ -732,7 +732,7 @@
       "literal": "pending",
       "path": "frontend/apps/web/src/app/contracts/v2/schema.ts",
       "lines": [
-        1948
+        1975
       ],
       "occurrences": 1,
       "classification": "excluded-render-interaction",
@@ -746,7 +746,7 @@
       "literal": "preview",
       "path": "frontend/apps/web/src/app/contracts/v2/schema.ts",
       "lines": [
-        1637
+        1664
       ],
       "occurrences": 1,
       "classification": "excluded-render-interaction",
@@ -760,7 +760,7 @@
       "literal": "published",
       "path": "frontend/apps/web/src/app/contracts/v2/schema.ts",
       "lines": [
-        1637
+        1664
       ],
       "occurrences": 1,
       "classification": "contract-derived",
@@ -847,8 +847,8 @@
       "literal": "editing",
       "path": "frontend/apps/web/src/app/pageIdentityAdapters.ts",
       "lines": [
-        90,
-        97
+        94,
+        101
       ],
       "occurrences": 2,
       "classification": "excluded-render-interaction",
@@ -862,8 +862,8 @@
       "literal": "empty",
       "path": "frontend/apps/web/src/app/pageIdentityAdapters.ts",
       "lines": [
-        99,
-        125
+        103,
+        129
       ],
       "occurrences": 2,
       "classification": "excluded-render-interaction",
@@ -877,9 +877,9 @@
       "literal": "error",
       "path": "frontend/apps/web/src/app/pageIdentityAdapters.ts",
       "lines": [
-        76,
-        99,
-        125
+        80,
+        103,
+        129
       ],
       "occurrences": 3,
       "classification": "excluded-render-interaction",
@@ -893,7 +893,7 @@
       "literal": "idle",
       "path": "frontend/apps/web/src/app/pageIdentityAdapters.ts",
       "lines": [
-        99
+        103
       ],
       "occurrences": 1,
       "classification": "excluded-render-interaction",
@@ -907,8 +907,8 @@
       "literal": "loading",
       "path": "frontend/apps/web/src/app/pageIdentityAdapters.ts",
       "lines": [
-        76,
-        99
+        80,
+        103
       ],
       "occurrences": 2,
       "classification": "excluded-render-interaction",
@@ -922,7 +922,7 @@
       "literal": "ok",
       "path": "frontend/apps/web/src/app/pageIdentityAdapters.ts",
       "lines": [
-        125
+        129
       ],
       "occurrences": 1,
       "classification": "excluded-render-interaction",
@@ -936,7 +936,7 @@
       "literal": "saving",
       "path": "frontend/apps/web/src/app/pageIdentityAdapters.ts",
       "lines": [
-        90
+        94
       ],
       "occurrences": 1,
       "classification": "excluded-render-interaction",

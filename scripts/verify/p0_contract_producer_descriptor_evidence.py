@@ -16,6 +16,19 @@ ROOT = Path(__file__).resolve().parents[2]
 MARKER = "P0_CONTRACT_DESCRIPTOR_EVIDENCE_B64="
 
 
+def marker_payload(lines: list[str], prefix: str) -> str:
+    """Return one base64 marker even when Odoo logger text joins its tail."""
+    for line in lines:
+        if prefix not in line:
+            continue
+        payload = line.split(prefix, 1)[1].strip()
+        interrupted = re.search(r"\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}", payload)
+        if interrupted:
+            payload = payload[:interrupted.start()].rstrip()
+        return payload
+    return ""
+
+
 def writable_output_path(path: str) -> Path:
     """Keep evidence usable when a repository-root artifacts projection is root-owned."""
     requested = Path(path)
@@ -131,14 +144,8 @@ def main() -> int:
     log_path = Path(str(receipt.get("log") or ""))
     if not log_path.is_absolute():
         log_path = ROOT / log_path
-    marker = next(
-        (
-            line.split(MARKER, 1)[1].strip()
-            for line in log_path.read_text(encoding="utf-8").splitlines()
-            if MARKER in line
-        ),
-        "",
-    )
+    log_lines = log_path.read_text(encoding="utf-8").splitlines()
+    marker = marker_payload(log_lines, MARKER)
     if not marker:
         print("[p0-descriptor-evidence] FAIL contract marker missing")
         return 4
@@ -164,8 +171,7 @@ def main() -> int:
     if args.polymorphic_output:
         from jsonschema import Draft202012Validator
         prefix = "P0_POLYMORPHIC_REFERENCE_EVIDENCE_B64="
-        encoded = next((line.split(prefix, 1)[1].strip() for line in
-                        log_path.read_text(encoding="utf-8").splitlines() if prefix in line), "")
+        encoded = marker_payload(log_lines, prefix)
         if not encoded:
             print("[p0-descriptor-evidence] FAIL polymorphic producer output missing")
             return 8
@@ -190,8 +196,7 @@ def main() -> int:
     if args.relation_actions_output:
         from jsonschema import Draft202012Validator
         prefix = "P0_RELATION_ACTIVE_ACTIONS_EVIDENCE_B64="
-        encoded = next((line.split(prefix, 1)[1].strip() for line in
-                        log_path.read_text(encoding="utf-8").splitlines() if prefix in line), "")
+        encoded = marker_payload(log_lines, prefix)
         if not encoded:
             print("[p0-descriptor-evidence] FAIL relation-active-actions producer output missing")
             return 9

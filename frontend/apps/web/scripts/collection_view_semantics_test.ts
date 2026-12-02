@@ -209,6 +209,37 @@ assert.deepEqual(inlineOccurrenceColumns.map((column) => ({
   { key: '/form/field[1]/tree[1]/field[1]', name: 'partner_id', label: 'Billing Partner', readonly: true },
   { key: '/form/field[1]/tree[1]/field[2]', name: 'partner_id', label: 'Delivery Partner', readonly: true },
 ]);
+const temporalOccurrenceColumns = one2manyColumnsFromSubview({
+  tree: {
+    columns: [{ name: 'date_request' }],
+    column_occurrences: [{
+      name: 'date_request',
+      field_type: 'date',
+      temporal: { kind: 'date', timezoneAuthority: 'not_applicable' },
+      native_locator: '/form/field[1]/tree[1]/field[1]',
+      occurrence_index: 1,
+    }],
+  },
+}, () => null);
+assert.deepEqual(
+  temporalOccurrenceColumns[0]?.temporal,
+  { kind: 'date', timezoneAuthority: 'not_applicable' },
+  'a declared occurrence keeps temporal authority while the relation descriptor is still loading',
+);
+assert.throws(
+  () => one2manyColumnsFromSubview({
+    tree: {
+      columns: [{ name: 'date_request' }],
+      column_occurrences: [{
+        name: 'date_request',
+        field_type: 'date',
+        temporal: { kind: 'datetime', timezoneAuthority: 'not_applicable' },
+      }],
+    },
+  }, () => null),
+  { name: 'ContractGapError' },
+  'an invalid occurrence temporal fails closed instead of silently falling back to a descriptor',
+);
 assert.equal(one2manyColumnsFromSubview({ tree: { columns: [], column_occurrences: inlineNativeSubview.tree.column_occurrences } }, () => null).length, 0);
 const selectionColumn = {
   name: 'state', label: '状态', ttype: 'selection', required: false,

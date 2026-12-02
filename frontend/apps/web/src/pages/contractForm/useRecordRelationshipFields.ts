@@ -3,7 +3,7 @@ import { one2manyDataColumnsFromSubview, one2manyDataFieldNames } from './one2ma
 import { isContractGapError } from '../../app/contract/contractGap';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import type { FieldDescriptor } from '@sc/schema';
-import { reactive, watch } from 'vue';
+import { computed, reactive, watch } from 'vue';
 import { defaultContractFormRecord } from '../../app/runtime/contractFormDataRuntime';
 import { resolveContractV2FormFieldMap } from '../../app/contracts/v2';
 import { businessRowErrorKey } from '../../app/businessValidationError';
@@ -18,7 +18,10 @@ type FieldDependencies = Record<string, any>;
 export function useRecordRelationshipFields(dependencies: FieldDependencies) {
   const { ApiError, contractFieldLabel, deniedRelationModels, ensureOne2manyRows, fieldType, findNativeFieldNodeInTree, formData, isWritableFieldVisible, mergeHydratedOne2manyRecords, mergeRelationOptions, nativeFieldSubviewFromTree, nativeFormLayoutNodes, nativeNodeFieldDescriptorFromNode, normalizeRelationIds, one2manyCanCreateFromPolicies, one2manyCanInlineEditFromPolicies, one2manyCanUnlinkFromPolicies, one2manyColumnsFromSubview, one2manyCreateLabelFromPolicies, one2manyDraftSummary, one2manyFieldRows, one2manyPrimaryColumnFromColumns, one2manyRemovalLabelsFromPolicies, one2manyRowLabelFromPrimary, one2manySubviewPolicies, one2manyValidation, readContractFormRecord, relationEntry, relationFieldDescriptors, relationModel, relationOptions, relationOptionsForFieldFromRuntime, relationOptionsFromRecords, relationReadFields, selectOne2manySubview, selectedRelationOptionsFromRuntime, v2ContractStore } = dependencies;
   const { captureRelationRequest, relationRuntimeGeneration } = dependencies;
-  const formFields = () => resolveContractV2FormFieldMap(v2ContractStore.value) as Record<string, FieldDescriptor>;
+  // Cell renderers repeatedly resolve relation metadata. Reuse its projection
+  // until the reactive contract changes, including in-place descriptor updates.
+  const projectedFormFields = computed(() => resolveContractV2FormFieldMap(v2ContractStore.value) as Record<string, FieldDescriptor>);
+  const formFields = () => projectedFormFields.value;
   const one2manyHydrating = reactive<Record<string, boolean>>({});
 
   watch(relationRuntimeGeneration, () => {

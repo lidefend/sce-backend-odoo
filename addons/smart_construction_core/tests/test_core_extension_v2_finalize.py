@@ -8,6 +8,7 @@ from odoo.tools.safe_eval import safe_eval
 
 from odoo.addons.smart_construction_core import core_extension
 from odoo.addons.smart_core.handlers.ui_contract_v2 import UiContractV2Handler
+from odoo.addons.smart_core.core.contract_version_negotiation import WEB_CLIENT_CONTRACT_CAPABILITIES
 from odoo.addons.smart_core.core.node_component_capabilities import NODE_CAPABILITIES
 from odoo.addons.smart_core.core.form_structure_authority import resolve_form_structure_governance
 from odoo.addons.smart_core.utils import contract_governance
@@ -448,7 +449,7 @@ class TestCoreExtensionV2Finalize(TransactionCase):
             "client_type": "web_pc",
             "accepted_contract_versions": ["2.7.x"],
             "client_contract_capabilities": [
-                "view.form.v1",
+                *WEB_CLIENT_CONTRACT_CAPABILITIES,
                 *NODE_CAPABILITIES.values(),
             ],
         }
@@ -900,7 +901,7 @@ class TestCoreExtensionV2Finalize(TransactionCase):
                 "client_type": "web_pc",
                 "accepted_contract_versions": ["2.7.x"],
                 "client_contract_capabilities": [
-                    "view.form.v1",
+                    *WEB_CLIENT_CONTRACT_CAPABILITIES,
                     *NODE_CAPABILITIES.values(),
                 ],
             })
