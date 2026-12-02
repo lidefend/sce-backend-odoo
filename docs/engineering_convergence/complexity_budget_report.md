@@ -255,6 +255,7 @@ Generated from repository source files. This report is informational during the 
 | 826 | Python source | `scripts/ops/daily_runtime_published_face_converge.py` |
 | 825 | Python source | `addons/smart_core/tests/test_platform_admin_duty_contract.py` |
 | 825 | Python source | `scripts/verify/frontend_product_page_header_guard.py` |
+| 822 | Python source | `scripts/verify/test_frontend_acceptance_runtime_profile.py` |
 | 821 | TypeScript source | `frontend/apps/web/src/app/contracts/v2/fieldDescriptor.ts` |
 | 817 | Python source | `addons/smart_core/handlers/business_config_change_set.py` |
 | 814 | Vue source | `frontend/apps/web/src/components/professional-fields/PaymentSettlementIntroduceDialog.vue` |
@@ -263,7 +264,6 @@ Generated from repository source files. This report is informational during the 
 | 811 | Python source | `addons/smart_construction_core/tests/test_tax_deduction_native_lowcode.py` |
 | 810 | Vue source | `frontend/apps/web/src/components/action/HierarchicalWorksheet.vue` |
 | 807 | Python source | `addons/smart_construction_core/models/core/material_rental.py` |
-| 807 | Python source | `scripts/verify/test_frontend_acceptance_runtime_profile.py` |
 | 806 | Python source | `addons/smart_construction_core/models/core/funding_baseline.py` |
 | 804 | Python source | `addons/smart_construction_core/tests/test_patch_b_read_aggregate_security.py` |
 | 802 | Python source | `addons/smart_core/handlers/chatter_timeline.py` |

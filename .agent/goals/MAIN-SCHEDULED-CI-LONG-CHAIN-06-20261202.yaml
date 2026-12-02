@@ -9,6 +9,9 @@ goal:
   module:
     - addons/smart_core
     - addons/smart_construction_core
+    - config/frontend
+    - docs/planning/custom-frontend-integration
+    - scripts/verify
     - .agent
     - docs/ops/iterations
   standard_vs_user_specific: platform_mechanism

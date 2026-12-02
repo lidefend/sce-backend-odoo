@@ -70,12 +70,39 @@ that exposed the carrier gap.
 | `verify.changed_tests.orm` | PASS, 18 tests | `.runtime/test-baseline/1796179058031419063/receipt.json` |
 | `verify.contract.subviews.guard` | PASS | direct terminal run |
 | `verify.unified_page_contract.v2.assembler` | PASS at cache `v172` | direct terminal run |
-| `ci.local.iteration` | PASS, 23 executed targets, 533 tests | `.runtime/frontend-dev-validation/executions/20261202T024056Z-2939886-527855205/receipt.json` |
-| `verify.frontend.delivery_hardening.browser` | pending until clean candidate commit | targeted browser uses managed acceptance fixture |
+| earlier `ci.local.iteration` after the P0 repair | PASS, 23 executed targets, 533 tests | `.runtime/frontend-dev-validation/executions/20261202T024056Z-2939886-527855205/receipt.json` |
+| acceptance profile unit | PASS, 44 tests | direct terminal run |
+| `verify.g1.acceptance.baseline` | PASS, 15 tests plus fingerprint guard | direct terminal run |
+| `verify.acceptance.runtime.tooling.unit` | PASS, 132 tests | direct terminal run |
+| final combined `ci.local.iteration` | PASS, 30 executed targets, 964 tests | `.runtime/frontend-dev-validation/executions/20261202T030817Z-3154480-7728228/receipt.json` |
+| local browser release audit | excluded locally per owner direction | exact-head PR CI and exact-main six-workflow audit own browser release qualification |
+
+## Acceptance environment recovery
+
+The retained persistent acceptance database could not load the current registry:
+`sc_capability.operations` was absent while the current model declared it. This
+was an environment baseline defect, not another product-contract failure. The
+governed `acceptance.runtime.baseline_rebuild` entry completed a verified cold
+backup before recreating the exact three volumes:
+
+`/home/lidefend/workspace/sce-offrepo/artifacts/frontend-acceptance/recovery/20261202T030042Z-88407ab752d1`
+
+The fresh source install then passed all required modules, XMLIDs and product
+base keys. Two registered host ports were found to collide with unrelated
+worktree environments: local acceptance `19083` with the clean-tenant
+rehearsal, and disposable acceptance `18092` with local platform control. The
+P4 profile now assigns exclusive `19084/19094` carrier ports and `18094` for
+the disposable backend; focused profile tests pin those identities.
+
+For daily iteration, temporary acceptance data is rebuilt from source rather
+than treated as durable business data. Local contract and decoder evidence is
+required for this P0 repair. Full browser execution remains the release gate
+and is intentionally left to the exact-head PR and exact-main workflows rather
+than repeated locally.
 
 ## Current state
 
-- Batch: `verification_pending`.
+- Batch: `verification_pending` pending exact-head PR checks.
 - Mainline for batch 5: integrated at
   `30462ebc5942b6bb462a5def54a321203166bfc7`.
 - Scheduled release: failed by this P0 contract projection defect; no release

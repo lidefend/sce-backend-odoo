@@ -11,6 +11,9 @@
     "addons/smart_core/app_config_engine/services/view_Parser/parsers Tree Form.py",
     "addons/smart_core/handlers/ui_contract_v2.py",
     "addons/smart_construction_core/tests/test_daily_contract_settlement_native_lowcode.py",
+    "config/frontend/acceptance_environments_v1.json",
+    "docs/planning/custom-frontend-integration/G1_BASELINE_EVIDENCE.json",
+    "scripts/verify/test_frontend_acceptance_runtime_profile.py",
     "scripts/verify/unified_page_contract_v2_assembler_guard.py"
   ],
   "environment": {
@@ -60,10 +63,19 @@
         "scripts/verify/unified_page_contract_v2_assembler_guard.py"
       ],
       "kind": "offline"
+    },
+    "acceptance_profile_ports": {
+      "target": "verify.acceptance.runtime.tooling.unit",
+      "inputs": [
+        "config/frontend/acceptance_environments_v1.json",
+        "docs/planning/custom-frontend-integration/G1_BASELINE_EVIDENCE.json",
+        "scripts/verify/test_frontend_acceptance_runtime_profile.py"
+      ],
+      "kind": "offline"
     }
   },
   "blockers": [],
-  "next_exact_step": "Freeze and commit the verified temporal carrier repair, then run the managed delivery-hardening browser on the clean candidate before publication.",
+  "next_exact_step": "Publish the final committed candidate through the governed PR entrypoint and read the required checks for its exact head.",
   "id": "MAIN-SCHEDULED-CI-LONG-CHAIN-06-20261202",
   "goal_id": "MAIN-SCHEDULED-CI-LONG-CHAIN-06-20261202",
   "branch": "fix/main-scheduled-ci-long-chain-06-20261202",
