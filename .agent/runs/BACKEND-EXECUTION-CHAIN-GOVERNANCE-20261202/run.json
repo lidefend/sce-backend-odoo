@@ -1068,6 +1068,25 @@
         "make/",
         "docs/contract/"
       ]
+    },
+    "published_main_merge": {
+      "target": "verify.workspace.branch.sync-main",
+      "kind": "offline",
+      "inputs": [
+        "scripts/ops/safe_branch_sync_main.py",
+        "scripts/ops/test_safe_branch_sync_main.py",
+        "make/codex.mk"
+      ]
+    },
+    "branch_governance": {
+      "target": "verify.branch.governance.consistency",
+      "kind": "offline",
+      "inputs": [
+        "docs/ops/codex_execution_allowlist.md",
+        "docs/ops/codex_workspace_execution_rules.md",
+        "make/codex.mk",
+        "scripts/ops/"
+      ]
     }
   },
   "blockers": [
