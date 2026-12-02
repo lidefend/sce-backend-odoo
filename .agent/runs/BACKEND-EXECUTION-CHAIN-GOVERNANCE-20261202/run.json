@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "baseline_sha": "58c69ef83baa84522adfb602efb6280d5cf5c06c",
+  "baseline_sha": "517385a9ff0d523e120178dcae8182dfdad2d0f2",
   "scope": [
     ".agent/EXECUTION_PITFALLS.md",
     ".agent/active-runs.json",
@@ -1071,9 +1071,9 @@
     }
   },
   "blockers": [
-    "Final affected checks, exact candidate independent review, required PR CI and protected integration pending. Persistent industry data audit remains not_run + environment_defect; no persistent migration authorized."
+    "Exact candidate local aggregate, independent review and required PR 1095 CI pending. Main 517385a9 is merged locally without rewriting published history. Persistent industry audit remains not_run + environment_defect."
   ],
-  "next_exact_step": "Validate published-branch main merge support, preserve PR 1095 history, resolve exact main conflicts, run final affected checks and publish fast-forward.",
+  "next_exact_step": "Run final clean candidate ci.local.iteration through pr.push, fast-forward existing PR 1095, inspect exact-head required integration and independent review before protected merge.",
   "id": "BACKEND-EXECUTION-CHAIN-GOVERNANCE-20261202",
   "branch": "refactor/backend-execution-chain-governance-20261202",
   "status": "active",

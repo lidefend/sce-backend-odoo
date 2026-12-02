@@ -10,7 +10,10 @@ P0 `smart_core` 统一身份解析、执行策略、主体授权、预览和事�
 门户及场景模块使用同一执行入口。P4 验证声明、消费和实际行为，不承载产品权限。
 业主仅建立独立产品域身份及显式不可用边界；客户数据、持久数据库、部署不在范围内。
 分支为 `refactor/backend-execution-chain-governance-20261202`，起始合并基线为
-`58c69ef83baa84522adfb602efb6280d5cf5c06c`。
+`58c69ef83baa84522adfb602efb6280d5cf5c06c`。当前主线基线为 `517385a9`，
+已通过受管保留历史合并接入（合并提交 `d225e623`），继续已有 PR #1095。
+同步工具 59 项回归通过，日志 `published-main-merge-unit-v2.log`；
+恢复 bundle 和精确父提交保存在受管同步记录中。
 
 - Handler 自行声明封闭执行策略；family、来源和角色均不推断或授予读写权限。
 - HTTP 与内部组合使用安装态注册表和同一 `run`；跨 Handler 直接 `handle` 旁路退役。
@@ -41,7 +44,8 @@ P0 `smart_core` 统一身份解析、执行策略、主体授权、预览和事�
 | 前序增量聚合 | `retirement-validation-clean-iteration-v2.log`：67 目标、1675 测试；仅代表当时输入 |
 
 修复过程的失败日志保留：configuration transport ORM v1 是注册映射接线缺陷，
-v2 是测试公司缺少正式用途登记，v3 是旧升级历史 datetime 的 JSON 序列化缺陷。
+v2 是测试公司缺少正式用途登记（PIT-016），v3 是旧升级历史 datetime 的 JSON
+序列化缺陷（PIT-074）；v1 注册贡献接线遵循 PIT-013。
 相应修复没有放宽权限或断言。历史 semantic 漂移记录保留在
 `portal-retirement-exporter-v1.log`，不刷新历史快照制造一致。
 
