@@ -88,7 +88,7 @@ ETag。后端确认契约没有变化时返回 304，前端复用已成功解码
 | `verify.frontend.dev.incremental.unit` | passed | 335 | `frontend-incremental-planner-3.log` |
 | `verify.test.coverage.registry` | passed | 21 | `test-coverage-registry-2.log` |
 | `verify.verification.lane.coverage` | passed | 77 | `verification-lane-coverage.log` |
-| `verify.ui_contract.v2.revalidation.orm` | passed | 2 | `.runtime/test-baseline/1796251205701918716/receipt.json` |
+| `verify.ui_contract.v2.revalidation.orm` | passed | 2 | `.runtime/test-baseline/1796251402357632398/receipt.json` |
 
 前端 lint、脚本 lint、strict typecheck 均通过；仅保留既有 3 条
 `workspace_scenario_lifecycle_test.ts` `vue/one-component-per-file` warning。
@@ -106,11 +106,11 @@ ETag。后端确认契约没有变化时返回 304，前端复用已成功解码
 
 ```text
 first_full_bytes=180652
-first_ms=1958.376
+first_ms=1848.015
 refreshed_full_bytes=180216
-refreshed_ms=44.141
+refreshed_ms=40.654
 unchanged_304_body_bytes=0
-unchanged_304_ms=29.508
+unchanged_304_ms=30.279
 ```
 
 首次包含装配/冷路径；收藏删除后的热路径取得新完整契约；内容不变时返回空体 304。
