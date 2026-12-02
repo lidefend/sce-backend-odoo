@@ -588,3 +588,11 @@
 - 必须：system.init必须在交付资格和导航装配前，将已授权且属于凭据范围的选中公司排到allowed_company_ids首位；不得扩大公司集合或放宽前端身份校验。
 - 验证：真实ORM验证A/B/A导航和记录作用域一致、凭据范围拒绝；一次性浏览器公司切换；精确HEAD集成与main全量发布资格。
 - 来源：e5dd8aac679dafbf367aa6f65d45e4107ca87e1e disposable failure.zip system.init principal_scope company 2 versus requested/record company 3; PR 1103 original run 46819853248
+
+### PIT-072 — 关联明细渲染反复投影全量字段契约导致性能超限
+
+- 现象：公司切换修复后结算详情中位耗时2780ms，关联读取仅约90ms。
+- 根因：单元格读取通过普通函数反复生成全量字段描述映射，CPU采样约1.7秒耗于同一投影。
+- 必须：先用真实CPU采样定位热点；用响应式缓存复用契约投影并验证契约替换及嵌套变更失效；禁止放宽性能阈值。
+- 验证：make verify.frontend.professional_relation_lifecycle.unit; make ci.local.iteration; 正常冻结候选disposable browser。
+- 来源：MAIN-SCHEDULED-CI-LONG-CHAIN-06-20261202 settlement-cpu-8c6a3a500

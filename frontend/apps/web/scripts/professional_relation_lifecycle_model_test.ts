@@ -206,6 +206,19 @@ const fields = scope.run(() => useRecordRelationshipFields({
   nativeFieldSubviewFromTree: () => null, selectOne2manySubview: () => ({ tree: { columns: ['name'] }, form: { layout: [{ type: 'field', name: 'internal_note', fieldInfo: { type: 'char' } }] } }),
   one2manyColumnsFromSubview: () => [{ name: 'name' }], isWritableFieldVisible: () => true,
 }))!;
+const firstOwnerDescriptor = fields.effectiveFieldDescriptor('owner_id');
+assert.equal(fields.effectiveFieldDescriptor('owner_id'), firstOwnerDescriptor,
+  'repeated cell metadata reads reuse the same contract projection');
+store.value.widgetsByFieldCode.get('owner_id')!.fieldDescriptor.relation = 'x.replacement';
+assert.equal(fields.effectiveFieldDescriptor('owner_id')?.relation, 'x.replacement',
+  'in-place reactive contract edits invalidate the projection');
+assert.notEqual(fields.effectiveFieldDescriptor('owner_id'), firstOwnerDescriptor);
+store.value = { ...store.value, widgetsByFieldCode: new Map([
+  ...store.value.widgetsByFieldCode,
+  ['owner_id', { fieldDescriptor: { fieldCode: 'owner_id', fieldType: 'many2one', relation: 'x.owner' } }],
+]) };
+assert.equal(fields.effectiveFieldDescriptor('owner_id')?.relation, 'x.owner',
+  'a replacement contract cannot retain the previous company or role metadata');
 const initializedValues = await fields.loadOne2manyCreateDefaults('line_ids', {
   model: 'x.parent', res_id: null, view_id: 17, values: { owner_id: 2 },
 });

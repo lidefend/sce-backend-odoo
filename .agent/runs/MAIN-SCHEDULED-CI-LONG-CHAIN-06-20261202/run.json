@@ -44,7 +44,11 @@
     "scripts/verify/test_frontend_release_local_entry.py",
     "make/runtime_ops.mk",
     "addons/smart_core/handlers/system_init.py",
-    "addons/smart_construction_acceptance_fixture/tests/test_scenario_navigation_maintenance.py"
+    "addons/smart_construction_acceptance_fixture/tests/test_scenario_navigation_maintenance.py",
+    "scripts/dev/frontend_release_disposable.py",
+    "scripts/verify/test_frontend_release_disposable.py",
+    "frontend/apps/web/src/pages/contractForm/useRecordRelationshipFields.ts",
+    "frontend/apps/web/scripts/professional_relation_lifecycle_model_test.ts"
   ],
   "environment": {
     "kind": "runtime",
@@ -53,8 +57,8 @@
   "verification_responsibility": {
     "local_targeted": {
       "status": "required",
-      "entrypoint": "make verify.product.entry_publication.unit; make local.test.test MODULE=smart_construction_acceptance_fixture TEST_TAGS=<selected company startup methods>; make ci.local.iteration",
-      "reason": "P0 startup environment change requires focused actual ORM projection/denial and affected static checks; smart_core full baseline remains deferred_remote."
+      "entrypoint": "make verify.product.entry_publication.unit; make verify.frontend.professional_relation_lifecycle.unit; make ci.local.iteration",
+      "reason": "P0 startup actual ORM tests already passed; current P4 reactive projection and bounded CPU diagnostics require affected frontend/tool tests and normal frozen browser. Full smart_core baseline remains deferred_remote."
     },
     "remote_integration": {
       "status": "required",
@@ -126,12 +130,21 @@
         "scripts/verify/test_frontend_release_local_entry.py"
       ],
       "kind": "offline"
+    },
+    "relation_projection_cache": {
+      "target": "verify.frontend.professional_relation_lifecycle.unit",
+      "inputs": [
+        "frontend/apps/web/src/pages/contractForm/useRecordRelationshipFields.ts",
+        "frontend/apps/web/scripts/professional_relation_lifecycle_model_test.ts"
+      ],
+      "kind": "offline"
     }
   },
   "blockers": [
-    "Exact company-B system.init returns record_context.company_id=3 but navigation.route_authority.principal_scope.company_id=2; backend startup uses token default env.company instead of requested authorized company."
+    "Company-switch initialization fixed and measured five times; settlement detail exceeds unchanged performance budget due to repeated field-map projection during cell rendering.",
+    "Exact-head remote PR and exact-main full release remain pending."
   ],
-  "next_exact_step": "Run the retained governed disposable failure probe on the clean P0 company-scope candidate, then prepare exact-head PR 1103 publication only after the browser blocker is resolved.",
+  "next_exact_step": "Validate reactive relation field projection cache, then run clean disposable browser without CPU diagnostics before exact-head PR publication.",
   "id": "MAIN-SCHEDULED-CI-LONG-CHAIN-06-20261202",
   "goal_id": "MAIN-SCHEDULED-CI-LONG-CHAIN-06-20261202",
   "branch": "fix/main-scheduled-ci-long-chain-08-20261202",

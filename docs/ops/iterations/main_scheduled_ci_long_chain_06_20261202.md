@@ -254,3 +254,34 @@ Required checks: L0 identity; L1 entry-publication/static guards; L2 real startu
 P0 targeted validation: entry-publication unit checks passed; local.test ran the two real startup regression methods with 0 failed/0 errors. Receipt/log directory `.runtime/test-baseline/1796195272942695870/`; the worktree-specific clone reused the validated fixture template. The A/B/A test consumes actual SystemInitHandler output, while the denial test keeps native user access to B but restricts the authenticated company list to A.
 
 The initial two-method ORM run had successful assertions but its wrapper correctly failed because PIT-071 metadata changed during execution (`source_unchanged=false`); it is not accepted as a passing gate. The subsequent fixed-source class run passed 15 tests with `source_unchanged=true` and cleanup absent, receipt `.runtime/test-baseline/1796195375630889638/receipt.json`. Full affected `ci.local.iteration` then passed 30 executed targets, 769 test observations, receipt `.runtime/frontend-dev-validation/executions/20261202T070913Z-616986-158762692/receipt.json`. It also executed the existing platform multi-company/authentication ORM set. Remote owning-module baselines: verify.smart_core.close_02.module_baseline.
+
+
+## Retained settlement detail performance
+
+The clean dc73020e0 disposable browser completed all five company-switch samples
+(median 1888ms, p95 1937ms), confirming the startup identity repair. It then failed
+the unchanged settlement-detail budget: median 2780ms versus 1200ms, p95 3089ms
+versus 2500ms. Relation reads took approximately 90ms each; CPU profiling of the
+retained navigation at 8c6a3a500 showed approximately 1.7 seconds in repeated
+field-descriptor/form-map projection. Original reports and trace are retained in
+`.runtime/agent-runs/MAIN-SCHEDULED-CI-LONG-CHAIN-06-20261202/company-performance-dc73020e0/`;
+the CPU profile and report are under `settlement-cpu-8c6a3a500/`.
+
+Formal Product Layer: P4 frontend execution/presentation; Module:
+useRecordRelationshipFields. Cache the existing declared field projection with
+Vue computed dependencies rather than regenerating the entire contract for each
+cell lookup. Contract replacement and nested descriptor edits invalidate it;
+no company/role permission or field semantics are inferred or changed. The
+existing relation lifecycle runtime tests now check repeated-read reuse and both
+invalidation cases. Focused target passed. Required: affected local iteration,
+normal clean browser with unchanged performance budgets, current-head PR gates,
+and exact-main full release. Backend ORM evidence remains governed by its
+unchanged inputs; no new backend behavior in this cache delta.
+
+The opt-in Chromium CPU diagnostic is restricted to registered detail names in
+the disposable failure-probe mode. The wrapper deliberately strips ambient env;
+the first attempted diagnostic therefore produced no profile and is not counted
+as profiling evidence. Its explicit bounded forwarding has 7 passing isolation
+and lifecycle tests. Diagnostic runs are not used as final release evidence.
+
+Cache candidate affected validation passed: 22 executed targets, 10 reused targets, 520 test observations. Receipt `.runtime/frontend-dev-validation/executions/20261202T073827Z-878852-713873048/receipt.json`. The intermediate component inventory digest failure was repaired through its registered refresh target; subsequent normal check passed. Browser and remote release qualification remain pending.
