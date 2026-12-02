@@ -89,9 +89,19 @@ def offline_stage(stage, args):
     return status
 
 
-def main(probe=False):
+def isolated_environment(probe=False):
     env = {key: os.environ[key] for key in ('PATH', 'HOME', 'DOCKER_CONFIG', 'XDG_RUNTIME_DIR')
            if key in os.environ}
+    cpu_profile = os.environ.get('DELIVERY_HARDENING_CPU_PROFILE', '')
+    if cpu_profile:
+        if not probe or cpu_profile not in ('payment_detail', 'settlement_detail', 'execution_detail'):
+            raise ValueError('CPU profiling requires a registered detail scenario in failure-probe mode')
+        env['DELIVERY_HARDENING_CPU_PROFILE'] = cpu_profile
+    return env
+
+
+def main(probe=False):
+    env = isolated_environment(probe)
     if command(['git', 'status', '--porcelain'], env, capture=True).stdout.strip():
         raise ValueError('freeze a clean candidate before the disposable full release')
     head = command(['git', 'rev-parse', 'HEAD'], env, capture=True).stdout.strip()
