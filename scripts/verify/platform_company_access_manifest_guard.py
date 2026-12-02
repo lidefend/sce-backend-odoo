@@ -116,6 +116,7 @@ SCENE_ORCHESTRATION_VIEW = "addons/smart_construction_core/views/support/scene_o
 SCENE_GOVERNANCE_VIEW = "addons/smart_construction_scene/views/scene_governance_views.xml"
 CANONICAL_PLATFORM_ADMIN_GROUP = "smart_core.group_smart_core_admin"
 LEGACY_PLATFORM_ADMIN_GROUP = "smart_construction_core.group_sc_cap_config_admin"
+SCENE_CONFIGURATION_ADMIN_GROUP = "smart_core.group_smart_core_business_config_admin"
 SCENE_ORCHESTRATION_ADMIN_ACLS = {
     "access_sc_capability_admin",
     "access_sc_capability_group_admin",
@@ -397,11 +398,11 @@ assert_true(
 scene_orchestration_view_text = (ROOT / SCENE_ORCHESTRATION_VIEW).read_text(encoding="utf-8")
 assert_true(
     LEGACY_PLATFORM_ADMIN_GROUP not in scene_orchestration_view_text,
-    f"{SCENE_ORCHESTRATION_VIEW}: scene/capability admin UI must use {CANONICAL_PLATFORM_ADMIN_GROUP}",
+    f"{SCENE_ORCHESTRATION_VIEW}: scene/capability admin UI must use {SCENE_CONFIGURATION_ADMIN_GROUP}",
 )
 assert_true(
-    CANONICAL_PLATFORM_ADMIN_GROUP in scene_orchestration_view_text,
-    f"{SCENE_ORCHESTRATION_VIEW}: missing canonical platform admin group",
+    SCENE_CONFIGURATION_ADMIN_GROUP in scene_orchestration_view_text,
+    f"{SCENE_ORCHESTRATION_VIEW}: missing business configuration admin group",
 )
 construction_acl_rows = _csv_rows(construction_acl)
 scene_acl_group_gaps = [
@@ -411,11 +412,11 @@ scene_acl_group_gaps = [
     }
     for row in construction_acl_rows
     if row.get("id") in SCENE_ORCHESTRATION_ADMIN_ACLS
-    and row.get("group_id:id") != CANONICAL_PLATFORM_ADMIN_GROUP
+    and row.get("group_id:id") != SCENE_CONFIGURATION_ADMIN_GROUP
 ]
 assert_true(
     not scene_acl_group_gaps,
-    f"scene/capability admin ACLs must use {CANONICAL_PLATFORM_ADMIN_GROUP}: {scene_acl_group_gaps}",
+    f"scene/capability admin ACLs must use {SCENE_CONFIGURATION_ADMIN_GROUP}: {scene_acl_group_gaps}",
 )
 scene_governance_view_text = (ROOT / SCENE_GOVERNANCE_VIEW).read_text(encoding="utf-8")
 assert_true(

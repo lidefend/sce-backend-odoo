@@ -22,7 +22,8 @@ P0 `smart_core` 统一身份解析、执行策略、主体授权、预览和事�
   Odoo 请求框架拥有最终提交，失败响应和独立 cursor 共用结果判定。
 - P1 重复 app 实现、门户 ping 执行服务、直接模型执行工具路径及业务 HTTP 兼容路由退役。
   场景、pack 和原生侧栏已迁移到 canonical intent，侧栏不再写死角色入口和默认场景。
-- 配置写入遵守原生 ACL、记录规则及公司登记用途；安装和依赖绑定当前公司，
+- 场景和 pack 的 Handler、10 项配置模型 ACL 与原生菜单统一消费既有业务配置管理员组；
+  客户配置身份不需要平台身份。配置写入遵守原生 ACL、记录规则及公司登记用途；安装和依赖绑定当前公司，
   重复升级复用安装记录。无真实恢复语义的 batch rollback 已删除。
 - 验证层移除旧 semantic/week2/phasex 汇总链和场景兼容协议检查；保留匿名拒绝、
   当前消费者与实际行为验证。同次 Make 执行中仅消除已有完整成功证据的真实重复前置项。
@@ -38,15 +39,17 @@ P0 `smart_core` 统一身份解析、执行策略、主体授权、预览和事�
 | 内部组合与配置 | `nested-execution-orm-v3.log`：原生动作 13、配置变更集 31 项 |
 | 来源与策略统一 | `execution-descriptor-orm-v1.log`：扩展 11、配置变更集 31 项 |
 | 门户退役 | `portal-retirement-orm-v1.log`：12 项 |
-| 场景/pack/公司边界 | `configuration-transport-final-orm.log`：配置 11、安装态扩展 11 项；`configuration-transport-orm-v4.log`：产品投影 12 项 |
-| 侧栏默认值消费与选测 | `configuration-transport-selector-v2.log`：侧栏 4、选测 331 项 |
+| 场景/pack/公司与身份边界 | `configuration-role-orm.log`：配置 13、产品投影 12、配置变更集 31 项；`configuration-transport-final-orm.log`：安装态扩展 11 项 |
+| 侧栏默认值消费与选测 | `node-runtime-preflight-fix.log`：侧栏 4、选测 333 项 |
 | 入口与行业边界 | `configuration-transport-consumers-v2.log`：兼容业务路由 0，扩展消费者与行业边界通过 |
 | 前序增量聚合 | `retirement-validation-clean-iteration-v2.log`：67 目标、1675 测试；仅代表当时输入 |
 
 修复过程的失败日志保留：configuration transport ORM v1 是注册映射接线缺陷，
 v2 是测试公司缺少正式用途登记（PIT-016），v3 是旧升级历史 datetime 的 JSON
 序列化缺陷（PIT-074）；v1 注册贡献接线遵循 PIT-013。
-相应修复没有放宽权限或断言。历史 semantic 漂移记录保留在
+相应修复没有放宽权限或断言。最终聚合曾因系统 Node 被误判为 npm 二进制而前置阻断，
+修正并验证缺失拒绝；第二次聚合在发现平台/业务配置身份混用后主动中断（PIT-002），
+以真实客户配置身份补齐成功路径后再冻结，均不记作完整聚合通过。历史 semantic 漂移记录保留在
 `portal-retirement-exporter-v1.log`，不刷新历史快照制造一致。
 
 ## 集成与未覆盖项

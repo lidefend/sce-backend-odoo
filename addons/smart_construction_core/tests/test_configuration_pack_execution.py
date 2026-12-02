@@ -4,6 +4,7 @@ from odoo.exceptions import AccessError
 from odoo.tests.common import TransactionCase, tagged, new_test_user
 from odoo.addons.smart_core.core.extension_loader import handlers_for_env
 from odoo.addons.smart_core.handlers.api_data_write import ApiDataWriteHandler
+from .business_case import BusinessTransactionCase
 
 
 @tagged("post_install", "-at_install", "configuration_pack_execution")
@@ -14,7 +15,7 @@ class TestConfigurationPackExecution(TransactionCase):
             tenant_key="configuration-pack-test", purpose="test", company_name="Configuration pack test")
         company = registration.company_id
         self.actor = new_test_user(self.env(context={**self.env.context, "no_reset_password": True}), login="configuration-pack-actor",
-            groups="base.group_user,smart_core.group_smart_core_admin,smart_construction_core.group_sc_internal_user",
+            groups="base.group_user,smart_core.group_smart_core_business_config_admin,smart_core.group_smart_core_non_customer_data_user,smart_construction_core.group_sc_internal_user",
             company_id=company.id, company_ids=[(6, 0, company.ids)])
         self.parent = ApiDataWriteHandler(self.env(user=self.actor.id, su=False,
             context={**self.env.context, "allowed_company_ids": company.ids}))
@@ -37,6 +38,33 @@ class TestConfigurationPackExecution(TransactionCase):
         self.env["ir.model.access"].search([("model_id", "=", model_id), ("perm_read", "=", True)]).write({"perm_read": False})
         with self.assertRaises(AccessError):
             self.invoke("ui.contract.v2", {"model": "res.partner", "view_type": "form"})
+
+    def test_customer_configuration_role_installs_without_platform_identity(self):
+        company = self.env["res.company"].create({"name": "Customer configuration scope"})
+        BusinessTransactionCase.register_business_company(company, tenant_key="customer-configuration-pack")
+        actor = new_test_user(self.env(context={**self.env.context, "no_reset_password": True}),
+            login="customer-configuration-pack", company_id=company.id, company_ids=[(6, 0, company.ids)],
+            groups="base.group_user,smart_core.group_smart_core_business_config_admin,smart_construction_core.group_sc_internal_user")
+        parent = ApiDataWriteHandler(self.env(user=actor.id, su=False,
+            context={**self.env.context, "allowed_company_ids": company.ids}))
+        self.assertFalse(parent.env.user.has_group("smart_core.group_smart_core_admin"))
+        self.assertEqual(parent.env.user._sc_data_company_ids(), company.ids)
+        result = parent.execute_intent("pack.publish", payload={"params": {"pack_id": "customer-config-pack"}})
+        self.assertTrue(result["ok"], result)
+        result = parent.execute_intent("pack.install", payload={"params": {"pack_id": "customer-config-pack", "confirm": True}})
+        self.assertTrue(result["ok"], result)
+        self.assertEqual(self.env["sc.pack.installation"].search([
+            ("pack_id.pack_id", "=", "customer-config-pack")]).company_id, company)
+
+    def test_export_explicit_false_does_not_export_capabilities(self):
+        capability = self.env["sc.capability"].create({"key": "no-export-cap", "name": "No export cap", "intent": "system.ping"})
+        scene = self.env["sc.scene"].create({"code": "no-export-caps", "name": "No export caps"})
+        self.env["sc.scene.tile"].create({"scene_id": scene.id, "capability_id": capability.id})
+        for flag in (False, "false"):
+            result = self.invoke("scene.template.export", {"code": scene.code, "include_caps": flag})
+            self.assertTrue(result["ok"], result)
+            self.assertEqual(result["data"]["capabilities"], [])
+            self.assertEqual(len(result["data"]["scenes"]), 1)
 
     def test_registered_configuration_commands_are_not_platform_control(self):
         registry = handlers_for_env(self.parent.env)

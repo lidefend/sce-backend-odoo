@@ -4,7 +4,13 @@ import json
 import uuid
 from odoo import fields
 from odoo.exceptions import AccessDenied, UserError
-from odoo.addons.smart_core.security.platform_admin import user_is_tenant_config_admin
+from odoo.addons.smart_core.security.platform_admin import platform_instance_scope
+
+SCENE_CONFIGURATION_GROUP = "smart_core.group_smart_core_business_config_admin"
+
+def user_is_scene_configuration_admin(user):
+    return (user.has_group(SCENE_CONFIGURATION_GROUP)
+            and not platform_instance_scope(user.env)["is_platform_control_instance"])
 
 def _parse_bool(val, default=False):
     if val is None:
@@ -27,7 +33,7 @@ def _resolve_group_xmlids(env, xmlids, strict, issues, cap_key):
 
 def _apply_pack(env, user, body):
     env = env(user=user.id, su=False)
-    if not user_is_tenant_config_admin(env.user):
+    if not user_is_scene_configuration_admin(env.user):
         raise AccessDenied("Tenant configuration administration required")
     upgrade_policy = body.get('upgrade_policy') or {}
     default_mode = (upgrade_policy.get('default_mode') or 'merge').strip().lower()

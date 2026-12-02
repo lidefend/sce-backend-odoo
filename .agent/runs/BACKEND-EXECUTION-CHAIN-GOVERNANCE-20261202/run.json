@@ -77,6 +77,7 @@
     "addons/smart_construction_core/models/core/settlement.py",
     "addons/smart_construction_core/models/support/__init__.py",
     "addons/smart_construction_core/models/support/portal_execute.py",
+    "addons/smart_construction_core/security/ir.model.access.csv",
     "addons/smart_construction_core/services/__init__.py",
     "addons/smart_construction_core/services/business_capability_authorization.py",
     "addons/smart_construction_core/services/configuration_pack_service.py",
@@ -106,6 +107,7 @@
     "addons/smart_construction_core/tests/test_product_surface_projection_handlers.py",
     "addons/smart_construction_core/tests/test_risk_action_execute_backend.py",
     "addons/smart_construction_core/tests/test_scene_template_serialization_boundaries.py",
+    "addons/smart_construction_core/views/support/scene_orchestration_views.xml",
     "addons/smart_construction_portal/controllers/portal_controller.py",
     "addons/smart_construction_portal/services/__init__.py",
     "addons/smart_construction_portal/services/portal_contract_service.py",
@@ -639,7 +641,9 @@
         "addons/smart_construction_core/services/scene_template_apply_service.py",
         "addons/smart_construction_core/tests/test_configuration_pack_execution.py",
         "addons/smart_core/core/intent_router.py",
-        "make/dev_test.mk"
+        "make/dev_test.mk",
+        "addons/smart_construction_core/security/ir.model.access.csv",
+        "addons/smart_construction_core/views/support/scene_orchestration_views.xml"
       ]
     },
     "native_sidebar_contract": {
@@ -1092,7 +1096,7 @@
   "blockers": [
     "Exact candidate local aggregate, independent review and required PR 1095 CI pending. Main 517385a9 is merged locally without rewriting published history. Persistent industry audit remains not_run + environment_defect."
   ],
-  "next_exact_step": "Run final clean candidate ci.local.iteration through pr.push, fast-forward existing PR 1095, inspect exact-head required integration and independent review before protected merge.",
+  "next_exact_step": "Configuration role 13, projection 12 and change-set 31 ORM passed. Freeze and resume governed pr.push to existing PR 1095, then exact-head integration and independent review before protected merge.",
   "id": "BACKEND-EXECUTION-CHAIN-GOVERNANCE-20261202",
   "branch": "refactor/backend-execution-chain-governance-20261202",
   "status": "active",

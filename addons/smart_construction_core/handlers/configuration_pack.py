@@ -6,7 +6,7 @@ from ..services.configuration_pack_service import ConfigurationPackService
 
 class _ConfigurationPackHandler(BaseIntentHandler):
     EXECUTION_FAMILY = "configuration_lifecycle"
-    REQUIRED_GROUPS = ["smart_core.group_smart_core_admin"]
+    REQUIRED_GROUPS = ["smart_core.group_smart_core_business_config_admin"]
     ACL_MODE = "explicit_check"
     SOURCE_KIND = "tenant_scene_pack_configuration"
     SOURCE_AUTHORITIES = ("sc.scene", "sc.capability", "sc.pack.registry", "sc.pack.installation", "ir.model.access", "ir.rule")

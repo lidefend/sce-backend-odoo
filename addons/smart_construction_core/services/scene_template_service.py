@@ -2,8 +2,7 @@
 import uuid
 from odoo import fields
 from odoo.exceptions import AccessDenied
-from odoo.addons.smart_core.security.platform_admin import user_is_tenant_config_admin
-from .scene_template_apply_service import _apply_pack, _pack_hash
+from .scene_template_apply_service import _apply_pack, _pack_hash, _parse_bool, user_is_scene_configuration_admin
 
 
 def ok(data, status=200):
@@ -19,7 +18,7 @@ class SceneTemplateService:
         self.env = env(user=env.uid, su=False)
 
     def _require_admin(self):
-        if not user_is_tenant_config_admin(self.env.user):
+        if not user_is_scene_configuration_admin(self.env.user):
             raise AccessDenied("Tenant configuration administration required")
 
     def export_scenes(self, params):
@@ -27,8 +26,8 @@ class SceneTemplateService:
         user = env.user
         self._require_admin()
         code = (params.get('code') or '').strip()
-        include_caps = str(params.get('include_caps') or '1').lower() in {'1', 'true', 'yes'}
-        include_tests = str(params.get('include_tests') or '0').lower() in {'1', 'true', 'yes'}
+        include_caps = _parse_bool(params.get('include_caps'), True)
+        include_tests = _parse_bool(params.get('include_tests'), False)
         contract_version = env['ir.config_parameter'].sudo().get_param('sc.contract.version', 'v0.1')
         pack_type = (params.get('pack_type') or 'platform').strip()
         industry_code = (params.get('industry_code') or '').strip()

@@ -219,8 +219,8 @@ class SceneCatalogIntentHandler(_ProductProjectionHandler):
     SOURCE_AUTHORITIES = ("sc.scene", "sc.user.preference", "ir.model.access", "ir.rule")
 
     def handle(self, payload=None, ctx=None):
-        from odoo.addons.smart_core.security.platform_admin import user_is_tenant_config_admin
-        include_tests = self.get_bool("include_tests", False) and user_is_tenant_config_admin(self.env.user)
+        from ..services.scene_template_apply_service import user_is_scene_configuration_admin
+        include_tests = self.get_bool("include_tests", False) and user_is_scene_configuration_admin(self.env.user)
         domain = [("active", "=", True), ("state", "=", "published")]
         if not include_tests:
             domain.append(("is_test", "=", False))
