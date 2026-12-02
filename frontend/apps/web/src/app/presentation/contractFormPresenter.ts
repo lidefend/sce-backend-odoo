@@ -1,4 +1,5 @@
 import { projectNodeComponents, type FeedbackEvaluationOverride } from './nodeComponentPresentation';
+import { computed, type ComputedRef } from 'vue';
 import { requireDeclaredLayoutColumns } from '../../components/template/layoutSpan';
 import { normalizeActionSemantics } from '@sc/schema';
 import { contractAuthLevelDeniesAccess, contractAuthLevelGrantsEdit, normalizeContractAuthLevel } from '../contract/contractAuthLevel';
@@ -127,42 +128,65 @@ function structureGroup(
   return structureSlot(structure, identity)?.groups?.find((group) => group.name === identity.group);
 }
 
+type FormStructureIndex = {
+  orderByField: ReadonlyMap<string, number>;
+  labels: Readonly<Record<string, string>>;
+};
+
+const EMPTY_FORM_STRUCTURE_INDEX: FormStructureIndex = Object.freeze({
+  orderByField: new Map(),
+  labels: Object.freeze({}),
+});
+const formStructureIndexes = new WeakMap<ContractV2FormStructureContract, ComputedRef<FormStructureIndex>>();
+
+function formStructureIndex(
+  structure: ContractV2NormalizedStore['snapshot']['formStructureContract'],
+): FormStructureIndex {
+  if (!structure) return EMPTY_FORM_STRUCTURE_INDEX;
+  const existing = formStructureIndexes.get(structure);
+  if (existing) return existing.value;
+  const projection = computed<FormStructureIndex>(() => {
+    const orderByField = new Map<string, number>();
+    const labels: Record<string, string> = { ...(structure.fieldLabels || {}) };
+    let nextOrder = 0;
+    const append = (values: string[] | undefined) => {
+      (values || []).forEach((value) => {
+        const normalized = text(value);
+        if (!normalized || orderByField.has(normalized)) return;
+        orderByField.set(normalized, nextOrder);
+        nextOrder += 1;
+      });
+    };
+    structure.slots.forEach((slot) => {
+      append(slot.fieldRefs);
+      (slot.groups || []).forEach((group) => {
+        append(group.fieldRefs);
+        Object.entries(group.fieldLabels || {}).forEach(([fieldCode, label]) => {
+          labels[fieldCode] = label;
+        });
+      });
+    });
+    return {
+      orderByField,
+      labels: Object.freeze(labels),
+    };
+  });
+  formStructureIndexes.set(structure, projection);
+  return projection.value;
+}
+
 export function formStructureFieldSemanticOrder(
   structure: ContractV2FormStructureContract | undefined,
   fieldCode: string,
 ): number | undefined {
   if (!structure || !fieldCode) return undefined;
-  const orderedFields: string[] = [];
-  const seen = new Set<string>();
-  const append = (values: string[] | undefined) => {
-    (values || []).forEach((value) => {
-      const normalized = text(value);
-      if (!normalized || seen.has(normalized)) return;
-      seen.add(normalized);
-      orderedFields.push(normalized);
-    });
-  };
-  structure.slots.forEach((slot) => {
-    append(slot.fieldRefs);
-    (slot.groups || []).forEach((group) => append(group.fieldRefs));
-  });
-  const index = orderedFields.indexOf(fieldCode);
-  return index >= 0 ? index : undefined;
+  return formStructureIndex(structure).orderByField.get(fieldCode);
 }
 
 function formStructureFieldLabels(
   structure: ContractV2NormalizedStore['snapshot']['formStructureContract'],
 ): Readonly<Record<string, string>> {
-  if (!structure) return Object.freeze({});
-  const labels: Record<string, string> = { ...(structure.fieldLabels || {}) };
-  structure.slots.forEach((slot) => {
-    (slot.groups || []).forEach((group) => {
-      Object.entries(group.fieldLabels || {}).forEach(([fieldCode, label]) => {
-        labels[fieldCode] = label;
-      });
-    });
-  });
-  return Object.freeze(labels);
+  return formStructureIndex(structure).labels;
 }
 
 // The page zone is contract output (``native_view_reuse_frontend_spec_v1.md``
@@ -593,12 +617,11 @@ function retainAuthoritativeActionOccurrences(
 function actionStatus(
   store: ContractV2NormalizedStore,
   action: ContractV2ActionRule,
+  byBackendIdentity: ReadonlyMap<string, readonly ContractV2ButtonStatus[]>,
 ): ContractV2ButtonStatus | undefined {
   const backendIdentity = text(action.backendIdentity);
   if (backendIdentity) {
-    const identityMatches = store.snapshot.statusContract.buttonStatus.filter((status) => (
-      text(status.backendIdentity) === backendIdentity
-    ));
+    const identityMatches = byBackendIdentity.get(backendIdentity) || [];
     if (identityMatches.length === 1) return identityMatches[0];
     if (identityMatches.length > 1) return undefined;
   }
@@ -718,7 +741,7 @@ export function presentContractV2Form(
   runtimeValues?: ContractV2Dictionary,
   context?: {
     recordPersisted?: boolean;
-    modifierValues?: ContractV2Dictionary;
+    resolvedModifierValues?: ContractV2Dictionary;
     feedbackEvaluations?: ReadonlyMap<string, FeedbackEvaluationOverride>;
   },
 ): CanonicalFormRenderModel {
@@ -740,18 +763,28 @@ export function presentContractV2Form(
   const pageCanEdit = mode !== 'readonly' && contractAuthLevelGrantsEdit(pageAuthLevel);
   const actionIdentityCounts = new Map<string, number>();
   const actionIdCounts = new Map<string, number>();
+  const buttonStatusByBackendIdentity = new Map<string, ContractV2ButtonStatus[]>();
   snapshot.actionContract.actionRuleList.forEach((action) => {
     const identity = text(action.backendIdentity);
     const actionId = text(action.actionId);
     if (identity) actionIdentityCounts.set(identity, (actionIdentityCounts.get(identity) || 0) + 1);
     if (actionId) actionIdCounts.set(actionId, (actionIdCounts.get(actionId) || 0) + 1);
   });
-  const runtimeValuesMerged = resolveContractV2ModifierValues(store, context?.modifierValues ?? runtimeValues);
+  snapshot.statusContract.buttonStatus.forEach((status) => {
+    const identity = text(status.backendIdentity);
+    if (!identity) return;
+    buttonStatusByBackendIdentity.set(identity, [
+      ...(buttonStatusByBackendIdentity.get(identity) || []),
+      status,
+    ]);
+  });
+  const runtimeValuesMerged = context?.resolvedModifierValues
+    ?? resolveContractV2ModifierValues(store, runtimeValues);
   const wizardCreateMode = mode === 'create'
     && text(snapshot.runtimeContract?.interactionMode) === 'wizard';
   const stateDerivedKeys = new Set<string>();
   const allActions = snapshot.actionContract.actionRuleList.map((action) => {
-    const status = actionStatus(store, action);
+    const status = actionStatus(store, action, buttonStatusByBackendIdentity);
     const stateDerivedStatus = resolveStateDerivedStatus(action, status, runtimeValuesMerged);
     if (stateDerivedStatus) stateDerivedKeys.add(action.actionKey || action.actionId);
     return presentAction(

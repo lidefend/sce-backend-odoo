@@ -1,4 +1,5 @@
 import { bindNativeContext, bindNativeFieldTypes } from '../../nativeModifierContext';
+import { computed, type ComputedRef } from 'vue';
 import type {
   ContractV2ActionRule,
   ContractV2ButtonStatus,
@@ -34,6 +35,41 @@ export type ContractV2ValueSource = {
   kind: 'none' | 'main_data' | 'primary';
   values: ContractV2Dictionary;
 };
+
+type SelectorStatusEntry = {
+  row: ContractV2NormalizedStore['snapshot']['statusContract']['selectorStatus'][number];
+  index: number;
+};
+
+type SelectorStatusIndex = {
+  exact: ReadonlyMap<string, SelectorStatusEntry>;
+  wildcard: ReadonlyArray<SelectorStatusEntry & { prefix: string }>;
+};
+
+/**
+ * Pure projections of one normalized contract. A new contract load creates a
+ * new store, so these entries become unreachable with the old store. Live
+ * record values, modifier results, permissions, and action execution are never
+ * stored here.
+ */
+type ContractV2DerivedCache = {
+  fieldDescriptorMap?: ComputedRef<ContractV2FieldDescriptorMap>;
+  formFieldMap?: ComputedRef<Record<string, ContractV2FormFieldDescriptor>>;
+  fieldStatusByCode?: ComputedRef<ContractV2FieldStatusByCode>;
+  buttonStatusById?: ComputedRef<Record<string, ContractV2ButtonStatus>>;
+  requiredFieldCodes?: ComputedRef<string[]>;
+  selectorStatusIndex?: ComputedRef<SelectorStatusIndex>;
+};
+
+const contractV2DerivedCaches = new WeakMap<ContractV2NormalizedStore, ContractV2DerivedCache>();
+
+function contractV2DerivedCache(store: ContractV2NormalizedStore): ContractV2DerivedCache {
+  const existing = contractV2DerivedCaches.get(store);
+  if (existing) return existing;
+  const created: ContractV2DerivedCache = {};
+  contractV2DerivedCaches.set(store, created);
+  return created;
+}
 
 function walkContainers(containers: ContractV2Container[], visit: (container: ContractV2Container) => void): void {
   containers.forEach((container) => {
@@ -123,39 +159,47 @@ export function createContractV2Store(snapshot: ContractV2Snapshot): ContractV2N
 }
 
 export function collectContractV2FieldStatusByCode(store: ContractV2NormalizedStore | null): ContractV2FieldStatusByCode {
-  const out: ContractV2FieldStatusByCode = {};
-  if (!store) return out;
-  store.widgetStatusById.forEach((status, widgetId) => {
-    const widget = store.widgetsById.get(widgetId);
-    const fieldCode = String(widget?.fieldCode || '').trim();
-    if (!fieldCode) return;
-    if ((store.widgetsByFieldCodeAll.get(fieldCode) || []).length !== 1) return;
-    out[fieldCode] = {
-      ...(out[fieldCode] || {}),
-      ...(typeof status.visible === 'boolean' ? { visible: status.visible } : {}),
-      ...(typeof status.readonly === 'boolean' ? { readonly: status.readonly } : {}),
-      ...(typeof status.required === 'boolean' ? { required: status.required } : {}),
-      ...(typeof status.disabled === 'boolean' ? { disabled: status.disabled } : {}),
-      ...(status.reasonCode ? { reasonCode: status.reasonCode } : {}),
-    };
+  if (!store) return {};
+  const cache = contractV2DerivedCache(store);
+  if (!cache.fieldStatusByCode) cache.fieldStatusByCode = computed(() => {
+    const out: ContractV2FieldStatusByCode = {};
+    store.widgetStatusById.forEach((status, widgetId) => {
+      const widget = store.widgetsById.get(widgetId);
+      const fieldCode = String(widget?.fieldCode || '').trim();
+      if (!fieldCode) return;
+      if ((store.widgetsByFieldCodeAll.get(fieldCode) || []).length !== 1) return;
+      out[fieldCode] = {
+        ...(out[fieldCode] || {}),
+        ...(typeof status.visible === 'boolean' ? { visible: status.visible } : {}),
+        ...(typeof status.readonly === 'boolean' ? { readonly: status.readonly } : {}),
+        ...(typeof status.required === 'boolean' ? { required: status.required } : {}),
+        ...(typeof status.disabled === 'boolean' ? { disabled: status.disabled } : {}),
+        ...(status.reasonCode ? { reasonCode: status.reasonCode } : {}),
+      };
+    });
+    return out;
   });
-  return out;
+  return cache.fieldStatusByCode.value;
 }
 
 export function collectContractV2ButtonStatusById(store: ContractV2NormalizedStore | null): Record<string, ContractV2ButtonStatus> {
-  const out: Record<string, ContractV2ButtonStatus> = {};
-  if (!store) return out;
-  store.buttonStatusById.forEach((status, btnId) => {
-    out[btnId] = {
-      btnId,
-      ...(status.backendIdentity ? { backendIdentity: status.backendIdentity } : {}),
-      ...(typeof status.visible === 'boolean' ? { visible: status.visible } : {}),
-      ...(typeof status.disabled === 'boolean' ? { disabled: status.disabled } : {}),
-      ...(status.reasonMessage ? { reasonMessage: status.reasonMessage } : {}),
-      ...(status.reasonCode ? { reasonCode: status.reasonCode } : {}),
-    };
+  if (!store) return {};
+  const cache = contractV2DerivedCache(store);
+  if (!cache.buttonStatusById) cache.buttonStatusById = computed(() => {
+    const out: Record<string, ContractV2ButtonStatus> = {};
+    store.buttonStatusById.forEach((status, btnId) => {
+      out[btnId] = {
+        btnId,
+        ...(status.backendIdentity ? { backendIdentity: status.backendIdentity } : {}),
+        ...(typeof status.visible === 'boolean' ? { visible: status.visible } : {}),
+        ...(typeof status.disabled === 'boolean' ? { disabled: status.disabled } : {}),
+        ...(status.reasonMessage ? { reasonMessage: status.reasonMessage } : {}),
+        ...(status.reasonCode ? { reasonCode: status.reasonCode } : {}),
+      };
+    });
+    return out;
   });
-  return out;
+  return cache.buttonStatusById.value;
 }
 
 export function resolveContractV2ContainerTree(store: ContractV2NormalizedStore | null): ContractV2Container[] {
@@ -235,9 +279,34 @@ export function resolveContractV2SelectorStatus(store: ContractV2NormalizedStore
   if (!store) return null;
   const normalized = selectors.map(asText).filter(Boolean);
   if (!normalized.length) return null;
-  return store.snapshot.statusContract.selectorStatus.find((row) => normalized.some((selector) => (
-    row.selector === selector || (row.selector.endsWith('.*') && selector.startsWith(row.selector.slice(0, -1)))
-  ))) || null;
+  const cache = contractV2DerivedCache(store);
+  if (!cache.selectorStatusIndex) cache.selectorStatusIndex = computed(() => {
+    const exact = new Map<string, SelectorStatusEntry>();
+    const wildcard: Array<SelectorStatusEntry & { prefix: string }> = [];
+    store.snapshot.statusContract.selectorStatus.forEach((row, index) => {
+      const selector = asText(row.selector);
+      if (!selector) return;
+      if (selector.endsWith('.*')) {
+        wildcard.push({ row, index, prefix: selector.slice(0, -1) });
+      } else if (!exact.has(selector)) {
+        exact.set(selector, { row, index });
+      }
+    });
+    return { exact, wildcard };
+  });
+  const index = cache.selectorStatusIndex.value;
+  let matched: SelectorStatusEntry | null = null;
+  const consider = (entry: SelectorStatusEntry | undefined) => {
+    if (!entry || (matched && matched.index <= entry.index)) return;
+    matched = entry;
+  };
+  normalized.forEach((selector) => {
+    consider(index.exact.get(selector));
+    index.wildcard.forEach((entry) => {
+      if (selector.startsWith(entry.prefix)) consider(entry);
+    });
+  });
+  return matched ? (matched as SelectorStatusEntry).row : null;
 }
 
 export function resolveContractV2RuntimeContract(store: ContractV2NormalizedStore | null): ContractV2Dictionary {
@@ -429,11 +498,10 @@ function selectionPairs(value: unknown): Array<[string, string]> | undefined {
   return rows.length ? rows : undefined;
 }
 
-export function resolveContractV2FieldDescriptorMap(
-  store: ContractV2NormalizedStore | null,
+function buildContractV2FieldDescriptorMap(
+  store: ContractV2NormalizedStore,
 ): ContractV2FieldDescriptorMap {
   const out: ContractV2FieldDescriptorMap = {};
-  if (!store) return out;
   const isMap = store.widgetsByFieldCode instanceof Map;
   const widgetsByFieldCode = isMap
     ? store.widgetsByFieldCode
@@ -532,6 +600,17 @@ export function resolveContractV2FieldDescriptorMap(
   return out;
 }
 
+export function resolveContractV2FieldDescriptorMap(
+  store: ContractV2NormalizedStore | null,
+): ContractV2FieldDescriptorMap {
+  if (!store) return {};
+  const cache = contractV2DerivedCache(store);
+  if (!cache.fieldDescriptorMap) {
+    cache.fieldDescriptorMap = computed(() => buildContractV2FieldDescriptorMap(store));
+  }
+  return cache.fieldDescriptorMap.value;
+}
+
 export function toContractV2FormFieldDescriptor(row: ContractV2FieldDescriptor): ContractV2FormFieldDescriptor {
   return {
     name: row.fieldCode,
@@ -582,9 +661,14 @@ export function toContractV2FormFieldDescriptor(row: ContractV2FieldDescriptor):
 export function resolveContractV2FormFieldMap(
   store: ContractV2NormalizedStore | null,
 ): Record<string, ContractV2FormFieldDescriptor> {
-  return Object.fromEntries(Object.entries(resolveContractV2FieldDescriptorMap(store)).map(
-    ([fieldCode, row]) => [fieldCode, toContractV2FormFieldDescriptor(row)],
+  if (!store) return {};
+  const cache = contractV2DerivedCache(store);
+  if (!cache.formFieldMap) cache.formFieldMap = computed(() => Object.fromEntries(
+    Object.entries(resolveContractV2FieldDescriptorMap(store)).map(
+      ([fieldCode, row]) => [fieldCode, toContractV2FormFieldDescriptor(row)],
+    ),
   ));
+  return cache.formFieldMap.value;
 }
 
 export function resolveContractV2VisibleFieldCodes(store: ContractV2NormalizedStore | null): string[] {
@@ -616,18 +700,22 @@ export function collectContractV2FieldContainerStatusByCode(store: ContractV2Nor
 
 export function resolveContractV2RequiredFieldCodes(store: ContractV2NormalizedStore | null): string[] {
   if (!store) return [];
-  const required = new Set<string>();
-  Object.values(resolveContractV2FieldDescriptorMap(store)).forEach((row) => {
-    if (row.required) required.add(row.fieldCode);
+  const cache = contractV2DerivedCache(store);
+  if (!cache.requiredFieldCodes) cache.requiredFieldCodes = computed(() => {
+    const required = new Set<string>();
+    Object.values(resolveContractV2FieldDescriptorMap(store)).forEach((row) => {
+      if (row.required) required.add(row.fieldCode);
+    });
+    Object.entries(collectContractV2FieldStatusByCode(store)).forEach(([fieldCode, status]) => {
+      if (status.required) required.add(fieldCode);
+    });
+    store.snapshot.actionContract.actionRuleList.forEach((rule) => {
+      const submitPolicy = asDict(rule.submitPolicy);
+      asList(submitPolicy.requiredFields).map(asText).filter(Boolean).forEach((field) => required.add(field));
+    });
+    return Array.from(required);
   });
-  Object.entries(collectContractV2FieldStatusByCode(store)).forEach(([fieldCode, status]) => {
-    if (status.required) required.add(fieldCode);
-  });
-  store.snapshot.actionContract.actionRuleList.forEach((rule) => {
-    const submitPolicy = asDict(rule.submitPolicy);
-    asList(submitPolicy.requiredFields).map(asText).filter(Boolean).forEach((field) => required.add(field));
-  });
-  return Array.from(required);
+  return cache.requiredFieldCodes.value;
 }
 
 export interface ContractV2EffectiveFormCapabilities {

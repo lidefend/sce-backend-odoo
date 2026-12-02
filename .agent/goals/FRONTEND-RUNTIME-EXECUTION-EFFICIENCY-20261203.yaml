@@ -1,0 +1,46 @@
+schema_version: 1
+goal:
+  id: FRONTEND-RUNTIME-EXECUTION-EFFICIENCY-20261203
+  title: 自定义前端契约运行时执行效率收敛
+  status: active
+  formal_product_layer: P0 generic contract consumption and frontend runtime
+  layer_target: normalized contract selectors, modifier projection, and form presentation hot paths
+  module:
+    - frontend/apps/web/src/app/contracts/v2
+    - frontend/apps/web/src/app/presentation
+    - frontend/apps/web/src/pages
+    - frontend/apps/web/src/app/usePublishedPageIdentity.ts
+    - frontend/apps/web/scripts
+  standard_vs_user_specific: platform_engineering_standard
+  why_here: >-
+    Repeated derived projections, repeated modifier merging, and repeated
+    structure traversals are generic frontend runtime costs. They consume the
+    same declared contract and must be repaired in the shared consumption layer.
+  why_not_elsewhere:
+    - no backend contract, model, permission, action, or state semantics change
+    - no product/customer-specific dictionary, model special case, or fallback
+    - no runtime database, fixture, environment, deployment, or release mutation
+    - no performance threshold or contract assertion is weakened
+  objective: >-
+    Audit the current custom frontend execution path from normalized Contract V2
+    consumption through form presentation and native-layout rendering, then
+    remove repeated work while preserving the same declared contract behavior.
+  acceptance:
+    - one normalized store reuses its immutable derived field/status/selector indexes while a replacement store is invalidated
+    - a form render resolves the effective modifier value set once per reactive state and downstream consumers reuse that resolved set
+    - form structure labels and semantic order are linear-time lookups rather than repeated full traversals
+    - redundant deep watchers are removed where explicit revision or computed identity already carries invalidation
+    - affected frontend tests execute non-zero and contract-basis/static guards pass
+  exclusions:
+    - backend contract production changes
+    - business semantics, labels, default values, permissions, or visibility changes
+    - broad shell/router/component-library rewrite
+    - browser or product acceptance claims without an executed governed runtime check
+    - deployment, release, or external publication
+  rollback: >-
+    Revert this branch's frontend selector, presenter, layout, watcher, tests, and
+    documentation changes. No schema, fixture, permission, or persisted data
+    migration is introduced.
+  next_exact_step: >-
+    Register the run, then implement the shared selector and modifier-resolution
+    optimizations and run their affected non-zero frontend checks.

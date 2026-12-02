@@ -42,8 +42,12 @@ import {
 import { resolveLoadedActionPrimaryBudget } from '../src/app/action_runtime/useActionViewActionPresentationRuntime';
 import { resolveDeclaredSurfaceBudget } from '../src/app/runtime/actionViewSurfacePolicyBudget';
 import {
+  collectContractV2ButtonStatusById,
+  collectContractV2FieldStatusByCode,
   resolveContractV2FieldDescriptorMap,
   resolveContractV2FormFieldMap,
+  resolveContractV2RequiredFieldCodes,
+  resolveContractV2SelectorStatus,
 } from '../src/app/contracts/v2/store';
 import type { ContractV2NormalizedStore } from '../src/app/contracts/v2/types';
 import {
@@ -582,15 +586,73 @@ const declaredFacetWidgets = [
   },
 ];
 const declaredFacetStore = {
-  snapshot: { layoutContract: { listProfile: {} }, actionContract: { surfacePolicies: {} } },
+  snapshot: {
+    layoutContract: { listProfile: {}, containerTree: [] },
+    actionContract: { surfacePolicies: {}, actionRuleList: [] },
+    statusContract: {
+      globalStatus: {},
+      widgetStatus: [],
+      buttonStatus: [],
+      containerStatus: [],
+      selectorStatus: [
+        { selector: 'field.*', visible: true },
+        { selector: 'field.progress', readonly: true },
+      ],
+    },
+    dataContract: { dataMeta: {} },
+  },
   widgetsById: new Map(declaredFacetWidgets.map(widget => [widget.widgetId, widget])),
   widgetsByFieldCode: new Map(declaredFacetWidgets.map(widget => [widget.fieldCode, widget])),
   widgetsByFieldCodeAll: new Map(declaredFacetWidgets.map(widget => [widget.fieldCode, [widget]])),
-  widgetStatusById: new Map(),
+  widgetsByOwnerContainerId: new Map(),
+  widgetStatusById: new Map([
+    ['progress', { widgetId: 'progress', visible: true, readonly: true }],
+  ]),
+  buttonStatusById: new Map([
+    ['submit', { btnId: 'submit', visible: true, disabled: false }],
+  ]),
+  buttonStatusByBackendIdentity: new Map(),
+  containerStatusById: new Map(),
   primaryDataSource: {},
 } as unknown as ContractV2NormalizedStore;
 const canonicalFacetFields = resolveContractV2FieldDescriptorMap(declaredFacetStore);
 const formFacetFields = resolveContractV2FormFieldMap(declaredFacetStore);
+check(
+  resolveContractV2FieldDescriptorMap(declaredFacetStore) === canonicalFacetFields,
+  true,
+  'a normalized store reuses its canonical field descriptor projection',
+);
+check(
+  resolveContractV2FormFieldMap(declaredFacetStore) === formFacetFields,
+  true,
+  'a normalized store reuses its form field projection',
+);
+check(
+  collectContractV2FieldStatusByCode(declaredFacetStore) === collectContractV2FieldStatusByCode(declaredFacetStore),
+  true,
+  'a normalized store reuses its field-status index',
+);
+check(
+  collectContractV2ButtonStatusById(declaredFacetStore) === collectContractV2ButtonStatusById(declaredFacetStore),
+  true,
+  'a normalized store reuses its button-status projection',
+);
+check(
+  resolveContractV2RequiredFieldCodes(declaredFacetStore) === resolveContractV2RequiredFieldCodes(declaredFacetStore),
+  true,
+  'a normalized store reuses its required-field projection',
+);
+check(
+  resolveContractV2SelectorStatus(declaredFacetStore, ['field.progress']),
+  declaredFacetStore.snapshot.statusContract.selectorStatus[0],
+  'selector status preserves contract row order across wildcard and exact selectors',
+);
+const replacementFacetStore = { ...declaredFacetStore };
+check(
+  resolveContractV2FormFieldMap(replacementFacetStore) === formFacetFields,
+  false,
+  'a replacement normalized store does not reuse stale derived projections',
+);
 check(
   canonicalFacetFields.sc_source_res_id?.referenceModelField,
   'sc_source_model',

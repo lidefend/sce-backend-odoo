@@ -114,7 +114,7 @@ export function resolveCanonicalFormRenderState(
         presentContractV2Form(store, mode, runtimeValues, {
           recordPersisted: Number(errorScope?.recordId || 0) > 0,
           feedbackEvaluations,
-          modifierValues,
+          resolvedModifierValues: modifierValues,
         }),
         validationFieldErrors,
         errorScope,

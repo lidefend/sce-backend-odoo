@@ -1726,6 +1726,15 @@ for (const [hide, expectedCount] of [[false, 1], [true, 0]] as const) {
   assert.equal(shown.actionBar.length, expectedCount, 'context dependency readiness and action renderer share the binding');
 }
 console.log('[canonical_form_presenter] native context binding cases PASS count=7');
+const resolvedModifierValues = new Proxy<Record<string, unknown>>(Object.freeze({ state: 'draft' }), {
+  ownKeys() {
+    throw new Error('resolved modifier values must not be merged a second time');
+  },
+});
+assert.doesNotThrow(
+  () => presentContractV2Form(store, 'edit', undefined, { resolvedModifierValues }),
+  'presenter consumes one already-resolved modifier value set',
+);
 const nativeDynamicConstraintSnapshot = snapshot();
 nativeDynamicConstraintSnapshot.layoutContract.containerTree[0].children[0].readonly = {
   kind: 'field_compare', field: 'state', operator: '=', value: 'approved',
@@ -2547,6 +2556,28 @@ semanticReadonlySnapshot.layoutContract.containerTree[0].children[1].widgetList[
 semanticReadonlySnapshot.statusContract.widgetStatus[1] = {
   widgetId: 'field.state', visible: true, readonly: true, required: false, disabled: false,
 };
+const reactiveStructureStore = ref(createContractV2Store(semanticReadonlySnapshot));
+const reactiveStructureBefore = collectFields(presentContractV2Form(
+  reactiveStructureStore.value,
+  'readonly',
+).zones.primary)
+  .find((field) => field.fieldCode === 'name');
+assert.equal(reactiveStructureBefore?.label, 'Name');
+const reactiveStructureContract = reactiveStructureStore.value.snapshot.formStructureContract!;
+reactiveStructureContract.fieldLabels = {
+  ...(reactiveStructureContract.fieldLabels || {}),
+  name: 'Reactive name',
+};
+const reactiveStructureAfter = collectFields(presentContractV2Form(
+  reactiveStructureStore.value,
+  'readonly',
+).zones.primary)
+  .find((field) => field.fieldCode === 'name');
+assert.equal(
+  reactiveStructureAfter?.label,
+  'Reactive name',
+  'in-place form-structure label edits invalidate the semantic index',
+);
 const semanticReadonlyFloorplan = composeCanonicalFormFloorplan(presentContractV2Form(
   createContractV2Store(semanticReadonlySnapshot),
   'readonly',
@@ -5081,7 +5112,7 @@ const liveRows = useOne2manyRuntime({ model: () => 'x.document', recordId: () =>
 });
 const presentLiveRows = () => presentContractV2Form(liveCollectionStore, 'edit', collectionDraft, {
   recordPersisted: true,
-  modifierValues: liveRows.projectModifierValues(resolveContractV2ModifierValues(liveCollectionStore, collectionDraft)),
+  resolvedModifierValues: liveRows.projectModifierValues(resolveContractV2ModifierValues(liveCollectionStore, collectionDraft)),
 });
 liveRows.initRows('line_ids', [42]);
 assert.equal(presentLiveRows().actionBar.length, 0);
