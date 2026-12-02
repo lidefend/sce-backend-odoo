@@ -1,0 +1,180 @@
+{
+  "schema_version": 2,
+  "id": "FRONTEND-RUNTIME-EXECUTION-EFFICIENCY-20261203",
+  "branch": "refactor/frontend-runtime-execution-efficiency-20261203",
+  "goal": ".agent/goals/FRONTEND-RUNTIME-EXECUTION-EFFICIENCY-20261203.yaml",
+  "record": "docs/ops/iterations/frontend_runtime_execution_efficiency_20261203.md",
+  "status": "verification_pending",
+  "baseline_sha": "552f8bf1f2914f4377d3e9caf2d3ce7078fdeda0",
+  "formal_product_layer": "P0 generic contract consumption and frontend runtime",
+  "layer_target": "normalized contract selectors, modifier projection, form presentation, and explicit invalidation watchers",
+  "module": [
+    "frontend/apps/web/src/app/contracts/v2",
+    "frontend/apps/web/src/app/presentation",
+    "frontend/apps/web/src/pages",
+    "frontend/apps/web/src/app/usePublishedPageIdentity.ts",
+    "frontend/apps/web/scripts"
+  ],
+  "standard_vs_user_specific": "platform_engineering_standard",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/FRONTEND-RUNTIME-EXECUTION-EFFICIENCY-20261203.yaml",
+    ".agent/runs/FRONTEND-RUNTIME-EXECUTION-EFFICIENCY-20261203/run.json",
+    "docs/ops/iterations/frontend_runtime_execution_efficiency_20261203.md",
+    "frontend/apps/web/src/app/contracts/v2/store.ts",
+    "frontend/apps/web/src/app/presentation/contractFormPresenter.ts",
+    "frontend/apps/web/src/app/usePublishedPageIdentity.ts",
+    "frontend/apps/web/src/pages/ContractFormPage.vue",
+    "frontend/apps/web/src/pages/contractForm/canonicalFormRenderState.ts",
+    "frontend/apps/web/src/pages/contractForm/useRecordActionPresentation.ts",
+    "frontend/apps/web/src/pages/contractForm/useRecordFormLayout.ts",
+    "frontend/apps/web/src/pages/contractForm/ContractFormNativeCanvas.vue",
+    "frontend/apps/web/scripts/contract_shape_projection_test.ts",
+    "frontend/apps/web/scripts/canonical_form_presenter_test.ts",
+    "frontend/apps/web/scripts/contract_v2_occurrence_authority_test.ts",
+    "scripts/verify/frontend_page_identity_lifecycle_smoke.js"
+  ],
+  "exclude_preexisting_dirty_paths": [],
+  "environment": {
+    "kind": "offline",
+    "authority": "existing local Make tools and pinned frontend dependencies; no database or service access"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Affected Contract V2 selector, form presentation, native-layout, and watcher paths require lint, strict typecheck, focused behavior tests, and contract-basis guards."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "A published candidate must prove the optimized frontend against the current target base; local checks cannot substitute for exact-head integration."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is a mainline-level responsibility and is not claimed by this local implementation batch."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "This batch changes only frontend consumption and does not change a shared contract producer."
+    }
+  },
+  "checks": {
+    "contract_shape_projection": {
+      "target": "verify.frontend.contract_shape_projection.unit",
+      "inputs": [
+        "frontend/apps/web/src/app/contracts/v2/store.ts",
+        "frontend/apps/web/scripts/contract_shape_projection_test.ts",
+        "frontend/apps/web/package.json",
+        "frontend/pnpm-lock.yaml"
+      ],
+      "kind": "offline"
+    },
+    "canonical_form_presenter": {
+      "target": "verify.frontend.canonical_form_presenter.unit",
+      "inputs": [
+        "frontend/apps/web/src/app/presentation/contractFormPresenter.ts",
+        "frontend/apps/web/src/app/contracts/v2/store.ts",
+        "frontend/apps/web/scripts/canonical_form_presenter_test.ts",
+        "frontend/apps/web/package.json",
+        "frontend/pnpm-lock.yaml"
+      ],
+      "kind": "offline"
+    },
+    "contract_v2_occurrence_authority": {
+      "target": "verify.frontend.contract_v2_occurrence_authority.unit",
+      "inputs": [
+        "frontend/apps/web/src/pages/contractForm/useRecordFormLayout.ts",
+        "frontend/apps/web/src/app/contracts/v2/store.ts",
+        "frontend/apps/web/scripts/contract_v2_occurrence_authority_test.ts",
+        "frontend/apps/web/package.json",
+        "frontend/pnpm-lock.yaml"
+      ],
+      "kind": "offline"
+    },
+    "professional_relation_lifecycle": {
+      "target": "verify.frontend.professional_relation_lifecycle.unit",
+      "inputs": [
+        "frontend/apps/web/src/pages/ContractFormPage.vue",
+        "frontend/apps/web/src/pages/contractForm",
+        "frontend/apps/web/src/app/contracts/v2",
+        "frontend/apps/web/scripts/professional_relation_lifecycle_model_test.ts",
+        "frontend/apps/web/package.json",
+        "frontend/pnpm-lock.yaml"
+      ],
+      "kind": "offline"
+    },
+    "contract_basis": {
+      "target": "verify.frontend.contract_basis.unit",
+      "inputs": [
+        "frontend/apps/web/src",
+        "docs/architecture/frontend_contract_basis_ledger.json",
+        "scripts/verify/frontend_contract_basis_guard.py",
+        "scripts/verify/test_frontend_contract_basis_guard.py"
+      ],
+      "kind": "offline"
+    },
+    "scene_component_bridge_guard": {
+      "target": "verify.frontend.scene_component_bridge.guard",
+      "inputs": [
+        "frontend/apps/web/src/app/contracts/v2/store.ts",
+        "frontend/apps/web/src/app/presentation/contractFormPresenter.ts",
+        "frontend/apps/web/src/app/contractRuntime.ts",
+        "scripts/verify/frontend_scene_component_bridge_guard.py",
+        "scripts/verify/test_scene_audit_disclosure_guard.py",
+        "scripts/verify/test_contract_form_semantic_identity_guard.py"
+      ],
+      "kind": "offline"
+    },
+    "native_form_structure": {
+      "target": "verify.frontend.native_form_structure_responsibility.unit",
+      "inputs": [
+        "frontend/apps/web/src/pages/ContractFormPage.vue",
+        "frontend/apps/web/src/pages/contractForm/ContractFormNativeCanvas.vue",
+        "frontend/apps/web/scripts/native_form_structure_responsibility_test.ts",
+        "frontend/apps/web/package.json",
+        "frontend/pnpm-lock.yaml"
+      ],
+      "kind": "offline"
+    },
+    "form_canvas_layout": {
+      "target": "verify.frontend.form_canvas_layout.unit",
+      "inputs": [
+        "frontend/apps/web/src/pages/contractForm/ContractFormNativeCanvas.vue",
+        "frontend/apps/web/src/components/template/layoutSpan.ts",
+        "scripts/verify/frontend_form_canvas_layout_contract_test.ts"
+      ],
+      "kind": "offline"
+    },
+    "startup_performance": {
+      "target": "verify.frontend.startup_performance.unit",
+      "inputs": [
+        "frontend/apps/web/src/app/usePublishedPageIdentity.ts",
+        "frontend/apps/web/scripts/startup_performance_test.ts",
+        "frontend/apps/web/package.json",
+        "frontend/pnpm-lock.yaml"
+      ],
+      "kind": "offline"
+    },
+    "page_identity": {
+      "target": "verify.frontend.page_identity",
+      "inputs": [
+        "frontend/apps/web/src/app/usePublishedPageIdentity.ts",
+        "frontend/apps/web/src/app/pageIdentity.ts",
+        "frontend/apps/web/src/app/pageIdentityRuntime.ts",
+        "scripts/verify/frontend_page_identity_smoke.js",
+        "scripts/verify/frontend_page_identity_lifecycle_smoke.js",
+        "scripts/verify/frontend_page_identity_guard.py",
+        "frontend/apps/web/package.json",
+        "frontend/pnpm-lock.yaml"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Commit the page-identity publication fix, push PR #1106, and wait for the new exact-head required checks."
+}

@@ -39,6 +39,7 @@ export function useRecordFormLayout(context: {
   v2ContractStore: Ref<ContractV2NormalizedStore | null>;
   contractVisibleFields: ComputedRef<string[]>; onchangeModifiersPatch: Ref<Record<string, Record<string, unknown>>>;
   modifierValues?: () => Record<string, unknown>;
+  resolvedModifierValues?: () => Record<string, unknown>;
   formData: Record<string, unknown>; isQuickIntakeMode: ComputedRef<boolean>;
   contractFieldLabel: (name: string) => string; fieldSemanticMeta: (name: string) => FieldSemanticMeta;
   showHud: ComputedRef<boolean>; advancedExpanded: Ref<boolean>; coreFieldNames: ComputedRef<string[]>;
@@ -145,7 +146,8 @@ export function useRecordFormLayout(context: {
     const liveContainerVisibility = resolveNativeContainerStateDerivedStatus(
       String(source.type || source.containerType || '').trim().toLowerCase(),
       nativeModifierValue(liveSource, 'invisible'), containerStatus,
-      resolveContractV2ModifierValues(store, context.modifierValues?.() ?? context.formData),
+      context.resolvedModifierValues?.()
+        ?? resolveContractV2ModifierValues(store, context.modifierValues?.() ?? context.formData),
     );
     const invisible = blocked ? true : Boolean(live.invisible
       || (status.visible === false && !liveContainerVisibility));
@@ -286,7 +288,8 @@ export function useRecordFormLayout(context: {
   const nativeStatusbarNodeIdentity=computed(()=>nativeStatusbar.value.field
     ?selectNativeStatusbarOccurrence(canonicalNativeStatusbars.value,nativeStatusbar.value.field)?.nodeIdentity||''
     :'');
-  const modifierMainData=()=>resolveContractV2ModifierValues(context.v2ContractStore.value,context.modifierValues?.() ?? context.formData);
+  const modifierMainData=()=>context.resolvedModifierValues?.()
+    ?? resolveContractV2ModifierValues(context.v2ContractStore.value,context.modifierValues?.() ?? context.formData);
   const evaluateNativeModifierValue=(value:unknown)=>evaluateNativeModifierValueWithResolver(
     value,
     (field)=>resolveDeclaredModifierFieldValue(modifierMainData(),null,field),

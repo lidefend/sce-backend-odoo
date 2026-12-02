@@ -14,10 +14,10 @@ export function usePublishedPageIdentity(
   options: PublishedPageIdentityOptions,
 ) {
   const identity = computed(() => resolveProductPageIdentity(input.value));
-  watch([input, () => options.active?.() ?? true], ([value, active]) => {
+  watch([identity, () => options.active?.() ?? true], ([value, active]) => {
     if (!active) return;
-    publishPageIdentity(options.routeKey(), value);
-    options.onTitle?.(resolveProductPageIdentity(value).title);
-  }, { deep: true, immediate: options.immediate });
+    publishPageIdentity(options.routeKey(), input.value);
+    options.onTitle?.(value.title);
+  }, { immediate: options.immediate });
   return identity;
 }

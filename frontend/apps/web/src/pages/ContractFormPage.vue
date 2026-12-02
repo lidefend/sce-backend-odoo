@@ -870,10 +870,10 @@ const originalValues = ref<Record<string, unknown>>({});
 const recordVersionToken = ref('');
 const formData = reactive<Record<string, unknown>>({});
 const nativeRelationProjection = shallowRef<(values: Record<string, unknown>) => Record<string, unknown>>();
-function formModifierValues() {
+const resolvedModifierValues = computed(() => {
   const values = resolveContractV2ModifierValues(v2ContractStore.value, formData);
   return nativeRelationProjection.value ? nativeRelationProjection.value(values) : values;
-}
+});
 const feedbackDependencyPresence = ref<Set<string>>(new Set());
 let feedbackEvaluationRuntime: ReturnType<typeof useDraftFeedbackEvaluation> | undefined;
 const canonicalFormRenderState = computed(() => resolveCanonicalFormRenderState(
@@ -884,7 +884,7 @@ const canonicalFormRenderState = computed(() => resolveCanonicalFormRenderState(
   validationFieldErrors.value,
   { model: model.value, recordId: recordId.value },
   feedbackEvaluationRuntime?.states.value,
-  formModifierValues(),
+  resolvedModifierValues.value,
 ));
 const canonicalProductFloorplan = computed(() => canonicalFormRenderState.value.model
   ? composeCanonicalFormFloorplan(canonicalFormRenderState.value.model)
@@ -1962,7 +1962,7 @@ const {
   runtimeState, setStatusbarValue, showNativeDefaultSectionTitle, useNativeFormTree, layoutNodes,
   nativeFieldSchemasForNodes, nativeRequiredEditableFieldNames, collectSceneValidationPrecheckErrors, onTemplateFieldChange, relationFieldAdapter,
 } = useRecordActionPresentation({
-  modifierValues: formModifierValues, contractSaveAction,
+  resolvedModifierValues: () => resolvedModifierValues.value, contractSaveAction,
   beginActionFeedback: actionFeedback.begin,
   ErrorCodes, actionId, activeChatterLabel,
   activeChatterMode, activityAssigneeId, activityDeadline,

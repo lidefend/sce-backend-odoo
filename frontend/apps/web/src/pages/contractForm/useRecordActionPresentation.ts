@@ -39,6 +39,7 @@ export function useRecordActionPresentation(dependencies: PresentationDependenci
   const deleteNativeMessage = dependencies.deleteNativeMessage;
   const isFieldWritable = dependencies.isFieldWritable;
   const setTechnicalCompanionTextField = dependencies.setTechnicalCompanionTextField;
+  const resolvedModifierValues = dependencies.resolvedModifierValues;
   const formFields = computed(() => resolveContractV2FormFieldMap(v2ContractStore.value));
   const contractSaveLabel = computed(() => String(dependencies.contractSaveAction.value?.label || '').trim());
 
@@ -59,7 +60,8 @@ export function useRecordActionPresentation(dependencies: PresentationDependenci
       // contract's modifier dependency closure plus the live form values.
       // Resolving it against live form values alone drops the adapter exactly
       // when the declared state makes the action visible again.
-      values: resolveContractV2ModifierValues(v2ContractStore.value, dependencies.modifierValues?.() ?? formData as Record<string, unknown>),
+      values: resolvedModifierValues?.()
+        ?? resolveContractV2ModifierValues(v2ContractStore.value, dependencies.modifierValues?.() ?? formData as Record<string, unknown>),
       resolveActionReference: (requested) => resolveAuthorizedWindowActionTarget(
         routeAuthorityEntries(session.routeAuthority),
         requested,
@@ -180,7 +182,8 @@ export function useRecordActionPresentation(dependencies: PresentationDependenci
     nativeVisibleFieldNames, nativeVisibleSectionTitles, rawNativeFormLayoutNodes, resolveNativeButtonLabel,
     runtimeFieldStates, runtimeNativeFormLayoutNodes, runtimeOccurrenceState, runtimeState, setStatusbarValue, showNativeDefaultSectionTitle, useNativeFormTree,
   } = useRecordFormLayout({
-    v2ContractStore, contractVisibleFields, onchangeModifiersPatch, formData, modifierValues: dependencies.modifierValues,
+    v2ContractStore, contractVisibleFields, onchangeModifiersPatch, formData,
+    modifierValues: dependencies.modifierValues, resolvedModifierValues: dependencies.resolvedModifierValues,
     isQuickIntakeMode, contractFieldLabel, fieldSemanticMeta, showHud, advancedExpanded,
     coreFieldNames, advancedFieldNames, renderProfile, recordId, isContractFieldOrderEditable,
     fieldOrderDraft, fieldOrderPreviewActive, changedFieldGroupDraft, fieldMoveTargetDraft,

@@ -328,7 +328,7 @@ onMounted(() => {
   queueSectionRefresh();
 });
 onUpdated(queueSectionRefresh);
-watch(() => [props.layoutVisibilityRevision, props.layoutNodes], queueSectionRefresh, { deep: true });
+watch(() => [props.layoutVisibilityRevision, props.layoutNodes], queueSectionRefresh);
 watch(activeSection, () => void nextTick(() => scrollActiveSectionTabIntoView(true)));
 onBeforeUnmount(() => {
   sectionObserver?.disconnect();
