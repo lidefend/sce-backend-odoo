@@ -89,7 +89,8 @@
     "addons/smart_construction_core/tests/test_risk_action_execute_backend.py",
     "docs/audit/test_coverage_registry/test_coverage_registry.json",
     "docs/engineering_convergence/complexity_budget_report.md",
-    "docs/engineering_convergence/split_plan_queue.md"
+    "docs/engineering_convergence/split_plan_queue.md",
+    "addons/smart_core/tests/test_api_data_write_id_boundaries.py"
   ],
   "environment": {
     "kind": "runtime",
@@ -300,9 +301,9 @@
     }
   },
   "blockers": [
-    "Whole-chain architecture remains incomplete: canonical alias conflict, inferred handler responsibilities/effects, direct elevated mutations, cross-handler handle bypasses, incomplete transport coverage, placeholder successes and split transaction authority. See architecture standard section 8."
+    "Architecture closure pending: explicit handler family/effect declarations and shared authorization/preview/transaction authority; cross-handler handle bypasses, elevated mutation review, full transport coverage including five portal routes. Canonical alias and create/write payload identity boundaries now have local proof; not all architecture exit criteria are satisfied."
   ],
-  "next_exact_step": "Implement the final architecture from section 8: unify canonical identity and explicit handler execution declarations first, then converge effect/authorization/transaction consumers and retire redundant execution surfaces with actual runtime proof. Earlier experiment plans are superseded.",
+  "next_exact_step": "Continue architecture section 8: replace inferred family/effect authority with validated handler declarations and installed-registry reconciliation; unify preview and transaction consumers. Preserve identity iteration receipt 20261202T095850Z-1999892-42674771 (49 targets passed) and targeted mutation ORM receipt 1796205457705951784 (11 passed).",
   "id": "BACKEND-EXECUTION-CHAIN-GOVERNANCE-20261202",
   "branch": "refactor/backend-execution-chain-governance-20261202",
   "status": "active",

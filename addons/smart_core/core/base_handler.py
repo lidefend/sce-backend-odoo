@@ -144,8 +144,7 @@ class BaseIntentHandler:
     def is_write(self) -> bool:
         non_idempotent = bool(str(getattr(self, "NON_IDEMPOTENT_ALLOWED", "") or "").strip())
         params = self.params if isinstance(self.params, dict) else {}
-        payload = self.payload if isinstance(self.payload, dict) else {}
-        intent = str(payload.get("intent") or getattr(self, "INTENT_TYPE", "") or "")
+        intent = str(self.INTENT_TYPE or "")
         return is_write_intent(intent, params, non_idempotent=non_idempotent)
 
     def enforce_required_groups(self):
@@ -169,10 +168,20 @@ class BaseIntentHandler:
             else:
                 self.params = payload or {}
 
+        # Payload identity is a claim, never execution authority. The selected
+        # class owns the operation; declared aliases normalize to that identity.
+        claimed_intent = self.payload.get("intent") if isinstance(self.payload, dict) else None
+        if claimed_intent and claimed_intent not in (self.INTENT_TYPE, *self.ALIASES):
+            return {"ok": False, "error": {
+                "code": "INTENT_IDENTITY_MISMATCH",
+                "message": "Payload intent does not match the selected handler",
+            }}
+        if isinstance(self.payload, dict):
+            self.payload = dict(self.payload, intent=self.INTENT_TYPE)
         payload_context = self.payload.get("context") if isinstance(self.payload, dict) else None
         for preview_context in (self.context, ctx, payload_context):
             denied = preview_write_error(
-                self.payload.get("intent") or self.INTENT_TYPE, self.params, preview_context,
+                self.INTENT_TYPE, self.params, preview_context,
                 non_idempotent=bool(getattr(self, "NON_IDEMPOTENT_ALLOWED", "")))
             if denied:
                 return denied

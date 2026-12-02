@@ -173,7 +173,7 @@ class TestApiDataWriteIdBoundaries(unittest.TestCase):
             domain,
             {"applied": True, "project_id": 3},
         )
-        handler = self.module.ApiDataWriteHandler(
+        handler = self.module.ApiDataCreateHandler(
             env={"res.partner": _Model()},
             params={"model": "res.partner", "vals": {"name": "A", "project_id": "bad"}},
         )
@@ -184,6 +184,7 @@ class TestApiDataWriteIdBoundaries(unittest.TestCase):
         self.assertEqual(result["code"], 400)
         self.assertEqual(result["error"]["reason_code"], "USER_ERROR")
         self.assertEqual(result["error"]["message"], "project_id 无效")
+
 
     def test_unknown_model_field_is_rejected_before_orm_write(self):
         handler = self.module.ApiDataWriteHandler(
@@ -212,7 +213,7 @@ class TestApiDataWriteIdBoundaries(unittest.TestCase):
                 return _Record(42)
 
         model = NativeCreateModel()
-        handler = self.module.ApiDataWriteHandler(
+        handler = self.module.ApiDataCreateHandler(
             env={"hr.job": model},
             params={"model": "hr.job", "vals": {"name": "Tenant role"}},
         )
@@ -224,6 +225,7 @@ class TestApiDataWriteIdBoundaries(unittest.TestCase):
         self.assertEqual(model.access_modes, ["create"])
         self.assertEqual(model.create_calls, [{"name": "Tenant role"}])
         self.assertFalse(hasattr(self.module.ApiDataWriteHandler, "ALLOWED_MODELS"))
+
 
     def test_create_denied_by_native_acl_never_reaches_model_create(self):
         access_error = self.module.AccessError
@@ -240,7 +242,7 @@ class TestApiDataWriteIdBoundaries(unittest.TestCase):
                 return _Record(42)
 
         model = NativeDeniedModel()
-        handler = self.module.ApiDataWriteHandler(
+        handler = self.module.ApiDataCreateHandler(
             env={"hr.job": model},
             params={"model": "hr.job", "vals": {"name": "Denied role"}},
         )
@@ -251,6 +253,7 @@ class TestApiDataWriteIdBoundaries(unittest.TestCase):
         self.assertEqual(result["code"], 403)
         self.assertEqual(result["error"]["reason_code"], "PERMISSION_DENIED")
         self.assertEqual(model.create_calls, [])
+
 
     def test_write_uses_native_acl_and_record_rule_before_write(self):
         class NativeWriteRecord(_Record):
@@ -328,7 +331,7 @@ class TestApiDataWriteIdBoundaries(unittest.TestCase):
         self.assertIn("专用配置入口", result["error"]["message"])
 
     def test_approval_policy_cannot_use_generic_create_proxy(self):
-        handler = self.module.ApiDataWriteHandler(
+        handler = self.module.ApiDataCreateHandler(
             env={"sc.approval.policy": _Model()},
             params={"model": "sc.approval.policy", "vals": {"name": "Bad Policy"}},
         )
@@ -339,6 +342,7 @@ class TestApiDataWriteIdBoundaries(unittest.TestCase):
         self.assertEqual(result["code"], 403)
         self.assertEqual(result["error"]["reason_code"], "UNSUPPORTED_SOURCE")
         self.assertIn("专用配置入口", result["error"]["message"])
+
 
 
 if __name__ == "__main__":

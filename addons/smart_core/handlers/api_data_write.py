@@ -244,7 +244,9 @@ class _ApiDataMutationHandler(BaseIntentHandler):
     def handle(self, payload=None, ctx=None):
         payload = payload or {}
         params = self._collect_params(payload)
-        intent = (payload.get("intent") or self.INTENT_TYPE or "").strip().lower()
+        intent = self.INTENT_TYPE
+        if payload.get("intent") and payload["intent"] != intent:
+            return self._err(400, "载荷意图与执行器身份不一致", "INTENT_IDENTITY_MISMATCH")
         model = self._get_model(params)
 
         if not model:

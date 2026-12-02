@@ -76,6 +76,24 @@ class TestApiDataWriteUnlinkIdempotencyBackend(TransactionCase):
         self.assertEqual(data.get("idempotency_replay_reason_code"), "")
         self.assertFalse(bool(data.get("idempotency_deduplicated")))
 
+    def test_direct_mutation_handler_rejects_other_operation_identity(self):
+        project = self.env["project.project"].create({"name": "Identity unchanged"})
+        for handler_cls, claimed in (
+            (ApiDataWriteHandler, "api.data.create"),
+            (ApiDataCreateHandler, "api.data.write"),
+        ):
+            with self.subTest(handler=handler_cls.INTENT_TYPE):
+                before = self.env["project.project"].search_count([])
+                result = handler_cls(self.env).handle({
+                    "intent": claimed,
+                    "params": {"model": "project.project", "id": project.id,
+                               "values": {"name": "Must not execute"}},
+                })
+                self.assertFalse(result["ok"])
+                self.assertIn("INTENT_IDENTITY_MISMATCH", str(result))
+                self.assertEqual(self.env["project.project"].search_count([]), before)
+                self.assertEqual(project.name, "Identity unchanged")
+
     def test_api_data_create_defaults_intent_when_missing(self):
         handler = ApiDataCreateHandler(self.env, payload={})
         result = handler.handle(

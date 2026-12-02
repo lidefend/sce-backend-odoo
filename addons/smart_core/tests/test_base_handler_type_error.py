@@ -180,20 +180,35 @@ class TestBaseHandlerTypeError(unittest.TestCase):
         self.assertEqual(result["params"], {"x": 1})
         self.assertEqual(result["context"], {"trace": "t"})
 
-    def test_write_detection_uses_runtime_payload_intent_alias(self):
-        base_cls = self.base.BaseIntentHandler
-
-        class Handler(base_cls):
-            INTENT_TYPE = "api.data"
+    def test_payload_cannot_change_selected_handler_operation(self):
+        class Handler(self.base.BaseIntentHandler):
+            INTENT_TYPE = "api.data.write"
             REQUIRED_GROUPS = ["allowed.group"]
 
             def handle(self):
-                return {"ok": True}
+                raise AssertionError("mismatched identity reached business execution")
 
         handler = Handler(env=_FakeEnv())
-        handler.run(payload={"intent": "api.data.write", "params": {"model": "x.model"}})
+        for claimed in ("api.data.create", "api.data", "read.intent"):
+            with self.subTest(claimed=claimed):
+                result = handler.run(payload={"intent": claimed, "params": {}})
+                self.assertEqual(result["error"]["code"], "INTENT_IDENTITY_MISMATCH")
+                self.assertTrue(handler.is_write())
 
-        self.assertTrue(handler.is_write())
+    def test_declared_alias_cannot_downgrade_preview_write_protection(self):
+        class Handler(self.base.BaseIntentHandler):
+            INTENT_TYPE = "api.data.write"
+            ALIASES = ["legacy.record"]
+
+            def handle(self):
+                raise AssertionError("alias reached mutation in preview")
+
+        original = {"intent": "legacy.record", "params": {}}
+        handler = Handler(env=_FakeEnv())
+        result = handler.run(payload=original, ctx={"preview_token": "test"})
+        self.assertEqual(result["error"]["code"], "CONFIG_PREVIEW_READ_ONLY")
+        self.assertEqual(handler.payload["intent"], "api.data.write")
+        self.assertEqual(original["intent"], "legacy.record")
 
     def test_required_groups_allow_any_declared_group(self):
         base_cls = self.base.BaseIntentHandler

@@ -318,3 +318,14 @@ Inherited candidate validation passed 43 affected targets with receipt `.runtime
 - 首次合并检查命中 `PIT-009`：装配输入组合变化，沿用主线 v174 的输入摘要不成立。已将缓存版本提升至 v175，并按实际合并源码重新生成输入摘要和 handler 来源哈希；未放宽守卫。原始失败：`.runtime/agent-runs/BACKEND-EXECUTION-CHAIN-GOVERNANCE-20261202/main-merge-targeted.log`。
 - 修复后 `make verify.unified_page_contract.v2.assembler verify.intent_group.authorization.unit verify.extension.consumers.unit verify.frontend.dev.incremental.unit` 退出 0；选测单元 319 项通过。原始日志：`.runtime/agent-runs/BACKEND-EXECUTION-CHAIN-GOVERNANCE-20261202/main-merge-targeted-v2.log`。生成报告由登记入口刷新。
 - 本检查点仅证明上述合并相关断言；前序 ORM 证据保留原候选身份，不能冒充合并后远端集成。完整执行职责、实际副作用和事务权威收敛仍未完成，继续按架构标准第 8 节推进。
+
+
+### Handler 执行身份收敛（2026-12-02）
+
+- `BaseIntentHandler.run()` 在权限与业务执行前校验载荷身份，仅接受 Handler 正式身份及声明别名；权限/预览的写判断统一使用 Handler 声明。规范化复制载荷，避免改写调用者对象。
+- 普通 create/write 的共享内部实现也拒绝跨操作载荷；不能利用直接 `.handle()` 调用改变操作身份。该防线不意味着其他跨 Handler `.handle()` 调用已完成退役。
+- `verify.intent_group.authorization.unit`、`verify.extension.consumers.unit`、`verify.intent.execution_boundary.guard` 均退出 0。边界检查初次发现四个创建负例仍实例化编辑 Handler，属于 `PIT-017` 的过期验证调用；已改为正式创建 Handler，保留原 ACL/参数断言。最初误用不存在 Make 名称未执行检查；随后使用已登记目标。
+- 新增真实 ORM 身份不匹配断言：create/write 相互冒充时记录数量及已有记录名称均不变。`local.test.test MODULE=smart_construction_core TEST_TAGS=/smart_construction_core:TestApiDataWriteUnlinkIdempotencyBackend` **11 项通过**，源码未变化，隔离数据库清理为 absent。回执 `.runtime/test-baseline/1796205457705951784/receipt.json`。
+- 原始日志统一位于本 run 的 `.runtime/agent-runs/BACKEND-EXECUTION-CHAIN-GOVERNANCE-20261202/handler-identity-*`。下一步继续职责/效果声明及安装态全量对账；此前主线复验仍运行，未宣称收口。
+
+合并后身份收敛的 `make ci.local.iteration` 已退出 0：实际执行 49 个受影响目标，回执状态 passed，测试计数 1392。回执 `.runtime/frontend-dev-validation/executions/20261202T095850Z-1999892-42674771/receipt.json`；完整日志 `identity-convergence-iteration.log`。本地精准验证已通过，未替代后端候选的远端集成、完整模块覆盖或整个架构退出标准。
