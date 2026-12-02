@@ -239,6 +239,7 @@
     "make/frontend.mk",
     "make/help.mk",
     "make/runtime_ops.mk",
+    "scripts/audit/test_generate_change_impact_verification_inventory.py",
     "scripts/audit/verification_lane_dispositions.json",
     "scripts/common/scene_legacy_contract.py",
     "scripts/contract/export_all.sh",
@@ -1098,7 +1099,7 @@
   "blockers": [
     "Exact candidate local aggregate, independent review and required PR 1095 CI pending. Main 517385a9 is merged locally without rewriting published history. Persistent industry audit remains not_run + environment_defect."
   ],
-  "next_exact_step": "Validate live change-impact acceptance assertions without historical report-byte gate (PIT-020), then resume final candidate publication; 19 completed aggregate target logs retained, no pass claimed for failed aggregate.",
+  "next_exact_step": "Verify P4 inventory reports observed debt including zero, preserve v5 failure (obsolete positive-debt assertion, PIT-020), then resume existing publication with valid evidence reuse.",
   "id": "BACKEND-EXECUTION-CHAIN-GOVERNANCE-20261202",
   "branch": "refactor/backend-execution-chain-governance-20261202",
   "status": "active",

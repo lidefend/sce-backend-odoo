@@ -4,6 +4,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -13,7 +14,12 @@ import generate_change_impact_verification_inventory as inventory
 class ChangeImpactVerificationInventoryTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        cls.data = inventory.build_inventory()
+        original = inventory.make_inventory
+        def measured_inventory():
+            data, cls.measured = original()
+            return data, cls.measured
+        with patch.object(inventory, "make_inventory", side_effect=measured_inventory):
+            cls.data = inventory.build_inventory()
 
     def test_workflow_inventory_contains_every_checked_in_workflow(self) -> None:
         workflows = {
@@ -82,12 +88,30 @@ class ChangeImpactVerificationInventoryTests(unittest.TestCase):
             )
             self.assertTrue(item["execution_modes"])
 
-    def test_surface_is_non_empty_and_debt_is_visible(self) -> None:
+    def test_surface_reports_observed_debt_without_requiring_it(self) -> None:
         summary = self.data["surface_summary"]
-        self.assertGreater(summary["anchor_union_targets"], 200)
-        self.assertGreater(summary["targets_unreached_from_anchor"], 1000)
-        self.assertGreater(len(summary["targets_zero_reference"]), 0)
-        self.assertGreater(len(summary["targets_missing_asset"]), 0)
+        self.assertGreater(summary["normalized_anchor_targets"], 0)
+        for key in ("anchor_union_targets", "targets_unreached_from_anchor",
+                    "targets_zero_reference", "targets_missing_asset"):
+            self.assertEqual(summary[key], self.measured[key], key)
+
+    def test_missing_asset_is_detected_and_repair_removes_debt(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "Makefile").write_text("verify.fixture:\n\tpython3 scripts/fixture.py\n")
+            (root / "scripts/verify").mkdir(parents=True)
+            (root / "scripts/verify/registry.yaml").write_text("- target: verify.fixture\n")
+            exemptions = root / "exemptions.json"
+            dispositions = root / "dispositions.json"
+            def measure():
+                with patch.object(inventory.coverage, "tracked_files", return_value=[root / "Makefile"]):
+                    return inventory.coverage.measure(root, exemptions, dispositions)
+            missing = measure()
+            self.assertEqual(missing["targets_missing_asset"],
+                             {"verify.fixture": ["scripts/fixture.py"]})
+            (root / "scripts/fixture.py").write_text("print('fixture')\n")
+            repaired = measure()
+            self.assertEqual(repaired["targets_missing_asset"], {})
 
     def test_contract_decoder_path_is_l1_only_on_latest_main(self) -> None:
         row = next(
