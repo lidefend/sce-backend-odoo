@@ -392,6 +392,7 @@ RULES = (
     Rule(("scripts/common/scene_legacy_contract.py", "scripts/verify/scene_legacy_assertions.py", "scripts/verify/scene_legacy_auth_smoke.py", "scripts/verify/scene_legacy_contract_guard.py", "scripts/verify/scene_legacy_deprecation_smoke.py", "scripts/verify/scene_legacy_docs_guard.py", "scripts/verify/portal_execute_button.sh"), ("verify.scene.legacy_endpoint.guard", "audit.verification.lane_coverage.check")),
     Rule(("scripts/verify/baselines/semantic_behavior_guard_baseline.json", "scripts/verify/semantic_behavior_guard_report.py", "scripts/verify/sprint_week2_final_report.py", "scripts/verify/phasex_operating_summary_report.py"), ("audit.verification.lane_coverage.check",)),
     Rule(("scripts/e2e/e2e_scene_smoke.py", "scripts/verify/capability_smoke.py", "scripts/verify/intent_smoke_utils.py", "scripts/verify/marketplace_smoke.py", "scripts/verify/ops_batch_smoke.py", "scripts/verify/scene_catalog_auth_smoke.py", "scripts/verify/scene_admin_smoke.py", "scripts/verify/subscription_smoke.py", "scripts/verify/test_intent_smoke_transport.py"), ("verify.intent.smoke_transport.unit", "verify.scene.legacy_endpoint.guard")),
+    Rule(("addons/smart_construction_core/views/support/scene_orchestration_views.xml",), ("verify.platform_company_access_manifest.guard", "verify.configuration_pack.orm")),
     # Baseline debt families retain explicit owning-module coverage. Unknown
     # paths still fail closed; these entries do not authorize generic skips.
     Rule((
