@@ -28,10 +28,15 @@ ROOT = Path(__file__).resolve().parents[2]
 POLICY_ROOT = Path(__file__).resolve().parents[2]
 POLICY_PATH = ROOT / "config/ci/risk_tiering_v1.json"
 FRONTEND_CONTRACT_DIAGNOSTIC_PATHS = (
-    # Contract producers and their canonical decoder.
+    # Contract producers, projection services and their canonical decoder.
+    "addons/smart_core/app_config_engine/**",
+    "addons/smart_core/core/*contract*.py",
+    "addons/smart_core/core/contract_runtime/**",
+    "addons/smart_core/core/unified_page_contract_v2_*.py",
+    "addons/smart_core/handlers/*contract*.py",
+    "addons/smart_core/model/*contract*.py",
+    "addons/smart_core/utils/*contract*.py",
     "frontend/apps/web/src/app/contracts/v2/**",
-    "addons/smart_core/core/unified_page_contract_v2_assembler.py",
-    "addons/smart_core/handlers/ui_contract_v2.py",
     "addons/smart_construction_core/core_extension_contract_normalizers.py",
     # Generic consumers whose failures only appear when form, overlay and
     # relation composition is mounted together.
@@ -42,6 +47,8 @@ FRONTEND_CONTRACT_DIAGNOSTIC_PATHS = (
     "frontend/apps/web/src/pages/contractForm/CanonicalFormNodeRenderer.vue",
     "frontend/apps/web/src/pages/contractForm/canonicalNativeFormBridge.ts",
     "frontend/apps/web/src/pages/contractForm/useRecordFormActions.ts",
+    "frontend/apps/web/src/pages/contractForm/useRecordRelationshipFields.ts",
+    "frontend/apps/web/src/pages/contractForm/one2manyUtils.ts",
     "frontend/apps/web/src/pages/contractForm/RelationSearchDialog.vue",
     "frontend/apps/web/src/components/template/FormSection.vue",
     "frontend/apps/web/src/components/template/formSection.types.ts",
@@ -70,7 +77,11 @@ class Classification:
 
     @property
     def frontend_mode(self) -> str:
-        if self.lane == "RELEASE" or self.frontend_full_required:
+        if (
+            self.lane == "RELEASE"
+            or self.frontend_full_required
+            or self.frontend_contract_release_required
+        ):
             return "full"
         if self.frontend_runtime_changed:
             return "standard"
@@ -82,6 +93,11 @@ class Classification:
             _matches(path, FRONTEND_CONTRACT_DIAGNOSTIC_PATHS)
             for path in self.paths
         )
+
+    @property
+    def frontend_contract_release_required(self) -> bool:
+        """Generic contract consumption changes need the authoritative browser."""
+        return self.frontend_contract_diagnostic_required
 
     @property
     def professional_mode(self) -> str:
@@ -158,6 +174,9 @@ class Classification:
             "frontend_full_required": str(self.frontend_full_required).lower(),
             "frontend_contract_diagnostic_required": str(
                 self.frontend_contract_diagnostic_required
+            ).lower(),
+            "frontend_contract_release_required": str(
+                self.frontend_contract_release_required
             ).lower(),
             "changed_path_count": str(len(self.paths)),
             "changed_paths_json": json.dumps(self.paths, separators=(",", ":")),

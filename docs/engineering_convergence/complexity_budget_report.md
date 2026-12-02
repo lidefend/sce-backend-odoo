@@ -139,9 +139,9 @@ Generated from repository source files. This report is informational during the 
 | 1284 | Python source | `scripts/ops/daily_candidate_data_continuity.py` |
 | 1275 | Python source | `scripts/audit/native_scene_inventory.py` |
 | 1271 | Python source | `addons/smart_construction_core/models/support/scene_orchestration.py` |
+| 1271 | Python source | `scripts/ci/test_ci_risk_workflow_contract.py` |
 | 1271 | Python source | `scripts/ops/retire_historical_branch_refs.py` |
 | 1267 | Python source | `scripts/verify/local_dev_runtime_performance.py` |
-| 1265 | Python source | `scripts/ci/test_ci_risk_workflow_contract.py` |
 | 1264 | Python source | `addons/smart_construction_core/models/core/cost_domain.py` |
 | 1254 | Python source | `addons/smart_core/tests/test_api_data_list_param_boundaries.py` |
 | 1250 | TypeScript source | `frontend/apps/web/src/app/contracts/v2/types.ts` |
@@ -173,6 +173,7 @@ Generated from repository source files. This report is informational during the 
 | 1131 | Python source | `scripts/release/test_release_publication.py` |
 | 1128 | Python source | `addons/smart_construction_core/models/support/approval_policy.py` |
 | 1128 | Python source | `addons/smart_core/tests/test_execute_button_server_action_boundaries.py` |
+| 1124 | TypeScript source | `frontend/apps/web/src/pages/contractForm/one2manyUtils.ts` |
 | 1121 | Python source | `scripts/release/production_backup_restore.py` |
 | 1120 | Python source | `addons/smart_core/handlers/execute_button.py` |
 | 1117 | Python source | `scripts/ops/codex_agent_controller.py` |
@@ -184,7 +185,6 @@ Generated from repository source files. This report is informational during the 
 | 1094 | JavaScript source | `scripts/verify/list_search_group_usability_audit.js` |
 | 1091 | Python source | `scripts/ops/test_platform_security_admin_credential.py` |
 | 1087 | Python source | `scripts/verify/frontend_v2_policy_projection_guard.py` |
-| 1086 | TypeScript source | `frontend/apps/web/src/pages/contractForm/one2manyUtils.ts` |
 | 1081 | Python source | `addons/smart_core/tests/test_page_assembler_view_orchestration_versions.py` |
 | 1078 | JavaScript source | `scripts/verify/pfl035_payment_request_runtime_acceptance.mjs` |
 | 1075 | Python source | `scripts/verify/test_dev_acceptance_release_identity.py` |
@@ -267,7 +267,7 @@ Generated from repository source files. This report is informational during the 
 | 806 | Python source | `addons/smart_construction_core/models/core/funding_baseline.py` |
 | 804 | Python source | `addons/smart_construction_core/tests/test_patch_b_read_aggregate_security.py` |
 | 802 | Python source | `addons/smart_core/handlers/chatter_timeline.py` |
-| 553 | YAML workflow | `.github/workflows/frontend_release_gate.yml` |
+| 559 | YAML workflow | `.github/workflows/frontend_release_gate.yml` |
 | 499 | Shell script | `scripts/dev/frontend_acceptance_baseline_rebuild.sh` |
 | 467 | Shell script | `scripts/audit/smoke_business_full.sh` |
 | 402 | Shell script | `scripts/dev/local_clean_finance_fixture.sh` |

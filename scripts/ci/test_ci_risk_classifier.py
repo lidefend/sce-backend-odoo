@@ -165,11 +165,16 @@ class CIRiskClassifierTests(unittest.TestCase):
         self.assertEqual(result.frontend_mode, "standard")
         self.assertTrue(result.frontend_runtime_changed)
 
-    def test_contract_runtime_changes_require_the_bounded_payment_diagnostic(self) -> None:
+    def test_contract_runtime_changes_require_the_authoritative_frontend_release(self) -> None:
         for path in (
             "frontend/apps/web/src/app/contracts/v2/schema.ts",
+            "addons/smart_core/app_config_engine/services/assemblers/page_assembler.py",
+            "addons/smart_core/app_config_engine/services/view_Parser/parsers Tree Form.py",
+            "addons/smart_core/core/contract_lifecycle.py",
+            "addons/smart_core/core/contract_runtime/semantic_resolver.py",
             "addons/smart_core/core/unified_page_contract_v2_assembler.py",
             "addons/smart_core/handlers/ui_contract_v2.py",
+            "addons/smart_core/utils/contract_governance_field_semantics.py",
             "addons/smart_construction_core/core_extension_contract_normalizers.py",
             "frontend/apps/web/src/components/design-system/ScDialog.vue",
             "frontend/apps/web/src/components/design-system/ScDrawer.vue",
@@ -178,6 +183,8 @@ class CIRiskClassifierTests(unittest.TestCase):
             "frontend/apps/web/src/pages/contractForm/CanonicalFormNodeRenderer.vue",
             "frontend/apps/web/src/pages/contractForm/canonicalNativeFormBridge.ts",
             "frontend/apps/web/src/pages/contractForm/useRecordFormActions.ts",
+            "frontend/apps/web/src/pages/contractForm/useRecordRelationshipFields.ts",
+            "frontend/apps/web/src/pages/contractForm/one2manyUtils.ts",
             "frontend/apps/web/src/pages/contractForm/RelationSearchDialog.vue",
             "frontend/apps/web/src/components/template/FormSection.vue",
             "frontend/apps/web/src/components/template/formSection.types.ts",
@@ -186,11 +193,10 @@ class CIRiskClassifierTests(unittest.TestCase):
             with self.subTest(path=path):
                 result = classify([path], event_name="pull_request")
                 self.assertTrue(result.frontend_contract_diagnostic_required)
-                self.assertEqual(
-                    "standard" if path.startswith("frontend/") else "skip",
-                    result.frontend_mode,
-                )
+                self.assertTrue(result.frontend_contract_release_required)
+                self.assertEqual("full", result.frontend_mode)
                 self.assertEqual("true", result.outputs()["frontend_contract_diagnostic_required"])
+                self.assertEqual("true", result.outputs()["frontend_contract_release_required"])
         self.assertFalse(
             classify(
                 ["frontend/apps/web/src/pages/ProjectListPage.vue"],
@@ -203,6 +209,12 @@ class CIRiskClassifierTests(unittest.TestCase):
                 event_name="pull_request",
             ).frontend_contract_diagnostic_required
         )
+        unrelated_backend = classify(
+            ["addons/smart_construction_core/models/core/funding_baseline.py"],
+            event_name="pull_request",
+        )
+        self.assertFalse(unrelated_backend.frontend_contract_diagnostic_required)
+        self.assertNotEqual("full", unrelated_backend.frontend_mode)
 
     def test_professional_frontend_delivery_batch_avoids_release_and_backend_lanes(self) -> None:
         result = classify(

@@ -556,3 +556,19 @@
 - 必须：所有 date/datetime 原生字段节点必须同时从字段类型投影 temporal 到 fieldInfo 和 canonical field node；契约测试必须覆盖 type=field 根节点，不能只扫 tree column 或 fieldInfo。
 - 验证：python3 addons/smart_core/tests/test_unified_page_contract_v2_kanban_action_registry.py; make local.test.test MODULE=smart_construction_core TEST_TAGS=/smart_construction_core:TestDailyContractSettlementNativeLowcode; exact-head and exact-main frontend_release_gate browser.
 - 来源：exact-main run 46805527025 failure-contract.json: payment.request containerTree type=field date_request fieldInfo.temporal present, node temporal absent
+
+### PIT-068 — 契约生产或消费改动不能用 focused diagnostic 代替 PR release browser
+
+- 现象：PR #1102 的 frontend_release_gate 为绿，但 authoritative frontend release command 被 skipped；只有 focused payment-request diagnostic 运行。合并后的 exact-main 全量浏览器立即复现 ContractGapError。
+- 根因：risk classifier 已把 contract schema、assembler、decoder 和通用 relation consumer 标成 contract diagnostic，但 PR effective lane 把 full 降为 standard，并让 focused diagnostic 成为替代，而不是要求 authoritative release browser；初版修复还漏掉了 page assembler、view parser 和 contract lifecycle 生产者。
+- 必须：任何 Contract V2 producer/projection service/decoder、schema、form/relation composition consumer 路径在 PR 中都必须输出 frontend_contract_release_required=true 并运行权威 frontend release command；focused diagnostic 只能在 full 之外补充，不能替代。范围覆盖 `app_config_engine/**`、契约生命周期、Contract V2 core/handler/utils/model 族及前端 canonical consumer。
+- 验证：python3 -m unittest scripts.ci.test_ci_risk_classifier scripts.ci.test_ci_risk_workflow_contract; exact-head PR frontend_release_gate step Run the single authoritative frontend release command 必须 success 而非 skipped.
+- 来源：PR #1102 run 46811605829 frontend_release_gate: authoritative release step skipped; exact-main run 46812740568 failed the same browser path.
+
+### PIT-069 — 关系子表列必须在异步 descriptor 到达前消费 occurrence temporal
+
+- 现象：exact-main payment.request 契约中每个 date_request occurrence 都已有 temporal，前端仍在首帧抛 field.date_request.temporal；relation field descriptor 异步加载完成后才恢复正常。
+- 根因：one2manyColumnsFromSubview 只从 async descriptor 读取 temporal，忽略当前 subview row/column occurrence 已声明的 temporal，导致 column 的声明字段在首帧暂态丢失。
+- 必须：关系子表 column 构建必须优先消费当前 row/business column 的已声明 temporal，再回退 descriptor temporal；不得依据字段类型在前端重新推导。测试必须覆盖 descriptor 尚未到达的 occurrence。
+- 验证：make verify.frontend.collection_view_semantics.unit; exact-head frontend_release_gate authoritative browser; exact-main full audit.
+- 来源：exact-main run 46812740568 failure-contract: all date_request carriers include temporal, while frontend relation column loses it before async descriptors; final merged main 0c90222.

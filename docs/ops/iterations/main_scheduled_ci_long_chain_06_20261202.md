@@ -140,3 +140,46 @@ Local verification for the continuation:
   `5ca415d45a96...`
 - Odoo evidence marker extraction now tolerates logger text appended directly
   after the base64 payload; its P4 unit covers the recovered boundary.
+
+## Batch 8: relation-column consumption and PR lane closure
+
+After batch 7 merged, exact-main still failed. The captured contract proved all
+five relation/model responses already carried temporal authority on every
+`date_request` carrier. The remaining defect was temporal loss during the
+frontend's asynchronous relation-column construction:
+`one2manyColumnsFromSubview` read temporal only from the late relation
+descriptor, ignoring the current occurrence's declared temporal until that
+descriptor arrived.
+
+The column builder now consumes the occurrence/business-column declaration
+first and uses descriptor temporal only as the next declared fallback. It does
+not derive temporal from field type. The collection-view regression exercises
+the pre-descriptor frame.
+
+PR #1102 also exposed a validation-routing gap: its authoritative frontend
+release command was skipped because contract consumers were routed to a focused
+diagnostic lane. Contract producer/decoder and form/relation consumption paths
+now set `frontend_contract_release_required=true`; the release range includes
+the complete `app_config_engine/**` production path, native view/tree parser,
+contract lifecycle, Contract V2 core/handler/utils/model families, canonical
+frontend decoder, and form/relation consumers. PRs run the authoritative
+release command for those paths. Focused diagnostics remain supplemental.
+
+PIT-068 and PIT-069 record the PR routing and asynchronous-consumption failures.
+
+Local verification after the final routing expansion:
+
+- collection-view semantics: PASS, 60 tests
+- risk classifier/workflow contract: PASS, 88 tests
+- component-driver inventory regeneration: PASS, 18 tests
+- final `ci.local.iteration`: PASS, all 19 required targets, with 13
+  re-executed and 6 valid upstream targets reused; 350 covered test
+  observations, of which 160 were newly executed and 190 were reused
+- `ci.delivery.freeze.prepare`: PASS
+
+The first final-iteration attempt failed closed with
+`baseline_evidence_defect`: the component-driver inventory digest still
+described the pre-validation `one2manyUtils.ts` bytes. The governed refresh
+entry regenerated the inventory, its 18 tests passed, and the iteration reused
+only the six upstream results whose declared inputs were unchanged. No product
+assertion, gate, or test was removed or weakened.
