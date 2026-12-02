@@ -17,7 +17,7 @@ TEST_DIRS = [
     ROOT / "addons" / "smart_construction_core" / "tests",
     ROOT / "scripts" / "verify",
 ]
-REPORT_MD = ROOT / "docs" / "ops" / "audit" / "intent_permission_matrix.md"
+REPORT_MD = ROOT / ".runtime" / "backend" / "intent_permission_matrix.md"
 ARTIFACT_JSON = ROOT / "artifacts" / "backend" / "intent_permission_matrix.json"
 @dataclass
 class IntentRow:

@@ -121,6 +121,7 @@
     "addons/smart_construction_scene/handlers/scenario_dependency.py",
     "addons/smart_construction_scene/profiles/scene_registry_content.py",
     "addons/smart_construction_scene/tests/test_action_only_scene_semantic_supply.py",
+    "addons/smart_construction_scene/tests/test_tenant_scene_activation.py",
     "addons/smart_core/controllers/intent_dispatcher.py",
     "addons/smart_core/controllers/platform_duty_controller.py",
     "addons/smart_core/controllers/platform_maintenance_access_controller.py",
@@ -196,6 +197,7 @@
     "addons/smart_core/tests/test_api_data_write_id_boundaries.py",
     "addons/smart_core/tests/test_base_handler_type_error.py",
     "addons/smart_core/tests/test_business_config_surface.py",
+    "addons/smart_core/tests/test_entry_publication_authority.py",
     "addons/smart_core/tests/test_execute_button_server_action_boundaries.py",
     "addons/smart_core/tests/test_execution_family_catalog.py",
     "addons/smart_core/tests/test_file_download_authorization.py",
@@ -221,12 +223,16 @@
     "docs/architecture/p0_contract_producer_01/remediation_design.json",
     "docs/architecture/scene_orchestration_v0_1.md",
     "docs/audit/test_coverage_registry/test_coverage_registry.json",
+    "docs/contract/cases.yml",
+    "docs/contract/exports/intent_catalog.json",
+    "docs/contract/exports/intent_catalog_enriched.json",
     "docs/contracts/delivery_pack_v0_2.md",
     "docs/contracts/marketplace_v0_1.md",
     "docs/engineering_convergence/complexity_budget_report.md",
     "docs/engineering_convergence/split_plan_queue.md",
     "docs/engineering_convergence/test_inventory.csv",
     "docs/engineering_convergence/test_inventory_summary.md",
+    "docs/ops/audit/intent_capability_matrix.md",
     "docs/ops/codex_execution_allowlist.md",
     "docs/ops/codex_workspace_execution_rules.md",
     "docs/ops/iterations/backend_execution_chain_convergence_20261202.md",
@@ -243,6 +249,7 @@
     "scripts/audit/verification_lane_dispositions.json",
     "scripts/common/scene_legacy_contract.py",
     "scripts/contract/export_all.sh",
+    "scripts/contract/export_catalogs.py",
     "scripts/contract/snapshot_export.py",
     "scripts/e2e/e2e_scene_smoke.py",
     "scripts/ops/change_impact_acceptance.py",
@@ -262,7 +269,9 @@
     "scripts/verify/frontend_dev_incremental.py",
     "scripts/verify/industry_module_product_boundary_guard.py",
     "scripts/verify/intent_cases_integrity_guard.py",
+    "scripts/verify/intent_catalog_example_shape_guard.py",
     "scripts/verify/intent_execution_boundary_guard.py",
+    "scripts/verify/intent_layered_catalog_report.py",
     "scripts/verify/intent_permission_matrix_report.py",
     "scripts/verify/intent_smoke_utils.py",
     "scripts/verify/legacy_scene_endpoint_guard.py",
@@ -285,6 +294,7 @@
     "scripts/verify/semantic_behavior_guard_report.py",
     "scripts/verify/sprint_week2_final_report.py",
     "scripts/verify/subscription_smoke.py",
+    "scripts/verify/test_contract_catalog_paths.py",
     "scripts/verify/test_contract_fidelity_plan_guard.py",
     "scripts/verify/test_controller_execution_transport_guard.py",
     "scripts/verify/test_coverage_registry.yaml",
@@ -740,7 +750,7 @@
     },
     "final_contract_polymorphic_reference_integration": {
       "target": "verify.contract.polymorphic_reference.integration",
-      "kind": "offline",
+      "kind": "runtime",
       "inputs": [
         "addons/smart_core/",
         "addons/smart_construction_core/",
@@ -753,7 +763,7 @@
     },
     "final_contract_relation_active_actions_integration": {
       "target": "verify.contract.relation_active_actions.integration",
-      "kind": "offline",
+      "kind": "runtime",
       "inputs": [
         "addons/smart_core/",
         "addons/smart_construction_core/",
@@ -909,7 +919,7 @@
     },
     "final_p0_contract_producer_p0a_descriptor_conformance": {
       "target": "verify.p0_contract_producer.p0a.descriptor_conformance",
-      "kind": "offline",
+      "kind": "runtime",
       "inputs": [
         "addons/smart_core/",
         "addons/smart_construction_core/",
@@ -922,7 +932,7 @@
     },
     "final_p0_contract_producer_p0a_money": {
       "target": "verify.p0_contract_producer.p0a.money",
-      "kind": "offline",
+      "kind": "runtime",
       "inputs": [
         "addons/smart_core/",
         "addons/smart_construction_core/",
@@ -1099,7 +1109,7 @@
   "blockers": [
     "Exact candidate local aggregate, independent review and required PR 1095 CI pending. Main 517385a9 is merged locally without rewriting published history. Persistent industry audit remains not_run + environment_defect."
   ],
-  "next_exact_step": "Verify P4 inventory reports observed debt including zero, preserve v5 failure (obsolete positive-debt assertion, PIT-020), then resume existing publication with valid evidence reuse.",
+  "next_exact_step": "Finish remaining static guards after sibling failures collected; catalog/source evidence separation, actual runtime classification, registry and two stale consumer fixtures corrected. Freeze candidate, run governed publication once with original failed receipts retained.",
   "id": "BACKEND-EXECUTION-CHAIN-GOVERNANCE-20261202",
   "branch": "refactor/backend-execution-chain-governance-20261202",
   "status": "active",

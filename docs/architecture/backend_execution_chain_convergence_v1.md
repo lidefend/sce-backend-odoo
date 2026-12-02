@@ -104,6 +104,9 @@ Odoo 请求事务执行器负责成功提交、flush 和重试。HTTP 适配器�
 设计文档的旧哈希、实现授权布尔值、历史快照数量和层层报告汇总不能作为行为证据。
 历史 semantic/week2/phasex 汇总链已退役，不重写历史快照制造绿灯。
 统一 run 保存当前责任、身份、原始日志与未覆盖项，不新增平行证据台账。
+契约目录是源码与已有示例的索引，不生成推测响应。`example_evidence=not_recorded`
+明确表示没有记录示例，`behavioral_acceptance=not_established_by_catalog` 不授予行为通过；
+已声明案例仍校验快照引用与非空响应形状。真实执行由安装态定向测试和远端集成负责。
 
 ## 场景与 pack 的正式入口
 

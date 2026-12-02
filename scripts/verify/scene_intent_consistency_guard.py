@@ -16,7 +16,7 @@ INTENT_ENRICHED_JSON = ROOT / "docs" / "contract" / "exports" / "intent_catalog_
 CAPABILITY_REGISTRY = ROOT / "addons" / "smart_construction_core" / "services" / "capability_registry.py"
 SCENE_TILES_XML = ROOT / "addons" / "smart_construction_scene" / "data" / "sc_scene_tiles.xml"
 REPORT_JSON = ROOT / "artifacts" / "backend" / "scene_intent_consistency_guard.json"
-REPORT_MD = ROOT / "docs" / "ops" / "audit" / "scene_intent_consistency.md"
+REPORT_MD = ROOT / ".runtime" / "backend" / "scene_intent_consistency.md"
 
 
 def _safe_json(path: Path) -> dict:

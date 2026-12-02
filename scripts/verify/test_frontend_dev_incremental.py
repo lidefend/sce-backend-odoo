@@ -1873,6 +1873,9 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             "verify.smart_core.intent_smoke.orm",
         ])
 
+    def test_executable_contract_cases_select_catalog_validation(self) -> None:
+        self.assertIn("verify.contract.catalog", select_targets(["docs/contract/cases.yml"]))
+
     def test_runtime_capability_catalog_selects_its_projection_unit(self) -> None:
         for path in (
             "addons/smart_core/delivery/runtime_capability_catalog.py",

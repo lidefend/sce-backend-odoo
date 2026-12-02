@@ -416,11 +416,13 @@ class TestActualPublicationConsumers(unittest.TestCase):
             # Exercise the same authorization function called before dispatch,
             # including its write-intent declaration requirement.
             policy.__package__ = 'odoo.addons.smart_core.security'
-            with patch.object(policy, 'registered_handlers', return_value={
-                    'scenario.activation.set': handlers.ScenarioActivationSetHandler,
-                    'scenario.activation.centers.set': handlers.ScenarioCenterActivationSetHandler}):
+            selected_handlers = {
+                'scenario.activation.set': handlers.ScenarioActivationSetHandler,
+                'scenario.activation.centers.set': handlers.ScenarioCenterActivationSetHandler,
+            }
+            with patch.object(policy, 'registered_handlers', return_value=selected_handlers):
                 for intent in ('scenario.activation.set', 'scenario.activation.centers.set'):
-                    self.assertTrue(operation.is_write_intent(intent, {}))
+                    self.assertTrue(operation.is_write_intent(intent, {}, handler_cls=selected_handlers[intent]))
                     env.user.has_group = lambda group: group == 'smart_construction_core.group_sc_cap_business_config_admin'
                     self.assertTrue(policy.authorize_intent(env, intent, {})['allowed'])
                     env.user.has_group = lambda group: False

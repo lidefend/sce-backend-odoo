@@ -8,7 +8,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 INTENT_ENRICHED_JSON = ROOT / "docs" / "contract" / "exports" / "intent_catalog_enriched.json"
-REPORT_MD = ROOT / "docs" / "ops" / "audit" / "intent_layered_catalog.md"
+REPORT_MD = ROOT / ".runtime" / "backend" / "intent_layered_catalog.md"
 
 
 def _safe_json(path: Path) -> dict:

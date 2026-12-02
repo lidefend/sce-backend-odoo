@@ -8,7 +8,7 @@ from pathlib import Path
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Fail if any intent examples have no response data/error key coverage."
+        description="Validate recorded example shapes; a source catalog is not behavioral acceptance."
     )
     parser.add_argument("--catalog", default="docs/contract/exports/intent_catalog.json")
     args = parser.parse_args()
@@ -28,9 +28,13 @@ def main() -> int:
             continue
         intent = str(item.get("intent") or "").strip() or "<unknown>"
         examples = item.get("examples") if isinstance(item.get("examples"), list) else []
+        evidence = item.get("example_evidence")
         if not examples:
-            offenders.append(intent)
+            if evidence != "not_recorded" or item.get("behavioral_acceptance") != "not_established_by_catalog":
+                offenders.append(intent)
             continue
+        if evidence != "recorded":
+            offenders.append(intent)
         has_covered_example = False
         for ex in examples:
             if not isinstance(ex, dict):

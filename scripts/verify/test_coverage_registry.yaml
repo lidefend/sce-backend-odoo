@@ -328,6 +328,14 @@ entries:
   gate: 'make:verify.local.dev.conditioned.feedback.orm :: conditioned_processing_feedback'
   reason: Reachable only through a hand-invoked make/test entry; no recurring workflow selects this group.
     Keep as an on-demand disposition until a scheduled or PR gate selects it.
+- group: configuration_pack_execution
+  kind: odoo_tag
+  status: on-demand
+  owner: construction-product
+  dispose: class-selected
+  gate: 'make:verify.configuration_pack.orm :: configuration_pack_execution'
+  reason: Reachable only through a hand-invoked make/test entry; no recurring workflow selects this group.
+    Keep as an on-demand disposition until a scheduled or PR gate selects it.
 - group: contract
   kind: odoo_tag
   status: unwired

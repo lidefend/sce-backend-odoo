@@ -1089,7 +1089,8 @@
       "owner": "construction-product",
       "evidence": [
         "make:verify.configuration_pack.orm :: configuration_pack_execution"
-      ]
+      ],
+      "disposition": "class-selected"
     },
     {
       "group": "contract_assembly_determinism",
