@@ -19,7 +19,7 @@ const server = await createServer({
     load(id) {
       if (id !== entryId) return undefined;
       return `
-        import { createApp, h } from 'vue';
+        import { createApp, h, ref, nextTick } from 'vue';
         import Dropdown from '/src/components/design-system/ScDropdown.vue';
         import Button from '/src/components/design-system/ScButton.vue';
         import Renderer from '/src/components/template/NativeFormTreeRenderer.vue';
@@ -30,6 +30,12 @@ const server = await createServer({
           action: { actionKey: 'action_' + index, level: 'smart', kind: 'object' },
         }));
         window.nativeActionEvidence = { selected: [], declared: actions.filter(a => a.visible).map(a => a.action.actionKey) };
+        const busy = ref(true);
+        window.setButtonBusy = async (value) => { busy.value = value; await nextTick(); };
+        const host = document.createElement('div');
+        host.id = 'button-readiness'; document.body.appendChild(host);
+        createApp({ render: () => h(Button, { id: 'save-draft-contrast', variant: 'primary', disabled: busy.value }, () => '保存草稿') }).mount(host);
+
         if (${denialScope}) {
           window.denialEvents = [];
           createApp({ render: () => h(Dropdown, { items: [{value:'blocked',label:'办理',disabled:true,reasonMessage:'先补齐依据'}],
@@ -77,6 +83,22 @@ try {
       results.push({ width, pointer: width === 390 ? 'touch' : 'mouse', keyboardVisible, clickClosed, clickVisible, events, pass: keyboardVisible && clickClosed && clickVisible && events.length === 0 });
       continue;
     }
+    await page.locator('#save-draft-contrast').waitFor({ state: 'visible' });
+    const buttonReadiness = await page.evaluate(async () => {
+      const button = document.querySelector('#save-draft-contrast');
+      // Finish the initial disabled transition so the next enablement samples
+      // exactly the product's disabled-to-enabled state change.
+      await Promise.all(button.getAnimations().map(animation => animation.finished));
+      getComputedStyle(button).opacity;
+      await window.setButtonBusy(false);
+      const samples = [];
+      for (let frame = 0; frame < 18; frame += 1) {
+        const style = getComputedStyle(button);
+        samples.push({ disabled: button.disabled, opacity: Number(style.opacity), background: style.backgroundColor, color: style.color });
+        await new Promise(resolve => requestAnimationFrame(resolve));
+      }
+      return { samples, enabledOpaque: samples.every(row => !row.disabled && row.opacity === 1) };
+    });
     const buttons = page.locator('.native-actions--smart [data-action-key]');
     await buttons.first().waitFor({ state: 'visible' });
     const declared = await page.evaluate(() => window.nativeActionEvidence.declared);
@@ -96,8 +118,8 @@ try {
     const autoMenus = await page.locator('[data-semantic-component="NativeActionOverflowMenu"]').count();
     const pass = JSON.stringify(actual) === JSON.stringify(declared) && actual.length === 6
       && geometry.every(item => item.fits && item.labelUnclipped) && disabledDeclared && deniedEvents === 0
-      && JSON.stringify(selected) === JSON.stringify(['action_6']) && autoMenus === 0;
-    results.push({ width, declared, actual, geometry, disabledDeclared, deniedEvents, selected, autoMenus, pass });
+      && JSON.stringify(selected) === JSON.stringify(['action_6']) && autoMenus === 0 && buttonReadiness.enabledOpaque;
+    results.push({ width, declared, actual, geometry, disabledDeclared, deniedEvents, selected, autoMenus, buttonReadiness, pass });
   }
   const pass = results.every(item => item.pass) && errors.length === 0;
   console.log(JSON.stringify({ pass, renderer: denialScope ? 'ScDropdown+ScPopover' : 'NativeFormTreeRenderer', driver: 'real', results, errors }, null, 2));

@@ -362,3 +362,11 @@ Follow-up branch `fix/main-scheduled-ci-long-chain-09-20261202` uses this same r
 另发现 SKIP_PERF 在浏览器矩阵之后才加载已有性能报告，早期功能失败会写空 FAIL 覆盖原报告（PIT-055）。将同 SHA/schema/PASS 校验移到矩阵之前，保留性能与功能结果独立。远端产物中的性能样本已被原流程覆盖，不能据此给出 CPU 因果结论。原始证据 runner-diagnostics-candidate-failure.log 与 runner-diagnostics-candidate-evidence/。整体候选失败，主线未收口；修复后需要新精确候选远端验证。
 
 修复后 `make ci.local.iteration` 退出 0，8 个受影响目标通过，测试计数 564；回执 `.runtime/frontend-dev-validation/executions/20261202T104251Z-2326367-178148497/receipt.json`。新增 actionability 与提前读取隔离性能证据的行为回归均通过。仅本地精准验证，不替代新候选远端完整前端。
+
+### main fafe3f10：按钮启用过渡对比度修复
+
+PR1104 已受保护合并，精确 main 六车道已启动；公共/专业/辅助/合并检查通过。前端 46871748937 性能 PASS，唯一功能阻断是 payment-form 保存草稿 color-contrast=3.97（要求 4.5）。本地观察器曾因 TLS handshake timeout 退出，随后只恢复原 manifest verify，未重复 dispatch。
+
+P0 标准共享 UI 样式、P4 回归测试：TDesign button 使用 transition:all，项目禁用 opacity=0.55；按钮恢复 enabled 后仍逐帧从低透明度过渡到 1，导致可交互文字短暂低对比度。登记的 native_form_action_presentation.browser 在 1440/390 实际 ScButton 上均复现 enabledOpaque=false，无控制台错误（PIT-017）。公共桥接样式明确仅过渡背景、边框、文字色和阴影，透明度随启用状态即时恢复；不改业务权限、禁用语义或无障碍阈值。原始日志 button-opacity-before.log，修复复验 button-opacity-after.log。本地职责为该实际组件回归与受影响增量，远端为新精确 PR HEAD，主线资格必须在合并后新 main 完整验证。
+
+修复后真实组件浏览器检查及 primitive_adapter 检查退出 0；两种宽度 enabledOpacity 全帧为 1，原有禁用/事件/布局检查仍通过。`ci.local.iteration` 4 个目标通过、测试计数 79，回执 `20261202T120402Z-2886409-278195759/receipt.json`。主线失败证据未改写；新候选仍需远端及新 main 发布资格验证。

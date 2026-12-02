@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "baseline_sha": "58c69ef83baa84522adfb602efb6280d5cf5c06c",
+  "baseline_sha": "fafe3f103134585409f581c0a1c925bf36a60a63",
   "scope": [
     ".agent/active-runs.json",
     ".agent/EXECUTION_PITFALLS.md",
@@ -60,7 +60,9 @@
     "scripts/verify/frontend_runtime_performance_sample.mjs",
     "scripts/verify/frontend_performance_budget.test.mjs",
     "scripts/verify/frontend_dev_incremental.py",
-    "scripts/verify/test_frontend_dev_incremental.py"
+    "scripts/verify/test_frontend_dev_incremental.py",
+    "frontend/packages/ui/src/kits/tdesign/theme.css",
+    "scripts/verify/frontend_native_form_action_presentation_browser.mjs"
   ],
   "environment": {
     "kind": "runtime",
@@ -69,8 +71,8 @@
   "verification_responsibility": {
     "local_targeted": {
       "status": "required",
-      "entrypoint": "make verify.product.entry_publication.unit; make verify.frontend.professional_relation_lifecycle.unit; make ci.local.iteration",
-      "reason": "P0 native record identity and selected-company startup plus P4 reactive relation projection validated by 54 affected targets / 1519 test observations and actual fixture class 16 tests. Clean 11c54b337 disposable delivery-hardening passed J09-J11, 68 responsive pages, zero blocking accessibility findings and all seven performance budgets. Full smart_core baseline remains deferred_remote."
+      "entrypoint": "make verify.frontend.native_form_action_presentation.browser verify.frontend.primitive_adapter.unit; make ci.local.iteration",
+      "reason": "P0 shared button presentation: verify real ScButton disabled-to-enabled opacity and contrast in the registered browser harness; preserve all semantic authority and accessibility thresholds. P4 regression harness only, no business or persistent data change."
     },
     "remote_integration": {
       "status": "required",
@@ -156,10 +158,10 @@
     "Exact-head PR integration and independent review remain pending.",
     "Exact-main six-workflow release qualification remains pending."
   ],
-  "next_exact_step": "Validate and publish P4 runner diagnostic observations after bounded same-main retry failed login median 3052ms while company switch passed at 1996ms; no third blind retry and no budget change. Compare exact-path CI CPU/load facts before product changes.",
+  "next_exact_step": "Reproduce enabled button opacity interpolation with actual ScButton/CSS, fix owning shared presentation if confirmed, run scoped checks, publish protected PR and validate exact new main again.",
   "id": "MAIN-SCHEDULED-CI-LONG-CHAIN-06-20261202",
   "goal_id": "MAIN-SCHEDULED-CI-LONG-CHAIN-06-20261202",
-  "branch": "fix/main-scheduled-ci-long-chain-09-20261202",
+  "branch": "fix/main-release-button-contrast-20261202",
   "status": "active",
   "goal": ".agent/goals/MAIN-SCHEDULED-CI-LONG-CHAIN-06-20261202.yaml",
   "record": "docs/ops/iterations/main_scheduled_ci_long_chain_06_20261202.md"
