@@ -1,0 +1,56 @@
+schema_version: 1
+
+goal:
+  id: MAIN-SCHEDULED-CI-LONG-CHAIN-06-20261202
+  title: repair_sixth_exact_main_release_audit_chain
+  status: verification_pending
+  formal_product_layer: P0 + P4
+  layer_target: temporal authority across relation subview delivery carriers
+  module:
+    - addons/smart_core
+    - addons/smart_construction_core
+    - config/frontend
+    - docs/planning/custom-frontend-integration
+    - scripts/verify
+    - .agent
+    - docs/ops/iterations
+  standard_vs_user_specific: platform_mechanism
+  objective: >-
+    Repair the exact-main frontend release failure at
+    30462ebc5942b6bb462a5def54a321203166bfc7 where the settlement-order
+    relation subview publishes date_request without temporal authority in
+    columns_schema, fields and relation search-dialog columns.
+  product_result: >-
+    Every delivered relation-subview carrier that exposes a date or datetime
+    field publishes the canonical temporal declaration, while the frontend stays
+    fail-closed and performs no semantic fallback.
+  why_here: >-
+    The omission is in the P0 native relation projection path shared by parser and
+    relation search-dialog construction.
+  why_not_elsewhere:
+    - Do not synthesize temporal semantics in the frontend.
+    - Do not satisfy one carrier while leaving sibling carriers incomplete.
+    - Do not remove ContractGapError or relax the release browser gate.
+  blast_radius:
+    behavior:
+      - native x2many tree columns_schema carries temporal
+      - native x2many field metadata carries temporal
+      - relation search-dialog date columns carry temporal
+    exclusions:
+      - no deployment, persistent database migration or user-data change
+  validation:
+    required:
+      - focused settlement relation-subview ORM tests
+      - assembled contract guard and affected contract tests
+      - make ci.local.iteration
+      - exact-head required PR CI
+      - exact-main operator full audit after merge
+  rollback: >-
+    Revert the P0 projection, cache pin and verification changes together. No
+    persistent data or deployment rollback is required.
+  completion:
+    batch: verification_pending
+    mainline_integration: not_run
+    scheduled_release: not_run
+    deployment: not_applicable
+    user_acceptance: not_applicable

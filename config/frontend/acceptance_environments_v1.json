@@ -20,7 +20,7 @@
           "odoo": "sc_fe_r2_p1_01_odoo"
         },
         "services": {
-          "compose_backend_port": 19083,
+          "compose_backend_port": 19084,
           "backend_container": "sc-backend-odoo-acceptance",
           "backend_port": 18082,
           "frontend_port": 5175,
@@ -278,9 +278,9 @@
           "odoo": "sc_fe_local_release_odoo"
         },
         "services": {
-          "compose_backend_port": 19093,
+          "compose_backend_port": 19094,
           "backend_container": "sc-backend-odoo-local-release",
-          "backend_port": 18092,
+          "backend_port": 18094,
           "frontend_port": 5185,
           "frontend_pidfile": "/tmp/sc-frontend-local-release.pid",
           "frontend_logfile": "/tmp/sc-frontend-local-release.log"

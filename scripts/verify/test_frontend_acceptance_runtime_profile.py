@@ -45,8 +45,23 @@ class AcceptanceRuntimeProfileTest(unittest.TestCase):
         self.assertEqual(values["ODOO_DBFILTER"], "^sc_frontend_acceptance$")
         self.assertEqual(values["DB_DATA"], "sc_fe_r2_p1_01_db")
         self.assertEqual(values["SC_ACCEPTANCE_CREDENTIAL_CONTAINER"], "sc-fe-r2-p1-01-odoo-1")
+        self.assertEqual(values["ODOO_PORT"], "19084")
         self.assertEqual(values["BACKEND_ACCEPTANCE_PORT"], "18082")
         self.assertEqual(values["FRONTEND_ACCEPTANCE_PORT"], "5175")
+
+    def test_disposable_uses_ports_owned_exclusively_by_its_managed_carrier(self):
+        with mock.patch.object(PROFILE, "_primary_worktree", return_value=ROOT):
+            values = PROFILE.resolve("disposable")
+        self.assertEqual(values["ODOO_PORT"], "19094")
+        self.assertEqual(values["BACKEND_ACCEPTANCE_PORT"], "18094")
+        self.assertEqual(values["FRONTEND_ACCEPTANCE_PORT"], "5185")
+        local = self.resolve_policy(self.policy)
+        for key in (
+            "ODOO_PORT",
+            "BACKEND_ACCEPTANCE_PORT",
+            "FRONTEND_ACCEPTANCE_PORT",
+        ):
+            self.assertNotEqual(values[key], local[key])
 
     def test_exact_checkout_uses_reviewed_primary_worktree_authority(self):
         with tempfile.TemporaryDirectory() as directory:
