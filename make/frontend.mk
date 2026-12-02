@@ -217,8 +217,15 @@ verify.frontend.scene_entry_contract.unit: guard.prod.forbid
 	@python3 addons/smart_core/tests/test_system_init_scene_runtime_surface_builder.py
 	@python3 addons/smart_core/tests/test_scene_provider_target_identity_merge.py
 
+.PHONY: verify.backend.app_entry.retirement.guard
+verify.backend.app_entry.retirement.guard: guard.prod.forbid
+	@python3 scripts/verify/test_industry_module_product_boundary_guard.py
+	@python3 scripts/verify/industry_module_product_boundary_guard.py --scope retired-apps
+
 .PHONY: verify.backend.navigation_delivery.unit
 verify.backend.navigation_delivery.unit: guard.prod.forbid verify.navigation_contract_compiler.unit verify.runtime_capability_catalog.unit verify.scene.shell_compiler.unit
+	@python3 addons/smart_core/tests/test_app_shell_boundaries.py
+	@python3 addons/smart_core/tests/test_admin_predicate_split.py
 	@python3 addons/smart_core/tests/test_navigation_entry_target.py
 	@python3 addons/smart_core/tests/test_system_init_payload_builder_semantics.py
 	@python3 addons/smart_core/tests/test_system_init_extension_fact_merger.py

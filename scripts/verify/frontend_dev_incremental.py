@@ -34,6 +34,7 @@ from scripts.ops.agent_run_context import (
 )
 from scripts.ops.incremental_execution import (
     committed_runtime_tree_sha256,
+    runtime_tree_sha256,
     ENVIRONMENT_FIELDS,
     current_identity as incremental_current_identity,
     verified_receipt as incremental_verified_receipt,
@@ -556,9 +557,22 @@ RULES = (
         "verify.frontend.scene_entry_contract.unit",
     )),
     Rule((
+        "addons/smart_core/handlers/app_shell.py",
+        "addons/smart_core/tests/test_app_shell_boundaries.py",
+        "addons/smart_core/tests/test_admin_predicate_split.py",
         "addons/smart_core/core/system_init_extension_fact_merger.py",
         "addons/smart_core/tests/test_system_init_extension_fact_merger.py",
     ), ("verify.backend.navigation_delivery.unit",)),
+    Rule((
+        "addons/smart_construction_core/handlers/app_catalog.py",
+        "addons/smart_construction_core/handlers/app_nav.py",
+        "addons/smart_construction_core/handlers/app_open.py",
+        "scripts/verify/industry_module_product_boundary_guard.py",
+        "scripts/verify/test_industry_module_product_boundary_guard.py",
+    ), (
+        "verify.backend.navigation_delivery.unit",
+        "verify.backend.app_entry.retirement.guard",
+    )),
     Rule((
         "addons/smart_construction_scene/__init__.py",
         "addons/smart_construction_scene/core_extension.py",
@@ -3770,9 +3784,8 @@ RULES = (
     )),
     # INDUSTRY-BUSINESS-MODEL-02 spans project orchestration, plan/WBS/task
     # boundaries, formal settlement authority and BOQ task assignment. These
-    # paths must route to the batch's focused ORM and read-only content audit
-    # rather than becoming unmapped merely because the targets are registered
-    # separately in the active run.
+    # code changes select isolated ORM proof. Persistent development-data audit
+    # belongs to explicit data acceptance, not ordinary source validation.
     Rule((
         "addons/smart_construction_core/handlers/my_work_summary.py",
         "addons/smart_construction_core/models/core/boq.py",
@@ -3799,8 +3812,10 @@ RULES = (
         "addons/smart_construction_core/views/core/plan_management_views.xml",
         "addons/smart_construction_core/wizard/project_task_from_boq_wizard.py",
         "scripts/e2e/e2e_boq_to_wbs_task_preflight.py",
-        "scripts/verify/industry_business_model_02_data_audit.py",
     ), (
+        "verify.industry_business_model_02.orm",
+    )),
+    Rule(("scripts/verify/industry_business_model_02_data_audit.py",), (
         "verify.industry_business_model_02.orm",
         "verify.industry_business_model_02.data_audit",
     )),
@@ -5265,14 +5280,45 @@ def test_execution_metrics(output: str) -> dict:
     }
 
 
-def _run_make_target(target: str, root: Path, log_path: Path) -> dict:
+def completed_make_prerequisites(root: Path, target: str, completed: dict[str, dict], *, declared_offline: set[str]) -> list[str]:
+    """Reuse only successful direct offline prerequisites from this execution.
+
+    GNU Make -o applies only to this invocation, not recursive Make. Dynamic
+    rules and target-specific variables retain ordinary execution semantics.
+    Runtime checks are never suppressed by this source-bound mechanism.
+    """
+    from scripts.audit.verification_lane_coverage import parse_make, read_make_files, join_continuations
+    _owners, _recipes, dependencies, phony = parse_make(root)
+    candidates = set(dependencies.get(target, ())) & set(completed) & phony
+    candidates &= declared_offline
+    candidates = {name for name in candidates if completed[name].get("status") == "passed"
+                  and completed[name].get("returncode") == 0}
+    if not candidates or target not in phony:
+        return []
+    unsafe = set()
+    for path in read_make_files(root):
+        for line in join_continuations(path.read_text().splitlines()):
+            if line.startswith("\t") or line.lstrip().startswith("#") or ":" not in line:
+                continue
+            names, _, tail = line.partition(":")
+            if any(token in tail for token in ("=", "$", ";", ":")):
+                unsafe.update(names.split())
+    if target in unsafe:
+        return []
+    return sorted(candidates - unsafe)
+
+
+def _run_make_target(target: str, root: Path, log_path: Path, *, satisfied_prerequisites: list[str] | None = None) -> dict:
     # Make recipes must propagate each unexpected runner/pipeline failure.
     # Command-line assignments also reach recursive Make; do not inspect log
     # words because explicitly handled negative tests may legitimately fail.
     # This is the same shell policy as the repository Makefile, enforced even
     # for isolated producer Makefiles that omit their own shell declaration.
     command = ["make", "--no-print-directory", "SHELL=bash",
-               ".SHELLFLAGS=-eu -o pipefail -c", target]
+               ".SHELLFLAGS=-eu -o pipefail -c"]
+    for prerequisite in satisfied_prerequisites or ():
+        command.extend(["-o", prerequisite])
+    command.append(target)
     execution_kind = target_execution_kind(target)
     started = time.time()
     try:
@@ -5395,6 +5441,7 @@ def execute_targets(
     iteration_checkpoint_sha: str = "",
     iteration_checkpoint_kind: str = "",
     excluded_targets: set[str] | None = None,
+    offline_targets: set[str] | None = None,
 ) -> int:
     paths = sorted(set(paths))
     excluded_targets = excluded_targets or set()
@@ -5713,12 +5760,28 @@ def execute_targets(
     result_rows = dict(reusable_results)
     result_rows.update(handoff_results)
     executed_targets: set[str] = set()
+    # Include governance/docs in the same-execution boundary. This fingerprint
+    # is not a cross-candidate cache and never upgrades an old receipt.
+    execution_source = runtime_tree_sha256(root, excluded_prefixes=())
+    payload["executionSourceSha256"] = execution_source
     for target in targets:
         if target in carried_results:
             result_rows[target] = carried_results[target]
             continue
         log_path = receipt_directory / f"{target}.log"
-        result = _run_make_target(target, root, log_path)
+        satisfied = completed_make_prerequisites(
+            root, target, {name: result_rows[name] for name in executed_targets},
+            declared_offline=set(offline_targets or ()))
+        if satisfied and (not execution_source or runtime_tree_sha256(root, excluded_prefixes=()) != execution_source):
+            payload.update(status="blocked", reason="source changed before prerequisite evidence reuse; refreeze required")
+            break
+        result = (_run_make_target(target, root, log_path, satisfied_prerequisites=satisfied)
+                  if satisfied else _run_make_target(target, root, log_path))
+        if satisfied:
+            result["satisfiedPrerequisites"] = satisfied
+            result["prerequisiteEvidence"] = {name: {
+                "log": result_rows[name]["log"], "logSha256": result_rows[name]["logSha256"],
+            } for name in satisfied}
         result["log"] = _json_path(log_path, root)
         result_rows[target] = result
         executed_targets.add(target)
@@ -5861,6 +5924,8 @@ def execute_worktree(
         iteration_checkpoint_sha=checkpoint,
         iteration_checkpoint_kind=checkpoint_kind,
         excluded_targets=excluded,
+        offline_targets={check["target"] for check in run["checks"].values()
+                         if check.get("kind") == "offline"},
         worktree_identity=governed_environment_identity(root, run, required),
     )
 

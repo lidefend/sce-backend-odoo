@@ -810,7 +810,10 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             with self.subTest(path=path):
                 targets = set(select_targets([path]))
                 self.assertIn("verify.industry_business_model_02.orm", targets)
-                self.assertIn("verify.industry_business_model_02.data_audit", targets)
+                if path == "scripts/verify/industry_business_model_02_data_audit.py":
+                    self.assertIn("verify.industry_business_model_02.data_audit", targets)
+                else:
+                    self.assertNotIn("verify.industry_business_model_02.data_audit", targets)
 
     def test_polymorphic_contract_selects_real_producer_decoder_chain(self):
         for path in (
@@ -2784,6 +2787,19 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             targets = select_targets(["addons/smart_owner_core/" + path])
             self.assertIn("verify.smart_owner_core.extension_module_baseline", targets)
             self.assertNotIn("verify.smart_construction_core.module_baseline", targets)
+
+    def test_retired_app_entries_select_live_navigation_and_retirement_guard(self):
+        for name in ("app_catalog", "app_nav", "app_open"):
+            targets = set(select_targets([f"addons/smart_construction_core/handlers/{name}.py"]))
+            self.assertIn("verify.backend.navigation_delivery.unit", targets)
+            self.assertIn("verify.backend.app_entry.retirement.guard", targets)
+        for name in ("test_app_shell_boundaries", "test_admin_predicate_split"):
+            self.assertIn("verify.backend.navigation_delivery.unit", select_targets([
+                f"addons/smart_core/tests/{name}.py",
+            ]))
+        self.assertNotIn("verify.backend.app_entry.retirement.guard", select_targets([
+            "docs/architecture/backend_execution_chain_convergence_v1.md",
+        ]))
 
     def test_transaction_outcome_consumers_select_behavioral_checks(self):
         cases = {
@@ -6374,6 +6390,92 @@ class RunScopedPlannerTest(unittest.TestCase):
             payload["executionLayers"],
             ["frontend", "backend", "governance"],
         )
+
+
+class SameExecutionPrerequisiteEvidenceTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+        (self.root / ".runtime").mkdir()
+        (self.root / ".gitignore").write_text(".runtime/\n")
+        self.write_make()
+        (self.root / "source.txt").write_text("original\n")
+        subprocess.run(["git", "init", "-q", str(self.root)], check=True)
+        subprocess.run(["git", "-C", str(self.root), "add", "."], check=True)
+        subprocess.run(["git", "-C", str(self.root), "-c", "user.name=Test", "-c",
+                        "user.email=test@example.invalid", "commit", "-qm", "fixture"], check=True)
+
+    def write_make(self, *, extra_child="", parent_variable="", child_count=1):
+        (self.root / "Makefile").write_text(
+            ".PHONY: verify.child.unit verify.parent.unit\n"
+            "verify.child.unit:\n"
+            "\t@echo child >> .runtime/calls\n"
+            + ("\t@" + extra_child + "\n" if extra_child else "")
+            + f"\t@printf 'Ran {child_count} tests in 0.001s\\nOK\\n'\n"
+            + parent_variable
+            + "verify.parent.unit: verify.child.unit\n"
+            "\t@echo parent >> .runtime/calls\n"
+            "\t@printf 'Ran 1 tests in 0.001s\\nOK\\n'\n"
+        )
+
+    def execute(self):
+        targets = ["verify.child.unit", "verify.parent.unit"]
+        directory = self.root / ".runtime" / "execution"
+        with mock.patch.object(incremental, "select_iteration_targets", return_value=targets), \
+             mock.patch.object(incremental, "write_state"):
+            result = execute_targets(["source.txt"], root=self.root,
+                registered_targets=set(targets), offline_targets=set(targets), receipt_dir=directory)
+        return result, json.loads((directory / "receipt.json").read_text())
+
+    def test_actual_make_runs_a_proven_prerequisite_once(self):
+        code, receipt = self.execute()
+        self.assertEqual(code, 0)
+        self.assertEqual((self.root / ".runtime/calls").read_text().splitlines(), ["child", "parent"])
+        parent = receipt["targetResults"][1]
+        self.assertEqual(parent["satisfiedPrerequisites"], ["verify.child.unit"])
+        self.assertEqual(parent["prerequisiteEvidence"]["verify.child.unit"]["logSha256"],
+                         receipt["targetResults"][0]["logSha256"])
+        self.assertEqual(receipt["testCount"], 2)
+
+    def test_target_specific_variables_keep_distinct_execution_contexts(self):
+        self.write_make(parent_variable="verify.parent.unit: MODE=other\n")
+        code, receipt = self.execute()
+        self.assertEqual(code, 0)
+        self.assertEqual((self.root / ".runtime/calls").read_text().splitlines(), ["child", "child", "parent"])
+        self.assertNotIn("satisfiedPrerequisites", receipt["targetResults"][1])
+
+    def test_source_change_blocks_prerequisite_reuse(self):
+        self.write_make(extra_child="echo changed > source.txt")
+        code, receipt = self.execute()
+        self.assertEqual(code, 2)
+        self.assertEqual(receipt["status"], "blocked")
+        self.assertIn("source changed", receipt["reason"])
+        self.assertEqual((self.root / ".runtime/calls").read_text().splitlines(), ["child"])
+
+    def test_zero_test_child_cannot_be_hidden_by_positive_parent(self):
+        self.write_make(child_count=0)
+        code, receipt = self.execute()
+        self.assertEqual(code, 1)
+        self.assertEqual(receipt["targetResults"][0]["status"], "failed")
+        self.assertEqual((self.root / ".runtime/calls").read_text().splitlines(), ["child"])
+
+    def test_old_file_option_does_not_suppress_recursive_make(self):
+        (self.root / "inner.mk").write_text(
+            ".PHONY: verify.child.unit\nverify.child.unit:\n\t@echo nested >> .runtime/calls\n")
+        with (self.root / "Makefile").open("a") as stream:
+            stream.write("\t@$(MAKE) --no-print-directory -f inner.mk verify.child.unit\n")
+        code, _receipt = self.execute()
+        self.assertEqual(code, 0)
+        self.assertEqual((self.root / ".runtime/calls").read_text().splitlines(), ["child", "parent", "nested"])
+
+    def test_runtime_and_failed_targets_are_not_eligible(self):
+        with (self.root / "Makefile").open("a") as stream:
+            stream.write(".PHONY: verify.database.orm\nverify.parent.unit: verify.database.orm\n")
+        rows = {"verify.child.unit": {"status": "failed", "returncode": 1},
+                "verify.database.orm": {"status": "passed", "returncode": 0}}
+        self.assertEqual(incremental.completed_make_prerequisites(self.root, "verify.parent.unit", rows,
+            declared_offline={"verify.child.unit"}), [])
 
 
 if __name__ == "__main__":

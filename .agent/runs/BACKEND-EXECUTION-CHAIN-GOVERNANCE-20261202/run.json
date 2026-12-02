@@ -193,7 +193,14 @@
     "addons/smart_core/handlers/usage_track.py",
     "addons/smart_core/handlers/user_view_preference.py",
     "addons/smart_core/core/http_result_policy.py",
-    "scripts/verify/test_local_dev_runtime_performance.py"
+    "scripts/verify/test_local_dev_runtime_performance.py",
+    "addons/smart_core/tests/test_admin_predicate_split.py",
+    "addons/smart_construction_core/tests/test_odoo_native_alignment_boundaries.py",
+    "scripts/verify/industry_module_product_boundary_guard.py",
+    "scripts/verify/test_industry_module_product_boundary_guard.py",
+    "make/frontend.mk",
+    "scripts/verify/test_platform_company_access_manifest_guard.py",
+    "scripts/ops/incremental_execution.py"
   ],
   "environment": {
     "kind": "runtime",
@@ -202,8 +209,8 @@
   "verification_responsibility": {
     "local_targeted": {
       "status": "required",
-      "entrypoint": "make verify.docs.links verify.agent.ledger.unit verify.intent.execution_boundary.guard verify.intent_group.authorization.unit verify.extension.runtime_context.orm verify.native_business.execution.orm verify.unified_page_contract.v2.assembler verify.frontend.contract_fidelity.plan.unit verify.frontend.dev.incremental.unit; make local.test.test MODULE=smart_construction_core TEST_TAGS=/smart_construction_core:TestCapabilityLintGate,/smart_construction_core:TestBusinessRole,/smart_construction_core:TestCoreExtensionV2Finalize,/smart_construction_core:TestCompanyProjectRefundFeedback,/smart_construction_core:TestContextWorkspaceNativeLowcode; make local.test.test MODULE=smart_construction_core TEST_TAGS=/smart_construction_core:TestApiDataWriteUnlinkIdempotencyBackend,/smart_construction_core:TestProductSurfaceProjectionHandlers; make verify.smart_owner_core.extension_module_baseline; make local.test.test MODULE=smart_construction_core TEST_TAGS=/smart_construction_core:TestRiskActionExecuteBackend; make local.test.test MODULE=smart_construction_portal TEST_TAGS=/smart_construction_portal:TestPortalLifecycleDashboardContract; make verify.intent_group.authorization.unit verify.extension.consumers.unit verify.local.dev.runtime.performance.unit",
-      "reason": "Take over existing P0/P1 runtime execution convergence and uncommitted P1 projection/preference migration. Reconcile deterministic affected evidence, run nonzero targeted authorization/transport/projection tests and ci.local.iteration. Full owning smart_core and smart_construction_core module baselines are deferred_remote. Owner scope is domain registration/isolation and explicit unavailable behavior only, not owner business feature implementation; product packaging remains undecided. Risk command changes require actual actor ACL/record-rule rejection and permitted model mutation proof. Persistent INDUSTRY-BUSINESS-MODEL-02 data audit is not_run + environment_defect (missing construction.work.breakdown in sc_dev_demo); only selecting diff is a responsibility declaration. Scoped ORM remains required; do not claim data acceptance. Transaction response convergence: actual installed Odoo _serve_db/retrying source proves framework commit ownership. Require real controller-method and cursor outcome regressions for JSON/raw Response/304/serialization/conversion failure; independent cursor outcomes share normalization."
+      "entrypoint": "make verify.docs.links verify.agent.ledger.unit verify.intent.execution_boundary.guard verify.intent_group.authorization.unit verify.extension.runtime_context.orm verify.native_business.execution.orm verify.unified_page_contract.v2.assembler verify.frontend.contract_fidelity.plan.unit verify.frontend.dev.incremental.unit; make local.test.test MODULE=smart_construction_core TEST_TAGS=/smart_construction_core:TestCapabilityLintGate,/smart_construction_core:TestBusinessRole,/smart_construction_core:TestCoreExtensionV2Finalize,/smart_construction_core:TestCompanyProjectRefundFeedback,/smart_construction_core:TestContextWorkspaceNativeLowcode; make local.test.test MODULE=smart_construction_core TEST_TAGS=/smart_construction_core:TestApiDataWriteUnlinkIdempotencyBackend,/smart_construction_core:TestProductSurfaceProjectionHandlers; make verify.smart_owner_core.extension_module_baseline; make local.test.test MODULE=smart_construction_core TEST_TAGS=/smart_construction_core:TestRiskActionExecuteBackend; make local.test.test MODULE=smart_construction_portal TEST_TAGS=/smart_construction_portal:TestPortalLifecycleDashboardContract; make verify.intent_group.authorization.unit verify.extension.consumers.unit verify.local.dev.runtime.performance.unit; make verify.backend.navigation_delivery.unit verify.backend.app_entry.retirement.guard verify.frontend.dev.incremental.unit; make local.test.test MODULE=smart_construction_core TEST_TAGS=/smart_construction_core:TestConstructionOdooNativeAlignmentBoundaries",
+      "reason": "Take over existing P0/P1 runtime execution convergence and uncommitted P1 projection/preference migration. Reconcile deterministic affected evidence, run nonzero targeted authorization/transport/projection tests and ci.local.iteration. Full owning smart_core and smart_construction_core module baselines are deferred_remote. Owner scope is domain registration/isolation and explicit unavailable behavior only, not owner business feature implementation; product packaging remains undecided. Risk command changes require actual actor ACL/record-rule rejection and permitted model mutation proof. Persistent INDUSTRY-BUSINESS-MODEL-02 data audit is not_run + environment_defect (missing construction.work.breakdown in sc_dev_demo); only selecting diff is a responsibility declaration. Scoped ORM remains required; do not claim data acceptance. Transaction response convergence: actual installed Odoo _serve_db/retrying source proves framework commit ownership. Require real controller-method and cursor outcome regressions for JSON/raw Response/304/serialization/conversion failure; independent cursor outcomes share normalization. Retired app cleanup: P1 unregistered duplicate implementations removed, P0 active navigation authority/identity tests retained and wired, P4 prevents reintroduction; source authority ORM assertion migrates to actual P0 classes. Owner steering requires verification ownership and evidence-chain convergence: remove duplicate same-run Make prerequisites only with actual dependency and successful same-source evidence; retain raw logs and unresolved audits. First repair required company authority guard to inspect active P0 app_shell instead of retired P1 copies. Source changes now select isolated industry model ORM; persistent data audit remains an explicit data-acceptance responsibility and its historical environment failure is not cleared. Before the next aggregate run, commit the targeted-tested candidate so normal existing clean-receipt reuse can operate; no rewriting old dirty receipts."
     },
     "remote_integration": {
       "status": "required",
@@ -285,7 +292,9 @@
         "addons/smart_core/security/intent_authorization.py",
         "addons/smart_core/core/intent_operation_policy.py",
         "addons/smart_core/tests/test_intent_operation_policy.py",
-        "addons/smart_core/tests/test_http_result_policy.py"
+        "addons/smart_core/tests/test_http_result_policy.py",
+        "addons/smart_core/core/http_result_policy.py",
+        "addons/smart_core/controllers/intent_dispatcher.py"
       ],
       "kind": "offline"
     },
@@ -401,24 +410,51 @@
         "addons/smart_core/core/execution_family.py",
         "addons/smart_core/core/handler_registry.py"
       ]
+    },
+    "ci_path_ownership_offline": {
+      "target": "verify.ci.path_ownership.unit",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_core",
+        "scripts",
+        "config",
+        "contracts",
+        "make",
+        "Makefile"
+      ]
+    },
+    "navigation_delivery_offline": {
+      "target": "verify.backend.navigation_delivery.unit",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_core",
+        "scripts",
+        "config",
+        "contracts",
+        "make",
+        "Makefile"
+      ]
+    },
+    "p0a_backend_offline": {
+      "target": "verify.p0_contract_producer.p0a.backend_unit",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_core",
+        "scripts",
+        "config",
+        "contracts",
+        "make",
+        "Makefile"
+      ]
     }
   },
   "blockers": [
     "Architecture closure pending: explicit handler family/effect declarations and shared authorization/preview/transaction authority; cross-handler handle bypasses, elevated mutation review, full transport coverage including five portal routes. Canonical alias and create/write payload identity boundaries now have local proof; not all architecture exit criteria are satisfied."
   ],
-  "next_exact_step": "Transaction stage local iteration passed (66 targets, 1650 tests, receipt 20261202T121248Z-2954642-356115236). Commit coherent transaction change, apply reviewed retired-app drafts after original hash verification, validate active P0 navigation and retired-entry rejection. Explicit effects/internal execution still pending.",
+  "next_exact_step": "Commit targeted-tested retirement and validation convergence candidate; run clean ci.local.iteration, then continue unresolved effect authority and nested-handler execution boundaries.",
   "id": "BACKEND-EXECUTION-CHAIN-GOVERNANCE-20261202",
   "branch": "refactor/backend-execution-chain-governance-20261202",
   "status": "active",
   "goal": ".agent/goals/BACKEND-EXECUTION-CHAIN-GOVERNANCE-20261202.yaml",
-  "record": "docs/ops/iterations/backend_execution_chain_convergence_20261202.md",
-  "validation_exclusions": {
-    "targets": [
-      "verify.industry_business_model_02.data_audit"
-    ],
-    "reason": "Local persistent data audit cannot run: registered sc_dev_demo lacks construction.work.breakdown (raw KeyError retained). Only mapped changed input is my_work_summary.py adding EXECUTION_FAMILY=projection_read; no business model/relation/data change. Excluded from local iteration execution only; not a passed audit. Preserve industry_business_model_02 ORM and remote owning-module baseline. No persistent environment migration is authorized or needed for this declaration-only change.",
-    "status": "not_run",
-    "classification": "environment_defect",
-    "evidence": ".runtime/agent-runs/INDUSTRY-BUSINESS-MODEL-02/data_audit_raw.log"
-  }
+  "record": "docs/ops/iterations/backend_execution_chain_convergence_20261202.md"
 }

@@ -193,8 +193,7 @@ FORBIDDEN_DIRECT_SYSTEM_ADMIN_CHECKS = {
     "addons/smart_core/controllers/intent_dispatcher.py",
     "addons/smart_core/core/request_diagnostics.py",
     "addons/smart_core/handlers/usage_track.py",
-    "addons/smart_construction_core/handlers/app_catalog.py",
-    "addons/smart_construction_core/handlers/app_open.py",
+    "addons/smart_core/handlers/app_shell.py",
     "addons/smart_construction_core/models/support/scene_orchestration.py",
     "addons/smart_construction_core/services/portal_lifecycle_contract_service.py",
 }

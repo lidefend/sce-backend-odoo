@@ -371,3 +371,25 @@ P0 标准请求事务由 Odoo 负责成功提交；intent 适配器按响应事�
 事务阶段登记精准验证通过：authorization/extension consumers/runtime performance 三个入口退出 0（`transaction-targeted.log`），其中响应/真实控制器方法 23 项、路由 13 项。选测依赖覆盖 HTTP 结果策略、控制器与路由的实际消费者；选测 322 项及执行/运输守卫通过（`transaction-selector.log`），无关文档负例仍保持。完整受影响增量待执行，远端模块集成尚未执行。
 
 事务阶段 `make ci.local.iteration` 退出 0：66 个目标执行通过，1650 项测试；回执 `.runtime/frontend-dev-validation/executions/20261202T121248Z-2954642-356115236/receipt.json`，原始日志 `transaction-iteration.log`。请求提前提交已移除，响应失败与独立游标提交判定共用结果事实。既有持久库 data_audit 的 not_run 环境限制保留；远端 owning-module 集成尚待候选发布，不能宣称整体架构收口。下一阶段删除无注册消费者的旧 P1 app 入口，迁移其测试到实际 P0 入口并禁止回流。
+
+### 退役重复 app 入口（验证中）
+
+删除无安装态注册消费者的 P1 app.catalog/app.nav/app.open 三份旧实现。身份测试改为实际 P0 app_shell 的导航发现与身份隔离，明确发现能力不授予业务数据；行业来源断言也改为当前 P0 三个类。P4 旧入口可选守卫改为禁止文件回流，并覆盖三种重新加入负例。既有 navigation Make 入口补上两个真实消费者测试，选测保留安装态 registry/模块集成责任。草案校验 10 项身份与 1 项退役负例仅作诊断，应用后登记验证尚待完成。
+
+退役阶段首轮导航真实消费者测试通过，但误选行业全量守卫，报出 7 项跨主题既有检查差异（PIT-055）：场景未加载资产、其他来源空 pass、历史结算文案、dashboard_focus 旧 route 字面断言；见 `retired-app-targeted.log`。原全量入口默认 all 保留且不记通过；新增受管 `verify.backend.app_entry.retirement.guard` 仅调用同一退役规则并执行守卫测试，本主题选测改为精确责任入口。其余 7 项作为未闭合全量审计结果保留，不擅自修改业务资产或继承全量通过。
+
+精确退役守卫及其 16 项测试通过；选测新负例发现三个 P0 消费者路径误插入 extension lifecycle 规则，未命中导航测试（PIT-055，`retired-app-targeted-v2.log`）。已将新增路径移至实际 navigation owner 规则，保留原扩展规则和断言；只复验已变化选测。
+
+退役阶段精准验证完成：实际 P0 导航与身份测试通过（首轮日志），精确退役守卫 16 项通过（v2），选测 323 项通过（v3）。行业来源 ORM 13 项通过，复用工作树隔离模板、一次性库完成并清理，回执 `.runtime/test-baseline/1796214674809560151/receipt.json`，日志 `retired-app-native-alignment-orm.log`。下一步受影响增量；行业全量守卫 7 项跨主题差异仍不记通过。
+
+退役增量在第 49 个目标阻断：公司权限守卫仍把已删除 P1 app_catalog/app_open 当作必需权威源（PIT-055，`retired-app-iteration.log`）。现将相同具名管理员谓词与禁止硬编码 base.group_system 的断言迁到实际 P0 app_shell；该实际入口缺失仍失败，不加入可选忽略名单。新增守卫回归证明旧重复路径已退出、当前源必须存在。
+
+### P4 验证职责与同轮重复执行收敛
+
+所有者明确要求无关、重复、职责交叉和证据冗长一并收口。实证发现三组重复 Make 前置目标：ci.path_ownership、backend.navigation_delivery、p0a.backend_unit 均先独立执行，再被父目标重复运行（`repeated-make-prerequisites.json`）。现由真实直接依赖与本轮成功结果决定消重，父命令保留日志关联、全源码冻结校验；不同目标变量、失败/零测试、运行态目标不复用，递归 Make 仍正常执行。登记 `verify.frontend.dev.incremental.unit` 329 项通过，含真实 Make 单次执行、递归、源漂移、零收集和变量隔离回归（`validation-convergence-unit.log`）。
+
+持久开发库 data_audit 从普通模型源码选测分离，隔离 ORM 覆盖保留；审计脚本自身变化仍选择审计责任。此前缺模型的持久数据审计没有被修复或记通过，只是不再成为无关源码变更的默认前提。公司权限守卫已迁到实际 P0 app_shell 并通过（`retired-app-company-authority.log`）。
+
+另证实事务阶段 dirty 回执的 runtime/authority 摘要与随后 5f682b395 提交完全一致，但 dirty 来源不能作为后续已变更源码的跨轮复用锚。后续按精准测试 → 提交冻结 → aggregate 验证执行，让既有 clean 回执复用机制生效，不重写旧回执或创建平行证据引擎。当前将先提交已定向验证源码，再运行干净候选的受影响增量。
+
+显式 offline 接线复验曾因参数误加到 print_plan 而非 execute_targets 失败（PIT-055，validation-convergence-unit-v2.log）；已修复实际调用边界，v3 登记入口 329 项通过、退出 0。三个 offline 检查完整输入保守覆盖 core、scripts、config、contracts、make 与 Makefile，避免借后缀推断运行属性。

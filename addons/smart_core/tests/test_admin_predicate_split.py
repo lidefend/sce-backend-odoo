@@ -130,19 +130,34 @@ def _load_world():
         "odoo.addons.smart_core.app_config_engine.services.contract_service",
         ContractService=type("ContractService", (), {}),
     )
-    catalog = _load(
-        "odoo.addons.smart_construction_core.handlers.app_catalog",
-        ADDONS / "smart_construction_core" / "handlers" / "app_catalog.py",
+    _install_module(
+        "odoo.addons.smart_core.core.scene_provider",
+        load_scenes_from_db_or_fallback=lambda *args, **kwargs: {"scenes": []},
     )
-    opener = _load(
-        "odoo.addons.smart_construction_core.handlers.app_open",
-        ADDONS / "smart_construction_core" / "handlers" / "app_open.py",
+    _install_module(
+        "odoo.addons.smart_core.core.unified_page_contract_v2_client",
+        resolve_client_type=lambda *args: "web",
+        resolve_delivery_profile=lambda *args, **kwargs: "desktop",
+        trim_navigation_contract_for_client=lambda value, **kwargs: value,
+    )
+    _install_module(
+        "odoo.addons.smart_core.delivery.native_config_menu_projection",
+        native_config_app_children=lambda *args: [],
+        native_config_available=lambda *args: False,
+    )
+    _install_module(
+        "odoo.addons.smart_core.utils.extension_hooks",
+        call_extension_hook_first=lambda *args, **kwargs: {},
+    )
+    shell = _load(
+        "odoo.addons.smart_core.handlers.app_shell",
+        ROOT / "handlers" / "app_shell.py",
     )
     payload = _load(
         "odoo.addons.smart_core.core.system_init_identity_payload",
         ROOT / "core" / "system_init_identity_payload.py",
     )
-    return predicates, catalog, opener, payload
+    return predicates, shell, payload
 
 
 class _FakeConfig:
@@ -185,7 +200,7 @@ def _env_with_user(dbname, user):
 
 class TestAdminPredicateSplit(unittest.TestCase):
     def setUp(self):
-        self.predicates, self.catalog, self.opener, self.payload = _load_world()
+        self.predicates, self.shell, self.payload = _load_world()
 
     def _admin(self, dbname):
         env = _FakeEnv(dbname)
@@ -228,65 +243,38 @@ class TestAdminPredicateSplit(unittest.TestCase):
         self.assertFalse(self.predicates.user_is_platform_control_admin(user))
         self.assertFalse(self.predicates.user_is_platform_admin(user))
 
-    # --- requirement 4: product surfaces keep working on Demo ------------
+    # Active P0 navigation projects visibility; it never grants business access.
 
-    def test_app_catalog_bypass_uses_tenant_config_admin_on_demo(self):
+    def test_app_shell_uses_tenant_config_identity_on_demo(self):
         user, env = self._admin(DEMO_DB)
         env.user = user
+        self.assertTrue(self.shell._is_tenant_config_admin_user(env))
+        self.assertTrue(self.shell._can_discover_platform_capabilities(env))
 
-        self.assertTrue(self.catalog._is_system_admin(env))
-
-    def test_app_catalog_bypass_denied_for_plain_demo_user(self):
+    def test_plain_demo_user_has_no_admin_navigation_identity(self):
         env = _env_with_user(DEMO_DB, _FakeUser(set(), _FakeEnv(DEMO_DB)))
+        self.assertFalse(self.shell._is_tenant_config_admin_user(env))
+        self.assertFalse(self.shell._can_discover_platform_capabilities(env))
 
-        self.assertFalse(self.catalog._is_system_admin(env))
-
-    def test_app_open_required_permissions_bypass_on_demo(self):
+    def test_admin_discovers_declared_scene_without_business_permission_grant(self):
         user, env = self._admin(DEMO_DB)
         env.user = user
-        feature = {
-            "required_permissions": [DEMO_PERMISSION],
-            "open": {"internal_route": "/payment/request"},
-        }
+        scene = {"key": "payment.request", "target": {"action_xmlid": "fixture.payment_action"}}
+        self.assertTrue(self.shell._scene_accessible_for_user(env, scene))
+        self.assertFalse(user.has_group(DEMO_PERMISSION))
+        self.assertFalse(self.predicates.has_customer_business_data_scope(user))
 
-        self.assertTrue(
-            self.opener._is_feature_openable(env, env, "payment", feature, set())
-        )
-
-    def test_app_open_required_permissions_denied_for_plain_demo_user(self):
+    def test_plain_user_cannot_discover_unresolved_protected_scene(self):
         env = _env_with_user(DEMO_DB, _FakeUser(set(), _FakeEnv(DEMO_DB)))
-        feature = {
-            "required_permissions": [DEMO_PERMISSION],
-            "open": {"internal_route": "/payment/request"},
-        }
+        scene = {"key": "payment.request", "target": {"action_xmlid": "fixture.payment_action"}}
+        self.assertFalse(self.shell._scene_accessible_for_user(env, scene))
 
-        self.assertFalse(
-            self.opener._is_feature_openable(env, env, "payment", feature, set())
-        )
-
-    # --- requirement 6: negative control ---------------------------------
-
-    def test_strict_platform_control_predicate_would_close_demo_product_surface(self):
-        user, env = self._admin(DEMO_DB)
+    def test_platform_instance_does_not_become_tenant_config_identity(self):
+        user, env = self._admin(PLATFORM_DB)
         env.user = user
-        feature = {
-            "required_permissions": [DEMO_PERMISSION],
-            "open": {"internal_route": "/payment/request"},
-        }
-
-        # Pre-migration wiring: the strict predicate is False on Demo, so the
-        # same bypass branch closes and the demo cannot open the feature.
-        strict_allows = self.predicates.user_is_platform_control_admin(user)
-        self.assertFalse(strict_allows)
-        strict_denied = bool(feature["required_permissions"]) and not strict_allows
-        self.assertTrue(strict_denied)
-
-        # Post-migration wiring: the tenant predicate restores the bypass.
-        self.assertTrue(self.predicates.user_is_tenant_config_admin(user))
-        self.assertTrue(
-            self.opener._is_feature_openable(env, env, "payment", feature, set())
-        )
-        self.assertTrue(self.catalog._is_system_admin(env))
+        self.assertFalse(self.shell._is_tenant_config_admin_user(env))
+        self.assertTrue(self.predicates.user_is_platform_control_admin(user, identity_audience="platform-admin"))
+        self.assertFalse(self.predicates.has_customer_business_data_scope(user))
 
     # --- requirement 5: identity payload exposes both ---------------------
 

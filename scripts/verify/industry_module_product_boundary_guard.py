@@ -2,6 +2,7 @@
 # -*- coding: utf-8 -*-
 from __future__ import annotations
 
+import argparse
 import ast
 import sys
 from pathlib import Path
@@ -874,68 +875,14 @@ def verify_portal_controller_exception_observability() -> list[str]:
     ]
 
 
-def verify_app_entry_exception_observability() -> list[str]:
-    errors: list[str] = []
-    guarded_paths = (
-        ADDONS / "smart_construction_core" / "handlers" / "app_nav.py",
-        ADDONS / "smart_construction_core" / "handlers" / "app_catalog.py",
-    )
-    for path in guarded_paths:
-        if not path.is_file():
-            continue
-        text = path.read_text(encoding="utf-8", errors="ignore")
-        if "except Exception:\n        pass" in text:
-            errors.append(
-                "smart_construction_core: app catalog/navigation entry fallbacks must log "
-                f"exception degradation at debug level: {path.relative_to(ROOT).as_posix()}"
-            )
-    catalog_path = ADDONS / "smart_construction_core" / "handlers" / "app_catalog.py"
-    if catalog_path.is_file():
-        text = catalog_path.read_text(encoding="utf-8", errors="ignore")
-        for fragment in (
-            "APP_DELIVERY_FALLBACK_META = {",
-            '"fallback_kind": "delivery_navigation_fallback"',
-            '"no_business_fact_authority": True',
-            "**APP_DELIVERY_FALLBACK_META",
-        ):
-            if fragment not in text:
-                errors.append(
-                    "smart_construction_core: app.catalog workspace fallback must use "
-                    f"shared delivery fallback meta, missing {fragment!r}"
-                )
-    nav_path = ADDONS / "smart_construction_core" / "handlers" / "app_nav.py"
-    if nav_path.is_file():
-        text = nav_path.read_text(encoding="utf-8", errors="ignore")
-        for fragment in (
-            "APP_DELIVERY_FALLBACK_META",
-            "**APP_DELIVERY_FALLBACK_META",
-        ):
-            if fragment not in text:
-                errors.append(
-                    "smart_construction_core: app.nav unknown-app fallback must use "
-                    f"shared delivery fallback meta, missing {fragment!r}"
-                )
-    app_open_path = ADDONS / "smart_construction_core" / "handlers" / "app_open.py"
-    if app_open_path.is_file():
-        text = app_open_path.read_text(encoding="utf-8", errors="ignore")
-        required_fragments = {
-            "APP_DELIVERY_FALLBACK_META": "shared delivery fallback meta",
-            "**APP_DELIVERY_FALLBACK_META": "workspace fallback authority boundary",
-            "def _permission_denied_response(": "permission envelope helper",
-            "REASON_PERMISSION_DENIED": "permission denial reason code",
-        }
-        for fragment, label in sorted(required_fragments.items()):
-            if fragment not in text:
-                errors.append(
-                    "smart_construction_core: app.open must expose stable product entry "
-                    f"{label}, missing {fragment!r}"
-                )
-        if "raise PermissionError" in text:
-            errors.append(
-                "smart_construction_core: app.open must return a standard permission "
-                "envelope instead of raising PermissionError"
-            )
-    return errors
+def verify_retired_app_handlers_absent() -> list[str]:
+    """App entry execution belongs to the installed P0 app_shell handlers."""
+    return [
+        "smart_construction_core: retired duplicate app handler must not return: "
+        + str(path.relative_to(ROOT))
+        for name in ("app_catalog.py", "app_nav.py", "app_open.py")
+        if (path := ADDONS / "smart_construction_core" / "handlers" / name).exists()
+    ]
 
 
 def verify_runtime_abstract_method_boundary() -> list[str]:
@@ -1794,6 +1741,15 @@ def verify_custom_security_policy_role_login_boundary() -> list[str]:
 
 
 def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--scope", choices=("all", "retired-apps"), default="all")
+    args = parser.parse_args()
+    if args.scope == "retired-apps":
+        errors = verify_retired_app_handlers_absent()
+        for error in errors:
+            print("- " + error, file=sys.stderr)
+        print("[app_entry_retirement_guard] " + ("FAIL" if errors else "PASS"))
+        return int(bool(errors))
     errors: list[str] = []
     errors.extend(verify_manifest_shape())
     errors.extend(verify_customer_specific_runtime_view_boundary())
@@ -1828,7 +1784,7 @@ def main() -> int:
     errors.extend(verify_handler_historical_wrapper_boundary())
     errors.extend(verify_runtime_comment_product_language_boundary())
     errors.extend(verify_portal_controller_exception_observability())
-    errors.extend(verify_app_entry_exception_observability())
+    errors.extend(verify_retired_app_handlers_absent())
     errors.extend(verify_runtime_abstract_method_boundary())
     errors.extend(verify_runtime_bare_pass_boundary())
     errors.extend(verify_scene_governance_exception_observability())

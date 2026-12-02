@@ -19,6 +19,21 @@ class IndustryModuleProductBoundaryGuardTests(unittest.TestCase):
         (module / "models" / "sample.py").write_text(source, encoding="utf-8")
         return tmp, root / "addons"
 
+    def test_retired_app_handlers_cannot_return_as_parallel_owners(self):
+        tmp, addons = self._module_root("VALUE = 1\n")
+        with tmp, patch.object(guard, "ROOT", addons.parent), patch.object(guard, "ADDONS", addons):
+            self.assertEqual(guard.verify_retired_app_handlers_absent(), [])
+            handlers = addons / "smart_construction_core" / "handlers"
+            handlers.mkdir()
+            for name in ("app_catalog.py", "app_nav.py", "app_open.py"):
+                with self.subTest(name=name):
+                    path = handlers / name
+                    path.write_text("# even an unregistered duplicate is retired\n")
+                    errors = guard.verify_retired_app_handlers_absent()
+                    self.assertEqual(len(errors), 1)
+                    self.assertIn(name, errors[0])
+                    path.unlink()
+
     def test_runtime_bare_pass_boundary_rejects_runtime_pass(self):
         tmp, addons = self._module_root(
             "def sample():\n"
