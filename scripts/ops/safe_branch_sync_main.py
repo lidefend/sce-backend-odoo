@@ -468,7 +468,7 @@ def validate(
                             reader=dependency_reader)
     replay_base = dependency_head or covered_prefix or expected_old_base
     merges = git_output(root, "rev-list", "--merges", f"{replay_base}..{expected_head}")
-    if merges:
+    if merges and published_remote_head is None:
         raise SyncError("responsibility branch contains merge commits")
     commits = tuple(filter(None, git_output(root, "rev-list", "--reverse", f"{replay_base}..{expected_head}").splitlines()))
     if allow_extended_history:

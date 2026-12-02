@@ -100,6 +100,19 @@ class SafeBranchSyncMainTest(unittest.TestCase):
         self.assertTrue(plan.recovery_bundle.is_file())
         self.assertEqual(git(self.root, "ls-remote", "origin", "refs/heads/feature/local-sync").stdout.split()[0], self.head)
 
+    def test_published_merge_preserves_existing_merge_history(self):
+        git(self.root, "switch", "-c", "feature/side", self.old_base)
+        (self.root / "side.txt").write_text("side\n")
+        git(self.root, "add", "side.txt")
+        git(self.root, "commit", "-m", "side")
+        git(self.root, "switch", "feature/local-sync")
+        git(self.root, "merge", "--no-ff", "feature/side", "-m", "existing topic merge")
+        self.head = git(self.root, "rev-parse", "HEAD").stdout.strip()
+        plan = self.published_plan()
+        syncer.start_published_merge(plan)
+        merged = self.finish_published()
+        self.assertEqual(git(self.root, "rev-parse", f"{merged}^1").stdout.strip(), self.head)
+
     def test_published_merge_rejects_wrong_remote_head(self):
         self.published_plan()
         with self.assertRaisesRegex(syncer.SyncError, "EXPECTED_REMOTE_HEAD"):
