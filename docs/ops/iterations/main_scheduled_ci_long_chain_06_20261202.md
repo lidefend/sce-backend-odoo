@@ -354,3 +354,11 @@ Follow-up branch `fix/main-scheduled-ci-long-chain-09-20261202` uses this same r
 续用同一 run 的增量 v2 检查发现旧 08 分支绑定与新 09 run.branch 冲突（`PIT-055`，验证元数据缺陷）。已移除已合并旧分支的活动绑定，保留历史文档及证据；当前活动绑定唯一指向 09。原始失败 `runner-diagnostics-iteration-v2.log`。
 
 最终本地增量 v3 退出 0：5 个目标、372 项测试通过；回执 `.runtime/frontend-dev-validation/executions/20261202T101433Z-2126231-199594423/receipt.json`。该证据只覆盖 P4 诊断及依赖选测工具，实际 CI 运行器诊断仍待新候选远端执行。
+
+### 诊断候选 5358497 远端失败回读
+
+完整前端 run 46859868380 的前置 performance probe 日志为 PASS；随后 approval-dialog-1440 在 action_submit 契约 allowed/enabled=true 时遇到 DOM disabled=true，返回按钮亦禁用。页面 header 以 busy/loading 禁用按钮，验证此前没有等待 actionability。P4 修复在契约校验后、DOM 断言前执行 45 秒有界 trial click，不提交动作、不放宽权限断言；永久禁用仍失败。
+
+另发现 SKIP_PERF 在浏览器矩阵之后才加载已有性能报告，早期功能失败会写空 FAIL 覆盖原报告（PIT-055）。将同 SHA/schema/PASS 校验移到矩阵之前，保留性能与功能结果独立。远端产物中的性能样本已被原流程覆盖，不能据此给出 CPU 因果结论。原始证据 runner-diagnostics-candidate-failure.log 与 runner-diagnostics-candidate-evidence/。整体候选失败，主线未收口；修复后需要新精确候选远端验证。
+
+修复后 `make ci.local.iteration` 退出 0，8 个受影响目标通过，测试计数 564；回执 `.runtime/frontend-dev-validation/executions/20261202T104251Z-2326367-178148497/receipt.json`。新增 actionability 与提前读取隔离性能证据的行为回归均通过。仅本地精准验证，不替代新候选远端完整前端。
