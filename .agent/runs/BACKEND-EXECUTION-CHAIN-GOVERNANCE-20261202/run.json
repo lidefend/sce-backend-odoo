@@ -1189,9 +1189,9 @@
     }
   },
   "blockers": [
-    "Independent review S1 authentication effects corrected; installed 33 + HTTP login/logout 5 + fixture publication 1 tests passed. New exact-head publication, reviewer rebind and required remote CI pending. Persistent audit remains not_run + environment_defect."
+    "Independent code review S1 resolved; no remaining confirmed S0-S2. Final source adds bounded exact-head workflow discovery fallback for observed GitHub commit-index miss; 18 unit tests and read-only live discovery passed. Final exact-head CI and merge pending."
   ],
-  "next_exact_step": "Freeze and publish authentication effect and fixture state corrections; rebind authorized read-only reviewer to exact HEAD. Observe final exact-head checks; no fallback dispatch from missing or pending plans.",
+  "next_exact_step": "Freeze and publish reviewed workflow discovery fix; rebind reviewer to final SHA. Observe automatic PR runs before considering any candidate label request; avoid replacing active runs. Once required exact-head checks pass, collect closure and merge through make pr.merge.",
   "id": "BACKEND-EXECUTION-CHAIN-GOVERNANCE-20261202",
   "branch": "refactor/backend-execution-chain-governance-20261202",
   "status": "active",

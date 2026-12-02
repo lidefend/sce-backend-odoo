@@ -636,3 +636,11 @@
 - 必须：PR运行不可见、计划未完成或失败必须阻断补发；只有成功完成的精确PR证据才能确定覆盖缺口
 - 验证：backend_iteration_lanes单测覆盖不可见、排队、运行中、失败、取消及真实全部计划；待定和失败路径断言dispatch未调用
 - 来源：scripts/ci/backend_iteration_lanes.py; backend-closure-pending-unit.log; run 46932481172
+
+### PIT-078 — 远端提交索引漏报不能否定精确运行事实
+
+- 现象：按head_sha查询为空，但同工作流列表及精确运行ID明确绑定当前提交，合并闭环收集被阻塞
+- 根因：将服务端提交搜索索引当成唯一运行发现来源
+- 必须：空筛选可回退同工作流有界列表并核对完整SHA；保留事件和最新运行选择、状态及artifact计划身份验证；API错误不回退为成功或调度
+- 验证：18项单测覆盖外来SHA、不同事件、最新失败、空结果和API错误；真实只读查询发现46939148449；独立复核无新增S0-S2
+- 来源：scripts/ci/backend_iteration_lanes.py; ci-head-discovery-unit.log

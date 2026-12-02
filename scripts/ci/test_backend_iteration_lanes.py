@@ -27,6 +27,32 @@ def plan(*, suite="product", head=HEAD, base="", modules=None):
 
 
 class PlanTests(unittest.TestCase):
+    def test_run_discovery_falls_back_without_reusing_foreign_head_or_older_success(self):
+        client = lanes.GitHubClient()
+        rows = [
+            dict(databaseId=11, headSha=HEAD, event='pull_request', conclusion='success'),
+            dict(databaseId=12, headSha=HEAD, event='pull_request', conclusion='failure'),
+            dict(databaseId=13, headSha='d' * 40, event='pull_request', conclusion='success'),
+            dict(databaseId=14, headSha=HEAD, event='workflow_dispatch', conclusion='success'),
+        ]
+        with patch.object(client, '_json', side_effect=[[], rows]) as query:
+            result = client.runs(lanes.PROFESSIONAL_WORKFLOW, HEAD)
+        self.assertEqual([row['databaseId'] for row in result], [11, 12, 14])
+        self.assertEqual(lanes.select_latest_run(result, head=HEAD, event='pull_request')['databaseId'], 12)
+        self.assertIn('--commit', query.call_args_list[0].args[0])
+        self.assertNotIn('--commit', query.call_args_list[1].args[0])
+        self.assertIn(lanes.PROFESSIONAL_WORKFLOW, query.call_args_list[1].args[0])
+        self.assertIn('100', query.call_args_list[1].args[0])
+        with patch.object(client, '_json', side_effect=[[], [rows[2]]]):
+            self.assertEqual(client.runs(lanes.PROFESSIONAL_WORKFLOW, HEAD), [])
+        with patch.object(client, '_json', return_value=[rows[0]]) as query:
+            self.assertEqual(client.runs(lanes.PROFESSIONAL_WORKFLOW, HEAD), [rows[0]])
+            self.assertEqual(query.call_count, 1)
+        with patch.object(client, '_json', side_effect=lanes.LaneError('API denied')) as query:
+            with self.assertRaises(lanes.LaneError):
+                client.runs(lanes.PROFESSIONAL_WORKFLOW, HEAD)
+            self.assertEqual(query.call_count, 1)
+
     def test_plan_binds_exact_head_suite_base_and_complete_membership(self):
         lanes.validate_plan(
             plan(base=BASE),

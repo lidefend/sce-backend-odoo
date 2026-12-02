@@ -236,18 +236,26 @@ class GitHubClient:
         return [line for line in raw.splitlines() if line]
 
     def runs(self, workflow: str, head: str) -> list[dict]:
-        return self._json([
+        exact_sha(head, "workflow head")
+        args = [
             "run",
             "list",
             "--workflow",
             workflow,
-            "--commit",
-            head,
             "--limit",
             "100",
             "--json",
             "databaseId,headSha,event,status,conclusion,displayTitle,url,workflowName",
-        ])
+        ]
+        rows = self._json([*args, "--commit", head])
+        matching = [row for row in rows if row.get("headSha") == head]
+        if matching:
+            return matching
+        # The commit-search index can lag the workflow/run APIs. Read the same
+        # bounded workflow list, then enforce the full identity ourselves. An
+        # empty search is never permission to borrow another candidate's run.
+        rows = self._json(args)
+        return [row for row in rows if row.get("headSha") == head]
 
     def run(self, run_id: int) -> dict:
         return self._json([
