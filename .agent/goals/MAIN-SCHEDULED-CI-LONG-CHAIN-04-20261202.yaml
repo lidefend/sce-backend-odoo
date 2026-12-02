@@ -1,0 +1,61 @@
+schema_version: 1
+
+goal:
+  id: MAIN-SCHEDULED-CI-LONG-CHAIN-04-20261202
+  title: repair_fourth_exact_main_release_audit_chain
+  status: verification_pending
+  formal_product_layer: P0 + P1 + P4
+  layer_target: temporal subviews, business-role capability keys and exact-main guards
+  module:
+    - addons/smart_core
+    - addons/smart_construction_core
+    - scripts/verify
+    - .agent
+    - docs/ops/iterations
+  standard_vs_user_specific: platform_and_industry_standard_plus_delivery_mechanism
+  objective: >-
+    Repair the independent failures exposed by the exact-main operator full
+    audit at 1eee22575605f2c931ad8cb93468d9ac9a040865: relation subview date
+    columns lack temporal authority, three business-role capability keys violate
+    the declared three-segment convention, accepted native platform database
+    management callers disagree with the governance guard, and several focused
+    contract tests use stale client capability sets.
+  product_result: >-
+    Contract V2 preserves date semantics in native relation subviews; capability
+    data conforms to its naming declaration; native platform database management
+    remains permission-checked and declare-sourced; and the affected contract
+    tests declare the current web client renderer without weakening component
+    capability checks.
+  why_here: >-
+    The defects are owned by the P0 contract projection, P1 capability
+    declaration data, and P4 repository verification mechanism respectively.
+  why_not_elsewhere:
+    - Do not synthesize temporal authority in the frontend.
+    - Do not weaken the three-segment capability-key convention.
+    - Do not remove platform-manager, superuser or declaration checks.
+    - Do not solve missing client capabilities by disabling renderer refusal.
+  blast_radius:
+    behavior:
+      - x2many tree and form-policy columns carry canonical temporal metadata
+      - business-role capability keys use three segments
+      - governed ops and native platform management are explicit database lifecycle callers
+      - affected tests reserve view.form.v1 when checking later component failures
+    exclusions:
+      - no deployment, persistent database migration or user-data change
+  validation:
+    required:
+      - make verify.platform.database.governance.guard
+      - focused capability, temporal, and client-contract ORM tests
+      - make verify.unified_page_contract.v2.professional_backend
+      - make ci.local.iteration
+      - exact-head required PR CI
+      - exact-main operator full audit after merge
+  rollback: >-
+    Revert this batch's source, data and verification changes together. No
+    persistent data or deployment rollback is required.
+  completion:
+    batch: verification_pending
+    mainline_integration: not_run
+    scheduled_release: not_run
+    deployment: not_applicable
+    user_acceptance: not_applicable

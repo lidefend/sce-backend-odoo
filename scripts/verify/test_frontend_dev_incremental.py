@@ -3964,6 +3964,12 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
                 "verify.native_selection.reflection.guard",
                 "verify.smart_core.close_02.module_baseline",
             ],
+            "scripts/verify/platform_database_governance_guard.py": [
+                "verify.platform.database.governance.guard",
+            ],
+            "scripts/verify/test_platform_database_governance.py": [
+                "verify.platform.database.governance.guard",
+            ],
         }
         for path, targets in expected.items():
             with self.subTest(path=path):

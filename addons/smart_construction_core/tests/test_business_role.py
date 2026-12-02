@@ -294,11 +294,11 @@ class TestBusinessRole(BusinessTransactionCase):
         expected = {
             "sc_scene_business_role_configuration": (
                 "business.role.configuration",
-                ("business.role.manage", "business.role.version.manage", "business.role.audit.read"),
+                ("business.role.manage", "business.role_version.manage", "business.role_audit.read"),
             ),
             "sc_scene_business_role_assignment": (
                 "business.role.assignment",
-                ("business.role.version.manage", "business.role.assignment.manage", "business.role.audit.read"),
+                ("business.role_version.manage", "business.role_assignment.manage", "business.role_audit.read"),
             ),
         }
         for xmlid, (scene_code, capability_keys) in expected.items():

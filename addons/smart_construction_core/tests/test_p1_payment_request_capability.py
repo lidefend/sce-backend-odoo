@@ -26,6 +26,7 @@ from odoo.addons.smart_construction_core.core_extension_policy_maps import (
 from odoo.addons.smart_core.handlers.ui_contract_v2 import UiContractV2Handler
 from odoo.addons.smart_core.handlers.execute_button import ExecuteButtonHandler
 from odoo.addons.smart_core.core import unified_page_contract_v2_assembler as contract_assembler
+from odoo.addons.smart_core.core.contract_version_negotiation import WEB_CLIENT_CONTRACT_CAPABILITIES
 
 
 @tagged("post_install", "-at_install", "sc_gate", "p1_payment_request")
@@ -465,13 +466,7 @@ class TestP1PaymentRequestCapability(BusinessTransactionCase):
                 "delivery_profile": "full",
                 "client_type": "web_pc",
                 "accepted_contract_versions": ["2.7.x"],
-                "client_contract_capabilities": [
-                    "container_tree.v2",
-                    "data_source.v2",
-                    "action_rule.v2",
-                    "relation_entry.v2",
-                    "status_contract.v2",
-                ],
+                "client_contract_capabilities": list(WEB_CLIENT_CONTRACT_CAPABILITIES),
             }
         )
         envelope = result.to_legacy_dict() if hasattr(result, "to_legacy_dict") else result

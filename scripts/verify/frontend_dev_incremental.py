@@ -1313,6 +1313,12 @@ RULES = (
         "verify.smart_core.close_02.module_baseline",
     )),
     Rule((
+        "scripts/verify/platform_database_governance_guard.py",
+        "scripts/verify/test_platform_database_governance.py",
+    ), (
+        "verify.platform.database.governance.guard",
+    )),
+    Rule((
         "addons/smart_core/models/platform_database_registry.py",
         "addons/smart_core/models/platform_tenant_management.py",
         "addons/smart_core/security/ir.model.access.csv",

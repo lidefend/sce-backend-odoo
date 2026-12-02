@@ -19,7 +19,7 @@
 
         <record id="sc_cap_business_role_version_manage" model="sc.capability">
             <field name="sequence">620</field>
-            <field name="key">business.role.version.manage</field>
+            <field name="key">business.role_version.manage</field>
             <field name="name">角色权限方案</field>
             <field name="group_id" ref="smart_construction_core.sc_cap_group_governance"/>
             <field name="ui_label">角色权限方案</field>
@@ -35,7 +35,7 @@
 
         <record id="sc_cap_business_role_assignment_manage" model="sc.capability">
             <field name="sequence">630</field>
-            <field name="key">business.role.assignment.manage</field>
+            <field name="key">business.role_assignment.manage</field>
             <field name="name">企业角色分配</field>
             <field name="group_id" ref="smart_construction_core.sc_cap_group_governance"/>
             <field name="ui_label">企业角色分配</field>
@@ -51,7 +51,7 @@
 
         <record id="sc_cap_business_role_audit_read" model="sc.capability">
             <field name="sequence">640</field>
-            <field name="key">business.role.audit.read</field>
+            <field name="key">business.role_audit.read</field>
             <field name="name">企业角色授权记录</field>
             <field name="group_id" ref="smart_construction_core.sc_cap_group_governance"/>
             <field name="ui_label">企业角色授权记录</field>
