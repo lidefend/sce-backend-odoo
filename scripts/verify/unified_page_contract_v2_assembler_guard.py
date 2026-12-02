@@ -29,7 +29,7 @@ P1_PROJECT_LAYOUT_PATH = ROOT / "addons/smart_construction_core/core_extension_p
 # the version literal the handler serves to a digest of the code that produces
 # the assembled contract; on drift this guard fails closed and the author
 # re-pins both values deliberately instead of the cache hiding the change.
-ASSEMBLED_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v178"
+ASSEMBLED_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v179"
 ASSEMBLED_CACHE_HANDLER = "addons/smart_core/handlers/ui_contract_v2.py"
 ASSEMBLED_CACHE_MODULE = "addons/smart_core/utils/load_contract_response_cache.py"
 ASSEMBLED_CACHE_INPUTS = (
@@ -98,7 +98,7 @@ ASSEMBLED_CACHE_INPUTS = (
     "addons/smart_core/utils/contract_governance_field_semantics.py",
     "addons/smart_core/utils/native_field_descriptor.py",
 )
-ASSEMBLED_CACHE_INPUTS_SHA256 = "127457b436b085e8584c6f72ce37d3c0379fb7d1342b3a7f4e6a100de79d15b8"
+ASSEMBLED_CACHE_INPUTS_SHA256 = "12c120ad099762acf290448f4cbe55716a2905f3a55912b33806573cbaaa133d"
 
 # Cache layers are deliberately separated:
 #   * dynamic per-request computation owns record facts, permission verdicts and
@@ -107,7 +107,10 @@ ASSEMBLED_CACHE_INPUTS_SHA256 = "127457b436b085e8584c6f72ce37d3c0379fb7d1342b3a7
 #     only for record-free requests, the assembled contract; create requests
 #     use the isolated deep-copy read rather than the loaned shared read;
 #   * the persistent asset stores the source projection only;
-#   * the browser may cache only a record-free create contract.
+#   * the browser may reuse a record-free create snapshot under the existing
+#     explicit snapshot policy, and may revalidate only an explicitly declared
+#     tree/list collection contract online by ETag. List contracts never gain a
+#     local TTL path; previews, records, forms and unknown views bypass.
 # The checks below fail closed if a future change lets a record-bound contract
 # enter any of those layers.
 FRONTEND_CONTRACT_CLIENT = "frontend/apps/web/src/app/contracts/v2/client.ts"
@@ -134,6 +137,74 @@ def check_assembled_contract_cache_pin(errors: list[str]) -> None:
             "the handler does not serve the recorded assembled contract cache version "
             f"{ASSEMBLED_CACHE_VERSION}: re-pin ASSEMBLED_CACHE_VERSION here and in "
             f"{ASSEMBLED_CACHE_HANDLER}",
+        )
+
+
+def check_frontend_contract_cache_boundary(errors: list[str]) -> None:
+    client_path = ROOT / FRONTEND_CONTRACT_CLIENT
+    if not client_path.is_file():
+        fail(errors, f"frontend contract client is missing: {FRONTEND_CONTRACT_CLIENT}")
+        return
+    client_text = client_path.read_text(encoding="utf-8")
+
+    # The existing create path retains its explicit snapshot/etag policy. It is
+    # not a generic browser contract cache and must stay record-free.
+    for marker in (
+        "const cacheable = renderProfile === 'create'",
+        "&& !normalizedRecordId(options.recordId)",
+        "&& !hasConfigurationPreviewContext(options.previewToken)",
+    ):
+        if marker not in client_text:
+            fail(
+                errors,
+                "the frontend create contract cache must stay limited to record-free "
+                f"non-preview contracts ({marker!r} is missing)",
+            )
+
+    # Collection reuse is an online revalidation lane only. The exact action,
+    # active collection view and complete request identity must be checked from
+    # decoded contract facts before an ETag can be sent.
+    for marker in (
+        "supportsContractV2CollectionEtagRevalidation(result.snapshot, admission)",
+        "supportsContractV2CollectionEtagRevalidation(candidate.result.snapshot, admission)",
+        "const conditionalEtag = candidate?.policy === 'etag' ? candidate.etag : ''",
+        "loadContractV2(params, conditionalEtag)",
+        "isCurrentContextEpoch(requestEpoch)",
+        "restoreCachedResult(candidate.result, response.traceId)",
+        "hasConfigurationPreviewContext(options.previewToken)",
+    ):
+        if marker not in client_text:
+            fail(
+                errors,
+                "the frontend collection contract path must preserve online ETag "
+                f"revalidation, scope and current-trace boundaries ({marker!r} is missing)",
+            )
+
+    start = client_text.find("export function loadActionContractV2")
+    end = client_text.find("export function loadModelContractV2", start)
+    collection_body = client_text[start:end] if start >= 0 and end > start else ""
+    if not collection_body:
+        fail(errors, "the frontend action contract loader is missing")
+    else:
+        if "policy: 'etag'" not in collection_body:
+            fail(errors, "the frontend collection candidate must be ETag revalidation-only")
+        if "expiresAt" in collection_body:
+            fail(
+                errors,
+                "a list contract must not gain local TTL/snapshot reuse; only online "
+                "ETag revalidation is admitted",
+            )
+        if "createContractCache.set(" in collection_body or "createContractCache.get(" in collection_body:
+            fail(
+                errors,
+                "the collection path must not share the legacy create-only cache name",
+            )
+
+    if "cachePolicy === 'etag'" in client_text:
+        fail(
+            errors,
+            "frontend collection cache admission must go through the shared runtime "
+            "policy helper, not an inline raw cachePolicy check",
         )
 
 
@@ -461,32 +532,7 @@ def check_cache_layer_boundaries(errors: list[str]) -> None:
                         "the projection source token must bind policy definitions and field-policy "
                         f"role scopes ({marker} is missing)",
                     )
-    client_path = ROOT / FRONTEND_CONTRACT_CLIENT
-    if client_path.is_file():
-        client_text = client_path.read_text(encoding="utf-8")
-        required = (
-            "const cacheable = renderProfile === 'create'",
-            "&& !normalizedRecordId(options.recordId)",
-            "&& !String(options.previewToken || '').trim()",
-        )
-        for marker in required:
-            if marker not in client_text:
-                fail(
-                    errors,
-                    "the frontend contract cache must stay limited to record-free create "
-                    f"contracts ({marker!r} is missing)",
-                )
-        if "createContractCache.set(key" not in client_text:
-            fail(errors, "the frontend create-contract cache write is missing")
-        for marker in ("currentContextEpoch()", "session.sessionDb", "session.token"):
-            if marker not in client_text:
-                fail(
-                    errors,
-                    "the frontend create-contract cache key must stay bound to the "
-                    f"session database, token and context epoch ({marker!r} is missing)",
-                )
-    else:
-        fail(errors, f"frontend contract client is missing: {FRONTEND_CONTRACT_CLIENT}")
+    check_frontend_contract_cache_boundary(errors)
     digests = _assembled_cache_digest()
     if digests != ASSEMBLED_CACHE_INPUTS_SHA256:
         fail(

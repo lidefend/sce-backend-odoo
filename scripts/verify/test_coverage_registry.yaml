@@ -662,6 +662,13 @@ entries:
   gate: 'make:verify.extension.runtime_context.orm :: /TestExtensionRuntimeContext (class selection)'
   reason: Reachable only through a hand-invoked make/test entry; no recurring workflow selects this group.
     Keep as an on-demand disposition until a scheduled or PR gate selects it.
+- group: ui_contract_v2_revalidation
+  kind: odoo_tag
+  status: on-demand
+  owner: platform-team
+  dispose: class-selected
+  gate: 'make:verify.ui_contract.v2.revalidation.orm :: /smart_core:TestUiContractV2RevalidationOrm'
+  reason: Selects the real ORM cache-hit, favorite mutation, runtime refresh, seal and final ETag chain.
 - group: feedback_evaluation_rt_http
   kind: odoo_tag
   status: on-demand

@@ -2,13 +2,13 @@
   "version": 1,
   "generated_by": "scripts/verify/test_coverage_registry_audit.py --export",
   "counts": {
-    "odoo_tags": 250,
+    "odoo_tags": 251,
     "gated": 5,
-    "on_demand": 112,
+    "on_demand": 113,
     "unwired": 133,
-    "odoo_tag_declarations": 492,
+    "odoo_tag_declarations": 494,
     "gated_declarations": 108,
-    "uncovered_declarations": 384,
+    "uncovered_declarations": 386,
     "ci_unit_scripts": 26,
     "ci_unit_scripts_wired": 26,
     "ci_unit_scripts_unwired": 0
@@ -143,7 +143,7 @@
       "group": "smart_core",
       "status": "on-demand",
       "kind": "odoo_tag",
-      "declarations": 25,
+      "declarations": 26,
       "files": [
         "addons/smart_core/tests/test_action_dispatcher_server_mapping.py",
         "addons/smart_core/tests/test_api_data_mutation_failure_atomicity_orm.py",
@@ -167,12 +167,14 @@
         "addons/smart_core/tests/test_smart_core_model_init_table_recovery.py",
         "addons/smart_core/tests/test_tenant_extension_storage.py",
         "addons/smart_core/tests/test_tenant_payload_operator_lifecycle.py",
+        "addons/smart_core/tests/test_ui_contract_v2_revalidation_orm.py",
         "addons/smart_core/tests/test_user_activation.py"
       ],
       "owner": "platform-team",
       "evidence": [
         "make:verify.daily.permission_truth.capability.orm :: /TestIntentSmoke (class selection)",
-        "make:verify.smart_core.intent_smoke.orm :: /TestIntentSmoke (class selection)"
+        "make:verify.smart_core.intent_smoke.orm :: /TestIntentSmoke (class selection)",
+        "make:verify.ui_contract.v2.revalidation.orm :: /TestUiContractV2RevalidationOrm (class selection)"
       ],
       "disposition": "wire-pending"
     },
@@ -3306,6 +3308,20 @@
       "owner": "construction-product",
       "evidence": [],
       "disposition": "wire-pending"
+    },
+    {
+      "group": "ui_contract_v2_revalidation",
+      "status": "on-demand",
+      "kind": "odoo_tag",
+      "declarations": 1,
+      "files": [
+        "addons/smart_core/tests/test_ui_contract_v2_revalidation_orm.py"
+      ],
+      "owner": "platform-team",
+      "evidence": [
+        "make:verify.ui_contract.v2.revalidation.orm :: /TestUiContractV2RevalidationOrm (class selection)"
+      ],
+      "disposition": "class-selected"
     },
     {
       "group": "um_p3_core_020_payment_ledger_permission_orm",

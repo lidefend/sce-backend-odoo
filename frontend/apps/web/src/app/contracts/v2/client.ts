@@ -1,6 +1,7 @@
 import { intentRequestRaw } from '../../../api/intents';
 import { resolveModelContractRenderProfile } from '../../../api/modelContractProfile';
-import { currentContextEpoch } from '../../contextEpoch';
+import { hasConfigurationPreviewContext } from '../../../api/configurationPreview';
+import { currentContextEpoch, isCurrentContextEpoch } from '../../contextEpoch';
 import { useSessionStore } from '../../../stores/session';
 import { decodeContractV2Snapshot } from './schema';
 import { createContractV2Store } from './store';
@@ -12,6 +13,7 @@ import {
 import {
   permitsContractV2SnapshotReuse,
   requiresContractV2EtagRevalidation,
+  supportsContractV2CollectionEtagRevalidation,
 } from './runtime';
 import type { ContractV2Dictionary, ContractV2NormalizedStore, ContractV2Snapshot } from './types';
 
@@ -40,25 +42,28 @@ export interface ContractV2LoadResult {
 }
 
 type CachedContractV2LoadResult = Omit<ContractV2LoadResult, 'store'>;
-type CreateContractCacheEntry =
+type ContractCacheEntry =
   | { policy: 'snapshot'; expiresAt: number; result: CachedContractV2LoadResult }
   | { policy: 'etag'; etag: string; result: CachedContractV2LoadResult };
+type ContractV2LoadResponse =
+  | { kind: 'full'; result: ContractV2LoadResult }
+  | { kind: 'notModified'; traceId: string; etag: string };
 
 const CREATE_CONTRACT_CACHE_TTL_MS = 30_000;
 const CREATE_CONTRACT_CACHE_MAX_ENTRIES = 16;
-const createContractCache = new Map<string, CreateContractCacheEntry>();
+const contractCache = new Map<string, ContractCacheEntry>();
 
 function cloneJson<T>(value: T): T {
   if (value === undefined || value === null) return value;
   return JSON.parse(JSON.stringify(value)) as T;
 }
 
-function restoreCachedResult(result: CachedContractV2LoadResult): ContractV2LoadResult {
+function restoreCachedResult(result: CachedContractV2LoadResult, traceId = result.traceId): ContractV2LoadResult {
   const snapshot = cloneJson(result.snapshot);
   return {
     snapshot,
     store: createContractV2Store(snapshot),
-    traceId: result.traceId,
+    traceId,
     rawBody: cloneJson(result.rawBody),
     carrierCapabilities: result.carrierCapabilities ? cloneJson(result.carrierCapabilities) : undefined,
   };
@@ -74,14 +79,14 @@ function createContractCacheKey(params: ContractV2Dictionary): string {
   ].join('|');
 }
 
-function pruneCreateContractCache(now: number): void {
-  for (const [key, entry] of createContractCache) {
-    if (entry.policy === 'snapshot' && entry.expiresAt <= now) createContractCache.delete(key);
+function pruneContractCache(now: number): void {
+  for (const [key, entry] of contractCache) {
+    if (entry.policy === 'snapshot' && entry.expiresAt <= now) contractCache.delete(key);
   }
-  while (createContractCache.size >= CREATE_CONTRACT_CACHE_MAX_ENTRIES) {
-    const oldestKey = createContractCache.keys().next().value;
+  while (contractCache.size >= CREATE_CONTRACT_CACHE_MAX_ENTRIES) {
+    const oldestKey = contractCache.keys().next().value;
     if (typeof oldestKey !== 'string') break;
-    createContractCache.delete(oldestKey);
+    contractCache.delete(oldestKey);
   }
 }
 
@@ -116,32 +121,56 @@ function applyCommonOptions(params: ContractV2Dictionary, options: ContractV2Loa
 async function loadContractV2(
   params: ContractV2Dictionary,
   ifNoneMatch = '',
-): Promise<ContractV2LoadResult | null> {
+): Promise<ContractV2LoadResponse> {
   const response = await intentRequestRaw<ContractV2Dictionary>({
     intent: 'ui.contract.v2',
     params,
   }, ifNoneMatch ? {
     headers: { 'If-None-Match': ifNoneMatch },
   } : {});
-  if (response.notModified) return null;
+  if (response.notModified) {
+    return { kind: 'notModified', traceId: response.traceId, etag: response.etag };
+  }
   const snapshot = decodeContractV2Snapshot(response.data);
   const negotiation = response.meta?.contract_negotiation;
   const carrierCapabilities = negotiation
     ? decodeContractCarrierCapabilities(negotiation)
     : undefined;
   return {
-    snapshot,
-    store: createContractV2Store(snapshot),
-    traceId: response.traceId,
-    rawBody: response.rawBody,
-    ...(carrierCapabilities ? { carrierCapabilities } : {}),
+    kind: 'full',
+    result: {
+      snapshot,
+      store: createContractV2Store(snapshot),
+      traceId: response.traceId,
+      rawBody: response.rawBody,
+      ...(carrierCapabilities ? { carrierCapabilities } : {}),
+    },
   };
 }
 
 async function requireContractV2Load(params: ContractV2Dictionary): Promise<ContractV2LoadResult> {
-  const result = await loadContractV2(params);
-  if (!result) throw new Error('ui.contract.v2 returned 304 without a conditional cache candidate');
-  return result;
+  const response = await loadContractV2(params);
+  if (response.kind === 'notModified') {
+    throw new Error('ui.contract.v2 returned 304 without a conditional cache candidate');
+  }
+  return response.result;
+}
+
+function cachedContractResult(result: ContractV2LoadResult): CachedContractV2LoadResult {
+  return {
+    snapshot: cloneJson(result.snapshot),
+    traceId: result.traceId,
+    rawBody: cloneJson(result.rawBody),
+    carrierCapabilities: result.carrierCapabilities ? cloneJson(result.carrierCapabilities) : undefined,
+  };
+}
+
+function cachedCollectionCandidate(result: ContractV2LoadResult): CachedContractV2LoadResult {
+  return {
+    snapshot: cloneJson(result.snapshot),
+    traceId: result.traceId,
+    carrierCapabilities: result.carrierCapabilities ? cloneJson(result.carrierCapabilities) : undefined,
+  };
 }
 
 function cacheCreateContractResult(
@@ -149,14 +178,9 @@ function cacheCreateContractResult(
   result: ContractV2LoadResult,
   now: number,
 ): void {
-  const cachedResult: CachedContractV2LoadResult = {
-    snapshot: cloneJson(result.snapshot),
-    traceId: result.traceId,
-    rawBody: cloneJson(result.rawBody),
-    carrierCapabilities: result.carrierCapabilities ? cloneJson(result.carrierCapabilities) : undefined,
-  };
+  const cachedResult = cachedContractResult(result);
   if (permitsContractV2SnapshotReuse(result.snapshot.runtimeContract)) {
-    createContractCache.set(key, {
+    contractCache.set(key, {
       policy: 'snapshot',
       expiresAt: now + CREATE_CONTRACT_CACHE_TTL_MS,
       result: cachedResult,
@@ -165,20 +189,66 @@ function cacheCreateContractResult(
   }
   const etag = String(result.snapshot.meta.etag || '').trim();
   if (requiresContractV2EtagRevalidation(result.snapshot.runtimeContract) && etag) {
-    createContractCache.set(key, { policy: 'etag', etag, result: cachedResult });
+    contractCache.set(key, { policy: 'etag', etag, result: cachedResult });
     return;
   }
-  createContractCache.delete(key);
+  contractCache.delete(key);
 }
 
 export function loadActionContractV2(actionId: number, options: ContractV2LoadOptions = {}): Promise<ContractV2LoadResult> {
+  const normalizedActionId = normalizedRecordId(actionId);
   const params = applyCommonOptions({
     op: 'action_open',
-    action_id: normalizedRecordId(actionId),
+    action_id: normalizedActionId,
   }, options);
-  return loadContractV2(params).then((result) => {
-    if (!result) throw new Error('ui.contract.v2 returned 304 without a conditional cache candidate');
+  const requestEpoch = currentContextEpoch();
+  const key = createContractCacheKey(params);
+  const admission = {
+    actionId: normalizedActionId,
+    viewId: normalizedRecordId(options.viewId),
+    viewType: options.viewType,
+    recordId: normalizedRecordId(options.recordId),
+    renderProfile: options.renderProfile,
+    hasConfigurationPreview: hasConfigurationPreviewContext(options.previewToken),
+  };
+  let candidate = contractCache.get(key);
+  if (
+    candidate?.policy === 'etag'
+    && !supportsContractV2CollectionEtagRevalidation(candidate.result.snapshot, admission)
+  ) {
+    contractCache.delete(key);
+    candidate = undefined;
+  }
+  const conditionalEtag = candidate?.policy === 'etag' ? candidate.etag : '';
+
+  return loadContractV2(params, conditionalEtag).then((response) => {
+    if (response.kind === 'notModified') {
+      if (!candidate || candidate.policy !== 'etag' || !conditionalEtag) {
+        throw new Error('ui.contract.v2 returned 304 without a conditional cache candidate');
+      }
+      if (!isCurrentContextEpoch(requestEpoch)) {
+        throw new Error('ui.contract.v2 revalidation completed outside its context');
+      }
+      return restoreCachedResult(candidate.result, response.traceId);
+    }
+    if (!isCurrentContextEpoch(requestEpoch)) {
+      throw new Error('ui.contract.v2 load completed outside its context');
+    }
+    const result = response.result;
+    if (supportsContractV2CollectionEtagRevalidation(result.snapshot, admission)) {
+      pruneContractCache(Date.now());
+      contractCache.set(key, {
+        policy: 'etag',
+        etag: String(result.snapshot.meta.etag || '').trim(),
+        result: cachedCollectionCandidate(result),
+      });
+    } else {
+      contractCache.delete(key);
+    }
     return result;
+  }).catch((error: unknown) => {
+    contractCache.delete(key);
+    throw error;
   });
 }
 
@@ -197,13 +267,14 @@ export function loadModelContractV2(model: string, options: ContractV2LoadOption
   if (actionId) params.action_id = actionId;
   const cacheable = renderProfile === 'create'
     && !normalizedRecordId(options.recordId)
-    && !String(options.previewToken || '').trim();
+    && !hasConfigurationPreviewContext(options.previewToken);
   if (!cacheable) return requireContractV2Load(params);
 
   const now = Date.now();
-  pruneCreateContractCache(now);
+  pruneContractCache(now);
   const key = createContractCacheKey(params);
-  const cached = createContractCache.get(key);
+  const requestEpoch = currentContextEpoch();
+  const cached = contractCache.get(key);
   if (cached?.policy === 'snapshot' && cached.expiresAt > now) {
     return Promise.resolve(restoreCachedResult(cached.result));
   }
@@ -211,17 +282,28 @@ export function loadModelContractV2(model: string, options: ContractV2LoadOption
   const load = async () => {
     if (cached?.policy === 'etag') {
       const revalidated = await loadContractV2(params, cached.etag);
-      if (!revalidated) return restoreCachedResult(cached.result);
-      cacheCreateContractResult(key, revalidated, Date.now());
-      return revalidated;
+      if (revalidated.kind === 'notModified') {
+        if (!isCurrentContextEpoch(requestEpoch)) {
+          throw new Error('ui.contract.v2 revalidation completed outside its context');
+        }
+        return restoreCachedResult(cached.result, revalidated.traceId);
+      }
+      if (!isCurrentContextEpoch(requestEpoch)) {
+        throw new Error('ui.contract.v2 load completed outside its context');
+      }
+      cacheCreateContractResult(key, revalidated.result, Date.now());
+      return revalidated.result;
     }
     const result = await requireContractV2Load(params);
+    if (!isCurrentContextEpoch(requestEpoch)) {
+      throw new Error('ui.contract.v2 load completed outside its context');
+    }
     cacheCreateContractResult(key, result, Date.now());
     return result;
   };
 
   return load().catch((error: unknown) => {
-    createContractCache.delete(key);
+    contractCache.delete(key);
     throw error;
   });
 }

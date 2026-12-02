@@ -134,7 +134,7 @@ class ContractLifecycleTests(unittest.TestCase):
         self.assertEqual(len(lifecycle["integrity"]["contractSha256"]), 64)
         self.assertEqual(verify_unified_page_contract_integrity(contract), (True, "ok"))
 
-    def test_a_bound_digest_is_reused_without_recomputation(self):
+    def test_only_the_source_digest_is_reused_without_recomputation(self):
         contract = self._contract()
         source = {"model": "project.project"}
         baseline = contract_lifecycle.build_lifecycle_evidence(
@@ -164,13 +164,13 @@ class ContractLifecycleTests(unittest.TestCase):
             )
         finally:
             contract_lifecycle.payload_sha256 = original
-        self.assertEqual(calls["n"], 0)
+        self.assertEqual(calls["n"], 1)
         self.assertEqual(reused["integrity"]["contractSha256"], digests["contractSha256"])
         self.assertEqual(reused["generation"]["sourceSha256"], digests["sourceSha256"])
         # The reused seal is still a genuine per-request identity.
         self.assertEqual(reused["runtime"]["traceId"], "trace.two")
 
-    def test_reuse_fails_closed_on_a_missing_or_malformed_digest(self):
+    def test_reuse_fails_closed_on_a_missing_or_malformed_source_digest(self):
         contract = self._contract()
         for reuse in (None, {}, {"contractSha256": "", "sourceSha256": ""},
                       {"contractSha256": "x" * 64, "sourceSha256": "y" * 64},
@@ -184,13 +184,11 @@ class ContractLifecycleTests(unittest.TestCase):
             )
             self.assertEqual(len(evidence["integrity"]["contractSha256"]), 64)
             self.assertEqual(len(evidence["generation"]["sourceSha256"]), 64)
-            if isinstance(reuse, dict) and reuse.get("contractSha256") in ("x" * 64,):
-                self.assertNotEqual(evidence["integrity"]["contractSha256"], reuse["contractSha256"])
 
-    def test_a_wrong_bound_digest_is_caught_by_the_per_request_reverification(self):
-        # The reuse is a memo, not an authority: if the bound digest did not
-        # describe the delivered contract, the delivery-time re-verification
-        # must reject it instead of shipping a silently wrong etag.
+    def test_a_stale_contract_digest_cannot_override_a_changed_payload(self):
+        # Runtime refresh can replace saved-filter facts after the assembled
+        # cache entry was sealed. Its old contract digest is not proof for the
+        # current payload and must not choose the delivered ETag.
         contract = seal_unified_page_contract(
             self._contract(),
             source_payload={"model": "project.project"},
@@ -199,10 +197,8 @@ class ContractLifecycleTests(unittest.TestCase):
             trace_id="trace.one",
             reuse_digests={"contractSha256": "b" * 64, "sourceSha256": "a" * 64},
         )
-        self.assertEqual(contract["meta"]["etag"], "upc-v2-sha256-" + "b" * 64)
-        ok, reason = verify_unified_page_contract_integrity(contract)
-        self.assertFalse(ok)
-        self.assertEqual(reason, "contract_sha256_mismatch")
+        self.assertNotEqual(contract["meta"]["etag"], "upc-v2-sha256-" + "b" * 64)
+        self.assertEqual(verify_unified_page_contract_integrity(contract), (True, "ok"))
 
     def test_a_correct_bound_digest_still_verifies(self):
         contract = self._contract()

@@ -3,6 +3,7 @@ import type {
   ContractV2Dictionary,
   ContractV2NormalizedStore,
   ContractV2RuntimeContract,
+  ContractV2Snapshot,
 } from './types';
 
 export interface ContractV2RuntimeActionPlan {
@@ -27,6 +28,77 @@ export function permitsContractV2SnapshotReuse(runtime: ContractV2RuntimeContrac
 
 export function requiresContractV2EtagRevalidation(runtime: ContractV2RuntimeContract): boolean {
   return runtime.cachePolicy === 'etag';
+}
+
+export interface ContractV2CollectionRevalidationRequest {
+  actionId: number;
+  viewId?: number;
+  viewType?: string;
+  recordId?: number;
+  renderProfile?: string;
+  hasConfigurationPreview: boolean;
+}
+
+function normalizedCollectionViewType(value: unknown): 'tree' | '' {
+  const normalized = String(value || '').trim().toLowerCase();
+  return normalized === 'tree' || normalized === 'list' ? 'tree' : '';
+}
+
+function usableContractEtag(value: unknown): string {
+  const etag = String(value || '').trim();
+  if (!etag || etag.length > 512) return '';
+  for (const char of etag) {
+    const code = char.charCodeAt(0);
+    if (code <= 0x20 || code === 0x7f) return '';
+  }
+  return etag;
+}
+
+/**
+ * First-batch collection admission is deliberately narrower than
+ * `!recordId`: the action identity, active native view, collection role,
+ * renderer readiness, revision policy and preview context must all agree.
+ */
+export function supportsContractV2CollectionEtagRevalidation(
+  snapshot: ContractV2Snapshot,
+  request: ContractV2CollectionRevalidationRequest,
+): boolean {
+  if (!requiresContractV2EtagRevalidation(snapshot.runtimeContract)) return false;
+  if (!usableContractEtag(snapshot.meta?.etag)) return false;
+  if (!Number.isInteger(request.actionId) || request.actionId <= 0) return false;
+  if (Number(request.recordId || 0) > 0) return false;
+  if (['create', 'edit'].includes(String(request.renderProfile || '').trim().toLowerCase())) return false;
+  if (request.hasConfigurationPreview) return false;
+
+  const requestedView = normalizedCollectionViewType(request.viewType);
+  if (request.viewType && !requestedView) return false;
+  if (!normalizedCollectionViewType(snapshot.pageInfo?.viewType)) return false;
+
+  const native = snapshot.nativeActionContract;
+  if (!native || native.identity?.actionType !== 'ir.actions.act_window') return false;
+  if (Number(native.identity.actionId || 0) !== request.actionId) return false;
+  if (String(native.identity.model || '').trim() !== String(snapshot.pageInfo.model || '').trim()) {
+    return false;
+  }
+
+  const activeView = normalizedCollectionViewType(native.viewSet?.activeViewType);
+  if (!activeView || (requestedView && requestedView !== activeView)) return false;
+  const active = native.viewSet.orderedViews.find(
+    (view) => normalizedCollectionViewType(view.viewType) === activeView,
+  );
+  if (
+    !active
+    || active.surfaceRole !== 'collection'
+    || active.projectionStatus !== 'ready'
+    || active.rendererStatus !== 'ready'
+    || active.selectable !== true
+  ) {
+    return false;
+  }
+  if (Number(request.viewId || 0) > 0 && Number(active.viewId || 0) !== Number(request.viewId)) {
+    return false;
+  }
+  return true;
 }
 
 export function resolveContractV2ActionPlan(

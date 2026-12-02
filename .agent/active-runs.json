@@ -52,6 +52,7 @@
     "feature/collaboration-realtime-bus-poll-20261130": ".agent/runs/COLLABORATION-REALTIME-BUS-POLL-01/run.json",
     "feature/collaboration-realtime-user-acceptance-20261130": ".agent/runs/COLLABORATION-REALTIME-USER-ACCEPTANCE-01/run.json",
     "feature/contract-detail-productization-01": ".agent/runs/PC02-CONTRACT-DETAIL-PRODUCTIZATION/run.json",
+    "feature/contract-revalidation-01-20261203": ".agent/runs/CONTRACT-REVALIDATION-01/run.json",
     "feature/demo-iteration-line-20261020": ".agent/runs/DEMO-USAGE-FOUNDATION-20261020/run.json",
     "feature/enterprise-center-onboarding-20261123": ".agent/runs/ENTERPRISE-CENTER-ONBOARDING-20261123/run.json",
     "feature/exec-efficiency-01-20261121": ".agent/runs/EXEC-EFFICIENCY-01-20261121/run.json",

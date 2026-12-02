@@ -1922,6 +1922,7 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             "verify.business_config.formal_list.unit",
             "verify.contract.entry_equivalence.guard",
             "verify.form_structure_authority_unification.unit",
+            "verify.ui_contract.v2.revalidation.orm",
             "verify.unified_page_contract.v2.assembler",
         ]
         for path in (

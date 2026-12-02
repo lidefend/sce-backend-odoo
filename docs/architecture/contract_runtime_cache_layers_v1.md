@@ -1,6 +1,7 @@
 # 契约运行时缓存分层 v1
 
 日期：2026-10-17
+最近更新：2026-12-03（列表在线 ETag 重校验与收藏运行时新鲜度）
 正式产品层：P0
 架构层：L1（契约运行时）
 运行归属：`smart_core`
@@ -16,7 +17,7 @@
 | L0 动态计算 | 装配/投影管线（未命中时） | 不保存；本次请求内计算记录覆盖、权限/entitlement、业务动作、策略、修饰符、状态、seal 与终端裁剪 | 不缓存任何结果 | `record_id`/create/preview 请求每请求执行；record-free 未命中也执行，命中则只复用受 §1 三项身份约束的 L1 已装配结果 |
 | L1 后端进程热缓存 | `LoadContractResponseCache`（`addons/smart_core/utils/load_contract_response_cache.py`） | ① record-independent 源投影；② **仅 record-free 请求**的已装配契约 | 带 `record_id`/create/preview 的已装配契约 | `cache_key` + `source_token` + 缓存版本 + client/profile/limit 门控；TTL 是第二道边界，不是权限边界 |
 | L2 后端持久资产 | `ui_base_contract_asset_repository`（`contract_kind=runtime_source`） | 仅源投影（`ui_data` + 身份化 `ui_meta`） | 已装配契约、record-bound 契约、权限裁决 | `scene_key`（cache_key）+ `role_code` + `company_id` + `asset_version`（source_token）；token 变更即不可达 |
-| L3 前端缓存 | `frontend/apps/web/src/app/contracts/v2/client.ts` 的 `createContractCache` | 仅无 `recordId`、无 `previewToken` 且 `runtimeContract.cachePolicy=snapshot` 的 create 契约 | `etag`、`none`、编辑/只读记录契约、预览契约 | `sessionDb` + `token` + `contextEpoch` + 完整 params；30s TTL；写入与通用 `permitsContractV2SnapshotReuse` 共用同一判定 |
+| L3 前端候选 | `frontend/apps/web/src/app/contracts/v2/client.ts` 的 `contractCache` | ① 无记录/预览且 `cachePolicy=snapshot` 的 create 契约；② 显式 `tree/list`、`surfaceRole=collection`、action/view 身份一致、renderer ready 且 `cachePolicy=etag` 的完整列表契约 | 列表本地 TTL/快照免请求复用、记录表单、预览、未知视图和 `none` 契约 | `sessionDb` + `token` + `contextEpoch` + 完整 params；create snapshot 保留 30s TTL，列表每次必须在线条件请求 |
 
 **结论**：`record_id` 请求永远走 L0。它可以*读*L1/L2 的源投影，但不得读写已装配契约；这正是“复用静态结构、逐请求计算记录与权限”的机制化表达。
 
@@ -39,6 +40,12 @@ request/trace 身份与完整性摘要，**不是授权检查**。因此命中�
 
 L3 的 create 契约包含权限投影。同 token 下的服务端角色变更不会旋转 `contextEpoch`，因此缓存最多陈旧 30 s。这是已声明的**有界降级**，不是权限边界：后端写操作与记录读取仍逐请求授权；最终 seal 只刷新身份与摘要，不是授权。
 
+L3 的列表契约只保存一次成功完整解码后的 ETag 候选，下一次加载必须向
+`ui.contract.v2` 发条件请求。304 只允许恢复本次请求绑定的候选；新 200、权限或配置
+变化必须完整解码并替换候选，失败不得回退旧候选。列表数据不属于该候选，仍走原数据
+读取链。候选与其他前端契约候选共享最多 16 项容量上限；只保留恢复所需的规范化
+snapshot，不保留整包响应 `rawBody`。
+
 ## 2. 数据流
 
 ```text
@@ -60,14 +67,20 @@ record-free 已装配命中走的是另一条短路径：
 请求(record-free)
   → cache_key + source_token + version/gate 命中
   → 复用 _assembled_v2.contract / source_contract（LOAN，只读）
-  → runtime seal（刷新 request/trace 与 contractSha256）
-  → 响应
+  → runtime seal（刷新收藏等 action-scoped 运行时事实、request/trace 与 contractSha256）
+  → [最终 ETag 与 If-None-Match 相同] 304
+  → [否则] 完整响应
   （跳过 entitlement / 字段与业务策略 / 动作 / modifier / trim）
 ```
 
 这条短路径的正确性前提是 §1 的三项身份；它不是“命中后再授权”。
+收藏是 action-scoped 运行时事实，不进入模型级 `source_token`；因此旧契约摘要不能
+在刷新后继续充当最终 ETag。热命中只复用已证明未变的 `sourceSha256`，并基于刷新后的
+运行时载荷重新计算 `contractSha256`。
 
-前端 `loadModelContractV2` 只在 `renderProfile === 'create' && !recordId && !previewToken` 时进入 L3；其余请求直接走后端。
+前端 `loadModelContractV2` 只在 `renderProfile === 'create' && !recordId && !preview` 时进入
+create snapshot/ETag 路径。`loadActionContractV2` 只对契约明确声明的 tree/list
+collection 使用在线 ETag 重校验；记录、表单、预览和无法证明的视图直接完整加载。
 
 ## 3. 不变量（fail-closed）
 
@@ -79,7 +92,7 @@ record-free 已装配命中走的是另一条短路径：
 1. **I1 记录不入缓存**：handler 不得出现 `get_record_assembled` / `put_record_generated`；已装配读写的门控表达式必须分别保持 `not runtime_record_id and (not is_create_request)` 与 `not runtime_record_id and (not is_create_request) and cache_key and source_token`。
 2. **I2 记录覆盖逐请求**：`apply_runtime_record_overlay(` 必须存在于 handler 的装配路径。
 3. **I3 持久层只存源**：`ui_base_contract_asset_repository` 不得出现 `_assembled_v2` 或 `contract_v2`。
-4. **I4 前端只缓存 record-free create**：三个门控标记必须同时存在；缓存键必须绑定 `sessionDb`、`token`、`contextEpoch`。
+4. **I4 前端准入明确**：create snapshot 必须保持 record-free/non-preview 门控；列表只允许显式 collection 的在线 ETag 重校验，禁止 TTL/snapshot 免请求复用；缓存键必须绑定 `sessionDb`、`token`、`contextEpoch` 与完整 params。
 5. **I5 版本与代码绑定**：`ASSEMBLED_CONTRACT_CACHE_VERSION` 与装配输入代码摘要 `ASSEMBLED_CACHE_INPUTS_SHA256` 必须同步重钉；任何装配输入变化都必须 bump 版本。
 6. **I6 装配期不重复全图哈希**：`_base_contract` 不得为占位 meta 调用 `_fingerprint(source_payload)`；占位值必须来自稳定页面身份，最终 identity 由 seal 生成。
 7. **I7 裁剪所有权**：`trim_unified_page_contract_v2` 在顶层做唯一一次 `deepcopy`；`_trim_container` / `_trim_widget` 只允许原地裁剪该副本，不得再次逐节点复制。
@@ -95,6 +108,7 @@ record-free 已装配命中走的是另一条短路径：
 | 装配输入代码变化 | 保留 | 版本不符即失效 | 保留 | TTL 内可能命中，故必须 bump 版本 |
 | 用户角色/权限变化 | key 含组摘要；token 含 ACL/规则/用户行，旧条目不可达 | **旧条目不可达**（key 的组摘要与 token 的 `res.users.write_date` 同时移动；命中路径不重算权限，seal 不是授权） | 角色 code 不同即不可达 | key 含 token/epoch；**不覆盖**同 token 下的服务端角色变更，30 s TTL 内可有界陈旧 |
 | 业务策略定义变化 | token 含 `definition_sha256/version_no/status` 或字段策略定义集，旧条目不可达 | **旧条目不可达**（命中路径不重算策略） | token 不同即不可达 | 不适用 |
+| 收藏删除/修改 | 不进入模型级 token；命中后由 runtime refresh 替换 `saved_filters` | 结构可命中，但必须刷新收藏并重算契约摘要/ETag | 不相关 | 旧 ETag 条件请求取得新完整契约并替换候选 |
 | 公司变化 | key 含公司 | 同上 | 公司不同即不可达 | key 含 context epoch |
 | 记录字段/关联记录变化 | 不相关 | **不得复用**（record-free only） | 不相关 | 不适用 |
 | 上下文变化 | key 含 context | 同上 | 同上 | key 含 context epoch + params |

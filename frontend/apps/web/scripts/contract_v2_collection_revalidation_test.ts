@@ -1,0 +1,398 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import test from 'node:test';
+
+import './browser_globals_shim.ts';
+import { createPinia, setActivePinia } from 'pinia';
+
+setActivePinia(createPinia());
+
+const { useSessionStore } = await import('../src/stores/session.ts');
+const { beginContextTransition } = await import('../src/app/contextEpoch.ts');
+const { loadActionContractV2, loadModelContractV2 } = await import(
+  '../src/app/contracts/v2/client.ts'
+);
+const { supportsContractV2CollectionEtagRevalidation } = await import(
+  '../src/app/contracts/v2/runtime.ts'
+);
+const {
+  readConfigurationPreviewToken,
+  hasConfigurationPreviewContext,
+} = await import('../src/api/configurationPreview.ts');
+
+const session = useSessionStore();
+Object.assign(session, {
+  token: 'collection-revalidation-token',
+  sessionDb: 'sc_test',
+  initStatus: 'ready',
+});
+
+const fixture = JSON.parse(fs.readFileSync(
+  'docs/architecture/unified_page_contract_v2/examples/list_project.json',
+  'utf8',
+)) as Record<string, unknown>;
+
+function collectionSnapshot(actionId: number, etag: string, pageName = 'Project List') {
+  const snapshot = structuredClone(fixture) as {
+    pageInfo: { pageName: string; model: string; viewType: string };
+    meta: { etag: string; traceId: string };
+    layoutContract: { listProfile?: Record<string, unknown> };
+    nativeActionContract?: Record<string, unknown>;
+  };
+  snapshot.pageInfo.pageName = pageName;
+  snapshot.meta.etag = etag;
+  snapshot.meta.traceId = `sealed-${etag}`;
+  snapshot.layoutContract.listProfile = {
+    ...snapshot.layoutContract.listProfile,
+    columns: [],
+    columnLabels: {},
+  };
+  snapshot.nativeActionContract = {
+    schemaVersion: '1.0.0',
+    identity: {
+      actionType: 'ir.actions.act_window',
+      actionId,
+      actionXmlId: 'test.project_list',
+      model: snapshot.pageInfo.model,
+    },
+    entryRefs: [],
+    actionScope: {
+      domainRaw: '',
+      domain: [],
+      contextRaw: '',
+      context: {},
+      sourceAuthority: { kind: 'ir.actions.act_window' },
+    },
+    projectionAvailability: {
+      status: 'available',
+      reasonCode: '',
+      authorityRef: 'existing_action_access_projection',
+    },
+    viewSet: {
+      orderAuthority: 'ir.actions.act_window.views',
+      defaultViewType: 'tree',
+      activeViewType: 'tree',
+      orderedViews: [{
+        viewType: 'tree',
+        viewId: 1510,
+        viewXmlId: 'test.project_list_tree',
+        actionViewSequence: 1,
+        surfaceRole: 'collection',
+        selectable: true,
+        projectionStatus: 'ready',
+        rendererStatus: 'ready',
+        reasonCode: '',
+        profile: 'tree',
+      }],
+    },
+    readiness: {
+      backendContract: { status: 'ready', reasonCodes: [] },
+      clientRenderer: { status: 'ready', reasonCodes: [] },
+      businessExecution: { status: 'ready', reasonCodes: [] },
+    },
+    capabilities: ['action_view_set.v1', 'search_identity.v1'],
+    sourceAuthority: {
+      kind: 'native_action_contract_projection',
+      projectionOnly: true,
+      noBusinessFactAuthority: true,
+    },
+  };
+  return snapshot;
+}
+
+function response(snapshot: unknown, status = 200, etag = '', trace = `trace-${status}`) {
+  const headers = new Headers({
+    'content-type': 'application/json',
+    'x-trace-id': trace,
+    ...(etag ? { etag } : {}),
+  });
+  if (status === 304) {
+    return { status, headers, ok: false } as Response;
+  }
+  return new Response(JSON.stringify({
+    ok: true,
+    data: snapshot,
+    meta: {},
+  }), {
+    status,
+    headers,
+  });
+}
+
+function requestRecord(url: string, init: RequestInit) {
+  return {
+    url: String(url),
+    body: JSON.parse(String(init.body || '{}')) as {
+      intent: string;
+      params: Record<string, unknown>;
+    },
+    ifNoneMatch: new Headers(init.headers).get('if-none-match') || '',
+    previewHeader: new Headers(init.headers).get('x-configuration-preview') || '',
+  };
+}
+
+function setFetch(
+  handler: (request: ReturnType<typeof requestRecord>, index: number) => Response | Promise<Response>,
+) {
+  const calls: Array<ReturnType<typeof requestRecord>> = [];
+  globalThis.fetch = (async (url: string, init: RequestInit) => {
+    const record = requestRecord(url, init);
+    calls.push(record);
+    return handler(record, calls.length - 1);
+  }) as typeof fetch;
+  return calls;
+}
+
+test('200 -> 304 -> changed 200 performs real conditional requests and keeps the current trace', async () => {
+  const actionId = 9101;
+  const etag1 = 'upc-v2-sha256-list-1';
+  const etag2 = 'upc-v2-sha256-list-2';
+  const calls = setFetch((_request, index) => {
+    if (index === 0) return response(collectionSnapshot(actionId, etag1), 200, etag1, 'trace-first');
+    if (index === 1) return response(undefined, 304, etag1, 'trace-not-modified');
+    if (index === 2) return response(collectionSnapshot(actionId, etag2, 'Project List Updated'), 200, etag2, 'trace-changed');
+    return response(undefined, 304, etag2, 'trace-final-not-modified');
+  });
+
+  const first = await loadActionContractV2(actionId, { viewType: 'list', viewId: 1510 });
+  assert.equal(first.snapshot.meta.etag, etag1);
+  assert.equal(first.traceId, 'trace-first');
+  assert.equal(calls[0]!.ifNoneMatch, '');
+
+  const unchanged = await loadActionContractV2(actionId, { viewType: 'list', viewId: 1510 });
+  assert.equal(calls[1]!.ifNoneMatch, etag1, 'the second request must carry the decoded contract ETag');
+  assert.equal(unchanged.traceId, 'trace-not-modified', '304 processing uses the current request trace');
+  assert.equal(unchanged.snapshot.meta.traceId, first.snapshot.meta.traceId, 'the sealed snapshot trace is not rewritten');
+
+  const changed = await loadActionContractV2(actionId, { viewType: 'list', viewId: 1510 });
+  assert.equal(calls[2]!.ifNoneMatch, etag1);
+  assert.equal(changed.snapshot.meta.etag, etag2);
+  assert.equal(changed.snapshot.pageInfo.pageName, 'Project List Updated');
+
+  const finalUnchanged = await loadActionContractV2(actionId, { viewType: 'list', viewId: 1510 });
+  assert.equal(calls[3]!.ifNoneMatch, etag2, 'a changed 200 replaces the candidate ETag');
+  assert.equal(finalUnchanged.traceId, 'trace-final-not-modified');
+});
+
+test('the existing record-free create ETag path also reports the current 304 trace', async () => {
+  const formSnapshot = JSON.parse(fs.readFileSync(
+    'docs/architecture/unified_page_contract_v2/examples/form_project.json',
+    'utf8',
+  )) as { meta: { etag: string } };
+  const etag = 'upc-v2-sha256-create-trace';
+  formSnapshot.meta.etag = etag;
+  const calls = setFetch((_request, index) => index === 0
+    ? response(formSnapshot, 200, etag, 'trace-create-full')
+    : response(undefined, 304, etag, 'trace-create-not-modified'));
+
+  const first = await loadModelContractV2('project.project', {
+    viewType: 'form',
+    renderProfile: 'create',
+  });
+  const unchanged = await loadModelContractV2('project.project', {
+    viewType: 'form',
+    renderProfile: 'create',
+  });
+  assert.equal(first.traceId, 'trace-create-full');
+  assert.equal(calls[1]!.ifNoneMatch, etag);
+  assert.equal(unchanged.traceId, 'trace-create-not-modified');
+  assert.equal(unchanged.snapshot.meta.traceId, first.snapshot.meta.traceId);
+});
+
+test('only a matching declared collection contract enters conditional revalidation', async () => {
+  const actionId = 9201;
+  const etag = 'upc-v2-sha256-scope';
+  const calls = setFetch((_request, index) => {
+    return response(collectionSnapshot(actionId, etag), 200, etag, `trace-${index}`);
+  });
+
+  await loadActionContractV2(actionId, { viewType: 'list', viewId: 1510 });
+  await loadActionContractV2(actionId, { viewType: 'list', viewId: 1510 });
+  assert.equal(calls[1]!.ifNoneMatch, etag);
+
+  await loadActionContractV2(actionId, { viewType: 'list', viewId: 9999 });
+  assert.equal(calls[2]!.ifNoneMatch, '', 'a different requested view cannot borrow the candidate');
+
+  await loadActionContractV2(actionId, { viewType: 'kanban', viewId: 1510 });
+  assert.equal(calls[3]!.ifNoneMatch, '', 'a non-list active view bypasses the list cache');
+
+  await loadActionContractV2(actionId, { viewType: 'list', viewId: 1510, recordId: 7 });
+  assert.equal(calls[4]!.ifNoneMatch, '', 'a record identity cannot use the collection candidate');
+});
+
+test('record-free form and action identity mismatch stay outside the collection cache', async () => {
+  const mismatchActionId = 9251;
+  const mismatch = collectionSnapshot(9999, 'upc-v2-sha256-mismatch');
+  const mismatchCalls = setFetch(() => response(mismatch, 200, mismatch.meta.etag));
+  await loadActionContractV2(mismatchActionId, { viewType: 'list', viewId: 1510 });
+  await loadActionContractV2(mismatchActionId, { viewType: 'list', viewId: 1510 });
+  assert.deepEqual(mismatchCalls.map((call) => call.ifNoneMatch), ['', '']);
+
+  const formOnly = collectionSnapshot(9252, 'upc-v2-sha256-form');
+  formOnly.pageInfo.viewType = 'form';
+  formOnly.nativeActionContract.viewSet.activeViewType = 'form';
+  formOnly.nativeActionContract.viewSet.defaultViewType = 'form';
+  formOnly.nativeActionContract.viewSet.orderedViews[0].viewType = 'form';
+  formOnly.nativeActionContract.viewSet.orderedViews[0].surfaceRole = 'record_detail';
+  assert.equal(
+    supportsContractV2CollectionEtagRevalidation(formOnly, {
+      actionId: 9252,
+      viewType: 'list',
+      hasConfigurationPreview: false,
+    }),
+    false,
+    'a record-free form contract is not admitted merely because recordId is absent',
+  );
+  assert.equal(
+    supportsContractV2CollectionEtagRevalidation(collectionSnapshot(9253, 'upc-v2-sha256-no-policy'), {
+      actionId: 9253,
+      viewType: 'list',
+      hasConfigurationPreview: false,
+    }),
+    true,
+  );
+});
+
+test('explicit and URL preview contexts bypass both cache admission and restoration', async () => {
+  assert.equal(readConfigurationPreviewToken('?preview_token=url-token'), 'url-token');
+  assert.equal(hasConfigurationPreviewContext('', '?preview_token=url-token'), true);
+  assert.equal(hasConfigurationPreviewContext('option-token', ''), true);
+
+  const actionId = 9301;
+  const etag = 'upc-v2-sha256-preview';
+  const calls = setFetch(() => response(collectionSnapshot(actionId, etag), 200, etag));
+  await loadActionContractV2(actionId, { viewType: 'list', previewToken: 'option-token' });
+  await loadActionContractV2(actionId, { viewType: 'list', previewToken: 'option-token' });
+  assert.deepEqual(calls.map((call) => call.ifNoneMatch), ['', '']);
+  assert.equal(calls[0]!.previewHeader, '');
+
+  const windowLocation = (globalThis as unknown as { window: { location: { search: string } } }).window.location;
+  const originalSearch = windowLocation.search;
+  windowLocation.search = '?preview_token=url-token';
+  try {
+    const urlActionId = 9302;
+    const urlCalls = setFetch(() => response(collectionSnapshot(urlActionId, 'upc-v2-sha256-url-preview'), 200));
+    await loadActionContractV2(urlActionId, { viewType: 'list' });
+    await loadActionContractV2(urlActionId, { viewType: 'list' });
+    assert.deepEqual(urlCalls.map((call) => call.ifNoneMatch), ['', '']);
+    assert.deepEqual(urlCalls.map((call) => call.previewHeader), ['url-token', 'url-token']);
+  } finally {
+    windowLocation.search = originalSearch;
+  }
+});
+
+test('304 restores an isolated store and never falls back to another candidate', async () => {
+  const actionId = 9401;
+  const etag = 'upc-v2-sha256-isolated';
+  setFetch((_request, index) => index === 0
+    ? response(collectionSnapshot(actionId, etag), 200, etag)
+    : response(undefined, 304, etag, `trace-304-${index}`));
+
+  const first = await loadActionContractV2(actionId, { viewType: 'list' });
+  const firstBytes = Buffer.byteLength(JSON.stringify(first.snapshot), 'utf8');
+  const restoreStarted = performance.now();
+  const restoredA = await loadActionContractV2(actionId, { viewType: 'list' });
+  const restoreMs = performance.now() - restoreStarted;
+  const restoredB = await loadActionContractV2(actionId, { viewType: 'list' });
+  assert.notEqual(restoredA.snapshot, restoredB.snapshot);
+  assert.notEqual(restoredA.store, restoredB.store);
+  restoredA.snapshot.pageInfo.pageName = 'mutated by caller';
+  assert.equal(restoredB.snapshot.pageInfo.pageName, first.snapshot.pageInfo.pageName);
+  assert.equal(restoredB.traceId, 'trace-304-2');
+  console.log(
+    `[contract_v2_collection_revalidation_test] metrics full_bytes=${firstBytes} restore_ms=${restoreMs.toFixed(3)} unchanged_response_bytes=0`,
+  );
+
+  const missingActionId = 9402;
+  setFetch(() => response(undefined, 304, 'upc-v2-never-seen'));
+  await assert.rejects(
+    loadActionContractV2(missingActionId, { viewType: 'list' }),
+    /unexpected 304 without a conditional request/,
+  );
+});
+
+test('authorization, transport and decode failures never resolve through an old candidate', async () => {
+  const actionId = 9501;
+  const etag = 'upc-v2-sha256-failure';
+  let call = 0;
+  setFetch(() => {
+    call += 1;
+    if (call === 1) return response(collectionSnapshot(actionId, etag), 200, etag);
+    if (call === 2) {
+      return new Response(JSON.stringify({
+        ok: false,
+        error: { message: 'forbidden', code: 'ACCESS_DENIED' },
+      }), {
+        status: 403,
+        headers: { 'content-type': 'application/json', 'x-trace-id': 'trace-denied' },
+      });
+    }
+    if (call === 3) throw new TypeError('network down');
+    return response({ invalid: 'contract' }, 200, 'upc-v2-invalid');
+  });
+
+  await loadActionContractV2(actionId, { viewType: 'list' });
+  await assert.rejects(loadActionContractV2(actionId, { viewType: 'list' }), /forbidden/);
+  await assert.rejects(loadActionContractV2(actionId, { viewType: 'list' }), /network down/);
+  await assert.rejects(loadActionContractV2(actionId, { viewType: 'list' }), /invalid contract v2 snapshot/);
+});
+
+test('late 200 and late 304 completions are rejected after a context transition', async () => {
+  const successActionId = 9601;
+  const successEtag = 'upc-v2-sha256-late-success';
+  let resolveSuccess!: (value: Response) => void;
+  setFetch(() => new Promise<Response>((resolve) => { resolveSuccess = resolve; }));
+  const lateSuccess = loadActionContractV2(successActionId, { viewType: 'list' });
+  beginContextTransition();
+  resolveSuccess(response(collectionSnapshot(successActionId, successEtag), 200, successEtag));
+  await assert.rejects(lateSuccess, /load completed outside its context/);
+
+  const notModifiedActionId = 9602;
+  const notModifiedEtag = 'upc-v2-sha256-late-304';
+  let resolveNotModified!: (value: Response) => void;
+  setFetch((_request, index) => index === 0
+    ? response(collectionSnapshot(notModifiedActionId, notModifiedEtag), 200, notModifiedEtag)
+    : new Promise<Response>((resolve) => { resolveNotModified = resolve; }));
+  await loadActionContractV2(notModifiedActionId, { viewType: 'list' });
+  const lateNotModified = loadActionContractV2(notModifiedActionId, { viewType: 'list' });
+  beginContextTransition();
+  resolveNotModified(response(undefined, 304, notModifiedEtag));
+  await assert.rejects(lateNotModified, /revalidation completed outside its context/);
+
+  const formSnapshot = JSON.parse(fs.readFileSync(
+    'docs/architecture/unified_page_contract_v2/examples/form_project.json',
+    'utf8',
+  )) as { meta: { etag: string } };
+  const createEtag = 'upc-v2-sha256-late-create';
+  formSnapshot.meta.etag = createEtag;
+  let resolveCreate!: (value: Response) => void;
+  setFetch(() => new Promise<Response>((resolve) => { resolveCreate = resolve; }));
+  const lateCreate = loadModelContractV2('project.project', {
+    actionId: 9611,
+    viewType: 'form',
+    renderProfile: 'create',
+  });
+  beginContextTransition();
+  resolveCreate(response(formSnapshot, 200, createEtag));
+  await assert.rejects(lateCreate, /load completed outside its context/);
+
+  let resolveCreateNotModified!: (value: Response) => void;
+  setFetch((_request, index) => index === 0
+    ? response(formSnapshot, 200, createEtag)
+    : new Promise<Response>((resolve) => { resolveCreateNotModified = resolve; }));
+  await loadModelContractV2('project.project', {
+    actionId: 9612,
+    viewType: 'form',
+    renderProfile: 'create',
+  });
+  const lateCreateNotModified = loadModelContractV2('project.project', {
+    actionId: 9612,
+    viewType: 'form',
+    renderProfile: 'create',
+  });
+  beginContextTransition();
+  resolveCreateNotModified(response(undefined, 304, createEtag));
+  await assert.rejects(lateCreateNotModified, /revalidation completed outside its context/);
+});
+
+console.log('[contract_v2_collection_revalidation_test] PASS');

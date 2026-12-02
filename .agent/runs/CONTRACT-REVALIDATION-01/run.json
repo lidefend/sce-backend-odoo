@@ -1,0 +1,221 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "d79310444f1c6a5cbc4c42bea1b42067600db8a1",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/CONTRACT-REVALIDATION-01.yaml",
+    ".agent/runs/CONTRACT-REVALIDATION-01/run.json",
+    "docs/ops/iterations/contract_revalidation_01_20261203.md",
+    "docs/architecture/contract_runtime_cache_layers_v1.md",
+    "docs/audit/test_coverage_registry/test_coverage_registry.json",
+    "addons/smart_core/handlers/ui_contract_v2.py",
+    "addons/smart_core/handlers/ui_contract_v2_authority.py",
+    "addons/smart_core/core/contract_lifecycle.py",
+    "addons/smart_core/utils/load_contract_response_cache.py",
+    "addons/smart_core/tests/test_contract_lifecycle.py",
+    "addons/smart_core/tests/test_ui_contract_v2_boundaries.py",
+    "addons/smart_core/tests/__init__.py",
+    "addons/smart_core/tests/test_ui_contract_v2_revalidation_orm.py",
+    "addons/smart_core/tests/test_saved_search_capability_projection.py",
+    "addons/smart_core/tests/test_load_contract_response_cache.py",
+    "frontend/apps/web/src/app/contracts/v2/client.ts",
+    "frontend/apps/web/src/app/contracts/v2/runtime.ts",
+    "frontend/apps/web/src/app/contextEpoch.ts",
+    "frontend/apps/web/src/api/client.ts",
+    "frontend/apps/web/src/api/configurationPreview.ts",
+    "frontend/apps/web/scripts/contract_v2_collection_revalidation_test.ts",
+    "frontend/apps/web/scripts/contract_v2_runtime_policy_test.ts",
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+    "scripts/verify/test_unified_page_contract_v2_assembler_guard.py",
+    "scripts/verify/frontend_dev_incremental.py",
+    "scripts/verify/test_frontend_dev_incremental.py",
+    "scripts/audit/verification_lane_dispositions.json",
+    "scripts/verify/test_coverage_registry.yaml",
+    "make/frontend.mk",
+    "make/ci.mk"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "existing local Make tools and governed local.test runtime when a backend ORM check requires it; no persistent development, sample, acceptance, or production data"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "The changed backend contract/cache behavior and frontend contract consumer require affected static guards, non-zero focused tests, lint, strict typecheck, affected build, and governed runtime evidence."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The published candidate must prove the backend freshness fix and frontend revalidation against the current target base; local evidence cannot substitute for exact-head integration."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration and is not claimed by this ordinary product batch."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "The frontend collection path consumes the same runtime ETag and sealed-contract semantics proven by the backend freshness checks in this run."
+    }
+  },
+  "checks": {
+    "backend_contract_lifecycle_authority": {
+      "target": "verify.backend.contract_lifecycle.authority",
+      "inputs": [
+        "addons/smart_core/core/contract_lifecycle.py",
+        "addons/smart_core/tests/test_contract_lifecycle.py",
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "scripts/verify/backend_contract_lifecycle_authority_guard.py",
+        "make/dev_test.mk"
+      ],
+      "kind": "offline"
+    },
+    "backend_saved_search_freshness": {
+      "target": "verify.frontend.saved_search_capability.unit",
+      "inputs": [
+        "addons/smart_core/app_config_engine/models/app_search_config.py",
+        "addons/smart_core/core/contract_lifecycle.py",
+        "addons/smart_core/tests/test_saved_search_capability_projection.py",
+        "addons/smart_core/tests/test_search_favorite_handler_boundaries.py",
+        "make/frontend.mk"
+      ],
+      "kind": "offline"
+    },
+    "backend_formal_list_boundaries": {
+      "target": "verify.business_config.formal_list.unit",
+      "inputs": [
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "addons/smart_core/handlers/ui_contract_v2_authority.py",
+        "addons/smart_core/utils/load_contract_response_cache.py",
+        "addons/smart_core/tests/test_ui_contract_v2_boundaries.py",
+        "addons/smart_core/tests/test_load_contract_response_cache.py",
+        "make/runtime_ops.mk"
+      ],
+      "kind": "offline"
+    },
+    "backend_v2_assembler_guard": {
+      "target": "verify.unified_page_contract.v2.assembler",
+      "inputs": [
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "addons/smart_core/handlers/ui_contract_v2_authority.py",
+        "addons/smart_core/core/contract_lifecycle.py",
+        "addons/smart_core/utils/load_contract_response_cache.py",
+        "frontend/apps/web/src/app/contracts/v2/client.ts",
+        "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+        "scripts/verify/test_unified_page_contract_v2_assembler_guard.py",
+        "docs/architecture/unified_page_contract_v2/fixtures",
+        "docs/architecture/unified_page_contract_v2/snapshots/assembler_mapping_snapshot_v2.json",
+        "make/ci.mk"
+      ],
+      "kind": "offline"
+    },
+    "frontend_collection_revalidation": {
+      "target": "verify.frontend.contract_v2_collection_revalidation.unit",
+      "inputs": [
+        "frontend/apps/web/src/app/contracts/v2/client.ts",
+        "frontend/apps/web/src/app/contracts/v2/runtime.ts",
+        "frontend/apps/web/src/api/client.ts",
+        "frontend/apps/web/src/api/configurationPreview.ts",
+        "frontend/apps/web/scripts/contract_v2_collection_revalidation_test.ts",
+        "frontend/apps/web/scripts/browser_globals_shim.ts",
+        "docs/architecture/unified_page_contract_v2/examples/list_project.json",
+        "docs/architecture/unified_page_contract_v2/examples/form_project.json",
+        "frontend/apps/web/package.json",
+        "frontend/pnpm-lock.yaml",
+        "make/frontend.mk"
+      ],
+      "kind": "offline"
+    },
+    "frontend_runtime_policy": {
+      "target": "verify.frontend.contract_v2_runtime_policy.unit",
+      "inputs": [
+        "frontend/apps/web/src/app/contracts/v2/client.ts",
+        "frontend/apps/web/src/app/contracts/v2/runtime.ts",
+        "frontend/apps/web/src/app/contracts/v2/store.ts",
+        "frontend/apps/web/scripts/contract_v2_runtime_policy_test.ts",
+        "frontend/apps/web/package.json",
+        "frontend/pnpm-lock.yaml",
+        "make/frontend.mk"
+      ],
+      "kind": "offline"
+    },
+    "frontend_intent_coalescing": {
+      "target": "verify.frontend.intent_request_coalescing.unit",
+      "inputs": [
+        "frontend/apps/web/src/api/client.ts",
+        "frontend/apps/web/src/api/intents.ts",
+        "frontend/apps/web/scripts/intent_request_coalescing_test.ts",
+        "make/frontend.mk"
+      ],
+      "kind": "offline"
+    },
+    "frontend_contract_basis": {
+      "target": "verify.frontend.contract_basis.unit",
+      "inputs": [
+        "frontend/apps/web/src",
+        "docs/architecture/frontend_contract_basis_ledger.json",
+        "scripts/verify/frontend_contract_basis_guard.py",
+        "scripts/verify/test_frontend_contract_basis_guard.py",
+        "make/frontend.mk"
+      ],
+      "kind": "offline"
+    },
+    "frontend_incremental_planner": {
+      "target": "verify.frontend.dev.incremental.unit",
+      "inputs": [
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py",
+        "scripts/verify/test_incremental_environment.py",
+        "make/frontend.mk",
+        "make/ci.mk"
+      ],
+      "kind": "offline"
+    },
+    "verification_lane_coverage": {
+      "target": "verify.verification.lane_coverage",
+      "inputs": [
+        "scripts/audit/verification_lane_coverage.py",
+        "scripts/audit/test_verification_lane_coverage.py",
+        "scripts/audit/verification_lane_baseline.json",
+        "scripts/audit/verification_lane_dispositions.json",
+        "make/guards.mk"
+      ],
+      "kind": "offline"
+    },
+    "test_coverage_registry": {
+      "target": "verify.test.coverage.registry",
+      "inputs": [
+        "scripts/verify/test_coverage_registry.yaml",
+        "docs/audit/test_coverage_registry/test_coverage_registry.json",
+        "scripts/verify/test_test_coverage_registry_audit.py",
+        "make/guards.mk"
+      ],
+      "kind": "offline"
+    },
+    "backend_revalidation_orm": {
+      "target": "verify.ui_contract.v2.revalidation.orm",
+      "inputs": [
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "addons/smart_core/handlers/ui_contract_v2_authority.py",
+        "addons/smart_core/core/contract_lifecycle.py",
+        "addons/smart_core/utils/load_contract_response_cache.py",
+        "addons/smart_core/app_config_engine/models/app_search_config.py",
+        "addons/smart_core/tests/__init__.py",
+        "addons/smart_core/tests/test_ui_contract_v2_revalidation_orm.py",
+        "make/ci.mk"
+      ],
+      "kind": "runtime"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Commit the inspected working tree, publish the exact candidate through the governed PR entry, and verify the four required checks on the new HEAD.",
+  "id": "CONTRACT-REVALIDATION-01",
+  "branch": "feature/contract-revalidation-01-20261203",
+  "status": "verification_pending",
+  "goal": ".agent/goals/CONTRACT-REVALIDATION-01.yaml",
+  "record": "docs/ops/iterations/contract_revalidation_01_20261203.md"
+}

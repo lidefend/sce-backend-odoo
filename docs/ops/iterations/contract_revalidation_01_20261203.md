@@ -1,0 +1,129 @@
+# 列表契约在线重校验与收藏筛选新鲜度闭环（2026-12-03）
+
+## 批次身份与边界
+
+- 基线：`main@d79310444f1c6a5cbc4c42bea1b42067600db8a1`
+- 分支：`feature/contract-revalidation-01-20261203`
+- 正式产品层：P0 平台内核契约生产、缓存与通用前端契约消费
+- 层级目标：`ui.contract.v2` 运行时 ETag 新鲜度与 Contract V2 列表在线重校验
+- 标准归属：平台工程标准，不包含行业或客户业务语义
+- 排除：列表本地 TTL 免请求复用、记录数据缓存、结构资产分流、发布驱动自动同步、部署、版本发布和用户验收
+
+## 产品目标
+
+同一用户、公司、上下文和列表入口首次加载取得完整契约；再次加载携带上次完整契约
+ETag。后端确认契约没有变化时返回 304，前端复用已成功解码的契约；配置、权限或收藏
+发生变化时重新取得完整契约。列表记录继续通过原数据加载链读取。
+
+## 架构与回退
+
+- 收藏属于用户/action 作用域运行时事实，必须在校验最终 ETag 前刷新；不得写入模型级
+  搜索结构缓存，也不得通过扩大 TTL、全清热缓存或放宽来源身份掩盖陈旧结果。
+- 前端只消费契约声明的 `cachePolicy`、视图角色、action 身份和 ETag；无法证明符合
+  列表准入时继续完整加载，不构造产品语义或上下文兜底。
+- 回退本批后端新鲜度、前端列表重校验、测试、守卫和记录即可；没有 schema、夹具、
+  权限、持久数据或部署迁移。
+
+## 验证责任
+
+| Gate | State | Owner target | Reason |
+| --- | --- | --- | --- |
+| exact base/head identity | required | repository preflight | always |
+| backend focused regression | required | affected smart_core test targets | new cross-boundary freshness behavior |
+| backend owning-module coverage | required | governed module baseline/receipt or registered remote-covered module plan | P0 handler/cache/lifecycle behavior |
+| frontend affected unit tests | required | affected Node targets | real `loadActionContractV2()` behavior |
+| frontend lint/type/build | required | affected frontend targets | TypeScript/Vue source changed |
+| contract/static guards | required | page contract assembler/client guards | cache guard and contract consumption |
+| runtime/ORM readback | required when implementation reaches ORM semantics | governed local.test lane | real favorite mutation and cache/seal chain |
+| remote required gates | required | exact-head PR CI | publication and integration |
+| scheduled release | excluded | scheduled mainline lane | ordinary batch does not claim release qualification |
+
+## 实施顺序
+
+1. T1：建立热缓存命中、收藏删除/修改、运行时刷新、seal、最终 ETag 的完整回归；先确认当前实现失败。
+2. T2：修正 304 判定时机与摘要复用，保持 source projection 和 assembled structure 缓存收益。
+3. T3：接入明确列表契约的 ETag 候选和条件请求。
+4. T4：补齐预览、context epoch、当前请求 trace、对象隔离、无候选 304 和失败处理边界。
+5. T5：同步缓存守卫与文档，执行定向测试、`make ci.local.iteration`、治理环境回读和新 PR 收口。
+
+## 后端新鲜度收口
+
+- 删除热缓存命中路径中 seal 之前的 304 短路。命中只跳过结构装配，收藏刷新、
+  运行时运行时事实刷新与 seal 仍执行；最终 304 由 seal 之后的 `handle()` 比较。
+- `contractSha256` 不再信任上一次交付的契约摘要；运行时 seal 始终根据当前契约载荷
+  重算。已证明未变的 `sourceSha256` 继续复用。
+- 命中 304 时先比较最终 ETag，再执行组件能力交付校验；相同 ETag 不重复执行该校验。
+- assembled cache 版本从 v178 推进到 v179，并重钉装配输入摘要。
+- 普通单元回归覆盖删除非最新收藏、修改名称/条件/默认状态；真实 ORM 回归覆盖
+  `action -> ir.filters -> handler -> assembled hot cache -> refresh -> seal -> ETag`。
+
+## 前端重校验收口
+
+- `loadActionContractV2()` 只在以下事实全部成立时保存 ETag 候选：契约
+  `cachePolicy=etag`、完整 ETag 有效、action/model 与请求一致、当前视图为明确的
+  tree/list collection、surfaceRole=collection、renderer ready/selectable、无记录/编辑/
+  预览上下文。
+- 200 完整解码成功后才写候选；304 恢复本次请求绑定的候选，复制 snapshot 并创建新
+  store；变化后的 200 原子替换候选；错误、无候选 304 和晚到响应均明确失败。
+- 304 使用本次请求 trace，不改写后端 seal 的 snapshot lifecycle。
+- 显式 `previewToken` 与 URL `preview_token` 共用同一读取函数，并同时控制请求 header
+  与缓存准入。
+- 列表候选复用统一 16 项容量淘汰；不保存恢复所需的完整 snapshot 之外的 `rawBody`。
+- create 的既有 ETag 路径也补齐 context epoch 检查与当前请求 trace。
+
+## 验证结果
+
+| 检查 | 结果 | 数量 | 证据 |
+| --- | --- | ---: | --- |
+| `verify.backend.contract_lifecycle.authority` | passed | 57 | `.runtime/agent-runs/CONTRACT-REVALIDATION-01/backend-contract-lifecycle-authority.log` |
+| `verify.frontend.saved_search_capability.unit` | passed | 30 | `backend-saved-search-capability.log` |
+| `verify.business_config.formal_list.unit` | passed | 307 | `backend-formal-list-boundaries.log` |
+| `verify.unified_page_contract.v2.assembler` | passed | 22 | `backend-v2-assembler.log` |
+| `verify.frontend.contract_v2_collection_revalidation.unit` | passed | 8 | `frontend-collection-revalidation-metrics.log` |
+| `verify.frontend.contract_v2_runtime_policy.unit` | passed | 36 | `frontend-runtime-policy-2.log` |
+| `verify.frontend.intent_request_coalescing.unit` | passed | 1 | `frontend-intent-request-coalescing.log` |
+| `verify.frontend.contract_basis.unit` | passed | 15 | `frontend-contract-basis.log` |
+| `verify.frontend.dev.incremental.unit` | passed | 335 | `frontend-incremental-planner-3.log` |
+| `verify.test.coverage.registry` | passed | 21 | `test-coverage-registry-2.log` |
+| `verify.verification.lane.coverage` | passed | 77 | `verification-lane-coverage.log` |
+| `verify.ui_contract.v2.revalidation.orm` | passed | 2 | `.runtime/test-baseline/1796248808888005676/receipt.json` |
+
+前端 lint、脚本 lint、strict typecheck 均通过；仅保留既有 3 条
+`workspace_scenario_lifecycle_test.ts` `vue/one-component-per-file` warning。
+生产构建通过：
+
+```text
+[frontend_build_fingerprint] PASS sha256=2f6f9962a2f75ebf3ecd06ebdb46dc822a8de53ff2118829161d37f691000a4c
+```
+
+构建绑定既有受管 test env 文件；未部署该构建。
+
+## 性能观察
+
+真实 ORM 列表入口（`res.partner`，action id 由测试动态创建；本次运行 id=977）：
+
+```text
+first_full_bytes=180652
+first_ms=1934.843
+refreshed_full_bytes=180216
+refreshed_ms=43.832
+unchanged_304_body_bytes=0
+unchanged_304_ms=31.486
+```
+
+首次包含装配/冷路径；收藏删除后的热路径取得新完整契约；内容不变时返回空体 304。
+前端网络边界在同一真实 `loadActionContractV2()` 路径记录：
+
+```text
+full_bytes=4739 restore_ms=0.333 unchanged_response_bytes=0
+```
+
+前端恢复测试使用受控网络响应，证明 304 不返回完整响应体、恢复创建独立 store，并且
+不执行第二套契约解释。列表记录数据仍由原 `api.data` 链独立读取，本批没有缓存列表记录。
+
+## 当前状态
+
+- 本地实现与定向/受管 ORM 验证已完成。最终 `make ci.local.iteration` 通过 41 个受影响
+  目标，回执：
+  `.runtime/frontend-dev-validation/executions/20261202T220106Z-2903275-125761584/receipt.json`。
+- 远端 PR、精确 HEAD 必需门禁、主线集成、部署、版本发布和用户验收均未开始。

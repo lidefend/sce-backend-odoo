@@ -1069,16 +1069,20 @@ class TestSharedReadConsumerGuards(unittest.TestCase):
         ]
         self.assertTrue(fallback, "the isolated get() fallback was removed")
 
-    def test_the_early_runtime_etag_hit_excludes_record_bound_requests(self):
+    def test_the_hot_path_cannot_short_circuit_before_runtime_sealing(self):
         handler = self._handler()
-        assignments = [
+        early_reads = [
             node for node in ast.walk(handler)
-            if isinstance(node, ast.Assign)
-            and "get_assembled_runtime_etag" in ast.unparse(node)
+            if isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Attribute)
+            and node.func.attr == "get_assembled_runtime_etag"
         ]
-        self.assertEqual(len(assignments), 1)
-        guard = ast.unparse(assignments[0])
-        self.assertIn("not runtime_record_id", guard)
+        self.assertEqual(
+            early_reads,
+            [],
+            "a matching cached ETag is not final until the action-scoped runtime "
+            "facts have been refreshed and sealed",
+        )
 
     def test_the_assembled_branch_and_the_accessor_share_one_gate(self):
         branch = self._assembled_branch()
