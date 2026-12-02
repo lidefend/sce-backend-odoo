@@ -163,5 +163,5 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Commit the locally verified candidate, then publish it and require exact-head PR CI when publication is requested."
+  "next_exact_step": "Publish the verified clean candidate and require exact-head PR CI when publication is requested."
 }
