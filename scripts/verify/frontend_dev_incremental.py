@@ -14,6 +14,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import subprocess
 import time
 import sys
@@ -34,6 +35,7 @@ from scripts.ops.agent_run_context import (
 )
 from scripts.ops.incremental_execution import (
     committed_runtime_tree_sha256,
+    runtime_tree_sha256,
     ENVIRONMENT_FIELDS,
     current_identity as incremental_current_identity,
     verified_receipt as incremental_verified_receipt,
@@ -41,6 +43,7 @@ from scripts.ops.incremental_execution import (
 )
 from scripts.dev import changed_odoo_tests
 from scripts.ci import ci_path_ownership
+from scripts.verify.contract_fidelity_plan_guard import UNIT_INPUTS as CONTRACT_FIDELITY_UNIT_INPUTS
 
 WATCH_ROOTS = (
     "frontend/apps/web/src",
@@ -57,7 +60,6 @@ WATCH_ROOTS = (
     "scripts/ops/incremental_execution.py",
 )
 CHECKPOINT_AUTHORITY_PATHS = (
-    "docs/architecture/p0_contract_producer_01/remediation_design.json",
     "scripts/verify/frontend_dev_incremental.py",
     "scripts/ops/incremental_execution.py",
     "make/frontend.mk",
@@ -81,6 +83,7 @@ COVERING_CHECK_TARGETS = {
     "audit.verification.lane_coverage.check": ("verify.verification.lane_coverage",),
 }
 NODE_TOOL_REQUIREMENTS = {
+    "verify.native_sidebar.scene_contract.unit": "node",
     "verify.frontend.professional_relation_lifecycle.unit": "esbuild",
     "verify.frontend.lint.scripts": "eslint",
     "verify.frontend.lint.src": "eslint",
@@ -242,6 +245,20 @@ AUDITED_TEST_PRODUCER_OWNERS = {
 }
 
 RULES = (
+    # Every handler declaration participates in the installed registry contract.
+    # This supplements its behavior-specific tests and remote owning-module suite.
+    Rule(("addons/smart_core/handlers/", "addons/smart_construction_core/handlers/",
+          "addons/smart_construction_scene/handlers/", "addons/smart_owner_core/handlers/"),
+         ("verify.intent.execution_boundary.guard", "verify.extension.runtime_context.orm")),
+    Rule(("scripts/verify/lifecycle_audit_export.py", "scripts/verify/portal_bridge_e2e_smoke.js"),
+         ("verify.product_surface_projection.orm", "verify.intent.execution_boundary.guard")),
+    Rule((
+        "addons/smart_construction_core/services/portal_lifecycle_contract_service.py",
+        "addons/smart_construction_portal/controllers/portal_controller.py",
+        "addons/smart_construction_portal/services/",
+        "addons/smart_construction_portal/tests/test_portal_contract_dashboard.py",
+        "addons/smart_construction_portal/static/src/services/api.js",
+    ), ("verify.product_surface_projection.orm", "verify.intent.execution_boundary.guard")),
     # Imported sampling helper: its behavior is exercised by the existing
     # release-tools test entry, not a second executable verification surface.
     Rule(("scripts/verify/frontend_runtime_performance_sample.mjs",),
@@ -297,12 +314,7 @@ RULES = (
         'scripts/verify/test_frontend_v2_policy_projection_guard.py',
         'scripts/verify/ui_contract_v2_contract_boundary_guard.py',
     ), ("verify.unified_page_contract.v2.stable_projection",)),
-    Rule(tuple(json.loads((ROOT / "docs/architecture/p0_contract_producer_01/remediation_design.json")
-                          .read_text(encoding="utf-8"))["source_evidence"]) + (
-        "docs/architecture/p0_contract_producer_01/remediation_design.json",
-        "scripts/verify/test_contract_fidelity_plan_guard.py",
-        "scripts/verify/contract_fidelity_plan_guard.py",
-    ), ("verify.frontend.contract_fidelity.plan.unit",)),
+    Rule(CONTRACT_FIDELITY_UNIT_INPUTS, ("verify.frontend.contract_fidelity.plan.unit",)),
     Rule((
         "frontend/apps/web/scripts/contract_v2_occurrence_authority_test.ts",
         "frontend/apps/web/src/app/contracts/v2/schema.ts",
@@ -345,6 +357,11 @@ RULES = (
         "addons/smart_license_core/hooks.py",
     ), ("verify.smart_license_core.extension_module_baseline", "verify.extension.lifecycle.orm")),
     Rule((
+        "addons/smart_owner_core/handlers/owner_payment_request.py",
+        "addons/smart_owner_core/services/capability_registry_owner.py",
+        "addons/smart_owner_core/tests/test_core_extension_contract.py",
+    ), ("verify.smart_owner_core.extension_module_baseline",)),
+    Rule((
         "addons/smart_owner_core/__manifest__.py",
         "addons/smart_owner_core/__init__.py",
         "addons/smart_owner_core/hooks.py",
@@ -354,6 +371,27 @@ RULES = (
         "addons/smart_owner_bundle/__init__.py",
         "addons/smart_owner_bundle/hooks.py",
     ), ("verify.smart_owner_bundle.extension_module_baseline", "verify.extension.lifecycle.orm")),
+    Rule((
+        "addons/smart_core/handlers/business_config_change_set.py",
+        "addons/smart_core/tests/test_business_config_change_set.py",
+        "addons/smart_core/core/intent_router.py",
+        "addons/smart_core/security/intent_permission.py",
+    ), ("verify.business_config.change_set.orm",)),
+    Rule(("addons/smart_construction_core/tests/test_configuration_pack_execution.py",), ("verify.configuration_pack.orm",)),
+    Rule(("addons/smart_construction_core/tests/test_scene_template_serialization_boundaries.py",), ("verify.extension.consumers.unit",)),
+    Rule(("scripts/verify/test_native_sidebar_scene_contract.py", "addons/smart_construction_core/static/src/js/sc_sidebar.js", "addons/smart_construction_core/static/src/xml/sc_sidebar.xml", "addons/smart_construction_core/static/tests/sc_sidebar_tests.js"), ("verify.native_sidebar.scene_contract.unit",)),
+    Rule(("addons/smart_construction_core/core_extension_service_builders.py", "scripts/verify/construction_core_extension_service_builders_split_guard.py", "scripts/contract/export_all.sh"), ("verify.extension.consumers.unit",)),
+    Rule(("addons/smart_construction_core/models/support/portal_execute.py", "addons/smart_construction_core/services/execute_button_service.py", "addons/smart_construction_core/services/portal_execute_button_service.py", "addons/smart_construction_portal/static/src/pages/dashboard.js", "addons/smart_construction_portal/views/portal_templates.xml"), ("verify.intent.execution_boundary.guard", "verify.portal.lifecycle.orm")),
+    Rule(("addons/smart_construction_core/static/src/config/role_entry_map.js",), ("verify.native_sidebar.scene_contract.unit",)),
+    Rule(("addons/smart_core/tools/intent_acl_mode_guard.py",), ("verify.intent.acl.mode",)),
+    Rule(("addons/smart_core/tools/intent_write_guard.py",), ("verify.intent.write.guard",)),
+    Rule(("scripts/verify/intent_permission_matrix_report.py",), ("verify.intent.permission.matrix.guard",)),
+    Rule(("scripts/verify/intent_cases_integrity_guard.py", "docs/contract/cases.yml", "scripts/contract/export_catalogs.py", "scripts/verify/intent_catalog_example_shape_guard.py", "scripts/verify/test_contract_catalog_paths.py"), ("verify.contract.catalog",)),
+    Rule(("scripts/verify/scene_intent_consistency_guard.py", "scripts/verify/intent_layered_catalog_report.py"), ("verify.scene.intent.consistency",)),
+    Rule(("scripts/common/scene_legacy_contract.py", "scripts/verify/scene_legacy_assertions.py", "scripts/verify/scene_legacy_auth_smoke.py", "scripts/verify/scene_legacy_contract_guard.py", "scripts/verify/scene_legacy_deprecation_smoke.py", "scripts/verify/scene_legacy_docs_guard.py", "scripts/verify/portal_execute_button.sh"), ("verify.scene.legacy_endpoint.guard", "audit.verification.lane_coverage.check")),
+    Rule(("scripts/verify/baselines/semantic_behavior_guard_baseline.json", "scripts/verify/semantic_behavior_guard_report.py", "scripts/verify/sprint_week2_final_report.py", "scripts/verify/phasex_operating_summary_report.py"), ("audit.verification.lane_coverage.check",)),
+    Rule(("scripts/e2e/e2e_scene_smoke.py", "scripts/verify/capability_smoke.py", "scripts/verify/intent_smoke_utils.py", "scripts/verify/marketplace_smoke.py", "scripts/verify/ops_batch_smoke.py", "scripts/verify/scene_catalog_auth_smoke.py", "scripts/verify/scene_admin_smoke.py", "scripts/verify/subscription_smoke.py", "scripts/verify/test_intent_smoke_transport.py"), ("verify.intent.smoke_transport.unit", "verify.scene.legacy_endpoint.guard")),
+    Rule(("addons/smart_construction_core/views/support/scene_orchestration_views.xml",), ("verify.platform_company_access_manifest.guard", "verify.configuration_pack.orm")),
     # Baseline debt families retain explicit owning-module coverage. Unknown
     # paths still fail closed; these entries do not authorize generic skips.
     Rule((
@@ -541,9 +579,22 @@ RULES = (
         "verify.frontend.scene_entry_contract.unit",
     )),
     Rule((
+        "addons/smart_core/handlers/app_shell.py",
+        "addons/smart_core/tests/test_app_shell_boundaries.py",
+        "addons/smart_core/tests/test_admin_predicate_split.py",
         "addons/smart_core/core/system_init_extension_fact_merger.py",
         "addons/smart_core/tests/test_system_init_extension_fact_merger.py",
     ), ("verify.backend.navigation_delivery.unit",)),
+    Rule((
+        "addons/smart_construction_core/handlers/app_catalog.py",
+        "addons/smart_construction_core/handlers/app_nav.py",
+        "addons/smart_construction_core/handlers/app_open.py",
+        "scripts/verify/industry_module_product_boundary_guard.py",
+        "scripts/verify/test_industry_module_product_boundary_guard.py",
+    ), (
+        "verify.backend.navigation_delivery.unit",
+        "verify.backend.app_entry.retirement.guard",
+    )),
     Rule((
         "addons/smart_construction_scene/__init__.py",
         "addons/smart_construction_scene/core_extension.py",
@@ -560,8 +611,13 @@ RULES = (
         "verify.extension.native_alignment.orm",
     )),
     Rule((
+        "addons/smart_core/core/base_handler.py",
         "addons/smart_core/core/extension_loader.py",
+        "addons/smart_core/core/execution_family.py",
         "addons/smart_core/core/handler_registry.py",
+        "addons/smart_core/tests/__init__.py",
+        "addons/smart_core/tests/test_execution_family_catalog.py",
+        "addons/smart_core/handlers/session_bootstrap.py",
         "addons/smart_core/tests/test_extension_runtime_context.py",
         "scripts/verify/test_extension_runtime_context.py",
     ), (
@@ -570,6 +626,7 @@ RULES = (
     )),
     Rule((
         "addons/smart_core/core/intent_router.py",
+        "addons/smart_core/core/http_result_policy.py",
         "addons/smart_core/handlers/login.py",
         "addons/smart_core/handlers/terminal_shell_v2.py",
         "addons/smart_core/handlers/ui_contract_v2_adapters.py",
@@ -809,6 +866,10 @@ RULES = (
     )),
     Rule((
         "scripts/verify/daily_demo_runtime_performance.py",
+        "scripts/verify/test_local_dev_runtime_performance.py",
+        "addons/smart_core/core/http_result_policy.py",
+        "addons/smart_core/core/intent_router.py",
+        "addons/smart_core/controllers/intent_dispatcher.py",
     ), (
         "verify.local.dev.runtime.performance.unit",
     )),
@@ -877,6 +938,17 @@ RULES = (
     ), (
         "verify.smart_core.chatter_post.unit",
     )),
+    Rule((
+        "addons/smart_core/handlers/file_download.py",
+        "addons/smart_core/tests/test_file_download_authorization.py",
+    ), ("verify.smart_core.file_download.orm",)),
+    Rule((
+        "addons/smart_core/handlers/file_download.py",
+        "addons/smart_core/tests/test_file_download_locator_policy.py",
+        "addons/smart_core/core/project_context.py",
+        "addons/smart_core/core/request_params.py",
+        "addons/smart_core/utils/extension_hooks.py",
+    ), ("verify.smart_core.file_download.unit",)),
     Rule((
         "addons/smart_core/core/file_transfer_policy.py",
         "addons/smart_core/handlers/file_upload.py",
@@ -1367,6 +1439,12 @@ RULES = (
         "scripts/verify/local_dev_capability_ids.py",
     ), (
         "verify.industry_product_configuration.capability.guards",
+    )),
+    Rule((
+        "scripts/verify/scene_admin_smoke.py",
+        "scripts/verify/legacy_scene_endpoint_guard.py",
+    ), (
+        "verify.scene.legacy_endpoint.guard",
     )),
     Rule((
         "scripts/dev/changed_odoo_tests.py",
@@ -2126,6 +2204,7 @@ RULES = (
         "scripts/ops/change_impact_graph.py",
         "scripts/ops/change_impact_evidence.py",
         "scripts/ops/change_impact_acceptance.py",
+        "scripts/ops/test_change_impact_acceptance.py",
         "scripts/ops/test_change_impact_planner.py",
         "scripts/ops/test_change_impact_graph.py",
         "scripts/ops/test_change_impact_evidence.py",
@@ -2141,14 +2220,24 @@ RULES = (
         "verify.backend.authority_closure.unit",
     )),
     Rule((
+        "addons/smart_core/tests/test_intent_dispatcher_permission_error_contract.py",
+    ), ("verify.intent.dispatcher_permission.orm",)),
+    Rule((
         "addons/smart_core/security/intent_authorization.py",
         "addons/smart_core/core/base_handler.py",
         "addons/smart_core/tests/test_base_handler_type_error.py",
         "addons/smart_core/tests/test_intent_permission_operation_policy.py",
+        "addons/smart_core/core/intent_operation_policy.py",
+        "addons/smart_core/tests/test_intent_operation_policy.py",
+        "addons/smart_core/tests/test_http_result_policy.py",
+        "addons/smart_core/core/http_result_policy.py",
+        "addons/smart_core/controllers/intent_dispatcher.py",
         "addons/smart_core/handlers/load_metadata.py",
         "addons/smart_core/handlers/load_view.py",
         "addons/smart_core/handlers/meta_describe.py",
         "addons/smart_core/tests/test_load_view_handler.py",
+        "addons/smart_core/handlers/ui_contract.py",
+        "addons/smart_core/tests/test_ui_contract_id_boundaries.py",
         "addons/smart_core/tests/test_metadata_handler_boundaries.py",
     ), (
         "verify.intent_group.authorization.unit",
@@ -2189,8 +2278,8 @@ RULES = (
     Rule(("scripts/verify/intent_write_smoke.py",), ("verify.intent.write.smoke",)),
     Rule(("scripts/verify/baselines/business_core_journey_guard.json",), ("verify.business.core_journey.guard",)),
     Rule(("scripts/verify/test_contract_snapshot_principal.py",), ("verify.contract.catalog",)),
-    Rule(("scripts/verify/platform_company_access_manifest_guard.py",), ("verify.platform_company_access_manifest.guard",)),
-    Rule(("addons/smart_construction_core/controllers/pack_controller.py",), ("verify.platform_company_access_manifest.guard",)),
+    Rule(("scripts/verify/platform_company_access_manifest_guard.py", "scripts/verify/test_platform_company_access_manifest_guard.py"), ("verify.platform_company_access_manifest.guard",)),
+    Rule(("addons/smart_construction_core/services/configuration_pack_service.py", "addons/smart_construction_core/services/scene_template_service.py", "addons/smart_construction_core/services/scene_template_apply_service.py", "addons/smart_construction_core/handlers/configuration_pack.py"), ("verify.platform_company_access_manifest.guard", "verify.intent.execution_boundary.guard", "verify.configuration_pack.orm")),
     Rule(("scripts/verify/project_scope_contract_matrix_audit.py",), ("verify.native_business.declarations.guard",)),
     Rule((
         "addons/smart_construction_core/handlers/project_context_resolver.py",
@@ -2223,6 +2312,9 @@ RULES = (
         "addons/smart_construction_core/services/boq_quantity_operation.py",
         "addons/smart_construction_core/services/payment_settlement_operations.py",
         "addons/smart_construction_core/tests/test_native_business_execution.py",
+        "addons/smart_construction_core/services/project_execution_transition_service.py",
+        "addons/smart_construction_core/services/project_execution_consistency_guard.py",
+        "addons/smart_construction_core/services/project_execution_post_transition_service.py",
     ), ("verify.native_business.execution.orm",)),
     Rule((
         "addons/smart_construction_core/handlers/my_work_complete.py",
@@ -2522,6 +2614,21 @@ RULES = (
         "verify.construction.policy_maps.unit",
     )),
     Rule((
+        "addons/smart_core/core/execution_transport.py",
+        "addons/smart_core/handlers",
+        "addons/smart_construction_core/handlers",
+        "addons/smart_construction_scene/handlers",
+        "addons/smart_owner_core/handlers",
+        "addons/smart_core/controllers",
+        "addons/smart_construction_core/controllers",
+        "scripts/verify/controller_execution_transport_guard.py",
+        "scripts/verify/test_controller_execution_transport_guard.py",
+    ), (
+        "verify.intent.execution_boundary.guard",
+    )),
+    Rule((
+        "addons/smart_core/core/base_handler.py",
+        "addons/smart_core/core/execution_family.py",
         "addons/smart_core/core/native_operation_proxy.py",
         "addons/smart_core/handlers/api_data_write.py",
         "addons/smart_core/handlers/api_data_unlink.py",
@@ -2531,6 +2638,10 @@ RULES = (
         "addons/smart_core/tests/test_api_data_batch_id_boundaries.py",
         "scripts/verify/baselines/intent_model_bound_migration_v1.json",
         "scripts/verify/intent_execution_boundary_guard.py",
+        "scripts/verify/test_execution_family_contract.py",
+        "scripts/verify/test_handler_policy_source.py",
+        "addons/smart_core/tools/handler_policy_source.py",
+        "scripts/verify/test_handler_registry_conflicts.py",
         "scripts/verify/test_intent_execution_boundary_guard.py",
     ), (
         "verify.intent.execution_boundary.guard",
@@ -3721,9 +3832,8 @@ RULES = (
     )),
     # INDUSTRY-BUSINESS-MODEL-02 spans project orchestration, plan/WBS/task
     # boundaries, formal settlement authority and BOQ task assignment. These
-    # paths must route to the batch's focused ORM and read-only content audit
-    # rather than becoming unmapped merely because the targets are registered
-    # separately in the active run.
+    # code changes select isolated ORM proof. Persistent development-data audit
+    # belongs to explicit data acceptance, not ordinary source validation.
     Rule((
         "addons/smart_construction_core/handlers/my_work_summary.py",
         "addons/smart_construction_core/models/core/boq.py",
@@ -3750,8 +3860,10 @@ RULES = (
         "addons/smart_construction_core/views/core/plan_management_views.xml",
         "addons/smart_construction_core/wizard/project_task_from_boq_wizard.py",
         "scripts/e2e/e2e_boq_to_wbs_task_preflight.py",
-        "scripts/verify/industry_business_model_02_data_audit.py",
     ), (
+        "verify.industry_business_model_02.orm",
+    )),
+    Rule(("scripts/verify/industry_business_model_02_data_audit.py",), (
         "verify.industry_business_model_02.orm",
         "verify.industry_business_model_02.data_audit",
     )),
@@ -4137,6 +4249,7 @@ def target_layers(targets: set[str] | list[str]) -> list[str]:
                     "verify.smart_construction_",
                 )
             )
+            or target == "verify.intent.execution_boundary.guard"
             or target.endswith(".orm")
             or ".module_baseline" in target
             or ".extension_module_baseline" in target
@@ -4498,8 +4611,8 @@ def _historical_blob(root: Path, head: str, path: str) -> bytes:
     ).stdout
 
 
-def _historical_target_mapping(root: Path, head: str, paths: list[str]) -> list[str]:
-    """Evaluate target mapping with the historical verifier source from Git."""
+def _historical_iteration_partition(root: Path, head: str, paths: list[str]) -> tuple[list[str], list[str]]:
+    """Replay the committed local selector and its remote responsibility split."""
     source_path = "scripts/verify/frontend_dev_incremental.py"
     source = _historical_blob(root, head, source_path)
     module_name = f"_historical_frontend_dev_incremental_{head[:12]}"
@@ -4508,11 +4621,12 @@ def _historical_target_mapping(root: Path, head: str, paths: list[str]) -> list[
     sys.modules[module_name] = module
     try:
         exec(compile(source, module.__file__, "exec"), module.__dict__)
-        selector = module.__dict__.get("select_targets")
+        selector = module.__dict__.get("select_iteration_targets")
+        partition = module.__dict__.get("remote_integration_targets")
     finally:
         sys.modules.pop(module_name, None)
-    if not callable(selector):
-        raise ValueError("historical verifier has no target selector")
+    if not callable(selector) or not callable(partition):
+        raise ValueError("historical verifier has no iteration responsibility selector")
     selected = selector(paths)
     if (
         not isinstance(selected, list)
@@ -4520,7 +4634,10 @@ def _historical_target_mapping(root: Path, head: str, paths: list[str]) -> list[
         or len(set(selected)) != len(selected)
     ):
         raise ValueError("historical target selector returned an invalid target set")
-    return selected
+    remote = partition(selected)
+    if not isinstance(remote, set) or not remote.issubset(selected):
+        raise ValueError("historical verifier returned an invalid remote target set")
+    return sorted(set(selected) - remote), sorted(remote)
 
 
 def _checkpoint_receipt_closed(root: Path, receipt: dict) -> bool:
@@ -4585,8 +4702,13 @@ def _checkpoint_receipt_closed(root: Path, receipt: dict) -> bool:
             return False
         if sorted(changed_paths) != _committed_paths_between(root, baseline, head):
             return False
-        expected_targets = _historical_target_mapping(root, head, changed_paths)
-        if expected_targets != required:
+        expected_targets, expected_remote = _historical_iteration_partition(root, head, changed_paths)
+        # A local checkpoint closes only the local lane. Remote obligations stay
+        # explicit and cannot be used as passed local results or merge evidence.
+        if (expected_targets != required
+                or receipt.get("deferredRemoteTargets", []) != expected_remote
+                or receipt.get("channel", CHANNEL_ALL) != CHANNEL_ALL
+                or receipt.get("excludedTargets", [])):
             return False
         result_targets: list[str] = []
         for row in results:
@@ -5003,11 +5125,7 @@ def _execution_directory(root: Path, requested: Path | None) -> Path:
 def current_execution_identity(root: Path = ROOT) -> dict:
     return incremental_current_identity(
         root,
-        (
-            Path(__file__).resolve(),
-            root / "scripts/ops/incremental_execution.py",
-            root / "make/frontend.mk",
-        ),
+        tuple(root / path for path in CHECKPOINT_AUTHORITY_PATHS),
     )
 
 
@@ -5034,10 +5152,12 @@ def environment_blockers(root: Path, targets: list[str]) -> list[str]:
     binary_root = root / "frontend/apps/web/node_modules/.bin"
     missing = [
         f"frontend/apps/web/node_modules/.bin/{tool}"
-        for tool in sorted(required)
+        for tool in sorted(required - {"node"})
         if not (binary_root / tool).is_file()
         or not os.access(binary_root / tool, os.X_OK)
     ]
+    if "node" in required and shutil.which("node") is None:
+        missing.append("PATH:node")
     return missing
 
 
@@ -5215,14 +5335,45 @@ def test_execution_metrics(output: str) -> dict:
     }
 
 
-def _run_make_target(target: str, root: Path, log_path: Path) -> dict:
+def completed_make_prerequisites(root: Path, target: str, completed: dict[str, dict], *, declared_offline: set[str]) -> list[str]:
+    """Reuse only successful direct offline prerequisites from this execution.
+
+    GNU Make -o applies only to this invocation, not recursive Make. Dynamic
+    rules and target-specific variables retain ordinary execution semantics.
+    Runtime checks are never suppressed by this source-bound mechanism.
+    """
+    from scripts.audit.verification_lane_coverage import parse_make, read_make_files, join_continuations
+    _owners, _recipes, dependencies, phony = parse_make(root)
+    candidates = set(dependencies.get(target, ())) & set(completed) & phony
+    candidates &= declared_offline
+    candidates = {name for name in candidates if completed[name].get("status") == "passed"
+                  and completed[name].get("returncode") == 0}
+    if not candidates or target not in phony:
+        return []
+    unsafe = set()
+    for path in read_make_files(root):
+        for line in join_continuations(path.read_text().splitlines()):
+            if line.startswith("\t") or line.lstrip().startswith("#") or ":" not in line:
+                continue
+            names, _, tail = line.partition(":")
+            if any(token in tail for token in ("=", "$", ";", ":")):
+                unsafe.update(names.split())
+    if target in unsafe:
+        return []
+    return sorted(candidates - unsafe)
+
+
+def _run_make_target(target: str, root: Path, log_path: Path, *, satisfied_prerequisites: list[str] | None = None) -> dict:
     # Make recipes must propagate each unexpected runner/pipeline failure.
     # Command-line assignments also reach recursive Make; do not inspect log
     # words because explicitly handled negative tests may legitimately fail.
     # This is the same shell policy as the repository Makefile, enforced even
     # for isolated producer Makefiles that omit their own shell declaration.
     command = ["make", "--no-print-directory", "SHELL=bash",
-               ".SHELLFLAGS=-eu -o pipefail -c", target]
+               ".SHELLFLAGS=-eu -o pipefail -c"]
+    for prerequisite in satisfied_prerequisites or ():
+        command.extend(["-o", prerequisite])
+    command.append(target)
     execution_kind = target_execution_kind(target)
     started = time.time()
     try:
@@ -5345,6 +5496,7 @@ def execute_targets(
     iteration_checkpoint_sha: str = "",
     iteration_checkpoint_kind: str = "",
     excluded_targets: set[str] | None = None,
+    offline_targets: set[str] | None = None,
 ) -> int:
     paths = sorted(set(paths))
     excluded_targets = excluded_targets or set()
@@ -5663,12 +5815,28 @@ def execute_targets(
     result_rows = dict(reusable_results)
     result_rows.update(handoff_results)
     executed_targets: set[str] = set()
+    # Include governance/docs in the same-execution boundary. This fingerprint
+    # is not a cross-candidate cache and never upgrades an old receipt.
+    execution_source = runtime_tree_sha256(root, excluded_prefixes=())
+    payload["executionSourceSha256"] = execution_source
     for target in targets:
         if target in carried_results:
             result_rows[target] = carried_results[target]
             continue
         log_path = receipt_directory / f"{target}.log"
-        result = _run_make_target(target, root, log_path)
+        satisfied = completed_make_prerequisites(
+            root, target, {name: result_rows[name] for name in executed_targets},
+            declared_offline=set(offline_targets or ()))
+        if satisfied and (not execution_source or runtime_tree_sha256(root, excluded_prefixes=()) != execution_source):
+            payload.update(status="blocked", reason="source changed before prerequisite evidence reuse; refreeze required")
+            break
+        result = (_run_make_target(target, root, log_path, satisfied_prerequisites=satisfied)
+                  if satisfied else _run_make_target(target, root, log_path))
+        if satisfied:
+            result["satisfiedPrerequisites"] = satisfied
+            result["prerequisiteEvidence"] = {name: {
+                "log": result_rows[name]["log"], "logSha256": result_rows[name]["logSha256"],
+            } for name in satisfied}
         result["log"] = _json_path(log_path, root)
         result_rows[target] = result
         executed_targets.add(target)
@@ -5811,6 +5979,8 @@ def execute_worktree(
         iteration_checkpoint_sha=checkpoint,
         iteration_checkpoint_kind=checkpoint_kind,
         excluded_targets=excluded,
+        offline_targets={check["target"] for check in run["checks"].values()
+                         if check.get("kind") == "offline"},
         worktree_identity=governed_environment_identity(root, run, required),
     )
 

@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import copy
-import hashlib
 import importlib.util
 import json
 import tempfile
@@ -496,14 +495,12 @@ class P0ContractProducerDesignTest(unittest.TestCase):
             },
         }
 
-    def test_product_implementation_remains_unauthorized(self) -> None:
-        self.assertFalse(self.design["product_implementation_authorized"])
-        self.assertEqual(self.design["status"], "design_candidate")
-
-    def test_source_hashes_match_current_baseline(self) -> None:
-        for relative, expected in self.design["source_evidence"].items():
-            actual = hashlib.sha256((ROOT / relative).read_bytes()).hexdigest()
-            self.assertEqual(actual, expected, relative)
+    def test_contract_reference_is_not_authorization_or_execution_evidence(self) -> None:
+        self.assertEqual(self.design["status"], "contract_reference")
+        self.assertNotIn("product_implementation_authorized", self.design)
+        self.assertNotIn("source_evidence", self.design)
+        self.assertTrue(self.design["source_inputs"])
+        self.assertEqual(len(self.design["source_inputs"]), len(set(self.design["source_inputs"])))
 
     def test_accepted_versions_and_capabilities_are_real_negotiation_inputs(self) -> None:
         strategy = self.design["version_strategy"]

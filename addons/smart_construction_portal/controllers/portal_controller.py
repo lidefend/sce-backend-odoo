@@ -7,10 +7,6 @@ from urllib.parse import urlencode, urlsplit, urlunsplit, parse_qsl
 from odoo import http
 from odoo.http import request
 
-from odoo.addons.smart_construction_core.controllers.api_base import ok, fail
-from odoo.addons.smart_construction_portal.services.portal_contract_service import (
-    PortalContractService,
-)
 from odoo.addons.smart_core.security.auth import decode_token
 
 
@@ -18,6 +14,13 @@ _logger = logging.getLogger(__name__)
 
 
 class PortalController(http.Controller):
+    EXECUTION_TRANSPORT_BY_METHOD = {
+        "portal_bridge": "authentication",
+        "portal_lifecycle": "page_carrier",
+        "portal_capability_matrix": "page_carrier",
+        "portal_dashboard": "page_carrier",
+    }
+
     @http.route("/portal/bridge", type="http", auth="public", methods=["GET"], csrf=False)
     def portal_bridge(self, **params):
         token = (params.get("token") or "").strip()
@@ -69,18 +72,6 @@ class PortalController(http.Controller):
             {},
         )
 
-    @http.route("/api/portal/contract", type="http", auth="public", methods=["GET", "POST"], csrf=False)
-    def portal_contract(self, **params):
-        if not _ensure_portal_user(params):
-            return fail("AUTH_REQUIRED", "认证失败或 token 无效", http_status=401)
-        if not _portal_enabled(request.env):
-            return fail("NOT_FOUND", "Portal disabled", http_status=404)
-        payload = _merge_payload(params)
-        route = payload.get("route") or "/portal/lifecycle"
-        trace_id = payload.get("trace_id")
-        service = PortalContractService(request.env)
-        data = service.build_lifecycle_dashboard(route=route, trace_id=trace_id)
-        return ok(data, status=200)
 
 
 def _merge_payload(params):

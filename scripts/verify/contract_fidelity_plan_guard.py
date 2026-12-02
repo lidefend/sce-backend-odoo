@@ -17,6 +17,40 @@ MATRIX_PATH = Path("docs/audit/fe_contract_fidelity_01/matrix.json")
 PLAN_PATH = Path("docs/architecture/fe_contract_fidelity_02/remediation_plan.json")
 GUARD_PATH = Path("docs/architecture/fe_contract_fidelity_02/guard_catalog.json")
 
+# Actual inputs of the plan/negotiation/decoder unit target. Historical source
+# hashes are not runtime acceptance and must not widen this target to handlers
+# whose behavior these tests never execute.
+UNIT_INPUTS = (
+    "scripts/verify/contract_fidelity_plan_guard.py",
+    "scripts/verify/test_contract_fidelity_plan_guard.py",
+    "scripts/verify/p0_contract_producer_descriptor_evidence.py",
+    "addons/smart_core/core/contract_version_negotiation.py",
+    "addons/smart_core/core/page_block_data_contract.py",
+    "addons/smart_core/app_config_engine/utils/payload.py",
+    "docs/audit/fe_contract_fidelity_01/matrix.json",
+    "docs/architecture/fe_contract_fidelity_02",
+    "docs/architecture/p0_contract_producer_01",
+    "docs/architecture/p0_contract_producer_01_contract_remediation_design_20261123.md",
+    "docs/architecture/unified_page_contract_v2/examples/form_project.json",
+    "contracts/registry/semantic.yaml",
+    "frontend/apps/web/src/app/contracts/v2/client.ts",
+    "frontend/apps/web/src/app/contracts/v2/schema.ts",
+    "frontend/apps/web/src/app/contracts/v2/types.ts",
+    "frontend/apps/web/src/app/contracts/v2/fieldDescriptor.ts",
+    "frontend/apps/web/src/app/contracts/v2/formStructureRoles.ts",
+    "frontend/apps/web/src/app/contract/contractGap.ts",
+    "frontend/apps/web/src/app/runtime/recordEntryContract.ts",
+    "frontend/apps/web/src/app/presentation/nodeComponentPresentation.ts",
+    "frontend/apps/web/src/app/presentation/semantic_registry.generated.ts",
+    "frontend/apps/web/src/app/presentation/implementation_registry.yaml",
+    "frontend/packages/schema",
+    "frontend/apps/web/src/views/WorkbenchView.vue",
+    "frontend/apps/web/scripts/p0_contract_producer_design_decoder_test.ts",
+    "frontend/apps/web/package.json",
+    "frontend/package.json",
+    "frontend/pnpm-lock.yaml",
+)
+
 BRANCHES = {
     "sufficient": "unlock",
     "not_applicable": "unlock",

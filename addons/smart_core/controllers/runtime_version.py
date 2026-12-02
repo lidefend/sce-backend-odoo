@@ -9,6 +9,7 @@ from odoo.addons.smart_core.security.namespace_resolver import resolve_entry
 
 
 class RuntimeVersionController(http.Controller):
+    EXECUTION_TRANSPORT = "runtime_reference"
     @http.route(
         "/api/runtime-version",
         type="http",

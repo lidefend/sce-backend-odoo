@@ -17,6 +17,8 @@ from odoo.addons.smart_construction_core.handlers.project_context_resolver impor
 
 
 class PaymentSliceRecordCreateHandler(ProjectContextResolverMixin, BaseIntentHandler):
+    EXECUTION_POLICIES = ('create',)
+    EXECUTION_FAMILY = "native_business_command"
     INTENT_TYPE = "payment.record.create"
     DESCRIPTION = "创建最小项目付款记录"
     VERSION = "1.0.0"

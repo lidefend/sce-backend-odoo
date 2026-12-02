@@ -1,0 +1,1200 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "517385a9ff0d523e120178dcae8182dfdad2d0f2",
+  "scope": [
+    ".agent/EXECUTION_PITFALLS.md",
+    ".agent/active-runs.json",
+    ".agent/goals/BACKEND-EXECUTION-CHAIN-GOVERNANCE-20261202.yaml",
+    ".agent/runs/BACKEND-EXECUTION-CHAIN-GOVERNANCE-20261202/run.json",
+    "addons/smart_construction_acceptance_fixture/tests/test_fixture_scenario_identity.py",
+    "addons/smart_construction_core/__init__.py",
+    "addons/smart_construction_core/__manifest__.py",
+    "addons/smart_construction_core/controllers/__init__.py",
+    "addons/smart_construction_core/controllers/auth_signup.py",
+    "addons/smart_construction_core/controllers/capability_catalog_controller.py",
+    "addons/smart_construction_core/controllers/capability_matrix_controller.py",
+    "addons/smart_construction_core/controllers/execute_controller.py",
+    "addons/smart_construction_core/controllers/frontend_api.py",
+    "addons/smart_construction_core/controllers/insight_controller.py",
+    "addons/smart_construction_core/controllers/meta_controller.py",
+    "addons/smart_construction_core/controllers/ops_controller.py",
+    "addons/smart_construction_core/controllers/pack_controller.py",
+    "addons/smart_construction_core/controllers/portal_dashboard_controller.py",
+    "addons/smart_construction_core/controllers/portal_execute_button_controller.py",
+    "addons/smart_construction_core/controllers/preference_controller.py",
+    "addons/smart_construction_core/controllers/scene_controller.py",
+    "addons/smart_construction_core/controllers/scene_template_controller.py",
+    "addons/smart_construction_core/controllers/ui_contract_controller.py",
+    "addons/smart_construction_core/core_extension.py",
+    "addons/smart_construction_core/core_extension_intent_handlers.py",
+    "addons/smart_construction_core/core_extension_service_builders.py",
+    "addons/smart_construction_core/data/sc_business_role_capability_seed.xml",
+    "addons/smart_construction_core/handlers/app_catalog.py",
+    "addons/smart_construction_core/handlers/app_nav.py",
+    "addons/smart_construction_core/handlers/app_open.py",
+    "addons/smart_construction_core/handlers/approval_policy_configuration.py",
+    "addons/smart_construction_core/handlers/baseline_readiness.py",
+    "addons/smart_construction_core/handlers/boq_dangerous_import.py",
+    "addons/smart_construction_core/handlers/boq_export_request.py",
+    "addons/smart_construction_core/handlers/boq_import_preview_fetch.py",
+    "addons/smart_construction_core/handlers/business_evidence_trace.py",
+    "addons/smart_construction_core/handlers/capability_describe.py",
+    "addons/smart_construction_core/handlers/capability_visibility_report.py",
+    "addons/smart_construction_core/handlers/configuration_pack.py",
+    "addons/smart_construction_core/handlers/cost_tracking_block_fetch.py",
+    "addons/smart_construction_core/handlers/cost_tracking_enter.py",
+    "addons/smart_construction_core/handlers/cost_tracking_record_create.py",
+    "addons/smart_construction_core/handlers/dashboard_company_enter.py",
+    "addons/smart_construction_core/handlers/industry_product_configuration_capability.py",
+    "addons/smart_construction_core/handlers/my_work_complete.py",
+    "addons/smart_construction_core/handlers/my_work_summary.py",
+    "addons/smart_construction_core/handlers/overview_rich_text_patch.py",
+    "addons/smart_construction_core/handlers/payment_slice_block_fetch.py",
+    "addons/smart_construction_core/handlers/payment_slice_enter.py",
+    "addons/smart_construction_core/handlers/payment_slice_record_create.py",
+    "addons/smart_construction_core/handlers/product_surface_projection.py",
+    "addons/smart_construction_core/handlers/product_system_parameter_catalog.py",
+    "addons/smart_construction_core/handlers/product_system_parameter_change.py",
+    "addons/smart_construction_core/handlers/project_connection_transition.py",
+    "addons/smart_construction_core/handlers/project_dashboard.py",
+    "addons/smart_construction_core/handlers/project_dashboard_block_fetch.py",
+    "addons/smart_construction_core/handlers/project_dashboard_enter.py",
+    "addons/smart_construction_core/handlers/project_dashboard_open.py",
+    "addons/smart_construction_core/handlers/project_entry_context_options.py",
+    "addons/smart_construction_core/handlers/project_entry_context_resolve.py",
+    "addons/smart_construction_core/handlers/project_execution_advance.py",
+    "addons/smart_construction_core/handlers/project_execution_block_fetch.py",
+    "addons/smart_construction_core/handlers/project_execution_enter.py",
+    "addons/smart_construction_core/handlers/project_initiation_enter.py",
+    "addons/smart_construction_core/handlers/project_plan_bootstrap_block_fetch.py",
+    "addons/smart_construction_core/handlers/project_plan_bootstrap_enter.py",
+    "addons/smart_construction_core/handlers/risk_action_execute.py",
+    "addons/smart_construction_core/handlers/settlement_slice_block_fetch.py",
+    "addons/smart_construction_core/handlers/settlement_slice_enter.py",
+    "addons/smart_construction_core/handlers/system_ping_construction.py",
+    "addons/smart_construction_core/handlers/telemetry_track.py",
+    "addons/smart_construction_core/handlers/visualization_chart_fetch.py",
+    "addons/smart_construction_core/handlers/workspace_home_enter.py",
+    "addons/smart_construction_core/models/core/settlement.py",
+    "addons/smart_construction_core/models/support/__init__.py",
+    "addons/smart_construction_core/models/support/portal_execute.py",
+    "addons/smart_construction_core/security/ir.model.access.csv",
+    "addons/smart_construction_core/services/__init__.py",
+    "addons/smart_construction_core/services/business_capability_authorization.py",
+    "addons/smart_construction_core/services/configuration_pack_service.py",
+    "addons/smart_construction_core/services/execute_button_service.py",
+    "addons/smart_construction_core/services/native_business_action_contract.py",
+    "addons/smart_construction_core/services/portal_execute_button_service.py",
+    "addons/smart_construction_core/services/portal_lifecycle_contract_service.py",
+    "addons/smart_construction_core/services/project_execution_consistency_guard.py",
+    "addons/smart_construction_core/services/project_execution_post_transition_service.py",
+    "addons/smart_construction_core/services/project_execution_transition_service.py",
+    "addons/smart_construction_core/services/scene_template_apply_service.py",
+    "addons/smart_construction_core/services/scene_template_service.py",
+    "addons/smart_construction_core/static/src/config/role_entry_map.js",
+    "addons/smart_construction_core/static/src/js/insight/insight_service.js",
+    "addons/smart_construction_core/static/src/js/sc_sidebar.js",
+    "addons/smart_construction_core/static/src/xml/sc_sidebar.xml",
+    "addons/smart_construction_core/static/tests/sc_sidebar_tests.js",
+    "addons/smart_construction_core/tests/__init__.py",
+    "addons/smart_construction_core/tests/test_api_data_write_unlink_idempotency_backend.py",
+    "addons/smart_construction_core/tests/test_business_role.py",
+    "addons/smart_construction_core/tests/test_company_project_refund_feedback.py",
+    "addons/smart_construction_core/tests/test_configuration_pack_execution.py",
+    "addons/smart_construction_core/tests/test_context_workspace_native_lowcode.py",
+    "addons/smart_construction_core/tests/test_core_extension_v2_finalize.py",
+    "addons/smart_construction_core/tests/test_native_business_execution.py",
+    "addons/smart_construction_core/tests/test_odoo_native_alignment_boundaries.py",
+    "addons/smart_construction_core/tests/test_product_surface_projection_handlers.py",
+    "addons/smart_construction_core/tests/test_risk_action_execute_backend.py",
+    "addons/smart_construction_core/tests/test_scene_template_serialization_boundaries.py",
+    "addons/smart_construction_core/views/support/scene_orchestration_views.xml",
+    "addons/smart_construction_portal/controllers/portal_controller.py",
+    "addons/smart_construction_portal/services/__init__.py",
+    "addons/smart_construction_portal/services/portal_contract_service.py",
+    "addons/smart_construction_portal/static/src/pages/dashboard.js",
+    "addons/smart_construction_portal/static/src/services/api.js",
+    "addons/smart_construction_portal/tests/test_portal_contract_dashboard.py",
+    "addons/smart_construction_portal/views/portal_templates.xml",
+    "addons/smart_construction_scene/data/sc_scene_finance_payment_ledger.xml",
+    "addons/smart_construction_scene/handlers/enterprise_readiness.py",
+    "addons/smart_construction_scene/handlers/scenario_activation.py",
+    "addons/smart_construction_scene/handlers/scenario_dependency.py",
+    "addons/smart_construction_scene/profiles/scene_registry_content.py",
+    "addons/smart_construction_scene/tests/test_action_only_scene_semantic_supply.py",
+    "addons/smart_construction_scene/tests/test_tenant_scene_activation.py",
+    "addons/smart_core/controllers/intent_dispatcher.py",
+    "addons/smart_core/controllers/platform_duty_controller.py",
+    "addons/smart_core/controllers/platform_maintenance_access_controller.py",
+    "addons/smart_core/controllers/platform_menu_api.py",
+    "addons/smart_core/controllers/platform_ops_controller.py",
+    "addons/smart_core/controllers/runtime_version.py",
+    "addons/smart_core/controllers/user_activation.py",
+    "addons/smart_core/core/base_handler.py",
+    "addons/smart_core/core/execution_family.py",
+    "addons/smart_core/core/execution_transport.py",
+    "addons/smart_core/core/extension_loader.py",
+    "addons/smart_core/core/handler_registry.py",
+    "addons/smart_core/core/http_result_policy.py",
+    "addons/smart_core/core/intent_operation_policy.py",
+    "addons/smart_core/core/intent_router.py",
+    "addons/smart_core/handlers/api_data.py",
+    "addons/smart_core/handlers/api_data_batch.py",
+    "addons/smart_core/handlers/api_data_import.py",
+    "addons/smart_core/handlers/api_data_unlink.py",
+    "addons/smart_core/handlers/api_data_write.py",
+    "addons/smart_core/handlers/api_onchange.py",
+    "addons/smart_core/handlers/app_shell.py",
+    "addons/smart_core/handlers/auth_credentials.py",
+    "addons/smart_core/handlers/business_config_change_set.py",
+    "addons/smart_core/handlers/business_config_surface.py",
+    "addons/smart_core/handlers/chatter_activity_schedule.py",
+    "addons/smart_core/handlers/chatter_activity_update.py",
+    "addons/smart_core/handlers/chatter_attachment_delete.py",
+    "addons/smart_core/handlers/chatter_events_poll.py",
+    "addons/smart_core/handlers/chatter_followers.py",
+    "addons/smart_core/handlers/chatter_message_delete.py",
+    "addons/smart_core/handlers/chatter_post.py",
+    "addons/smart_core/handlers/chatter_timeline.py",
+    "addons/smart_core/handlers/collaboration_users.py",
+    "addons/smart_core/handlers/contract_slo_snapshot.py",
+    "addons/smart_core/handlers/execute_button.py",
+    "addons/smart_core/handlers/file_download.py",
+    "addons/smart_core/handlers/file_upload.py",
+    "addons/smart_core/handlers/form_field_configuration.py",
+    "addons/smart_core/handlers/global_messages.py",
+    "addons/smart_core/handlers/load_contract.py",
+    "addons/smart_core/handlers/load_metadata.py",
+    "addons/smart_core/handlers/load_view.py",
+    "addons/smart_core/handlers/login.py",
+    "addons/smart_core/handlers/menu_configuration.py",
+    "addons/smart_core/handlers/meta_describe.py",
+    "addons/smart_core/handlers/meta_intent_catalog.py",
+    "addons/smart_core/handlers/permission_check.py",
+    "addons/smart_core/handlers/platform_capability_catalog.py",
+    "addons/smart_core/handlers/platform_capability_explorer.py",
+    "addons/smart_core/handlers/project_context.py",
+    "addons/smart_core/handlers/release_operator.py",
+    "addons/smart_core/handlers/route_authority_validate.py",
+    "addons/smart_core/handlers/scene_governance.py",
+    "addons/smart_core/handlers/scene_health.py",
+    "addons/smart_core/handlers/scene_package.py",
+    "addons/smart_core/handlers/scene_packages_installed.py",
+    "addons/smart_core/handlers/search_favorite_set.py",
+    "addons/smart_core/handlers/session_bootstrap.py",
+    "addons/smart_core/handlers/system_init.py",
+    "addons/smart_core/handlers/terminal_shell_v2.py",
+    "addons/smart_core/handlers/ui_contract.py",
+    "addons/smart_core/handlers/ui_contract_v2.py",
+    "addons/smart_core/handlers/usage_export_csv.py",
+    "addons/smart_core/handlers/usage_report.py",
+    "addons/smart_core/handlers/usage_track.py",
+    "addons/smart_core/handlers/user_view_preference.py",
+    "addons/smart_core/handlers/versioned_handler.py",
+    "addons/smart_core/security/credential_service.py",
+    "addons/smart_core/security/intent_authorization.py",
+    "addons/smart_core/security/intent_permission.py",
+    "addons/smart_core/tests/__init__.py",
+    "addons/smart_core/tests/test_admin_predicate_split.py",
+    "addons/smart_core/tests/test_api_data_write_id_boundaries.py",
+    "addons/smart_core/tests/test_authentication_compatibility.py",
+    "addons/smart_core/tests/test_base_handler_type_error.py",
+    "addons/smart_core/tests/test_business_config_surface.py",
+    "addons/smart_core/tests/test_entry_publication_authority.py",
+    "addons/smart_core/tests/test_execute_button_server_action_boundaries.py",
+    "addons/smart_core/tests/test_execution_family_catalog.py",
+    "addons/smart_core/tests/test_file_download_authorization.py",
+    "addons/smart_core/tests/test_file_download_locator_policy.py",
+    "addons/smart_core/tests/test_form_field_configuration_params.py",
+    "addons/smart_core/tests/test_http_result_policy.py",
+    "addons/smart_core/tests/test_intent_dispatcher_permission_error_contract.py",
+    "addons/smart_core/tests/test_intent_operation_policy.py",
+    "addons/smart_core/tests/test_intent_permission_operation_policy.py",
+    "addons/smart_core/tests/test_intent_router_payload_envelope.py",
+    "addons/smart_core/tests/test_load_view_handler.py",
+    "addons/smart_core/tests/test_odoo_native_alignment_boundaries.py",
+    "addons/smart_core/tests/test_scene_health_params.py",
+    "addons/smart_core/tests/test_ui_contract_id_boundaries.py",
+    "addons/smart_core/tools/handler_policy_source.py",
+    "addons/smart_core/tools/intent_acl_mode_guard.py",
+    "addons/smart_core/tools/intent_write_guard.py",
+    "addons/smart_owner_core/handlers/owner_payment_request.py",
+    "addons/smart_owner_core/services/capability_registry_owner.py",
+    "addons/smart_owner_core/tests/test_core_extension_contract.py",
+    "config/ci/path_ownership_v1.json",
+    "docs/architecture/backend_execution_chain_convergence_v1.md",
+    "docs/architecture/p0_contract_producer_01/remediation_design.json",
+    "docs/architecture/scene_orchestration_v0_1.md",
+    "docs/audit/test_coverage_registry/test_coverage_registry.json",
+    "docs/contract/cases.yml",
+    "docs/contract/exports/intent_catalog.json",
+    "docs/contract/exports/intent_catalog_enriched.json",
+    "docs/contracts/delivery_pack_v0_2.md",
+    "docs/contracts/marketplace_v0_1.md",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md",
+    "docs/engineering_convergence/test_inventory.csv",
+    "docs/engineering_convergence/test_inventory_summary.md",
+    "docs/ops/audit/intent_capability_matrix.md",
+    "docs/ops/codex_execution_allowlist.md",
+    "docs/ops/codex_workspace_execution_rules.md",
+    "docs/ops/iterations/backend_execution_chain_convergence_20261202.md",
+    "docs/ops/verify/README.md",
+    "docs/p2/p2_api_intent_contract.md",
+    "docs/product/product_delivery_contract_v1.json",
+    "frontend/apps/web/scripts/p0_contract_producer_p0a_test.ts",
+    "make/ci.mk",
+    "make/codex.mk",
+    "make/dev_test.mk",
+    "make/frontend.mk",
+    "make/help.mk",
+    "make/runtime_ops.mk",
+    "scripts/audit/test_generate_change_impact_verification_inventory.py",
+    "scripts/audit/verification_lane_dispositions.json",
+    "scripts/ci/backend_iteration_lanes.py",
+    "scripts/ci/test_backend_iteration_lanes.py",
+    "scripts/common/scene_legacy_contract.py",
+    "scripts/contract/export_all.sh",
+    "scripts/contract/export_catalogs.py",
+    "scripts/contract/snapshot_export.py",
+    "scripts/dev/changed_odoo_tests.py",
+    "scripts/dev/run_changed_odoo_tests.py",
+    "scripts/e2e/e2e_scene_smoke.py",
+    "scripts/ops/change_impact_acceptance.py",
+    "scripts/ops/incremental_execution.py",
+    "scripts/ops/registry_audit/registry_export.py",
+    "scripts/ops/safe_branch_sync_main.py",
+    "scripts/ops/test_change_impact_acceptance.py",
+    "scripts/ops/test_safe_branch_sync_main.py",
+    "scripts/verify/baselines/semantic_behavior_guard_baseline.json",
+    "scripts/verify/capability_smoke.py",
+    "scripts/verify/construction_core_extension_intent_handlers_split_guard.py",
+    "scripts/verify/construction_core_extension_service_builders_split_guard.py",
+    "scripts/verify/contract_fidelity_plan_guard.py",
+    "scripts/verify/controller_allowlist_policy.py",
+    "scripts/verify/controller_execution_transport_guard.py",
+    "scripts/verify/frontend_api_smoke.py",
+    "scripts/verify/frontend_dev_incremental.py",
+    "scripts/verify/industry_module_product_boundary_guard.py",
+    "scripts/verify/intent_cases_integrity_guard.py",
+    "scripts/verify/intent_catalog_example_shape_guard.py",
+    "scripts/verify/intent_execution_boundary_guard.py",
+    "scripts/verify/intent_layered_catalog_report.py",
+    "scripts/verify/intent_permission_matrix_report.py",
+    "scripts/verify/intent_smoke_utils.py",
+    "scripts/verify/legacy_scene_endpoint_guard.py",
+    "scripts/verify/lifecycle_audit_export.py",
+    "scripts/verify/marketplace_smoke.py",
+    "scripts/verify/ops_batch_smoke.py",
+    "scripts/verify/phasex_operating_summary_report.py",
+    "scripts/verify/platform_company_access_manifest_guard.py",
+    "scripts/verify/portal_bridge_e2e_smoke.js",
+    "scripts/verify/portal_execute_button.sh",
+    "scripts/verify/registry.yaml",
+    "scripts/verify/scene_admin_smoke.py",
+    "scripts/verify/scene_catalog_auth_smoke.py",
+    "scripts/verify/scene_intent_consistency_guard.py",
+    "scripts/verify/scene_legacy_assertions.py",
+    "scripts/verify/scene_legacy_auth_smoke.py",
+    "scripts/verify/scene_legacy_contract_guard.py",
+    "scripts/verify/scene_legacy_deprecation_smoke.py",
+    "scripts/verify/scene_legacy_docs_guard.py",
+    "scripts/verify/semantic_behavior_guard_report.py",
+    "scripts/verify/sprint_week2_final_report.py",
+    "scripts/verify/subscription_smoke.py",
+    "scripts/verify/test_contract_catalog_paths.py",
+    "scripts/verify/test_contract_fidelity_plan_guard.py",
+    "scripts/verify/test_controller_execution_transport_guard.py",
+    "scripts/verify/test_coverage_registry.yaml",
+    "scripts/verify/test_execution_family_contract.py",
+    "scripts/verify/test_extension_runtime_context.py",
+    "scripts/verify/test_frontend_dev_incremental.py",
+    "scripts/verify/test_handler_policy_source.py",
+    "scripts/verify/test_handler_registry_conflicts.py",
+    "scripts/verify/test_industry_module_product_boundary_guard.py",
+    "scripts/verify/test_intent_execution_boundary_guard.py",
+    "scripts/verify/test_intent_smoke_transport.py",
+    "scripts/verify/test_local_dev_runtime_performance.py",
+    "scripts/verify/test_native_sidebar_scene_contract.py",
+    "scripts/verify/test_platform_company_access_manifest_guard.py",
+    "scripts/verify/test_run_changed_odoo_tests.py",
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py"
+  ],
+  "environment": {
+    "kind": "runtime",
+    "authority": "registered worktree-scoped disposable local.test for synthetic ORM tests plus source/contract tooling; no persistent database writes or deployment"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.docs.links verify.agent.ledger.unit verify.intent.execution_boundary.guard verify.intent_group.authorization.unit verify.extension.runtime_context.orm verify.native_business.execution.orm verify.unified_page_contract.v2.assembler verify.frontend.contract_fidelity.plan.unit verify.frontend.dev.incremental.unit; make local.test.test MODULE=smart_construction_core TEST_TAGS=/smart_construction_core:TestCapabilityLintGate,/smart_construction_core:TestBusinessRole,/smart_construction_core:TestCoreExtensionV2Finalize,/smart_construction_core:TestCompanyProjectRefundFeedback,/smart_construction_core:TestContextWorkspaceNativeLowcode; make local.test.test MODULE=smart_construction_core TEST_TAGS=/smart_construction_core:TestApiDataWriteUnlinkIdempotencyBackend,/smart_construction_core:TestProductSurfaceProjectionHandlers; make verify.smart_owner_core.extension_module_baseline; make local.test.test MODULE=smart_construction_core TEST_TAGS=/smart_construction_core:TestRiskActionExecuteBackend; make local.test.test MODULE=smart_construction_portal TEST_TAGS=/smart_construction_portal:TestPortalLifecycleDashboardContract; make verify.intent_group.authorization.unit verify.extension.consumers.unit verify.local.dev.runtime.performance.unit; make verify.backend.navigation_delivery.unit verify.backend.app_entry.retirement.guard verify.frontend.dev.incremental.unit; make local.test.test MODULE=smart_construction_core TEST_TAGS=/smart_construction_core:TestConstructionOdooNativeAlignmentBoundaries",
+      "reason": "P0 canonical identity/effect/source/authorization and nested transaction ownership; P1 native commands, scene/pack configuration and frontend catalog consumption; P4 retired duplicate evidence and deterministic affected selection. Run only affected nonzero tests plus ci.local.iteration. Full owning modules and browser integration deferred_remote. Persistent industry data audit remains not_run + environment_defect (construction.work.breakdown absent in sc_dev_demo). No deployment or persistent migration."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "P0 execution transport, P1 projection/configuration mutation, and optional portal controller/service migration require exact-head PR integration with owning-module coverage for smart_core, smart_construction_core and smart_construction_portal; owner registration retains its separate scoped coverage. Full module coverage is deferred_remote locally. Explicit family declarations also require smart_construction_scene and smart_owner_core installed-module coverage; no inference fallback remains."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "This branch targets protected integration of backend execution convergence. Exact-main release qualification remains a separate responsibility tracked by MAIN-SCHEDULED-CI-LONG-CHAIN-06-20261202; PR success does not grant it."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Future implementation phases can change shared intent or contract surfaces; this run requires the backend receipt before frontend validation."
+    }
+  },
+  "checks": {
+    "docs_links": {
+      "target": "verify.docs.links",
+      "inputs": [
+        "docs/architecture/backend_execution_chain_convergence_v1.md",
+        "docs/ops/iterations/backend_execution_chain_convergence_20261202.md",
+        "docs/architecture/scene_orchestration_v0_1.md",
+        "docs/p2/p2_api_intent_contract.md"
+      ],
+      "kind": "offline"
+    },
+    "agent_ledger": {
+      "target": "verify.agent.ledger.unit",
+      "inputs": [
+        ".agent/active-runs.json",
+        ".agent/goals/BACKEND-EXECUTION-CHAIN-GOVERNANCE-20261202.yaml",
+        ".agent/runs/BACKEND-EXECUTION-CHAIN-GOVERNANCE-20261202/run.json"
+      ],
+      "kind": "offline"
+    },
+    "existing_intent_boundary": {
+      "target": "verify.intent.execution_boundary.guard",
+      "inputs": [
+        "addons/smart_construction_core/controllers",
+        "addons/smart_construction_core/handlers",
+        "addons/smart_construction_scene/handlers",
+        "addons/smart_core/controllers",
+        "addons/smart_core/core/base_handler.py",
+        "addons/smart_core/core/execution_family.py",
+        "addons/smart_core/core/execution_transport.py",
+        "addons/smart_core/core/extension_loader.py",
+        "addons/smart_core/core/handler_registry.py",
+        "addons/smart_core/core/intent_operation_policy.py",
+        "addons/smart_core/core/intent_router.py",
+        "addons/smart_core/core/native_operation_proxy.py",
+        "addons/smart_core/handlers",
+        "addons/smart_core/handlers/api_data_write.py",
+        "addons/smart_core/handlers/execute_button.py",
+        "addons/smart_core/handlers/login.py",
+        "addons/smart_core/handlers/session_bootstrap.py",
+        "addons/smart_core/handlers/system_init.py",
+        "addons/smart_core/tools/handler_policy_source.py",
+        "addons/smart_owner_core/handlers",
+        "make/dev_test.mk",
+        "scripts/verify/construction_core_extension_intent_handlers_split_guard.py",
+        "scripts/verify/controller_allowlist_policy.py",
+        "scripts/verify/controller_execution_transport_guard.py",
+        "scripts/verify/frontend_api_smoke.py",
+        "scripts/verify/intent_execution_boundary_guard.py",
+        "scripts/verify/intent_permission_matrix_report.py",
+        "scripts/verify/legacy_scene_endpoint_guard.py",
+        "scripts/verify/scene_admin_smoke.py",
+        "scripts/verify/scene_intent_consistency_guard.py",
+        "scripts/verify/test_controller_execution_transport_guard.py",
+        "scripts/verify/test_execution_family_contract.py",
+        "scripts/verify/test_extension_runtime_context.py",
+        "scripts/verify/test_handler_policy_source.py",
+        "scripts/verify/test_handler_registry_conflicts.py",
+        "scripts/verify/test_intent_execution_boundary_guard.py"
+      ],
+      "kind": "offline"
+    },
+    "intent_group_su_env": {
+      "target": "verify.intent_group.authorization.unit",
+      "inputs": [
+        "addons/smart_core/core/base_handler.py",
+        "addons/smart_core/tests/test_base_handler_type_error.py",
+        "addons/smart_core/tests/test_execute_button_server_action_boundaries.py",
+        "addons/smart_core/security/intent_authorization.py",
+        "addons/smart_core/core/intent_operation_policy.py",
+        "addons/smart_core/tests/test_intent_operation_policy.py",
+        "addons/smart_core/tests/test_http_result_policy.py",
+        "addons/smart_core/core/http_result_policy.py",
+        "addons/smart_core/controllers/intent_dispatcher.py"
+      ],
+      "kind": "offline"
+    },
+    "execution_family_orm": {
+      "target": "verify.extension.runtime_context.orm",
+      "inputs": [
+        "addons/smart_core/core/base_handler.py",
+        "addons/smart_core/core/execution_family.py",
+        "addons/smart_core/core/handler_registry.py",
+        "addons/smart_core/tests/__init__.py",
+        "addons/smart_core/tests/test_execution_family_catalog.py",
+        "addons/smart_core/tests/test_extension_runtime_context.py",
+        "make/ci.mk",
+        "addons/smart_core/core/intent_router.py",
+        "addons/smart_core/handlers/session_bootstrap.py",
+        "addons/smart_core/handlers/login.py",
+        "addons/smart_core/handlers/system_init.py",
+        "addons/smart_core/handlers/api_data_write.py"
+      ],
+      "kind": "runtime",
+      "readback": {
+        "artifact": ".runtime/agent-runs/BACKEND-EXECUTION-CHAIN-GOVERNANCE-20261202/execution-family-route-retirement.readback.json"
+      }
+    },
+    "native_business_su_env_orm": {
+      "target": "verify.native_business.execution.orm",
+      "inputs": [
+        "addons/smart_construction_core/services/project_execution_consistency_guard.py",
+        "addons/smart_construction_core/services/project_execution_post_transition_service.py",
+        "addons/smart_construction_core/services/project_execution_transition_service.py",
+        "addons/smart_construction_core/tests/test_native_business_execution.py",
+        "addons/smart_core/core/base_handler.py",
+        "addons/smart_core/core/intent_operation_policy.py",
+        "addons/smart_core/handlers/execute_button.py",
+        "make/dev_test.mk"
+      ],
+      "kind": "runtime"
+    },
+    "contract_assembler_cache": {
+      "target": "verify.unified_page_contract.v2.assembler",
+      "inputs": [
+        "addons/smart_core/core/base_handler.py",
+        "addons/smart_core/core/unified_page_contract_v2_assembler.py",
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "scripts/verify/unified_page_contract_v2_assembler_guard.py"
+      ],
+      "kind": "offline"
+    },
+    "affected_contract_orm": {
+      "target": "verify.business_role.orm",
+      "inputs": [
+        "addons/smart_construction_core/data/sc_business_role_capability_seed.xml",
+        "addons/smart_construction_core/tests/test_business_role.py",
+        "make/role_authority.mk"
+      ],
+      "kind": "runtime",
+      "readback": {
+        "artifact": ".runtime/agent-runs/BACKEND-EXECUTION-CHAIN-GOVERNANCE-20261202/affected-contract-orm.readback.json"
+      }
+    },
+    "product_surface_projection_orm": {
+      "target": "verify.product_surface_projection.orm",
+      "inputs": [
+        "addons/smart_construction_core/core_extension_intent_handlers.py",
+        "addons/smart_construction_core/handlers/product_surface_projection.py",
+        "addons/smart_construction_core/tests/test_product_surface_projection_handlers.py",
+        "addons/smart_construction_core/tests/__init__.py",
+        "make/dev_test.mk"
+      ],
+      "kind": "runtime",
+      "readback": {
+        "artifact": ".runtime/agent-runs/BACKEND-EXECUTION-CHAIN-GOVERNANCE-20261202/product-surface-projection.readback.json"
+      }
+    },
+    "contract_fidelity_plan": {
+      "target": "verify.frontend.contract_fidelity.plan.unit",
+      "inputs": [
+        "scripts/verify/contract_fidelity_plan_guard.py",
+        "scripts/verify/test_contract_fidelity_plan_guard.py",
+        "scripts/verify/p0_contract_producer_descriptor_evidence.py",
+        "addons/smart_core/core/contract_version_negotiation.py",
+        "addons/smart_core/core/page_block_data_contract.py",
+        "addons/smart_core/app_config_engine/utils/payload.py",
+        "docs/audit/fe_contract_fidelity_01/matrix.json",
+        "docs/architecture/fe_contract_fidelity_02",
+        "docs/architecture/p0_contract_producer_01",
+        "docs/architecture/p0_contract_producer_01_contract_remediation_design_20261123.md",
+        "docs/architecture/unified_page_contract_v2/examples/form_project.json",
+        "contracts/registry/semantic.yaml",
+        "frontend/apps/web/src/app/contracts/v2/client.ts",
+        "frontend/apps/web/src/app/contracts/v2/schema.ts",
+        "frontend/apps/web/src/app/contracts/v2/types.ts",
+        "frontend/apps/web/src/app/contracts/v2/fieldDescriptor.ts",
+        "frontend/apps/web/src/app/contracts/v2/formStructureRoles.ts",
+        "frontend/apps/web/src/app/contract/contractGap.ts",
+        "frontend/apps/web/src/app/runtime/recordEntryContract.ts",
+        "frontend/apps/web/src/app/presentation/nodeComponentPresentation.ts",
+        "frontend/apps/web/src/app/presentation/semantic_registry.generated.ts",
+        "frontend/apps/web/src/app/presentation/implementation_registry.yaml",
+        "frontend/packages/schema",
+        "frontend/apps/web/src/views/WorkbenchView.vue",
+        "frontend/apps/web/scripts/p0_contract_producer_design_decoder_test.ts",
+        "frontend/apps/web/package.json",
+        "frontend/package.json",
+        "frontend/pnpm-lock.yaml",
+        "make/frontend.mk"
+      ],
+      "kind": "offline"
+    },
+    "incremental_planner": {
+      "target": "verify.frontend.dev.incremental.unit",
+      "inputs": [
+        "config/ci/path_ownership_v1.json",
+        "make/frontend.mk",
+        "scripts/ops/incremental_execution.py",
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py"
+      ],
+      "kind": "offline"
+    },
+    "extension_consumers": {
+      "target": "verify.extension.consumers.unit",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_core/core/intent_router.py",
+        "addons/smart_core/tests/test_intent_router_payload_envelope.py",
+        "addons/smart_core/core/base_handler.py",
+        "addons/smart_core/core/intent_operation_policy.py",
+        "addons/smart_core/handlers/login.py",
+        "addons/smart_core/handlers/system_init.py",
+        "make/dev_test.mk"
+      ]
+    },
+    "owner_domain_reservation": {
+      "target": "verify.smart_owner_core.extension_module_baseline",
+      "kind": "runtime",
+      "inputs": [
+        "addons/smart_owner_core/handlers/owner_payment_request.py",
+        "addons/smart_owner_core/services/capability_registry_owner.py",
+        "addons/smart_owner_core/tests/test_core_extension_contract.py",
+        "addons/smart_core/core/base_handler.py",
+        "addons/smart_core/core/execution_family.py",
+        "addons/smart_core/core/handler_registry.py"
+      ]
+    },
+    "ci_path_ownership_offline": {
+      "target": "verify.ci.path_ownership.unit",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_core",
+        "scripts",
+        "config",
+        "contracts",
+        "make",
+        "Makefile"
+      ]
+    },
+    "navigation_delivery_offline": {
+      "target": "verify.backend.navigation_delivery.unit",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_core",
+        "scripts",
+        "config",
+        "contracts",
+        "make",
+        "Makefile"
+      ]
+    },
+    "p0a_backend_offline": {
+      "target": "verify.p0_contract_producer.p0a.backend_unit",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_core",
+        "scripts",
+        "config",
+        "contracts",
+        "make",
+        "Makefile"
+      ]
+    },
+    "industry_source_boundary": {
+      "target": "verify.industry_module.product_boundary",
+      "kind": "offline",
+      "inputs": [
+        "addons",
+        "scripts/verify/industry_module_product_boundary_guard.py",
+        "scripts/verify/test_industry_module_product_boundary_guard.py",
+        "make/dev_test.mk"
+      ]
+    },
+    "file_download_actor_boundary": {
+      "target": "verify.smart_core.file_download.unit",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_core",
+        "scripts/verify/frontend_dev_incremental.py",
+        "make/ci.mk"
+      ]
+    },
+    "file_download_native_authority": {
+      "target": "verify.smart_core.file_download.orm",
+      "kind": "runtime",
+      "inputs": [
+        "addons/smart_core",
+        "make/ci.mk"
+      ]
+    },
+    "dispatcher_permission_orm": {
+      "target": "verify.intent.dispatcher_permission.orm",
+      "kind": "runtime",
+      "inputs": [
+        "addons/smart_core/controllers/intent_dispatcher.py",
+        "addons/smart_core/core/intent_operation_policy.py",
+        "addons/smart_core/tests/test_intent_dispatcher_permission_error_contract.py",
+        "make/dev_test.mk"
+      ]
+    },
+    "configuration_composition_orm": {
+      "target": "verify.business_config.change_set.orm",
+      "kind": "runtime",
+      "inputs": [
+        "addons/smart_core/handlers/business_config_change_set.py",
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "addons/smart_core/core/base_handler.py",
+        "addons/smart_core/core/intent_router.py",
+        "addons/smart_core/security/intent_permission.py",
+        "addons/smart_core/tests/test_business_config_change_set.py",
+        "make/dev_test.mk"
+      ]
+    },
+    "configuration_pack_orm": {
+      "target": "verify.configuration_pack.orm",
+      "kind": "runtime",
+      "inputs": [
+        "addons/smart_construction_core/handlers/configuration_pack.py",
+        "addons/smart_construction_core/services/configuration_pack_service.py",
+        "addons/smart_construction_core/services/scene_template_service.py",
+        "addons/smart_construction_core/services/scene_template_apply_service.py",
+        "addons/smart_construction_core/tests/test_configuration_pack_execution.py",
+        "addons/smart_core/core/intent_router.py",
+        "make/dev_test.mk",
+        "addons/smart_construction_core/security/ir.model.access.csv",
+        "addons/smart_construction_core/views/support/scene_orchestration_views.xml"
+      ]
+    },
+    "native_sidebar_contract": {
+      "target": "verify.native_sidebar.scene_contract.unit",
+      "kind": "offline",
+      "inputs": [
+        "scripts/verify/test_native_sidebar_scene_contract.py",
+        "addons/smart_construction_core/static/src/js/sc_sidebar.js",
+        "addons/smart_construction_core/static/src/xml/sc_sidebar.xml",
+        "addons/smart_construction_core/static/tests/sc_sidebar_tests.js",
+        "make/dev_test.mk"
+      ]
+    },
+    "final_admin_vis_p3_registry_audit": {
+      "target": "verify.admin-vis-p3.registry-audit",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_core/",
+        "addons/smart_construction_core/",
+        "addons/smart_construction_portal/",
+        "addons/smart_construction_scene/",
+        "scripts/",
+        "make/",
+        "docs/contract/"
+      ]
+    },
+    "final_admin_close_01_runtime_orm": {
+      "target": "verify.admin_close_01.runtime.orm",
+      "kind": "runtime",
+      "inputs": [
+        "addons/smart_core/",
+        "addons/smart_construction_core/",
+        "addons/smart_construction_portal/",
+        "addons/smart_construction_scene/",
+        "scripts/",
+        "make/",
+        "docs/contract/"
+      ]
+    },
+    "final_approval_contract_closure_orm": {
+      "target": "verify.approval.contract_closure.orm",
+      "kind": "runtime",
+      "inputs": [
+        "addons/smart_core/",
+        "addons/smart_construction_core/",
+        "addons/smart_construction_portal/",
+        "addons/smart_construction_scene/",
+        "scripts/",
+        "make/",
+        "docs/contract/"
+      ]
+    },
+    "final_business_capability_authorization_orm": {
+      "target": "verify.business_capability.authorization.orm",
+      "kind": "runtime",
+      "inputs": [
+        "addons/smart_core/",
+        "addons/smart_construction_core/",
+        "addons/smart_construction_portal/",
+        "addons/smart_construction_scene/",
+        "scripts/",
+        "make/",
+        "docs/contract/"
+      ]
+    },
+    "final_change_impact_acceptance": {
+      "target": "verify.change_impact.acceptance",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_core/",
+        "addons/smart_construction_core/",
+        "addons/smart_construction_portal/",
+        "addons/smart_construction_scene/",
+        "scripts/",
+        "make/",
+        "docs/contract/"
+      ]
+    },
+    "final_contract_catalog": {
+      "target": "verify.contract.catalog",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_core/",
+        "addons/smart_construction_core/",
+        "addons/smart_construction_portal/",
+        "addons/smart_construction_scene/",
+        "scripts/",
+        "make/",
+        "docs/contract/"
+      ]
+    },
+    "final_contract_polymorphic_reference_integration": {
+      "target": "verify.contract.polymorphic_reference.integration",
+      "kind": "runtime",
+      "inputs": [
+        "addons/smart_core/",
+        "addons/smart_construction_core/",
+        "addons/smart_construction_portal/",
+        "addons/smart_construction_scene/",
+        "scripts/",
+        "make/",
+        "docs/contract/"
+      ]
+    },
+    "final_contract_relation_active_actions_integration": {
+      "target": "verify.contract.relation_active_actions.integration",
+      "kind": "runtime",
+      "inputs": [
+        "addons/smart_core/",
+        "addons/smart_construction_core/",
+        "addons/smart_construction_portal/",
+        "addons/smart_construction_scene/",
+        "scripts/",
+        "make/",
+        "docs/contract/"
+      ]
+    },
+    "final_daily_permission_truth_capability_orm": {
+      "target": "verify.daily.permission_truth.capability.orm",
+      "kind": "runtime",
+      "inputs": [
+        "addons/smart_core/",
+        "addons/smart_construction_core/",
+        "addons/smart_construction_portal/",
+        "addons/smart_construction_scene/",
+        "scripts/",
+        "make/",
+        "docs/contract/"
+      ]
+    },
+    "final_extension_lifecycle_orm": {
+      "target": "verify.extension.lifecycle.orm",
+      "kind": "runtime",
+      "inputs": [
+        "addons/smart_core/",
+        "addons/smart_construction_core/",
+        "addons/smart_construction_portal/",
+        "addons/smart_construction_scene/",
+        "scripts/",
+        "make/",
+        "docs/contract/"
+      ]
+    },
+    "final_frontend_relation_entry_contract_guard": {
+      "target": "verify.frontend.relation_entry.contract_guard",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_core/",
+        "addons/smart_construction_core/",
+        "addons/smart_construction_portal/",
+        "addons/smart_construction_scene/",
+        "scripts/",
+        "make/",
+        "docs/contract/"
+      ]
+    },
+    "final_guard_registry": {
+      "target": "verify.guard.registry",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_core/",
+        "addons/smart_construction_core/",
+        "addons/smart_construction_portal/",
+        "addons/smart_construction_scene/",
+        "scripts/",
+        "make/",
+        "docs/contract/"
+      ]
+    },
+    "final_industry_business_model_02_orm": {
+      "target": "verify.industry_business_model_02.orm",
+      "kind": "runtime",
+      "inputs": [
+        "addons/smart_core/",
+        "addons/smart_construction_core/",
+        "addons/smart_construction_portal/",
+        "addons/smart_construction_scene/",
+        "scripts/",
+        "make/",
+        "docs/contract/"
+      ]
+    },
+    "final_industry_product_configuration_capability": {
+      "target": "verify.industry_product_configuration.capability",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_core/",
+        "addons/smart_construction_core/",
+        "addons/smart_construction_portal/",
+        "addons/smart_construction_scene/",
+        "scripts/",
+        "make/",
+        "docs/contract/"
+      ]
+    },
+    "final_industry_product_configuration_capability_guards": {
+      "target": "verify.industry_product_configuration.capability.guards",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_core/",
+        "addons/smart_construction_core/",
+        "addons/smart_construction_portal/",
+        "addons/smart_construction_scene/",
+        "scripts/",
+        "make/",
+        "docs/contract/"
+      ]
+    },
+    "final_intent_acl_mode": {
+      "target": "verify.intent.acl.mode",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_core/",
+        "addons/smart_construction_core/",
+        "addons/smart_construction_portal/",
+        "addons/smart_construction_scene/",
+        "scripts/",
+        "make/",
+        "docs/contract/"
+      ]
+    },
+    "final_native_action_contract_orm": {
+      "target": "verify.native_action.contract.orm",
+      "kind": "runtime",
+      "inputs": [
+        "addons/smart_core/",
+        "addons/smart_construction_core/",
+        "addons/smart_construction_portal/",
+        "addons/smart_construction_scene/",
+        "scripts/",
+        "make/",
+        "docs/contract/"
+      ]
+    },
+    "final_native_view_workflow_action_coverage": {
+      "target": "verify.native_view.workflow_action_coverage",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_core/",
+        "addons/smart_construction_core/",
+        "addons/smart_construction_portal/",
+        "addons/smart_construction_scene/",
+        "scripts/",
+        "make/",
+        "docs/contract/"
+      ]
+    },
+    "final_p0_c_fix01_action_id_orm": {
+      "target": "verify.p0_c_fix01.action_id.orm",
+      "kind": "runtime",
+      "inputs": [
+        "addons/smart_core/",
+        "addons/smart_construction_core/",
+        "addons/smart_construction_portal/",
+        "addons/smart_construction_scene/",
+        "scripts/",
+        "make/",
+        "docs/contract/"
+      ]
+    },
+    "final_p0_contract_producer_p0a_descriptor_conformance": {
+      "target": "verify.p0_contract_producer.p0a.descriptor_conformance",
+      "kind": "runtime",
+      "inputs": [
+        "addons/smart_core/",
+        "addons/smart_construction_core/",
+        "addons/smart_construction_portal/",
+        "addons/smart_construction_scene/",
+        "scripts/",
+        "make/",
+        "docs/contract/"
+      ]
+    },
+    "final_p0_contract_producer_p0a_money": {
+      "target": "verify.p0_contract_producer.p0a.money",
+      "kind": "runtime",
+      "inputs": [
+        "addons/smart_core/",
+        "addons/smart_construction_core/",
+        "addons/smart_construction_portal/",
+        "addons/smart_construction_scene/",
+        "scripts/",
+        "make/",
+        "docs/contract/"
+      ]
+    },
+    "final_p0_contract_producer_p0c_orm": {
+      "target": "verify.p0_contract_producer.p0c.orm",
+      "kind": "runtime",
+      "inputs": [
+        "addons/smart_core/",
+        "addons/smart_construction_core/",
+        "addons/smart_construction_portal/",
+        "addons/smart_construction_scene/",
+        "scripts/",
+        "make/",
+        "docs/contract/"
+      ]
+    },
+    "final_page_finalize_authority_orm": {
+      "target": "verify.page.finalize.authority.orm",
+      "kind": "runtime",
+      "inputs": [
+        "addons/smart_core/",
+        "addons/smart_construction_core/",
+        "addons/smart_construction_portal/",
+        "addons/smart_construction_scene/",
+        "scripts/",
+        "make/",
+        "docs/contract/"
+      ]
+    },
+    "final_page_project_finalize_authority_orm": {
+      "target": "verify.page.project_finalize.authority.orm",
+      "kind": "runtime",
+      "inputs": [
+        "addons/smart_core/",
+        "addons/smart_construction_core/",
+        "addons/smart_construction_portal/",
+        "addons/smart_construction_scene/",
+        "scripts/",
+        "make/",
+        "docs/contract/"
+      ]
+    },
+    "final_payment_authorization_boundary_orm": {
+      "target": "verify.payment.authorization_boundary.orm",
+      "kind": "runtime",
+      "inputs": [
+        "addons/smart_core/",
+        "addons/smart_construction_core/",
+        "addons/smart_construction_portal/",
+        "addons/smart_construction_scene/",
+        "scripts/",
+        "make/",
+        "docs/contract/"
+      ]
+    },
+    "final_platform_multi_company_orm": {
+      "target": "verify.platform.multi_company.orm",
+      "kind": "runtime",
+      "inputs": [
+        "addons/smart_core/",
+        "addons/smart_construction_core/",
+        "addons/smart_construction_portal/",
+        "addons/smart_construction_scene/",
+        "scripts/",
+        "make/",
+        "docs/contract/"
+      ]
+    },
+    "final_portal_lifecycle_orm": {
+      "target": "verify.portal.lifecycle.orm",
+      "kind": "runtime",
+      "inputs": [
+        "addons/smart_core/",
+        "addons/smart_construction_core/",
+        "addons/smart_construction_portal/",
+        "addons/smart_construction_scene/",
+        "scripts/",
+        "make/",
+        "docs/contract/"
+      ]
+    },
+    "final_product_system_parameter_catalog": {
+      "target": "verify.product_system_parameter_catalog",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_core/",
+        "addons/smart_construction_core/",
+        "addons/smart_construction_portal/",
+        "addons/smart_construction_scene/",
+        "scripts/",
+        "make/",
+        "docs/contract/"
+      ]
+    },
+    "final_scene_intent_consistency": {
+      "target": "verify.scene.intent.consistency",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_core/",
+        "addons/smart_construction_core/",
+        "addons/smart_construction_portal/",
+        "addons/smart_construction_scene/",
+        "scripts/",
+        "make/",
+        "docs/contract/"
+      ]
+    },
+    "final_test_coverage_registry": {
+      "target": "verify.test.coverage.registry",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_core/",
+        "addons/smart_construction_core/",
+        "addons/smart_construction_portal/",
+        "addons/smart_construction_scene/",
+        "scripts/",
+        "make/",
+        "docs/contract/"
+      ]
+    },
+    "final_unified_page_contract_v2_action": {
+      "target": "verify.unified_page_contract.v2.action",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_core/",
+        "addons/smart_construction_core/",
+        "addons/smart_construction_portal/",
+        "addons/smart_construction_scene/",
+        "scripts/",
+        "make/",
+        "docs/contract/"
+      ]
+    },
+    "final_unified_page_contract_v2_stable_projection": {
+      "target": "verify.unified_page_contract.v2.stable_projection",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_core/",
+        "addons/smart_construction_core/",
+        "addons/smart_construction_portal/",
+        "addons/smart_construction_scene/",
+        "scripts/",
+        "make/",
+        "docs/contract/"
+      ]
+    },
+    "published_main_merge": {
+      "target": "verify.workspace.branch.sync-main",
+      "kind": "offline",
+      "inputs": [
+        "scripts/ops/safe_branch_sync_main.py",
+        "scripts/ops/test_safe_branch_sync_main.py",
+        "make/codex.mk"
+      ]
+    },
+    "branch_governance": {
+      "target": "verify.branch.governance.consistency",
+      "kind": "offline",
+      "inputs": [
+        "docs/ops/codex_execution_allowlist.md",
+        "docs/ops/codex_workspace_execution_rules.md",
+        "make/codex.mk",
+        "scripts/ops/"
+      ]
+    },
+    "p0a_script_lint": {
+      "target": "verify.frontend.lint.scripts",
+      "kind": "offline",
+      "inputs": [
+        "frontend/apps/web/scripts/",
+        "frontend/apps/web/src/",
+        "frontend/apps/web/package.json",
+        "frontend/pnpm-lock.yaml",
+        "frontend/apps/web/tsconfig.json",
+        "frontend/apps/web/tsconfig.strict.json",
+        "frontend/apps/web/.eslintrc.cjs",
+        "frontend/apps/web/.eslintignore",
+        "frontend/packages/",
+        "scripts/dev/pnpm_exec.sh",
+        "make/frontend.mk"
+      ]
+    },
+    "p0a_strict_types": {
+      "target": "verify.frontend.typecheck.strict",
+      "kind": "offline",
+      "inputs": [
+        "frontend/apps/web/scripts/",
+        "frontend/apps/web/src/",
+        "frontend/apps/web/package.json",
+        "frontend/pnpm-lock.yaml",
+        "frontend/apps/web/tsconfig.json",
+        "frontend/apps/web/tsconfig.strict.json",
+        "frontend/apps/web/.eslintrc.cjs",
+        "frontend/apps/web/.eslintignore",
+        "frontend/packages/",
+        "scripts/dev/pnpm_exec.sh",
+        "make/frontend.mk"
+      ]
+    },
+    "changed_test_selection_unit": {
+      "target": "verify.changed.odoo.tests.unit",
+      "kind": "offline",
+      "inputs": [
+        "scripts/dev/changed_odoo_tests.py",
+        "scripts/dev/run_changed_odoo_tests.py",
+        "scripts/dev/local_test_inputs.py",
+        "scripts/verify/test_changed_odoo_tests.py",
+        "scripts/verify/test_run_changed_odoo_tests.py",
+        "scripts/verify/test_local_test_inputs.py",
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/ops/agent_run_context.py",
+        "scripts/ops/incremental_execution.py",
+        "make/dev.mk"
+      ]
+    },
+    "changed_test_classes_orm": {
+      "target": "verify.changed_tests.orm",
+      "kind": "runtime",
+      "inputs": [
+        "addons/",
+        "scripts/dev/",
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/ops/agent_run_context.py",
+        "scripts/ops/incremental_execution.py",
+        "make/dev.mk"
+      ]
+    },
+    "backend_closure_pending_unit": {
+      "target": "verify.backend_iteration_lanes.unit",
+      "kind": "offline",
+      "inputs": [
+        "scripts/ci/backend_iteration_lanes.py",
+        "scripts/ci/test_backend_iteration_lanes.py",
+        "scripts/ci/backend_test_receipt.py",
+        "scripts/ci/backend_suite_plan.py",
+        "make/ci.mk"
+      ]
+    }
+  },
+  "blockers": [
+    "Independent code review S1 resolved; no remaining confirmed S0-S2. Final source adds bounded exact-head workflow discovery fallback for observed GitHub commit-index miss; 18 unit tests and read-only live discovery passed. Final exact-head CI and merge pending."
+  ],
+  "next_exact_step": "Freeze and publish reviewed workflow discovery fix; rebind reviewer to final SHA. Observe automatic PR runs before considering any candidate label request; avoid replacing active runs. Once required exact-head checks pass, collect closure and merge through make pr.merge.",
+  "id": "BACKEND-EXECUTION-CHAIN-GOVERNANCE-20261202",
+  "branch": "refactor/backend-execution-chain-governance-20261202",
+  "status": "active",
+  "goal": ".agent/goals/BACKEND-EXECUTION-CHAIN-GOVERNANCE-20261202.yaml",
+  "record": "docs/ops/iterations/backend_execution_chain_convergence_20261202.md"
+}

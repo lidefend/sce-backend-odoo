@@ -77,7 +77,7 @@ for case in cases:
     if case.get("op"):
         cmd += ["--op", case["op"]]
     if case.get("execute_method"):
-        cmd += ["--execute_method", case["execute_method"]]
+        raise SystemExit("execute_method is retired; use intent.invoke with governed execute_button authority")
     if case.get("intent"):
         cmd += ["--intent", case["intent"]]
     if "intent_params" in case:

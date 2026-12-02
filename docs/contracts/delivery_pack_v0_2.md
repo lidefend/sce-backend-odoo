@@ -28,7 +28,8 @@ Hash is calculated from:
 
 ## Export
 
-Endpoint: `GET /api/scenes/export`
+Transport: `POST /api/v1/intent`, `intent=scene.template.export`.
+This command writes an audit record and is declared `read_subject_mutation`.
 
 Includes:
 - `pack_meta`
@@ -38,7 +39,8 @@ Includes:
 
 ## Import
 
-Endpoint: `POST /api/scenes/import`
+Transport: `POST /api/v1/intent`, `intent=scene.template.import`.
+Native actor permissions apply to configuration records; failed imports roll back.
 
 Rules:
 - If `payload_hash` present, import validates hash. Mismatch => `PACK_HASH_MISMATCH`.

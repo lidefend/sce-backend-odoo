@@ -43,6 +43,8 @@ def _unwrap_params(payload, fallback):
 
 
 class MyWorkCompleteHandler(BaseIntentHandler):
+    EXECUTION_POLICIES = ('write',)
+    EXECUTION_FAMILY = "native_business_command"
     INTENT_TYPE = "my.work.complete"
     DESCRIPTION = "Complete a todo item from my-work list"
     VERSION = "1.0.0"
@@ -111,6 +113,8 @@ class MyWorkCompleteHandler(BaseIntentHandler):
 
 
 class MyWorkCompleteBatchHandler(BaseIntentHandler):
+    EXECUTION_POLICIES = ('write',)
+    EXECUTION_FAMILY = "native_business_command"
     INTENT_TYPE = "my.work.complete_batch"
     DESCRIPTION = "Complete multiple todo items from my-work list"
     VERSION = "1.0.0"

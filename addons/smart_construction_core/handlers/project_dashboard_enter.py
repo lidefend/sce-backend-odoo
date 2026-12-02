@@ -21,6 +21,8 @@ from odoo.addons.smart_construction_scene.services.project_management_entry_targ
 )
 
 class ProjectDashboardEnterHandler(ProjectContextResolverMixin, BaseIntentHandler):
+    EXECUTION_POLICIES = ('read',)
+    EXECUTION_FAMILY = "projection_read"
     INTENT_TYPE = "project.dashboard.enter"
     DESCRIPTION = "返回项目驾驶舱最小 scene-ready contract"
     VERSION = "1.0.0"

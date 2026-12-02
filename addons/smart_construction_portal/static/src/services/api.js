@@ -30,10 +30,6 @@
     }).then((res) => res.json());
   }
 
-  function getJson(url) {
-    return fetch(withToken(url), {credentials: "same-origin"}).then((res) => res.json());
-  }
-
   function intent(intentName, params) {
     return jsonRequest("/api/v1/intent", {
       intent: intentName,
@@ -52,30 +48,19 @@
   }
 
   function getProjectCapabilities(projectId) {
-    return getJson(`/api/meta/project_capabilities?project_id=${projectId}`);
+    return intent("project.capabilities", {project_id: projectId});
   }
 
   function getPortalContract(route) {
-    const encoded = encodeURIComponent(route || "/portal/lifecycle");
-    return getJson(`/api/portal/contract?route=${encoded}`);
+    return intent("portal.lifecycle.contract", {route: route || "/portal/lifecycle"});
   }
 
   function getCapabilityMatrix() {
-    return getJson("/api/contract/capability_matrix");
+    return intent("capability.matrix", {});
   }
 
   function getPortalDashboard() {
-    return getJson("/api/contract/portal_dashboard");
-  }
-
-  function getPortalExecuteButton(params) {
-    const query = new URLSearchParams(params || {}).toString();
-    const url = query ? `/api/contract/portal_execute_button?${query}` : "/api/contract/portal_execute_button";
-    return getJson(url);
-  }
-
-  function executePortalButton(payload) {
-    return jsonRequest("/api/portal/execute_button", payload);
+    return intent("portal.dashboard", {});
   }
 
   root.api = {
@@ -85,7 +70,5 @@
     getPortalContract,
     getCapabilityMatrix,
     getPortalDashboard,
-    getPortalExecuteButton,
-    executePortalButton,
   };
 })();

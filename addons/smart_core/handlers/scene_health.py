@@ -10,6 +10,8 @@ from .system_init import SystemInitHandler
 
 
 class SceneHealthHandler(BaseIntentHandler):
+    EXECUTION_POLICIES = ('read',)
+    EXECUTION_FAMILY = "projection_read"
     INTENT_TYPE = "scene.health"
     DESCRIPTION = "Scene health dashboard contract"
     VERSION = "1.0.0"
@@ -85,14 +87,8 @@ class SceneHealthHandler(BaseIntentHandler):
         params = with_internal_client_contract(params)
         ts0 = time.time()
 
-        init_handler = SystemInitHandler(
-            self.env,
-            self.su_env,
-            self.request,
-            context=self.context,
-            payload={"params": params},
-        )
-        init_result = init_handler.handle(payload={"params": params}, ctx=ctx)
+        init_handler_payload = {"params": params}
+        init_result = self.execute_intent(SystemInitHandler.INTENT_TYPE, payload=init_handler_payload, context=ctx)
         init_ok = init_result.ok if hasattr(init_result, "ok") else init_result.get("ok")
         if not init_ok:
             error = init_result.error if hasattr(init_result, "error") else init_result.get("error")

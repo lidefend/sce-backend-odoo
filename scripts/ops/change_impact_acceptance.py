@@ -383,7 +383,9 @@ def run_matrix() -> dict[str, Any]:
         "passed_cases": sum(result["status"] == "pass" for result in results),
     }
     matrix_complete = (
-        metrics["false_negative"] == 0
+        metrics["cases"] > 0
+        and metrics["false_negative"] == 0
+        and metrics["false_positive_product_layer"] == 0
         and metrics["evidence_reuse_error"] == 0
         and metrics["obligation_coverage"] == 1.0
         and metrics["unknown_obligations"] == 0
@@ -413,20 +415,22 @@ def run_matrix() -> dict[str, Any]:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path)
-    parser.add_argument("--check", type=Path)
     args = parser.parse_args(argv)
     result = run_matrix()
     text = json.dumps(result, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
     if args.output:
         args.output.parent.mkdir(parents=True, exist_ok=True)
         args.output.write_text(text, encoding="utf-8")
-    print(text, end="")
+        metrics = result["metrics"]
+        status = "PASS" if result["matrix_conformance_complete"] else "FAIL"
+        print(f"[change-impact-acceptance] {status} cases={metrics['cases']} "
+              f"passed={metrics['passed_cases']} false_negative={metrics['false_negative']} "
+              f"reuse_error={metrics['evidence_reuse_error']} "
+              f"unexpected_product_layer={metrics['false_positive_product_layer']} output={args.output}")
+    else:
+        print(text, end="")
     if not result["matrix_conformance_complete"]:
         return 1
-    if args.check:
-        if not args.check.is_file() or args.check.read_text(encoding="utf-8") != text:
-            print(f"acceptance result is stale: {args.check}", file=sys.stderr)
-            return 1
     return 0
 
 

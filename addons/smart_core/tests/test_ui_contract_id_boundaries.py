@@ -106,22 +106,6 @@ class TestUiContractIdBoundaries(unittest.TestCase):
         env = types.SimpleNamespace(context={}, user=types.SimpleNamespace(lang=""))
         self.handler = module.UiContractHandler(env=env, context={})
 
-    def test_internal_preference_projection_returns_only_profile_and_restores_purpose(self):
-        result_module = sys.modules['odoo.addons.smart_core.core.intent_execution_result']
-        result_module.adapt_handler_result = lambda value: value
-        def handle(payload):
-            self.assertTrue(self.handler._list_preference_projection)
-            return {'ok': True, 'data': {'list_profile': {'columns': ['name']}, 'partial_page': True}}
-        self.handler.handle = handle
-        self.assertEqual(self.handler.read_list_preference_profile({}), {'columns': ['name']})
-        self.assertFalse(self.handler._list_preference_projection)
-        def fail(payload):
-            raise ValueError('failed projection')
-        self.handler.handle = fail
-        with self.assertRaises(ValueError):
-            self.handler.read_list_preference_profile({})
-        self.assertFalse(self.handler._list_preference_projection)
-
     def test_external_payload_or_context_cannot_select_narrow_projection(self):
         module = sys.modules['odoo.addons.smart_core.handlers.ui_contract']
         self.handler.env.cr = object()
@@ -129,8 +113,6 @@ class TestUiContractIdBoundaries(unittest.TestCase):
         module.ActionDispatcher = lambda env, su, **kwargs: kwargs
         self.handler.payload = {'include_relation_search_dialogs': False, '_list_preference_projection': True}
         self.assertEqual(self.handler._build_dispatcher({'include_relation_search_dialogs': False, '_list_preference_projection': True}), {})
-        self.handler._list_preference_projection = True
-        self.assertEqual(self.handler._build_dispatcher({}), {'include_relation_search_dialogs': False})
 
     def test_action_open_rejects_invalid_action_id(self):
         result = self.handler._op_action_open({"action_id": "bad"}, {})

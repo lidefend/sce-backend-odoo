@@ -134,6 +134,7 @@ class TestIntentRouterPayloadEnvelope(unittest.TestCase):
 
     def test_locked_database_normalization_keeps_router_registry_on_effective_db(self):
         class Handler:
+            INTENT_TYPE = "demo.intent"
             pass
 
         router = _load_router(_FakeRequest(), Handler)
@@ -156,26 +157,11 @@ class TestIntentRouterPayloadEnvelope(unittest.TestCase):
 
         self.assertEqual(registry_calls, [])
 
-    def test_preview_blocks_legacy_run_override_before_execution(self):
-        calls = []
-        class Handler:
-            NON_IDEMPOTENT_ALLOWED = "legacy mutation"
-            def __init__(self, **kwargs):
-                pass
-            def run(self, **kwargs):
-                calls.append(kwargs)
-                return {"ok": True}
-        router = _load_router(_FakeRequest(), Handler)
-        result = router._dispatch("demo.intent", {}, {"business_config_preview_token": "preview"})
-        self.assertEqual(result["error"]["code"], "CONFIG_PREVIEW_READ_ONLY")
-        self.assertEqual(calls, [])
-        self.assertTrue(router._dispatch("demo.intent", {}, {})["ok"])
-        self.assertEqual(len(calls), 1)
-
     def test_dispatch_keeps_handler_payload_as_canonical_envelope(self):
         seen = {}
 
         class Handler:
+            INTENT_TYPE = "demo.intent"
             def __init__(self, **kwargs):
                 seen["init_payload"] = kwargs.get("payload")
                 self.registry = None
@@ -211,6 +197,7 @@ class TestIntentRouterPayloadEnvelope(unittest.TestCase):
         seen = {}
 
         class Handler:
+            INTENT_TYPE = "demo.intent"
             def __init__(self, **kwargs):
                 seen["init_payload"] = kwargs.get("payload")
                 self.registry = None
@@ -237,6 +224,7 @@ class TestIntentRouterPayloadEnvelope(unittest.TestCase):
 
     def test_machine_credential_payload_cannot_select_another_registry(self):
         class Handler:
+            INTENT_TYPE = "demo.intent"
             pass
 
         router = _load_router(_FakeRequest(), Handler)
@@ -255,6 +243,7 @@ class TestIntentRouterPayloadEnvelope(unittest.TestCase):
 
     def test_extra_cursor_rolls_back_when_handler_returns_error_result(self):
         class Handler:
+            INTENT_TYPE = "demo.intent"
             def __init__(self, **kwargs):
                 self.registry = None
                 self.cr = None
@@ -280,6 +269,7 @@ class TestIntentRouterPayloadEnvelope(unittest.TestCase):
 
     def test_extra_cursor_rolls_back_when_handler_returns_string_false_ok(self):
         class Handler:
+            INTENT_TYPE = "demo.intent"
             def __init__(self, **kwargs):
                 self.registry = None
                 self.cr = None
@@ -305,6 +295,7 @@ class TestIntentRouterPayloadEnvelope(unittest.TestCase):
 
     def test_extra_cursor_rolls_back_when_handler_raises(self):
         class Handler:
+            INTENT_TYPE = "demo.intent"
             def __init__(self, **kwargs):
                 self.registry = None
                 self.cr = None
@@ -330,6 +321,7 @@ class TestIntentRouterPayloadEnvelope(unittest.TestCase):
 
     def test_extra_cursor_commits_when_handler_returns_success_result(self):
         class Handler:
+            INTENT_TYPE = "demo.intent"
             def __init__(self, **kwargs):
                 self.registry = None
                 self.cr = None
@@ -352,6 +344,185 @@ class TestIntentRouterPayloadEnvelope(unittest.TestCase):
         self.assertEqual(tracking_cr.commits, 1)
         self.assertEqual(tracking_cr.rollbacks, 0)
         self.assertEqual(tracking_cr.closed, 1)
+
+
+    def test_extra_cursor_uses_the_same_http_outcome_for_all_result_shapes(self):
+        from types import SimpleNamespace
+        cases = [
+            ({"ok": True, "code": 500}, False),
+            ({"error": {"code": 403}}, False),
+            (({}, 422), False),
+            (SimpleNamespace(to_legacy_dict=lambda: {"ok": False, "code": 500}), False),
+            (SimpleNamespace(status_code=503, headers={}, get_data=lambda: b"failed"), False),
+            (SimpleNamespace(status_code=200, headers={}, get_data=lambda: b"ok"), True),
+            (({}, 201), True),
+        ]
+        for returned, success in cases:
+            with self.subTest(result=returned, success=success):
+                class Handler:
+                    INTENT_TYPE = "demo.intent"
+                    def __init__(self, **kwargs):
+                        pass
+                    def run(self, **kwargs):
+                        return returned
+                router = _load_router(_FakeRequest(), Handler)
+                cursor = _TrackingCursor()
+                env = _FakeEnv()
+                env.cr = cursor
+                router._build_envs = lambda *a, **kw: (env, object(), cursor)
+                self.assertIs(router._dispatch("demo.intent", {}, {}), returned)
+                self.assertEqual((cursor.commits, cursor.rollbacks, cursor.closed), (int(success), int(not success), 1))
+
+    def test_extra_cursor_commit_failure_cannot_return_success(self):
+        class Handler:
+            INTENT_TYPE = "demo.intent"
+            def __init__(self, **kwargs):
+                pass
+            def run(self, **kwargs):
+                return {"ok": True}
+
+        class FailingCursor(_TrackingCursor):
+            def commit(self):
+                super().commit()
+                raise RuntimeError("commit rejected")
+
+        router = _load_router(_FakeRequest(), Handler)
+        cursor = FailingCursor()
+        env = _FakeEnv()
+        env.cr = cursor
+        router._build_envs = lambda params, context, intent="": (env, object(), cursor)
+        with self.assertRaisesRegex(RuntimeError, "commit rejected"):
+            router._dispatch("demo.intent", {}, {})
+        self.assertEqual((cursor.commits, cursor.rollbacks, cursor.closed), (1, 1, 1))
+
+    def test_alias_dispatch_uses_registered_canonical_identity(self):
+        seen = []
+        class Handler:
+            INTENT_TYPE = "demo.canonical"
+            def __init__(self, **kwargs):
+                pass
+            def run(self, payload=None, **kwargs):
+                seen.append(payload["intent"])
+                return {"ok": True}
+        router = _load_router(_FakeRequest(), Handler)
+        self.assertTrue(router._dispatch("demo.intent", {}, {})["ok"])
+        self.assertEqual(seen, ["demo.canonical"])
+
+
+class TestNestedIntentExecution(unittest.TestCase):
+    def setUp(self):
+        from contextlib import contextmanager
+        from unittest.mock import Mock, patch
+        events = self.events = []
+        writes = self.writes = []
+        class Cursor(_TrackingCursor):
+            dbname = "test_db"
+            @contextmanager
+            def savepoint(self):
+                before = list(writes)
+                try:
+                    yield
+                except Exception:
+                    writes[:] = before
+                    events.append("savepoint_rollback")
+                    raise
+        class Env(_FakeEnv):
+            def __call__(self, context=None, user=None):
+                assert user is None, "nested calls must preserve actor identity"
+                env = Env()
+                env.cr = self.cr
+                env.context = context
+                return env
+        class Child:
+            INTENT_TYPE = "child.canonical"
+            EXECUTION_POLICIES = ("write",)
+            def __init__(self, **kwargs):
+                self.__dict__.update(kwargs)
+            def run(child, **kwargs):
+                events.append(("run", child.env.uid, child.env.context, child._execution_principal, kwargs))
+                writes.append("child mutation")
+                return self.result
+        self.child = Child
+        self.result = {"ok": True}
+        self.router = _load_router(_FakeRequest(), Child)
+        self.parent = types.SimpleNamespace(env=Env(), context={}, params={}, payload={}, request=object(), is_write=lambda: True)
+        self.parent.env.cr = Cursor()
+        permissions = types.ModuleType("odoo.addons.smart_core.security.intent_permission")
+        permissions.check_intent_target_permission = self.target_gate = Mock(side_effect=lambda env, intent, params, **kwargs: events.append(("target", env.uid, intent, params)))
+        credentials = types.ModuleType("odoo.addons.smart_core.security.credential_service")
+        credentials.assert_principal_scope = self.principal_gate = Mock()
+        exceptions = types.ModuleType("odoo.exceptions")
+        exceptions.AccessError = PermissionError
+        self.modules = patch.dict(sys.modules, {permissions.__name__: permissions, credentials.__name__: credentials, exceptions.__name__: exceptions})
+        self.modules.start()
+        self.addCleanup(self.modules.stop)
+
+    def test_alias_uses_actor_native_gate_and_trusted_principal_without_commit(self):
+        principal = {"trusted": True}
+        self.parent._execution_principal = principal
+        result = self.router.execute_nested_intent(self.parent, "demo.intent", payload={"params": {"id": 17}, "principal": {"forged": True}})
+        self.assertTrue(result["ok"])
+        self.assertEqual(self.events[0], ("target", 7, "child.canonical", {"id": 17}))
+        self.assertIs(self.events[1][3], principal)
+        self.assertEqual(self.events[1][4]["payload"]["intent"], "child.canonical")
+        self.principal_gate.assert_called_once()
+        self.assertIs(self.principal_gate.call_args.args[0], principal)
+        self.assertEqual(self.parent.env.cr.commits, 0)
+        self.assertEqual(self.parent.env.cr.closed, 0)
+
+    def test_target_denial_precedes_child_body(self):
+        self.target_gate.side_effect = PermissionError("record rule denied")
+        with self.assertRaises(PermissionError):
+            self.router.execute_nested_intent(self.parent, "demo.intent")
+        self.assertEqual(self.writes, [])
+
+    def test_machine_scope_denial_precedes_native_gate_and_child(self):
+        self.parent._execution_principal = {"trusted": True}
+        self.principal_gate.side_effect = PermissionError("scope denied")
+        with self.assertRaises(PermissionError):
+            self.router.execute_nested_intent(self.parent, "demo.intent")
+        self.target_gate.assert_not_called()
+        self.assertEqual(self.writes, [])
+
+    def test_read_parent_cannot_escalate_to_declared_mutation(self):
+        self.parent.is_write = lambda: False
+        with self.assertRaisesRegex(PermissionError, "EFFECT_ESCALATION"):
+            self.router.execute_nested_intent(self.parent, "demo.intent")
+        self.target_gate.assert_not_called()
+
+    def test_child_failure_rolls_back_only_its_savepoint(self):
+        self.writes.append("parent mutation")
+        self.result = {"ok": False, "error": {"code": "DENIED"}}
+        result = self.router.execute_nested_intent(self.parent, "demo.intent")
+        self.assertIs(result, self.result)
+        self.assertEqual(self.writes, ["parent mutation"])
+        self.assertEqual(self.parent.env.cr.rollbacks, 0)
+        self.assertIn("savepoint_rollback", self.events)
+
+    def test_child_exception_rolls_back_and_propagates(self):
+        def run(child, **kwargs):
+            self.writes.append("child mutation")
+            raise ValueError("failed after write")
+        self.child.run = run
+        with self.assertRaisesRegex(ValueError, "failed after write"):
+            self.router.execute_nested_intent(self.parent, "demo.intent")
+        self.assertEqual(self.writes, [])
+
+    def test_database_switch_and_unknown_intent_are_rejected(self):
+        with self.assertRaisesRegex(PermissionError, "DATABASE_SWITCH"):
+            self.router.execute_nested_intent(self.parent, "demo.intent", payload={"db": "other_db"})
+        with self.assertRaises(self.router.UnknownIntentPolicyError):
+            self.router.execute_nested_intent(self.parent, "uninstalled.intent")
+        self.target_gate.assert_not_called()
+
+    def test_child_cannot_erase_parent_preview_or_enable_modules(self):
+        self.parent.context = {"preview_token": "parent-preview"}
+        self.parent.params = {"business_config_preview_token": "param-preview"}
+        self.router.execute_nested_intent(self.parent, "demo.intent", context={"preview_token": False, "sc.core.extension_modules": "uninstalled"})
+        context = self.events[1][2]
+        self.assertEqual(context["preview_token"], "parent-preview")
+        self.assertEqual(context["business_config_preview_token"], "param-preview")
+        self.assertNotIn("sc.core.extension_modules", context)
 
 
 if __name__ == "__main__":

@@ -646,8 +646,8 @@ def generic_api_policies(handler_rows, alias_rows, model_rows):
                 "API_DATA_UNLINK_POLICIES"
             ),
             "execute_button": (
-                "addons/smart_construction_core/core_extension.py:"
-                "smart_core_build_portal_execute_button_contract"
+                "addons/smart_core/handlers/execute_button.py:"
+                "ExecuteButtonHandler"
             ),
         },
     )

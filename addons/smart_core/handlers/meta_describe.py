@@ -8,6 +8,8 @@ import hashlib, json, time
 def _json(o): return json.dumps(o, ensure_ascii=False, default=str, separators=(",",":"))
 
 class MetaDescribeHandler(BaseIntentHandler):
+    EXECUTION_POLICIES = ('read',)
+    EXECUTION_FAMILY = "projection_read"
     INTENT_TYPE = "meta.describe_model"
     DESCRIPTION = "加载模型字段定义（可展开 selection/关系/约束），支持 ETag/304"
     SOURCE_KIND = "odoo_fields_get_projection"

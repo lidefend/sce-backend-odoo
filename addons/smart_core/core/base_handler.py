@@ -6,7 +6,9 @@ from odoo import api, SUPERUSER_ID
 from odoo.exceptions import AccessError
 from ..security.intent_authorization import authorize_handler
 import  inspect
-from .intent_operation_policy import is_write_intent, preview_write_error
+from .execution_family import handler_execution_contract
+from .intent_operation_policy import (is_write_intent, preview_write_error,
+    policy_for_handler, ExecutionPolicyParameterError)
 
 _logger = logging.getLogger(__name__)
 SOURCE_KIND = "intent_handler_runtime_base"
@@ -31,7 +33,17 @@ class BaseIntentHandler:
 
     @classmethod
     def source_authority_contract(cls) -> Dict[str, Any]:
-        return source_authority_contract()
+        declared = getattr(cls, "SOURCE_AUTHORITY", {})
+        contract = dict(declared) if isinstance(declared, dict) else {}
+        contract.update({
+            "kind": contract.get("kind", cls.SOURCE_KIND),
+            "authorities": contract.get("authorities", list(cls.SOURCE_AUTHORITIES)),
+            "no_business_fact_authority": bool(cls.NO_BUSINESS_FACT_AUTHORITY),
+            "runtime_carrier": "base_intent_handler",
+        })
+        if getattr(cls, "EXECUTION_FAMILY", "") == "projection_read":
+            contract.setdefault("projection_only", True)
+        return contract
 
     """
     统一的意图处理基类
@@ -56,6 +68,18 @@ class BaseIntentHandler:
     # implement machine_access_for(params) from their own authoritative operation
     # contract; the central scope gate never guesses from intent names.
     MACHINE_ACCESS = "deny"
+    # Mutation handlers cannot obtain a superuser environment. The one explicit
+    # contract below exposes a read-only metadata projection for execute_button;
+    # the ordinary su_env property remains unavailable to every mutation-capable handler.
+    READ_ONLY_METADATA_ENV_ALLOWED = False
+
+    @classmethod
+    def execution_contract(cls) -> Dict[str, Any]:
+        return handler_execution_contract(cls)
+
+    @classmethod
+    def execution_family(cls) -> str:
+        return str(cls.execution_contract()["family"])
 
     @classmethod
     def machine_access_for(cls, params=None) -> str:
@@ -74,8 +98,9 @@ class BaseIntentHandler:
             raise RuntimeError(f"{self.__class__.__name__} requires a valid env")
 
         self.env = env
-         # 显式构造超级环境（不要调用 env.sudo()）
-        self.su_env = su_env or api.Environment(env.cr, SUPERUSER_ID, dict(env.context or {}))
+        # 显式构造超级环境（不要调用 env.sudo()）。Property access below
+        # enforces the execution-family boundary; mutation handlers cannot use it.
+        self._su_env = su_env or api.Environment(env.cr, SUPERUSER_ID, dict(env.context or {}))
         self.request = request
         self.context = (env.context or {}).copy()
         if context:
@@ -93,20 +118,39 @@ class BaseIntentHandler:
             self.path_params = self.context.get("path_params") or {}
         else:
             self.path_params = {}
+
+    @property
+    def su_env(self):
+        if self.execution_contract()["mutation_capable"]:
+            raise AccessError("SUPERUSER_ENV_NOT_AUTHORIZED_FOR_MUTATION")
+        return self._su_env
+
+    @su_env.setter
+    def su_env(self, value):
+        if self.execution_contract()["mutation_capable"]:
+            raise AccessError("SUPERUSER_ENV_NOT_AUTHORIZED_FOR_MUTATION")
+        self._su_env = value
+
+    @property
+    def metadata_env(self):
+        if not bool(self.READ_ONLY_METADATA_ENV_ALLOWED):
+            raise AccessError("READ_ONLY_METADATA_ENV_NOT_DECLARED")
+        return self._su_env
     # ---- 权限校验（按需覆盖/增强）----
     def _check_permissions(self):
         # Handler-specific checks only; REQUIRED_GROUPS belongs to run().
         return True
 
     def is_write(self) -> bool:
-        non_idempotent = bool(str(getattr(self, "NON_IDEMPOTENT_ALLOWED", "") or "").strip())
-        params = self.params if isinstance(self.params, dict) else {}
-        payload = self.payload if isinstance(self.payload, dict) else {}
-        intent = str(payload.get("intent") or getattr(self, "INTENT_TYPE", "") or "")
-        return is_write_intent(intent, params, non_idempotent=non_idempotent)
+        return is_write_intent(self.INTENT_TYPE, self.params, handler_cls=type(self))
 
     def enforce_required_groups(self):
         return authorize_handler(self.env, type(self), require_declaration=self.is_write())
+
+    def execute_intent(self, intent, *, payload=None, context=None):
+        """Compose through the installed registry with this actor and transaction."""
+        from .intent_router import execute_nested_intent
+        return execute_nested_intent(self, intent, payload=payload, context=context)
 
     # ---- 统一执行入口 ----
     def run(self, payload: Optional[Dict[str, Any]] = None, ctx: Optional[Dict[str, Any]] = None):
@@ -126,13 +170,29 @@ class BaseIntentHandler:
             else:
                 self.params = payload or {}
 
+        # Payload identity is a claim, never execution authority. The selected
+        # class owns the operation; declared aliases normalize to that identity.
+        claimed_intent = self.payload.get("intent") if isinstance(self.payload, dict) else None
+        if claimed_intent and claimed_intent not in (self.INTENT_TYPE, *self.ALIASES):
+            return {"ok": False, "error": {
+                "code": "INTENT_IDENTITY_MISMATCH",
+                "message": "Payload intent does not match the selected handler",
+            }}
+        if isinstance(self.payload, dict):
+            self.payload = dict(self.payload, intent=self.INTENT_TYPE)
+        try:
+            policy_for_handler(type(self), self.params)
+        except ExecutionPolicyParameterError as exc:
+            return {"ok": False, "code": exc.http_status,
+                    "error": {"code": exc.code, "message": str(exc)}}
         payload_context = self.payload.get("context") if isinstance(self.payload, dict) else None
         for preview_context in (self.context, ctx, payload_context):
             denied = preview_write_error(
-                self.payload.get("intent") or self.INTENT_TYPE, self.params, preview_context,
-                non_idempotent=bool(getattr(self, "NON_IDEMPOTENT_ALLOWED", "")))
+                self.INTENT_TYPE, self.params, preview_context,
+                handler_cls=type(self))
             if denied:
                 return denied
+        execution_contract = self.execution_contract()
         # Single intent-group gate for both routed and direct execution.
         # Re-evaluate every execution; payload/context cannot supply a decision.
         self.enforce_required_groups()
@@ -159,9 +219,25 @@ class BaseIntentHandler:
             "ctx": mapped_ctx,
             "context": mapped_ctx,
             "env": self.env,
-            "su_env": self.su_env,
             "request": self.request,
         }
+        parameter_names = {
+            param.name for param in sig.parameters.values()
+            if param.name != "self"
+        }
+        accepts_kwargs = any(
+            param.kind == inspect.Parameter.VAR_KEYWORD
+            for param in sig.parameters.values()
+        )
+        mutation_capable = bool(execution_contract.get("mutation_capable"))
+        if "su_env" in parameter_names and mutation_capable:
+            raise AccessError("SUPERUSER_ENV_NOT_AUTHORIZED_FOR_MUTATION")
+        if "su_env" in parameter_names or (accepts_kwargs and not mutation_capable):
+            mapping["su_env"] = self.su_env
+        if (
+            "metadata_env" in parameter_names or accepts_kwargs
+        ) and bool(getattr(self, "READ_ONLY_METADATA_ENV_ALLOWED", False)):
+            mapping["metadata_env"] = self.metadata_env
 
         # 仅传入对方签名里声明的参数；若 handler 接收 **kwargs，则显式提供完整运行上下文。
         kwargs = {}

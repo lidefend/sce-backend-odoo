@@ -9,6 +9,9 @@ from pathlib import Path
 
 # These tests isolate handle bodies; the shared run gate is covered separately.
 class _BaseIntentHandler:
+    def execute_intent(self, intent, *, payload=None, context=None):
+        raise AssertionError("nested executor must be supplied by this body-isolation fixture")
+
     def __init__(self, env=None, su_env=None, context=None, payload=None, params=None):
         self.env = env
         self.su_env = su_env
@@ -18,6 +21,7 @@ class _BaseIntentHandler:
 
 
 class _LoadContractHandler(_BaseIntentHandler):
+    INTENT_TYPE = "load_contract"
     def handle(self, payload=None, ctx=None):
         return {}
 
@@ -89,7 +93,7 @@ class TestLoadViewHandler(unittest.TestCase):
             payload={"params": params},
         )
 
-    @patch("addons.smart_core.handlers.load_view.LoadContractHandler.handle")
+    @patch("addons.smart_core.handlers.load_view.LoadModelViewHandler.execute_intent")
     def test_load_view_proxies_to_load_contract_success(self, proxied_handle):
         proxied_handle.return_value = {
             "status": "success",
@@ -105,7 +109,7 @@ class TestLoadViewHandler(unittest.TestCase):
         self.assertEqual((result.get("data") or {}).get("views"), {"form": {"layout": []}})
         self.assertEqual((result.get("meta") or {}).get("legacy_proxy"), "load_contract")
 
-    @patch("addons.smart_core.handlers.load_view.LoadContractHandler.handle")
+    @patch("addons.smart_core.handlers.load_view.LoadModelViewHandler.execute_intent")
     def test_load_view_proxies_to_load_contract_error(self, proxied_handle):
         proxied_handle.return_value = {
             "status": "error",
@@ -120,7 +124,7 @@ class TestLoadViewHandler(unittest.TestCase):
         self.assertEqual(result.get("code"), 404)
         self.assertEqual((result.get("meta") or {}).get("legacy_proxy"), "load_contract")
 
-    @patch("addons.smart_core.handlers.load_view.LoadContractHandler.handle")
+    @patch("addons.smart_core.handlers.load_view.LoadModelViewHandler.execute_intent")
     def test_load_view_preserves_requested_view_id_in_context_hint(self, proxied_handle):
         proxied_handle.return_value = {
             "status": "success",
@@ -136,7 +140,7 @@ class TestLoadViewHandler(unittest.TestCase):
         params = call_payload.get("params") or {}
         self.assertEqual((params.get("context") or {}).get("requested_view_id"), 88)
 
-    @patch("addons.smart_core.handlers.load_view.LoadContractHandler.handle")
+    @patch("addons.smart_core.handlers.load_view.LoadModelViewHandler.execute_intent")
     def test_load_view_rejects_invalid_view_id(self, proxied_handle):
         handler = self._make_handler({"model": "project.project", "view_type": "form", "view_id": "bad"})
 
@@ -147,7 +151,7 @@ class TestLoadViewHandler(unittest.TestCase):
         self.assertEqual((result.get("error") or {}).get("message"), "view_id 无效")
         self.assertFalse(proxied_handle.called)
 
-    @patch("addons.smart_core.handlers.load_view.LoadContractHandler.handle")
+    @patch("addons.smart_core.handlers.load_view.LoadModelViewHandler.execute_intent")
     def test_load_view_rejects_zero_view_id(self, proxied_handle):
         handler = self._make_handler({"model": "project.project", "view_type": "form", "view_id": 0})
 
@@ -158,7 +162,7 @@ class TestLoadViewHandler(unittest.TestCase):
         self.assertEqual((result.get("error") or {}).get("message"), "view_id 无效")
         self.assertFalse(proxied_handle.called)
 
-    @patch("addons.smart_core.handlers.load_view.LoadContractHandler.handle")
+    @patch("addons.smart_core.handlers.load_view.LoadModelViewHandler.execute_intent")
     def test_load_view_blocks_sensitive_system_model_for_business_user(self, proxied_handle):
         handler = self._make_handler({"model": "res.users", "view_type": "form"})
 
@@ -170,7 +174,7 @@ class TestLoadViewHandler(unittest.TestCase):
         self.assertEqual((result.get("error") or {}).get("model"), "res.users")
         self.assertFalse(proxied_handle.called)
 
-    @patch("addons.smart_core.handlers.load_view.LoadContractHandler.handle")
+    @patch("addons.smart_core.handlers.load_view.LoadModelViewHandler.execute_intent")
     def test_load_view_allows_sensitive_system_model_for_platform_admin(self, proxied_handle):
         proxied_handle.return_value = {
             "status": "success",

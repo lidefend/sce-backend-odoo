@@ -2,6 +2,9 @@
 from __future__ import annotations
 
 import importlib.util
+import json
+import subprocess
+import tempfile
 import sys
 import unittest
 from pathlib import Path
@@ -49,6 +52,37 @@ class ContractCatalogPathTest(unittest.TestCase):
 
         self.assertIn("policies.*.allowed", paths)
         self.assertIn("policies.*.reason.code", paths)
+
+    def test_source_only_intent_does_not_invent_runtime_example(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            cases = root / "cases.json"
+            cases.write_text("[]")
+            snapshots = root / "snapshots"
+            snapshots.mkdir()
+            row = EXPORTER.IntentRow("fixture.command", "fixture", "Fixture", [], False, ["value"], 0)
+            result = EXPORTER.build_intent_catalog(root, [row], cases, snapshots)
+            entry = result["intents"][0]
+            self.assertEqual(entry["examples"], [])
+            self.assertIsNone(entry["inferred_example"])
+            self.assertEqual(entry["example_evidence"], "not_recorded")
+            self.assertEqual(entry["behavioral_acceptance"], "not_established_by_catalog")
+
+    def test_example_guard_distinguishes_absence_from_invalid_recorded_evidence(self):
+        with tempfile.TemporaryDirectory() as folder:
+            catalog = Path(folder) / "catalog.json"
+            base = {"intent": "fixture.command", "examples": [],
+                    "example_evidence": "not_recorded",
+                    "behavioral_acceptance": "not_established_by_catalog"}
+            for changes, expected in (({}, 0), ({"example_evidence": "recorded"}, 1),
+                                      ({"behavioral_acceptance": "passed"}, 1),
+                                      ({"example_evidence": "recorded", "examples": [{"case": "empty"}]}, 1),
+                                      ({"example_evidence": "recorded", "examples": [{"response_data_keys": ["ok"]}]}, 0)):
+                with self.subTest(changes=changes):
+                    catalog.write_text(json.dumps({"intents": [{**base, **changes}]}))
+                    result = subprocess.run([sys.executable, str(ROOT / "scripts/verify/intent_catalog_example_shape_guard.py"),
+                                             "--catalog", str(catalog)], capture_output=True, text=True)
+                    self.assertEqual(result.returncode, expected, result.stdout + result.stderr)
 
 
 if __name__ == "__main__":

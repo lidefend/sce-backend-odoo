@@ -1,7 +1,6 @@
 # -*- coding: utf-8 -*-
 from typing import Any, Dict
 
-from .intent_operation_policy import is_write_intent
 
 SYMBOLIC_ERROR_STATUS = {
     "BAD_REQUEST": 400,
@@ -46,17 +45,9 @@ def _coerce_http_status(raw: Any, *, success: bool, default: int = 200) -> int:
     return status
 
 
-def result_transaction_action(
-    intent_name: str,
-    params: Dict[str, Any] | None,
-    result: Dict[str, Any] | None,
-    status: int,
-) -> str:
-    if not is_write_intent(intent_name, params):
-        return "none"
-    if int(status or 0) < 400 and result_is_success(result):
-        return "commit"
-    return "rollback"
+def response_requires_rollback(result: Dict[str, Any] | None, status: int) -> bool:
+    """Failure responses discard writes; Odoo owns successful request commit."""
+    return not 200 <= int(status or 0) < 400 or not result_is_success(result)
 
 
 def normalize_error_result(
@@ -103,3 +94,87 @@ def result_http_status(result: Dict[str, Any] | None, default: int = 200) -> int
         else:
             raw = 500 if not success else default
     return _coerce_http_status(raw, success=success, default=default)
+
+
+def is_response(obj: Any) -> bool:
+    """鸭子类型判断是否为 Response 对象"""
+    return hasattr(obj, "headers") and hasattr(obj, "status_code") and hasattr(obj, "get_data")
+
+def normalize_result_shape(res: Any) -> Dict[str, Any]:
+    """
+    归一化 handler 返回：
+    - (data, meta|code)：
+        * 若第二项为 int → 视为 HTTP code
+        * 若第二项为 dict → 视为 meta（其中的 code 会被提取到顶层）
+    - 仅 data 且包含 token/user/system → {"ok": True, "data": res, "meta": {}}
+    - dict 但未含 ok/data/meta → 自动补齐
+    - 其他类型 → {"ok": True, "data": {"raw": res}, "meta": {}}
+    - 若是 Response 对象 → {"__response__": res}（上层直接透传并补 CORS）
+    """
+    if is_response(res):
+        return {"__response__": res}
+
+    # Support dataclass-like wrappers such as IntentExecutionResult.
+    to_legacy = getattr(res, "to_legacy_dict", None)
+    if callable(to_legacy):
+        legacy = to_legacy()
+        if not isinstance(legacy, dict):
+            raise TypeError("Handler result conversion must return an intent envelope")
+        out = dict(legacy)
+        out.setdefault("ok", True)
+        out.setdefault("data", {})
+        out.setdefault("meta", {})
+        return out
+
+    if hasattr(res, "ok") and hasattr(res, "data"):
+        out = {
+            "ok": getattr(res, "ok", True),
+            "data": getattr(res, "data", {}) or {},
+            "meta": getattr(res, "meta", {}) or {},
+        }
+        err = getattr(res, "error", None)
+        if err is not None:
+            out["error"] = err if isinstance(err, dict) else {"raw": str(err)}
+        code = getattr(res, "code", None)
+        if isinstance(code, int):
+            out["code"] = code
+        status = getattr(res, "status", None)
+        if status is not None:
+            out["status"] = str(status)
+        return out
+
+    if isinstance(res, (list, tuple)):
+        if len(res) == 2 and isinstance(res[0], dict):
+            data, second = res
+            code = None
+            meta = {}
+            if isinstance(second, int):
+                code = second
+            elif isinstance(second, dict):
+                meta = second or {}
+                if isinstance(meta.get("code"), int):
+                    code = meta["code"]
+            out = {"ok": True, "data": data or {}, "meta": meta}
+            if code is not None:
+                out["code"] = code
+            return out
+        return {"ok": True, "data": {"raw": res}, "meta": {}}
+
+    if isinstance(res, dict):
+        # 某些 Handler 会直接返回 {"token":...,"user":...}
+        if not any(key in res for key in ("data", "ok", "error", "code")) and ("token" in res or "user" in res or "system" in res):
+            return {"ok": True, "data": res, "meta": {}}
+        out = dict(res)
+        out.setdefault("ok", True)
+        out.setdefault("data", {})
+        out.setdefault("meta", {})
+        return out
+
+    return {"ok": True, "data": {"raw": res}, "meta": {}}
+
+def execution_result_succeeded(result: Any) -> bool:
+    """One outcome interpretation for HTTP and explicitly owned cursors."""
+    if is_response(result):
+        return not response_requires_rollback(None, result.status_code)
+    payload = normalize_result_shape(result)
+    return not response_requires_rollback(payload, result_http_status(payload))

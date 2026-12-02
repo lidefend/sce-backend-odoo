@@ -11,6 +11,8 @@ _logger = logging.getLogger(__name__)
 
 
 class SearchFavoriteSetHandler(BaseIntentHandler):
+    EXECUTION_POLICIES = ('read_subject_mutation',)
+    EXECUTION_FAMILY = "configuration_lifecycle"
     INTENT_TYPE = "search.favorite.set"
     DESCRIPTION = "保存当前搜索为用户收藏筛选"
     VERSION = "1.0.0"
@@ -171,6 +173,7 @@ class SearchFavoriteSetHandler(BaseIntentHandler):
 
 class SearchFavoriteDeleteHandler(SearchFavoriteSetHandler):
     """Delete only the caller's exact private saved filter, without elevation."""
+    EXECUTION_POLICIES = ('read_subject_mutation',)
     INTENT_TYPE = "search.favorite.delete"
     DESCRIPTION = "删除当前用户的私有收藏筛选"
 

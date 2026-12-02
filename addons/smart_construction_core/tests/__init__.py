@@ -49,6 +49,7 @@ from . import test_p0_finance_aggregate_gate
 from . import test_sidebar_menu_visibility_audit
 from . import test_capability_lint_gate
 from . import test_capability_registry_service
+from . import test_product_surface_projection_handlers
 from . import test_industry_product_configuration_capability_boundary_orm
 from . import test_capability_contract_backend
 from . import test_api_data_batch_contract_backend
@@ -198,3 +199,5 @@ from . import test_native_company_project_isolation
 from . import test_business_role
 
 from . import test_native_business_execution
+
+from . import test_configuration_pack_execution

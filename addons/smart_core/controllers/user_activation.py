@@ -16,6 +16,7 @@ GENERIC_REJECTION = "激活请求无效、已过期或当前不可使用"
 
 
 class ScUserActivationController(http.Controller):
+    EXECUTION_TRANSPORT = "authentication"
     @http.route(
         "/api/v1/auth/page-contracts", type="http", auth="public",
         methods=["GET"], csrf=False, save_session=False,

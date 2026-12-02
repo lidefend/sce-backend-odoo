@@ -52,6 +52,8 @@ def _error(handler, trace_id, status, reason, message):
 
 
 class ProductSystemParameterPublishHandler(BaseIntentHandler):
+    EXECUTION_POLICIES = ('write',)
+    EXECUTION_FAMILY = "configuration_lifecycle"
     INTENT_TYPE = "sc.product.system_parameter.publish"
     DESCRIPTION = "Publish a governed system parameter change with audit and rollback snapshot"
     VERSION = "1.0.0"
@@ -125,6 +127,8 @@ class ProductSystemParameterPublishHandler(BaseIntentHandler):
 
 
 class ProductSystemParameterRollbackHandler(BaseIntentHandler):
+    EXECUTION_POLICIES = ('write',)
+    EXECUTION_FAMILY = "configuration_lifecycle"
     INTENT_TYPE = "sc.product.system_parameter.rollback"
     DESCRIPTION = "Roll back a published system parameter change to its previous value"
     VERSION = "1.0.0"

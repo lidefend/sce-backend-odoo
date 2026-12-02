@@ -386,6 +386,7 @@ class IntentControllerTimingTests(unittest.TestCase):
             clock[0] += duration
             return value
         class Handler:
+            INTENT_TYPE = "user.view.preference.get"
             def __init__(self, **kwargs):
                 step('construct', .003, None)
             def run(self, **kwargs):
@@ -396,7 +397,7 @@ class IntentControllerTimingTests(unittest.TestCase):
             load_extensions=lambda *a:step('extensions',.001,None),
             resolve_handler=lambda i, env=None:step('resolve',.002,Handler),
             _build_envs=lambda *a,**kw:step('environment',.004,(env,env,None)),
-            preview_write_error=lambda *a,**kw:None, result_is_success=lambda r:True,
+            preview_write_error=lambda *a,**kw:None, execution_result_succeeded=lambda r:True,
             Optional=__import__('typing').Optional, Dict=dict, Any=object)
         exec(compile(ast.Module(body=methods,type_ignores=[]),str(source),'exec'),ns)
         durations = {}
@@ -437,7 +438,7 @@ class IntentControllerTimingTests(unittest.TestCase):
             _is_response=lambda r:False, _normalize_result_shape=lambda r:r, normalize_result_ok=lambda r:None,
             _cors_headers=lambda:{}, result_http_status=lambda r:200,
             _contract_version_for_intent=lambda i:'1', _schema_version_for_intent=lambda i:'1',
-            result_is_success=lambda r:True, result_transaction_action=lambda *a:'none', API_VERSION='v1')
+            result_is_success=lambda r:True, response_requires_rollback=lambda *a:False, API_VERSION='v1')
         exec(compile(ast.Module(body=[method], type_ignores=[]), str(source), 'exec'), ns)
         self.assertIs(ns['handle_intent'](SimpleNamespace()), response)
         self.assertEqual(calls, ['auth','permission','dispatch','serialize'])

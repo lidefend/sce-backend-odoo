@@ -293,6 +293,8 @@ def _build_runtime_navigation_states(
 
 
 class MenuConfigurationLoadHandler(BaseIntentHandler):
+    EXECUTION_POLICIES = ('read',)
+    EXECUTION_FAMILY = "configuration_lifecycle"
     INTENT_TYPE = MENU_CONFIG_INTENTS["panel_get"]
     DESCRIPTION = "读取菜单配置面板数据"
     VERSION = "1.0.0"
@@ -1019,6 +1021,7 @@ class MenuConfigurationLoadHandler(BaseIntentHandler):
 
 
 class MenuConfigurationSaveHandler(MenuConfigurationLoadHandler):
+    EXECUTION_POLICIES = ('write',)
     INTENT_TYPE = MENU_CONFIG_INTENTS["panel_set"]
     DESCRIPTION = "保存菜单配置面板数据"
     VERSION = "1.0.0"
@@ -1201,6 +1204,7 @@ class MenuConfigurationSaveHandler(MenuConfigurationLoadHandler):
 
 
 class MenuConfigurationCreateHandler(MenuConfigurationSaveHandler):
+    EXECUTION_POLICIES = ('create',)
     INTENT_TYPE = MENU_CONFIG_INTENTS["menu_create"]
     DESCRIPTION = "新增菜单入口"
     VERSION = "1.0.0"
@@ -1336,6 +1340,7 @@ class MenuConfigurationCreateHandler(MenuConfigurationSaveHandler):
 
 
 class MenuConfigurationDeleteHandler(MenuConfigurationSaveHandler):
+    EXECUTION_POLICIES = ('unlink',)
     INTENT_TYPE = MENU_CONFIG_INTENTS["menu_delete"]
     DESCRIPTION = "删除菜单配置新增的菜单入口"
     VERSION = "1.0.0"
@@ -1464,6 +1469,7 @@ class MenuConfigurationDeleteHandler(MenuConfigurationSaveHandler):
 
 
 class MenuConfigurationAuditHandler(MenuConfigurationLoadHandler):
+    EXECUTION_POLICIES = ('read',)
     INTENT_TYPE = MENU_CONFIG_INTENTS["audit"]
     DESCRIPTION = "审计当前公司和业务角色命中的菜单配置"
     VERSION = "1.0.0"
@@ -1640,6 +1646,7 @@ class MenuConfigurationAuditHandler(MenuConfigurationLoadHandler):
 
 
 class MenuConfigurationRollbackHandler(MenuConfigurationLoadHandler):
+    EXECUTION_POLICIES = ('write',)
     INTENT_TYPE = MENU_CONFIG_INTENTS["rollback"]
     DESCRIPTION = "按菜单配置版本恢复菜单运行时 policy"
     VERSION = "1.0.0"
@@ -1789,6 +1796,7 @@ class MenuConfigurationRollbackHandler(MenuConfigurationLoadHandler):
 
 
 class MenuConfigurationVersionsHandler(MenuConfigurationLoadHandler):
+    EXECUTION_POLICIES = ('read', 'create')
     INTENT_TYPE = MENU_CONFIG_INTENTS["versions"]
     DESCRIPTION = "读取菜单配置版本列表和摘要"
     VERSION = "1.0.0"
@@ -1865,15 +1873,20 @@ class MenuConfigurationVersionsHandler(MenuConfigurationLoadHandler):
             "summary": _menu_orchestration_summary(snapshot),
         }
 
+    @classmethod
+    def bootstrap_requested(cls, params):
+        return _to_bool(params.get("allow_bootstrap") or params.get("allowBootstrap") or params.get("bootstrap"), False)
+
+    @classmethod
+    def execution_policy_for(cls, params=None):
+        return "create" if cls.bootstrap_requested(params or {}) else "read"
+
     def handle(self, payload=None, ctx=None):
         del payload, ctx
         self._ensure_access()
         params = self.params if isinstance(self.params, dict) else {}
         company_id = self._company_id(params)
-        allow_bootstrap = _to_bool(
-            params.get("allow_bootstrap") or params.get("allowBootstrap") or params.get("bootstrap"),
-            False,
-        )
+        allow_bootstrap = self.bootstrap_requested(params)
         contract = self._contract_for_company(company_id)
         bootstrapped = False
         if not contract and allow_bootstrap:

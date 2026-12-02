@@ -62,6 +62,8 @@ def _attachment_download_projection(model, res_id, auth_model, auth_res_id, allo
 
 
 class ChatterTimelineHandler(BaseIntentHandler):
+    EXECUTION_POLICIES = ('read',)
+    EXECUTION_FAMILY = "collaboration_command"
     INTENT_TYPE = "chatter.timeline"
     DESCRIPTION = "Unified collaboration timeline for message/attachment/audit"
     SOURCE_KIND = "odoo_collaboration_timeline_projection"

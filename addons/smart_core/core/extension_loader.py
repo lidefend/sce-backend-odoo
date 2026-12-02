@@ -173,7 +173,12 @@ def _registry_is_ready(host) -> bool:
 
 
 def _build_handlers(env, modules: tuple[str, ...]) -> dict[str, type]:
-    from .handler_registry import base_handlers
+    from .handler_registry import (
+        IntentRegistrationError,
+        base_handlers,
+        declared_handler_names,
+        register_handler_declaration,
+    )
 
     handlers = base_handlers()
     owners = {intent: "smart_core" for intent in handlers}
@@ -200,15 +205,45 @@ def _build_handlers(env, modules: tuple[str, ...]) -> dict[str, type]:
                 "extension removed existing intents: %s (%s)"
                 % (module_name, ",".join(removed))
             )
+        new_handler_classes = []
+        seen_handler_classes = set()
         for intent, handler in handlers.items():
             previous = before.get(intent)
-            owner = owners.get(intent, "")
             if previous is not None and previous is not handler:
                 raise ExtensionRuntimeError(
                     "duplicate intent registration: %s owned by %s and %s"
-                    % (intent, owner or "<unknown>", module_name)
+                    % (intent, owners.get(intent, "") or "<unknown>", module_name)
                 )
-            if intent not in before:
+            if previous is not None:
+                continue
+            try:
+                declared = declared_handler_names(handler)
+            except IntentRegistrationError as exc:
+                raise ExtensionRuntimeError(
+                    "invalid intent declaration: %s (%s)" % (exc.key, module_name)
+                ) from exc
+            if not isinstance(handler, type) or not declared:
+                raise ExtensionRuntimeError(
+                    "invalid intent handler declaration: %s (%s)" % (intent, module_name)
+                )
+            if intent not in declared:
+                raise ExtensionRuntimeError(
+                    "undeclared intent registration: %s (%s)" % (intent, module_name)
+                )
+            marker = id(handler)
+            if marker not in seen_handler_classes:
+                seen_handler_classes.add(marker)
+                new_handler_classes.append(handler)
+        try:
+            for handler in new_handler_classes:
+                register_handler_declaration(handlers, handler, owner=module_name)
+        except IntentRegistrationError as exc:
+            raise ExtensionRuntimeError(
+                "duplicate intent registration: %s owned by %s and %s"
+                % (exc.key, exc.previous_owner or "<unknown>", module_name)
+            ) from exc
+        for intent, handler in handlers.items():
+            if before.get(intent) is None and handler is not None:
                 owners[intent] = module_name
     return handlers
 

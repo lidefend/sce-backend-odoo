@@ -2,46 +2,23 @@
 # -*- coding: utf-8 -*-
 from __future__ import annotations
 
-import ast
 import json
-import re
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[2]
-HANDLER_DIRS = [
-    ROOT / "addons" / "smart_core" / "handlers",
-    ROOT / "addons" / "smart_construction_core" / "handlers",
-]
+sys.path.insert(0, str(ROOT / "addons/smart_core/tools"))
+from handler_policy_source import handler_policy_rows
 MAKEFILE = ROOT / "Makefile"
 TEST_DIRS = [
     ROOT / "addons" / "smart_core" / "tests",
     ROOT / "addons" / "smart_construction_core" / "tests",
     ROOT / "scripts" / "verify",
 ]
-REPORT_MD = ROOT / "docs" / "ops" / "audit" / "intent_permission_matrix.md"
+REPORT_MD = ROOT / ".runtime" / "backend" / "intent_permission_matrix.md"
 ARTIFACT_JSON = ROOT / "artifacts" / "backend" / "intent_permission_matrix.json"
-WRITE_INTENT_TOKENS = {
-    "approve", "batch", "cancel", "complete", "create", "delete", "done",
-    "execute", "freeze", "import", "pin", "promote", "publish", "reject",
-    "rollback", "save", "schedule", "set", "submit", "sync", "track",
-    "unlink", "update", "upload", "write",
-}
-
-
-def _literal(node, module_constants: dict[str, object] | None = None):
-    module_constants = module_constants or {}
-    if isinstance(node, ast.Name):
-        return module_constants.get(node.id)
-    if isinstance(node, ast.List):
-        return [_literal(item, module_constants) for item in node.elts]
-    try:
-        return ast.literal_eval(node)
-    except Exception:
-        return None
-
-
 @dataclass
 class IntentRow:
     intent: str
@@ -53,88 +30,12 @@ class IntentRow:
     has_test: bool = False
 
 
-def _module_constants(tree: ast.Module) -> dict[str, object]:
-    out: dict[str, object] = {}
-    for stmt in tree.body:
-        if not isinstance(stmt, ast.Assign):
-            continue
-        value = _literal(stmt.value, out)
-        if value is None:
-            continue
-        for target in stmt.targets:
-            if isinstance(target, ast.Name):
-                out[target.id] = value
-    return out
-
-
-def _class_attr_literal(cls: ast.ClassDef, attr_name: str, module_constants: dict[str, object]):
-    for stmt in cls.body:
-        if not isinstance(stmt, ast.Assign):
-            continue
-        for target in stmt.targets:
-            if isinstance(target, ast.Name) and target.id == attr_name:
-                return _literal(stmt.value, module_constants)
-    return None
-
-
-def _resolve_attr(
-    class_map: dict[str, ast.ClassDef],
-    cls: ast.ClassDef,
-    attr_name: str,
-    module_constants: dict[str, object],
-    visited: set[str] | None = None,
-):
-    visited = visited or set()
-    if cls.name in visited:
-        return None
-    visited.add(cls.name)
-    value = _class_attr_literal(cls, attr_name, module_constants)
-    if value is not None:
-        return value
-    for base in cls.bases:
-        if isinstance(base, ast.Name):
-            base_cls = class_map.get(base.id)
-            if base_cls is not None:
-                inherited = _resolve_attr(class_map, base_cls, attr_name, module_constants, visited=visited)
-                if inherited is not None:
-                    return inherited
-    return None
-
-
 def _collect_rows() -> list[IntentRow]:
-    rows: list[IntentRow] = []
-    for handler_dir in HANDLER_DIRS:
-        if not handler_dir.is_dir():
-            continue
-        for path in sorted(handler_dir.glob("*.py")):
-            tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
-            module_constants = _module_constants(tree)
-            classes = [node for node in tree.body if isinstance(node, ast.ClassDef)]
-            class_map = {cls.name: cls for cls in classes}
-            for cls in classes:
-                intent = _resolve_attr(class_map, cls, "INTENT_TYPE", module_constants)
-                if not isinstance(intent, str) or not intent.strip():
-                    continue
-                required = _resolve_attr(class_map, cls, "REQUIRED_GROUPS", module_constants) or []
-                required_groups = [str(x).strip() for x in required if str(x).strip()]
-                acl_mode = str(_resolve_attr(class_map, cls, "ACL_MODE", module_constants) or "").strip()
-                non_idempotent = bool(str(_resolve_attr(class_map, cls, "NON_IDEMPOTENT_ALLOWED", module_constants) or "").strip())
-                tokens = [token for token in re.split(r"[._:-]+", intent.strip().lower()) if token]
-                is_write = bool(non_idempotent or any(token in WRITE_INTENT_TOKENS for token in tokens))
-                rows.append(
-                    IntentRow(
-                        intent=intent.strip(),
-                        source=str(path.relative_to(ROOT)),
-                        is_write=is_write,
-                        required_groups=required_groups,
-                        acl_mode=acl_mode,
-                    )
-                )
-    # de-dup by intent
-    dedup: dict[str, IntentRow] = {}
-    for row in rows:
-        dedup[row.intent] = row
-    return [dedup[k] for k in sorted(dedup.keys())]
+    # Source declarations describe possible effects, not installed runtime authority.
+    return [IntentRow(intent=row["intent_type"], source=row["source"],
+                      is_write=row["is_write"], required_groups=row["required_groups"],
+                      acl_mode=row["acl_mode"])
+            for row in handler_policy_rows(ROOT)]
 
 
 def _collect_make_text() -> str:
@@ -159,6 +60,8 @@ def _render(rows: list[IntentRow]) -> str:
     lines = [
         "# Intent Permission Matrix",
         "",
+        "- source audit: possible declared effects; not installed runtime authority",
+        "- smoke/test columns indicate source references only, not passing evidence",
         f"- intent_count: {len(rows)}",
         f"- write_intent_count: {len(write_rows)}",
         "",

@@ -157,10 +157,9 @@ async function main() {
     assertHttpStatusOk(portalResp, 'portal page');
   }
 
-  const portalApiUrl = new URL('/api/portal/contract', BASE_URL);
-  portalApiUrl.searchParams.set('route', '/portal/lifecycle');
-  portalApiUrl.searchParams.set('st', token);
-  const portalApiResp = await requestGet(portalApiUrl.toString(), { 'X-Odoo-DB': DB_NAME, 'X-Trace-Id': traceId });
+  const portalApiResp = await requestJson(new URL('/api/v1/intent', BASE_URL).toString(), {
+    intent: 'portal.lifecycle.contract', params: {route: '/portal/lifecycle'},
+  }, {'Authorization': `Bearer ${token}`, 'X-Odoo-DB': DB_NAME, 'X-Trace-Id': traceId});
   writeJson(path.join(outDir, 'portal_api.log'), portalApiResp);
   const portalApiOk = portalApiResp.status >= 200 && portalApiResp.status < 300;
   if (portalApiOk) {

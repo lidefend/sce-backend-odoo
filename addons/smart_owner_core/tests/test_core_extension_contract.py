@@ -69,3 +69,32 @@ class TestOwnerCoreExtensionContract(TransactionCase):
         self.assertEqual(data["capability_count"], len(data["capabilities"]))
         scene_codes = {scene["code"] for scene in data["scenes"]}
         self.assertIn("owner.dashboard", scene_codes)
+
+    def test_reserved_handlers_never_report_business_success(self):
+        from odoo.tests.common import new_test_user
+        actor = new_test_user(
+            self.env, login="owner_reserved_surface_actor",
+            groups="base.group_user,smart_core.group_smart_core_data_operator,smart_core.group_smart_core_finance_approver",
+        )
+        contributions = get_intent_handler_contributions()
+        self.assertTrue(contributions)
+        for item in contributions:
+            with self.subTest(intent=item["intent"]):
+                result = item["handler"](self.env(user=actor), payload={
+                    "intent": item["intent"], "params": {},
+                }).run()
+                result = result.to_legacy_dict() if hasattr(result, "to_legacy_dict") else result
+                self.assertFalse(result.get("ok"), result)
+                self.assertEqual(result["code"], 501)
+                self.assertEqual(result["error"]["code"], "FEATURE_NOT_IMPLEMENTED")
+                self.assertEqual(result["meta"]["implementation_state"], "planned")
+                self.assertFalse((result.get("data") or {}).get("accepted"))
+
+    def test_unimplemented_capabilities_are_not_advertised_as_ready(self):
+        from odoo.addons.smart_owner_core.services.capability_registry_owner import list_owner_capabilities
+        capabilities = list_owner_capabilities()
+        self.assertTrue(capabilities)
+        for capability in capabilities:
+            with self.subTest(capability=capability["key"]):
+                self.assertEqual(capability["state"], "LOCKED")
+                self.assertEqual(capability["capability_state"], "coming_soon")

@@ -50,6 +50,9 @@ _logger = logging.getLogger(__name__)
 
 
 class ProjectExecutionAdvanceHandler(BaseIntentHandler):
+    ACL_MODE = 'explicit_check'
+    EXECUTION_POLICIES = ('write',)
+    EXECUTION_FAMILY = "native_business_command"
     INTENT_TYPE = "project.execution.advance"
     DESCRIPTION = "执行最小推进动作"
     VERSION = "1.0.0"

@@ -4,6 +4,8 @@ from ..services.baseline_readiness import build_readiness
 
 
 class BaselineReadinessHandler(BaseIntentHandler):
+    EXECUTION_POLICIES = ('read',)
+    EXECUTION_FAMILY = "projection_read"
     INTENT_TYPE = "baseline.readiness"
     DESCRIPTION = "项目与付款提交前的只读就绪检查"
     VERSION = "1.0.0"

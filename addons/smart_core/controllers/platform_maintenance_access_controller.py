@@ -196,6 +196,7 @@ def _dispatch(handler: Callable[[dict, dict], dict], *, decider: bool):
 
 
 class PlatformMaintenanceAccessController(http.Controller):
+    EXECUTION_TRANSPORT = "platform_control"
     @http.route("/api/ops/maintenance/access", type="http", auth="public", methods=["GET"], csrf=False)
     def list_access(self, **params):
         def handler(env, _body):

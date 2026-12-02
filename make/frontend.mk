@@ -217,8 +217,15 @@ verify.frontend.scene_entry_contract.unit: guard.prod.forbid
 	@python3 addons/smart_core/tests/test_system_init_scene_runtime_surface_builder.py
 	@python3 addons/smart_core/tests/test_scene_provider_target_identity_merge.py
 
+.PHONY: verify.backend.app_entry.retirement.guard
+verify.backend.app_entry.retirement.guard: guard.prod.forbid
+	@python3 scripts/verify/test_industry_module_product_boundary_guard.py
+	@python3 scripts/verify/industry_module_product_boundary_guard.py --scope retired-apps
+
 .PHONY: verify.backend.navigation_delivery.unit
 verify.backend.navigation_delivery.unit: guard.prod.forbid verify.navigation_contract_compiler.unit verify.runtime_capability_catalog.unit verify.scene.shell_compiler.unit
+	@python3 addons/smart_core/tests/test_app_shell_boundaries.py
+	@python3 addons/smart_core/tests/test_admin_predicate_split.py
 	@python3 addons/smart_core/tests/test_navigation_entry_target.py
 	@python3 addons/smart_core/tests/test_system_init_payload_builder_semantics.py
 	@python3 addons/smart_core/tests/test_system_init_extension_fact_merger.py
@@ -874,12 +881,9 @@ verify.p0_contract_producer.design.unit: guard.prod.forbid
 	@node --test --test-reporter=tap /tmp/p0-contract-producer-design-decoder-test.mjs
 
 .PHONY: verify.p0_contract_producer.p0a.unit
-verify.p0_contract_producer.p0a.unit: guard.prod.forbid verify.p0_contract_producer.design.unit verify.p0_contract_producer.p0a.backend_unit
-	@python3 -m py_compile \
-		scripts/verify/test_contract_fidelity_plan_guard.py
-	@python3 -m unittest scripts.verify.test_contract_fidelity_plan_guard
+verify.p0_contract_producer.p0a.unit: guard.prod.forbid verify.frontend.contract_fidelity.plan.unit verify.p0_contract_producer.p0a.backend_unit
 	@frontend/apps/web/node_modules/.bin/esbuild frontend/apps/web/scripts/p0_contract_producer_p0a_test.ts --bundle --platform=node --format=esm --define:import.meta.env='{}' --outfile=/tmp/p0-contract-producer-p0a-test.mjs >/dev/null
-	@node /tmp/p0-contract-producer-p0a-test.mjs
+	@node --test --test-reporter=tap /tmp/p0-contract-producer-p0a-test.mjs
 
 .PHONY: verify.p0_contract_producer.p0a.backend_unit
 verify.p0_contract_producer.p0a.backend_unit: guard.prod.forbid

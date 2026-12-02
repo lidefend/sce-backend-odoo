@@ -13,6 +13,19 @@ from scripts.dev import run_changed_odoo_tests as runner
 
 
 class RunChangedOdooTestsTest(unittest.TestCase):
+    def test_verified_iteration_scope_reaches_actual_class_selection(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for name in ('Prior', 'Current'):
+                path = root / f'addons/example/tests/test_{name.lower()}.py'
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(f'from odoo.tests.common import TransactionCase\nclass Test{name}(TransactionCase):\n    pass\n')
+            current = ['addons/example/tests/test_current.py']
+            with mock.patch.object(runner, 'resolve_run', return_value=('run', {'baseline_sha': 'a' * 40})), \
+                    mock.patch.object(runner, 'iteration_scope', return_value=('b' * 40, 'verified_incremental_receipt', current)), \
+                    mock.patch.object(runner.changed_odoo_tests, 'delta_paths', side_effect=AssertionError('must not widen to original run')):
+                self.assertEqual(runner.plan(root), {'example': ['/example:TestCurrent']})
+
     def test_plan_keeps_changed_tests_even_when_production_code_changed(self):
         paths = [
             "addons/smart_construction_core/tests/test_one.py",
@@ -33,7 +46,7 @@ class RunChangedOdooTestsTest(unittest.TestCase):
                     "resolve_run",
                     return_value=("run", {"baseline_sha": "a" * 40}),
                 ), \
-                mock.patch.object(runner, "delta_paths", return_value=paths), \
+                mock.patch.object(runner, "iteration_scope", return_value=("b" * 40, "verified_incremental_receipt", paths)), \
                 mock.patch.object(
                     runner.changed_odoo_tests,
                     "odoo_test_classes",
@@ -54,6 +67,8 @@ class RunChangedOdooTestsTest(unittest.TestCase):
             },
         )
         self.assertEqual(selection.call_count, 3)
+        for call in selection.call_args_list:
+            self.assertEqual(call.kwargs["paths"], paths)
 
     def test_plan_ignores_offline_unittest_files(self):
         with tempfile.TemporaryDirectory() as directory, \
@@ -64,8 +79,8 @@ class RunChangedOdooTestsTest(unittest.TestCase):
                 ), \
                 mock.patch.object(
                     runner,
-                    "delta_paths",
-                    return_value=["addons/smart_core/tests/test_offline.py"],
+                    "iteration_scope",
+                    return_value=("b" * 40, "verified_incremental_receipt", ["addons/smart_core/tests/test_offline.py"]),
                 ), \
                 mock.patch.object(
                     runner.changed_odoo_tests,

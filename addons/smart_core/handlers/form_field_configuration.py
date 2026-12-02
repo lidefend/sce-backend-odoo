@@ -938,6 +938,8 @@ def _upsert_view_orchestration_field_rows(
 
 
 class FormFieldPolicySetHandler(BaseIntentHandler):
+    EXECUTION_POLICIES = ('write',)
+    EXECUTION_FAMILY = "configuration_lifecycle"
     INTENT_TYPE = FORM_FIELD_CONFIG_INTENTS["policy_set"]
     DESCRIPTION = "Set current form field visibility policy from a contract action."
     REQUIRED_GROUPS = [BUSINESS_CONFIG_ADMIN_GROUP]
@@ -1069,6 +1071,8 @@ class FormFieldPolicySetHandler(BaseIntentHandler):
 
 
 class FormCustomFieldCreateHandler(BaseIntentHandler):
+    EXECUTION_POLICIES = ('create',)
+    EXECUTION_FAMILY = "configuration_lifecycle"
     INTENT_TYPE = FORM_FIELD_CONFIG_INTENTS["custom_field_create"]
     DESCRIPTION = "Create a tenant-scoped extension definition from a contract action."
     REQUIRED_GROUPS = [BUSINESS_CONFIG_ADMIN_GROUP]
@@ -1247,6 +1251,8 @@ class FormCustomFieldCreateHandler(BaseIntentHandler):
 
 
 class FormFieldOrderSetHandler(BaseIntentHandler):
+    EXECUTION_POLICIES = ('write',)
+    EXECUTION_FAMILY = "configuration_lifecycle"
     INTENT_TYPE = FORM_FIELD_CONFIG_INTENTS["order_set"]
     DESCRIPTION = "Set form field order for current form scope from contract action."
     REQUIRED_GROUPS = [BUSINESS_CONFIG_ADMIN_GROUP]
@@ -1385,6 +1391,7 @@ class FormFieldOrderSetHandler(BaseIntentHandler):
 
 
 class FormFieldConfigBatchSetHandler(FormFieldOrderSetHandler):
+    EXECUTION_POLICIES = ('write',)
     INTENT_TYPE = FORM_FIELD_CONFIG_INTENTS["batch_set"]
     DESCRIPTION = "Batch set form field order and visibility for current form scope."
 
@@ -1689,6 +1696,7 @@ class FormFieldConfigBatchSetHandler(FormFieldOrderSetHandler):
 
 
 class BusinessConfigLowCodeApplyHandler(FormFieldConfigBatchSetHandler):
+    EXECUTION_POLICIES = ('write',)
     INTENT_TYPE = BUSINESS_CONFIG_INTENTS["lowcode_apply"]
     DESCRIPTION = "Apply low-code business form configuration in current form scope."
 
@@ -1704,6 +1712,8 @@ class BusinessConfigLowCodeApplyHandler(FormFieldConfigBatchSetHandler):
 
 
 class BusinessConfigFormAuditHandler(BaseIntentHandler):
+    EXECUTION_POLICIES = ('read',)
+    EXECUTION_FAMILY = "configuration_lifecycle"
     INTENT_TYPE = BUSINESS_CONFIG_INTENTS["form_audit"]
     DESCRIPTION = "Audit low-code form config consistency between business contract and legacy field policy."
     REQUIRED_GROUPS = [BUSINESS_CONFIG_ADMIN_GROUP]
@@ -1842,6 +1852,8 @@ class BusinessConfigFormAuditHandler(BaseIntentHandler):
 
 
 class BusinessConfigListSearchAuditHandler(BaseIntentHandler):
+    EXECUTION_POLICIES = ('read',)
+    EXECUTION_FAMILY = "configuration_lifecycle"
     INTENT_TYPE = BUSINESS_CONFIG_INTENTS["list_search_audit"]
     DESCRIPTION = "Audit business list/search config boundary against UI-only user preferences."
     REQUIRED_GROUPS = [BUSINESS_CONFIG_ADMIN_GROUP]
@@ -2270,6 +2282,8 @@ class BusinessConfigListSearchAuditHandler(BaseIntentHandler):
 
 
 class BusinessConfigListSearchSetHandler(BaseIntentHandler):
+    EXECUTION_POLICIES = ('write',)
+    EXECUTION_FAMILY = "configuration_lifecycle"
     INTENT_TYPE = BUSINESS_CONFIG_INTENTS["list_search_set"]
     DESCRIPTION = "Save business list columns and search filters into view_orchestration contracts."
     REQUIRED_GROUPS = [BUSINESS_CONFIG_ADMIN_GROUP]
@@ -2431,6 +2445,7 @@ class BusinessConfigListSearchSetHandler(BaseIntentHandler):
 
 
 class BusinessConfigAnalysisAuditHandler(BusinessConfigListSearchAuditHandler):
+    EXECUTION_POLICIES = ('read',)
     INTENT_TYPE = BUSINESS_CONFIG_INTENTS["analysis_audit"]
     DESCRIPTION = "Audit business analysis view config from view_orchestration contracts."
     SOURCE_KIND = "ui_business_config_analysis_audit"
@@ -2578,6 +2593,7 @@ class BusinessConfigAnalysisAuditHandler(BusinessConfigListSearchAuditHandler):
 
 
 class BusinessConfigAnalysisSetHandler(BusinessConfigListSearchSetHandler):
+    EXECUTION_POLICIES = ('write',)
     INTENT_TYPE = BUSINESS_CONFIG_INTENTS["analysis_set"]
     DESCRIPTION = "Save business analysis view config into view_orchestration contracts."
     SOURCE_KIND = "ui_business_config_analysis_set"
@@ -2691,6 +2707,8 @@ class BusinessConfigAnalysisSetHandler(BusinessConfigListSearchSetHandler):
 
 
 class BusinessConfigListSearchBootstrapHandler(BaseIntentHandler):
+    EXECUTION_POLICIES = ('write',)
+    EXECUTION_FAMILY = "configuration_lifecycle"
     INTENT_TYPE = BUSINESS_CONFIG_INTENTS["list_search_bootstrap"]
     DESCRIPTION = "Bootstrap business list/search contracts from current backend view contracts."
     REQUIRED_GROUPS = [BUSINESS_CONFIG_ADMIN_GROUP]
@@ -2829,9 +2847,7 @@ class BusinessConfigListSearchBootstrapHandler(BaseIntentHandler):
         if not list_columns and not search_filters and not search_group_by:
             return self._err(400, "当前视图没有可固化的列表列或搜索配置", REASON_USER_ERROR)
 
-        setter = BusinessConfigListSearchSetHandler(
-            env=self.env,
-            payload={"params": {
+        setter_payload = {"params": {
                 "model": model,
                 "action_id": int(action_id or 0),
                 "view_id": int(view_id or 0),
@@ -2840,9 +2856,8 @@ class BusinessConfigListSearchBootstrapHandler(BaseIntentHandler):
                 "search_filters": search_filters,
                 "search_group_by": search_group_by,
                 "publish": publish,
-            }},
-        )
-        result = setter.handle()
+            }}
+        result = self.execute_intent(BusinessConfigListSearchSetHandler.INTENT_TYPE, payload=setter_payload)
         if not result.get("ok"):
             return result
         data = dict(result.get("data") or {})
@@ -2861,6 +2876,7 @@ class BusinessConfigListSearchBootstrapHandler(BaseIntentHandler):
 
 
 class BusinessConfigAnalysisBootstrapHandler(BusinessConfigListSearchBootstrapHandler):
+    EXECUTION_POLICIES = ('write',)
     INTENT_TYPE = BUSINESS_CONFIG_INTENTS["analysis_bootstrap"]
     DESCRIPTION = "Bootstrap business analysis contracts from current backend pivot/graph view contracts."
     SOURCE_KIND = "ui_business_config_analysis_bootstrap"
@@ -2971,9 +2987,7 @@ class BusinessConfigAnalysisBootstrapHandler(BusinessConfigListSearchBootstrapHa
         if not pivot_measures and not pivot_dimensions and not graph_measures and not graph_dimensions:
             return self._err(400, "当前分析视图没有可固化的指标或维度配置", REASON_USER_ERROR)
 
-        setter = BusinessConfigAnalysisSetHandler(
-            env=self.env,
-            payload={"params": {
+        setter_payload = {"params": {
                 "model": model,
                 "action_id": int(action_id or 0),
                 "view_id": int(view_id or 0),
@@ -2984,9 +2998,8 @@ class BusinessConfigAnalysisBootstrapHandler(BusinessConfigListSearchBootstrapHa
                 "graph_dimensions": graph_dimensions,
                 "graph_type": graph_type or pivot_chart_type or "bar",
                 "publish": publish,
-            }},
-        )
-        result = setter.handle()
+            }}
+        result = self.execute_intent(BusinessConfigAnalysisSetHandler.INTENT_TYPE, payload=setter_payload)
         if not result.get("ok"):
             return result
         data = dict(result.get("data") or {})
@@ -3007,6 +3020,7 @@ class BusinessConfigAnalysisBootstrapHandler(BusinessConfigListSearchBootstrapHa
 
 
 class BusinessConfigFormBootstrapHandler(BusinessConfigListSearchBootstrapHandler):
+    EXECUTION_POLICIES = ('write',)
     INTENT_TYPE = BUSINESS_CONFIG_INTENTS["form_bootstrap"]
     DESCRIPTION = "Bootstrap business form contract from current backend form view contract."
     SOURCE_KIND = "ui_business_config_form_bootstrap"
@@ -3130,9 +3144,7 @@ class BusinessConfigFormBootstrapHandler(BusinessConfigListSearchBootstrapHandle
             return self._err(400, str(exc), REASON_USER_ERROR)
         except Exception as exc:
             return self._err(400, "无法从当前表单生成表单契约：%s" % type(exc).__name__, REASON_USER_ERROR)
-        saver = BusinessConfigContractSaveHandler(
-            env=self.env,
-            payload={"params": {
+        saver_payload = {"params": {
                 "name": _business_config_contract_name(model, "form", int(action_id or 0), int(view_id or 0)),
                 "model": model,
                 "view_type": "form",
@@ -3141,9 +3153,8 @@ class BusinessConfigFormBootstrapHandler(BusinessConfigListSearchBootstrapHandle
                 "role_key": role_key,
                 "contract_json": contract_json,
                 "publish": publish,
-            }},
-        )
-        result = saver.handle()
+            }}
+        result = self.execute_intent(BusinessConfigContractSaveHandler.INTENT_TYPE, payload=saver_payload)
         if not result.get("ok"):
             return result
         data = dict(result.get("data") or {})
@@ -3162,6 +3173,8 @@ class BusinessConfigFormBootstrapHandler(BusinessConfigListSearchBootstrapHandle
 
 
 class BusinessConfigContractSaveHandler(BaseIntentHandler):
+    EXECUTION_POLICIES = ('write',)
+    EXECUTION_FAMILY = "configuration_lifecycle"
     INTENT_TYPE = BUSINESS_CONFIG_INTENTS["contract_save"]
     DESCRIPTION = "Save low-code business config contract payload into contract model."
     REQUIRED_GROUPS = [BUSINESS_CONFIG_ADMIN_GROUP]
@@ -3329,6 +3342,8 @@ class BusinessConfigContractSaveHandler(BaseIntentHandler):
 
 
 class BusinessConfigContractGetHandler(BaseIntentHandler):
+    EXECUTION_POLICIES = ('read',)
+    EXECUTION_FAMILY = "configuration_lifecycle"
     INTENT_TYPE = BUSINESS_CONFIG_INTENTS["contract_get"]
     DESCRIPTION = "Get low-code business config contract payload by name/model."
     REQUIRED_GROUPS = [BUSINESS_CONFIG_ADMIN_GROUP]
@@ -3385,6 +3400,8 @@ class BusinessConfigContractGetHandler(BaseIntentHandler):
 
 
 class BusinessConfigContractListHandler(BaseIntentHandler):
+    EXECUTION_POLICIES = ('read',)
+    EXECUTION_FAMILY = "configuration_lifecycle"
     INTENT_TYPE = BUSINESS_CONFIG_INTENTS["contract_list"]
     DESCRIPTION = "List low-code business config contracts in current company."
     REQUIRED_GROUPS = [BUSINESS_CONFIG_ADMIN_GROUP]
@@ -3432,6 +3449,8 @@ class BusinessConfigContractListHandler(BaseIntentHandler):
 
 
 class BusinessConfigContractVersionsHandler(BaseIntentHandler):
+    EXECUTION_POLICIES = ('read',)
+    EXECUTION_FAMILY = "configuration_lifecycle"
     INTENT_TYPE = BUSINESS_CONFIG_INTENTS["contract_versions"]
     DESCRIPTION = "List low-code business config contract versions in current scope."
     REQUIRED_GROUPS = [BUSINESS_CONFIG_ADMIN_GROUP]
@@ -3507,6 +3526,8 @@ class BusinessConfigContractVersionsHandler(BaseIntentHandler):
 
 
 class BusinessConfigContractPublishHandler(BaseIntentHandler):
+    EXECUTION_POLICIES = ('write',)
+    EXECUTION_FAMILY = "configuration_lifecycle"
     INTENT_TYPE = BUSINESS_CONFIG_INTENTS["contract_publish"]
     DESCRIPTION = "Publish a low-code business config contract by name/model."
     REQUIRED_GROUPS = [BUSINESS_CONFIG_ADMIN_GROUP]
@@ -3566,6 +3587,8 @@ class BusinessConfigContractPublishHandler(BaseIntentHandler):
 
 
 class BusinessConfigContractRollbackHandler(BaseIntentHandler):
+    EXECUTION_POLICIES = ('write',)
+    EXECUTION_FAMILY = "configuration_lifecycle"
     INTENT_TYPE = BUSINESS_CONFIG_INTENTS["contract_rollback"]
     DESCRIPTION = "Rollback a low-code business config contract to a previous or specified snapshot."
     REQUIRED_GROUPS = [BUSINESS_CONFIG_ADMIN_GROUP]

@@ -10,6 +10,8 @@ _logger = logging.getLogger(__name__)
 
 
 class TelemetryTrackHandler(BaseIntentHandler):
+    EXECUTION_POLICIES = ('write',)
+    EXECUTION_FAMILY = "platform_operation"
     INTENT_TYPE = "telemetry.track"
     DESCRIPTION = "Track workspace telemetry events (non-product analytics)"
     VERSION = "1.0.0"

@@ -5,7 +5,7 @@ from unittest.mock import patch
 from odoo.tests.common import TransactionCase, tagged
 
 from odoo.addons.smart_core.handlers.api_data_unlink import ApiDataUnlinkHandler
-from odoo.addons.smart_core.handlers.api_data_write import ApiDataWriteHandler
+from odoo.addons.smart_core.handlers.api_data_write import ApiDataCreateHandler, ApiDataWriteHandler
 from odoo.addons.smart_core.handlers.reason_codes import REASON_IDEMPOTENCY_CONFLICT
 
 
@@ -76,8 +76,26 @@ class TestApiDataWriteUnlinkIdempotencyBackend(TransactionCase):
         self.assertEqual(data.get("idempotency_replay_reason_code"), "")
         self.assertFalse(bool(data.get("idempotency_deduplicated")))
 
+    def test_direct_mutation_handler_rejects_other_operation_identity(self):
+        project = self.env["project.project"].create({"name": "Identity unchanged"})
+        for handler_cls, claimed in (
+            (ApiDataWriteHandler, "api.data.create"),
+            (ApiDataCreateHandler, "api.data.write"),
+        ):
+            with self.subTest(handler=handler_cls.INTENT_TYPE):
+                before = self.env["project.project"].search_count([])
+                result = handler_cls(self.env).handle({
+                    "intent": claimed,
+                    "params": {"model": "project.project", "id": project.id,
+                               "values": {"name": "Must not execute"}},
+                })
+                self.assertFalse(result["ok"])
+                self.assertIn("INTENT_IDENTITY_MISMATCH", str(result))
+                self.assertEqual(self.env["project.project"].search_count([]), before)
+                self.assertEqual(project.name, "Identity unchanged")
+
     def test_api_data_create_defaults_intent_when_missing(self):
-        handler = ApiDataWriteHandler(self.env, payload={})
+        handler = ApiDataCreateHandler(self.env, payload={})
         result = handler.handle(
             {
                 "params": {
@@ -93,6 +111,39 @@ class TestApiDataWriteUnlinkIdempotencyBackend(TransactionCase):
         self.assertEqual(data.get("model"), "project.task")
         self.assertEqual(data.get("id"), 0)
         self.assertTrue(bool(data.get("dry_run")))
+
+    def test_registered_create_and_write_keep_distinct_operations(self):
+        from odoo.addons.smart_core.core.intent_router import resolve_handler
+
+        create_cls = resolve_handler("api.data.create", self.env)
+        write_cls = resolve_handler("api.data.write", self.env)
+        created = create_cls(self.env, payload={}).run({
+            "intent": "api.data.create",
+            "params": {"model": "project.task", "values": {"name": "Canonical create"}},
+        })
+        created = created.to_legacy_dict() if hasattr(created, "to_legacy_dict") else created
+        self.assertTrue(created.get("ok"), created)
+        record_id = created["data"]["id"]
+        record = self.env["project.task"].browse(record_id)
+        self.assertEqual(record.name, "Canonical create")
+        count = self.env["project.task"].search_count([])
+        updated = write_cls(self.env, payload={}).run({
+            "intent": "api.data.write",
+            "params": {"model": "project.task", "id": record_id,
+                       "values": {"name": "Canonical update"}},
+        })
+        updated = updated.to_legacy_dict() if hasattr(updated, "to_legacy_dict") else updated
+        self.assertTrue(updated.get("ok"), updated)
+        self.assertEqual(updated["data"]["id"], record_id)
+        self.assertEqual(record.name, "Canonical update")
+        self.assertEqual(self.env["project.task"].search_count([]), count)
+        rejected = write_cls(self.env, payload={}).run({
+            "intent": "api.data.write",
+            "params": {"model": "project.task", "values": {"name": "Must not create"}},
+        })
+        rejected = rejected.to_legacy_dict() if hasattr(rejected, "to_legacy_dict") else rejected
+        self.assertFalse(rejected.get("ok"), rejected)
+        self.assertEqual(self.env["project.task"].search_count([]), count)
 
     def test_api_data_write_same_key_diff_payload_returns_conflict(self):
         self._ensure_audit_model()

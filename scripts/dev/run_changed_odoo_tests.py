@@ -15,8 +15,8 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from scripts.dev import changed_odoo_tests
 from scripts.dev.local_test_inputs import fingerprint as test_surface_fingerprint
-from scripts.ops.agent_run_context import delta_paths, resolve_run
-from scripts.verify.frontend_dev_incremental import TEST_AUXILIARY_PREFIXES
+from scripts.ops.agent_run_context import resolve_run
+from scripts.verify.frontend_dev_incremental import TEST_AUXILIARY_PREFIXES, iteration_scope
 
 
 def plan(root: Path) -> dict[str, list[str]]:
@@ -24,7 +24,7 @@ def plan(root: Path) -> dict[str, list[str]]:
     if selected is None:
         raise ValueError("no registered run")
     _, run = selected
-    paths = delta_paths(root, run["baseline_sha"])
+    _, _, paths = iteration_scope(root, run)
     test_modules: set[str] = set()
     for path in paths:
         match = re.match(r"addons/([a-z][a-z0-9_]*)/(.+)$", path)
@@ -53,7 +53,7 @@ def plan(root: Path) -> dict[str, list[str]]:
             continue
     modules = sorted(test_modules)
     return {
-        module: changed_odoo_tests.selection(root, module)
+        module: changed_odoo_tests.selection(root, module, paths=paths)
         for module in modules
     }
 

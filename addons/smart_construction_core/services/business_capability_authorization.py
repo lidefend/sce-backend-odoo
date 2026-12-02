@@ -11,7 +11,7 @@ OPERATIONS = frozenset({"read", "create", "write", "unlink", "submit", "approve"
 
 
 class CapabilityCompositionError(ValueError):
-    pass
+    """Capability composition violates its declared native authority."""
 
 
 def _strings(value):

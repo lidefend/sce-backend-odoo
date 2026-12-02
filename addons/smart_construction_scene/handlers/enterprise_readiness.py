@@ -6,6 +6,8 @@ from odoo.addons.smart_core.core.base_handler import BaseIntentHandler
 
 
 class EnterpriseReadinessDiagnosisGetHandler(BaseIntentHandler):
+    EXECUTION_POLICIES = ('read',)
+    EXECUTION_FAMILY = "projection_read"
     INTENT_TYPE = "enterprise.readiness.diagnosis.get"
     DESCRIPTION = "企业业务就绪度诊断（只读）"
     VERSION = "1.0.0"

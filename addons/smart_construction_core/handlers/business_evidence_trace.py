@@ -8,6 +8,8 @@ from odoo.addons.smart_construction_core.services.evidence_chain_service import 
 
 
 class BusinessEvidenceTraceHandler(BaseIntentHandler):
+    EXECUTION_POLICIES = ('read',)
+    EXECUTION_FAMILY = "projection_read"
     INTENT_TYPE = "business.evidence.trace"
     DESCRIPTION = "返回业务对象的证据链与汇总"
     VERSION = "1.0.0"

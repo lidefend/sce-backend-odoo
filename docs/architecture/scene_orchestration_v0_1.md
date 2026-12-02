@@ -31,29 +31,22 @@ Frontend renders tiles and executes intents; backend governs visibility, orderin
 1. User logs in and calls `/api/v1/intent` with `intent=app.init`.
 2. Backend filters scenes and tiles by group permissions.
 3. Frontend renders tiles and executes the provided `intent + payload`.
-4. `/api/scenes/my` remains as a legacy compatibility endpoint during migration window.
+4. Native sidebar uses `scene.catalog`; the backend explicitly declares `default_scene`.
+   Missing or invalid declarations stop rendering with a visible error; clients do not invent entries.
 
 ## API
 
-### `GET /api/scenes/my`
+All commands use `POST /api/v1/intent` with `intent` and `params`.
 
-> Deprecated endpoint: runtime clients should migrate to `/api/v1/intent` with `intent=app.init`.
-> Sunset date: `2026-04-30`.
-> Response includes deprecation signals (`deprecation` payload + `Deprecation`/`Sunset`/`Link`/`X-Legacy-Endpoint` headers).
-Returns scenes visible to the current user and their tiles.
-Only `published` scenes are returned; if a published version exists, the snapshot is served.
+| Intent | Responsibility |
+| --- | --- |
+| `scene.catalog` | Actor-visible published scenes and tiles, with explicit default scene |
+| `scene.template.export` | Template export and audit |
+| `scene.template.import` | Template import, `mode=merge|replace`, native actor permissions |
+| `scene.preference.get` / `scene.preference.set` | Current user's preferences |
 
-### `GET /api/capabilities/export`
-Exports the capability catalog (JSON).
-
-### `GET /api/scenes/export`
-Exports scenes (and optionally capabilities) as a template JSON.
-
-### `POST /api/scenes/import`
-Imports scene templates. Supports `mode=merge|replace`.
-
-### `POST /api/preferences/get` / `POST /api/preferences/set`
-Gets/sets user-level defaults (e.g., default scene, pinned tiles).
+Direct scene HTTP compatibility routes have been retired. `system.init` remains the
+application bootstrap; `scene.catalog` is the native sidebar catalog projection.
 
 ## Backend Extension Hooks
 If `sc.core.extension_modules` includes `smart_construction_core`, smart_core `system.init`

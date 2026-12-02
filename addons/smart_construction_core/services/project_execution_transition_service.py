@@ -32,7 +32,10 @@ class ProjectExecutionTransitionService:
         transition_runner: Callable[..., Tuple[bool, str, Dict[str, Any]]],
         trace_id: str = "",
     ) -> Tuple[str, Dict[str, Any]]:
+        project = project.with_env(env)
         with env.cr.savepoint():
+            project.check_access_rights("write")
+            project.check_access_rule("write")
             task_success, task_reason_code, task_telemetry = transition_runner(
                 project=project, from_state=from_state, to_state=to_state
             )
@@ -40,7 +43,7 @@ class ProjectExecutionTransitionService:
                 raise ExecutionAdvanceAtomicRollback(task_reason_code, task_telemetry)
 
             try:
-                project.sudo().write({"sc_execution_state": to_state})
+                project.write({"sc_execution_state": to_state})
             except Exception:
                 _logger.exception(
                     "project.execution.advance.project_state_write_failed "

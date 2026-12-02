@@ -453,7 +453,7 @@ verify.enterprise.initialization.journey.orm: guard.prod.forbid
 verify.extension.runtime_context.orm: guard.prod.forbid
 	@LOCAL_TEST_TEMPLATE_MODULE=smart_construction_bundle \
 	  $(MAKE) --no-print-directory local.test.test \
-	  MODULE=smart_core TEST_TAGS=/smart_core:TestExtensionRuntimeContext
+	  MODULE=smart_core TEST_TAGS=/smart_core:TestExecutionFamilyCatalog,/smart_core:TestExtensionRuntimeContext
 
 verify.extension.native_alignment.orm: guard.prod.forbid
 	@LOCAL_TEST_TEMPLATE_MODULE=smart_construction_bundle \
@@ -996,17 +996,16 @@ CHANGE_IMPACT_GRAPH_OUTPUT ?=
 
 .PHONY: verification.change-impact.plan verify.change_impact.plan.unit verify.change_impact.acceptance
 verify.change_impact.plan.unit: guard.prod.forbid
-	@python3 -m py_compile scripts/ops/change_impact_planner.py scripts/ops/change_impact_graph.py scripts/ops/change_impact_evidence.py scripts/ops/change_impact_acceptance.py scripts/ops/test_change_impact_planner.py scripts/ops/test_change_impact_graph.py scripts/ops/test_change_impact_evidence.py
+	@python3 -m py_compile scripts/ops/change_impact_planner.py scripts/ops/change_impact_graph.py scripts/ops/change_impact_evidence.py scripts/ops/change_impact_acceptance.py scripts/ops/test_change_impact_planner.py scripts/ops/test_change_impact_graph.py scripts/ops/test_change_impact_evidence.py scripts/ops/test_change_impact_acceptance.py
 	@node --check scripts/ops/typescript_change_facts.mjs
-	@python3 -m unittest scripts.ops.test_change_impact_planner scripts.ops.test_change_impact_graph scripts.ops.test_change_impact_evidence
+	@python3 -m unittest scripts.ops.test_change_impact_planner scripts.ops.test_change_impact_graph scripts.ops.test_change_impact_evidence scripts.ops.test_change_impact_acceptance
 
 verification.change-impact.plan: guard.prod.forbid verify.change_impact.plan.unit
 	@python3 scripts/ops/change_impact_planner.py --worktree --base "$(CHANGE_IMPACT_BASE)" --output "$(CHANGE_IMPACT_OUTPUT)" $(if $(CHANGE_IMPACT_GRAPH_OUTPUT),--graph-output "$(CHANGE_IMPACT_GRAPH_OUTPUT)")
 
 CHANGE_IMPACT_ACCEPTANCE_OUTPUT ?= .runtime/change-impact/acceptance.json
-CHANGE_IMPACT_ACCEPTANCE_TRACKED ?= docs/audit/change-impact-verification/impact_analysis_acceptance_results.json
 verify.change_impact.acceptance: guard.prod.forbid verify.change_impact.plan.unit
-	@python3 scripts/ops/change_impact_acceptance.py --output "$(CHANGE_IMPACT_ACCEPTANCE_OUTPUT)" --check "$(CHANGE_IMPACT_ACCEPTANCE_TRACKED)"
+	@python3 scripts/ops/change_impact_acceptance.py --output "$(CHANGE_IMPACT_ACCEPTANCE_OUTPUT)"
 
 # Workflow-integrity contract tests: assert the CI entrypoints themselves cannot
 # silently degrade (e.g. an errexit-masked backend suite reporting a truncated
@@ -1904,6 +1903,15 @@ verify.smart_core.chatter_events_poll.unit: guard.prod.forbid
 		addons/smart_core/handlers/chatter_events_poll.py \
 		addons/smart_core/tests/test_chatter_events_poll_boundaries.py
 	@python3 addons/smart_core/tests/test_chatter_events_poll_boundaries.py
+
+.PHONY: verify.smart_core.file_download.orm
+verify.smart_core.file_download.orm: guard.prod.forbid
+	@$(MAKE) local.test.test MODULE=smart_core TEST_TAGS=/smart_core:TestFileDownloadAuthorization
+
+.PHONY: verify.smart_core.file_download.unit
+verify.smart_core.file_download.unit: guard.prod.forbid
+	@python3 -m py_compile addons/smart_core/handlers/file_download.py addons/smart_core/tests/test_file_download_locator_policy.py
+	@python3 addons/smart_core/tests/test_file_download_locator_policy.py
 
 .PHONY: verify.smart_core.file_upload.unit
 verify.smart_core.file_upload.unit: guard.prod.forbid

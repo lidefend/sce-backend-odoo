@@ -15,14 +15,14 @@ export const insightService = {
     const TTL_MS = 30000;
 
     async function fetchInsight({ model, id, scene }) {
-      const url = `/api/insight?model=${encodeURIComponent(model)}&id=${encodeURIComponent(
-        String(id)
-      )}&scene=${encodeURIComponent(scene || "")}`;
-
-      const res = await fetch(url, {
-        method: "GET",
+      const res = await fetch("/api/v1/intent", {
+        method: "POST",
         credentials: "include",
-        headers: { Accept: "application/json" },
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({
+          intent: "project.insight",
+          params: { model, project_id: id, scene: scene || "" },
+        }),
       });
 
       let payload;

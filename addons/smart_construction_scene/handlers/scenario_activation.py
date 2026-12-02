@@ -326,6 +326,8 @@ def _catalog(env, company_id=0):
 
 
 class ScenarioActivationCatalogGetHandler(BaseIntentHandler):
+    EXECUTION_POLICIES = ('read',)
+    EXECUTION_FAMILY = "configuration_lifecycle"
     INTENT_TYPE = "scenario.activation.catalog.get"
     DESCRIPTION = "企业场景接入目录"
     VERSION = "1.0.0"
@@ -353,6 +355,8 @@ class ScenarioActivationCatalogGetHandler(BaseIntentHandler):
 
 
 class ScenarioActivationSetHandler(BaseIntentHandler):
+    EXECUTION_POLICIES = ('write',)
+    EXECUTION_FAMILY = "configuration_lifecycle"
     INTENT_TYPE = "scenario.activation.set"
     REQUIRED_GROUPS = ["smart_construction_core.group_sc_cap_business_config_admin"]
     ACL_MODE = "explicit_check"
@@ -472,6 +476,8 @@ class ScenarioActivationSetHandler(BaseIntentHandler):
 
 
 class ScenarioCenterActivationSetHandler(BaseIntentHandler):
+    EXECUTION_POLICIES = ('write',)
+    EXECUTION_FAMILY = "configuration_lifecycle"
     INTENT_TYPE = "scenario.activation.centers.set"
     REQUIRED_GROUPS = ["smart_construction_core.group_sc_cap_business_config_admin"]
     ACL_MODE = "explicit_check"
@@ -593,6 +599,8 @@ class ScenarioCenterActivationSetHandler(BaseIntentHandler):
 
 
 class WorkspaceScenarioProjectionGetHandler(BaseIntentHandler):
+    EXECUTION_POLICIES = ('read',)
+    EXECUTION_FAMILY = "projection_read"
     INTENT_TYPE = "workspace.scenario.projection.get"
     DESCRIPTION = "当前用户工作空间场景投影"
     VERSION = "1.0.0"

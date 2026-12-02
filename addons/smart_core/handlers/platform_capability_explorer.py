@@ -65,6 +65,7 @@ def _canonical_json(value: Any) -> str:
 
 
 class _PlatformCapabilityExplorerHandler(BaseIntentHandler):
+    EXECUTION_FAMILY = "platform_operation"
     REQUIRED_GROUPS = []
     TENANT_CONFIG_ADMIN_ALLOWED = True
     MACHINE_ACCESS = "deny"
@@ -143,6 +144,7 @@ class _PlatformCapabilityExplorerHandler(BaseIntentHandler):
 
 
 class PlatformCapabilityExplorerListHandler(_PlatformCapabilityExplorerHandler):
+    EXECUTION_POLICIES = ('read',)
     INTENT_TYPE = "platform.capability.explorer.list"
     DESCRIPTION = "List Odoo-native business entries with authoritative joins"
     VERSION = "1.0.0"
@@ -152,6 +154,7 @@ class PlatformCapabilityExplorerListHandler(_PlatformCapabilityExplorerHandler):
 
 
 class PlatformCapabilityExplorerDetailHandler(_PlatformCapabilityExplorerHandler):
+    EXECUTION_POLICIES = ('read',)
     INTENT_TYPE = "platform.capability.explorer.detail"
     DESCRIPTION = "Read one Odoo-native business entry and its technical summary"
     VERSION = "1.0.0"
@@ -161,6 +164,7 @@ class PlatformCapabilityExplorerDetailHandler(_PlatformCapabilityExplorerHandler
 
 
 class PlatformCapabilityExplorerDiagnoseHandler(_PlatformCapabilityExplorerHandler):
+    EXECUTION_POLICIES = ('read',)
     INTENT_TYPE = "platform.capability.explorer.diagnose"
     DESCRIPTION = "Diagnose native validity, scene assignment and publication state"
     VERSION = "1.0.0"

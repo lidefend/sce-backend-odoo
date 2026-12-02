@@ -236,18 +236,26 @@ class GitHubClient:
         return [line for line in raw.splitlines() if line]
 
     def runs(self, workflow: str, head: str) -> list[dict]:
-        return self._json([
+        exact_sha(head, "workflow head")
+        args = [
             "run",
             "list",
             "--workflow",
             workflow,
-            "--commit",
-            head,
             "--limit",
             "100",
             "--json",
             "databaseId,headSha,event,status,conclusion,displayTitle,url,workflowName",
-        ])
+        ]
+        rows = self._json([*args, "--commit", head])
+        matching = [row for row in rows if row.get("headSha") == head]
+        if matching:
+            return matching
+        # The commit-search index can lag the workflow/run APIs. Read the same
+        # bounded workflow list, then enforce the full identity ourselves. An
+        # empty search is never permission to borrow another candidate's run.
+        rows = self._json(args)
+        return [row for row in rows if row.get("headSha") == head]
 
     def run(self, run_id: int) -> dict:
         return self._json([
@@ -674,16 +682,21 @@ def automatic_closure(client: GitHubClient, head: str) -> bool:
         event="pull_request",
     )
     if not run:
-        return False
+        raise LaneError("exact-head PR backend plan is not visible yet; do not dispatch duplicate suites")
+    if run.get("status") == "completed" and run.get("conclusion") != "success":
+        raise LaneError("exact-head PR backend integration did not succeed; refusing fallback dispatch")
     names = {
         row.get("name")
         for row in client.artifacts(int(run["databaseId"]))
         if row.get("expired") is False
     }
-    return all(
+    complete = all(
         f"backend-plan-{int(run['databaseId'])}-{suite}" in names
         for suite in SUITES
     )
+    if not complete and run.get("status") != "completed":
+        raise LaneError("exact-head PR backend plans are pending; do not dispatch duplicate suites")
+    return complete
 
 
 def verify_automatic_closure(client: GitHubClient, *, head: str, base: str) -> dict:

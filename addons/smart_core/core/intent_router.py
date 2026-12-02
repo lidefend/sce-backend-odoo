@@ -7,9 +7,9 @@ import time
 from typing import Optional, Type, Dict, Any, Tuple
 import odoo
 from .base_handler import BaseIntentHandler
-from .intent_operation_policy import preview_write_error
+from .intent_operation_policy import policy_for_handler, UnknownIntentPolicyError
 from .extension_loader import handlers_for_env
-from .http_result_policy import result_is_success
+from .http_result_policy import execution_result_succeeded
 from .request_identity import request_uid
 
 _logger = logging.getLogger(__name__)
@@ -47,6 +47,13 @@ def resolve_handler(intent: str, env=None) -> Optional[Type[BaseIntentHandler]]:
     if h:
         return h
     return None
+
+
+def canonical_intent_name(intent: str, env) -> str:
+    """Resolve public aliases from the same installed registry used to execute."""
+    key = _normalize_intent_key(intent)
+    handler = resolve_handler(key, env)
+    return str(handler.INTENT_TYPE) if handler is not None else key
 
 # ---------- 工具：按 db/context 构造 env/su_env ----------
 def _build_envs(params: Dict[str, Any], add_ctx: Dict[str, Any], intent: str = "") -> Tuple[api.Environment, api.Environment, Any]:
@@ -101,7 +108,7 @@ def _build_envs(params: Dict[str, Any], add_ctx: Dict[str, Any], intent: str = "
     except Exception:
         cr.close()
         raise
-def _dispatch(intent: str, params: dict, context: dict, meta: Optional[Dict[str, Any]] = None, observe=None):
+def _dispatch(intent: str, params: dict, context: dict, meta: Optional[Dict[str, Any]] = None, observe=None, principal=None):
     """
     统一分发：显式依据 params.db 选择环境，合并 context，实例化 Handler 并调用。
     """
@@ -139,6 +146,7 @@ def _dispatch(intent: str, params: dict, context: dict, meta: Optional[Dict[str,
         if extra_cr is not None:
             extra_cr.close()
         return {"ok": False, "error": {"code": 404, "message": f"Unknown intent: {intent}"}}
+    intent = str(handler_cls.INTENT_TYPE)
     dispatch_succeeded = False
     dispatch_result = None
     try:
@@ -150,6 +158,7 @@ def _dispatch(intent: str, params: dict, context: dict, meta: Optional[Dict[str,
         }
         # 2) 实例化 handler，注入 env/su_env/context/params
         handler = handler_cls(env=env, su_env=su_env, request=request, context=context or {}, payload=payload_envelope)
+        handler._execution_principal = principal
         # 兼容旧字段
         try:
             setattr(handler, "params", params or {})
@@ -164,11 +173,6 @@ def _dispatch(intent: str, params: dict, context: dict, meta: Optional[Dict[str,
         if not getattr(handler, "uid", None):
             handler.uid = env.uid
 
-        # Legacy handlers can override run(); enforce the same restriction at dispatch.
-        denied = preview_write_error(intent, params, context,
-                                     non_idempotent=bool(getattr(handler, "NON_IDEMPOTENT_ALLOWED", "")))
-        if denied:
-            return denied
         # 3) 统一把参数传给 run（BaseIntentHandler.run 会转调 handle(payload, ctx)）
         mark("prepare_handler")
         result = handler.run(
@@ -177,7 +181,7 @@ def _dispatch(intent: str, params: dict, context: dict, meta: Optional[Dict[str,
         )
         mark("handler_run")
         dispatch_result = result
-        dispatch_succeeded = result_is_success(result)
+        dispatch_succeeded = execution_result_succeeded(result)
         return result
     finally:
         # 若新开了 cursor：成功请求要提交，否则关闭时会隐式回滚。
@@ -185,13 +189,21 @@ def _dispatch(intent: str, params: dict, context: dict, meta: Optional[Dict[str,
             try:
                 if dispatch_succeeded:
                     _logger.info("[intent_router] commit extra cursor intent=%s db=%s", intent, env.cr.dbname)
-                    extra_cr.commit()
+                    try:
+                        extra_cr.commit()
+                    except Exception:
+                        # A response is not successful unless its owned transaction
+                        # commits. Preserve the failure and still close the cursor.
+                        try:
+                            extra_cr.rollback()
+                        except Exception:
+                            _logger.exception("[intent] rollback after commit failure (db=%s)", env.cr.dbname)
+                        raise
                 else:
                     _logger.info("[intent_router] rollback extra cursor intent=%s db=%s", intent, env.cr.dbname)
                     extra_cr.rollback()
+            finally:
                 extra_cr.close()
-            except Exception:
-                _logger.exception("[intent] close cursor failed (db=%s)", env.cr.dbname)
 
 def route_intent_payload(payload: dict, ctx, observe=None) -> dict:
     """
@@ -212,5 +224,64 @@ def route_intent_payload(payload: dict, ctx, observe=None) -> dict:
         pass
     if observe is not None:
         observe("extension_and_envelope", (time.perf_counter() - started) * 1000)
-        return _dispatch(intent, params, context, meta, observe=observe)
-    return _dispatch(intent, params, context, meta)
+        return _dispatch(intent, params, context, meta, observe=observe, principal=getattr(ctx, "principal", None))
+    return _dispatch(intent, params, context, meta, principal=getattr(ctx, "principal", None))
+
+
+class _NestedIntentRejected(Exception):
+    def __init__(self, result):
+        self.result = result
+        super().__init__("nested intent returned failure")
+
+
+def execute_nested_intent(parent, intent, *, payload=None, context=None):
+    """Execute an internal command without a second transport or transaction.
+
+    Payload cannot supply authentication, replace the actor or select a database.
+    Child failure rolls back its savepoint even when the caller returns a result.
+    """
+    from odoo.exceptions import AccessError
+    from ..security.intent_permission import check_intent_target_permission
+    from ..security.credential_service import assert_principal_scope
+
+    payload = payload if isinstance(payload, dict) else {}
+    params = payload.get("params", payload)
+    if not isinstance(params, dict):
+        raise ValueError("intent params must be an object")
+    for key in ("db", "database", "_login_routing_db"):
+        if params.get(key) and params[key] != parent.env.cr.dbname:
+            raise AccessError("NESTED_INTENT_DATABASE_SWITCH_DENIED")
+    child_context = dict(parent.context or {})
+    child_context.update(context or {})
+    # A child cannot erase a preview restriction inherited from its parent.
+    for carrier in (parent.context, parent.params, getattr(parent, "payload", {}).get("context")):
+        if isinstance(carrier, dict):
+            for key in ("preview_token", "business_config_preview_token"):
+                if carrier.get(key):
+                    child_context[key] = carrier[key]
+    child_context.pop("sc.core.extension_modules", None)
+    env = parent.env(context=child_context)
+    handler_cls = resolve_handler(intent, env)
+    if handler_cls is None:
+        raise UnknownIntentPolicyError("Unknown nested intent: %s" % intent)
+    canonical = str(handler_cls.INTENT_TYPE)
+    policy = policy_for_handler(handler_cls, params)
+    if policy["mutates"] and not parent.is_write():
+        raise AccessError("NESTED_INTENT_EFFECT_ESCALATION_DENIED")
+    principal = getattr(parent, "_execution_principal", None)
+    if principal:
+        assert_principal_scope(principal, intent_name=canonical, params=params, env=env)
+    envelope = {"intent": canonical, "params": params, "context": child_context,
+                "meta": payload.get("meta", {})}
+    try:
+        with env.cr.savepoint():
+            check_intent_target_permission(env, canonical, params, meta=envelope["meta"])
+            handler = handler_cls(env=env, request=parent.request,
+                                  context=child_context, payload=envelope)
+            handler._execution_principal = principal
+            result = handler.run(payload=envelope, ctx=child_context)
+            if not execution_result_succeeded(result):
+                raise _NestedIntentRejected(result)
+            return result
+    except _NestedIntentRejected as rejected:
+        return rejected.result

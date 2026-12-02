@@ -22,6 +22,8 @@ PROJECT_MODEL = "project.project"
 
 
 class VisualizationChartFetchHandler(BaseIntentHandler):
+    EXECUTION_POLICIES = ('read',)
+    EXECUTION_FAMILY = "projection_read"
     INTENT_TYPE = "project.dashboard.chart.fetch"
     DESCRIPTION = "返回登记图表（visualization.chart capability）的只读数据投影"
     VERSION = "1.0.0"

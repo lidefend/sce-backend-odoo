@@ -40,6 +40,8 @@ class FileUploadHandler(BaseIntentHandler):
     Intent: file.upload
     - 传入 base64 数据，由 Odoo 原生 ACL 与记录规则控制权限
     """
+    EXECUTION_POLICIES = ('write',)
+    EXECUTION_FAMILY = "file_transport"
 
     INTENT_TYPE = "file.upload"
     DESCRIPTION = "Portal Shell file upload intent"

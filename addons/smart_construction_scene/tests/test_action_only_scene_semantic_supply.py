@@ -211,6 +211,14 @@ def _reset_caches():
 
 
 class TestActionOnlySceneSemanticSupply(unittest.TestCase):
+    def test_scene_identity_is_unique_and_payment_ledger_has_native_authority(self):
+        rows = scene_registry_content.list_scene_entries()
+        codes = [row["code"] for row in rows]
+        self.assertEqual(len(codes), len(set(codes)))
+        ledger = next(row for row in rows if row["code"] == "finance.payment_ledger")
+        self.assertEqual(ledger["target"]["action_xmlid"], "smart_construction_core.action_payment_ledger")
+        self.assertEqual(ledger["target"]["menu_xmlid"], "smart_construction_core.menu_payment_ledger")
+
     def test_all_registered_capabilities_have_one_declared_target(self):
         registered = {str(row.get("key") or "") for row in capability_registry.capability_definitions() if row.get("key")}
         mapped = set(target_capability.CAPABILITY_ENTRY_SCENE_MAP)

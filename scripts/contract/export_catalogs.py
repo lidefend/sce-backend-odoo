@@ -284,22 +284,11 @@ def build_intent_catalog(repo_root: Path, rows: list[IntentRow], cases_file: Pat
         entry["error_schema_hint"] = sorted(set(entry["error_schema_hint"]) | error_paths)
         entry["observed_reason_codes"] = sorted(set(entry["observed_reason_codes"]) | reason_codes)
 
-    for intent, entry in sorted(by_intent.items(), key=lambda kv: kv[0]):
-        examples = entry.get("examples") or []
-        if examples:
-            continue
-        request_keys = sorted(set(entry.get("request_schema_hint") or []))
-        inferred_example = {
-            "case": "__inferred__",
-            "snapshot_file": "",
-            "request_keys": request_keys,
-            "response_data_keys": [],
-            "response_error_keys": [],
-            "inferred": True,
-            "source": "handler_params_scan",
-        }
-        entry["examples"] = [inferred_example]
-        entry["inferred_example"] = inferred_example
+    for entry in by_intent.values():
+        # A source inventory cannot invent runtime examples. Missing historical
+        # snapshots remain explicit; installed behavioral checks own acceptance.
+        entry["example_evidence"] = "recorded" if entry["examples"] else "not_recorded"
+        entry["behavioral_acceptance"] = "not_established_by_catalog"
 
     return {
         "source": {

@@ -19,6 +19,8 @@ PREVIEW_SCHEMA = "sc.boq.import.preview.v1"
 
 
 class BoqImportPreviewFetchHandler(BaseIntentHandler):
+    EXECUTION_POLICIES = ('read',)
+    EXECUTION_FAMILY = "projection_read"
     INTENT_TYPE = "project.boq.import.preview.fetch"
     DESCRIPTION = "返回工程量清单导入批次的只读预检快照"
     VERSION = "1.0.0"

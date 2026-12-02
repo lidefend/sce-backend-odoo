@@ -91,11 +91,26 @@ class FileDownloadHandler(BaseIntentHandler):
     Intent: file.download
     - 按 allowlist 限定可下载附件 model
     """
+    EXECUTION_POLICIES = ('read', 'read_subject_mutation')
+    EXECUTION_FAMILY = "file_transport"
 
     INTENT_TYPE = "file.download"
     DESCRIPTION = "Portal Shell file download intent"
     VERSION = "0.1.0"
     ETAG_ENABLED = False
+
+    REQUIRED_GROUPS = ["base.group_user", "base.group_portal"]
+    ACL_MODE = "explicit_check"
+    NON_IDEMPOTENT_ALLOWED = "Derived attachment locators reuse existing results; materialization is actor-authorized and does not mutate the business subject."
+
+    @classmethod
+    def execution_policy_for(cls, params=None):
+        params = params or {}
+        attachment_id = params.get("id") if "id" in params else params.get("attachment_id")
+        if not _is_empty_param(attachment_id):
+            return "read"
+        legacy_url = str(params.get("url") or "").strip().startswith((LEGACY_FILE_URL_PREFIX, LEGACY_FILE_ID_URL_PREFIX))
+        return "read" if params.get("name") and not legacy_url else "read_subject_mutation"
 
     ALLOWED_MODELS = {"res.partner"}
     SOURCE_AUTHORITY = "ir.attachment"
@@ -130,6 +145,28 @@ class FileDownloadHandler(BaseIntentHandler):
             params.update(self.params)
         return params
 
+    def _authorize_download_subject(self, model, res_id, params):
+        """Authorize the actor before resolving or materializing derived files."""
+        if model not in self._allowed_models():
+            return self._err(403, "附件不可访问"), {}
+        if model not in self.env:
+            return self._err(404, "附件业务模型不存在"), {}
+        try:
+            subject = self.env[model]
+            subject.check_access_rights("read")
+            record = subject.browse(res_id).exists()
+            if not record:
+                return self._err(404, "附件业务记录不存在"), {}
+            record.check_access_rule("read")
+            in_scope, scope_meta = record_in_business_scope(
+                subject, int(record.id), params,
+                self.context if isinstance(self.context, dict) else {})
+            if not in_scope:
+                return record_scope_denied_response(scope_meta), scope_meta
+            return None, scope_meta
+        except AccessError:
+            return self._err(403, "无下载权限"), {}
+
     def handle(self, payload=None, ctx=None):
         payload = payload or {}
         params = self._collect_params(payload)
@@ -147,6 +184,15 @@ class FileDownloadHandler(BaseIntentHandler):
             if attachment_id_error:
                 return self._err(400, "id 无效")
         else:
+            # A supplied business subject must be authorized before even a
+            # privileged locator lookup can create a derived attachment.
+            if model and not _is_empty_param(res_id):
+                res_id, res_id_error = parse_positive_int(res_id)
+                if res_id_error:
+                    return self._err(400, "res_id 无效")
+                denied, _scope = self._authorize_download_subject(model, res_id, params)
+                if denied is not None:
+                    return denied
             if attachment_url.startswith((LEGACY_FILE_URL_PREFIX, LEGACY_FILE_ID_URL_PREFIX)):
                 domain = [("type", "=", "url"), ("url", "=", attachment_url)]
                 if model:
@@ -216,23 +262,9 @@ class FileDownloadHandler(BaseIntentHandler):
             if not attachment:
                 return self._err(404, "附件不存在")
             auth_model, auth_res_id = resolve_file_download_auth_subject(self.env, attachment)
-            if auth_model not in self._allowed_models():
-                return self._err(403, "附件不可访问")
-            if auth_model not in self.env:
-                return self._err(404, "附件业务模型不存在")
-            self.env[auth_model].check_access_rights("read")
-            record = self.env[auth_model].browse(auth_res_id).exists()
-            if not record:
-                return self._err(404, "附件业务记录不存在")
-            in_scope, scope_meta = record_in_business_scope(
-                self.env[auth_model],
-                int(record.id),
-                params,
-                self.context if isinstance(self.context, dict) else {},
-            )
-            if not in_scope:
-                return record_scope_denied_response(scope_meta)
-            record.check_access_rule("read")
+            denied, scope_meta = self._authorize_download_subject(auth_model, auth_res_id, params)
+            if denied is not None:
+                return denied
         except AccessError as ae:
             _logger.warning("file.download AccessError on %s: %s", attachment_id, ae)
             return self._err(403, "无下载权限")

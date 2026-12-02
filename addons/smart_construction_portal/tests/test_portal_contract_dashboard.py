@@ -14,7 +14,7 @@ from unittest.mock import patch
 
 from odoo.tests.common import TransactionCase, tagged
 
-from odoo.addons.smart_construction_portal.services.portal_contract_service import (
+from odoo.addons.smart_construction_core.services.portal_lifecycle_contract_service import (
     PortalContractService,
 )
 

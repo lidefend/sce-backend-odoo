@@ -330,7 +330,7 @@ def parse_args():
     parser.add_argument(
         "--op",
         default="",
-        help="Operation (nav/menu/action_open/model/ui.contract/meta.describe_project_capabilities/contract.capability_matrix/contract.portal_dashboard/contract.portal_execute_button/intent.invoke)",
+        help="Operation (nav/menu/action_open/model/ui.contract/meta.describe_project_capabilities/contract.capability_matrix/contract.portal_dashboard/intent.invoke)",
     )
     parser.add_argument("--intent", default="", help="Intent name for op=intent.invoke")
     parser.add_argument("--intent_params", default="", help="JSON string params for op=intent.invoke")
@@ -341,7 +341,6 @@ def parse_args():
     )
     parser.add_argument("--route", default="", help="Route for ui.contract (required when op=ui.contract)")
     parser.add_argument("--trace_id", default="", help="Trace id override for ui.contract (optional)")
-    parser.add_argument("--execute_method", default="", help="Execute object method (optional)")
     parser.add_argument("--config", default=os.environ.get("ODOO_CONF", "/etc/odoo/odoo.conf"))
     parser.add_argument("--outdir", default="docs/contract/snapshots")
     parser.add_argument("--include_meta", action="store_true")
@@ -714,23 +713,10 @@ def export_snapshot():
 
             service = PortalDashboardService(env)
             res = {"data": service.build_dashboard()}
-        elif op == "contract.portal_execute_button":
-            from odoo.addons.smart_construction_core.services.portal_execute_button_service import (
-                PortalExecuteButtonService,
-            )
-
-            service = PortalExecuteButtonService(env)
-            res = {
-                "data": service.build_contract(
-                    model=args.model or None,
-                    res_id=args.record_id or None,
-                    method=args.execute_method or None,
-                )
-            }
         elif op == "ui.contract":
             if not args.route:
                 raise SystemExit("route required for ui.contract")
-            from odoo.addons.smart_construction_portal.services.portal_contract_service import (
+            from odoo.addons.smart_construction_core.services.portal_lifecycle_contract_service import (
                 PortalContractService,
             )
 
@@ -965,15 +951,6 @@ def export_snapshot():
 
         execute_result = None
         execute_error = None
-        if args.execute_method and payload.get("op") == "model":
-            if not args.model or not args.record_id:
-                raise SystemExit("execute_method requires --model and --id")
-            try:
-                execute_result = env["sc.execute_button.service"].execute(
-                    args.model, args.record_id, args.execute_method, context={}
-                )
-            except Exception as exc:
-                execute_error = str(exc)
 
         snapshot = {
             "case": args.case,

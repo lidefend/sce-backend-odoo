@@ -65,6 +65,8 @@ class LoadContractHandler(BaseIntentHandler):
       - force_refresh?       bool
       - version?, if_none_match?, lang?, tz?, company_id?
     """
+    EXECUTION_POLICIES = ('read',)
+    EXECUTION_FAMILY = "projection_read"
     INTENT_TYPE  = "load_contract"
     DESCRIPTION  = "拉取聚合契约（view/model/permission/action），用于前端自动页"
     REQUIRED_GROUPS = []  # 登录用户可用
@@ -415,8 +417,7 @@ class LoadContractHandler(BaseIntentHandler):
         if action_id:
             params["action_id"] = action_id
 
-        runtime_env = api.Environment(self.env.cr, self.env.user.id, ctx_user)
-        contract = UiContractHandler(runtime_env).handle(params)
+        contract = self.execute_intent(UiContractHandler.INTENT_TYPE, payload=params, context=ctx_user)
         if isinstance(contract, dict) and contract.get("ok") is False:
             return {
                 "status": "error",

@@ -1233,3 +1233,13 @@ operation entry、受管嵌套 Make 和真实 HTTP 登录复用隔离入口声�
 `make verify.enterprise.reconstruction.authority_recovery` 仅恢复上述一次性库中、当前浏览器创建/赋权记录可证明来源的 21 个账号授权来源。默认 dry-run；`RECONSTRUCTION_AUTHORITY_APPLY=1` 调用原生来源确认向导并保留审计记录。逐账号断言权限集合及账号数量不变，不作业务配置，不替代用户办理验收；未知历史、目标或闭包不匹配则拒绝。
 
 `make verify.enterprise.reconstruction.permissions` 只读盘点同一已登记一次性库的配置管理员原生菜单、动作、ACL、关联字段和视图按钮；以真实业务身份探测并回滚，不替代业务写入验收。
+
+## 已发布分支的主线同步
+
+`make workspace.branch.merge-main` 使用既有 `safe_branch_sync_main.py` 的保留历史路径。
+`PUBLISHED_MERGE_PHASE=start|finish` 均绑定 `EXPECTED_BRANCH`、`EXPECTED_HEAD`、
+`EXPECTED_MAIN`、`EXPECTED_REMOTE_HEAD`；start 还核对旧基线和提交数、已存在 PR、
+clean 工作树及恢复 bundle。确认值为 `MERGE_EXACT_MAIN_PRESERVING_PUBLISHED_HISTORY`。
+start 只准备本地 merge；冲突必须审查并暂存，finish 重新核对远端身份、恢复证据、
+路径范围与两个精确父提交后提交。源分支和 main 都不推送，不允许 rebase 已发布历史。
+此入口用于已授权专题的例行主线同步，不代表候选验证、PR 合并或部署成功。

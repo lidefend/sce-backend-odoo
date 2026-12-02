@@ -45,12 +45,15 @@ _CONTRACT_REASON_CODE = re.compile(r"^[A-Z][A-Z0-9_]{2,}$")
 
 
 class ExecuteButtonHandler(BaseIntentHandler):
+    EXECUTION_POLICIES = ('write',)
+    EXECUTION_FAMILY = "native_business_command"
     INTENT_TYPE = "execute_button"
     DESCRIPTION = "执行模型按钮方法"
     REQUIRED_GROUPS = ["smart_core.group_smart_core_data_operator"]
     PLATFORM_CONTROL_ADMIN_ALLOWED = True
     ACL_MODE = "explicit_check"
     NON_IDEMPOTENT_ALLOWED = "button methods can trigger business side effects beyond replay-safe scope"
+    READ_ONLY_METADATA_ENV_ALLOWED = True
     SOURCE_KIND = "odoo_model_button_proxy"
     SOURCE_AUTHORITIES = (
         "ui.contract.v2.actionContract",
@@ -86,12 +89,7 @@ class ExecuteButtonHandler(BaseIntentHandler):
         # projection module during handler discovery.
         from .ui_contract_v2 import UiContractV2Handler
 
-        result = UiContractV2Handler(
-            self.env,
-            su_env=self.su_env,
-            request=self.request,
-            context=self.context,
-            payload={
+        result = self.execute_intent(UiContractV2Handler.INTENT_TYPE, payload={
                 "params": {
                     "op": "model",
                     "model": model,
@@ -105,8 +103,7 @@ class ExecuteButtonHandler(BaseIntentHandler):
                     "accepted_contract_versions": ["2.7.x"],
                     "client_contract_capabilities": list(WEB_CLIENT_CONTRACT_CAPABILITIES),
                 },
-            },
-        ).handle()
+            }, context=self.context)
         envelope = result.to_legacy_dict() if hasattr(result, "to_legacy_dict") else result
         if not isinstance(envelope, dict) or envelope.get("ok") is not True:
             raise AccessError("ACTION_CONTRACT_AUTHORITY_UNAVAILABLE")
@@ -126,13 +123,7 @@ class ExecuteButtonHandler(BaseIntentHandler):
         """
         from .route_authority_validate import RouteAuthorityValidateHandler
 
-        result = RouteAuthorityValidateHandler(
-            self.env,
-            su_env=self.su_env,
-            request=self.request,
-            context=self.context,
-            payload={"params": {"action_id": action_id}},
-        ).handle()
+        result = self.execute_intent(RouteAuthorityValidateHandler.INTENT_TYPE, payload={"params": {"action_id": action_id}}, context=self.context)
         envelope = result.to_legacy_dict() if hasattr(result, "to_legacy_dict") else result
         data = envelope.get("data", {}) if isinstance(envelope, dict) else {}
         if not (
@@ -200,10 +191,7 @@ class ExecuteButtonHandler(BaseIntentHandler):
                 from .route_authority_validate import RouteAuthorityValidateHandler
 
                 def validate_entry(parent_action_id, parent_menu_id, parent_model):
-                    result = RouteAuthorityValidateHandler(
-                        self.env, su_env=self.su_env, request=self.request, context=self.context,
-                        payload={"params": {"action_id": parent_action_id}},
-                    ).handle()
+                    result = self.execute_intent(RouteAuthorityValidateHandler.INTENT_TYPE, payload={"params": {"action_id": parent_action_id}}, context=self.context)
                     envelope = result.to_legacy_dict() if hasattr(result, "to_legacy_dict") else result
                     data = envelope.get("data", {}) if isinstance(envelope, dict) else {}
                     return not (envelope.get("ok") is True and data.get("allowed") is True

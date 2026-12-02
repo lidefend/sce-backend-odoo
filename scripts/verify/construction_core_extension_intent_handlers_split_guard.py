@@ -18,6 +18,11 @@ CI = ROOT / "make/ci.mk"
 
 
 HANDLER_MODULES = {
+    "odoo.addons.smart_construction_core.handlers.configuration_pack": [
+        "SceneTemplateExportHandler", "SceneTemplateImportHandler", "ConfigurationPackPublishHandler",
+        "ConfigurationPackCatalogHandler", "ConfigurationPackInstallHandler", "ConfigurationPackUpgradeHandler",
+        "ConfigurationPackBatchUpgradeHandler", "SceneConfigurationAuditHandler",
+    ],
     "odoo.addons.smart_construction_core.handlers.baseline_readiness": ["BaselineReadinessHandler"],
     "odoo.addons.smart_construction_core.handlers.system_ping_construction": ["SystemPingConstructionHandler"],
     "odoo.addons.smart_construction_core.handlers.capability_describe": ["CapabilityDescribeHandler"],
@@ -42,6 +47,16 @@ HANDLER_MODULES = {
         "ApprovalPolicyStepsSetHandler",
     ],
     "odoo.addons.smart_construction_core.handlers.project_dashboard": ["ProjectDashboardHandler"],
+    "odoo.addons.smart_construction_core.handlers.product_surface_projection": [
+        "CapabilityMatrixIntentHandler",
+        "PortalDashboardIntentHandler",
+        "PortalLifecycleContractIntentHandler",
+        "ProjectCapabilitiesIntentHandler",
+        "ProjectInsightIntentHandler",
+        "SceneCatalogIntentHandler",
+        "ScenePreferenceGetIntentHandler",
+        "ScenePreferenceSetIntentHandler",
+    ],
     "odoo.addons.smart_construction_core.handlers.risk_action_execute": ["RiskActionExecuteHandler"],
     "odoo.addons.smart_construction_core.handlers.project_initiation_enter": ["ProjectInitiationEnterHandler"],
     "odoo.addons.smart_construction_core.handlers.project_dashboard_open": ["ProjectDashboardOpenHandler"],
@@ -185,6 +200,7 @@ def main() -> int:
         contributions = handlers.get_intent_handler_contributions()
         by_intent = {row.get("intent"): row for row in contributions if isinstance(row, dict)}
         for intent in [
+            "portal.lifecycle.contract",
             "baseline.readiness",
             "system.ping.construction",
             "approval.policy.config.get",

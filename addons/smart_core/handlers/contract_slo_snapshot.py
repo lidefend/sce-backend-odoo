@@ -20,6 +20,8 @@ class ContractSloSnapshotHandler(BaseIntentHandler):
     并按时间桶给出趋势。聚合复用纯核心 ``contract_slo_telemetry``，本入口
     不重新实现任何比率公式，也不回写任何数据。
     """
+    EXECUTION_POLICIES = ('read',)
+    EXECUTION_FAMILY = "projection_read"
 
     INTENT_TYPE = "smart_core.contract_slo.snapshot"
     DESCRIPTION = "契约 SLO 按版本聚合与趋势（读模型）"

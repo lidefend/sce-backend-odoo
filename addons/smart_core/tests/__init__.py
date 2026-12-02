@@ -47,9 +47,12 @@ from . import test_platform_maintenance_access_http
 from . import test_contract_assembly_determinism
 from . import test_submission_readiness_notice_suppression
 from . import test_extension_runtime_context
+from . import test_execution_family_catalog
 from . import test_extension_registry_lifecycle
 from . import test_workflow_contract_platform
 from . import test_platform_multi_company
 from . import test_group_authority_sources
 from . import test_native_action_permission_contract
 from . import test_release_runtime_user_preview
+
+from . import test_file_download_authorization

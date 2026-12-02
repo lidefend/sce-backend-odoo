@@ -190,9 +190,9 @@ def expire_policy_if_due(env, *, policy, trace_id="", now=None):
 def synchronize_expired_policies(env, *, user_id, trace_id=""):
     """Synchronize lifecycle projection in an independently committed service unit.
 
-    Credential listing is intentionally a read intent. Expiry synchronization is a
-    security lifecycle side effect, so it cannot depend on the caller's read-only
-    dispatcher transaction being committed.
+    Credential listing declares read_subject_mutation: its subject is read while
+    expiry synchronization persists a security lifecycle side effect. This unit
+    also serves rejected credential exchanges whose request transaction rolls back.
     """
     registry = Registry(env.cr.dbname)
     with registry.cursor() as cr:

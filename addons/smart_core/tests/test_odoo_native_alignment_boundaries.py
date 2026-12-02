@@ -69,7 +69,6 @@ from odoo.addons.smart_core.handlers.user_view_preference import (
     UserViewPreferenceGetHandler,
     UserViewPreferenceSetHandler,
 )
-from odoo.addons.smart_core.handlers.versioned_handler import VersionedDataHandlerV21
 from odoo.addons.smart_core.core.handler_registry import HANDLER_REGISTRY
 from odoo.addons.smart_core.core import handler_registry as handler_registry_module
 from odoo.addons.smart_core.core import action_target_schema
@@ -2125,8 +2124,6 @@ class TestOdooNativeAlignmentBoundaries(TransactionCase):
         self.assertTrue(self.env["contract.schema.mixin"].source_authority_contract().get("no_business_fact_authority"))
         self.assertEqual(IrUiViewAssetTrigger.SOURCE_KIND, "ui_base_contract_asset_invalidation_trigger")
         self.assertTrue(self.env["ir.ui.view"].source_authority_contract().get("no_business_fact_authority"))
-        self.assertEqual(VersionedDataHandlerV21.SOURCE_KIND, "test_versioned_handler_projection")
-        self.assertTrue(VersionedDataHandlerV21.source_authority_contract().get("no_business_fact_authority"))
 
     def test_runtime_infrastructure_sources_are_not_business_facts(self):
         sources = (
@@ -2448,7 +2445,17 @@ class TestOdooNativeAlignmentBoundaries(TransactionCase):
             self.assertTrue(source.get("no_business_fact_authority"))
         self.assertTrue(intent_dispatcher.source_authority_contract().get("write_proxy"))
         self.assertTrue(intent_router.source_authority_contract().get("write_proxy"))
-        self.assertTrue(BaseIntentHandler.source_authority_contract().get("write_proxy"))
+        # Source provenance does not grant effects to every subclass. These
+        # installed handlers share a family but declare different operations.
+        read_contract = UserViewPreferenceGetHandler.execution_contract()
+        write_contract = UserViewPreferenceSetHandler.execution_contract()
+        self.assertEqual(read_contract["family"], write_contract["family"])
+        self.assertEqual(read_contract["execution_policies"], ["read"])
+        self.assertFalse(read_contract["mutation_capable"])
+        self.assertEqual(write_contract["execution_policies"], ["read_subject_mutation"])
+        self.assertTrue(write_contract["mutation_capable"])
+        for handler in (UserViewPreferenceGetHandler, UserViewPreferenceSetHandler):
+            self.assertTrue(handler.source_authority_contract()["no_business_fact_authority"])
 
     def test_navigation_scene_and_unified_page_sources_are_not_business_facts(self):
         sources = (

@@ -23,6 +23,7 @@ def _service(env, user):
 
 
 class _BaseScenePackageHandler(BaseIntentHandler):
+    EXECUTION_FAMILY = "configuration_lifecycle"
     REQUIRED_GROUPS = ["smart_core.group_smart_core_scene_admin"]
     ACL_MODE = "explicit_check"
     SOURCE_KIND = "scene_delivery_governance"
@@ -90,6 +91,7 @@ class _BaseScenePackageHandler(BaseIntentHandler):
 
 
 class ScenePackageListHandler(_BaseScenePackageHandler):
+    EXECUTION_POLICIES = ('read',)
     INTENT_TYPE = "scene.package.list"
     DESCRIPTION = "List installed scene packages"
     VERSION = "1.0.0"
@@ -101,6 +103,7 @@ class ScenePackageListHandler(_BaseScenePackageHandler):
 
 
 class ScenePackageExportHandler(_BaseScenePackageHandler):
+    EXECUTION_POLICIES = ('read',)
     INTENT_TYPE = "scene.package.export"
     DESCRIPTION = "Export a scene package"
     VERSION = "1.0.0"
@@ -134,6 +137,7 @@ class ScenePackageExportHandler(_BaseScenePackageHandler):
 
 
 class ScenePackageDryRunImportHandler(_BaseScenePackageHandler):
+    EXECUTION_POLICIES = ('read',)
     INTENT_TYPE = "scene.package.dry_run_import"
     DESCRIPTION = "Dry-run scene package import"
     VERSION = "1.0.0"
@@ -149,6 +153,7 @@ class ScenePackageDryRunImportHandler(_BaseScenePackageHandler):
 
 
 class ScenePackageImportHandler(_BaseScenePackageHandler):
+    EXECUTION_POLICIES = ('write',)
     INTENT_TYPE = "scene.package.import"
     DESCRIPTION = "Import scene package"
     VERSION = "1.0.0"

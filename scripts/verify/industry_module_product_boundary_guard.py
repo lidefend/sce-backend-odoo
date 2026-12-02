@@ -2,8 +2,11 @@
 # -*- coding: utf-8 -*-
 from __future__ import annotations
 
+import argparse
 import ast
 import sys
+import runpy
+from xml.etree import ElementTree as ET
 from pathlib import Path
 
 
@@ -60,10 +63,6 @@ REQUIRED_PACKAGE_DIRS = (
     "smart_construction_scene/profiles",
     "smart_construction_scene/providers",
 )
-PORTAL_EXECUTE_LEGACY_ALLOWLIST = {
-    "addons/smart_construction_core/models/support/portal_execute.py",
-    "addons/smart_construction_core/services/portal_execute_button_service.py",
-}
 
 
 def _manifest(module: str) -> dict:
@@ -448,56 +447,8 @@ def verify_python_package_boundaries() -> list[str]:
     return errors
 
 
-def verify_portal_execute_demo_boundary() -> list[str]:
-    errors: list[str] = []
-    service = ADDONS / "smart_construction_core" / "services/portal_execute_button_service.py"
-    snapshot = ROOT / "docs/contract/snapshots/portal_execute_button_pm.json"
-    service_text = service.read_text(encoding="utf-8") if service.is_file() else ""
-    snapshot_text = snapshot.read_text(encoding="utf-8") if snapshot.is_file() else ""
-
-    if 'method = method or "action_portal_demo_ping"' in service_text:
-        errors.append("smart_construction_core: portal execute default method must not use action_portal_demo_ping")
-    if '"portal_demo_ping"' in snapshot_text or '"action_portal_demo_ping"' in snapshot_text:
-        errors.append("docs/contract: portal execute PM snapshot must use product portal ping semantics")
-
-    for path in (ADDONS / "smart_construction_core").rglob("*.py"):
-        relative = path.relative_to(ROOT).as_posix()
-        text = path.read_text(encoding="utf-8", errors="ignore")
-        if "action_portal_demo_ping" not in text:
-            continue
-        if relative not in PORTAL_EXECUTE_LEGACY_ALLOWLIST:
-            errors.append(f"smart_construction_core: legacy portal demo method leaks outside historical method anchors: {relative}")
-    return errors
 
 
-def verify_portal_execute_legacy_method_anchor_boundary() -> list[str]:
-    allowed_hits = {
-        "addons/smart_construction_core/models/support/portal_execute.py": 1,
-        "addons/smart_construction_core/services/portal_execute_button_service.py": 1,
-    }
-    errors: list[str] = []
-    module_root = ADDONS / "smart_construction_core"
-    actual_hits: dict[str, int] = {}
-    for path in module_root.rglob("*.py"):
-        relative = path.relative_to(ROOT).as_posix()
-        if "migrations" in path.parts or "tests" in path.parts:
-            continue
-        count = path.read_text(encoding="utf-8", errors="ignore").count("action_portal_demo_ping")
-        if count:
-            actual_hits[relative] = count
-    for relative, count in sorted(actual_hits.items()):
-        if allowed_hits.get(relative) != count:
-            errors.append(
-                "smart_construction_core: action_portal_demo_ping must stay limited "
-                f"to explicit portal execute historical method anchors: {relative}"
-            )
-    for relative, count in sorted(allowed_hits.items()):
-        if actual_hits.get(relative) != count:
-            errors.append(
-                "smart_construction_core: expected portal execute historical method anchor "
-                f"{relative} count={count}"
-            )
-    return errors
 
 
 def verify_static_navigation_product_labels() -> list[str]:
@@ -874,68 +825,14 @@ def verify_portal_controller_exception_observability() -> list[str]:
     ]
 
 
-def verify_app_entry_exception_observability() -> list[str]:
-    errors: list[str] = []
-    guarded_paths = (
-        ADDONS / "smart_construction_core" / "handlers" / "app_nav.py",
-        ADDONS / "smart_construction_core" / "handlers" / "app_catalog.py",
-    )
-    for path in guarded_paths:
-        if not path.is_file():
-            continue
-        text = path.read_text(encoding="utf-8", errors="ignore")
-        if "except Exception:\n        pass" in text:
-            errors.append(
-                "smart_construction_core: app catalog/navigation entry fallbacks must log "
-                f"exception degradation at debug level: {path.relative_to(ROOT).as_posix()}"
-            )
-    catalog_path = ADDONS / "smart_construction_core" / "handlers" / "app_catalog.py"
-    if catalog_path.is_file():
-        text = catalog_path.read_text(encoding="utf-8", errors="ignore")
-        for fragment in (
-            "APP_DELIVERY_FALLBACK_META = {",
-            '"fallback_kind": "delivery_navigation_fallback"',
-            '"no_business_fact_authority": True',
-            "**APP_DELIVERY_FALLBACK_META",
-        ):
-            if fragment not in text:
-                errors.append(
-                    "smart_construction_core: app.catalog workspace fallback must use "
-                    f"shared delivery fallback meta, missing {fragment!r}"
-                )
-    nav_path = ADDONS / "smart_construction_core" / "handlers" / "app_nav.py"
-    if nav_path.is_file():
-        text = nav_path.read_text(encoding="utf-8", errors="ignore")
-        for fragment in (
-            "APP_DELIVERY_FALLBACK_META",
-            "**APP_DELIVERY_FALLBACK_META",
-        ):
-            if fragment not in text:
-                errors.append(
-                    "smart_construction_core: app.nav unknown-app fallback must use "
-                    f"shared delivery fallback meta, missing {fragment!r}"
-                )
-    app_open_path = ADDONS / "smart_construction_core" / "handlers" / "app_open.py"
-    if app_open_path.is_file():
-        text = app_open_path.read_text(encoding="utf-8", errors="ignore")
-        required_fragments = {
-            "APP_DELIVERY_FALLBACK_META": "shared delivery fallback meta",
-            "**APP_DELIVERY_FALLBACK_META": "workspace fallback authority boundary",
-            "def _permission_denied_response(": "permission envelope helper",
-            "REASON_PERMISSION_DENIED": "permission denial reason code",
-        }
-        for fragment, label in sorted(required_fragments.items()):
-            if fragment not in text:
-                errors.append(
-                    "smart_construction_core: app.open must expose stable product entry "
-                    f"{label}, missing {fragment!r}"
-                )
-        if "raise PermissionError" in text:
-            errors.append(
-                "smart_construction_core: app.open must return a standard permission "
-                "envelope instead of raising PermissionError"
-            )
-    return errors
+def verify_retired_app_handlers_absent() -> list[str]:
+    """App entry execution belongs to the installed P0 app_shell handlers."""
+    return [
+        "smart_construction_core: retired duplicate app handler must not return: "
+        + str(path.relative_to(ROOT))
+        for name in ("app_catalog.py", "app_nav.py", "app_open.py")
+        if (path := ADDONS / "smart_construction_core" / "handlers" / name).exists()
+    ]
 
 
 def verify_runtime_abstract_method_boundary() -> list[str]:
@@ -1025,7 +922,6 @@ def verify_core_api_controller_exception_observability() -> list[str]:
     guarded_paths = (
         ADDONS / "smart_construction_core" / "controllers" / "frontend_api.py",
         ADDONS / "smart_construction_core" / "controllers" / "execute_controller.py",
-        ADDONS / "smart_construction_core" / "controllers" / "portal_execute_button_controller.py",
         ADDONS / "smart_construction_core" / "controllers" / "meta_controller.py",
     )
     for path in guarded_paths:
@@ -1243,6 +1139,23 @@ def verify_material_historical_default_name_boundary() -> list[str]:
     return errors
 
 
+def dashboard_focus_target_errors(payloads, rows):
+    """Validate the selected declaration, not unrelated tokens elsewhere in files."""
+    errors = []
+    expected = {"action_xmlid": "smart_construction_core.action_project_dashboard",
+                "menu_xmlid": "smart_construction_core.menu_sc_project_dashboard"}
+    for owner, declarations in (("layout", payloads), ("registry", rows)):
+        selected = [row for row in declarations if row.get("code") == "projects.dashboard_focus"]
+        if len(selected) != 1:
+            errors.append(f"dashboard focus {owner} must have exactly one declaration")
+            continue
+        target = selected[0].get("target") or {}
+        route_valid = (target.get("route") == "/s/" + selected[0]["code"] if owner == "registry" else "route" not in target)
+        if any(target.get(key) != value for key, value in expected.items()) or not route_valid:
+            errors.append(f"dashboard focus {owner} must bind the native action/menu and derive any registry route from scene identity")
+    return errors
+
+
 def verify_dashboard_focus_scene_runtime_contract() -> list[str]:
     errors: list[str] = []
     guarded_paths = (
@@ -1272,7 +1185,6 @@ def verify_dashboard_focus_scene_runtime_contract() -> list[str]:
     required_contracts = {
         ADDONS / "smart_construction_scene" / "data" / "sc_scene_layout.xml": (
             "'code': 'projects.dashboard_focus'",
-            "'route': '/s/projects.dashboard_focus'",
             "'provider': 'projects.dashboard_focus.metrics'",
             "'provider': 'projects.dashboard_focus.overview'",
         ),
@@ -1282,7 +1194,6 @@ def verify_dashboard_focus_scene_runtime_contract() -> list[str]:
         ),
         ADDONS / "smart_construction_scene" / "profiles" / "scene_registry_content.py": (
             '"code": "projects.dashboard_focus"',
-            '"route": "/s/projects.dashboard_focus"',
         ),
     }
     for path, required_tokens in required_contracts.items():
@@ -1299,6 +1210,16 @@ def verify_dashboard_focus_scene_runtime_contract() -> list[str]:
                     "smart_construction_scene: dashboard focus scene runtime contract missing "
                     f"{token!r}: {path.relative_to(ROOT).as_posix()}"
                 )
+    try:
+        layout_path = ADDONS / "smart_construction_scene/data/sc_scene_layout.xml"
+        payloads = [ast.literal_eval(field.attrib["eval"])
+                    for field in ET.parse(layout_path).iter("field")
+                    if field.get("name") == "payload_json" and "eval" in field.attrib]
+        profile = ADDONS / "smart_construction_scene/profiles/scene_registry_content.py"
+        rows = runpy.run_path(str(profile))["list_scene_entries"]()
+        errors.extend(dashboard_focus_target_errors(payloads, rows))
+    except (OSError, ValueError, SyntaxError, ET.ParseError, KeyError) as exc:
+        errors.append(f"dashboard focus native target declarations cannot be read: {exc}")
     return errors
 
 
@@ -1340,15 +1261,9 @@ def verify_core_runtime_demo_residual_allowlist() -> list[str]:
             "sc_demo_showcase",
             "sc_demo_showcase_ready",
         },
-        "models/support/portal_execute.py": {
-            "action_portal_demo_ping",
-        },
         "models/support/runtime_user_management.py": {
             '"Demo"',
             '"demo_"',
-        },
-        "services/portal_execute_button_service.py": {
-            "action_portal_demo_ping",
         },
     }
     forbidden_tokens = ("demo_", "_demo", "sc_demo", "Demo", "演示", "试点")
@@ -1794,6 +1709,15 @@ def verify_custom_security_policy_role_login_boundary() -> list[str]:
 
 
 def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--scope", choices=("all", "retired-apps"), default="all")
+    args = parser.parse_args()
+    if args.scope == "retired-apps":
+        errors = verify_retired_app_handlers_absent()
+        for error in errors:
+            print("- " + error, file=sys.stderr)
+        print("[app_entry_retirement_guard] " + ("FAIL" if errors else "PASS"))
+        return int(bool(errors))
     errors: list[str] = []
     errors.extend(verify_manifest_shape())
     errors.extend(verify_customer_specific_runtime_view_boundary())
@@ -1812,8 +1736,6 @@ def main() -> int:
     errors.extend(verify_production_token_boundary())
     errors.extend(verify_legacy_temporary_account_boundary())
     errors.extend(verify_python_package_boundaries())
-    errors.extend(verify_portal_execute_demo_boundary())
-    errors.extend(verify_portal_execute_legacy_method_anchor_boundary())
     errors.extend(verify_static_navigation_product_labels())
     errors.extend(verify_business_category_alias_placeholder_boundary())
     errors.extend(verify_historical_verify_script_wording())
@@ -1828,7 +1750,7 @@ def main() -> int:
     errors.extend(verify_handler_historical_wrapper_boundary())
     errors.extend(verify_runtime_comment_product_language_boundary())
     errors.extend(verify_portal_controller_exception_observability())
-    errors.extend(verify_app_entry_exception_observability())
+    errors.extend(verify_retired_app_handlers_absent())
     errors.extend(verify_runtime_abstract_method_boundary())
     errors.extend(verify_runtime_bare_pass_boundary())
     errors.extend(verify_scene_governance_exception_observability())

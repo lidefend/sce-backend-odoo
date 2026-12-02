@@ -80,6 +80,7 @@ def _platform_env():
 
 
 class PlatformOpsController(http.Controller):
+    EXECUTION_TRANSPORT = "platform_control"
     @http.route("/api/ops/tenants", type="http", auth="public", methods=["GET"], csrf=False)
     def tenants(self, **params):
         """Return the registered tenant namespaces, not the local companies.

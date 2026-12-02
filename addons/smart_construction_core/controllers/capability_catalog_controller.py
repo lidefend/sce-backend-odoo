@@ -12,6 +12,7 @@ from .api_base import fail, fail_from_exception, ok
 
 
 class CapabilityCatalogController(http.Controller):
+    EXECUTION_TRANSPORT = "public_product_catalog"
     @http.route("/api/capabilities/export", type="http", auth="public", methods=["GET"], csrf=False)
     def export_capabilities(self, **params):
         try:

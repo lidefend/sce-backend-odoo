@@ -256,7 +256,6 @@ entries:
   status: active
   owner: platform-team
   date: '2026-07-20'
-  wire_or_retire: file-consumed
   reason: consumed only by scripts/tests; no governed make/workflow entry
 - script: capability_unresolved_execution_chain.py
   status: active
@@ -1081,7 +1080,6 @@ entries:
   status: active
   owner: platform-team
   date: '2026-07-20'
-  wire_or_retire: file-consumed
   reason: consumed only by scripts/tests; no governed make/workflow entry
 - script: material_business_category_action_audit.py
   status: active
@@ -1302,7 +1300,6 @@ entries:
   status: active
   owner: platform-team
   date: '2026-10-01'
-  wire_or_retire: file-consumed
   reason: consumed only by scripts/tests; no governed make/workflow entry
 - script: p1_business_relationship_gap_report.py
   status: orphan
@@ -1492,7 +1489,6 @@ entries:
   status: active
   owner: platform-team
   date: '2026-07-20'
-  wire_or_retire: file-consumed
   reason: consumed only by scripts/tests; no governed make/workflow entry
 - script: scene_audit_disclosure_guard.py
   status: active
@@ -1512,12 +1508,6 @@ entries:
   date: '2026-07-20'
   review_by: '2026-09-30'
   reason: unreferenced by make/CI at R7 first-round onboarding
-- script: scene_legacy_assertions.py
-  status: active
-  owner: platform-team
-  date: '2026-07-20'
-  wire_or_retire: file-consumed
-  reason: consumed only by scripts/tests; no governed make/workflow entry
 - script: serve_frontend_acceptance.py
   status: orphan
   owner: platform-team
@@ -1551,7 +1541,6 @@ entries:
   status: active
   owner: platform-team
   date: '2026-10-01'
-  wire_or_retire: file-consumed
   reason: consumed only by scripts/tests; no governed make/workflow entry
 - script: tax_deduction_visible_surface_alignment_audit.py
   status: orphan

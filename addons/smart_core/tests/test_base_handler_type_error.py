@@ -18,6 +18,7 @@ def _load_base_handler():
     odoo_mod.SUPERUSER_ID = 1
     exc_mod = types.ModuleType("odoo.exceptions")
     exc_mod.AccessError = Exception
+    exc_mod.MissingError = Exception
 
     addons_mod = types.ModuleType("odoo.addons")
     smart_core_mod = types.ModuleType("odoo.addons.smart_core")
@@ -41,6 +42,24 @@ def _load_base_handler():
     policy_module = importlib.util.module_from_spec(policy_spec)
     sys.modules[policy_name] = policy_module
     policy_spec.loader.exec_module(policy_module)
+
+    execution_family_name = "odoo.addons.smart_core.core.execution_family"
+    execution_family_module = types.ModuleType(execution_family_name)
+    def execution_contract(handler_cls):
+        mutation_capable = bool(getattr(handler_cls, "STUB_MUTATION_CAPABLE", False))
+        return {
+            "family": "native_business_command" if mutation_capable else "projection_read",
+            "explicit": False,
+            "mutation_capable": mutation_capable,
+            "transport": "intent",
+            "source_kind": "",
+            "authority_sources": ["odoo.env"],
+            "result_contract": "intent_envelope_v1",
+            "native_permission_required": True,
+        }
+
+    execution_family_module.handler_execution_contract = execution_contract
+    sys.modules[execution_family_name] = execution_family_module
 
     base_name = "odoo.addons.smart_core.core.base_handler"
     sys.modules.pop(base_name, None)
@@ -79,6 +98,7 @@ class TestBaseHandlerTypeError(unittest.TestCase):
             with self.subTest(intent=intent, params=params):
                 class Handler(self.base.BaseIntentHandler):
                     INTENT_TYPE = intent
+                    EXECUTION_POLICIES = ('write',) if intent != 'read.intent' else ('read',)
                     NON_IDEMPOTENT_ALLOWED = non_idempotent
                     def handle(self):
                         self.fail_if_called = True
@@ -89,9 +109,47 @@ class TestBaseHandlerTypeError(unittest.TestCase):
     def test_preview_still_allows_read_handler(self):
         class Handler(self.base.BaseIntentHandler):
             INTENT_TYPE = "api.data"
+            EXECUTION_POLICIES = ('read',)
             def handle(self):
                 return {"ok": True}
         self.assertTrue(Handler(env=_FakeEnv()).run(payload={"params": {"op": "read", "preview_token": "test"}})["ok"])
+
+    def test_projection_handler_can_use_superuser_metadata_environment(self):
+        class Handler(self.base.BaseIntentHandler):
+            INTENT_TYPE = "read.intent"
+            EXECUTION_POLICIES = ('read',)
+
+        handler = Handler(env=_FakeEnv())
+        self.assertIs(handler.su_env, handler._su_env)
+
+    def test_mutation_handler_cannot_access_superuser_environment(self):
+        class Handler(self.base.BaseIntentHandler):
+            INTENT_TYPE = "business.command"
+            EXECUTION_POLICIES = ('write',)
+            STUB_MUTATION_CAPABLE = True
+
+        handler = Handler(env=_FakeEnv())
+        with self.assertRaisesRegex(Exception, "SUPERUSER_ENV_NOT_AUTHORIZED_FOR_MUTATION"):
+            _ = handler.su_env
+        with self.assertRaisesRegex(Exception, "SUPERUSER_ENV_NOT_AUTHORIZED_FOR_MUTATION"):
+            handler.su_env = object()
+
+    def test_mutation_handler_metadata_environment_requires_explicit_read_only_declaration(self):
+        class UndeclaredHandler(self.base.BaseIntentHandler):
+            INTENT_TYPE = "business.command"
+            EXECUTION_POLICIES = ('write',)
+            STUB_MUTATION_CAPABLE = True
+
+        class DeclaredHandler(self.base.BaseIntentHandler):
+            INTENT_TYPE = "business.command"
+            EXECUTION_POLICIES = ('write',)
+            STUB_MUTATION_CAPABLE = True
+            READ_ONLY_METADATA_ENV_ALLOWED = True
+
+        with self.assertRaisesRegex(Exception, "READ_ONLY_METADATA_ENV_NOT_DECLARED"):
+            _ = UndeclaredHandler(env=_FakeEnv()).metadata_env
+        declared = DeclaredHandler(env=_FakeEnv())
+        self.assertIs(declared.metadata_env, declared._su_env)
 
     def test_internal_type_error_is_not_swallowed_by_signature_fallback(self):
         calls = []
@@ -99,6 +157,7 @@ class TestBaseHandlerTypeError(unittest.TestCase):
 
         class Handler(base_cls):
             INTENT_TYPE = "read.intent"
+            EXECUTION_POLICIES = ('read',)
 
             def handle(self, payload=None, ctx=None):
                 calls.append((payload, ctx))
@@ -117,6 +176,7 @@ class TestBaseHandlerTypeError(unittest.TestCase):
 
         class Handler(base_cls):
             INTENT_TYPE = "read.intent"
+            EXECUTION_POLICIES = ('read',)
 
             def handle(self, params, context):
                 return {"params": params, "context": context}
@@ -128,26 +188,44 @@ class TestBaseHandlerTypeError(unittest.TestCase):
         self.assertEqual(result["params"], {"x": 1})
         self.assertEqual(result["context"], {"trace": "t"})
 
-    def test_write_detection_uses_runtime_payload_intent_alias(self):
-        base_cls = self.base.BaseIntentHandler
-
-        class Handler(base_cls):
-            INTENT_TYPE = "api.data"
+    def test_payload_cannot_change_selected_handler_operation(self):
+        class Handler(self.base.BaseIntentHandler):
+            INTENT_TYPE = "api.data.write"
+            EXECUTION_POLICIES = ('write',)
             REQUIRED_GROUPS = ["allowed.group"]
 
             def handle(self):
-                return {"ok": True}
+                raise AssertionError("mismatched identity reached business execution")
 
         handler = Handler(env=_FakeEnv())
-        handler.run(payload={"intent": "api.data.write", "params": {"model": "x.model"}})
+        for claimed in ("api.data.create", "api.data", "read.intent"):
+            with self.subTest(claimed=claimed):
+                result = handler.run(payload={"intent": claimed, "params": {}})
+                self.assertEqual(result["error"]["code"], "INTENT_IDENTITY_MISMATCH")
+                self.assertTrue(handler.is_write())
 
-        self.assertTrue(handler.is_write())
+    def test_declared_alias_cannot_downgrade_preview_write_protection(self):
+        class Handler(self.base.BaseIntentHandler):
+            INTENT_TYPE = "api.data.write"
+            EXECUTION_POLICIES = ('write',)
+            ALIASES = ["legacy.record"]
+
+            def handle(self):
+                raise AssertionError("alias reached mutation in preview")
+
+        original = {"intent": "legacy.record", "params": {}}
+        handler = Handler(env=_FakeEnv())
+        result = handler.run(payload=original, ctx={"preview_token": "test"})
+        self.assertEqual(result["error"]["code"], "CONFIG_PREVIEW_READ_ONLY")
+        self.assertEqual(handler.payload["intent"], "api.data.write")
+        self.assertEqual(original["intent"], "legacy.record")
 
     def test_required_groups_allow_any_declared_group(self):
         base_cls = self.base.BaseIntentHandler
 
         class Handler(base_cls):
             INTENT_TYPE = "api.data.write"
+            EXECUTION_POLICIES = ('write',)
             REQUIRED_GROUPS = ["missing.group", "allowed.group"]
 
             def handle(self):
@@ -163,6 +241,7 @@ class TestBaseHandlerTypeError(unittest.TestCase):
         for intent in ("read.intent", "api.data.write"):
             class Handler(self.base.BaseIntentHandler):
                 INTENT_TYPE = intent
+                EXECUTION_POLICIES = ('write',) if intent != 'read.intent' else ('read',)
                 REQUIRED_GROUPS = ["missing.group"]
                 def handle(self):
                     raise AssertionError("unauthorized handler body reached")
@@ -173,16 +252,19 @@ class TestBaseHandlerTypeError(unittest.TestCase):
         registry = types.ModuleType("odoo.addons.smart_core.core.handler_registry")
         class Allowed(self.base.BaseIntentHandler):
             INTENT_TYPE = "read.allowed"
+            EXECUTION_POLICIES = ('read',)
             REQUIRED_GROUPS = ["missing.group", "allowed.group"]
             ALIASES = ["read.alias"]
             def handle(self):
                 return True
         class Denied(Allowed):
             INTENT_TYPE = "read.denied"
+            EXECUTION_POLICIES = ('read',)
             REQUIRED_GROUPS = ["missing.group"]
             ALIASES = []
         class ConfigAllowed(self.base.BaseIntentHandler):
             INTENT_TYPE = "ui.business_config.contract.save"
+            EXECUTION_POLICIES = ('write',)
             REQUIRED_GROUPS = ["missing.group"]
             def handle(self):
                 return True
@@ -220,6 +302,7 @@ class TestBaseHandlerTypeError(unittest.TestCase):
 
         class PlatformAction(self.base.BaseIntentHandler):
             INTENT_TYPE = "execute_button"
+            EXECUTION_POLICIES = ('write',)
             REQUIRED_GROUPS = ["missing.group"]
             PLATFORM_CONTROL_ADMIN_ALLOWED = True
 
@@ -258,6 +341,7 @@ class TestBaseHandlerTypeError(unittest.TestCase):
         calls = []
         class Handler(self.base.BaseIntentHandler):
             INTENT_TYPE = "api.data.write"
+            EXECUTION_POLICIES = ('write',)
             REQUIRED_GROUPS = ["allowed.group"]
             def handle(self):
                 calls.append("executed")
@@ -275,6 +359,7 @@ class TestBaseHandlerTypeError(unittest.TestCase):
     def test_missing_write_declaration_remains_denied(self):
         class Handler(self.base.BaseIntentHandler):
             INTENT_TYPE = "api.data.write"
+            EXECUTION_POLICIES = ('write',)
             def handle(self):
                 raise AssertionError("undeclared write reached")
         with self.assertRaisesRegex(Exception, "REQUIRED_GROUPS"):
@@ -285,6 +370,7 @@ class TestBaseHandlerTypeError(unittest.TestCase):
 
         class Handler(base_cls):
             INTENT_TYPE = "read.intent"
+            EXECUTION_POLICIES = ('read',)
 
             def handle(self, **kwargs):
                 return kwargs

@@ -158,6 +158,5 @@ def authorize_intent(env, intent_name, params):
     if handler_cls is None:
         # Unknown intents are rejected by the router, never executed here.
         return None
-    non_idempotent = bool(str(getattr(handler_cls, "NON_IDEMPOTENT_ALLOWED", "") or "").strip())
     return authorize_handler(env, handler_cls,
-        require_declaration=is_write_intent(intent_name, params, non_idempotent=non_idempotent))
+        require_declaration=is_write_intent(intent_name, params, handler_cls=handler_cls))

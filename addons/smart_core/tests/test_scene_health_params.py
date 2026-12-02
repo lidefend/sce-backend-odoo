@@ -8,6 +8,11 @@ from unittest.mock import patch
 
 
 class _BaseIntentHandler:
+    def execute_intent(self, intent, *, payload=None, context=None):
+        assert intent == "system.init"
+        cls = sys.modules["odoo.addons.smart_core.handlers.scene_health"].SystemInitHandler
+        return cls().handle(payload=payload, ctx=context)
+
     def __init__(self, env=None, su_env=None, request=None, context=None, payload=None):
         self.env = env
         self.su_env = su_env
@@ -17,6 +22,7 @@ class _BaseIntentHandler:
 
 
 class _SystemInitHandler:
+    INTENT_TYPE = "system.init"
     last_payload = None
 
     def __init__(self, *args, **kwargs):
@@ -117,6 +123,7 @@ class TestSceneHealthParams(unittest.TestCase):
         module = _load_handler()
 
         class _FailingSystemInit:
+            INTENT_TYPE = "system.init"
             def __init__(self, *args, **kwargs):
                 pass
 

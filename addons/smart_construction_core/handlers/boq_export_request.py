@@ -27,6 +27,8 @@ COST_FULL_GROUPS = (
 
 
 class BoqExportRequestHandler(BaseIntentHandler):
+    EXECUTION_POLICIES = ('read_subject_mutation',)
+    EXECUTION_FAMILY = "file_transport"
     INTENT_TYPE = "project.boq.export.request"
     DESCRIPTION = "后端生成工程量清单 xlsx 导出（列按授权组裁剪）"
     VERSION = "1.0.0"

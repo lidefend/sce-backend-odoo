@@ -225,15 +225,6 @@ entries:
   reason: Declared test group with no governed selection entry. Recorded as known coverage debt; wire
     it to a gate or retire the group.
   review_by: '2026-12-31'
-- group: product_capability_contract
-  kind: odoo_tag
-  status: on-demand
-  owner: construction-product
-  dispose: class-selected
-  gate: 'make:verify.product_capability_contract.orm :: product_capability_contract'
-  reason: Every formal product handling menu must bind to a window action whose model,
-    complete native view set, search view, and delivered Contract V2 identity agree
-    with the database facts.
 - group: capability_registry
   kind: odoo_tag
   status: on-demand
@@ -335,6 +326,14 @@ entries:
   owner: construction-product
   dispose: class-selected
   gate: 'make:verify.local.dev.conditioned.feedback.orm :: conditioned_processing_feedback'
+  reason: Reachable only through a hand-invoked make/test entry; no recurring workflow selects this group.
+    Keep as an on-demand disposition until a scheduled or PR gate selects it.
+- group: configuration_pack_execution
+  kind: odoo_tag
+  status: on-demand
+  owner: construction-product
+  dispose: class-selected
+  gate: 'make:verify.configuration_pack.orm :: configuration_pack_execution'
   reason: Reachable only through a hand-invoked make/test entry; no recurring workflow selects this group.
     Keep as an on-demand disposition until a scheduled or PR gate selects it.
 - group: contract
@@ -759,8 +758,8 @@ entries:
   owner: platform-team
   dispose: class-selected
   gate: 'make:verify.intent.dispatcher_permission.orm :: intent_dispatcher_permission_contract'
-  reason: Imported by smart_core.tests and selected alone by the governed nonzero ORM entry.
-    A combined tag run cannot substitute for proof that this family actually executed.
+  reason: Imported by smart_core.tests and selected alone by the governed nonzero ORM entry. A combined
+    tag run cannot substitute for proof that this family actually executed.
 - group: intent_permission_menu_visibility
   kind: odoo_tag
   status: unwired
@@ -874,6 +873,13 @@ entries:
   reason: Declared test group with no governed selection entry. Recorded as known coverage debt; wire
     it to a gate or retire the group.
   review_by: '2026-12-31'
+- group: native_business_execution
+  kind: odoo_tag
+  status: on-demand
+  owner: construction-product
+  dispose: class-selected
+  gate: 'make:verify.native_business.execution.orm :: native_business_execution'
+  reason: Real native contract and execution journeys replace model-bound public operation intents.
 - group: native_occurrence_contract
   kind: odoo_tag
   status: on-demand
@@ -1070,7 +1076,6 @@ entries:
   reason: Declared test group with no governed selection entry. Recorded as known coverage debt; wire
     it to a gate or retire the group.
   review_by: '2026-12-31'
-
 - group: payment_request_available_actions_backend
   kind: odoo_tag
   status: unwired
@@ -1152,6 +1157,14 @@ entries:
   gate: 'make:verify.smart_core.principal_group_request_scope.orm :: principal_group_request_scope_orm'
   reason: Reachable through the governed disposable local.test/sc_test profile; no recurring workflow
     selects this group yet.
+- group: product_capability_contract
+  kind: odoo_tag
+  status: on-demand
+  owner: construction-product
+  dispose: class-selected
+  gate: 'make:verify.product_capability_contract.orm :: product_capability_contract'
+  reason: Every formal product handling menu must bind to a window action whose model, complete native
+    view set, search view, and delivered Contract V2 identity agree with the database facts.
 - group: product_configuration_capability_boundary
   kind: odoo_tag
   status: on-demand
@@ -1208,6 +1221,14 @@ entries:
   reason: Declared test group with no governed selection entry. Recorded as known coverage debt; wire
     it to a gate or retire the group.
   review_by: '2026-12-31'
+- group: product_surface_projection
+  kind: odoo_tag
+  status: on-demand
+  owner: construction-product
+  dispose: class-selected
+  gate: 'make:verify.product_surface_projection.orm :: product_surface_projection'
+  reason: Reachable only through a hand-invoked make/test entry; no recurring workflow selects this group.
+    Keep as an on-demand disposition until a scheduled or PR gate selects it.
 - group: product_system_parameter_change
   kind: odoo_tag
   status: on-demand
@@ -1985,11 +2006,3 @@ entries:
   gate: 'make:verify.local.dev.workspace.feedback.orm :: workspace_processing_feedback'
   reason: Reachable only through a hand-invoked make/test entry; no recurring workflow selects this group.
     Keep as an on-demand disposition until a scheduled or PR gate selects it.
-
-- group: native_business_execution
-  kind: odoo_tag
-  status: on-demand
-  owner: construction-product
-  dispose: class-selected
-  gate: 'make:verify.native_business.execution.orm :: native_business_execution'
-  reason: Real native contract and execution journeys replace model-bound public operation intents.

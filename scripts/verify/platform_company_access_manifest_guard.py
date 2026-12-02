@@ -116,6 +116,7 @@ SCENE_ORCHESTRATION_VIEW = "addons/smart_construction_core/views/support/scene_o
 SCENE_GOVERNANCE_VIEW = "addons/smart_construction_scene/views/scene_governance_views.xml"
 CANONICAL_PLATFORM_ADMIN_GROUP = "smart_core.group_smart_core_admin"
 LEGACY_PLATFORM_ADMIN_GROUP = "smart_construction_core.group_sc_cap_config_admin"
+SCENE_CONFIGURATION_ADMIN_GROUP = "smart_core.group_smart_core_business_config_admin"
 SCENE_ORCHESTRATION_ADMIN_ACLS = {
     "access_sc_capability_admin",
     "access_sc_capability_group_admin",
@@ -175,10 +176,9 @@ CONSTRUCTION_TENANT_BUSINESS_SURFACE_XMLIDS = {
     "action_sc_workflow_log",
 }
 FORBIDDEN_LEGACY_ADMIN_CHECKS = {
-    "addons/smart_construction_core/controllers/scene_controller.py",
-    "addons/smart_construction_core/controllers/scene_template_controller.py",
-    "addons/smart_construction_core/controllers/ops_controller.py",
-    "addons/smart_construction_core/controllers/pack_controller.py",
+    "addons/smart_construction_core/handlers/product_surface_projection.py",
+    "addons/smart_construction_core/services/scene_template_service.py",
+    "addons/smart_construction_core/services/configuration_pack_service.py",
     "addons/smart_construction_core/controllers/capability_catalog_controller.py",
     "addons/smart_construction_core/models/support/history_todo.py",
     "addons/smart_construction_core/models/support/sc_workflow.py",
@@ -193,10 +193,9 @@ FORBIDDEN_DIRECT_SYSTEM_ADMIN_CHECKS = {
     "addons/smart_core/controllers/intent_dispatcher.py",
     "addons/smart_core/core/request_diagnostics.py",
     "addons/smart_core/handlers/usage_track.py",
-    "addons/smart_construction_core/handlers/app_catalog.py",
-    "addons/smart_construction_core/handlers/app_open.py",
+    "addons/smart_core/handlers/app_shell.py",
     "addons/smart_construction_core/models/support/scene_orchestration.py",
-    "addons/smart_construction_portal/services/portal_contract_service.py",
+    "addons/smart_construction_core/services/portal_lifecycle_contract_service.py",
 }
 GENERAL_AUTHENTICATED_NAVIGATION_SURFACES = {
     "addons/smart_core/controllers/platform_menu_api.py",
@@ -361,7 +360,8 @@ assert_true(
     "legacy construction platform_admin helper must delegate to smart_core.security.platform_admin",
 )
 platform_ops_text = (ROOT / PLATFORM_OPS_CONTROLLER).read_text(encoding="utf-8")
-construction_ops_text = (ROOT / CONSTRUCTION_OPS_CONTROLLER).read_text(encoding="utf-8")
+assert_true(not (ROOT / CONSTRUCTION_OPS_CONTROLLER).exists(), "Tenant configuration must not restore the retired operations controller")
+construction_ops_text = ""
 for route in sorted(MIGRATED_PLATFORM_OPS_ROUTES):
     assert_true(route in platform_ops_text, f"{PLATFORM_OPS_CONTROLLER}: missing platform route {route}")
     assert_true(route not in construction_ops_text, f"{CONSTRUCTION_OPS_CONTROLLER}: must not own platform route {route}")
@@ -398,11 +398,11 @@ assert_true(
 scene_orchestration_view_text = (ROOT / SCENE_ORCHESTRATION_VIEW).read_text(encoding="utf-8")
 assert_true(
     LEGACY_PLATFORM_ADMIN_GROUP not in scene_orchestration_view_text,
-    f"{SCENE_ORCHESTRATION_VIEW}: scene/capability admin UI must use {CANONICAL_PLATFORM_ADMIN_GROUP}",
+    f"{SCENE_ORCHESTRATION_VIEW}: scene/capability admin UI must use {SCENE_CONFIGURATION_ADMIN_GROUP}",
 )
 assert_true(
-    CANONICAL_PLATFORM_ADMIN_GROUP in scene_orchestration_view_text,
-    f"{SCENE_ORCHESTRATION_VIEW}: missing canonical platform admin group",
+    SCENE_CONFIGURATION_ADMIN_GROUP in scene_orchestration_view_text,
+    f"{SCENE_ORCHESTRATION_VIEW}: missing business configuration admin group",
 )
 construction_acl_rows = _csv_rows(construction_acl)
 scene_acl_group_gaps = [
@@ -412,11 +412,11 @@ scene_acl_group_gaps = [
     }
     for row in construction_acl_rows
     if row.get("id") in SCENE_ORCHESTRATION_ADMIN_ACLS
-    and row.get("group_id:id") != CANONICAL_PLATFORM_ADMIN_GROUP
+    and row.get("group_id:id") != SCENE_CONFIGURATION_ADMIN_GROUP
 ]
 assert_true(
     not scene_acl_group_gaps,
-    f"scene/capability admin ACLs must use {CANONICAL_PLATFORM_ADMIN_GROUP}: {scene_acl_group_gaps}",
+    f"scene/capability admin ACLs must use {SCENE_CONFIGURATION_ADMIN_GROUP}: {scene_acl_group_gaps}",
 )
 scene_governance_view_text = (ROOT / SCENE_GOVERNANCE_VIEW).read_text(encoding="utf-8")
 assert_true(
@@ -496,7 +496,7 @@ assert_true(
     "runtime user management must explicitly filter canonical platform admins",
 )
 for rel_path in (
-    "addons/smart_construction_core/controllers/pack_controller.py",
+    "addons/smart_construction_core/services/configuration_pack_service.py",
     "addons/smart_construction_core/models/support/scene_orchestration.py",
 ):
     text = (ROOT / rel_path).read_text(encoding="utf-8")

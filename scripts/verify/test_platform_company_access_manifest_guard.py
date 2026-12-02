@@ -18,6 +18,7 @@ BODY = [
             isinstance(target, ast.Name)
             and target.id in {
                 "CUSTOM_SECURITY_POLICY_GLOB",
+                "FORBIDDEN_DIRECT_SYSTEM_ADMIN_CHECKS",
                 "OPTIONAL_RETIRED_GUARD_SOURCE_PATHS",
                 "GENERAL_AUTHENTICATED_NAVIGATION_SURFACES",
             }
@@ -42,6 +43,16 @@ general_authenticated_navigation_surfaces = NAMESPACE["GENERAL_AUTHENTICATED_NAV
 
 
 class PlatformCompanyAccessManifestGuardTest(unittest.TestCase):
+    def test_active_app_shell_is_required_after_industry_copy_retirement(self):
+        paths = NAMESPACE["FORBIDDEN_DIRECT_SYSTEM_ADMIN_CHECKS"]
+        active = "addons/smart_core/handlers/app_shell.py"
+        self.assertIn(active, paths)
+        for name in ("app_catalog", "app_open"):
+            self.assertNotIn(f"addons/smart_construction_core/handlers/{name}.py", paths)
+        with tempfile.TemporaryDirectory() as directory:
+            with self.assertRaises(FileNotFoundError):
+                guard_source_text(Path(directory), active)
+
     def test_optional_customer_policy_absence_is_valid(self):
         with tempfile.TemporaryDirectory() as directory:
             self.assertEqual(custom_security_policy_paths(Path(directory)), [])

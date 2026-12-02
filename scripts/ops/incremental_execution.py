@@ -23,7 +23,7 @@ def sha256_file(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else ""
 
 
-def runtime_tree_sha256(root: Path) -> str:
+def runtime_tree_sha256(root: Path, *, excluded_prefixes: tuple[str, ...] = NON_RUNTIME_PREFIXES) -> str:
     """Hash current runtime input bytes, including dirty and untracked source."""
     try:
         paths = subprocess.run(
@@ -45,7 +45,7 @@ def runtime_tree_sha256(root: Path) -> str:
     digest = hashlib.sha256()
     for raw_path in sorted({path for path in paths if path}):
         relative = raw_path.decode("utf-8")
-        if relative.startswith(NON_RUNTIME_PREFIXES):
+        if relative.startswith(excluded_prefixes):
             continue
         path = root / relative
         digest.update(raw_path + b"\0")

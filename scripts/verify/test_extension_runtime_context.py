@@ -16,9 +16,10 @@ LOADER_PATH = ROOT / "addons/smart_core/core/extension_loader.py"
 
 def _install_extension_module(name: str, marker: str):
     module = types.ModuleType("odoo.addons.%s" % name)
+    handler = type(marker, (), {"INTENT_TYPE": marker, "ALIASES": ()})
 
     def register(registry):
-        registry[marker] = marker
+        registry[marker] = handler
 
     module.smart_core_register = register
     sys.modules["odoo.addons.%s" % name] = module
@@ -26,9 +27,10 @@ def _install_extension_module(name: str, marker: str):
 
 def _install_duplicate_extension_module(name: str, marker: str):
     module = types.ModuleType("odoo.addons.%s" % name)
+    handler = type("%sHandler" % name, (), {"INTENT_TYPE": "duplicate.handler", "ALIASES": ()})
 
     def register(registry):
-        registry["duplicate.handler"] = marker
+        registry["duplicate.handler"] = handler
 
     module.smart_core_register = register
     sys.modules["odoo.addons.%s" % name] = module
@@ -48,6 +50,32 @@ def _load_loader():
 
     registry = types.ModuleType("%s.handler_registry" % core_package)
     registry.base_handlers = lambda: {"base.handler": object}
+
+    class IntentRegistrationError(RuntimeError):
+        def __init__(self, key):
+            self.key = key
+            self.previous_owner = ""
+            super().__init__(key)
+
+    def declared_handler_names(handler):
+        if not hasattr(handler, "INTENT_TYPE"):
+            return frozenset()
+        return frozenset({handler.INTENT_TYPE, *getattr(handler, "ALIASES", ())})
+
+    def register_handler_declaration(handlers, handler, owner=""):
+        del owner
+        keys = declared_handler_names(handler)
+        for key in keys:
+            previous = handlers.get(key)
+            if previous is not None and previous is not handler:
+                raise IntentRegistrationError(key)
+        for key in keys:
+            handlers[key] = handler
+        return handler.INTENT_TYPE, tuple(getattr(handler, "ALIASES", ()))
+
+    registry.IntentRegistrationError = IntentRegistrationError
+    registry.declared_handler_names = declared_handler_names
+    registry.register_handler_declaration = register_handler_declaration
     sys.modules[registry.__name__] = registry
 
     contracts = types.ModuleType("%s.extension_hook_contracts" % core_package)
@@ -378,6 +406,40 @@ class ExtensionRuntimeContextTests(unittest.TestCase):
         with self.assertRaisesRegex(
             self.loader.ExtensionRuntimeError,
             "duplicate intent registration",
+        ):
+            self.loader.handlers_for_env(env)
+
+    def test_typed_extension_declaration_owns_canonical_and_aliases(self):
+        handler = type(
+            "TypedHandler",
+            (),
+            {"INTENT_TYPE": "typed.intent", "ALIASES": ("typed.alias",)},
+        )
+        module = types.ModuleType("odoo.addons.extension_typed")
+
+        def register(registry):
+            registry["typed.intent"] = handler
+
+        module.smart_core_register = register
+        sys.modules[module.__name__] = module
+        env = _Env(SimpleNamespace(), "extension_typed", {"extension_typed": "installed"})
+        handlers = self.loader.handlers_for_env(env)
+        self.assertIs(handlers["typed.intent"], handler)
+        self.assertIs(handlers["typed.alias"], handler)
+
+    def test_typed_extension_cannot_register_undeclared_name(self):
+        handler = type("TypedHandler", (), {"INTENT_TYPE": "typed.intent", "ALIASES": ()})
+        module = types.ModuleType("odoo.addons.extension_undeclared")
+
+        def register(registry):
+            registry["typed.undeclared"] = handler
+
+        module.smart_core_register = register
+        sys.modules[module.__name__] = module
+        env = _Env(SimpleNamespace(), "extension_undeclared", {"extension_undeclared": "installed"})
+        with self.assertRaisesRegex(
+            self.loader.ExtensionRuntimeError,
+            "undeclared intent registration",
         ):
             self.loader.handlers_for_env(env)
 

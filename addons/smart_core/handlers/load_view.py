@@ -25,6 +25,8 @@ SENSITIVE_SYSTEM_MODELS = {
 
 
 class LoadModelViewHandler(BaseIntentHandler):
+    EXECUTION_POLICIES = ('read',)
+    EXECUTION_FAMILY = "projection_read"
     INTENT_TYPE = "load_view"
     DESCRIPTION = "兼容入口：统一代理到 load_contract"
     SOURCE_KIND = "load_contract_legacy_proxy"
@@ -61,12 +63,7 @@ class LoadModelViewHandler(BaseIntentHandler):
         if view_id:
             payload["params"]["context"] = {"requested_view_id": view_id}
 
-        proxied = LoadContractHandler(
-            env=self.env,
-            su_env=self.su_env,
-            context=self.context,
-            payload=payload,
-        ).handle(payload=payload, ctx=self.context)
+        proxied = self.execute_intent(LoadContractHandler.INTENT_TYPE, payload=payload, context=self.context)
 
         status = str((proxied or {}).get("status") or "").lower()
         code = int((proxied or {}).get("code") or (304 if status == "not_modified" else 200))

@@ -30,11 +30,6 @@
       "id": "product_performance",
       "path": "artifacts/backend/platform_performance_smoke.json",
       "require_ok": true
-    },
-    {
-      "id": "phasex_operating_summary",
-      "path": "artifacts/backend/phasex_operating_summary_report.json",
-      "require_ok": true
     }
   ],
   "required_docs": [

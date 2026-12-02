@@ -11,6 +11,8 @@ from odoo.addons.smart_construction_core.handlers.reason_codes import (
 
 
 class CapabilityVisibilityReportHandler(BaseIntentHandler):
+    EXECUTION_POLICIES = ('read',)
+    EXECUTION_FAMILY = "projection_read"
     INTENT_TYPE = "capability.visibility.report"
     DESCRIPTION = "Capability visibility/lock report for current user"
     VERSION = "1.0.0"

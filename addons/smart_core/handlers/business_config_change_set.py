@@ -56,6 +56,7 @@ def _integer(value: Any) -> int:
 
 
 class _ChangeSetBase(BaseIntentHandler):
+    EXECUTION_FAMILY = "configuration_lifecycle"
     REQUIRED_GROUPS = [BUSINESS_CONFIG_GROUP]
     ACL_MODE = "explicit_check"
     SOURCE_AUTHORITIES = (CHANGE_SET_MODEL, ITEM_MODEL, "ui.business.config.contract")
@@ -199,7 +200,7 @@ class _ChangeSetBase(BaseIntentHandler):
             params["accepted_contract_versions"] = accepted_contract_versions
         if preview_token:
             params.update(preview_token=preview_token, preview_role_key=owner_role)
-        result = UiContractV2Handler(self.env, su_env=self.env["ir.model"].sudo().env).handle(params)
+        result = self.execute_intent(UiContractV2Handler.INTENT_TYPE, payload=params)
         result = result.to_legacy_dict() if hasattr(result, "to_legacy_dict") else result
         if not result.get("ok", True) or not (result.get("data") or {}).get("layoutContract"):
             raise ValidationError("最终表单契约合成失败：%s" % str(result.get("error") or result.get("message") or "missing layoutContract"))
@@ -238,8 +239,14 @@ class _ChangeSetBase(BaseIntentHandler):
 
 
 class BusinessConfigChangeSetOpenHandler(_ChangeSetBase):
+    EXECUTION_POLICIES = ('read', 'create')
     INTENT_TYPE = BUSINESS_CONFIG_INTENTS["change_set_open"]
     NON_IDEMPOTENT_ALLOWED = "creates or resumes an owner-scoped draft change set"
+
+    @classmethod
+    def execution_policy_for(cls, params=None):
+        params = params or {}
+        return "read" if params.get("resume_only") and params.get("fresh") is not True else "create"
 
     def handle(self, payload=None, ctx=None):
         del ctx
@@ -289,6 +296,7 @@ class BusinessConfigChangeSetOpenHandler(_ChangeSetBase):
 
 
 class BusinessConfigChangeSetGetHandler(_ChangeSetBase):
+    EXECUTION_POLICIES = ('read',)
     INTENT_TYPE = BUSINESS_CONFIG_INTENTS["change_set_get"]
 
     def handle(self, payload=None, ctx=None):
@@ -301,6 +309,7 @@ class BusinessConfigChangeSetGetHandler(_ChangeSetBase):
 
 
 class BusinessConfigChangeSetStageHandler(_ChangeSetBase):
+    EXECUTION_POLICIES = ('write',)
     INTENT_TYPE = BUSINESS_CONFIG_INTENTS["change_set_stage"]
     NON_IDEMPOTENT_ALLOWED = "stores reversible draft payload without publishing runtime contracts"
 
@@ -376,6 +385,7 @@ class BusinessConfigChangeSetStageHandler(_ChangeSetBase):
 
 
 class BusinessConfigChangeSetValidateHandler(_ChangeSetBase):
+    EXECUTION_POLICIES = ('write',)
     INTENT_TYPE = BUSINESS_CONFIG_INTENTS["change_set_validate"]
     NON_IDEMPOTENT_ALLOWED = "records validation results on owner-scoped draft items"
 
@@ -420,6 +430,7 @@ class BusinessConfigChangeSetValidateHandler(_ChangeSetBase):
 
 
 class BusinessConfigChangeSetPreviewHandler(BusinessConfigChangeSetValidateHandler):
+    EXECUTION_POLICIES = ('write',)
     INTENT_TYPE = BUSINESS_CONFIG_INTENTS["change_set_preview"]
     NON_IDEMPOTENT_ALLOWED = "issues an expiring owner-scoped preview token without changing published contracts"
 
@@ -474,6 +485,7 @@ class BusinessConfigChangeSetPreviewHandler(BusinessConfigChangeSetValidateHandl
 
 
 class BusinessConfigChangeSetPublishHandler(_ChangeSetBase):
+    EXECUTION_POLICIES = ('write',)
     INTENT_TYPE = BUSINESS_CONFIG_INTENTS["change_set_publish"]
     NON_IDEMPOTENT_ALLOWED = "atomically publishes validated reversible configuration contracts"
 
@@ -568,7 +580,7 @@ class BusinessConfigChangeSetPublishHandler(_ChangeSetBase):
         from .menu_configuration import MenuConfigurationSaveHandler
 
         params = item.draft_payload if isinstance(item.draft_payload, dict) else {}
-        result = MenuConfigurationSaveHandler(env=self.env, payload={"params": params}).handle(payload={"params": params})
+        result = self.execute_intent(MenuConfigurationSaveHandler.INTENT_TYPE, payload={"params": params})
         if not isinstance(result, dict) or result.get("ok") is not True:
             error = result.get("error") if isinstance(result, dict) else {}
             raise ValidationError(_text((error or {}).get("message")) or "菜单配置发布失败")
@@ -673,6 +685,7 @@ class BusinessConfigChangeSetPublishHandler(_ChangeSetBase):
 
 
 class BusinessConfigChangeSetRollbackHandler(_ChangeSetBase):
+    EXECUTION_POLICIES = ('write',)
     INTENT_TYPE = BUSINESS_CONFIG_INTENTS["change_set_rollback"]
     NON_IDEMPOTENT_ALLOWED = "creates a new rollback batch while preserving published history"
 
@@ -772,6 +785,7 @@ class BusinessConfigChangeSetRollbackHandler(_ChangeSetBase):
 
 
 class BusinessConfigChangeSetDiscardHandler(_ChangeSetBase):
+    EXECUTION_POLICIES = ('write',)
     INTENT_TYPE = BUSINESS_CONFIG_INTENTS["change_set_discard"]
     NON_IDEMPOTENT_ALLOWED = "discards only owner-scoped unpublished draft state"
 
@@ -789,6 +803,7 @@ class BusinessConfigChangeSetDiscardHandler(_ChangeSetBase):
 
 class BusinessConfigMutationAuditSnapshotHandler(_ChangeSetBase):
     """Read-only mutation counter used by browser safety acceptance."""
+    EXECUTION_POLICIES = ('read',)
 
     INTENT_TYPE = BUSINESS_CONFIG_INTENTS["mutation_audit_snapshot"]
     SOURCE_AUTHORITIES = (MUTATION_AUDIT_MODEL,)

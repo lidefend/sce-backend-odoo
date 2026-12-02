@@ -11,6 +11,8 @@ from odoo.addons.smart_construction_core.handlers.project_context_resolver impor
 
 
 class ProjectDashboardOpenHandler(ProjectContextResolverMixin, BaseIntentHandler):
+    EXECUTION_POLICIES = ('read',)
+    EXECUTION_FAMILY = "projection_read"
     INTENT_TYPE = "project.dashboard.open"
     DESCRIPTION = "历史入口转发到 project.dashboard.enter"
     VERSION = "1.0.0"
@@ -30,8 +32,8 @@ class ProjectDashboardOpenHandler(ProjectContextResolverMixin, BaseIntentHandler
         if isinstance(params, dict) and isinstance(params.get("params"), dict):
             params = params.get("params") or {}
         ctx = ctx or {}
-        delegate = ProjectDashboardEnterHandler(self.env, payload=params, context=self.context)
-        delegated = delegate.handle(payload=params, ctx=ctx)
+        delegate_payload = params
+        delegated = self.execute_intent(ProjectDashboardEnterHandler.INTENT_TYPE, payload=delegate_payload, context=ctx)
         meta = delegated.get("meta") if isinstance(delegated.get("meta"), dict) else {}
         meta.update(
             {

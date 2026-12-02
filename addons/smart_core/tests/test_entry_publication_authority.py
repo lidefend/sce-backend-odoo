@@ -222,7 +222,18 @@ class EntryPublicationTest(unittest.TestCase):
             def __init__(self, env=None, su_env=None, request=None, context=None, payload=None):
                 self.env, self.su_env, self.request, self.context = env, su_env, request, context
                 self.params = (payload or {}).get("params", {})
+            def execute_intent(self, intent, *, payload, context=None):
+                # This consumer test supplies projection facts at the shared
+                # dispatch boundary; installed tests own dispatcher admission.
+                if intent == ContractReader.INTENT_TYPE:
+                    child = ContractReader(env=self.env, payload=payload, context=context)
+                elif intent == self.INTENT_TYPE:
+                    child = type(self)(env=self.env, payload=payload, context=context)
+                else:
+                    raise AssertionError("unexpected nested intent: " + intent)
+                return child.handle()
         class ContractReader(Base):
+            INTENT_TYPE = "ui.contract.v2"
             def handle(self):
                 tests.contract_reads.append(self.params)
                 return {"ok": True, "data": contracts[self.params["model"]]}

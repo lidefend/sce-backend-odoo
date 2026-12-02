@@ -2,6 +2,8 @@
 from ..core.base_handler import BaseIntentHandler
 
 class LoadMetadataHandler(BaseIntentHandler):
+    EXECUTION_POLICIES = ('read',)
+    EXECUTION_FAMILY = "projection_read"
     INTENT_TYPE = "load_metadata"
     DESCRIPTION = "加载模型字段定义"
     SOURCE_KIND = "odoo_fields_get_projection"

@@ -1,10 +1,7 @@
 # -*- coding: utf-8 -*-
 from odoo.tests.common import TransactionCase, tagged
 
-from odoo.addons.smart_construction_core.handlers.app_catalog import (
-    APP_DELIVERY_FALLBACK_META,
-    APP_DELIVERY_SOURCE_AUTHORITY,
-)
+from odoo.addons.smart_core.handlers.app_shell import AppCatalogHandler, AppNavHandler, AppOpenHandler
 from odoo.addons.smart_construction_core.handlers.approval_policy_configuration import ApprovalPolicyConfigGetHandler
 from odoo.addons.smart_construction_core.handlers.business_evidence_trace import BusinessEvidenceTraceHandler
 from odoo.addons.smart_construction_core.handlers.capability_describe import CapabilityDescribeHandler
@@ -179,11 +176,13 @@ class TestConstructionOdooNativeAlignmentBoundaries(TransactionCase):
         self.assertIn("project.project", source.get("authorities") or [])
 
     def test_delivery_and_observability_handlers_do_not_claim_business_fact_authority(self):
-        self.assertTrue(APP_DELIVERY_SOURCE_AUTHORITY.get("delivery_only"))
-        self.assertTrue(APP_DELIVERY_SOURCE_AUTHORITY.get("no_business_fact_authority"))
-        self.assertTrue(APP_DELIVERY_FALLBACK_META.get("fallback"))
-        self.assertEqual(APP_DELIVERY_FALLBACK_META.get("fallback_kind"), "delivery_navigation_fallback")
-        self.assertTrue(APP_DELIVERY_FALLBACK_META.get("no_business_fact_authority"))
+        for handler in (AppCatalogHandler, AppNavHandler, AppOpenHandler):
+            source = handler.source_authority_contract()
+            self.assertTrue(source.get("projection_only"))
+            self.assertTrue(source.get("no_business_fact_authority"))
+            self.assertTrue(source.get("rebuildable"))
+            self.assertEqual(source.get("runtime_carrier"), handler.INTENT_TYPE)
+            self.assertTrue(source.get("authorities"))
         self.assertEqual(CapabilityDescribeHandler.SOURCE_AUTHORITY.get("kind"), "capability_delivery_projection")
         self.assertTrue(CapabilityDescribeHandler.SOURCE_AUTHORITY.get("no_business_fact_authority"))
         self.assertTrue(CapabilityVisibilityReportHandler.SOURCE_AUTHORITY.get("delivery_only"))

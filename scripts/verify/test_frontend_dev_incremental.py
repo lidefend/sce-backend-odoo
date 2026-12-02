@@ -117,6 +117,32 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertIn(target, select_targets([path]))
 
+    def test_handler_declarations_select_installed_registry_contract(self):
+        for module in ("smart_core", "smart_construction_core", "smart_construction_scene", "smart_owner_core"):
+            with self.subTest(module=module):
+                selected = select_iteration_targets([f"addons/{module}/handlers/new_command.py"])
+                self.assertIn("verify.intent.execution_boundary.guard", selected)
+                self.assertIn("verify.extension.runtime_context.orm", selected)
+        self.assertNotIn("verify.extension.runtime_context.orm",
+                         select_iteration_targets(["docs/unrelated.md"]))
+        selected = select_iteration_targets(["addons/smart_construction_core/handlers/product_surface_projection.py"])
+        self.assertIn("verify.product_surface_projection.orm", selected)
+
+    def test_portal_lifecycle_inputs_select_real_projection_and_transport_guards(self):
+        for path in (
+            "addons/smart_construction_core/services/portal_lifecycle_contract_service.py",
+            "addons/smart_construction_portal/controllers/portal_controller.py",
+            "addons/smart_construction_portal/services/portal_contract_service.py",
+            "addons/smart_construction_portal/tests/test_portal_contract_dashboard.py",
+            "addons/smart_construction_portal/static/src/services/api.js",
+        ):
+            with self.subTest(path=path):
+                targets = select_iteration_targets([path])
+                self.assertIn("verify.product_surface_projection.orm", targets)
+                self.assertIn("verify.intent.execution_boundary.guard", targets)
+        self.assertNotIn("verify.product_surface_projection.orm",
+                         select_iteration_targets(["docs/unrelated.md"]))
+
     def test_release_tool_tests_remain_in_full_lane_without_selecting_full_lane(self):
         from scripts.audit.verification_lane_coverage import parse_make
         _targets, _recipes, prerequisites, _phony = parse_make(Path(__file__).resolve().parents[2])
@@ -788,7 +814,10 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             with self.subTest(path=path):
                 targets = set(select_targets([path]))
                 self.assertIn("verify.industry_business_model_02.orm", targets)
-                self.assertIn("verify.industry_business_model_02.data_audit", targets)
+                if path == "scripts/verify/industry_business_model_02_data_audit.py":
+                    self.assertIn("verify.industry_business_model_02.data_audit", targets)
+                else:
+                    self.assertNotIn("verify.industry_business_model_02.data_audit", targets)
 
     def test_polymorphic_contract_selects_real_producer_decoder_chain(self):
         for path in (
@@ -1283,7 +1312,6 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
                 "addons/smart_core/core/action_target_schema.py"
             ]),
             [
-                "verify.frontend.contract_fidelity.plan.unit",
                 "verify.frontend.page_contract_boundary.guard",
                 "verify.p0_contract_producer.p0c.unit",
                 "verify.page_contract.action_schema_semantics.guard",
@@ -1294,7 +1322,6 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
                 "addons/smart_core/core/page_block_action_contract.py"
             ]),
             [
-                "verify.frontend.contract_fidelity.plan.unit",
                 "verify.p0_contract_producer.p0a.backend_unit",
                 "verify.p0_contract_producer.p0a.descriptor_conformance",
                 "verify.p0_contract_producer.p0a.money",
@@ -1308,7 +1335,6 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
                 "frontend/apps/web/src/app/pageOrchestration.ts"
             ]),
             [
-                "verify.frontend.contract_fidelity.plan.unit",
                 "verify.frontend.lint.src",
                 "verify.frontend.systemic.convergence.static",
                 "verify.frontend.typecheck.strict",
@@ -1342,6 +1368,7 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
                 "verify.tender_award_fact.orm",
             ],
             "addons/smart_core/handlers/route_authority_validate.py": [
+                "verify.extension.runtime_context.orm", "verify.intent.execution_boundary.guard",
                 "verify.execute_button.authority.unit",
                 "verify.product.entry_publication.unit",
             ],
@@ -1357,7 +1384,7 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
         }
         for path, expected in cases.items():
             with self.subTest(path=path):
-                self.assertEqual(select_targets([path]), expected)
+                self.assertEqual(select_targets([path]), sorted(expected))
 
     def test_page_identity_sources_and_tests_select_their_own_guard(self) -> None:
         for path in (
@@ -1814,6 +1841,7 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
                         "verify.system_init.menu_boundary.guard",
                     ] if path != "addons/smart_core/handlers/system_init.py" else [
                         "verify.backend.navigation_delivery.unit",
+                        "verify.extension.runtime_context.orm", "verify.intent.execution_boundary.guard",
                         "verify.platform.duty.contract.unit",
                         "verify.platform.multi_company.orm",
                         "verify.scenario.center_projection.guard",
@@ -1844,6 +1872,9 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
         self.assertEqual(select_targets(["addons/smart_core/tests/test_intent_smoke.py"]), [
             "verify.smart_core.intent_smoke.orm",
         ])
+
+    def test_executable_contract_cases_select_catalog_validation(self) -> None:
+        self.assertIn("verify.contract.catalog", select_targets(["docs/contract/cases.yml"]))
 
     def test_runtime_capability_catalog_selects_its_projection_unit(self) -> None:
         for path in (
@@ -1883,7 +1914,7 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertEqual(
                     select_targets([path]),
-                    ["verify.platform.capability_explorer.unit"],
+                    ["verify.extension.runtime_context.orm", "verify.intent.execution_boundary.guard", "verify.platform.capability_explorer.unit"] if path == "addons/smart_core/handlers/platform_capability_explorer.py" else ["verify.platform.capability_explorer.unit"],
                 )
 
     def test_v2_source_side_contract_carriers_select_assembler_chain(self) -> None:
@@ -1956,6 +1987,7 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
                     [
                         "verify.admin_close_01.runtime.orm",
                         "verify.daily.permission_truth.capability.orm",
+                        *(["verify.extension.runtime_context.orm", "verify.intent.execution_boundary.guard"] if path == "addons/smart_construction_scene/handlers/scenario_activation.py" else []),
                         "verify.navigation.publication_consumers.unit",
                     ],
                 )
@@ -2016,7 +2048,6 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
         self.assertEqual(
             select_targets(["addons/smart_core/core/page_contracts_builder.py"]),
             [
-                "verify.frontend.contract_fidelity.plan.unit",
                 "verify.frontend.page_contract_boundary.guard",
                 "verify.p0_contract_producer.p0c.unit",
                 "verify.page_contract.action_schema_semantics.guard",
@@ -2355,7 +2386,7 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             "scripts/verify/test_native_action_view_set.py",
         ):
             with self.subTest(path=path):
-                self.assertEqual(set(select_targets([path])), expected)
+                self.assertEqual(set(select_targets([path])), expected | ({"verify.extension.runtime_context.orm", "verify.intent.execution_boundary.guard"} if path == "addons/smart_core/handlers/ui_contract_preview.py" else set()))
 
     def test_contract_governance_loader_paths_select_the_architecture_suite(self) -> None:
         self.assertEqual(
@@ -2489,11 +2520,18 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             ["verify.workflow_action_semantics.guard"],
         )
 
-    def test_fidelity_sources_are_selected_from_declared_evidence(self):
-        evidence = json.loads((ROOT / "docs/architecture/p0_contract_producer_01/remediation_design.json").read_text())
-        for path in evidence["source_evidence"]:
+    def test_fidelity_target_selects_actual_inputs_without_historical_handler_hashes(self):
+        from scripts.verify.contract_fidelity_plan_guard import UNIT_INPUTS
+        target = "verify.frontend.contract_fidelity.plan.unit"
+        for path in UNIT_INPUTS:
             with self.subTest(path=path):
-                self.assertIn("verify.frontend.contract_fidelity.plan.unit", select_targets([path]))
+                self.assertIn(target, select_targets([path]))
+        for path in ("addons/smart_core/handlers/file_download.py", "addons/smart_core/handlers/ui_contract_v2.py",
+                     "addons/smart_core/security/intent_permission.py"):
+            with self.subTest(path=path):
+                selected = select_targets([path])
+                self.assertNotIn(target, selected)
+                self.assertTrue(selected, "runtime inputs still require their real owning tests")
 
     def test_stable_projection_all_declared_read_inputs_select_guard(self):
         import re
@@ -2536,11 +2574,10 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertEqual(
                     select_targets([path]),
-                    [
-                        "verify.backend.contract_lifecycle.authority",
-                        "verify.frontend.contract_v2_render_authority.unit",
-                        "verify.unified_page_contract.v2.schema",
-                    ] + (["verify.unified_page_contract.v2.stable_projection"]
+                    ["verify.backend.contract_lifecycle.authority"]
+                    + (["verify.frontend.contract_fidelity.plan.unit"] if path.endswith("examples/form_project.json") else [])
+                    + ["verify.frontend.contract_v2_render_authority.unit", "verify.unified_page_contract.v2.schema"]
+                    + (["verify.unified_page_contract.v2.stable_projection"]
                          if path.endswith("unified_page_contract_v2.schema.json") else []),
                 )
         for path in (
@@ -2621,6 +2658,7 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
                 "verify.extension.hook_contracts.unit",
                 "verify.extension.hook_resolver.unit",
                 "verify.extension.native_alignment.orm",
+                "verify.smart_core.file_download.unit",
             ],
         )
         self.assertEqual(
@@ -2753,6 +2791,71 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             self.assertIn("verify.native_business.execution.orm", targets)
             self.assertIn("verify.intent.execution_boundary.guard", targets)
 
+    def test_owner_domain_behavior_selects_its_own_module(self):
+        for path in ("handlers/owner_payment_request.py", "services/capability_registry_owner.py",
+                     "tests/test_core_extension_contract.py"):
+            targets = select_targets(["addons/smart_owner_core/" + path])
+            self.assertIn("verify.smart_owner_core.extension_module_baseline", targets)
+            self.assertNotIn("verify.smart_construction_core.module_baseline", targets)
+
+    def test_file_download_authority_and_consumed_scope_helpers_select_real_tests(self):
+        for relative in ("handlers/file_download.py", "tests/test_file_download_authorization.py"):
+            self.assertIn("verify.smart_core.file_download.orm", select_targets(["addons/smart_core/" + relative]))
+        for relative in ("handlers/file_download.py", "tests/test_file_download_locator_policy.py",
+                         "core/project_context.py", "core/request_params.py", "utils/extension_hooks.py"):
+            self.assertIn("verify.smart_core.file_download.unit", select_targets(["addons/smart_core/" + relative]))
+
+    def test_company_authority_guard_and_tests_share_the_same_owner(self):
+        for filename in ("platform_company_access_manifest_guard.py", "test_platform_company_access_manifest_guard.py"):
+            self.assertIn("verify.platform_company_access_manifest.guard",
+                          select_targets(["scripts/verify/" + filename]))
+
+    def test_retired_app_entries_select_live_navigation_and_retirement_guard(self):
+        for name in ("app_catalog", "app_nav", "app_open"):
+            targets = set(select_targets([f"addons/smart_construction_core/handlers/{name}.py"]))
+            self.assertIn("verify.backend.navigation_delivery.unit", targets)
+            self.assertIn("verify.backend.app_entry.retirement.guard", targets)
+        for name in ("test_app_shell_boundaries", "test_admin_predicate_split"):
+            self.assertIn("verify.backend.navigation_delivery.unit", select_targets([
+                f"addons/smart_core/tests/{name}.py",
+            ]))
+        self.assertNotIn("verify.backend.app_entry.retirement.guard", select_targets([
+            "docs/architecture/backend_execution_chain_convergence_v1.md",
+        ]))
+
+    def test_transaction_outcome_consumers_select_behavioral_checks(self):
+        cases = {
+            "addons/smart_core/core/http_result_policy.py": {
+                "verify.extension.consumers.unit",
+                "verify.intent_group.authorization.unit",
+                "verify.local.dev.runtime.performance.unit",
+            },
+            "addons/smart_core/controllers/intent_dispatcher.py": {
+                "verify.intent_group.authorization.unit",
+                "verify.local.dev.runtime.performance.unit",
+            },
+            "addons/smart_core/core/intent_router.py": {
+                "verify.extension.consumers.unit",
+                "verify.local.dev.runtime.performance.unit",
+            },
+        }
+        for path, required in cases.items():
+            with self.subTest(path=path):
+                self.assertTrue(required <= set(select_targets([path])))
+        self.assertNotIn("verify.local.dev.runtime.performance.unit", select_targets([
+            "docs/architecture/backend_execution_chain_convergence_v1.md",
+        ]))
+
+    def test_operation_policy_and_bootstrap_select_runtime_owners(self):
+        for path in ("core/intent_operation_policy.py", "tests/test_intent_operation_policy.py",
+                     "tests/test_http_result_policy.py"):
+            self.assertIn("verify.intent_group.authorization.unit",
+                          select_targets(["addons/smart_core/" + path]))
+        self.assertIn("verify.extension.runtime_context.orm",
+                      select_targets(["addons/smart_core/handlers/session_bootstrap.py"]))
+        self.assertNotIn("verify.extension.runtime_context.orm",
+                         select_targets(["docs/architecture/backend_execution_chain_convergence_v1.md"]))
+
     def test_authorization_boundary_paths_select_their_owning_checks(self) -> None:
         for name in ("load_metadata", "load_view", "meta_describe"):
             self.assertIn("verify.intent_group.authorization.unit",
@@ -2766,7 +2869,7 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
         )
         self.assertEqual(
             select_targets(["addons/smart_core/handlers/permission_check.py"]),
-            ["verify.permission_check.availability.unit"],
+            ["verify.extension.runtime_context.orm", "verify.intent.execution_boundary.guard", "verify.permission_check.availability.unit"],
         )
         self.assertEqual(
             select_targets(["addons/smart_construction_core/models/core/payment_request.py"]),
@@ -3391,6 +3494,7 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             ],
             "addons/smart_core/handlers/menu_configuration.py": [
                 "verify.business_config.unit",
+                "verify.extension.runtime_context.orm", "verify.intent.execution_boundary.guard",
                 "verify.frontend.navigation_shell.unit",
             ],
             "addons/smart_construction_core/tests/test_locked_menu_policy_initialization.py": [
@@ -3549,7 +3653,7 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
         }
         for path, targets in expected.items():
             with self.subTest(path=path):
-                self.assertEqual(select_targets([path]), targets)
+                self.assertEqual(select_targets([path]), sorted(targets))
 
     def test_project_evidence_summary_routes_only_to_dashboard_contract(self) -> None:
         for path in (
@@ -5214,6 +5318,18 @@ class IncrementalExecutionTest(unittest.TestCase):
         self.assertEqual(receipt["blockedTargets"], ["verify.frontend.typecheck.strict"])
         self.assertEqual(receipt["targetResults"], [])
 
+    def test_system_node_does_not_require_a_fake_npm_node_binary(self):
+        with mock.patch.object(incremental.shutil, "which", return_value="/usr/bin/node"):
+            self.assertEqual(incremental.environment_blockers(self.root,
+                ["verify.native_sidebar.scene_contract.unit"]), [])
+
+    def test_missing_system_node_still_blocks_its_actual_consumer(self):
+        with mock.patch.object(incremental.shutil, "which", return_value=None):
+            self.assertEqual(incremental.environment_blockers(self.root,
+                ["verify.native_sidebar.scene_contract.unit"]), ["PATH:node"])
+            self.assertEqual(incremental.environment_blockers(self.root,
+                ["verify.intent.execution_boundary.guard"]), [])
+
     def test_missing_frontend_toolchain_blocks_before_target_execution(self) -> None:
         self.root.joinpath("frontend/apps/web/node_modules/.bin/eslint").unlink()
         code, receipt = self.execute(registered=set(FRONTEND_SOURCE_TARGETS))
@@ -5912,7 +6028,9 @@ class RunScopedPlannerTest(unittest.TestCase):
         mutate=None,
     ) -> Path:
         fixture = self.fixture
-        targets = select_targets(changed_paths)
+        affected = incremental.select_iteration_targets(changed_paths)
+        remote = incremental.remote_integration_targets(affected)
+        targets = sorted(set(affected) - remote)
         folder = fixture.root / ".runtime/frontend-dev-validation/executions" / f"checkpoint-{head[:8]}"
         folder.mkdir(parents=True, exist_ok=True)
         result_rows = []
@@ -5944,6 +6062,7 @@ class RunScopedPlannerTest(unittest.TestCase):
             },
             "changedPaths": changed_paths,
             "requiredTargets": targets,
+            "deferredRemoteTargets": sorted(remote),
             "targetOrder": targets,
             "targetResults": result_rows,
             "notRunTargets": [],
@@ -6006,6 +6125,38 @@ class RunScopedPlannerTest(unittest.TestCase):
         self.assertEqual(payload['iterationBaselineSha'], checkpoint)
         self.assertEqual(payload['iterationBaselineKind'], 'verified_incremental_receipt')
         self.assertEqual(payload['changedPathCount'], 1)
+
+    def test_local_checkpoint_preserves_remote_module_obligations(self):
+        fixture = self.fixture
+        self._install_checkpoint_authority()
+        fixture.write('addons/smart_core/models/user_activation.py', 'checkpoint')
+        fixture.git('add', '.')
+        fixture.git('commit', '-qm', 'backend checkpoint')
+        checkpoint = fixture.git('rev-parse', 'HEAD')
+        paths = fixture.git('diff', '--name-only', fixture.run['baseline_sha'], checkpoint).splitlines()
+        path = self._write_checkpoint_receipt(checkpoint, paths, baseline_sha=fixture.run['baseline_sha'])
+        receipt = json.loads(path.read_text())
+        identity = incremental.current_execution_identity(fixture.root)
+        self.assertEqual(identity['authoritySha256'], receipt['identity']['authoritySha256'])
+        self.assertTrue(receipt['deferredRemoteTargets'])
+        self.assertNotIn('verify.smart_core.close_02.module_baseline', receipt['requiredTargets'])
+        self.assertEqual(iteration_scope(fixture.root, fixture.run)[:2],
+                         (checkpoint, 'verified_incremental_receipt'))
+        mutations = {
+            'missing remote obligation': lambda r: r.pop('deferredRemoteTargets'),
+            'invented remote obligation': lambda r: r['deferredRemoteTargets'].append('verify.unknown.module_baseline'),
+            'local test deferred': lambda r: r['deferredRemoteTargets'].append(r['requiredTargets'][0]),
+            'local failure': lambda r: r['targetResults'][0].update(status='failed', returncode=1),
+            'partial channel': lambda r: r.update(channel='backend'),
+            'excluded check': lambda r: r.update(excludedTargets=[r['requiredTargets'][0]]),
+        }
+        for label, mutate in mutations.items():
+            with self.subTest(label=label):
+                damaged = json.loads(json.dumps(receipt))
+                mutate(damaged)
+                path.write_text(json.dumps(damaged))
+                self.assertEqual(iteration_scope(fixture.root, fixture.run)[:2],
+                                 (fixture.run['baseline_sha'], 'run_baseline'))
 
     def test_incomplete_checkpoint_receipts_fall_back_to_run_baseline(self):
         fixture = self.fixture
@@ -6308,6 +6459,92 @@ class RunScopedPlannerTest(unittest.TestCase):
             payload["executionLayers"],
             ["frontend", "backend", "governance"],
         )
+
+
+class SameExecutionPrerequisiteEvidenceTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+        (self.root / ".runtime").mkdir()
+        (self.root / ".gitignore").write_text(".runtime/\n")
+        self.write_make()
+        (self.root / "source.txt").write_text("original\n")
+        subprocess.run(["git", "init", "-q", str(self.root)], check=True)
+        subprocess.run(["git", "-C", str(self.root), "add", "."], check=True)
+        subprocess.run(["git", "-C", str(self.root), "-c", "user.name=Test", "-c",
+                        "user.email=test@example.invalid", "commit", "-qm", "fixture"], check=True)
+
+    def write_make(self, *, extra_child="", parent_variable="", child_count=1):
+        (self.root / "Makefile").write_text(
+            ".PHONY: verify.child.unit verify.parent.unit\n"
+            "verify.child.unit:\n"
+            "\t@echo child >> .runtime/calls\n"
+            + ("\t@" + extra_child + "\n" if extra_child else "")
+            + f"\t@printf 'Ran {child_count} tests in 0.001s\\nOK\\n'\n"
+            + parent_variable
+            + "verify.parent.unit: verify.child.unit\n"
+            "\t@echo parent >> .runtime/calls\n"
+            "\t@printf 'Ran 1 tests in 0.001s\\nOK\\n'\n"
+        )
+
+    def execute(self):
+        targets = ["verify.child.unit", "verify.parent.unit"]
+        directory = self.root / ".runtime" / "execution"
+        with mock.patch.object(incremental, "select_iteration_targets", return_value=targets), \
+             mock.patch.object(incremental, "write_state"):
+            result = execute_targets(["source.txt"], root=self.root,
+                registered_targets=set(targets), offline_targets=set(targets), receipt_dir=directory)
+        return result, json.loads((directory / "receipt.json").read_text())
+
+    def test_actual_make_runs_a_proven_prerequisite_once(self):
+        code, receipt = self.execute()
+        self.assertEqual(code, 0)
+        self.assertEqual((self.root / ".runtime/calls").read_text().splitlines(), ["child", "parent"])
+        parent = receipt["targetResults"][1]
+        self.assertEqual(parent["satisfiedPrerequisites"], ["verify.child.unit"])
+        self.assertEqual(parent["prerequisiteEvidence"]["verify.child.unit"]["logSha256"],
+                         receipt["targetResults"][0]["logSha256"])
+        self.assertEqual(receipt["testCount"], 2)
+
+    def test_target_specific_variables_keep_distinct_execution_contexts(self):
+        self.write_make(parent_variable="verify.parent.unit: MODE=other\n")
+        code, receipt = self.execute()
+        self.assertEqual(code, 0)
+        self.assertEqual((self.root / ".runtime/calls").read_text().splitlines(), ["child", "child", "parent"])
+        self.assertNotIn("satisfiedPrerequisites", receipt["targetResults"][1])
+
+    def test_source_change_blocks_prerequisite_reuse(self):
+        self.write_make(extra_child="echo changed > source.txt")
+        code, receipt = self.execute()
+        self.assertEqual(code, 2)
+        self.assertEqual(receipt["status"], "blocked")
+        self.assertIn("source changed", receipt["reason"])
+        self.assertEqual((self.root / ".runtime/calls").read_text().splitlines(), ["child"])
+
+    def test_zero_test_child_cannot_be_hidden_by_positive_parent(self):
+        self.write_make(child_count=0)
+        code, receipt = self.execute()
+        self.assertEqual(code, 1)
+        self.assertEqual(receipt["targetResults"][0]["status"], "failed")
+        self.assertEqual((self.root / ".runtime/calls").read_text().splitlines(), ["child"])
+
+    def test_old_file_option_does_not_suppress_recursive_make(self):
+        (self.root / "inner.mk").write_text(
+            ".PHONY: verify.child.unit\nverify.child.unit:\n\t@echo nested >> .runtime/calls\n")
+        with (self.root / "Makefile").open("a") as stream:
+            stream.write("\t@$(MAKE) --no-print-directory -f inner.mk verify.child.unit\n")
+        code, _receipt = self.execute()
+        self.assertEqual(code, 0)
+        self.assertEqual((self.root / ".runtime/calls").read_text().splitlines(), ["child", "parent", "nested"])
+
+    def test_runtime_and_failed_targets_are_not_eligible(self):
+        with (self.root / "Makefile").open("a") as stream:
+            stream.write(".PHONY: verify.database.orm\nverify.parent.unit: verify.database.orm\n")
+        rows = {"verify.child.unit": {"status": "failed", "returncode": 1},
+                "verify.database.orm": {"status": "passed", "returncode": 0}}
+        self.assertEqual(incremental.completed_make_prerequisites(self.root, "verify.parent.unit", rows,
+            declared_offline={"verify.child.unit"}), [])
 
 
 if __name__ == "__main__":

@@ -10,17 +10,20 @@ from typing import Dict, Any
 from werkzeug.exceptions import Unauthorized, Forbidden, BadRequest, NotFound
 from odoo.exceptions import AccessError, MissingError, AccessDenied
 
-from ..core.intent_router import route_intent_payload
+from ..core.intent_router import canonical_intent_name, route_intent_payload
 from ..core.context import RequestContext
 from ..core.http_result_policy import (
+    is_response as _is_response,
+    normalize_result_shape as _normalize_result_shape,
     normalize_result_ok,
     normalize_error_result,
     result_http_status,
     result_is_success,
-    result_transaction_action,
+    response_requires_rollback,
 )
 from ..core.intent_access_policy import ANONYMOUS_INTENTS, is_anonymous_allowed_intent
-from ..core.intent_operation_policy import is_write_intent, nested_params, normalize_intent_operation
+from ..core.intent_operation_policy import (nested_params, normalize_intent_operation,
+    ExecutionPolicyParameterError, ExecutionPolicyDeclarationError, UnknownIntentPolicyError)
 from ..core.request_transaction import rollback_request_env
 from ..security.intent_permission import check_intent_permission
 from ..security.namespace_errors import NamespaceError
@@ -56,15 +59,6 @@ def source_authority_contract() -> Dict[str, Any]:
 # ✅ 匿名白名单（仅在“匿名请求”识别为真时生效；见 _is_anon_req）
 ANON_ALLOWLIST = set(ANONYMOUS_INTENTS)
 
-# ✅ 意图别名：统一规范后再做白名单与分发
-INTENT_ALIASES = {
-    "bootstrap": "session.bootstrap",
-    "app.init": "system.init",
-    "system.init": "system.init",
-    "auth.login": "login",
-    "auth.machine.token": "auth.machine.token",
-}
-
 API_VERSION = "v1"
 CONTRACT_VERSION = "1.0.0"
 SCHEMA_VERSION = "1.0.0"
@@ -84,7 +78,7 @@ def _schema_version_for_intent(intent_name: str | None) -> str:
     return INTENT_SCHEMA_VERSIONS.get(str(intent_name or "").strip(), SCHEMA_VERSION)
 
 def _canon_intent(name: str) -> str:
-    return INTENT_ALIASES.get(name or "", name or "")
+    return canonical_intent_name(name or "", request.env)
 
 # ===================== CORS 工具 =====================
 
@@ -126,11 +120,6 @@ def _respond_empty(*, status: int = 204, trace_id: str | None = None):
     if trace_id:
         resp.headers["X-Trace-Id"] = trace_id
     return resp
-
-
-def _is_response(obj: Any) -> bool:
-    """鸭子类型判断是否为 Response 对象"""
-    return hasattr(obj, "headers") and hasattr(obj, "status_code") and hasattr(obj, "get_data")
 
 
 def _is_anon_req(headers) -> bool:
@@ -193,7 +182,7 @@ def _namespace_error(exc):
     return "", 0
 
 
-def _permission_error_details(intent_name: str, params: Dict[str, Any], message: str) -> dict:
+def _permission_error_details(intent_name: str, params: Dict[str, Any], message: str, *, env=None) -> dict:
     intent = str(intent_name or "").strip().lower()
     business_params = nested_params(params)
     details: Dict[str, Any] = {
@@ -202,10 +191,16 @@ def _permission_error_details(intent_name: str, params: Dict[str, Any], message:
     }
     if message:
         details["cause"] = str(message)
+    if intent != "api.data" and not intent.startswith("api.data."):
+        return details
     model = str((business_params or {}).get("model") or "").strip()
     op = str((business_params or {}).get("op") or "").strip().lower()
     if not op:
-        op = normalize_intent_operation(intent, business_params)
+        try:
+            op = normalize_intent_operation(intent, business_params, env=env if env is not None else request.env)
+        except (ExecutionPolicyDeclarationError, UnknownIntentPolicyError):
+            # Error details do not invent execution authority if resolution failed.
+            op = ""
     if intent == "api.data.batch":
         batch_action = str((business_params or {}).get("action") or "").strip().lower()
         if batch_action:
@@ -218,89 +213,12 @@ def _permission_error_details(intent_name: str, params: Dict[str, Any], message:
     return details
 
 
-def _is_write_request(intent_name: str, params: Dict[str, Any]) -> bool:
-    return is_write_intent(intent_name, params)
-
 # ===================== 结果归一化 =====================
-
-def _normalize_result_shape(res: Any) -> Dict[str, Any]:
-    """
-    归一化 handler 返回：
-    - (data, meta|code)：
-        * 若第二项为 int → 视为 HTTP code
-        * 若第二项为 dict → 视为 meta（其中的 code 会被提取到顶层）
-    - 仅 data 且包含 token/user/system → {"ok": True, "data": res, "meta": {}}
-    - dict 但未含 ok/data/meta → 自动补齐
-    - 其他类型 → {"ok": True, "data": {"raw": res}, "meta": {}}
-    - 若是 Response 对象 → {"__response__": res}（上层直接透传并补 CORS）
-    """
-    if _is_response(res):
-        return {"__response__": res}
-
-    # Support dataclass-like wrappers such as IntentExecutionResult.
-    to_legacy = getattr(res, "to_legacy_dict", None)
-    if callable(to_legacy):
-        try:
-            legacy = to_legacy()
-        except Exception:
-            legacy = None
-        if isinstance(legacy, dict):
-            out = dict(legacy)
-            out.setdefault("ok", True)
-            out.setdefault("data", {})
-            out.setdefault("meta", {})
-            return out
-
-    if hasattr(res, "ok") and hasattr(res, "data"):
-        out = {
-            "ok": bool(getattr(res, "ok", True)),
-            "data": getattr(res, "data", {}) or {},
-            "meta": getattr(res, "meta", {}) or {},
-        }
-        err = getattr(res, "error", None)
-        if err is not None:
-            out["error"] = err if isinstance(err, dict) else {"raw": str(err)}
-        code = getattr(res, "code", None)
-        if isinstance(code, int):
-            out["code"] = code
-        status = getattr(res, "status", None)
-        if status is not None:
-            out["status"] = str(status)
-        return out
-
-    if isinstance(res, (list, tuple)):
-        if len(res) == 2 and isinstance(res[0], dict):
-            data, second = res
-            code = None
-            meta = {}
-            if isinstance(second, int):
-                code = second
-            elif isinstance(second, dict):
-                meta = second or {}
-                if isinstance(meta.get("code"), int):
-                    code = meta["code"]
-            out = {"ok": True, "data": data or {}, "meta": meta}
-            if code is not None:
-                out["code"] = code
-            return out
-        return {"ok": True, "data": {"raw": res}, "meta": {}}
-
-    if isinstance(res, dict):
-        # 某些 Handler 会直接返回 {"token":...,"user":...}
-        if "data" not in res and ("token" in res or "user" in res or "system" in res):
-            return {"ok": True, "data": res, "meta": {}}
-        out = dict(res)
-        out.setdefault("ok", True)
-        out.setdefault("data", {})
-        out.setdefault("meta", {})
-        return out
-
-    return {"ok": True, "data": {"raw": res}, "meta": {}}
-
 
 # ===================== 控制器 =====================
 
 class IntentDispatcher(http.Controller):
+    EXECUTION_TRANSPORT = "business_intent"
     SOURCE_KIND = SOURCE_KIND
     SOURCE_AUTHORITIES = SOURCE_AUTHORITIES
     NO_BUSINESS_FACT_AUTHORITY = NO_BUSINESS_FACT_AUTHORITY
@@ -484,6 +402,8 @@ class IntentDispatcher(http.Controller):
 
             # Handler 若直接返回 Response：补 CORS 后原样返回
             if _is_response(raw_result):
+                if response_requires_rollback(None, raw_result.status_code):
+                    request.env.cr.rollback()
                 resp = raw_result
                 resp.headers.update(_cors_headers())
                 return resp
@@ -542,20 +462,10 @@ class IntentDispatcher(http.Controller):
                 resp.headers.update(headers)
                 return resp
 
-            # type='http' 路由不会自动提交事务；写请求成功才提交，失败写请求显式回滚。
-            tx_action = result_transaction_action(intent_name, params, result if isinstance(result, dict) else None, status)
-            if tx_action == "commit":
-                try:
-                    request.env.cr.commit()
-                except Exception:
-                    _logger.exception("intent commit failed: intent=%s trace=%s", intent_name, trace_id)
-                    return _error_response(INTERNAL_ERROR, "内部错误", 500, trace_id, intent_name=intent_name)
-            elif tx_action == "rollback":
-                try:
-                    request.env.cr.rollback()
-                except Exception:
-                    _logger.exception("intent rollback failed: intent=%s trace=%s", intent_name, trace_id)
-                    return _error_response(INTERNAL_ERROR, "内部错误", 500, trace_id, intent_name=intent_name)
+            # Successful requests commit once in Odoo service.model.retrying,
+            # after serialization. Failure envelopes roll back even for reads.
+            if response_requires_rollback(result, status):
+                request.env.cr.rollback()
 
             mark_phase("response_policy_transaction")
             response = request.make_json_response(result, status=status, headers=headers)
@@ -571,6 +481,9 @@ class IntentDispatcher(http.Controller):
             # the code's own status instead of guessing from the message text.
             _rollback_request_env(intent_name, trace_id)
             return _error_response(e.code, e.message, e.http_status, trace_id, intent_name=intent_name)
+        except (ExecutionPolicyParameterError, UnknownIntentPolicyError) as e:
+            _rollback_request_env(intent_name, trace_id)
+            return _error_response(e.code, str(e), e.http_status, trace_id, intent_name=intent_name)
         except AccessDenied as e:
             _rollback_request_env(intent_name, trace_id)
             ns_code, ns_status = _namespace_error(e)

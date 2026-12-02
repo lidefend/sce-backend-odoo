@@ -230,6 +230,7 @@
     "fix/verification-efficiency-01": ".agent/runs/VERIFY-EFFICIENCY-01/run.json",
     "fix/verify-correctness-escape-01-20261125": ".agent/runs/VERIFY-CORRECTNESS-01/run.json",
     "fix/verify-system-closeout-01-r2a-clean-20261127": ".agent/runs/VERIFY-SYSTEM-CLOSEOUT-01-R2A/run.json",
+    "refactor/backend-execution-chain-governance-20261202": ".agent/runs/BACKEND-EXECUTION-CHAIN-GOVERNANCE-20261202/run.json",
     "refactor/be00-be01-fact-closure-20261105": ".agent/runs/BE00-BE01-FACT-CLOSURE-20261105/run.json",
     "refactor/be02-product-fact-authority-20261105": ".agent/runs/BE02-PRODUCT-FACT-AUTHORITY-20261105/run.json",
     "refactor/scene-diagnosis-boundary-20261105": ".agent/runs/SCENE-DIAGNOSIS-BOUNDARY-20261105/run.json",

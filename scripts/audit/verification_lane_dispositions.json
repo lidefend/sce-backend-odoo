@@ -2641,11 +2641,6 @@
       "owner": "platform-team",
       "reason": "诊断/一次性验收 CLI，未被任何门禁消费；后续批次逐条定性为接线或退役。"
     },
-    "verify.phasex.operating.summary": {
-      "disposition": "candidate",
-      "owner": "platform-team",
-      "reason": "B3 引用口径求真（文档不再是执行引用）后显露的零执行引用 target；仅生成清单提及（无人类所有者）：docs/audit/guard_registry/guard_registry.json。登记待接线或退役，B3 按族处理。"
-    },
     "verify.phasex.p1": {
       "disposition": "diagnostic_cli",
       "owner": "platform-team",
@@ -3167,11 +3162,6 @@
       "owner": "platform-team",
       "reason": "B3 引用口径求真（文档不再是执行引用）后显露的零执行引用 target；批次叙述/台账提及：docs/audit/finance_handling_chain_matrix_2026-06-11.md。登记待接线或退役，B3 按族处理。"
     },
-    "verify.semantic.behavior.guard.report": {
-      "disposition": "candidate",
-      "owner": "platform-team",
-      "reason": "B3 引用口径求真（文档不再是执行引用）后显露的零执行引用 target；仅生成清单提及（无人类所有者）：docs/audit/guard_registry/guard_registry.json。登记待接线或退役，B3 按族处理。"
-    },
     "verify.smart_construction_core.close_03.module_baseline": {
       "disposition": "product_tooling",
       "owner": "construction-product-team",
@@ -3183,11 +3173,6 @@
       "reason": "duty 家族的聚焦验证入口（本地单测/ORM），需要本地 duty 环境或数据库，未接入任何自动化 lane；由本轮运行记录手工调用并留证。"
     },
     "verify.sprint.week1.audit.report": {
-      "disposition": "candidate",
-      "owner": "platform-team",
-      "reason": "B3 引用口径求真（文档不再是执行引用）后显露的零执行引用 target；仅生成清单提及（无人类所有者）：docs/audit/guard_registry/guard_registry.json。登记待接线或退役，B3 按族处理。"
-    },
-    "verify.sprint.week2.final.report": {
       "disposition": "candidate",
       "owner": "platform-team",
       "reason": "B3 引用口径求真（文档不再是执行引用）后显露的零执行引用 target；仅生成清单提及（无人类所有者）：docs/audit/guard_registry/guard_registry.json。登记待接线或退役，B3 按族处理。"

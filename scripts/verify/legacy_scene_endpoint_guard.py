@@ -15,17 +15,21 @@ SCAN_ROOTS = (
     ROOT / "scripts",
 )
 PATTERN = re.compile(r"/api/scenes/my")
-ALLOWLIST = {
-    "addons/smart_construction_core/controllers/scene_controller.py",
-    "addons/smart_construction_core/static/src/config/role_entry_map.js",
-    "addons/smart_construction_core/static/src/js/sc_sidebar.js",
-    "scripts/e2e/e2e_scene_smoke.py",
-    "scripts/verify/marketplace_smoke.py",
-    "scripts/verify/scene_admin_smoke.py",
-    "scripts/verify/scene_legacy_auth_smoke.py",
-    "scripts/verify/scene_legacy_deprecation_smoke.py",
-    "scripts/verify/scene_legacy_docs_guard.py",
+RETIRED_PATTERNS = {
+    "/api/scenes/import": re.compile(r"/api/scenes/import"),
+    "/api/scenes/export": re.compile(r"/api/scenes/export"),
+    "/api/packs/": re.compile(r"/api/packs/"),
+    "/api/ops/packs/": re.compile(r"/api/ops/packs/"),
+    "/api/portal/execute_button": re.compile(r"/api/portal/execute_button"),
+    "/api/insight": re.compile(r"/api/insight(?:\?|[\"'\\s])"),
+    "/api/contract/capability_matrix": re.compile(r"/api/contract/capability_matrix"),
+    "/api/contract/portal_dashboard": re.compile(r"/api/contract/portal_dashboard"),
+    "/api/contract/portal_execute_button": re.compile(r"/api/contract/portal_execute_button"),
+    "/api/meta/project_capabilities": re.compile(r"/api/meta/project_capabilities"),
+    "/api/preferences/get": re.compile(r"/api/preferences/get"),
+    "/api/preferences/set": re.compile(r"/api/preferences/set"),
 }
+ALLOWLIST = set()
 
 
 def _iter_files():
@@ -65,6 +69,9 @@ def main() -> int:
             hits.add(rel)
             if rel not in ALLOWLIST:
                 violations.append(f"{rel}: unexpected /api/scenes/my usage")
+        for route, pattern in RETIRED_PATTERNS.items():
+            if pattern.search(text):
+                violations.append(f"{rel}: retired route {route} still has a consumer")
 
     missing_allowlist = sorted(ALLOWLIST - hits)
     if missing_allowlist:

@@ -4,22 +4,22 @@ Generated from `test_inventory.csv`.
 
 ## Totals
 
-- Total assets: `1784`
+- Total assets: `1788`
 - Review queue: `4`
 - Unknown runtime: `3`
-- Long-running assets: `251`
+- Long-running assets: `252`
 - Manual gate review: `4`
 - Aggregate-covered assets: `225`
-- PR dedupe candidates: `1308`
+- PR dedupe candidates: `1311`
 
 ## By Layer
 
 | Layer | Count |
 | --- | ---: |
 | governance | 647 |
-| contract | 438 |
-| unit | 365 |
-| odoo_integration | 164 |
+| contract | 440 |
+| unit | 366 |
+| odoo_integration | 165 |
 | e2e | 58 |
 | security | 57 |
 | frontend_acceptance | 51 |
@@ -30,8 +30,8 @@ Generated from `test_inventory.csv`.
 
 | Decision Gate | Count |
 | --- | ---: |
-| pr_candidate | 1527 |
-| integration_candidate | 192 |
+| pr_candidate | 1530 |
+| integration_candidate | 193 |
 | release_candidate | 56 |
 | manual_review | 4 |
 | release_required | 2 |
@@ -43,9 +43,9 @@ Generated from `test_inventory.csv`.
 
 | Disposition | Count |
 | --- | ---: |
-| deduplicate_before_required | 1308 |
+| deduplicate_before_required | 1311 |
 | covered_by_aggregate | 220 |
-| keep_integration_or_release_only | 191 |
+| keep_integration_or_release_only | 192 |
 | keep_release_only | 56 |
 | canonical_entry | 5 |
 | review_or_archive | 4 |
@@ -142,8 +142,8 @@ Generated from `test_inventory.csv`.
 
 | Runtime | Count |
 | --- | ---: |
-| <5m | 1529 |
-| 10-30m | 193 |
+| <5m | 1532 |
+| 10-30m | 194 |
 | 30-60m | 58 |
 | unknown | 3 |
 | 10-15m | 1 |
@@ -153,9 +153,9 @@ Generated from `test_inventory.csv`.
 | Owner | Count |
 | --- | ---: |
 | architecture owner | 647 |
-| platform owner | 438 |
-| test owner | 366 |
-| backend owner | 164 |
+| platform owner | 440 |
+| test owner | 367 |
+| backend owner | 165 |
 | qa owner | 58 |
 | security owner | 57 |
 | frontend owner | 52 |
@@ -165,8 +165,8 @@ Generated from `test_inventory.csv`.
 
 | Directory | Count |
 | --- | ---: |
-| scripts/verify | 1521 |
-| scripts/ops | 125 |
+| scripts/verify | 1524 |
+| scripts/ops | 126 |
 | frontend/apps/web/scripts | 64 |
 | scripts/ci | 45 |
 | scripts/audit | 13 |
@@ -276,7 +276,7 @@ Generated from `test_inventory.csv`.
 | T-ASSET-33ece664 | unit | `scripts/ci/test_backend_test_receipt.py` | test owner |
 | T-ASSET-0a7689dc | contract | `scripts/ci/test_backend_test_suite_dispatch_contract.py` | platform owner |
 | T-ASSET-a09b0856 | unit | `scripts/ci/test_ci_path_ownership.py` | test owner |
-| ... | ... | 1228 more | ... |
+| ... | ... | 1231 more | ... |
 
 ## Dedupe Hotspots
 

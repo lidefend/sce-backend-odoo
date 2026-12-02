@@ -52,6 +52,8 @@ def _select_route_entry(matched: list, menu_id: int):
 
 
 class RouteAuthorityValidateHandler(BaseIntentHandler):
+    EXECUTION_POLICIES = ('read',)
+    EXECUTION_FAMILY = "projection_read"
     INTENT_TYPE = "route.authority.validate"
     DESCRIPTION = "Validate a delivered route authority against current session and record scope"
     VERSION = "1.0.0"
@@ -80,14 +82,11 @@ class RouteAuthorityValidateHandler(BaseIntentHandler):
         # Same fresh readonly native projection as execute_button's authority
         # reader. Neither metadata elevation nor the origin grants data rights.
         from .ui_contract_v2 import UiContractV2Handler
-        result = UiContractV2Handler(
-            self.env, su_env=self.su_env, request=self.request, context=self.context,
-            payload={"params": {"op": "model", "model": model, "record_id": record_id,
+        result = self.execute_intent(UiContractV2Handler.INTENT_TYPE, payload={"params": {"op": "model", "model": model, "record_id": record_id,
                 "action_id": action_id, "menu_id": menu_id, "view_type": "form",
                 "render_profile": "readonly", "delivery_profile": "full", "client_type": "web_pc",
                 "accepted_contract_versions": ["2.7.x"],
-                "client_contract_capabilities": list(WEB_CLIENT_CONTRACT_CAPABILITIES)}},
-        ).handle()
+                "client_contract_capabilities": list(WEB_CLIENT_CONTRACT_CAPABILITIES)}}, context=self.context)
         envelope = result.to_legacy_dict() if hasattr(result, "to_legacy_dict") else result
         if not isinstance(envelope, dict) or envelope.get("ok") is not True or not isinstance(envelope.get("data"), dict):
             raise ValueError("ROUTE_RELATION_CONTRACT_UNAVAILABLE")
@@ -96,8 +95,7 @@ class RouteAuthorityValidateHandler(BaseIntentHandler):
     def _validate_relation_parent_entry(self, action_id, menu_id, model):
         # Do not forward untrusted query/context from the child. Contextual
         # parents requiring additional query authority therefore fail closed.
-        result = type(self)(self.env, su_env=self.su_env, request=self.request, context=self.context,
-                           payload={"params": {"action_id": action_id}}).handle()
+        result = self.execute_intent(self.INTENT_TYPE, payload={"params": {"action_id": action_id}}, context=self.context)
         envelope = result.to_legacy_dict() if hasattr(result, "to_legacy_dict") else result
         data = envelope.get("data", {}) if isinstance(envelope, dict) else {}
         return not (isinstance(envelope, dict) and envelope.get("ok") is True

@@ -85,6 +85,7 @@ def _snapshot_contract_key(row: dict) -> str:
 
 
 class _BusinessConfigSurfaceBase(BaseIntentHandler):
+    EXECUTION_FAMILY = "configuration_lifecycle"
     REQUIRED_GROUPS = [BUSINESS_CONFIG_GROUP]
     ACL_MODE = "explicit_check"
     SOURCE_AUTHORITIES = (
@@ -464,6 +465,7 @@ class _BusinessConfigSurfaceBase(BaseIntentHandler):
 
 
 class BusinessConfigSurfaceGetHandler(_BusinessConfigSurfaceBase):
+    EXECUTION_POLICIES = ('read',)
     INTENT_TYPE = BUSINESS_CONFIG_INTENTS["surface_get"]
     DESCRIPTION = "读取当前页面可配置能力摘要"
     VERSION = "1.0.0"
@@ -592,6 +594,7 @@ class BusinessConfigSurfaceGetHandler(_BusinessConfigSurfaceBase):
 
 
 class BusinessConfigSnapshotSummaryHandler(_BusinessConfigSurfaceBase):
+    EXECUTION_POLICIES = ('read',)
     INTENT_TYPE = BUSINESS_CONFIG_INTENTS["snapshot_summary"]
     DESCRIPTION = "读取业务配置快照摘要"
     VERSION = "1.0.0"
@@ -621,6 +624,7 @@ class BusinessConfigSnapshotSummaryHandler(_BusinessConfigSurfaceBase):
 
 
 class BusinessConfigSnapshotExportHandler(_BusinessConfigSurfaceBase):
+    EXECUTION_POLICIES = ('read',)
     INTENT_TYPE = BUSINESS_CONFIG_INTENTS["snapshot_export"]
     DESCRIPTION = "导出业务配置快照"
     VERSION = "1.0.0"
@@ -650,6 +654,7 @@ class BusinessConfigSnapshotExportHandler(_BusinessConfigSurfaceBase):
 
 
 class BusinessConfigSnapshotCompareHandler(_BusinessConfigSurfaceBase):
+    EXECUTION_POLICIES = ('read',)
     INTENT_TYPE = BUSINESS_CONFIG_INTENTS["snapshot_compare"]
     DESCRIPTION = "对比业务配置快照"
     VERSION = "1.0.0"
@@ -683,6 +688,7 @@ class BusinessConfigSnapshotCompareHandler(_BusinessConfigSurfaceBase):
 
 
 class BusinessConfigCoverageScanHandler(_BusinessConfigSurfaceBase):
+    EXECUTION_POLICIES = ('read',)
     INTENT_TYPE = BUSINESS_CONFIG_INTENTS["coverage_scan"]
     DESCRIPTION = "扫描 action 维度的业务配置覆盖情况"
     VERSION = "1.0.0"
@@ -771,9 +777,7 @@ class BusinessConfigCoverageScanHandler(_BusinessConfigSurfaceBase):
         # system.init already resolves product identity, role, company, publication
         # and constrained menu overlays. A second DeliveryEngine invocation with
         # empty runtime context is not the user's actual navigation authority.
-        response = SystemInitHandler(env=self.env).handle(
-            payload={"params": with_internal_client_contract()}
-        )
+        response = self.execute_intent(SystemInitHandler.INTENT_TYPE, payload={"params": with_internal_client_contract()})
         ok = (
             response.ok
             if hasattr(response, "ok")
@@ -1261,6 +1265,7 @@ class BusinessConfigCoverageScanHandler(_BusinessConfigSurfaceBase):
 
 
 class BusinessConfigCoverageBootstrapListSearchHandler(BusinessConfigCoverageScanHandler):
+    EXECUTION_POLICIES = ('write',)
     INTENT_TYPE = BUSINESS_CONFIG_INTENTS["coverage_bootstrap_list_search"]
     DESCRIPTION = "批量从运行态后端视图固化缺失的列表/搜索业务配置"
     VERSION = "1.0.0"
@@ -1301,9 +1306,7 @@ class BusinessConfigCoverageBootstrapListSearchHandler(BusinessConfigCoverageSca
         view_types = self._bootstrap_view_types(row, {"tree", "search"})
         if not view_types:
             return {"ok": True, "skipped": True, "saved_count": 0}
-        result = BusinessConfigListSearchBootstrapHandler(
-            env=self.env,
-            payload={
+        result = self.execute_intent(BusinessConfigListSearchBootstrapHandler.INTENT_TYPE, payload={
                 "params": {
                     "model": _to_text(row.get("model")),
                     "action_id": _to_int(row.get("action_id")),
@@ -1312,8 +1315,7 @@ class BusinessConfigCoverageBootstrapListSearchHandler(BusinessConfigCoverageSca
                     "view_types": view_types,
                     "publish": True,
                 }
-            },
-        ).handle()
+            })
         data = result.get("data") if isinstance(result, dict) else {}
         return {
             "ok": bool(isinstance(result, dict) and result.get("ok")),
@@ -1376,6 +1378,7 @@ class BusinessConfigCoverageBootstrapListSearchHandler(BusinessConfigCoverageSca
 
 
 class BusinessConfigCoverageBootstrapMissingHandler(BusinessConfigCoverageBootstrapListSearchHandler):
+    EXECUTION_POLICIES = ('write',)
     INTENT_TYPE = BUSINESS_CONFIG_INTENTS["coverage_bootstrap_missing"]
     DESCRIPTION = "批量从运行态后端视图固化缺失的表单、列表、搜索、分析业务配置"
     VERSION = "1.0.0"
@@ -1405,9 +1408,7 @@ class BusinessConfigCoverageBootstrapMissingHandler(BusinessConfigCoverageBootst
         action_id = _to_int(row.get("action_id"))
         model = _to_text(row.get("model"))
         if "form" in missing:
-            form_result = BusinessConfigFormBootstrapHandler(
-                env=self.env,
-                payload={
+            form_result = self.execute_intent(BusinessConfigFormBootstrapHandler.INTENT_TYPE, payload={
                     "params": {
                         "model": model,
                         "action_id": action_id,
@@ -1415,8 +1416,7 @@ class BusinessConfigCoverageBootstrapMissingHandler(BusinessConfigCoverageBootst
                         "role_key": role_key,
                         "publish": True,
                     }
-                },
-            ).handle()
+                })
             data = form_result.get("data") if isinstance(form_result, dict) else {}
             ok = bool(isinstance(form_result, dict) and form_result.get("ok"))
             result_items.append({
@@ -1432,9 +1432,7 @@ class BusinessConfigCoverageBootstrapMissingHandler(BusinessConfigCoverageBootst
                 failed = True
         list_search_types = [view_type for view_type in missing if view_type in {"tree", "search"}]
         if list_search_types:
-            list_result = BusinessConfigListSearchBootstrapHandler(
-                env=self.env,
-                payload={
+            list_result = self.execute_intent(BusinessConfigListSearchBootstrapHandler.INTENT_TYPE, payload={
                     "params": {
                         "model": model,
                         "action_id": action_id,
@@ -1443,8 +1441,7 @@ class BusinessConfigCoverageBootstrapMissingHandler(BusinessConfigCoverageBootst
                         "view_types": list_search_types,
                         "publish": True,
                     }
-                },
-            ).handle()
+                })
             data = list_result.get("data") if isinstance(list_result, dict) else {}
             ok = bool(isinstance(list_result, dict) and list_result.get("ok"))
             item_saved = int((data or {}).get("saved_count") or 0) if ok else 0
@@ -1460,9 +1457,7 @@ class BusinessConfigCoverageBootstrapMissingHandler(BusinessConfigCoverageBootst
                 failed = True
         analysis_types = [view_type for view_type in missing if view_type in {"pivot", "graph"}]
         if analysis_types:
-            analysis_result = BusinessConfigAnalysisBootstrapHandler(
-                env=self.env,
-                payload={
+            analysis_result = self.execute_intent(BusinessConfigAnalysisBootstrapHandler.INTENT_TYPE, payload={
                     "params": {
                         "model": model,
                         "action_id": action_id,
@@ -1471,8 +1466,7 @@ class BusinessConfigCoverageBootstrapMissingHandler(BusinessConfigCoverageBootst
                         "view_types": analysis_types,
                         "publish": True,
                     }
-                },
-            ).handle()
+                })
             data = analysis_result.get("data") if isinstance(analysis_result, dict) else {}
             ok = bool(isinstance(analysis_result, dict) and analysis_result.get("ok"))
             item_saved = int((data or {}).get("saved_count") or 0) if ok else 0

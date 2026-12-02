@@ -171,6 +171,7 @@ def _update_line_values(row):
 
 class _DangerousImportHandlerBase(BaseIntentHandler):
     """两个危险导入 intent 的共享工具（不注册、不映射）。"""
+    EXECUTION_FAMILY = "native_business_command"
 
     VERSION = "1.0.0"
     ETAG_ENABLED = False
@@ -267,6 +268,8 @@ class _DangerousImportHandlerBase(BaseIntentHandler):
 
 
 class BoqDangerousImportPreviewHandler(_DangerousImportHandlerBase):
+    EXECUTION_POLICIES = ('read',)
+    EXECUTION_FAMILY = "projection_read"
     INTENT_TYPE = "project.boq.import.dangerous.preview"
     DESCRIPTION = "BOQ 危险导入干跑预检（replace/update 影响摘要 + 确认令牌）"
     MACHINE_ACCESS = "read"
@@ -364,6 +367,7 @@ class BoqDangerousImportPreviewHandler(_DangerousImportHandlerBase):
 
 
 class BoqDangerousImportExecuteHandler(_DangerousImportHandlerBase):
+    EXECUTION_POLICIES = ('write',)
     INTENT_TYPE = "project.boq.import.dangerous.execute"
     DESCRIPTION = "BOQ 危险导入执行（replace 整版重写 / update 编码匹配更新）"
     IDEMPOTENCY_WINDOW_SECONDS = 3600

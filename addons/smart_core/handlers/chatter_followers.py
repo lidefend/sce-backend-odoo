@@ -20,6 +20,7 @@ except ImportError:  # pragma: no cover
 
 
 class _FollowerHandlerBase(BaseIntentHandler):
+    EXECUTION_FAMILY = "collaboration_command"
     REQUIRED_GROUPS = ["smart_core.group_smart_core_data_operator"]
     ACL_MODE = "explicit_check"
     SOURCE_AUTHORITY = "mail.followers"
@@ -79,6 +80,7 @@ class _FollowerHandlerBase(BaseIntentHandler):
 
 
 class ChatterFollowersListHandler(_FollowerHandlerBase):
+    EXECUTION_POLICIES = ('read',)
     INTENT_TYPE = "chatter.followers.list"
     DESCRIPTION = "List record followers and current-user follow authority"
 
@@ -126,6 +128,7 @@ class ChatterFollowersListHandler(_FollowerHandlerBase):
 
 
 class ChatterFollowersUpdateHandler(_FollowerHandlerBase):
+    EXECUTION_POLICIES = ('write',)
     INTENT_TYPE = "chatter.followers.update"
     DESCRIPTION = "Follow or unfollow a record as the current user"
     NON_IDEMPOTENT_ALLOWED = "mail.thread follow state is idempotent for the current partner"

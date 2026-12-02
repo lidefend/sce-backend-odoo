@@ -143,6 +143,7 @@ def _resolve_navigation_scene_map(env, scene_map: dict | None = None) -> dict:
 
 
 class PlatformMenuAPI(http.Controller):
+    EXECUTION_TRANSPORT = "platform_control"
     @http.route('/api/menu/tree', type='http', auth='public', csrf=False, cors='*', methods=['POST'])
     def api_menu_tree(self, **kwargs):
         del kwargs

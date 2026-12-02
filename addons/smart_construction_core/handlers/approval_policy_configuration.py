@@ -72,6 +72,8 @@ def _iter_records(records):
 
 
 class ApprovalPolicyConfigGetHandler(BaseIntentHandler):
+    EXECUTION_POLICIES = ('read',)
+    EXECUTION_FAMILY = "configuration_lifecycle"
     INTENT_TYPE = APPROVAL_POLICY_INTENTS["config_get"]
     DESCRIPTION = "读取当前业务审批启用配置"
     VERSION = "1.0.0"
@@ -250,6 +252,7 @@ class ApprovalPolicyConfigGetHandler(BaseIntentHandler):
 
 
 class ApprovalPolicyConfigSetHandler(ApprovalPolicyConfigGetHandler):
+    EXECUTION_POLICIES = ('write',)
     INTENT_TYPE = APPROVAL_POLICY_INTENTS["config_set"]
     DESCRIPTION = "保存当前业务审批启用配置"
     VERSION = "1.0.0"
@@ -327,6 +330,7 @@ class ApprovalPolicyConfigSetHandler(ApprovalPolicyConfigGetHandler):
 
 
 class ApprovalPolicyStepsSetHandler(ApprovalPolicyConfigSetHandler):
+    EXECUTION_POLICIES = ('write',)
     INTENT_TYPE = APPROVAL_POLICY_INTENTS["steps_set"]
     DESCRIPTION = "保存当前业务审批步骤编排"
     VERSION = "1.0.0"

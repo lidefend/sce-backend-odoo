@@ -67,26 +67,26 @@ def main():
             last_error = f"[frontend_api] /api/session/get returned non-json ({base_url})"
             continue
 
-        # /api/menu/tree (auth user)
-        status_menu, body_menu = _post_json(
-            f"{base_url}/api/menu/tree?db={db}",
-            {},
+        # The only authenticated business entry after login is the intent API.
+        status_intent, body_intent = _post_json(
+            f"{base_url}/api/v1/intent?db={db}",
+            {"intent": "app.init", "params": {}},
             cookie_jar=cookie_jar,
         )
-        menu_res = _load_json(body_menu)
+        intent_res = _load_json(body_intent)
 
         # Acceptable outcomes:
-        # - login ok -> menu ok true
-        # - login fail -> menu 401/403/404 or ok false
+        # - login ok -> system initialization ok true
+        # - login fail -> intent 401/403/404 or ok false
         if login_res.get("ok"):
-            if isinstance(menu_res, dict) and menu_res.get("ok"):
+            if isinstance(intent_res, dict) and intent_res.get("ok"):
                 print(f"[frontend_api] PASS ({base_url})")
                 return
-            last_error = f"[frontend_api] menu tree not OK after login ({base_url})"
+            last_error = f"[frontend_api] intent initialization not OK after login ({base_url})"
             continue
 
-        if status_menu >= 500:
-            last_error = f"[frontend_api] menu tree returned server error ({base_url})"
+        if status_intent >= 500:
+            last_error = f"[frontend_api] intent initialization returned server error ({base_url})"
             continue
 
         print(f"[frontend_api] PASS ({base_url})")

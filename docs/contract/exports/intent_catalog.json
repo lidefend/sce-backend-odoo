@@ -21,7 +21,7 @@
       "aliases": [],
       "stability": "stable",
       "has_idempotency_window": false,
-      "test_refs": 95,
+      "test_refs": 106,
       "request_schema_hint": [
         "context",
         "fields",
@@ -380,7 +380,9 @@
           "response_error_keys": []
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "api.data.batch",
@@ -391,7 +393,7 @@
       "aliases": [],
       "stability": "stable",
       "has_idempotency_window": true,
-      "test_refs": 10,
+      "test_refs": 9,
       "request_schema_hint": [
         "action",
         "assignee_id",
@@ -447,39 +449,26 @@
           ]
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "api.data.create",
       "owner": {
         "module": "addons/smart_core/handlers/api_data_write.py",
-        "class": "ApiDataWriteHandler"
+        "class": "ApiDataCreateHandler"
       },
-      "aliases": [
-        "api.data.write"
-      ],
+      "aliases": [],
       "stability": "stable",
-      "has_idempotency_window": true,
-      "test_refs": 6,
+      "has_idempotency_window": false,
+      "test_refs": 12,
       "request_schema_hint": [
-        "company_id",
-        "context",
-        "current_project_id",
         "dry_run",
-        "idempotency_key",
-        "ids",
-        "ifMatch",
-        "if_match",
         "model",
-        "operationStrategy",
-        "operation_strategy",
-        "project_id",
         "request_id",
-        "res_model",
-        "vals",
         "values",
-        "values.name",
-        "write_date"
+        "values.name"
       ],
       "response_data_schema_hint": [
         "dry_run",
@@ -641,7 +630,9 @@
           "response_error_keys": []
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "api.data.import",
@@ -739,7 +730,9 @@
           "response_error_keys": []
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "api.data.unlink",
@@ -959,7 +952,28 @@
           "response_error_keys": []
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
+    },
+    {
+      "intent": "api.data.write",
+      "owner": {
+        "module": "addons/smart_core/handlers/api_data_write.py",
+        "class": "ApiDataWriteHandler"
+      },
+      "aliases": [],
+      "stability": "stable",
+      "has_idempotency_window": false,
+      "test_refs": 42,
+      "request_schema_hint": [],
+      "response_data_schema_hint": [],
+      "error_schema_hint": [],
+      "observed_reason_codes": [],
+      "examples": [],
+      "inferred_example": null,
+      "example_evidence": "not_recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "api.onchange",
@@ -1044,18 +1058,20 @@
           "response_error_keys": []
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "app.catalog",
       "owner": {
-        "module": "addons/smart_construction_core/handlers/app_catalog.py",
+        "module": "addons/smart_core/handlers/app_shell.py",
         "class": "AppCatalogHandler"
       },
       "aliases": [],
       "stability": "stable",
       "has_idempotency_window": false,
-      "test_refs": 2,
+      "test_refs": 1,
       "request_schema_hint": [
         "scene"
       ],
@@ -1113,18 +1129,20 @@
           "response_error_keys": []
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "app.nav",
       "owner": {
-        "module": "addons/smart_construction_core/handlers/app_nav.py",
+        "module": "addons/smart_core/handlers/app_shell.py",
         "class": "AppNavHandler"
       },
       "aliases": [],
       "stability": "stable",
       "has_idempotency_window": false,
-      "test_refs": 2,
+      "test_refs": 1,
       "request_schema_hint": [
         "app"
       ],
@@ -1152,18 +1170,20 @@
           "response_error_keys": []
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "app.open",
       "owner": {
-        "module": "addons/smart_construction_core/handlers/app_open.py",
+        "module": "addons/smart_core/handlers/app_shell.py",
         "class": "AppOpenHandler"
       },
       "aliases": [],
       "stability": "stable",
       "has_idempotency_window": false,
-      "test_refs": 2,
+      "test_refs": 1,
       "request_schema_hint": [
         "app",
         "feature"
@@ -1191,7 +1211,9 @@
           "response_error_keys": []
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "auth.credential.create",
@@ -1240,7 +1262,9 @@
           ]
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "auth.credential.list",
@@ -1251,7 +1275,7 @@
       "aliases": [],
       "stability": "stable",
       "has_idempotency_window": false,
-      "test_refs": 4,
+      "test_refs": 6,
       "request_schema_hint": [],
       "response_data_schema_hint": [
         "credentials",
@@ -1273,7 +1297,9 @@
           "response_error_keys": []
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "auth.credential.revoke",
@@ -1320,7 +1346,9 @@
           ]
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "auth.credential.rotate",
@@ -1366,7 +1394,9 @@
           ]
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "auth.logout",
@@ -1377,7 +1407,7 @@
       "aliases": [],
       "stability": "stable",
       "has_idempotency_window": false,
-      "test_refs": 2,
+      "test_refs": 4,
       "request_schema_hint": [],
       "response_data_schema_hint": [
         "raw",
@@ -1421,7 +1451,9 @@
           "response_error_keys": []
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "auth.machine.token",
@@ -1432,7 +1464,7 @@
       "aliases": [],
       "stability": "stable",
       "has_idempotency_window": false,
-      "test_refs": 5,
+      "test_refs": 6,
       "request_schema_hint": [
         "credential",
         "db"
@@ -1467,7 +1499,9 @@
           ]
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "baseline.readiness",
@@ -1530,7 +1564,9 @@
           "response_error_keys": []
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "business.evidence.trace",
@@ -1591,7 +1627,9 @@
           ]
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "capability.describe",
@@ -1638,7 +1676,28 @@
           ]
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
+    },
+    {
+      "intent": "capability.matrix",
+      "owner": {
+        "module": "addons/smart_construction_core/handlers/product_surface_projection.py",
+        "class": "CapabilityMatrixIntentHandler"
+      },
+      "aliases": [],
+      "stability": "stable",
+      "has_idempotency_window": false,
+      "test_refs": 1,
+      "request_schema_hint": [],
+      "response_data_schema_hint": [],
+      "error_schema_hint": [],
+      "observed_reason_codes": [],
+      "examples": [],
+      "inferred_example": null,
+      "example_evidence": "not_recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "capability.visibility.report",
@@ -1701,7 +1760,9 @@
           "response_error_keys": []
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "chatter.activity.schedule",
@@ -1761,7 +1822,9 @@
           ]
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "chatter.activity.update",
@@ -1820,7 +1883,9 @@
           ]
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "chatter.attachment.delete",
@@ -1893,7 +1958,9 @@
           ]
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "chatter.events.poll",
@@ -1934,7 +2001,9 @@
           "response_error_keys": []
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "chatter.followers.list",
@@ -2009,7 +2078,9 @@
           "response_error_keys": []
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "chatter.followers.update",
@@ -2074,7 +2145,9 @@
           "response_error_keys": []
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "chatter.message.delete",
@@ -2147,7 +2220,9 @@
           ]
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "chatter.post",
@@ -2209,7 +2284,9 @@
           "response_error_keys": []
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "chatter.timeline",
@@ -2325,7 +2402,9 @@
           "response_error_keys": []
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "collaboration.users.search",
@@ -2390,7 +2469,9 @@
           "response_error_keys": []
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "cost.tracking.block.fetch",
@@ -2474,7 +2555,9 @@
           ]
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "cost.tracking.enter",
@@ -2944,7 +3027,9 @@
           "response_error_keys": []
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "cost.tracking.record.create",
@@ -3011,7 +3096,9 @@
           ]
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "dashboard.company.enter",
@@ -3304,7 +3391,9 @@
           "response_error_keys": []
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "execute_button",
@@ -3315,7 +3404,7 @@
       "aliases": [],
       "stability": "stable",
       "has_idempotency_window": false,
-      "test_refs": 36,
+      "test_refs": 37,
       "request_schema_hint": [
         "button",
         "button.actionId",
@@ -3384,7 +3473,9 @@
           "response_error_keys": []
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "file.download",
@@ -3395,7 +3486,7 @@
       "aliases": [],
       "stability": "stable",
       "has_idempotency_window": false,
-      "test_refs": 4,
+      "test_refs": 5,
       "request_schema_hint": [
         "attachment_id",
         "id",
@@ -3442,7 +3533,9 @@
           "response_error_keys": []
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "file.upload",
@@ -3491,7 +3584,9 @@
           "response_error_keys": []
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "global.message.conversations",
@@ -3550,7 +3645,9 @@
           "response_error_keys": []
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "global.message.inbox",
@@ -3611,7 +3708,9 @@
           "response_error_keys": []
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "global.message.read",
@@ -3645,7 +3744,9 @@
           "response_error_keys": []
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "global.message.send",
@@ -3714,7 +3815,9 @@
           ]
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "load_contract",
@@ -3725,7 +3828,7 @@
       "aliases": [],
       "stability": "stable",
       "has_idempotency_window": false,
-      "test_refs": 48,
+      "test_refs": 49,
       "request_schema_hint": [
         "_normalized_include_parts",
         "action_id",
@@ -13893,7 +13996,9 @@
           "response_error_keys": []
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "load_metadata",
@@ -14654,7 +14759,9 @@
           "response_error_keys": []
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "load_view",
@@ -25900,7 +26007,9 @@
           "response_error_keys": []
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "login",
@@ -25908,10 +26017,12 @@
         "module": "addons/smart_core/handlers/login.py",
         "class": "LoginHandler"
       },
-      "aliases": [],
+      "aliases": [
+        "auth.login"
+      ],
       "stability": "stable",
       "has_idempotency_window": false,
-      "test_refs": 916,
+      "test_refs": 935,
       "request_schema_hint": [
         "company_id",
         "credential",
@@ -25951,7 +26062,9 @@
           ]
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "meta.describe_model",
@@ -26068,7 +26181,9 @@
           "response_error_keys": []
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "meta.intent_catalog",
@@ -26161,7 +26276,9 @@
           "response_error_keys": []
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "my.work.complete",
@@ -26216,7 +26333,9 @@
           "response_error_keys": []
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "my.work.complete_batch",
@@ -26349,7 +26468,9 @@
           "response_error_keys": []
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "my.work.summary",
@@ -26664,7 +26785,106 @@
           "response_error_keys": []
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
+    },
+    {
+      "intent": "pack.batch_upgrade",
+      "owner": {
+        "module": "addons/smart_construction_core/handlers/configuration_pack.py",
+        "class": "ConfigurationPackBatchUpgradeHandler"
+      },
+      "aliases": [],
+      "stability": "stable",
+      "has_idempotency_window": false,
+      "test_refs": 2,
+      "request_schema_hint": [
+        "company_ids"
+      ],
+      "response_data_schema_hint": [],
+      "error_schema_hint": [],
+      "observed_reason_codes": [],
+      "examples": [],
+      "inferred_example": null,
+      "example_evidence": "not_recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
+    },
+    {
+      "intent": "pack.catalog",
+      "owner": {
+        "module": "addons/smart_construction_core/handlers/configuration_pack.py",
+        "class": "ConfigurationPackCatalogHandler"
+      },
+      "aliases": [],
+      "stability": "stable",
+      "has_idempotency_window": false,
+      "test_refs": 3,
+      "request_schema_hint": [],
+      "response_data_schema_hint": [],
+      "error_schema_hint": [],
+      "observed_reason_codes": [],
+      "examples": [],
+      "inferred_example": null,
+      "example_evidence": "not_recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
+    },
+    {
+      "intent": "pack.install",
+      "owner": {
+        "module": "addons/smart_construction_core/handlers/configuration_pack.py",
+        "class": "ConfigurationPackInstallHandler"
+      },
+      "aliases": [],
+      "stability": "stable",
+      "has_idempotency_window": false,
+      "test_refs": 11,
+      "request_schema_hint": [],
+      "response_data_schema_hint": [],
+      "error_schema_hint": [],
+      "observed_reason_codes": [],
+      "examples": [],
+      "inferred_example": null,
+      "example_evidence": "not_recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
+    },
+    {
+      "intent": "pack.publish",
+      "owner": {
+        "module": "addons/smart_construction_core/handlers/configuration_pack.py",
+        "class": "ConfigurationPackPublishHandler"
+      },
+      "aliases": [],
+      "stability": "stable",
+      "has_idempotency_window": false,
+      "test_refs": 6,
+      "request_schema_hint": [],
+      "response_data_schema_hint": [],
+      "error_schema_hint": [],
+      "observed_reason_codes": [],
+      "examples": [],
+      "inferred_example": null,
+      "example_evidence": "not_recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
+    },
+    {
+      "intent": "pack.upgrade",
+      "owner": {
+        "module": "addons/smart_construction_core/handlers/configuration_pack.py",
+        "class": "ConfigurationPackUpgradeHandler"
+      },
+      "aliases": [],
+      "stability": "stable",
+      "has_idempotency_window": false,
+      "test_refs": 2,
+      "request_schema_hint": [],
+      "response_data_schema_hint": [],
+      "error_schema_hint": [],
+      "observed_reason_codes": [],
+      "examples": [],
+      "inferred_example": null,
+      "example_evidence": "not_recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "payment.block.fetch",
@@ -26748,7 +26968,9 @@
           ]
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "payment.enter",
@@ -26831,7 +27053,9 @@
           ]
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "payment.record.create",
@@ -26898,7 +27122,9 @@
           ]
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "permission.check",
@@ -26954,7 +27180,9 @@
           "response_error_keys": []
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "platform.capability.catalog",
@@ -26999,7 +27227,9 @@
           ]
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "platform.capability.explorer.detail",
@@ -27048,7 +27278,9 @@
           ]
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "platform.capability.explorer.diagnose",
@@ -27745,7 +27977,9 @@
           "response_error_keys": []
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "platform.capability.explorer.list",
@@ -28676,7 +28910,47 @@
           "response_error_keys": []
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
+    },
+    {
+      "intent": "portal.dashboard",
+      "owner": {
+        "module": "addons/smart_construction_core/handlers/product_surface_projection.py",
+        "class": "PortalDashboardIntentHandler"
+      },
+      "aliases": [],
+      "stability": "stable",
+      "has_idempotency_window": false,
+      "test_refs": 5,
+      "request_schema_hint": [],
+      "response_data_schema_hint": [],
+      "error_schema_hint": [],
+      "observed_reason_codes": [],
+      "examples": [],
+      "inferred_example": null,
+      "example_evidence": "not_recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
+    },
+    {
+      "intent": "portal.lifecycle.contract",
+      "owner": {
+        "module": "addons/smart_construction_core/handlers/product_surface_projection.py",
+        "class": "PortalLifecycleContractIntentHandler"
+      },
+      "aliases": [],
+      "stability": "stable",
+      "has_idempotency_window": false,
+      "test_refs": 1,
+      "request_schema_hint": [],
+      "response_data_schema_hint": [],
+      "error_schema_hint": [],
+      "observed_reason_codes": [],
+      "examples": [],
+      "inferred_example": null,
+      "example_evidence": "not_recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "product.configuration.capability.catalog",
@@ -28846,7 +29120,9 @@
           "response_error_keys": []
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "project.boq.export.request",
@@ -28922,7 +29198,9 @@
           "response_error_keys": []
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "project.boq.import.dangerous.execute",
@@ -28972,7 +29250,9 @@
           ]
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "project.boq.import.dangerous.preview",
@@ -29016,7 +29296,9 @@
           ]
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "project.boq.import.preview.fetch",
@@ -29055,7 +29337,28 @@
           ]
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
+    },
+    {
+      "intent": "project.capabilities",
+      "owner": {
+        "module": "addons/smart_construction_core/handlers/product_surface_projection.py",
+        "class": "ProjectCapabilitiesIntentHandler"
+      },
+      "aliases": [],
+      "stability": "stable",
+      "has_idempotency_window": false,
+      "test_refs": 0,
+      "request_schema_hint": [],
+      "response_data_schema_hint": [],
+      "error_schema_hint": [],
+      "observed_reason_codes": [],
+      "examples": [],
+      "inferred_example": null,
+      "example_evidence": "not_recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "project.connection.transition",
@@ -29104,7 +29407,9 @@
           ]
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "project.dashboard",
@@ -29734,7 +30039,9 @@
           "response_error_keys": []
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "project.dashboard.block.fetch",
@@ -29784,7 +30091,9 @@
           ]
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "project.dashboard.chart.fetch",
@@ -29838,7 +30147,9 @@
           "response_error_keys": []
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "project.dashboard.enter",
@@ -30386,7 +30697,9 @@
           "response_error_keys": []
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "project.dashboard.open",
@@ -30939,7 +31252,9 @@
           "response_error_keys": []
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "project.entry.context.options",
@@ -31080,7 +31395,9 @@
           "response_error_keys": []
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "project.entry.context.resolve",
@@ -31213,7 +31530,9 @@
           "response_error_keys": []
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "project.execution.advance",
@@ -31276,7 +31595,9 @@
           ]
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "project.execution.block.fetch",
@@ -31326,7 +31647,9 @@
           ]
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "project.execution.enter",
@@ -31387,7 +31710,9 @@
           ]
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "project.initiation.enter",
@@ -31398,7 +31723,7 @@
       "aliases": [],
       "stability": "stable",
       "has_idempotency_window": false,
-      "test_refs": 7,
+      "test_refs": 11,
       "request_schema_hint": [
         "menu_id",
         "name",
@@ -31452,7 +31777,28 @@
           ]
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
+    },
+    {
+      "intent": "project.insight",
+      "owner": {
+        "module": "addons/smart_construction_core/handlers/product_surface_projection.py",
+        "class": "ProjectInsightIntentHandler"
+      },
+      "aliases": [],
+      "stability": "stable",
+      "has_idempotency_window": false,
+      "test_refs": 1,
+      "request_schema_hint": [],
+      "response_data_schema_hint": [],
+      "error_schema_hint": [],
+      "observed_reason_codes": [],
+      "examples": [],
+      "inferred_example": null,
+      "example_evidence": "not_recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "project.overview.rich_text.patch",
@@ -31496,7 +31842,9 @@
           ]
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "project.plan_bootstrap.block.fetch",
@@ -31546,7 +31894,9 @@
           ]
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "project.plan_bootstrap.enter",
@@ -31607,7 +31957,9 @@
           ]
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "record.context.search",
@@ -31794,7 +32146,9 @@
           "response_error_keys": []
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "release.operator.add_catalog_entry",
@@ -31848,7 +32202,9 @@
           ]
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "release.operator.approve",
@@ -31896,7 +32252,9 @@
           ]
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "release.operator.freeze",
@@ -31946,7 +32304,9 @@
           ]
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "release.operator.promote",
@@ -31995,7 +32355,9 @@
           ]
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "release.operator.rollback",
@@ -32045,7 +32407,9 @@
           ]
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "release.operator.runtime_probe",
@@ -32093,7 +32457,9 @@
           ]
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "release.operator.runtime_user_preview",
@@ -32146,7 +32512,9 @@
           ]
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "release.operator.set_page_enabled",
@@ -32197,7 +32565,9 @@
           ]
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "release.operator.surface",
@@ -33967,7 +34337,9 @@
           "response_error_keys": []
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "release.operator.sync_policy",
@@ -34016,7 +34388,9 @@
           ]
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "release.operator.update_page_policy",
@@ -34070,7 +34444,9 @@
           ]
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "release.operator.update_policy",
@@ -34123,7 +34499,9 @@
           ]
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "risk.action.execute",
@@ -34134,7 +34512,7 @@
       "aliases": [],
       "stability": "stable",
       "has_idempotency_window": false,
-      "test_refs": 0,
+      "test_refs": 3,
       "request_schema_hint": [
         "action",
         "name",
@@ -34197,7 +34575,9 @@
           "response_error_keys": []
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "route.authority.validate",
@@ -34208,7 +34588,7 @@
       "aliases": [],
       "stability": "stable",
       "has_idempotency_window": false,
-      "test_refs": 3,
+      "test_refs": 6,
       "request_schema_hint": [
         "access_mode",
         "action_id",
@@ -34242,7 +34622,9 @@
           ]
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "sc.product.system_parameter.catalog",
@@ -34339,7 +34721,9 @@
           "response_error_keys": []
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "sc.product.system_parameter.preview",
@@ -34384,7 +34768,9 @@
           "response_error_keys": []
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "sc.product.system_parameter.publish",
@@ -34435,7 +34821,9 @@
           ]
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "sc.product.system_parameter.rollback",
@@ -34482,7 +34870,47 @@
           ]
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
+    },
+    {
+      "intent": "scene.audit.search",
+      "owner": {
+        "module": "addons/smart_construction_core/handlers/configuration_pack.py",
+        "class": "SceneConfigurationAuditHandler"
+      },
+      "aliases": [],
+      "stability": "stable",
+      "has_idempotency_window": false,
+      "test_refs": 2,
+      "request_schema_hint": [],
+      "response_data_schema_hint": [],
+      "error_schema_hint": [],
+      "observed_reason_codes": [],
+      "examples": [],
+      "inferred_example": null,
+      "example_evidence": "not_recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
+    },
+    {
+      "intent": "scene.catalog",
+      "owner": {
+        "module": "addons/smart_construction_core/handlers/product_surface_projection.py",
+        "class": "SceneCatalogIntentHandler"
+      },
+      "aliases": [],
+      "stability": "stable",
+      "has_idempotency_window": false,
+      "test_refs": 1,
+      "request_schema_hint": [],
+      "response_data_schema_hint": [],
+      "error_schema_hint": [],
+      "observed_reason_codes": [],
+      "examples": [],
+      "inferred_example": null,
+      "example_evidence": "not_recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "scene.governance.export_contract",
@@ -34521,7 +34949,9 @@
           "response_error_keys": []
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "scene.governance.pin_stable",
@@ -34570,7 +35000,9 @@
           ]
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "scene.governance.rollback",
@@ -34607,7 +35039,9 @@
           "response_error_keys": []
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "scene.governance.set_channel",
@@ -34651,7 +35085,9 @@
           "response_error_keys": []
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "scene.health",
@@ -34730,7 +35166,9 @@
           "response_error_keys": []
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "scene.package.dry_run_import",
@@ -34857,7 +35295,9 @@
           "response_error_keys": []
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "scene.package.export",
@@ -35008,7 +35448,9 @@
           "response_error_keys": []
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "scene.package.import",
@@ -35147,7 +35589,9 @@
           "response_error_keys": []
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "scene.package.list",
@@ -35196,7 +35640,9 @@
           "response_error_keys": []
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "scene.packages.installed",
@@ -35243,7 +35689,85 @@
           "response_error_keys": []
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
+    },
+    {
+      "intent": "scene.preference.get",
+      "owner": {
+        "module": "addons/smart_construction_core/handlers/product_surface_projection.py",
+        "class": "ScenePreferenceGetIntentHandler"
+      },
+      "aliases": [],
+      "stability": "stable",
+      "has_idempotency_window": false,
+      "test_refs": 0,
+      "request_schema_hint": [],
+      "response_data_schema_hint": [],
+      "error_schema_hint": [],
+      "observed_reason_codes": [],
+      "examples": [],
+      "inferred_example": null,
+      "example_evidence": "not_recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
+    },
+    {
+      "intent": "scene.preference.set",
+      "owner": {
+        "module": "addons/smart_construction_core/handlers/product_surface_projection.py",
+        "class": "ScenePreferenceSetIntentHandler"
+      },
+      "aliases": [],
+      "stability": "stable",
+      "has_idempotency_window": false,
+      "test_refs": 3,
+      "request_schema_hint": [],
+      "response_data_schema_hint": [],
+      "error_schema_hint": [],
+      "observed_reason_codes": [],
+      "examples": [],
+      "inferred_example": null,
+      "example_evidence": "not_recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
+    },
+    {
+      "intent": "scene.template.export",
+      "owner": {
+        "module": "addons/smart_construction_core/handlers/configuration_pack.py",
+        "class": "SceneTemplateExportHandler"
+      },
+      "aliases": [],
+      "stability": "stable",
+      "has_idempotency_window": false,
+      "test_refs": 3,
+      "request_schema_hint": [],
+      "response_data_schema_hint": [],
+      "error_schema_hint": [],
+      "observed_reason_codes": [],
+      "examples": [],
+      "inferred_example": null,
+      "example_evidence": "not_recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
+    },
+    {
+      "intent": "scene.template.import",
+      "owner": {
+        "module": "addons/smart_construction_core/handlers/configuration_pack.py",
+        "class": "SceneTemplateImportHandler"
+      },
+      "aliases": [],
+      "stability": "stable",
+      "has_idempotency_window": false,
+      "test_refs": 3,
+      "request_schema_hint": [],
+      "response_data_schema_hint": [],
+      "error_schema_hint": [],
+      "observed_reason_codes": [],
+      "examples": [],
+      "inferred_example": null,
+      "example_evidence": "not_recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "search.favorite.delete",
@@ -35316,7 +35840,9 @@
           ]
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "search.favorite.set",
@@ -35387,7 +35913,9 @@
           ]
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "session.bootstrap",
@@ -35395,10 +35923,12 @@
         "module": "addons/smart_core/handlers/session_bootstrap.py",
         "class": "SessionBootstrapHandler"
       },
-      "aliases": [],
+      "aliases": [
+        "bootstrap"
+      ],
       "stability": "stable",
       "has_idempotency_window": false,
-      "test_refs": 4,
+      "test_refs": 5,
       "request_schema_hint": [
         "login",
         "secret"
@@ -35436,7 +35966,9 @@
           ]
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "settlement.block.fetch",
@@ -35447,7 +35979,7 @@
       "aliases": [],
       "stability": "stable",
       "has_idempotency_window": false,
-      "test_refs": 2,
+      "test_refs": 1,
       "request_schema_hint": [
         "block_key",
         "params"
@@ -35520,7 +36052,9 @@
           ]
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "settlement.enter",
@@ -35531,7 +36065,7 @@
       "aliases": [],
       "stability": "stable",
       "has_idempotency_window": false,
-      "test_refs": 2,
+      "test_refs": 1,
       "request_schema_hint": [
         "params"
       ],
@@ -35603,7 +36137,9 @@
           ]
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "smart_core.contract_slo.snapshot",
@@ -35728,7 +36264,9 @@
           "response_error_keys": []
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "system.init",
@@ -35737,12 +36275,11 @@
         "class": "SystemInitHandler"
       },
       "aliases": [
-        "app.init",
-        "bootstrap"
+        "app.init"
       ],
       "stability": "stable",
       "has_idempotency_window": false,
-      "test_refs": 20,
+      "test_refs": 27,
       "request_schema_hint": [
         "home_action_id",
         "root_xmlid",
@@ -39609,7 +40146,9 @@
           "response_error_keys": []
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "system.ping.construction",
@@ -39658,7 +40197,9 @@
           "response_error_keys": []
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "telemetry.track",
@@ -39694,7 +40235,9 @@
           "response_error_keys": []
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "terminal.shell.v2",
@@ -39860,7 +40403,9 @@
           "response_error_keys": []
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "ui.contract",
@@ -39871,7 +40416,7 @@
       "aliases": [],
       "stability": "stable",
       "has_idempotency_window": false,
-      "test_refs": 209,
+      "test_refs": 217,
       "request_schema_hint": [
         "op",
         "source_mode"
@@ -40170,7 +40715,9 @@
           "response_error_keys": []
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "ui.contract.v2",
@@ -40181,7 +40728,7 @@
       "aliases": [],
       "stability": "stable",
       "has_idempotency_window": false,
-      "test_refs": 32,
+      "test_refs": 37,
       "request_schema_hint": [
         "_request_carrier",
         "acceptedContractVersions",
@@ -44023,7 +44570,9 @@
           "response_error_keys": []
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "usage.export.csv",
@@ -44064,7 +44613,9 @@
           "response_error_keys": []
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "usage.report",
@@ -44175,7 +44726,9 @@
           "response_error_keys": []
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "usage.track",
@@ -44216,7 +44769,9 @@
           "response_error_keys": []
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "user.view.preference.get",
@@ -44227,7 +44782,7 @@
       "aliases": [],
       "stability": "stable",
       "has_idempotency_window": false,
-      "test_refs": 1,
+      "test_refs": 2,
       "request_schema_hint": [
         "action_id",
         "model",
@@ -44319,7 +44874,9 @@
           "response_error_keys": []
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "user.view.preference.set",
@@ -44330,7 +44887,7 @@
       "aliases": [],
       "stability": "stable",
       "has_idempotency_window": false,
-      "test_refs": 1,
+      "test_refs": 2,
       "request_schema_hint": [
         "model",
         "preference",
@@ -44436,7 +44993,9 @@
           "response_error_keys": []
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     },
     {
       "intent": "workspace.home.enter",
@@ -44713,7 +45272,9 @@
           "response_error_keys": []
         }
       ],
-      "inferred_example": null
+      "inferred_example": null,
+      "example_evidence": "recorded",
+      "behavioral_acceptance": "not_established_by_catalog"
     }
   ]
 }

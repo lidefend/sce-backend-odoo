@@ -604,3 +604,43 @@
 - 必须：由后端显式声明已授权快照中的原生_rec_name，V2 schema与decoder验证并由页面消费；禁止前端猜测字段。
 - 验证：真实fixture用户UI handler测试、V2组装/schema/decoder、page_identity、冻结browser。
 - 来源：MAIN-SCHEDULED-CI-LONG-CHAIN-06-20261202 identity-failure-30e68cbbc
+
+### PIT-074 — 配置命令迁移必须验证真实安装和重复升级
+
+- 现象：旧 pack 升级将 datetime 对象直接写入 Json 字段，安装成功后再次升级抛出序列化错误。
+- 根因：原 HTTP 实现只有入口与 dry-run 检查，未覆盖实际升级历史持久化。
+- 必须：迁移配置执行链必须验证正式登记测试身份下的实际写入和重复执行；Json 历史时间显式序列化，不能靠 sudo 或仅静态通过掩盖缺陷。
+- 验证：verify.configuration_pack.orm：实际安装、升级历史字符串、安装记录复用及无登记拒绝。
+- 来源：.runtime/agent-runs/BACKEND-EXECUTION-CHAIN-GOVERNANCE-20261202/configuration-transport-orm-v3.log
+
+### PIT-075 — 去重后每个测试目标必须具有自身的非零终态
+
+- 现象：P0A 前端断言通过但仅打印自定义 PASS，前置 Python 测试去重后增量门禁正确拒绝零执行证据。
+- 根因：原聚合把前置测试的数量当成目标自身证据，目标没有标准运行器终态。
+- 必须：测试目标独立输出真实非零运行器终态；去重必须保持原断言，不能补造计数或放宽零测试拒绝。
+- 验证：Node TAP 单独片段由 test_execution_metrics 识别 tests=1、status=ok；原始描述符和页面数据全部断言保留。
+- 来源：.runtime/agent-runs/BACKEND-EXECUTION-CHAIN-GOVERNANCE-20261202/final-candidate-publish-v8.log; .runtime/agent-runs/BACKEND-EXECUTION-CHAIN-GOVERNANCE-20261202/p0a-own-test-summary-v2.log
+
+### PIT-076 — 本地检查点必须与执行器共用责任划分和权威输入
+
+- 现象：本地104目标2405测试通过后仍退回整批304文件选测，重复执行无关ORM
+- 根因：检查点保留退役设计文档哈希且要求远端模块目标出现在本地通过集合；ORM子选择器仍从原run基线重新扩大范围
+- 必须：回放已提交的本地选测和远端划分；生成消费共用权威文件清单；下游测试类选择沿用已验证迭代范围。远端责任不得省略或冒充本地通过
+- 验证：335项选测测试通过，覆盖远端责任遗漏和伪造、局部车道、失败拒绝；实际旧回执闭合；ORM选择非零单测确认不回扩原批次
+- 来源：scripts/verify/frontend_dev_incremental.py; scripts/dev/run_changed_odoo_tests.py; checkpoint-responsibility-unit-v2.log
+
+### PIT-077 — 远端计划待定不能判为缺失覆盖并重复调度
+
+- 现象：新SHA的PR运行尚不可见时闭环收集器额外启动demo套件
+- 根因：automatic_closure用False同时表示计划未知和成功运行确认未覆盖，调用方因此触发补跑
+- 必须：PR运行不可见、计划未完成或失败必须阻断补发；只有成功完成的精确PR证据才能确定覆盖缺口
+- 验证：backend_iteration_lanes单测覆盖不可见、排队、运行中、失败、取消及真实全部计划；待定和失败路径断言dispatch未调用
+- 来源：scripts/ci/backend_iteration_lanes.py; backend-closure-pending-unit.log; run 46932481172
+
+### PIT-078 — 远端提交索引漏报不能否定精确运行事实
+
+- 现象：按head_sha查询为空，但同工作流列表及精确运行ID明确绑定当前提交，合并闭环收集被阻塞
+- 根因：将服务端提交搜索索引当成唯一运行发现来源
+- 必须：空筛选可回退同工作流有界列表并核对完整SHA；保留事件和最新运行选择、状态及artifact计划身份验证；API错误不回退为成功或调度
+- 验证：18项单测覆盖外来SHA、不同事件、最新失败、空结果和API错误；真实只读查询发现46939148449；独立复核无新增S0-S2
+- 来源：scripts/ci/backend_iteration_lanes.py; ci-head-discovery-unit.log

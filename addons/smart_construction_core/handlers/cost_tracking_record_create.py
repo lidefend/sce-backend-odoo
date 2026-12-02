@@ -17,6 +17,8 @@ from odoo.addons.smart_construction_core.handlers.project_context_resolver impor
 
 
 class CostTrackingRecordCreateHandler(ProjectContextResolverMixin, BaseIntentHandler):
+    EXECUTION_POLICIES = ('create',)
+    EXECUTION_FAMILY = "native_business_command"
     INTENT_TYPE = "cost.tracking.record.create"
     DESCRIPTION = "创建最小项目成本记录"
     VERSION = "1.0.0"

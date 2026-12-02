@@ -80,6 +80,65 @@ def _load_handler():
 
 
 class TestFileDownloadLocatorPolicy(unittest.TestCase):
+    def test_denied_subject_never_reaches_privileged_attachment_locator(self):
+        for denial in ("acl", "rule", "scope", "missing"):
+            for url in ("", "legacy-file://private.pdf"):
+                with self.subTest(denial=denial, url=url):
+                    module = _load_handler()
+                    class Subject:
+                        id = 7
+                        def check_access_rights(self, mode):
+                            if denial == "acl":
+                                raise module.AccessError("denied")
+                        def browse(self, record_id):
+                            return self
+                        def exists(self):
+                            return None if denial == "missing" else self
+                        def check_access_rule(self, mode):
+                            if denial == "rule":
+                                raise module.AccessError("denied")
+                    module.record_in_business_scope = lambda *a: (denial != "scope", {"scope": denial})
+                    env = _Env()
+                    env["res.partner"] = Subject()
+                    handler = module.FileDownloadHandler(env=env, params={"model": "res.partner", "res_id": 7, "url": url})
+                    result = handler.handle()
+                    self.assertFalse(result["ok"])
+                    self.assertEqual(env.attachment_lookup_count, 0)
+
+    def test_allowed_subject_is_checked_before_derived_attachment_creation(self):
+        module = _load_handler()
+        events = []
+        class Subject:
+            id = 7
+            def check_access_rights(self, mode):
+                events.append("acl:" + mode)
+            def browse(self, record_id):
+                return self
+            def exists(self):
+                return self
+            def check_access_rule(self, mode):
+                events.append("rule:" + mode)
+        class Attachments:
+            def sudo(self):
+                return self
+            def search(self, *args, **kwargs):
+                return None
+            def create(self, values):
+                self_outer.assertIn("acl:read", events)
+                self_outer.assertIn("rule:read", events)
+                events.append("create")
+                return types.SimpleNamespace(id=19, datas="", **values)
+        self_outer = self
+        env = _Env()
+        env["res.partner"] = Subject()
+        env["ir.attachment"] = Attachments()
+        handler = module.FileDownloadHandler(env=env, params={"model": "res.partner", "res_id": 7, "url": "legacy-file://allowed.pdf"})
+        handler._read_legacy_file = lambda attachment: {}
+        result = handler.handle()
+        self.assertTrue(result["ok"])
+        self.assertEqual(events.count("create"), 1)
+        self.assertEqual(result["data"]["res_id"], 7)
+
     def test_download_auth_subject_uses_only_valid_positive_override(self):
         module = _load_handler()
         attachment = types.SimpleNamespace(res_model="ir.attachment", res_id=9)
