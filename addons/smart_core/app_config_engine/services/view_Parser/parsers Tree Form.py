@@ -25,6 +25,7 @@ from odoo.addons.smart_core.utils.native_action_scope import (
 from odoo.addons.smart_core.utils.native_collection_presentation import (
     native_collection_presentation,
 )
+from odoo.addons.smart_core.utils.native_field_descriptor import project_declared_field_temporal
 from odoo.addons.smart_core.core.file_transfer_policy import (
     resolve_file_upload_policy,
 )
@@ -619,6 +620,9 @@ class _TreeFormParserMixin:
                         "attributes": attributes,
                         "modifiers": occurrence_modifiers,
                     }
+                    temporal = project_declared_field_temporal(occurrence["field_type"])
+                    if temporal:
+                        occurrence["temporal"] = temporal
                     widget_semantics = self._field_widget_semantics(
                         fname, occurrence['widget'], self._safe_eval_expr(el.get('options')) if el.get('options') else {})
                     if widget_semantics:
@@ -766,6 +770,9 @@ class _TreeFormParserMixin:
             "type": meta.get('type') or 'char',
             "widget": widget,
         }
+        temporal = project_declared_field_temporal(meta.get('type'))
+        if temporal:
+            schema['temporal'] = temporal
         semantics = self._field_widget_semantics(name, widget, mods.get('options'))
         if semantics:
             schema['widget_semantics'] = semantics
@@ -1787,10 +1794,15 @@ class _TreeFormParserMixin:
         except Exception:
             _logger.exception("collect x2many relation fields failed for %s", relation_model)
             return {}
+        for field_meta in fields_map.values():
+            if not isinstance(field_meta, dict):
+                continue
+            temporal = project_declared_field_temporal(field_meta.get('type'))
+            if temporal:
+                field_meta['temporal'] = temporal
         return fields_map if isinstance(fields_map, dict) else {}
 
     def _business_x2many_tree_columns(self, columns, relation_fields):
-        from odoo.addons.smart_core.utils.native_field_descriptor import project_declared_field_temporal
         out = []
         for col in columns or []:
             name = col.get('name') if isinstance(col, dict) else col
