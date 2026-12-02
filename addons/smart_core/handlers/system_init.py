@@ -1211,6 +1211,7 @@ class SystemInitHandler(BaseIntentHandler):
     意图：system.init（别名：app.init）
     一次性初始化：用户/环境、导航、默认首页契约（无数据）、可选预取
     """
+    EXECUTION_POLICIES = ('read',)
     EXECUTION_FAMILY = "projection_read"
     INTENT_TYPE = "system.init"
     DESCRIPTION = "系统初始化（用户/环境、导航、首页契约、可用意图清单），只读，支持细粒度 ETag"

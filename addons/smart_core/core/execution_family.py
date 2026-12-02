@@ -10,6 +10,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from .native_operation_proxy import GENERIC_EXECUTION_INTENTS
+from .intent_operation_policy import declared_execution_policies
 
 
 PROJECTION_READ = "projection_read"
@@ -92,6 +93,7 @@ def handler_execution_contract(handler_cls: type) -> dict[str, Any]:
     }.get(family, "intent")
     return {
         "family": family,
+        "execution_policies": list(declared_execution_policies(handler_cls)),
         "explicit": bool(str(getattr(handler_cls, "EXECUTION_FAMILY", "") or "").strip()),
         "mutation_capable": family in MUTATION_CAPABLE_FAMILIES,
         "transport": transport,

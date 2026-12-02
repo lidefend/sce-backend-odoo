@@ -106,6 +106,7 @@ class _BaseSceneGovernanceHandler(BaseIntentHandler):
 
 
 class SceneGovernanceSetChannelHandler(_BaseSceneGovernanceHandler):
+    EXECUTION_POLICIES = ('write',)
     INTENT_TYPE = "scene.governance.set_channel"
     DESCRIPTION = "Set scene channel for company"
     VERSION = "1.0.0"
@@ -131,6 +132,7 @@ class SceneGovernanceSetChannelHandler(_BaseSceneGovernanceHandler):
 
 
 class SceneGovernanceRollbackHandler(_BaseSceneGovernanceHandler):
+    EXECUTION_POLICIES = ('write',)
     INTENT_TYPE = "scene.governance.rollback"
     DESCRIPTION = "Rollback scene to stable pinned"
     VERSION = "1.0.0"
@@ -149,6 +151,7 @@ class SceneGovernanceRollbackHandler(_BaseSceneGovernanceHandler):
 
 
 class SceneGovernancePinStableHandler(_BaseSceneGovernanceHandler):
+    EXECUTION_POLICIES = ('write',)
     INTENT_TYPE = "scene.governance.pin_stable"
     DESCRIPTION = "Pin stable contract and enable rollback mode"
     VERSION = "1.0.0"
@@ -167,6 +170,7 @@ class SceneGovernancePinStableHandler(_BaseSceneGovernanceHandler):
 
 
 class SceneGovernanceExportContractHandler(_BaseSceneGovernanceHandler):
+    EXECUTION_POLICIES = ('read',)
     INTENT_TYPE = "scene.governance.export_contract"
     DESCRIPTION = "Export scene contract for channel"
     VERSION = "1.0.0"

@@ -34,6 +34,7 @@ class _BaseOwnerPaymentRequestHandler(_BaseOwnerHandler):
 
 
 class OwnerPaymentRequestSubmitHandler(_BaseOwnerPaymentRequestHandler):
+    EXECUTION_POLICIES = ('write',)
     EXECUTION_FAMILY = "native_business_command"
     INTENT_TYPE = "owner.payment.request.submit"
     DESCRIPTION = "Submit owner payment request"
@@ -42,6 +43,7 @@ class OwnerPaymentRequestSubmitHandler(_BaseOwnerPaymentRequestHandler):
 
 
 class OwnerPaymentRequestApproveHandler(_BaseOwnerPaymentRequestHandler):
+    EXECUTION_POLICIES = ('write',)
     EXECUTION_FAMILY = "native_business_command"
     INTENT_TYPE = "owner.payment.request.approve"
     DESCRIPTION = "Approve owner payment request"
@@ -51,6 +53,7 @@ class OwnerPaymentRequestApproveHandler(_BaseOwnerPaymentRequestHandler):
 
 
 class OwnerDashboardOpenHandler(_BaseOwnerHandler):
+    EXECUTION_POLICIES = ('read',)
     EXECUTION_FAMILY = "projection_read"
     INTENT_TYPE = "owner.dashboard.open"
     DESCRIPTION = "Open owner dashboard"
@@ -59,6 +62,7 @@ class OwnerDashboardOpenHandler(_BaseOwnerHandler):
 
 
 class OwnerProjectsListHandler(_BaseOwnerHandler):
+    EXECUTION_POLICIES = ('read',)
     EXECUTION_FAMILY = "projection_read"
     INTENT_TYPE = "owner.projects.list"
     DESCRIPTION = "List owner projects"
@@ -67,6 +71,7 @@ class OwnerProjectsListHandler(_BaseOwnerHandler):
 
 
 class OwnerProjectsDetailHandler(_BaseOwnerHandler):
+    EXECUTION_POLICIES = ('read',)
     EXECUTION_FAMILY = "projection_read"
     INTENT_TYPE = "owner.projects.detail"
     DESCRIPTION = "View owner project detail"
@@ -75,6 +80,7 @@ class OwnerProjectsDetailHandler(_BaseOwnerHandler):
 
 
 class OwnerRiskListHandler(_BaseOwnerHandler):
+    EXECUTION_POLICIES = ('read',)
     EXECUTION_FAMILY = "projection_read"
     INTENT_TYPE = "owner.risk.list"
     DESCRIPTION = "List owner risks"
@@ -83,6 +89,7 @@ class OwnerRiskListHandler(_BaseOwnerHandler):
 
 
 class OwnerReportOverviewHandler(_BaseOwnerHandler):
+    EXECUTION_POLICIES = ('read',)
     EXECUTION_FAMILY = "projection_read"
     INTENT_TYPE = "owner.report.overview"
     DESCRIPTION = "Open owner report overview"
@@ -91,6 +98,7 @@ class OwnerReportOverviewHandler(_BaseOwnerHandler):
 
 
 class OwnerApprovalCenterHandler(_BaseOwnerHandler):
+    EXECUTION_POLICIES = ('read',)
     EXECUTION_FAMILY = "projection_read"
     INTENT_TYPE = "owner.approval.center"
     DESCRIPTION = "Open owner approval center"

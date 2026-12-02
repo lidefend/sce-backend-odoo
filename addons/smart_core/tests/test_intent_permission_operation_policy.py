@@ -302,9 +302,26 @@ def _load_module(fake_request, user_provider=None):
     sys.modules[name] = module
     spec.loader.exec_module(module)
     from odoo.addons.smart_core.security import intent_authorization as authorization
-    # Native ACL/scope cases use an empty installed-handler fixture; the service
-    # itself remains real. Dedicated cases below supply declared handlers.
-    authorization.registered_handlers = lambda env: {}
+    # Explicit installed handlers for these transport/native-ACL cases. Unknown
+    # names remain unknown; production policy resolution is not replaced.
+    declarations = {
+        "read.test": "read", "api.data": "read", "api.data.write": "write",
+        "api.data.create": "create", "api.data.unlink": "unlink",
+        "api.data.batch": "write", "execute_button": "write",
+        "user.view.preference.get": "read", "user.view.preference.set": "read_subject_mutation",
+        "ui.contract": "read", "ui.contract.v2": "read",
+        "ui.menu_config.menu.delete": "unlink",
+        "ui.business_config.list_search.set": "write", "ui.business_config.analysis.set": "write",
+        "ui.business_config.contract.save": "write", "ui.business_config.contract.publish": "write",
+        "ui.business_config.contract.rollback": "write", "sc.approval_policy.config.set": "write",
+        "sc.approval_policy.steps.set": "write",
+    }
+    registry = {key: type("InstalledHandler", (), {"INTENT_TYPE": key,
+                "EXECUTION_POLICIES": (policy,)}) for key, policy in declarations.items()}
+    loader = types.ModuleType("odoo.addons.smart_core.core.extension_loader")
+    loader.handlers_for_env = lambda env: registry
+    sys.modules[loader.__name__] = loader
+    authorization.registered_handlers = lambda env: registry
     return module
 
 

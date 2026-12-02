@@ -11,6 +11,7 @@ from odoo.addons.smart_construction_core.handlers.project_context_resolver impor
 
 
 class ProjectDashboardOpenHandler(ProjectContextResolverMixin, BaseIntentHandler):
+    EXECUTION_POLICIES = ('read',)
     EXECUTION_FAMILY = "projection_read"
     INTENT_TYPE = "project.dashboard.open"
     DESCRIPTION = "历史入口转发到 project.dashboard.enter"

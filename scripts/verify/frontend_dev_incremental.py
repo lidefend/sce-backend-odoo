@@ -2197,6 +2197,9 @@ RULES = (
         "verify.backend.authority_closure.unit",
     )),
     Rule((
+        "addons/smart_core/tests/test_intent_dispatcher_permission_error_contract.py",
+    ), ("verify.intent.dispatcher_permission.orm",)),
+    Rule((
         "addons/smart_core/security/intent_authorization.py",
         "addons/smart_core/core/base_handler.py",
         "addons/smart_core/tests/test_base_handler_type_error.py",
@@ -2284,6 +2287,9 @@ RULES = (
         "addons/smart_construction_core/services/boq_quantity_operation.py",
         "addons/smart_construction_core/services/payment_settlement_operations.py",
         "addons/smart_construction_core/tests/test_native_business_execution.py",
+        "addons/smart_construction_core/services/project_execution_transition_service.py",
+        "addons/smart_construction_core/services/project_execution_consistency_guard.py",
+        "addons/smart_construction_core/services/project_execution_post_transition_service.py",
     ), ("verify.native_business.execution.orm",)),
     Rule((
         "addons/smart_construction_core/handlers/my_work_complete.py",
@@ -2604,6 +2610,8 @@ RULES = (
         "scripts/verify/baselines/intent_model_bound_migration_v1.json",
         "scripts/verify/intent_execution_boundary_guard.py",
         "scripts/verify/test_execution_family_contract.py",
+        "scripts/verify/test_handler_policy_source.py",
+        "addons/smart_core/tools/handler_policy_source.py",
         "scripts/verify/test_handler_registry_conflicts.py",
         "scripts/verify/test_intent_execution_boundary_guard.py",
     ), (

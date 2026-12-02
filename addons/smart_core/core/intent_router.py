@@ -174,7 +174,7 @@ def _dispatch(intent: str, params: dict, context: dict, meta: Optional[Dict[str,
 
         # Legacy handlers can override run(); enforce the same restriction at dispatch.
         denied = preview_write_error(intent, params, context,
-                                     non_idempotent=bool(getattr(handler, "NON_IDEMPOTENT_ALLOWED", "")))
+                                     handler_cls=handler_cls)
         if denied:
             return denied
         # 3) 统一把参数传给 run（BaseIntentHandler.run 会转调 handle(payload, ctx)）

@@ -13,6 +13,7 @@ from odoo.addons.smart_construction_core.services.project_entry_context_service 
 
 
 class ProjectEntryContextOptionsHandler(ProjectContextResolverMixin, BaseIntentHandler):
+    EXECUTION_POLICIES = ('read',)
     EXECUTION_FAMILY = "projection_read"
     INTENT_TYPE = "project.entry.context.options"
     DESCRIPTION = "返回驾驶舱可切换项目列表"

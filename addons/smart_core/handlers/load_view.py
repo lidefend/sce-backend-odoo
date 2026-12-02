@@ -25,6 +25,7 @@ SENSITIVE_SYSTEM_MODELS = {
 
 
 class LoadModelViewHandler(BaseIntentHandler):
+    EXECUTION_POLICIES = ('read',)
     EXECUTION_FAMILY = "projection_read"
     INTENT_TYPE = "load_view"
     DESCRIPTION = "兼容入口：统一代理到 load_contract"

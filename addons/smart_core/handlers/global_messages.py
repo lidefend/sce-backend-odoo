@@ -126,6 +126,7 @@ class _GlobalMessageBaseHandler(BaseIntentHandler):
 
 
 class GlobalMessageInboxHandler(_GlobalMessageBaseHandler):
+    EXECUTION_POLICIES = ('read',)
     INTENT_TYPE = "global.message.inbox"
     DESCRIPTION = "Fetch station-wide direct messages for current user"
 
@@ -171,6 +172,7 @@ class GlobalMessageInboxHandler(_GlobalMessageBaseHandler):
 
 
 class GlobalMessageConversationsHandler(_GlobalMessageBaseHandler):
+    EXECUTION_POLICIES = ('read',)
     INTENT_TYPE = "global.message.conversations"
     DESCRIPTION = "Fetch station-wide message conversations for current user"
 
@@ -229,6 +231,7 @@ class GlobalMessageConversationsHandler(_GlobalMessageBaseHandler):
 
 
 class GlobalMessageSendHandler(_GlobalMessageBaseHandler):
+    EXECUTION_POLICIES = ('read_subject_mutation',)
     INTENT_TYPE = "global.message.send"
     DESCRIPTION = "Send a station-wide direct message to internal users"
     REQUIRED_GROUPS = ["smart_core.group_smart_core_data_operator"]
@@ -316,6 +319,7 @@ class GlobalMessageSendHandler(_GlobalMessageBaseHandler):
 
 
 class GlobalMessageReadHandler(_GlobalMessageBaseHandler):
+    EXECUTION_POLICIES = ('read_subject_mutation',)
     INTENT_TYPE = "global.message.read"
     DESCRIPTION = "Mark station-wide direct messages as read for current user"
     REQUIRED_GROUPS = ["smart_core.group_smart_core_data_operator"]

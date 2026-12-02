@@ -239,6 +239,7 @@ class _ReleaseOperatorBaseHandler(BaseIntentHandler):
 
 
 class ReleaseOperatorSurfaceHandler(_ReleaseOperatorBaseHandler):
+    EXECUTION_POLICIES = ('read',)
     INTENT_TYPE = "release.operator.surface"
     DESCRIPTION = "平台产品发布控制台读取契约"
     VERSION = "1.0.0"
@@ -256,6 +257,7 @@ class ReleaseOperatorSurfaceHandler(_ReleaseOperatorBaseHandler):
 
 
 class ReleaseOperatorRuntimeProbeHandler(_ReleaseOperatorBaseHandler):
+    EXECUTION_POLICIES = ('read',)
     INTENT_TYPE = "release.operator.runtime_probe"
     DESCRIPTION = "平台产品发布后真实用户可用性验证"
     VERSION = "1.0.0"
@@ -274,6 +276,7 @@ class ReleaseOperatorRuntimeProbeHandler(_ReleaseOperatorBaseHandler):
 
 
 class ReleaseOperatorRuntimeUserPreviewHandler(_ReleaseOperatorBaseHandler):
+    EXECUTION_POLICIES = ('read',)
     INTENT_TYPE = "release.operator.runtime_user_preview"
     DESCRIPTION = "平台管理员读取指定用户和公司的完整最终产品面导航"
     VERSION = "1.0.0"
@@ -298,6 +301,7 @@ class ReleaseOperatorRuntimeUserPreviewHandler(_ReleaseOperatorBaseHandler):
 
 
 class ReleaseOperatorPromoteHandler(_ReleaseOperatorBaseHandler):
+    EXECUTION_POLICIES = ('write',)
     INTENT_TYPE = "release.operator.promote"
     DESCRIPTION = "平台产品发布候选 Promote"
     VERSION = "1.0.0"
@@ -328,6 +332,7 @@ class ReleaseOperatorPromoteHandler(_ReleaseOperatorBaseHandler):
 
 
 class ReleaseOperatorFreezeHandler(_ReleaseOperatorBaseHandler):
+    EXECUTION_POLICIES = ('write',)
     INTENT_TYPE = "release.operator.freeze"
     DESCRIPTION = "平台产品发布面冻结候选快照"
     VERSION = "1.0.0"
@@ -357,6 +362,7 @@ class ReleaseOperatorFreezeHandler(_ReleaseOperatorBaseHandler):
 
 
 class ReleaseOperatorSyncPolicyHandler(_ReleaseOperatorBaseHandler):
+    EXECUTION_POLICIES = ('write',)
     INTENT_TYPE = "release.operator.sync_policy"
     DESCRIPTION = "平台产品策略从已实现能力目录同步"
     VERSION = "1.0.0"
@@ -383,6 +389,7 @@ class ReleaseOperatorSyncPolicyHandler(_ReleaseOperatorBaseHandler):
 
 
 class ReleaseOperatorUpdatePolicyHandler(_ReleaseOperatorBaseHandler):
+    EXECUTION_POLICIES = ('write',)
     INTENT_TYPE = "release.operator.update_policy"
     DESCRIPTION = "平台产品发布策略更新"
     VERSION = "1.0.0"
@@ -480,6 +487,7 @@ class ReleaseOperatorUpdatePolicyHandler(_ReleaseOperatorBaseHandler):
 
 
 class ReleaseOperatorSetPageEnabledHandler(_ReleaseOperatorBaseHandler):
+    EXECUTION_POLICIES = ('write',)
     INTENT_TYPE = "release.operator.set_page_enabled"
     DESCRIPTION = "平台产品用户可见页面发布范围调整"
     VERSION = "1.0.0"
@@ -567,6 +575,7 @@ class ReleaseOperatorSetPageEnabledHandler(_ReleaseOperatorBaseHandler):
 
 
 class ReleaseOperatorUpdatePagePolicyHandler(ReleaseOperatorSetPageEnabledHandler):
+    EXECUTION_POLICIES = ('write',)
     INTENT_TYPE = "release.operator.update_page_policy"
     DESCRIPTION = "平台产品用户可见页面管控策略调整"
     VERSION = "1.0.0"
@@ -610,6 +619,7 @@ class ReleaseOperatorUpdatePagePolicyHandler(ReleaseOperatorSetPageEnabledHandle
 
 
 class ReleaseOperatorAddCatalogEntryHandler(_ReleaseOperatorBaseHandler):
+    EXECUTION_POLICIES = ('write',)
     INTENT_TYPE = "release.operator.add_catalog_entry"
     DESCRIPTION = "将原生入口加入指定产品草案"
     VERSION = "1.0.0"
@@ -687,6 +697,7 @@ class ReleaseOperatorAddCatalogEntryHandler(_ReleaseOperatorBaseHandler):
 
 
 class ReleaseOperatorApproveHandler(_ReleaseOperatorBaseHandler):
+    EXECUTION_POLICIES = ('write',)
     INTENT_TYPE = "release.operator.approve"
     DESCRIPTION = "平台产品发布动作审批并执行"
     VERSION = "1.0.0"
@@ -709,6 +720,7 @@ class ReleaseOperatorApproveHandler(_ReleaseOperatorBaseHandler):
 
 
 class ReleaseOperatorRollbackHandler(_ReleaseOperatorBaseHandler):
+    EXECUTION_POLICIES = ('write',)
     INTENT_TYPE = "release.operator.rollback"
     DESCRIPTION = "平台产品发布回滚"
     VERSION = "1.0.0"

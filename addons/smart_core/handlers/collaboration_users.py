@@ -8,6 +8,7 @@ from ..core.request_params import parse_positive_int
 
 
 class CollaborationUsersSearchHandler(BaseIntentHandler):
+    EXECUTION_POLICIES = ('read',)
     EXECUTION_FAMILY = "collaboration_command"
     INTENT_TYPE = "collaboration.users.search"
     DESCRIPTION = "Search active internal users for collaboration mentions and activity assignment"

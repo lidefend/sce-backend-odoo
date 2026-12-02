@@ -9,6 +9,7 @@ from .usage_report import UsageReportHandler
 
 
 class UsageExportCsvHandler(BaseIntentHandler):
+    EXECUTION_POLICIES = ('read',)
     EXECUTION_FAMILY = "platform_operation"
     INTENT_TYPE = "usage.export.csv"
     DESCRIPTION = "Export usage analytics csv from backend"

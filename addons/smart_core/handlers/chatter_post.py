@@ -36,6 +36,7 @@ from ..utils.reason_codes import (
 )
 
 class ChatterPostHandler(BaseIntentHandler):
+    EXECUTION_POLICIES = ('write',)
     EXECUTION_FAMILY = "collaboration_command"
     INTENT_TYPE = "chatter.post"
     DESCRIPTION = "Post a chatter message (mail.thread)"

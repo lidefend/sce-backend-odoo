@@ -9,6 +9,7 @@ from odoo.addons.smart_construction_scene.services.workspace_scenario_projection
 
 
 class ScenarioDependencyDiagnosisGetHandler(BaseIntentHandler):
+    EXECUTION_POLICIES = ('read',)
     EXECUTION_FAMILY = "projection_read"
     INTENT_TYPE = "scenario.dependency.diagnosis.get"
     DESCRIPTION = "企业业务场景依赖诊断（只读）"

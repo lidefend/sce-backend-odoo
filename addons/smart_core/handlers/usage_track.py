@@ -13,6 +13,7 @@ _logger = logging.getLogger(__name__)
 
 
 class UsageTrackHandler(BaseIntentHandler):
+    EXECUTION_POLICIES = ('write',)
     EXECUTION_FAMILY = "platform_operation"
     INTENT_TYPE = "usage.track"
     DESCRIPTION = "Track scene/capability usage counters"

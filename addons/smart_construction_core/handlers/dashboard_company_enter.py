@@ -15,6 +15,7 @@ from odoo.addons.smart_construction_core.services.dashboard_contract_builder imp
 
 
 class DashboardCompanyEnterHandler(BaseIntentHandler):
+    EXECUTION_POLICIES = ('read',)
     EXECUTION_FAMILY = "projection_read"
     INTENT_TYPE = "dashboard.company.enter"
     DESCRIPTION = "返回公司驾驶舱 scene contract"

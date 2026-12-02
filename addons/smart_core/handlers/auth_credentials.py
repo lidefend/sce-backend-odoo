@@ -73,6 +73,7 @@ class _CredentialManagementBase(BaseIntentHandler):
 
 
 class AuthCredentialListHandler(_CredentialManagementBase):
+    EXECUTION_POLICIES = ('read',)
     INTENT_TYPE = "auth.credential.list"
     DESCRIPTION = "List non-secret API-key policy projections"
 
@@ -92,6 +93,7 @@ class AuthCredentialListHandler(_CredentialManagementBase):
 
 
 class AuthCredentialCreateHandler(_CredentialManagementBase):
+    EXECUTION_POLICIES = ('create',)
     INTENT_TYPE = "auth.credential.create"
     DESCRIPTION = "Create an Odoo-native machine API key and restrictive policy"
 
@@ -133,6 +135,7 @@ class AuthCredentialCreateHandler(_CredentialManagementBase):
 
 
 class AuthCredentialRevokeHandler(_CredentialManagementBase):
+    EXECUTION_POLICIES = ('write',)
     INTENT_TYPE = "auth.credential.revoke"
     DESCRIPTION = "Revoke an Odoo-native API key and all bound machine sessions"
 
@@ -155,6 +158,7 @@ class AuthCredentialRevokeHandler(_CredentialManagementBase):
 
 
 class AuthCredentialRotateHandler(_CredentialManagementBase):
+    EXECUTION_POLICIES = ('write',)
     INTENT_TYPE = "auth.credential.rotate"
     DESCRIPTION = "Rotate an Odoo-native API key with one-time secret delivery"
 
@@ -192,6 +196,7 @@ class AuthCredentialRotateHandler(_CredentialManagementBase):
 
 
 class AuthMachineTokenHandler(BaseIntentHandler):
+    EXECUTION_POLICIES = ('read',)
     EXECUTION_FAMILY = "authentication"
     INTENT_TYPE = "auth.machine.token"
     DESCRIPTION = "Exchange an explicit Odoo API key for a short scoped machine JWT"

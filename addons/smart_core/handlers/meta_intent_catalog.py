@@ -7,6 +7,7 @@ from odoo.addons.smart_core.core.intent_surface_builder import IntentSurfaceBuil
 
 class MetaIntentCatalogHandler(BaseIntentHandler):
     """Return full intent catalog for authenticated user."""
+    EXECUTION_POLICIES = ('read',)
     EXECUTION_FAMILY = "projection_read"
 
     INTENT_TYPE = "meta.intent_catalog"

@@ -4,6 +4,7 @@ import pkgutil
 from collections.abc import Iterable
 from typing import Dict, Type
 from .base_handler import BaseIntentHandler
+from .intent_operation_policy import declared_execution_policies
 
 BASE_HANDLER_REGISTRY: Dict[str, Type[BaseIntentHandler]] = {}
 # Compatibility alias for imports that only need the platform-owned handler
@@ -113,6 +114,7 @@ def register_handler_declaration(
     aliases = _declared_aliases(handler_cls)
     if intent_type in aliases:
         raise IntentRegistrationError(intent_type, handler_cls, handler_cls)
+    declared_execution_policies(handler_cls)
     execution_family = getattr(handler_cls, "execution_family", None)
     if callable(execution_family):
         execution_family()

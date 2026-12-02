@@ -13,6 +13,7 @@ from odoo.addons.smart_construction_core.services.project_entry_context_service 
 
 
 class ProjectEntryContextResolveHandler(ProjectContextResolverMixin, BaseIntentHandler):
+    EXECUTION_POLICIES = ('read',)
     EXECUTION_FAMILY = "projection_read"
     INTENT_TYPE = "project.entry.context.resolve"
     DESCRIPTION = "解析项目主入口上下文"

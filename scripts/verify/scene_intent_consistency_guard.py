@@ -4,11 +4,14 @@ from __future__ import annotations
 
 import ast
 import json
+import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "addons/smart_core/tools"))
+from handler_policy_source import handler_policy_rows
 INTENT_ENRICHED_JSON = ROOT / "docs" / "contract" / "exports" / "intent_catalog_enriched.json"
 CAPABILITY_REGISTRY = ROOT / "addons" / "smart_construction_core" / "services" / "capability_registry.py"
 SCENE_TILES_XML = ROOT / "addons" / "smart_construction_scene" / "data" / "sc_scene_tiles.xml"
@@ -127,12 +130,6 @@ def _scene_codes_from_registry() -> set[str]:
     return out
 
 
-def _is_write_intent(intent: str) -> bool:
-    low = intent.lower()
-    tokens = ("create", "write", "unlink", "delete", "upload", "submit", "approve", "reject", "cancel", "execute", "batch", "import", "rollback", "pin", "set")
-    return any(token in low for token in tokens)
-
-
 def _is_governance_scene(scene_key: str) -> bool:
     low = scene_key.lower()
     if low.startswith("portal."):
@@ -142,6 +139,7 @@ def _is_governance_scene(scene_key: str) -> bool:
 
 def main() -> int:
     intent_layer = _known_intent_layer()
+    source_policies = {row["intent_type"]: row for row in handler_policy_rows(ROOT)}
     cap_rows = _capability_rows()
     cap_intent = {str(row.get("capability") or ""): str(row.get("intent") or "ui.contract") for row in cap_rows}
     scene_caps = _scene_capability_refs()
@@ -162,8 +160,8 @@ def main() -> int:
             if str(row.get("scene_key") or "").strip() == scene_key:
                 intents.add(str(row.get("intent") or "ui.contract"))
         intents = sorted({text for text in intents if str(text).strip()})
-        missing_intents = sorted([intent for intent in intents if intent not in intent_layer])
-        write_intents = sorted([intent for intent in intents if _is_write_intent(intent)])
+        missing_intents = sorted([intent for intent in intents if intent not in intent_layer or intent not in source_policies])
+        write_intents = sorted([intent for intent in intents if intent in source_policies and source_policies[intent]["is_write"]])
         invalid_write_layers = sorted(
             [
                 intent

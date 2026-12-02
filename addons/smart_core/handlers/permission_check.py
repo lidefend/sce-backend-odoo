@@ -10,6 +10,7 @@ _logger = logging.getLogger(__name__)
 
 
 class PermissionCheckHandler(BaseIntentHandler):
+    EXECUTION_POLICIES = ('read',)
     EXECUTION_FAMILY = "projection_read"
     INTENT_TYPE = "permission.check"
     DESCRIPTION = "Check entitlement/permission for intent or capability"

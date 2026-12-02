@@ -15,6 +15,7 @@ from odoo.addons.smart_construction_core.services.workspace_contract_builder imp
 
 
 class WorkspaceHomeEnterHandler(BaseIntentHandler):
+    EXECUTION_POLICIES = ('read',)
     EXECUTION_FAMILY = "projection_read"
     INTENT_TYPE = "workspace.home.enter"
     DESCRIPTION = "返回角色首页 scene contract"

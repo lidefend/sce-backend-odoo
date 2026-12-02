@@ -20,6 +20,7 @@ from odoo.addons.smart_construction_scene.services.project_management_entry_targ
 
 
 class CostTrackingEnterHandler(ProjectContextResolverMixin, BaseIntentHandler):
+    EXECUTION_POLICIES = ('read',)
     EXECUTION_FAMILY = "projection_read"
     INTENT_TYPE = "cost.tracking.enter"
     DESCRIPTION = "返回成本跟踪最小 scene-ready contract"

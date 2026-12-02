@@ -161,6 +161,7 @@ class TestIntentRouterPayloadEnvelope(unittest.TestCase):
         calls = []
         class Handler:
             INTENT_TYPE = "demo.intent"
+            EXECUTION_POLICIES = ("write",)
             NON_IDEMPOTENT_ALLOWED = "legacy mutation"
             def __init__(self, **kwargs):
                 pass

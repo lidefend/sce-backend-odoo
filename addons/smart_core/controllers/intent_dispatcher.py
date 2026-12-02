@@ -22,7 +22,8 @@ from ..core.http_result_policy import (
     response_requires_rollback,
 )
 from ..core.intent_access_policy import ANONYMOUS_INTENTS, is_anonymous_allowed_intent
-from ..core.intent_operation_policy import is_write_intent, nested_params, normalize_intent_operation
+from ..core.intent_operation_policy import (nested_params, normalize_intent_operation,
+    ExecutionPolicyParameterError, ExecutionPolicyDeclarationError, UnknownIntentPolicyError)
 from ..core.request_transaction import rollback_request_env
 from ..security.intent_permission import check_intent_permission
 from ..security.namespace_errors import NamespaceError
@@ -181,7 +182,7 @@ def _namespace_error(exc):
     return "", 0
 
 
-def _permission_error_details(intent_name: str, params: Dict[str, Any], message: str) -> dict:
+def _permission_error_details(intent_name: str, params: Dict[str, Any], message: str, *, env=None) -> dict:
     intent = str(intent_name or "").strip().lower()
     business_params = nested_params(params)
     details: Dict[str, Any] = {
@@ -190,10 +191,16 @@ def _permission_error_details(intent_name: str, params: Dict[str, Any], message:
     }
     if message:
         details["cause"] = str(message)
+    if intent != "api.data" and not intent.startswith("api.data."):
+        return details
     model = str((business_params or {}).get("model") or "").strip()
     op = str((business_params or {}).get("op") or "").strip().lower()
     if not op:
-        op = normalize_intent_operation(intent, business_params)
+        try:
+            op = normalize_intent_operation(intent, business_params, env=env if env is not None else request.env)
+        except (ExecutionPolicyDeclarationError, UnknownIntentPolicyError):
+            # Error details do not invent execution authority if resolution failed.
+            op = ""
     if intent == "api.data.batch":
         batch_action = str((business_params or {}).get("action") or "").strip().lower()
         if batch_action:
@@ -205,9 +212,6 @@ def _permission_error_details(intent_name: str, params: Dict[str, Any], message:
             details["op"] = op
     return details
 
-
-def _is_write_request(intent_name: str, params: Dict[str, Any]) -> bool:
-    return is_write_intent(intent_name, params)
 
 # ===================== 结果归一化 =====================
 
@@ -477,6 +481,9 @@ class IntentDispatcher(http.Controller):
             # the code's own status instead of guessing from the message text.
             _rollback_request_env(intent_name, trace_id)
             return _error_response(e.code, e.message, e.http_status, trace_id, intent_name=intent_name)
+        except (ExecutionPolicyParameterError, UnknownIntentPolicyError) as e:
+            _rollback_request_env(intent_name, trace_id)
+            return _error_response(e.code, str(e), e.http_status, trace_id, intent_name=intent_name)
         except AccessDenied as e:
             _rollback_request_env(intent_name, trace_id)
             ns_code, ns_status = _namespace_error(e)

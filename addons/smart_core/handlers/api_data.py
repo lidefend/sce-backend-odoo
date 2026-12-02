@@ -37,6 +37,7 @@ except ImportError:  # pragma: no cover - lightweight boundary tests stub a mini
 from odoo.http import request
 
 from ..core.base_handler import BaseIntentHandler
+from ..core.intent_operation_policy import ExecutionPolicyParameterError
 from ..core.native_operation_proxy import NativeOperationProxy
 from ..core.api_data_execution_policy import (
     authoritative_context_default_fields,
@@ -95,6 +96,8 @@ def _json(o):
 
 
 class ApiDataHandler(BaseIntentHandler):
+    ACL_MODE = 'explicit_check'
+    EXECUTION_POLICIES = ('read', 'create', 'write')
     EXECUTION_FAMILY = "native_crud"
     INTENT_TYPE = "api.data"
     DESCRIPTION = "通用原生数据代理：读取、创建与修改"
@@ -108,7 +111,7 @@ class ApiDataHandler(BaseIntentHandler):
     SOURCE_AUTHORITIES = ("odoo.orm", "ir.model.access", "ir.rule", "ir.model.fields")
 
     @classmethod
-    def machine_access_for(cls, params=None) -> str:
+    def operation_for_params(cls, params=None):
         root = params if isinstance(params, dict) else {}
         operation = root.get("op") if "op" in root else None
         if "op" not in root:
@@ -118,11 +121,22 @@ class ApiDataHandler(BaseIntentHandler):
                     operation = nested.get("op")
                     break
         operation = str(operation or "list").strip().lower()
-        if operation in {"list", "read", "default_get", "defaults", "count", "search_count", "export_csv"}:
-            return "read"
-        if operation in {"create", "write"}:
-            return "write"
-        return "deny"
+        if operation not in {"list", "read", "default_get", "defaults", "count", "search_count", "export_csv", "create", "write"}:
+            raise ExecutionPolicyParameterError("不支持的操作: %s" % operation)
+        return operation
+
+    @classmethod
+    def execution_policy_for(cls, params=None):
+        operation = cls.operation_for_params(params)
+        return operation if operation in {"create", "write"} else "read"
+
+    @classmethod
+    def machine_access_for(cls, params=None):
+        try:
+            policy = cls.execution_policy_for(params)
+        except ExecutionPolicyParameterError:
+            return "deny"
+        return "read" if policy == "read" else "write"
 
     # ----------------- 通用取参 -----------------
 
@@ -201,6 +215,12 @@ class ApiDataHandler(BaseIntentHandler):
                 for k, v in inner.items():
                     if k not in merged:
                         merged[k] = v
+        # The operation admitted by run() owns execution. Envelope metadata and
+        # legacy call kwargs must not replace it after preview/scope admission.
+        payload = getattr(self, "payload", None)
+        params = getattr(self, "params", None)
+        if isinstance(params, dict) and (params or isinstance(payload, dict) and "params" in payload):
+            merged["op"] = self.operation_for_params(params)
         return merged
 
     def _request_context(self, p: Dict[str, Any]) -> Dict[str, Any]:
@@ -249,7 +269,7 @@ class ApiDataHandler(BaseIntentHandler):
         if company_id:
             context["allowed_company_ids"] = [company_id]
             context["company_id"] = company_id
-        op = (self._get_str(p, "op", "list") or "list").strip().lower()
+        op = self.operation_for_params(p)
         project_scope_candidate = self._dig(p, "current_project_id", None)
         if op not in {"create", "write"}:
             project_scope_candidate = project_scope_candidate or self._dig(p, "project_id", None)
@@ -2003,7 +2023,10 @@ class ApiDataHandler(BaseIntentHandler):
         except Exception:
             pass
 
-        op = (self._get_str(p, "op", "list") or "list").strip().lower()
+        try:
+            op = self.operation_for_params(p)
+        except ExecutionPolicyParameterError as exc:
+            return self._err(400, str(exc))
         model = self._pick_model(p)
         if not model:
             return self._err(400, "缺少参数 model")

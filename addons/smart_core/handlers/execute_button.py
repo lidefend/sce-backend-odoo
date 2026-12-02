@@ -45,6 +45,7 @@ _CONTRACT_REASON_CODE = re.compile(r"^[A-Z][A-Z0-9_]{2,}$")
 
 
 class ExecuteButtonHandler(BaseIntentHandler):
+    EXECUTION_POLICIES = ('write',)
     EXECUTION_FAMILY = "native_business_command"
     INTENT_TYPE = "execute_button"
     DESCRIPTION = "执行模型按钮方法"

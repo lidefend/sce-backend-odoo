@@ -1121,7 +1121,7 @@ verify.intent.execution_boundary.guard: guard.prod.forbid
 	@python3 addons/smart_core/tests/test_api_data_write_id_boundaries.py
 	@python3 addons/smart_core/tests/test_api_data_unlink_id_boundaries.py
 	@python3 addons/smart_core/tests/test_api_data_batch_id_boundaries.py
-	@python3 -m unittest scripts.verify.test_execution_family_contract
+	@python3 -m unittest scripts.verify.test_execution_family_contract scripts.verify.test_handler_policy_source
 	@python3 -m unittest scripts.verify.test_controller_execution_transport_guard
 	@python3 -m unittest scripts.verify.test_handler_registry_conflicts
 	@python3 -m unittest scripts.verify.test_extension_runtime_context

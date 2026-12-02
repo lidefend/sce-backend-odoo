@@ -24,6 +24,7 @@ def _infer_schema(payload: dict) -> dict:
 
 
 class CapabilityDescribeHandler(BaseIntentHandler):
+    EXECUTION_POLICIES = ('read',)
     EXECUTION_FAMILY = "projection_read"
     INTENT_TYPE = "capability.describe"
     DESCRIPTION = "Describe capability payload/permissions/intent"

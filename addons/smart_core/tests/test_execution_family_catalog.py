@@ -44,6 +44,7 @@ class TestExecutionFamilyCatalog(TransactionCase):
                 self.assertEqual(canonical_intent_name(name, self.env), handler.INTENT_TYPE)
                 self.assertIs(resolve_handler(name, self.env), handler)
                 self.assertTrue(handler.execution_contract()["explicit"])
+                self.assertEqual(handler.execution_contract()["execution_policies"], list(handler.__dict__["EXECUTION_POLICIES"]))
                 for declared_name in declared_handler_names(handler):
                     self.assertIs(registry[declared_name], handler)
 

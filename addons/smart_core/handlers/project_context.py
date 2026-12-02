@@ -12,6 +12,7 @@ from ..core.request_params import parse_positive_int
 
 
 class RecordContextSearchHandler(BaseIntentHandler):
+    EXECUTION_POLICIES = ('read',)
     EXECUTION_FAMILY = "projection_read"
     INTENT_TYPE = "record.context.search"
     ALIASES = ["project.context.search"]

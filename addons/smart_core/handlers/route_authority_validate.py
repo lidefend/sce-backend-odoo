@@ -52,6 +52,7 @@ def _select_route_entry(matched: list, menu_id: int):
 
 
 class RouteAuthorityValidateHandler(BaseIntentHandler):
+    EXECUTION_POLICIES = ('read',)
     EXECUTION_FAMILY = "projection_read"
     INTENT_TYPE = "route.authority.validate"
     DESCRIPTION = "Validate a delivered route authority against current session and record scope"

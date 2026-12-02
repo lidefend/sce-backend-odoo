@@ -30,7 +30,7 @@ class ProjectExecutionPostTransitionService:
         try:
             from_label = ProjectExecutionStateMachine.STATE_LABEL.get(from_state, from_state)
             to_label = ProjectExecutionStateMachine.STATE_LABEL.get(to_state, to_state)
-            project.sudo().message_post(
+            project.with_env(self.env).message_post(
                 body=(
                     "执行推进记录：%s。状态变化 %s → %s。原因：%s。"
                     % ("成功" if result == "success" else "阻塞", from_label, to_label, reason_code)

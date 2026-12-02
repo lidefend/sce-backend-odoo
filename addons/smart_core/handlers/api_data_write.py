@@ -558,12 +558,14 @@ class _ApiDataMutationHandler(BaseIntentHandler):
 
 
 class ApiDataCreateHandler(_ApiDataMutationHandler):
+    EXECUTION_POLICIES = ('create',)
     INTENT_TYPE = "api.data.create"
     SOURCE_KIND = "odoo_orm_write_proxy"
     DESCRIPTION = "Create through the native ORM operation proxy"
 
 
 class ApiDataWriteHandler(_ApiDataMutationHandler):
+    EXECUTION_POLICIES = ('write',)
     INTENT_TYPE = "api.data.write"
     SOURCE_KIND = "odoo_orm_write_proxy"
     DESCRIPTION = "Update through the native ORM operation proxy"

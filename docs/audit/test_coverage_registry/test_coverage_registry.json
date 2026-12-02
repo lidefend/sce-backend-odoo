@@ -6,9 +6,9 @@
     "gated": 5,
     "on_demand": 108,
     "unwired": 136,
-    "odoo_tag_declarations": 490,
+    "odoo_tag_declarations": 491,
     "gated_declarations": 108,
-    "uncovered_declarations": 382,
+    "uncovered_declarations": 383,
     "ci_unit_scripts": 26,
     "ci_unit_scripts_wired": 26,
     "ci_unit_scripts_unwired": 0
@@ -526,6 +526,20 @@
       "evidence": [
         "make:verify.extension.runtime_context.orm :: /TestExecutionFamilyCatalog (class selection)",
         "make:verify.extension.runtime_context.orm :: /TestExtensionRuntimeContext (class selection)"
+      ],
+      "disposition": "class-selected"
+    },
+    {
+      "group": "native_business_execution",
+      "status": "on-demand",
+      "kind": "odoo_tag",
+      "declarations": 2,
+      "files": [
+        "addons/smart_construction_core/tests/test_native_business_execution.py"
+      ],
+      "owner": "construction-product",
+      "evidence": [
+        "make:verify.native_business.execution.orm :: native_business_execution"
       ],
       "disposition": "class-selected"
     },
@@ -1840,20 +1854,6 @@
       "owner": "platform-team",
       "evidence": [],
       "disposition": "wire-pending"
-    },
-    {
-      "group": "native_business_execution",
-      "status": "on-demand",
-      "kind": "odoo_tag",
-      "declarations": 1,
-      "files": [
-        "addons/smart_construction_core/tests/test_native_business_execution.py"
-      ],
-      "owner": "construction-product",
-      "evidence": [
-        "make:verify.native_business.execution.orm :: native_business_execution"
-      ],
-      "disposition": "class-selected"
     },
     {
       "group": "native_occurrence_contract",

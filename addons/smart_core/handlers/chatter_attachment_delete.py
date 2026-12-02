@@ -18,6 +18,7 @@ except ImportError:  # pragma: no cover
 
 
 class ChatterAttachmentDeleteHandler(BaseIntentHandler):
+    EXECUTION_POLICIES = ('write',)
     EXECUTION_FAMILY = "collaboration_command"
     INTENT_TYPE = "chatter.attachment.delete"
     DESCRIPTION = "Delete an owned direct attachment from a collaboration record"

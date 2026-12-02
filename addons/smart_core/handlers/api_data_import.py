@@ -56,6 +56,7 @@ PREVIEW_ROWS = 10
 
 class ApiDataImportHandler(BaseIntentHandler):
     """Intent: api.data.import — import rows through the Odoo base_import kernel."""
+    EXECUTION_POLICIES = ('create',)
     EXECUTION_FAMILY = "native_crud"
 
     INTENT_TYPE = "api.data.import"

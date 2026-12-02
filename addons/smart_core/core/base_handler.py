@@ -7,7 +7,8 @@ from odoo.exceptions import AccessError
 from ..security.intent_authorization import authorize_handler
 import  inspect
 from .execution_family import handler_execution_contract
-from .intent_operation_policy import is_write_intent, preview_write_error
+from .intent_operation_policy import (is_write_intent, preview_write_error,
+    policy_for_handler, ExecutionPolicyParameterError)
 
 _logger = logging.getLogger(__name__)
 SOURCE_KIND = "intent_handler_runtime_base"
@@ -142,10 +143,7 @@ class BaseIntentHandler:
         return True
 
     def is_write(self) -> bool:
-        non_idempotent = bool(str(getattr(self, "NON_IDEMPOTENT_ALLOWED", "") or "").strip())
-        params = self.params if isinstance(self.params, dict) else {}
-        intent = str(self.INTENT_TYPE or "")
-        return is_write_intent(intent, params, non_idempotent=non_idempotent)
+        return is_write_intent(self.INTENT_TYPE, self.params, handler_cls=type(self))
 
     def enforce_required_groups(self):
         return authorize_handler(self.env, type(self), require_declaration=self.is_write())
@@ -178,11 +176,16 @@ class BaseIntentHandler:
             }}
         if isinstance(self.payload, dict):
             self.payload = dict(self.payload, intent=self.INTENT_TYPE)
+        try:
+            policy_for_handler(type(self), self.params)
+        except ExecutionPolicyParameterError as exc:
+            return {"ok": False, "code": exc.http_status,
+                    "error": {"code": exc.code, "message": str(exc)}}
         payload_context = self.payload.get("context") if isinstance(self.payload, dict) else None
         for preview_context in (self.context, ctx, payload_context):
             denied = preview_write_error(
                 self.INTENT_TYPE, self.params, preview_context,
-                non_idempotent=bool(getattr(self, "NON_IDEMPOTENT_ALLOWED", "")))
+                handler_cls=type(self))
             if denied:
                 return denied
         execution_contract = self.execution_contract()

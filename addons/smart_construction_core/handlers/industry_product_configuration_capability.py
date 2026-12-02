@@ -21,6 +21,7 @@ MODULE_MANIFEST = (
 
 
 class ProductConfigurationCapabilityCatalogHandler(BaseIntentHandler):
+    EXECUTION_POLICIES = ('read',)
     EXECUTION_FAMILY = "projection_read"
     INTENT_TYPE = "product.configuration.capability.catalog"
     DESCRIPTION = "Project the P1 industry product capability catalog for the current user"

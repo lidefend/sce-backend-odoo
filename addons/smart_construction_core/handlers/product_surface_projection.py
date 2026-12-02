@@ -19,6 +19,7 @@ class _ProductProjectionHandler(BaseIntentHandler):
 
 
 class CapabilityMatrixIntentHandler(_ProductProjectionHandler):
+    EXECUTION_POLICIES = ('read',)
     INTENT_TYPE = "capability.matrix"
     DESCRIPTION = "Project the current user's capability matrix"
     SOURCE_KIND = "industry_capability_matrix_projection"
@@ -38,6 +39,7 @@ class CapabilityMatrixIntentHandler(_ProductProjectionHandler):
 
 
 class ProjectCapabilitiesIntentHandler(_ProductProjectionHandler):
+    EXECUTION_POLICIES = ('read',)
     INTENT_TYPE = "project.capabilities"
     DESCRIPTION = "Project lifecycle capabilities for one visible project"
     SOURCE_KIND = "project_lifecycle_capability_projection"
@@ -66,6 +68,7 @@ class ProjectCapabilitiesIntentHandler(_ProductProjectionHandler):
 
 
 class ProjectInsightIntentHandler(_ProductProjectionHandler):
+    EXECUTION_POLICIES = ('read',)
     INTENT_TYPE = "project.insight"
     DESCRIPTION = "Project the authoritative business insight for one visible project"
     SOURCE_KIND = "project_business_insight_projection"
@@ -95,6 +98,7 @@ class ProjectInsightIntentHandler(_ProductProjectionHandler):
 
 
 class PortalDashboardIntentHandler(_ProductProjectionHandler):
+    EXECUTION_POLICIES = ('read',)
     INTENT_TYPE = "portal.dashboard"
     DESCRIPTION = "Project the current user's portal dashboard entries"
     SOURCE_KIND = "portal_dashboard_projection"
@@ -113,6 +117,7 @@ class PortalDashboardIntentHandler(_ProductProjectionHandler):
 
 
 class PortalLifecycleContractIntentHandler(_ProductProjectionHandler):
+    EXECUTION_POLICIES = ('read',)
     INTENT_TYPE = "portal.lifecycle.contract"
     DESCRIPTION = "Project the lifecycle dashboard contract through the intent boundary"
     SOURCE_KIND = "portal_lifecycle_contract_projection"
@@ -131,6 +136,7 @@ class PortalLifecycleContractIntentHandler(_ProductProjectionHandler):
 
 
 class PortalExecuteButtonContractIntentHandler(_ProductProjectionHandler):
+    EXECUTION_POLICIES = ('read',)
     INTENT_TYPE = "portal.action.contract"
     DESCRIPTION = "Project the allowed portal action contract"
     SOURCE_KIND = "portal_action_contract_projection"
@@ -164,6 +170,7 @@ def _preference_payload(preference):
 
 
 class ScenePreferenceGetIntentHandler(_ProductProjectionHandler):
+    EXECUTION_POLICIES = ('read',)
     INTENT_TYPE = "scene.preference.get"
     DESCRIPTION = "Read the current user's scene preferences"
     SOURCE_KIND = "scene_user_preference_projection"
@@ -186,6 +193,8 @@ class ScenePreferenceGetIntentHandler(_ProductProjectionHandler):
 
 
 class ScenePreferenceSetIntentHandler(_ProductProjectionHandler):
+    ACL_MODE = 'record_rule'
+    EXECUTION_POLICIES = ('read_subject_mutation',)
     INTENT_TYPE = "scene.preference.set"
     DESCRIPTION = "Update the current user's scene preferences"
     EXECUTION_FAMILY = "configuration_lifecycle"

@@ -17,7 +17,7 @@ def _load_registry_module():
     sys.modules[package] = types.ModuleType(package)
     sys.modules[package].__path__ = []
     sys.modules[core_package] = types.ModuleType(core_package)
-    sys.modules[core_package].__path__ = []
+    sys.modules[core_package].__path__ = [str(REGISTRY_PATH.parent)]
 
     base_handler = types.ModuleType("%s.base_handler" % core_package)
 
@@ -49,7 +49,7 @@ class HandlerRegistryConflictTests(unittest.TestCase):
         return type(
             name,
             (self.base_handler,),
-            {"INTENT_TYPE": intent, "ALIASES": tuple(aliases)},
+            {"INTENT_TYPE": intent, "ALIASES": tuple(aliases), "EXECUTION_POLICIES": ("read",)},
         )
 
     def test_declaration_registers_canonical_and_aliases(self):

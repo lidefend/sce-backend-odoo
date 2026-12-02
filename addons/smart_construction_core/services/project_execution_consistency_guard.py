@@ -167,6 +167,9 @@ class ProjectExecutionConsistencyGuard:
     def reconcile_followup_activity(self, project, *, project_state: str | None = None) -> tuple[bool, str, dict]:
         if not project or not hasattr(project, "activity_schedule"):
             return True, "", self.summary(project)
+        project = project.with_env(self.env)
+        project.check_access_rights("write")
+        project.check_access_rule("write")
         activities = self._followup_activities(project)
         summary = self.summary(project)
         expected_count = 1 if int(summary.get("task_open_count") or 0) > 0 else 0
@@ -186,7 +189,7 @@ class ProjectExecutionConsistencyGuard:
             return False, "EXECUTION_PROJECT_ACTIVITY_DRIFT", summary
         try:
             if len(activities) <= 0:
-                project.sudo().activity_schedule(
+                project.activity_schedule(
                     activity_type_id=int(activity_type.id),
                     summary=self.FOLLOWUP_SUMMARY,
                     note="项目存在开放施工任务，请继续按任务推进。",

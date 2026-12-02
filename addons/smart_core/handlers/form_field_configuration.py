@@ -938,6 +938,7 @@ def _upsert_view_orchestration_field_rows(
 
 
 class FormFieldPolicySetHandler(BaseIntentHandler):
+    EXECUTION_POLICIES = ('write',)
     EXECUTION_FAMILY = "configuration_lifecycle"
     INTENT_TYPE = FORM_FIELD_CONFIG_INTENTS["policy_set"]
     DESCRIPTION = "Set current form field visibility policy from a contract action."
@@ -1070,6 +1071,7 @@ class FormFieldPolicySetHandler(BaseIntentHandler):
 
 
 class FormCustomFieldCreateHandler(BaseIntentHandler):
+    EXECUTION_POLICIES = ('create',)
     EXECUTION_FAMILY = "configuration_lifecycle"
     INTENT_TYPE = FORM_FIELD_CONFIG_INTENTS["custom_field_create"]
     DESCRIPTION = "Create a tenant-scoped extension definition from a contract action."
@@ -1249,6 +1251,7 @@ class FormCustomFieldCreateHandler(BaseIntentHandler):
 
 
 class FormFieldOrderSetHandler(BaseIntentHandler):
+    EXECUTION_POLICIES = ('write',)
     EXECUTION_FAMILY = "configuration_lifecycle"
     INTENT_TYPE = FORM_FIELD_CONFIG_INTENTS["order_set"]
     DESCRIPTION = "Set form field order for current form scope from contract action."
@@ -1388,6 +1391,7 @@ class FormFieldOrderSetHandler(BaseIntentHandler):
 
 
 class FormFieldConfigBatchSetHandler(FormFieldOrderSetHandler):
+    EXECUTION_POLICIES = ('write',)
     INTENT_TYPE = FORM_FIELD_CONFIG_INTENTS["batch_set"]
     DESCRIPTION = "Batch set form field order and visibility for current form scope."
 
@@ -1692,6 +1696,7 @@ class FormFieldConfigBatchSetHandler(FormFieldOrderSetHandler):
 
 
 class BusinessConfigLowCodeApplyHandler(FormFieldConfigBatchSetHandler):
+    EXECUTION_POLICIES = ('write',)
     INTENT_TYPE = BUSINESS_CONFIG_INTENTS["lowcode_apply"]
     DESCRIPTION = "Apply low-code business form configuration in current form scope."
 
@@ -1707,6 +1712,7 @@ class BusinessConfigLowCodeApplyHandler(FormFieldConfigBatchSetHandler):
 
 
 class BusinessConfigFormAuditHandler(BaseIntentHandler):
+    EXECUTION_POLICIES = ('read',)
     EXECUTION_FAMILY = "configuration_lifecycle"
     INTENT_TYPE = BUSINESS_CONFIG_INTENTS["form_audit"]
     DESCRIPTION = "Audit low-code form config consistency between business contract and legacy field policy."
@@ -1846,6 +1852,7 @@ class BusinessConfigFormAuditHandler(BaseIntentHandler):
 
 
 class BusinessConfigListSearchAuditHandler(BaseIntentHandler):
+    EXECUTION_POLICIES = ('read',)
     EXECUTION_FAMILY = "configuration_lifecycle"
     INTENT_TYPE = BUSINESS_CONFIG_INTENTS["list_search_audit"]
     DESCRIPTION = "Audit business list/search config boundary against UI-only user preferences."
@@ -2275,6 +2282,7 @@ class BusinessConfigListSearchAuditHandler(BaseIntentHandler):
 
 
 class BusinessConfigListSearchSetHandler(BaseIntentHandler):
+    EXECUTION_POLICIES = ('write',)
     EXECUTION_FAMILY = "configuration_lifecycle"
     INTENT_TYPE = BUSINESS_CONFIG_INTENTS["list_search_set"]
     DESCRIPTION = "Save business list columns and search filters into view_orchestration contracts."
@@ -2437,6 +2445,7 @@ class BusinessConfigListSearchSetHandler(BaseIntentHandler):
 
 
 class BusinessConfigAnalysisAuditHandler(BusinessConfigListSearchAuditHandler):
+    EXECUTION_POLICIES = ('read',)
     INTENT_TYPE = BUSINESS_CONFIG_INTENTS["analysis_audit"]
     DESCRIPTION = "Audit business analysis view config from view_orchestration contracts."
     SOURCE_KIND = "ui_business_config_analysis_audit"
@@ -2584,6 +2593,7 @@ class BusinessConfigAnalysisAuditHandler(BusinessConfigListSearchAuditHandler):
 
 
 class BusinessConfigAnalysisSetHandler(BusinessConfigListSearchSetHandler):
+    EXECUTION_POLICIES = ('write',)
     INTENT_TYPE = BUSINESS_CONFIG_INTENTS["analysis_set"]
     DESCRIPTION = "Save business analysis view config into view_orchestration contracts."
     SOURCE_KIND = "ui_business_config_analysis_set"
@@ -2697,6 +2707,7 @@ class BusinessConfigAnalysisSetHandler(BusinessConfigListSearchSetHandler):
 
 
 class BusinessConfigListSearchBootstrapHandler(BaseIntentHandler):
+    EXECUTION_POLICIES = ('write',)
     EXECUTION_FAMILY = "configuration_lifecycle"
     INTENT_TYPE = BUSINESS_CONFIG_INTENTS["list_search_bootstrap"]
     DESCRIPTION = "Bootstrap business list/search contracts from current backend view contracts."
@@ -2868,6 +2879,7 @@ class BusinessConfigListSearchBootstrapHandler(BaseIntentHandler):
 
 
 class BusinessConfigAnalysisBootstrapHandler(BusinessConfigListSearchBootstrapHandler):
+    EXECUTION_POLICIES = ('write',)
     INTENT_TYPE = BUSINESS_CONFIG_INTENTS["analysis_bootstrap"]
     DESCRIPTION = "Bootstrap business analysis contracts from current backend pivot/graph view contracts."
     SOURCE_KIND = "ui_business_config_analysis_bootstrap"
@@ -3014,6 +3026,7 @@ class BusinessConfigAnalysisBootstrapHandler(BusinessConfigListSearchBootstrapHa
 
 
 class BusinessConfigFormBootstrapHandler(BusinessConfigListSearchBootstrapHandler):
+    EXECUTION_POLICIES = ('write',)
     INTENT_TYPE = BUSINESS_CONFIG_INTENTS["form_bootstrap"]
     DESCRIPTION = "Bootstrap business form contract from current backend form view contract."
     SOURCE_KIND = "ui_business_config_form_bootstrap"
@@ -3169,6 +3182,7 @@ class BusinessConfigFormBootstrapHandler(BusinessConfigListSearchBootstrapHandle
 
 
 class BusinessConfigContractSaveHandler(BaseIntentHandler):
+    EXECUTION_POLICIES = ('write',)
     EXECUTION_FAMILY = "configuration_lifecycle"
     INTENT_TYPE = BUSINESS_CONFIG_INTENTS["contract_save"]
     DESCRIPTION = "Save low-code business config contract payload into contract model."
@@ -3337,6 +3351,7 @@ class BusinessConfigContractSaveHandler(BaseIntentHandler):
 
 
 class BusinessConfigContractGetHandler(BaseIntentHandler):
+    EXECUTION_POLICIES = ('read',)
     EXECUTION_FAMILY = "configuration_lifecycle"
     INTENT_TYPE = BUSINESS_CONFIG_INTENTS["contract_get"]
     DESCRIPTION = "Get low-code business config contract payload by name/model."
@@ -3394,6 +3409,7 @@ class BusinessConfigContractGetHandler(BaseIntentHandler):
 
 
 class BusinessConfigContractListHandler(BaseIntentHandler):
+    EXECUTION_POLICIES = ('read',)
     EXECUTION_FAMILY = "configuration_lifecycle"
     INTENT_TYPE = BUSINESS_CONFIG_INTENTS["contract_list"]
     DESCRIPTION = "List low-code business config contracts in current company."
@@ -3442,6 +3458,7 @@ class BusinessConfigContractListHandler(BaseIntentHandler):
 
 
 class BusinessConfigContractVersionsHandler(BaseIntentHandler):
+    EXECUTION_POLICIES = ('read',)
     EXECUTION_FAMILY = "configuration_lifecycle"
     INTENT_TYPE = BUSINESS_CONFIG_INTENTS["contract_versions"]
     DESCRIPTION = "List low-code business config contract versions in current scope."
@@ -3518,6 +3535,7 @@ class BusinessConfigContractVersionsHandler(BaseIntentHandler):
 
 
 class BusinessConfigContractPublishHandler(BaseIntentHandler):
+    EXECUTION_POLICIES = ('write',)
     EXECUTION_FAMILY = "configuration_lifecycle"
     INTENT_TYPE = BUSINESS_CONFIG_INTENTS["contract_publish"]
     DESCRIPTION = "Publish a low-code business config contract by name/model."
@@ -3578,6 +3596,7 @@ class BusinessConfigContractPublishHandler(BaseIntentHandler):
 
 
 class BusinessConfigContractRollbackHandler(BaseIntentHandler):
+    EXECUTION_POLICIES = ('write',)
     EXECUTION_FAMILY = "configuration_lifecycle"
     INTENT_TYPE = BUSINESS_CONFIG_INTENTS["contract_rollback"]
     DESCRIPTION = "Rollback a low-code business config contract to a previous or specified snapshot."

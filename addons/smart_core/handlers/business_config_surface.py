@@ -465,6 +465,7 @@ class _BusinessConfigSurfaceBase(BaseIntentHandler):
 
 
 class BusinessConfigSurfaceGetHandler(_BusinessConfigSurfaceBase):
+    EXECUTION_POLICIES = ('read',)
     INTENT_TYPE = BUSINESS_CONFIG_INTENTS["surface_get"]
     DESCRIPTION = "读取当前页面可配置能力摘要"
     VERSION = "1.0.0"
@@ -593,6 +594,7 @@ class BusinessConfigSurfaceGetHandler(_BusinessConfigSurfaceBase):
 
 
 class BusinessConfigSnapshotSummaryHandler(_BusinessConfigSurfaceBase):
+    EXECUTION_POLICIES = ('read',)
     INTENT_TYPE = BUSINESS_CONFIG_INTENTS["snapshot_summary"]
     DESCRIPTION = "读取业务配置快照摘要"
     VERSION = "1.0.0"
@@ -622,6 +624,7 @@ class BusinessConfigSnapshotSummaryHandler(_BusinessConfigSurfaceBase):
 
 
 class BusinessConfigSnapshotExportHandler(_BusinessConfigSurfaceBase):
+    EXECUTION_POLICIES = ('read',)
     INTENT_TYPE = BUSINESS_CONFIG_INTENTS["snapshot_export"]
     DESCRIPTION = "导出业务配置快照"
     VERSION = "1.0.0"
@@ -651,6 +654,7 @@ class BusinessConfigSnapshotExportHandler(_BusinessConfigSurfaceBase):
 
 
 class BusinessConfigSnapshotCompareHandler(_BusinessConfigSurfaceBase):
+    EXECUTION_POLICIES = ('read',)
     INTENT_TYPE = BUSINESS_CONFIG_INTENTS["snapshot_compare"]
     DESCRIPTION = "对比业务配置快照"
     VERSION = "1.0.0"
@@ -684,6 +688,7 @@ class BusinessConfigSnapshotCompareHandler(_BusinessConfigSurfaceBase):
 
 
 class BusinessConfigCoverageScanHandler(_BusinessConfigSurfaceBase):
+    EXECUTION_POLICIES = ('read',)
     INTENT_TYPE = BUSINESS_CONFIG_INTENTS["coverage_scan"]
     DESCRIPTION = "扫描 action 维度的业务配置覆盖情况"
     VERSION = "1.0.0"
@@ -1262,6 +1267,7 @@ class BusinessConfigCoverageScanHandler(_BusinessConfigSurfaceBase):
 
 
 class BusinessConfigCoverageBootstrapListSearchHandler(BusinessConfigCoverageScanHandler):
+    EXECUTION_POLICIES = ('write',)
     INTENT_TYPE = BUSINESS_CONFIG_INTENTS["coverage_bootstrap_list_search"]
     DESCRIPTION = "批量从运行态后端视图固化缺失的列表/搜索业务配置"
     VERSION = "1.0.0"
@@ -1377,6 +1383,7 @@ class BusinessConfigCoverageBootstrapListSearchHandler(BusinessConfigCoverageSca
 
 
 class BusinessConfigCoverageBootstrapMissingHandler(BusinessConfigCoverageBootstrapListSearchHandler):
+    EXECUTION_POLICIES = ('write',)
     INTENT_TYPE = BUSINESS_CONFIG_INTENTS["coverage_bootstrap_missing"]
     DESCRIPTION = "批量从运行态后端视图固化缺失的表单、列表、搜索、分析业务配置"
     VERSION = "1.0.0"

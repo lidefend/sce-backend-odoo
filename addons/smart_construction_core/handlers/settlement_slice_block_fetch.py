@@ -16,6 +16,7 @@ from odoo.addons.smart_construction_core.handlers.project_context_resolver impor
 
 
 class SettlementSliceBlockFetchHandler(ProjectContextResolverMixin, BaseIntentHandler):
+    EXECUTION_POLICIES = ('read',)
     EXECUTION_FAMILY = "projection_read"
     INTENT_TYPE = "settlement.block.fetch"
     DESCRIPTION = "按需返回 settlement runtime block"

@@ -3,6 +3,7 @@ from odoo.addons.smart_core.core.base_handler import BaseIntentHandler
 
 
 class SystemPingConstructionHandler(BaseIntentHandler):
+    EXECUTION_POLICIES = ('read',)
     EXECUTION_FAMILY = "projection_read"
     INTENT_TYPE = "system.ping.construction"
     DESCRIPTION = "Construction health probe (extension loader)"

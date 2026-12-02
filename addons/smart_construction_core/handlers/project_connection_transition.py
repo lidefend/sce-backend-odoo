@@ -17,6 +17,8 @@ from odoo.addons.smart_construction_core.handlers.reason_codes import (
 
 
 class ProjectConnectionTransitionHandler(ProjectContextResolverMixin, BaseIntentHandler):
+    ACL_MODE = 'explicit_check'
+    EXECUTION_POLICIES = ('write',)
     EXECUTION_FAMILY = "native_business_command"
     INTENT_TYPE = "project.connection.transition"
     DESCRIPTION = "项目连接层显式阶段推进"
@@ -103,11 +105,14 @@ class ProjectConnectionTransitionHandler(ProjectContextResolverMixin, BaseIntent
                     "source_authority": self.SOURCE_AUTHORITY,
                 },
             }
+        project.check_access_rights("write")
+        project.check_access_rule("write")
         from_state = str(getattr(project, "lifecycle_state", "") or "")
         target_state = str(transition.get("target_state") or "")
         advisories = project._sc_lifecycle_advisories(target_state)
         try:
-            project.action_set_lifecycle_state(target_state)
+            with self.env.cr.savepoint():
+                project.action_set_lifecycle_state(target_state)
             result = "success"
             message = "项目阶段已推进。"
             reason_code = str(transition.get("reason_code") or "")

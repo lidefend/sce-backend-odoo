@@ -80,6 +80,7 @@ class _FollowerHandlerBase(BaseIntentHandler):
 
 
 class ChatterFollowersListHandler(_FollowerHandlerBase):
+    EXECUTION_POLICIES = ('read',)
     INTENT_TYPE = "chatter.followers.list"
     DESCRIPTION = "List record followers and current-user follow authority"
 
@@ -127,6 +128,7 @@ class ChatterFollowersListHandler(_FollowerHandlerBase):
 
 
 class ChatterFollowersUpdateHandler(_FollowerHandlerBase):
+    EXECUTION_POLICIES = ('write',)
     INTENT_TYPE = "chatter.followers.update"
     DESCRIPTION = "Follow or unfollow a record as the current user"
     NON_IDEMPOTENT_ALLOWED = "mail.thread follow state is idempotent for the current partner"

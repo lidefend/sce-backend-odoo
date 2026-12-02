@@ -22,6 +22,7 @@ from odoo.addons.smart_construction_scene.services.project_management_entry_targ
 
 
 class ProjectExecutionEnterHandler(ProjectContextResolverMixin, BaseIntentHandler):
+    EXECUTION_POLICIES = ('read',)
     EXECUTION_FAMILY = "projection_read"
     INTENT_TYPE = "project.execution.enter"
     DESCRIPTION = "返回项目执行最小 scene-ready contract"

@@ -13,6 +13,7 @@ def _service(env, user):
 
 
 class ScenePackagesInstalledHandler(BaseIntentHandler):
+    EXECUTION_POLICIES = ('read',)
     EXECUTION_FAMILY = "projection_read"
     INTENT_TYPE = "scene.packages.installed"
     DESCRIPTION = "Installed scene package registry"

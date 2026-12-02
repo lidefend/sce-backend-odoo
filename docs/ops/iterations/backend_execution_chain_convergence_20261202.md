@@ -407,3 +407,38 @@ P0 标准请求事务由 Odoo 负责成功提交；intent 适配器按响应事�
 本阶段应用后行业全量守卫通过（6 个模块，17 项守卫测试），七项原失败均已消解；file.download 22 项单元通过，场景真实消费者 66 项通过。选测首轮因 extension_hooks 新增实际下载消费者而触发旧精确期望列表失败（PIT-055，file-authority-selector.log），已保留原责任集合并加入新增下载检查。未伪装原失败为通过。
 
 选测依赖修复后 v3 331 项通过（file-authority-selector-v3.log）；新登记 file_download ORM 包含三项真实 actor ACL/record-rule 与允许创建检查，尚待执行。后续不在每个子阶段重复整轮增量，先完成精准检查与架构改动，再冻结最终候选验证。
+
+9a20e897e88363151e9de5a54257e60c8a1b6642 附件原生权限 3 项 ORM 通过；回执 `.runtime/test-baseline/1796217662656874884/receipt.json`，file-download-native-authority.log，隔离模板/attempt 完成并清理。下一阶段由实际注册 Handler 声明执行策略，区分业务写入效应和请求主体模型访问模式；不再使用名字、family 或幂等例外推断。api.data.batch 实际仅 write（包括 archive/activate/assign/vals），不是 unlink；评论/附件删除对业务主体要求 write，对子记录 unlink 仍由原处理器执行。
+
+
+### 显式操作策略收敛（当前候选，尚未远端集成）
+
+192 个具体 Handler 显式声明 `EXECUTION_POLICIES`。读写权限、预览禁止变更和源审计
+共同消费 P0 封闭策略；名称、职责 family、重放说明均不再充当操作判断依据。
+`read_subject_mutation` 区分业务对象读取权限与派生记录变更。动态协议只由具体
+Handler 的解析器决定，非法操作拒绝；api.data 执行不得用 envelope 覆盖已准入操作。
+权限矩阵、场景源检查复用同一个声明读取器，移除重复命名分类和重复所有者覆盖。
+
+项目执行主状态写入移除 sudo，在任务回调前绑定 actor 并检查原生 ACL/记录规则；
+后续消息与跟进活动也使用 actor。新增 ORM 证明传入 sudo 记录不能提升 actor 权限，
+一致性失败会回滚回调写入和项目状态。跟进活动的补充拒绝断言等待本候选验证。
+
+本地定向证据（以下日志均在本 run 的 `.runtime/agent-runs/` 目录）：
+- `operation-policy-consumers-v4.log`：97 项通过，策略与权限消费。
+- `operation-policy-boundaries-v2.log`：执行边界及新增源声明负例通过。
+- `operation-policy-extension-consumers-v2.log`：既有扩展消费者通过。
+- `operation-policy-source-guards-v3.log`：192 个声明、85 个可能变更入口，分组/ACL 守卫通过。
+- `operation-policy-selector-v1.log`：331 项通过；后续新增 dispatcher 选测映射仍需验证。
+- `operation-policy-contract-cache-v2.log`：缓存版本更新为 v177 后定向断言通过。
+- `operation-policy-native-authority-v1.log`：项目执行 11 项、文件下载 3 项通过；
+  回执分别为 `.runtime/test-baseline/1796219055027111137/receipt.json` 与
+  `.runtime/test-baseline/1796219209590544585/receipt.json`。均为记录脏树指纹的实际结果，
+  不得当作 clean HEAD 或后续活动补充代码的证明。一次性库已清理。
+
+保留失败事实：consumers-v1/v2、boundaries-v1、extension-consumers-v1 是旧测试夹具
+未显式声明策略/安装注册表（PIT-055）；contract-cache-v1 是源码变化后的缓存 pin
+失效（PIT-009）。修正实际消费者与夹具，不恢复运行时名称推断。
+`operation-policy-failure-record.log` 另记录 run.record 因缺 pending 回执拒绝，不能补造
+开始时间或冒充已登记执行；原始日志与 local.test 自身回执作为本阶段索引。
+主线 517385a9 全量长链 PASS 保留，不重跑、不作为本分支的新候选 CI。
+跨 Handler 调用、四条业务兼容路由、pack 配置职责与来源一致性仍未收口。

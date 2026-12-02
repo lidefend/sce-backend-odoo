@@ -10,6 +10,7 @@ from .system_init import SystemInitHandler
 
 
 class SceneHealthHandler(BaseIntentHandler):
+    EXECUTION_POLICIES = ('read',)
     EXECUTION_FAMILY = "projection_read"
     INTENT_TYPE = "scene.health"
     DESCRIPTION = "Scene health dashboard contract"

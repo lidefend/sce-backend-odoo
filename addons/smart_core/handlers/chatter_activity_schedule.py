@@ -34,6 +34,7 @@ from ..utils.reason_codes import (
 
 
 class ChatterActivityScheduleHandler(BaseIntentHandler):
+    EXECUTION_POLICIES = ('write',)
     EXECUTION_FAMILY = "collaboration_command"
     INTENT_TYPE = "chatter.activity.schedule"
     DESCRIPTION = "Schedule a mail activity for a record"

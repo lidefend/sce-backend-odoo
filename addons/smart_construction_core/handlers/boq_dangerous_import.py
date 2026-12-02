@@ -268,6 +268,7 @@ class _DangerousImportHandlerBase(BaseIntentHandler):
 
 
 class BoqDangerousImportPreviewHandler(_DangerousImportHandlerBase):
+    EXECUTION_POLICIES = ('read',)
     EXECUTION_FAMILY = "projection_read"
     INTENT_TYPE = "project.boq.import.dangerous.preview"
     DESCRIPTION = "BOQ 危险导入干跑预检（replace/update 影响摘要 + 确认令牌）"
@@ -366,6 +367,7 @@ class BoqDangerousImportPreviewHandler(_DangerousImportHandlerBase):
 
 
 class BoqDangerousImportExecuteHandler(_DangerousImportHandlerBase):
+    EXECUTION_POLICIES = ('write',)
     INTENT_TYPE = "project.boq.import.dangerous.execute"
     DESCRIPTION = "BOQ 危险导入执行（replace 整版重写 / update 编码匹配更新）"
     IDEMPOTENCY_WINDOW_SECONDS = 3600

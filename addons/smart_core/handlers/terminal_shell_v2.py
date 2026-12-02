@@ -13,6 +13,7 @@ from ..core.unified_page_contract_v2_client import resolve_client_type, resolve_
 
 
 class TerminalShellV2Handler(BaseIntentHandler):
+    EXECUTION_POLICIES = ('read',)
     EXECUTION_FAMILY = "projection_read"
     INTENT_TYPE = "terminal.shell.v2"
     DESCRIPTION = "终端启动契约 v2；后端定义 app、默认入口、裁剪菜单和打开目标"

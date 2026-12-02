@@ -68,7 +68,7 @@ class ExecutionFamilyContractTests(unittest.TestCase):
         cls.policy, cls.proxy, cls.boundaries, cls.family = _load_modules()
 
     def _handler(self, intent, **attrs):
-        return type("Handler", (), {"INTENT_TYPE": intent, **attrs})
+        return type("Handler", (), {"INTENT_TYPE": intent, "EXECUTION_POLICIES": ("read",), **attrs})
 
     def test_every_supported_family_requires_and_preserves_explicit_declaration(self):
         for family in self.family.EXECUTION_FAMILIES:
@@ -105,7 +105,7 @@ class ExecutionFamilyContractTests(unittest.TestCase):
 
     def test_shared_handler_base_can_own_the_family_declaration(self):
         parent = self._handler("base.intent", EXECUTION_FAMILY=self.family.CONFIGURATION_LIFECYCLE)
-        child = type("ConfigurationHandler", (parent,), {"INTENT_TYPE": "config.describe"})
+        child = type("ConfigurationHandler", (parent,), {"INTENT_TYPE": "config.describe", "EXECUTION_POLICIES": ("read",)})
         contract = self.family.handler_execution_contract(child)
         self.assertEqual(contract["family"], self.family.CONFIGURATION_LIFECYCLE)
         self.assertTrue(contract["explicit"])

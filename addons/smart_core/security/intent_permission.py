@@ -434,7 +434,7 @@ def check_intent_permission(ctx):
         menu_id = _param_value(ctx_params, "menu_id")
         action_id = _param_value(ctx_params, "action_id")
         action_type = _param_value(ctx_params, "action_type") or _param_value(ctx_params, "type")
-        access_mode = access_mode_for_intent(intent_name, ctx_params)
+        access_mode = access_mode_for_intent(intent_name, nested_params(ctx_params), env=env)
         try:
             work_access_mode = work_item_request_access_mode(intent_name, ctx_params,
                 authorize=lambda origin, **target: call_extension_hook_first(

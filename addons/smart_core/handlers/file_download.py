@@ -91,12 +91,26 @@ class FileDownloadHandler(BaseIntentHandler):
     Intent: file.download
     - 按 allowlist 限定可下载附件 model
     """
+    EXECUTION_POLICIES = ('read', 'read_subject_mutation')
     EXECUTION_FAMILY = "file_transport"
 
     INTENT_TYPE = "file.download"
     DESCRIPTION = "Portal Shell file download intent"
     VERSION = "0.1.0"
     ETAG_ENABLED = False
+
+    REQUIRED_GROUPS = ["base.group_user", "base.group_portal"]
+    ACL_MODE = "explicit_check"
+    NON_IDEMPOTENT_ALLOWED = "Derived attachment locators reuse existing results; materialization is actor-authorized and does not mutate the business subject."
+
+    @classmethod
+    def execution_policy_for(cls, params=None):
+        params = params or {}
+        attachment_id = params.get("id") if "id" in params else params.get("attachment_id")
+        if not _is_empty_param(attachment_id):
+            return "read"
+        legacy_url = str(params.get("url") or "").strip().startswith((LEGACY_FILE_URL_PREFIX, LEGACY_FILE_ID_URL_PREFIX))
+        return "read" if params.get("name") and not legacy_url else "read_subject_mutation"
 
     ALLOWED_MODELS = {"res.partner"}
     SOURCE_AUTHORITY = "ir.attachment"
