@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import test from 'node:test';
 import { decodeContractV2FieldDescriptor } from '../src/app/contracts/v2/fieldDescriptor';
 import { decodeContractCarrierCapabilities } from '../src/app/contracts/v2/carrierCapabilities';
 import { presentDeclaredBusinessValue } from '../src/app/presentation/businessValuePresentation';
@@ -16,6 +17,7 @@ import {
   resolvePageBlockCurrencyLabel,
 } from '../src/app/pageOrchestration';
 
+test('descriptor decoding and page block data preserve declared semantics', () => {
 const polymorphicDescriptor = {
   schemaVersion: '1.0.0', fieldCode: 'source_id', label: 'Source',
   fieldType: 'many2one_reference', widgetType: 'many2one', semanticType: 'reference',
@@ -817,4 +819,4 @@ assert.throws(
   /money value requires exactly one currency descriptor/,
 );
 
-console.log('P0_A_DESCRIPTOR_AND_PAGE_BLOCK_DATA=PASS');
+});

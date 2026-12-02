@@ -883,7 +883,7 @@ verify.p0_contract_producer.design.unit: guard.prod.forbid
 .PHONY: verify.p0_contract_producer.p0a.unit
 verify.p0_contract_producer.p0a.unit: guard.prod.forbid verify.frontend.contract_fidelity.plan.unit verify.p0_contract_producer.p0a.backend_unit
 	@frontend/apps/web/node_modules/.bin/esbuild frontend/apps/web/scripts/p0_contract_producer_p0a_test.ts --bundle --platform=node --format=esm --define:import.meta.env='{}' --outfile=/tmp/p0-contract-producer-p0a-test.mjs >/dev/null
-	@node /tmp/p0-contract-producer-p0a-test.mjs
+	@node --test --test-reporter=tap /tmp/p0-contract-producer-p0a-test.mjs
 
 .PHONY: verify.p0_contract_producer.p0a.backend_unit
 verify.p0_contract_producer.p0a.backend_unit: guard.prod.forbid

@@ -612,3 +612,11 @@
 - 必须：迁移配置执行链必须验证正式登记测试身份下的实际写入和重复执行；Json 历史时间显式序列化，不能靠 sudo 或仅静态通过掩盖缺陷。
 - 验证：verify.configuration_pack.orm：实际安装、升级历史字符串、安装记录复用及无登记拒绝。
 - 来源：.runtime/agent-runs/BACKEND-EXECUTION-CHAIN-GOVERNANCE-20261202/configuration-transport-orm-v3.log
+
+### PIT-075 — 去重后每个测试目标必须具有自身的非零终态
+
+- 现象：P0A 前端断言通过但仅打印自定义 PASS，前置 Python 测试去重后增量门禁正确拒绝零执行证据。
+- 根因：原聚合把前置测试的数量当成目标自身证据，目标没有标准运行器终态。
+- 必须：测试目标独立输出真实非零运行器终态；去重必须保持原断言，不能补造计数或放宽零测试拒绝。
+- 验证：Node TAP 单独片段由 test_execution_metrics 识别 tests=1、status=ok；原始描述符和页面数据全部断言保留。
+- 来源：.runtime/agent-runs/BACKEND-EXECUTION-CHAIN-GOVERNANCE-20261202/final-candidate-publish-v8.log; .runtime/agent-runs/BACKEND-EXECUTION-CHAIN-GOVERNANCE-20261202/p0a-own-test-summary-v2.log

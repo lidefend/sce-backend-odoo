@@ -239,6 +239,7 @@
     "docs/ops/verify/README.md",
     "docs/p2/p2_api_intent_contract.md",
     "docs/product/product_delivery_contract_v1.json",
+    "frontend/apps/web/scripts/p0_contract_producer_p0a_test.ts",
     "make/ci.mk",
     "make/codex.mk",
     "make/dev_test.mk",
@@ -1104,12 +1105,46 @@
         "make/codex.mk",
         "scripts/ops/"
       ]
+    },
+    "p0a_script_lint": {
+      "target": "verify.frontend.lint.scripts",
+      "kind": "offline",
+      "inputs": [
+        "frontend/apps/web/scripts/",
+        "frontend/apps/web/src/",
+        "frontend/apps/web/package.json",
+        "frontend/pnpm-lock.yaml",
+        "frontend/apps/web/tsconfig.json",
+        "frontend/apps/web/tsconfig.strict.json",
+        "frontend/apps/web/.eslintrc.cjs",
+        "frontend/apps/web/.eslintignore",
+        "frontend/packages/",
+        "scripts/dev/pnpm_exec.sh",
+        "make/frontend.mk"
+      ]
+    },
+    "p0a_strict_types": {
+      "target": "verify.frontend.typecheck.strict",
+      "kind": "offline",
+      "inputs": [
+        "frontend/apps/web/scripts/",
+        "frontend/apps/web/src/",
+        "frontend/apps/web/package.json",
+        "frontend/pnpm-lock.yaml",
+        "frontend/apps/web/tsconfig.json",
+        "frontend/apps/web/tsconfig.strict.json",
+        "frontend/apps/web/.eslintrc.cjs",
+        "frontend/apps/web/.eslintignore",
+        "frontend/packages/",
+        "scripts/dev/pnpm_exec.sh",
+        "make/frontend.mk"
+      ]
     }
   },
   "blockers": [
     "Exact candidate local aggregate, independent review and required PR 1095 CI pending. Main 517385a9 is merged locally without rewriting published history. Persistent industry audit remains not_run + environment_defect."
   ],
-  "next_exact_step": "Finish remaining static guards after sibling failures collected; catalog/source evidence separation, actual runtime classification, registry and two stale consumer fixtures corrected. Freeze candidate, run governed publication once with original failed receipts retained.",
+  "next_exact_step": "PIT-075: P0A frontend test now emits own Node TAP nonzero terminal summary; nine remaining runtime targets passed. Prepare generated evidence, freeze and resume existing PR publication.",
   "id": "BACKEND-EXECUTION-CHAIN-GOVERNANCE-20261202",
   "branch": "refactor/backend-execution-chain-governance-20261202",
   "status": "active",
