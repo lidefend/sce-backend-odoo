@@ -50,7 +50,7 @@ goal:
     persistent data or deployment rollback is required.
   completion:
     batch: verification_pending
-    mainline_integration: not_run
+    mainline_integration: 88c641031033f2559ae717a2ddcf634831987a73
     scheduled_release: not_run
     deployment: not_applicable
     user_acceptance: not_applicable

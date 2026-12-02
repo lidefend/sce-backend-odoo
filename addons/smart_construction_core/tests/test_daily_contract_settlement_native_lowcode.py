@@ -551,6 +551,33 @@ class TestDailyContractSettlementNativeLowcode(TransactionCase):
         for node in date_request_nodes:
             self.assertEqual(node.get("temporal"), expected, node)
 
+    def test_payment_request_field_node_keeps_temporal_authority(self):
+        from odoo.addons.smart_core.core.unified_page_contract_v2_assembler import (
+            _native_field_node,
+        )
+
+        node = _native_field_node(
+            {
+                "type": "field",
+                "name": "date_request",
+                "fieldInfo": {
+                    "name": "date_request",
+                    "type": "date",
+                    "widget": "date",
+                    "temporal": {
+                        "kind": "date",
+                        "timezoneAuthority": "not_applicable",
+                    },
+                },
+            },
+            {"name": "date_request", "type": "date", "widget": "date"},
+            layout_type="form",
+        )
+        self.assertEqual(
+            node.get("temporal"),
+            {"kind": "date", "timezoneAuthority": "not_applicable"},
+        )
+
     def test_the_native_arch_declares_every_business_section_identity(self):
         self.assertEqual(self._arch_sections(), self.NATIVE_SECTIONS)
 

@@ -3874,6 +3874,13 @@ def _native_field_node(node: dict[str, Any], field: dict[str, Any], *, layout_ty
     out["string"] = label
     out["label"] = label
     out["fieldInfo"] = field_info
+    temporal = project_declared_field_temporal(
+        field_source.get("type")
+        or field_info.get("type")
+        or field.get("type")
+    )
+    if temporal:
+        out["temporal"] = temporal
     out["widget"] = widget["widgetType"]
     out["semanticType"] = widget["semanticType"]
     out["componentConfig"] = component_config

@@ -548,3 +548,11 @@
 - 必须：form.save 不得因 triggerType=submit 被过滤；其 label、enabled、purpose、executor、target 必须从 Contract V2 原样消费。缺失或非法语义必须 ContractGapError 停机，不得由 rights、字段状态或硬编码文案补造保存入口。
 - 验证：make verify.frontend.contract_header_action.unit; make verify.frontend.contract_basis.unit; make verify.frontend.product_page_header.unit; make verify.frontend.create_record_user_journey.unit
 - 来源：frontend/apps/web/src/pages/contractForm/contractActionPresentation.ts; frontend/apps/web/scripts/contract_header_action_presentation_test.ts; frontend/apps/web/src/pages/ContractFormPage.vue
+
+### PIT-067 — 原生字段节点的 temporal 不能只存在于 fieldInfo
+
+- 现象：exact-main browser 的独立 payment.request 表单中 date_request 已是 type=field 节点，fieldInfo.temporal 存在，但节点自身没有 temporal，前端仍以 field.date_request.temporal 停机。
+- 根因：native V2 field-node 规范化只保留了 fieldInfo，没有把 canonical temporal 投影到节点字段；此前的 relation carrier 测试只验证了 list/tree 节点。
+- 必须：所有 date/datetime 原生字段节点必须同时从字段类型投影 temporal 到 fieldInfo 和 canonical field node；契约测试必须覆盖 type=field 根节点，不能只扫 tree column 或 fieldInfo。
+- 验证：python3 addons/smart_core/tests/test_unified_page_contract_v2_kanban_action_registry.py; make local.test.test MODULE=smart_construction_core TEST_TAGS=/smart_construction_core:TestDailyContractSettlementNativeLowcode; exact-head and exact-main frontend_release_gate browser.
+- 来源：exact-main run 46805527025 failure-contract.json: payment.request containerTree type=field date_request fieldInfo.temporal present, node temporal absent

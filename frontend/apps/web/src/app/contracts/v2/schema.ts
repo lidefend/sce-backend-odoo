@@ -28,6 +28,7 @@ import type {
   ContractV2DeliveryProfile,
   ContractV2DispatchMode,
   ContractV2FieldGroups,
+  ContractV2FieldDescriptor,
   ContractV2FieldOwnership,
   ContractV2FormStructureConfiguredSection,
   ContractV2FormStructureContract,
@@ -968,6 +969,28 @@ function structuralContainerText(raw: ContractV2Dictionary, key: 'containerId' |
   return asString(raw.title || raw.label || raw.string);
 }
 
+function decodeContainerTemporal(
+  value: unknown,
+  path: string,
+  issues: DecodeIssue[],
+): ContractV2FieldDescriptor['temporal'] | undefined {
+  if (!isRecord(value)) {
+    issues.push({ path, message: 'temporal must be an object' });
+    return undefined;
+  }
+  rejectUnknownKeys(value, ['kind', 'timezoneAuthority'], path, issues);
+  const kind = asString(value.kind);
+  const timezoneAuthority = asString(value.timezoneAuthority);
+  if (kind === 'date' && timezoneAuthority === 'not_applicable') {
+    return { kind, timezoneAuthority };
+  }
+  if (kind === 'datetime' && (timezoneAuthority === 'user' || timezoneAuthority === 'record')) {
+    return { kind, timezoneAuthority };
+  }
+  issues.push({ path, message: 'temporal kind and timezoneAuthority are inconsistent' });
+  return undefined;
+}
+
 function decodeContainer(
   raw: unknown,
   path: string,
@@ -982,7 +1005,7 @@ function decodeContainer(
     'containerId', 'containerType', 'type', 'name', 'string', 'label', 'nolabel', 'text', 'title',
     'displayLabel', 'semanticTitle', 'semanticAnchor', 'span', 'styleToken', 'zone', 'cols', 'columns',
     'widget', 'widgetId', 'fieldCode', 'nativeLocator', 'occurrenceIndex', 'sourcePosition', 'nativeIdentity',
-    'semanticType', 'componentConfig', 'attributes', 'fieldInfo', 'filename', 'buttonType',
+    'semanticType', 'temporal', 'componentConfig', 'attributes', 'fieldInfo', 'filename', 'buttonType',
     'action', 'badge', 'modifiers', 'invisible', 'readonly', 'required', 'column_invisible',
     'domain', 'context', 'options', 'visible', 'col', 'class', 'className', 'fieldSize', 'size',
     'formStructure', 'formStructureRole', 'sourceAuthority', 'children', 'widgetList', 'fields',
@@ -1010,6 +1033,9 @@ function decodeContainer(
   if (columns !== undefined && 24 % columns) issues.push({ path: `${path}.columns`, message: 'must exactly divide the 24-unit grid' });
   const attributes = optionalRecord(raw, 'attributes', path, issues);
   const fieldInfo = optionalRecord(raw, 'fieldInfo', path, issues);
+  const temporal = raw.temporal === undefined
+    ? undefined
+    : decodeContainerTemporal(raw.temporal, `${path}.temporal`, issues);
   const action = optionalNullableRecord(raw, 'action', path, issues);
   const modifiers = optionalRecord(raw, 'modifiers', path, issues);
   const zone = raw.zone === undefined
@@ -1124,6 +1150,7 @@ function decodeContainer(
     ...(Number.isInteger(sourcePosition) ? { sourcePosition } : {}),
     ...(nativeIdentity ? { nativeIdentity } : {}),
     ...(asString(raw.semanticType) ? { semanticType: asString(raw.semanticType) } : {}),
+    ...(temporal ? { temporal } : {}),
     ...(componentConfig && Object.keys(componentConfig).length ? { componentConfig } : {}),
     ...(attributes && Object.keys(attributes).length ? { attributes } : {}),
     ...(fieldInfo && Object.keys(fieldInfo).length ? { fieldInfo } : {}),

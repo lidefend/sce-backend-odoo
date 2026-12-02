@@ -110,3 +110,33 @@ than repeated locally.
 - Scheduled release: failed by this P0 contract projection defect; no release
   qualification is claimed.
 - Deployment/user acceptance: not applicable.
+
+## Batch 7: canonical field-node continuation
+
+Batch 6 merged as main
+`88c641031033f2559ae717a2ddcf634831987a73`. The exact-main full audit
+then showed the main settlement tree carriers were repaired, but the
+standalone `payment.request` form still omitted temporal authority from the
+canonical `type: "field"` node for `date_request`; the same value existed only
+under `fieldInfo`.
+
+The P0 native field-node projection now also copies the canonical temporal
+declaration onto the node itself. Regression coverage includes both a direct
+`_native_field_node` unit assertion and the settlement native-lowcode ORM
+class. PIT-067 records the distinction between fieldInfo evidence and the
+consumed field node.
+
+The assembled-contract cache advances to `v173`. The new local receipt and
+exact-head PR browser gate remain required; exact-main release qualification is
+still pending.
+
+Local verification for the continuation:
+
+- `_native_field_node` P0 unit: PASS within the 25-test module
+- settlement native-lowcode ORM class: PASS, 13 tests
+- real polymorphic contract integration/decode: PASS, 2 decoder tests
+- final `ci.local.iteration`: PASS, 34 executed targets, 913 tests
+- `verify.contract.schema.declaration.sync`: PASS at schema SHA
+  `5ca415d45a96...`
+- Odoo evidence marker extraction now tolerates logger text appended directly
+  after the base64 payload; its P4 unit covers the recovered boundary.

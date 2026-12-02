@@ -473,6 +473,10 @@ class UnifiedPageContractV2KanbanActionRegistryTests(unittest.TestCase):
         )
         self.assertEqual(native_node["fieldInfo"]["widget"], "daterange")
         self.assertEqual(native_node["componentConfig"]["nativeWidget"], "daterange")
+        self.assertEqual(
+            native_node["temporal"],
+            {"kind": "date", "timezoneAuthority": "not_applicable"},
+        )
 
         direct_widgets = self.assembler._direct_field_widgets_from_nodes(
             [{

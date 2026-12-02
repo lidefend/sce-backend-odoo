@@ -2771,6 +2771,45 @@
         "semanticType": {
           "type": "string"
         },
+        "temporal": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "kind",
+                "timezoneAuthority"
+              ],
+              "properties": {
+                "kind": {
+                  "const": "date"
+                },
+                "timezoneAuthority": {
+                  "const": "not_applicable"
+                }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "kind",
+                "timezoneAuthority"
+              ],
+              "properties": {
+                "kind": {
+                  "const": "datetime"
+                },
+                "timezoneAuthority": {
+                  "enum": [
+                    "user",
+                    "record"
+                  ]
+                }
+              }
+            }
+          ]
+        },
         "componentConfig": {
           "type": "object"
         },
