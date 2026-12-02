@@ -1,0 +1,53 @@
+schema_version: 1
+
+goal:
+  id: MAIN-SCHEDULED-CI-LONG-CHAIN-05-20261202
+  title: repair_fifth_exact_main_release_audit_chain
+  status: verification_pending
+  formal_product_layer: P0 + P4
+  layer_target: contract-governance sibling module loading
+  module:
+    - addons/smart_core/utils
+    - scripts/verify
+    - .agent
+    - docs/ops/iterations
+  standard_vs_user_specific: platform_mechanism_and_delivery_mechanism
+  objective: >-
+    Repair the exact-main operator full audit failure at
+    a0928179646c29d650b1bb92fc44acb39ff27bfd, where the professional quality
+    architecture suite loads contract_governance.py without package context and
+    its field-semantics sibling cannot resolve a valid relative import.
+  product_result: >-
+    The contract-governance sibling loader supports both normal Odoo package
+    imports and the standalone module loading used by static architecture guards,
+    without changing field semantic or business behavior.
+  why_here: >-
+    The defect is in the platform utility that owns sibling-module loading; the
+    same mechanism is consumed by the P4 architecture guards.
+  why_not_elsewhere:
+    - Do not duplicate temporal projection into field semantics.
+    - Do not weaken the architecture suite or skip the registry guard.
+    - Do not replace package-relative imports with a second semantic owner.
+  blast_radius:
+    behavior:
+      - standalone contract-governance imports retain package-relative sibling resolution
+      - normal Odoo package imports keep their existing resolution path
+    exclusions:
+      - no deployment, persistent database migration or user-data change
+  validation:
+    required:
+      - python3 scripts/verify/contract_governance_registry_split_guard.py
+      - python3 scripts/verify/contract_governance_field_semantics_split_guard.py
+      - make verify.contract.architecture.suite
+      - make ci.local.iteration
+      - exact-head required PR CI
+      - exact-main operator full audit after merge
+  rollback: >-
+    Revert the loader and verification changes together. No persistent data or
+    deployment rollback is required.
+  completion:
+    batch: verification_pending
+    mainline_integration: not_run
+    scheduled_release: not_run
+    deployment: not_applicable
+    user_acceptance: not_applicable

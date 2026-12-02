@@ -691,6 +691,13 @@ RULES = (
         "verify.semantic.registry.lint",
     )),
     Rule((
+        "addons/smart_core/utils/contract_governance.py",
+        "scripts/verify/ui_contract_v2_responsibility_map_guard.py",
+        "docs/engineering_convergence/ui_contract_v2_responsibility_map.md",
+    ), (
+        "verify.contract.architecture.suite",
+    )),
+    Rule((
         "contracts/generated/contract_structure_fingerprint.json",
     ), (
         "verify.contract.structure_lock",

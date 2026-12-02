@@ -2353,6 +2353,18 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertEqual(set(select_targets([path])), expected)
 
+    def test_contract_governance_loader_paths_select_the_architecture_suite(self) -> None:
+        for path in (
+            "addons/smart_core/utils/contract_governance.py",
+            "scripts/verify/ui_contract_v2_responsibility_map_guard.py",
+            "docs/engineering_convergence/ui_contract_v2_responsibility_map.md",
+        ):
+            with self.subTest(path=path):
+                self.assertEqual(
+                    select_targets([path]),
+                    ["verify.contract.architecture.suite"],
+                )
+
     def test_native_action_search_view_paths_select_their_runtime_and_contract_l2(self) -> None:
         expected = {
             "verify.native_action.search_view.unit",
