@@ -33,10 +33,6 @@ class _BaseOwnerPaymentRequestHandler(_BaseOwnerHandler):
     REQUIRED_GROUPS = ["smart_core.group_smart_core_data_operator"]
 
 
-class _BaseOwnerReadHandler(_BaseOwnerHandler):
-    pass
-
-
 class OwnerPaymentRequestSubmitHandler(_BaseOwnerPaymentRequestHandler):
     EXECUTION_FAMILY = "native_business_command"
     INTENT_TYPE = "owner.payment.request.submit"
@@ -54,7 +50,7 @@ class OwnerPaymentRequestApproveHandler(_BaseOwnerPaymentRequestHandler):
 
 
 
-class OwnerDashboardOpenHandler(_BaseOwnerReadHandler):
+class OwnerDashboardOpenHandler(_BaseOwnerHandler):
     EXECUTION_FAMILY = "projection_read"
     INTENT_TYPE = "owner.dashboard.open"
     DESCRIPTION = "Open owner dashboard"
@@ -62,7 +58,7 @@ class OwnerDashboardOpenHandler(_BaseOwnerReadHandler):
 
 
 
-class OwnerProjectsListHandler(_BaseOwnerReadHandler):
+class OwnerProjectsListHandler(_BaseOwnerHandler):
     EXECUTION_FAMILY = "projection_read"
     INTENT_TYPE = "owner.projects.list"
     DESCRIPTION = "List owner projects"
@@ -70,7 +66,7 @@ class OwnerProjectsListHandler(_BaseOwnerReadHandler):
 
 
 
-class OwnerProjectsDetailHandler(_BaseOwnerReadHandler):
+class OwnerProjectsDetailHandler(_BaseOwnerHandler):
     EXECUTION_FAMILY = "projection_read"
     INTENT_TYPE = "owner.projects.detail"
     DESCRIPTION = "View owner project detail"
@@ -78,7 +74,7 @@ class OwnerProjectsDetailHandler(_BaseOwnerReadHandler):
 
 
 
-class OwnerRiskListHandler(_BaseOwnerReadHandler):
+class OwnerRiskListHandler(_BaseOwnerHandler):
     EXECUTION_FAMILY = "projection_read"
     INTENT_TYPE = "owner.risk.list"
     DESCRIPTION = "List owner risks"
@@ -86,7 +82,7 @@ class OwnerRiskListHandler(_BaseOwnerReadHandler):
 
 
 
-class OwnerReportOverviewHandler(_BaseOwnerReadHandler):
+class OwnerReportOverviewHandler(_BaseOwnerHandler):
     EXECUTION_FAMILY = "projection_read"
     INTENT_TYPE = "owner.report.overview"
     DESCRIPTION = "Open owner report overview"
@@ -94,7 +90,7 @@ class OwnerReportOverviewHandler(_BaseOwnerReadHandler):
 
 
 
-class OwnerApprovalCenterHandler(_BaseOwnerReadHandler):
+class OwnerApprovalCenterHandler(_BaseOwnerHandler):
     EXECUTION_FAMILY = "projection_read"
     INTENT_TYPE = "owner.approval.center"
     DESCRIPTION = "Open owner approval center"

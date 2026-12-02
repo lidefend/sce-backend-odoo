@@ -1905,6 +1905,15 @@ verify.smart_core.chatter_events_poll.unit: guard.prod.forbid
 		addons/smart_core/tests/test_chatter_events_poll_boundaries.py
 	@python3 addons/smart_core/tests/test_chatter_events_poll_boundaries.py
 
+.PHONY: verify.smart_core.file_download.orm
+verify.smart_core.file_download.orm: guard.prod.forbid
+	@$(MAKE) local.test.test MODULE=smart_core TEST_TAGS=/smart_core:TestFileDownloadAuthorization
+
+.PHONY: verify.smart_core.file_download.unit
+verify.smart_core.file_download.unit: guard.prod.forbid
+	@python3 -m py_compile addons/smart_core/handlers/file_download.py addons/smart_core/tests/test_file_download_locator_policy.py
+	@python3 addons/smart_core/tests/test_file_download_locator_policy.py
+
 .PHONY: verify.smart_core.file_upload.unit
 verify.smart_core.file_upload.unit: guard.prod.forbid
 	@python3 -m py_compile \

@@ -69,7 +69,6 @@ from odoo.addons.smart_core.handlers.user_view_preference import (
     UserViewPreferenceGetHandler,
     UserViewPreferenceSetHandler,
 )
-from odoo.addons.smart_core.handlers.versioned_handler import VersionedDataHandlerV21
 from odoo.addons.smart_core.core.handler_registry import HANDLER_REGISTRY
 from odoo.addons.smart_core.core import handler_registry as handler_registry_module
 from odoo.addons.smart_core.core import action_target_schema
@@ -2125,8 +2124,6 @@ class TestOdooNativeAlignmentBoundaries(TransactionCase):
         self.assertTrue(self.env["contract.schema.mixin"].source_authority_contract().get("no_business_fact_authority"))
         self.assertEqual(IrUiViewAssetTrigger.SOURCE_KIND, "ui_base_contract_asset_invalidation_trigger")
         self.assertTrue(self.env["ir.ui.view"].source_authority_contract().get("no_business_fact_authority"))
-        self.assertEqual(VersionedDataHandlerV21.SOURCE_KIND, "test_versioned_handler_projection")
-        self.assertTrue(VersionedDataHandlerV21.source_authority_contract().get("no_business_fact_authority"))
 
     def test_runtime_infrastructure_sources_are_not_business_facts(self):
         sources = (

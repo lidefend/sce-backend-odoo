@@ -19,6 +19,22 @@ class IndustryModuleProductBoundaryGuardTests(unittest.TestCase):
         (module / "models" / "sample.py").write_text(source, encoding="utf-8")
         return tmp, root / "addons"
 
+    def test_dashboard_focus_uses_native_targets_and_derived_registry_route(self):
+        target = {"action_xmlid": "smart_construction_core.action_project_dashboard",
+                  "menu_xmlid": "smart_construction_core.menu_sc_project_dashboard"}
+        layout = {"code": "projects.dashboard_focus", "target": dict(target)}
+        registry = {"code": "projects.dashboard_focus", "target": dict(target, route="/s/projects.dashboard_focus")}
+        self.assertEqual(guard.dashboard_focus_target_errors([layout], [registry]), [])
+        for owner in ("layout", "registry"):
+            for key in ("action_xmlid", "menu_xmlid", "route"):
+                broken = {"code": "projects.dashboard_focus", "target": dict((layout if owner == "layout" else registry)["target"])}
+                broken["target"][key] = "wrong"
+                self.assertTrue(guard.dashboard_focus_target_errors(
+                    [broken if owner == "layout" else layout],
+                    [broken if owner == "registry" else registry]))
+        self.assertTrue(guard.dashboard_focus_target_errors([layout, layout], [registry]))
+        self.assertTrue(guard.dashboard_focus_target_errors([layout], []))
+
     def test_retired_app_handlers_cannot_return_as_parallel_owners(self):
         tmp, addons = self._module_root("VALUE = 1\n")
         with tmp, patch.object(guard, "ROOT", addons.parent), patch.object(guard, "ADDONS", addons):

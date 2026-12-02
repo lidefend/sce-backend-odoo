@@ -395,3 +395,15 @@ P0 标准请求事务由 Odoo 负责成功提交；intent 适配器按响应事�
 显式 offline 接线复验曾因参数误加到 print_plan 而非 execute_targets 失败（PIT-055，validation-convergence-unit-v2.log）；已修复实际调用边界，v3 登记入口 329 项通过、退出 0。三个 offline 检查完整输入保守覆盖 core、scripts、config、contracts、make 与 Makefile，避免借后缀推断运行属性。
 
 干净 b2eadb9a4 增量在执行前阻断：公司权限守卫测试文件缺少选测 owner（PIT-055，retirement-validation-clean-iteration.log）。生产守卫已有映射，现补齐其测试文件到相同入口，并增加对应选测回归。该次未启动目标执行、不记通过。
+
+### 干净候选验证与剩余收敛
+
+67d3967e1aac9f34a087fc2b25430c238b9499ca 的 ci.local.iteration 退出 0：67 个目标、1675 项测试，worktreeClean=true。回执 `.runtime/frontend-dev-validation/executions/20261202T125935Z-3318704-754911460/receipt.json`。三个父检查实际复用了同轮成功前置：ci.workflow.contract→ci.path_ownership、frontend.navigation_shell→backend.navigation_delivery、p0a.unit→p0a.backend_unit；各自原始日志与摘要仍在。
+
+主线独立任务已完成：517385a9ff0d523e120178dcae8182dfdad2d0f2 六项 workflow_dispatch 长链全部 success，受管 release.main_full.verify 退出 0，返回 operator_full_audit PASS；主线原任务日志 main-517385a9-verify-resumed.log。不再重复启动该已通过长链；本分支后续变更仍需精确候选 PR 集成。
+
+接下来修复七项行业审计差异及附件权限顺序。dashboard_focus 路由仍从身份派生，退役的是源码重复字面量；守卫改验精确绑定与派生一致性。删除未加载支付台账 XML、重复空 target 场景、无作用 owner 中间类及未注册版本化测试 Handler；保留历史结算只读行为。file.download 在历史定位/派生附件创建前检查实际 actor 的模型 ACL、记录规则与业务范围，再校验实际附件关联主体。草稿诊断 2 项仅用于设计，不替代应用后的受管验证。
+
+本阶段应用后行业全量守卫通过（6 个模块，17 项守卫测试），七项原失败均已消解；file.download 22 项单元通过，场景真实消费者 66 项通过。选测首轮因 extension_hooks 新增实际下载消费者而触发旧精确期望列表失败（PIT-055，file-authority-selector.log），已保留原责任集合并加入新增下载检查。未伪装原失败为通过。
+
+选测依赖修复后 v3 331 项通过（file-authority-selector-v3.log）；新登记 file_download ORM 包含三项真实 actor ACL/record-rule 与允许创建检查，尚待执行。后续不在每个子阶段重复整轮增量，先完成精准检查与架构改动，再冻结最终候选验证。

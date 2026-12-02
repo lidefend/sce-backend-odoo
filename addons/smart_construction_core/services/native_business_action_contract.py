@@ -30,7 +30,7 @@ def native_business_action_rows(env, model, record_id):
                 operation(env)._assert_access()
             allowed = True
         except AccessError:
-            pass
+            allowed = False
         editable = mode == "read" or (
             record.state in ("draft", "rejected", "cancel") if model == "payment.request"
             else record.version_id.state in ("draft", "validated") and not record.project_id.is_boq_frozen()

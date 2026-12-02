@@ -917,6 +917,17 @@ RULES = (
         "verify.smart_core.chatter_post.unit",
     )),
     Rule((
+        "addons/smart_core/handlers/file_download.py",
+        "addons/smart_core/tests/test_file_download_authorization.py",
+    ), ("verify.smart_core.file_download.orm",)),
+    Rule((
+        "addons/smart_core/handlers/file_download.py",
+        "addons/smart_core/tests/test_file_download_locator_policy.py",
+        "addons/smart_core/core/project_context.py",
+        "addons/smart_core/core/request_params.py",
+        "addons/smart_core/utils/extension_hooks.py",
+    ), ("verify.smart_core.file_download.unit",)),
+    Rule((
         "addons/smart_core/core/file_transfer_policy.py",
         "addons/smart_core/handlers/file_upload.py",
         "addons/smart_core/handlers/load_contract.py",

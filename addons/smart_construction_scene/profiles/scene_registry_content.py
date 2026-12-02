@@ -308,12 +308,6 @@ def list_scene_entries() -> List[Dict[str, Any]]:
             },
         },
         {
-            "code": "finance.payment_ledger",
-            "name": "收付款业务台账",
-            "target": {
-            },
-        },
-        {
             "code": "finance.treasury_ledger",
             "name": "资金台账",
             "target": {

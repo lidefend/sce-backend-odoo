@@ -8,7 +8,7 @@ from ..support.state_guard import raise_guard
 
 class ProjectSettlement(models.Model):
     _name = "project.settlement"
-    _description = "历史项目结算（兼容）"
+    _description = "历史项目结算"
     _inherit = ["mail.thread", "mail.activity.mixin"]
     _order = "id desc"
     _LEGACY_WRITE_CONTEXT = "allow_legacy_settlement_write"

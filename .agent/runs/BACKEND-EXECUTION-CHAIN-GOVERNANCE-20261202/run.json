@@ -200,7 +200,17 @@
     "scripts/verify/test_industry_module_product_boundary_guard.py",
     "make/frontend.mk",
     "scripts/verify/test_platform_company_access_manifest_guard.py",
-    "scripts/ops/incremental_execution.py"
+    "scripts/ops/incremental_execution.py",
+    "addons/smart_construction_core/models/core/settlement.py",
+    "addons/smart_construction_core/services/business_capability_authorization.py",
+    "addons/smart_construction_core/services/native_business_action_contract.py",
+    "addons/smart_construction_scene/data/sc_scene_finance_payment_ledger.xml",
+    "addons/smart_construction_scene/profiles/scene_registry_content.py",
+    "addons/smart_construction_scene/tests/test_action_only_scene_semantic_supply.py",
+    "addons/smart_core/handlers/versioned_handler.py",
+    "addons/smart_core/tests/test_file_download_locator_policy.py",
+    "addons/smart_core/tests/test_odoo_native_alignment_boundaries.py",
+    "addons/smart_core/tests/test_file_download_authorization.py"
   ],
   "environment": {
     "kind": "runtime",
@@ -210,7 +220,7 @@
     "local_targeted": {
       "status": "required",
       "entrypoint": "make verify.docs.links verify.agent.ledger.unit verify.intent.execution_boundary.guard verify.intent_group.authorization.unit verify.extension.runtime_context.orm verify.native_business.execution.orm verify.unified_page_contract.v2.assembler verify.frontend.contract_fidelity.plan.unit verify.frontend.dev.incremental.unit; make local.test.test MODULE=smart_construction_core TEST_TAGS=/smart_construction_core:TestCapabilityLintGate,/smart_construction_core:TestBusinessRole,/smart_construction_core:TestCoreExtensionV2Finalize,/smart_construction_core:TestCompanyProjectRefundFeedback,/smart_construction_core:TestContextWorkspaceNativeLowcode; make local.test.test MODULE=smart_construction_core TEST_TAGS=/smart_construction_core:TestApiDataWriteUnlinkIdempotencyBackend,/smart_construction_core:TestProductSurfaceProjectionHandlers; make verify.smart_owner_core.extension_module_baseline; make local.test.test MODULE=smart_construction_core TEST_TAGS=/smart_construction_core:TestRiskActionExecuteBackend; make local.test.test MODULE=smart_construction_portal TEST_TAGS=/smart_construction_portal:TestPortalLifecycleDashboardContract; make verify.intent_group.authorization.unit verify.extension.consumers.unit verify.local.dev.runtime.performance.unit; make verify.backend.navigation_delivery.unit verify.backend.app_entry.retirement.guard verify.frontend.dev.incremental.unit; make local.test.test MODULE=smart_construction_core TEST_TAGS=/smart_construction_core:TestConstructionOdooNativeAlignmentBoundaries",
-      "reason": "Take over existing P0/P1 runtime execution convergence and uncommitted P1 projection/preference migration. Reconcile deterministic affected evidence, run nonzero targeted authorization/transport/projection tests and ci.local.iteration. Full owning smart_core and smart_construction_core module baselines are deferred_remote. Owner scope is domain registration/isolation and explicit unavailable behavior only, not owner business feature implementation; product packaging remains undecided. Risk command changes require actual actor ACL/record-rule rejection and permitted model mutation proof. Persistent INDUSTRY-BUSINESS-MODEL-02 data audit is not_run + environment_defect (missing construction.work.breakdown in sc_dev_demo); only selecting diff is a responsibility declaration. Scoped ORM remains required; do not claim data acceptance. Transaction response convergence: actual installed Odoo _serve_db/retrying source proves framework commit ownership. Require real controller-method and cursor outcome regressions for JSON/raw Response/304/serialization/conversion failure; independent cursor outcomes share normalization. Retired app cleanup: P1 unregistered duplicate implementations removed, P0 active navigation authority/identity tests retained and wired, P4 prevents reintroduction; source authority ORM assertion migrates to actual P0 classes. Owner steering requires verification ownership and evidence-chain convergence: remove duplicate same-run Make prerequisites only with actual dependency and successful same-source evidence; retain raw logs and unresolved audits. First repair required company authority guard to inspect active P0 app_shell instead of retired P1 copies. Source changes now select isolated industry model ORM; persistent data audit remains an explicit data-acceptance responsibility and its historical environment failure is not cleared. Before the next aggregate run, commit the targeted-tested candidate so normal existing clean-receipt reuse can operate; no rewriting old dirty receipts."
+      "reason": "Take over existing P0/P1 runtime execution convergence and uncommitted P1 projection/preference migration. Reconcile deterministic affected evidence, run nonzero targeted authorization/transport/projection tests and ci.local.iteration. Full owning smart_core and smart_construction_core module baselines are deferred_remote. Owner scope is domain registration/isolation and explicit unavailable behavior only, not owner business feature implementation; product packaging remains undecided. Risk command changes require actual actor ACL/record-rule rejection and permitted model mutation proof. Persistent INDUSTRY-BUSINESS-MODEL-02 data audit is not_run + environment_defect (missing construction.work.breakdown in sc_dev_demo); only selecting diff is a responsibility declaration. Scoped ORM remains required; do not claim data acceptance. Transaction response convergence: actual installed Odoo _serve_db/retrying source proves framework commit ownership. Require real controller-method and cursor outcome regressions for JSON/raw Response/304/serialization/conversion failure; independent cursor outcomes share normalization. Retired app cleanup: P1 unregistered duplicate implementations removed, P0 active navigation authority/identity tests retained and wired, P4 prevents reintroduction; source authority ORM assertion migrates to actual P0 classes. Owner steering requires verification ownership and evidence-chain convergence: remove duplicate same-run Make prerequisites only with actual dependency and successful same-source evidence; retain raw logs and unresolved audits. First repair required company authority guard to inspect active P0 app_shell instead of retired P1 copies. Source changes now select isolated industry model ORM; persistent data audit remains an explicit data-acceptance responsibility and its historical environment failure is not cleared. Before the next aggregate run, commit the targeted-tested candidate so normal existing clean-receipt reuse can operate; no rewriting old dirty receipts. Next bounded closure: retire unused versioned test handler, resolve seven industry-audit findings at their actual owners, remove duplicate/unloaded finance scene declaration, and authorize file-download subject before privileged attachment materialization. Use registered focused tests; owning module integration remains remote. No persistent schema/data migration is performed."
     },
     "remote_integration": {
       "status": "required",
@@ -446,12 +456,39 @@
         "make",
         "Makefile"
       ]
+    },
+    "industry_source_boundary": {
+      "target": "verify.industry_module.product_boundary",
+      "kind": "offline",
+      "inputs": [
+        "addons",
+        "scripts/verify/industry_module_product_boundary_guard.py",
+        "scripts/verify/test_industry_module_product_boundary_guard.py",
+        "make/dev_test.mk"
+      ]
+    },
+    "file_download_actor_boundary": {
+      "target": "verify.smart_core.file_download.unit",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_core",
+        "scripts/verify/frontend_dev_incremental.py",
+        "make/ci.mk"
+      ]
+    },
+    "file_download_native_authority": {
+      "target": "verify.smart_core.file_download.orm",
+      "kind": "runtime",
+      "inputs": [
+        "addons/smart_core",
+        "make/ci.mk"
+      ]
     }
   },
   "blockers": [
     "Architecture closure pending: explicit handler family/effect declarations and shared authorization/preview/transaction authority; cross-handler handle bypasses, elevated mutation review, full transport coverage including five portal routes. Canonical alias and create/write payload identity boundaries now have local proof; not all architecture exit criteria are satisfied."
   ],
-  "next_exact_step": "Commit targeted-tested retirement and validation convergence candidate; run clean ci.local.iteration, then continue unresolved effect authority and nested-handler execution boundaries.",
+  "next_exact_step": "Apply source-bound drafts after clean 67d3967e1 iteration PASS; run focused industry, scene, file authority and selector tests. Complete effect and nested execution convergence before final aggregate/PR.",
   "id": "BACKEND-EXECUTION-CHAIN-GOVERNANCE-20261202",
   "branch": "refactor/backend-execution-chain-governance-20261202",
   "status": "active",

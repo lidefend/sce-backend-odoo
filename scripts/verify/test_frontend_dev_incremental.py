@@ -2649,6 +2649,7 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
                 "verify.extension.hook_contracts.unit",
                 "verify.extension.hook_resolver.unit",
                 "verify.extension.native_alignment.orm",
+                "verify.smart_core.file_download.unit",
             ],
         )
         self.assertEqual(
@@ -2787,6 +2788,13 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             targets = select_targets(["addons/smart_owner_core/" + path])
             self.assertIn("verify.smart_owner_core.extension_module_baseline", targets)
             self.assertNotIn("verify.smart_construction_core.module_baseline", targets)
+
+    def test_file_download_authority_and_consumed_scope_helpers_select_real_tests(self):
+        for relative in ("handlers/file_download.py", "tests/test_file_download_authorization.py"):
+            self.assertIn("verify.smart_core.file_download.orm", select_targets(["addons/smart_core/" + relative]))
+        for relative in ("handlers/file_download.py", "tests/test_file_download_locator_policy.py",
+                         "core/project_context.py", "core/request_params.py", "utils/extension_hooks.py"):
+            self.assertIn("verify.smart_core.file_download.unit", select_targets(["addons/smart_core/" + relative]))
 
     def test_company_authority_guard_and_tests_share_the_same_owner(self):
         for filename in ("platform_company_access_manifest_guard.py", "test_platform_company_access_manifest_guard.py"):

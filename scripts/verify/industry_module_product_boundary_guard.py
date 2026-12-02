@@ -5,6 +5,8 @@ from __future__ import annotations
 import argparse
 import ast
 import sys
+import runpy
+from xml.etree import ElementTree as ET
 from pathlib import Path
 
 
@@ -1190,6 +1192,23 @@ def verify_material_historical_default_name_boundary() -> list[str]:
     return errors
 
 
+def dashboard_focus_target_errors(payloads, rows):
+    """Validate the selected declaration, not unrelated tokens elsewhere in files."""
+    errors = []
+    expected = {"action_xmlid": "smart_construction_core.action_project_dashboard",
+                "menu_xmlid": "smart_construction_core.menu_sc_project_dashboard"}
+    for owner, declarations in (("layout", payloads), ("registry", rows)):
+        selected = [row for row in declarations if row.get("code") == "projects.dashboard_focus"]
+        if len(selected) != 1:
+            errors.append(f"dashboard focus {owner} must have exactly one declaration")
+            continue
+        target = selected[0].get("target") or {}
+        route_valid = (target.get("route") == "/s/" + selected[0]["code"] if owner == "registry" else "route" not in target)
+        if any(target.get(key) != value for key, value in expected.items()) or not route_valid:
+            errors.append(f"dashboard focus {owner} must bind the native action/menu and derive any registry route from scene identity")
+    return errors
+
+
 def verify_dashboard_focus_scene_runtime_contract() -> list[str]:
     errors: list[str] = []
     guarded_paths = (
@@ -1219,7 +1238,6 @@ def verify_dashboard_focus_scene_runtime_contract() -> list[str]:
     required_contracts = {
         ADDONS / "smart_construction_scene" / "data" / "sc_scene_layout.xml": (
             "'code': 'projects.dashboard_focus'",
-            "'route': '/s/projects.dashboard_focus'",
             "'provider': 'projects.dashboard_focus.metrics'",
             "'provider': 'projects.dashboard_focus.overview'",
         ),
@@ -1229,7 +1247,6 @@ def verify_dashboard_focus_scene_runtime_contract() -> list[str]:
         ),
         ADDONS / "smart_construction_scene" / "profiles" / "scene_registry_content.py": (
             '"code": "projects.dashboard_focus"',
-            '"route": "/s/projects.dashboard_focus"',
         ),
     }
     for path, required_tokens in required_contracts.items():
@@ -1246,6 +1263,16 @@ def verify_dashboard_focus_scene_runtime_contract() -> list[str]:
                     "smart_construction_scene: dashboard focus scene runtime contract missing "
                     f"{token!r}: {path.relative_to(ROOT).as_posix()}"
                 )
+    try:
+        layout_path = ADDONS / "smart_construction_scene/data/sc_scene_layout.xml"
+        payloads = [ast.literal_eval(field.attrib["eval"])
+                    for field in ET.parse(layout_path).iter("field")
+                    if field.get("name") == "payload_json" and "eval" in field.attrib]
+        profile = ADDONS / "smart_construction_scene/profiles/scene_registry_content.py"
+        rows = runpy.run_path(str(profile))["list_scene_entries"]()
+        errors.extend(dashboard_focus_target_errors(payloads, rows))
+    except (OSError, ValueError, SyntaxError, ET.ParseError, KeyError) as exc:
+        errors.append(f"dashboard focus native target declarations cannot be read: {exc}")
     return errors
 
 
