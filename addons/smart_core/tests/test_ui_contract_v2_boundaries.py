@@ -539,7 +539,7 @@ class TestNodeValidationSnapshotConsumption(unittest.TestCase):
 class TestRuntimeContractRevalidationBoundary(unittest.TestCase):
     """Runtime ETag equality is valid only after runtime facts have been sealed."""
 
-    def test_hot_cache_does_not_decide_the_final_etag_before_runtime_seal(self):
+    def test_only_create_keeps_the_early_hot_cache_etag_shortcut(self):
         path = Path(__file__).resolve().parents[1] / "handlers/ui_contract_v2.py"
         tree = ast.parse(path.read_text())
         handle_contract = next(
@@ -550,16 +550,14 @@ class TestRuntimeContractRevalidationBoundary(unittest.TestCase):
         early_runtime_etag_reads = [
             node
             for node in ast.walk(handle_contract)
-            if isinstance(node, ast.Call)
-            and isinstance(node.func, ast.Attribute)
-            and node.func.attr == "get_assembled_runtime_etag"
+            if isinstance(node, ast.Assign)
+            and "get_assembled_runtime_etag" in ast.unparse(node)
         ]
-        self.assertEqual(
-            early_runtime_etag_reads,
-            [],
-            "the hot path must refresh action-scoped runtime facts and seal before "
-            "the outer handler compares If-None-Match",
-        )
+        self.assertEqual(len(early_runtime_etag_reads), 1)
+        guard = ast.unparse(early_runtime_etag_reads[0].value)
+        self.assertIn("is_create_request", guard)
+        self.assertIn("not runtime_record_id", guard)
+        self.assertNotIn("not is_create_request", guard)
 
         handle = next(
             node

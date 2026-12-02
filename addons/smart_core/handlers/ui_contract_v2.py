@@ -104,7 +104,7 @@ REASON_SCENE_ACTION_BINDING_INVALID = _authority.REASON_SCENE_ACTION_BINDING_INV
 # contract on the delivery face.  Every change to the assembly inputs must
 # re-pin this literal, and scripts/verify/unified_page_contract_v2_assembler_guard.py
 # fails closed on a drift instead of letting the cache hide the change.
-ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v179"
+ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v180"
 
 
 def _create_defaults_fingerprint(env, model_name, params, ui_params):
@@ -898,6 +898,41 @@ class UiContractV2Handler(BaseIntentHandler):
                 menu_id=menu_id,
                 action_id=action_id,
             )
+            # Create contracts do not carry action-scoped saved-filter facts.
+            # Preserve their exact-cache ETag fast path; lists must still refresh
+            # and seal runtime facts before the final ETag can be decided.
+            client_contract_etag = self._client_contract_etag()
+            cached_runtime_etag = CONTRACT_PROJECTION_HOT_CACHE.get_assembled_runtime_etag(
+                cache_key,
+                source_token,
+                source_type=runtime_source_type,
+                cache_version=ASSEMBLED_CONTRACT_CACHE_VERSION,
+                client_type=client_type,
+                delivery_profile=delivery_profile,
+                limit_params=limit_params,
+            ) if (
+                is_create_request
+                and not runtime_record_id
+                and cache_key
+                and source_token
+                and client_contract_etag
+            ) else ""
+            if cached_runtime_etag and cached_runtime_etag == client_contract_etag:
+                return IntentExecutionResult(
+                    ok=True,
+                    data=None,
+                    code=304,
+                    meta={
+                        "intent": self.INTENT_TYPE,
+                        "version": self.VERSION,
+                        "contract_version": negotiation["contractVersion"],
+                        "client_type": client_type,
+                        "delivery_profile": delivery_profile,
+                        "contract_negotiation": negotiation,
+                        "source_type": runtime_source_type,
+                        "etag": cached_runtime_etag,
+                    },
+                )
             if cache_key and source_token:
                 cached_source = None
                 if not runtime_record_id and (

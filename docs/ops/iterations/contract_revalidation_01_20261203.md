@@ -48,12 +48,14 @@ ETag。后端确认契约没有变化时返回 304，前端复用已成功解码
 
 ## 后端新鲜度收口
 
-- 删除热缓存命中路径中 seal 之前的 304 短路。命中只跳过结构装配，收藏刷新、
+- 删除**列表**热缓存命中路径中 seal 之前的 304 短路。命中只跳过结构装配，收藏刷新、
   运行时运行时事实刷新与 seal 仍执行；最终 304 由 seal 之后的 `handle()` 比较。
+- 无记录 create 不承载 action-scoped 收藏事实，保留原有精确 ETag 快路径，避免 create
+  表单打开退化为重 seal；该快路径只允许 `is_create_request`，不能扩大到列表。
 - `contractSha256` 不再信任上一次交付的契约摘要；运行时 seal 始终根据当前契约载荷
   重算。已证明未变的 `sourceSha256` 继续复用。
 - 命中 304 时先比较最终 ETag，再执行组件能力交付校验；相同 ETag 不重复执行该校验。
-- assembled cache 版本从 v178 推进到 v179，并重钉装配输入摘要。
+- assembled cache 版本最终推进到 v180，并重钉装配输入摘要。
 - 普通单元回归覆盖删除非最新收藏、修改名称/条件/默认状态；真实 ORM 回归覆盖
   `action -> ir.filters -> handler -> assembled hot cache -> refresh -> seal -> ETag`。
 
@@ -86,7 +88,7 @@ ETag。后端确认契约没有变化时返回 304，前端复用已成功解码
 | `verify.frontend.dev.incremental.unit` | passed | 335 | `frontend-incremental-planner-3.log` |
 | `verify.test.coverage.registry` | passed | 21 | `test-coverage-registry-2.log` |
 | `verify.verification.lane.coverage` | passed | 77 | `verification-lane-coverage.log` |
-| `verify.ui_contract.v2.revalidation.orm` | passed | 2 | `.runtime/test-baseline/1796248808888005676/receipt.json` |
+| `verify.ui_contract.v2.revalidation.orm` | passed | 2 | `.runtime/test-baseline/1796251205701918716/receipt.json` |
 
 前端 lint、脚本 lint、strict typecheck 均通过；仅保留既有 3 条
 `workspace_scenario_lifecycle_test.ts` `vue/one-component-per-file` warning。
@@ -104,11 +106,11 @@ ETag。后端确认契约没有变化时返回 304，前端复用已成功解码
 
 ```text
 first_full_bytes=180652
-first_ms=1934.843
+first_ms=1958.376
 refreshed_full_bytes=180216
-refreshed_ms=43.832
+refreshed_ms=44.141
 unchanged_304_body_bytes=0
-unchanged_304_ms=31.486
+unchanged_304_ms=29.508
 ```
 
 首次包含装配/冷路径；收藏删除后的热路径取得新完整契约；内容不变时返回空体 304。
@@ -129,4 +131,7 @@ full_bytes=4739 restore_ms=0.333 unchanged_response_bytes=0
 - 提交后的 clean HEAD `e49f73bb75024b8bc26961e7ceb552c146626b4b` 再次通过增量门禁：
   13 个未变目标复用，19 个目标实际执行并全部退出 0；回执
   `.runtime/frontend-dev-validation/executions/20261202T221014Z-2972731-197439573/receipt.json`。
+- 远端首轮 `frontend_release_gate` 的唯一产品失败是 create 表单热 304 被本批扩大到完整
+  seal 后超过 1.6 s 中位预算。已将早期快路径收紧回无记录 create；列表仍走 seal 后的
+  最终 ETag，新增 AST 反例锁定边界。
 - 远端 PR、精确 HEAD 必需门禁、主线集成、部署、版本发布和用户验收均未开始。
