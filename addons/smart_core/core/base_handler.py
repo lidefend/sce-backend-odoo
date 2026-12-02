@@ -33,16 +33,15 @@ class BaseIntentHandler:
 
     @classmethod
     def source_authority_contract(cls) -> Dict[str, Any]:
-        execution = cls.execution_contract()
         declared = getattr(cls, "SOURCE_AUTHORITY", {})
         contract = dict(declared) if isinstance(declared, dict) else {}
         contract.update({
-            "kind": execution["source_kind"],
-            "authorities": list(execution["authority_sources"]),
+            "kind": contract.get("kind", cls.SOURCE_KIND),
+            "authorities": contract.get("authorities", list(cls.SOURCE_AUTHORITIES)),
             "no_business_fact_authority": bool(cls.NO_BUSINESS_FACT_AUTHORITY),
             "runtime_carrier": "base_intent_handler",
         })
-        if execution["family"] == "projection_read":
+        if getattr(cls, "EXECUTION_FAMILY", "") == "projection_read":
             contract.setdefault("projection_only", True)
         return contract
 
@@ -71,7 +70,7 @@ class BaseIntentHandler:
     MACHINE_ACCESS = "deny"
     # Mutation handlers cannot obtain a superuser environment. The one explicit
     # contract below exposes a read-only metadata projection for execute_button;
-    # the ordinary su_env property remains unavailable to every mutation family.
+    # the ordinary su_env property remains unavailable to every mutation-capable handler.
     READ_ONLY_METADATA_ENV_ALLOWED = False
 
     @classmethod

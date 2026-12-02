@@ -10,7 +10,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from .native_operation_proxy import GENERIC_EXECUTION_INTENTS
-from .intent_operation_policy import declared_execution_policies
+from .intent_operation_policy import declared_execution_policies, handler_can_mutate
 
 
 PROJECTION_READ = "projection_read"
@@ -32,14 +32,6 @@ EXECUTION_FAMILIES = frozenset({
     AUTHENTICATION,
     PLATFORM_OPERATION,
 })
-MUTATION_CAPABLE_FAMILIES = frozenset({
-    NATIVE_CRUD,
-    NATIVE_BUSINESS_COMMAND,
-    CONFIGURATION_LIFECYCLE,
-    COLLABORATION_COMMAND,
-    FILE_TRANSPORT,
-    PLATFORM_OPERATION,
-})
 
 GENERIC_EXECUTION_FAMILIES = {
     "api.data": NATIVE_CRUD,
@@ -59,8 +51,23 @@ class ExecutionFamilyError(RuntimeError):
 
 
 def _source_authority(handler_cls: type) -> Mapping[str, Any]:
-    value = getattr(handler_cls, "SOURCE_AUTHORITY", {})
-    return value if isinstance(value, Mapping) else {}
+    # A method can add projection metadata, but its resulting descriptor is the
+    # same authority consumed by registration and runtime execution. Base's
+    # implementation resolves declarative attributes without calling us back.
+    factory = getattr(handler_cls, "source_authority_contract", None)
+    value = factory() if callable(factory) else getattr(handler_cls, "SOURCE_AUTHORITY", {})
+    if not isinstance(value, Mapping):
+        raise ExecutionFamilyError("%s has invalid source authority" % handler_cls.__name__)
+    result = dict(value)
+    kind = result.get("kind", getattr(handler_cls, "SOURCE_KIND", ""))
+    authorities = result.get("authorities", getattr(handler_cls, "SOURCE_AUTHORITIES", ()))
+    if (not isinstance(kind, str) or not kind.strip()
+            or not isinstance(authorities, (list, tuple)) or not authorities
+            or any(not isinstance(item, str) or not item.strip() for item in authorities)):
+        raise ExecutionFamilyError("%s must declare source kind and nonempty authority sources" % handler_cls.__name__)
+    result["kind"] = kind.strip()
+    result["authorities"] = list(dict.fromkeys(item.strip() for item in authorities))
+    return result
 
 
 def resolve_execution_family(handler_cls: type) -> str:
@@ -95,9 +102,9 @@ def handler_execution_contract(handler_cls: type) -> dict[str, Any]:
         "family": family,
         "execution_policies": list(declared_execution_policies(handler_cls)),
         "explicit": bool(str(getattr(handler_cls, "EXECUTION_FAMILY", "") or "").strip()),
-        "mutation_capable": family in MUTATION_CAPABLE_FAMILIES,
+        "mutation_capable": handler_can_mutate(handler_cls),
         "transport": transport,
-        "source_kind": str(source_authority.get("kind") or getattr(handler_cls, "SOURCE_KIND", "") or ""),
+        "source_kind": source_authority["kind"],
         "authority_sources": list(authorities),
         "result_contract": "intent_envelope_v1",
         "native_permission_required": True,

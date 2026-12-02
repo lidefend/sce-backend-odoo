@@ -68,7 +68,7 @@ class ExecutionFamilyContractTests(unittest.TestCase):
         cls.policy, cls.proxy, cls.boundaries, cls.family = _load_modules()
 
     def _handler(self, intent, **attrs):
-        return type("Handler", (), {"INTENT_TYPE": intent, "EXECUTION_POLICIES": ("read",), **attrs})
+        return type("Handler", (), {"INTENT_TYPE": intent, "EXECUTION_POLICIES": ("read",), "SOURCE_KIND": "test_projection", "SOURCE_AUTHORITIES": ("test.model",), **attrs})
 
     def test_every_supported_family_requires_and_preserves_explicit_declaration(self):
         for family in self.family.EXECUTION_FAMILIES:
@@ -112,12 +112,38 @@ class ExecutionFamilyContractTests(unittest.TestCase):
 
     def test_model_authority_is_preserved_for_explicit_business_command(self):
         contract = self.family.handler_execution_contract(self._handler(
-            "project.execution.advance", EXECUTION_FAMILY=self.family.NATIVE_BUSINESS_COMMAND,
+            "project.execution.advance", EXECUTION_FAMILY=self.family.NATIVE_BUSINESS_COMMAND, EXECUTION_POLICIES=("write",),
             SOURCE_AUTHORITY={"kind": "model_transition", "projection_only": False,
                               "authorities": ["project.project", "odoo.orm"]}))
         self.assertTrue(contract["mutation_capable"])
         self.assertEqual(contract["authority_sources"], ["project.project", "odoo.orm"])
         self.assertEqual(contract["source_kind"], "model_transition")
+
+    def test_effects_do_not_follow_family_or_source_names(self):
+        for family in self.family.EXECUTION_FAMILIES:
+            with self.subTest(family=family):
+                read = self._handler("example.read", EXECUTION_FAMILY=family)
+                mutation = self._handler("example.read", EXECUTION_FAMILY=family,
+                                         EXECUTION_POLICIES=("read_subject_mutation",))
+                self.assertFalse(self.family.handler_execution_contract(read)["mutation_capable"])
+                self.assertTrue(self.family.handler_execution_contract(mutation)["mutation_capable"])
+
+    def test_source_factory_is_the_runtime_descriptor_authority(self):
+        handler = self._handler("example.source", EXECUTION_FAMILY=self.family.PROJECTION_READ,
+            SOURCE_KIND="obsolete_name", SOURCE_AUTHORITIES=("obsolete.model",),
+            source_authority_contract=staticmethod(lambda: {"kind": "actual_projection", "authorities": ["actual.model"]}))
+        contract = self.family.handler_execution_contract(handler)
+        self.assertEqual(contract["source_kind"], "actual_projection")
+        self.assertEqual(contract["authority_sources"], ["actual.model"])
+
+    def test_missing_or_malformed_source_is_rejected(self):
+        for source in (None, {"kind": "", "authorities": ["model"]},
+                       {"kind": "projection", "authorities": "model"},
+                       {"kind": "projection", "authorities": []}):
+            handler = self._handler("example.invalid", EXECUTION_FAMILY=self.family.PROJECTION_READ,
+                                   source_authority_contract=staticmethod(lambda source=source: source))
+            with self.subTest(source=source), self.assertRaises(self.family.ExecutionFamilyError):
+                self.family.handler_execution_contract(handler)
 
     def test_invalid_explicit_family_fails_closed(self):
         with self.assertRaisesRegex(self.family.ExecutionFamilyError, "unsupported"):

@@ -58,6 +58,11 @@ def declared_execution_policies(handler_cls: type) -> tuple[str, ...]:
     return policies
 
 
+def handler_can_mutate(handler_cls: type) -> bool:
+    """Possible effects come from the same closed facts as per-call admission."""
+    return any(_POLICY_FACTS[policy][1] for policy in declared_execution_policies(handler_cls))
+
+
 def policy_for_handler(handler_cls: type, params=None) -> dict:
     policies = declared_execution_policies(handler_cls)
     selected = policies[0] if len(policies) == 1 else handler_cls.execution_policy_for(

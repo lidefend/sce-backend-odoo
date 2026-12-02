@@ -118,5 +118,11 @@ class TestExecutionFamilyCatalog(TransactionCase):
                 )
                 self.assertTrue(contract["native_permission_required"])
                 self.assertTrue(contract["authority_sources"])
+                source = handler.source_authority_contract()
+                self.assertEqual(contract["source_kind"], source["kind"].strip())
+                self.assertEqual(contract["authority_sources"], list(dict.fromkeys(
+                    value.strip() for value in source["authorities"])))
+                self.assertEqual(contract["mutation_capable"], any(
+                    policy != "read" for policy in handler.EXECUTION_POLICIES))
                 self.assertEqual(contract["result_contract"], "intent_envelope_v1")
         self.assertEqual(families, EXECUTION_FAMILIES)

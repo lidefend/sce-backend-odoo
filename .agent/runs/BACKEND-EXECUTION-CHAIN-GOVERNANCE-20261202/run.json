@@ -594,7 +594,7 @@
   "blockers": [
     "Architecture closure pending: explicit handler family/effect declarations and shared authorization/preview/transaction authority; cross-handler handle bypasses, elevated mutation review, full transport coverage including five portal routes. Canonical alias and create/write payload identity boundaries now have local proof; not all architecture exit criteria are satisfied."
   ],
-  "next_exact_step": "Retire portal ping-only duplicate execution end-to-end; converge remaining scene/pack transport ownership and source declarations, then final affected validation and protected integration.",
+  "next_exact_step": "Validate unified execution descriptor against installed handlers and configuration composition; then converge remaining scene/pack business transport and finalize exact candidate integration.",
   "id": "BACKEND-EXECUTION-CHAIN-GOVERNANCE-20261202",
   "branch": "refactor/backend-execution-chain-governance-20261202",
   "status": "active",

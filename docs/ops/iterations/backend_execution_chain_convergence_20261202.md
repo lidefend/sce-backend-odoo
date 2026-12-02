@@ -488,3 +488,13 @@ portal-retirement-exporter-v1.log 与 historical-semantic-drift.json（PIT-009�
 
 portal-retirement-final-focused.log：执行边界、行业守卫、扩展消费者与 331 项选测测试全部通过。
 提交门禁发现 3 条已退役目标仍留在僵尸面登记名册（PIT-009）；同步删除登记，不提高冻结上限。
+
+### 执行描述归一
+
+移除 family 的副作用分类表：mutation_capable 只消费闭合执行策略。来源类方法、
+字典和属性统一归一后供注册/执行目录消费；基类不再递归依赖 execution_contract，
+非法来源拒绝。原有来源扩展元数据保留，不将来源字符串当作权限。
+execution-descriptor-convergence-v1.log：10 项职责/来源测试及既有边界、扩展消费者通过。
+execution-descriptor-orm-v1.log：安装态目录 11 项、配置变更集 31 项通过，回执
+1796221458742702817 与 1796221606487528058；源码未变、隔离库清理完成。
+当前标准文档替换旧阶段方案，明确尚未闭合的 scene/pack 入口与配置元数据覆盖边界。
