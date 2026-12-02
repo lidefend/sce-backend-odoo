@@ -117,6 +117,18 @@
       ],
       "kind": "offline"
     },
+    "scene_component_bridge_guard": {
+      "target": "verify.frontend.scene_component_bridge.guard",
+      "inputs": [
+        "frontend/apps/web/src/app/contracts/v2/store.ts",
+        "frontend/apps/web/src/app/presentation/contractFormPresenter.ts",
+        "frontend/apps/web/src/app/contractRuntime.ts",
+        "scripts/verify/frontend_scene_component_bridge_guard.py",
+        "scripts/verify/test_scene_audit_disclosure_guard.py",
+        "scripts/verify/test_contract_form_semantic_identity_guard.py"
+      ],
+      "kind": "offline"
+    },
     "native_form_structure": {
       "target": "verify.frontend.native_form_structure_responsibility.unit",
       "inputs": [
@@ -163,5 +175,5 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Publish the verified clean candidate and require exact-head PR CI when publication is requested."
+  "next_exact_step": "Commit the collaboration-boundary fix, push PR #1106, and wait for the new exact-head required checks."
 }
