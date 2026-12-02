@@ -6028,7 +6028,9 @@ class RunScopedPlannerTest(unittest.TestCase):
         mutate=None,
     ) -> Path:
         fixture = self.fixture
-        targets = select_targets(changed_paths)
+        affected = incremental.select_iteration_targets(changed_paths)
+        remote = incremental.remote_integration_targets(affected)
+        targets = sorted(set(affected) - remote)
         folder = fixture.root / ".runtime/frontend-dev-validation/executions" / f"checkpoint-{head[:8]}"
         folder.mkdir(parents=True, exist_ok=True)
         result_rows = []
@@ -6060,6 +6062,7 @@ class RunScopedPlannerTest(unittest.TestCase):
             },
             "changedPaths": changed_paths,
             "requiredTargets": targets,
+            "deferredRemoteTargets": sorted(remote),
             "targetOrder": targets,
             "targetResults": result_rows,
             "notRunTargets": [],
@@ -6122,6 +6125,38 @@ class RunScopedPlannerTest(unittest.TestCase):
         self.assertEqual(payload['iterationBaselineSha'], checkpoint)
         self.assertEqual(payload['iterationBaselineKind'], 'verified_incremental_receipt')
         self.assertEqual(payload['changedPathCount'], 1)
+
+    def test_local_checkpoint_preserves_remote_module_obligations(self):
+        fixture = self.fixture
+        self._install_checkpoint_authority()
+        fixture.write('addons/smart_core/models/user_activation.py', 'checkpoint')
+        fixture.git('add', '.')
+        fixture.git('commit', '-qm', 'backend checkpoint')
+        checkpoint = fixture.git('rev-parse', 'HEAD')
+        paths = fixture.git('diff', '--name-only', fixture.run['baseline_sha'], checkpoint).splitlines()
+        path = self._write_checkpoint_receipt(checkpoint, paths, baseline_sha=fixture.run['baseline_sha'])
+        receipt = json.loads(path.read_text())
+        identity = incremental.current_execution_identity(fixture.root)
+        self.assertEqual(identity['authoritySha256'], receipt['identity']['authoritySha256'])
+        self.assertTrue(receipt['deferredRemoteTargets'])
+        self.assertNotIn('verify.smart_core.close_02.module_baseline', receipt['requiredTargets'])
+        self.assertEqual(iteration_scope(fixture.root, fixture.run)[:2],
+                         (checkpoint, 'verified_incremental_receipt'))
+        mutations = {
+            'missing remote obligation': lambda r: r.pop('deferredRemoteTargets'),
+            'invented remote obligation': lambda r: r['deferredRemoteTargets'].append('verify.unknown.module_baseline'),
+            'local test deferred': lambda r: r['deferredRemoteTargets'].append(r['requiredTargets'][0]),
+            'local failure': lambda r: r['targetResults'][0].update(status='failed', returncode=1),
+            'partial channel': lambda r: r.update(channel='backend'),
+            'excluded check': lambda r: r.update(excludedTargets=[r['requiredTargets'][0]]),
+        }
+        for label, mutate in mutations.items():
+            with self.subTest(label=label):
+                damaged = json.loads(json.dumps(receipt))
+                mutate(damaged)
+                path.write_text(json.dumps(damaged))
+                self.assertEqual(iteration_scope(fixture.root, fixture.run)[:2],
+                                 (fixture.run['baseline_sha'], 'run_baseline'))
 
     def test_incomplete_checkpoint_receipts_fall_back_to_run_baseline(self):
         fixture = self.fixture

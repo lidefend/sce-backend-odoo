@@ -252,6 +252,8 @@
     "scripts/contract/export_all.sh",
     "scripts/contract/export_catalogs.py",
     "scripts/contract/snapshot_export.py",
+    "scripts/dev/changed_odoo_tests.py",
+    "scripts/dev/run_changed_odoo_tests.py",
     "scripts/e2e/e2e_scene_smoke.py",
     "scripts/ops/change_impact_acceptance.py",
     "scripts/ops/incremental_execution.py",
@@ -310,6 +312,7 @@
     "scripts/verify/test_local_dev_runtime_performance.py",
     "scripts/verify/test_native_sidebar_scene_contract.py",
     "scripts/verify/test_platform_company_access_manifest_guard.py",
+    "scripts/verify/test_run_changed_odoo_tests.py",
     "scripts/verify/unified_page_contract_v2_assembler_guard.py"
   ],
   "environment": {
@@ -1139,12 +1142,40 @@
         "scripts/dev/pnpm_exec.sh",
         "make/frontend.mk"
       ]
+    },
+    "changed_test_selection_unit": {
+      "target": "verify.changed.odoo.tests.unit",
+      "kind": "offline",
+      "inputs": [
+        "scripts/dev/changed_odoo_tests.py",
+        "scripts/dev/run_changed_odoo_tests.py",
+        "scripts/dev/local_test_inputs.py",
+        "scripts/verify/test_changed_odoo_tests.py",
+        "scripts/verify/test_run_changed_odoo_tests.py",
+        "scripts/verify/test_local_test_inputs.py",
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/ops/agent_run_context.py",
+        "scripts/ops/incremental_execution.py",
+        "make/dev.mk"
+      ]
+    },
+    "changed_test_classes_orm": {
+      "target": "verify.changed_tests.orm",
+      "kind": "runtime",
+      "inputs": [
+        "addons/",
+        "scripts/dev/",
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/ops/agent_run_context.py",
+        "scripts/ops/incremental_execution.py",
+        "make/dev.mk"
+      ]
     }
   },
   "blockers": [
     "PR 1095 exact-head CI and independent review pending. Prior local aggregate 104 targets/2405 tests passed at 00dcdf798. Remote smart_core obsolete write_proxy assertion corrected; targeted installed class 79 tests passed. Persistent industry audit remains not_run + environment_defect."
   ],
-  "next_exact_step": "Publish source/effect assertion convergence after targeted 79-test ORM PASS (source-effect-boundary-orm.log); collect exact new PR checks without repeat dispatch, then independent review and protected merge. Existing main 517385a9 release proof remains valid only for that main.",
+  "next_exact_step": "PIT-076: historical local checkpoint now closes without remote module results or retired design authority; ORM selection uses same iteration scope. Freeze and publish source/effect test and checkpoint fixes, then verify exact PR CI and independent review before protected merge.",
   "id": "BACKEND-EXECUTION-CHAIN-GOVERNANCE-20261202",
   "branch": "refactor/backend-execution-chain-governance-20261202",
   "status": "active",

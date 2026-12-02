@@ -620,3 +620,11 @@
 - 必须：测试目标独立输出真实非零运行器终态；去重必须保持原断言，不能补造计数或放宽零测试拒绝。
 - 验证：Node TAP 单独片段由 test_execution_metrics 识别 tests=1、status=ok；原始描述符和页面数据全部断言保留。
 - 来源：.runtime/agent-runs/BACKEND-EXECUTION-CHAIN-GOVERNANCE-20261202/final-candidate-publish-v8.log; .runtime/agent-runs/BACKEND-EXECUTION-CHAIN-GOVERNANCE-20261202/p0a-own-test-summary-v2.log
+
+### PIT-076 — 本地检查点必须与执行器共用责任划分和权威输入
+
+- 现象：本地104目标2405测试通过后仍退回整批304文件选测，重复执行无关ORM
+- 根因：检查点保留退役设计文档哈希且要求远端模块目标出现在本地通过集合；ORM子选择器仍从原run基线重新扩大范围
+- 必须：回放已提交的本地选测和远端划分；生成消费共用权威文件清单；下游测试类选择沿用已验证迭代范围。远端责任不得省略或冒充本地通过
+- 验证：335项选测测试通过，覆盖远端责任遗漏和伪造、局部车道、失败拒绝；实际旧回执闭合；ORM选择非零单测确认不回扩原批次
+- 来源：scripts/verify/frontend_dev_incremental.py; scripts/dev/run_changed_odoo_tests.py; checkpoint-responsibility-unit-v2.log

@@ -169,16 +169,18 @@ def classes(path: Path, module: str) -> list[str]:
     return [f"/{module}:{name}" for name in names]
 
 
-def selection(root: Path, module: str) -> list[str]:
+def selection(root: Path, module: str, *, paths: list[str] | None = None) -> list[str]:
     if not re.fullmatch(r"[a-z][a-z0-9_]*", str(module or "")):
         raise ValueError("invalid Odoo module")
-    selected = resolve_run(root)
-    if selected is None:
-        raise ValueError("no registered run")
-    _, run = selected
+    if paths is None:
+        selected = resolve_run(root)
+        if selected is None:
+            raise ValueError("no registered run")
+        _, run = selected
+        paths = delta_paths(root, run["baseline_sha"])
     prefix = f"addons/{module}/tests/"
     paths = [
-        path for path in delta_paths(root, run["baseline_sha"])
+        path for path in paths
         if path.startswith(prefix)
         and Path(path).name.startswith("test_")
         and path.endswith(".py")

@@ -60,7 +60,6 @@ WATCH_ROOTS = (
     "scripts/ops/incremental_execution.py",
 )
 CHECKPOINT_AUTHORITY_PATHS = (
-    "docs/architecture/p0_contract_producer_01/remediation_design.json",
     "scripts/verify/frontend_dev_incremental.py",
     "scripts/ops/incremental_execution.py",
     "make/frontend.mk",
@@ -4612,8 +4611,8 @@ def _historical_blob(root: Path, head: str, path: str) -> bytes:
     ).stdout
 
 
-def _historical_target_mapping(root: Path, head: str, paths: list[str]) -> list[str]:
-    """Evaluate target mapping with the historical verifier source from Git."""
+def _historical_iteration_partition(root: Path, head: str, paths: list[str]) -> tuple[list[str], list[str]]:
+    """Replay the committed local selector and its remote responsibility split."""
     source_path = "scripts/verify/frontend_dev_incremental.py"
     source = _historical_blob(root, head, source_path)
     module_name = f"_historical_frontend_dev_incremental_{head[:12]}"
@@ -4622,11 +4621,12 @@ def _historical_target_mapping(root: Path, head: str, paths: list[str]) -> list[
     sys.modules[module_name] = module
     try:
         exec(compile(source, module.__file__, "exec"), module.__dict__)
-        selector = module.__dict__.get("select_targets")
+        selector = module.__dict__.get("select_iteration_targets")
+        partition = module.__dict__.get("remote_integration_targets")
     finally:
         sys.modules.pop(module_name, None)
-    if not callable(selector):
-        raise ValueError("historical verifier has no target selector")
+    if not callable(selector) or not callable(partition):
+        raise ValueError("historical verifier has no iteration responsibility selector")
     selected = selector(paths)
     if (
         not isinstance(selected, list)
@@ -4634,7 +4634,10 @@ def _historical_target_mapping(root: Path, head: str, paths: list[str]) -> list[
         or len(set(selected)) != len(selected)
     ):
         raise ValueError("historical target selector returned an invalid target set")
-    return selected
+    remote = partition(selected)
+    if not isinstance(remote, set) or not remote.issubset(selected):
+        raise ValueError("historical verifier returned an invalid remote target set")
+    return sorted(set(selected) - remote), sorted(remote)
 
 
 def _checkpoint_receipt_closed(root: Path, receipt: dict) -> bool:
@@ -4699,8 +4702,13 @@ def _checkpoint_receipt_closed(root: Path, receipt: dict) -> bool:
             return False
         if sorted(changed_paths) != _committed_paths_between(root, baseline, head):
             return False
-        expected_targets = _historical_target_mapping(root, head, changed_paths)
-        if expected_targets != required:
+        expected_targets, expected_remote = _historical_iteration_partition(root, head, changed_paths)
+        # A local checkpoint closes only the local lane. Remote obligations stay
+        # explicit and cannot be used as passed local results or merge evidence.
+        if (expected_targets != required
+                or receipt.get("deferredRemoteTargets", []) != expected_remote
+                or receipt.get("channel", CHANNEL_ALL) != CHANNEL_ALL
+                or receipt.get("excludedTargets", [])):
             return False
         result_targets: list[str] = []
         for row in results:
@@ -5117,11 +5125,7 @@ def _execution_directory(root: Path, requested: Path | None) -> Path:
 def current_execution_identity(root: Path = ROOT) -> dict:
     return incremental_current_identity(
         root,
-        (
-            Path(__file__).resolve(),
-            root / "scripts/ops/incremental_execution.py",
-            root / "make/frontend.mk",
-        ),
+        tuple(root / path for path in CHECKPOINT_AUTHORITY_PATHS),
     )
 
 
