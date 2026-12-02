@@ -11,6 +11,33 @@ from odoo.addons.smart_core.core.base_handler import BaseIntentHandler
 from odoo.addons.smart_core.core.execution_family import EXECUTION_FAMILIES
 @tagged("post_install", "-at_install", "sc_gate", "extension_runtime_context")
 class TestExecutionFamilyCatalog(TransactionCase):
+    def _nested_actor(self):
+        from odoo.addons.smart_core.handlers.api_data_write import ApiDataWriteHandler
+        actor = self.env["res.users"].create({"name": "Nested intent actor", "login": "nested_intent_actor",
+            "company_id": self.env.company.id, "company_ids": [(6, 0, self.env.company.ids)],
+            "groups_id": [(6, 0, [self.env.ref("base.group_user").id])]})
+        return ApiDataWriteHandler(self.env(user=actor.id, su=False))
+
+    def test_nested_installed_command_enforces_child_group_gate(self):
+        from odoo.exceptions import AccessError
+        parent = self._nested_actor()
+        menu = self.env["ir.ui.menu"].create({"name": "Nested protected menu"})
+        with self.assertRaises(AccessError):
+            parent.execute_intent("ui.menu_config.menu.delete", payload={"menu_id": menu.id})
+        self.assertTrue(menu.exists())
+
+    def test_nested_installed_command_enforces_actor_record_rule_before_write(self):
+        from odoo.exceptions import AccessError
+        parent = self._nested_actor()
+        subject = self.env["res.partner"].create({"name": "Nested protected subject"})
+        self.env["ir.rule"].create({"name": "Deny nested subject write",
+            "model_id": self.env["ir.model"]._get_id("res.partner"),
+            "domain_force": "[('id', '!=', %s)]" % subject.id, "perm_write": True})
+        with self.assertRaises(AccessError):
+            parent.execute_intent("api.data.write", payload={"model": "res.partner", "id": subject.id,
+                "vals": {"name": "Unauthorized mutation"}})
+        self.assertEqual(subject.name, "Nested protected subject")
+
     def test_installed_aliases_match_http_and_direct_resolution(self):
         from odoo.addons.smart_core.core.extension_loader import handlers_for_env
         from odoo.addons.smart_core.core.intent_router import canonical_intent_name, resolve_handler

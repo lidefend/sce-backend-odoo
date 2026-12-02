@@ -7,6 +7,19 @@ from pathlib import Path
 
 
 class _BaseIntentHandler:
+    def execute_intent(self, intent, *, payload=None, context=None):
+        # Isolate the existing configuration body; the installed dispatcher and
+        # actor authorization are verified by dedicated unit and ORM suites.
+        candidates = []
+        for name in ['odoo.addons.smart_core.handlers.form_field_configuration', 'odoo.addons.smart_core.handlers.system_init']:
+            module = sys.modules.get(name)
+            if module:
+                candidates.extend(value for value in vars(module).values()
+                                  if callable(value) and getattr(value, "__dict__", {}).get("INTENT_TYPE") == intent)
+        candidates = list(dict.fromkeys(candidates))
+        assert len(candidates) == 1, (intent, candidates)
+        return candidates[0](env=self.env, payload=payload, context=context).handle()
+
     def __init__(self, env=None, params=None, payload=None, context=None):
         self.env = env or {}
         self.params = params or {}
@@ -17,6 +30,13 @@ class _BaseIntentHandler:
 def _install_module(name, **attrs):
     module = types.ModuleType(name)
     for key, value in attrs.items():
+        fixture_intents = {
+            "BusinessConfigFormBootstrapHandler": "ui.business_config.form.bootstrap",
+            "BusinessConfigListSearchBootstrapHandler": "ui.business_config.list_search.bootstrap",
+            "BusinessConfigAnalysisBootstrapHandler": "ui.business_config.analysis.bootstrap",
+        }
+        if key in fixture_intents:
+            value.INTENT_TYPE = fixture_intents[key]
         setattr(module, key, value)
     sys.modules[name] = module
     return module
@@ -681,6 +701,7 @@ class BusinessConfigSurfaceTests(unittest.TestCase):
             "navigation": {"nav": [{"label": "Administration", "children": [{"label": "Certificate", "menu_id": 356, "meta": {"action_id": 666}}]}]},
             "nav": [{"action_id": 999}],
         })))
+        startup.SystemInitHandler.INTENT_TYPE = "system.init"
         with patch.dict(sys.modules, {"odoo.addons.smart_core.handlers.system_init": startup}):
             catalog = self.module.BusinessConfigCoverageScanHandler(env=_Env())._business_catalog()
         self.assertEqual(set(catalog), {666})
@@ -700,6 +721,7 @@ class BusinessConfigSurfaceTests(unittest.TestCase):
                 )
             )
         )
+        startup.SystemInitHandler.INTENT_TYPE = "system.init"
         with patch.dict(sys.modules, {"odoo.addons.smart_core.handlers.system_init": startup}):
             with self.assertRaisesRegex(Exception, "contract identity rejected"):
                 self.module.BusinessConfigCoverageScanHandler(env=_Env())._business_catalog()

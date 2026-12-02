@@ -111,6 +111,8 @@ def register_handler_declaration(
     intent_type = str(getattr(handler_cls, "INTENT_TYPE", "") or "").strip()
     if not intent_type or intent_type == BaseIntentHandler.INTENT_TYPE:
         raise IntentRegistrationError(intent_type or "<empty>", handler_cls, handler_cls)
+    if not issubclass(handler_cls, BaseIntentHandler) or handler_cls.run is not BaseIntentHandler.run:
+        raise RuntimeError("registered handlers must use BaseIntentHandler.run: %s" % handler_cls.__name__)
     aliases = _declared_aliases(handler_cls)
     if intent_type in aliases:
         raise IntentRegistrationError(intent_type, handler_cls, handler_cls)

@@ -442,3 +442,28 @@ Handler 的解析器决定，非法操作拒绝；api.data 执行不得用 envel
 开始时间或冒充已登记执行；原始日志与 local.test 自身回执作为本阶段索引。
 主线 517385a9 全量长链 PASS 保留，不重跑、不作为本分支的新候选 CI。
 跨 Handler 调用、四条业务兼容路由、pack 配置职责与来源一致性仍未收口。
+
+### 嵌套执行与验证职责（2026-12-02）
+
+跨 Handler 组合统一经安装注册表、主体权限、机器 scope、run 与 savepoint；
+不再直接调用另一个 Handler 的 handle。子命令不能换库、清除继承预览、
+从只读父命令发起变更或覆盖外层事务；失败只撤销子命令写入。注册器拒绝覆盖 run。
+
+P4 移除旧设计文档的授权布尔值和当前源码哈希门槛：设计参考不能授权实现或证明执行。
+契约、解码器与行为断言保留，选测按实际输入；p0a 共用 fidelity 的 Make 前置目标。
+
+本阶段唯一证据索引（日志位于本 run 的 .runtime/agent-runs 目录）：
+- operation-policy-installed-clean-v1.log：clean 006816972 的扩展 9、dispatcher 5、原生业务 12 项通过。
+- nested-execution-authority-v3.log、nested-execution-environment-fix.log：嵌套权限/事务、原生动作消费者通过。
+- nested-execution-p0-consumers-v3.log、nested-execution-config-consumers-v2.log：P0 消费者及配置定向测试通过；后者末尾旧 scene_health 夹具失败由前者修正。
+- nested-execution-orm-v2.log：扩展 11 项通过（1796220608914342003）；原生业务因测试菜单未发布失败。
+- nested-execution-orm-v3.log：原生业务 13 项通过（1796220858439498001）、配置变更集 31 项通过（1796220895844227224）。
+  原生业务提供精确发布授权夹具，另证明未发布入口拒绝且无写入；不声称覆盖真实产品发布。
+- evidence-reference-selector-v3.log：331 项选测测试通过，含相关选中与无关排除。
+- nested-execution-contract-cache-v1.log：v178 缓存输入校验通过。
+
+ORM 回执均在 .runtime/test-baseline/<编号>/receipt.json，绑定实际脏树指纹，
+source_unchanged=true、隔离库 cleanup=absent；不冒充后续 clean SHA 的远端结果。
+失败根因：旧夹具未经过共享门禁/缺少声明（PIT-055）；Odoo Environment
+必须调用 env(context=...) 而非 with_context（PIT-017），保留 v1 失败日志。
+现存远端主线 517385a9 全量通过；本分支远端集成仍待完成。

@@ -7,6 +7,19 @@ from pathlib import Path
 
 
 class _BaseIntentHandler:
+    def execute_intent(self, intent, *, payload=None, context=None):
+        # Isolate the existing configuration body; the installed dispatcher and
+        # actor authorization are verified by dedicated unit and ORM suites.
+        candidates = []
+        for name in ['odoo.addons.smart_core.handlers.form_field_configuration']:
+            module = sys.modules.get(name)
+            if module:
+                candidates.extend(value for value in vars(module).values()
+                                  if callable(value) and getattr(value, "__dict__", {}).get("INTENT_TYPE") == intent)
+        candidates = list(dict.fromkeys(candidates))
+        assert len(candidates) == 1, (intent, candidates)
+        return candidates[0](env=self.env, payload=payload, context=context).handle()
+
     def __init__(self, env=None, params=None, payload=None, context=None):
         self.env = env or {}
         self.payload = payload or {}

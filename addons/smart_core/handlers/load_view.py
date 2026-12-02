@@ -63,12 +63,7 @@ class LoadModelViewHandler(BaseIntentHandler):
         if view_id:
             payload["params"]["context"] = {"requested_view_id": view_id}
 
-        proxied = LoadContractHandler(
-            env=self.env,
-            su_env=self.su_env,
-            context=self.context,
-            payload=payload,
-        ).handle(payload=payload, ctx=self.context)
+        proxied = self.execute_intent(LoadContractHandler.INTENT_TYPE, payload=payload, context=self.context)
 
         status = str((proxied or {}).get("status") or "").lower()
         code = int((proxied or {}).get("code") or (304 if status == "not_modified" else 200))

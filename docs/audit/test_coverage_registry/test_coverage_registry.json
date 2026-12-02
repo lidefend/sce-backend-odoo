@@ -4,8 +4,8 @@
   "counts": {
     "odoo_tags": 249,
     "gated": 5,
-    "on_demand": 108,
-    "unwired": 136,
+    "on_demand": 109,
+    "unwired": 135,
     "odoo_tag_declarations": 491,
     "gated_declarations": 108,
     "uncovered_declarations": 383,
@@ -873,14 +873,16 @@
     },
     {
       "group": "business_config_change_set",
-      "status": "unwired",
+      "status": "on-demand",
       "kind": "odoo_tag",
       "declarations": 1,
       "files": [
         "addons/smart_core/tests/test_business_config_change_set.py"
       ],
       "owner": "platform-team",
-      "evidence": [],
+      "evidence": [
+        "make:verify.business_config.change_set.orm :: business_config_change_set"
+      ],
       "disposition": "wire-pending"
     },
     {

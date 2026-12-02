@@ -13,6 +13,30 @@ PROXY_PATH = "addons/smart_core/core/native_operation_proxy.py"
 SPECIALIZED_DATA_INTENTS = frozenset({"api.data.import"})
 
 
+def nested_handler_call_errors(tree: ast.Module) -> list[str]:
+    """Only implementation inheritance may call handle directly."""
+    classes = {node.name: node for node in tree.body if isinstance(node, ast.ClassDef)}
+    def ancestors(name, seen=()):
+        if name in seen or name not in classes:
+            return set()
+        direct = {base.id for base in classes[name].bases if isinstance(base, ast.Name)}
+        return direct | set().union(*(ancestors(base, (*seen, name)) for base in direct))
+    errors = []
+    for name, cls in classes.items():
+        inherited = ancestors(name)
+        for node in ast.walk(cls):
+            if not isinstance(node, ast.Call) or not isinstance(node.func, ast.Attribute) or node.func.attr != "handle":
+                continue
+            receiver = node.func.value
+            if isinstance(receiver, ast.Call) and isinstance(receiver.func, ast.Name) and receiver.func.id == "super":
+                continue
+            if (isinstance(receiver, ast.Name) and receiver.id in inherited
+                    and node.args and isinstance(node.args[0], ast.Name) and node.args[0].id == "self"):
+                continue
+            errors.append(f"{name}:{node.lineno}: direct handle call bypasses installed intent execution")
+    return errors
+
+
 def _assignment_value(node: ast.Assign) -> Any:
     if (
         isinstance(node.value, ast.Call)
@@ -140,6 +164,7 @@ def inspect(root: Path = ROOT) -> dict[str, Any]:
         relative = path.relative_to(root).as_posix()
         text = path.read_text(encoding="utf-8")
         tree = ast.parse(text, filename=str(path))
+        errors.extend(f"{relative}::{error}" for error in nested_handler_call_errors(tree))
         for cls in (node for node in tree.body if isinstance(node, ast.ClassDef)):
             attrs = _class_attrs(cls)
             intent = str(attrs.get("INTENT_TYPE") or "").strip()

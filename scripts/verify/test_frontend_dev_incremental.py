@@ -1308,7 +1308,6 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
                 "addons/smart_core/core/action_target_schema.py"
             ]),
             [
-                "verify.frontend.contract_fidelity.plan.unit",
                 "verify.frontend.page_contract_boundary.guard",
                 "verify.p0_contract_producer.p0c.unit",
                 "verify.page_contract.action_schema_semantics.guard",
@@ -1319,7 +1318,6 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
                 "addons/smart_core/core/page_block_action_contract.py"
             ]),
             [
-                "verify.frontend.contract_fidelity.plan.unit",
                 "verify.p0_contract_producer.p0a.backend_unit",
                 "verify.p0_contract_producer.p0a.descriptor_conformance",
                 "verify.p0_contract_producer.p0a.money",
@@ -1333,7 +1331,6 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
                 "frontend/apps/web/src/app/pageOrchestration.ts"
             ]),
             [
-                "verify.frontend.contract_fidelity.plan.unit",
                 "verify.frontend.lint.src",
                 "verify.frontend.systemic.convergence.static",
                 "verify.frontend.typecheck.strict",
@@ -2044,7 +2041,6 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
         self.assertEqual(
             select_targets(["addons/smart_core/core/page_contracts_builder.py"]),
             [
-                "verify.frontend.contract_fidelity.plan.unit",
                 "verify.frontend.page_contract_boundary.guard",
                 "verify.p0_contract_producer.p0c.unit",
                 "verify.page_contract.action_schema_semantics.guard",
@@ -2517,11 +2513,18 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             ["verify.workflow_action_semantics.guard"],
         )
 
-    def test_fidelity_sources_are_selected_from_declared_evidence(self):
-        evidence = json.loads((ROOT / "docs/architecture/p0_contract_producer_01/remediation_design.json").read_text())
-        for path in evidence["source_evidence"]:
+    def test_fidelity_target_selects_actual_inputs_without_historical_handler_hashes(self):
+        from scripts.verify.contract_fidelity_plan_guard import UNIT_INPUTS
+        target = "verify.frontend.contract_fidelity.plan.unit"
+        for path in UNIT_INPUTS:
             with self.subTest(path=path):
-                self.assertIn("verify.frontend.contract_fidelity.plan.unit", select_targets([path]))
+                self.assertIn(target, select_targets([path]))
+        for path in ("addons/smart_core/handlers/file_download.py", "addons/smart_core/handlers/ui_contract_v2.py",
+                     "addons/smart_core/security/intent_permission.py"):
+            with self.subTest(path=path):
+                selected = select_targets([path])
+                self.assertNotIn(target, selected)
+                self.assertTrue(selected, "runtime inputs still require their real owning tests")
 
     def test_stable_projection_all_declared_read_inputs_select_guard(self):
         import re
@@ -2564,11 +2567,10 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertEqual(
                     select_targets([path]),
-                    [
-                        "verify.backend.contract_lifecycle.authority",
-                        "verify.frontend.contract_v2_render_authority.unit",
-                        "verify.unified_page_contract.v2.schema",
-                    ] + (["verify.unified_page_contract.v2.stable_projection"]
+                    ["verify.backend.contract_lifecycle.authority"]
+                    + (["verify.frontend.contract_fidelity.plan.unit"] if path.endswith("examples/form_project.json") else [])
+                    + ["verify.frontend.contract_v2_render_authority.unit", "verify.unified_page_contract.v2.schema"]
+                    + (["verify.unified_page_contract.v2.stable_projection"]
                          if path.endswith("unified_page_contract_v2.schema.json") else []),
                 )
         for path in (

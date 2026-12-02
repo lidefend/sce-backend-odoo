@@ -2847,9 +2847,7 @@ class BusinessConfigListSearchBootstrapHandler(BaseIntentHandler):
         if not list_columns and not search_filters and not search_group_by:
             return self._err(400, "当前视图没有可固化的列表列或搜索配置", REASON_USER_ERROR)
 
-        setter = BusinessConfigListSearchSetHandler(
-            env=self.env,
-            payload={"params": {
+        setter_payload = {"params": {
                 "model": model,
                 "action_id": int(action_id or 0),
                 "view_id": int(view_id or 0),
@@ -2858,9 +2856,8 @@ class BusinessConfigListSearchBootstrapHandler(BaseIntentHandler):
                 "search_filters": search_filters,
                 "search_group_by": search_group_by,
                 "publish": publish,
-            }},
-        )
-        result = setter.handle()
+            }}
+        result = self.execute_intent(BusinessConfigListSearchSetHandler.INTENT_TYPE, payload=setter_payload)
         if not result.get("ok"):
             return result
         data = dict(result.get("data") or {})
@@ -2990,9 +2987,7 @@ class BusinessConfigAnalysisBootstrapHandler(BusinessConfigListSearchBootstrapHa
         if not pivot_measures and not pivot_dimensions and not graph_measures and not graph_dimensions:
             return self._err(400, "当前分析视图没有可固化的指标或维度配置", REASON_USER_ERROR)
 
-        setter = BusinessConfigAnalysisSetHandler(
-            env=self.env,
-            payload={"params": {
+        setter_payload = {"params": {
                 "model": model,
                 "action_id": int(action_id or 0),
                 "view_id": int(view_id or 0),
@@ -3003,9 +2998,8 @@ class BusinessConfigAnalysisBootstrapHandler(BusinessConfigListSearchBootstrapHa
                 "graph_dimensions": graph_dimensions,
                 "graph_type": graph_type or pivot_chart_type or "bar",
                 "publish": publish,
-            }},
-        )
-        result = setter.handle()
+            }}
+        result = self.execute_intent(BusinessConfigAnalysisSetHandler.INTENT_TYPE, payload=setter_payload)
         if not result.get("ok"):
             return result
         data = dict(result.get("data") or {})
@@ -3150,9 +3144,7 @@ class BusinessConfigFormBootstrapHandler(BusinessConfigListSearchBootstrapHandle
             return self._err(400, str(exc), REASON_USER_ERROR)
         except Exception as exc:
             return self._err(400, "无法从当前表单生成表单契约：%s" % type(exc).__name__, REASON_USER_ERROR)
-        saver = BusinessConfigContractSaveHandler(
-            env=self.env,
-            payload={"params": {
+        saver_payload = {"params": {
                 "name": _business_config_contract_name(model, "form", int(action_id or 0), int(view_id or 0)),
                 "model": model,
                 "view_type": "form",
@@ -3161,9 +3153,8 @@ class BusinessConfigFormBootstrapHandler(BusinessConfigListSearchBootstrapHandle
                 "role_key": role_key,
                 "contract_json": contract_json,
                 "publish": publish,
-            }},
-        )
-        result = saver.handle()
+            }}
+        result = self.execute_intent(BusinessConfigContractSaveHandler.INTENT_TYPE, payload=saver_payload)
         if not result.get("ok"):
             return result
         data = dict(result.get("data") or {})

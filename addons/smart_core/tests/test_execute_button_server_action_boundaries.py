@@ -16,6 +16,16 @@ class _BaseIntentHandler:
         self.params = self.payload.get("params", self.payload) if isinstance(self.payload, dict) else {}
         self.context = context or {}
 
+    def execute_intent(self, intent, *, payload=None, context=None):
+        # Body-isolation fixtures. Registry/native admission and rollback are
+        # exercised by the router and installed ORM suites.
+        module_name, class_name = {
+            "ui.contract.v2": ("ui_contract_v2", "UiContractV2Handler"),
+            "route.authority.validate": ("route_authority_validate", "RouteAuthorityValidateHandler"),
+        }[intent]
+        cls = getattr(sys.modules["odoo.addons.smart_core.handlers." + module_name], class_name)
+        return cls(env=self.env, payload=payload, context=context).handle()
+
     @property
     def metadata_env(self):
         return self.su_env
@@ -206,6 +216,7 @@ def _install_action_only_route_authority(*, allowed=True, action_id=41, menu_id=
     captured = {}
 
     class _RouteAuthorityValidateHandler:
+        INTENT_TYPE = "route.authority.validate"
         def __init__(self, *_args, payload=None, **_kwargs):
             captured["payload"] = payload
 
@@ -337,6 +348,7 @@ class TestExecuteButtonServerActionBoundaries(unittest.TestCase):
         captured = {}
 
         class _UiContractV2Handler:
+            INTENT_TYPE = "ui.contract.v2"
             def __init__(self, *_args, payload=None, **_kwargs):
                 captured["payload"] = payload
 
@@ -916,6 +928,7 @@ class RelationActionOriginTest(unittest.TestCase):
         result = {'ok': True, 'data': {'allowed': True, 'action_id': 41, 'menu_id': 51, 'model': 'x.parent'}}
         route_module = types.ModuleType('odoo.addons.smart_core.handlers.route_authority_validate')
         route_module.RouteAuthorityValidateHandler = lambda *args, **kwargs: types.SimpleNamespace(handle=lambda: result)
+        route_module.RouteAuthorityValidateHandler.INTENT_TYPE = 'route.authority.validate'
         def authorize():
             return handler._authorize_contract_action(_authority_button(), model='x.child', record_id=3,
                                                       method_name='action_confirm', button_type='object')
@@ -966,7 +979,7 @@ class WorkItemActionOriginTest(unittest.TestCase):
         import ast
         from unittest.mock import Mock
         path = Path(__file__).resolve().parents[1] / 'security/intent_permission.py'
-        node = next(n for n in ast.parse(path.read_text()).body if isinstance(n, ast.FunctionDef) and n.name == 'check_intent_permission')
+        nodes = [n for n in ast.parse(path.read_text()).body if isinstance(n, ast.FunctionDef) and n.name in {'check_intent_permission', 'check_intent_target_permission'}]
         model = Mock()
         env = {}
         user = types.SimpleNamespace(id=37)
@@ -975,12 +988,12 @@ class WorkItemActionOriginTest(unittest.TestCase):
             'get_user_from_token': lambda: user, '_sync_authenticated_identity': lambda *a: env,
             '_permission_env_for_params': lambda *a: (env, user, None),
             '_param_value': lambda p, key: p.get(key, p.get('params', {}).get(key)),
-            'access_mode_for_intent': lambda *a: 'write', 'work_item_request_access_mode': self.request_mode,
+            'nested_params': lambda p: p.get('params', p), 'access_mode_for_intent': lambda *a, **kw: 'write', 'work_item_request_access_mode': self.request_mode,
             'call_extension_hook_first': hook, '_resolve_model': lambda *a: model,
             '_is_ui_only_config_intent': lambda *a: False, '_model_acl_policy': lambda *a, **kw: {},
             '_record_ids': lambda *a: [], '_capability_key': lambda *a: '', '_find_capability': lambda *a: None,
             'authorize_intent': Mock()}
-        exec(compile(ast.Module(body=[node], type_ignores=[]), str(path), 'exec'), namespace)
+        exec(compile(ast.Module(body=nodes, type_ignores=[]), str(path), 'exec'), namespace)
         payload = {'intent': 'execute_button', 'params': {'model': 'x.record', 'res_id': 7,
             'button': {'type': 'object', 'name': 'validate_tier'}}, 'meta': {'work_item_origin': {'source': 'tier.review', 'id': 3}}}
         ctx = types.SimpleNamespace(params=payload, user=user, principal=None)

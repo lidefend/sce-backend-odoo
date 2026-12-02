@@ -417,8 +417,7 @@ class LoadContractHandler(BaseIntentHandler):
         if action_id:
             params["action_id"] = action_id
 
-        runtime_env = api.Environment(self.env.cr, self.env.user.id, ctx_user)
-        contract = UiContractHandler(runtime_env).handle(params)
+        contract = self.execute_intent(UiContractHandler.INTENT_TYPE, payload=params, context=ctx_user)
         if isinstance(contract, dict) and contract.get("ok") is False:
             return {
                 "status": "error",

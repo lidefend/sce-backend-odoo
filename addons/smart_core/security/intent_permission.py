@@ -429,112 +429,124 @@ def check_intent_permission(ctx):
         # Handler group authority is enforced once by BaseIntentHandler.run,
         # after dispatch has selected the effective environment and handler.
 
-        # 3. 正常的权限检查逻辑
-        model = _param_value(ctx_params, "model")
-        menu_id = _param_value(ctx_params, "menu_id")
-        action_id = _param_value(ctx_params, "action_id")
-        action_type = _param_value(ctx_params, "action_type") or _param_value(ctx_params, "type")
-        access_mode = access_mode_for_intent(intent_name, nested_params(ctx_params), env=env)
-        try:
-            work_access_mode = work_item_request_access_mode(intent_name, ctx_params,
-                authorize=lambda origin, **target: call_extension_hook_first(
-                    env, "smart_core_authorize_work_item_origin", env, origin, **target))
-        except ValueError as error:
-            raise AccessError(str(error)) from error
-        if work_access_mode:
-            access_mode = work_access_mode
-
-
-        # ✅ 校验模型访问权限
-        model_obj = _resolve_model(env, model) if model else None
-        skip_model_acl = _is_ui_only_config_intent(intent_name)
-        if model and not skip_model_acl:
-            model_acl_policy = _model_acl_policy(
-                env,
-                intent_name=intent_name,
-                model=model,
-                access_mode=access_mode,
-                params=ctx_params,
-            )
-            skip_model_acl = bool(model_acl_policy.get("skip_model_acl"))
-        if model and not skip_model_acl:
-            try:
-                model_obj.check_access_rights(access_mode)
-            except AccessError:
-                raise AccessError(f"用户无权以 {access_mode} 访问模型 {model}")
-
-        # ✅ 校验记录访问权限（如果传入 record_id/id/ids；create 无既有记录可校验）
-        record_ids = _record_ids(ctx_params)
-        if model and record_ids and access_mode != "create" and not skip_model_acl:
-            rec = model_obj.browse(record_ids)
-            existing = rec.exists()
-            try:
-                has_missing = len(existing) != len(record_ids)
-            except Exception:
-                has_missing = not bool(existing)
-            if not existing or has_missing:
-                raise MissingError(f"记录 {record_ids} 不存在")
-            try:
-                existing.check_access_rule(access_mode)
-            except AccessError:
-                raise AccessError(f"用户无权以 {access_mode} 访问记录 {record_ids}")
-
-        # ✅ 校验菜单权限（如果传入 menu_id）
-        # Publication authority: a live-navigation menu must appear in the same
-        # route authority that owns the rendered navigation contract. Menu
-        # configuration intents keep their own access/scope checks instead.
-        if menu_id and not _is_menu_config_intent(intent_name):
-            normalized_menu_id = _to_int(menu_id)
-            if normalized_menu_id <= 0:
-                raise MissingError(f"菜单 {menu_id} 不存在")
-            skip_menu_acl = _is_synthetic_navigation_menu_id(normalized_menu_id) and (
-                _to_int(action_id) > 0 or bool(model)
-            )
-            if not skip_menu_acl:
-                menu = env["ir.ui.menu"].browse(normalized_menu_id)
-                if not menu.exists():
-                    raise MissingError(f"菜单 {menu_id} 不存在")
-                published = _published_menu_decision(env, normalized_menu_id, _to_int(action_id))
-                if published is not True:
-                    raise AccessError(f"用户无权访问菜单 {menu.name}")
-
-        # ✅ 校验动作权限（如果传入 action_id）
-        if action_id:
-            verdict = action_access_verdict(
-                env,
-                action_id=action_id,
-                action_type=action_type,
-                access_mode=access_mode,
-                include_action_record_acl=False,
-                include_target_acl=False,
-            )
-            if verdict["reasonCode"] == "ACTION_TARGET_NOT_FOUND":
-                raise MissingError(f"动作 {action_id} 不存在")
-            if verdict["authorizationAllowed"] is not True:
-                raise AccessError(verdict["reasonMessage"])
-
-        # ✅ 授权/功能开关检查（若启用）
-        try:
-            try:
-                Entitlement = env["sc.entitlement"]
-            except Exception:
-                Entitlement = None
-            if Entitlement:
-                cap_key = _capability_key(ctx_params)
-                cap = _find_capability(env, cap_key)
-                flags = _effective_flags(Entitlement, env.user.company_id)
-                if cap and cap.required_flag:
-                    if not Entitlement._flag_enabled(flags, cap.required_flag):
-                        raise AccessError(f"FEATURE_DISABLED: {{'required_flag': '{cap.required_flag}', 'capability_key': '{cap.key}'}}")
-            else:
-                cap_key = _capability_key(ctx_params)
-                cap = _find_capability(env, cap_key)
-                if cap and cap.required_flag:
-                    raise AccessError(f"FEATURE_DISABLED: {{'required_flag': '{cap.required_flag}', 'capability_key': '{cap.key}', 'reason': 'ENTITLEMENT_UNAVAILABLE'}}")
-        except Exception:
-            raise
+        check_intent_target_permission(env, intent_name, nested_params(ctx_params), meta=ctx_params.get("meta"))
     finally:
         if permission_cr is not None:
             permission_cr.close()
 
+    return True
+
+
+def check_intent_target_permission(env, intent_name, params, *, meta=None):
+    """The same native target gate for HTTP and in-process composition.
+
+    Identity and cursor ownership belong to the caller. This function never
+    authenticates, switches databases, commits or replaces the supplied actor.
+    """
+    ctx_params = {"intent": intent_name, "params": params if isinstance(params, dict) else {},
+                  "meta": meta if isinstance(meta, dict) else {}}
+    # 3. 正常的权限检查逻辑
+    model = _param_value(ctx_params, "model")
+    menu_id = _param_value(ctx_params, "menu_id")
+    action_id = _param_value(ctx_params, "action_id")
+    action_type = _param_value(ctx_params, "action_type") or _param_value(ctx_params, "type")
+    access_mode = access_mode_for_intent(intent_name, nested_params(ctx_params), env=env)
+    try:
+        work_access_mode = work_item_request_access_mode(intent_name, ctx_params,
+            authorize=lambda origin, **target: call_extension_hook_first(
+                env, "smart_core_authorize_work_item_origin", env, origin, **target))
+    except ValueError as error:
+        raise AccessError(str(error)) from error
+    if work_access_mode:
+        access_mode = work_access_mode
+
+
+    # ✅ 校验模型访问权限
+    model_obj = _resolve_model(env, model) if model else None
+    skip_model_acl = _is_ui_only_config_intent(intent_name)
+    if model and not skip_model_acl:
+        model_acl_policy = _model_acl_policy(
+            env,
+            intent_name=intent_name,
+            model=model,
+            access_mode=access_mode,
+            params=ctx_params,
+        )
+        skip_model_acl = bool(model_acl_policy.get("skip_model_acl"))
+    if model and not skip_model_acl:
+        try:
+            model_obj.check_access_rights(access_mode)
+        except AccessError:
+            raise AccessError(f"用户无权以 {access_mode} 访问模型 {model}")
+
+    # ✅ 校验记录访问权限（如果传入 record_id/id/ids；create 无既有记录可校验）
+    record_ids = _record_ids(ctx_params)
+    if model and record_ids and access_mode != "create" and not skip_model_acl:
+        rec = model_obj.browse(record_ids)
+        existing = rec.exists()
+        try:
+            has_missing = len(existing) != len(record_ids)
+        except Exception:
+            has_missing = not bool(existing)
+        if not existing or has_missing:
+            raise MissingError(f"记录 {record_ids} 不存在")
+        try:
+            existing.check_access_rule(access_mode)
+        except AccessError:
+            raise AccessError(f"用户无权以 {access_mode} 访问记录 {record_ids}")
+
+    # ✅ 校验菜单权限（如果传入 menu_id）
+    # Publication authority: a live-navigation menu must appear in the same
+    # route authority that owns the rendered navigation contract. Menu
+    # configuration intents keep their own access/scope checks instead.
+    if menu_id and not _is_menu_config_intent(intent_name):
+        normalized_menu_id = _to_int(menu_id)
+        if normalized_menu_id <= 0:
+            raise MissingError(f"菜单 {menu_id} 不存在")
+        skip_menu_acl = _is_synthetic_navigation_menu_id(normalized_menu_id) and (
+            _to_int(action_id) > 0 or bool(model)
+        )
+        if not skip_menu_acl:
+            menu = env["ir.ui.menu"].browse(normalized_menu_id)
+            if not menu.exists():
+                raise MissingError(f"菜单 {menu_id} 不存在")
+            published = _published_menu_decision(env, normalized_menu_id, _to_int(action_id))
+            if published is not True:
+                raise AccessError(f"用户无权访问菜单 {menu.name}")
+
+    # ✅ 校验动作权限（如果传入 action_id）
+    if action_id:
+        verdict = action_access_verdict(
+            env,
+            action_id=action_id,
+            action_type=action_type,
+            access_mode=access_mode,
+            include_action_record_acl=False,
+            include_target_acl=False,
+        )
+        if verdict["reasonCode"] == "ACTION_TARGET_NOT_FOUND":
+            raise MissingError(f"动作 {action_id} 不存在")
+        if verdict["authorizationAllowed"] is not True:
+            raise AccessError(verdict["reasonMessage"])
+
+    # ✅ 授权/功能开关检查（若启用）
+    try:
+        try:
+            Entitlement = env["sc.entitlement"]
+        except Exception:
+            Entitlement = None
+        if Entitlement:
+            cap_key = _capability_key(ctx_params)
+            cap = _find_capability(env, cap_key)
+            flags = _effective_flags(Entitlement, env.user.company_id)
+            if cap and cap.required_flag:
+                if not Entitlement._flag_enabled(flags, cap.required_flag):
+                    raise AccessError(f"FEATURE_DISABLED: {{'required_flag': '{cap.required_flag}', 'capability_key': '{cap.key}'}}")
+        else:
+            cap_key = _capability_key(ctx_params)
+            cap = _find_capability(env, cap_key)
+            if cap and cap.required_flag:
+                raise AccessError(f"FEATURE_DISABLED: {{'required_flag': '{cap.required_flag}', 'capability_key': '{cap.key}', 'reason': 'ENTITLEMENT_UNAVAILABLE'}}")
+    except Exception:
+        raise
     return True

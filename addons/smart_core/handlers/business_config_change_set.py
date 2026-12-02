@@ -200,7 +200,7 @@ class _ChangeSetBase(BaseIntentHandler):
             params["accepted_contract_versions"] = accepted_contract_versions
         if preview_token:
             params.update(preview_token=preview_token, preview_role_key=owner_role)
-        result = UiContractV2Handler(self.env, su_env=self.env["ir.model"].sudo().env).handle(params)
+        result = self.execute_intent(UiContractV2Handler.INTENT_TYPE, payload=params)
         result = result.to_legacy_dict() if hasattr(result, "to_legacy_dict") else result
         if not result.get("ok", True) or not (result.get("data") or {}).get("layoutContract"):
             raise ValidationError("最终表单契约合成失败：%s" % str(result.get("error") or result.get("message") or "missing layoutContract"))
@@ -580,7 +580,7 @@ class BusinessConfigChangeSetPublishHandler(_ChangeSetBase):
         from .menu_configuration import MenuConfigurationSaveHandler
 
         params = item.draft_payload if isinstance(item.draft_payload, dict) else {}
-        result = MenuConfigurationSaveHandler(env=self.env, payload={"params": params}).handle(payload={"params": params})
+        result = self.execute_intent(MenuConfigurationSaveHandler.INTENT_TYPE, payload={"params": params})
         if not isinstance(result, dict) or result.get("ok") is not True:
             error = result.get("error") if isinstance(result, dict) else {}
             raise ValidationError(_text((error or {}).get("message")) or "菜单配置发布失败")

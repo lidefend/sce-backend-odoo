@@ -148,6 +148,11 @@ class BaseIntentHandler:
     def enforce_required_groups(self):
         return authorize_handler(self.env, type(self), require_declaration=self.is_write())
 
+    def execute_intent(self, intent, *, payload=None, context=None):
+        """Compose through the installed registry with this actor and transaction."""
+        from .intent_router import execute_nested_intent
+        return execute_nested_intent(self, intent, payload=payload, context=context)
+
     # ---- 统一执行入口 ----
     def run(self, payload: Optional[Dict[str, Any]] = None, ctx: Optional[Dict[str, Any]] = None):
         """

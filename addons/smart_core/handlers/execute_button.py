@@ -89,12 +89,7 @@ class ExecuteButtonHandler(BaseIntentHandler):
         # projection module during handler discovery.
         from .ui_contract_v2 import UiContractV2Handler
 
-        result = UiContractV2Handler(
-            self.env,
-            su_env=self.metadata_env,
-            request=self.request,
-            context=self.context,
-            payload={
+        result = self.execute_intent(UiContractV2Handler.INTENT_TYPE, payload={
                 "params": {
                     "op": "model",
                     "model": model,
@@ -108,8 +103,7 @@ class ExecuteButtonHandler(BaseIntentHandler):
                     "accepted_contract_versions": ["2.7.x"],
                     "client_contract_capabilities": list(WEB_CLIENT_CONTRACT_CAPABILITIES),
                 },
-            },
-        ).handle()
+            }, context=self.context)
         envelope = result.to_legacy_dict() if hasattr(result, "to_legacy_dict") else result
         if not isinstance(envelope, dict) or envelope.get("ok") is not True:
             raise AccessError("ACTION_CONTRACT_AUTHORITY_UNAVAILABLE")
@@ -129,13 +123,7 @@ class ExecuteButtonHandler(BaseIntentHandler):
         """
         from .route_authority_validate import RouteAuthorityValidateHandler
 
-        result = RouteAuthorityValidateHandler(
-            self.env,
-            su_env=self.metadata_env,
-            request=self.request,
-            context=self.context,
-            payload={"params": {"action_id": action_id}},
-        ).handle()
+        result = self.execute_intent(RouteAuthorityValidateHandler.INTENT_TYPE, payload={"params": {"action_id": action_id}}, context=self.context)
         envelope = result.to_legacy_dict() if hasattr(result, "to_legacy_dict") else result
         data = envelope.get("data", {}) if isinstance(envelope, dict) else {}
         if not (
@@ -203,10 +191,7 @@ class ExecuteButtonHandler(BaseIntentHandler):
                 from .route_authority_validate import RouteAuthorityValidateHandler
 
                 def validate_entry(parent_action_id, parent_menu_id, parent_model):
-                    result = RouteAuthorityValidateHandler(
-                        self.env, su_env=self.metadata_env, request=self.request, context=self.context,
-                        payload={"params": {"action_id": parent_action_id}},
-                    ).handle()
+                    result = self.execute_intent(RouteAuthorityValidateHandler.INTENT_TYPE, payload={"params": {"action_id": parent_action_id}}, context=self.context)
                     envelope = result.to_legacy_dict() if hasattr(result, "to_legacy_dict") else result
                     data = envelope.get("data", {}) if isinstance(envelope, dict) else {}
                     return not (envelope.get("ok") is True and data.get("allowed") is True

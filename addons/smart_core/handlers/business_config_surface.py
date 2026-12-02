@@ -777,9 +777,7 @@ class BusinessConfigCoverageScanHandler(_BusinessConfigSurfaceBase):
         # system.init already resolves product identity, role, company, publication
         # and constrained menu overlays. A second DeliveryEngine invocation with
         # empty runtime context is not the user's actual navigation authority.
-        response = SystemInitHandler(env=self.env).handle(
-            payload={"params": with_internal_client_contract()}
-        )
+        response = self.execute_intent(SystemInitHandler.INTENT_TYPE, payload={"params": with_internal_client_contract()})
         ok = (
             response.ok
             if hasattr(response, "ok")
@@ -1308,9 +1306,7 @@ class BusinessConfigCoverageBootstrapListSearchHandler(BusinessConfigCoverageSca
         view_types = self._bootstrap_view_types(row, {"tree", "search"})
         if not view_types:
             return {"ok": True, "skipped": True, "saved_count": 0}
-        result = BusinessConfigListSearchBootstrapHandler(
-            env=self.env,
-            payload={
+        result = self.execute_intent(BusinessConfigListSearchBootstrapHandler.INTENT_TYPE, payload={
                 "params": {
                     "model": _to_text(row.get("model")),
                     "action_id": _to_int(row.get("action_id")),
@@ -1319,8 +1315,7 @@ class BusinessConfigCoverageBootstrapListSearchHandler(BusinessConfigCoverageSca
                     "view_types": view_types,
                     "publish": True,
                 }
-            },
-        ).handle()
+            })
         data = result.get("data") if isinstance(result, dict) else {}
         return {
             "ok": bool(isinstance(result, dict) and result.get("ok")),
@@ -1413,9 +1408,7 @@ class BusinessConfigCoverageBootstrapMissingHandler(BusinessConfigCoverageBootst
         action_id = _to_int(row.get("action_id"))
         model = _to_text(row.get("model"))
         if "form" in missing:
-            form_result = BusinessConfigFormBootstrapHandler(
-                env=self.env,
-                payload={
+            form_result = self.execute_intent(BusinessConfigFormBootstrapHandler.INTENT_TYPE, payload={
                     "params": {
                         "model": model,
                         "action_id": action_id,
@@ -1423,8 +1416,7 @@ class BusinessConfigCoverageBootstrapMissingHandler(BusinessConfigCoverageBootst
                         "role_key": role_key,
                         "publish": True,
                     }
-                },
-            ).handle()
+                })
             data = form_result.get("data") if isinstance(form_result, dict) else {}
             ok = bool(isinstance(form_result, dict) and form_result.get("ok"))
             result_items.append({
@@ -1440,9 +1432,7 @@ class BusinessConfigCoverageBootstrapMissingHandler(BusinessConfigCoverageBootst
                 failed = True
         list_search_types = [view_type for view_type in missing if view_type in {"tree", "search"}]
         if list_search_types:
-            list_result = BusinessConfigListSearchBootstrapHandler(
-                env=self.env,
-                payload={
+            list_result = self.execute_intent(BusinessConfigListSearchBootstrapHandler.INTENT_TYPE, payload={
                     "params": {
                         "model": model,
                         "action_id": action_id,
@@ -1451,8 +1441,7 @@ class BusinessConfigCoverageBootstrapMissingHandler(BusinessConfigCoverageBootst
                         "view_types": list_search_types,
                         "publish": True,
                     }
-                },
-            ).handle()
+                })
             data = list_result.get("data") if isinstance(list_result, dict) else {}
             ok = bool(isinstance(list_result, dict) and list_result.get("ok"))
             item_saved = int((data or {}).get("saved_count") or 0) if ok else 0
@@ -1468,9 +1457,7 @@ class BusinessConfigCoverageBootstrapMissingHandler(BusinessConfigCoverageBootst
                 failed = True
         analysis_types = [view_type for view_type in missing if view_type in {"pivot", "graph"}]
         if analysis_types:
-            analysis_result = BusinessConfigAnalysisBootstrapHandler(
-                env=self.env,
-                payload={
+            analysis_result = self.execute_intent(BusinessConfigAnalysisBootstrapHandler.INTENT_TYPE, payload={
                     "params": {
                         "model": model,
                         "action_id": action_id,
@@ -1479,8 +1466,7 @@ class BusinessConfigCoverageBootstrapMissingHandler(BusinessConfigCoverageBootst
                         "view_types": analysis_types,
                         "publish": True,
                     }
-                },
-            ).handle()
+                })
             data = analysis_result.get("data") if isinstance(analysis_result, dict) else {}
             ok = bool(isinstance(analysis_result, dict) and analysis_result.get("ok"))
             item_saved = int((data or {}).get("saved_count") or 0) if ok else 0

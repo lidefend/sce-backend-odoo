@@ -3237,6 +3237,7 @@ verify.intent_group.authorization.unit: guard.prod.forbid
 	@python3 addons/smart_core/tests/test_http_result_policy.py
 	@python3 addons/smart_core/tests/test_metadata_handler_boundaries.py
 	@python3 addons/smart_core/tests/test_load_view_handler.py
+	@python3 addons/smart_core/tests/test_ui_contract_id_boundaries.py
 	@python3 addons/smart_core/tests/test_base_handler_type_error.py
 	@python3 addons/smart_core/tests/test_intent_permission_operation_policy.py
 
@@ -3274,3 +3275,7 @@ verify.native_business.retirement.unit: guard.prod.forbid
 .PHONY: verify.native_business.declarations.guard
 verify.native_business.declarations.guard: guard.prod.forbid
 	@python3 scripts/verify/project_scope_contract_matrix_audit.py
+
+.PHONY: verify.business_config.change_set.orm
+verify.business_config.change_set.orm: guard.prod.forbid
+	@$(MAKE) --no-print-directory local.test.test MODULE=smart_core TEST_TAGS=business_config_change_set

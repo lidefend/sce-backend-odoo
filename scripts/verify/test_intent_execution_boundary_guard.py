@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import ast
 import tempfile
 import unittest
 from pathlib import Path
@@ -9,6 +10,18 @@ from scripts.verify import intent_execution_boundary_guard as guard
 
 
 class IntentExecutionBoundaryGuardTest(unittest.TestCase):
+    def test_direct_handler_calls_cannot_reenter_through_constructor_or_alias(self):
+        for expression in ("ChildHandler().handle()", "delegate.handle()", "self.handle()"):
+            with self.subTest(expression=expression):
+                tree = ast.parse("class H:\n def handle(self):\n  return " + expression)
+                self.assertEqual(len(guard.nested_handler_call_errors(tree)), 1)
+
+    def test_same_instance_implementation_inheritance_is_not_nested_dispatch(self):
+        tree = ast.parse("class Base: pass\nclass Middle(Base): pass\nclass H(Middle):\n def handle(self):\n  super().handle()\n  Base.handle(self)\n  self.execute_intent('child', payload={})\n")
+        self.assertEqual(guard.nested_handler_call_errors(tree), [])
+        tree = ast.parse("class H:\n def handle(self):\n  ForeignHandler.handle(self)\n")
+        self.assertEqual(len(guard.nested_handler_call_errors(tree)), 1)
+
     def _root(self, handler_source: str) -> Path:
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)

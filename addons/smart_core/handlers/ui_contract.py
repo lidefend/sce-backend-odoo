@@ -261,34 +261,10 @@ class UiContractHandler(BaseIntentHandler):
             return False
         return self.request is not None
 
-    def read_list_preference_profile(self, payload):
-        """Internal projection: return the finalized profile, never a partial page.
-
-        Unused relation dialog UI is not an input to list preference policy. Main
-        model fields, relation permissions, hierarchy dialog dependencies and
-        extension finalization still run.
-        This purpose is deliberately not accepted from payload or env context.
-        """
-        from ..core.intent_execution_result import adapt_handler_result
-
-        previous = getattr(self, "_list_preference_projection", False)
-        self._list_preference_projection = True
-        try:
-            result = adapt_handler_result(self.handle(payload))
-            if not isinstance(result, dict) or result.get("ok") is False:
-                return None
-            data = result.get("data")
-            profile = data.get("list_profile") if isinstance(data, dict) else None
-            return profile if isinstance(profile, dict) else None
-        finally:
-            self._list_preference_projection = previous
-
     def _build_dispatcher(self, ctx):
         runtime_ctx = dict(ctx or {})
         runtime_env = api.Environment(self.env.cr, self.env.user.id, runtime_ctx)
         runtime_su_env = api.Environment(self.env.cr, SUPERUSER_ID, runtime_ctx)
-        if getattr(self, "_list_preference_projection", False):
-            return ActionDispatcher(runtime_env, runtime_su_env, include_relation_search_dialogs=False)
         return ActionDispatcher(runtime_env, runtime_su_env)
 
     def _dispatch_model_contract(

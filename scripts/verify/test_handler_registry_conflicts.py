@@ -25,6 +25,9 @@ def _load_registry_module():
         INTENT_TYPE = "base.intent"
         ALIASES = ()
 
+        def run(self, **kwargs):
+            return kwargs
+
     base_handler.BaseIntentHandler = BaseIntentHandler
     sys.modules[base_handler.__name__] = base_handler
 
@@ -51,6 +54,14 @@ class HandlerRegistryConflictTests(unittest.TestCase):
             (self.base_handler,),
             {"INTENT_TYPE": intent, "ALIASES": tuple(aliases), "EXECUTION_POLICIES": ("read",)},
         )
+
+    def test_registration_rejects_run_override_before_publication(self):
+        handler = self._handler("Override", "intent.override")
+        handler.run = lambda self: True
+        registry = {}
+        with self.assertRaisesRegex(RuntimeError, "BaseIntentHandler.run"):
+            self.registry_module.register_handler_declaration(registry, handler)
+        self.assertEqual(registry, {})
 
     def test_declaration_registers_canonical_and_aliases(self):
         handler = self._handler("HandlerA", "intent.a", ("alias.a",))

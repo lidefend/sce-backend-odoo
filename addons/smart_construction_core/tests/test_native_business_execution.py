@@ -1,4 +1,6 @@
 """Retired public operations execute through fresh native action contracts."""
+from unittest.mock import patch
+
 from odoo.tests.common import TransactionCase, tagged
 from odoo.addons.smart_core.core.extension_loader import handlers_for_env
 from odoo.addons.smart_core.handlers.execute_button import ExecuteButtonHandler
@@ -21,7 +23,7 @@ class TestNativeBusinessExecution(TransactionCase):
             "code": "010101001001", "name": "Native line", "quantity": 2, "price": 10,
             "line_type": "item", "uom_id": self.env.ref("uom.product_uom_unit").id})
 
-    def _execute(self, record, method, params, *, forge=False):
+    def _execute(self, record, method, params, *, forge=False, published=True):
         action_xmlid, menu_xmlid = (
             ("action_payment_request_user_payment_apply", "menu_sc_user_payment_apply")
             if record._name == "payment.request" else ("action_project_boq_line", "menu_sc_project_boq_root")
@@ -41,7 +43,14 @@ class TestNativeBusinessExecution(TransactionCase):
         button = {"name": method, "type": "object", "action_id": rule["actionId"],
                   "backend_identity": "forged" if forge else rule["backendIdentity"],
                   "source_widget_id": rule["sourceWidgetId"]}
-        return ExecuteButtonHandler(self.env, payload={"intent": "execute_button",
+        # This suite proves native mutations, not product-release publication.
+        # Supply only the exact entry under test; the real target gate consumes
+        # it, and the negative case below proves unpublished entries still deny.
+        authority = {"primary_actions": ([{"menu_id": menu.id, "action_id": action.id}]
+                                          if published else [])}
+        with patch("odoo.addons.smart_core.delivery.runtime_route_authority.build_runtime_route_authority",
+                   return_value=authority):
+            return ExecuteButtonHandler(self.env, payload={"intent": "execute_button",
             "params": {"model": record._name, "res_id": record.id, "button": button, "action_params": params},
             "meta": {"action_id": action.id, "menu_id": menu.id}}).run()
 
@@ -54,6 +63,15 @@ class TestNativeBusinessExecution(TransactionCase):
         result = self._execute(self._payment(), "action_search_settlement_sources", {"query": {}})
         self.assertTrue(result["ok"], result)
         self.assertIsInstance(result["data"]["result"]["raw_action"]["settlements"], list)
+
+    def test_unpublished_native_entry_is_rejected_without_mutation(self):
+        line = self._boq_line()
+        result = self._execute(line, "action_patch_quantity", {"patch": {
+            "expected_quantity": 2, "new_quantity": 3, "idempotency_key": "unpublished-boq"}},
+            published=False)
+        self.assertFalse(result["ok"], result)
+        self.assertEqual(result["error"]["reason_code"], "PERMISSION_DENIED", result)
+        self.assertEqual(line.quantity, 2)
 
     def test_forged_contract_identity_is_rejected(self):
         result = self._execute(self._payment(), "action_search_settlement_sources", {"query": {}}, forge=True)

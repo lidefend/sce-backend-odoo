@@ -42,6 +42,7 @@ from scripts.ops.incremental_execution import (
 )
 from scripts.dev import changed_odoo_tests
 from scripts.ci import ci_path_ownership
+from scripts.verify.contract_fidelity_plan_guard import UNIT_INPUTS as CONTRACT_FIDELITY_UNIT_INPUTS
 
 WATCH_ROOTS = (
     "frontend/apps/web/src",
@@ -308,12 +309,7 @@ RULES = (
         'scripts/verify/test_frontend_v2_policy_projection_guard.py',
         'scripts/verify/ui_contract_v2_contract_boundary_guard.py',
     ), ("verify.unified_page_contract.v2.stable_projection",)),
-    Rule(tuple(json.loads((ROOT / "docs/architecture/p0_contract_producer_01/remediation_design.json")
-                          .read_text(encoding="utf-8"))["source_evidence"]) + (
-        "docs/architecture/p0_contract_producer_01/remediation_design.json",
-        "scripts/verify/test_contract_fidelity_plan_guard.py",
-        "scripts/verify/contract_fidelity_plan_guard.py",
-    ), ("verify.frontend.contract_fidelity.plan.unit",)),
+    Rule(CONTRACT_FIDELITY_UNIT_INPUTS, ("verify.frontend.contract_fidelity.plan.unit",)),
     Rule((
         "frontend/apps/web/scripts/contract_v2_occurrence_authority_test.ts",
         "frontend/apps/web/src/app/contracts/v2/schema.ts",
@@ -370,6 +366,12 @@ RULES = (
         "addons/smart_owner_bundle/__init__.py",
         "addons/smart_owner_bundle/hooks.py",
     ), ("verify.smart_owner_bundle.extension_module_baseline", "verify.extension.lifecycle.orm")),
+    Rule((
+        "addons/smart_core/handlers/business_config_change_set.py",
+        "addons/smart_core/tests/test_business_config_change_set.py",
+        "addons/smart_core/core/intent_router.py",
+        "addons/smart_core/security/intent_permission.py",
+    ), ("verify.business_config.change_set.orm",)),
     # Baseline debt families retain explicit owning-module coverage. Unknown
     # paths still fail closed; these entries do not authorize generic skips.
     Rule((
@@ -2213,6 +2215,8 @@ RULES = (
         "addons/smart_core/handlers/load_view.py",
         "addons/smart_core/handlers/meta_describe.py",
         "addons/smart_core/tests/test_load_view_handler.py",
+        "addons/smart_core/handlers/ui_contract.py",
+        "addons/smart_core/tests/test_ui_contract_id_boundaries.py",
         "addons/smart_core/tests/test_metadata_handler_boundaries.py",
     ), (
         "verify.intent_group.authorization.unit",
@@ -2590,6 +2594,10 @@ RULES = (
     )),
     Rule((
         "addons/smart_core/core/execution_transport.py",
+        "addons/smart_core/handlers",
+        "addons/smart_construction_core/handlers",
+        "addons/smart_construction_scene/handlers",
+        "addons/smart_owner_core/handlers",
         "addons/smart_core/controllers",
         "addons/smart_construction_core/controllers",
         "scripts/verify/controller_execution_transport_guard.py",
