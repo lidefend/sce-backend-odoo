@@ -6,6 +6,7 @@
     ".agent/active-runs.json",
     ".agent/goals/BACKEND-EXECUTION-CHAIN-GOVERNANCE-20261202.yaml",
     ".agent/runs/BACKEND-EXECUTION-CHAIN-GOVERNANCE-20261202/run.json",
+    "addons/smart_construction_acceptance_fixture/tests/test_fixture_scenario_identity.py",
     "addons/smart_construction_core/__init__.py",
     "addons/smart_construction_core/__manifest__.py",
     "addons/smart_construction_core/controllers/__init__.py",
@@ -190,11 +191,13 @@
     "addons/smart_core/handlers/usage_track.py",
     "addons/smart_core/handlers/user_view_preference.py",
     "addons/smart_core/handlers/versioned_handler.py",
+    "addons/smart_core/security/credential_service.py",
     "addons/smart_core/security/intent_authorization.py",
     "addons/smart_core/security/intent_permission.py",
     "addons/smart_core/tests/__init__.py",
     "addons/smart_core/tests/test_admin_predicate_split.py",
     "addons/smart_core/tests/test_api_data_write_id_boundaries.py",
+    "addons/smart_core/tests/test_authentication_compatibility.py",
     "addons/smart_core/tests/test_base_handler_type_error.py",
     "addons/smart_core/tests/test_business_config_surface.py",
     "addons/smart_core/tests/test_entry_publication_authority.py",
@@ -1186,9 +1189,9 @@
     }
   },
   "blockers": [
-    "PR 1095 exact-head CI and independent review pending. Prior local aggregate 104 targets/2405 tests passed at 00dcdf798. Remote smart_core obsolete write_proxy assertion corrected; targeted installed class 79 tests passed. Persistent industry audit remains not_run + environment_defect."
+    "Independent review S1 authentication effects corrected; installed 33 + HTTP login/logout 5 + fixture publication 1 tests passed. New exact-head publication, reviewer rebind and required remote CI pending. Persistent audit remains not_run + environment_defect."
   ],
-  "next_exact_step": "Publish remote-collector pending/failed no-dispatch guard after unit validation; local checkpoint 7fc55b3c7 passed 15 targets/945 tests. Observe exact-head PR CI before collecting automatic closure. Independent read-only reviewer permission remains pending.",
+  "next_exact_step": "Freeze and publish authentication effect and fixture state corrections; rebind authorized read-only reviewer to exact HEAD. Observe final exact-head checks; no fallback dispatch from missing or pending plans.",
   "id": "BACKEND-EXECUTION-CHAIN-GOVERNANCE-20261202",
   "branch": "refactor/backend-execution-chain-governance-20261202",
   "status": "active",

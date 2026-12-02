@@ -77,6 +77,13 @@ v10 发布在推送前停止：已通过的本地回执被检查点错误拒绝�
 v11 在 `7fc55b3c7` 发布成功：实际 12 文件、15 目标、945 项；79 项安装态证据经校验复用。
 远端闭环收集器曾将尚不可见的 PR 计划判为无自动覆盖，额外调度 demo 46932481172；
 已停止该收集器并修复待定/失败禁止补发的边界，原始运行保留，不作为 PR 成功。
+独立复核对 `0ffee16ca` 提出 S1：认证副作用仍声明 read。登录、注销、机器交换和带过期
+同步的凭据列表现如实声明 `read_subject_mutation`，原生分组与实际凭据校验均保留。
+`authentication-effect-boundary-orm.log`：33 项，含 HTTP 凭据生命周期及预览/只读嵌套提前拒绝；
+`authentication-http-login-logout-orm.log`：5 项，含真实注销后 token_version 递增、旧 token 返回401。
+旧 CI 两条验收车道还暴露付款台账已发布却仍被夹具当作 Preview；负例改为撤下本事务真实
+发布快照后验证拒绝，不修改产品状态推断。`fixture-publication-state-orm.log`：1 项通过。
+以上隔离载体均清理；后续按新精确提交重绑复核与远端 CI，不继承旧 SHA 的结论。
 
 ## 集成与未覆盖项
 

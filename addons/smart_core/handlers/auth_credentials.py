@@ -73,7 +73,7 @@ class _CredentialManagementBase(BaseIntentHandler):
 
 
 class AuthCredentialListHandler(_CredentialManagementBase):
-    EXECUTION_POLICIES = ('read',)
+    EXECUTION_POLICIES = ('read_subject_mutation',)
     INTENT_TYPE = "auth.credential.list"
     DESCRIPTION = "List non-secret API-key policy projections"
 
@@ -196,7 +196,8 @@ class AuthCredentialRotateHandler(_CredentialManagementBase):
 
 
 class AuthMachineTokenHandler(BaseIntentHandler):
-    EXECUTION_POLICIES = ('read',)
+    EXECUTION_POLICIES = ('read_subject_mutation',)
+    REQUIRED_GROUPS = ['base.group_public', 'base.group_portal', 'base.group_user']
     EXECUTION_FAMILY = "authentication"
     INTENT_TYPE = "auth.machine.token"
     DESCRIPTION = "Exchange an explicit Odoo API key for a short scoped machine JWT"

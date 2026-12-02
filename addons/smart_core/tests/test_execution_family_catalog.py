@@ -4,6 +4,7 @@ import importlib
 import inspect
 import pkgutil
 from pathlib import Path
+from unittest.mock import patch
 
 from odoo.tests.common import TransactionCase, tagged
 
@@ -11,6 +12,22 @@ from odoo.addons.smart_core.core.base_handler import BaseIntentHandler
 from odoo.addons.smart_core.core.execution_family import EXECUTION_FAMILIES
 @tagged("post_install", "-at_install", "sc_gate", "extension_runtime_context")
 class TestExecutionFamilyCatalog(TransactionCase):
+    def test_authentication_effects_are_denied_before_preview_or_read_parent_execution(self):
+        from odoo.exceptions import AccessError
+        from odoo.addons.smart_core.core.intent_router import resolve_handler
+        from odoo.addons.smart_core.handlers.user_view_preference import UserViewPreferenceGetHandler
+        parent = UserViewPreferenceGetHandler(self.env)
+        for name in ('login', 'auth.logout', 'auth.machine.token', 'auth.credential.list'):
+            with self.subTest(intent=name):
+                handler_cls = resolve_handler(name, self.env)
+                self.assertTrue(handler_cls.execution_contract()['mutation_capable'])
+                with patch.object(handler_cls, 'handle') as execute:
+                    result = handler_cls(self.env, context={'preview_token': 'test-preview'}).run()
+                    self.assertEqual(result['error']['code'], 'CONFIG_PREVIEW_READ_ONLY')
+                    with self.assertRaisesRegex(AccessError, 'NESTED_INTENT_EFFECT_ESCALATION_DENIED'):
+                        parent.execute_intent(name, payload={})
+                    execute.assert_not_called()
+
     def _nested_actor(self):
         from odoo.addons.smart_core.handlers.api_data_write import ApiDataWriteHandler
         actor = self.env["res.users"].create({"name": "Nested intent actor", "login": "nested_intent_actor",

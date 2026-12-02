@@ -31,6 +31,10 @@ Handler 负责协议与组合，模型/领域服务负责业务事实和状态�
 | `source_authority_contract()` | 可补充来源投影元数据；结果由同一解析器消费，kind 与 sources 必须合法 | 不得产生另一套与执行描述冲突的来源 |
 | 分组、ACL 模式、机器访问声明 | 各独立门禁消费；原生 ACL/记录规则继续检查实际对象 | 角色名称、配置身份不能自动授予业务权限 |
 
+认证生命周期同样按真实副作用声明：登录、注销、机器令牌交换及带过期同步的凭据列表
+使用 `read_subject_mutation`。原生 public/portal/internal 分组仅控制入口准入，不能代替
+密码、API key 或当前主体校验；预览与只读父调用必须在安全审计、令牌撤销等写入之前拒绝。
+
 策略的含义固定为：`read`、`create`、`write`、`unlink`、`read_subject_mutation`。
 最后一项表示读取业务主体但变更派生记录，例如附件物化；不能把它当作无副作用读取。
 `mutation_capable` 由上述策略推导，职责 family 不再维护另一套读写分类表。

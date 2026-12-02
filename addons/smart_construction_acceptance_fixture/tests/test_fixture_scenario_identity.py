@@ -56,7 +56,7 @@ class TestFixtureScenarioIdentity(TransactionCase):
         with (
             patch.object(fixture, "_guard_acceptance_scope", return_value=None),
         ):
-            publish_scenarios(self.env)
+            publication = publish_scenarios(self.env)
             count = fixture._ensure_business_scenarios(self.env, (company,))
         self.assertEqual(count, len(business_codes))
         enablements = self.env["sc.scene.company.enablement"].sudo().search([
@@ -71,9 +71,16 @@ class TestFixtureScenarioIdentity(TransactionCase):
                 for code in fixture.FIXTURE_BUSINESS_SCENARIOS
             },
         )
-        preview = self.env["sc.scene.company.enablement"].sudo().create({
+        # Publication is a fixture prerequisite, not a property of a scene name.
+        # Withdraw this transaction's real snapshot to exercise the deny path
+        # even after the maintained product promotes the menu to released.
+        self.env["sc.edition.release.snapshot"].sudo().browse(publication["id"]).write({
+            "is_active": False,
+        })
+        unpublished = self.env["sc.scene.company.enablement"].sudo().create({
             "company_id": company.id,
             "scene_key": "finance.payment_ledger",
         })
         with self.assertRaises(UserError):
-            preview.set_enabled(True)
+            unpublished.set_enabled(True)
+        self.assertFalse(unpublished.enabled)

@@ -1275,7 +1275,7 @@
       "aliases": [],
       "stability": "stable",
       "has_idempotency_window": false,
-      "test_refs": 4,
+      "test_refs": 6,
       "request_schema_hint": [],
       "response_data_schema_hint": [
         "credentials",
@@ -1407,7 +1407,7 @@
       "aliases": [],
       "stability": "stable",
       "has_idempotency_window": false,
-      "test_refs": 2,
+      "test_refs": 4,
       "request_schema_hint": [],
       "response_data_schema_hint": [
         "raw",
@@ -1464,7 +1464,7 @@
       "aliases": [],
       "stability": "stable",
       "has_idempotency_window": false,
-      "test_refs": 5,
+      "test_refs": 6,
       "request_schema_hint": [
         "credential",
         "db"
@@ -26022,7 +26022,7 @@
       ],
       "stability": "stable",
       "has_idempotency_window": false,
-      "test_refs": 929,
+      "test_refs": 935,
       "request_schema_hint": [
         "company_id",
         "credential",

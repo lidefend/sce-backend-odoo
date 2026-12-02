@@ -114,6 +114,30 @@ class TestAuthenticationCompatibility(HttpCase):
         session = (result.get("data") or {}).get("session") or {}
         self.assertEqual(session.get("db"), self.env.cr.dbname)
 
+    def test_http_logout_revokes_the_authenticated_token(self):
+        login = self._login(self.password)
+        self.assertTrue(login.get("ok"), login)
+        token = login["data"]["session"]["token"]
+        headers = {**self.entry_headers, "Content-Type": "application/json",
+                   "Authorization": "Bearer " + token}
+        registry = Registry(self.env.cr.dbname)
+        with registry.cursor() as cr:
+            before = api.Environment(cr, SUPERUSER_ID, {})["res.users"].browse(self.user_id).token_version
+        result = self._json_response(self.url_open(
+            "/api/v1/intent", data=json.dumps({"intent": "auth.logout", "params": {}}),
+            headers=headers,
+        ))
+        self.assertTrue(result.get("ok"), result)
+        with registry.cursor() as cr:
+            after = api.Environment(cr, SUPERUSER_ID, {})["res.users"].browse(self.user_id).token_version
+        self.assertGreater(after, before)
+        rejected = self._json_response(self.url_open(
+            "/api/v1/intent", data=json.dumps({"intent": "auth.credential.list", "params": {}}),
+            headers=headers,
+        ))
+        self.assertFalse(rejected.get("ok"), rejected)
+        self.assertEqual(self.last_http_status, 401)
+
     def test_http_login_rejects_wrong_password(self):
         result = self._login("wrong-password")
 

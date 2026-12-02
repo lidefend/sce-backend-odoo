@@ -227,7 +227,9 @@ class LoginHandler(BaseIntentHandler):
     - INTENT_TYPE 保持 'login' 兼容；若你的前端已统一用 'auth.login'，可改为 'auth.login'
     - 登录为写语义，不参与 ETag/304
     """
-    EXECUTION_POLICIES = ('read',)
+    EXECUTION_POLICIES = ('read_subject_mutation',)
+    # Credential verification remains mandatory for every native user type.
+    REQUIRED_GROUPS = ['base.group_public', 'base.group_portal', 'base.group_user']
     EXECUTION_FAMILY = "authentication"
     INTENT_TYPE  = "login"   # 兼容历史；亦可注册别名见文末
     ALIASES = ["auth.login"]
@@ -435,7 +437,8 @@ class LogoutHandler(BaseIntentHandler):
     - 递增服务端令牌版本，使既有 JWT 失效
     - 若同域下曾登录过 /web，这里顺手清 Odoo session
     """
-    EXECUTION_POLICIES = ('read',)
+    EXECUTION_POLICIES = ('read_subject_mutation',)
+    REQUIRED_GROUPS = ['base.group_portal', 'base.group_user']
     EXECUTION_FAMILY = "authentication"
     INTENT_TYPE  = "auth.logout"
     DESCRIPTION  = "用户登出处理器（幂等）"
