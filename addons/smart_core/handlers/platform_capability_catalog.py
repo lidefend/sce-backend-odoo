@@ -12,6 +12,7 @@ from odoo.addons.smart_core.security.platform_admin import platform_control_scop
 
 
 class PlatformCapabilityCatalogHandler(BaseIntentHandler):
+    EXECUTION_FAMILY = "platform_operation"
     INTENT_TYPE = "platform.capability.catalog"
     DESCRIPTION = "Project P0 platform capabilities for the verified platform audience"
     VERSION = "1.0.0"

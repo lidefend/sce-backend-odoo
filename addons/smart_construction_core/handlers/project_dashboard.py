@@ -11,6 +11,7 @@ from odoo.addons.smart_construction_core.services.project_dashboard_service impo
 
 
 class ProjectDashboardHandler(ProjectContextResolverMixin, BaseIntentHandler):
+    EXECUTION_FAMILY = "projection_read"
     INTENT_TYPE = "project.dashboard"
     DESCRIPTION = "Project management dashboard contract"
     VERSION = "1.0.0"

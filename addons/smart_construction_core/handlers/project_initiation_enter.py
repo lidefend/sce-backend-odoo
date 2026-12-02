@@ -18,6 +18,7 @@ from odoo.addons.smart_construction_core.services.project_creation_service impor
 
 class ProjectInitiationEnterHandler(BaseIntentHandler):
     """Product scene entry intent: create minimal project initiation record."""
+    EXECUTION_FAMILY = "native_business_command"
 
     INTENT_TYPE = "project.initiation.enter"
     DESCRIPTION = "创建项目立项记录并返回流程契约入口"

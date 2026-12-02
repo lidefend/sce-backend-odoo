@@ -51,6 +51,7 @@ class ApiDataUnlinkHandler(BaseIntentHandler):
     - Native ACL, record rules and model-owned unlink guards decide authorization
     - 返回删除 ids
     """
+    EXECUTION_FAMILY = "native_crud"
 
     INTENT_TYPE = "api.data.unlink"
     DESCRIPTION = "Portal Shell minimal unlink intent"

@@ -17,6 +17,7 @@ from odoo.addons.smart_construction_core.handlers.project_context_resolver impor
 
 
 class ProjectDashboardBlockFetchHandler(ProjectContextResolverMixin, BaseIntentHandler):
+    EXECUTION_FAMILY = "projection_read"
     INTENT_TYPE = "project.dashboard.block.fetch"
     DESCRIPTION = "按需返回项目驾驶舱 runtime block"
     VERSION = "1.0.0"

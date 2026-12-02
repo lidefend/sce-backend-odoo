@@ -75,6 +75,7 @@ def _flag_on(env):
 
 
 class OverviewRichTextPatchHandler(BaseIntentHandler):
+    EXECUTION_FAMILY = "native_business_command"
     INTENT_TYPE = "project.overview.rich_text.patch"
     DESCRIPTION = "项目概况受限富文本 patch（nh3 sanitize-on-save，服务端净化权威）"
     MACHINE_ACCESS = "write"

@@ -243,6 +243,7 @@ class AppCatalogHandler(BaseIntentHandler):
     意图：app.catalog
     返回“当前用户可用的 App 列表”，用于登录后渲染左侧应用目录。
     """
+    EXECUTION_FAMILY = "projection_read"
     INTENT_TYPE = "app.catalog"
     DESCRIPTION = "获取用户可用的产品级应用列表"
     VERSION = "1.0.0"

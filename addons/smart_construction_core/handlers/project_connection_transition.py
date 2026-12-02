@@ -17,6 +17,7 @@ from odoo.addons.smart_construction_core.handlers.reason_codes import (
 
 
 class ProjectConnectionTransitionHandler(ProjectContextResolverMixin, BaseIntentHandler):
+    EXECUTION_FAMILY = "native_business_command"
     INTENT_TYPE = "project.connection.transition"
     DESCRIPTION = "项目连接层显式阶段推进"
     VERSION = "1.0.0"

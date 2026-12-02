@@ -70,6 +70,7 @@ def _normalize_meta(meta):
     return {}
 
 class UiContractHandler(BaseIntentHandler):
+    EXECUTION_FAMILY = "projection_read"
     INTENT_TYPE = "ui.contract"
     DESCRIPTION = "统一契约读取（nav/menu/view/model/action_open），只读，支持 ETag/304"
     VERSION = "1.0.0"

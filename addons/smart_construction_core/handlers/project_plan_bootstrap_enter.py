@@ -22,6 +22,7 @@ from odoo.addons.smart_construction_scene.services.project_management_entry_targ
 
 
 class ProjectPlanBootstrapEnterHandler(ProjectContextResolverMixin, BaseIntentHandler):
+    EXECUTION_FAMILY = "projection_read"
     INTENT_TYPE = "project.plan_bootstrap.enter"
     DESCRIPTION = "返回项目计划编排最小 scene-ready contract"
     VERSION = "1.0.0"

@@ -52,6 +52,7 @@ def _policy_payload(policy):
 
 
 class _CredentialManagementBase(BaseIntentHandler):
+    EXECUTION_FAMILY = "authentication"
     REQUIRED_GROUPS = ["base.group_user"]
     ACL_MODE = "explicit_check"
 
@@ -191,6 +192,7 @@ class AuthCredentialRotateHandler(_CredentialManagementBase):
 
 
 class AuthMachineTokenHandler(BaseIntentHandler):
+    EXECUTION_FAMILY = "authentication"
     INTENT_TYPE = "auth.machine.token"
     DESCRIPTION = "Exchange an explicit Odoo API key for a short scoped machine JWT"
 

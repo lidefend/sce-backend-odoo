@@ -24,6 +24,7 @@ from odoo.addons.smart_core.handlers.reason_codes import (
     failure_meta_for_reason,
 )
 class RiskActionExecuteHandler(BaseIntentHandler):
+    EXECUTION_FAMILY = "native_business_command"
     INTENT_TYPE = "risk.action.execute"
     DESCRIPTION = "Execute risk action mutation operations"
     VERSION = "1.0.0"

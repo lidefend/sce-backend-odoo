@@ -72,6 +72,7 @@ def _iter_records(records):
 
 
 class ApprovalPolicyConfigGetHandler(BaseIntentHandler):
+    EXECUTION_FAMILY = "configuration_lifecycle"
     INTENT_TYPE = APPROVAL_POLICY_INTENTS["config_get"]
     DESCRIPTION = "读取当前业务审批启用配置"
     VERSION = "1.0.0"

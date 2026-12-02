@@ -78,6 +78,7 @@ def _selection(value: Any, allowed: set[str], field_name: str) -> str:
 
 
 class _ReleaseOperatorBaseHandler(BaseIntentHandler):
+    EXECUTION_FAMILY = "platform_operation"
     REQUIRED_GROUPS = ["smart_core.group_smart_core_admin"]
     ACL_MODE = "explicit_check"
     SOURCE_KIND = SOURCE_KIND

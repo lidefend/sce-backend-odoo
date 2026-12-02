@@ -20,6 +20,7 @@ from odoo.addons.smart_construction_scene.services.project_management_entry_targ
 
 
 class PaymentSliceEnterHandler(ProjectContextResolverMixin, BaseIntentHandler):
+    EXECUTION_FAMILY = "projection_read"
     INTENT_TYPE = "payment.enter"
     DESCRIPTION = "返回付款切片最小 scene-ready contract"
     VERSION = "1.0.0"

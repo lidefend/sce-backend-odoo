@@ -293,6 +293,7 @@ def _build_runtime_navigation_states(
 
 
 class MenuConfigurationLoadHandler(BaseIntentHandler):
+    EXECUTION_FAMILY = "configuration_lifecycle"
     INTENT_TYPE = MENU_CONFIG_INTENTS["panel_get"]
     DESCRIPTION = "读取菜单配置面板数据"
     VERSION = "1.0.0"

@@ -180,6 +180,7 @@ def _request_has_bearer_auth(request_obj: Any) -> bool:
 
 
 class ChatterEventsPollHandler(BaseIntentHandler):
+    EXECUTION_FAMILY = "collaboration_command"
     INTENT_TYPE = "chatter.events.poll"
     DESCRIPTION = "Poll the authenticated user's native Odoo Bus channel for collaboration invalidations"
     SOURCE_KIND = "odoo_bus_collaboration_invalidation_projection"

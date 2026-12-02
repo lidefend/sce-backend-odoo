@@ -22,6 +22,7 @@ def _service(env, user):
 
 
 class _BaseSceneGovernanceHandler(BaseIntentHandler):
+    EXECUTION_FAMILY = "configuration_lifecycle"
     REQUIRED_GROUPS = ["smart_core.group_smart_core_scene_admin"]
     ACL_MODE = "explicit_check"
     SOURCE_KIND = "scene_delivery_governance"

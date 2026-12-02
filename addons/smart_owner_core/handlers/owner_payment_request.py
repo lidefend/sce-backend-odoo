@@ -38,6 +38,7 @@ class _BaseOwnerReadHandler(_BaseOwnerHandler):
 
 
 class OwnerPaymentRequestSubmitHandler(_BaseOwnerPaymentRequestHandler):
+    EXECUTION_FAMILY = "native_business_command"
     INTENT_TYPE = "owner.payment.request.submit"
     DESCRIPTION = "Submit owner payment request"
     VERSION = "0.1.0"
@@ -45,6 +46,7 @@ class OwnerPaymentRequestSubmitHandler(_BaseOwnerPaymentRequestHandler):
 
 
 class OwnerPaymentRequestApproveHandler(_BaseOwnerPaymentRequestHandler):
+    EXECUTION_FAMILY = "native_business_command"
     INTENT_TYPE = "owner.payment.request.approve"
     DESCRIPTION = "Approve owner payment request"
     VERSION = "0.1.0"
@@ -53,6 +55,7 @@ class OwnerPaymentRequestApproveHandler(_BaseOwnerPaymentRequestHandler):
 
 
 class OwnerDashboardOpenHandler(_BaseOwnerReadHandler):
+    EXECUTION_FAMILY = "projection_read"
     INTENT_TYPE = "owner.dashboard.open"
     DESCRIPTION = "Open owner dashboard"
     VERSION = "0.1.0"
@@ -60,6 +63,7 @@ class OwnerDashboardOpenHandler(_BaseOwnerReadHandler):
 
 
 class OwnerProjectsListHandler(_BaseOwnerReadHandler):
+    EXECUTION_FAMILY = "projection_read"
     INTENT_TYPE = "owner.projects.list"
     DESCRIPTION = "List owner projects"
     VERSION = "0.1.0"
@@ -67,6 +71,7 @@ class OwnerProjectsListHandler(_BaseOwnerReadHandler):
 
 
 class OwnerProjectsDetailHandler(_BaseOwnerReadHandler):
+    EXECUTION_FAMILY = "projection_read"
     INTENT_TYPE = "owner.projects.detail"
     DESCRIPTION = "View owner project detail"
     VERSION = "0.1.0"
@@ -74,6 +79,7 @@ class OwnerProjectsDetailHandler(_BaseOwnerReadHandler):
 
 
 class OwnerRiskListHandler(_BaseOwnerReadHandler):
+    EXECUTION_FAMILY = "projection_read"
     INTENT_TYPE = "owner.risk.list"
     DESCRIPTION = "List owner risks"
     VERSION = "0.1.0"
@@ -81,6 +87,7 @@ class OwnerRiskListHandler(_BaseOwnerReadHandler):
 
 
 class OwnerReportOverviewHandler(_BaseOwnerReadHandler):
+    EXECUTION_FAMILY = "projection_read"
     INTENT_TYPE = "owner.report.overview"
     DESCRIPTION = "Open owner report overview"
     VERSION = "0.1.0"
@@ -88,6 +95,7 @@ class OwnerReportOverviewHandler(_BaseOwnerReadHandler):
 
 
 class OwnerApprovalCenterHandler(_BaseOwnerReadHandler):
+    EXECUTION_FAMILY = "projection_read"
     INTENT_TYPE = "owner.approval.center"
     DESCRIPTION = "Open owner approval center"
     VERSION = "0.1.0"

@@ -56,6 +56,7 @@ class AppNavHandler(BaseIntentHandler):
     意图：app.nav
     返回指定 App 的功能分区（work/reporting/config/ai）。
     """
+    EXECUTION_FAMILY = "projection_read"
     INTENT_TYPE = "app.nav"
     DESCRIPTION = "获取单个应用的功能分区与功能树"
     VERSION = "1.0.0"

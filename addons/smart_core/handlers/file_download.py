@@ -91,6 +91,7 @@ class FileDownloadHandler(BaseIntentHandler):
     Intent: file.download
     - 按 allowlist 限定可下载附件 model
     """
+    EXECUTION_FAMILY = "file_transport"
 
     INTENT_TYPE = "file.download"
     DESCRIPTION = "Portal Shell file download intent"

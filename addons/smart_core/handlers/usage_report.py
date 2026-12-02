@@ -9,6 +9,7 @@ from odoo.addons.smart_core.core.base_handler import BaseIntentHandler
 
 
 class UsageReportHandler(BaseIntentHandler):
+    EXECUTION_FAMILY = "platform_operation"
     INTENT_TYPE = "usage.report"
     DESCRIPTION = "Usage analytics report for scene/capability"
     VERSION = "1.0.0"

@@ -242,6 +242,13 @@ AUDITED_TEST_PRODUCER_OWNERS = {
 }
 
 RULES = (
+    # Every handler declaration participates in the installed registry contract.
+    # This supplements its behavior-specific tests and remote owning-module suite.
+    Rule(("addons/smart_core/handlers/", "addons/smart_construction_core/handlers/",
+          "addons/smart_construction_scene/handlers/", "addons/smart_owner_core/handlers/"),
+         ("verify.intent.execution_boundary.guard", "verify.extension.runtime_context.orm")),
+    Rule(("scripts/verify/lifecycle_audit_export.py", "scripts/verify/portal_bridge_e2e_smoke.js"),
+         ("verify.product_surface_projection.orm", "verify.intent.execution_boundary.guard")),
     Rule((
         "addons/smart_construction_core/services/portal_lifecycle_contract_service.py",
         "addons/smart_construction_portal/controllers/portal_controller.py",
@@ -4172,6 +4179,7 @@ def target_layers(targets: set[str] | list[str]) -> list[str]:
                     "verify.smart_construction_",
                 )
             )
+            or target == "verify.intent.execution_boundary.guard"
             or target.endswith(".orm")
             or ".module_baseline" in target
             or ".extension_module_baseline" in target

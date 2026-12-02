@@ -14,6 +14,7 @@ class SessionBootstrapHandler(BaseIntentHandler):
     仅用于 dev/test 生成服务账户 token，避免验证依赖明文账号密码。
     需要提供 X-Bootstrap-Secret 或 params.secret 与 SC_BOOTSTRAP_SECRET 匹配。
     """
+    EXECUTION_FAMILY = "authentication"
     INTENT_TYPE = "session.bootstrap"
     ALIASES = ["bootstrap"]
     DESCRIPTION = "Bootstrap a session token for tests (dev/test only)."

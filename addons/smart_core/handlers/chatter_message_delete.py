@@ -16,6 +16,7 @@ except ImportError:  # pragma: no cover - lightweight boundary-test compatibilit
 
 
 class ChatterMessageDeleteHandler(BaseIntentHandler):
+    EXECUTION_FAMILY = "collaboration_command"
     INTENT_TYPE = "chatter.message.delete"
     DESCRIPTION = "Delete an owned collaboration message from its exact business record"
     REQUIRED_GROUPS = ["smart_core.group_smart_core_data_operator"]

@@ -384,6 +384,7 @@ class _SceneDeliveryAppShellMixin:
 
 
 class AppCatalogHandler(_SceneDeliveryAppShellMixin, BaseIntentHandler):
+    EXECUTION_FAMILY = "projection_read"
     INTENT_TYPE = "app.catalog"
     DESCRIPTION = "平台级应用目录（通用兜底）"
     VERSION = "1.0.0"
@@ -499,6 +500,7 @@ class AppCatalogHandler(_SceneDeliveryAppShellMixin, BaseIntentHandler):
 
 
 class AppNavHandler(_SceneDeliveryAppShellMixin, BaseIntentHandler):
+    EXECUTION_FAMILY = "projection_read"
     INTENT_TYPE = "app.nav"
     DESCRIPTION = "平台级应用导航（通用兜底）"
     VERSION = "1.0.0"
@@ -612,6 +614,7 @@ def _read_optional_positive(payload: dict[str, Any], *keys: str):
 
 
 class AppOpenHandler(_SceneDeliveryAppShellMixin, BaseIntentHandler):
+    EXECUTION_FAMILY = "projection_read"
     INTENT_TYPE = "app.open"
     DESCRIPTION = "平台级应用打开（通用兜底）"
     VERSION = "1.0.0"

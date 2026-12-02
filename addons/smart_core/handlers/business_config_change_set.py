@@ -56,6 +56,7 @@ def _integer(value: Any) -> int:
 
 
 class _ChangeSetBase(BaseIntentHandler):
+    EXECUTION_FAMILY = "configuration_lifecycle"
     REQUIRED_GROUPS = [BUSINESS_CONFIG_GROUP]
     ACL_MODE = "explicit_check"
     SOURCE_AUTHORITIES = (CHANGE_SET_MODEL, ITEM_MODEL, "ui.business.config.contract")

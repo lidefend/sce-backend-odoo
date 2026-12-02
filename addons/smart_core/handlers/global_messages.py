@@ -18,6 +18,7 @@ GLOBAL_MESSAGE_SUBJECT = "[SC_GLOBAL_MESSAGE]"
 
 
 class _GlobalMessageBaseHandler(BaseIntentHandler):
+    EXECUTION_FAMILY = "collaboration_command"
     SOURCE_AUTHORITY = "mail.message"
     SOURCE_KIND = "odoo_global_station_message_contract"
     SOURCE_AUTHORITIES = ("mail.message", "mail.notification", "res.partner", "res.users", "res.groups", "ir.rule")

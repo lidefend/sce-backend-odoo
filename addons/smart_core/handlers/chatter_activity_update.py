@@ -30,6 +30,7 @@ from ..utils.reason_codes import (
 
 
 class ChatterActivityUpdateHandler(BaseIntentHandler):
+    EXECUTION_FAMILY = "collaboration_command"
     INTENT_TYPE = "chatter.activity.update"
     DESCRIPTION = "Complete or cancel a collaboration activity for a record"
     REQUIRED_GROUPS = ["smart_core.group_smart_core_data_operator"]

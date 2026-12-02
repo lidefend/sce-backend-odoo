@@ -117,6 +117,7 @@ class AppOpenHandler(BaseIntentHandler):
       - internal_route    → 返回内部路由（前端按 ui.contract 渲染）
       - workflow_id       → 触发工作流引擎
     """
+    EXECUTION_FAMILY = "projection_read"
     INTENT_TYPE = "app.open"
     DESCRIPTION = "打开应用功能（统一入口）"
     VERSION = "1.0.0"

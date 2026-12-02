@@ -400,3 +400,10 @@ P0 提供共同机制，行业业务域拥有各自事实与流程，P2 承载�
 ### 门户运输层归属（2026-12-02）
 
 门户行业契约由 P1 `portal.lifecycle.contract` Handler 调用唯一生命周期投影服务，经 P0 intent 的身份、权限、响应边界返回。可选门户模块负责页面呈现与认证桥接，不再拥有独立 `/api/portal/contract` 业务 API 或另一份行业投影服务。`page_carrier` 仅标识 `/portal/` 页面载体；认证桥接仍为 authentication，API 不可冒充页面载体。运输守卫扫描 `addons/*/controllers` 和 `customer_addons/*/controllers`，新增模块不能绕过声明检查。分类不授予权限，不替代运行态认证、ACL 或实际副作用检查。
+
+
+### Handler 职责声明的生效标准（2026-12-02）
+
+每个可注册 Handler 必须在自身或同职责的基类显式声明 `EXECUTION_FAMILY`，取值仅限已有八种正式职责。注册器调用声明校验；缺失、非法值、普通 generic operation 与其固定职责冲突、显式非投影权威却声明 projection_read，均拒绝注册。不得按 intent 名、SOURCE_KIND 字符串或 NON_IDEMPOTENT_ALLOWED 推断缺省职责，也不得将未知操作静默归为只读。闭合的 generic CRUD/button 协议仍有自身固定职责约束。
+
+此字段回答执行器负责什么，不授予角色权限、不证明纯读，也不替代实际动作效果和事务策略。配置读写可以共用配置职责；协作读写可以共用协作职责；文件导出即使不修改业务事实也可能生成附件。`NON_IDEMPOTENT_ALLOWED` 的重放含义不能替代效果声明。安装态校验遍历每个公开名称及其 canonical/alias 所有者，源码目录盘点仅作为补充，不能替代安装与启用事实。

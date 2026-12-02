@@ -95,6 +95,7 @@ def _json(o):
 
 
 class ApiDataHandler(BaseIntentHandler):
+    EXECUTION_FAMILY = "native_crud"
     INTENT_TYPE = "api.data"
     DESCRIPTION = "通用原生数据代理：读取、创建与修改"
     VERSION = "2.1.1"

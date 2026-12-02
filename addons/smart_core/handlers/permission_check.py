@@ -10,6 +10,7 @@ _logger = logging.getLogger(__name__)
 
 
 class PermissionCheckHandler(BaseIntentHandler):
+    EXECUTION_FAMILY = "projection_read"
     INTENT_TYPE = "permission.check"
     DESCRIPTION = "Check entitlement/permission for intent or capability"
     SOURCE_KIND = "odoo_native_permission_projection"

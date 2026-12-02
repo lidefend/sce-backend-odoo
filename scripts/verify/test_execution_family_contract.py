@@ -70,108 +70,58 @@ class ExecutionFamilyContractTests(unittest.TestCase):
     def _handler(self, intent, **attrs):
         return type("Handler", (), {"INTENT_TYPE": intent, **attrs})
 
-    def test_generic_surface_has_one_family_per_closed_intent(self):
-        self.assertEqual(
-            self.family.resolve_execution_family(
-                self._handler("api.data.create", SOURCE_KIND="odoo_orm_write_proxy")
-            ),
-            self.family.NATIVE_CRUD,
-        )
-        self.assertEqual(
-            self.family.resolve_execution_family(
-                self._handler("execute_button", SOURCE_KIND="odoo_model_button_proxy")
-            ),
-            self.family.NATIVE_BUSINESS_COMMAND,
-        )
+    def test_every_supported_family_requires_and_preserves_explicit_declaration(self):
+        for family in self.family.EXECUTION_FAMILIES:
+            with self.subTest(family=family):
+                contract = self.family.handler_execution_contract(self._handler(
+                    "example.operation", EXECUTION_FAMILY=family,
+                    SOURCE_AUTHORITIES=("odoo.orm", "ir.rule")))
+                self.assertEqual(contract["family"], family)
+                self.assertTrue(contract["explicit"])
+                self.assertTrue(contract["native_permission_required"])
+                self.assertEqual(contract["authority_sources"], ["odoo.orm", "ir.rule"])
 
-    def test_configuration_contract_wins_before_write_token_inference(self):
-        intent = self.boundaries.BUSINESS_CONFIG_INTENTS["contract_publish"]
-        self.assertEqual(
-            self.family.resolve_execution_family(self._handler(intent)),
-            self.family.CONFIGURATION_LIFECYCLE,
-        )
-
-    def test_authentication_collaboration_and_file_families_are_distinct(self):
-        cases = (
-            ("auth.machine.token", {}, self.family.AUTHENTICATION),
-            ("chatter.post", {"SOURCE_KIND": "odoo_collaboration_message_write_proxy"},
-             self.family.COLLABORATION_COMMAND),
-            ("file.upload", {"SOURCE_KIND": "odoo_attachment_upload_proxy"},
-             self.family.FILE_TRANSPORT),
-        )
-        for intent, attrs, expected in cases:
+    def test_name_source_and_retry_hints_cannot_replace_a_missing_declaration(self):
+        for intent in ("project.summary", "api.data.create", "auth.machine.token", "system.init"):
             with self.subTest(intent=intent):
-                self.assertEqual(
-                    self.family.resolve_execution_family(self._handler(intent, **attrs)),
-                    expected,
-                )
+                with self.assertRaisesRegex(self.family.ExecutionFamilyError, "missing EXECUTION_FAMILY"):
+                    self.family.resolve_execution_family(self._handler(
+                        intent, SOURCE_KIND="readonly_projection", NON_IDEMPOTENT_ALLOWED="write"))
 
-    def test_platform_operation_is_not_treated_as_tenant_business_command(self):
-        self.assertEqual(
-            self.family.resolve_execution_family(
-                self._handler("release.operator.promote", NON_IDEMPOTENT_ALLOWED="state write")
-            ),
-            self.family.PLATFORM_OPERATION,
-        )
+    def test_generic_operation_cannot_declare_itself_a_read_projection(self):
+        for intent, expected in self.family.GENERIC_EXECUTION_FAMILIES.items():
+            with self.subTest(intent=intent):
+                with self.assertRaisesRegex(self.family.ExecutionFamilyError, "must use"):
+                    self.family.resolve_execution_family(self._handler(
+                        intent, EXECUTION_FAMILY=self.family.PROJECTION_READ))
+                self.assertEqual(self.family.resolve_execution_family(self._handler(
+                    intent, EXECUTION_FAMILY=expected)), expected)
 
-    def test_model_owned_source_authority_resolves_to_business_command(self):
-        handler = self._handler(
-            "project.execution.advance",
-            SOURCE_AUTHORITY={
-                "kind": "project_execution_odoo_model_transition_proxy",
-                "projection_only": False,
-                "write_authority": "project.project",
-                "authorities": ["project.project", "odoo.orm"],
-            },
-        )
-        contract = self.family.handler_execution_contract(handler)
-        self.assertEqual(contract["family"], self.family.NATIVE_BUSINESS_COMMAND)
-        self.assertTrue(contract["mutation_capable"])
-        self.assertEqual(contract["transport"], "intent")
-        self.assertEqual(contract["authority_sources"], ["project.project", "odoo.orm"])
+    def test_non_projection_authority_cannot_claim_projection_family(self):
+        with self.assertRaisesRegex(self.family.ExecutionFamilyError, "non-projection authority"):
+            self.family.resolve_execution_family(self._handler(
+                "project.operation", EXECUTION_FAMILY=self.family.PROJECTION_READ,
+                SOURCE_AUTHORITY={"projection_only": False, "write_authority": "project.project"}))
 
-    def test_projection_kind_stays_read_only(self):
-        contract = self.family.handler_execution_contract(
-            self._handler(
-                "system.init",
-                SOURCE_KIND="odoo_native_startup_surface_projection",
-            )
-        )
-        self.assertEqual(contract["family"], self.family.PROJECTION_READ)
-        self.assertFalse(contract["mutation_capable"])
-        self.assertTrue(contract["native_permission_required"])
-
-    def test_non_idempotent_declaration_marks_business_command(self):
-        self.assertEqual(
-            self.family.resolve_execution_family(
-                self._handler("project.custom.action", NON_IDEMPOTENT_ALLOWED="state write")
-            ),
-            self.family.NATIVE_BUSINESS_COMMAND,
-        )
-
-    def test_unknown_intent_without_command_facts_is_projection(self):
-        self.assertEqual(
-            self.family.resolve_execution_family(self._handler("project.summary")),
-            self.family.PROJECTION_READ,
-        )
-
-    def test_explicit_family_wins_and_is_auditable(self):
-        contract = self.family.handler_execution_contract(
-            self._handler(
-                "project.special",
-                EXECUTION_FAMILY=self.family.PLATFORM_OPERATION,
-                SOURCE_KIND="project_special_projection",
-            )
-        )
-        self.assertEqual(contract["family"], self.family.PLATFORM_OPERATION)
+    def test_shared_handler_base_can_own_the_family_declaration(self):
+        parent = self._handler("base.intent", EXECUTION_FAMILY=self.family.CONFIGURATION_LIFECYCLE)
+        child = type("ConfigurationHandler", (parent,), {"INTENT_TYPE": "config.describe"})
+        contract = self.family.handler_execution_contract(child)
+        self.assertEqual(contract["family"], self.family.CONFIGURATION_LIFECYCLE)
         self.assertTrue(contract["explicit"])
-        self.assertEqual(contract["transport"], "platform_control")
+
+    def test_model_authority_is_preserved_for_explicit_business_command(self):
+        contract = self.family.handler_execution_contract(self._handler(
+            "project.execution.advance", EXECUTION_FAMILY=self.family.NATIVE_BUSINESS_COMMAND,
+            SOURCE_AUTHORITY={"kind": "model_transition", "projection_only": False,
+                              "authorities": ["project.project", "odoo.orm"]}))
+        self.assertTrue(contract["mutation_capable"])
+        self.assertEqual(contract["authority_sources"], ["project.project", "odoo.orm"])
+        self.assertEqual(contract["source_kind"], "model_transition")
 
     def test_invalid_explicit_family_fails_closed(self):
         with self.assertRaisesRegex(self.family.ExecutionFamilyError, "unsupported"):
-            self.family.resolve_execution_family(
-                self._handler("project.special", EXECUTION_FAMILY="anything")
-            )
+            self.family.resolve_execution_family(self._handler("project.special", EXECUTION_FAMILY="anything"))
 
 
 if __name__ == "__main__":

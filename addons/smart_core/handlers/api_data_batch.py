@@ -48,6 +48,7 @@ _logger = logging.getLogger(__name__)
 
 
 class ApiDataBatchHandler(BaseIntentHandler):
+    EXECUTION_FAMILY = "native_crud"
     INTENT_TYPE = "api.data.batch"
     DESCRIPTION = "Batch update with per-record result details"
     VERSION = "0.1.0"

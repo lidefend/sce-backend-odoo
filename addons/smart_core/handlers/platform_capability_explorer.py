@@ -65,6 +65,7 @@ def _canonical_json(value: Any) -> str:
 
 
 class _PlatformCapabilityExplorerHandler(BaseIntentHandler):
+    EXECUTION_FAMILY = "platform_operation"
     REQUIRED_GROUPS = []
     TENANT_CONFIG_ADMIN_ALLOWED = True
     MACHINE_ACCESS = "deny"

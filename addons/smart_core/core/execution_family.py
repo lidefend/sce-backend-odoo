@@ -9,13 +9,6 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
-from ..utils.backend_contract_boundaries import (
-    APPROVAL_POLICY_INTENTS,
-    BUSINESS_CONFIG_INTENTS,
-    FORM_FIELD_CONFIG_INTENTS,
-    MENU_CONFIG_INTENTS,
-)
-from .intent_operation_policy import is_write_intent
 from .native_operation_proxy import GENERIC_EXECUTION_INTENTS
 
 
@@ -60,49 +53,8 @@ GENERIC_EXECUTION_FAMILIES = {
 if set(GENERIC_EXECUTION_FAMILIES) != set(GENERIC_EXECUTION_INTENTS) | {"api.data.import"}:
     raise RuntimeError("generic execution family map must match the native and import surfaces")
 
-CONFIGURATION_INTENTS = frozenset(
-    value
-    for mapping in (
-        BUSINESS_CONFIG_INTENTS,
-        FORM_FIELD_CONFIG_INTENTS,
-        MENU_CONFIG_INTENTS,
-        APPROVAL_POLICY_INTENTS,
-    )
-    for value in mapping.values()
-) | frozenset({
-    "search.favorite.set",
-    "search.favorite.delete",
-    "scene.preference.set",
-    "user.view.preference.set",
-})
-
-CONFIGURATION_PREFIXES = (
-    "sc.product.system_parameter.",
-    "scenario.activation.",
-)
-AUTHENTICATION_PREFIXES = ("auth.",)
-COLLABORATION_PREFIXES = ("chatter.", "global.message.")
-FILE_PREFIXES = ("file.",)
-PLATFORM_PREFIXES = (
-    "platform.",
-    "release.operator.",
-    "scene.governance.",
-    "scene.package.",
-    "telemetry.",
-    "usage.",
-)
-
-
 class ExecutionFamilyError(RuntimeError):
     code = "EXECUTION_FAMILY_INVALID"
-
-
-def _intent_type(handler_cls: type) -> str:
-    return str(getattr(handler_cls, "INTENT_TYPE", "") or "").strip()
-
-
-def _source_kind(handler_cls: type) -> str:
-    return str(getattr(handler_cls, "SOURCE_KIND", "") or "").strip().lower()
 
 
 def _source_authority(handler_cls: type) -> Mapping[str, Any]:
@@ -110,60 +62,20 @@ def _source_authority(handler_cls: type) -> Mapping[str, Any]:
     return value if isinstance(value, Mapping) else {}
 
 
-def _prefix_match(value: str, prefixes: tuple[str, ...]) -> bool:
-    return any(value.startswith(prefix) for prefix in prefixes)
-
-
-def _infer_family(handler_cls: type) -> str:
-    intent = _intent_type(handler_cls)
-    source_kind = _source_kind(handler_cls)
-    source_authority = _source_authority(handler_cls)
-
-    if intent in GENERIC_EXECUTION_FAMILIES:
-        return GENERIC_EXECUTION_FAMILIES[intent]
-    if intent in CONFIGURATION_INTENTS or _prefix_match(intent, CONFIGURATION_PREFIXES):
-        return CONFIGURATION_LIFECYCLE
-    if _prefix_match(intent, AUTHENTICATION_PREFIXES) or "auth_session" in source_kind:
-        return AUTHENTICATION
-    if (
-        _prefix_match(intent, COLLABORATION_PREFIXES)
-        or "collaboration" in source_kind
-        or "chatter_" in source_kind
-    ):
-        return COLLABORATION_COMMAND
-    if _prefix_match(intent, FILE_PREFIXES) or "attachment_" in source_kind:
-        return FILE_TRANSPORT
-    if _prefix_match(intent, PLATFORM_PREFIXES) or source_kind.startswith("release_"):
-        return PLATFORM_OPERATION
-
-    if (
-        source_authority.get("projection_only") is False
-        or bool(source_authority.get("write_authority"))
-        or bool(source_authority.get("runtime_authority"))
-    ):
-        return NATIVE_BUSINESS_COMMAND
-    if "projection" in source_kind:
-        return PROJECTION_READ
-
-    non_idempotent = bool(str(getattr(handler_cls, "NON_IDEMPOTENT_ALLOWED", "") or "").strip())
-    if non_idempotent or is_write_intent(intent, non_idempotent=non_idempotent):
-        return NATIVE_BUSINESS_COMMAND
-    return PROJECTION_READ
-
-
 def resolve_execution_family(handler_cls: type) -> str:
-    explicit = str(getattr(handler_cls, "EXECUTION_FAMILY", "") or "").strip()
-    if explicit and explicit not in EXECUTION_FAMILIES:
-        raise ExecutionFamilyError(
-            "%s declares unsupported EXECUTION_FAMILY=%s"
-            % (handler_cls.__name__, explicit)
-        )
-    family = explicit or _infer_family(handler_cls)
+    family = str(getattr(handler_cls, "EXECUTION_FAMILY", "") or "").strip()
+    if not family:
+        raise ExecutionFamilyError("%s is missing EXECUTION_FAMILY" % handler_cls.__name__)
     if family not in EXECUTION_FAMILIES:
         raise ExecutionFamilyError(
-            "%s resolved an unsupported execution family=%s"
-            % (handler_cls.__name__, family)
+            "%s declares unsupported EXECUTION_FAMILY=%s" % (handler_cls.__name__, family)
         )
+    intent = str(getattr(handler_cls, "INTENT_TYPE", "") or "").strip()
+    required = GENERIC_EXECUTION_FAMILIES.get(intent)
+    if required and family != required:
+        raise ExecutionFamilyError("%s must use %s for %s" % (handler_cls.__name__, required, intent))
+    if family == PROJECTION_READ and _source_authority(handler_cls).get("projection_only") is False:
+        raise ExecutionFamilyError("%s declares a non-projection authority as projection_read" % handler_cls.__name__)
     return family
 
 

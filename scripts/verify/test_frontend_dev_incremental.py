@@ -117,6 +117,17 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertIn(target, select_targets([path]))
 
+    def test_handler_declarations_select_installed_registry_contract(self):
+        for module in ("smart_core", "smart_construction_core", "smart_construction_scene", "smart_owner_core"):
+            with self.subTest(module=module):
+                selected = select_iteration_targets([f"addons/{module}/handlers/new_command.py"])
+                self.assertIn("verify.intent.execution_boundary.guard", selected)
+                self.assertIn("verify.extension.runtime_context.orm", selected)
+        self.assertNotIn("verify.extension.runtime_context.orm",
+                         select_iteration_targets(["docs/unrelated.md"]))
+        selected = select_iteration_targets(["addons/smart_construction_core/handlers/product_surface_projection.py"])
+        self.assertIn("verify.product_surface_projection.orm", selected)
+
     def test_portal_lifecycle_inputs_select_real_projection_and_transport_guards(self):
         for path in (
             "addons/smart_construction_core/services/portal_lifecycle_contract_service.py",
@@ -1353,6 +1364,7 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
                 "verify.tender_award_fact.orm",
             ],
             "addons/smart_core/handlers/route_authority_validate.py": [
+                "verify.extension.runtime_context.orm", "verify.intent.execution_boundary.guard",
                 "verify.execute_button.authority.unit",
                 "verify.product.entry_publication.unit",
             ],
@@ -1368,7 +1380,7 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
         }
         for path, expected in cases.items():
             with self.subTest(path=path):
-                self.assertEqual(select_targets([path]), expected)
+                self.assertEqual(select_targets([path]), sorted(expected))
 
     def test_page_identity_sources_and_tests_select_their_own_guard(self) -> None:
         for path in (
@@ -1825,6 +1837,7 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
                         "verify.system_init.menu_boundary.guard",
                     ] if path != "addons/smart_core/handlers/system_init.py" else [
                         "verify.backend.navigation_delivery.unit",
+                        "verify.extension.runtime_context.orm", "verify.intent.execution_boundary.guard",
                         "verify.platform.duty.contract.unit",
                         "verify.platform.multi_company.orm",
                         "verify.scenario.center_projection.guard",
@@ -1894,7 +1907,7 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertEqual(
                     select_targets([path]),
-                    ["verify.platform.capability_explorer.unit"],
+                    ["verify.extension.runtime_context.orm", "verify.intent.execution_boundary.guard", "verify.platform.capability_explorer.unit"] if path == "addons/smart_core/handlers/platform_capability_explorer.py" else ["verify.platform.capability_explorer.unit"],
                 )
 
     def test_v2_source_side_contract_carriers_select_assembler_chain(self) -> None:
@@ -1967,6 +1980,7 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
                     [
                         "verify.admin_close_01.runtime.orm",
                         "verify.daily.permission_truth.capability.orm",
+                        *(["verify.extension.runtime_context.orm", "verify.intent.execution_boundary.guard"] if path == "addons/smart_construction_scene/handlers/scenario_activation.py" else []),
                         "verify.navigation.publication_consumers.unit",
                     ],
                 )
@@ -2366,7 +2380,7 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             "scripts/verify/test_native_action_view_set.py",
         ):
             with self.subTest(path=path):
-                self.assertEqual(set(select_targets([path])), expected)
+                self.assertEqual(set(select_targets([path])), expected | ({"verify.extension.runtime_context.orm", "verify.intent.execution_boundary.guard"} if path == "addons/smart_core/handlers/ui_contract_preview.py" else set()))
 
     def test_contract_governance_loader_paths_select_the_architecture_suite(self) -> None:
         self.assertEqual(
@@ -2794,7 +2808,7 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
         )
         self.assertEqual(
             select_targets(["addons/smart_core/handlers/permission_check.py"]),
-            ["verify.permission_check.availability.unit"],
+            ["verify.extension.runtime_context.orm", "verify.intent.execution_boundary.guard", "verify.permission_check.availability.unit"],
         )
         self.assertEqual(
             select_targets(["addons/smart_construction_core/models/core/payment_request.py"]),
@@ -3419,6 +3433,7 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             ],
             "addons/smart_core/handlers/menu_configuration.py": [
                 "verify.business_config.unit",
+                "verify.extension.runtime_context.orm", "verify.intent.execution_boundary.guard",
                 "verify.frontend.navigation_shell.unit",
             ],
             "addons/smart_construction_core/tests/test_locked_menu_policy_initialization.py": [
@@ -3577,7 +3592,7 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
         }
         for path, targets in expected.items():
             with self.subTest(path=path):
-                self.assertEqual(select_targets([path]), targets)
+                self.assertEqual(select_targets([path]), sorted(targets))
 
     def test_project_evidence_summary_routes_only_to_dashboard_contract(self) -> None:
         for path in (

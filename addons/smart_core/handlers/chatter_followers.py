@@ -20,6 +20,7 @@ except ImportError:  # pragma: no cover
 
 
 class _FollowerHandlerBase(BaseIntentHandler):
+    EXECUTION_FAMILY = "collaboration_command"
     REQUIRED_GROUPS = ["smart_core.group_smart_core_data_operator"]
     ACL_MODE = "explicit_check"
     SOURCE_AUTHORITY = "mail.followers"

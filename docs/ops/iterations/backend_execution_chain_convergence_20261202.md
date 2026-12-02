@@ -338,3 +338,22 @@ P1 生命周期契约服务迁到 `smart_construction_core/services/portal_lifec
 静态 `verify.intent.execution_boundary.guard` 与 `verify.platform_company_access_manifest.guard` 通过：43 条路由，原有兼容业务路由仍 4 条；新增模块漏声明、客户模块漏声明、API/认证伪装为 page_carrier 均有负例。真实 ORM 将验证安装态 intent 解析、租户公司绑定、敏感字段默认不返回及禁用配置，既有门户契约测试验证迁移服务的原行为。三层责任：本地定向；P0/P1 及门户 owning-module 覆盖待远端；本专题尚未获得主线发布资格。
 
 门户定向验证完成：`verify.product_surface_projection.orm` 12 项通过，回执 `.runtime/test-baseline/1796206779796265526/receipt.json`；原 `TestPortalLifecycleDashboardContract` 4 项通过，回执 `.runtime/test-baseline/1796206930612010175/receipt.json`。两次均源码未变、一次性库已清理；选测单元 320 项通过。此处仅记录该切面本地证明，最终受影响增量与远端 owning-module 覆盖继续承担集成责任。
+
+
+### 显式 Handler 职责（2026-12-02，验证中）
+
+在已复核的四个模块 Handler 源声明中增加 130 处显式职责（公共同职责基类继承声明不重复），删除 `_infer_family` 及未知即 projection_read 的回退。修正 bootstrap 的认证职责、BOQ 导出的文件职责、项目立项创建的业务命令职责、租户场景包/治理的配置职责。已有作者声明保留；未实现业主能力继续显式不可用，不实现业主业务。声明存在不等于实际副作用已闭合。
+
+注册校验现在拒绝缺失或非法职责；generic 关闭协议不得冒充只读；非投影来源不得声明投影职责。新增安装态所有 canonical/alias 名称对账与源声明 explicit 断言。原名称推断测试退役为缺声明拒绝和约束负例，不保留推断兼容路径。
+
+静态执行边界、权限单元、extension consumers 检查通过。契约装配相关输入依 PIT-009 同步升至 v176 并重算真实来源摘要。下一步运行安装态 registry/extension 精准 ORM；远端仍承担受影响 owning-module baseline，后续继续操作效果、跨 Handler 调用及事务所有权收敛。
+
+安装态职责验证完成：`verify.extension.runtime_context.orm` **9 项通过**，包含所有安装态 canonical/alias 所有者核对、声明 explicit 断言及源 Handler 职责合同覆盖。回执 `.runtime/test-baseline/1796207408720379541/receipt.json`，源码未变、一次性库已清理。职责缺省推断已移除；效果/事务等其余退出条件仍未完成。
+
+变更选测补齐：所有四个模块的 Handler 声明都必须选择安装态 registry 契约与执行边界守卫，同时保留原有行为专项与远端模块基线；无关文档不能触发 registry ORM。门户审计/smoke 工具的消费路径映射到其实际投影服务 ORM 与运输守卫；尚未执行门户页面浏览器 smoke，不将其报告为已验证 UI。新增映射是为关闭本轮计划发现的未映射源路径（PIT-055），不减少已有验证责任。
+
+显式职责增量首轮被拆分守卫阻断：门户新增 Handler 的独立加载桩遗漏（PIT-055），未进入下游验收。已补齐加载桩及 `portal.lifecycle.contract` 注册断言，保留缺失即失败规则；原始日志 `explicit-family-iteration.log`，复验另存 v2 日志。
+
+显式职责增量 v2 在第 21 个目标的契约保真检查失败（PIT-009）。逐项核对 source_evidence，发现 ui_contract、chatter_timeline、file_download、file_upload、chatter_attachment_delete 五个文件都仅新增显式职责，但仍保留旧摘要。已按当前真实内容更新这五项，不改断言。v3 的摘要脚本因额外不匹配而主动拒绝写入，外层仍误启动验证；该未修复运行已中断，不计通过。复验使用 v4 日志并先执行廉价保真检查。
+
+增量 v4 在选测单元发现 10 个失败（PIT-055）：新增 Handler 注册检查未纳入旧的精确预期集合，且后端执行边界 guard 被默认归为 governance/shared，误进入前端通道。现依据实际 Make recipe 将该 guard 明确归后端，并逐项补齐旧测试的新增检查预期，保留全部原行为专项与无关路径负例。`verify.frontend.dev.incremental.unit` 321 项通过，日志 `explicit-family-selection-v5.log`。整个受影响增量尚待通过，未宣布架构收口。

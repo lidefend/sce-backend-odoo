@@ -85,6 +85,7 @@ def _snapshot_contract_key(row: dict) -> str:
 
 
 class _BusinessConfigSurfaceBase(BaseIntentHandler):
+    EXECUTION_FAMILY = "configuration_lifecycle"
     REQUIRED_GROUPS = [BUSINESS_CONFIG_GROUP]
     ACL_MODE = "explicit_check"
     SOURCE_AUTHORITIES = (

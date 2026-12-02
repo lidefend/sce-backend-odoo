@@ -36,6 +36,7 @@ from ..utils.reason_codes import normalize_onchange_reason_code
 
 
 class ApiOnchangeHandler(BaseIntentHandler):
+    EXECUTION_FAMILY = "native_crud"
     INTENT_TYPE = "api.onchange"
     DESCRIPTION = "Contract-driven onchange roundtrip"
     VERSION = "1.1.0"

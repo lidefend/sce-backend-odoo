@@ -39,6 +39,7 @@ from odoo.addons.smart_construction_scene.services.my_work_scene_targets import 
 
 
 class MyWorkSummaryHandler(BaseIntentHandler):
+    EXECUTION_FAMILY = "projection_read"
     INTENT_TYPE = "my.work.summary"
     DESCRIPTION = "Unified my-work summary for current user"
     VERSION = "1.0.0"

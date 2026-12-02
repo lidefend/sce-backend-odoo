@@ -4,6 +4,7 @@ from ..core.list_preference_policy import ListPreferencePolicy, ListPreferencePo
 
 
 class UserViewPreferenceGetHandler(BaseIntentHandler):
+    EXECUTION_FAMILY = "configuration_lifecycle"
     INTENT_TYPE = "user.view.preference.get"
     DESCRIPTION = "读取当前用户视图偏好"
     VERSION = "1.0.0"

@@ -58,6 +58,7 @@ class _ApiDataMutationHandler(BaseIntentHandler):
     - Native ACL/record rules and model-owned guards decide authorization
     - 返回固定写入契约
     """
+    EXECUTION_FAMILY = "native_crud"
 
     DESCRIPTION = "Portal Shell v0.6 minimal write intent (create/update)"
     VERSION = "0.6.0"

@@ -30,6 +30,23 @@ class TestExecutionFamilyCatalog(TransactionCase):
             self.assertEqual(canonical_intent_name(operation, self.env), operation)
         self.assertIsNot(registry["api.data.create"], registry["api.data.write"])
 
+    def test_every_installed_name_resolves_its_declared_canonical_owner(self):
+        from odoo.addons.smart_core.core.extension_loader import handlers_for_env
+        from odoo.addons.smart_core.core.handler_registry import declared_handler_names
+        from odoo.addons.smart_core.core.intent_router import canonical_intent_name, resolve_handler
+
+        registry = handlers_for_env(self.env)
+        self.assertTrue(registry)
+        for name, handler in registry.items():
+            with self.subTest(name=name):
+                self.assertIn(name, declared_handler_names(handler))
+                self.assertIs(registry[handler.INTENT_TYPE], handler)
+                self.assertEqual(canonical_intent_name(name, self.env), handler.INTENT_TYPE)
+                self.assertIs(resolve_handler(name, self.env), handler)
+                self.assertTrue(handler.execution_contract()["explicit"])
+                for declared_name in declared_handler_names(handler):
+                    self.assertIs(registry[declared_name], handler)
+
     def test_every_declared_handler_resolves_one_execution_contract(self):
         addons_root = Path(__file__).resolve().parents[2]
         handler_modules = []
@@ -66,6 +83,7 @@ class TestExecutionFamilyCatalog(TransactionCase):
                 contract = handler.execution_contract()
                 families.add(contract["family"])
                 self.assertIn(contract["family"], EXECUTION_FAMILIES)
+                self.assertTrue(contract["explicit"])
                 self.assertIn(
                     contract["transport"],
                     {"intent", "authentication", "platform_control"},

@@ -104,7 +104,7 @@ REASON_SCENE_ACTION_BINDING_INVALID = _authority.REASON_SCENE_ACTION_BINDING_INV
 # contract on the delivery face.  Every change to the assembly inputs must
 # re-pin this literal, and scripts/verify/unified_page_contract_v2_assembler_guard.py
 # fails closed on a drift instead of letting the cache hide the change.
-ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v175"
+ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v176"
 
 
 def _create_defaults_fingerprint(env, model_name, params, ui_params):
@@ -355,6 +355,7 @@ def authoritative_form_role_key(env: Any) -> str:
         _logger.debug("authenticated role surface unavailable for form selection", exc_info=True)
         return ""
 class UiContractV2Handler(BaseIntentHandler):
+    EXECUTION_FAMILY = "projection_read"
     INTENT_TYPE = "ui.contract.v2"
     DESCRIPTION = "统一页面契约 v2 入口；以 ui.contract 为事实来源，按终端类型裁剪 v2 契约"
     VERSION = CONTRACT_VERSION

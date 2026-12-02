@@ -65,6 +65,7 @@ class LoadContractHandler(BaseIntentHandler):
       - force_refresh?       bool
       - version?, if_none_match?, lang?, tz?, company_id?
     """
+    EXECUTION_FAMILY = "projection_read"
     INTENT_TYPE  = "load_contract"
     DESCRIPTION  = "拉取聚合契约（view/model/permission/action），用于前端自动页"
     REQUIRED_GROUPS = []  # 登录用户可用

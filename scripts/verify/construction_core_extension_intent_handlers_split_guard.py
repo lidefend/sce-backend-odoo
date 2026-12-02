@@ -45,6 +45,7 @@ HANDLER_MODULES = {
     "odoo.addons.smart_construction_core.handlers.product_surface_projection": [
         "CapabilityMatrixIntentHandler",
         "PortalDashboardIntentHandler",
+        "PortalLifecycleContractIntentHandler",
         "PortalExecuteButtonContractIntentHandler",
         "ProjectCapabilitiesIntentHandler",
         "ProjectInsightIntentHandler",
@@ -194,6 +195,7 @@ def main() -> int:
         contributions = handlers.get_intent_handler_contributions()
         by_intent = {row.get("intent"): row for row in contributions if isinstance(row, dict)}
         for intent in [
+            "portal.lifecycle.contract",
             "baseline.readiness",
             "system.ping.construction",
             "approval.policy.config.get",

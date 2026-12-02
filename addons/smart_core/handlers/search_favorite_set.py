@@ -11,6 +11,7 @@ _logger = logging.getLogger(__name__)
 
 
 class SearchFavoriteSetHandler(BaseIntentHandler):
+    EXECUTION_FAMILY = "configuration_lifecycle"
     INTENT_TYPE = "search.favorite.set"
     DESCRIPTION = "保存当前搜索为用户收藏筛选"
     VERSION = "1.0.0"

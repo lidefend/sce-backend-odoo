@@ -50,6 +50,7 @@ _logger = logging.getLogger(__name__)
 
 
 class ProjectExecutionAdvanceHandler(BaseIntentHandler):
+    EXECUTION_FAMILY = "native_business_command"
     INTENT_TYPE = "project.execution.advance"
     DESCRIPTION = "执行最小推进动作"
     VERSION = "1.0.0"

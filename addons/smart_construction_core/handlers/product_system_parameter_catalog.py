@@ -27,6 +27,7 @@ CONFIG_ADMIN_GROUPS = [
 
 
 class ProductSystemParameterCatalogHandler(BaseIntentHandler):
+    EXECUTION_FAMILY = "configuration_lifecycle"
     INTENT_TYPE = "sc.product.system_parameter.catalog"
     DESCRIPTION = "Project the controlled product system parameter catalog"
     VERSION = "1.0.0"
@@ -96,6 +97,7 @@ class ProductSystemParameterCatalogHandler(BaseIntentHandler):
 
 
 class ProductSystemParameterPreviewHandler(BaseIntentHandler):
+    EXECUTION_FAMILY = "configuration_lifecycle"
     INTENT_TYPE = "sc.product.system_parameter.preview"
     DESCRIPTION = "Preview the impact of a proposed system parameter change"
     VERSION = "1.0.0"
