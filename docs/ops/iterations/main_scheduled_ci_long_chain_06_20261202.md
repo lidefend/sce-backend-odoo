@@ -1,0 +1,83 @@
+# Mainline scheduled CI long-chain repair, batch 6 (2026-12-02)
+
+## Exact identity
+
+- Repository: `sce-backend-odoo`
+- Baseline main: `30462ebc5942b6bb462a5def54a321203166bfc7`
+- Parent scheduled repair PR: #1099
+- Failed exact-main operator full audit:
+  - `frontend_release_gate.yml`: `46792688759`
+  - failing job: `frontend_release_gate` / `143158837239`
+
+## Responsibility declaration
+
+- Formal Product Layer: P0 + P4
+- Layer Target: temporal authority across relation-subview delivery carriers
+- Standard vs User-Specific: platform mechanism
+
+## Observed failure
+
+The settlement-order form opens `sc.settlement.order` record 1 through action 862
+and stops with:
+
+```text
+ContractGapError
+field.date_request.temporal
+P0:smart_core:temporal_kind_and_timezone_authority_projection
+```
+
+The saved 8.6 MiB failure contract shows the source of the inconsistency:
+
+- `relation_entry` / `subview.tree.columns[date_request]` has temporal;
+- `subview.tree.columns_schema[date_request]` does not;
+- `subview.fields.date_request` does not;
+- `relation_entry.search_dialog.columns[date_request]` does not.
+
+The frontend correctly rejects the incomplete contract. The defect is in the P0
+relation-subview projection, where only one of several delivered carriers was
+enriched.
+
+Evidence:
+
+- frontend release artifact `15562799878`
+- SHA256 `f187bb69b24eecbca51d2189b2481023710bfc38f010504ee232a8c34099b527`
+- retained copy:
+  `.runtime/agent-runs/MAIN-SCHEDULED-CI-LONG-CHAIN-06-20261202/frontend-release-46792688759-artifact.zip`
+
+## Repair
+
+The relation parser will enrich relation field metadata with canonical temporal
+authority before producing tree schemas and field maps, and the relation
+search-dialog builder will preserve that declaration on its columns. The focused
+test will traverse every `date_request` occurrence in the final contract rather
+than sampling one tree-column carrier.
+
+The assembled cache advances to `v172` with source digest
+`37ef5915c1f37990808f318c424c0d653c3ee1e7c4ede479fe41b665aff2b31f`.
+The P0 source-hash baseline for `ui_contract_v2.py` is re-pinned to
+`57f92d008dc8325722a92d947a5eeeada8c2d333926daccd1b2a7e03c91c97a5`.
+
+The product repair is model-agnostic: parser metadata and relation search-dialog
+columns derive temporal authority from field type for every date/datetime field.
+Only the regression assertion names the concrete settlement-order occurrence
+that exposed the carrier gap.
+
+## Local verification
+
+| Entrypoint | Result | Evidence |
+| --- | --- | --- |
+| focused settlement relation-subview ORM method | PASS, 1 test | `.runtime/test-baseline/1796178977744614307/receipt.json` |
+| `verify.changed_tests.orm` | PASS, 18 tests | `.runtime/test-baseline/1796179058031419063/receipt.json` |
+| `verify.contract.subviews.guard` | PASS | direct terminal run |
+| `verify.unified_page_contract.v2.assembler` | PASS at cache `v172` | direct terminal run |
+| `ci.local.iteration` | PASS, 23 executed targets, 533 tests | `.runtime/frontend-dev-validation/executions/20261202T024056Z-2939886-527855205/receipt.json` |
+| `verify.frontend.delivery_hardening.browser` | pending until clean candidate commit | targeted browser uses managed acceptance fixture |
+
+## Current state
+
+- Batch: `verification_pending`.
+- Mainline for batch 5: integrated at
+  `30462ebc5942b6bb462a5def54a321203166bfc7`.
+- Scheduled release: failed by this P0 contract projection defect; no release
+  qualification is claimed.
+- Deployment/user acceptance: not applicable.

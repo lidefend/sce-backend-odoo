@@ -247,6 +247,7 @@
     "fix/main-scheduled-ci-long-chain-02-20261202": ".agent/runs/MAIN-SCHEDULED-CI-LONG-CHAIN-02-20261202/run.json",
     "fix/main-scheduled-ci-long-chain-03-20261202": ".agent/runs/MAIN-SCHEDULED-CI-LONG-CHAIN-03-20261202/run.json",
     "fix/main-scheduled-ci-long-chain-04-20261202": ".agent/runs/MAIN-SCHEDULED-CI-LONG-CHAIN-04-20261202/run.json",
-    "fix/main-scheduled-ci-long-chain-05-20261202": ".agent/runs/MAIN-SCHEDULED-CI-LONG-CHAIN-05-20261202/run.json"
+    "fix/main-scheduled-ci-long-chain-05-20261202": ".agent/runs/MAIN-SCHEDULED-CI-LONG-CHAIN-05-20261202/run.json",
+    "fix/main-scheduled-ci-long-chain-06-20261202": ".agent/runs/MAIN-SCHEDULED-CI-LONG-CHAIN-06-20261202/run.json"
   }
 }

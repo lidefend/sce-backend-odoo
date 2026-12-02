@@ -1,0 +1,73 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "30462ebc5942b6bb462a5def54a321203166bfc7",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/MAIN-SCHEDULED-CI-LONG-CHAIN-06-20261202.yaml",
+    ".agent/runs/MAIN-SCHEDULED-CI-LONG-CHAIN-06-20261202/run.json",
+    "docs/architecture/p0_contract_producer_01/remediation_design.json",
+    "docs/ops/iterations/main_scheduled_ci_long_chain_06_20261202.md",
+    "addons/smart_core/app_config_engine/services/assemblers/page_assembler.py",
+    "addons/smart_core/app_config_engine/services/view_Parser/parsers Tree Form.py",
+    "addons/smart_core/handlers/ui_contract_v2.py",
+    "addons/smart_construction_core/tests/test_daily_contract_settlement_native_lowcode.py",
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py"
+  ],
+  "environment": {
+    "kind": "runtime",
+    "authority": "existing disposable local.test ORM profile plus offline contract tools; no persistent data writes"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "focused settlement contract ORM test, full carrier assertion and make ci.local.iteration",
+      "reason": "Prove every temporal carrier on the exact settlement-order relation subview."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Validate the P0 projection against the current protected main base."
+    },
+    "scheduled_release": {
+      "status": "required",
+      "entrypoint": "make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "The objective is recovery of the exact-main operator full audit; its six workflows remain the release-qualification gate."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "The missing temporal descriptor is consumed by the fail-closed frontend contract decoder."
+    }
+  },
+  "checks": {
+    "settlement_temporal_carriers": {
+      "target": "verify.contract.subviews.guard",
+      "inputs": [
+        "addons/smart_core/app_config_engine/services/assemblers/page_assembler.py",
+        "addons/smart_core/app_config_engine/services/view_Parser/parsers Tree Form.py",
+        "addons/smart_construction_core/tests/test_daily_contract_settlement_native_lowcode.py"
+      ],
+      "kind": "runtime"
+    },
+    "assembled_contract_cache": {
+      "target": "verify.unified_page_contract.v2.assembler",
+      "inputs": [
+        "addons/smart_core/app_config_engine/services/assemblers/page_assembler.py",
+        "addons/smart_core/app_config_engine/services/view_Parser/parsers Tree Form.py",
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "scripts/verify/unified_page_contract_v2_assembler_guard.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Freeze and commit the verified temporal carrier repair, then run the managed delivery-hardening browser on the clean candidate before publication.",
+  "id": "MAIN-SCHEDULED-CI-LONG-CHAIN-06-20261202",
+  "goal_id": "MAIN-SCHEDULED-CI-LONG-CHAIN-06-20261202",
+  "branch": "fix/main-scheduled-ci-long-chain-06-20261202",
+  "status": "active",
+  "goal": ".agent/goals/MAIN-SCHEDULED-CI-LONG-CHAIN-06-20261202.yaml",
+  "record": "docs/ops/iterations/main_scheduled_ci_long_chain_06_20261202.md"
+}

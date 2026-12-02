@@ -526,29 +526,30 @@ class TestDailyContractSettlementNativeLowcode(TransactionCase):
 
     def test_relation_subview_date_columns_keep_temporal_authority(self):
         contract = self._native_contract()
-        payment_request_field = next(
+
+        def walk(value):
+            if isinstance(value, dict):
+                yield value
+                for nested in value.values():
+                    yield from walk(nested)
+            elif isinstance(value, list):
+                for nested in value:
+                    yield from walk(nested)
+
+        expected = {"kind": "date", "timezoneAuthority": "not_applicable"}
+        date_request_nodes = [
             node
-            for node in self._walk(contract["layoutContract"]["containerTree"])
-            if node.get("type") == "field" and node.get("name") == "payment_request_ids"
-        )
-        subviews = [
-            (carrier or {}).get("subview") or {}
-            for carrier in (
-                payment_request_field.get("fieldDescriptor"),
-                payment_request_field.get("fieldInfo"),
-                payment_request_field.get("componentConfig"),
+            for node in walk(contract["layoutContract"])
+            if node.get("name") == "date_request"
+            and (
+                node.get("type") == "date"
+                or node.get("field_type") == "date"
+                or node.get("ttype") == "date"
             )
         ]
-        columns = next(
-            subview["tree"]["columns"]
-            for subview in subviews
-            if (subview.get("tree") or {}).get("columns")
-        )
-        date_request = next(column for column in columns if column.get("name") == "date_request")
-        self.assertEqual(
-            date_request.get("temporal"),
-            {"kind": "date", "timezoneAuthority": "not_applicable"},
-        )
+        self.assertGreaterEqual(len(date_request_nodes), 6)
+        for node in date_request_nodes:
+            self.assertEqual(node.get("temporal"), expected, node)
 
     def test_the_native_arch_declares_every_business_section_identity(self):
         self.assertEqual(self._arch_sections(), self.NATIVE_SECTIONS)
