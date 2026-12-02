@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import importlib
 import importlib.util
+import sys
+import types
 from pathlib import Path
 from typing import Any
 
@@ -79,13 +81,20 @@ _REGISTRY_EXPORTS = (
 
 
 def _load_sibling_module(module_name: str, file_name: str) -> Any:
+    package_name = __package__
+    if not package_name:
+        package_name = "_smart_core_utils_standalone"
+        if package_name not in sys.modules:
+            package = types.ModuleType(package_name)
+            package.__path__ = [str(Path(__file__).resolve().parent)]
+            sys.modules[package_name] = package
+    qualified_name = f"{package_name}.{module_name}"
     try:
-        if __package__:
-            return importlib.import_module(f"{__package__}.{module_name}")
+        return importlib.import_module(qualified_name)
     except ImportError:
         pass
     spec = importlib.util.spec_from_file_location(
-        module_name,
+        qualified_name,
         Path(__file__).with_name(file_name),
     )
     if spec is None or spec.loader is None:

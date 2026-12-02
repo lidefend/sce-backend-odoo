@@ -1,0 +1,69 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "a0928179646c29d650b1bb92fc44acb39ff27bfd",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/MAIN-SCHEDULED-CI-LONG-CHAIN-05-20261202.yaml",
+    ".agent/runs/MAIN-SCHEDULED-CI-LONG-CHAIN-05-20261202/run.json",
+    "docs/architecture/p0_contract_producer_01/remediation_design.json",
+    "docs/ops/iterations/main_scheduled_ci_long_chain_05_20261202.md",
+    "docs/engineering_convergence/ui_contract_v2_responsibility_map.md",
+    "addons/smart_core/handlers/ui_contract_v2.py",
+    "addons/smart_core/utils/contract_governance.py",
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+    "scripts/verify/frontend_dev_incremental.py",
+    "scripts/verify/test_frontend_dev_incremental.py",
+    "scripts/verify/ui_contract_v2_responsibility_map_guard.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "existing repository offline tools and static architecture guards; no database, service or external access"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "direct split guards, make verify.contract.architecture.suite and make ci.local.iteration",
+      "reason": "Prove standalone loading and all architecture-suite consumers on the exact worktree."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Validate the loader repair against the current protected main base."
+    },
+    "scheduled_release": {
+      "status": "required",
+      "entrypoint": "make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "The objective is recovery of the exact-main operator full audit; its six workflows remain the release-qualification gate."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "The shared contract utility remains a backend-to-frontend projection input."
+    }
+  },
+  "checks": {
+    "standalone_governance_guards": {
+      "target": "verify.contract.architecture.suite",
+      "inputs": [
+        "addons/smart_core/utils/contract_governance.py",
+        "scripts/verify/contract_governance_registry_split_guard.py",
+        "scripts/verify/contract_governance_field_semantics_split_guard.py",
+        "scripts/verify/ui_contract_v2_responsibility_map_guard.py",
+        "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Commit the verified batch-5 changes, then run one full ci.local.quick on the clean frozen candidate before any remote push.",
+  "id": "MAIN-SCHEDULED-CI-LONG-CHAIN-05-20261202",
+  "goal_id": "MAIN-SCHEDULED-CI-LONG-CHAIN-05-20261202",
+  "branch": "fix/main-scheduled-ci-long-chain-05-20261202",
+  "status": "active",
+  "goal": ".agent/goals/MAIN-SCHEDULED-CI-LONG-CHAIN-05-20261202.yaml",
+  "record": "docs/ops/iterations/main_scheduled_ci_long_chain_05_20261202.md"
+}

@@ -1,10 +1,10 @@
 # UI Contract V2 Responsibility Map
 
-Date: 2026-08-08
+Date: 2026-12-02
 Owner: Platform owner
 Target file: `addons/smart_core/handlers/ui_contract_v2.py`
-Current size: 4,086 lines
-Phase: Stage 4 contract authority helper split
+Current size: 4,871 lines
+Phase: Stage 6 native source dispatch
 
 ## 2026-08-21 Runtime Cutover Note
 
@@ -33,7 +33,8 @@ permission truth, persistence rules, or industry-owned policy.
 
 | Entry point | Responsibility | Boundary |
 | --- | --- | --- |
-| `UiContractV2Handler.handle` | Main v2 contract orchestration for `ui.contract` and `scene_contract`. | May call `UiContractHandler`, assembler, extension hooks, and read-side injectors. |
+| `UiContractV2Handler.handle` | Public result finalization for `ui.contract` and `scene_contract`: component-capability validation, client ETag handling, typed configuration errors and carrier cleanup. | Delegates source orchestration to `_handle_contract`; does not own source facts. |
+| `UiContractV2Handler._handle_contract` | Validates request identity, resolves cache identity, dispatches native form/surface sources, applies record overlays, assembles V2, runs extension hooks and seals the result. | Projection orchestration only; business authority stays in the declared source facts. |
 | `UiContractV2Handler.source_authority_contract` | Publishes source-authority metadata for v2 output. | Pure metadata. |
 | `_safe_eval_action_value` | Safely parses action domain/context values. | Pure parsing fallback; no env access. |
 | `_allowed_models_from_hook` | Reads extension hook allowlists for collaboration attachments. | Hook read only. |
@@ -43,7 +44,7 @@ permission truth, persistence rules, or industry-owned policy.
 
 | Band | Current responsibility | Extraction direction |
 | --- | --- | --- |
-| Source contract orchestration | Parameter normalization, `UiContractHandler` invocation, entry contract resolution, v2 assembly, extension hook sequencing, trimming, and envelope creation. | Keep in handler until transaction map is complete. |
+| Source contract orchestration | Parameter normalization, cache identity, native form/surface source dispatch, record overlay, v2 assembly, extension hook sequencing, trimming, sealing and result creation. | Keep in handler until transaction map is complete. |
 | V2 contract mutation helpers | Set container tree, widget status, data meta, governance patch, and content replacement. | Small pure helper module. |
 | Policy projection | Delete/surface/list profile projection, source authority envelopes, field status projection, native widget visibility. | Projection helper module with no ORM access. |
 | Business config form layout | Business config group movement, form layout governance, relation entry policy injection, business category form policy, form structure contract creation. | `ui_contract_v2_form_structure.py` owns form structure contract assembly; layout governance helpers remain in `ui_contract_v2_projection.py`. |
@@ -61,8 +62,9 @@ as a batch:
 
 | Boundary | Reason |
 | --- | --- |
-| `handle` | Orchestrates projection env creation, `UiContractHandler`, extension hooks, assembler, trimming, and final result envelope. |
-| `_resolve_entry_contract` | May perform a second `UiContractHandler` read to resolve menu entries into model contracts. |
+| `handle` | Finalizes the result, applies component-capability refusal, handles client ETag responses and closes the request carrier. |
+| `_handle_contract` | Dispatches native source facts, resolves cache/overlay identity, applies extension hooks, assembles, trims and seals the contract. |
+| `_dispatch_native_surface_source` | Reads and projects the authoritative native form or surface source through the page assembler. |
 | `_inject_action_window_contract` | Reads `ir.actions.act_window`, safely parses action domain/context, and merges action metadata into the source contract. |
 | `_inject_current_form_settings_action` | Delegates to `PageAssembler` for current form settings action projection. |
 | `_inject_business_category_form_policy` | Reads action context, delegates to `PageAssembler`, applies contract governance, relation-entry hooks, and form-structure injection. |
@@ -79,7 +81,7 @@ as a batch:
 Do not move these responsibilities before behavior coverage exists:
 
 - the main `handle` transaction;
-- `UiContractHandler` re-entry in `_resolve_entry_contract`;
+- native source dispatch and cache/overlay orchestration in `_handle_contract`;
 - `PageAssembler` delegation in form settings and business category policy;
 - action/window metadata injection;
 - stored user list preference application (owned by the frontend consumer, not V2);
@@ -99,7 +101,7 @@ Stage 1 is complete:
   `_v2_policy_projection_source_authority`, `_v2_policy_projection`;
 - `ui_contract_v2.py` keeps compatibility methods and delegates to the adapter
   module;
-- `handle`, `UiContractHandler`, `PageAssembler`, ORM reads, extension
+- `handle`, `_handle_contract`, `PageAssembler`, ORM reads, extension
   hooks, scene loading, and XML parsing in `ui_contract_v2.py`;
 - `ui_contract_v2.py` is locked at `<=3731` lines for this stage.
 
@@ -170,13 +172,28 @@ The form structure contract builder is extracted from the handler shell:
   registry mutation, HTTP calls, or persistence;
 - `ui_contract_v2.py` is locked at `<=4086` lines for this stage.
 
+## Stage 6 Native Source Dispatch
+
+The active V2 path now dispatches native source facts directly instead of
+re-entering the legacy `ui.contract` handler:
+
+- `_handle_contract` owns the transaction envelope from request identity through
+  native source selection, record overlay, V2 assembly, extension hooks,
+  delivery trimming and contract sealing;
+- `_dispatch_native_surface_source` obtains the authoritative form or surface
+  projection from the page assembler and returns its source metadata;
+- `handle` remains the public boundary for component-capability validation,
+  client ETag handling, typed configuration refusal and request-carrier cleanup;
+- the direct native path retains `PageAssembler` read-side ownership and does not
+  create a second business-fact authority.
+
 ## Verification Gaps
 
 Before moving transaction-heavy methods, add or confirm behavior coverage for:
 
 - unsupported `source_type` errors;
 - trim-limit validation errors;
-- menu entry resolution through `_resolve_entry_contract`;
+- native action/menu source dispatch through `_dispatch_native_surface_source`;
 - action context/domain injection;
 - business config form groups and field order;
 - list column preference application by the frontend consumer against the declared policy;
