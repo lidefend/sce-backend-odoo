@@ -1305,7 +1305,21 @@ async function main() {
             // checks contradict each other.
             await returnToMyWorkInRetainedDocument(page);
             const requestOffset = performanceRequests.length;
-            samples.push(await time(() => navigateSpa(page, route, readySelector)));
+            const cpuSession = i === 0 && process.env.DELIVERY_HARDENING_CPU_PROFILE === name
+              ? await context.newCDPSession(page) : null;
+            if (cpuSession) {
+              await cpuSession.send('Profiler.enable');
+              await cpuSession.send('Profiler.start');
+            }
+            try {
+              samples.push(await time(() => navigateSpa(page, route, readySelector)));
+            } finally {
+              if (cpuSession) {
+                const { profile } = await cpuSession.send('Profiler.stop');
+                fs.writeFileSync(path.join(OUT, `${name}.cpuprofile`), JSON.stringify(profile));
+                await cpuSession.detach();
+              }
+            }
             requestSamples.push(performanceRequests.slice(requestOffset));
           }
         }

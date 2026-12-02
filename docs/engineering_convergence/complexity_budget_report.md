@@ -85,9 +85,9 @@ Generated from repository source files. This report is informational during the 
 | 1655 | Python source | `addons/smart_core/tests/test_native_view_parser_surfaces.py` |
 | 1652 | Python source | `scripts/release/release_publication.py` |
 | 1631 | Vue source | `frontend/apps/web/src/views/SceneView.vue` |
+| 1630 | JavaScript source | `scripts/verify/frontend_delivery_hardening_browser.mjs` |
 | 1626 | Python source | `addons/smart_core/app_config_engine/models/app_view_config.py` |
 | 1618 | Python source | `scripts/ops/registry_audit_environment.py` |
-| 1616 | JavaScript source | `scripts/verify/frontend_delivery_hardening_browser.mjs` |
 | 1592 | Python source | `scripts/ops/dev_acceptance_release_probe.py` |
 | 1583 | Python source | `scripts/verify/test_acceptance_evolution_binding_guard.py` |
 | 1578 | Python source | `addons/smart_core/tests/test_load_contract_response_cache.py` |
@@ -362,9 +362,9 @@ Generated from repository source files. This report is informational during the 
 | 1652 | split_plan_required | Python source | `scripts/release/release_publication.py` |
 | 1650 | warning | XML data/view | `addons/smart_construction_core/data/business_category_seed.xml` |
 | 1631 | split_plan_required | Vue source | `frontend/apps/web/src/views/SceneView.vue` |
+| 1630 | split_plan_required | JavaScript source | `scripts/verify/frontend_delivery_hardening_browser.mjs` |
 | 1626 | split_plan_required | Python source | `addons/smart_core/app_config_engine/models/app_view_config.py` |
 | 1618 | split_plan_required | Python source | `scripts/ops/registry_audit_environment.py` |
-| 1616 | split_plan_required | JavaScript source | `scripts/verify/frontend_delivery_hardening_browser.mjs` |
 | 1592 | split_plan_required | Python source | `scripts/ops/dev_acceptance_release_probe.py` |
 | 1583 | split_plan_required | Python source | `scripts/verify/test_acceptance_evolution_binding_guard.py` |
 | 1578 | split_plan_required | Python source | `addons/smart_core/tests/test_load_contract_response_cache.py` |
