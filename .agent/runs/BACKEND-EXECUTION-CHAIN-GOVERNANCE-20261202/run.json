@@ -248,6 +248,8 @@
     "make/runtime_ops.mk",
     "scripts/audit/test_generate_change_impact_verification_inventory.py",
     "scripts/audit/verification_lane_dispositions.json",
+    "scripts/ci/backend_iteration_lanes.py",
+    "scripts/ci/test_backend_iteration_lanes.py",
     "scripts/common/scene_legacy_contract.py",
     "scripts/contract/export_all.sh",
     "scripts/contract/export_catalogs.py",
@@ -1170,12 +1172,23 @@
         "scripts/ops/incremental_execution.py",
         "make/dev.mk"
       ]
+    },
+    "backend_closure_pending_unit": {
+      "target": "verify.backend_iteration_lanes.unit",
+      "kind": "offline",
+      "inputs": [
+        "scripts/ci/backend_iteration_lanes.py",
+        "scripts/ci/test_backend_iteration_lanes.py",
+        "scripts/ci/backend_test_receipt.py",
+        "scripts/ci/backend_suite_plan.py",
+        "make/ci.mk"
+      ]
     }
   },
   "blockers": [
     "PR 1095 exact-head CI and independent review pending. Prior local aggregate 104 targets/2405 tests passed at 00dcdf798. Remote smart_core obsolete write_proxy assertion corrected; targeted installed class 79 tests passed. Persistent industry audit remains not_run + environment_defect."
   ],
-  "next_exact_step": "PIT-076: historical local checkpoint now closes without remote module results or retired design authority; ORM selection uses same iteration scope. Freeze and publish source/effect test and checkpoint fixes, then verify exact PR CI and independent review before protected merge.",
+  "next_exact_step": "Publish remote-collector pending/failed no-dispatch guard after unit validation; local checkpoint 7fc55b3c7 passed 15 targets/945 tests. Observe exact-head PR CI before collecting automatic closure. Independent read-only reviewer permission remains pending.",
   "id": "BACKEND-EXECUTION-CHAIN-GOVERNANCE-20261202",
   "branch": "refactor/backend-execution-chain-governance-20261202",
   "status": "active",

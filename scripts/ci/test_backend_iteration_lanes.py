@@ -274,7 +274,24 @@ class AutomaticClosureTests(unittest.TestCase):
         ]
         self.assertTrue(lanes.automatic_closure(client, HEAD))
         client.runs.return_value = []
-        self.assertFalse(lanes.automatic_closure(client, HEAD))
+        with self.assertRaisesRegex(lanes.LaneError, 'not visible yet'):
+            lanes.automatic_closure(client, HEAD)
+
+    @patch.object(lanes, "preflight", return_value=({"number": 99}, BASE, TREE))
+    def test_pending_or_failed_pr_evidence_never_dispatches_fallback(self, _preflight):
+        for status, conclusion in [('missing', ''), ('in_progress', ''), ('queued', ''),
+                                   ('completed', 'failure'), ('completed', 'cancelled')]:
+            with self.subTest(status=status, conclusion=conclusion):
+                client = self.client(status=status, conclusion=conclusion)
+                if status == 'missing':
+                    client.runs.return_value = []
+                client.artifacts.return_value = []
+                with self.assertRaises(lanes.LaneError):
+                    lanes.close_lanes(client, branch='refactor/test', head=HEAD,
+                                      output=Path('/unused.json'), timeout_seconds=1,
+                                      discovery_seconds=1, professional_wait_seconds=1,
+                                      poll_seconds=0.1)
+                client.dispatch.assert_not_called()
 
     @patch.object(lanes, "automatic_closure", return_value=True)
     @patch.object(lanes, "preflight", return_value=({"number": 99}, BASE, TREE))

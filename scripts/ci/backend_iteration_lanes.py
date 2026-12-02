@@ -674,16 +674,21 @@ def automatic_closure(client: GitHubClient, head: str) -> bool:
         event="pull_request",
     )
     if not run:
-        return False
+        raise LaneError("exact-head PR backend plan is not visible yet; do not dispatch duplicate suites")
+    if run.get("status") == "completed" and run.get("conclusion") != "success":
+        raise LaneError("exact-head PR backend integration did not succeed; refusing fallback dispatch")
     names = {
         row.get("name")
         for row in client.artifacts(int(run["databaseId"]))
         if row.get("expired") is False
     }
-    return all(
+    complete = all(
         f"backend-plan-{int(run['databaseId'])}-{suite}" in names
         for suite in SUITES
     )
+    if not complete and run.get("status") != "completed":
+        raise LaneError("exact-head PR backend plans are pending; do not dispatch duplicate suites")
+    return complete
 
 
 def verify_automatic_closure(client: GitHubClient, *, head: str, base: str) -> dict:

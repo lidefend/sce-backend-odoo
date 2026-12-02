@@ -628,3 +628,11 @@
 - 必须：回放已提交的本地选测和远端划分；生成消费共用权威文件清单；下游测试类选择沿用已验证迭代范围。远端责任不得省略或冒充本地通过
 - 验证：335项选测测试通过，覆盖远端责任遗漏和伪造、局部车道、失败拒绝；实际旧回执闭合；ORM选择非零单测确认不回扩原批次
 - 来源：scripts/verify/frontend_dev_incremental.py; scripts/dev/run_changed_odoo_tests.py; checkpoint-responsibility-unit-v2.log
+
+### PIT-077 — 远端计划待定不能判为缺失覆盖并重复调度
+
+- 现象：新SHA的PR运行尚不可见时闭环收集器额外启动demo套件
+- 根因：automatic_closure用False同时表示计划未知和成功运行确认未覆盖，调用方因此触发补跑
+- 必须：PR运行不可见、计划未完成或失败必须阻断补发；只有成功完成的精确PR证据才能确定覆盖缺口
+- 验证：backend_iteration_lanes单测覆盖不可见、排队、运行中、失败、取消及真实全部计划；待定和失败路径断言dispatch未调用
+- 来源：scripts/ci/backend_iteration_lanes.py; backend-closure-pending-unit.log; run 46932481172
