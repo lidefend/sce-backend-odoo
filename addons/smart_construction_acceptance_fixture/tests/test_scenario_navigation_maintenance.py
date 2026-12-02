@@ -14,6 +14,7 @@ import json
 from pathlib import Path
 
 from odoo.tests.common import TransactionCase, tagged
+from odoo.exceptions import AccessError
 from odoo.tools.convert import convert_file
 from odoo.addons.smart_construction_core.models.support import product_scenario
 from odoo.addons.smart_construction_core.services.product_menu_source import center_identity
@@ -74,6 +75,43 @@ class TestScenarioNavigationMaintenance(TransactionCase):
     def _upgrade_seed(self):
         convert_file(self.env, "smart_construction_core", "data/product_scenario_seed.xml", {},
                      mode="update", noupdate=False)
+
+    def test_system_init_selected_company_keeps_navigation_and_record_scope_aligned(self):
+        finance = self.env.ref("smart_construction_acceptance_fixture.fe_user_finance")
+        company_a = self.env.ref("smart_construction_acceptance_fixture.fe_company_a")
+        company_b = self.env.ref("smart_construction_acceptance_fixture.fe_company_b")
+        allowed = [company_a.id, company_b.id]
+        for company in (company_a, company_b, company_a):
+            with self.subTest(company=company.id):
+                # HTTP authentication retains the token's home-company order;
+                # the UI supplies company_id, not a rewritten allowed list.
+                actor_env = self.env(user=finance.id, su=False, context=dict(
+                    self.env.context, allowed_company_ids=allowed, company_id=company.id))
+                result = SystemInitHandler(env=actor_env).handle({"params": {
+                    "company_id": company.id, "scene": "web", "with_preload": False,
+                    "scene_ready_mode": "registry", "client_type": "web_pc",
+                    "accepted_contract_versions": ["2.7.x"], "client_contract_capabilities": [],
+                }})
+                self.assertTrue(result.ok)
+                self.assertEqual(result.data["record_context"]["company_id"], company.id)
+                scope = result.data["navigation"]["route_authority"]["principal_scope"]
+                self.assertEqual(scope["company_id"], company.id)
+                self.assertEqual(scope["user_id"], finance.id)
+                self.assertEqual(scope["role_code"], "finance")
+                self.assertEqual(actor_env.context["allowed_company_ids"], allowed)
+
+    def test_system_init_selected_company_cannot_expand_credential_scope(self):
+        finance = self.env.ref("smart_construction_acceptance_fixture.fe_user_finance")
+        company_a = self.env.ref("smart_construction_acceptance_fixture.fe_company_a")
+        company_b = self.env.ref("smart_construction_acceptance_fixture.fe_company_b")
+        self.assertIn(company_b.id, finance._sc_authorized_company_ids())
+        actor_env = self.env(user=finance.id, su=False, context=dict(
+            self.env.context, allowed_company_ids=[company_a.id]))
+        with self.assertRaisesRegex(AccessError, "PLATFORM_COMPANY_NOT_AUTHORIZED"):
+            SystemInitHandler(env=actor_env).handle({"params": {
+                "company_id": company_b.id, "client_type": "web_pc",
+                "accepted_contract_versions": ["2.7.x"], "client_contract_capabilities": [],
+            }})
 
     def _binding(self, menu):
         row = self.Entry.search([("menu_id", "=", menu.id)])

@@ -580,3 +580,11 @@
 - 必须：聚焦交付硬化入口必须按 fixture -> 建立 cleanup -> backend.acceptance.up -> snapshot/runtime IDs -> frontend/browser 排序；任何 prerequisite 变化先 commit 到 clean exact HEAD 再运行需要模块升级或运行态证据的入口；命令替换不得吞掉首个错误。
 - 验证：python3 scripts/verify/test_frontend_release_local_entry.py; clean HEAD make verify.frontend.delivery_hardening.release.performance_probe SC_ACCEPTANCE_RUNTIME_PROFILE=local
 - 来源：PR #1103 run 46819853248 failure-contract; local sc-fe-r2-p1-01 sc_frontend_acceptance focused recovery 2026-12-02
+
+### PIT-071 — 公司切换的启动契约必须绑定同一授权公司作用域
+
+- 现象：切换B公司后system.init返回200但record_context公司为B而导航principal_scope仍为A，前端拒绝初始化。
+- 根因：认证环境的allowed_company_ids仍以令牌默认公司A开头；record_context消费请求company_id，导航生产却消费env.company，形成两种公司身份。
+- 必须：system.init必须在交付资格和导航装配前，将已授权且属于凭据范围的选中公司排到allowed_company_ids首位；不得扩大公司集合或放宽前端身份校验。
+- 验证：真实ORM验证A/B/A导航和记录作用域一致、凭据范围拒绝；一次性浏览器公司切换；精确HEAD集成与main全量发布资格。
+- 来源：e5dd8aac679dafbf367aa6f65d45e4107ca87e1e disposable failure.zip system.init principal_scope company 2 versus requested/record company 3; PR 1103 original run 46819853248

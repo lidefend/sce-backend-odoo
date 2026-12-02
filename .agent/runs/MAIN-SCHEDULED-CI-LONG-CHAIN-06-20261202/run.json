@@ -42,7 +42,9 @@
     "scripts/ci/test_ci_risk_workflow_contract.py",
     "scripts/verify/frontend_delivery_hardening_browser.mjs",
     "scripts/verify/test_frontend_release_local_entry.py",
-    "make/runtime_ops.mk"
+    "make/runtime_ops.mk",
+    "addons/smart_core/handlers/system_init.py",
+    "addons/smart_construction_acceptance_fixture/tests/test_scenario_navigation_maintenance.py"
   ],
   "environment": {
     "kind": "runtime",
@@ -51,13 +53,13 @@
   "verification_responsibility": {
     "local_targeted": {
       "status": "required",
-      "entrypoint": "make verify.frontend.release_tools.unit; make verify.frontend.delivery_hardening.guard; make ci.local.iteration",
-      "reason": "Current delta owns P4 browser diagnostics and acceptance prerequisite ordering; existing product change tests retain their recorded input-bound evidence."
+      "entrypoint": "make verify.product.entry_publication.unit; make local.test.test MODULE=smart_construction_acceptance_fixture TEST_TAGS=<selected company startup methods>; make ci.local.iteration",
+      "reason": "P0 startup environment change requires focused actual ORM projection/denial and affected static checks; smart_core full baseline remains deferred_remote."
     },
     "remote_integration": {
       "status": "required",
-      "entrypoint": "exact-head required PR CI",
-      "reason": "Validate the P0 projection against the current protected main base."
+      "entrypoint": "exact-head required PR CI; verify.smart_core.close_02.module_baseline deferred_remote; backend acceptance suite for smart_construction_acceptance_fixture",
+      "reason": "P0 system.init behavior changes invalidate smart_core owning-module baseline; remote integration covers all affected existing families and the acceptance fixture startup regressions."
     },
     "scheduled_release": {
       "status": "required",
@@ -127,9 +129,9 @@
     }
   },
   "blockers": [
-    "PR #1103 authoritative frontend release reached the company-switch phase but the page entered initialization error after a successful system.init response"
+    "Exact company-B system.init returns record_context.company_id=3 but navigation.route_authority.principal_scope.company_id=2; backend startup uses token default env.company instead of requested authorized company."
   ],
-  "next_exact_step": "Validate and commit the inherited P4 diagnostics and startup ordering, then run the registered disposable failure probe on the clean candidate to locate the company-switch initialization failure before PR publication.",
+  "next_exact_step": "Run the retained governed disposable failure probe on the clean P0 company-scope candidate, then prepare exact-head PR 1103 publication only after the browser blocker is resolved.",
   "id": "MAIN-SCHEDULED-CI-LONG-CHAIN-06-20261202",
   "goal_id": "MAIN-SCHEDULED-CI-LONG-CHAIN-06-20261202",
   "branch": "fix/main-scheduled-ci-long-chain-08-20261202",

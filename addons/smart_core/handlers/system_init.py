@@ -1271,6 +1271,19 @@ class SystemInitHandler(BaseIntentHandler):
             trace_id = ""
 
         delivery_context = dict(self.env.context or {})
+        from odoo.addons.smart_core.core.project_context import selected_company_id_from_context
+        selected_company_id = selected_company_id_from_context(params, delivery_context)
+        if selected_company_id:
+            authorized = set(self.env.user._sc_authorized_company_ids())
+            allowed = list(delivery_context.get("allowed_company_ids") or sorted(authorized))
+            if selected_company_id not in authorized or selected_company_id not in allowed:
+                raise AccessError("PLATFORM_COMPANY_NOT_AUTHORIZED")
+            # Odoo selects env.company from the first allowed company. Bind
+            # startup qualification to the same scope as record_context without
+            # widening the authenticated principal's allowed-company set.
+            delivery_context["allowed_company_ids"] = [selected_company_id] + [
+                company_id for company_id in allowed if company_id != selected_company_id
+            ]
         for key in ("product_key", "base_product_key", "edition_key", "delivery_product_key", "delivery_base_product_key", "delivery_edition_key"):
             if key in params:
                 delivery_context[key] = params[key]
