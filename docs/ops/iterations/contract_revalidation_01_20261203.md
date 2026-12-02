@@ -138,4 +138,7 @@ full_bytes=4739 restore_ms=0.333 unchanged_response_bytes=0
   1740 ms 降到 1186 ms（预算 1600 ms），其余契约/ORM 检查成功。本轮唯一超标为
   `company_switch` median 2084 ms（预算 2000 ms；上一轮同场景 1466 ms），登录和其余
   页面均未超预算，归类为运行环境波动并以新的 docs-only HEAD 重取门禁。
+- 远端第三次运行中 `form_open` 稳定在 1225 ms，契约相关检查全部通过；唯一超标为
+  `login_to_interactive` median 3155 ms（预算 3000 ms；同一代码的前两轮为 1830/2950 ms）。
+  保持预算阈值不变，不通过放宽性能门禁掩盖运行环境波动。
 - 远端 PR、精确 HEAD 必需门禁、主线集成、部署、版本发布和用户验收均未开始。
