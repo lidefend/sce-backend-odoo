@@ -285,3 +285,13 @@ as profiling evidence. Its explicit bounded forwarding has 7 passing isolation
 and lifecycle tests. Diagnostic runs are not used as final release evidence.
 
 Cache candidate affected validation passed: 22 executed targets, 10 reused targets, 520 test observations. Receipt `.runtime/frontend-dev-validation/executions/20261202T073827Z-878852-713873048/receipt.json`. The intermediate component inventory digest failure was repaired through its registered refresh target; subsequent normal check passed. Browser and remote release qualification remain pending.
+
+
+Normal performance at 281553b1b passed every absolute budget: settlement median
+809ms/p95 935ms (previously 2780/3089), company switch 1845/1891ms. J09 error
+recovery subsequently passed. J10 stopped at a Playwright strict-mode ambiguity:
+non-exact accessible name 我的工作 matched both the mobile shortcut and a longer
+dashboard quick-link name. P4 verification repair uses exact accessible name;
+keyboard focus/Enter and subsequent product assertions remain intact. Performance
+report and failure trace archived in `performance-pass-281553b1b/` under this run.
+This is not yet a complete browser PASS or main release qualification.

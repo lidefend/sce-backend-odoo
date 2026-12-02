@@ -1004,7 +1004,7 @@ async function main() {
     // J10: narrow-screen keyboard path and native dialog focus containment/restore.
     await page.setViewportSize({ width: 390, height: 844 });
     await login(page, FINANCE_LOGIN, true);
-    await page.getByRole('button', { name: '我的工作' }).focus();
+    await page.getByRole('button', { name: '我的工作', exact: true }).focus();
     await page.keyboard.press('Enter');
     await page.locator('.product-work').waitFor({ timeout: 45000 });
     await page.locator('.count-card[data-section-key="todo"]').press('Enter');

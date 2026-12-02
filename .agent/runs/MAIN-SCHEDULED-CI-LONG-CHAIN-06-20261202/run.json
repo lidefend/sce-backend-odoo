@@ -141,10 +141,10 @@
     }
   },
   "blockers": [
-    "Company-switch initialization fixed and measured five times; settlement detail exceeds unchanged performance budget due to repeated field-map projection during cell rendering.",
+    "Normal performance passed at 281553b1b; J10 mobile keyboard locator ambiguously matched the shortcut and dashboard label. Exact accessible-name selector repair pending browser validation.",
     "Exact-head remote PR and exact-main full release remain pending."
   ],
-  "next_exact_step": "Validate reactive relation field projection cache, then run clean disposable browser without CPU diagnostics before exact-head PR publication.",
+  "next_exact_step": "Run clean normal disposable browser for exact mobile shortcut selector, then prepare/publish PR candidate.",
   "id": "MAIN-SCHEDULED-CI-LONG-CHAIN-06-20261202",
   "goal_id": "MAIN-SCHEDULED-CI-LONG-CHAIN-06-20261202",
   "branch": "fix/main-scheduled-ci-long-chain-08-20261202",
