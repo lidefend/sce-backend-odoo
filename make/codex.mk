@@ -776,6 +776,19 @@ workspace.branch.sync-main.extended: guard.prod.forbid
 		--allow-extended-history \
 		--confirm "$(CONFIRM_WORKSPACE_BRANCH_SYNC)"
 
+# Published branches merge main without rewriting any reviewed commit. Start
+# freezes a recovery bundle; finish requires reviewed, staged conflict resolution.
+.PHONY: workspace.branch.merge-main
+workspace.branch.merge-main: guard.prod.forbid
+	@python3 scripts/ops/safe_branch_sync_main.py \
+		--expected-root "$(CURDIR)" --governance-root "$(CURDIR)" \
+		--expected-branch "$(EXPECTED_BRANCH)" --expected-head "$(EXPECTED_HEAD)" \
+		--expected-old-base "$(EXPECTED_OLD_BASE)" --expected-main "$(EXPECTED_MAIN)" \
+		--expected-remote-head "$(EXPECTED_REMOTE_HEAD)" \
+		--expected-commit-count "$(EXPECTED_COMMIT_COUNT)" --allow-extended-history \
+		--published-merge-phase "$(PUBLISHED_MERGE_PHASE)" \
+		--confirm "$(CONFIRM_WORKSPACE_BRANCH_SYNC)"
+
 verify.workspace.branch.sync-main: guard.prod.forbid
 	@python3 -m py_compile scripts/ops/safe_branch_sync_main.py scripts/ops/test_safe_branch_sync_main.py
 	@python3 -m unittest scripts/ops/test_safe_branch_sync_main.py

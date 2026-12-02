@@ -79,6 +79,62 @@ class SafeBranchSyncMainTest(unittest.TestCase):
         values.update(overrides)
         return syncer.validate(**values)  # type: ignore[arg-type]
 
+    def published_plan(self):
+        git(self.root, "push", "origin", "HEAD:feature/local-sync")
+        return self.plan(published_remote_head=self.head, pr_checker=lambda _: True)
+
+    def finish_published(self, **overrides):
+        values = dict(root=self.root, expected_branch="feature/local-sync", expected_head=self.head,
+                      expected_main=self.new_main, expected_remote_head=self.head, origin_checker=lambda _: True)
+        values.update(overrides)
+        return syncer.finish_published_merge(**values)
+
+    def test_published_merge_preserves_parents_and_never_pushes(self):
+        plan = self.published_plan()
+        with self.assertRaisesRegex(syncer.SyncError, "never rebase"):
+            syncer.sync(plan)
+        self.assertEqual(syncer.start_published_merge(plan)["status"], "prepared")
+        head = self.finish_published()
+        self.assertEqual(git(self.root, "rev-list", "--parents", "-n", "1", head).stdout.split(),
+                         [head, self.head, self.new_main])
+        self.assertTrue(plan.recovery_bundle.is_file())
+        self.assertEqual(git(self.root, "ls-remote", "origin", "refs/heads/feature/local-sync").stdout.split()[0], self.head)
+
+    def test_published_merge_rejects_wrong_remote_head(self):
+        self.published_plan()
+        with self.assertRaisesRegex(syncer.SyncError, "EXPECTED_REMOTE_HEAD"):
+            self.plan(published_remote_head=self.old_base, pr_checker=lambda _: True)
+
+    def test_published_merge_requires_open_pr(self):
+        self.published_plan()
+        with self.assertRaisesRegex(syncer.SyncError, "existing open PR"):
+            self.plan(published_remote_head=self.head)
+
+    def test_published_merge_finish_rejects_unrelated_staged_write(self):
+        syncer.start_published_merge(self.published_plan())
+        (self.root / "base.txt").write_text("unrelated\n")
+        git(self.root, "add", "base.txt")
+        with self.assertRaisesRegex(syncer.SyncError, "unrelated paths"):
+            self.finish_published()
+        self.assertEqual(git(self.root, "rev-parse", "HEAD").stdout.strip(), self.head)
+
+    def test_published_merge_finish_rejects_remote_drift(self):
+        syncer.start_published_merge(self.published_plan())
+        git(self.remote, "update-ref", "refs/heads/main", self.old_base, self.new_main)
+        with self.assertRaisesRegex(syncer.SyncError, "remote identity moved"):
+            self.finish_published()
+
+    def test_published_conflict_requires_explicit_resolution(self):
+        self.prepare_generated_conflict()
+        plan = self.published_plan()
+        result = syncer.start_published_merge(plan)
+        self.assertEqual(result["status"], "resolution_required")
+        with self.assertRaisesRegex(syncer.SyncError, "unresolved conflicts"):
+            self.finish_published()
+        self.generated_evidence.write_text("reviewed union\n")
+        git(self.root, "add", str(self.generated_evidence))
+        self.finish_published()
+
     def prepare_generated_conflict(self, *, failed=False, rogue=False, check_failed=False):
         self.generated_evidence.write_text("topic-generated\n")
         git(self.root, "add", str(self.generated_evidence))

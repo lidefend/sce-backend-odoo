@@ -14,7 +14,7 @@ import re
 import subprocess
 import sys
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, asdict
 from pathlib import Path
 from typing import Callable
 
@@ -29,6 +29,7 @@ FULL_SHA = re.compile(r"^[0-9a-f]{40}$")
 CONFIRMATION = "REBASE_UNPUBLISHED_BRANCH_ON_EXACT_MAIN"
 EXTENDED_CONFIRMATION = "REBASE_APPROVED_FROZEN_BRANCH_ON_EXACT_MAIN"
 GENERATED_CONFIRMATION = "REBASE_AND_REBUILD_GENERATED_EVIDENCE_ON_EXACT_MAIN"
+PUBLISHED_MERGE_CONFIRMATION = "MERGE_EXACT_MAIN_PRESERVING_PUBLISHED_HISTORY"
 MAX_RESPONSIBILITY_COMMITS = 12
 MAX_EXTENDED_RESPONSIBILITY_COMMITS = 64
 APPEND_ONLY_CONFLICT_PATH = "docs/ops/iterations/delivery_context_switch_log_v1.md"
@@ -116,6 +117,7 @@ class SyncPlan:
     covered_prefix: str | None = None
     covered_merge: str | None = None
     regenerate_evidence: bool = False
+    published_remote_head: str | None = None
 
     @property
     def replay_base(self) -> str:
@@ -370,6 +372,7 @@ def validate(
     covered_prefix: str | None = None,
     covered_merge: str | None = None,
     regenerate_evidence: bool = False,
+    published_remote_head: str | None = None,
 ) -> SyncPlan:
     root = root.resolve()
     expected_root = expected_root.resolve()
@@ -410,13 +413,19 @@ def validate(
         raise SyncError("merge base does not match EXPECTED_OLD_BASE")
     if run(root, "merge-base", "--is-ancestor", expected_old_base, expected_main, check=False).returncode:
         raise SyncError("EXPECTED_OLD_BASE must be an ancestor of EXPECTED_MAIN")
-    if ref_exists(root, f"refs/remotes/origin/{actual_branch}"):
-        raise SyncError("remote branch already exists; published history cannot be rewritten")
     remote = run(root, "ls-remote", "--heads", "origin", f"refs/heads/{actual_branch}").stdout.strip()
-    if remote:
-        raise SyncError("remote branch already exists; published history cannot be rewritten")
-    if pr_checker(actual_branch):
-        raise SyncError("open PR exists; published history cannot be rewritten")
+    if published_remote_head is not None:
+        ensure_sha("EXPECTED_REMOTE_HEAD", published_remote_head)
+        if remote != f"{published_remote_head}\trefs/heads/{actual_branch}":
+            raise SyncError("published remote head does not match EXPECTED_REMOTE_HEAD")
+        if run(root, "merge-base", "--is-ancestor", published_remote_head, expected_head, check=False).returncode:
+            raise SyncError("published remote head must be an ancestor of the candidate")
+        if not pr_checker(actual_branch):
+            raise SyncError("published merge requires an existing open PR")
+        if dependency_head or covered_prefix:
+            raise SyncError("published merge cannot rewrite or omit responsibility history")
+    elif ref_exists(root, f"refs/remotes/origin/{actual_branch}") or remote or pr_checker(actual_branch):
+        raise SyncError("remote branch already exists or open PR exists; published history cannot be rewritten")
     if dependency_head and covered_prefix:
         raise SyncError("merged dependency and covered prefix are mutually exclusive")
     covered_values = (covered_prefix, covered_merge)
@@ -492,6 +501,7 @@ def validate(
         covered_prefix=covered_prefix,
         covered_merge=covered_merge,
         regenerate_evidence=regenerate_evidence,
+        published_remote_head=published_remote_head,
     )
 
 
@@ -994,6 +1004,8 @@ def regenerate_reports(plan: SyncPlan) -> str | None:
 
 
 def sync(plan: SyncPlan) -> SyncResult:
+    if plan.published_remote_head:
+        raise SyncError("published history must use merge, never rebase")
     original_untracked = untracked_paths(plan.root)
     create_bundle(plan)
     try:
@@ -1133,6 +1145,71 @@ def sync(plan: SyncPlan) -> SyncResult:
     )
 
 
+def published_merge_state_path(root: Path) -> Path:
+    # Worktree-local Git state; no global checkpoint shared between worktrees.
+    return Path(git_output(root, "rev-parse", "--path-format=absolute", "--git-path", "sce-published-main-merge.json"))
+
+
+def start_published_merge(plan: SyncPlan) -> dict:
+    if not plan.published_remote_head:
+        raise SyncError("published merge requires a verified remote head")
+    create_bundle(plan)
+    state = asdict(plan)
+    state["root"] = str(plan.root)
+    state["recovery_bundle"] = str(plan.recovery_bundle)
+    published_merge_state_path(plan.root).write_text(json.dumps(state, indent=2) + "\n")
+    merged = run(plan.root, "merge", "--no-commit", "--no-ff", plan.new_main, check=False)
+    if run(plan.root, "rev-parse", "--verify", "MERGE_HEAD", check=False).returncode:
+        raise SyncError("merge did not enter the expected pending state: " + merged.stdout)
+    conflicts = git_output(plan.root, "diff", "--name-only", "--diff-filter=U").splitlines()
+    if merged.returncode and not conflicts:
+        raise SyncError("merge failed without reviewable conflicts: " + merged.stdout)
+    return {"status": "resolution_required" if conflicts else "prepared", "conflicts": conflicts,
+            "head": plan.head, "main": plan.new_main, "recovery_bundle": str(plan.recovery_bundle)}
+
+
+def finish_published_merge(*, root: Path, expected_branch: str, expected_head: str,
+                           expected_main: str, expected_remote_head: str,
+                           origin_checker: Callable[[Path], bool] = has_canonical_origin) -> str:
+    root = root.resolve()
+    for value in (expected_head, expected_main, expected_remote_head):
+        ensure_sha("published merge identity", value)
+    state = json.loads(published_merge_state_path(root).read_text())
+    expected = {"root": str(root), "branch": expected_branch, "head": expected_head,
+                "new_main": expected_main, "published_remote_head": expected_remote_head}
+    if any(state.get(key) != value for key, value in expected.items()):
+        raise SyncError("pending merge identity does not match requested identity")
+    if not ALLOWED_BRANCH.fullmatch(expected_branch) or not origin_checker(root):
+        raise SyncError("published merge repository/branch authority mismatch")
+    if git_output(root, "branch", "--show-current") != expected_branch or git_output(root, "rev-parse", "HEAD") != expected_head:
+        raise SyncError("pending merge source moved")
+    if git_output(root, "rev-parse", "MERGE_HEAD") != expected_main:
+        raise SyncError("pending merge target moved")
+    for ref, sha in ((expected_branch, expected_remote_head), ("main", expected_main)):
+        if git_output(root, "ls-remote", "--heads", "origin", f"refs/heads/{ref}") != f"{sha}\trefs/heads/{ref}":
+            raise SyncError("remote identity moved during merge resolution")
+    bundle = recovery_path(root, expected_branch, expected_head)
+    if state.get("recovery_bundle") != str(bundle):
+        raise SyncError("pending merge recovery identity mismatch")
+    run(root, "bundle", "verify", str(bundle))
+    if git_output(root, "diff", "--name-only", "--diff-filter=U"):
+        raise SyncError("merge has unresolved conflicts")
+    if git_output(root, "diff", "--name-only") or untracked_paths(root):
+        raise SyncError("stage the complete reviewed merge resolution before finishing")
+    allowed = set(commit_paths(root, expected_head, expected_main)) | set(GENERATED_EVIDENCE_CONFLICT_PATHS)
+    changed = set(git_output(root, "diff", "--cached", "--name-only").splitlines())
+    if changed - allowed:
+        raise SyncError("merge resolution changes unrelated paths: " + ", ".join(sorted(changed - allowed)))
+    run(root, "diff", "--cached", "--check")
+    run(root, "commit", "-m", "merge: synchronize exact main while preserving published history")
+    merged = git_output(root, "rev-parse", "HEAD")
+    if git_output(root, "rev-list", "--parents", "-n", "1", merged).split() != [merged, expected_head, expected_main]:
+        raise SyncError("published merge did not preserve both exact parents")
+    require_clean(root)
+    published_merge_state_path(root).unlink()
+    return merged
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--expected-root", required=True)
@@ -1149,9 +1226,11 @@ def main() -> int:
     parser.add_argument("--covered-merge")
     parser.add_argument("--allow-extended-history", action="store_true")
     parser.add_argument("--regenerate-evidence", action="store_true")
+    parser.add_argument("--published-merge-phase", choices=("start", "finish"))
+    parser.add_argument("--expected-remote-head")
     parser.add_argument("--confirm", required=True)
     args = parser.parse_args()
-    expected_confirmation = (EXTENDED_CONFIRMATION if args.allow_extended_history else
+    expected_confirmation = (PUBLISHED_MERGE_CONFIRMATION if args.published_merge_phase else EXTENDED_CONFIRMATION if args.allow_extended_history else
                              GENERATED_CONFIRMATION if args.regenerate_evidence else CONFIRMATION)
     if args.confirm != expected_confirmation:
         print(
@@ -1161,6 +1240,18 @@ def main() -> int:
         )
         return 2
     try:
+        if args.expected_remote_head and not args.published_merge_phase:
+            raise SyncError("remote-head authority is only valid for published merge")
+        if args.published_merge_phase == "finish":
+            if Path(args.expected_root).resolve() != Path.cwd().resolve():
+                raise SyncError("published merge must finish in its expected root")
+            head = finish_published_merge(root=Path.cwd(), expected_branch=args.expected_branch,
+                expected_head=args.expected_head, expected_main=args.expected_main,
+                expected_remote_head=args.expected_remote_head or "")
+            print(json.dumps({"status": "merged_locally", "head": head, "candidate_evidence": False}))
+            return 0
+        if args.published_merge_phase and not args.expected_remote_head:
+            raise SyncError("published merge requires EXPECTED_REMOTE_HEAD")
         plan = validate(
             root=Path.cwd(), expected_root=Path(args.expected_root), governance_root=Path(args.governance_root),
             expected_branch=args.expected_branch,
@@ -1173,9 +1264,13 @@ def main() -> int:
             covered_prefix=args.covered_prefix,
             covered_merge=args.covered_merge,
             regenerate_evidence=args.regenerate_evidence,
+            published_remote_head=args.expected_remote_head,
         )
+        if args.published_merge_phase == "start":
+            print(json.dumps(start_published_merge(plan)))
+            return 0
         result = sync(plan)
-    except SyncError as exc:
+    except (SyncError, OSError, ValueError) as exc:
         print(f"[workspace.branch.sync-main] DENY {exc}", file=sys.stderr)
         return 2
     invalidated = ",".join(result.generated_evidence_conflicts) or "none"
