@@ -326,3 +326,39 @@ Record-title candidate affected iteration passed: 54 targets executed, 1519 test
 
 
 Clean candidate `11c54b337e00ea9a0f2cbd4a50f179d5d501eda8` passed the normal disposable delivery-hardening browser: J09/J10/J11, 68 responsive pages, zero blocking accessibility findings and all seven performance budgets. Settlement detail median/P95 813/925ms; company switch 1829/2002ms. Wrapper exit 0 and source_unchanged=true. Probe-only retains its registered disposable resources for reuse; this is not the full frontend release audit or main release qualification. Reports and wrapper receipt archived in `.runtime/agent-runs/MAIN-SCHEDULED-CI-LONG-CHAIN-06-20261202/browser-pass-11c54b337/`; raw log `takeover-identity-browser.log`. Next: generated-evidence preparation, current-head PR integration and independent review, then exact-main full release.
+
+
+## Exact-main qualification after PR 1103
+
+PR 1103 merged as `58c69ef83baa84522adfb602efb6280d5cf5c06c`. Six exact-main workflows dispatched with manifest `.runtime/main-full-release/58c69ef83baa84522adfb602efb6280d5cf5c06c.json`.
+Public guard 46848651969, professional quality 46848678701 and auxiliary backend 46848729421 passed.
+Frontend release 46848696720 failed the unchanged company-switch absolute budget: median 2167ms versus 2000ms; all other six scenarios passed. Startup navigation consumed 1087–1432ms in switch samples. Main qualification is FAILED, not complete. Raw log and downloaded evidence are retained under this run's `main-frontend-failure.log` and `main-frontend-evidence/`.
+One local verify observer previously exited on GitHub unexpected EOF; resumed observing the same dispatched runs without dispatching replacements. The terminal failure is actual performance evidence, not that observer interruption.
+Follow-up branch `fix/main-scheduled-ci-long-chain-09-20261202` uses this same run, based on exact main. Investigate duplicate native startup navigation construction; preserve native ACL/company/record scope, never widen budgets or skip the scenario. Observed failure: performance budget. Root cause remains unclassified pending identical-code PR/main runner comparison; owner explicitly noted CI machine performance as a possible cause. No product code has been changed.
+
+
+## 同路径复验与运行器观测（2026-12-02）
+
+同树 `ba832190d5642cd23ba22557d3d4a461a2085340` 的 PR 1103 与主线已核实均进入完整 `pnpm test:release`，锁定依赖缓存、生产构建、全新 fixture 流程、预热和五次采样相同。不能用本地更快替代 CI 资格，也不能先归因机器后忽略执行路径。
+
+一次有界主线复验 `46853881967` 仍失败：登录中位数 3052ms > 3000ms；公司切换 1996ms <= 2000ms，其余场景均通过。原主线首次登录 2922ms 通过、公司切换 2167ms 失败。两次失败项不同，多个独立步骤均明显慢于同树 PR；仍未证明具体硬件或负载根因，不进行第三次盲重跑，不改变阈值或样本。三次 CI Worker/区域不同，镜像版本一致；CPU 型号/配额/负载历史证据缺失。对比 `.runtime/agent-runs/MAIN-SCHEDULED-CI-LONG-CHAIN-06-20261202/three-run-performance-comparison.json`；原始复验日志和下载证据均保留。
+
+本轮修改仅属 **P4 标准交付观测工具**：在原有启动/公司切换采样工具中，计时窗口之外记录 CPU 型号/频率/累计 CPU 时间、cgroup v2 根层配额（不等同有效进程配额）、负载、空闲内存、uptime。缺失事实为 null；不保存参数、响应业务数据、环境变量或进程命令。诊断数据不参与阈值/相对基线运算，亦不据此调整门槛。非租户定制；不修改 P0–P3 产品逻辑。
+
+发现采样工具此前没有增量选测映射（`PIT-055`，验证工具覆盖缺口），已绑定现有 `verify.frontend.release_tools.unit`，同时验证该映射不选整条前端发布车道、无关文档不选此检查。三层责任保持：本地工具单元及增量验证；新 HEAD 远端集成；合并后的精确 main 六工作流发布资格。当前主线仍失败，未收口。
+
+定向检查：`make verify.frontend.release_tools.unit verify.frontend.dev.incremental.unit` 退出 0。首次选测测试命中 producer 必须存在实际 Make 检查命令的约束（`PIT-055`）；现有 release_tools 目标已增加采样模块语法检查，行为测试仍由导入该模块的原预算测试执行。日志 `runner-diagnostics-unit-v2.log`；首次失败 `runner-diagnostics-selection.log` 保留。
+
+增量入口初次失败于 lane coverage：将采样 helper 登记为独立 Make 可执行验证面会扩大冻结脚本集合（`PIT-055`）。已撤回该独立入口，使用现有依赖 Rule 将 helper 变化映射到导入它的 release-tools 行为测试；保留现有覆盖基线及门禁，不增加豁免。原始失败 `runner-diagnostics-iteration.log` 保留，后续以 v2 增量回执为准。
+
+续用同一 run 的增量 v2 检查发现旧 08 分支绑定与新 09 run.branch 冲突（`PIT-055`，验证元数据缺陷）。已移除已合并旧分支的活动绑定，保留历史文档及证据；当前活动绑定唯一指向 09。原始失败 `runner-diagnostics-iteration-v2.log`。
+
+最终本地增量 v3 退出 0：5 个目标、372 项测试通过；回执 `.runtime/frontend-dev-validation/executions/20261202T101433Z-2126231-199594423/receipt.json`。该证据只覆盖 P4 诊断及依赖选测工具，实际 CI 运行器诊断仍待新候选远端执行。
+
+### 诊断候选 5358497 远端失败回读
+
+完整前端 run 46859868380 的前置 performance probe 日志为 PASS；随后 approval-dialog-1440 在 action_submit 契约 allowed/enabled=true 时遇到 DOM disabled=true，返回按钮亦禁用。页面 header 以 busy/loading 禁用按钮，验证此前没有等待 actionability。P4 修复在契约校验后、DOM 断言前执行 45 秒有界 trial click，不提交动作、不放宽权限断言；永久禁用仍失败。
+
+另发现 SKIP_PERF 在浏览器矩阵之后才加载已有性能报告，早期功能失败会写空 FAIL 覆盖原报告（PIT-055）。将同 SHA/schema/PASS 校验移到矩阵之前，保留性能与功能结果独立。远端产物中的性能样本已被原流程覆盖，不能据此给出 CPU 因果结论。原始证据 runner-diagnostics-candidate-failure.log 与 runner-diagnostics-candidate-evidence/。整体候选失败，主线未收口；修复后需要新精确候选远端验证。
+
+修复后 `make ci.local.iteration` 退出 0，8 个受影响目标通过，测试计数 564；回执 `.runtime/frontend-dev-validation/executions/20261202T104251Z-2326367-178148497/receipt.json`。新增 actionability 与提前读取隔离性能证据的行为回归均通过。仅本地精准验证，不替代新候选远端完整前端。

@@ -655,6 +655,59 @@ function fakePage({dirty = false, unexpected = false, duplicate = false, wrongRo
         self.assertIn("requestCompanyId === expectedCompanyId", helper)
         self.assertIn("name: `切换公司：${label}`, exact: true", helper)
 
+    def test_isolated_performance_is_loaded_before_functional_journeys(self) -> None:
+        source = (ROOT / 'scripts/verify/frontend_delivery_hardening_browser.mjs').read_text()
+        start = source.index('    if (SKIP_PERF) {')
+        self.assertLess(start, source.index("report.journeys.J09 ="))
+        program = r"""
+const assert = require('node:assert/strict');
+const source = require('node:fs').readFileSync('scripts/verify/frontend_delivery_hardening_browser.mjs', 'utf8');
+const block = source.split('    if (SKIP_PERF) {')[1].split('    }')[0];
+const load = new Function('fs', 'path', 'OUT', 'process', 'check', 'performanceReport', block);
+const good = {schema_version:'frontend-performance/v2', git_sha:'exact-head', result:'PASS', scenarios:{login:{median_ms:100}}};
+for (const value of [good, {...good, git_sha:'old-head'}, {...good, result:'FAIL'}, {...good, schema_version:'old'}]) {
+  const report = {scenarios:{}};
+  const run = () => load({existsSync:()=>true, readFileSync:()=>JSON.stringify(value)}, {join:()=> 'performance.json'}, '.', {env:{GIT_SHA:'exact-head'}}, (ok,message)=>assert.ok(ok,message), report);
+  if (value === good) { run(); assert.deepEqual(report, good); }
+  else assert.throws(run);
+}
+"""
+        subprocess.run(['node', '-e', program], cwd=ROOT, check=True, capture_output=True, text=True)
+
+    def test_canonical_submit_waits_for_actionability_without_submitting(self) -> None:
+        program = r"""
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const source = fs.readFileSync('scripts/verify/frontend_delivery_hardening_browser.mjs', 'utf8');
+const helper = 'async function canonicalSubmitAction(' + source.split('async function canonicalSubmitAction(')[1].split('function median(')[0];
+const check = (ok, message) => assert.ok(ok, message);
+const continueDeferredRecordForm = async () => {};
+const canonical = eval('(' + helper.trim() + ')');
+(async () => {
+  for (const stuck of [false, true]) {
+    let waited = false;
+    const button = {
+      count: async () => 1, first: () => button, isVisible: async () => true,
+      evaluateAll: async () => [],
+      click: async options => {
+        assert.deepEqual(options, {trial: true, timeout: 45000});
+        if (stuck) throw new Error('action remained disabled');
+        waited = true;
+      },
+      evaluate: async () => {
+        assert.equal(waited, true, 'DOM evidence must follow actionability');
+        return {backendIdentity: 'submit', text: 'Submit', allowed: 'true', enabled: 'true', visibleProfiles: ['readonly'], disabled: false};
+      },
+    };
+    const page = {locator: () => button};
+    const evidence = {rules: [{backendIdentity: 'submit', label: 'Submit'}]};
+    if (stuck) await assert.rejects(canonical(page, 'test', evidence), /action remained disabled/);
+    else assert.equal(await canonical(page, 'test', evidence), button);
+  }
+})().catch(error => { console.error(error); process.exit(1); });
+"""
+        subprocess.run(['node', '-e', program], cwd=ROOT, check=True, capture_output=True, text=True)
+
     def test_company_switch_failure_keeps_diagnostic_with_synchronous_request_json(self) -> None:
         program = r"""
 const assert = require('node:assert/strict');

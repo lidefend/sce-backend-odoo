@@ -242,6 +242,10 @@ AUDITED_TEST_PRODUCER_OWNERS = {
 }
 
 RULES = (
+    # Imported sampling helper: its behavior is exercised by the existing
+    # release-tools test entry, not a second executable verification surface.
+    Rule(("scripts/verify/frontend_runtime_performance_sample.mjs",),
+         ("verify.frontend.release_tools.unit",)),
     Rule(("scripts/verify/list_surface_clean_guard.py",),
          ("verify.page_contract_gate_wiring.unit",)),
     Rule((
