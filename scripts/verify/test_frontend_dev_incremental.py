@@ -5315,6 +5315,18 @@ class IncrementalExecutionTest(unittest.TestCase):
         self.assertEqual(receipt["blockedTargets"], ["verify.frontend.typecheck.strict"])
         self.assertEqual(receipt["targetResults"], [])
 
+    def test_system_node_does_not_require_a_fake_npm_node_binary(self):
+        with mock.patch.object(incremental.shutil, "which", return_value="/usr/bin/node"):
+            self.assertEqual(incremental.environment_blockers(self.root,
+                ["verify.native_sidebar.scene_contract.unit"]), [])
+
+    def test_missing_system_node_still_blocks_its_actual_consumer(self):
+        with mock.patch.object(incremental.shutil, "which", return_value=None):
+            self.assertEqual(incremental.environment_blockers(self.root,
+                ["verify.native_sidebar.scene_contract.unit"]), ["PATH:node"])
+            self.assertEqual(incremental.environment_blockers(self.root,
+                ["verify.intent.execution_boundary.guard"]), [])
+
     def test_missing_frontend_toolchain_blocks_before_target_execution(self) -> None:
         self.root.joinpath("frontend/apps/web/node_modules/.bin/eslint").unlink()
         code, receipt = self.execute(registered=set(FRONTEND_SOURCE_TARGETS))

@@ -14,6 +14,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import subprocess
 import time
 import sys
@@ -5145,10 +5146,12 @@ def environment_blockers(root: Path, targets: list[str]) -> list[str]:
     binary_root = root / "frontend/apps/web/node_modules/.bin"
     missing = [
         f"frontend/apps/web/node_modules/.bin/{tool}"
-        for tool in sorted(required)
+        for tool in sorted(required - {"node"})
         if not (binary_root / tool).is_file()
         or not os.access(binary_root / tool, os.X_OK)
     ]
+    if "node" in required and shutil.which("node") is None:
+        missing.append("PATH:node")
     return missing
 
 
