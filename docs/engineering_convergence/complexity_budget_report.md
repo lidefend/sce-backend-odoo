@@ -16,8 +16,8 @@ Generated from repository source files. This report is informational during the 
 | 7092 | Python source | `scripts/verify/frontend_scene_component_bridge_guard.py` |
 | 6920 | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
 | 6606 | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
-| 6497 | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
-| 6063 | Python source | `scripts/verify/frontend_dev_incremental.py` |
+| 6501 | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
+| 6067 | Python source | `scripts/verify/frontend_dev_incremental.py` |
 | 5319 | Python source | `addons/smart_core/app_config_engine/services/assemblers/page_assembler.py` |
 | 5294 | Python source | `scripts/verify/business_config_approval_runtime_smoke.py` |
 | 5028 | JavaScript source | `scripts/verify/local_dev_candidate_visual_smoke.mjs` |
@@ -84,8 +84,8 @@ Generated from repository source files. This report is informational during the 
 | 1657 | Python source | `scripts/verify/test_frontend_standard_preview.py` |
 | 1655 | Python source | `addons/smart_core/tests/test_native_view_parser_surfaces.py` |
 | 1652 | Python source | `scripts/release/release_publication.py` |
+| 1635 | JavaScript source | `scripts/verify/frontend_delivery_hardening_browser.mjs` |
 | 1631 | Vue source | `frontend/apps/web/src/views/SceneView.vue` |
-| 1630 | JavaScript source | `scripts/verify/frontend_delivery_hardening_browser.mjs` |
 | 1626 | Python source | `addons/smart_core/app_config_engine/models/app_view_config.py` |
 | 1618 | Python source | `scripts/ops/registry_audit_environment.py` |
 | 1592 | Python source | `scripts/ops/dev_acceptance_release_probe.py` |
@@ -174,6 +174,7 @@ Generated from repository source files. This report is informational during the 
 | 1131 | Python source | `scripts/release/test_release_publication.py` |
 | 1128 | Python source | `addons/smart_construction_core/models/support/approval_policy.py` |
 | 1124 | TypeScript source | `frontend/apps/web/src/pages/contractForm/one2manyUtils.ts` |
+| 1123 | Python source | `scripts/verify/test_frontend_release_local_entry.py` |
 | 1121 | Python source | `scripts/release/production_backup_restore.py` |
 | 1117 | Python source | `scripts/ops/codex_agent_controller.py` |
 | 1111 | Python source | `addons/smart_core/handlers/load_contract.py` |
@@ -190,7 +191,6 @@ Generated from repository source files. This report is informational during the 
 | 1075 | Python source | `scripts/verify/test_dev_acceptance_release_identity.py` |
 | 1073 | Python source | `scripts/ci/test_backend_test_receipt.py` |
 | 1071 | Python source | `scripts/ops/agent_run_context.py` |
-| 1070 | Python source | `scripts/verify/test_frontend_release_local_entry.py` |
 | 1065 | Python source | `addons/smart_core/tests/test_platform_capability_explorer.py` |
 | 1062 | Python source | `addons/smart_core/model/ui_business_config_contract.py` |
 | 1026 | Python source | `scripts/verify/unified_page_contract_v2_assembler_guard.py` |
@@ -292,8 +292,8 @@ Generated from repository source files. This report is informational during the 
 | 7092 | split_plan_required | Python source | `scripts/verify/frontend_scene_component_bridge_guard.py` |
 | 6920 | split_plan_required | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
 | 6606 | split_plan_required | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
-| 6497 | split_plan_required | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
-| 6063 | split_plan_required | Python source | `scripts/verify/frontend_dev_incremental.py` |
+| 6501 | split_plan_required | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
+| 6067 | split_plan_required | Python source | `scripts/verify/frontend_dev_incremental.py` |
 | 5319 | split_plan_required | Python source | `addons/smart_core/app_config_engine/services/assemblers/page_assembler.py` |
 | 5294 | split_plan_required | Python source | `scripts/verify/business_config_approval_runtime_smoke.py` |
 | 5028 | split_plan_required | JavaScript source | `scripts/verify/local_dev_candidate_visual_smoke.mjs` |
@@ -361,8 +361,8 @@ Generated from repository source files. This report is informational during the 
 | 1655 | split_plan_required | Python source | `addons/smart_core/tests/test_native_view_parser_surfaces.py` |
 | 1652 | split_plan_required | Python source | `scripts/release/release_publication.py` |
 | 1650 | warning | XML data/view | `addons/smart_construction_core/data/business_category_seed.xml` |
+| 1635 | split_plan_required | JavaScript source | `scripts/verify/frontend_delivery_hardening_browser.mjs` |
 | 1631 | split_plan_required | Vue source | `frontend/apps/web/src/views/SceneView.vue` |
-| 1630 | split_plan_required | JavaScript source | `scripts/verify/frontend_delivery_hardening_browser.mjs` |
 | 1626 | split_plan_required | Python source | `addons/smart_core/app_config_engine/models/app_view_config.py` |
 | 1618 | split_plan_required | Python source | `scripts/ops/registry_audit_environment.py` |
 | 1592 | split_plan_required | Python source | `scripts/ops/dev_acceptance_release_probe.py` |

@@ -331,6 +331,9 @@ async function canonicalSubmitAction(page, evidenceLabel, normalizedEvidence = n
   check(await submit.count() === 1, `${evidenceLabel}: canonical action_submit count must be 1; actions=${JSON.stringify(actions)}`);
   const button = submit.first();
   check(await button.isVisible(), `${evidenceLabel}: canonical action_submit is not visible; actions=${JSON.stringify(actions)}`);
+  // Contract availability is already checked; wait for transient form busy state
+  // using the same bounded actionability check as a user click, without submitting.
+  await button.click({ trial: true, timeout: 45000 });
   const metadata = await button.evaluate((node) => ({
     text: String(node.textContent || '').replace(/\s+/g, ' ').trim(),
     backendIdentity: node.getAttribute('data-backend-identity'),
@@ -887,6 +890,16 @@ async function main() {
   };
   let context;
   try {
+    if (SKIP_PERF) {
+      const performancePath = path.join(OUT, 'performance.json');
+      check(fs.existsSync(performancePath), 'isolated performance evidence is missing');
+      const isolatedPerformance = JSON.parse(fs.readFileSync(performancePath, 'utf8'));
+      check(isolatedPerformance.schema_version === 'frontend-performance/v2', 'isolated performance evidence schema mismatch');
+      check(isolatedPerformance.git_sha === (process.env.GIT_SHA || ''), 'isolated performance evidence SHA mismatch');
+      check(isolatedPerformance.result === 'PASS', 'isolated performance evidence is not PASS');
+      Object.assign(performanceReport, isolatedPerformance);
+    }
+
     context = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'zh-CN' });
     await installEvidenceSensitivityTracker(context);
     await context.tracing.start({ screenshots: true, snapshots: true, sources: false });
@@ -1222,15 +1235,7 @@ async function main() {
     check(accessibility.blocking === 0, `accessibility blocking findings=${accessibility.blocking}`);
     }
 
-    if (SKIP_PERF) {
-      const performancePath = path.join(OUT, 'performance.json');
-      check(fs.existsSync(performancePath), 'isolated performance evidence is missing');
-      const isolatedPerformance = JSON.parse(fs.readFileSync(performancePath, 'utf8'));
-      check(isolatedPerformance.schema_version === 'frontend-performance/v2', 'isolated performance evidence schema mismatch');
-      check(isolatedPerformance.git_sha === (process.env.GIT_SHA || ''), 'isolated performance evidence SHA mismatch');
-      check(isolatedPerformance.result === 'PASS', 'isolated performance evidence is not PASS');
-      Object.assign(performanceReport, isolatedPerformance);
-    } else {
+    if (!SKIP_PERF) {
       // Performance is a release signal, so measure it in a fresh renderer
       // before the full release journey can contribute memory, listener, axe,
       // or responsive-layout pressure. The Make release entrypoint runs this

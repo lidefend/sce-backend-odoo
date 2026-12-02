@@ -68,6 +68,9 @@
 }
 
 .sc-btn.t-button {
+  /* Enabled actions must immediately regain full contrast. The driver uses
+     transition: all, which would interpolate disabled opacity after enablement. */
+  transition-property: background-color, border-color, color, box-shadow;
   height: calc(var(--sc-component-button-height-md) * 1px);
   padding-inline: calc(var(--sc-component-button-padding-x) * 1px);
   border-radius: var(--sc-component-button-radius);

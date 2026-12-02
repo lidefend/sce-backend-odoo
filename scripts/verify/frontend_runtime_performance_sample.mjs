@@ -1,4 +1,28 @@
 // P4 measurement only. Never persist request parameters or response payloads.
+import os from 'node:os';
+import fs from 'node:fs';
+
+// Observations, not budget normalization. Missing host facts stay unavailable.
+export function runnerSnapshot({ system = os, readFile = fs.readFileSync } = {}) {
+  try {
+    const cpus = system.cpus();
+    let quota = null;
+    try {
+      const raw = String(readFile('/sys/fs/cgroup/cpu.max', 'utf8')).trim();
+      if (/^(max|[0-9]+) [0-9]+$/.test(raw)) quota = raw;
+    } catch { /* Non-Linux hosts or unavailable cgroup facts. */ }
+    return {
+      cpu_models: [...new Set(cpus.map(cpu => cpu.model))],
+      cpu_speed_mhz: cpus.map(cpu => cpu.speed),
+      cpu_times_ms: cpus.map(cpu => Object.fromEntries(
+        ['user', 'nice', 'sys', 'idle', 'irq'].map(key => [key, cpu.times[key]]))),
+      cgroup_root_cpu_max: quota,
+      load_average: system.loadavg(),
+      free_memory_mb: Math.round(system.freemem() / 1024 / 1024),
+      uptime_seconds: system.uptime(),
+    };
+  } catch { return null; }
+}
 const measuredIntents = new Set(['login', 'session.bootstrap', 'system.init']);
 function numericMap(value) {
   return Object.fromEntries(Object.entries(value || {}).filter(([key, item]) =>
@@ -17,6 +41,7 @@ export function startupTiming(value) {
 }
 export async function measureRuntimeSample(page, run, identity) {
   const requests = [];
+  const runnerBefore = runnerSnapshot();
   const started = performance.now();
   const capture = request => {
     if (!request.url().includes('/api/v1/intent')) return;
@@ -32,6 +57,7 @@ export async function measureRuntimeSample(page, run, identity) {
   } finally {
     page.off('request', capture);
   }
+  const runnerAfter = runnerSnapshot();
   // Read diagnostics after the original UI-ready measurement ends, so JSON
   // parsing/serialization does not become part of the product timing budget.
   const observations = await Promise.all(requests.map(async ({ request, intent, started_ms }) => {
@@ -58,6 +84,7 @@ export async function measureRuntimeSample(page, run, identity) {
   }));
   const ends = observations.map(row => row.response_end_ms).filter(value => value !== null);
   return { sample: identity, total_ms: total, requests: observations,
+    runner_diagnostics: { before: runnerBefore, after: runnerAfter },
     first_request_ms: observations.length ? Math.min(...observations.map(row => row.started_ms)) : null,
     ui_after_last_response_ms: ends.length ? total - Math.max(...ends) : null };
 }
