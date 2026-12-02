@@ -696,6 +696,7 @@ RULES = (
         "docs/engineering_convergence/ui_contract_v2_responsibility_map.md",
     ), (
         "verify.contract.architecture.suite",
+        "verify.unified_page_contract.v2.assembler",
     )),
     Rule((
         "contracts/generated/contract_structure_fingerprint.json",

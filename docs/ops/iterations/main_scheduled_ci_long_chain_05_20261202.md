@@ -50,6 +50,16 @@ The incremental planner also blocked these two changed paths because they had no
 registered target. Both now select `verify.contract.architecture.suite`, with a
 unit assertion covering the loader, responsibility guard and map paths.
 
+The exact-head PR static checks then exposed the cache-input obligation of the
+loader change: `contract_governance.py` participates in the assembled contract
+source digest. The assembled cache is advanced to `v171`, the digest is re-pinned
+to `a27f1c70a0c864709968aabf87f4deaaef07a85cd22e9ee26719f0226d191340`,
+and the exact loader path now also selects
+`verify.unified_page_contract.v2.assembler`.
+
+The P0 source-hash baseline for `ui_contract_v2.py` is re-pinned from
+`2ba6f6ea...` to `ec757d1b...` after the cache-version change.
+
 ## Local verification
 
 | Entrypoint | Result | Evidence |
