@@ -64,7 +64,7 @@
     "local_targeted": {
       "status": "required",
       "entrypoint": "make verify.product.entry_publication.unit; make verify.frontend.professional_relation_lifecycle.unit; make ci.local.iteration",
-      "reason": "P0 startup actual ORM tests already passed; current P4 reactive projection and bounded CPU diagnostics require affected frontend/tool tests and normal frozen browser. Full smart_core baseline remains deferred_remote."
+      "reason": "P0 native record identity and selected-company startup plus P4 reactive relation projection validated by 54 affected targets / 1519 test observations and actual fixture class 16 tests. Clean 11c54b337 disposable delivery-hardening passed J09-J11, 68 responsive pages, zero blocking accessibility findings and all seven performance budgets. Full smart_core baseline remains deferred_remote."
     },
     "remote_integration": {
       "status": "required",
@@ -147,10 +147,10 @@
     }
   },
   "blockers": [
-    "J10 record identity fallback: V2 record contains native name but page identity reads only retired views.form.profile; explicit native identity projection and consumption pending ORM/browser proof.",
-    "Exact-head PR and exact-main full release remain pending."
+    "Exact-head PR integration and independent review remain pending.",
+    "Exact-main six-workflow release qualification remains pending."
   ],
-  "next_exact_step": "Validate native record identity projection, schema/decoder and page identity consumption, then normal frozen browser.",
+  "next_exact_step": "Prepare generated evidence, freeze and publish PR 1103; verify current-head PR gates and independent review before protected merge, then exact-main six-workflow audit.",
   "id": "MAIN-SCHEDULED-CI-LONG-CHAIN-06-20261202",
   "goal_id": "MAIN-SCHEDULED-CI-LONG-CHAIN-06-20261202",
   "branch": "fix/main-scheduled-ci-long-chain-08-20261202",
