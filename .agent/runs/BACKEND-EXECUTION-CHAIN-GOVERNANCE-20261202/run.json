@@ -1142,9 +1142,9 @@
     }
   },
   "blockers": [
-    "Exact candidate local aggregate, independent review and required PR 1095 CI pending. Main 517385a9 is merged locally without rewriting published history. Persistent industry audit remains not_run + environment_defect."
+    "PR 1095 exact-head CI and independent review pending. Prior local aggregate 104 targets/2405 tests passed at 00dcdf798. Remote smart_core obsolete write_proxy assertion corrected; targeted installed class 79 tests passed. Persistent industry audit remains not_run + environment_defect."
   ],
-  "next_exact_step": "PIT-075: P0A frontend test now emits own Node TAP nonzero terminal summary; nine remaining runtime targets passed. Prepare generated evidence, freeze and resume existing PR publication.",
+  "next_exact_step": "Publish source/effect assertion convergence after targeted 79-test ORM PASS (source-effect-boundary-orm.log); collect exact new PR checks without repeat dispatch, then independent review and protected merge. Existing main 517385a9 release proof remains valid only for that main.",
   "id": "BACKEND-EXECUTION-CHAIN-GOVERNANCE-20261202",
   "branch": "refactor/backend-execution-chain-governance-20261202",
   "status": "active",

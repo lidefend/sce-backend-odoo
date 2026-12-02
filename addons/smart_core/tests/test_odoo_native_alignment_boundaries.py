@@ -2445,7 +2445,17 @@ class TestOdooNativeAlignmentBoundaries(TransactionCase):
             self.assertTrue(source.get("no_business_fact_authority"))
         self.assertTrue(intent_dispatcher.source_authority_contract().get("write_proxy"))
         self.assertTrue(intent_router.source_authority_contract().get("write_proxy"))
-        self.assertTrue(BaseIntentHandler.source_authority_contract().get("write_proxy"))
+        # Source provenance does not grant effects to every subclass. These
+        # installed handlers share a family but declare different operations.
+        read_contract = UserViewPreferenceGetHandler.execution_contract()
+        write_contract = UserViewPreferenceSetHandler.execution_contract()
+        self.assertEqual(read_contract["family"], write_contract["family"])
+        self.assertEqual(read_contract["execution_policies"], ["read"])
+        self.assertFalse(read_contract["mutation_capable"])
+        self.assertEqual(write_contract["execution_policies"], ["read_subject_mutation"])
+        self.assertTrue(write_contract["mutation_capable"])
+        for handler in (UserViewPreferenceGetHandler, UserViewPreferenceSetHandler):
+            self.assertTrue(handler.source_authority_contract()["no_business_fact_authority"])
 
     def test_navigation_scene_and_unified_page_sources_are_not_business_facts(self):
         sources = (

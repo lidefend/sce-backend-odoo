@@ -66,12 +66,19 @@ v8 去重后暴露 P0A 前端测试只输出自定义 PASS、借用前置测试�
 历史 semantic 漂移记录保留在
 `portal-retirement-exporter-v1.log`，不刷新历史快照制造一致。
 
+远端 smart_core 分片发现旧断言仍要求基类统一声明 `write_proxy`（PIT-020）。
+来源元数据不能替代执行策略；改为验证已安装的偏好读取/维护 Handler 同一家族、
+不同操作策略及对应副作用，同时保留非业务事实来源断言。
+`source-effect-boundary-orm.log`：定向类 79 项通过，隔离库已清理。
+
 ## 集成与未覆盖项
 
-- 本地：最终精准聚合与候选冻结待完成；全模块集成下沉远端，浏览器端 QUnit 未以本地
+- 本地：`00dcdf798` 的精准聚合 104 目标、2405 项通过，见 `final-candidate-publish-v9.log`；
+  后续修正按受影响输入验证。全模块集成下沉远端，浏览器端 QUnit 未以本地
   Node 函数测试冒充执行。持久数据审计因 `sc_dev_demo` 缺少 `construction.work.breakdown`
   仍为 `not_run + environment_defect`，不授权修复持久库。
-- PR：待发布精确候选、独立复核、必需 CI 与受保护合并；不继承其他提交成功。
+- PR：#1095 已发布并就绪；远端来源/副作用旧断言失败已定位并定向修复，
+  待修正候选的必需 CI、独立复核与受保护合并；不继承其他提交成功。
 - 主线：`517385a9ff0d523e120178dcae8182dfdad2d0f2` 的六条长链已成功，
   由 `MAIN-SCHEDULED-CI-LONG-CHAIN-06-20261202` 保存；不重复调度，也不证明本分支集成。
 - 部署、真实数据迁移、业主功能及产品拆分发布：未执行。
