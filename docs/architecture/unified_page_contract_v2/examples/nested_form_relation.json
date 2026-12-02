@@ -191,7 +191,7 @@
       "definition": {
         "schemaId": "smart_core.unified_page_contract_v2",
         "schemaVersion": "2.7.0",
-        "schemaSha256": "a70d09c62f2971442a7b5fbedc0d881cb14644aee69caa40951ed27d075202be",
+        "schemaSha256": "5ca415d45a96e3d395c033b05ca49772723e91dc9540c7fb2874a389c2c29e1a",
         "contractVersion": "2.7.0",
         "normativeStatus": "stable"
       },

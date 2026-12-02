@@ -44,8 +44,8 @@
     "deliveryLimitRecord"
   ],
   "summary": {
-    "schemaFieldCount": 372,
-    "renderedOrInteractionAuthorityCount": 232,
+    "schemaFieldCount": 373,
+    "renderedOrInteractionAuthorityCount": 233,
     "validatedNonVisualAuthorityCount": 140,
     "decodedRuntimeAuthorityGapCount": 0,
     "unclassifiedCount": 0
@@ -1491,6 +1491,11 @@
     },
     {
       "path": "nativeLayoutNode.styleToken",
+      "classification": "rendered_or_interaction_authority",
+      "consumer": "contractFormPresenter / canonicalNativeFormBridge / NativeFormTreeRenderer"
+    },
+    {
+      "path": "nativeLayoutNode.temporal",
       "classification": "rendered_or_interaction_authority",
       "consumer": "contractFormPresenter / canonicalNativeFormBridge / NativeFormTreeRenderer"
     },

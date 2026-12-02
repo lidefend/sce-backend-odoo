@@ -41,7 +41,7 @@ EXPECTED = {
     "container": "containerId containerType title span styleToken zone type name label string children widgetList",
     "nativeLayoutNode": (
         "type name string label title text displayLabel semanticTitle semanticAnchor containerId containerType span "
-        "styleToken zone widgetId fieldCode nativeLocator occurrenceIndex sourcePosition widget semanticType componentConfig "
+        "styleToken zone widgetId fieldCode nativeLocator occurrenceIndex sourcePosition widget semanticType temporal componentConfig "
         "fieldInfo filename nolabel attributes modifiers action badge buttonType readonly required invisible "
         "column_invisible domain context options visible cols columns col class className fieldSize size formStructure "
         "formStructureRole sourceAuthority nativeIdentity children widgetList fields"

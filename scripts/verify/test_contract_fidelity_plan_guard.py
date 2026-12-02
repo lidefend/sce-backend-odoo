@@ -74,6 +74,16 @@ class ContractFidelityPlanGuardTest(unittest.TestCase):
     def test_repository_plan_is_consistent(self) -> None:
         self.assertEqual(MODULE.check(ROOT), [])
 
+    def test_evidence_marker_recovers_from_interleaved_logger_text(self) -> None:
+        marker = "P0_POLYMORPHIC_REFERENCE_EVIDENCE_B64="
+        self.assertEqual(
+            EVIDENCE_MODULE.marker_payload(
+                [marker + "YWJj2026-12-02 04:24:36,552 1 INFO odoo"],
+                marker,
+            ),
+            "YWJj",
+        )
+
     def test_synthetic_baseline_is_clean(self) -> None:
         self.assertEqual(self.errors(), [])
 
