@@ -660,3 +660,11 @@
 - 必须：改变执行粒度时核对准备、执行、重试和证据全链消费者；真实工作流产生的身份必须通过准备守卫，夹具必须明确设置当前选择模式和输入。
 - 验证：运行依赖准备合法分片和非法身份拒绝测试、真实工作流分片循环接准备校验、coverage registry 和精确 HEAD 远端 CI。
 - 来源：https://github.com/lidefend/sce-backend-odoo/actions/runs/47086872609 ; c91c7e44e98736080652d1c05b788b237e2537a5
+
+### PIT-081 — 分片测试必须自行建立业务夹具
+
+- 现象：分片独立新库中 TestHomeObjectsContract 返回空行，原整模块执行未暴露此依赖。
+- 根因：测试只断言数据库已有项目合同付款记录，没有创建自有业务夹具，隐式依赖演示数据或其他测试残留。
+- 必须：可分片的 TransactionCase 自行建立并回滚所需记录，断言自有记录身份；不能靠共享数据库、开启 demo 或跳过断言修复。
+- 验证：独立非 demo 库定向执行 TestHomeObjectsContract，再核验完整分片非零测试及覆盖回执。
+- 来源：https://github.com/lidefend/sce-backend-odoo/actions/runs/47089641430/job/144195641174 ; f2d595a52c83423055f99d872a3da03876e33b96

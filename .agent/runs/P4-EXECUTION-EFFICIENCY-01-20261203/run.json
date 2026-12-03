@@ -28,11 +28,12 @@
     "scripts/verify/test_pr_publish_preflight.py",
     "scripts/test/dependency_baseline.py",
     "scripts/test/test_dependency_baseline.py",
-    "scripts/verify/test_test_coverage_registry_audit.py"
+    "scripts/verify/test_test_coverage_registry_audit.py",
+    "addons/smart_construction_core/tests/test_home_objects_contract.py"
   ],
   "environment": {
-    "kind": "offline",
-    "authority": "existing local Make tools and isolated Python/Git fixtures; no database or service access"
+    "kind": "runtime",
+    "authority": "Governed worktree-scoped local.test disposable synthetic database; no persistent service/database writes."
   },
   "verification_responsibility": {
     "local_targeted": {
@@ -114,6 +115,20 @@
         ".github/workflows/backend_test_suite.yml"
       ],
       "kind": "offline"
+    },
+    "home_objects_contract": {
+      "target": "verify.changed_tests.orm",
+      "inputs": [
+        "addons/smart_construction_core/tests/test_home_objects_contract.py",
+        "addons/smart_construction_core/core_extension_system_init_rows.py",
+        "addons/smart_construction_core/core_extension.py",
+        "scripts/dev/run_changed_odoo_tests.py",
+        "scripts/dev/local_test_runner.py"
+      ],
+      "kind": "runtime",
+      "readback": {
+        "artifact": ".runtime/test-baseline/1796295998852227587/receipt.json"
+      }
     }
   },
   "results": [
@@ -213,12 +228,45 @@
       "executed_targets": 6,
       "evidence": ".runtime/frontend-dev-validation/executions/20261203T104449Z-42624-265802209/receipt.json",
       "candidate": "c91c7e44e98736080652d1c05b788b237e2537a5 + declared recovery diff"
+    },
+    {
+      "check": "remote_integration",
+      "status": "failed",
+      "head": "f2d595a52c83423055f99d872a3da03876e33b96",
+      "run_id": 47089641430,
+      "evidence": ".runtime/p4-shard-recovery/shard3-job.log",
+      "reason": "part_2 471 passed; part_3 493 tests with one failure: TestHomeObjectsContract assumes preexisting business records in fresh non-demo database.",
+      "failure_class": "validation_tool_defect",
+      "pitfall_id": "PIT-081"
+    },
+    {
+      "check": "home_objects_contract_attempt_1",
+      "status": "failed",
+      "pitfall_id": "PIT-019",
+      "failure_class": "baseline_evidence_defect",
+      "evidence": ".runtime/test-baseline/1796295830054395438/receipt.json",
+      "reason": "ORM process and result guard passed two tests; concurrent run/record documentation updates changed full source fingerprint. Receipt correctly refused; retry after all tracked inputs are stationary."
+    },
+    {
+      "check": "home_objects_contract",
+      "status": "passed",
+      "test_count": 2,
+      "evidence": ".runtime/test-baseline/1796295998852227587/receipt.json",
+      "log": ".runtime/p4-shard-recovery/home-objects-orm-stable.log",
+      "candidate": "f2d595a52c83423055f99d872a3da03876e33b96 + test fixture diff",
+      "environment": "sc-local-test-b492f43c73cb/sc_test_b492f43c73cb_79cf8fc36f3e"
+    },
+    {
+      "check": "ci_local_iteration_fixture_recovery",
+      "status": "passed",
+      "executed_targets": 7,
+      "evidence": ".runtime/frontend-dev-validation/executions/20261203T110732Z-194786-294960279/receipt.json"
     }
   ],
   "blockers": [
-    "Replacement exact-head PR integration pending after PIT-080 repair."
+    "Home objects test must own its fixture; replacement exact-head integration pending."
   ],
-  "next_exact_step": "Validate P4 preparation namespace and coverage fixture fixes, publish clean candidate through pr.push, then inspect exact-head integration results and shard durations.",
+  "next_exact_step": "Run changed-test ORM lane for self-contained home object fixture, then independently review and publish replacement candidate.",
   "id": "P4-EXECUTION-EFFICIENCY-01-20261203",
   "branch": "refactor/p4-execution-efficiency-20261203",
   "status": "active",

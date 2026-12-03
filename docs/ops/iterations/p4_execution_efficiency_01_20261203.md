@@ -96,3 +96,48 @@ local and remote results do not establish its integration or release qualificati
 Next: freeze and independently review the repair, publish through `make pr.push`,
 then read exact-head required CI and measured shard times. Rollback is a code
 revert; this recovery performs no persistent runtime or data migration.
+
+
+## Isolated home-object contract fixture (PIT-081)
+
+Candidate `f2d595a52c83423055f99d872a3da03876e33b96` fixed the
+preparation namespace and coverage-registry fixture failures. Its run
+`47089641430` passed professional tool checks, public/frontend checks, demo,
+acceptance, and product shards 0/1/2. Product shard 3 ran part 2 with 471 passing
+tests and part 3 with 493 tests, of which one failed. The failing assertion in
+`TestHomeObjectsContract` assumed preexisting business records in its database;
+the test owned no fixture. The coverage failure is downstream of the missing
+successful part-3 receipt, not permission to omit that segment.
+
+The test-only P4 repair creates its own project in TransactionCase.setUp and
+asserts that exact project ID in both direct home rows and system-init facts.
+All original model, route, title and authority assertions remain. Product source
+is unchanged; tests no longer depend on demo data or another test's records.
+Local validation uses `make verify.changed_tests.orm` and the existing isolated
+worktree project `sc-local-test-b492f43c73cb`, non-demo synthetic database and
+filestore namespace verified by local_test_runner. No persistent data migration
+is required. The first attempt prepares a missing module template, then executes
+only the two tests in TestHomeObjectsContract.
+
+Evidence: `.runtime/p4-shard-recovery/shard3-job.log`,
+`.runtime/p4-shard-recovery/coverage-job.log`, and
+`.runtime/p4-shard-recovery/home-objects-orm.log`. Replacement integration remains
+pending. A duplicate incremental wrapper was stopped before its ORM step to
+avoid contending with the already-running targeted attempt; that interrupted
+wrapper is not passing evidence.
+
+The first local attempt executed both tests successfully but its receipt was
+rejected (`source_unchanged=false`): run/iteration documentation was updated
+while the test was active. This is an executor evidence error (PIT-019), not a
+passing gate. Keep that receipt and rerun the exact two tests with all tracked
+inputs stationary, reusing the now-prepared pristine template.
+
+The stable-input retry passed both real ORM tests, with source, test-surface,
+profile and image identity unchanged. Receipt:
+`.runtime/test-baseline/1796295998852227587/receipt.json`; log:
+`.runtime/p4-shard-recovery/home-objects-orm-stable.log`. It reused the pristine
+module template and created a distinct disposable attempt database.
+
+`make ci.local.iteration` then passed seven affected targets, including the
+changed-test ORM gate, workflow contract and coverage registry. Receipt:
+`.runtime/frontend-dev-validation/executions/20261203T110732Z-194786-294960279/receipt.json`.
