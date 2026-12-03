@@ -148,3 +148,33 @@ performance probe 与 performance gate 已成功；authoritative release 的首�
 `.runtime/frontend-dev-validation/executions/20261203T180110Z-3315395-4034943/receipt.json`；
 其中关系列目标 40 项、performance gate 7 项、incremental selector 345 项。
 该回执不绑定 clean replacement HEAD，不能替代后续 `pr.push` 和新 HEAD 四项必需门禁。
+
+
+### System-init 单一交付导航消费
+
+候选 `9ea8f46dccc0a65b4b6fbe3e7cb6c0bb11282f6d` 的前端 full lane 已证明关系列
+和 artifact 路径修复有效，但 performance gate 在两次完整采样后返回
+`INCONCLUSIVE`：login 合并中位数 `3010 ms`（预算 `3000`），company switch
+合并中位数 `2164 ms`（预算 `2000`）；p95/max 均未超过预算。该结果保持非成功，
+没有放宽阈值或把边界样本当作 PASS。
+
+采样中的 `system.init.startup_profile` 显示 `build_nav` 约 `1.0-1.4 s`，是启动和
+公司切换的主要耗时段。源码核对同时确认：`EffectiveDeliveryService.resolve()` 已经
+生成唯一有效交付导航和 route authority，随后 `system_init` 仍通过
+`NavDispatcher.build_nav()` 重建一份原生导航，再用前者覆盖后者。该第二次构建只被
+用于兼容元数据，却重复执行菜单投影。
+
+`system_init` 现直接消费 `effective_delivery.payload["nav"]`；默认落地和 feature
+flags 继续由同一 effective role surface 和既有 payload builder 生成。缺少有效导航时
+显式报 `effective_delivery_navigation_required`，不恢复第二套导航回退。
+
+定向验证：
+
+- `test_system_init_final_route_authority_static.py` 4 项通过；
+- `verify.backend.navigation_delivery.unit` 的 11 组纯单元检查通过；
+- `verify.system_init.menu_boundary.guard` 通过；
+- 真实 `TestIntentSmoke` 10 项 ORM 方法通过，回执
+  `.runtime/test-baseline/1796322523148113748/receipt.json`。
+
+该优化仍需新的 clean HEAD full frontend lane 证明实际启动耗时改善；本地 ORM 通过不等于
+性能预算通过。

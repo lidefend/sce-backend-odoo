@@ -70,16 +70,22 @@ class TestSystemInitFinalRouteAuthorityStatic(unittest.TestCase):
         capability_position = system_init.index(
             "capabilities_raw, capability_load_timings_ms = _load_capabilities_for_user_with_timings("
         )
-        navigation_position = system_init.index(
-            "nav_data, nav_versions = NavDispatcher(env, su_env).build_nav(p_nav)"
-        )
-        self.assertLess(delivery_position, navigation_position)
         self.assertLess(delivery_position, capability_position)
         self.assertIn("published_authority=effective_delivery.route_authority", system_init)
         self.assertIn('effective_nav = effective_delivery.payload.get("nav")', system_init)
         self.assertLess(
             system_init.index('effective_nav = effective_delivery.payload.get("nav")'),
             system_init.index("nav_tree_raw = nav_data.get(\"nav\") or []"),
+        )
+        self.assertNotIn("NavDispatcher(", system_init)
+        self.assertNotIn("SystemInitNavRequestBuilder", system_init)
+        self.assertIn(
+            "if not isinstance(effective_nav, list):",
+            system_init,
+        )
+        self.assertIn(
+            'raise RuntimeError("effective_delivery_navigation_required")',
+            system_init,
         )
         self.assertIn("smart_core_navigation_authority_filter", shared)
         self.assertNotIn("handlers.system_init", shared)

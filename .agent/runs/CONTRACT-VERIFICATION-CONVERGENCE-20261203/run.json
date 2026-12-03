@@ -29,11 +29,13 @@
     "addons/smart_core/core/unified_page_contract_v2_assembler.py",
     "addons/smart_core/core/unified_page_contract_v2_modifier_dependencies.py",
     "addons/smart_core/handlers/load_contract.py",
+    "addons/smart_core/handlers/system_init.py",
     "addons/smart_core/handlers/ui_contract.py",
     "addons/smart_core/handlers/ui_contract_v2.py",
     "addons/smart_core/tests/test_native_view_parser_surfaces.py",
     "addons/smart_core/tests/test_node_component_validation.py",
     "addons/smart_core/tests/test_runtime_view_contract_fail_closed.py",
+    "addons/smart_core/tests/test_system_init_final_route_authority_static.py",
     "addons/smart_core/tests/test_ui_contract_v2_boundaries.py",
     "config/ci/backend_module_runtime_weights_v1.json",
     "config/ci/contract_generation_mechanisms_v1.json",
@@ -657,6 +659,19 @@
       "executed_target_count": 27,
       "evidence": ".runtime/frontend-dev-validation/executions/20261203T180110Z-3315395-4034943/receipt.json",
       "reason": "Dirty-candidate ci.local.iteration passed all 27 affected targets and 1041 collected tests. It includes the corrected 40-test relation target, 7-test performance gate, 345-test incremental selector, and the v181 assembled-cache guard."
+    },
+    {
+      "check": "frontend_release_performance",
+      "status": "failed",
+      "evidence": "https://github.com/lidefend/sce-backend-odoo/actions/runs/47170633633",
+      "reason": "Both complete attempts were valid but measured login 3010 ms and company switch 2164 ms, so the gate correctly returned PERFORMANCE_INCONCLUSIVE. Startup profiling showed build_nav consumed about 1.0-1.4 s per system.init."
+    },
+    {
+      "check": "system_init_single_navigation_build",
+      "status": "passed",
+      "test_count": 10,
+      "evidence": ".runtime/test-baseline/1796322523148113748/receipt.json",
+      "reason": "system.init now consumes the already-qualified EffectiveDeliveryService navigation instead of rebuilding the native navigation through NavDispatcher. Real TestIntentSmoke ORM methods passed; navigation_delivery unit and menu-boundary guards also passed."
     }
   ],
   "blockers": [
