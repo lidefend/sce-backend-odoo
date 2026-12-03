@@ -68,3 +68,20 @@ PR #1118 已受保护合并为 `1830ebb6bbf3729ca43ac79fb32b02229b76fcae`。本�
 操作后 base/state readback 全部匹配。该入口不允许修改代码、标签、草稿或合并状态。
 
 这些改动仍待最终精确 HEAD 远端集成和独立复审。
+
+
+### Full lane artifact 根权限修复（PIT-084）
+
+候选 `8d352faf13591f17d6af27e346d9bd1b57d0e89d` 的 full frontend lane 在
+performance environment 之后执行 performance gate 时，于 `make/runtime_ops.mk:1478`
+的 `mkdir` 报 `Permission denied`。release 因此未执行，audit 和 evidence upload
+因缺少 performance/report 文件联动失败；这是 CI 环境准备缺陷，不是性能回归。
+
+复现顺序显示容器准备在 host-owned artifact 根建立之前发生。修复在任何容器构建或
+运行之前由 host 建立 `artifacts/frontend-delivery-hardening` 和
+`artifacts/frontend-release-audit`，并用现有 `ci_artifact_host_write_guard.py`
+验证原子写；workflow contract 现在锁定该步骤必须早于 performance environment。
+
+定向回归：`test_ci_risk_workflow_contract.py` 37 项通过，
+`test_github_actions_security_guard.py` 18 项通过。`PIT-084` 记录该目录权限边界。
+替代候选仍需新的 exact-head full frontend lane；原 `8d352faf…` 绿灯不可继承。

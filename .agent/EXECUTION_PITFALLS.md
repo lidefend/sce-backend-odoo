@@ -684,3 +684,11 @@
 - 必须：先核对原生事实身份和协议语义，分别归类配置、机制及验证工具问题；不能把扩大样本或放宽断言当作完整证明
 - 验证：.runtime/test-baseline/1796297055559546607/receipt.json；.runtime/p4-shard-recovery/contract-matrix-observation.json
 - 来源：P4-EXECUTION-EFFICIENCY-01-20261203
+
+### PIT-084 — 前端全量性能阶段必须在容器准备前预建 host-owned artifact 根
+
+- 现象：frontend_release_gate full lane 在 performance gate 的 mkdir 处报 Permission denied，release 未执行，audit 与 upload 因缺少 performance/report 文件联动失败。
+- 根因：isolated performance environment 先构建/运行容器，artifacts 根在 host 尚未预建和校验前已由容器创建为当前 runner 不可写；performance 前没有与 professional full lane 等价的 host-owned artifact root 准备步骤。
+- 必须：任何会在容器后写 host artifact 的 full lane，必须在第一个容器构建/运行之前创建目标根并由 ci_artifact_host_write_guard 验证 host 原子写；该步骤必须排在 performance environment 和 performance gate 之前。
+- 验证：python3 scripts/ci/test_ci_risk_workflow_contract.py：37 tests passed；PYTHONPATH=scripts/verify python3 scripts/verify/test_github_actions_security_guard.py：18 tests passed。
+- 来源：PR #1119 run 47146576976 job 144396126198: make/runtime_ops.mk:1478 mkdir Permission denied; frontend_release_gate.yml full lane

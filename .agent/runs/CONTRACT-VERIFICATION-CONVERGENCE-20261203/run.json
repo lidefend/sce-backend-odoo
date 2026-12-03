@@ -8,6 +8,7 @@
     ".agent/decisions/mechanism-baseline-config-verification.yaml",
     ".agent/goals/CONTRACT-VERIFICATION-CONVERGENCE-20261203.yaml",
     ".agent/runs/CONTRACT-VERIFICATION-CONVERGENCE-20261203/run.json",
+    ".github/workflows/frontend_release_gate.yml",
     ".github/workflows/professional_quality_gate.yml",
     "AGENTS.md",
     "addons/smart_construction_core/__init__.py",
@@ -118,6 +119,7 @@
       "target": "verify.ci.workflow.contract",
       "inputs": [
         ".github/workflows/backend_test_suite.yml",
+        ".github/workflows/frontend_release_gate.yml",
         "config/ci/backend_module_runtime_weights_v1.json",
         "scripts/ci/backend_changed_test_coverage.py",
         "scripts/ci/backend_suite_plan.py",
@@ -127,6 +129,7 @@
         "scripts/ci/test_backend_test_suite_dispatch_contract.py",
         "scripts/ci/test_backend_test_receipt.py",
         "scripts/ci/test_backend_suite_plan.py",
+        "scripts/ci/test_ci_risk_workflow_contract.py",
         "scripts/ci/test_main_full_release_evidence.py",
         "scripts/test/dependency_baseline.py",
         "scripts/test/test_dependency_baseline.py"
@@ -137,6 +140,7 @@
       "target": "verify.github_actions.security",
       "inputs": [
         ".github/workflows/backend_test_suite.yml",
+        ".github/workflows/frontend_release_gate.yml",
         "scripts/verify/github_actions_security_guard.py",
         "scripts/verify/test_github_actions_security_guard.py"
       ],
