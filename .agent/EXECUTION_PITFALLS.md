@@ -692,3 +692,11 @@
 - 必须：任何会在容器后写 host artifact 的 full lane，必须在第一个容器构建/运行之前创建目标根并由 ci_artifact_host_write_guard 验证 host 原子写；该步骤必须排在 performance environment 和 performance gate 之前。
 - 验证：python3 scripts/ci/test_ci_risk_workflow_contract.py：37 tests passed；PYTHONPATH=scripts/verify python3 scripts/verify/test_github_actions_security_guard.py：18 tests passed。
 - 来源：PR #1119 run 47146576976 job 144396126198: make/runtime_ops.mk:1478 mkdir Permission denied; frontend_release_gate.yml full lane
+
+### PIT-085 — formal list 编译必须按列表表面身份校验
+
+- 现象：付款申请列表 action 889/menu 565 在 full frontend lane 返回 409 CONTRACT_SOURCE_VIEW_MISMATCH；同一 action 的 form 契约已成功，随后列表导航超时。
+- 根因：P0 formal-list 编译把页面顶层活动 view_id 与 tree/list 子表面身份合并为一个集合；当顶层仍指向 sibling form 或另一活动表面时出现两个合法 view ID，被误判为列表视图不一致。
+- 必须：formal-list 结构校验必须以正在编译的 tree/list surface carrier 自身身份为权威；只有列表表面没有身份时才回退页面顶层活动 ID，同一列表表面内部出现多个身份仍须失败。
+- 验证：PYTHONPATH=addons/smart_core:scripts/verify python3 scripts/verify/test_formal_list_configuration_baseline.py：14 tests passed，包含跨 sibling form 顶层 ID 的正例和 tree 内部冲突负例。
+- 来源：PR #1119 run 47155711141 job 144429024204: action_id=889 menu_id=565 list navigation 409 CONTRACT_SOURCE_VIEW_MISMATCH

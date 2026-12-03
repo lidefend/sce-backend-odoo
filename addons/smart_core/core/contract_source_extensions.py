@@ -114,7 +114,16 @@ def _formal_list(env, data, policy):
     if source_model != action.res_model:
         raise FormConfigurationError("CONTRACT_SOURCE_MODEL_MISMATCH", "formal_list")
     views = data.get("views") or {}
-    carriers = [data] + [views[key] for key in ("tree", "list") if isinstance(views.get(key), dict)]
+    surface_carriers = [
+        views[key]
+        for key in ("tree", "list")
+        if isinstance(views.get(key), dict)
+    ]
+    # The root view_id is the active page surface and may legitimately point to
+    # the sibling form while the list family is assembled. Validate the list
+    # contract against its own carriers; use the root only when no list carrier
+    # exists (for example an explicit native view projection).
+    carriers = surface_carriers or [data]
     identities = []
     view_values = []
     for carrier in carriers:

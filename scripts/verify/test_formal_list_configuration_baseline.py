@@ -163,6 +163,38 @@ class FormalListConfigurationTest(unittest.TestCase):
         self.assertEqual(result['list_profile']['preference_policy']['locked_columns'], ['note', 'name'])
         self.assertFalse(result['list_profile']['preference_policy']['allow_visibility'])
 
+    def test_formal_list_uses_the_tree_surface_identity(self):
+        action = Record()
+        action.res_model = 'payment.request'
+        action.view_id = Record()
+        action.view_id.arch_db = Record.native_arch
+        class Env(dict):
+            user = object()
+        env = Env({'ir.actions.act_window': action, 'app.view.config': Record(),
+                   'payment.request': Record()})
+        data = {
+            'model': 'payment.request',
+            'view_type': 'tree',
+            'action_id': 775,
+            'view_id': 999,
+            'fields': {},
+            'views': {'tree': {
+                'view_id': 777,
+                'meta': {'projection_identity': {
+                    'action_id': 775,
+                    'model': 'payment.request',
+                    'source_view_id': 777,
+                }},
+            }},
+        }
+        result = finalize(env, data, {'view_type': 'tree'})
+        self.assertEqual(result['views']['tree']['columns'], ['name', 'request_amount_display', 'note'])
+
+        data['views']['tree']['meta']['projection_identity']['source_view_id'] = 778
+        with self.assertRaises(FormConfigurationError) as caught:
+            finalize(env, data, {'view_type': 'tree'})
+        self.assertEqual(caught.exception.code, 'CONTRACT_SOURCE_VIEW_MISMATCH')
+
     def test_explicit_visibility_is_still_applied(self):
         result = self.run_hook(['name', 'note'], [{'name': 'name', 'sequence': 1}, {'name': 'note', 'sequence': 2, 'visible': True}])
         self.assertEqual(result['views']['tree']['columns_schema'][1]['optional'], 'show')

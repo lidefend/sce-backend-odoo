@@ -85,3 +85,21 @@ performance environment 之后执行 performance gate 时，于 `make/runtime_op
 定向回归：`test_ci_risk_workflow_contract.py` 37 项通过，
 `test_github_actions_security_guard.py` 18 项通过。`PIT-084` 记录该目录权限边界。
 替代候选仍需新的 exact-head full frontend lane；原 `8d352faf…` 绿灯不可继承。
+
+
+### Formal-list 跨表面身份修复（PIT-085）
+
+替代候选 `91496f71f3dd4c121c17158831a2c14729e58c80` 已越过 artifact
+权限失败点，但在真实付款申请列表 action `889` / menu `565` 的导航返回 409
+`CONTRACT_SOURCE_VIEW_MISMATCH`。同一 action 的 form 合同此前成功，浏览器随后
+等待 list surface 超时；性能 gate 的失败是该产品错误的联动结果。
+
+P0 formal-list 编译原先把页面顶层活动 `view_id` 与 tree/list 子表面身份合并，
+当顶层仍指向 sibling form 或另一活动表面时，两个合法 view ID 被误判为列表内部
+冲突。修复后以正在编译的 tree/list carrier 自身身份为权威；只有没有列表 carrier
+时才回退顶层活动 ID。同一 tree surface 内部出现多个身份仍会失败。
+
+定向回归 `test_formal_list_configuration_baseline.py` 14 项通过，包含跨 sibling
+顶层 ID 的正例和 tree 内部冲突反例。`verify.unified_page_contract.v2.assembler`
+同时通过，assembled cache 已提升到 v180 并重钉输入摘要。
+该修复仍需新的 exact-head full frontend lane。
