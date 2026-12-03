@@ -177,7 +177,7 @@ ORM 回执均显示 `stale`，没有把旧 HEAD 结果改写成新候选通过�
 - 两个生成报告冲突已由既有生成器刷新，没有手工合并生成值。
 - run 基线更新为当前 main；`make agent.run.resume` 显示 12 个声明检查全部
   `reusable`，无 `stale`、无越界路径。
-- `make ci.local.iteration` 在同步后的本地 HEAD 上通过：38 个受影响目标、
+- `make ci.local.iteration` 在 clean 本地 HEAD 上通过：31 个受影响目标、
   frontend/backend/contract/governance 四层全部退出 0。
 - 远端 PR 尚未接收该 merge HEAD；精确 HEAD 检查、独立 review、merge preflight
   和受保护合并仍待执行。

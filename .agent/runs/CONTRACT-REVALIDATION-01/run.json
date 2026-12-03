@@ -311,8 +311,8 @@
     {
       "check": "ci_local_iteration",
       "status": "passed",
-      "executed_targets": 38,
-      "evidence": ".runtime/frontend-dev-validation/executions/20261203T055720Z-1928458-522669836/receipt.json"
+      "executed_targets": 31,
+      "evidence": ".runtime/frontend-dev-validation/executions/20261203T060632Z-2000070-813422467/receipt.json"
     }
   ],
   "blockers": [],
