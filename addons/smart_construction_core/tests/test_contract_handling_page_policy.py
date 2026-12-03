@@ -126,6 +126,13 @@ class TestContractHandlingPagePolicy(TransactionCase):
                      "context": context, "render_profile": profile}, action=action.read()[0])
                 self.assertEqual(page["business_form_policy"]["category_code"], code)
                 self.assertEqual(page["business_form_policy"]["layout_fields"], [])
+                self.assertEqual(page["business_form_policy"]["source_status"], "product_release")
+                self.assertEqual(
+                    page["business_form_policy"]["authority_layer"],
+                    "P1_industry_standard_business_policy",
+                )
+                self.assertFalse(page["business_form_policy"]["authority"]["tenant_editable"])
+                self.assertEqual(page["business_form_policy"]["authority"]["structure_mode"], "fallback_only")
                 self.assertEqual(page["field_policies"]["state"]["visible_profiles"], ["edit", "readonly"])
                 self.assertEqual(page["field_policies"]["tax_id"]["required_profiles"], ["create", "edit"])
 

@@ -40,6 +40,7 @@ from odoo.addons.smart_core.utils.backend_contract_boundaries import (
     BUSINESS_CONFIG_MODES,
     BUSINESS_CONFIG_OWNER_LAYER,
     FORM_FIELD_CONFIG_INTENTS,
+    business_category_policy_authority,
     is_business_config_runtime_model,
     is_product_definition_model,
 )
@@ -2497,8 +2498,12 @@ class PageAssembler:
         if field_groups:
             data["field_groups"] = field_groups
         policy_fields = form_policy.get("fields") if isinstance(form_policy.get("fields"), list) else []
+        authority = business_category_policy_authority()
         data["business_form_policy"] = {
-            "source": "sc.business.category.form_policy_json",
+            "source": authority["source"],
+            "source_status": authority["source_status"],
+            "authority_layer": authority["authority_layer"],
+            "authority": authority,
             "category_id": category.id,
             "category_code": str(category.code or "").strip(),
             "category_name": str(category.name or "").strip(),

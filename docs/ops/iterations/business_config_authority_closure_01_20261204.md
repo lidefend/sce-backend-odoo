@@ -64,17 +64,46 @@ receipt is `.runtime/frontend-dev-validation/executions/20261203T231403Z-1331786
 
 ## Remaining Work
 
-This batch does not yet retire direct `form_policy_json` runtime structure injection.
-The next batch must:
+Analysis for the second batch established that `ui.business.config.contract` cannot
+replace category policy by Action alone: several categories intentionally share one
+Action while retaining different business semantics. Removing category policy would
+therefore collapse valid business distinctions.
 
-1. Generate or migrate product-release `view_orchestration` form baselines for every
-   capability currently depending on category form policy.
-2. Prove explicit product-release or tenant-runtime structure wins without losing
-   category-owned mandatory business fields.
-3. Add a compatibility audit that identifies any remaining form, field, label,
-   visibility or grouping decision still sourced from `form_policy_json`.
-4. Remove the legacy structure source only after clean-install, upgrade and affected
-   page behavior agree.
+The second batch closes this by making `form_policy_json` an explicit P1
+`product_release` policy with `fallback_only` structure semantics:
+
+- category policy remains product-owned and tenant read-only;
+- mandatory fields, field visibility, labels and semantic groups remain available;
+- explicit product-release or tenant-runtime form structure always wins over the
+  category fallback;
+- the runtime contract publishes its source status, authority layer and fallback mode;
+- shared Actions retain category-specific business semantics without duplicating menus.
+
+## Second Batch
+
+- Added a shared `business_category_policy_authority()` contract in the backend
+  configuration boundary module.
+- Annotated category-derived business form policies with:
+  `source_status=product_release`,
+  `authority_layer=P1_industry_standard_business_policy`,
+  `tenant_editable=false`, and `structure_mode=fallback_only`.
+- Annotated category fallback form structures with the same provenance and
+  `explicit_structure_wins=true`.
+- Preserved explicit product-release and tenant-runtime form structure as the
+  higher-priority authority.
+- Added regression coverage for the source authority and the fallback-only rule.
+- Advanced the assembled contract cache to
+  `ui-contract-v2-demand-driven-snapshot-v186`.
+
+Second-batch verification:
+
+- `verify.business_config.unit`: PASS, 205 tests.
+- `python3 addons/smart_core/tests/test_ui_contract_v2_boundaries.py`: PASS, 185 tests.
+- `local.test.test MODULE=smart_construction_core TEST_TAGS=/smart_construction_core:TestContractHandlingPagePolicy`:
+  PASS, 6 tests.
+- `verify.unified_page_contract.v2.assembler`: PASS after re-pinning cache inputs.
+- `make ci.local.iteration`: PASS, 35 affected targets,
+  receipt `.runtime/frontend-dev-validation/executions/20261203T232801Z-1428926-29686314/receipt.json`.
 
 ## Rollback
 
