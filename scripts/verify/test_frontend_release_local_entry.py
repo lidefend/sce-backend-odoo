@@ -271,6 +271,8 @@ load_profile
             "smart_construction_bundle.param_construction_bundle_product_key",
             "smart_construction_seed.seed_dict_contract_type_out",
             "fresh acceptance module version drifted",
+            "merge_construction_product_base_keys(env)",
+            "env.cr.commit()",
         ):
             self.assertIn(marker, source)
         self.assertNotIn(

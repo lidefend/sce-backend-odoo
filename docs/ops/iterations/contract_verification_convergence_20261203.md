@@ -205,3 +205,21 @@ evidence 是这条短路的结果，不是六个独立产品失败。
 `ui_contract_v2.py` 和两份低代码产品文档变化选中
 `verify.frontend.product_language.guard`，防止该扫描面只在 full lane 末尾才暴露。
 文案守卫通过，选测器 346 项测试通过。`PIT-089` 记录扫描根与选测归属必须同步。
+
+
+### 验收数据库重复 ensure 幂等修复（PIT-090）
+
+候选 `4e498611f20e18cc51380ea8c2abd2ea90775422` 已通过性能阶段和产品文案守卫，
+但 authoritative release 的第二次 `db.frontend.acceptance.ensure` 报
+`acceptance product baseline is not initialized`。日志表明 performance 阶段首次
+fresh install 已写入 `product_base_keys=construction,platform`；后续 DB 仍存在且
+`smart_construction_bundle` 为 installed，只是该 post-install 参数缺失。
+
+Odoo 不会对已安装模块再次执行 `post_init_hook`，而原 ensure 只检查模块状态，把
+“已安装”等同于“post-install 声明事实完整”。修复在 bundle 已安装但 construction
+基线缺失时调用 bundle 自身导出的幂等 `merge_construction_product_base_keys(env)`，
+提交后重新读取参数，再执行原有的模块状态与参数断言。没有硬编码产品键、跳过模块状态
+或删除数据库。
+
+`test_frontend_release_local_entry.py` 31 项通过并锁定该修复接线；`bash -n` 通过。
+该 DB 顺序修复仍需新的 clean HEAD full lane 证明 performance 与 release 两个步骤连续执行。

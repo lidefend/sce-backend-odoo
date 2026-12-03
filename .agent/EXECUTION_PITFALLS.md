@@ -732,3 +732,11 @@
 - 必须：用户文案守卫声明扫描的源根中，实际会生成用户可见文案的入口必须登记到该守卫；新增或修改错误提示时同时运行守卫，不能依赖 full release 最后兜底。
 - 验证：make verify.frontend.product_language.guard PASS；ui_contract_v2.py 与对应 low-code 文档路径均选中该目标；make verify.frontend.dev.incremental.unit 346 tests passed。
 - 来源：PR 1119 run 47176648833 job 144504229941: addons/smart_core/handlers/ui_contract_v2.py banned phrase 当前契约
+
+### PIT-090 — 幂等验收环境必须重放已安装模块的声明基线
+
+- 现象：performance 阶段 fresh install 已写入 product_base_keys，后续 authoritative release 再次执行 db.frontend.acceptance.ensure 时 bundle 仍为 installed 但 product_base_keys 缺失，环境准备直接失败并跳过全部浏览器证据。
+- 根因：重复 mod.install 不会对已安装模块再次执行 post_init_hook；ensure 只检查 installed 状态，没有在声明基线事实缺失时重放 bundle 自身幂等 hook。
+- 必须：幂等验收数据库准备必须校验产品基线参数等 post-install 事实；模块已安装但声明事实缺失时，只能调用该模块提供的幂等声明 hook 修复并提交回读，不能伪造产品键或跳过状态检查。
+- 验证：python3 -m unittest scripts.verify.test_frontend_release_local_entry：31 tests passed；frontend_acceptance_db_ensure.sh 通过 bash -n；修复后仍需同一性能/发布顺序的 exact-head full lane。
+- 来源：PR 1119 run 47182052048: acceptance product baseline is not initialized after performance fresh install; scripts/test/frontend_acceptance_db_ensure.sh

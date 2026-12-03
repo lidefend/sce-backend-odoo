@@ -83,13 +83,15 @@
     "scripts/verify/test_formal_list_configuration_baseline.py",
     "scripts/verify/test_frontend_dev_incremental.py",
     "scripts/verify/test_frontend_performance_gate.py",
+    "scripts/verify/test_frontend_release_local_entry.py",
     "scripts/verify/test_local_test_inputs.py",
     "scripts/verify/test_native_action_view_set.py",
     "scripts/verify/test_native_subview_descriptors.py",
     "scripts/verify/test_native_view_workflow_action_coverage_guard.py",
     "scripts/verify/test_payment_approval_state_machine.py",
     "scripts/verify/test_pr_publish_preflight.py",
-    "scripts/verify/unified_page_contract_v2_assembler_guard.py"
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+    "scripts/test/frontend_acceptance_db_ensure.sh"
   ],
   "environment": {
     "kind": "runtime",
@@ -692,6 +694,20 @@
       "test_count": 346,
       "evidence": ".runtime/p4-shard-recovery/user-language-guard-fix.log",
       "reason": "Replaced the user-facing phrase with plain product language and mapped ui_contract_v2.py plus the low-code documents to verify.frontend.product_language.guard. The guard and 346-test incremental planner pass."
+    },
+    {
+      "check": "acceptance_database_reensure",
+      "status": "failed",
+      "pitfall_id": "PIT-090",
+      "evidence": "https://github.com/lidefend/sce-backend-odoo/actions/runs/47182052048",
+      "reason": "The performance environment installed the fresh acceptance database successfully, but the later release command's second db.ensure found smart_construction_bundle installed with the product baseline parameter missing and failed before browser evidence."
+    },
+    {
+      "check": "acceptance_baseline_idempotence",
+      "status": "passed",
+      "test_count": 31,
+      "evidence": "python3 -m unittest scripts.verify.test_frontend_release_local_entry",
+      "reason": "db.ensure now replays the installed bundle's own idempotent merge_construction_product_base_keys hook when the declared product baseline fact is absent, commits it, and re-reads before accepting the environment."
     }
   ],
   "blockers": [
