@@ -652,3 +652,11 @@
 - 必须：持续监控 shard 墙钟和块级耗时；当单模块成为不可拆分关键路径时，必须按精确活动测试类拆分该模块，并保持每段 selector 互斥、测试全集不变、独立数据库日志 receipt、最终聚合校验全部任务。
 - 验证：backend_suite_plan 74 tests; test_backend_test_receipt 82 tests; dispatch workflow 34 tests; main_full_release evidence 6 tests; real plan class coverage against run 47074576214 and exact-head full lane.
 - 来源：PR #1118 run 47074576214 backend shard jobs 144143020638,144143020622,144143020599,144143020693; docs/ops/iterations/p4_execution_efficiency_01_20261203.md
+
+### PIT-080 — 分片执行身份必须贯通准备守卫和覆盖夹具
+
+- 现象：PR1118 分片在测试前报 invalid isolated target database，coverage registry 两个用例因 shell 未定义变量退出。
+- 根因：规划器增加模块分片身份和 task_test_tags，但依赖准备仍只接受模块数据库名，截取真实 shell 的覆盖夹具未初始化新增输入。
+- 必须：改变执行粒度时核对准备、执行、重试和证据全链消费者；真实工作流产生的身份必须通过准备守卫，夹具必须明确设置当前选择模式和输入。
+- 验证：运行依赖准备合法分片和非法身份拒绝测试、真实工作流分片循环接准备校验、coverage registry 和精确 HEAD 远端 CI。
+- 来源：https://github.com/lidefend/sce-backend-odoo/actions/runs/47086872609 ; c91c7e44e98736080652d1c05b788b237e2537a5

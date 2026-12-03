@@ -890,6 +890,17 @@ class AttemptArchiveControlFlowTest(unittest.TestCase):
 make() {
   local db='' arg
   for arg in "$@"; do case "$arg" in DB_NAME=*) db="${arg#DB_NAME=}";; esac; done
+  if [ "$CASE" = segmented ]; then
+    # Feed the workflow-produced database into the real preparation guard.
+    SC_TEST_TARGET_DB="$db" command python3 -c '
+import os
+from scripts.test.dependency_baseline import identity
+identity(dict(os.environ, GITHUB_RUN_ID="12", GITHUB_RUN_ATTEMPT="1",
+    SOURCE_SHA="a"*40, SUITE_NAME="product", SHARD_INDEX="0",
+    COMPOSE_PROJECT_NAME="sc-suite-12-product-0", SC_ENVIRONMENT="test",
+    SC_ALLOW_DEMO_DATA="0", SC_TEST_TARGET_MODULE="example"))
+' || return 1
+  fi
   if [ "$CASE" = orm_fail ]; then return 1; fi
   if [[ "$CASE" == retry* ]] && [[ "$db" != *_retry1 ]]; then return 137; fi
   printf '2026-10-24 00:00:00 INFO %s odoo.addons.example.tests.test_fixture: Starting Fixture.test_one ...\n' "$db"
@@ -943,7 +954,8 @@ python3() {
                     )
                 environment={**os.environ,'CASE':case,'RUNNER_TEMP':tmp,'GITHUB_RUN_ID':'fixture',
                     'GITHUB_ENV':str(folder/'env'),'GITHUB_STEP_SUMMARY':str(folder/'summary'),
-                    'HEAD_SHA':'a'*40,'IMPACT_BASE':'b'*40,'SHARD_INDEX':'0','DB_NAME':'fixture_db',
+                    'HEAD_SHA':'a'*40,'IMPACT_BASE':'b'*40,'SHARD_INDEX':'0',
+                    'DB_NAME':'sc_suite_ci' if case == 'segmented' else 'fixture_db',
                     'ENV_FILE':str(folder/'managed.env'),'TEST_TAGS_INPUT':'','GITHUB_EVENT_NAME':'pull_request',
                     'BACKEND_MODULE_TIMEOUT_SECONDS':'2','BACKEND_MODULE_HEARTBEAT_SECONDS':'0.05',
                     'SC_BACKEND_ISOLATED_PYTHON':'1' if case.startswith('python_isolated') else '0',

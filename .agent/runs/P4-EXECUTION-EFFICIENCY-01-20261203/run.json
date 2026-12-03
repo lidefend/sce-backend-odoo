@@ -25,7 +25,10 @@
     "scripts/verify/github_actions_security_guard.py",
     "scripts/verify/test_frontend_dev_incremental.py",
     "scripts/verify/test_github_actions_security_guard.py",
-    "scripts/verify/test_pr_publish_preflight.py"
+    "scripts/verify/test_pr_publish_preflight.py",
+    "scripts/test/dependency_baseline.py",
+    "scripts/test/test_dependency_baseline.py",
+    "scripts/verify/test_test_coverage_registry_audit.py"
   ],
   "environment": {
     "kind": "offline",
@@ -69,7 +72,9 @@
         "scripts/ci/test_backend_test_suite_dispatch_contract.py",
         "scripts/ci/test_backend_test_receipt.py",
         "scripts/ci/test_backend_suite_plan.py",
-        "scripts/ci/test_main_full_release_evidence.py"
+        "scripts/ci/test_main_full_release_evidence.py",
+        "scripts/test/dependency_baseline.py",
+        "scripts/test/test_dependency_baseline.py"
       ],
       "kind": "offline"
     },
@@ -97,6 +102,16 @@
         "make/codex.mk",
         "scripts/verify/frontend_dev_incremental.py",
         "scripts/verify/test_pr_publish_preflight.py"
+      ],
+      "kind": "offline"
+    },
+    "coverage_registry": {
+      "target": "verify.test.coverage.registry",
+      "inputs": [
+        "scripts/verify/test_test_coverage_registry_audit.py",
+        "scripts/verify/test_coverage_registry_audit.py",
+        "scripts/verify/test_coverage_registry.yaml",
+        ".github/workflows/backend_test_suite.yml"
       ],
       "kind": "offline"
     }
@@ -135,7 +150,12 @@
       "segments": 4,
       "active_classes": 212,
       "active_test_methods": 1926,
-      "estimated_shard_seconds": [344, 549.04, 339.04, 556.92],
+      "estimated_shard_seconds": [
+        344,
+        549.04,
+        339.04,
+        556.92
+      ],
       "evidence": "exact-head backend plan and prior run 47074576214 class coverage"
     },
     {
@@ -162,10 +182,43 @@
       "head": "71abb130ce6031fb78b24963486f3c43c09f1dd6",
       "executed_targets": 8,
       "evidence": ".runtime/frontend-dev-validation/executions/20261203T102340Z-4048006-900801875/receipt.json"
+    },
+    {
+      "check": "remote_integration",
+      "status": "failed",
+      "head": "c91c7e44e98736080652d1c05b788b237e2537a5",
+      "run_id": 47086872609,
+      "failure_class": "validation_tool_defect",
+      "pitfall_id": "PIT-080",
+      "evidence": "https://github.com/lidefend/sce-backend-odoo/actions/runs/47086872609",
+      "reason": "Partition target database rejected before ORM startup; coverage registry shell fixture omitted task_test_tags."
+    },
+    {
+      "check": "partition_dependency_and_registry_recovery",
+      "status": "passed",
+      "test_count": 36,
+      "evidence": ".runtime/p4-shard-recovery-targeted.log",
+      "candidate": "c91c7e44e98736080652d1c05b788b237e2537a5 + declared recovery diff"
+    },
+    {
+      "check": "workflow_contract_recovery",
+      "status": "passed",
+      "evidence": ".runtime/p4-shard-recovery-workflow.log",
+      "dispatch_test_count": 34,
+      "candidate": "c91c7e44e98736080652d1c05b788b237e2537a5 + declared recovery diff"
+    },
+    {
+      "check": "ci_local_iteration_recovery",
+      "status": "passed",
+      "executed_targets": 6,
+      "evidence": ".runtime/frontend-dev-validation/executions/20261203T104449Z-42624-265802209/receipt.json",
+      "candidate": "c91c7e44e98736080652d1c05b788b237e2537a5 + declared recovery diff"
     }
   ],
-  "blockers": [],
-  "next_exact_step": "Publish the clean test-class shard split, verify exact-head required checks, then inspect the four full-lane shard durations before merge.",
+  "blockers": [
+    "Replacement exact-head PR integration pending after PIT-080 repair."
+  ],
+  "next_exact_step": "Validate P4 preparation namespace and coverage fixture fixes, publish clean candidate through pr.push, then inspect exact-head integration results and shard durations.",
   "id": "P4-EXECUTION-EFFICIENCY-01-20261203",
   "branch": "refactor/p4-execution-efficiency-20261203",
   "status": "active",

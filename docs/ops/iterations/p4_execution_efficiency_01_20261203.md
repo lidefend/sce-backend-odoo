@@ -64,3 +64,35 @@ The heavy module is no longer an indivisible execution unit, but this batch does
 not remove or relabel any test. It preserves the complete module and dependency
 scope while allowing the four existing shard jobs to consume disjoint exact
 test-class selections. PIT-079 records the module-level scheduling limit.
+
+
+## Exact-head CI recovery (PIT-080)
+
+Run `47086872609` for `c91c7e44e98736080652d1c05b788b237e2537a5`
+finished failed. Shards 1, 2 and 3 rejected the new partition database namespace
+before the affected ORM executions. The independent professional check
+failed two coverage-registry fixture cases because the extracted shell fragment
+now consumes `task_test_tags`, which the fixture had not initialized.
+
+The P4 recovery accepts only the owning module's canonical `__part_N` execution
+suffix and optional single `_retry1`, retaining exact run/attempt/shard, suite,
+non-demo environment, module namespace and 63-character database constraints.
+Industry partitions still take the fresh-installation path. The coverage fixture
+explicitly initializes full-suite mode and empty partition selectors. A regression
+executes the actual YAML loop and passes its generated database into the actual
+preparation identity guard; malformed and cross-module names remain rejected.
+No product source, test coverage, persistent database or deployment is changed.
+
+Local recovery evidence (original HEAD plus declared repair diff):
+- `make verify.test.dependency_baseline.unit verify.test.coverage.registry`: 15 + 21 tests passed;
+  `.runtime/p4-shard-recovery-targeted.log`.
+- `make verify.ci.workflow.contract`: passed, including 34 dispatch tests;
+  `.runtime/p4-shard-recovery-workflow.log`.
+- `make ci.local.iteration`: six affected targets passed;
+  `.runtime/frontend-dev-validation/executions/20261203T104449Z-42624-265802209/receipt.json`.
+
+Remote integration remains pending for the replacement clean candidate. Prior
+local and remote results do not establish its integration or release qualification.
+Next: freeze and independently review the repair, publish through `make pr.push`,
+then read exact-head required CI and measured shard times. Rollback is a code
+revert; this recovery performs no persistent runtime or data migration.
