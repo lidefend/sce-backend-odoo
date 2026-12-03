@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "baseline_sha": "5c94245ea0a62abef48f5b086e39843c5768b24d",
+  "baseline_sha": "1830ebb6bbf3729ca43ac79fb32b02229b76fcae",
   "scope": [
     ".agent/EXECUTION_PITFALLS.md",
     ".agent/active-runs.json",
@@ -631,7 +631,7 @@
     "Separate follow-up exact-HEAD remote integration pending.",
     "Local execution remains serial; only verified duplicate target carriers are eliminated."
   ],
-  "next_exact_step": "Publish separate draft PR based on restored PR1118 branch; preserve existing content-bound evidence. Do not re-run product suites for branch/record relocation.",
+  "next_exact_step": "Run affected local validation and publish the main-synchronized #1119 candidate; retarget the PR from the merged #1118 branch to main before exact-head integration checks.",
   "id": "CONTRACT-VERIFICATION-CONVERGENCE-20261203",
   "branch": "refactor/contract-verification-convergence-20261203",
   "status": "verification_pending",

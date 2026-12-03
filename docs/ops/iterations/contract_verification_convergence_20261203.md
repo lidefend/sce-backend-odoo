@@ -1,6 +1,6 @@
 # Contract verification convergence — separate follow-up
 
-Base: restored PR #1118 at 5c94245ea0a62abef48f5b086e39843c5768b24d. Source candidate: 29e5efb88ca81707eb1fc0d05c1cf8a19992e2cb. Existing evidence below is inherited by unchanged relevant inputs, not by SHA alone. This draft does not change PR1118 scope.
+Original stacked base: restored PR #1118 at 5c94245ea0a62abef48f5b086e39843c5768b24d. Source candidate: 29e5efb88ca81707eb1fc0d05c1cf8a19992e2cb. Existing evidence below is inherited by unchanged relevant inputs, not by SHA alone. This draft does not change PR1118 scope.
 
 ### 嵌套视图发生位置与上下文修复
 
@@ -44,3 +44,22 @@ Base: restored PR #1118 at 5c94245ea0a62abef48f5b086e39843c5768b24d. Source cand
 P4计划器通过Make实际展开定义核对纯local.test配方、模块及正向selector包含关系，自动合并五个重复入口：native family覆盖view_set/contract，内容扩展类覆盖两项finalize方法，P0C覆盖同选择器action_id入口。未知配方、额外叶子先决条件、目标专属变量、排除selector均不去重；覆盖责任写入coveredOrmTargets，父目标必须真实执行通过。
 
 当前变更计划79→74个本地目标，18→13个ORM入口，减少约28%独立ORM启动。339项测试11.259秒通过，其中真实Make载体只执行一次并保留组合selector；独立复核无剩余阻断。证据见`.runtime/p4-shard-recovery/orm-dedup-effective-make-tests.log`及`orm-dedup-comparison.json`。本次仅工具变化，不重跑既有业务ORM；未引入跨内容证据复用或并行调度。
+
+
+### 新 main 集成边界
+
+PR #1118 已受保护合并为 `1830ebb6bbf3729ca43ac79fb32b02229b76fcae`。本分支通过
+`make workspace.branch.merge-main` 的 published-history start/finish 两阶段保留
+原发布提交，并把该 exact main 合入为本地同步 HEAD
+`176d46d28801f6f5ef7574ab91bc396cbba4cf50`。
+
+冲突处理没有把旧 #1118 历史重新计入本 PR：
+
+- P4 goal/run/iteration 记录采用新 main 的已完成版本；
+- backend planner、receipt 和 exact selector 校验保留本分支的验证收敛改动，并继承
+  main 的 `(module, execution)` merge preflight 修复；
+- main 的 `PIT-082` 保留，本分支全声明审计条目顺延为 `PIT-083`；
+- 生成报告在合并源码上重新生成。
+
+该同步后的 staged diff 相对新 main 保持为 #1119 原定的 79 个 P0/P1/验证文件。
+同步 HEAD 尚需 affected local validation、精确 HEAD 远端集成和最终独立复审。
