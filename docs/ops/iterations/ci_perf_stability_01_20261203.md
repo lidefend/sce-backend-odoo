@@ -154,6 +154,24 @@ PR #1107 在 `b5a32858dfe554faf6aa2d7ca9b21abee13fe7ad` 上首次运行失败：
 随后只追加本记录和 run 结果，不修改运行时输入；PR 的精确新 HEAD 仍需重新执行四项
 必需远端门禁。
 
+第二轮独立评审又发现一处审计与聚合规则分歧：两批完整测量合并后已达标，但审计仍要求
+最后一批单独 PASS。该条件已移除，审计现允许末批是完整执行的 PASS，或证据合法且原因严格为
+`MEASUREMENT_UNCERTAIN` 的 INCONCLUSIVE；最终成败仍只由两批全部样本的聚合结果、
+场景完整性、执行证据和绝对预算共同决定。
+
+新增跨层回归使用真实 Node 聚合器与真实 Python 审计器：
+
+- 第一批仅登录场景处于中位边界，第二批仅公司切换场景处于中位边界。
+- 两批都覆盖全部七个场景、每场景五个有效样本，执行与清理完整。
+- 合并登录中位 2942 ms/p95 3205 ms，公司切换中位 1901 ms/p95 2244 ms，
+  七场景全部满足预算。
+- Node 聚合输出 PASS，随后 `validate_performance()` 同样通过。
+
+对应验证为 release audit 35 项通过、`verify.frontend.release_tools.unit` 通过。上述审计变化
+不进入已登记的 runtime 输入；已有的单批 clean runtime PASS 保留其原始覆盖范围，不用于宣称
+双批运行证据。此前远端 `frontend_release_gate` 的 effective lane 为 `standard`，性能步骤
+未执行，因此后续回报必须明确区分标准前端检查与真实性能门禁。
+
 ## 回退
 
 回退本批 P4 decision、采样诊断、性能 gate、Make/workflow 接线和文档即可。没有

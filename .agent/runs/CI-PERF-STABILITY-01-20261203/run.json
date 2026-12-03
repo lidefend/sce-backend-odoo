@@ -144,7 +144,7 @@
       "check": "frontend_release_tools",
       "status": "passed",
       "test_count": 16,
-      "evidence": ".runtime/agent-runs/CI-PERF-STABILITY-01-20261203/review-fixes-79c657baf/release-tools.log"
+      "evidence": ".runtime/agent-runs/CI-PERF-STABILITY-01-20261203/review-fix-2-7a3a46c7a/release-tools.log"
     },
     {
       "check": "frontend_incremental_planner",
@@ -178,10 +178,17 @@
         "verify.ci.workflow.contract"
       ],
       "evidence": ".runtime/agent-runs/CI-PERF-STABILITY-01-20261203/review-fixes-79c657baf/"
+    },
+    {
+      "check": "cross_layer_two_batch_aggregation",
+      "status": "passed",
+      "test_count": 35,
+      "evidence": ".runtime/agent-runs/CI-PERF-STABILITY-01-20261203/review-fix-2-7a3a46c7a/release-tools.log",
+      "reason": "Real Node aggregation produced PASS from two complete legal INCONCLUSIVE batches, and the real release audit accepted the aggregate."
     }
   ],
   "blockers": [],
-  "next_exact_step": "Commit the docs-only review closeout, push the new candidate to PR #1108, and verify all four required checks on that exact HEAD.",
+  "next_exact_step": "Commit the final review closeout, push the new candidate to PR #1108, and verify all four required checks on that exact HEAD without claiming the standard lane executed performance.",
   "id": "CI-PERF-STABILITY-01-20261203",
   "branch": "refactor/ci-perf-stability-01-20261203",
   "status": "verification_pending",

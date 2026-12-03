@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import os
+import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -21,6 +22,7 @@ from frontend_release_audit import (
 )
 
 SHA = "a" * 40
+ROOT = Path(__file__).resolve().parents[2]
 
 
 class FrontendReleaseAuditFailClosedTest(unittest.TestCase):
@@ -227,6 +229,122 @@ class FrontendReleaseAuditFailClosedTest(unittest.TestCase):
         }
         with self.assertRaisesRegex(EvidenceError, "PERFORMANCE_ATTEMPT_EXECUTION_INVALID"):
             validate_performance(report, SHA)
+
+    def test_two_complete_inconclusive_batches_pass_after_real_aggregation(self):
+        policy = json.loads(
+            (ROOT / "config/frontend/release_performance_budgets_v1.json").read_text(
+                encoding="utf-8"
+            )
+        )
+
+        def summary(samples):
+            ordered = sorted(samples)
+            return {
+                "samples_ms": samples,
+                "sample_count": len(samples),
+                "median_ms": ordered[len(ordered) // 2],
+                "p95_ms": ordered[-1],
+                "max_ms": ordered[-1],
+                "slowest_ms": ordered[-1],
+            }
+
+        runner = {
+            "cpu_models": ["CPU-A"],
+            "cgroup_root_cpu_max": None,
+            "load_average": [1, 1, 1],
+        }
+        runtime = {
+            "sample": {"index": 1},
+            "total_ms": 1,
+            "requests": [],
+            "runner_diagnostics": {"before": runner, "after": runner},
+        }
+
+        def report(near_scenario):
+            samples = {
+                name: [1000, 1000, 1000, 1000, 1000]
+                for name in policy["scenarios"]
+            }
+            samples[near_scenario] = (
+                [2947, 2942, 3205, 3004, 3006]
+                if near_scenario == "login_to_interactive"
+                else [1901, 1903, 2219, 2215, 2244]
+            )
+            return {
+                "schema_version": "frontend-performance/v2",
+                "git_sha": SHA,
+                "generated_at": "2026-12-03T00:00:00Z",
+                "environment": {
+                    "browser": "147.0.7727.15",
+                    "platform": "linux-x64",
+                    "database": "sc_frontend_acceptance",
+                    "base_url": "http://127.0.0.1:5175",
+                },
+                "measurement": {
+                    "attempt": 1,
+                    "maximum_attempts": 2,
+                    "session_id": "cross-layer",
+                    "protocol": "frontend-performance-protocol/v1",
+                },
+                "execution": {
+                    "measurement_completed": True,
+                    "probe_exit_code": 75,
+                    "cleanup_exit_code": 0,
+                    "command_exit_code": 2,
+                },
+                "budgets": policy["scenarios"],
+                "budget_source": "config/frontend/release_performance_budgets_v1.json",
+                "scenarios": {
+                    name: summary(values)
+                    for name, values in samples.items()
+                },
+                "runtime_samples": {
+                    "login_to_interactive": [runtime],
+                    "company_switch": [runtime],
+                },
+                "decision": {
+                    "status": "INCONCLUSIVE",
+                    "reason": "MEASUREMENT_UNCERTAIN",
+                },
+                "result": "INCONCLUSIVE",
+                "relative_budget_pass": True,
+            }
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            first = root / "first.json"
+            second = root / "second.json"
+            output = root / "performance.json"
+            first.write_text(
+                json.dumps(report("login_to_interactive")),
+                encoding="utf-8",
+            )
+            second.write_text(
+                json.dumps(report("company_switch")),
+                encoding="utf-8",
+            )
+            subprocess.run(
+                [
+                    "node",
+                    "scripts/verify/frontend_performance_decision.mjs",
+                    "aggregate",
+                    "--budget",
+                    "config/frontend/release_performance_budgets_v1.json",
+                    "--output",
+                    str(output),
+                    str(first),
+                    str(second),
+                ],
+                cwd=ROOT,
+                check=True,
+            )
+            aggregate = json.loads(output.read_text(encoding="utf-8"))
+            self.assertEqual(aggregate["result"], "PASS")
+            self.assertEqual(
+                [row["decision"]["status"] for row in aggregate["decision"]["attempts"]],
+                ["INCONCLUSIVE", "INCONCLUSIVE"],
+            )
+            validate_performance(aggregate, SHA)
 
     def test_responsive_and_error_recovery_fail_closed(self):
         responsive = {
