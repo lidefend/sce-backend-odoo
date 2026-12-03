@@ -1,0 +1,49 @@
+schema_version: 1
+
+goal:
+  id: P4-MERGED-RUN-LEDGER-01-20261203
+  title: Close merged P4 delivery runs against current main
+  status: completed
+  formal_product_layer: P4
+  layer_target: Agent run lifecycle, exact merge records and active-run index consistency.
+  module:
+    - .agent/active-runs.json
+    - .agent/goals
+    - .agent/runs
+    - docs/ops/iterations
+  standard_vs_user_specific: platform_delivery_standard
+  objective: >-
+    Close the four merged P4 delivery loops without changing product behavior:
+    short published merge validation (#1112), frontend performance environment
+    preparation (#1113), isolated test shared memory (#1114), and the P4 CI
+    governance lane (#1115).
+  product_result: >-
+    Completed goals and runs retain their source HEAD, PR, merge commit and
+    required-check conclusions, while the active-run index no longer binds
+    merged topic branches.
+  why_here: >-
+    Run status, active-run bindings and merge traceability are P4 delivery
+    bookkeeping. Product or CI implementation files do not need to change to
+    close already merged work.
+  why_not_elsewhere:
+    - Do not rewrite merged source or checks to make bookkeeping appear complete.
+    - Do not remove historical results or original evidence paths.
+    - Do not alter product, contract, database, performance budget or workflow behavior.
+    - Do not delete unmerged worktrees or branches.
+  blast_radius:
+    behavior:
+      - four completed mappings leave .agent/active-runs.json
+      - four goals move from active to completed
+      - four runs record their exact source and merge identities
+      - iteration records report mainline integration status
+    exclusions:
+      - code, tests, contracts, permissions and runtime configuration
+      - deployment, release qualification and user acceptance
+  acceptance:
+    - All four merged PRs are recorded with source HEAD and merge commit.
+    - Closed run results retain truthful local and remote evidence.
+    - No completed branch remains in the active-run index.
+    - Agent ledger and governance checks pass non-zero.
+  rollback: >-
+    Revert this bookkeeping commit and restore the four active-run mappings only
+    if follow-up work resumes. Merged source history is unaffected.

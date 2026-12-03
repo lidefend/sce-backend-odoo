@@ -1,0 +1,125 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "22b3d4cfe173edc51fe4fde80c204d03eca0342c",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/P4-CI-TOOLING-LANE-01-20261203.yaml",
+    ".agent/runs/P4-CI-TOOLING-LANE-01-20261203/run.json",
+    "config/ci/path_ownership_v1.json",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/ops/codex_workspace_execution_rules.md",
+    "docs/ops/iterations/p4_ci_tooling_lane_01_20261203.md",
+    "scripts/ci/backend_iteration_lanes.py",
+    "scripts/ci/test_backend_iteration_lanes.py",
+    "scripts/ci/test_ci_risk_classifier.py",
+    "scripts/ci/test_ci_path_ownership.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "existing local Make tools and isolated Python unit fixtures; no database or service access"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "The ownership and closure-routing change requires exact positive, mixed and fail-closed negative checks plus affected CI contract tests."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The corrected route must be exercised by required checks bound to the exact candidate head and current target base."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "This ordinary P4 routing repair does not claim release qualification, deployment or user acceptance."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "This batch changes only CI ownership and closure planning."
+    }
+  },
+  "checks": {
+    "path_ownership": {
+      "target": "verify.ci.path_ownership.unit",
+      "inputs": [
+        "config/ci/path_ownership_v1.json",
+        "scripts/ci/ci_path_ownership.py",
+        "scripts/ci/ci_risk_classifier.py",
+        "scripts/ci/test_ci_risk_classifier.py",
+        "scripts/ci/test_ci_path_ownership.py"
+      ],
+      "kind": "offline"
+    },
+    "backend_iteration_lanes": {
+      "target": "verify.backend_iteration_lanes.unit",
+      "inputs": [
+        "scripts/ci/backend_iteration_lanes.py",
+        "scripts/ci/test_backend_iteration_lanes.py",
+        "config/ci/path_ownership_v1.json"
+      ],
+      "kind": "offline"
+    },
+    "workflow_contract": {
+      "target": "verify.ci.workflow.contract",
+      "inputs": [
+        "config/ci/path_ownership_v1.json",
+        "scripts/ci/backend_iteration_lanes.py",
+        "scripts/ci/test_backend_iteration_lanes.py",
+        "scripts/ci/test_ci_risk_classifier.py",
+        "scripts/ci/test_ci_path_ownership.py",
+        "make/ci.mk"
+      ],
+      "kind": "offline"
+    }
+  },
+  "results": [
+    {
+      "check": "path_ownership",
+      "status": "passed",
+      "test_count": 30,
+      "evidence": ".runtime/frontend-dev-validation/executions/20261203T072147Z-2546872-784234405/receipt.json"
+    },
+    {
+      "check": "backend_iteration_lanes",
+      "status": "passed",
+      "test_count": 20,
+      "evidence": ".runtime/frontend-dev-validation/executions/20261203T072147Z-2546872-784234405/receipt.json"
+    },
+    {
+      "check": "workflow_contract",
+      "status": "passed",
+      "test_count": 560,
+      "evidence": ".runtime/frontend-dev-validation/executions/20261203T072147Z-2546872-784234405/receipt.json"
+    },
+    {
+      "check": "ci_local_iteration",
+      "status": "passed",
+      "executed_targets": 4,
+      "evidence": ".runtime/frontend-dev-validation/executions/20261203T072352Z-2564194-615873597/receipt.json",
+      "note": "The final run reused the four unchanged non-zero target results from 20261203T072147Z-2546872-784234405."
+    },
+    {
+      "check": "delivery_freeze_prepare",
+      "status": "passed",
+      "evidence": ".runtime/validation-delivery/plan.json"
+    },
+    {
+      "check": "mainline_integration",
+      "status": "passed",
+      "pr": 1115,
+      "source_head": "c8dc9d31e59b9bc64bade61b9714ec453e460a2c",
+      "merge_commit": "0d62cffb2e7ce145479f8edfdbd891e31ee46b46"
+    }
+  ],
+  "blockers": [],
+  "next_exact_step": "Completed. Use the merged P4 governance route for pure CI tooling changes.",
+  "id": "P4-CI-TOOLING-LANE-01-20261203",
+  "branch": "fix/p4-ci-tooling-lane-20261203",
+  "status": "completed",
+  "goal": ".agent/goals/P4-CI-TOOLING-LANE-01-20261203.yaml",
+  "record": "docs/ops/iterations/p4_ci_tooling_lane_01_20261203.md"
+}

@@ -211,10 +211,10 @@ Generated from repository source files. This report is informational during the 
 | 963 | Python source | `addons/smart_construction_core/models/core/labor_management.py` |
 | 950 | Python source | `addons/smart_core/model/ui_tenant_extension_field.py` |
 | 948 | Python source | `scripts/ops/test_daily_runtime_duty_edition_release.py` |
+| 947 | Python source | `scripts/ci/test_backend_test_suite_dispatch_contract.py` |
 | 942 | Python source | `scripts/audit/test_verification_lane_coverage.py` |
 | 940 | Python source | `addons/smart_construction_core/tests/test_capability_registry_service.py` |
 | 940 | Python source | `scripts/verify/test_local_quick_evidence.py` |
-| 939 | Python source | `scripts/ci/test_backend_test_suite_dispatch_contract.py` |
 | 932 | TypeScript source | `frontend/apps/web/src/app/presentation/contractFormPresenter.ts` |
 | 921 | Python source | `scripts/verify/test_contract_fidelity_plan_guard.py` |
 | 920 | Python source | `scripts/ci/backend_suite_plan.py` |
@@ -225,11 +225,11 @@ Generated from repository source files. This report is informational during the 
 | 897 | Python source | `addons/smart_core/utils/idempotency.py` |
 | 887 | Python source | `addons/smart_construction_scene/profiles/workspace_home_scene_content.py` |
 | 886 | Python source | `scripts/verify/release_capability_audit.py` |
+| 881 | Python source | `scripts/ci/backend_iteration_lanes.py` |
 | 879 | Python source | `scripts/verify/business_oca_runtime_smoke.py` |
 | 878 | Python source | `scripts/release/test_production_release_contract.py` |
 | 875 | Python source | `addons/smart_core/core/node_component_validation.py` |
 | 867 | Python source | `addons/smart_core/handlers/ui_contract.py` |
-| 865 | Python source | `scripts/ci/backend_iteration_lanes.py` |
 | 864 | Python source | `addons/smart_construction_core/tests/test_company_project_refund_feedback.py` |
 | 862 | Python source | `scripts/release/release_candidate.py` |
 | 861 | Python source | `addons/smart_construction_core/models/core/financing_loan.py` |

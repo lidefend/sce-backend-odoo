@@ -51,7 +51,9 @@ P4 workflow orchestration only：
 - performance 和 release 步骤均未使用 `always()` 或 `continue-on-error`，
   因此 preparation 失败时不会启动 fixture 或采样。
 
-## 当前状态
+## 主线集成
 
-本地修复与定向回归已通过。远端 cold-start full-lane 结果仍只能在修复后的
-精确 HEAD 上证明；本记录不继承 #1107 旧 HEAD 的环境失败或性能结果。
+PR #1113 已合并。源 HEAD
+`4fc09eba4873ac6be25bca5bd000c1310698795c`，squash 合并提交
+`22b3d4cfe173edc51fe4fde80c204d03eca0342c`。当前批次完成主线集成；
+后续 full lane 的样本结论仍必须在各自 PR 的精确 HEAD 上取得。

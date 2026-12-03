@@ -290,6 +290,25 @@
       "local_targeted": true
     },
     {
+      "id": "p4_backend_ci_contract",
+      "patterns": [
+        "scripts/ci/backend_iteration_lanes.py",
+        "scripts/ci/test_backend_iteration_lanes.py",
+        "scripts/ci/test_backend_test_suite_dispatch_contract.py"
+      ],
+      "risk": "high",
+      "frontend": false,
+      "backend": false,
+      "backend_runtime": false,
+      "control_plane": true,
+      "backend_tooling": false,
+      "tool_checks": [
+        "verify.backend_iteration_lanes.unit",
+        "verify.ci.workflow.contract"
+      ],
+      "local_targeted": true
+    },
+    {
       "risk": "standard",
       "frontend": false,
       "backend": false,

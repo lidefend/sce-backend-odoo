@@ -61,13 +61,20 @@
       "status": "passed",
       "executed_targets": 8,
       "evidence": ".runtime/frontend-dev-validation/executions/20261203T054245Z-1813896-389694290/receipt.json"
+    },
+    {
+      "check": "mainline_integration",
+      "status": "passed",
+      "pr": 1112,
+      "source_head": "7c8f8462c90276e1c22614917c73a53f87bc4f2d",
+      "merge_commit": "c3b87a3c6efb322008b7dc1b114180fdcb571f7b"
     }
   ],
   "blockers": [],
-  "next_exact_step": "Commit and publish the validator repair, verify its exact-head checks and independent review, merge it, then rerun the #1107 published merge from updated main.",
+  "next_exact_step": "Completed. Use the merged validator for subsequent published branch synchronization.",
   "id": "PUBLISHED-MERGE-COMMIT-RANGE-01-20261203",
   "branch": "fix/published-merge-commit-range-20261203",
-  "status": "active",
+  "status": "completed",
   "goal": ".agent/goals/PUBLISHED-MERGE-COMMIT-RANGE-01-20261203.yaml",
   "record": "docs/ops/iterations/published_merge_commit_range_01_20261203.md"
 }

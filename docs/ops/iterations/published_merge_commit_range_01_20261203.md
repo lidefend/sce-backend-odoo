@@ -34,6 +34,9 @@ extended responsibility commit count must be within 13..64
 - `verify.workspace.branch.sync-main`：61 项测试通过。
 - `ci.local.iteration`：通过。
 
-## 当前状态
+## 主线集成
 
-规则修复已落地；等待冻结准备和远端集成检查。
+PR #1112 已合并。源 HEAD
+`7c8f8462c90276e1c22614917c73a53f87bc4f2d`，squash 合并提交
+`c3b87a3c6efb322008b7dc1b114180fdcb571f7b`。当前批次完成主线集成；
+未涉及部署或用户验收。

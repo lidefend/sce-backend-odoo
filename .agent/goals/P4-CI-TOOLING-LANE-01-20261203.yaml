@@ -1,0 +1,51 @@
+schema_version: 1
+
+goal:
+  id: P4-CI-TOOLING-LANE-01-20261203
+  title: Route pure P4 CI tooling changes through a governance lane
+  status: completed
+  formal_product_layer: P4
+  layer_target: CI path ownership, backend closure routing and P4 tooling verification.
+  module:
+    - config/ci/path_ownership_v1.json
+    - scripts/ci/backend_iteration_lanes.py
+    - scripts/ci/test_backend_iteration_lanes.py
+    - scripts/ci/test_ci_path_ownership.py
+    - docs/ops
+  standard_vs_user_specific: platform_delivery_standard
+  objective: >-
+    Stop pure P4 CI planning and contract-tool changes from expanding into the
+    product, demo and acceptance Odoo suites while retaining their exact
+    control-plane unit checks and fail-closed routing for runtime changes.
+  product_result: >-
+    P4 tooling changes execute the owning CI contract checks without unnecessary
+    business ORM coverage. Backend workflow, runner, compose and unclassified
+    mixed changes continue to require the full backend closure.
+  why_here: >-
+    The defect is in P4 path ownership and backend-closure planning. Product
+    code, test assertions and runtime gates cannot correct an incorrectly broad
+    CI route.
+  why_not_elsewhere:
+    - Do not weaken backend workflows, runners, ORM assertions or required checks.
+    - Do not classify addons, frontend runtime, compose or test-carrier changes as P4 tooling.
+    - Do not skip the owning CI unit and workflow-contract checks.
+    - Do not infer a safe lane from a file name alone when the exact diff is mixed or unknown.
+  blast_radius:
+    behavior:
+      - pure backend CI planner and planning-test files use control-plane ownership
+      - exact P4 recipe-only changes in make/ci.mk do not require product/demo/acceptance ORM closure
+      - runtime workflow, runner, compose and mixed changes retain full closure
+      - tools with insufficient evidence fail closed to the previous broad route
+    exclusions:
+      - product source, contracts, permissions and frontend behavior
+      - performance budgets and browser assertions
+      - databases, deployment and persistent runtime state
+  acceptance:
+    - Pure planner and contract-test paths report backend=false and backend_tooling=false.
+    - Their registered non-zero CI unit checks pass.
+    - make/ci.mk is exempt from backend closure only when an exact P4 recipe proof holds.
+    - Mixed or unrecognized make/ci.mk changes still require backend closure.
+    - Existing backend runtime and workflow closure remains unchanged.
+  rollback: >-
+    Revert the ownership category, closure-routing change and tests. No product,
+    database or runtime state requires restoration.

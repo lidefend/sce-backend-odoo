@@ -1,0 +1,47 @@
+schema_version: 1
+
+goal:
+  id: LOCAL-TEST-SHM-01-20261203
+  title: Raise isolated test database shared memory safely
+  status: completed
+  formal_product_layer: P4
+  layer_target: Worktree-scoped local.test PostgreSQL shared-memory capacity.
+  module:
+    - docker-compose.test-isolation.yml
+    - scripts/verify/test_local_test_runner.py
+    - docs/ops/iterations
+  standard_vs_user_specific: platform_delivery_standard
+  objective: >-
+    Increase only the disposable local.test PostgreSQL container shared-memory
+    allocation so parallel project-task queries no longer exhaust Docker's
+    default 64 MiB /dev/shm and crash the test database.
+  product_result: >-
+    Isolated test attempts retain their exact database role, volume, lock and
+    module promises while PostgreSQL can execute required parallel queries
+    without environment-only DiskFull errors.
+  why_here: >-
+    Test carrier resource sizing is P4 environment configuration. Product code
+    and test assertions are not the owner of a container-level shared-memory
+    limit.
+  why_not_elsewhere:
+    - Do not disable PostgreSQL planner behavior globally.
+    - Do not change persistent dev, sample, clean, acceptance or production database settings.
+    - Do not weaken ORM test assertions or treat the DiskFull failure as a product defect.
+    - Do not hand-assemble a replacement test database or volume.
+  blast_radius:
+    behavior:
+      - local.test PostgreSQL shm_size increases from Docker's 64 MiB default to 256 MiB
+      - other Compose profiles and database duties remain unchanged
+      - test identity, isolation and cleanup contracts remain unchanged
+    exclusions:
+      - product source, contracts, permissions and performance budgets
+      - persistent databases and deployment
+      - parallel-query configuration changes
+  acceptance:
+    - The test isolation override declares a 256 MiB database shm_size.
+    - The isolated compose project resolves the larger value.
+    - verify.approval.contract_closure.orm passes after recreating the carrier.
+    - No test assertion is changed.
+  rollback: >-
+    Remove the test-only shm_size override and recreate the disposable test
+    database container. Persistent data and product behavior require no rollback.
