@@ -103,3 +103,13 @@ P0 formal-list 编译原先把页面顶层活动 `view_id` 与 tree/list 子表�
 顶层 ID 的正例和 tree 内部冲突反例。`verify.unified_page_contract.v2.assembler`
 同时通过，assembled cache 已提升到 v180 并重钉输入摘要。
 该修复仍需新的 exact-head full frontend lane。
+
+
+### Clean receipt 去重口径修复（PIT-086）
+
+精确 clean HEAD 已生成通过 receipt，但 `pr.push` 的 clean-HEAD 复用在历史目标
+重放后没有调用实际执行阶段的 `coalesce_orm_targets`。原始 83 个目标与 receipt 的
+78 个 required targets 不一致，导致 `verified_exact_receipt_missing` 并重复执行。
+
+修复让历史 selector 重放继续使用与实际 executor 相同的 ORM 去重和 remote 分流；
+RunScopedPlannerTest 22 项通过。`PIT-086` 记录该一致性要求。

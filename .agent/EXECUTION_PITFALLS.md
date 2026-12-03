@@ -700,3 +700,11 @@
 - 必须：formal-list 结构校验必须以正在编译的 tree/list surface carrier 自身身份为权威；只有列表表面没有身份时才回退页面顶层活动 ID，同一列表表面内部出现多个身份仍须失败。
 - 验证：PYTHONPATH=addons/smart_core:scripts/verify python3 scripts/verify/test_formal_list_configuration_baseline.py：14 tests passed，包含跨 sibling form 顶层 ID 的正例和 tree 内部冲突负例。
 - 来源：PR #1119 run 47155711141 job 144429024204: action_id=889 menu_id=565 list navigation 409 CONTRACT_SOURCE_VIEW_MISMATCH
+
+### PIT-086 — clean-HEAD receipt 重放必须复用同一 ORM 去重口径
+
+- 现象：clean HEAD 已通过 ci.local.iteration 并生成完整 receipt，但 pr.push 的 --reuse-clean-worktree 仍报 verified_exact_receipt_missing，随后重复执行数十个目标。
+- 根因：历史 selector 重放直接使用原始 select_iteration_targets 结果，没有套用执行阶段已有的 coalesce_orm_targets；78 个实际 requiredTargets 与 83 个原始重放目标不一致，closed receipt 被判无效。
+- 必须：任何 clean receipt 复用验证都必须用与实际执行阶段同一目标选择、ORM 去重和 remote 分流函数；历史重放只负责恢复变更路径和选择器版本，不能在聚合前改变执行口径。
+- 验证：PYTHONPATH=scripts/verify:scripts/ops python3 -m unittest scripts.verify.test_frontend_dev_incremental.RunScopedPlannerTest：22 tests passed，含历史重放调用 coalesce_orm_targets 的回归。
+- 来源：PR #1119 candidate 244f60935f28b64cd7385ac8fff6297ebae4ca5a: pr.push CLEAN_REUSE not_run reason=verified_exact_receipt_missing

@@ -6445,6 +6445,37 @@ class RunScopedPlannerTest(unittest.TestCase):
                     self.assertEqual(incremental.reuse_clean_worktree(fixture.root), 1)
                 self.assertIn(reason, output.getvalue())
 
+    def test_historical_iteration_reuses_the_executor_orm_coalescing(self):
+        source = '''\
+def select_iteration_targets(paths):
+    return ["verify.owner.orm", "verify.child.orm"]
+
+def remote_integration_targets(targets):
+    return set()
+'''
+        with (
+            mock.patch.object(incremental, "_historical_blob", return_value=source.encode()),
+            mock.patch.object(
+                incremental,
+                "coalesce_orm_targets",
+                return_value=(
+                    ["verify.owner.orm"],
+                    {"verify.child.orm": "verify.owner.orm"},
+                ),
+            ) as coalesce,
+        ):
+            local, remote = incremental._historical_iteration_partition(
+                self.fixture.root,
+                "a" * 40,
+                ["source/a.py"],
+            )
+        self.assertEqual(local, ["verify.owner.orm"])
+        self.assertEqual(remote, [])
+        coalesce.assert_called_once_with(
+            self.fixture.root,
+            ["verify.owner.orm", "verify.child.orm"],
+        )
+
     def test_worktree_execution_auto_registers_only_offline_affected_targets(self):
         fixture = self.fixture
         with (

@@ -4682,6 +4682,10 @@ def _historical_iteration_partition(root: Path, head: str, paths: list[str]) -> 
         or len(set(selected)) != len(selected)
     ):
         raise ValueError("historical target selector returned an invalid target set")
+    historical_selection = list(selected)
+    selected, covered = coalesce_orm_targets(root, selected)
+    if set(covered) - set(historical_selection):
+        raise ValueError("historical ORM coalescing returned an uncovered target")
     remote = partition(selected)
     if not isinstance(remote, set) or not remote.issubset(selected):
         raise ValueError("historical verifier returned an invalid remote target set")
