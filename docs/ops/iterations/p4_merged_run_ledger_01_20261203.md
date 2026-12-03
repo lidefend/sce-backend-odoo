@@ -34,3 +34,10 @@ unclaimed.
 - `make ci.local.iteration`: governance lane executed the ledger guard and
   passed with a non-zero test result.
 - `make ci.delivery.freeze.prepare`: passed; no generated report changed.
+
+## Mainline integration
+
+PR #1116 merged source
+`0d06d439e40f36aa1afee766dca160e6ce80d716` as squash commit
+`f73ba9f185f96cb949c1cff96b84510d1d75a0a1`. The active-run bindings for all
+four closed P4 batches and this terminal ledger batch are now removed.

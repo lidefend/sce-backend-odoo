@@ -3,7 +3,7 @@ schema_version: 1
 goal:
   id: P4-MERGED-RUN-LEDGER-01-20261203
   title: Close merged P4 delivery runs against current main
-  status: active
+  status: completed
   formal_product_layer: P4
   layer_target: Agent run lifecycle, exact merge records and active-run index consistency.
   module:
