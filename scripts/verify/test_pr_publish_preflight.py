@@ -106,6 +106,15 @@ pr.create: pr.publish.preflight
         self.assertIn("$(PR_PUBLISH_TARGETED_CHECKS)", recipe)
         self.assertIn("ci.local.iteration", recipe)
 
+    def test_clean_head_iteration_receipt_is_reused_before_rerunning_iteration(self):
+        makefile = (ROOT / "make" / "codex.mk").read_text(encoding="utf-8")
+        block = re.search(r"(?m)^pr\.publish\.preflight:[^\n]*\n(?:\t[^\n]*\n)+", makefile)
+        self.assertIsNotNone(block)
+        recipe = block.group()
+        reuse = "frontend_dev_incremental.py --reuse-clean-worktree"
+        self.assertIn(reuse, recipe)
+        self.assertLess(recipe.index(reuse), recipe.index("ci.local.iteration"))
+
 
 if __name__ == "__main__":
     unittest.main()

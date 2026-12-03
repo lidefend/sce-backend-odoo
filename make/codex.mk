@@ -443,6 +443,8 @@ pr.publish.preflight: guard.prod.forbid
 	    esac; \
 	  done; \
 	  $(MAKE) --no-print-directory $(PR_PUBLISH_TARGETED_CHECKS); \
+	elif python3 scripts/verify/frontend_dev_incremental.py --reuse-clean-worktree; then \
+	  echo "[pr.publish.preflight] reused verified clean-HEAD iteration receipt"; \
 	else \
 	  $(MAKE) --no-print-directory ci.local.iteration; \
 	fi
@@ -652,6 +654,7 @@ CREATE_WORKTREE_BRANCH ?=
 CREATE_WORKTREE_BASE ?=
 CREATE_WORKTREE_CONFIRM ?=
 WORKTREE_PREPARE_TARGETS ?= agent.pitfalls.read fe.install.cached
+WORKTREE_PREPARE_ENV_FILE ?= $(ROOT_DIR)/.env.dev
 CANDIDATE_WORKTREE ?= $(ROOT_DIR)
 EVIDENCE_ARCHIVE_MANIFEST ?=
 EVIDENCE_ARCHIVE_ROOT ?=
@@ -727,7 +730,9 @@ workspace.worktree.create: guard.prod.forbid
 		--base "$(CREATE_WORKTREE_BASE)" \
 		$(if $(filter 1,$(APPLY)),--apply --confirm "$(CREATE_WORKTREE_CONFIRM)",)
 	@if [ "$(APPLY)" = "1" ]; then \
-	  $(MAKE) --no-print-directory -C "$(CREATE_WORKTREE)" $(WORKTREE_PREPARE_TARGETS); \
+	  test -f "$(WORKTREE_PREPARE_ENV_FILE)" || { echo "❌ worktree preparation ENV_FILE not found: $(WORKTREE_PREPARE_ENV_FILE)"; exit 2; }; \
+	  $(MAKE) --no-print-directory -C "$(CREATE_WORKTREE)" \
+	    ENV=dev ENV_FILE="$(WORKTREE_PREPARE_ENV_FILE)" $(WORKTREE_PREPARE_TARGETS); \
 	fi
 
 workspace.evidence.archive: guard.prod.forbid

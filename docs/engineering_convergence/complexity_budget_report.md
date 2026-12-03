@@ -15,9 +15,9 @@ Generated from repository source files. This report is informational during the 
 | 7954 | Python source | `addons/smart_core/core/unified_page_contract_v2_assembler.py` |
 | 7092 | Python source | `scripts/verify/frontend_scene_component_bridge_guard.py` |
 | 6920 | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
+| 6652 | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
 | 6606 | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
-| 6581 | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
-| 6108 | Python source | `scripts/verify/frontend_dev_incremental.py` |
+| 6156 | Python source | `scripts/verify/frontend_dev_incremental.py` |
 | 5319 | Python source | `addons/smart_core/app_config_engine/services/assemblers/page_assembler.py` |
 | 5294 | Python source | `scripts/verify/business_config_approval_runtime_smoke.py` |
 | 5028 | JavaScript source | `scripts/verify/local_dev_candidate_visual_smoke.mjs` |
@@ -178,8 +178,8 @@ Generated from repository source files. This report is informational during the 
 | 1121 | Python source | `scripts/release/production_backup_restore.py` |
 | 1117 | Python source | `scripts/ops/codex_agent_controller.py` |
 | 1111 | Python source | `addons/smart_core/handlers/load_contract.py` |
+| 1109 | Python source | `scripts/ci/test_backend_suite_plan.py` |
 | 1108 | Python source | `addons/smart_core/handlers/execute_button.py` |
-| 1100 | Python source | `scripts/ci/test_backend_suite_plan.py` |
 | 1096 | TypeScript source | `frontend/apps/web/src/pages/contractForm/formConfigHelpers.ts` |
 | 1096 | JavaScript source | `scripts/verify/local_dev_project_create_contract_driver_probe.mjs` |
 | 1095 | Python source | `addons/smart_construction_core/models/core/payment_ledger.py` |
@@ -209,6 +209,7 @@ Generated from repository source files. This report is informational during the 
 | 965 | Python source | `scripts/ops/test_daily_runtime_duty_identity.py` |
 | 965 | Python source | `scripts/verify/test_native_view_workflow_action_coverage_guard.py` |
 | 963 | Python source | `addons/smart_construction_core/models/core/labor_management.py` |
+| 956 | Python source | `scripts/ci/backend_suite_plan.py` |
 | 950 | Python source | `addons/smart_core/model/ui_tenant_extension_field.py` |
 | 948 | Python source | `scripts/ops/test_daily_runtime_duty_edition_release.py` |
 | 947 | Python source | `scripts/ci/test_backend_test_suite_dispatch_contract.py` |
@@ -217,7 +218,6 @@ Generated from repository source files. This report is informational during the 
 | 940 | Python source | `scripts/verify/test_local_quick_evidence.py` |
 | 932 | TypeScript source | `frontend/apps/web/src/app/presentation/contractFormPresenter.ts` |
 | 921 | Python source | `scripts/verify/test_contract_fidelity_plan_guard.py` |
-| 920 | Python source | `scripts/ci/backend_suite_plan.py` |
 | 919 | Python source | `addons/smart_construction_core/handlers/my_work_summary.py` |
 | 910 | Python source | `addons/smart_construction_core/models/core/equipment_management.py` |
 | 907 | JavaScript source | `scripts/verify/frontend_color_role_browser_audit.mjs` |
@@ -292,9 +292,9 @@ Generated from repository source files. This report is informational during the 
 | 7954 | split_plan_required | Python source | `addons/smart_core/core/unified_page_contract_v2_assembler.py` |
 | 7092 | split_plan_required | Python source | `scripts/verify/frontend_scene_component_bridge_guard.py` |
 | 6920 | split_plan_required | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
+| 6652 | split_plan_required | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
 | 6606 | split_plan_required | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
-| 6581 | split_plan_required | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
-| 6108 | split_plan_required | Python source | `scripts/verify/frontend_dev_incremental.py` |
+| 6156 | split_plan_required | Python source | `scripts/verify/frontend_dev_incremental.py` |
 | 5319 | split_plan_required | Python source | `addons/smart_core/app_config_engine/services/assemblers/page_assembler.py` |
 | 5294 | split_plan_required | Python source | `scripts/verify/business_config_approval_runtime_smoke.py` |
 | 5028 | split_plan_required | JavaScript source | `scripts/verify/local_dev_candidate_visual_smoke.mjs` |

@@ -1,0 +1,115 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "ffa6749411bd07cf118845d902914ad6403c5e95",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/P4-EXECUTION-EFFICIENCY-01-20261203.yaml",
+    ".agent/runs/P4-EXECUTION-EFFICIENCY-01-20261203/run.json",
+    "config/ci/backend_module_runtime_weights_v1.json",
+    "docs/ops/codex_workspace_execution_rules.md",
+    "docs/ops/iterations/p4_execution_efficiency_01_20261203.md",
+    "make/codex.mk",
+    "scripts/ci/backend_suite_plan.py",
+    "scripts/ci/test_backend_suite_plan.py",
+    "scripts/ops/test_safe_worktree_create.py",
+    "scripts/verify/frontend_dev_incremental.py",
+    "scripts/verify/test_frontend_dev_incremental.py",
+    "scripts/verify/test_pr_publish_preflight.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "existing local Make tools and isolated Python/Git fixtures; no database or service access"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Planner, receipt reuse and worktree preparation changes require focused routing, negative and integration checks."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The exact candidate must prove workflow contracts and unchanged backend selection behavior."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "This ordinary P4 efficiency batch does not claim release qualification or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "The batch changes only CI planning and delivery-tool evidence reuse."
+    }
+  },
+  "checks": {
+    "backend_suite_plan": {
+      "target": "verify.ci.backend_impact_plan.unit",
+      "inputs": [
+        "config/ci/backend_module_runtime_weights_v1.json",
+        "scripts/ci/backend_suite_plan.py",
+        "scripts/ci/test_backend_suite_plan.py"
+      ],
+      "kind": "offline"
+    },
+    "frontend_incremental_planner": {
+      "target": "verify.frontend.dev.incremental.unit",
+      "inputs": [
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py",
+        "scripts/ops/incremental_execution.py"
+      ],
+      "kind": "offline"
+    },
+    "push_preflight": {
+      "target": "verify.pr.push.unit",
+      "inputs": [
+        "make/codex.mk",
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_pr_publish_preflight.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "results": [
+    {
+      "check": "backend_suite_plan",
+      "status": "passed",
+      "test_count": 69,
+      "evidence": "python3 scripts/ci/test_backend_suite_plan.py"
+    },
+    {
+      "check": "frontend_incremental_planner",
+      "status": "passed",
+      "test_count": 338,
+      "evidence": "verify.frontend.dev.incremental.unit within ci.local.iteration"
+    },
+    {
+      "check": "push_preflight",
+      "status": "passed",
+      "test_count": 9,
+      "evidence": "python3 -m unittest scripts.verify.test_pr_publish_preflight"
+    },
+    {
+      "check": "worktree_prepare",
+      "status": "passed",
+      "test_count": 9,
+      "evidence": "python3 -m unittest scripts.ops.test_safe_worktree_create"
+    },
+    {
+      "check": "ci_local_iteration",
+      "status": "passed",
+      "executed_targets": 11,
+      "evidence": ".runtime/frontend-dev-validation/executions/20261203T085607Z-3201793-964487370/receipt.json"
+    }
+  ],
+  "blockers": [],
+  "next_exact_step": "Commit the validated P4 efficiency batch, publish it, and verify exact-head required checks and independent review.",
+  "id": "P4-EXECUTION-EFFICIENCY-01-20261203",
+  "branch": "refactor/p4-execution-efficiency-20261203",
+  "status": "active",
+  "goal": ".agent/goals/P4-EXECUTION-EFFICIENCY-01-20261203.yaml",
+  "record": "docs/ops/iterations/p4_execution_efficiency_01_20261203.md"
+}

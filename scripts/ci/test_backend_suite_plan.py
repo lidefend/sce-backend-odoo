@@ -14,6 +14,15 @@ import backend_suite_plan as planner
 
 
 class ShardPlanTest(unittest.TestCase):
+    def test_runtime_weight_baseline_is_bounded_and_nonempty(self):
+        weights = planner.module_runtime_weights()
+        self.assertIn('smart_construction_core', weights)
+        self.assertGreater(
+            weights['smart_construction_core'],
+            weights['smart_construction_portal'],
+        )
+        self.assertTrue(all(type(value) is float and value > 0 for value in weights.values()))
+
     def test_frozen_file_lookups_do_not_rebuild_the_plan(self):
         plan = {
             'scope_mode': 'focused',

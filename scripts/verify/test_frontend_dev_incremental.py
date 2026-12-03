@@ -6365,6 +6365,77 @@ class RunScopedPlannerTest(unittest.TestCase):
             ".runtime/check.log",
         )
 
+    def test_clean_worktree_reuse_requires_verified_exact_receipt(self):
+        fixture = self.fixture
+        with (
+            mock.patch.object(
+                incremental,
+                "resolve_run",
+                return_value=(".agent/runs/TEST/run.json", fixture.run),
+            ),
+            mock.patch.object(
+                incremental,
+                "iteration_scope",
+                return_value=(fixture.run["baseline_sha"], "run_baseline", ["source/a.py"]),
+            ),
+            mock.patch.object(incremental, "validation_exclusion_targets", return_value=set()),
+            mock.patch.object(incremental, "select_targets", return_value=["verify.test"]),
+            mock.patch.object(incremental, "check_states", return_value={}),
+            mock.patch.object(
+                incremental,
+                "governed_environment_identity",
+                return_value={"head": "a" * 40, "worktreeClean": True},
+            ),
+            mock.patch.object(
+                incremental,
+                "incremental_verified_receipt",
+                return_value=fixture.root / ".runtime/exact/receipt.json",
+            ) as verified,
+            redirect_stdout(io.StringIO()) as output,
+        ):
+            self.assertEqual(incremental.reuse_clean_worktree(fixture.root), 0)
+        self.assertIn("CLEAN_REUSE passed", output.getvalue())
+        verified.assert_called_once()
+
+    def test_clean_worktree_reuse_fails_closed_for_dirty_or_missing_evidence(self):
+        fixture = self.fixture
+        base = (
+            mock.patch.object(
+                incremental,
+                "resolve_run",
+                return_value=(".agent/runs/TEST/run.json", fixture.run),
+            ),
+            mock.patch.object(
+                incremental,
+                "iteration_scope",
+                return_value=(fixture.run["baseline_sha"], "run_baseline", ["source/a.py"]),
+            ),
+            mock.patch.object(incremental, "validation_exclusion_targets", return_value=set()),
+            mock.patch.object(incremental, "select_targets", return_value=["verify.test"]),
+            mock.patch.object(incremental, "check_states", return_value={}),
+        )
+        for identity, receipt, reason in (
+            ({"worktreeClean": False}, None, "worktree_dirty"),
+            ({"worktreeClean": True}, None, "verified_exact_receipt_missing"),
+        ):
+            with self.subTest(reason=reason):
+                with (
+                    base[0], base[1], base[2], base[3], base[4],
+                    mock.patch.object(
+                        incremental,
+                        "governed_environment_identity",
+                        return_value=identity,
+                    ),
+                    mock.patch.object(
+                        incremental,
+                        "incremental_verified_receipt",
+                        return_value=receipt,
+                    ),
+                    redirect_stdout(io.StringIO()) as output,
+                ):
+                    self.assertEqual(incremental.reuse_clean_worktree(fixture.root), 1)
+                self.assertIn(reason, output.getvalue())
+
     def test_worktree_execution_auto_registers_only_offline_affected_targets(self):
         fixture = self.fixture
         with (

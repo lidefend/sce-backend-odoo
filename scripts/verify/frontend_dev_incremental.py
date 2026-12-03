@@ -1795,6 +1795,7 @@ RULES = (
         "scripts/ci/test_backend_impact_plan.py",
         "scripts/ci/backend_suite_plan.py",
         "scripts/ci/test_backend_suite_plan.py",
+        "config/ci/backend_module_runtime_weights_v1.json",
         "scripts/ci/backend_changed_test_coverage.py",
         "scripts/ci/test_backend_changed_test_coverage.py",
         "scripts/ci/backend_test_receipt.py",
@@ -2562,6 +2563,8 @@ RULES = (
     )),
     Rule((
         "scripts/ops/branch_cleanup_safe.sh",
+        "scripts/ops/safe_worktree_create.py",
+        "scripts/ops/test_safe_worktree_create.py",
         "scripts/ops/test_safe_worktree_cleanup.py",
     ), (
         "verify.workspace.worktree.guard",
@@ -6017,6 +6020,37 @@ def execute_worktree(
     )
 
 
+def reuse_clean_worktree(root: Path = ROOT) -> int:
+    """Verify an exact clean-HEAD iteration receipt without executing targets."""
+    selected = resolve_run(root)
+    if selected is None:
+        raise RunError("no registered run; select/register one goal before iteration")
+    _, run = selected
+    if run["status"] in ("completed", "superseded"):
+        raise RunError("selected run is closed; register/select the next task")
+    # Reuse is bound to the registered batch, not to a same-HEAD checkpoint
+    # whose scope is intentionally empty. Recompute from the run baseline so
+    # the receipt keeps the complete changed-path and target identity.
+    paths = _paths_since(root, run["baseline_sha"])
+    excluded = validation_exclusion_targets(run)
+    required = set(select_iteration_targets(paths)) - excluded
+    identity = governed_environment_identity(root, run, required)
+    if identity.get("worktreeClean") is not True:
+        print("[local.incremental] CLEAN_REUSE not_run reason=worktree_dirty")
+        return 1
+    receipt = incremental_verified_receipt(
+        root,
+        paths,
+        sorted(required),
+        identity,
+    )
+    if receipt is None:
+        print("[local.incremental] CLEAN_REUSE not_run reason=verified_exact_receipt_missing")
+        return 1
+    print(f"[local.incremental] CLEAN_REUSE passed receipt={_json_path(receipt, root)}")
+    return 0
+
+
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser()
     parser.add_argument(
@@ -6036,6 +6070,11 @@ def parse_args() -> argparse.Namespace:
         "--execute-worktree",
         action="store_true",
         help="execute every required affected L2 target for the registered run",
+    )
+    parser.add_argument(
+        "--reuse-clean-worktree",
+        action="store_true",
+        help="verify an exact clean-HEAD iteration receipt without executing targets",
     )
     parser.add_argument("--path", action="append", default=[], help="validate an explicit repository-relative path")
     parser.add_argument("--interval", type=float, default=0.75)
@@ -6071,9 +6110,11 @@ def main() -> int:
         args.plan_worktree or args.execute_worktree
     ):
         raise SystemExit("--channel is only supported with --plan-worktree or --execute-worktree")
-    if sum((args.watch, args.plan_worktree, args.plan_branch, args.execute_worktree)) > 1:
+    if sum((args.watch, args.plan_worktree, args.plan_branch,
+            args.execute_worktree, args.reuse_clean_worktree)) > 1:
         raise SystemExit(
-            "--watch, --plan-worktree, --plan-branch and --execute-worktree are mutually exclusive"
+            "--watch, --plan-worktree, --plan-branch, --execute-worktree and "
+            "--reuse-clean-worktree are mutually exclusive"
         )
     if args.plan_branch:
         if args.path:
@@ -6093,6 +6134,13 @@ def main() -> int:
             raise SystemExit("--execute-worktree does not accept --path")
         try:
             return execute_worktree(channel=args.channel)
+        except RunError as exc:
+            raise SystemExit(f"run reconciliation required: {exc}") from exc
+    if args.reuse_clean_worktree:
+        if args.path:
+            raise SystemExit("--reuse-clean-worktree does not accept --path")
+        try:
+            return reuse_clean_worktree()
         except RunError as exc:
             raise SystemExit(f"run reconciliation required: {exc}") from exc
     if not args.path:

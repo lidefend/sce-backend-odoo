@@ -24,6 +24,26 @@ import evidence_scope
 
 SUITE_NAMES = ('product', 'demo', 'acceptance')
 MODULE_SETS_PATH = 'config/tenant/module_sets.v1.json'
+MODULE_WEIGHTS_PATH = 'config/ci/backend_module_runtime_weights_v1.json'
+
+
+def module_runtime_weights() -> dict[str, float]:
+    """Load the reviewed fallback cost baseline; historical actuals override it."""
+    path = Path(__file__).resolve().parents[2] / MODULE_WEIGHTS_PATH
+    try:
+        data = json.loads(path.read_text(encoding='utf-8'))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise ValueError('invalid backend module runtime weights') from exc
+    modules = data.get('modules')
+    if data.get('schema_version') != 'backend-module-runtime-weights/v1' or not isinstance(modules, dict):
+        raise ValueError('invalid backend module runtime weights schema')
+    result = {}
+    for name, value in modules.items():
+        if (not isinstance(name, str) or not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*', name)
+                or type(value) not in (int, float) or not math.isfinite(value) or value <= 0):
+            raise ValueError('invalid backend module runtime weight')
+        result[name] = float(value)
+    return result
 
 
 def suite_modules(suite: str, modules: list[str], graph: dict, *, allow_empty: bool = False) -> list[str]:
@@ -260,10 +280,22 @@ def build_plan(
                 raise ValueError('override contains a module without runnable tests')
             selected.update(modules=modules, mode='explicit_override', reasons=['owner_dispatch_override'])
     groups = preparation_groups(after, selected['modules'])
+    weights = module_runtime_weights()
+    durations = {
+        name: weights[name]
+        for name in selected['modules']
+        if name in weights
+    }
     plan = {**selected, 'base': base, 'head': head, 'suite': suite, 'scope_mode': 'full',
             'changed_deletions': sorted(deleted_paths),
             'preparation_groups': groups,
-            'shards': partition(selected['modules'], groups=groups) if selected['modules'] else []}
+            'shards': partition(selected['modules'], durations=durations, groups=groups) if selected['modules'] else []}
+    plan['shard_scheduling'] = {
+        'method': 'dependency_affinity_then_longest_processing_time' if groups else 'longest_processing_time',
+        'estimate_policy': 'reviewed_observed_module_seconds',
+        'duration_source': 'authenticated_history_then_observed_baseline',
+        'weighted_modules': sorted(durations),
+    }
     module_scope = set(plan['modules'])
     coverage = changed_coverage.changed_tests(base, head)
     if not base and changed_coverage.MANAGED_MODULE in module_scope:
@@ -674,13 +706,17 @@ def apply_reuse_decision(plan: dict, decisions: list[dict]) -> dict:
     reuse = sorted(target for target, decision in by_target.items() if decision == 'REUSE')
     result = dict(plan)
     run_set = set(run)
-    durations = {
+    historical_durations = {
         row['target']: row['previous_actual_duration']
         for row in decisions
         if row['target'] in run_set
         and type(row.get('previous_actual_duration')) in (int, float)
         and math.isfinite(row['previous_actual_duration'])
         and row['previous_actual_duration'] >= 0
+    }
+    durations = {
+        **{name: value for name, value in module_runtime_weights().items() if name in run_set},
+        **historical_durations,
     }
     groups = [sorted(set(group) & run_set) for group in plan.get('preparation_groups', [])]
     groups = [group for group in groups if group]
