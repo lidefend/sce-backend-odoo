@@ -887,6 +887,14 @@ entries:
   dispose: class-selected
   gate: 'make:verify.native_business.execution.orm :: native_business_execution'
   reason: Real native contract and execution journeys replace model-bound public operation intents.
+- group: native_context_configuration
+  kind: odoo_tag
+  status: on-demand
+  owner: construction-product
+  dispose: class-selected
+  gate: 'make:verify.contract.native_context.orm :: /TestNativeContextConfigurationRegression (class selection)'
+  reason: Targeted native context regression selected by the affected local iteration mapping;
+    full configuration audit remains a separate explicit entry.
 - group: native_occurrence_contract
   kind: odoo_tag
   status: on-demand

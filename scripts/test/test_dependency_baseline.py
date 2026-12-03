@@ -46,6 +46,35 @@ class PreparationTests(unittest.TestCase):
         env = self.environment()
         self.assertEqual(baseline.identity(env), baseline.identity(dict(env, SC_TEST_TARGET_DB='sc_suite_ci_portal_retry1')))
 
+    def test_partition_targets_and_retries_share_only_pristine_baseline_identity(self):
+        env = self.environment()
+        for part in (0, 1, 3, 12):
+            for retry in ('', '_retry1'):
+                database = f'sc_suite_ci_portal__part_{part}{retry}'
+                with self.subTest(database=database):
+                    self.assertEqual(baseline.identity(env), baseline.identity(
+                        dict(env, SC_TEST_TARGET_DB=database)))
+
+    def test_partition_identity_keeps_module_namespace_and_name_limits(self):
+        for database in (
+            'sc_suite_ci_other__part_0', 'sc_suite_ci_portal_extra__part_0',
+            'sc_suite_ci_portal__part_', 'sc_suite_ci_portal__part_-1',
+            'sc_suite_ci_portal__part_01', 'sc_suite_ci_portal__part_0_retry2',
+            'sc_suite_ci_portal__part_0_retry1_retry1',
+            'sc_suite_ci_portal__part_0;DROP', 'sc_suite_ci_portal__part_0\n',
+            'sc_suite_ci_portal__part_' + '1' * 40,
+        ):
+            with self.subTest(database=database), self.assertRaises(ValueError):
+                baseline.identity(dict(self.environment(), SC_TEST_TARGET_DB=database))
+
+    def test_industry_partition_still_uses_fresh_installation(self):
+        for retry in ('', '_retry1'):
+            env = dict(self.environment(), SC_TEST_TARGET_MODULE=baseline.CORE,
+                       SC_TEST_TARGET_DB=f'sc_suite_ci_{baseline.CORE}__part_2{retry}')
+            with self.subTest(retry=retry), patch.object(baseline.subprocess, 'run') as install:
+                baseline.prepare(env)
+                install.assert_not_called()
+
     def test_only_transitive_industry_consumers_use_baseline(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)

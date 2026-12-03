@@ -14,7 +14,7 @@ BASE = "b" * 40
 TREE = "c" * 40
 
 
-def plan(*, suite="product", head=HEAD, base="", modules=None):
+def plan(*, suite="product", head=HEAD, base="", modules=None, tasks=None):
     modules = modules or [f"{suite}_module"]
     return {
         "head": head,
@@ -22,7 +22,11 @@ def plan(*, suite="product", head=HEAD, base="", modules=None):
         "suite": suite,
         "scope_mode": "full",
         "modules": modules,
-        "shards": [{"index": 0, "modules": modules}],
+        "shards": [{
+            "index": 0,
+            "modules": modules,
+            **({"tasks": tasks} if tasks is not None else {}),
+        }],
     }
 
 
@@ -78,12 +82,46 @@ class PlanTests(unittest.TestCase):
                     allowed_bases={BASE},
                 )
 
+    def test_plan_accepts_unique_segment_tasks_and_rejects_task_drift(self):
+        modules = ["core", "portal"]
+        tasks = [
+            {
+                "module": "core",
+                "execution": f"core__part_{index}",
+                "test_tags": f"*/core:Test{index}",
+            }
+            for index in range(4)
+        ] + [{
+            "module": "portal",
+            "execution": "",
+            "test_tags": "",
+        }]
+        lanes.validate_plan(
+            plan(base=BASE, modules=modules, tasks=tasks),
+            head=HEAD,
+            suite="product",
+            expected_modules=modules,
+            allowed_bases={BASE},
+        )
+        for invalid_tasks in (
+            [*tasks, dict(tasks[0])],
+            [{**task, "execution": "bad execution"} for task in tasks],
+            tasks[:-1],
+        ):
+            with self.subTest(invalid_tasks=invalid_tasks), self.assertRaises(lanes.LaneError):
+                lanes.validate_plan(
+                    plan(base=BASE, modules=modules, tasks=invalid_tasks),
+                    head=HEAD,
+                    suite="product",
+                    expected_modules=modules,
+                    allowed_bases={BASE},
+                )
+
     def test_closure_surface_is_exact_and_unknown_paths_do_not_require_all_lanes(self):
         for path in (
             ".github/workflows/backend_test_suite.yml",
             ".github/workflows/professional_quality_gate.yml",
             "make/ci.mk",
-            "scripts/ci/backend_suite_plan.py",
             "scripts/test/test.sh",
         ):
             self.assertTrue(lanes.required_for_paths([path]), path)
@@ -96,6 +134,7 @@ class PlanTests(unittest.TestCase):
 
     def test_pure_p4_ci_contract_does_not_expand_to_backend_suites(self):
         for path in (
+            *lanes.TOOL_ONLY_PATHS,
             "scripts/ci/backend_iteration_lanes.py",
             "scripts/ci/test_backend_iteration_lanes.py",
             "scripts/ci/test_backend_test_suite_dispatch_contract.py",
@@ -104,7 +143,7 @@ class PlanTests(unittest.TestCase):
                 self.assertFalse(lanes.required_for_paths([path]))
         self.assertTrue(lanes.required_for_paths([
             "scripts/ci/backend_iteration_lanes.py",
-            "scripts/ci/backend_suite_plan.py",
+            "scripts/test/dependency_baseline.py",
         ]))
 
     def test_make_ci_closure_exemption_requires_an_exact_p4_recipe_scope(self):
@@ -121,7 +160,7 @@ class PlanTests(unittest.TestCase):
                 head=HEAD,
             ))
             self.assertTrue(lanes.required_for_paths(
-                ["make/ci.mk", "scripts/ci/backend_suite_plan.py"],
+                ["make/ci.mk", "scripts/test/dependency_baseline.py"],
                 base=BASE,
                 head=HEAD,
             ))
@@ -130,7 +169,7 @@ class PlanTests(unittest.TestCase):
     def test_pure_planner_test_does_not_expand_to_all_database_suites(self):
         pure = "scripts/ci/test_backend_impact_plan.py"
         self.assertFalse(lanes.required_for_paths([pure]))
-        for runtime in ("scripts/ci/backend_impact_plan.py",
+        for runtime in ("scripts/test/dependency_baseline.py",
                         ".github/workflows/backend_new_suite.yml", "scripts/ci/test_backend_unknown.py"):
             with self.subTest(runtime=runtime):
                 self.assertTrue(lanes.required_for_paths([pure, runtime]))

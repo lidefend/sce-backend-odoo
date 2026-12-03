@@ -272,7 +272,7 @@ codex.run: guard.prod.forbid
 	esac
 
 # ------------------ PR (Codex-safe) ------------------
-.PHONY: pr.publish.preflight pr.create pr.status pr.push pr.update pr.review pr.ready pr.merge pr.merge.local_quick_gate verify.pr.push.unit verify.pr.review.unit
+.PHONY: pr.publish.preflight pr.create pr.status pr.push pr.update pr.retarget pr.review pr.ready pr.merge pr.merge.local_quick_gate verify.pr.push.unit verify.pr.review.unit
 
 PR_BASE ?= main
 PR_STACK ?= 0
@@ -350,6 +350,65 @@ pr.update: guard.prod.forbid
 	fi; \
 	echo "[pr.update] branch=$$BR ENV=$$ENV_NAME PR=$$PR"; \
 	eval "gh pr edit $$PR $$ARGS"; \
+	'
+
+PR_RETARGET_FROM ?=
+PR_RETARGET_MAIN ?=
+
+# Move an open stacked PR to main only after its exact published head has been
+# synchronized with that main. Readback is part of the mutation.
+pr.retarget: guard.prod.forbid
+	@bash -lc '\
+	set -euo pipefail; \
+	BR="$$(git rev-parse --abbrev-ref HEAD)"; \
+	if ! echo "$$BR" | grep -Eq "$(CODEX_ALLOWED_WRITE_BRANCH_REGEX)"; then \
+	  echo "[DENY] pr.retarget: branch not allowed: $$BR"; exit 2; \
+	fi; \
+	ENV_NAME="$${ENV:-dev}"; \
+	if [ "$$ENV_NAME" = "prod" ]; then \
+	  echo "[DENY] pr.retarget: ENV=prod is forbidden"; exit 3; \
+	fi; \
+	PR="$${PR:-}"; \
+	if ! [[ "$$PR" =~ ^[0-9]+$$ ]]; then \
+	  echo "[DENY] pr.retarget: PR must be a numeric pull request number"; exit 4; \
+	fi; \
+	EXPECTED="$${EXPECTED_HEAD:-}"; \
+	if ! [[ "$$EXPECTED" =~ ^[0-9a-f]{40}$$ ]]; then \
+	  echo "[DENY] pr.retarget: EXPECTED_HEAD must be a full lowercase commit SHA"; exit 5; \
+	fi; \
+	FROM="$${PR_RETARGET_FROM:-}"; \
+	MAIN="$${PR_RETARGET_MAIN:-}"; \
+	if [ -z "$$FROM" ] || ! [[ "$$MAIN" =~ ^[0-9a-f]{40}$$ ]]; then \
+	  echo "[DENY] pr.retarget: PR_RETARGET_FROM and full PR_RETARGET_MAIN are required"; exit 6; \
+	fi; \
+	if [ -n "$$(git status --porcelain --untracked-files=all)" ]; then \
+	  echo "[DENY] pr.retarget: worktree must be clean"; exit 7; \
+	fi; \
+	if [ "$$(git rev-parse HEAD)" != "$$EXPECTED" ]; then \
+	  echo "[DENY] pr.retarget: local HEAD does not match EXPECTED_HEAD"; exit 8; \
+	fi; \
+	REMOTE_BRANCH="$$(git ls-remote --heads origin "refs/heads/$$BR" | awk "{print \$$1}")"; \
+	if [ "$$REMOTE_BRANCH" != "$$EXPECTED" ]; then \
+	  echo "[DENY] pr.retarget: remote branch head does not match EXPECTED_HEAD"; exit 9; \
+	fi; \
+	LIVE_MAIN="$$(git ls-remote --heads origin refs/heads/main | awk "{print \$$1}")"; \
+	if [ "$$LIVE_MAIN" != "$$MAIN" ]; then \
+	  echo "[DENY] pr.retarget: live main does not match PR_RETARGET_MAIN"; exit 10; \
+	fi; \
+	read -r ACTUAL BASE STATE DRAFT < <(gh pr view "$$PR" \
+	  --json headRefOid,baseRefName,state,isDraft \
+	  --jq "[.headRefOid,.baseRefName,.state,(.isDraft|tostring)]|@tsv"); \
+	if [ "$$ACTUAL" != "$$EXPECTED" ] || [ "$$BASE" != "$$FROM" ] || [ "$$STATE" != "OPEN" ]; then \
+	  echo "[DENY] pr.retarget: PR identity/base/state mismatch actual=$$ACTUAL base=$$BASE state=$$STATE"; exit 11; \
+	fi; \
+	echo "[pr.retarget] PR=$$PR base=$$BASE->main head=$$ACTUAL main=$$MAIN draft=$$DRAFT"; \
+	gh pr edit "$$PR" --base main; \
+	read -r READBACK_BASE READBACK_STATE < <(gh pr view "$$PR" \
+	  --json baseRefName,state --jq "[.baseRefName,.state]|@tsv"); \
+	if [ "$$READBACK_BASE" != "main" ] || [ "$$READBACK_STATE" != "OPEN" ]; then \
+	  echo "[DENY] pr.retarget: readback failed base=$$READBACK_BASE state=$$READBACK_STATE"; exit 12; \
+	fi; \
+	echo "[pr.retarget] PASS PR=$$PR base=main head=$$EXPECTED"; \
 	'
 
 PR_REVIEW_CONFIG_DIR ?=
@@ -443,6 +502,8 @@ pr.publish.preflight: guard.prod.forbid
 	    esac; \
 	  done; \
 	  $(MAKE) --no-print-directory $(PR_PUBLISH_TARGETED_CHECKS); \
+	elif python3 scripts/verify/frontend_dev_incremental.py --reuse-clean-worktree; then \
+	  echo "[pr.publish.preflight] reused verified clean-HEAD iteration receipt"; \
 	else \
 	  $(MAKE) --no-print-directory ci.local.iteration; \
 	fi
@@ -652,6 +713,7 @@ CREATE_WORKTREE_BRANCH ?=
 CREATE_WORKTREE_BASE ?=
 CREATE_WORKTREE_CONFIRM ?=
 WORKTREE_PREPARE_TARGETS ?= agent.pitfalls.read fe.install.cached
+WORKTREE_PREPARE_ENV_FILE ?= $(ROOT_DIR)/.env.dev
 CANDIDATE_WORKTREE ?= $(ROOT_DIR)
 EVIDENCE_ARCHIVE_MANIFEST ?=
 EVIDENCE_ARCHIVE_ROOT ?=
@@ -727,7 +789,9 @@ workspace.worktree.create: guard.prod.forbid
 		--base "$(CREATE_WORKTREE_BASE)" \
 		$(if $(filter 1,$(APPLY)),--apply --confirm "$(CREATE_WORKTREE_CONFIRM)",)
 	@if [ "$(APPLY)" = "1" ]; then \
-	  $(MAKE) --no-print-directory -C "$(CREATE_WORKTREE)" $(WORKTREE_PREPARE_TARGETS); \
+	  test -f "$(WORKTREE_PREPARE_ENV_FILE)" || { echo "❌ worktree preparation ENV_FILE not found: $(WORKTREE_PREPARE_ENV_FILE)"; exit 2; }; \
+	  $(MAKE) --no-print-directory -C "$(CREATE_WORKTREE)" \
+	    ENV=dev ENV_FILE="$(WORKTREE_PREPARE_ENV_FILE)" $(WORKTREE_PREPARE_TARGETS); \
 	fi
 
 workspace.evidence.archive: guard.prod.forbid

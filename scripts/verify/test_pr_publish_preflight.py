@@ -106,6 +106,34 @@ pr.create: pr.publish.preflight
         self.assertIn("$(PR_PUBLISH_TARGETED_CHECKS)", recipe)
         self.assertIn("ci.local.iteration", recipe)
 
+    def test_clean_head_iteration_receipt_is_reused_before_rerunning_iteration(self):
+        makefile = (ROOT / "make" / "codex.mk").read_text(encoding="utf-8")
+        block = re.search(r"(?m)^pr\.publish\.preflight:[^\n]*\n(?:\t[^\n]*\n)+", makefile)
+        self.assertIsNotNone(block)
+        recipe = block.group()
+        reuse = "frontend_dev_incremental.py --reuse-clean-worktree"
+        self.assertIn(reuse, recipe)
+        self.assertLess(recipe.index(reuse), recipe.index("ci.local.iteration"))
+
+    def test_stacked_pr_retarget_is_exact_and_readback_bound(self):
+        makefile = (ROOT / "make" / "codex.mk").read_text(encoding="utf-8")
+        block = re.search(r"(?m)^pr\.retarget:[^\n]*\n(?:\t[^\n]*\n)+", makefile)
+        self.assertIsNotNone(block)
+        recipe = block.group()
+        for required in (
+            "PR_RETARGET_FROM",
+            "PR_RETARGET_MAIN",
+            "remote branch head does not match EXPECTED_HEAD",
+            "live main does not match PR_RETARGET_MAIN",
+            "PR identity/base/state mismatch",
+            'gh pr edit "$$PR" --base main',
+            "readback failed",
+        ):
+            with self.subTest(required=required):
+                self.assertIn(required, recipe)
+        self.assertNotIn("--force", recipe)
+        self.assertNotRegex(recipe, r"--base\s+\$\$\{?BASE")
+
 
 if __name__ == "__main__":
     unittest.main()

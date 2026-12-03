@@ -14,6 +14,240 @@ import backend_suite_plan as planner
 
 
 class ShardPlanTest(unittest.TestCase):
+    def test_independent_configuration_audit_has_explicit_execution_boundary(self):
+        module = 'smart_construction_core'
+        path = f'addons/{module}/tests/test_product_capability_contract_matrix.py'
+        daily = planner.independent_audit_policy('base', [f'addons/{module}/views/partner.xml'], [module])
+        excluded = daily['excluded_classes']
+        self.assertEqual(excluded[module], ['TestProductCapabilityContractMatrix'])
+        self.assertFalse(daily['audits'][0]['included'])
+        self.assertTrue(planner.independent_audit_policy('', [], [module])['audits'][0]['included'])
+        self.assertTrue(planner.independent_audit_policy('base', [path], [module])['audits'][0]['included'])
+        counts = {'TestProductCapabilityContractMatrix': 2, 'TestNativeContextConfigurationRegression': 1,
+                  'TestMechanism': 5}
+        with patch.object(planner, '_active_test_class_counts', return_value=counts):
+            tasks, manifest = planner.execution_tasks('head', [module], {module: 100},
+                segment_limits={module: 2}, excluded_audits=excluded)
+        covered = {name for segment in manifest[module] for name in segment['classes']}
+        self.assertEqual(covered, {'TestNativeContextConfigurationRegression', 'TestMechanism'})
+        tasks, _ = planner.execution_tasks('head', [module], {}, segment_limits={}, excluded_audits=excluded)
+        self.assertEqual(tasks[0]['test_tags'], '/smart_construction_core,-*/smart_construction_core:TestProductCapabilityContractMatrix')
+
+
+    def test_runtime_weight_baseline_is_bounded_and_nonempty(self):
+        weights = planner.module_runtime_weights()
+        self.assertIn('smart_construction_core', weights)
+        self.assertGreater(
+            weights['smart_construction_core'],
+            weights['smart_construction_portal'],
+        )
+        self.assertTrue(all(type(value) is float and value > 0 for value in weights.values()))
+        self.assertEqual(
+            planner.module_segment_limits(),
+            {'smart_construction_core': 4},
+        )
+
+    def test_class_segments_are_deterministic_balanced_and_exact(self):
+        counts = {
+            'TestLarge': 90,
+            'TestSecond': 60,
+            'TestThird': 50,
+            'TestFourth': 40,
+            'TestFifth': 30,
+            'TestSixth': 20,
+        }
+        segments = planner.segment_class_counts(
+            counts,
+            module='core',
+            total_duration_seconds=1000,
+            limit=4,
+        )
+        self.assertEqual(len(segments), 4)
+        flattened = [name for segment in segments for name in segment['classes']]
+        self.assertEqual(sorted(flattened), sorted(counts))
+        self.assertEqual(len(flattened), len(set(flattened)))
+        self.assertEqual(
+            sum(segment['test_method_count'] for segment in segments),
+            sum(counts.values()),
+        )
+        self.assertEqual(
+            segments,
+            planner.segment_class_counts(
+                dict(reversed(list(counts.items()))),
+                module='core',
+                total_duration_seconds=1000,
+                limit=4,
+            ),
+        )
+        self.assertLess(
+            max(segment['test_method_count'] for segment in segments),
+            sum(counts.values()),
+        )
+
+    def test_task_partition_keeps_segment_identity_and_installation_affinity(self):
+        tasks = [
+            {
+                'module': 'core',
+                'execution': f'core__part_{index}',
+                'test_tags': f'*/core:Test{index}',
+                'estimated_duration_seconds': duration,
+            }
+            for index, duration in enumerate((280, 280, 280, 280))
+        ]
+        tasks.extend([
+            {
+                'module': 'bundle',
+                'execution': '',
+                'test_tags': '',
+                'estimated_duration_seconds': 78,
+            },
+            {
+                'module': 'portal',
+                'execution': '',
+                'test_tags': '',
+                'estimated_duration_seconds': 9,
+            },
+            {
+                'module': 'smart_core',
+                'execution': '',
+                'test_tags': '',
+                'estimated_duration_seconds': 344,
+            },
+        ])
+        shards = planner.partition_tasks(
+            tasks,
+            groups=[['bundle', 'portal']],
+        )
+        task_keys = [
+            (task['module'], task['execution'])
+            for shard in shards
+            for task in shard['tasks']
+        ]
+        self.assertEqual(
+            sorted(task_keys),
+            sorted((task['module'], task['execution']) for task in tasks),
+        )
+        self.assertEqual(len(task_keys), len(set(task_keys)))
+        owners = {
+            task['module']: shard['index']
+            for shard in shards
+            for task in shard['tasks']
+            if task['module'] in {'bundle', 'portal'}
+        }
+        self.assertEqual(len(set(owners.values())), 1)
+        self.assertLess(
+            max(shard['estimated_duration_seconds'] for shard in shards)
+            - min(shard['estimated_duration_seconds'] for shard in shards),
+            300,
+        )
+
+    def test_real_full_plan_segments_only_the_declared_heavy_module(self):
+        head = planner.impact.git('rev-parse', 'HEAD').strip()
+        plan = planner.build_plan('', head)
+        manifest = plan['module_segments']
+        self.assertEqual(set(manifest), {'smart_construction_core'})
+        segments = manifest['smart_construction_core']
+        self.assertEqual(len(segments), 4)
+        selectors = [
+            selector
+            for segment in segments
+            for selector in segment['test_tags'].split(',')
+            if selector
+        ]
+        self.assertEqual(len(selectors), len(set(selectors)))
+        self.assertEqual(
+            sum(segment['test_method_count'] for segment in segments),
+            sum(planner._active_test_class_counts(
+                head, 'smart_construction_core'
+            ).values()),
+        )
+        task_keys = [
+            (task['module'], task['execution'])
+            for shard in plan['shards']
+            for task in shard['tasks']
+        ]
+        self.assertEqual(len(task_keys), len(set(task_keys)))
+        self.assertEqual(
+            planner.validate_execution_plan(plan, plan),
+            plan,
+        )
+        self.assertLessEqual(
+            max(shard['estimated_duration_seconds'] for shard in plan['shards']),
+            max(planner.module_runtime_weights()[name] for name in plan['modules']),
+        )
+
+    def test_frozen_coverage_binds_audit_and_selectors_but_not_estimates(self):
+        with patch.object(planner, '_active_test_class_counts', return_value={'TestA': 1, 'TestB': 1}):
+            tasks, manifest = planner.execution_tasks('head', ['core'], {'core': 100}, segment_limits={'core': 2})
+        required = {'base': 'b' * 40, 'head': 'a' * 40, 'modules': ['core'],
+                    'module_segments': manifest, 'shards': planner.partition_tasks(tasks),
+                    'independent_audits': {'audits': [{'module': 'core', 'class': 'TestAudit', 'included': False}],
+                                           'excluded_classes': {'core': ['TestAudit']}}}
+        reestimated = copy.deepcopy(required)
+        for segment in reestimated['module_segments']['core']:
+            segment['estimated_duration_seconds'] = 40
+        for task in planner.shard_task_rows(reestimated):
+            task['estimated_duration_seconds'] = 40
+        self.assertEqual(planner.validate_execution_plan(reestimated, required), reestimated)
+        downgraded = copy.deepcopy(required)
+        for shard in downgraded['shards']:
+            del shard['tasks']
+        with self.assertRaisesRegex(ValueError, 'downgrade'):
+            planner.validate_execution_plan(downgraded, required)
+        tampered = copy.deepcopy(required)
+        tampered['independent_audits']['audits'][0]['included'] = True
+        with self.assertRaisesRegex(ValueError, 'independent_audits'):
+            planner.validate_execution_plan(tampered, required)
+        tampered = copy.deepcopy(required)
+        planner.shard_task_rows(tampered)[0]['test_tags'] = '*/core:TestOther'
+        with self.assertRaisesRegex(ValueError, 'task selectors'):
+            planner.validate_execution_plan(tampered, required)
+        tampered = copy.deepcopy(required)
+        planner.shard_task_rows(tampered)[0]['estimated_duration_seconds'] = float('nan')
+        with self.assertRaisesRegex(ValueError, 'estimate'):
+            planner.validate_execution_plan(tampered, required)
+
+    def test_segment_receipts_must_cover_every_exact_task(self):
+        segments = [
+            {'id': f'core__part_{index}', 'test_method_count': 1}
+            for index in range(4)
+        ]
+        tasks = [
+            {
+                'module': 'core',
+                'execution': segment['id'],
+                'test_tags': f'*/core:Test{index}',
+                'estimated_duration_seconds': 1,
+            }
+            for index, segment in enumerate(segments)
+        ]
+        plan = {
+            'base': 'b' * 40,
+            'head': 'a' * 40,
+            'modules': ['core'],
+            'shards': [{
+                'index': 0,
+                'modules': ['core'],
+                'tasks': tasks,
+            }],
+            'module_segments': {'core': segments},
+        }
+        receipts = [
+            {
+                'module': 'core',
+                'kind': 'orm',
+                'execution': segment['id'],
+                'source_head': plan['head'],
+                'integration_base': plan['base'],
+                'exit_code': 0,
+                'test_count': 1,
+            }
+            for segment in segments
+        ]
+        planner.verify_execution_coverage(plan, receipts)
+        with self.assertRaisesRegex(ValueError, 'segmented execution receipts'):
+            planner.verify_execution_coverage(plan, receipts[:-1])
+
     def test_frozen_file_lookups_do_not_rebuild_the_plan(self):
         plan = {
             'scope_mode': 'focused',
@@ -55,6 +289,70 @@ class ShardPlanTest(unittest.TestCase):
                 ), contextlib.redirect_stdout(io.StringIO()) as output:
                     planner.main()
                 self.assertEqual(expected, output.getvalue().strip())
+
+    def test_frozen_module_task_lookup_preserves_segment_identity(self):
+        plan = {
+            'head': 'a' * 40,
+            'base': '',
+            'modules': ['core'],
+            'shards': [{
+                'index': 0,
+                'modules': ['core'],
+                'tasks': [
+                    {
+                        'module': 'core',
+                        'execution': 'core__part_0',
+                        'test_tags': '*/core:TestOne,*/core:TestTwo',
+                        'estimated_duration_seconds': 10,
+                    },
+                    {
+                        'module': 'core',
+                        'execution': 'core__part_1',
+                        'test_tags': '*/core:TestThree',
+                        'estimated_duration_seconds': 9,
+                    },
+                ],
+            }],
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'plan.json'
+            raw = (json.dumps(plan) + '\n').encode()
+            path.write_bytes(raw)
+            with patch.object(
+                planner,
+                'build_plan',
+                side_effect=AssertionError('frozen lookup rebuilt the plan'),
+            ), patch.object(
+                sys,
+                'argv',
+                [
+                    'backend_suite_plan.py',
+                    '--head',
+                    'a' * 40,
+                    '--frozen-plan',
+                    str(path),
+                    '--plan-sha256',
+                    hashlib.sha256(raw).hexdigest(),
+                    '--shard',
+                    '0',
+                    '--module',
+                    'core',
+                    '--module-tasks',
+                ],
+            ), contextlib.redirect_stdout(io.StringIO()) as output:
+                planner.main()
+        tasks = [
+            json.loads(line)
+            for line in output.getvalue().splitlines()
+        ]
+        self.assertEqual(
+            [task['execution'] for task in tasks],
+            ['core__part_0', 'core__part_1'],
+        )
+        self.assertEqual(
+            [task['test_tags'] for task in tasks],
+            ['*/core:TestOne,*/core:TestTwo', '*/core:TestThree'],
+        )
 
     def test_partition_preserves_exact_union_without_duplicates(self):
         for size in range(1, 31):
@@ -122,6 +420,7 @@ class ShardPlanTest(unittest.TestCase):
                     'head': 'a' * 40,
                     'modules': sorted(modules),
                     'changed_test_coverage': [],
+                    'shards': planner.partition(modules),
                 }
                 decisions = [
                     {
@@ -179,7 +478,7 @@ class ShardPlanTest(unittest.TestCase):
             self.assertEqual(planner.preparation_groups(graph, list(graph)), [])
 
     def test_affinity_survives_history_partition_and_frozen_identity_validation(self):
-        required = dict(base='b'*40, head='a'*40, modules=['a', 'b', 'c'], changed_test_coverage=[], preparation_groups=[['a', 'b']])
+        required = dict(base='b'*40, head='a'*40, modules=['a', 'b', 'c'], changed_test_coverage=[], preparation_groups=[['a', 'b']], shards=planner.partition(['a', 'b', 'c'], groups=[['a', 'b']]))
         decisions = [dict(target=name, decision='RUN', previous_actual_duration=100) for name in required['modules']]
         plan = planner.apply_reuse_decision(required, decisions)
         self.assertEqual(plan['shards'][0]['modules'], ['a', 'b'])
@@ -446,7 +745,23 @@ class ShardPlanTest(unittest.TestCase):
             planned['focused_orm_files'],
         )
 
-    def test_focused_plan_uses_changed_tests_for_production_module_changes(self):
+    def test_focused_selection_cannot_claim_an_unexecuted_full_audit(self):
+        path = 'addons/core/tests/test_audit.py'
+        for changed in ('TestRegression.test_one', 'TestAudit.test_one'):
+            with self.subTest(changed=changed):
+                complete = {'base': 'b' * 40, 'head': 'a' * 40, 'mode': 'impact',
+                    'modules': ['core'], 'reasons': [], 'changed_paths': [path],
+                    'changed_test_coverage': [{'path': path, 'module': 'core', 'owner': 'backend_suite',
+                        'kind': 'orm', 'execution_selector': '*/core:' + changed}],
+                    'independent_audits': {'audits': [{'module': 'core', 'class': 'TestAudit',
+                        'path': path, 'included': True}]}}
+                with patch.object(planner, 'build_plan', return_value=complete):
+                    planned = planner.build_focused_plan('b' * 40, 'a' * 40)
+                self.assertEqual(planned['scope_mode'], 'focused')
+                self.assertIn('*/core:TestAudit', planned['focused_selectors']['core'])
+                self.assertIn('*/core:' + changed, planned['focused_selectors']['core'])
+
+    def test_changed_test_does_not_prove_runtime_or_shared_input_coverage(self):
         complete = {
             'base': 'b' * 40,
             'head': 'a' * 40,
@@ -471,13 +786,35 @@ class ShardPlanTest(unittest.TestCase):
         }
         with patch.object(planner, 'build_plan', return_value=complete):
             planned = planner.build_focused_plan('b' * 40, 'a' * 40)
-        self.assertEqual('focused', planned['scope_mode'])
-        self.assertEqual('changed_module_tests_cover_runtime_changes', planned['focused_reason'])
-        self.assertEqual(['core'], planned['modules'])
-        self.assertEqual(
-            ['*/core:TestFlow.test_one'],
-            planned['focused_selectors']['core'],
-        )
+        self.assertEqual('full', planned['scope_mode'])
+        self.assertEqual(['core', 'scene'], planned['modules'])
+        self.assertNotIn('focused_selectors', planned)
+
+    def test_test_edit_cannot_hide_shared_runtime_or_production_change(self):
+        for extra, reasons, deleted in (
+            ('addons/core/models/document.py', [], []),
+            ('addons/core/models/removed.py', [], ['addons/core/models/removed.py']),
+            ('Dockerfile', ['shared_runtime:Dockerfile'], []),
+            ('scripts/unknown.py', ['unknown_impact:scripts/unknown.py'], []),
+        ):
+            complete = {
+                'modules': ['core', 'consumer'], 'scope_mode': 'full',
+                'reasons': reasons, 'changed_deletions': deleted,
+                'changed_paths': ['addons/core/tests/test_flow.py', extra],
+                'changed_test_coverage': [{
+                    'module': 'core', 'owner': 'backend_suite', 'kind': 'orm',
+                    'path': 'addons/core/tests/test_flow.py',
+                    'execution_selector': '*/core:TestFlow.test_one',
+                }],
+            }
+            with self.subTest(extra=extra), patch.object(planner, 'build_plan', return_value=complete):
+                planned = planner.build_focused_plan('b' * 40, 'a' * 40)
+                self.assertEqual('full', planned['scope_mode'])
+                self.assertEqual(['core', 'consumer'], planned['modules'])
+
+    def test_runtime_deletions_remain_runtime_inputs_in_both_addon_roots(self):
+        paths = ['addons/core/models/removed.py', 'demo_addons/demo/data/removed.xml']
+        self.assertEqual({'core', 'demo'}, planner.changed_runtime_modules(paths, set(paths)))
 
     def test_focused_plan_narrows_dependent_modules_to_changed_test_owners(self):
         complete = {

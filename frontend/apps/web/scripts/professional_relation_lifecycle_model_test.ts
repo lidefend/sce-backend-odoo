@@ -203,7 +203,7 @@ const fields = scope.run(() => useRecordRelationshipFields({
   ensureOne2manyRows: () => rows.value, one2manyFieldRows: () => rows.value,
   mergeHydratedOne2manyRecords: (_name: string, records: unknown) => mergedChildren.push(records),
   nativeFormLayoutNodes: ref([]), findNativeFieldNodeInTree: () => null,
-  nativeFieldSubviewFromTree: () => null, selectOne2manySubview: () => ({ tree: { columns: ['name'] }, form: { layout: [{ type: 'field', name: 'internal_note', fieldInfo: { type: 'char' } }] } }),
+  nativeFieldSubviewFromTree: () => null, selectOne2manySubview: () => ({ fields: { name: { type: 'char' }, internal_note: { type: 'char' } }, tree: { columns: ['name'] }, form: { layout: [{ type: 'field', name: 'internal_note', fieldInfo: { type: 'char' } }] } }),
   one2manyColumnsFromSubview: () => [{ name: 'name' }], isWritableFieldVisible: () => true,
 }))!;
 const firstOwnerDescriptor = fields.effectiveFieldDescriptor('owner_id');

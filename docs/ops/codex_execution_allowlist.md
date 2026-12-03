@@ -337,6 +337,15 @@ Codex 被授权在 **合规分支内** 更新 PR 内容（包括代码与文本�
   * 更新 PR 标题 / 描述 / labels / assignees / reviewers
   * 不允许修改 base 分支
 
+* `make pr.retarget`
+
+  * 只用于已发布 stacked PR 在依赖 PR 合并后显式迁移到 `main`
+  * 必须提供 `PR`、`EXPECTED_HEAD`、`PR_RETARGET_FROM` 和完整
+    `PR_RETARGET_MAIN`
+  * 提交前校验合规分支、clean worktree、本地／远端／PR exact HEAD、旧 base、
+    实时 main 及 PR 为 OPEN
+  * 只更新 base 为 `main`，并读回 base/state；不修改代码、标签、草稿状态或合并状态
+
 * `make pr.review`
 
   * 只从显式提供的 `PR_REVIEW_CONFIG_DIR` 读取一个独立 reviewer 账户，
@@ -903,6 +912,7 @@ Codex 的责任是 **定位 → 修复 → 重试**。
 * `make codex.pr`
 * `make pr.create`
 * `make pr.update`
+* `make pr.retarget`
 * `make pr.status`
 * `make pr.push`
 * `make codex.sync-main`

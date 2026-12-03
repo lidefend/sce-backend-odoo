@@ -175,7 +175,9 @@ def scan(root: Path) -> list[Finding]:
                 'module_test_tags="sc_smoke/${module},sc_gate/${module},/${module}"',
                 'timeout --foreground --signal=TERM --kill-after=10',
                 '"${BACKEND_MODULE_TIMEOUT_SECONDS:-1200}"',
-                'start_heartbeat "${module}" "${module_log}" "${module_attempt}"',
+                'while IFS= read -r task_json; do',
+                'task_id="${execution:-${module}}"',
+                'start_heartbeat "${task_id}" "${module_log}" "${module_attempt}"',
                 'pipeline_status=("${PIPESTATUS[@]}")',
                 'module_status="${pipeline_status[0]}"',
                 'for module_attempt in 1 2; do',
@@ -186,6 +188,8 @@ def scan(root: Path) -> list[Finding]:
                 'orm_expect_identity="odoo.addons.${module}.tests."',
                 'orm_expect_database="${attempt_db}"',
                 'if ! evaluate_orm_outcome "${module_status}" "${module_log}"; then',
+                '"${execution_args[@]}"',
+                'done < "${ORM_TASKS_JSON}"',
             )
             if any(item not in text for item in test_routing_requirements):
                 findings.add(Finding("GA020", relative, "BACKEND_SUITE_TEST_ROUTING_NOT_FAIL_CLOSED"))

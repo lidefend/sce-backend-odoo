@@ -344,7 +344,7 @@ verify.unified_page_contract.v2.assembler: guard.prod.forbid
 	@python3 -m py_compile addons/smart_core/core/unified_page_contract_v2_assembler.py addons/smart_core/core/unified_page_contract_v2_delivery_requirements.py addons/smart_core/tests/test_unified_page_contract_v2_calendar_hierarchy.py addons/smart_core/tests/test_unified_page_contract_v2_delivery_requirements.py addons/smart_construction_core/core_extension_project_layout.py scripts/verify/unified_page_contract_v2_assembler_guard.py
 	@python3 addons/smart_core/tests/test_unified_page_contract_v2_calendar_hierarchy.py
 	@python3 addons/smart_core/tests/test_unified_page_contract_v2_delivery_requirements.py
-	@python3 -m unittest scripts.verify.test_unified_page_contract_v2_assembler_guard
+	@python3 -m unittest scripts.verify.test_unified_page_contract_v2_assembler_guard scripts.verify.test_contract_content_extensions scripts.verify.test_formal_list_configuration_baseline scripts.verify.test_native_subview_descriptors
 	@python3 scripts/verify/unified_page_contract_v2_assembler_guard.py --fixtures docs/architecture/unified_page_contract_v2/fixtures --snapshot docs/architecture/unified_page_contract_v2/snapshots/assembler_mapping_snapshot_v2.json --enum-registry docs/architecture/unified_page_contract_v2/enum_registry.json --schema docs/architecture/unified_page_contract_v2/unified_page_contract_v2.schema.json
 
 .PHONY: verify.unified_page_contract.v2.status
@@ -1933,3 +1933,22 @@ verify.smart_core.chatter_timeline.unit: guard.prod.forbid
 		addons/smart_core/handlers/chatter_timeline.py \
 		addons/smart_core/tests/test_chatter_timeline_boundaries.py
 	@python3 addons/smart_core/tests/test_chatter_timeline_boundaries.py
+
+.PHONY: verify.contract.content_extensions.orm
+verify.contract.content_extensions.orm: guard.prod.forbid
+	@$(MAKE) --no-print-directory local.test.test MODULE=smart_construction_core TEST_TAGS='/smart_construction_core:TestCoreExtensionV2Finalize,/smart_construction_core:SubmissionReadinessNoticeP1Tests,/smart_construction_core:TestWorkflowContractBackend'
+
+.PHONY: verify.contract.embedded_projection.orm
+verify.contract.embedded_projection.orm: guard.prod.forbid
+	@$(MAKE) --no-print-directory local.test.test MODULE=smart_core TEST_TAGS=/smart_core:TestRelationEntryOverrideFailClosed,/smart_core:TestRuntimeViewContractFailClosed
+
+.PHONY: verify.contract.native_context.orm
+verify.contract.native_context.orm: guard.prod.forbid
+	@$(MAKE) --no-print-directory local.test.test MODULE=smart_construction_core TEST_TAGS='/smart_construction_core:TestNativeContextConfigurationRegression'
+
+# Local responsibility edits verify their owning guards without the architecture aggregate.
+.PHONY: verify.construction.extension.boundaries
+verify.construction.extension.boundaries: guard.prod.forbid
+	@python3 scripts/verify/construction_core_extension_capability_rows_split_guard.py
+	@python3 scripts/verify/construction_core_extension_contract_normalizers_split_guard.py
+	@python3 scripts/verify/construction_core_extension_responsibility_map_guard.py

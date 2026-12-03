@@ -12,7 +12,6 @@ from odoo.modules.registry import Registry
 
 from ..core.base_handler import BaseIntentHandler
 from odoo.addons.smart_core.app_config_engine.services.contract_service import ContractService
-from odoo.addons.smart_core.app_config_engine.services.dispatchers.nav_dispatcher import NavDispatcher
 from odoo.addons.smart_core.app_config_engine.utils.misc import format_versions
 from odoo.addons.smart_core.core.scene_provider import (
     load_scene_contract as provider_load_scene_contract,
@@ -36,7 +35,6 @@ from odoo.addons.smart_core.core.platform_duty_contract import (
     build_capability_rows as build_platform_duty_capability_rows,
 )
 from odoo.addons.smart_core.core.system_init_identity_payload import SystemInitIdentityPayload
-from odoo.addons.smart_core.core.system_init_nav_request_builder import SystemInitNavRequestBuilder
 from odoo.addons.smart_core.core.system_init_payload_builder import SystemInitPayloadBuilder
 from odoo.addons.smart_core.core.system_init_request_context import SystemInitRequestContext
 from odoo.addons.smart_core.core.scene_component_driver_feature_flags import resolve_system_feature_flags
@@ -1350,34 +1348,22 @@ class SystemInitHandler(BaseIntentHandler):
             lambda: effective_delivery.route_authority,
         )
 
-        # -------- 2) 导航（净化 + 指纹）--------
-        p_nav = SystemInitNavRequestBuilder.build(params, scene)
-        try:
-            nav_data, nav_versions = NavDispatcher(env, su_env).build_nav(p_nav)
-        except KeyError as exc:
-            if "app.menu.config" not in str(exc):
-                raise
-            _logger.warning(
-                "system.init: app.menu.config missing, fallback to minimal nav surface trace=%s db=%s",
-                trace_id,
-                env.cr.dbname,
-            )
-            nav_data = {
-                "nav": [],
-                "defaultRoute": {"menu_id": None},
-                "feature_flags": {"ai_enabled": True},
-            }
-            nav_versions = {
-                "menu": 1,
-                "fingerprint": "fallback-no-app-menu-config",
-                "nav_source": "fallback_minimal",
-            }
-        # NavDispatcher remains the compatibility adapter for versions and legacy
-        # flags. Its independently built tree must not replace the qualified
-        # delivery navigation fact.
+        # -------- 2) 导航（消费唯一有效交付导航 + 指纹）--------
         effective_nav = effective_delivery.payload.get("nav")
-        if isinstance(effective_nav, list):
-            nav_data["nav"] = effective_nav
+        if not isinstance(effective_nav, list):
+            raise RuntimeError("effective_delivery_navigation_required")
+        effective_role = effective_delivery.role_surface
+        nav_data = {
+            "nav": effective_nav,
+            "defaultRoute": SystemInitPayloadBuilder._normalize_default_route({
+                "scene_key": effective_role.get("landing_scene_key"),
+                "route": effective_role.get("landing_path"),
+                "menu_id": effective_role.get("landing_menu_id"),
+                "reason": "effective_delivery",
+            }),
+            "feature_flags": {"ai_enabled": True},
+        }
+        nav_versions = {}
         stage_ts = _mark("build_nav", stage_ts)
 
         nav_tree_raw = nav_data.get("nav") or []

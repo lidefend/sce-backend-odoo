@@ -214,22 +214,18 @@ exit "$status"
         self.assertEqual(len(output["decision"]["attempts"]), 1)
         self.assertTrue((output_root / "performance-probe.json").is_file())
 
-    def test_attempt_directory_is_portable_for_github_run_attempt_identity(self):
-        result, _calls, output_root, _output = self.run_gate(
+    def test_attempt_directory_is_safe_for_artifact_upload(self):
+        result, calls, output_root, output = self.run_gate(
             first_report=report(),
             first_status=0,
-            session_id="47069297097:1",
+            session_id="47165521429:1",
         )
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertTrue(
-            (
-                output_root
-                / "attempts"
-                / "47069297097_1"
-                / "attempt-1"
-                / "performance.json"
-            ).is_file()
-        )
+        self.assertEqual(calls, ["attempt=1"])
+        attempt_roots = sorted((output_root / "attempts").iterdir())
+        self.assertEqual([path.name for path in attempt_roots], ["47165521429_1"])
+        self.assertNotIn(":", str(attempt_roots[0]))
+        self.assertEqual(output["result"], "PASS")
 
     def test_legal_median_inconclusive_gets_exactly_one_retest(self):
         result, calls, _output_root, output = self.run_gate(

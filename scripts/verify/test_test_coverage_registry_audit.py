@@ -146,7 +146,8 @@ class ExplicitCoTagConsumerTest(unittest.TestCase):
                            + selection + consumer.group(0) + '\n')
                 outcome = subprocess.run(['bash', '-eu', '-c', command], env={**os.environ,
                     'module': bound['module'], 'TEST_TAGS_INPUT': '', 'RUNNER_TEMP': '/unused',
-                    'attempt_db': 'unused'}, text=True, capture_output=True, check=True)
+                    'attempt_db': 'unused', 'SUITE_MODE': 'full',
+                    'task_test_tags': ''}, text=True, capture_output=True, check=True)
                 args = outcome.stdout.splitlines()
                 self.assertIn('MODULE=' + bound['module'], args)
                 selected = next(arg.removeprefix('TEST_TAGS=') for arg in args

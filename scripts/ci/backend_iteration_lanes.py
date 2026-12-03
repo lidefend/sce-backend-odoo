@@ -42,6 +42,15 @@ CLOSURE_PATHS = {
     "scripts/test/dependency_baseline.py",
     "scripts/test/test.sh",
 }
+# These exact, declared control-plane tools have executable workflow/receipt
+# contract tests. Their changes do not change an Odoo database carrier.
+# Unknown backend tools and the carrier paths above still require all lanes.
+TOOL_ONLY_PATHS = frozenset({
+    "scripts/ci/backend_impact_plan.py",
+    "scripts/ci/backend_suite_plan.py",
+    "scripts/ci/backend_changed_test_coverage.py",
+    "scripts/ci/backend_test_receipt.py",
+})
 CLOSURE_PREFIXES = (
     ".github/workflows/backend_",
     "scripts/ci/backend_",
@@ -107,12 +116,35 @@ def direct_run_title(suite: str, head: str) -> str:
     return f"{RUN_NAME_PREFIX} ({suite}) {head}"
 
 
-def flatten_plan_modules(plan: dict) -> list[str]:
-    return [
-        module
-        for shard in plan.get("shards", [])
-        for module in shard.get("modules", [])
+def flatten_plan_tasks(plan: dict) -> list[dict]:
+    """Expand whole-module and segmented shards into unique execution tasks."""
+    tasks = planner.shard_task_rows(plan)
+    keys = [
+        (task.get("module"), task.get("execution", ""))
+        for task in tasks
     ]
+    if (
+        any(
+            not isinstance(module, str)
+            or (execution and not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_-]*", execution))
+            for module, execution in keys
+        )
+        or len(keys) != len(set(keys))
+    ):
+        raise LaneError("frozen plan execution tasks are invalid or duplicated")
+    for shard in plan.get("shards", []):
+        shard_modules = shard.get("modules", [])
+        task_modules = {
+            task.get("module")
+            for task in planner.shard_task_rows({"shards": [shard]})
+        }
+        if (
+            not shard_modules
+            or len(shard_modules) != len(set(shard_modules))
+            or set(shard_modules) != task_modules
+        ):
+            raise LaneError("frozen plan shard task membership is inconsistent")
+    return tasks
 
 
 def expected_suite_modules(head: str, suite: str) -> list[str]:
@@ -137,15 +169,18 @@ def validate_plan(
     expected_modules: list[str],
     allowed_bases: set[str],
 ) -> None:
-    flattened = flatten_plan_modules(plan)
+    tasks = flatten_plan_tasks(plan)
+    task_modules = [task["module"] for task in tasks]
     if (
         plan.get("head") != head
         or plan.get("suite") != suite
         or plan.get("scope_mode") != "full"
         or plan.get("base") not in allowed_bases
         or sorted(plan.get("modules", [])) != sorted(expected_modules)
-        or sorted(flattened) != sorted(expected_modules)
-        or len(flattened) != len(set(flattened))
+        or sorted(set(task_modules)) != sorted(expected_modules)
+        or [shard.get("index") for shard in plan.get("shards", [])]
+        != list(range(len(plan.get("shards", []))))
+        or len(plan.get("shards", [])) > 4
     ):
         raise LaneError(
             f"frozen plan identity/scope mismatch for suite={suite} head={head}"
@@ -171,6 +206,8 @@ def required_for_paths(
 ) -> bool:
     ownership = impact.ci_path_ownership.classify_paths(paths)
     for path in paths:
+        if path in TOOL_ONLY_PATHS and impact.control_plane_targets(path):
+            continue
         if path == "make/ci.mk" and p4_make_ci_recipe_only(base, head):
             continue
         if path in CLOSURE_PATHS:

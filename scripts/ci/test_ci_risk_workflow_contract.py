@@ -204,11 +204,22 @@ class CIRiskWorkflowContractTests(unittest.TestCase):
         workflow = yaml.safe_load(self.text("frontend_release_gate.yml"))
         steps = workflow["jobs"]["frontend_release_gate"]["steps"]
         names = [step.get("name") for step in steps]
+        artifact_preparation_name = "Prepare host-owned frontend artifact roots"
         preparation_name = "Prepare isolated frontend performance environment"
         performance_name = "Run bounded frontend performance gate"
         release_name = "Run the single authoritative frontend release command"
+        self.assertLess(names.index(artifact_preparation_name), names.index(preparation_name))
         self.assertLess(names.index(preparation_name), names.index(performance_name))
         self.assertLess(names.index(performance_name), names.index(release_name))
+        artifact_preparation = steps[names.index(artifact_preparation_name)]
+        self.assertEqual(
+            artifact_preparation["if"],
+            "steps.effective_lane.outputs.frontend_mode == 'full' && "
+            "env.PAYMENT_REQUEST_DIAGNOSTIC != '1'",
+        )
+        self.assertIn("artifacts/frontend-delivery-hardening", artifact_preparation["run"])
+        self.assertIn("artifacts/frontend-release-audit", artifact_preparation["run"])
+        self.assertIn("ci_artifact_host_write_guard.py", artifact_preparation["run"])
         preparation = steps[names.index(preparation_name)]
         self.assertEqual(
             preparation["if"],
@@ -747,11 +758,11 @@ class CIRiskWorkflowContractTests(unittest.TestCase):
         )
         self.assertEqual(
             backend_suite["with"]["scope_mode"],
-            "${{ (needs.professional_authorization.outputs.backend_closure_required == 'true' || needs.professional_authorization.outputs.candidate_requested == 'true' || needs.professional_authorization.outputs.backend_tooling_changed == 'true') && 'full' || 'focused' }}",
+            "${{ (needs.professional_authorization.outputs.backend_closure_required == 'true' || needs.professional_authorization.outputs.candidate_requested == 'true') && 'full' || 'focused' }}",
         )
         self.assertEqual(
             backend_suite["with"]["base_sha"],
-            "${{ (needs.professional_authorization.outputs.backend_closure_required != 'true' && needs.professional_authorization.outputs.candidate_requested != 'true' && needs.professional_authorization.outputs.backend_tooling_changed != 'true') && github.event.pull_request.base.sha || '' }}",
+            "${{ (needs.professional_authorization.outputs.backend_closure_required != 'true' && needs.professional_authorization.outputs.candidate_requested != 'true') && github.event.pull_request.base.sha || '' }}",
         )
         self.assertEqual(
             "${{ steps.risk.outputs.backend_tooling_changed }}",
@@ -1267,7 +1278,7 @@ class ParallelQualityExecutionTest(unittest.TestCase):
             self.jobs()['backend_impact_suite']['if'],
         )
         self.assertEqual(
-            "${{ (needs.professional_authorization.outputs.backend_closure_required != 'true' && needs.professional_authorization.outputs.candidate_requested != 'true' && needs.professional_authorization.outputs.backend_tooling_changed != 'true') && github.event.pull_request.base.sha || '' }}",
+            "${{ (needs.professional_authorization.outputs.backend_closure_required != 'true' && needs.professional_authorization.outputs.candidate_requested != 'true') && github.event.pull_request.base.sha || '' }}",
             self.jobs()['backend_impact_suite']['with']['base_sha'],
         )
         full_gate = next(

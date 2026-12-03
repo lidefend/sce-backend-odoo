@@ -1,0 +1,782 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "1830ebb6bbf3729ca43ac79fb32b02229b76fcae",
+  "scope": [
+    ".agent/EXECUTION_PITFALLS.md",
+    ".agent/active-runs.json",
+    ".agent/context.yaml",
+    ".agent/decisions/mechanism-baseline-config-verification.yaml",
+    ".agent/goals/CONTRACT-VERIFICATION-CONVERGENCE-20261203.yaml",
+    ".agent/runs/CONTRACT-VERIFICATION-CONVERGENCE-20261203/run.json",
+    ".github/workflows/frontend_release_gate.yml",
+    ".github/workflows/professional_quality_gate.yml",
+    "AGENTS.md",
+    "addons/smart_construction_core/__init__.py",
+    "addons/smart_construction_core/core_extension.py",
+    "addons/smart_construction_core/core_extension_contract_normalizers.py",
+    "addons/smart_construction_core/tests/test_core_extension_v2_finalize.py",
+    "addons/smart_construction_core/tests/test_product_capability_contract_matrix.py",
+    "addons/smart_construction_core/tests/test_submission_readiness_notice_p1.py",
+    "addons/smart_construction_core/tests/test_workflow_contract_backend.py",
+    "addons/smart_core/app_config_engine/services/assemblers/page_assembler.py",
+    "addons/smart_core/app_config_engine/services/view_Parser/parsers Tree Form.py",
+    "addons/smart_core/core/contract_content_extensions.py",
+    "addons/smart_core/core/contract_source_extensions.py",
+    "addons/smart_core/core/extension_hook_contracts.py",
+    "addons/smart_core/core/form_configuration_compiler.py",
+    "addons/smart_core/core/native_relation_domain.py",
+    "addons/smart_core/core/native_subview_descriptors.py",
+    "addons/smart_core/core/unified_page_contract_v2_assembler.py",
+    "addons/smart_core/core/unified_page_contract_v2_modifier_dependencies.py",
+    "addons/smart_core/handlers/load_contract.py",
+    "addons/smart_core/handlers/system_init.py",
+    "addons/smart_core/handlers/ui_contract.py",
+    "addons/smart_core/handlers/ui_contract_v2.py",
+    "addons/smart_core/tests/test_native_view_parser_surfaces.py",
+    "addons/smart_core/tests/test_node_component_validation.py",
+    "addons/smart_core/tests/test_runtime_view_contract_fail_closed.py",
+    "addons/smart_core/tests/test_system_init_final_route_authority_static.py",
+    "addons/smart_core/tests/test_ui_contract_v2_boundaries.py",
+    "config/ci/backend_module_runtime_weights_v1.json",
+    "config/ci/contract_generation_mechanisms_v1.json",
+    "docs/architecture/backend_authority_closure_map_v1.json",
+    "docs/architecture/backend_authority_closure_map_v1.md",
+    "docs/audit/test_coverage_registry/test_coverage_registry.json",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/construction_core_extension_responsibility_map.md",
+    "docs/engineering_convergence/split_plan_queue.md",
+    "docs/engineering_convergence/test_inventory.csv",
+    "docs/engineering_convergence/test_inventory_summary.md",
+    "docs/frontend_productization/rendering-detail/component-driver-takeover-inventory-v1.json",
+    "docs/ops/iterations/contract_verification_convergence_20261203.md",
+    "frontend/apps/web/scripts/collection_view_semantics_test.ts",
+    "frontend/apps/web/scripts/professional_detail_collection_model_test.ts",
+    "frontend/apps/web/scripts/professional_relation_lifecycle_model_test.ts",
+    "frontend/apps/web/scripts/relation_column_descriptor_authority_test.ts",
+    "frontend/apps/web/src/pages/contractForm/nativeRelationDomain.ts",
+    "frontend/apps/web/src/pages/contractForm/one2manyColumnOptionsRuntime.ts",
+    "frontend/apps/web/src/pages/contractForm/one2manyUtils.ts",
+    "frontend/apps/web/src/pages/contractForm/types.ts",
+    "frontend/apps/web/src/pages/contractForm/useRecordRelationshipFields.ts",
+    "frontend/apps/web/src/pages/contractForm/useRecordRelationshipNavigation.ts",
+    "frontend/apps/web/src/pages/contractForm/useRecordRelationships.ts",
+    "frontend/packages/schema/src/index.ts",
+    "make/ci.mk",
+    "make/codex.mk",
+    "docs/ops/codex_execution_allowlist.md",
+    "scripts/ci/backend_iteration_lanes.py",
+    "scripts/ci/backend_suite_plan.py",
+    "scripts/ci/backend_test_receipt.py",
+    "scripts/ci/test_backend_iteration_lanes.py",
+    "scripts/ci/test_backend_suite_plan.py",
+    "scripts/ci/test_backend_test_suite_dispatch_contract.py",
+    "scripts/ci/test_ci_risk_workflow_contract.py",
+    "scripts/dev/local_test_inputs.py",
+    "scripts/verify/baseline_iteration_execution_policy_guard.py",
+    "scripts/verify/construction_core_extension_contract_normalizers_split_guard.py",
+    "scripts/verify/construction_core_extension_responsibility_map_guard.py",
+    "scripts/verify/frontend_dev_incremental.py",
+    "scripts/verify/frontend_performance_gate.sh",
+    "scripts/verify/test_construction_semantic_declarations.py",
+    "scripts/verify/test_contract_content_extensions.py",
+    "scripts/verify/test_coverage_registry.yaml",
+    "scripts/verify/test_formal_list_configuration_baseline.py",
+    "scripts/verify/test_frontend_dev_incremental.py",
+    "scripts/verify/test_frontend_performance_gate.py",
+    "scripts/verify/test_frontend_release_local_entry.py",
+    "scripts/verify/test_local_test_inputs.py",
+    "scripts/verify/test_native_action_view_set.py",
+    "scripts/verify/test_native_subview_descriptors.py",
+    "scripts/verify/test_native_view_workflow_action_coverage_guard.py",
+    "scripts/verify/test_payment_approval_state_machine.py",
+    "scripts/verify/test_pr_publish_preflight.py",
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+    "scripts/test/frontend_acceptance_db_ensure.sh"
+  ],
+  "environment": {
+    "kind": "runtime",
+    "authority": "Governed worktree-scoped local.test disposable synthetic database; no persistent service/database writes."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "P0 generation/content and embedded-view consumer changes require precise static, contract and nonzero owning-surface tests; configuration facts determine view coverage."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Exact candidate must cover owning smart_core and smart_construction_core integration plus changed generic frontend consumers."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "This ordinary P4 efficiency batch does not claim release qualification or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "P0 embedded descriptors and generic frontend consumption share the same run and affected evidence."
+    }
+  },
+  "checks": {
+    "backend_suite_plan": {
+      "target": "verify.ci.workflow.contract",
+      "inputs": [
+        ".github/workflows/backend_test_suite.yml",
+        ".github/workflows/frontend_release_gate.yml",
+        "config/ci/backend_module_runtime_weights_v1.json",
+        "scripts/ci/backend_changed_test_coverage.py",
+        "scripts/ci/backend_suite_plan.py",
+        "scripts/ci/backend_test_receipt.py",
+        "scripts/ci/main_full_release_evidence.py",
+        "scripts/ci/test_backend_changed_test_coverage.py",
+        "scripts/ci/test_backend_test_suite_dispatch_contract.py",
+        "scripts/ci/test_backend_test_receipt.py",
+        "scripts/ci/test_backend_suite_plan.py",
+        "scripts/ci/test_ci_risk_workflow_contract.py",
+        "scripts/ci/test_main_full_release_evidence.py",
+        "scripts/test/dependency_baseline.py",
+        "scripts/test/test_dependency_baseline.py"
+      ],
+      "kind": "offline"
+    },
+    "github_actions_security": {
+      "target": "verify.github_actions.security",
+      "inputs": [
+        ".github/workflows/backend_test_suite.yml",
+        ".github/workflows/frontend_release_gate.yml",
+        "scripts/verify/github_actions_security_guard.py",
+        "scripts/verify/test_github_actions_security_guard.py"
+      ],
+      "kind": "offline"
+    },
+    "frontend_incremental_planner": {
+      "target": "verify.frontend.dev.incremental.unit",
+      "inputs": [
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py",
+        "scripts/ops/incremental_execution.py"
+      ],
+      "kind": "offline"
+    },
+    "push_preflight": {
+      "target": "verify.pr.push.unit",
+      "inputs": [
+        "make/codex.mk",
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_pr_publish_preflight.py"
+      ],
+      "kind": "offline"
+    },
+    "coverage_registry": {
+      "target": "verify.test.coverage.registry",
+      "inputs": [
+        "scripts/verify/test_test_coverage_registry_audit.py",
+        "scripts/verify/test_coverage_registry_audit.py",
+        "scripts/verify/test_coverage_registry.yaml",
+        ".github/workflows/backend_test_suite.yml"
+      ],
+      "kind": "offline"
+    },
+    "home_objects_contract": {
+      "target": "verify.changed_tests.orm",
+      "inputs": [
+        "addons/smart_construction_core/tests/test_home_objects_contract.py",
+        "addons/smart_construction_core/core_extension_system_init_rows.py",
+        "addons/smart_construction_core/core_extension.py",
+        "scripts/dev/run_changed_odoo_tests.py",
+        "scripts/dev/local_test_runner.py"
+      ],
+      "kind": "runtime",
+      "readback": {
+        "artifact": ".runtime/test-baseline/1796295998852227587/receipt.json"
+      }
+    },
+    "product_contract_matrix": {
+      "target": "verify.product_capability_contract.orm",
+      "kind": "runtime",
+      "inputs": [
+        "addons/smart_construction_core/tests/test_product_capability_contract_matrix.py",
+        "docs/product/frontend_business_entry_acceptance_v1.csv",
+        "scripts/dev/local_test_inputs.py"
+      ]
+    },
+    "p0_content_boundary": {
+      "target": "verify.unified_page_contract.v2.assembler",
+      "kind": "offline",
+      "inputs": [
+        "addons/smart_core/core/contract_content_extensions.py",
+        "scripts/verify/test_contract_content_extensions.py",
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "addons/smart_construction_core/core_extension.py"
+      ]
+    },
+    "p1_content_projection": {
+      "target": "verify.contract.content_extensions.orm",
+      "kind": "runtime",
+      "inputs": [
+        "addons/smart_core/core/contract_content_extensions.py",
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "addons/smart_construction_core/core_extension.py",
+        "addons/smart_construction_core/core_extension_contract_normalizers.py",
+        "addons/smart_construction_core/tests/test_core_extension_v2_finalize.py",
+        "addons/smart_construction_core/tests/test_submission_readiness_notice_p1.py",
+        "addons/smart_construction_core/tests/test_workflow_contract_backend.py"
+      ],
+      "parameters": {
+        "MODULE": "smart_construction_core",
+        "TEST_TAGS": "/smart_construction_core:TestCoreExtensionV2Finalize,/smart_construction_core:SubmissionReadinessNoticeP1Tests,/smart_construction_core:TestWorkflowContractBackend"
+      }
+    },
+    "embedded_projection": {
+      "target": "verify.contract.embedded_projection.orm",
+      "inputs": [
+        "addons/smart_core/core/native_subview_descriptors.py",
+        "addons/smart_core/app_config_engine/services/assemblers/page_assembler.py",
+        "addons/smart_core/tests/test_runtime_view_contract_fail_closed.py"
+      ],
+      "kind": "runtime"
+    },
+    "native_context": {
+      "target": "verify.contract.native_context.orm",
+      "kind": "runtime",
+      "inputs": [
+        "addons/smart_core/core/native_subview_descriptors.py",
+        "addons/smart_core/core/native_relation_domain.py",
+        "addons/smart_core/app_config_engine/services/assemblers/page_assembler.py",
+        "addons/smart_construction_core/tests/test_product_capability_contract_matrix.py"
+      ]
+    }
+  },
+  "results": [
+    {
+      "check": "backend_suite_plan",
+      "status": "passed",
+      "test_count": 74,
+      "evidence": "verify.ci.workflow.contract planner suite"
+    },
+    {
+      "check": "backend_segment_receipts",
+      "status": "passed",
+      "test_count": 82,
+      "changed_coverage_tests": 33,
+      "dispatch_tests": 34,
+      "evidence": "verify.ci.workflow.contract receipt, changed-coverage and dispatch suites"
+    },
+    {
+      "check": "main_full_release_segment_evidence",
+      "status": "passed",
+      "test_count": 6,
+      "evidence": "verify.ci.main_full_release.unit"
+    },
+    {
+      "check": "github_actions_security",
+      "status": "passed",
+      "test_count": 18,
+      "evidence": "verify.github_actions.security"
+    },
+    {
+      "check": "module_segmentation_plan",
+      "status": "passed",
+      "segmented_module": "smart_construction_core",
+      "segments": 4,
+      "active_classes": 212,
+      "active_test_methods": 1926,
+      "estimated_shard_seconds": [
+        344,
+        549.04,
+        339.04,
+        556.92
+      ],
+      "evidence": "exact-head backend plan and prior run 47074576214 class coverage"
+    },
+    {
+      "check": "frontend_incremental_planner",
+      "status": "passed",
+      "test_count": 338,
+      "evidence": "verify.frontend.dev.incremental.unit within ci.local.iteration"
+    },
+    {
+      "check": "push_preflight",
+      "status": "passed",
+      "test_count": 9,
+      "evidence": "python3 -m unittest scripts.verify.test_pr_publish_preflight"
+    },
+    {
+      "check": "worktree_prepare",
+      "status": "passed",
+      "test_count": 9,
+      "evidence": "python3 -m unittest scripts.ops.test_safe_worktree_create"
+    },
+    {
+      "check": "ci_local_iteration",
+      "status": "passed",
+      "head": "71abb130ce6031fb78b24963486f3c43c09f1dd6",
+      "executed_targets": 8,
+      "evidence": ".runtime/frontend-dev-validation/executions/20261203T102340Z-4048006-900801875/receipt.json"
+    },
+    {
+      "check": "remote_integration",
+      "status": "failed",
+      "head": "c91c7e44e98736080652d1c05b788b237e2537a5",
+      "run_id": 47086872609,
+      "failure_class": "validation_tool_defect",
+      "pitfall_id": "PIT-080",
+      "evidence": "https://github.com/lidefend/sce-backend-odoo/actions/runs/47086872609",
+      "reason": "Partition target database rejected before ORM startup; coverage registry shell fixture omitted task_test_tags."
+    },
+    {
+      "check": "partition_dependency_and_registry_recovery",
+      "status": "passed",
+      "test_count": 36,
+      "evidence": ".runtime/p4-shard-recovery-targeted.log",
+      "candidate": "c91c7e44e98736080652d1c05b788b237e2537a5 + declared recovery diff"
+    },
+    {
+      "check": "workflow_contract_recovery",
+      "status": "passed",
+      "evidence": ".runtime/p4-shard-recovery-workflow.log",
+      "dispatch_test_count": 34,
+      "candidate": "c91c7e44e98736080652d1c05b788b237e2537a5 + declared recovery diff"
+    },
+    {
+      "check": "ci_local_iteration_recovery",
+      "status": "passed",
+      "executed_targets": 6,
+      "evidence": ".runtime/frontend-dev-validation/executions/20261203T104449Z-42624-265802209/receipt.json",
+      "candidate": "c91c7e44e98736080652d1c05b788b237e2537a5 + declared recovery diff"
+    },
+    {
+      "check": "remote_integration",
+      "status": "failed",
+      "head": "f2d595a52c83423055f99d872a3da03876e33b96",
+      "run_id": 47089641430,
+      "evidence": ".runtime/p4-shard-recovery/shard3-job.log",
+      "reason": "part_2 471 passed; part_3 493 tests with one failure: TestHomeObjectsContract assumes preexisting business records in fresh non-demo database.",
+      "failure_class": "validation_tool_defect",
+      "pitfall_id": "PIT-081"
+    },
+    {
+      "check": "home_objects_contract_attempt_1",
+      "status": "failed",
+      "pitfall_id": "PIT-019",
+      "failure_class": "baseline_evidence_defect",
+      "evidence": ".runtime/test-baseline/1796295830054395438/receipt.json",
+      "reason": "ORM process and result guard passed two tests; concurrent run/record documentation updates changed full source fingerprint. Receipt correctly refused; retry after all tracked inputs are stationary."
+    },
+    {
+      "check": "home_objects_contract",
+      "status": "passed",
+      "test_count": 2,
+      "evidence": ".runtime/test-baseline/1796295998852227587/receipt.json",
+      "log": ".runtime/p4-shard-recovery/home-objects-orm-stable.log",
+      "candidate": "f2d595a52c83423055f99d872a3da03876e33b96 + test fixture diff",
+      "environment": "sc-local-test-b492f43c73cb/sc_test_b492f43c73cb_79cf8fc36f3e"
+    },
+    {
+      "check": "ci_local_iteration_fixture_recovery",
+      "status": "passed",
+      "executed_targets": 7,
+      "evidence": ".runtime/frontend-dev-validation/executions/20261203T110732Z-194786-294960279/receipt.json"
+    },
+    {
+      "check": "remote_integration",
+      "status": "passed",
+      "head": "a24d11d1e6e30e2898e5568c81729acaeba388d0",
+      "run_id": 47093384298,
+      "evidence": "https://github.com/lidefend/sce-backend-odoo/actions/runs/47093384298"
+    },
+    {
+      "check": "product_contract_matrix_diagnostic",
+      "status": "failed",
+      "pitfall_id": "PIT-082",
+      "test_count": 2,
+      "entry_count": 142,
+      "reported_issues": 51,
+      "evidence": ".runtime/test-baseline/1796297055559546607/receipt.json",
+      "reason": "Expanded oracle has mixed test-scope and possible product defects; classification required, no complete contract verdict."
+    },
+    {
+      "check": "p1_content_projection",
+      "status": "failed",
+      "test_count": 71,
+      "error_count": 3,
+      "reason": "Closed input schema omitted existing advisory objects and reason/confirmation presentation fields; native business content must remain representable. Correcting the P0 schema, not reducing P1 capability.",
+      "evidence": ".runtime/test-baseline/1796297995117734677/receipt.json",
+      "pitfall_id": "PIT-082"
+    },
+    {
+      "check": "source_content_native_gap_projection",
+      "status": "failed",
+      "test_count": 71,
+      "error_count": 1,
+      "pitfall_id": "PIT-082",
+      "evidence": ".runtime/test-baseline/1796298708233074802/receipt.json",
+      "reason": "Old synthetic list fixture specified undeclared alias columns without descriptors. Replaced with real native columns and stronger schema assertion; authorized model fields remain extensible, unknown columns fail explicitly."
+    },
+    {
+      "check": "create_modifier_and_handler_boundaries",
+      "status": "passed",
+      "test_count": 183,
+      "evidence": ".runtime/p4-shard-recovery/current-boundaries.log"
+    },
+    {
+      "check": "p0_p1_source_and_content_boundary",
+      "status": "passed",
+      "test_count": 73,
+      "evidence": ".runtime/test-baseline/1796299102853184936/receipt.json",
+      "scope": "three affected SCC classes; source/content projection, explicit native view identity, readiness failure, business workflow"
+    },
+    {
+      "check": "declared_contract_matrix_after_source_repair",
+      "status": "failed",
+      "test_count": 2,
+      "entry_count": 142,
+      "reported_issues": 34,
+      "pitfall_id": "PIT-082",
+      "evidence": ".runtime/test-baseline/1796299190006932311/receipt.json",
+      "reason": "Create identity issue fixed; tree write capability omission and embedded descriptor scope are real P0/consumer gaps. Other findings require corrected native/configuration oracle; no complete contract verdict."
+    },
+    {
+      "check": "embedded_projection",
+      "status": "passed",
+      "test_count": 20,
+      "evidence": ".runtime/test-baseline/1796300687917025180/receipt.json",
+      "reason": "PIT-082: empty fieldInfo projection fixed; actor embedded ownership, native occurrence restrictions and scoped environment verified. Subsequent context transport/domain changes require current recheck."
+    },
+    {
+      "check": "occurrence_query",
+      "status": "passed",
+      "evidence": ".runtime/p4-shard-recovery/occurrence-query-fixed.log",
+      "reason": "Actual query receives occurrence context; row/parent domain assertions remain enforced."
+    },
+    {
+      "check": "occurrence_collection",
+      "status": "passed",
+      "evidence": ".runtime/p4-shard-recovery/occurrence-collection-fixed.log"
+    },
+    {
+      "check": "embedded_projection_prior",
+      "status": "failed",
+      "pitfall_id": "PIT-082",
+      "evidence": ".runtime/p4-shard-recovery/embedded-core-orm.log",
+      "reason": "Two empty fieldInfo projection errors corrected and superseded by 20 passing ORM tests."
+    },
+    {
+      "check": "product_contract_matrix",
+      "status": "failed",
+      "pitfall_id": "PIT-082",
+      "evidence": ".runtime/test-baseline/1796300820102227917/receipt.json",
+      "issue_count": 8,
+      "reason": "Full 142-entry diagnostic: 5 action-control + 3 handling failures, concentrated in dynamic native context and configured partner visibility oracle."
+    },
+    {
+      "check": "native_context",
+      "status": "passed",
+      "test_count": 1,
+      "evidence": ".runtime/test-baseline/1796301629784572071/receipt.json",
+      "reason": "One regression method verifies three failing native entry projections; not full matrix or frontend execution proof."
+    },
+    {
+      "check": "embedded_projection",
+      "status": "passed",
+      "test_count": 21,
+      "evidence": ".runtime/test-baseline/1796301726910373340/receipt.json"
+    },
+    {
+      "check": "native_context",
+      "status": "passed",
+      "test_count": 1,
+      "entry_count": 5,
+      "evidence": ".runtime/test-baseline/1796301735818619599/receipt.json"
+    },
+    {
+      "check": "p0_handler_boundaries",
+      "status": "passed",
+      "test_count": 184,
+      "evidence": ".runtime/p4-shard-recovery/context-closure-boundaries.log"
+    },
+    {
+      "check": "frontend_typecheck",
+      "status": "passed",
+      "evidence": ".runtime/p4-shard-recovery/context-closure-typecheck.log"
+    },
+    {
+      "check": "local_incremental_mapping",
+      "status": "failed",
+      "pitfall_id": "PIT-082",
+      "evidence": ".runtime/p4-shard-recovery/convergence-local-iteration.log",
+      "reason": "New source paths lacked explicit targets; added affected-target mappings."
+    },
+    {
+      "check": "local_lane_wiring",
+      "status": "passed",
+      "evidence": ".runtime/p4-shard-recovery/convergence-lane-wiring.log",
+      "reason": "New ORM entries wired into affected source checks, no ratchet exemption."
+    },
+    {
+      "check": "product_contract_matrix",
+      "status": "passed",
+      "test_count": 2,
+      "entry_count": 142,
+      "issue_count": 0,
+      "coverage_kind": "configured_administrator_native_projection",
+      "evidence": ".runtime/test-baseline/1796302814516068352/receipt.json",
+      "summary": ".runtime/p4-shard-recovery/final-declared-matrix-summary.json",
+      "limits": [
+        "not all role/state/write-execution combinations",
+        "not arbitrary future module capability coverage"
+      ]
+    },
+    {
+      "check": "frozen_plan_and_receipt",
+      "status": "passed",
+      "test_count": 161,
+      "evidence": ".runtime/p4-shard-recovery/frozen-audit-validation-fixed.log"
+    },
+    {
+      "check": "authority_boundary_migration",
+      "status": "passed",
+      "evidence": ".runtime/p4-shard-recovery/authority-migration-closure.log"
+    },
+    {
+      "check": "local_iteration_prior",
+      "status": "failed",
+      "pitfall_id": "PIT-082",
+      "evidence": ".runtime/p4-shard-recovery/convergence-iteration-focused-fixed.log",
+      "reason": "Retired P1 finalizer remained in authority-closure references; replaced with typed P1 provider and validated P0 compiler references."
+    },
+    {
+      "check": "local_iteration_registry",
+      "status": "failed",
+      "pitfall_id": "PIT-082",
+      "evidence": ".runtime/p4-shard-recovery/convergence-iteration-carrier-fixed.log",
+      "reason": "New native context regression tag needed coverage registration and generated snapshot refresh; 12 prior targets passed."
+    },
+    {
+      "check": "local_iteration_partial",
+      "status": "failed",
+      "pitfall_id": "PIT-082",
+      "passed_target_count": 34,
+      "evidence": ".runtime/frontend-dev-validation/executions/20261203T131900Z-1198874-300819359/receipt.json",
+      "reason": "Two explicit any annotations in new frontend test; fixed and lint/collection passed. No aggregate pass claimed."
+    },
+    {
+      "check": "bounded_local_efficiency_remediation",
+      "status": "passed",
+      "evidence": ".runtime/p4-shard-recovery/local-remediation-bounded-unit.log",
+      "test_count": 334,
+      "scope": "Cheap lint/typecheck first, dedicated responsibility guards, target trigger paths. Unsafe cross-content manifest reuse withdrawn after independent review."
+    },
+    {
+      "check": "frontend_test_lint_and_collection",
+      "status": "passed",
+      "evidence": ".runtime/p4-shard-recovery/local-remediation-focused.log"
+    },
+    {
+      "check": "remaining_orm_deduplication",
+      "status": "planned",
+      "reason": "Two page-finalize methods executed in receipt 1796304312495856519; native_action.family includes contract/view_set tags; p0_c_fix01.action_id and p0c have identical module+tags. Remaining distinct entries: conditioned.feedback, native_action.family, p0c, be_close_01. No unexecuted target marked passed."
+    },
+    {
+      "check": "remaining_native_family",
+      "status": "passed",
+      "test_count": 27,
+      "evidence": ".runtime/test-baseline/1796305514245176013/receipt.json"
+    },
+    {
+      "check": "remaining_scc_combined",
+      "status": "passed",
+      "test_count": 50,
+      "evidence": ".runtime/test-baseline/1796305527659128942/receipt.json"
+    },
+    {
+      "check": "remaining_static",
+      "status": "failed",
+      "pitfall_id": "PIT-082",
+      "evidence": ".runtime/p4-shard-recovery/remaining-static-checks.log",
+      "reason": "Legacy lifecycle fixture omitted native embedded field descriptors; added explicit char descriptors, preserving missing-contract failure."
+    },
+    {
+      "check": "payment_approval_state_machine",
+      "status": "failed",
+      "pitfall_id": "PIT-082",
+      "evidence": ".runtime/p4-shard-recovery/remaining-static-tail.log",
+      "reason": "Test referenced retired P1 tree-mutating normalizer; migrated the same state/permission assertions to real P1 content provider and P0 restriction compiler."
+    },
+    {
+      "check": "remaining_targeted_closure",
+      "status": "passed",
+      "evidence": [
+        ".runtime/p4-shard-recovery/remaining-static-checks.log",
+        ".runtime/p4-shard-recovery/lifecycle-fixture-fixed.log",
+        ".runtime/p4-shard-recovery/remaining-static-tail.log",
+        ".runtime/p4-shard-recovery/payment-contract-test-migration.log",
+        ".runtime/p4-shard-recovery/semantic-test-migration.log",
+        ".runtime/p4-shard-recovery/final-unexecuted-targets.log",
+        ".runtime/p4-shard-recovery/final-cheap-frontend.log"
+      ],
+      "reason": "Retain successful prefixes, replace only the three failed test fixtures/references with their passed focused rechecks, finish remaining targets. Original aggregate receipts remain failed; no aggregate PASS or new reuse authority fabricated."
+    },
+    {
+      "check": "local_orm_duplicate_elimination",
+      "status": "passed",
+      "test_count": 339,
+      "evidence": ".runtime/p4-shard-recovery/orm-dedup-effective-make-tests.log",
+      "comparison": ".runtime/p4-shard-recovery/orm-dedup-comparison.json",
+      "local_targets_before": 79,
+      "local_targets_after": 74,
+      "orm_targets_before": 18,
+      "orm_targets_after": 13,
+      "reason": "Effective Make definition + module + positive selector containment. Unknown recipes, extra leaf prerequisites, target-specific variables and selector drift preserve independent execution. Real Make fixture executes one covering carrier. No cross-content receipt reuse introduced."
+    },
+    {
+      "check": "scope_separation",
+      "status": "passed",
+      "source_head": "29e5efb88ca81707eb1fc0d05c1cf8a19992e2cb",
+      "restored_pr1118_head": "5c94245ea0a62abef48f5b086e39843c5768b24d",
+      "reason": "Product/tool source copied unchanged from independently reviewed candidate; only task registration relocated. PR1118 tree exactly equals previously passing a24d11d1."
+    },
+    {
+      "check": "frontend_release_relation_column_fixture",
+      "status": "failed",
+      "pitfall_id": "PIT-088",
+      "evidence": "https://github.com/lidefend/sce-backend-odoo/actions/runs/47165521429",
+      "reason": "PIT-088: authoritative frontend release failed with nativeFieldSubview is not a function after the navigation dependency contract changed. The local selector omitted the navigation source and its test, so the target was not run before push."
+    },
+    {
+      "check": "frontend_performance_artifact_upload",
+      "status": "failed",
+      "pitfall_id": "PIT-087",
+      "evidence": "https://github.com/lidefend/sce-backend-odoo/actions/runs/47165521429",
+      "reason": "PIT-087: performance sampling succeeded, but evidence upload rejected the attempt path because the run:attempt session key contained a colon."
+    },
+    {
+      "check": "relation_column_and_artifact_paths",
+      "status": "passed",
+      "test_count": 1041,
+      "executed_target_count": 27,
+      "evidence": ".runtime/frontend-dev-validation/executions/20261203T180110Z-3315395-4034943/receipt.json",
+      "reason": "Dirty-candidate ci.local.iteration passed all 27 affected targets and 1041 collected tests. It includes the corrected 40-test relation target, 7-test performance gate, 345-test incremental selector, and the v181 assembled-cache guard."
+    },
+    {
+      "check": "frontend_release_performance",
+      "status": "failed",
+      "evidence": "https://github.com/lidefend/sce-backend-odoo/actions/runs/47170633633",
+      "reason": "Both complete attempts were valid but measured login 3010 ms and company switch 2164 ms, so the gate correctly returned PERFORMANCE_INCONCLUSIVE. Startup profiling showed build_nav consumed about 1.0-1.4 s per system.init."
+    },
+    {
+      "check": "system_init_single_navigation_build",
+      "status": "passed",
+      "test_count": 10,
+      "evidence": ".runtime/test-baseline/1796322523148113748/receipt.json",
+      "reason": "system.init now consumes the already-qualified EffectiveDeliveryService navigation instead of rebuilding the native navigation through NavDispatcher. Real TestIntentSmoke ORM methods passed; navigation_delivery unit and menu-boundary guards also passed."
+    },
+    {
+      "check": "frontend_release_performance_optimized",
+      "status": "passed",
+      "evidence": "https://github.com/lidefend/sce-backend-odoo/actions/runs/47176648833",
+      "reason": "The exact-head AMD runner passed all seven scenarios in one complete attempt: login 1888 ms, company switch 1257 ms, form open 814 ms, and every p95/max remained within budget. This is measured proof for the single-navigation startup change."
+    },
+    {
+      "check": "product_language_guard",
+      "status": "failed",
+      "pitfall_id": "PIT-089",
+      "evidence": "https://github.com/lidefend/sce-backend-odoo/actions/runs/47176648833",
+      "reason": "The authoritative release stopped before browser evidence because ui_contract_v2.py contained the banned user-facing phrase 当前契约. Missing navigation, role, hardening, accessibility, responsive and recovery reports were downstream skips, not independent failures."
+    },
+    {
+      "check": "product_language_selection",
+      "status": "passed",
+      "test_count": 346,
+      "evidence": ".runtime/p4-shard-recovery/user-language-guard-fix.log",
+      "reason": "Replaced the user-facing phrase with plain product language and mapped ui_contract_v2.py plus the low-code documents to verify.frontend.product_language.guard. The guard and 346-test incremental planner pass."
+    },
+    {
+      "check": "acceptance_database_reensure",
+      "status": "failed",
+      "pitfall_id": "PIT-090",
+      "evidence": "https://github.com/lidefend/sce-backend-odoo/actions/runs/47182052048",
+      "reason": "The performance environment installed the fresh acceptance database successfully, but the later release command's second db.ensure found smart_construction_bundle installed with the product baseline parameter missing and failed before browser evidence."
+    },
+    {
+      "check": "acceptance_baseline_idempotence",
+      "status": "passed",
+      "test_count": 31,
+      "evidence": "python3 -m unittest scripts.verify.test_frontend_release_local_entry",
+      "reason": "db.ensure now replays the installed bundle's own idempotent merge_construction_product_base_keys hook when the declared product baseline fact is absent, commits it, and re-reads before accepting the environment."
+    },
+    {
+      "check": "all_reused_checkpoint_closure",
+      "status": "failed",
+      "pitfall_id": "PIT-091",
+      "evidence": "https://github.com/lidefend/sce-backend-odoo/actions/runs/47182052048",
+      "reason": "The clean 2d57a3e receipt verified all five required targets from prior receipts but executed zero targets; checkpoint closure rejected testsRun=false, so CLEAN_REUSE could not reuse it."
+    },
+    {
+      "check": "all_reused_checkpoint_closure_fixed",
+      "status": "passed",
+      "test_count": 347,
+      "evidence": "verify.frontend.dev.incremental.unit",
+      "reason": "A closed checkpoint now accepts an all-reused receipt only when executedTargetCount=0, reusedTargetCount covers every required target, and every result carries verified reusedFrom/reuseReason plus valid log evidence. RunScopedPlannerTest and the full 347-test planner pass."
+    },
+    {
+      "check": "relation_subview_temporal",
+      "status": "failed",
+      "pitfall_id": "PIT-092",
+      "evidence": "https://github.com/lidefend/sce-backend-odoo/actions/runs/47187479359/job/144544329779",
+      "reason": "Backend shard 1 found date_request in a relation subview without temporal after the new embedded descriptor projection rebuilt subview.fields from fields_get."
+    },
+    {
+      "check": "relation_subview_temporal_fixed",
+      "status": "passed",
+      "test_count": 13,
+      "evidence": ".runtime/test-baseline/1796327920151030867/receipt.json",
+      "reason": "The exact failing TestDailyContractSettlementNativeLowcode class passes after rebuilding every embedded descriptor through the canonical temporal projection."
+    },
+    {
+      "check": "native_subview_descriptor_temporal",
+      "status": "passed",
+      "test_count": 8,
+      "evidence": "python3 -m unittest scripts.verify.test_native_subview_descriptors",
+      "reason": "The new pure regression covers both subview.fields and column_occurrences.fieldDescriptor."
+    },
+    {
+      "check": "embedded_projection",
+      "status": "passed",
+      "test_count": 22,
+      "evidence": ".runtime/test-baseline/1796327947403258095/receipt.json",
+      "reason": "Embedded descriptor, occurrence, actor metadata, child context, and relation-action coverage remains green."
+    },
+    {
+      "check": "assembled_cache_temporal_recovery",
+      "status": "passed",
+      "assembled_cache_version": "ui-contract-v2-demand-driven-snapshot-v183",
+      "assembled_cache_inputs_sha256": "e79e9ba820123f69b1d572081ed313a9dd036359c4270c5163090ada4f31abf4",
+      "evidence": "make verify.unified_page_contract.v2.assembler",
+      "reason": "The native subview projection changed assembled output; the cache version and guarded input digest were re-pinned."
+    },
+    {
+      "check": "ci_local_iteration_temporal_recovery",
+      "status": "passed",
+      "executed_target_count": 10,
+      "resumed_target_count": 12,
+      "evidence": ".runtime/frontend-dev-validation/executions/20261203T200936Z-4193706-479643555/receipt.json",
+      "reason": "All remaining affected frontend, backend, contract and governance targets passed after the temporal projection repair; 12 unchanged targets resumed from the preceding receipt. Exact clean-HEAD receipt and remote integration remain pending."
+    }
+  ],
+  "blockers": [
+    "The temporal repair exists only in the dirty worktree and requires a clean replacement HEAD.",
+    "All four required exact-HEAD remote workflows remain pending for the replacement HEAD."
+  ],
+  "next_exact_step": "Commit the temporal projection repair in #1119, verify clean-HEAD receipt reuse, publish through make pr.push EXPECTED_HEAD=<new-head>, then require all four workflows on that exact head before merge preflight.",
+  "id": "CONTRACT-VERIFICATION-CONVERGENCE-20261203",
+  "branch": "refactor/contract-verification-convergence-20261203",
+  "status": "verification_pending",
+  "goal": ".agent/goals/CONTRACT-VERIFICATION-CONVERGENCE-20261203.yaml",
+  "record": "docs/ops/iterations/contract_verification_convergence_20261203.md",
+  "owner_scope_update": "2026-12-03: Owner authorizes precise fact-to-contract verification and P0/P1 boundary repair in this iteration: P0 owns structure/generation; P1 supplies content through declared schema; stable mechanism evidence is reused for affected configuration validation."
+}

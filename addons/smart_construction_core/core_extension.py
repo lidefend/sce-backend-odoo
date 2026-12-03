@@ -31,8 +31,6 @@ from odoo.addons.smart_core.core.scene_contract_builder import (
     register_route_only_actions,
 )
 from odoo.addons.smart_core.core.unified_page_contract_v2_assembler import (
-    _has_visible_submission_readiness_body_field,
-    _suppress_notice_owned_body_fields,
     declare_container_columns,
     register_kanban_row_action,
 )
@@ -79,7 +77,6 @@ from odoo.addons.smart_construction_core import core_extension_relation_entry_po
 from odoo.addons.smart_construction_core import core_extension_surface_bypass as _surface_bypass
 from odoo.addons.smart_construction_core.services.financial_workspace_contract import (
     build_financial_form_business_actions,
-    inject_financial_workspace_runtime,
 )
 
 _logger = logging.getLogger(__name__)
@@ -469,21 +466,13 @@ def _sc_positive_int(value, fallback=0):
     return fallback
 
 
-def _sc_inject_submission_readiness_notice(env, out, source):
-    """Compute and publish the submission-readiness page-header notice.
-
-    Owned by P1 (smart_construction_core): the industry models, lifecycle
-    states and the readiness service belong here, not in the P0 assembler.
-    P0 keeps the generic notice contract, the visible-position traversal and
-    the body-occurrence suppression helpers, which this layer reuses.
-    """
-    if not isinstance(out, dict) or not isinstance(source, dict):
+def _sc_submission_readiness_content(env, source):
+    """Industry eligibility and wording; P0 owns notice placement and structure."""
+    if env is None or not isinstance(source, dict):
         return
     ui = source.get("ui") if isinstance(source.get("ui"), dict) else {}
     model = _sc_text(source.get("model") or ui.get("model"))
     if model not in ("project.project", "payment.request"):
-        return
-    if not _has_visible_submission_readiness_body_field(out):
         return
     record_id = _sc_positive_int(
         source.get("record_id") or source.get("recordId")
@@ -492,25 +481,19 @@ def _sc_inject_submission_readiness_notice(env, out, source):
     )
     visible = record_id == 0
     if record_id:
-        try:
-            record = env[model].browse(record_id).exists()
-            if model == "project.project":
-                visible = (
-                    _sc_text(record.lifecycle_state) == "draft"
-                    and _sc_text(record.sc_approval_state) == "draft"
-                )
-            else:
-                visible = _sc_text(record.state) in ("draft", "rejected")
-        except Exception:
-            visible = False
-    try:
-        from odoo.addons.smart_construction_core.services.baseline_readiness import build_readiness
-        result = build_readiness(env, model, record_id or None)
-    except Exception:
-        return
+        record = env[model].browse(record_id).exists()
+        if model == "project.project":
+            visible = (
+                _sc_text(record.lifecycle_state) == "draft"
+                and _sc_text(record.sc_approval_state) == "draft"
+            )
+        else:
+            visible = _sc_text(record.state) in ("draft", "rejected")
+    from odoo.addons.smart_construction_core.services.baseline_readiness import build_readiness
+    result = build_readiness(env, model, record_id or None)
     status = _sc_text(result.get("status"))
     next_step = result.get("next_step") if isinstance(result.get("next_step"), dict) else {}
-    out.setdefault("noticeContract", {})["submissionReadiness"] = {
+    return {
         "visible": bool(visible),
         "status": status,
         "statusLabel": _SC_READINESS_LABELS.get(status, status),
@@ -521,7 +504,6 @@ def _sc_inject_submission_readiness_notice(env, out, source):
         "reasonCode": _sc_text(result.get("reason_code")),
         "sourceAuthority": "smart_construction_core.services.baseline_readiness.build_readiness",
     }
-    _suppress_notice_owned_body_fields(out)
 
 
 def _sc_explicit_source_view_id(source: dict, head: dict | None = None, context: dict | None = None) -> int:
@@ -593,90 +575,46 @@ def _sc_append_project_responsibility_group(contract: dict, *, include_collabora
         declare_container_columns(group)
 
 
-def smart_core_finalize_unified_page_contract_v2(env, contract, context):
-    if not isinstance(contract, dict):
-        return None
+def smart_core_contract_content(env, source, context):
+    """Supply industry content only; never receive or return a final contract."""
+    source = source if isinstance(source, dict) else {}
     context = context if isinstance(context, dict) else {}
-    source = context.get("source_contract") if isinstance(context.get("source_contract"), dict) else {}
     head = source.get("head") if isinstance(source.get("head"), dict) else {}
-    page_info = contract.get("pageInfo") if isinstance(contract.get("pageInfo"), dict) else {}
-    model = _sc_text(source.get("model") or head.get("model") or page_info.get("model"))
-    view_type = _sc_text(
-        source.get("view_type")
-        or head.get("view_type")
-        or (context or {}).get("view_type")
-        or page_info.get("viewType")
-    ).lower()
-    out = deepcopy(contract)
-    layout_contract = out.get("layoutContract") if isinstance(out.get("layoutContract"), dict) else {}
-    layout_contract.pop("componentRegistry", None)
-    out["layoutContract"] = layout_contract
-    _sc_inject_submission_readiness_notice(env, out, source)
+    model = _sc_text(source.get("model") or head.get("model"))
+    view_type = _sc_text(source.get("view_type") or head.get("view_type") or context.get("view_type")).lower()
+    content = {"schema": "contract-content/v1", "authority": "smart_construction_core"}
+    readiness = _sc_submission_readiness_content(env, source) if "readiness" in context.get("requested_slots", []) else None
+    if readiness is not None:
+        content["readiness"] = readiness
     if model == "construction.work.breakdown" and view_type in {"tree", "list"}:
         source_context = source.get("context") if isinstance(source.get("context"), dict) else {}
         if not source_context:
-            meta = context.get("meta") if isinstance(context.get("meta"), dict) else {}
-            params = meta.get("params") if isinstance(meta.get("params"), dict) else {}
+            params = (context.get("meta") or {}).get("params") or {}
             source_context = params.get("context") if isinstance(params.get("context"), dict) else {}
             if not source_context and isinstance(params.get("context_raw"), str):
-                try:
-                    parsed_context = safe_eval(params["context_raw"], {})
-                except Exception:
-                    parsed_context = {}
-                source_context = parsed_context if isinstance(parsed_context, dict) else {}
-        hierarchy_governance = smart_core_hierarchy_governance(
-            env, model, source_context, source,
-        )
-        if isinstance(hierarchy_governance, dict):
-            layout = out.get("layoutContract") if isinstance(out.get("layoutContract"), dict) else {}
-            list_profile = layout.get("listProfile") if isinstance(layout.get("listProfile"), dict) else {}
-            presentation = list_profile.get("collection_presentation") if isinstance(list_profile.get("collection_presentation"), dict) else {}
-            config = presentation.get("config") if isinstance(presentation.get("config"), dict) else {}
-            config["governance"] = hierarchy_governance
-            presentation["config"] = config
-            list_profile["collection_presentation"] = presentation
-            layout["listProfile"] = list_profile
-            out["layoutContract"] = layout
-    _sc_apply_plan_workflow_denial(env, out, source, model=model)
-    inject_financial_workspace_runtime(
-        env, out, source, head, context, model, view_type, smart_core_form_business_actions,
-    )
-    _contract_normalizers.normalize_declared_field_presentation(
-        out,
-        model=model,
-        view_type=view_type,
-    )
-    return out if out != contract else None
-
-
-def smart_core_normalize_projected_contract_data(env, data, context):
-    del env, context
-    if not isinstance(data, dict):
-        return None
-    # ``general_contract_tax_contract`` is the only normalizer applied here and
-    # it is a no-op unless the request is the general-contract form carrying
-    # ``tax_id``.  Copying the whole projected source graph before that check
-    # made every other form pay a full deepcopy for a no-op (measured at about
-    # 147 ms on a record form).  Decide on the authoritative input first, then
-    # isolate the graph only when the normalizer can actually change it.
-    model = _sc_text(
-        data.get("model")
-        or ((data.get("head") or {}).get("model") if isinstance(data.get("head"), dict) else "")
-    )
-    fields = data.get("fields") if isinstance(data.get("fields"), dict) else {}
-    if model != "sc.general.contract" or "tax_id" not in fields:
-        return None
-    out = deepcopy(data)
-    _sc_general_contract_tax_contract(out)
-    return out if out != data else None
-
-
-def smart_core_normalize_unified_page_contract_v2(env, contract, context):
-    del env, contract, context
-    # Native Unified Page Contract V2 is already canonical.  Industry
-    # projected-data compatibility normalizers must not rebuild its layout or
-    # synthesize name-level widget status rows.
-    return None
+                parsed = safe_eval(params["context_raw"], {})
+                source_context = parsed if isinstance(parsed, dict) else {}
+        governance = smart_core_hierarchy_governance(env, model, source_context, source)
+        if isinstance(governance, dict):
+            content["hierarchy"] = governance
+    denial = _sc_plan_delete_denial(env, source, model=model)
+    if denial:
+        content["delete_denial"] = denial
+    params = (context.get("meta") or {}).get("params") or {}
+    record_id = _sc_positive_int(source.get("record_id") or source.get("res_id") or head.get("record_id")
+                                 or head.get("res_id") or params.get("record_id") or params.get("recordId"), 0)
+    if model and view_type == "form" and record_id > 0:
+        payload = smart_core_form_business_actions(env, model, record_id, source)
+        if isinstance(payload, dict):
+            for key, kind in (("actions", list),):
+                if isinstance(payload.get(key), kind):
+                    content["business_actions" if key == "actions" else key] = deepcopy(payload[key])
+    content["field_presentation"] = {
+        "semantics": deepcopy(_contract_normalizers.FIELD_SEMANTIC_DECLARATIONS.get(model, {})) if view_type == "form" else {},
+        "vocabulary": deepcopy(_contract_normalizers.SEMANTIC_PRESENTATION_VOCABULARY),
+        "attachment_roles": {field: role[0] for (owner, field), role in _contract_normalizers.ATTACHMENT_ROLE_DECLARATIONS.items() if owner == model},
+    }
+    return content
 
 
 def _sc_field_name(node: Any) -> str:
@@ -744,10 +682,6 @@ def _sc_replace_contract_content(contract: dict[str, Any], replacement: dict[str
     _contract_helpers.sc_replace_contract_content(contract, replacement)
 
 
-def _sc_general_contract_tax_contract(contract: dict[str, Any], source_contract: dict[str, Any] | None = None) -> None:
-    _contract_normalizers.general_contract_tax_contract(contract, source_contract=source_contract)
-
-
 def _sc_form_layout_governance(source_contract: dict[str, Any] | None) -> dict[str, Any]:
     return _contract_helpers.sc_form_layout_governance(source_contract)
 
@@ -760,7 +694,7 @@ def _sc_apply_form_layout_governance_to_group(node: dict[str, Any], title: str =
     _contract_helpers.sc_apply_form_layout_governance_to_group(node, title, source_contract=source_contract)
 
 
-def _sc_apply_plan_workflow_denial(env, contract, source, *, model):
+def _sc_plan_delete_denial(env, source, *, model):
     """P1 adds only the plan-specific delete denial; P0 owns workflow injection."""
     if model != "sc.plan" or env is None or not getattr(env, "registry", None):
         return
@@ -787,23 +721,7 @@ def _sc_apply_plan_workflow_denial(env, contract, source, *, model):
         return
     if not denial:
         return
-    delete_policy = dict((contract.get("actionContract") or {}).get("deletePolicy") or {})
-    delete_policy.update({
-        "allowed": False,
-        "delete_mode": "none",
-        "reason_code": "BUSINESS_DOCUMENT_STATE_NOT_DELETABLE",
-        "message": denial,
-        "denied_reason_code": "BUSINESS_DOCUMENT_STATE_NOT_DELETABLE",
-        "denied_message": denial,
-    })
-    contract.setdefault("actionContract", {})["deletePolicy"] = delete_policy
-    capabilities = (
-        (contract.get("statusContract") or {})
-        .get("globalStatus", {})
-        .get("effectiveRecordCapabilities")
-    )
-    if isinstance(capabilities, dict):
-        capabilities["unlink"] = False
+    return {"reason_code": "BUSINESS_DOCUMENT_STATE_NOT_DELETABLE", "message": denial}
 
 
 def smart_core_workflow_contract_profiles(env):
@@ -1646,203 +1564,32 @@ register_formal_list_lock({
 })
 
 
-def smart_core_finalize_projected_contract_data(env, data, context):
+def smart_core_source_content(env, data, context):
+    """Industry facts and source policies; P0 alone projects the source tree."""
     if not isinstance(data, dict):
         return None
     head = data.get("head") if isinstance(data.get("head"), dict) else {}
-    model = str(data.get("model") or head.get("model") or "").strip()
-    view_type = str(data.get("view_type") or head.get("view_type") or (context or {}).get("view_type") or "").strip().lower()
+    model = _sc_text(data.get("model") or head.get("model"))
+    view_type = _sc_text(data.get("view_type") or head.get("view_type") or (context or {}).get("view_type")).lower()
+    content = {"schema": "contract-source-content/v1", "authority": "smart_construction_core"}
     if model == "sc.plan" and view_type == "form":
-        return _contract_normalizers.restrict_plan_node_structure(data)
-    if model == "project.project" and (view_type == "form" or isinstance((data.get("views") or {}).get("form") if isinstance(data.get("views"), dict) else None, dict)):
-        if _sc_explicit_source_view_id(data, head, context):
-            return None
-        projected = dict(data)
-        try:
-            from odoo.addons.smart_construction_core.services.contract_governance_overrides import (
-                _apply_project_ledger_form_surface_governance,
-            )
-
-            _apply_project_ledger_form_surface_governance(projected, "user")
-            return projected
-        except Exception:
-            _logger.exception("Failed to finalize project form contract surface")
-            return None
-    # res.partner 表单表面治理：隐藏国家/地区字段（由省/州级联 domain 自动确定）
-    if model == "res.partner" and (view_type == "form" or isinstance((data.get("views") or {}).get("form") if isinstance(data.get("views"), dict) else None, dict)):
-        projected = dict(data)
-        try:
-            from odoo.addons.smart_construction_core.services.contract_governance_overrides import (
-                _apply_partner_form_surface_governance,
-            )
-
-            _apply_partner_form_surface_governance(projected, "user")
-            return projected
-        except Exception:
-            _logger.exception("Failed to finalize partner form contract surface")
-            return None
-    try:
-        action_id = int(data.get("action_id") or head.get("action_id") or 0)
-    except Exception:
-        action_id = 0
-    list_profile = data.get("list_profile") if isinstance(data.get("list_profile"), dict) else {}
-    column_policy = list_profile.get("column_policy") if isinstance(list_profile.get("column_policy"), dict) else {}
-    configured_columns = (
-        list(list_profile.get("fact_columns") or list_profile.get("columns") or [])
-        if str(column_policy.get("reason") or "").strip() == "business_list_config_contract_authoritative"
-        else None
-    )
-    if not action_id or action_id not in _user_confirmed_formal_list_action_ids(env):
-        return None
-    action = env["ir.actions.act_window"].sudo().browse(action_id)
-    if not action.exists() or not action.res_model:
-        return None
-    try:
-        view_contract = (
-            env["app.view.config"]
-            .with_context(contract_action_id=action_id, contract_projection_readonly=True)
-            ._generate_from_fields_view_get(action.res_model, "tree")
-            .with_user(env.user)
-            .sudo()
-            .with_context(contract_action_id=action_id, contract_projection_readonly=True)
-            .get_contract_api(filter_runtime=True, check_model_acl=True)
-        )
-    except Exception:
-        _logger.exception("Failed to lock user-confirmed formal list contract for action_id=%s", action_id)
-        return None
-    if not isinstance(view_contract, dict):
-        return None
-    try:
-        import xml.etree.ElementTree as ET
-
-        view = action.view_id
-        arch = view.arch_db if view and view.exists() else ""
-        root = ET.fromstring(arch) if arch else None
-        fields_get = env[action.res_model].sudo().fields_get()
-        locked_columns = []
-        locked_schema = []
-        locked_order = ""
-        if root is not None and root.tag in ("tree", "list"):
-            locked_order = str(root.get("default_order") or "").strip()
-            for node in root.findall(".//field[@name]"):
-                name = str(node.get("name") or "").strip()
-                if not name:
-                    continue
-                if str(node.get("column_invisible") or "").strip() in {"1", "True", "true"}:
-                    continue
-                meta = fields_get.get(name) or {}
-                label = str(node.get("string") or meta.get("string") or name)
-                locked_columns.append(name)
-                locked_schema.append({
-                    "name": name,
-                    "label": label,
-                    "string": label,
-                    "type": meta.get("type") or "char",
-                    "widget": node.get("widget") or "",
-                    "optional": node.get("optional") or "",
-                    "sum": node.get("sum") or "",
-                })
-                if model == "payment.request" and name == "request_amount_display":
-                    # The formal payment list presents a product-facing amount
-                    # field, while payment.request.amount remains the monetary
-                    # fact authority.  Preserve that relationship explicitly so
-                    # the generic list runtime can calculate both the current
-                    # page subtotal and the filtered result total without
-                    # parsing formatted display text.
-                    locked_schema[-1].update({
-                        "display_field": "request_amount_display",
-                        "value_field": "amount",
-                        "aggregation_field": "amount",
-                        "data_type": "monetary",
-                        "currency_field": "currency_id",
-                        "aggregate": "sum",
-                        "aggregate_label": "申请付款金额合计",
-                        "sort_field": "amount",
-                        "filter_field": "amount",
-                        "export_field": "amount",
-                    })
-    except Exception:
-        _logger.exception("Failed to parse locked tree view for action_id=%s", action_id)
-        locked_columns = []
-        locked_schema = []
-        locked_order = ""
-
-    locked = dict(data)
-    views = dict(locked.get("views") if isinstance(locked.get("views"), dict) else {})
-    tree = dict(view_contract)
-    if locked_columns:
-        tree["columns"] = locked_columns
-        tree["columns_schema"] = locked_schema
-    if locked_order:
-        tree["order"] = locked_order
-        tree["default_order"] = locked_order
-    if configured_columns is not None:
-        # Reapply only declared display changes over the formal native baseline.
-        # The existing P0 orchestration remains the configuration interpreter.
-        from odoo.addons.smart_core.core.view_orchestrator import ViewOrchestrator
-
-        native_names = {row.get("name") for row in tree.get("columns_schema") or [] if isinstance(row, dict)}
-        prior_tree = views.get("tree") or views.get("list") or {}
-        tree["columns_schema"] = list(tree.get("columns_schema") or []) + [
-            dict(row) for row in prior_tree.get("columns_schema") or []
-            if isinstance(row, dict) and row.get("name") in configured_columns and row.get("name") not in native_names
-        ]
-        tree = ViewOrchestrator(env).compose(
-            tree, model_name=action.res_model, view_type="tree", action_id=action_id,
-        )
-        schema_by_name = {
-            str(row.get("name") or ""): row
-            for row in tree.get("columns_schema") or [] if isinstance(row, dict)
-        }
-        tree["columns"] = configured_columns
-        tree["columns_schema"] = [schema_by_name[name] for name in configured_columns if name in schema_by_name]
-    governance = dict(tree.get("governance") if isinstance(tree.get("governance"), dict) else {})
-    governance["user_confirmed_formal_list_lock"] = {
-        "applied": True,
-        "action_id": action_id,
-        "source": "action_bound_tree_view",
-    }
-    tree["governance"] = governance
-    views["tree"] = tree
-    locked["views"] = views
-
-    fields_map = dict(locked.get("fields") if isinstance(locked.get("fields"), dict) else {})
-    for row in tree.get("columns_schema") or []:
-        if not isinstance(row, dict):
-            continue
-        name = str(row.get("name") or "").strip()
-        if not name:
-            continue
-        descriptor = dict(fields_map.get(name) if isinstance(fields_map.get(name), dict) else {})
-        label = str(row.get("label") or row.get("string") or descriptor.get("string") or name)
-        descriptor.update({
-            "name": name,
-            "string": label,
-            "label": label,
-            "type": row.get("type") or descriptor.get("type") or "char",
-        })
-        fields_map[name] = descriptor
-    locked["fields"] = fields_map
-
-    columns = [str(col or "").strip() for col in tree.get("columns") or [] if str(col or "").strip()]
-    if columns:
-        locked["list_profile"] = {
-            **(locked.get("list_profile") if isinstance(locked.get("list_profile"), dict) else {}),
-            "columns": columns,
-            "column_labels": {
-                str(row.get("name") or ""): str(row.get("label") or row.get("string") or row.get("name") or "")
-                for row in tree.get("columns_schema") or []
-                if isinstance(row, dict) and str(row.get("name") or "").strip()
-            },
-            "preference_policy": {
-                "allow_visibility": False,
-                "allow_order": False,
-                "allow_width": False,
-                "locked_columns": columns,
-                "must_request_columns": columns,
-            },
-        }
-    return locked
+        record = data.get("record") if isinstance(data.get("record"), dict) else {}
+        if record.get("id"):
+            allowed = record.get("state") == "draft" and record.get("validation_status") not in ("waiting", "pending", "validated")
+            content["relation_restrictions"] = [{"owner_model": model, "field": "line_ids", "allow_create": allowed,
+                "allow_unlink": allowed, "reason_code": "PLAN_NODE_BASELINE_LOCKED"}]
+    action_id = _sc_positive_int(data.get("action_id") or head.get("action_id"), 0)
+    if view_type in {"tree", "list"} and action_id and action_id in _user_confirmed_formal_list_action_ids(env):
+        bindings = {}
+        if model == "payment.request":
+            bindings["request_amount_display"] = {
+                "display_field": "request_amount_display", "value_field": "amount", "aggregation_field": "amount",
+                "data_type": "monetary", "currency_field": "currency_id", "aggregate": "sum",
+                "aggregate_label": "申请付款金额合计", "sort_field": "amount", "filter_field": "amount", "export_field": "amount",
+            }
+        content["formal_list"] = {"column_value_bindings": bindings,
+            "preferences": {"allow_visibility": False, "allow_order": False, "allow_width": False}}
+    return content if len(content) > 2 else None
 
 
 def smart_core_scene_package_service_class(env):

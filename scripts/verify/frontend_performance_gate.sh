@@ -8,9 +8,8 @@ BUDGET_PATH="${DELIVERY_HARDENING_BUDGET_JSON:-config/frontend/release_performan
 OUTPUT_ROOT="${DELIVERY_HARDENING_ARTIFACTS_DIR:-artifacts/frontend-delivery-hardening}"
 SESSION_ID="${DELIVERY_HARDENING_MEASUREMENT_SESSION_ID:-${GITHUB_RUN_ID:+${GITHUB_RUN_ID}:${GITHUB_RUN_ATTEMPT:-1}}}"
 SESSION_ID="${SESSION_ID:-local:$(date +%s):$$}"
-SAFE_SESSION_ID="$(printf '%s' "${SESSION_ID}" | tr -c 'A-Za-z0-9_.-' '_')"
-SAFE_SESSION_ID="${SAFE_SESSION_ID%_}"
-ATTEMPT_ROOT="${OUTPUT_ROOT}/attempts/${SAFE_SESSION_ID}"
+SESSION_KEY="$(printf '%s' "${SESSION_ID}" | tr -c 'A-Za-z0-9._-' '_')"
+ATTEMPT_ROOT="${OUTPUT_ROOT}/attempts/${SESSION_KEY}"
 MAX_ATTEMPTS="$(python3 - "${BUDGET_PATH}" <<'PY'
 import json
 import sys
