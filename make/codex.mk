@@ -285,6 +285,11 @@ PR_MERGE_METHOD ?= squash
 PR_MERGE_SUBJECT ?=
 PR_MERGE_BODY ?= Merged by Codex through make pr.merge.
 EXPECTED_HEAD ?=
+PR_BACKLOG_MANIFEST ?=
+PR_BACKLOG_MANIFEST_SHA256 ?=
+PR_BACKLOG_RECOVERY_BUNDLE ?= .runtime/pr-backlog-closure/recovery.bundle
+PR_BACKLOG_REPORT ?= .runtime/pr-backlog-closure/report.json
+PR_BACKLOG_CONFIRM ?=
 
 export PR PR_MERGE_METHOD PR_MERGE_SUBJECT PR_MERGE_BODY EXPECTED_HEAD
 
@@ -1972,10 +1977,22 @@ verify.workspace.branch.sync-github.unit: guard.prod.forbid
 
 .PHONY: pr.close.superseded verify.pr.close.superseded
 pr.close.superseded: guard.prod.forbid
-	@python3 scripts/ops/close_superseded_pr.py --pr "$(PR)" --replacement "$(REPLACEMENT_PR)" \
-		--manifest "$(HISTORICAL_RETIREMENT_MANIFEST)" --manifest-sha256 "$(HISTORICAL_RETIREMENT_MANIFEST_SHA256)" \
-		--expected-main "$(HISTORICAL_RETIREMENT_EXPECTED_MAIN)" --bundle "$(HISTORICAL_RETIREMENT_BUNDLE)" \
-		--report "$(SUPERSEDED_PR_REPORT)" $(if $(filter 1,$(APPLY)),--apply --confirm "$(SUPERSEDED_PR_CONFIRM)",)
+	@if [ -n "$(PR_BACKLOG_MANIFEST)" ]; then \
+		test -n "$(PR_BACKLOG_MANIFEST_SHA256)" || { echo "[DENY] pr.close.superseded: PR_BACKLOG_MANIFEST_SHA256 is required"; exit 2; }; \
+		test -n "$(HISTORICAL_RETIREMENT_EXPECTED_MAIN)" || { echo "[DENY] pr.close.superseded: HISTORICAL_RETIREMENT_EXPECTED_MAIN is required"; exit 2; }; \
+		python3 scripts/ops/close_stale_pull_requests.py \
+			--manifest "$(PR_BACKLOG_MANIFEST)" \
+			--manifest-sha256 "$(PR_BACKLOG_MANIFEST_SHA256)" \
+			--expected-main "$(HISTORICAL_RETIREMENT_EXPECTED_MAIN)" \
+			--bundle "$(PR_BACKLOG_RECOVERY_BUNDLE)" \
+			--report "$(PR_BACKLOG_REPORT)" \
+			$(if $(filter 1,$(APPLY)),--apply --confirm "$(PR_BACKLOG_CONFIRM)",); \
+	else \
+		python3 scripts/ops/close_superseded_pr.py --pr "$(PR)" --replacement "$(REPLACEMENT_PR)" \
+			--manifest "$(HISTORICAL_RETIREMENT_MANIFEST)" --manifest-sha256 "$(HISTORICAL_RETIREMENT_MANIFEST_SHA256)" \
+			--expected-main "$(HISTORICAL_RETIREMENT_EXPECTED_MAIN)" --bundle "$(HISTORICAL_RETIREMENT_BUNDLE)" \
+			--report "$(SUPERSEDED_PR_REPORT)" $(if $(filter 1,$(APPLY)),--apply --confirm "$(SUPERSEDED_PR_CONFIRM)",); \
+	fi
 
 verify.pr.close.superseded: guard.prod.forbid
-	@python3 -m unittest scripts.ops.test_close_superseded_pr
+	@python3 -m unittest scripts.ops.test_close_superseded_pr scripts.ops.test_close_stale_pull_requests
