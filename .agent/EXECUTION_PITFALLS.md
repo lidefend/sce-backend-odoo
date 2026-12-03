@@ -652,3 +652,11 @@
 - 必须：每个PR必须对应一个独立可验收的功能或环境结果，并在开PR前写明目标、非目标、验收、边界、依赖和回滚；账本、run/goal状态与分支绑定不得单独开PR，应随同一功能PR或下一真实功能PR提交；纯状态清理默认拒绝开PR。
 - 验证：make verify.agent.pitfalls.unit; make verify.agent.ledger.unit; PR开立前检查独立结果、明确验收和非目标，缺少任一项即停止。
 - 来源：docs/ops/iterations/p4_ci_tooling_lane_01_20261203.md; docs/ops/iterations/p4_merged_run_ledger_01_20261203.md
+
+### PIT-080 — 前置阶段与正式阶段重复准备同一验收库
+
+- 现象：full lane 的性能阶段已通过，随后 authoritative release 再次执行 db.frontend.acceptance.ensure；persistent 分支升级 smart_core 时将 product_base_keys 覆盖为 platform，最终以 acceptance product baseline is not initialized 失败。
+- 根因：性能阶段前移后只补了它所需的环境前置，却保留正式 release 内再次 ensure 的旧调用，形成同一 exact-HEAD job 的重复数据库准备和状态覆盖。
+- 必须：同一 job 中若前置阶段已经完成并验证同一受管验收环境，正式阶段必须通过显式复用信号跳过硬件的重复 ensure；复用必须绑定同一 exact HEAD，独立入口仍保留自行准备环境的能力。
+- 验证：verify.frontend.delivery_hardening.guard；verify.frontend.release.local_entry；精确 HEAD full lane 必须证明 performance 与 authoritative release 使用同一 environment identity。
+- 来源：PR #1107 run 47073218643 frontend job 144137678434; docs/ops/iterations/contract_revalidation_01_20261203.md

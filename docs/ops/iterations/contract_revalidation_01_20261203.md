@@ -233,3 +233,28 @@ ORM 回执均显示 `stale`，没有把旧 HEAD 结果改写成新候选通过�
 - 修复后的 `ci.local.iteration` 执行 8 个受影响目标并通过；回执
   `.runtime/frontend-dev-validation/executions/20261203T090223Z-3263167-325458506/receipt.json`。
 - 这不改变性能失败判定。下一轮 full lane 必须保留真实场景样本，才能定位具体超限项。
+
+### 性能阶段与正式 release 的验收库复用
+
+- 已通过性能证据的 full lane 在 authoritative release 阶段再次执行
+  `db.frontend.acceptance.ensure`。同一 exact-HEAD job 中，该持久库进入
+  `smart_core` 独立升级分支；升级期间扩展 registry 尚未完整进入 transition，
+  已持久化的 `construction` 产品基线被覆盖为仅 `platform`，最终以
+  `acceptance product baseline is not initialized` 失败。
+- 责任归 P4 编排，不归 #1107 的契约缓存实现，也不修改产品契约或基线检查。
+  性能阶段已经对同一受管项目、数据库、凭据和冻结源码完成 ensure；正式 release
+  通过既有 `SC_REUSE_RELEASE_PERFORMANCE=1` 显式复用该环境，不再重复 ensure。
+  独立执行 release 入口时仍保留自行准备环境的行为。
+- PIT-080 已登记该重复准备和状态覆盖模式。定向验证：
+  `verify.frontend.delivery_hardening.guard` 的 18+44 项检查通过，
+  `test_frontend_release_local_entry.py` 32 项通过；新增行为用例用 fake `make`
+  实际证明复用信号下零次 ensure、默认路径一次 ensure、非法信号零调用退出 2，
+  以及底层 ensure 失败码 23 原样传播。
+- 新 HEAD 的 full lane 仍需证明 performance、authoritative release、managed ORM
+  和最终 release audit 在同一环境身份上真实执行。
+
+新增的数据库选择入口只服务 `remote.frontend.full`，因此验证车道审计会把它识别为
+远端 E2E 前置脚本。该表面不是未登记的僵尸脚本：`verification_lane_exemptions.json`
+声明其为 `remote_e2e_preflight`，冻结身份基线也经本批审阅后明确从 92 扩为 93。
+扩围同时保留 `unregistered/stale divergence = 0`；没有通过删除脚本覆盖或关闭审计。
+`verify.verification.lane_coverage` 的 77 项检查通过。

@@ -203,6 +203,12 @@
       "reason": "E2E preflight or environment bootstrap helper that needs a live stack; the remote e2e/preflight lane owns it."
     },
     {
+      "script": "scripts/dev/frontend_release_acceptance_database.sh",
+      "lane_owner": "remote",
+      "reason_code": "remote_e2e_preflight",
+      "reason": "Full frontend release database selector: the performance-prepared environment is reused by explicit exact-HEAD signal, while an independent release still executes the governed acceptance ensure. It requires the managed remote acceptance carrier and is not a local quick-lane prerequisite."
+    },
+    {
       "script": "scripts/e2e/e2e_boq_import_fixed_data_preflight.py",
       "lane_owner": "remote",
       "reason_code": "remote_e2e_preflight",

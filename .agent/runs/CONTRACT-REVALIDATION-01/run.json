@@ -29,16 +29,21 @@
     "frontend/apps/web/scripts/contract_v2_runtime_policy_test.ts",
     "scripts/verify/unified_page_contract_v2_assembler_guard.py",
     "scripts/verify/test_unified_page_contract_v2_assembler_guard.py",
+    "scripts/dev/frontend_release_acceptance_database.sh",
     "scripts/verify/frontend_dev_incremental.py",
     "scripts/verify/frontend_performance_gate.sh",
     "scripts/verify/test_frontend_dev_incremental.py",
     "scripts/verify/test_frontend_delivery_hardening_guard.py",
     "scripts/verify/test_frontend_performance_gate.py",
+    "scripts/verify/test_frontend_release_local_entry.py",
     "scripts/audit/verification_lane_dispositions.json",
+    "scripts/audit/verification_lane_baseline.json",
+    "scripts/audit/verification_lane_exemptions.json",
     "scripts/ci/test_ci_risk_workflow_contract.py",
     "scripts/verify/test_coverage_registry.yaml",
     "make/frontend.mk",
-    "make/ci.mk"
+    "make/ci.mk",
+    "make/runtime_ops.mk"
   ],
   "environment": {
     "kind": "offline",
@@ -286,6 +291,21 @@
       "evidence": "scripts/verify/test_frontend_performance_gate.py"
     },
     {
+      "check": "performance_prepared_database_reuse",
+      "status": "passed",
+      "delivery_hardening_guard_tests": 62,
+      "release_local_entry_tests": 32,
+      "evidence": "executable database-selection entry covers reuse, prepare, invalid signal and preparation failure"
+    },
+    {
+      "check": "verification_lane_registration",
+      "status": "passed",
+      "test_count": 77,
+      "remote_only_scripts": 93,
+      "evidence": "make verify.verification.lane_coverage",
+      "reason": "The new full-release database selector is explicitly registered as a remote E2E preflight surface. The frozen remote-only identity set was deliberately widened by one; unregistered and stale divergence remain zero."
+    },
+    {
       "check": "workflow_recovery_after_performance_evidence_failure",
       "status": "passed",
       "executed_targets": 8,
@@ -402,7 +422,7 @@
     }
   ],
   "blockers": [],
-  "next_exact_step": "Commit the performance attempt-path fix and run record, publish the new exact HEAD, then verify every required check on that exact HEAD.",
+  "next_exact_step": "Run affected local iteration, commit the performance-prepared database reuse fix and PIT-080, publish the new exact HEAD, then verify every required check on that exact HEAD.",
   "id": "CONTRACT-REVALIDATION-01",
   "branch": "feature/contract-revalidation-01-20261203",
   "status": "verification_pending",

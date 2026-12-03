@@ -3760,6 +3760,12 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
                     else ["verify.baseline.iteration.execution.policy"],
                 )
         self.assertEqual(
+            select_targets([
+                "scripts/dev/frontend_release_acceptance_database.sh",
+            ]),
+            ["verify.frontend.standard_preview.unit"],
+        )
+        self.assertEqual(
             select_targets(["make/ci.mk"]),
             [
                 "verify.baseline.iteration.execution.policy",
