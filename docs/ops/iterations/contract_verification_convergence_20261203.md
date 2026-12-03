@@ -242,3 +242,30 @@ clean HEAD `2d57a3e6709c3da4a844132c188ef3115e212e7a` 的
 
 新增 all-reused checkpoint 回归；`RunScopedPlannerTest` 23 项和完整
 `verify.frontend.dev.incremental.unit` 347 项通过。`PIT-091` 记录该边界。
+
+
+### 嵌入式子视图 temporal 权威恢复（PIT-092）
+
+候选 `620e1b5694dbd768b6155cda64d6724b21c8d4c0` 的后端分片 1 在
+`TestDailyContractSettlementNativeLowcode` 报 `date_request` 已声明为日期，但
+`temporal` 为空。首个真实根因不是测试残留或分片覆盖，而是新嵌入描述符投影通过
+`fields_get` 重建 `subview.fields` 与 `column_occurrences.fieldDescriptor` 时，
+未同步既有原生字段投影已经派生的 temporal 语义。
+
+修复让所有重建后的嵌入字段描述统一经过 `project_declared_field_temporal`，同时覆盖
+模型字段描述和独立 occurrence。日期仍固定声明 `timezoneAuthority=not_applicable`，
+日期时间继续使用既有 `user` 权威；不按视图节点或前端模型名二次推断。
+
+因为修复改变 assembler 输入，assembled cache 按守卫提升为 `v183`，并重钉摘要
+`e79e9ba820123f69b1d572081ed313a9dd036359c4270c5163090ada4f31abf4`。
+
+定向证据：
+
+- `test_native_subview_descriptors.py`：8 项通过；
+- 原始失败 `TestDailyContractSettlementNativeLowcode`：13 项通过；
+- `verify.contract.embedded_projection.orm`：22 项通过；
+- `verify.unified_page_contract.v2.assembler`：通过；
+- dirty 候选 `ci.local.iteration`：10 个目标实际执行、12 个未变目标复用并通过，最终回执
+  `.runtime/frontend-dev-validation/executions/20261203T200936Z-4193706-479643555/receipt.json`。
+
+该结果只关闭本地产品缺陷；clean 替代 HEAD、增量回执复用和四项 exact-HEAD 必需门禁仍待执行。

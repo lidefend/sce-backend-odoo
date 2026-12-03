@@ -73,6 +73,31 @@ class EmbeddedDescriptorTest(unittest.TestCase):
         self.assertEqual(rows[0]['fieldDescriptor']['relationEntry']['context_case'], 'blocked')
         self.assertEqual(rows[1]['fieldDescriptor']['relationEntry']['context_case'], 'allowed')
 
+    def test_rebuilt_descriptors_keep_declared_temporal_authority(self):
+        native, data = self.fixture()
+        native['child']['date_request'] = {'type': 'date'}
+        tree = data['views']['form']['layout'][0]['fieldInfo']['subview']['tree']
+        tree['columns'] = ['date_request']
+        tree['column_occurrences'] = [{'name': 'date_request'}]
+        def project(child, _model):
+            for descriptor in child['fields'].values():
+                if descriptor.get('relation'):
+                    descriptor['relation_entry'] = {'model': descriptor['relation']}
+
+        project_embedded_descriptors(
+            data,
+            model='parent',
+            fields_get=native.__getitem__,
+            project_child=project,
+        )
+        expected = {'kind': 'date', 'timezoneAuthority': 'not_applicable'}
+        subview = data['views']['form']['layout'][0]['fieldInfo']['subview']
+        self.assertEqual(subview['fields']['date_request']['temporal'], expected)
+        self.assertEqual(
+            tree['column_occurrences'][0]['fieldDescriptor']['temporal'],
+            expected,
+        )
+
     def test_unresolved_context_is_explicit_gap(self):
         native, data = self.fixture()
         data['views']['form']['layout'][0]['fieldInfo']['context'] = "{'x': parent.missing}"

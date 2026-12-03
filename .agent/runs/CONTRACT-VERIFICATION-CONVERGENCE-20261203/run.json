@@ -722,13 +722,57 @@
       "test_count": 347,
       "evidence": "verify.frontend.dev.incremental.unit",
       "reason": "A closed checkpoint now accepts an all-reused receipt only when executedTargetCount=0, reusedTargetCount covers every required target, and every result carries verified reusedFrom/reuseReason plus valid log evidence. RunScopedPlannerTest and the full 347-test planner pass."
+    },
+    {
+      "check": "relation_subview_temporal",
+      "status": "failed",
+      "pitfall_id": "PIT-092",
+      "evidence": "https://github.com/lidefend/sce-backend-odoo/actions/runs/47187479359/job/144544329779",
+      "reason": "Backend shard 1 found date_request in a relation subview without temporal after the new embedded descriptor projection rebuilt subview.fields from fields_get."
+    },
+    {
+      "check": "relation_subview_temporal_fixed",
+      "status": "passed",
+      "test_count": 13,
+      "evidence": ".runtime/test-baseline/1796327920151030867/receipt.json",
+      "reason": "The exact failing TestDailyContractSettlementNativeLowcode class passes after rebuilding every embedded descriptor through the canonical temporal projection."
+    },
+    {
+      "check": "native_subview_descriptor_temporal",
+      "status": "passed",
+      "test_count": 8,
+      "evidence": "python3 -m unittest scripts.verify.test_native_subview_descriptors",
+      "reason": "The new pure regression covers both subview.fields and column_occurrences.fieldDescriptor."
+    },
+    {
+      "check": "embedded_projection",
+      "status": "passed",
+      "test_count": 22,
+      "evidence": ".runtime/test-baseline/1796327947403258095/receipt.json",
+      "reason": "Embedded descriptor, occurrence, actor metadata, child context, and relation-action coverage remains green."
+    },
+    {
+      "check": "assembled_cache_temporal_recovery",
+      "status": "passed",
+      "assembled_cache_version": "ui-contract-v2-demand-driven-snapshot-v183",
+      "assembled_cache_inputs_sha256": "e79e9ba820123f69b1d572081ed313a9dd036359c4270c5163090ada4f31abf4",
+      "evidence": "make verify.unified_page_contract.v2.assembler",
+      "reason": "The native subview projection changed assembled output; the cache version and guarded input digest were re-pinned."
+    },
+    {
+      "check": "ci_local_iteration_temporal_recovery",
+      "status": "passed",
+      "executed_target_count": 10,
+      "resumed_target_count": 12,
+      "evidence": ".runtime/frontend-dev-validation/executions/20261203T200936Z-4193706-479643555/receipt.json",
+      "reason": "All remaining affected frontend, backend, contract and governance targets passed after the temporal projection repair; 12 unchanged targets resumed from the preceding receipt. Exact clean-HEAD receipt and remote integration remain pending."
     }
   ],
   "blockers": [
-    "The 1041-test receipt binds dirty HEAD cbd676631746231420711bc4fffcba84d85c3f40 and cannot satisfy pr.push or exact-HEAD integration.",
-    "A clean replacement HEAD and all four required exact-HEAD remote workflows remain pending."
+    "The temporal repair exists only in the dirty worktree and requires a clean replacement HEAD.",
+    "All four required exact-HEAD remote workflows remain pending for the replacement HEAD."
   ],
-  "next_exact_step": "Commit the bounded remediation in #1119, verify clean-HEAD receipt reuse, publish through make pr.push EXPECTED_HEAD=<new-head>, then require all four workflows on that exact head before merge preflight.",
+  "next_exact_step": "Commit the temporal projection repair in #1119, verify clean-HEAD receipt reuse, publish through make pr.push EXPECTED_HEAD=<new-head>, then require all four workflows on that exact head before merge preflight.",
   "id": "CONTRACT-VERIFICATION-CONVERGENCE-20261203",
   "branch": "refactor/contract-verification-convergence-20261203",
   "status": "verification_pending",

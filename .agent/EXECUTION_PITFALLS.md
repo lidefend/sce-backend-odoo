@@ -748,3 +748,11 @@
 - 必须：闭合检查点只要证明所有 required targets 都有可验证 passed 结果即可接受纯复用回执；仅当 testsRun=false 时必须同时要求 reused=true、executed=0、reused count 完整，且每个结果带 reusedFrom 和 reuseReason。
 - 验证：RunScopedPlannerTest 23 tests passed，新增 all-reused checkpoint 回归；verify.frontend.dev.incremental.unit 347 tests passed。
 - 来源：PR 1119 candidate 2d57a3e6709c3da4a844132c188ef3115e212e7a: clean iteration executed=0 reused=5 but CLEAN_REUSE not_run verified_exact_receipt_missing
+
+### PIT-092 — 子视图重建后必须保留声明字段语义
+
+- 现象：#1119 分片 1 在 TestDailyContractSettlementNativeLowcode 发现 date_request 节点为 date 但 temporal 为 None；关系子视图 fields 重建后真实前端会以字段声明缺口停机。
+- 根因：native_subview_descriptors 新增以 fields_get 重建 subview.fields 和 occurrence fieldDescriptor 的路径，但只复制原生元数据，没有像既有 native field descriptor 投影一样按字段类型重新投影 temporal。
+- 必须：任何从 fields_get 重建的字段描述都必须保留现有 P0 派生语义，至少同步 project_declared_field_temporal；subview.fields 与 column_occurrences.fieldDescriptor 必须同时覆盖，并提升 assembled cache 版本后按守卫重新钉输入摘要。
+- 验证：python3 -m unittest scripts.verify.test_native_subview_descriptors（8 tests）；make local.test.test MODULE=smart_construction_core TEST_TAGS=/smart_construction_core:TestDailyContractSettlementNativeLowcode（13 tests）；make verify.contract.embedded_projection.orm（22 tests）；make verify.unified_page_contract.v2.assembler（PASS）。
+- 来源：https://github.com/lidefend/sce-backend-odoo/actions/runs/47187479359/job/144544329779 TestDailyContractSettlementNativeLowcode.test_relation_subview_date_columns_keep_temporal_authority; candidate 620e1b5694dbd768b6155cda64d6724b21c8d4c0

@@ -3,6 +3,10 @@ from copy import deepcopy
 from dataclasses import dataclass
 
 from .form_configuration_compiler import NativeCapabilityGap
+try:
+    from ..utils.native_field_descriptor import project_declared_field_temporal
+except ImportError:  # pragma: no cover - standalone core tests import ``core``
+    from utils.native_field_descriptor import project_declared_field_temporal
 
 @dataclass(frozen=True)
 class DeferredNativeContext:
@@ -10,6 +14,19 @@ class DeferredNativeContext:
 
 
 CONTAINERS = ("children", "pages", "tabs", "nodes", "items", "layout")
+
+
+def project_native_descriptor(metadata):
+    """Keep type-derived field semantics when rebuilding actor metadata."""
+    descriptor = deepcopy(metadata)
+    temporal = project_declared_field_temporal(
+        descriptor.get("type") or descriptor.get("field_type") or descriptor.get("ttype")
+    )
+    if temporal:
+        descriptor["temporal"] = temporal
+    else:
+        descriptor.pop("temporal", None)
+    return descriptor
 
 
 def owner_field_nodes(value):
@@ -88,7 +105,7 @@ def project_embedded_descriptors(data, *, model, fields_get, project_child, reso
         if missing:
             raise NativeCapabilityGap("NATIVE_SUBVIEW_FIELD_GAP", host, fields=missing)
         prior = subview.get("fields") or {}
-        descriptors = {name: {**deepcopy(prior.get(name) or {}), **deepcopy(native[name])}
+        descriptors = {name: {**deepcopy(prior.get(name) or {}), **project_native_descriptor(native[name])}
                        for name in requested}
         child = {"model": relation, "fields": descriptors, "context": context,
                  "deferred_parent_context": any("expression" in stage for stage in expressions),
@@ -115,7 +132,7 @@ def project_embedded_descriptors(data, *, model, fields_get, project_child, reso
                 name = occurrence.get("name")
                 if name not in descriptors:
                     raise NativeCapabilityGap("NATIVE_SUBVIEW_FIELD_GAP", host + "." + str(name))
-                descriptor = deepcopy(native[name])
+                descriptor = project_native_descriptor(native[name])
                 for key in ("modifiers", "widget_options", "domain", "context"):
                     if key in occurrence:
                         descriptor[key] = deepcopy(occurrence[key])
