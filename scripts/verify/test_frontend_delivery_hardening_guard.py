@@ -482,6 +482,20 @@ class ContractFormCacheOwnershipTest(unittest.TestCase):
             "printf 'SC_ACCEPTANCE_FIXTURE_PASSWORD=%s\\n' \"${fixture_password}\" >> \"${GITHUB_ENV}\"",
             preparation_block,
         )
+        self.assertIn(
+            "mkdir -p artifacts/frontend-delivery-hardening artifacts/frontend-release-audit",
+            preparation_block,
+        )
+        self.assertLess(
+            preparation_block.index(
+                "mkdir -p artifacts/frontend-delivery-hardening artifacts/frontend-release-audit"
+            ),
+            preparation_block.index("docker compose build odoo"),
+        )
+        self.assertIn(
+            "test -w artifacts/frontend-release-audit",
+            preparation_block,
+        )
         self.assertLess(
             preparation_block.index("docker compose build odoo"),
             preparation_block.index("make db.frontend.acceptance.ensure"),

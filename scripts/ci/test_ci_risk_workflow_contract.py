@@ -217,6 +217,12 @@ class CIRiskWorkflowContractTests(unittest.TestCase):
         )
         preparation_script = preparation["run"]
         self.assertLess(
+            preparation_script.index(
+                "mkdir -p artifacts/frontend-delivery-hardening artifacts/frontend-release-audit"
+            ),
+            preparation_script.index("docker compose build odoo"),
+        )
+        self.assertLess(
             preparation_script.index("docker compose build odoo"),
             preparation_script.index("make db.frontend.acceptance.ensure"),
         )

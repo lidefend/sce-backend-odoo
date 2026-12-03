@@ -269,6 +269,11 @@ jobs:
           fixture_password="$(openssl rand -hex 32)"
           echo "::add-mask::${fixture_password}"
           printf 'SC_ACCEPTANCE_FIXTURE_PASSWORD=%s\n' "${fixture_password}" >> "${GITHUB_ENV}"
+          # docker-compose.yml bind-mounts ./artifacts. Create the host tree as
+          # the runner before Compose can create the bind source as root.
+          mkdir -p artifacts/frontend-delivery-hardening artifacts/frontend-release-audit
+          test -w artifacts/frontend-delivery-hardening
+          test -w artifacts/frontend-release-audit
           docker compose build odoo
           make db.frontend.acceptance.ensure
 

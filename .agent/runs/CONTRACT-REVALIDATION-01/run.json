@@ -6,6 +6,7 @@
     ".agent/active-runs.json",
     ".agent/goals/CONTRACT-REVALIDATION-01.yaml",
     ".agent/runs/CONTRACT-REVALIDATION-01/run.json",
+    ".github/workflows/frontend_release_gate.yml",
     "docs/ops/iterations/contract_revalidation_01_20261203.md",
     "docs/architecture/contract_runtime_cache_layers_v1.md",
     "docs/audit/test_coverage_registry/test_coverage_registry.json",
@@ -30,7 +31,9 @@
     "scripts/verify/test_unified_page_contract_v2_assembler_guard.py",
     "scripts/verify/frontend_dev_incremental.py",
     "scripts/verify/test_frontend_dev_incremental.py",
+    "scripts/verify/test_frontend_delivery_hardening_guard.py",
     "scripts/audit/verification_lane_dispositions.json",
+    "scripts/ci/test_ci_risk_workflow_contract.py",
     "scripts/verify/test_coverage_registry.yaml",
     "make/frontend.mk",
     "make/ci.mk"
@@ -178,6 +181,7 @@
       "inputs": [
         "scripts/verify/frontend_dev_incremental.py",
         "scripts/verify/test_frontend_dev_incremental.py",
+    "scripts/verify/test_frontend_delivery_hardening_guard.py",
         "scripts/verify/test_incremental_environment.py",
         "make/frontend.mk",
         "make/ci.mk"
@@ -252,6 +256,26 @@
       "check": "delivery_freeze_prepare",
       "status": "passed",
       "evidence": ".runtime/validation-delivery/plan.json"
+    },
+    {
+      "check": "performance_output_directory_ownership_fix",
+      "status": "passed",
+      "workflow_contract_tests": 37,
+      "delivery_hardening_guard_tests": 62,
+      "evidence": "frontend_release_gate.yml pre-creates artifact directories before Compose"
+    },
+    {
+      "check": "synchronized_candidate_workflow_recovery",
+      "status": "passed",
+      "head": "608a479646315eccca55c58f42163faa412d77fe",
+      "executed_targets": 6,
+      "evidence": ".runtime/frontend-dev-validation/executions/20261203T083859Z-3057446-331231215/receipt.json"
+    },
+    {
+      "check": "frontend_incremental_planner_refresh",
+      "status": "passed",
+      "test_count": 337,
+      "evidence": "verify.frontend.dev.incremental.unit"
     },
     {
       "check": "merged_main_sync",
@@ -364,7 +388,7 @@
     }
   ],
   "blockers": [],
-  "next_exact_step": "Commit the synchronized run/pitfall record, publish the new exact HEAD, then verify every required check on that exact HEAD.",
+  "next_exact_step": "Commit the artifact-ownership fix and run record, publish the new exact HEAD, then verify every required check on that exact HEAD.",
   "id": "CONTRACT-REVALIDATION-01",
   "branch": "feature/contract-revalidation-01-20261203",
   "status": "verification_pending",

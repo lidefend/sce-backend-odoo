@@ -210,3 +210,14 @@ ORM 回执均显示 `stale`，没有把旧 HEAD 结果改写成新候选通过�
   真实功能 PR 提交，不再另开账本 PR。
 - 旧 SHA 的远端检查不再适用于该候选；下一步只剩提交同步记录、新 HEAD 推送及
   精确 HEAD 必需门禁。
+
+### 性能输出目录所有权修复
+
+- 首轮同步候选 full lane 在 performance gate 启动前失败：全新 runner 中
+  `./artifacts` 尚不存在，Compose 的 bind mount 以 root 创建目录，随后 runner
+  用户无法创建 `artifacts/frontend-delivery-hardening/attempts/**`。
+- 修复在任何 Compose 启动前由 runner 预创建性能与 release-audit 输出目录，
+  并验证可写；不改变测量逻辑、预算或页面行为。
+- 定向验证：`verify.frontend.delivery_hardening.guard` 的 18+44 项检查通过，
+  workflow contract 的 37 项检查通过；修复后的 `ci.local.iteration` 执行 6 个
+  受影响目标并通过，`verify.frontend.dev.incremental.unit` 337 项通过。
