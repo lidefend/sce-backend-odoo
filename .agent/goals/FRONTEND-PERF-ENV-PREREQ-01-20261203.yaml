@@ -3,7 +3,7 @@ schema_version: 1
 goal:
   id: FRONTEND-PERF-ENV-PREREQ-01-20261203
   title: Prepare the managed acceptance environment before frontend performance sampling
-  status: active
+  status: completed
   formal_product_layer: P4
   layer_target: Frontend release workflow environment ordering and cold-start evidence.
   module:

@@ -3,7 +3,7 @@ schema_version: 1
 goal:
   id: PUBLISHED-MERGE-COMMIT-RANGE-01-20261203
   title: Permit short published branches to merge current main
-  status: active
+  status: completed
   formal_product_layer: P4
   layer_target: >-
     Governed published-history synchronization and commit-count validation.

@@ -100,13 +100,22 @@
       "status": "passed",
       "executed_targets": 2,
       "evidence": ".runtime/frontend-dev-validation/executions/20261203T070651Z-2445108-33078614/receipt.json"
+    },
+    {
+      "check": "mainline_integration",
+      "status": "passed",
+      "pr": 1114,
+      "source_head": "f455062f87f433239742cd81b12f8d419b2f0637",
+      "merge_commit": "298cf4831fa854498472531c7302999a3623fafa",
+      "backend_shards_passed": 4,
+      "managed_orm_passed": true
     }
   ],
   "blockers": [],
-  "next_exact_step": "Commit the synchronized baseline record, publish the new exact head, and rerun required checks before merge.",
+  "next_exact_step": "Completed. Use the merged 256 MiB isolated test carrier for subsequent local.test attempts.",
   "id": "LOCAL-TEST-SHM-01-20261203",
   "branch": "fix/local-test-db-shm-20261203",
-  "status": "active",
+  "status": "completed",
   "goal": ".agent/goals/LOCAL-TEST-SHM-01-20261203.yaml",
   "record": "docs/ops/iterations/local_test_shm_01_20261203.md"
 }

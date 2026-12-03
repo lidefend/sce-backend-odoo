@@ -85,13 +85,20 @@
       "head": "98f2135e459f0681fc7d49a24a0668f9cd746887",
       "executed_targets": 2,
       "evidence": ".runtime/frontend-dev-validation/executions/20261203T063007Z-2181634-678124451/receipt.json"
+    },
+    {
+      "check": "mainline_integration",
+      "status": "passed",
+      "pr": 1113,
+      "source_head": "4fc09eba4873ac6be25bca5bd000c1310698795c",
+      "merge_commit": "22b3d4cfe173edc51fe4fde80c204d03eca0342c"
     }
   ],
   "blockers": [],
-  "next_exact_step": "Commit and publish the workflow prerequisite fix, verify exact-head required checks and an independent review, then merge it so PR #1107 can rerun from a prepared full-lane environment.",
+  "next_exact_step": "Completed. Full-lane frontend performance now prepares the managed acceptance environment before sampling.",
   "id": "FRONTEND-PERF-ENV-PREREQ-01-20261203",
   "branch": "fix/frontend-performance-prereq-20261203",
-  "status": "active",
+  "status": "completed",
   "goal": ".agent/goals/FRONTEND-PERF-ENV-PREREQ-01-20261203.yaml",
   "record": "docs/ops/iterations/frontend_perf_env_prereq_01_20261203.md"
 }

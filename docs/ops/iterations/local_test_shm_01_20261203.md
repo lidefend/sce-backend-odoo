@@ -47,6 +47,10 @@ could not resize shared memory segment
   `.runtime/frontend-dev-validation/executions/20261203T070651Z-2445108-33078614/receipt.json`。
 - `make local.test.down`：停止本 worktree 的 disposable test carrier。
 
-## 当前状态
+## 主线集成
 
-本地验证完成；等待提交、远端集成和主线同步后的最终 ORM 复验。
+PR #1114 已合并。最终源 HEAD
+`f455062f87f433239742cd81b12f8d419b2f0637`，squash 合并提交
+`298cf4831fa854498472531c7302999a3623fafa`。精确 HEAD 的四个 product
+后端分片和 `managed_orm` 均成功；demo/acceptance 按策略跳过。当前批次完成
+主线集成，未涉及部署或用户验收。
