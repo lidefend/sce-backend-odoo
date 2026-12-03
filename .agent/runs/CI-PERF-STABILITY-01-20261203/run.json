@@ -160,8 +160,13 @@
     },
     {
       "check": "frontend_performance_runtime",
-      "status": "not_run",
-      "reason": "Review fixes changed the decision and wrapper inputs after the prior clean runtime PASS; the runtime gate must be rerun on the new clean HEAD."
+      "status": "passed",
+      "test_count": 7,
+      "attempt_count": 1,
+      "retry_count": 0,
+      "execution": "probe=0 cleanup=0 command=0",
+      "environment_fingerprint": "e1a4641818cb0b88fbfcf92d310cf36104b70029f3fb6ec6a8aab5a64fc688fd",
+      "evidence": "artifacts/frontend-delivery-hardening/performance.json"
     },
     {
       "check": "review_targeted_validation",
@@ -176,7 +181,7 @@
     }
   ],
   "blockers": [],
-  "next_exact_step": "Run ci.delivery.freeze.prepare, commit the review fixes, run the performance gate on that clean HEAD, then push the new candidate and verify its exact-head required checks.",
+  "next_exact_step": "Commit the docs-only review closeout, push the new candidate to PR #1108, and verify all four required checks on that exact HEAD.",
   "id": "CI-PERF-STABILITY-01-20261203",
   "branch": "refactor/ci-perf-stability-01-20261203",
   "status": "verification_pending",

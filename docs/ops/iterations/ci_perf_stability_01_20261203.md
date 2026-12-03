@@ -135,6 +135,25 @@ PR #1107 在 `b5a32858dfe554faf6aa2d7ca9b21abee13fe7ad` 上首次运行失败：
 上述代码和测试变化使此前 `993ad2f58…` 上的 runtime PASS 对新候选失效；必须在修复后的
 新 clean HEAD 上重新执行性能门禁后才能登记本批最终运行时证据。
 
+新 clean candidate `752fd5962859fdd7c667f5ab773192054699715f` 已完成最终 runtime 验证：
+
+- 单次 attempt，零复测；`attempt-execution.json` 记录 probe=0、cleanup=0，
+  wrapper 记录 command=0，判定器执行状态为 `completed`。
+- `login_to_interactive` 中位 2164 ms / p95 2286 ms。
+- `my_work` 中位 565 ms / p95 603 ms。
+- `payment_detail` 中位 278 ms / p95 302 ms。
+- `settlement_detail` 中位 717 ms / p95 748 ms。
+- `execution_detail` 中位 234 ms / p95 245 ms。
+- `form_open` 中位 938 ms / p95 1074 ms。
+- `company_switch` 中位 1649 ms / p95 1859 ms。
+- 环境 fingerprint 仍为
+  `e1a4641818cb0b88fbfcf92d310cf36104b70029f3fb6ec6a8aab5a64fc688fd`。
+- 最终报告 SHA256 为
+  `2ad5efc5d3af30361e4939d9f7a40bad53b171331d0d80936450ffc944156fb4`。
+
+随后只追加本记录和 run 结果，不修改运行时输入；PR 的精确新 HEAD 仍需重新执行四项
+必需远端门禁。
+
 ## 回退
 
 回退本批 P4 decision、采样诊断、性能 gate、Make/workflow 接线和文档即可。没有
