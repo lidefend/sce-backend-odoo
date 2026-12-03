@@ -137,14 +137,14 @@
     {
       "check": "frontend_performance_decision",
       "status": "passed",
-      "test_count": 9,
-      "evidence": ".runtime/frontend-dev-validation/executions/20261203T031530Z-812670-490132773/verify.frontend.performance.decision.unit.log"
+      "test_count": 14,
+      "evidence": ".runtime/agent-runs/CI-PERF-STABILITY-01-20261203/review-fixes-79c657baf/decision.log"
     },
     {
       "check": "frontend_release_tools",
       "status": "passed",
       "test_count": 16,
-      "evidence": ".runtime/frontend-dev-validation/executions/20261203T031530Z-812670-490132773/verify.frontend.release_tools.unit.log"
+      "evidence": ".runtime/agent-runs/CI-PERF-STABILITY-01-20261203/review-fixes-79c657baf/release-tools.log"
     },
     {
       "check": "frontend_incremental_planner",
@@ -155,28 +155,28 @@
     {
       "check": "workflow_contract",
       "status": "passed",
-      "test_count": 34,
-      "evidence": ".runtime/frontend-dev-validation/executions/20261203T024127Z-478143-985638916/verify.ci.workflow.contract.log"
+      "test_count": 37,
+      "evidence": ".runtime/agent-runs/CI-PERF-STABILITY-01-20261203/review-fixes-79c657baf/workflow.log"
     },
     {
       "check": "frontend_performance_runtime",
-      "status": "passed",
-      "test_count": 7,
-      "attempt_count": 1,
-      "retry_count": 0,
-      "environment_fingerprint": "e1a4641818cb0b88fbfcf92d310cf36104b70029f3fb6ec6a8aab5a64fc688fd",
-      "evidence": "artifacts/frontend-delivery-hardening/performance.json"
+      "status": "not_run",
+      "reason": "Review fixes changed the decision and wrapper inputs after the prior clean runtime PASS; the runtime gate must be rerun on the new clean HEAD."
     },
     {
-      "check": "latest_local_iteration",
+      "check": "review_targeted_validation",
       "status": "passed",
-      "executed_target_count": 19,
-      "test_count": 429,
-      "evidence": ".runtime/frontend-dev-validation/executions/20261203T031530Z-812670-490132773/receipt.json"
+      "targets": [
+        "verify.frontend.performance.decision.unit",
+        "verify.frontend.performance.gate.unit",
+        "verify.frontend.release_tools.unit",
+        "verify.ci.workflow.contract"
+      ],
+      "evidence": ".runtime/agent-runs/CI-PERF-STABILITY-01-20261203/review-fixes-79c657baf/"
     }
   ],
   "blockers": [],
-  "next_exact_step": "Commit the docs-only closeout, publish the exact branch HEAD through the governed PR entry, and verify all four required checks on that exact HEAD.",
+  "next_exact_step": "Run ci.delivery.freeze.prepare, commit the review fixes, run the performance gate on that clean HEAD, then push the new candidate and verify its exact-head required checks.",
   "id": "CI-PERF-STABILITY-01-20261203",
   "branch": "refactor/ci-perf-stability-01-20261203",
   "status": "verification_pending",

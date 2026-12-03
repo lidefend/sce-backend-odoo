@@ -25,6 +25,8 @@ mkdir -p "${ATTEMPT_ROOT}"
 run_attempt() {
   local number="$1"
   local directory="${ATTEMPT_ROOT}/attempt-${number}"
+  local report="${directory}/performance.json"
+  local execution="${directory}/attempt-execution.json"
   mkdir -p "${directory}"
   set +e
   make --no-print-directory \
@@ -34,10 +36,21 @@ run_attempt() {
     DELIVERY_HARDENING_MEASUREMENT_SESSION_ID="${SESSION_ID}" \
     DELIVERY_HARDENING_BUDGET_JSON="${BUDGET_PATH}"
   local status=$?
+  if [ -f "${report}" ]; then
+    node scripts/verify/frontend_performance_decision.mjs stamp-execution \
+      --report "${report}" \
+      --execution "${execution}" \
+      --command-status "${status}"
+    local stamp_status=$?
+    if [ "${stamp_status}" -ne 0 ]; then
+      return "${stamp_status}"
+    fi
+  fi
   return "${status}"
 }
 
 reports=("${ATTEMPT_ROOT}/attempt-1/performance.json")
+retry_attempted=0
 set +e
 run_attempt 1
 first_status=$?
@@ -53,6 +66,7 @@ if [ "${first_status}" -ne 0 ] && [ -f "${ATTEMPT_ROOT}/attempt-1/performance.js
 fi
 
 if [ "${retry_status}" -eq 0 ]; then
+  retry_attempted=1
   set +e
   run_attempt 2
   second_status=$?
@@ -66,6 +80,10 @@ fi
 
 if [ ! -f "${ATTEMPT_ROOT}/attempt-1/performance.json" ]; then
   echo "[frontend_performance_gate] attempt 1 performance evidence is missing" >&2
+  exit 2
+fi
+if [ "${retry_attempted}" -eq 1 ] && [ ! -f "${ATTEMPT_ROOT}/attempt-2/performance.json" ]; then
+  echo "[frontend_performance_gate] retry execution did not produce performance evidence" >&2
   exit 2
 fi
 

@@ -18,7 +18,7 @@ function finiteNonNegative(value) {
 }
 
 export function summarizePerformanceSamples(samples) {
-  if (!Array.isArray(samples) || !samples.every(finiteNonNegative)) return null;
+  if (!Array.isArray(samples) || samples.length === 0 || !samples.every(finiteNonNegative)) return null;
   const ordered = [...samples].sort((left, right) => left - right);
   const p95Index = Math.max(0, Math.ceil(ordered.length * 0.95) - 1);
   return {
@@ -122,6 +122,60 @@ export function performanceProtocol(report, policy) {
       policy?.measurement_uncertainty?.confidence_level || 0.95,
     ),
     uncertainty_iterations: Number(policy?.measurement_uncertainty?.iterations || 10000),
+  };
+}
+
+export function performanceExecution(report) {
+  const decisionStatus = report?.decision?.status;
+  const expectedProbeExitCode = decisionStatus === PERFORMANCE_RESULT.PASS
+    ? 0
+    : decisionStatus === PERFORMANCE_RESULT.INCONCLUSIVE
+      ? 75
+      : decisionStatus === PERFORMANCE_RESULT.FAIL
+        ? 1
+        : report?.result === PERFORMANCE_RESULT.FAIL ? 1 : null;
+  const expectedCommandExitCode = expectedProbeExitCode === null
+    ? null
+    : expectedProbeExitCode === 0 ? 0 : 2;
+  const execution = report?.execution;
+  const actual = {
+    measurement_completed: execution?.measurement_completed === true,
+    probe_exit_code: execution?.probe_exit_code,
+    cleanup_exit_code: execution?.cleanup_exit_code,
+    command_exit_code: execution?.command_exit_code,
+  };
+  const valid = Boolean(
+    expectedProbeExitCode !== null
+    && actual.measurement_completed
+    && Number.isInteger(actual.probe_exit_code)
+    && actual.probe_exit_code === expectedProbeExitCode
+    && Number.isInteger(actual.cleanup_exit_code)
+    && actual.cleanup_exit_code === 0
+    && Number.isInteger(actual.command_exit_code)
+    && actual.command_exit_code === expectedCommandExitCode
+  );
+  return {
+    status: valid ? 'completed' : 'failed',
+    valid,
+    reason: valid ? 'EXECUTION_COMPLETED' : 'EXECUTION_EVIDENCE_INVALID',
+    expected_probe_exit_code: expectedProbeExitCode,
+    expected_command_exit_code: expectedCommandExitCode,
+    ...actual,
+  };
+}
+
+export function stampPerformanceExecution(report, {
+  commandExitCode,
+  executionEvidence = {},
+} = {}) {
+  return {
+    ...report,
+    execution: {
+      measurement_completed: true,
+      probe_exit_code: executionEvidence.probe_exit_code ?? null,
+      cleanup_exit_code: executionEvidence.cleanup_exit_code ?? null,
+      command_exit_code: Number(commandExitCode),
+    },
   };
 }
 
@@ -247,19 +301,41 @@ export function evaluatePerformanceAttempt(report, {
   let status = PERFORMANCE_RESULT.PASS;
   if (statuses.includes(PERFORMANCE_RESULT.FAIL)) status = PERFORMANCE_RESULT.FAIL;
   else if (statuses.includes(PERFORMANCE_RESULT.INCONCLUSIVE)) status = PERFORMANCE_RESULT.INCONCLUSIVE;
-  if (!environment.verified && status === PERFORMANCE_RESULT.PASS) status = PERFORMANCE_RESULT.INCONCLUSIVE;
-  const reason = status === PERFORMANCE_RESULT.PASS
-    ? 'ALL_SCENARIOS_WITHIN_BUDGET'
-    : status === PERFORMANCE_RESULT.FAIL
-      ? 'DEFINITIVE_BUDGET_REGRESSION'
-      : environment.verified ? 'MEASUREMENT_UNCERTAIN' : 'MEASUREMENT_ENVIRONMENT_UNVERIFIED';
+  const execution = report?.execution ? performanceExecution(report) : null;
+  if (report?.result === PERFORMANCE_RESULT.FAIL || (execution && !execution.valid)) {
+    status = PERFORMANCE_RESULT.FAIL;
+  } else if (!environment.verified && status === PERFORMANCE_RESULT.PASS) {
+    status = PERFORMANCE_RESULT.INCONCLUSIVE;
+  }
+  const inconclusiveReasons = Object.values(scenarioDecisions)
+    .filter((row) => row.status === PERFORMANCE_RESULT.INCONCLUSIVE)
+    .map((row) => row.reason);
+  const measurementUncertain = Boolean(
+    status === PERFORMANCE_RESULT.INCONCLUSIVE
+    && environment.verified
+    && inconclusiveReasons.length > 0
+    && inconclusiveReasons.every((reason) => reason === 'MEDIAN_BUDGET_UNCERTAIN')
+  );
+  const reason = execution && !execution.valid
+    ? 'PERFORMANCE_EXECUTION_INVALID'
+    : report?.result === PERFORMANCE_RESULT.FAIL
+      ? 'PERFORMANCE_REPORT_FAILED'
+      : status === PERFORMANCE_RESULT.PASS
+        ? 'ALL_SCENARIOS_WITHIN_BUDGET'
+        : status === PERFORMANCE_RESULT.FAIL
+          ? 'DEFINITIVE_BUDGET_REGRESSION'
+          : !environment.verified
+            ? 'MEASUREMENT_ENVIRONMENT_UNVERIFIED'
+            : measurementUncertain
+              ? 'MEASUREMENT_UNCERTAIN'
+              : 'MEASUREMENT_EVIDENCE_INCOMPLETE';
   return {
     schema: PERFORMANCE_DECISION_SCHEMA,
     attempt_number: Number(attemptNumber),
     maximum_attempts: Number(maximumAttempts),
     status,
     reason,
-    retry_eligible: status === PERFORMANCE_RESULT.INCONCLUSIVE
+    retry_eligible: measurementUncertain
       && Number(attemptNumber) < Number(maximumAttempts),
     environment,
     protocol: performanceProtocol(report, policy),
@@ -282,6 +358,7 @@ export function aggregatePerformanceAttempts(reports, {
     git_sha: String(report.git_sha || ''),
     generated_at: String(report.generated_at || ''),
     result: String(report.result || ''),
+    execution: performanceExecution(report),
     decision: evaluatePerformanceAttempt(report, {
       policy,
       attemptNumber: index + 1,
@@ -293,6 +370,25 @@ export function aggregatePerformanceAttempts(reports, {
     `${report.git_sha || ''}|${performanceEnvironment(report).fingerprint}|${report.measurement?.session_id || ''}`
   )));
   const hasDefinitiveFailure = attempts.some((row) => row.decision.status === PERFORMANCE_RESULT.FAIL);
+  const hasInvalidExecution = attempts.some((row) => !row.execution.valid);
+  const hasInvalidEvidence = attempts.some((row) => (
+    row.decision.status === PERFORMANCE_RESULT.INCONCLUSIVE
+    && row.decision.reason !== 'MEASUREMENT_UNCERTAIN'
+  ));
+  if (hasInvalidExecution) {
+    return {
+      ...first,
+      result: PERFORMANCE_RESULT.FAIL,
+      decision: {
+        schema: PERFORMANCE_DECISION_SCHEMA,
+        status: PERFORMANCE_RESULT.FAIL,
+        reason: 'PERFORMANCE_ATTEMPT_EXECUTION_FAILED',
+        retry_eligible: false,
+        attempts,
+        maximum_attempts: maximumAttempts,
+      },
+    };
+  }
   if (identities.size !== 1) {
     return {
       ...first,
@@ -320,6 +416,20 @@ export function aggregatePerformanceAttempts(reports, {
       },
     };
   }
+  if (hasInvalidEvidence) {
+    return {
+      ...first,
+      result: PERFORMANCE_RESULT.INCONCLUSIVE,
+      decision: {
+        schema: PERFORMANCE_DECISION_SCHEMA,
+        status: PERFORMANCE_RESULT.INCONCLUSIVE,
+        reason: 'PERFORMANCE_ATTEMPT_EVIDENCE_INCOMPLETE',
+        retry_eligible: false,
+        attempts,
+        maximum_attempts: maximumAttempts,
+      },
+    };
+  }
   const scenarios = {};
   for (const name of Object.keys(first?.budgets || policy?.scenarios || {})) {
     const samples = reports.flatMap((report) => report?.scenarios?.[name]?.samples_ms || []);
@@ -334,6 +444,8 @@ export function aggregatePerformanceAttempts(reports, {
   }
   const combined = {
     ...first,
+    result: PERFORMANCE_RESULT.INCONCLUSIVE,
+    execution: undefined,
     scenarios,
     runtime_samples: Object.fromEntries(Object.keys(first.runtime_samples || {}).map((name) => [
       name,
@@ -365,6 +477,7 @@ export function compareSameEnvironmentPerformance({
   control,
   candidate,
   maximumRegressionPercent,
+  minimumSampleCount = 5,
 }) {
   const controlEnvironment = performanceEnvironment(control);
   const candidateEnvironment = performanceEnvironment(candidate);
@@ -385,12 +498,47 @@ export function compareSameEnvironmentPerformance({
       candidate_environment: candidateEnvironment,
     };
   }
+  const regressionLimit = Number(maximumRegressionPercent);
+  if (!Number.isFinite(regressionLimit) || regressionLimit < 0) {
+    return {
+      status: PERFORMANCE_RESULT.INCONCLUSIVE,
+      reason: 'SAME_ENVIRONMENT_REGRESSION_THRESHOLD_INVALID',
+    };
+  }
+  const scenarioNames = Object.keys(candidate?.budgets || {});
+  if (!scenarioNames.length) {
+    return {
+      status: PERFORMANCE_RESULT.INCONCLUSIVE,
+      reason: 'SAME_ENVIRONMENT_SCENARIOS_MISSING',
+    };
+  }
   const scenarios = {};
   let status = PERFORMANCE_RESULT.PASS;
-  for (const name of Object.keys(candidate?.budgets || {})) {
+  for (const name of scenarioNames) {
+    const controlSamples = control?.scenarios?.[name]?.samples_ms;
+    const candidateSamples = candidate?.scenarios?.[name]?.samples_ms;
+    if (
+      !Array.isArray(controlSamples)
+      || controlSamples.length < Number(minimumSampleCount)
+      || !Array.isArray(candidateSamples)
+      || candidateSamples.length < Number(minimumSampleCount)
+    ) {
+      scenarios[name] = {
+        status: PERFORMANCE_RESULT.INCONCLUSIVE,
+        reason: 'COMPARISON_SAMPLES_INCOMPLETE',
+      };
+      status = PERFORMANCE_RESULT.INCONCLUSIVE;
+      continue;
+    }
     const controlMetrics = summarizePerformanceSamples(control?.scenarios?.[name]?.samples_ms);
     const candidateMetrics = summarizePerformanceSamples(candidate?.scenarios?.[name]?.samples_ms);
-    if (!controlMetrics || !candidateMetrics || controlMetrics.median_ms <= 0) {
+    if (
+      !controlMetrics
+      || !candidateMetrics
+      || !finiteNonNegative(controlMetrics.median_ms)
+      || controlMetrics.median_ms <= 0
+      || !finiteNonNegative(candidateMetrics.median_ms)
+    ) {
       scenarios[name] = {
         status: PERFORMANCE_RESULT.INCONCLUSIVE,
         reason: 'COMPARISON_SAMPLES_INCOMPLETE',
@@ -401,7 +549,15 @@ export function compareSameEnvironmentPerformance({
     const medianRegressionPercent = (
       (candidateMetrics.median_ms - controlMetrics.median_ms) / controlMetrics.median_ms
     ) * 100;
-    const failed = medianRegressionPercent > Number(maximumRegressionPercent);
+    if (!Number.isFinite(medianRegressionPercent)) {
+      scenarios[name] = {
+        status: PERFORMANCE_RESULT.INCONCLUSIVE,
+        reason: 'COMPARISON_REGRESSION_NOT_FINITE',
+      };
+      status = PERFORMANCE_RESULT.INCONCLUSIVE;
+      continue;
+    }
+    const failed = medianRegressionPercent > regressionLimit;
     scenarios[name] = {
       status: failed ? PERFORMANCE_RESULT.FAIL : PERFORMANCE_RESULT.PASS,
       control_median_ms: controlMetrics.median_ms,
@@ -415,7 +571,7 @@ export function compareSameEnvironmentPerformance({
     reason: status === PERFORMANCE_RESULT.PASS
       ? 'SAME_ENVIRONMENT_MEDIAN_WITHIN_LIMIT'
       : 'SAME_ENVIRONMENT_MEDIAN_REGRESSION',
-    maximum_regression_percent: Number(maximumRegressionPercent),
+    maximum_regression_percent: regressionLimit,
     session_id: control.measurement.session_id,
     environment_fingerprint: controlEnvironment.fingerprint,
     scenarios,
@@ -433,11 +589,30 @@ function cli() {
     if (!file) throw new Error('should-retry requires a report path');
     const report = readJson(file);
     const policy = readJson('config/frontend/release_performance_budgets_v1.json');
-    const decision = report.decision || evaluatePerformanceAttempt(report, {
+    const decision = evaluatePerformanceAttempt(report, {
       policy,
       maximumAttempts: Number(policy.maximum_attempts || 2),
     });
     process.exitCode = decision.retry_eligible ? 0 : 1;
+    return;
+  }
+  if (command === 'stamp-execution') {
+    const reportIndex = args.indexOf('--report');
+    const executionIndex = args.indexOf('--execution');
+    const statusIndex = args.indexOf('--command-status');
+    if (reportIndex < 0 || executionIndex < 0 || statusIndex < 0) {
+      throw new Error('stamp-execution requires --report, --execution and --command-status');
+    }
+    const reportPath = args[reportIndex + 1];
+    const executionPath = args[executionIndex + 1];
+    const commandExitCode = Number(args[statusIndex + 1]);
+    if (!Number.isInteger(commandExitCode)) throw new Error('invalid command exit status');
+    const report = readJson(reportPath);
+    const executionEvidence = fs.existsSync(executionPath) ? readJson(executionPath) : {};
+    const stamped = stampPerformanceExecution(report, { commandExitCode, executionEvidence });
+    const temporary = `${reportPath}.tmp`;
+    fs.writeFileSync(temporary, `${JSON.stringify(stamped, null, 2)}\n`);
+    fs.renameSync(temporary, reportPath);
     return;
   }
   if (command === 'aggregate') {
@@ -461,6 +636,7 @@ function cli() {
         control: readJson(controlPath),
         candidate: result,
         maximumRegressionPercent: Number(policy.maximum_relative_regression_percent),
+        minimumSampleCount: Number(policy.minimum_sample_count || 5),
       });
       if (result.same_environment_regression.status === PERFORMANCE_RESULT.FAIL) {
         result.result = PERFORMANCE_RESULT.FAIL;

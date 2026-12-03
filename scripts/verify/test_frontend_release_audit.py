@@ -93,7 +93,10 @@ class FrontendReleaseAuditFailClosedTest(unittest.TestCase):
                 "retry_count": 0,
                 "retry_eligible": False,
                 "environment": {"fingerprint": "c" * 64},
-                "attempts": [{"decision": {"status": "PASS"}}],
+                "attempts": [{
+                    "execution": {"status": "completed", "valid": True},
+                    "decision": {"status": "PASS", "reason": "ALL_SCENARIOS_WITHIN_BUDGET"},
+                }],
                 "scenario_decisions": {"home": {"status": "PASS"}},
             },
         }
@@ -174,7 +177,10 @@ class FrontendReleaseAuditFailClosedTest(unittest.TestCase):
                 "retry_count": 0,
                 "retry_eligible": False,
                 "environment": {"fingerprint": "c" * 64},
-                "attempts": [{"decision": {"status": "PASS"}}],
+                "attempts": [{
+                    "execution": {"status": "completed", "valid": True},
+                    "decision": {"status": "PASS", "reason": "ALL_SCENARIOS_WITHIN_BUDGET"},
+                }],
                 "scenario_decisions": {"home": {"status": "PASS"}},
             },
             "same_environment_regression": {"status": "FAIL", "reason": "REGRESSION"},
@@ -186,6 +192,40 @@ class FrontendReleaseAuditFailClosedTest(unittest.TestCase):
             "reason": "IDENTITY_NOT_PROVEN",
         }
         with self.assertRaises(InconclusiveEvidenceError):
+            validate_performance(report, SHA)
+
+    @patch('frontend_release_audit.read_json', return_value={
+        'minimum_sample_count': 5,
+        'scenarios': {'home': {'median_ms': 20, 'p95_ms': 30, 'max_ms': 30}}})
+    def test_attempt_execution_failure_cannot_be_hidden_by_aggregate_pass(self, policy_read):
+        metrics = {
+            "samples_ms": [10, 10, 10, 20, 20],
+            "sample_count": 5,
+            "median_ms": 10,
+            "p95_ms": 20,
+            "max_ms": 20,
+        }
+        report = {
+            "git_sha": SHA,
+            "result": "PASS",
+            "budget_source": "config.json",
+            "scenarios": {"home": metrics},
+            "budgets": {"home": {"median_ms": 20, "p95_ms": 30, "max_ms": 30}},
+            "absolute_budget_pass": True,
+            "relative_budget_pass": True,
+            "decision": {
+                "status": "PASS",
+                "retry_count": 0,
+                "retry_eligible": False,
+                "environment": {"fingerprint": "c" * 64},
+                "attempts": [{
+                    "execution": {"status": "failed", "valid": False},
+                    "decision": {"status": "PASS", "reason": "ALL_SCENARIOS_WITHIN_BUDGET"},
+                }],
+                "scenario_decisions": {"home": {"status": "PASS"}},
+            },
+        }
+        with self.assertRaisesRegex(EvidenceError, "PERFORMANCE_ATTEMPT_EXECUTION_INVALID"):
             validate_performance(report, SHA)
 
     def test_responsive_and_error_recovery_fail_closed(self):

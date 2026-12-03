@@ -133,9 +133,9 @@ Generated from repository source files. This report is informational during the 
 | 1320 | Python source | `addons/smart_core/tests/test_contract_governance_project_form.py` |
 | 1317 | Python source | `addons/smart_core/core/view_orchestrator.py` |
 | 1316 | Python source | `addons/smart_construction_core/tests/test_p1_funding_authority.py` |
+| 1309 | Python source | `scripts/ci/test_ci_risk_workflow_contract.py` |
 | 1306 | TypeScript source | `frontend/apps/web/src/app/releaseOperatorActionContract.ts` |
 | 1305 | Python source | `scripts/ops/test_safe_branch_sync_main.py` |
-| 1303 | Python source | `scripts/ci/test_ci_risk_workflow_contract.py` |
 | 1299 | Python source | `addons/smart_core/tests/test_backend_semantic_copy_supply.py` |
 | 1294 | Python source | `scripts/ops/safe_branch_sync_main.py` |
 | 1287 | TypeScript source | `frontend/apps/web/src/api/platformCapabilityExplorer.ts` |
@@ -267,7 +267,7 @@ Generated from repository source files. This report is informational during the 
 | 806 | Python source | `addons/smart_construction_core/models/core/funding_baseline.py` |
 | 804 | Python source | `addons/smart_construction_core/tests/test_patch_b_read_aggregate_security.py` |
 | 804 | Python source | `addons/smart_core/handlers/chatter_timeline.py` |
-| 572 | YAML workflow | `.github/workflows/frontend_release_gate.yml` |
+| 578 | YAML workflow | `.github/workflows/frontend_release_gate.yml` |
 | 499 | Shell script | `scripts/dev/frontend_acceptance_baseline_rebuild.sh` |
 | 467 | Shell script | `scripts/audit/smoke_business_full.sh` |
 | 402 | Shell script | `scripts/dev/local_clean_finance_fixture.sh` |

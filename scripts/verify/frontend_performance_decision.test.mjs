@@ -82,6 +82,24 @@ function report({
   };
 }
 
+function withExecution(value, status) {
+  return {
+    ...value,
+    result: status,
+    decision: {
+      ...(value.decision || {}),
+      status,
+    },
+    execution: {
+      measurement_completed: true,
+      probe_exit_code: status === PERFORMANCE_RESULT.PASS ? 0
+        : status === PERFORMANCE_RESULT.INCONCLUSIVE ? 75 : 1,
+      cleanup_exit_code: 0,
+      command_exit_code: status === PERFORMANCE_RESULT.PASS ? 0 : 2,
+    },
+  };
+}
+
 test('summary and median uncertainty preserve every sample', () => {
   const samples = [2947, 2942, 3205, 3004, 3006];
   assert.deepEqual(summarizePerformanceSamples(samples), {
@@ -114,20 +132,20 @@ test('a near-budget median is inconclusive and eligible for one retry', () => {
 });
 
 test('retest aggregates both same-session batches instead of selecting the better one', () => {
-  const first = report({
+  const first = withExecution(report({
     scenarios: {
       login_to_interactive: [2947, 2942, 3205, 3004, 3006],
       company_switch: [2219, 2215, 1901, 1903, 2244],
       form_open: [1262, 1278, 1321, 1272, 1207],
     },
-  });
-  const second = report({
+  }), PERFORMANCE_RESULT.INCONCLUSIVE);
+  const second = withExecution(report({
     scenarios: {
       login_to_interactive: [2602, 2313, 2257, 2311, 2337],
       company_switch: [1750, 1987, 1728, 1457, 1724],
       form_open: [912, 1221, 1005, 933, 922],
     },
-  });
+  }), PERFORMANCE_RESULT.PASS);
   const result = aggregatePerformanceAttempts([first, second], { policy });
   assert.equal(result.result, PERFORMANCE_RESULT.PASS);
   assert.equal(result.decision.retry_count, 1);
@@ -137,6 +155,53 @@ test('retest aggregates both same-session batches instead of selecting the bette
     2947, 2942, 3205, 3004, 3006,
     2602, 2313, 2257, 2311, 2337,
   ]);
+});
+
+test('a command failure after a PASS report cannot be aggregated into success', () => {
+  const passing = withExecution(report({
+    scenarios: {
+      login_to_interactive: [1000, 1000, 1000, 1000, 1000],
+      company_switch: [1000, 1000, 1000, 1000, 1000],
+      form_open: [1000, 1000, 1000, 1000, 1000],
+    },
+  }), PERFORMANCE_RESULT.PASS);
+  passing.execution.command_exit_code = 23;
+  const result = aggregatePerformanceAttempts([passing], { policy });
+  assert.equal(result.result, PERFORMANCE_RESULT.FAIL);
+  assert.equal(result.decision.reason, 'PERFORMANCE_ATTEMPT_EXECUTION_FAILED');
+});
+
+test('a failed second attempt cannot borrow a missing scenario from the first batch', () => {
+  const first = withExecution(report({
+    scenarios: {
+      login_to_interactive: [2947, 2942, 3205, 3004, 3006],
+      company_switch: [2219, 2215, 1901, 1903, 2244],
+      form_open: [1262, 1278, 1321, 1272, 1207],
+    },
+  }), PERFORMANCE_RESULT.INCONCLUSIVE);
+  const second = withExecution(report({
+    scenarios: {
+      login_to_interactive: [1000, 1000, 1000, 1000, 1000],
+      form_open: [1000, 1000, 1000, 1000, 1000],
+    },
+  }), PERFORMANCE_RESULT.FAIL);
+  second.result = PERFORMANCE_RESULT.FAIL;
+  const result = aggregatePerformanceAttempts([first, second], { policy });
+  assert.equal(result.result, PERFORMANCE_RESULT.FAIL);
+  assert.equal(result.decision.attempts[1].decision.status, PERFORMANCE_RESULT.FAIL);
+});
+
+test('cleanup failure keeps a completed measurement non-successful', () => {
+  const passing = withExecution(report({
+    scenarios: {
+      login_to_interactive: [1000, 1000, 1000, 1000, 1000],
+      company_switch: [1000, 1000, 1000, 1000, 1000],
+      form_open: [1000, 1000, 1000, 1000, 1000],
+    },
+  }), PERFORMANCE_RESULT.PASS);
+  passing.execution.cleanup_exit_code = 9;
+  const result = aggregatePerformanceAttempts([passing], { policy });
+  assert.equal(result.result, PERFORMANCE_RESULT.FAIL);
 });
 
 test('tail/max and stable median regressions fail without retry', () => {
@@ -162,49 +227,49 @@ test('tail/max and stable median regressions fail without retry', () => {
 });
 
 test('different measurement sessions or runner capabilities cannot be combined', () => {
-  const passing = () => report({
+  const passing = () => withExecution(report({
     scenarios: {
       login_to_interactive: [1000, 1000, 1000, 1000, 1000],
       company_switch: [1000, 1000, 1000, 1000, 1000],
       form_open: [1000, 1000, 1000, 1000, 1000],
     },
-  });
+  }), PERFORMANCE_RESULT.PASS);
   const differentSession = aggregatePerformanceAttempts([
     passing(),
-    report({
+    withExecution(report({
       session: 'session-2',
       scenarios: {
         login_to_interactive: [1000, 1000, 1000, 1000, 1000],
         company_switch: [1000, 1000, 1000, 1000, 1000],
         form_open: [1000, 1000, 1000, 1000, 1000],
       },
-    }),
+    }), PERFORMANCE_RESULT.PASS),
   ], { policy });
   assert.equal(differentSession.result, PERFORMANCE_RESULT.INCONCLUSIVE);
   assert.equal(differentSession.decision.reason, 'PERFORMANCE_ATTEMPT_IDENTITY_MISMATCH');
 
   const differentRunner = aggregatePerformanceAttempts([
     passing(),
-    report({
+    withExecution(report({
       cpuModel: 'CPU-B',
       scenarios: {
         login_to_interactive: [1000, 1000, 1000, 1000, 1000],
         company_switch: [1000, 1000, 1000, 1000, 1000],
         form_open: [1000, 1000, 1000, 1000, 1000],
       },
-    }),
+    }), PERFORMANCE_RESULT.PASS),
   ], { policy });
   assert.equal(differentRunner.result, PERFORMANCE_RESULT.INCONCLUSIVE);
 });
 
 test('retry limit is enforced and same-environment comparison requires one session', () => {
-  const passing = report({
+  const passing = withExecution(report({
     scenarios: {
       login_to_interactive: [1000, 1000, 1000, 1000, 1000],
       company_switch: [1000, 1000, 1000, 1000, 1000],
       form_open: [1000, 1000, 1000, 1000, 1000],
     },
-  });
+  }), PERFORMANCE_RESULT.PASS);
   assert.throws(
     () => aggregatePerformanceAttempts([passing, passing, passing], { policy }),
     /attempt limit exceeded/,
@@ -224,6 +289,83 @@ test('retry limit is enforced and same-environment comparison requires one sessi
       maximumRegressionPercent: 10,
     }).status,
     PERFORMANCE_RESULT.INCONCLUSIVE,
+  );
+});
+
+test('same-environment comparison rejects empty and insufficient control samples', () => {
+  const candidate = report({
+    scenarios: {
+      login_to_interactive: [1000, 1000, 1000, 1000, 1000],
+      company_switch: [1000, 1000, 1000, 1000, 1000],
+      form_open: [1000, 1000, 1000, 1000, 1000],
+    },
+  });
+  const emptyControl = {
+    ...candidate,
+    scenarios: Object.fromEntries(Object.keys(candidate.scenarios).map((name) => [
+      name,
+      summarizePerformanceSamples([]),
+    ])),
+  };
+  assert.equal(
+    compareSameEnvironmentPerformance({
+      control: emptyControl,
+      candidate,
+      maximumRegressionPercent: 10,
+      minimumSampleCount: 5,
+    }).status,
+    PERFORMANCE_RESULT.INCONCLUSIVE,
+  );
+  const shortControl = {
+    ...candidate,
+    scenarios: Object.fromEntries(Object.entries(candidate.scenarios).map(([name, metrics]) => [
+      name,
+      summarizePerformanceSamples(metrics.samples_ms.slice(0, 4)),
+    ])),
+  };
+  assert.equal(
+    compareSameEnvironmentPerformance({
+      control: shortControl,
+      candidate,
+      maximumRegressionPercent: 10,
+      minimumSampleCount: 5,
+    }).status,
+    PERFORMANCE_RESULT.INCONCLUSIVE,
+  );
+});
+
+test('valid same-environment control distinguishes pass from regression', () => {
+  const samples = {
+    login_to_interactive: [1000, 1000, 1000, 1000, 1000],
+    company_switch: [1000, 1000, 1000, 1000, 1000],
+    form_open: [1000, 1000, 1000, 1000, 1000],
+  };
+  const control = report({ scenarios: samples });
+  const passing = report({ scenarios: samples });
+  assert.equal(
+    compareSameEnvironmentPerformance({
+      control,
+      candidate: passing,
+      maximumRegressionPercent: 10,
+      minimumSampleCount: 5,
+    }).status,
+    PERFORMANCE_RESULT.PASS,
+  );
+  const regressed = report({
+    scenarios: {
+      login_to_interactive: [1200, 1200, 1200, 1200, 1200],
+      company_switch: samples.company_switch,
+      form_open: samples.form_open,
+    },
+  });
+  assert.equal(
+    compareSameEnvironmentPerformance({
+      control,
+      candidate: regressed,
+      maximumRegressionPercent: 10,
+      minimumSampleCount: 5,
+    }).status,
+    PERFORMANCE_RESULT.FAIL,
   );
 });
 

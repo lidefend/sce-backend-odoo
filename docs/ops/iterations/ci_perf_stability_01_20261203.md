@@ -103,6 +103,38 @@ PR #1107 在 `b5a32858dfe554faf6aa2d7ca9b21abee13fe7ad` 上首次运行失败：
 随后只追加本文档和 run 结果，不修改任何运行时输入；远端精确 HEAD 仍必须重新执行四项
 必需门禁，文档提交不继承父提交的远端绿灯。
 
+## 独立评审后的定点修复
+
+独立评审在 `79c657bafe97bc4f2601003df8917d3a3958cd60` 上确认了三个问题：
+
+- P1：探针命令失败或第二批缺场景时，聚合仍可能借用其他批次样本并重新判为 PASS。
+- P2：performance 步骤失败且后续步骤 skipped 时，上传条件没有包含 performance，
+  失败证据不会上传。
+- P2：同环境 control 为空或样本不足时，非有限回归比例可能被当作未退化而 PASS。
+
+修复后每次 attempt 的执行链和执行决策分开保存：
+
+- Make 退出时写 `attempt-execution.json`，记录 probe 与 cleanup 退出码。
+- 包装器只调用真实 Node 判定器盖执行终态和 command 退出码，不再用假 Node 预设聚合结果。
+- 只有执行完整、所有必需场景样本合法、环境已验证且仅中位边界不确定的 attempt，
+  才允许一次性能复测。
+- 任一 attempt 执行失败、清理失败、报告 FAIL 或场景不完整，都不能被另一批样本覆盖。
+- control 与 candidate 必须覆盖相同场景，双方样本数达到最低要求，中位数、回归比例和
+  阈值均有限；空或不足样本返回 INCONCLUSIVE。
+- performance 失败、release 与 diagnostic 均 skipped 时仍上传 performance、attempt
+  报告和执行侧车；最终 gate-result 继续进入现有 release audit 上传路径。
+
+定向验证：
+
+- `verify.frontend.performance.decision.unit`：14 项通过。
+- `verify.frontend.performance.gate.unit`：6 项通过，使用真实 Node 判定器，仅替换外部
+  测量过程。
+- `verify.frontend.release_tools.unit`：通过。
+- workflow contract：37 项通过。
+
+上述代码和测试变化使此前 `993ad2f58…` 上的 runtime PASS 对新候选失效；必须在修复后的
+新 clean HEAD 上重新执行性能门禁后才能登记本批最终运行时证据。
+
 ## 回退
 
 回退本批 P4 decision、采样诊断、性能 gate、Make/workflow 接线和文档即可。没有

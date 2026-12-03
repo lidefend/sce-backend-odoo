@@ -310,6 +310,21 @@ def validate_performance(report: dict[str, Any], expected_sha: str) -> dict[str,
     if any(not isinstance(attempt, dict) or not isinstance(attempt.get("decision"), dict)
            for attempt in attempts):
         raise EvidenceError("PERFORMANCE_ATTEMPT_EVIDENCE_INVALID")
+    for index, attempt in enumerate(attempts):
+        execution = attempt.get("execution")
+        if (
+            not isinstance(execution, dict)
+            or execution.get("status") != "completed"
+            or execution.get("valid") is not True
+        ):
+            raise EvidenceError(f"PERFORMANCE_ATTEMPT_EXECUTION_INVALID:{index + 1}")
+        attempt_status = attempt["decision"].get("status")
+        attempt_reason = attempt["decision"].get("reason")
+        if index < len(attempts) - 1:
+            if attempt_status != "INCONCLUSIVE" or attempt_reason != "MEASUREMENT_UNCERTAIN":
+                raise EvidenceError(f"PERFORMANCE_ATTEMPT_RETRY_INVALID:{index + 1}")
+        elif attempt_status != "PASS":
+            raise EvidenceError(f"PERFORMANCE_FINAL_ATTEMPT_NOT_PASS:{index + 1}")
     if decision.get("retry_eligible") is not False:
         raise EvidenceError("PERFORMANCE_RETRY_REMAINS_ELIGIBLE")
     scenarios = report.get("scenarios") or {}

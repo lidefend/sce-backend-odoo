@@ -369,7 +369,12 @@ jobs:
           PY
 
       - name: Upload current-run non-sensitive release evidence
-        if: always() && (steps.release.outcome != 'skipped' || steps.payment_request_diagnostic.outcome != 'skipped')
+        if: >-
+          always() && (
+            steps.performance.outcome != 'skipped' ||
+            steps.release.outcome != 'skipped' ||
+            steps.payment_request_diagnostic.outcome != 'skipped'
+          )
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: frontend-release-evidence-${{ github.run_id }}-${{ github.run_attempt }}-${{ env.CHECKOUT_SHA }}
@@ -385,6 +390,7 @@ jobs:
             artifacts/frontend-delivery-hardening/performance.json
             artifacts/frontend-delivery-hardening/performance-probe.json
             artifacts/frontend-delivery-hardening/attempts/**/performance.json
+            artifacts/frontend-delivery-hardening/attempts/**/attempt-execution.json
             artifacts/frontend-delivery-hardening/responsive.json
             artifacts/frontend-delivery-hardening/error-recovery.json
             artifacts/frontend-delivery-hardening/payment-create-failure.json

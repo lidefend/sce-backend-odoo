@@ -231,6 +231,12 @@ class CIRiskWorkflowContractTests(unittest.TestCase):
             "artifacts/frontend-delivery-hardening/attempts/**/performance.json",
             upload["with"]["path"],
         )
+        upload_condition = " ".join(upload["if"].split())
+        self.assertIn("steps.performance.outcome != 'skipped'", upload_condition)
+        self.assertIn(
+            "artifacts/frontend-delivery-hardening/attempts/**/attempt-execution.json",
+            upload["with"]["path"],
+        )
 
     def test_professional_gate_pins_the_node_runtime_of_the_syntax_sweep(self) -> None:
         """The sweep behind ``test.unit``/``test.contract`` parses ``.js`` files.

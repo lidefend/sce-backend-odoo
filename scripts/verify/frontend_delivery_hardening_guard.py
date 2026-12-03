@@ -273,6 +273,18 @@ require(
     "verify.frontend.delivery_hardening.release.performance_gate:",
     "DELIVERY_HARDENING_PERF_ATTEMPT",
     "SC_REUSE_RELEASE_PERFORMANCE",
+    "attempt-execution.json",
+)
+require(
+    "scripts/verify/frontend_performance_decision.mjs",
+    "performanceExecution(",
+    "stampPerformanceExecution(",
+    "PERFORMANCE_ATTEMPT_EXECUTION_FAILED",
+)
+require(
+    "scripts/verify/frontend_performance_gate.sh",
+    "stamp-execution",
+    "attempt-execution.json",
 )
 require(
     "frontend/apps/web/src/app/contracts/v2/client.ts",
@@ -354,6 +366,8 @@ workflow = require(
     "PERFORMANCE_COMMAND_OUTCOME",
     "SC_REUSE_RELEASE_PERFORMANCE: '1'",
     "artifacts/frontend-delivery-hardening/attempts/**/performance.json",
+    "artifacts/frontend-delivery-hardening/attempts/**/attempt-execution.json",
+    "steps.performance.outcome != 'skipped'",
 )
 if workflow.index("- name: Run bounded frontend performance gate") > workflow.index(
     "- name: Run the single authoritative frontend release command"

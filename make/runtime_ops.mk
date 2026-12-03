@@ -1457,7 +1457,9 @@ verify.frontend.delivery_hardening.release.performance_probe: guard.prod.forbid 
 	SC_ACCEPTANCE_FIXTURE_PASSWORD="$${SC_ACCEPTANCE_FIXTURE_PASSWORD:-$(SC_ACCEPTANCE_FIXTURE_PASSWORD)}"; export SC_ACCEPTANCE_FIXTURE_PASSWORD; \
 	$(MAKE) --no-print-directory acceptance.frontend.fixture DB_NAME=$(FRONTEND_ACCEPTANCE_DB); \
 	$(MAKE) --no-print-directory frontend.acceptance.release.build DB_NAME=$(FRONTEND_ACCEPTANCE_DB); \
-	trap '$(MAKE) --no-print-directory frontend.acceptance.down; $(MAKE) --no-print-directory backend.acceptance.down' EXIT; \
+	execution_json="$(DELIVERY_HARDENING_ARTIFACTS_DIR)/attempt-execution.json"; \
+	rm -f "$$execution_json" "$$execution_json.tmp"; \
+	trap 'status=$$?; cleanup_status=0; $(MAKE) --no-print-directory frontend.acceptance.down || cleanup_status=$$?; $(MAKE) --no-print-directory backend.acceptance.down || { backend_status=$$?; test "$$cleanup_status" -ne 0 || cleanup_status=$$backend_status; }; printf "{\"probe_exit_code\":%s,\"cleanup_exit_code\":%s}\n" "$$status" "$$cleanup_status" > "$$execution_json.tmp"; mv "$$execution_json.tmp" "$$execution_json"; if [ "$$status" -ne 0 ]; then exit "$$status"; fi; exit "$$cleanup_status"' EXIT; \
 	$(MAKE) --no-print-directory backend.acceptance.up; \
 	$(MAKE) --no-print-directory acceptance.frontend.release_snapshot DB_NAME=$(FRONTEND_ACCEPTANCE_DB); \
 	test -n "$${SC_ACCEPTANCE_FIXTURE_PASSWORD:-}"; \
