@@ -58,6 +58,8 @@
     "frontend/apps/web/src/pages/contractForm/useRecordRelationships.ts",
     "frontend/packages/schema/src/index.ts",
     "make/ci.mk",
+    "make/codex.mk",
+    "docs/ops/codex_execution_allowlist.md",
     "scripts/ci/backend_iteration_lanes.py",
     "scripts/ci/backend_suite_plan.py",
     "scripts/ci/backend_test_receipt.py",
@@ -80,6 +82,7 @@
     "scripts/verify/test_native_subview_descriptors.py",
     "scripts/verify/test_native_view_workflow_action_coverage_guard.py",
     "scripts/verify/test_payment_approval_state_machine.py",
+    "scripts/verify/test_pr_publish_preflight.py",
     "scripts/verify/unified_page_contract_v2_assembler_guard.py"
   ],
   "environment": {

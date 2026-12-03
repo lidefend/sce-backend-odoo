@@ -62,4 +62,9 @@ PR #1118 已受保护合并为 `1830ebb6bbf3729ca43ac79fb32b02229b76fcae`。本�
 - 生成报告在合并源码上重新生成。
 
 该同步后的 staged diff 相对新 main 保持为 #1119 原定的 79 个 P0/P1/验证文件。
-同步 HEAD 尚需 affected local validation、精确 HEAD 远端集成和最终独立复审。
+同步 HEAD 的 74 个 affected local targets 已非零通过。另补齐缺失的受管
+`make pr.retarget` 入口：它只允许已发布 stacked PR 在依赖 PR 合并后从指定旧 base
+迁移到 `main`，并要求 local/remote/PR exact HEAD、旧 base、实时 main、OPEN 状态和
+操作后 base/state readback 全部匹配。该入口不允许修改代码、标签、草稿或合并状态。
+
+这些改动仍待最终精确 HEAD 远端集成和独立复审。
