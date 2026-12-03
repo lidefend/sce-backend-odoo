@@ -198,3 +198,15 @@ ORM 回执均显示 `stale`，没有把旧 HEAD 结果改写成新候选通过�
 - 同步后的本地 `ci.local.iteration` 通过：18 个受影响目标执行，
   12 个声明检查全部 reusable；回执
   `.runtime/frontend-dev-validation/executions/20261203T064407Z-2289718-481941905/receipt.json`。
+- 随后 P4 环境修复和账本收口继续进入 main。候选再次通过保留发布历史 merge
+  合入 main `ffa6749411bd07cf118845d902914ad6403c5e95`，本地精确 HEAD 为
+  `cd345c683b1e06aae585daa94f59f0e1a043a53c`，两个父提交精确保留同步前候选
+  `188718b7fdbe82bd606d188976c7da534d4ea9be` 与 main，无冲突。
+- 同步候选的 `ci.local.iteration` 执行 20 个受影响目标并复用 13 个不变回执，
+  frontend/backend/contract/governance 四层全部通过；回执
+  `.runtime/frontend-dev-validation/executions/20261203T082240Z-2938283-17245851/receipt.json`。
+- `make ci.delivery.freeze.prepare` 通过，生成证据无漂移。
+- 本轮同时把“独立账本 PR 不是可验收结果”的 PR 准入约束记录为 PIT-079，并随本次
+  真实功能 PR 提交，不再另开账本 PR。
+- 旧 SHA 的远端检查不再适用于该候选；下一步只剩提交同步记录、新 HEAD 推送及
+  精确 HEAD 必需门禁。

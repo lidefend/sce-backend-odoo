@@ -1,7 +1,8 @@
 {
   "schema_version": 2,
-  "baseline_sha": "22b3d4cfe173edc51fe4fde80c204d03eca0342c",
+  "baseline_sha": "ffa6749411bd07cf118845d902914ad6403c5e95",
   "scope": [
+    ".agent/EXECUTION_PITFALLS.md",
     ".agent/active-runs.json",
     ".agent/goals/CONTRACT-REVALIDATION-01.yaml",
     ".agent/runs/CONTRACT-REVALIDATION-01/run.json",
@@ -224,6 +225,35 @@
   },
   "results": [
     {
+      "check": "main_sync_after_performance_environment_and_p4_closure",
+      "status": "passed",
+      "head": "cd345c683b1e06aae585daa94f59f0e1a043a53c",
+      "parents": [
+        "188718b7fdbe82bd606d188976c7da534d4ea9be",
+        "ffa6749411bd07cf118845d902914ad6403c5e95"
+      ],
+      "conflicts": []
+    },
+    {
+      "check": "synchronized_candidate_local_iteration",
+      "status": "passed",
+      "head": "cd345c683b1e06aae585daa94f59f0e1a043a53c",
+      "executed_targets": 20,
+      "reused_targets": 13,
+      "evidence": ".runtime/frontend-dev-validation/executions/20261203T082240Z-2938283-17245851/receipt.json"
+    },
+    {
+      "check": "agent_pitfalls",
+      "status": "passed",
+      "test_count": 7,
+      "evidence": "PIT-079 recorded in .agent/EXECUTION_PITFALLS.md"
+    },
+    {
+      "check": "delivery_freeze_prepare",
+      "status": "passed",
+      "evidence": ".runtime/validation-delivery/plan.json"
+    },
+    {
       "check": "merged_main_sync",
       "status": "passed",
       "head": "83d66d5f57ee872848fb7f931d2d855eacc125ae",
@@ -334,7 +364,7 @@
     }
   ],
   "blockers": [],
-  "next_exact_step": "Commit and publish the candidate synchronized with workflow prerequisite PR #1113, then verify every required check on the new exact HEAD, including a real full-lane performance sample.",
+  "next_exact_step": "Commit the synchronized run/pitfall record, publish the new exact HEAD, then verify every required check on that exact HEAD.",
   "id": "CONTRACT-REVALIDATION-01",
   "branch": "feature/contract-revalidation-01-20261203",
   "status": "verification_pending",

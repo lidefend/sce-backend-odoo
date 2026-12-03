@@ -644,3 +644,11 @@
 - 必须：空筛选可回退同工作流有界列表并核对完整SHA；保留事件和最新运行选择、状态及artifact计划身份验证；API错误不回退为成功或调度
 - 验证：18项单测覆盖外来SHA、不同事件、最新失败、空结果和API错误；真实只读查询发现46939148449；独立复核无新增S0-S2
 - 来源：scripts/ci/backend_iteration_lanes.py; ci-head-discovery-unit.log
+
+### PIT-079 — 独立账本PR不是可验收功能结果
+
+- 现象：P4工具与测试载体PR合并后，为关闭run/goal状态继续创建#1116和#1117，形成没有产品结果的连续账本PR。
+- 根因：把合并后的账本收口误当成独立交付批次，没有在原始PR冻结前确定本PR自退役策略，也没有限制后续PR必须承载独立可验收结果。
+- 必须：每个PR必须对应一个独立可验收的功能或环境结果，并在开PR前写明目标、非目标、验收、边界、依赖和回滚；账本、run/goal状态与分支绑定不得单独开PR，应随同一功能PR或下一真实功能PR提交；纯状态清理默认拒绝开PR。
+- 验证：make verify.agent.pitfalls.unit; make verify.agent.ledger.unit; PR开立前检查独立结果、明确验收和非目标，缺少任一项即停止。
+- 来源：docs/ops/iterations/p4_ci_tooling_lane_01_20261203.md; docs/ops/iterations/p4_merged_run_ledger_01_20261203.md
