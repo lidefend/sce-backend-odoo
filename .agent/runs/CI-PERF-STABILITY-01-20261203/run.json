@@ -160,8 +160,12 @@
     },
     {
       "check": "frontend_performance_runtime",
-      "status": "not_run",
-      "reason": "The governed performance probe requires a clean exact HEAD and the managed acceptance runtime; the current candidate is dirty and freeze preparation is still pending."
+      "status": "passed",
+      "test_count": 7,
+      "attempt_count": 1,
+      "retry_count": 0,
+      "environment_fingerprint": "e1a4641818cb0b88fbfcf92d310cf36104b70029f3fb6ec6a8aab5a64fc688fd",
+      "evidence": "artifacts/frontend-delivery-hardening/performance.json"
     },
     {
       "check": "latest_local_iteration",
@@ -172,7 +176,7 @@
     }
   ],
   "blockers": [],
-  "next_exact_step": "Run make ci.delivery.freeze.prepare, review its generated diff, commit the clean candidate, then run verify.frontend.delivery_hardening.release.performance_gate on that exact HEAD and record the runtime result.",
+  "next_exact_step": "Commit the docs-only closeout, publish the exact branch HEAD through the governed PR entry, and verify all four required checks on that exact HEAD.",
   "id": "CI-PERF-STABILITY-01-20261203",
   "branch": "refactor/ci-perf-stability-01-20261203",
   "status": "verification_pending",

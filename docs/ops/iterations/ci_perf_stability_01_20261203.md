@@ -63,11 +63,10 @@ PR #1107 在 `b5a32858dfe554faf6aa2d7ca9b21abee13fe7ad` 上首次运行失败：
   `onActivated/onDeactivated` 告警；脚本 lint 与 strict typecheck 均通过且无新增告警。
 - `fact_layer_authority_guard.py` 的弃用 AST 属性已替换为当前 API，并补入真实消费目标的选测规则；
   独立修改该守卫会选中 `verify.nav01.native_authority.unit`，不再出现 unmapped path。
-- 本地证据仍是 dirty 开发态结果。性能运行时门禁尚未执行，必须在
-  `make ci.delivery.freeze.prepare`、审阅生成差异并提交 clean candidate 后单独运行。
+- 本地证据按执行阶段分别绑定 dirty 开发态和 clean runtime HEAD；二者不互相冒充。
 
 本轮没有调整毫秒预算，没有执行完整浏览器矩阵，也没有使用 PR #1107 的重跑成功覆盖
-首次性能失败。真实运行时结果、同环境 base/HEAD 比较和远端精确 HEAD 门禁继续待执行。
+首次性能失败。同环境 base/HEAD 比较和远端精确 HEAD 门禁继续待执行。
 
 ## clean HEAD 运行时诊断与修正
 
@@ -86,7 +85,23 @@ PR #1107 在 `b5a32858dfe554faf6aa2d7ca9b21abee13fe7ad` 上首次运行失败：
 - 受管入口另暴露了自动准备顺序：`backend.acceptance.up` 要求 `dist-release` 已存在，
   而性能探针原先在其后才构建前端。recipe 已调整为
   `fixture → release build → backend up → release snapshot`，并增加静态顺序断言。
-- 上述修正必须在新的 clean HEAD 上重新执行性能门禁后，才能登记本批运行时 PASS。
+最终 clean candidate `993ad2f58bd6de57cb6498b369195d292ace9e73` 的受管性能门禁
+已通过：
+
+- 单次 attempt，未触发复测；环境身份已验证，fingerprint 为
+  `e1a4641818cb0b88fbfcf92d310cf36104b70029f3fb6ec6a8aab5a64fc688fd`。
+- `login_to_interactive` 中位 2416 ms / p95 2557 ms。
+- `my_work` 中位 633 ms / p95 955 ms。
+- `payment_detail` 中位 356 ms / p95 383 ms。
+- `settlement_detail` 中位 897 ms / p95 958 ms。
+- `execution_detail` 中位 259 ms / p95 266 ms。
+- `form_open` 中位 1064 ms / p95 1122 ms。
+- `company_switch` 中位 1668 ms / p95 1836 ms。
+- 原始运行时报告为 `artifacts/frontend-delivery-hardening/performance.json`，
+  SHA256 为 `eec1946e80bd4d25439060b5b91e2151b6713be662822e3b40b9e905ed68b3ec`。
+
+随后只追加本文档和 run 结果，不修改任何运行时输入；远端精确 HEAD 仍必须重新执行四项
+必需门禁，文档提交不继承父提交的远端绿灯。
 
 ## 回退
 
