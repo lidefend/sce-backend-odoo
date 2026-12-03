@@ -1,0 +1,58 @@
+schema_version: 1
+
+goal:
+  id: PR-BACKLOG-TRIAGE-01-20261203
+  title: Retire superseded pull requests with recoverable evidence
+  status: active
+  formal_product_layer: P4
+  layer_target: >-
+    Owner-authorized pull-request backlog closure, recovery evidence and
+    repository lifecycle governance.
+  module:
+    - scripts/ops/close_superseded_pr.py
+    - scripts/ops/test_close_superseded_pr.py
+    - make/codex.mk
+    - docs/ops/manifests
+    - docs/ops/iterations
+  standard_vs_user_specific: platform_delivery_standard
+  objective: >-
+    Close the fourteen historical pull requests that conflict with, duplicate,
+    or have been superseded by later merged work while retaining every source
+    branch and a verified recovery bundle. Keep PR #1107 open as the only
+    current product candidate and enter its next-stage recovery with a clean PR
+    inventory.
+  product_result: >-
+    The next-stage PR inventory contains only the active contract revalidation
+    candidate. Historical closure is exact-head bound, owner-authorized,
+    auditable, recoverable, and does not claim that closed research or failed
+    candidates were merged.
+  why_here: >-
+    Pull-request lifecycle, archival, recovery and external closure controls are
+    P4 delivery concerns. Changing product or contract code to hide stale PRs
+    would misclassify the backlog.
+  why_not_elsewhere:
+    - Do not merge stale, conflicting research or performance candidates merely to empty the list.
+    - Do not delete source branches as part of PR closure.
+    - Do not close the active contract-revalidation candidate #1107.
+    - Do not rewrite main, force-push, or claim delivery/user acceptance.
+  blast_radius:
+    behavior:
+      - exact-head stale PR closure only
+      - recovery bundle created and verified before any remote close
+      - retained remote and local branch refs
+      - explicit authorization and dry-run reporting
+    exclusions:
+      - product source, contracts, permissions, runtime configuration and budgets
+      - database, deployment and user data
+      - branch deletion and worktree removal
+      - PR #1107 implementation or merge
+  acceptance:
+    - Dry-run rejects head, base, repository, or main drift before closing anything.
+    - Apply mode refuses without explicit confirmation and a verified recovery bundle.
+    - Closed PR readback preserves the exact reviewed head and retains the branch.
+    - Fourteen historical PRs are closed and PR #1107 remains the only open PR.
+    - The next contract-revalidation stage starts from current main without stale PR noise.
+  rollback: >-
+    Reopen any closed PR from its retained branch and recovery bundle. No product
+    behavior, database state, deployment, or branch ref was deleted by this
+    batch.

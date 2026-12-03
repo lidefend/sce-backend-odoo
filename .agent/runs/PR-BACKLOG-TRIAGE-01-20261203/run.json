@@ -1,0 +1,100 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "a6d08ed7def9f844e7ea767d7f8c8fb786ef9035",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/PR-BACKLOG-TRIAGE-01-20261203.yaml",
+    ".agent/runs/PR-BACKLOG-TRIAGE-01-20261203/run.json",
+    "docs/ops/iterations/pr_backlog_triage_01_20261203.md",
+    "docs/ops/manifests/open_pr_backlog_closure_20261203.json",
+    "make/codex.mk",
+    "scripts/ops/close_stale_pull_requests.py",
+    "scripts/ops/test_close_stale_pull_requests.py",
+    "scripts/verify/frontend_dev_incremental.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "existing local Make tools, Git object database and workspace-managed GitHub CLI identity; no database or service access"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "The P4 closure tool needs syntax checks, focused non-zero unit tests, dry-run identity negative tests, incremental selection and ledger consistency."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The new external-state closure path and repository wiring must pass all required checks on the exact cleanup-tool PR head."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "This ordinary P4 backlog-governance batch does not claim release qualification, deployment or user acceptance."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "The batch changes only pull-request lifecycle tooling and documentation."
+    }
+  },
+  "checks": {
+    "pr_backlog_closure": {
+      "target": "verify.pr.close.superseded",
+      "inputs": [
+        "scripts/ops/close_stale_pull_requests.py",
+        "scripts/ops/test_close_stale_pull_requests.py",
+        "make/codex.mk"
+      ],
+      "kind": "offline"
+    },
+    "incremental_planner": {
+      "target": "verify.frontend.dev.incremental.unit",
+      "inputs": [
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py",
+        "make/ci.mk"
+      ],
+      "kind": "offline"
+    }
+  },
+  "results": [
+    {
+      "check": "pr_backlog_closure",
+      "status": "passed",
+      "test_count": 15,
+      "evidence": ".runtime/agent-runs/PR-BACKLOG-TRIAGE-01-20261203/pr-backlog-closure.log"
+    },
+    {
+      "check": "incremental_planner",
+      "status": "passed",
+      "test_count": 336,
+      "evidence": ".runtime/agent-runs/PR-BACKLOG-TRIAGE-01-20261203/incremental-planner.log"
+    },
+    {
+      "check": "real_dry_run",
+      "status": "passed",
+      "entry_count": 14,
+      "kept_open": [
+        1107
+      ],
+      "manifest_sha256": "c4a2c8c0b54b53caadc0ae3acfb8b9c252fc550e3c2b4396386803cd43b27176",
+      "evidence": ".runtime/pr-backlog-closure/dry-run.json"
+    },
+    {
+      "check": "ci_local_iteration",
+      "status": "passed",
+      "executed_targets": 8,
+      "evidence": ".runtime/frontend-dev-validation/executions/20261203T051244Z-1599571-92857707/receipt.json"
+    }
+  ],
+  "blockers": [],
+  "next_exact_step": "Commit and publish the clean closure-tool candidate, verify exact-head required checks and merge it; then run the approved apply from updated main and read back fourteen closed PRs with only #1107 open.",
+  "id": "PR-BACKLOG-TRIAGE-01-20261203",
+  "branch": "refactor/pr-backlog-triage-20261203",
+  "status": "active",
+  "goal": ".agent/goals/PR-BACKLOG-TRIAGE-01-20261203.yaml",
+  "record": "docs/ops/iterations/pr_backlog_triage_01_20261203.md"
+}

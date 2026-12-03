@@ -2555,6 +2555,12 @@ RULES = (
         "verify.branch.retire.historical",
     )),
     Rule((
+        "scripts/ops/close_stale_pull_requests.py",
+        "scripts/ops/test_close_stale_pull_requests.py",
+    ), (
+        "verify.pr.close.superseded",
+    )),
+    Rule((
         "scripts/ops/branch_cleanup_safe.sh",
         "scripts/ops/test_safe_worktree_cleanup.py",
     ), (
