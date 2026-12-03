@@ -204,16 +204,36 @@ class CIRiskWorkflowContractTests(unittest.TestCase):
         workflow = yaml.safe_load(self.text("frontend_release_gate.yml"))
         steps = workflow["jobs"]["frontend_release_gate"]["steps"]
         names = [step.get("name") for step in steps]
+        preparation_name = "Prepare isolated frontend performance environment"
         performance_name = "Run bounded frontend performance gate"
         release_name = "Run the single authoritative frontend release command"
+        self.assertLess(names.index(preparation_name), names.index(performance_name))
         self.assertLess(names.index(performance_name), names.index(release_name))
+        preparation = steps[names.index(preparation_name)]
+        self.assertEqual(
+            preparation["if"],
+            "steps.effective_lane.outputs.frontend_mode == 'full' && "
+            "env.PAYMENT_REQUEST_DIAGNOSTIC != '1'",
+        )
+        preparation_script = preparation["run"]
+        self.assertLess(
+            preparation_script.index("docker compose build odoo"),
+            preparation_script.index("make db.frontend.acceptance.ensure"),
+        )
+        self.assertIn("SC_ACCEPTANCE_FIXTURE_PASSWORD=%s", preparation_script)
+        self.assertIn(">> \"${GITHUB_ENV}\"", preparation_script)
+        self.assertIn("::add-mask::${fixture_password}", preparation_script)
         performance = steps[names.index(performance_name)]
         self.assertEqual(
             performance["run"].strip(),
             "set -euo pipefail\n"
             "make --no-print-directory verify.frontend.delivery_hardening.release.performance_gate",
         )
+        self.assertNotIn("always()", performance["if"])
+        self.assertNotIn("continue-on-error", performance)
         release = steps[names.index(release_name)]
+        self.assertNotIn("always()", release["if"])
+        self.assertNotIn("continue-on-error", release)
         self.assertEqual(release["env"]["SC_REUSE_RELEASE_PERFORMANCE"], "1")
         fail_closed = next(
             step for step in steps

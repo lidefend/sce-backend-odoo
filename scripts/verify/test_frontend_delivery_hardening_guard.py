@@ -468,9 +468,24 @@ class ContractFormCacheOwnershipTest(unittest.TestCase):
         workflow = (ROOT / ".github/workflows/frontend_release_gate.yml").read_text(
             encoding="utf-8"
         )
+        preparation = "- name: Prepare isolated frontend performance environment"
         performance = "- name: Run bounded frontend performance gate"
         release = "- name: Run the single authoritative frontend release command"
+        self.assertLess(workflow.index(preparation), workflow.index(performance))
         self.assertLess(workflow.index(performance), workflow.index(release))
+        preparation_block = workflow.split(preparation, 1)[1].split(
+            "- name: Run bounded frontend performance gate", 1
+        )[0]
+        self.assertIn("fixture_password=\"$(openssl rand -hex 32)\"", preparation_block)
+        self.assertIn("echo \"::add-mask::${fixture_password}\"", preparation_block)
+        self.assertIn(
+            "printf 'SC_ACCEPTANCE_FIXTURE_PASSWORD=%s\\n' \"${fixture_password}\" >> \"${GITHUB_ENV}\"",
+            preparation_block,
+        )
+        self.assertLess(
+            preparation_block.index("docker compose build odoo"),
+            preparation_block.index("make db.frontend.acceptance.ensure"),
+        )
         self.assertIn("SC_REUSE_RELEASE_PERFORMANCE: '1'", workflow)
         self.assertIn("PERFORMANCE_COMMAND_OUTCOME", workflow)
         runtime_make = (ROOT / "make/runtime_ops.mk").read_text(encoding="utf-8")
