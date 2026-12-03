@@ -1,6 +1,8 @@
 # HttpCase owns its request lifecycle and shared test transaction.
 # The service health probe would inject unrelated /web/login requests.
 services:
+  db:
+    shm_size: 256m
   odoo:
     healthcheck:
       disable: true

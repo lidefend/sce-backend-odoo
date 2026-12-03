@@ -3,10 +3,19 @@ from pathlib import Path
 import tempfile
 import unittest
 from unittest.mock import patch
+import yaml
 from scripts.dev import local_test_runner as runner
 
 
 class LocalTestRunnerTest(unittest.TestCase):
+    def test_test_database_has_expanded_shared_memory(self):
+        compose = yaml.safe_load(
+            (runner.ROOT / "docker-compose.test-isolation.yml").read_text(
+                encoding="utf-8"
+            )
+        )
+        self.assertEqual(compose["services"]["db"]["shm_size"], "256m")
+
     def test_make_environment_scenario_is_validated_before_runtime(self):
         for scenario, module, valid in (
             ('payment_approval_order', 'smart_construction_core', True),

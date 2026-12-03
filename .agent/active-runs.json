@@ -8,6 +8,7 @@
     "fix/product-default-role-consumption-20261130": ".agent/runs/P0-P1-PRODUCT-DEFAULT-ROLE-CONSUMPTION-20261130/run.json",
     "fix/published-merge-commit-range-20261203": ".agent/runs/PUBLISHED-MERGE-COMMIT-RANGE-01-20261203/run.json",
     "fix/frontend-performance-prereq-20261203": ".agent/runs/FRONTEND-PERF-ENV-PREREQ-01-20261203/run.json",
+    "fix/local-test-db-shm-20261203": ".agent/runs/LOCAL-TEST-SHM-01-20261203/run.json",
     "fix/workspace-home-scenario-convergence-20261130": ".agent/runs/P1-WORKSPACE-HOME-SCENARIO-CONVERGENCE-20261130/run.json",
     "fix/enterprise-center-contract-closure-20261130": ".agent/runs/P1-ENTERPRISE-CENTER-CONTRACT-CLOSURE-20261130/run.json",
     "fix/enterprise-center-lifecycle-20261130": ".agent/runs/P1-ENTERPRISE-CENTER-LIFECYCLE-CLOSURE-20261130/run.json",

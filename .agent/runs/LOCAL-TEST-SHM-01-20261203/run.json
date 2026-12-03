@@ -1,0 +1,112 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "22b3d4cfe173edc51fe4fde80c204d03eca0342c",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/LOCAL-TEST-SHM-01-20261203.yaml",
+    ".agent/runs/LOCAL-TEST-SHM-01-20261203/run.json",
+    "docker-compose.test-isolation.yml",
+    "docs/ops/iterations/local_test_shm_01_20261203.md",
+    "scripts/ci/test_backend_test_suite_dispatch_contract.py",
+    "scripts/verify/test_local_test_runner.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "existing local Make tools plus separately read back worktree-scoped local.test project and disposable database carrier"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "The Compose override and test identity need static checks plus the previously failing real ORM case."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The changed test carrier configuration must pass required checks on its exact candidate head."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "This is a disposable local-test environment repair and does not claim release qualification."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "The change affects only the isolated backend test container resources."
+    }
+  },
+  "checks": {
+    "local_test_runner": {
+      "target": "verify.local.development_lifecycle.unit",
+      "inputs": [
+        "scripts/dev/local_test_runner.py",
+        "scripts/verify/test_local_test_runner.py",
+        "docker-compose.test-isolation.yml",
+        "make/dev.mk"
+      ],
+      "kind": "offline",
+      "readback": {
+        "artifact": ".runtime/agent-runs/LOCAL-TEST-SHM-01-20261203/local-test-runner.log"
+      }
+    },
+    "approval_contract_closure_orm": {
+      "target": "verify.approval.contract_closure.orm",
+      "inputs": [
+        "addons/smart_construction_core/tests/test_approval_contract_closure.py",
+        "docker-compose.test-isolation.yml",
+        "scripts/dev/local_test_runner.py"
+      ],
+      "kind": "runtime",
+      "readback": {
+        "artifact": ".runtime/agent-runs/LOCAL-TEST-SHM-01-20261203/approval-contract-closure.log"
+      }
+    },
+    "workflow_contract": {
+      "target": "verify.ci.workflow.contract",
+      "inputs": [
+        "docker-compose.test-isolation.yml",
+        "scripts/ci/test_backend_test_suite_dispatch_contract.py",
+        "make/ci.mk"
+      ],
+      "kind": "offline"
+    }
+  },
+  "results": [
+    {
+      "check": "local_test_runner",
+      "status": "passed",
+      "test_count": 78,
+      "evidence": ".runtime/agent-runs/LOCAL-TEST-SHM-01-20261203/local-test-runner.log"
+    },
+    {
+      "check": "approval_contract_closure_orm",
+      "status": "passed",
+      "test_count": 3,
+      "attempt_database": "sc_test_57dda2f829f3_686897b8f8e5",
+      "container_shm_size": 268435456,
+      "evidence": ".runtime/agent-runs/LOCAL-TEST-SHM-01-20261203/approval-contract-closure.log"
+    },
+    {
+      "check": "workflow_contract",
+      "status": "passed",
+      "test_count": 560,
+      "evidence": ".runtime/agent-runs/LOCAL-TEST-SHM-01-20261203/workflow-contract.log"
+    },
+    {
+      "check": "ci_local_iteration",
+      "status": "passed",
+      "executed_targets": 2,
+      "evidence": ".runtime/frontend-dev-validation/executions/20261203T070651Z-2445108-33078614/receipt.json"
+    }
+  ],
+  "blockers": [],
+  "next_exact_step": "Commit and publish the test-only local.test shm_size fix, verify its exact-head checks and independent review, then merge and rerun the affected ORM case from current main.",
+  "id": "LOCAL-TEST-SHM-01-20261203",
+  "branch": "fix/local-test-db-shm-20261203",
+  "status": "active",
+  "goal": ".agent/goals/LOCAL-TEST-SHM-01-20261203.yaml",
+  "record": "docs/ops/iterations/local_test_shm_01_20261203.md"
+}
