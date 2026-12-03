@@ -227,6 +227,21 @@ class MyWorkPerformanceNavigationTest(unittest.TestCase):
         self.assertNotIn("navigateSpa(page, '/my-work'", performance)
         self.assertIn("openMyWorkFromRoleHome(page)", performance)
 
+    def test_performance_entries_build_release_assets_before_backend_start(self):
+        source = (ROOT / "make/runtime_ops.mk").read_text(encoding="utf-8")
+        for target in (
+            "verify.frontend.delivery_hardening.release.performance_probe:",
+            "verify.frontend.delivery_hardening.release.browser:",
+        ):
+            with self.subTest(target=target):
+                start = source.index(target)
+                end = source.index(".PHONY:", start)
+                recipe = source[start:end]
+                self.assertLess(
+                    recipe.index("frontend.acceptance.release.build"),
+                    recipe.index("backend.acceptance.up"),
+                )
+
     def test_retained_detail_timing_stays_in_the_warmed_spa_document(self):
         source = (ROOT / "scripts/verify/frontend_delivery_hardening_browser.mjs").read_text(
             encoding="utf-8"

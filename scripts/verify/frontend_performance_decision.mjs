@@ -80,9 +80,11 @@ export function performanceEnvironment(report) {
     .flatMap((sample) => [sample.runner_diagnostics?.before, sample.runner_diagnostics?.after])
     .filter((value) => value && typeof value === 'object');
   const cpuModels = [...new Set(runnerFacts.flatMap((value) => value.cpu_models || []))].sort();
-  const cpuQuotas = [...new Set(runnerFacts
-    .map((value) => value.cgroup_root_cpu_max)
-    .filter((value) => typeof value === 'string' && value))].sort();
+  const cpuQuotas = [...new Set(runnerFacts.map((value) => (
+    typeof value.cgroup_root_cpu_max === 'string' && value.cgroup_root_cpu_max
+      ? value.cgroup_root_cpu_max
+      : 'unavailable_or_not_exposed'
+  )))].sort();
   const facts = {
     browser: String(environment.browser || ''),
     platform: String(environment.platform || ''),

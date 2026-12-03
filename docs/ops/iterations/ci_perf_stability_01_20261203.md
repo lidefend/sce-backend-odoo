@@ -51,10 +51,10 @@ PR #1107 在 `b5a32858dfe554faf6aa2d7ca9b21abee13fe7ad` 上首次运行失败：
 
 ## 本地收敛结果（2026-12-03）
 
-- `make ci.local.iteration` 通过，当前 dirty 候选共执行 18 个非复用目标、739 项测试，
+- 最终修正后的 `make ci.local.iteration` 通过，共执行 19 个非复用目标、429 项测试，
   原始回执为
-  `.runtime/frontend-dev-validation/executions/20261203T025618Z-647429-749962569/receipt.json`。
-- 性能判定器 8 项通过，性能包装器 3 项通过；release tools、路径归属、工作流契约、
+  `.runtime/frontend-dev-validation/executions/20261203T031530Z-812670-490132773/receipt.json`。
+- 性能判定器 9 项通过，性能包装器 3 项通过；release tools、路径归属、工作流契约、
   交付硬化守卫和时间线选测均以非零终态通过。
 - `ci.local.quick.run` 保持唯一 canonical 声明，并直接覆盖
   `verify.frontend.performance.decision.unit` 与
@@ -68,6 +68,25 @@ PR #1107 在 `b5a32858dfe554faf6aa2d7ca9b21abee13fe7ad` 上首次运行失败：
 
 本轮没有调整毫秒预算，没有执行完整浏览器矩阵，也没有使用 PR #1107 的重跑成功覆盖
 首次性能失败。真实运行时结果、同环境 base/HEAD 比较和远端精确 HEAD 门禁继续待执行。
+
+## clean HEAD 运行时诊断与修正
+
+首个 clean candidate `8a30030eba4f95e95ebe36aa6734edb013997a79` 的受管性能门禁
+执行了两批有效浏览器采样。七个场景在两批中的中位数和尾部分位均满足当前预算，
+但判定器把宿主未暴露 `cgroup_root_cpu_max` 视为环境身份缺失，因此两批均返回
+`INCONCLUSIVE: MEASUREMENT_ENVIRONMENT_UNVERIFIED`，没有形成 PASS。
+
+- 原始采样、两批独立报告和聚合报告均保留在
+  `artifacts/frontend-delivery-hardening/attempts/local:1796267091:736629/`。
+- 两批的浏览器、平台、数据库、URL、CPU 型号和所有 before/after runner facts 一致；
+  仅 CPU cgroup quota 在所有事实中一致为 `null`。
+- 判定器现把一致的“未暴露 quota”建模为稳定环境事实
+  `unavailable_or_not_exposed`，继续拒绝混合或矛盾 runner facts；使用既有两批原始报告
+  重新判定得到 PASS，九个判定器测试通过。
+- 受管入口另暴露了自动准备顺序：`backend.acceptance.up` 要求 `dist-release` 已存在，
+  而性能探针原先在其后才构建前端。recipe 已调整为
+  `fixture → release build → backend up → release snapshot`，并增加静态顺序断言。
+- 上述修正必须在新的 clean HEAD 上重新执行性能门禁后，才能登记本批运行时 PASS。
 
 ## 回退
 

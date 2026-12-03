@@ -137,14 +137,14 @@
     {
       "check": "frontend_performance_decision",
       "status": "passed",
-      "test_count": 8,
-      "evidence": ".runtime/frontend-dev-validation/executions/20261203T024127Z-478143-985638916/verify.frontend.performance.decision.unit.log"
+      "test_count": 9,
+      "evidence": ".runtime/frontend-dev-validation/executions/20261203T031530Z-812670-490132773/verify.frontend.performance.decision.unit.log"
     },
     {
       "check": "frontend_release_tools",
       "status": "passed",
       "test_count": 16,
-      "evidence": ".runtime/frontend-dev-validation/executions/20261203T024127Z-478143-985638916/verify.frontend.release_tools.unit.log"
+      "evidence": ".runtime/frontend-dev-validation/executions/20261203T031530Z-812670-490132773/verify.frontend.release_tools.unit.log"
     },
     {
       "check": "frontend_incremental_planner",
@@ -166,9 +166,9 @@
     {
       "check": "latest_local_iteration",
       "status": "passed",
-      "executed_target_count": 18,
-      "test_count": 739,
-      "evidence": ".runtime/frontend-dev-validation/executions/20261203T025618Z-647429-749962569/receipt.json"
+      "executed_target_count": 19,
+      "test_count": 429,
+      "evidence": ".runtime/frontend-dev-validation/executions/20261203T031530Z-812670-490132773/receipt.json"
     }
   ],
   "blockers": [],

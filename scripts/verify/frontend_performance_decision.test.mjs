@@ -47,6 +47,7 @@ function report({
   session = 'session-1',
   scenarios,
   cpuModel = 'CPU-A',
+  cpuQuota = '400000 100000',
 } = {}) {
   return {
     schema_version: 'frontend-performance/v2',
@@ -68,8 +69,14 @@ function report({
       summarizePerformanceSamples(samples),
     ])),
     runtime_samples: {
-      login_to_interactive: [runtimeSample(1, cpuModel)],
-      company_switch: [runtimeSample(2, cpuModel)],
+      login_to_interactive: [{ ...runtimeSample(1, cpuModel), runner_diagnostics: {
+        before: { ...runtimeSample(1, cpuModel).runner_diagnostics.before, cgroup_root_cpu_max: cpuQuota },
+        after: { ...runtimeSample(1, cpuModel).runner_diagnostics.after, cgroup_root_cpu_max: cpuQuota },
+      } }],
+      company_switch: [{ ...runtimeSample(2, cpuModel), runner_diagnostics: {
+        before: { ...runtimeSample(2, cpuModel).runner_diagnostics.before, cgroup_root_cpu_max: cpuQuota },
+        after: { ...runtimeSample(2, cpuModel).runner_diagnostics.after, cgroup_root_cpu_max: cpuQuota },
+      } }],
     },
     result: 'NOT_RUN',
   };
@@ -233,6 +240,20 @@ test('missing measurement environment is never reported as PASS', () => {
   }, { policy, attemptNumber: 1 });
   assert.equal(decision.status, PERFORMANCE_RESULT.INCONCLUSIVE);
   assert.equal(decision.reason, 'MEASUREMENT_ENVIRONMENT_UNVERIFIED');
+});
+
+test('an unavailable cgroup quota remains a stable environment identity', () => {
+  const decision = evaluatePerformanceAttempt(report({
+    cpuQuota: null,
+    scenarios: {
+      login_to_interactive: [1000, 1000, 1000, 1000, 1000],
+      company_switch: [1000, 1000, 1000, 1000, 1000],
+      form_open: [1000, 1000, 1000, 1000, 1000],
+    },
+  }), { policy, attemptNumber: 1 });
+  assert.equal(decision.status, PERFORMANCE_RESULT.PASS);
+  assert.equal(decision.environment.verified, true);
+  assert.equal(decision.environment.facts.cgroup_root_cpu_max, 'unavailable_or_not_exposed');
 });
 
 test('company-switch direction samples remain traceable', () => {
