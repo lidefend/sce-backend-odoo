@@ -4864,6 +4864,54 @@ def latest_verified_iteration_checkpoint(root: Path, baseline_sha: str) -> tuple
     return checkpoint, "verified_incremental_receipt"
 
 
+def exact_head_checkpoint_receipt(
+    root: Path,
+    baseline_sha: str,
+    current_identity: dict,
+) -> Path | None:
+    """Return a clean exact-head receipt whose complete checkpoint chain is closed."""
+    execution_root = root / ".runtime/frontend-dev-validation/executions"
+    current_head = current_identity.get("head")
+    if not execution_root.is_dir() or not _full_sha(current_head):
+        return None
+    by_head: dict[str, list[dict]] = {}
+    candidates: list[tuple[float, Path, dict]] = []
+    for path in execution_root.glob("*/receipt.json"):
+        try:
+            receipt = json.loads(path.read_text(encoding="utf-8"))
+            identity = receipt.get("identity")
+            head = identity.get("head") if isinstance(identity, dict) else ""
+            if (
+                not _full_sha(head)
+                or not _ancestor(root, baseline_sha, head)
+                or not _ancestor(root, head, current_head)
+            ):
+                continue
+            by_head.setdefault(head, []).append(receipt)
+            if head == current_head:
+                candidates.append((path.stat().st_mtime, path, receipt))
+        except (OSError, ValueError, TypeError, KeyError, subprocess.CalledProcessError):
+            continue
+    for _, path, receipt in sorted(candidates, key=lambda item: item[0], reverse=True):
+        identity = receipt["identity"]
+        if (
+            identity.get("worktreeClean") is not True
+            or identity.get("runtimeTreeSha256") != current_identity.get("runtimeTreeSha256")
+            or identity.get("authoritySha256") != current_identity.get("authoritySha256")
+            or any(
+                identity.get(field) != current_identity.get(field)
+                for field in ENVIRONMENT_FIELDS
+            )
+        ):
+            continue
+        if (
+            _checkpoint_receipt_closed(root, receipt)
+            and _checkpoint_chain_verified(root, baseline_sha, current_head, by_head)
+        ):
+            return path
+    return None
+
+
 def iteration_scope(root: Path, run: dict) -> tuple[str, str, list[str]]:
     checkpoint, kind = latest_verified_iteration_checkpoint(root, run["baseline_sha"])
     return checkpoint, kind, _paths_since(root, checkpoint)
@@ -6138,10 +6186,7 @@ def reuse_clean_worktree(root: Path = ROOT) -> int:
     _, run = selected
     if run["status"] in ("completed", "superseded"):
         raise RunError("selected run is closed; register/select the next task")
-    # Use the same verified checkpoint chain and incremental path scope as the
-    # executor. The chain proves the earlier batch scope remains valid; the
-    # latest clean receipt proves the delta since that checkpoint.
-    _, _, paths = iteration_scope(root, run)
+    paths = _paths_since(root, run["baseline_sha"])
     excluded = validation_exclusion_targets(run)
     required = set(select_iteration_targets(paths)) - excluded
     identity = governed_environment_identity(root, run, required)
@@ -6154,6 +6199,12 @@ def reuse_clean_worktree(root: Path = ROOT) -> int:
         sorted(required),
         identity,
     )
+    if receipt is None:
+        receipt = exact_head_checkpoint_receipt(
+            root,
+            run["baseline_sha"],
+            identity,
+        )
     if receipt is None:
         print("[local.incremental] CLEAN_REUSE not_run reason=verified_exact_receipt_missing")
         return 1

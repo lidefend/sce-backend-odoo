@@ -113,5 +113,6 @@ P0 formal-list 编译原先把页面顶层活动 `view_id` 与 tree/list 子表�
 
 修复让历史 selector 重放继续使用与实际 executor 相同的 ORM 去重和 remote 分流；
 clean 复用同时改用 executor 相同的 verified checkpoint 链与增量路径范围，避免用
-run baseline 重算后要求一份不存在的累计 receipt。RunScopedPlannerTest 22 项通过。
-`PIT-086` 记录该一致性要求。
+run baseline 重算后要求一份不存在的累计 receipt；当 exact cache key 不存在时，
+允许选择 exact current head、同 clean identity 且父链闭合的 checkpoint receipt。
+RunScopedPlannerTest 22 项通过。`PIT-086` 记录该一致性要求。
