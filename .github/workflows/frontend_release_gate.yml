@@ -261,11 +261,19 @@ jobs:
           set -euo pipefail
           make verify.frontend.systemic.convergence.static
 
+      - name: Run bounded frontend performance gate
+        id: performance
+        if: steps.effective_lane.outputs.frontend_mode == 'full' && env.PAYMENT_REQUEST_DIAGNOSTIC != '1'
+        run: |
+          set -euo pipefail
+          make --no-print-directory verify.frontend.delivery_hardening.release.performance_gate
+
       - name: Run the single authoritative frontend release command
         id: release
         if: steps.effective_lane.outputs.frontend_mode == 'full' && env.PAYMENT_REQUEST_DIAGNOSTIC != '1'
         env:
           FRONTEND_RELEASE_PR_HEAD_SHA: ${{ env.PR_HEAD_SHA }}
+          SC_REUSE_RELEASE_PERFORMANCE: '1'
         run: |
           set -euo pipefail
           cd frontend/apps/web
@@ -299,12 +307,15 @@ jobs:
         if: always() && steps.effective_lane.outputs.frontend_mode == 'full' && env.PAYMENT_REQUEST_DIAGNOSTIC != '1'
         env:
           RELEASE_COMMAND_OUTCOME: ${{ steps.release.outcome }}
+          PERFORMANCE_COMMAND_OUTCOME: ${{ steps.performance.outcome }}
         run: |
           set -euo pipefail
           python3 scripts/verify/frontend_release_gate.py \
             --report artifacts/frontend-release-audit/report.json \
+            --performance-report artifacts/frontend-delivery-hardening/performance.json \
             --sha '${{ steps.identity.outputs.sha }}' \
             --tree '${{ steps.identity.outputs.tree }}' \
+            --performance-outcome "${PERFORMANCE_COMMAND_OUTCOME}" \
             --command-outcome "${RELEASE_COMMAND_OUTCOME}" \
             --event "${GITHUB_EVENT_NAME}" \
             --run-id "${GITHUB_RUN_ID}" \
@@ -358,7 +369,12 @@ jobs:
           PY
 
       - name: Upload current-run non-sensitive release evidence
-        if: always() && (steps.release.outcome != 'skipped' || steps.payment_request_diagnostic.outcome != 'skipped')
+        if: >-
+          always() && (
+            steps.performance.outcome != 'skipped' ||
+            steps.release.outcome != 'skipped' ||
+            steps.payment_request_diagnostic.outcome != 'skipped'
+          )
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: frontend-release-evidence-${{ github.run_id }}-${{ github.run_attempt }}-${{ env.CHECKOUT_SHA }}
@@ -372,6 +388,9 @@ jobs:
             artifacts/frontend-delivery-hardening/report.json
             artifacts/frontend-delivery-hardening/accessibility.json
             artifacts/frontend-delivery-hardening/performance.json
+            artifacts/frontend-delivery-hardening/performance-probe.json
+            artifacts/frontend-delivery-hardening/attempts/**/performance.json
+            artifacts/frontend-delivery-hardening/attempts/**/attempt-execution.json
             artifacts/frontend-delivery-hardening/responsive.json
             artifacts/frontend-delivery-hardening/error-recovery.json
             artifacts/frontend-delivery-hardening/payment-create-failure.json

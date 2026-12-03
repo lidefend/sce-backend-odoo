@@ -1446,15 +1446,22 @@ verify.frontend.delivery_hardening.browser: guard.prod.forbid check-compose-proj
 	$(MAKE) --no-print-directory frontend.acceptance.up; \
 	$(RUN_ENV) DB_NAME=$(FRONTEND_ACCEPTANCE_DB) SC_ENVIRONMENT=acceptance SC_ALLOW_DEMO_DATA=1 FRONTEND_URL=$${FRONTEND_URL:-http://127.0.0.1:5175} GIT_SHA=$$(git rev-parse HEAD) ARTIFACTS_DIR=artifacts/frontend-delivery-hardening FRONTEND_DELIVERY_HARDENING_TARGETS_JSON="$${FRONTEND_DELIVERY_HARDENING_TARGETS_JSON}" node scripts/verify/frontend_delivery_hardening_browser.mjs
 
+DELIVERY_HARDENING_ARTIFACTS_DIR ?= artifacts/frontend-delivery-hardening
+DELIVERY_HARDENING_PERF_ATTEMPT ?= 1
+DELIVERY_HARDENING_MEASUREMENT_SESSION_ID ?=
+DELIVERY_HARDENING_BUDGET_JSON ?= config/frontend/release_performance_budgets_v1.json
+
 verify.frontend.delivery_hardening.release.performance_probe: ACCEPTANCE_BASE_URL := $(FRONTEND_ACCEPTANCE_BASE_URL)
 verify.frontend.delivery_hardening.release.performance_probe: guard.prod.forbid check-compose-project check-compose-env
 	@set -e; \
 	SC_ACCEPTANCE_FIXTURE_PASSWORD="$${SC_ACCEPTANCE_FIXTURE_PASSWORD:-$(SC_ACCEPTANCE_FIXTURE_PASSWORD)}"; export SC_ACCEPTANCE_FIXTURE_PASSWORD; \
 	$(MAKE) --no-print-directory acceptance.frontend.fixture DB_NAME=$(FRONTEND_ACCEPTANCE_DB); \
-	trap '$(MAKE) --no-print-directory frontend.acceptance.down; $(MAKE) --no-print-directory backend.acceptance.down' EXIT; \
+	$(MAKE) --no-print-directory frontend.acceptance.release.build DB_NAME=$(FRONTEND_ACCEPTANCE_DB); \
+	execution_json="$(DELIVERY_HARDENING_ARTIFACTS_DIR)/attempt-execution.json"; \
+	rm -f "$$execution_json" "$$execution_json.tmp"; \
+	trap 'status=$$?; cleanup_status=0; $(MAKE) --no-print-directory frontend.acceptance.down || cleanup_status=$$?; $(MAKE) --no-print-directory backend.acceptance.down || { backend_status=$$?; test "$$cleanup_status" -ne 0 || cleanup_status=$$backend_status; }; printf "{\"probe_exit_code\":%s,\"cleanup_exit_code\":%s}\n" "$$status" "$$cleanup_status" > "$$execution_json.tmp"; mv "$$execution_json.tmp" "$$execution_json"; if [ "$$status" -ne 0 ]; then exit "$$status"; fi; exit "$$cleanup_status"' EXIT; \
 	$(MAKE) --no-print-directory backend.acceptance.up; \
 	$(MAKE) --no-print-directory acceptance.frontend.release_snapshot DB_NAME=$(FRONTEND_ACCEPTANCE_DB); \
-	$(MAKE) --no-print-directory frontend.acceptance.release.build DB_NAME=$(FRONTEND_ACCEPTANCE_DB); \
 	test -n "$${SC_ACCEPTANCE_FIXTURE_PASSWORD:-}"; \
 	$(MAKE) --no-print-directory acceptance.runtime.login_probe SC_ACCEPTANCE_RUNTIME_PROFILE="$(SC_ACCEPTANCE_RUNTIME_PROFILE)" SC_ACCEPTANCE_FIXTURE_PASSWORD="$${SC_ACCEPTANCE_FIXTURE_PASSWORD}"; \
 	FRONTEND_ACCEPTANCE_MODE=production FRONTEND_ACCEPTANCE_STATIC_DIST="$$(pwd)/frontend/apps/web/dist-release" $(MAKE) --no-print-directory frontend.acceptance.up; \
@@ -1463,8 +1470,16 @@ verify.frontend.delivery_hardening.release.performance_probe: guard.prod.forbid 
 	targets_line="$$(echo "$$target_output" | grep '^FRONTEND_DELIVERY_HARDENING_TARGETS_JSON=' | tail -1)"; \
 	test "$$target_status" -eq 0 && test -n "$$targets_line" || { printf '%s\n' "$$target_output"; exit 2; }; \
 	export "$$targets_line"; \
-	rm -f artifacts/frontend-delivery-hardening/performance.json artifacts/frontend-delivery-hardening/performance-probe.json; \
-	$(RUN_ENV) DB_NAME=$(FRONTEND_ACCEPTANCE_DB) SC_ENVIRONMENT=acceptance SC_ALLOW_DEMO_DATA=1 FRONTEND_URL=$${FRONTEND_URL:-http://127.0.0.1:5175} GIT_SHA=$$(git rev-parse HEAD) ARTIFACTS_DIR=artifacts/frontend-delivery-hardening DELIVERY_HARDENING_PERF_ONLY=1 FRONTEND_DELIVERY_HARDENING_TARGETS_JSON="$${FRONTEND_DELIVERY_HARDENING_TARGETS_JSON}" node scripts/verify/frontend_delivery_hardening_browser.mjs
+	rm -f "$(DELIVERY_HARDENING_ARTIFACTS_DIR)/performance.json" "$(DELIVERY_HARDENING_ARTIFACTS_DIR)/performance-probe.json"; \
+	$(RUN_ENV) DB_NAME=$(FRONTEND_ACCEPTANCE_DB) SC_ENVIRONMENT=acceptance SC_ALLOW_DEMO_DATA=1 FRONTEND_URL=$${FRONTEND_URL:-http://127.0.0.1:5175} GIT_SHA=$$(git rev-parse HEAD) ARTIFACTS_DIR="$(DELIVERY_HARDENING_ARTIFACTS_DIR)" DELIVERY_HARDENING_PERF_ONLY=1 DELIVERY_HARDENING_PERF_ATTEMPT="$(DELIVERY_HARDENING_PERF_ATTEMPT)" DELIVERY_HARDENING_MEASUREMENT_SESSION_ID="$(DELIVERY_HARDENING_MEASUREMENT_SESSION_ID)" DELIVERY_HARDENING_BUDGET_JSON="$(DELIVERY_HARDENING_BUDGET_JSON)" FRONTEND_DELIVERY_HARDENING_TARGETS_JSON="$${FRONTEND_DELIVERY_HARDENING_TARGETS_JSON}" node scripts/verify/frontend_delivery_hardening_browser.mjs
+
+.PHONY: verify.frontend.delivery_hardening.release.performance_gate
+verify.frontend.delivery_hardening.release.performance_gate: guard.prod.forbid
+	@ROOT_DIR="$(CURDIR)" \
+	  DELIVERY_HARDENING_ARTIFACTS_DIR="$(DELIVERY_HARDENING_ARTIFACTS_DIR)" \
+	  DELIVERY_HARDENING_MEASUREMENT_SESSION_ID="$(DELIVERY_HARDENING_MEASUREMENT_SESSION_ID)" \
+	  DELIVERY_HARDENING_BUDGET_JSON="$(DELIVERY_HARDENING_BUDGET_JSON)" \
+	  bash scripts/verify/frontend_performance_gate.sh
 
 .PHONY: verify.frontend.acceptance_login_probe.unit
 verify.frontend.acceptance_login_probe.unit: guard.prod.forbid
@@ -1474,12 +1489,15 @@ verify.frontend.acceptance_login_probe.unit: guard.prod.forbid
 verify.frontend.delivery_hardening.release.browser: ACCEPTANCE_BASE_URL := $(FRONTEND_ACCEPTANCE_BASE_URL)
 verify.frontend.delivery_hardening.release.browser: guard.prod.forbid check-compose-project check-compose-env
 	@set -e; \
+	if [ "$${SC_REUSE_RELEASE_PERFORMANCE:-0}" != "1" ]; then \
+	  $(MAKE) --no-print-directory verify.frontend.delivery_hardening.release.performance_gate; \
+	fi; \
 	SC_ACCEPTANCE_FIXTURE_PASSWORD="$${SC_ACCEPTANCE_FIXTURE_PASSWORD:-$(SC_ACCEPTANCE_FIXTURE_PASSWORD)}"; export SC_ACCEPTANCE_FIXTURE_PASSWORD; \
 	$(MAKE) --no-print-directory acceptance.frontend.fixture DB_NAME=$(FRONTEND_ACCEPTANCE_DB); \
+	$(MAKE) --no-print-directory frontend.acceptance.release.build DB_NAME=$(FRONTEND_ACCEPTANCE_DB); \
 	trap '$(MAKE) --no-print-directory frontend.acceptance.down; $(MAKE) --no-print-directory backend.acceptance.down' EXIT; \
 	$(MAKE) --no-print-directory backend.acceptance.up; \
 	$(MAKE) --no-print-directory acceptance.frontend.release_snapshot DB_NAME=$(FRONTEND_ACCEPTANCE_DB); \
-	$(MAKE) --no-print-directory frontend.acceptance.release.build DB_NAME=$(FRONTEND_ACCEPTANCE_DB); \
 	target_status=0; \
 	target_output="$$( SC_FRONTEND_RELEASE_CI_ENTRY=1 SC_ACCEPTANCE_RUNTIME_PROFILE="$${SC_ACCEPTANCE_RUNTIME_PROFILE:-local}" bash scripts/dev/frontend_acceptance_operation_entry.sh delivery-hardening-runtime-ids 2>&1 )" || target_status=$$?; \
 	targets_line="$$(echo "$$target_output" | grep '^FRONTEND_DELIVERY_HARDENING_TARGETS_JSON=' | tail -1)"; \
@@ -1488,8 +1506,6 @@ verify.frontend.delivery_hardening.release.browser: guard.prod.forbid check-comp
 	test -n "$${SC_ACCEPTANCE_FIXTURE_PASSWORD:-}"; \
 	$(MAKE) --no-print-directory acceptance.runtime.login_probe SC_ACCEPTANCE_RUNTIME_PROFILE="$(SC_ACCEPTANCE_RUNTIME_PROFILE)" SC_ACCEPTANCE_FIXTURE_PASSWORD="$${SC_ACCEPTANCE_FIXTURE_PASSWORD}"; \
 	FRONTEND_ACCEPTANCE_MODE=production FRONTEND_ACCEPTANCE_STATIC_DIST="$$(pwd)/frontend/apps/web/dist-release" $(MAKE) --no-print-directory frontend.acceptance.up; \
-	rm -f artifacts/frontend-delivery-hardening/performance.json artifacts/frontend-delivery-hardening/performance-probe.json; \
-	$(RUN_ENV) DB_NAME=$(FRONTEND_ACCEPTANCE_DB) SC_ENVIRONMENT=acceptance SC_ALLOW_DEMO_DATA=1 FRONTEND_URL=$${FRONTEND_URL:-http://127.0.0.1:5175} GIT_SHA=$$(git rev-parse HEAD) ARTIFACTS_DIR=artifacts/frontend-delivery-hardening DELIVERY_HARDENING_PERF_ONLY=1 FRONTEND_DELIVERY_HARDENING_TARGETS_JSON="$${FRONTEND_DELIVERY_HARDENING_TARGETS_JSON}" node scripts/verify/frontend_delivery_hardening_browser.mjs; \
 	$(RUN_ENV) DB_NAME=$(FRONTEND_ACCEPTANCE_DB) SC_ENVIRONMENT=acceptance SC_ALLOW_DEMO_DATA=1 FRONTEND_URL=$${FRONTEND_URL:-http://127.0.0.1:5175} GIT_SHA=$$(git rev-parse HEAD) ARTIFACTS_DIR=artifacts/frontend-delivery-hardening DELIVERY_HARDENING_SKIP_PERF=1 FRONTEND_DELIVERY_HARDENING_TARGETS_JSON="$${FRONTEND_DELIVERY_HARDENING_TARGETS_JSON}" node scripts/verify/frontend_delivery_hardening_browser.mjs
 
 .PHONY: verify.frontend.payment_request.diagnostic
@@ -1518,7 +1534,7 @@ verify.frontend.release.unit: verify.frontend.localized_display.unit verify.fron
 # Keep release-tool regressions focused while retaining full-lane ownership.
 verify.frontend.release.unit: verify.frontend.release_tools.unit
 .PHONY: verify.frontend.release_tools.unit
-verify.frontend.release_tools.unit: guard.prod.forbid
+verify.frontend.release_tools.unit: guard.prod.forbid verify.frontend.performance.decision.unit verify.frontend.performance.gate.unit
 	@node scripts/verify/frontend_navigation_audit.test.mjs
 	@node scripts/verify/frontend_performance_budget.test.mjs
 	@python3 scripts/verify/test_frontend_delivery_hardening_guard.py
@@ -1528,6 +1544,16 @@ verify.frontend.release_tools.unit: guard.prod.forbid
 	@PYTHONPATH=scripts/verify python3 scripts/verify/test_frontend_release_gate.py
 	@PYTHONPATH=scripts/verify python3 scripts/verify/test_frontend_release_ci_guard.py
 	@python3 scripts/verify/frontend_release_ci_guard.py
+
+.PHONY: verify.frontend.performance.decision.unit
+verify.frontend.performance.decision.unit: guard.prod.forbid
+	@node --check scripts/verify/frontend_performance_decision.mjs
+	@node --test --test-reporter=tap scripts/verify/frontend_performance_decision.test.mjs
+
+.PHONY: verify.frontend.performance.gate.unit
+verify.frontend.performance.gate.unit: guard.prod.forbid
+	@bash -n scripts/verify/frontend_performance_gate.sh
+	@python3 scripts/verify/test_frontend_performance_gate.py
 
 .PHONY: verify.frontend.contract_render_profile.unit
 verify.frontend.contract_render_profile.unit: guard.prod.forbid

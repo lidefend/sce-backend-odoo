@@ -1,0 +1,62 @@
+schema_version: 1
+
+goal:
+  id: CI-PERF-STABILITY-01-20261203
+  title: Make frontend release performance decisions measurable and bounded
+  status: active
+  formal_product_layer: P4
+  layer_target: >-
+    Frontend release performance sampling, decision, evidence audit and
+    pull-request execution control.
+  module:
+    - scripts/verify
+    - make/runtime_ops.mk
+    - .github/workflows/frontend_release_gate.yml
+    - config/frontend
+    - docs/ops/iterations
+  standard_vs_user_specific: platform_delivery_standard
+  objective: >-
+    Preserve the existing absolute performance budgets while distinguishing
+    valid PASS, definitive FAIL and measurement INCONCLUSIVE results. Preserve
+    every sample, allow at most one performance-only retest, keep existing
+    functional evidence untouched, and expose enough phase, scenario,
+    environment and trace identity to locate a real company-switch regression.
+  product_result: >-
+    A near-budget or noisy sample no longer becomes either an unexplained hard
+    failure or an arbitrary green. Performance retries execute only the
+    performance stage, the release audit keeps INCONCLUSIVE non-successful,
+    and future same-environment comparisons have a strict identity contract.
+  why_here: >-
+    Sampling, decision rules, CI routing and release evidence are P4 delivery
+    concerns. No P0-P3 business semantic is changed.
+  why_not_elsewhere:
+    - Do not change millisecond budgets in the first batch.
+    - Do not move timing starts or remove user-visible phases.
+    - Do not alter product contracts, permissions, navigation or business pages.
+    - Do not retry already passed functional or managed-ORM evidence.
+    - Do not treat INCONCLUSIVE, neutral or skipped as merge-eligible.
+  blast_radius:
+    behavior:
+      - frontend delivery-hardening performance-only execution
+      - absolute median/p95/max decisions for seven existing scenarios
+      - preserved attempt evidence and one bounded retest
+      - login/company-switch operation phase and direction diagnostics
+      - frontend release audit performance result classification
+      - exact-head frontend release workflow ordering
+    exclusions:
+      - performance budget values
+      - product behavior and contracts
+      - database schema or migration
+      - deployment or customer data
+      - full browser matrix expansion
+  acceptance:
+    - A clear under-budget batch returns PASS without retry.
+    - A definitive p95/max or stable-median regression returns FAIL without retry.
+    - A median-only boundary result returns INCONCLUSIVE and permits at most one performance-only retest.
+    - A retest preserves and aggregates the first attempt rather than selecting the best attempt.
+    - The release audit and aggregate gate keep INCONCLUSIVE non-successful.
+    - Login and company-switch evidence retain operation phases and switch directions.
+  rollback: >-
+    Revert this batch's P4 decision, sampling diagnostics, wrapper, Make and
+    workflow wiring. Existing budgets and product code remain unchanged; no
+    persistent data requires rollback.

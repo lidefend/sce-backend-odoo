@@ -10,6 +10,10 @@ import { applyReleasedNavigationTarget, captureReleasedNavigation, findReleasedN
 import { authenticateBrowserProbe } from './frontend_authenticated_intent.mjs';
 import { measureRuntimeSample } from './frontend_runtime_performance_sample.mjs';
 import { evaluateRelativePerformanceBudget } from './frontend_performance_budget.mjs';
+import {
+  evaluatePerformanceAttempt,
+  PERFORMANCE_RESULT,
+} from './frontend_performance_decision.mjs';
 import { resolveAcceptanceEnvironment } from './lib/frontend_acceptance_environment.mjs';
 import { acquireAcceptanceLease } from './lib/frontend_acceptance_lease.mjs';
 import {
@@ -68,6 +72,15 @@ const PERF_BASELINE_PATH = process.env.DELIVERY_HARDENING_BASELINE_JSON
   || performanceBudgets.relative_baseline_path
   || 'docs/frontend_productization/frontend_delivery_performance_baseline_v1.json';
 const PERF_RUNS = Number(process.env.DELIVERY_HARDENING_PERF_RUNS || 5);
+const PERF_ATTEMPT = Number(process.env.DELIVERY_HARDENING_PERF_ATTEMPT || 1);
+const PERF_MAX_ATTEMPTS = Number(performanceBudgets.maximum_attempts || 2);
+const MEASUREMENT_SESSION_ID = String(
+  process.env.DELIVERY_HARDENING_MEASUREMENT_SESSION_ID
+  || process.env.SC_ACCEPTANCE_RUN_ID
+  || (process.env.GITHUB_RUN_ID
+    ? `${process.env.GITHUB_RUN_ID}:${process.env.GITHUB_RUN_ATTEMPT || '1'}`
+    : `local:${process.pid}:${Date.now()}`),
+);
 const FORM_SURFACE_SELECTOR = '[data-workspace-primary-content]';
 const READY_ACTION_LIST_SELECTOR = [
   '[data-product-page-mode="list"][data-semantic-component="ActionView"][data-collection-state="ok"]:visible',
@@ -367,6 +380,20 @@ function stats(values) {
     p95_ms: percentile95(values),
     max_ms: Math.max(...values, 0),
     slowest_ms: Math.max(...values, 0),
+  };
+}
+function operationPhases(sample) {
+  const requests = Array.isArray(sample?.requests) ? sample.requests : [];
+  const starts = requests.map((row) => row.started_ms).filter(Number.isFinite);
+  const ends = requests.map((row) => row.response_end_ms).filter(Number.isFinite);
+  const firstRequest = starts.length ? Math.min(...starts) : null;
+  const lastResponse = ends.length ? Math.max(...ends) : null;
+  return {
+    operation_start_to_first_request_ms: firstRequest,
+    first_request_to_last_response_ms: firstRequest === null || lastResponse === null
+      ? null : Math.max(0, lastResponse - firstRequest),
+    last_response_to_ready_ms: lastResponse === null
+      ? null : Math.max(0, Number(sample.total_ms) - lastResponse),
   };
 }
 async function time(run) { const start = performance.now(); await run(); return Math.round(performance.now() - start); }
@@ -881,6 +908,16 @@ async function main() {
     warmup_runs_per_scenario: 1,
     warmup_runs: {},
     runs_per_scenario: PERF_RUNS,
+    measurement: {
+      attempt: PERF_ATTEMPT,
+      maximum_attempts: PERF_MAX_ATTEMPTS,
+      session_id: MEASUREMENT_SESSION_ID,
+      protocol: 'frontend-performance-protocol/v1',
+    },
+    operation_phases: {
+      login_to_interactive: [],
+      company_switch: [],
+    },
     scenarios: {},
     runtime_samples: { login_to_interactive: [], company_switch: [] },
     budgets: performanceBudgets.scenarios || {},
@@ -1265,6 +1302,7 @@ async function main() {
           { index: i + 1, role: 'finance', cache_state: 'after_declared_warmup' });
         loginSamples.push(sample.total_ms);
         performanceReport.runtime_samples.login_to_interactive.push(sample);
+        performanceReport.operation_phases.login_to_interactive.push(operationPhases(sample));
       }
       performanceReport.scenarios.login_to_interactive = stats(loginSamples);
       // The released expense settlement entry is published to the project manager
@@ -1422,8 +1460,15 @@ async function main() {
             cache_state: 'after_declared_warmup' });
         switchSamples.push(sample.total_ms);
         performanceReport.runtime_samples.company_switch.push(sample);
+        performanceReport.operation_phases.company_switch.push(operationPhases(sample));
       }
       performanceReport.scenarios.company_switch = stats(switchSamples);
+      performanceReport.company_switch_directions = Object.fromEntries(['a', 'b'].map((direction) => [
+        direction,
+        stats(performanceReport.runtime_samples.company_switch
+          .filter((sample) => sample?.sample?.target_company === direction)
+          .map((sample) => sample.total_ms)),
+      ]));
       if (PERF_BASELINE_CAPTURE) {
         performanceReport.baseline_scope = 'login_initialized_navigation_and_governed_company_switch';
         performanceReport.result = 'CAPTURED';
@@ -1431,18 +1476,18 @@ async function main() {
         console.log('[verify.frontend.delivery_hardening.performance_baseline] CAPTURED');
         return;
       }
-      const absoluteScenarioPass = Object.fromEntries(Object.entries(performanceReport.scenarios).map(([name, metrics]) => {
-        const budget = performanceReport.budgets[name];
-        check(budget, `performance budget missing: ${name}`);
-        return [name, (
-          metrics.sample_count >= Number(performanceBudgets.minimum_sample_count || 5)
-          && metrics.median_ms <= Number(budget.median_ms)
-          && metrics.p95_ms <= Number(budget.p95_ms)
-          && metrics.max_ms <= Number(budget.max_ms)
-        )];
-      }));
-      performanceReport.absolute_scenario_pass = absoluteScenarioPass;
-      performanceReport.absolute_budget_pass = Object.values(absoluteScenarioPass).every(Boolean);
+      const decision = evaluatePerformanceAttempt(performanceReport, {
+        policy: performanceBudgets,
+        attemptNumber: PERF_ATTEMPT,
+        maximumAttempts: PERF_MAX_ATTEMPTS,
+      });
+      performanceReport.decision = decision;
+      performanceReport.absolute_scenario_pass = Object.fromEntries(
+        Object.entries(decision.scenario_decisions)
+          .map(([name, row]) => [name, row.status === PERFORMANCE_RESULT.PASS]),
+      );
+      performanceReport.absolute_budget_pass = decision.status === PERFORMANCE_RESULT.PASS;
+      performanceReport.result = decision.status;
       // Historical experiments remain diagnostic. Relative improvement cannot
       // excuse an absolute user-experience budget violation.
       performanceReport.relative_baseline_authority = 'historical_experiment_diagnostic_only';
@@ -1461,14 +1506,24 @@ async function main() {
       } else {
         performanceReport.relative_budget_pass = false;
       }
-      check(performanceReport.absolute_budget_pass, `performance budget exceeded: ${JSON.stringify(performanceReport.scenarios)}`);
-      performanceReport.result = 'PASS';
       if (PERF_ONLY) {
         fs.writeFileSync(path.join(OUT, 'performance.json'), `${JSON.stringify(performanceReport, null, 2)}\n`);
         fs.writeFileSync(path.join(OUT, 'performance-probe.json'), `${JSON.stringify(performanceReport, null, 2)}\n`);
+        if (decision.status !== PERFORMANCE_RESULT.PASS) {
+          process.exitCode = decision.status === PERFORMANCE_RESULT.INCONCLUSIVE ? 75 : 1;
+          console.log(
+            `[verify.frontend.delivery_hardening.performance_probe] ${decision.status}`
+            + ` reason=${decision.reason} retry_eligible=${decision.retry_eligible}`,
+          );
+          return;
+        }
         console.log('[verify.frontend.delivery_hardening.performance_probe] PASS');
         return;
       }
+      check(
+        decision.status === PERFORMANCE_RESULT.PASS,
+        `performance decision ${decision.status}: ${decision.reason}`,
+      );
     }
 
     assertRuntimeClean(runtime, 'final delivery hardening runtime');
@@ -1507,7 +1562,9 @@ async function main() {
     // The release entrypoint measures performance in an isolated renderer and
     // then consumes that SHA-bound PASS evidence in the full browser matrix.
     // A later functional failure must not relabel valid performance evidence.
-    if (performanceReport.result !== 'PASS') performanceReport.result = 'FAIL';
+    if (!['PASS', 'FAIL', 'INCONCLUSIVE', 'CAPTURED'].includes(performanceReport.result)) {
+      performanceReport.result = 'FAIL';
+    }
     fs.writeFileSync(path.join(OUT, 'report.json'), `${JSON.stringify(report, null, 2)}\n`);
     fs.writeFileSync(path.join(OUT, 'performance.json'), `${JSON.stringify(performanceReport, null, 2)}\n`);
     fs.writeFileSync(path.join(OUT, 'accessibility.json'), `${JSON.stringify(accessibility, null, 2)}\n`);
