@@ -44,6 +44,9 @@ P4 workflow orchestration only：
 - `verify.frontend.release_tools.unit`：164 项标准运行器测试通过。
 - `ci.local.iteration`：7 个受影响目标通过，覆盖 workflow、release tools、
   scheduled gates、standard preview 和治理守卫。
+- clean HEAD `98f2135e459f0681fc7d49a24a0668f9cd746887` 再次通过
+  `ci.local.iteration`，有效回执为
+  `.runtime/frontend-dev-validation/executions/20261203T063007Z-2181634-678124451/receipt.json`。
 - workflow 顺序实测为 preparation=13、performance=14、release=15。
 - performance 和 release 步骤均未使用 `always()` 或 `continue-on-error`，
   因此 preparation 失败时不会启动 fixture 或采样。

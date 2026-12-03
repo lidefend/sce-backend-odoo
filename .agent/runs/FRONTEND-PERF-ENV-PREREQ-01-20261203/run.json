@@ -78,6 +78,13 @@
       "status": "passed",
       "executed_targets": 7,
       "evidence": ".runtime/frontend-dev-validation/executions/20261203T062414Z-2114776-840515174/receipt.json"
+    },
+    {
+      "check": "final_head_governance",
+      "status": "passed",
+      "head": "98f2135e459f0681fc7d49a24a0668f9cd746887",
+      "executed_targets": 2,
+      "evidence": ".runtime/frontend-dev-validation/executions/20261203T063007Z-2181634-678124451/receipt.json"
     }
   ],
   "blockers": [],
