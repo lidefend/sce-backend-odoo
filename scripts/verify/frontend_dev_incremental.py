@@ -4899,7 +4899,7 @@ def exact_head_checkpoint_receipt(
             or identity.get("runtimeTreeSha256") != current_identity.get("runtimeTreeSha256")
             or identity.get("authoritySha256") != current_identity.get("authoritySha256")
             or any(
-                identity.get(field) != current_identity.get(field)
+                str(identity.get(field) or "") != str(current_identity.get(field) or "")
                 for field in ENVIRONMENT_FIELDS
             )
         ):
