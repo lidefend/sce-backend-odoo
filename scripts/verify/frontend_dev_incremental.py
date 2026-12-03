@@ -6138,10 +6138,10 @@ def reuse_clean_worktree(root: Path = ROOT) -> int:
     _, run = selected
     if run["status"] in ("completed", "superseded"):
         raise RunError("selected run is closed; register/select the next task")
-    # Reuse is bound to the registered batch, not to a same-HEAD checkpoint
-    # whose scope is intentionally empty. Recompute from the run baseline so
-    # the receipt keeps the complete changed-path and target identity.
-    paths = _paths_since(root, run["baseline_sha"])
+    # Use the same verified checkpoint chain and incremental path scope as the
+    # executor. The chain proves the earlier batch scope remains valid; the
+    # latest clean receipt proves the delta since that checkpoint.
+    _, _, paths = iteration_scope(root, run)
     excluded = validation_exclusion_targets(run)
     required = set(select_iteration_targets(paths)) - excluded
     identity = governed_environment_identity(root, run, required)

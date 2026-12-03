@@ -112,4 +112,6 @@ P0 formal-list 编译原先把页面顶层活动 `view_id` 与 tree/list 子表�
 78 个 required targets 不一致，导致 `verified_exact_receipt_missing` 并重复执行。
 
 修复让历史 selector 重放继续使用与实际 executor 相同的 ORM 去重和 remote 分流；
-RunScopedPlannerTest 22 项通过。`PIT-086` 记录该一致性要求。
+clean 复用同时改用 executor 相同的 verified checkpoint 链与增量路径范围，避免用
+run baseline 重算后要求一份不存在的累计 receipt。RunScopedPlannerTest 22 项通过。
+`PIT-086` 记录该一致性要求。
