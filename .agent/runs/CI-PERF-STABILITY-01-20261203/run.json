@@ -185,13 +185,29 @@
       "test_count": 35,
       "evidence": ".runtime/agent-runs/CI-PERF-STABILITY-01-20261203/review-fix-2-7a3a46c7a/release-tools.log",
       "reason": "Real Node aggregation produced PASS from two complete legal INCONCLUSIVE batches, and the real release audit accepted the aggregate."
+    },
+    {
+      "check": "pull_request_integration",
+      "status": "passed",
+      "pr": 1108,
+      "head": "e04ec24a15828e1b3d2017a7446174c964f398a5",
+      "base": "d79310444f1c6a5cbc4c42bea1b42067600db8a1",
+      "merge_commit": "560a10aa2f33b14a4651abcd1a8983facf43364f",
+      "tree": "21fd1f895bba150c9e585040355c1a992a9e2685",
+      "required_checks": [
+        "public_guard",
+        "merge_policy_gate",
+        "professional_quality_gate",
+        "frontend_release_gate"
+      ],
+      "reason": "All required checks succeeded on the exact PR head; squash merge tree matches the candidate tree."
     }
   ],
   "blockers": [],
-  "next_exact_step": "Commit the final review closeout, push the new candidate to PR #1108, and verify all four required checks on that exact HEAD without claiming the standard lane executed performance.",
+  "next_exact_step": "No further work in this batch; PR #1108 merged as 560a10aa2f33b14a4651abcd1a8983facf43364f and the iteration is closed.",
   "id": "CI-PERF-STABILITY-01-20261203",
   "branch": "refactor/ci-perf-stability-01-20261203",
-  "status": "verification_pending",
+  "status": "completed",
   "goal": ".agent/goals/CI-PERF-STABILITY-01-20261203.yaml",
   "record": "docs/ops/iterations/ci_perf_stability_01_20261203.md"
 }

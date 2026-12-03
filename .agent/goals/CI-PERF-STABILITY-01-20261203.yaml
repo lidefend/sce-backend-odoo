@@ -3,7 +3,7 @@ schema_version: 1
 goal:
   id: CI-PERF-STABILITY-01-20261203
   title: Make frontend release performance decisions measurable and bounded
-  status: active
+  status: completed
   formal_product_layer: P4
   layer_target: >-
     Frontend release performance sampling, decision, evidence audit and

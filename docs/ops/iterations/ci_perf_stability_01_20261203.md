@@ -172,6 +172,24 @@ PR #1107 在 `b5a32858dfe554faf6aa2d7ca9b21abee13fe7ad` 上首次运行失败：
 双批运行证据。此前远端 `frontend_release_gate` 的 effective lane 为 `standard`，性能步骤
 未执行，因此后续回报必须明确区分标准前端检查与真实性能门禁。
 
+## 主线集成收口
+
+PR #1108 已在源 HEAD
+`e04ec24a15828e1b3d2017a7446174c964f398a5` 上通过四项必需检查，并 squash 合并为
+`560a10aa2f33b14a4651abcd1a8983facf43364f`。
+
+- Base：`d79310444f1c6a5cbc4c42bea1b42067600db8a1`
+- `public_guard`：成功
+- `merge_policy_gate`：成功
+- `professional_quality_gate`：成功
+- `frontend_release_gate`：成功；本次 effective lane 为 `standard`，未执行性能步骤
+- 候选树与合并后 main 树相同：
+  `21fd1f895bba150c9e585040355c1a992a9e2685`
+- 本地 main 已通过 `make main.sync` 快进到合并提交。
+
+批次验收和主线集成完成。版本发布、部署和用户验收未执行。后续“结构资产与当次运行态分流”
+作为独立批次评估，不在本记录中继续扩大范围。
+
 ## 回退
 
 回退本批 P4 decision、采样诊断、性能 gate、Make/workflow 接线和文档即可。没有
