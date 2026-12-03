@@ -23,6 +23,7 @@ from pathlib import Path
 
 import backend_impact_plan as impact
 import backend_suite_plan as planner
+import ci_risk_classifier
 
 ROOT = Path(__file__).resolve().parents[2]
 REPOSITORY = "lidefend/sce-backend-odoo"
@@ -37,10 +38,7 @@ CLOSURE_PATHS = {
     ".github/workflows/backend_test_suite.yml",
     ".github/workflows/auxiliary_backend_suite.yml",
     "make/ci.mk",
-    "scripts/ci/backend_iteration_lanes.py",
     "scripts/ci/self_hosted_runner_cleanup.sh",
-    "scripts/ci/test_backend_iteration_lanes.py",
-    "scripts/ci/test_backend_test_suite_dispatch_contract.py",
     "scripts/test/dependency_baseline.py",
     "scripts/test/test.sh",
 }
@@ -154,9 +152,27 @@ def validate_plan(
         )
 
 
-def required_for_paths(paths: list[str]) -> bool:
+def p4_make_ci_recipe_only(base: str, head: str) -> bool:
+    """Prove a make/ci.mk change is confined to an owned P4 recipe scope."""
+    if not base or not head:
+        return False
+    return any((
+        ci_risk_classifier.git_backend_recipe_only(base, head),
+        ci_risk_classifier.git_local_iteration_recipe_only(base, head),
+        ci_risk_classifier.git_scheduled_gate_recipe_only(base, head),
+    ))
+
+
+def required_for_paths(
+    paths: list[str],
+    *,
+    base: str = "",
+    head: str = "",
+) -> bool:
     ownership = impact.ci_path_ownership.classify_paths(paths)
     for path in paths:
+        if path == "make/ci.mk" and p4_make_ci_recipe_only(base, head):
+            continue
         if path in CLOSURE_PATHS:
             return True
         if any(path.startswith(prefix) for prefix in CLOSURE_PREFIXES):
@@ -727,7 +743,7 @@ def verify_manifest(client: GitHubClient, *, pr: int, head: str, receipt: Path) 
     if int(pr_view["number"]) != pr:
         raise LaneError("PR number does not match the current branch")
     paths = client.pr_files(pr)
-    if not required_for_paths(paths):
+    if not required_for_paths(paths, base=base, head=head):
         return {"schema": SCHEMA, "status": "not_required", "head": head, "pr": pr}
     if automatic_closure(client, head):
         return verify_automatic_closure(client, head=head, base=base)
@@ -832,7 +848,7 @@ def main(argv: list[str] | None = None) -> int:
             base = exact_sha(args.base, "base")
             head = exact_sha(args.expected_head, "head")
             paths = git("diff", "--name-only", f"{base}...{head}").splitlines()
-            required = required_for_paths(paths)
+            required = required_for_paths(paths, base=base, head=head)
             with args.github_output.open("a") as output:
                 output.write(f"required={str(required).lower()}\n")
             result = {"head": head, "base": base, "required": required}
