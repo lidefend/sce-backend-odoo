@@ -6657,5 +6657,73 @@ class SameExecutionPrerequisiteEvidenceTest(unittest.TestCase):
             declared_offline={"verify.child.unit"}), [])
 
 
+class OrmTargetCoalescingTest(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        (self.root / "make").mkdir()
+        (self.root / "Makefile").write_text("include make/guards.mk\n.PHONY: guard.prod.forbid\nguard.prod.forbid:\n\t@true\n")
+        self.owner = "verify.native_action.family.orm"
+        self.child = "verify.native_action.contract.orm"
+        self.recipe = self.root / "make/guards.mk"
+        self.original = (
+            self.owner + ": guard.prod.forbid\n"
+            "\t@$(MAKE) --no-print-directory local.test.test MODULE=smart_core TEST_TAGS=native_action_contract,native_action_view_set\n\n"
+            + self.child + ": guard.prod.forbid\n"
+            "\t@$(MAKE) --no-print-directory local.test.test MODULE=smart_core TEST_TAGS=native_action_contract\n")
+        self.recipe.write_text(self.original)
+
+    def selected(self):
+        return incremental.coalesce_orm_targets(self.root, [self.owner, self.child])
+
+    def test_verified_union_runs_one_real_make_carrier(self):
+        targets, covered = self.selected()
+        self.assertEqual(targets, [self.owner])
+        self.assertEqual(covered, {self.child: self.owner})
+        (self.root / "Makefile").write_text(
+            "include make/guards.mk\n.PHONY: guard.prod.forbid local.test.test\n"
+            "guard.prod.forbid:\n\t@true\nlocal.test.test:\n\t@echo CARRIER:$(MODULE):$(TEST_TAGS)\n")
+        result = subprocess.run(["make", "--no-print-directory", *targets], cwd=self.root, text=True, capture_output=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.count("CARRIER:"), 1)
+        self.assertIn("native_action_contract,native_action_view_set", result.stdout)
+
+    def test_recipe_drift_never_silently_drops_a_target(self):
+        mutations = [
+            self.original.replace("TEST_TAGS=native_action_contract,native_action_view_set", "TEST_TAGS=native_action_view_set"),
+            self.original.replace("MODULE=smart_core", "MODULE=another", 1),
+            self.original.replace(self.child + ": guard.prod.forbid", self.child + ": guard.prod.forbid extra.check"),
+            self.original + "\t@echo extra-assertion\n",
+            self.original + "\n" + self.child + ": guard.prod.forbid\n\t@false\n",
+            self.original.replace("TEST_TAGS=native_action_contract,native_action_view_set", "TEST_TAGS=native_action_contract,-native_action_view_set"),
+            self.original.replace("@$(MAKE)", "@SPECIAL=1 $(MAKE)", 1),
+        ]
+        for source in mutations:
+            with self.subTest(source=source):
+                self.recipe.write_text(source)
+                self.assertEqual(self.selected(), ([self.owner, self.child], {}))
+
+    def test_root_prerequisite_and_target_environment_are_not_dropped(self):
+        makefile = self.root / "Makefile"
+        original = makefile.read_text()
+        for extra in (self.child + ": extra.check\nextra.check:\n\t@false\n",
+                      self.child + ": export SPECIAL = 1\n"):
+            with self.subTest(extra=extra):
+                makefile.write_text(original + extra)
+                self.assertEqual(self.selected(), ([self.owner, self.child], {}))
+
+    def test_child_alone_is_never_dropped(self):
+        self.assertEqual(incremental.coalesce_orm_targets(self.root, [self.child]), ([self.child], {}))
+
+    def test_real_repository_covers_exactly_five_duplicate_entries(self):
+        owners = list(incremental.ORM_COVERAGE_CANDIDATES)
+        children = [child for rows in incremental.ORM_COVERAGE_CANDIDATES.values() for child in rows]
+        targets, covered = incremental.coalesce_orm_targets(incremental.ROOT, owners + children)
+        self.assertEqual(targets, owners)
+        self.assertEqual(set(covered), set(children))
+        self.assertEqual(len(covered), 5)
+
+
 if __name__ == "__main__":
     unittest.main()

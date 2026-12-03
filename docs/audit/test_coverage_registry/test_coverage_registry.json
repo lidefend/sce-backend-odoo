@@ -1790,7 +1790,8 @@
       "owner": "platform-team",
       "evidence": [
         "make:verify.native_action.contract.orm :: native_action_contract",
-        "make:verify.native_action.family.orm :: native_action_view_set,native_action_search_view,native_action_contract"
+        "make:verify.native_action.family.orm :: native_action_view_set,native_action_search_view,native_action_contract",
+        "scripts/verify/test_frontend_dev_incremental.py :: native_action_contract,-native_action_view_set"
       ],
       "disposition": "class-selected"
     },
@@ -1844,7 +1845,8 @@
       "owner": "platform-team",
       "evidence": [
         "make:verify.native_action.family.orm :: native_action_view_set,native_action_search_view,native_action_contract",
-        "make:verify.native_action.view_set.orm :: native_action_view_set"
+        "make:verify.native_action.view_set.orm :: native_action_view_set",
+        "scripts/verify/test_frontend_dev_incremental.py :: native_action_contract,native_action_view_set"
       ],
       "disposition": "class-selected"
     },

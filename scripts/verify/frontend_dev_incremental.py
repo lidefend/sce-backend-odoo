@@ -4914,6 +4914,8 @@ def print_plan(
 ) -> int:
     excluded_targets = excluded_targets or set()
     full_affected = set(select_iteration_targets(paths)) - excluded_targets
+    full_affected, covered_orm = coalesce_orm_targets(ROOT, sorted(full_affected))
+    full_affected = set(full_affected)
     partition = channel_target_sets(full_affected, paths=paths)
     channel_affected = set(select_channel_targets(
         full_affected,
@@ -4937,6 +4939,7 @@ def print_plan(
         check["target"] for check in (checks or {}).values()
     }
     targets -= excluded_targets
+    targets.difference_update(covered_orm)
     targets.difference_update(reusable | blocked)
     unmapped_paths = [
         path
@@ -4957,6 +4960,7 @@ def print_plan(
         "iterationBaselineKind": iteration_baseline_kind,
         "recordedChecks": checks or {},
         "mode": "development_incremental_plan",
+        "coveredOrmTargets": covered_orm,
         "channel": channel,
         "status": "recommendation_only",
         "registrationMode": "planner_managed",
@@ -5528,6 +5532,83 @@ def _run_make_target(target: str, root: Path, log_path: Path, *, satisfied_prere
     return payload
 
 
+# Only audited pure local.test wrappers participate. These are coverage
+# relationships, not evidence reuse: the covering target must execute/pass.
+ORM_COVERAGE_CANDIDATES = {
+    "verify.native_action.family.orm": (
+        "verify.native_action.view_set.orm", "verify.native_action.contract.orm"),
+    "verify.contract.content_extensions.orm": (
+        "verify.page.finalize.authority.orm", "verify.page.project_finalize.authority.orm"),
+    "verify.p0_contract_producer.p0c.orm": ("verify.p0_c_fix01.action_id.orm",),
+}
+
+
+def pure_orm_recipe(root: Path, target: str):
+    """Reject unknown recipes, overrides, extra commands and duplicate definitions."""
+    query = subprocess.run(["make", "--no-print-directory", "-qp", target],
+                           cwd=root, text=True, capture_output=True, check=False)
+    if query.returncode not in (0, 1) or query.stderr.strip():
+        return None
+    # Make expands every actual include and merges prerequisites. Query mode
+    # never executes recipes. Target-specific assignments are separate rows;
+    # reject them rather than infer equivalent execution environments.
+    definitions = []
+    lines = query.stdout.splitlines()
+    for index, line in enumerate(lines):
+        if not line.startswith(target + ":"):
+            continue
+        if "=" in line or line.startswith(target + "::"):
+            return None
+        commands = []
+        for following in lines[index + 1:]:
+            if following.startswith("\t"):
+                commands.append(following.strip())
+            elif following.strip() and not following.startswith("#"):
+                break
+        definitions.append((line.split(":", 1)[1].split(), commands))
+    if len(definitions) != 1:
+        return None
+    prerequisites, commands = definitions[0]
+    if len(commands) != 1:
+        return None
+    match = re.fullmatch(
+        r"@\$\(MAKE\) --no-print-directory local\.test\.test MODULE=([a-z][a-z0-9_]*) TEST_TAGS=([^\s]+)", commands[0])
+    if not match:
+        return None
+    module, selection = match.groups()
+    if len(selection) > 1 and selection[0] == selection[-1] and selection[0] in {"\"", "'"}:
+        selection = selection[1:-1]
+    tags = selection.split(",")
+    if any(not re.fullmatch(r"[a-zA-Z0-9_/:.]+", tag) for tag in tags):
+        return None
+    return module, tags, prerequisites
+
+
+def coalesce_orm_targets(root: Path, targets: list[str]) -> tuple[list[str], dict[str, str]]:
+    covered = {}
+    selected = set(targets)
+    for owner, children in ORM_COVERAGE_CANDIDATES.items():
+        if owner not in selected:
+            continue
+        parent = pure_orm_recipe(root, owner)
+        if parent is None:
+            continue
+        for child in children:
+            if child not in selected:
+                continue
+            leaf = pure_orm_recipe(root, child)
+            if leaf is None or leaf[0] != parent[0] or leaf[2] != ["guard.prod.forbid"]:
+                continue
+            def contains(tag):
+                return any(tag == candidate or (
+                    re.fullmatch(r"/[a-z][a-z0-9_]*:[A-Za-z_][A-Za-z0-9_]*", candidate)
+                    and re.fullmatch(re.escape(candidate) + r"\.[A-Za-z_][A-Za-z0-9_]*", tag)
+                ) for candidate in parent[1])
+            if all(contains(tag) for tag in leaf[1]):
+                covered[child] = owner
+    return [target for target in targets if target not in covered], covered
+
+
 def execute_targets(
     paths: list[str],
     *,
@@ -5552,6 +5633,7 @@ def execute_targets(
         target for target in select_iteration_targets(paths)
         if target not in excluded_targets
     ]
+    full_affected, covered_orm = coalesce_orm_targets(root, full_affected)
     partition = channel_target_sets(full_affected, paths=paths)
     channel_affected = select_channel_targets(
         full_affected,
@@ -5634,6 +5716,7 @@ def execute_targets(
         "identity": identity,
         "changedPaths": paths,
         "requiredTargets": required_targets,
+        "coveredOrmTargets": covered_orm,
         "selectionGranularity": "registered_target",
         "targetSelection": {
             target: {"triggerPaths": [path for path in paths if target in select_iteration_targets([path])],

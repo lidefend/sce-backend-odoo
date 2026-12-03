@@ -620,14 +620,25 @@
         ".runtime/p4-shard-recovery/final-cheap-frontend.log"
       ],
       "reason": "Retain successful prefixes, replace only the three failed test fixtures/references with their passed focused rechecks, finish remaining targets. Original aggregate receipts remain failed; no aggregate PASS or new reuse authority fabricated."
+    },
+    {
+      "check": "local_orm_duplicate_elimination",
+      "status": "passed",
+      "test_count": 339,
+      "evidence": ".runtime/p4-shard-recovery/orm-dedup-effective-make-tests.log",
+      "comparison": ".runtime/p4-shard-recovery/orm-dedup-comparison.json",
+      "local_targets_before": 79,
+      "local_targets_after": 74,
+      "orm_targets_before": 18,
+      "orm_targets_after": 13,
+      "reason": "Effective Make definition + module + positive selector containment. Unknown recipes, extra leaf prerequisites, target-specific variables and selector drift preserve independent execution. Real Make fixture executes one covering carrier. No cross-content receipt reuse introduced."
     }
   ],
   "blockers": [
-    "Final independent exact-HEAD review and current remote integration remain required.",
-    "Local runner remains serial; cross-content reuse redesign was withdrawn. Target-level selection is not complete method dependency proof.",
-    "142-entry administrator projection audit does not cover all roles/states/writes or future native capabilities."
+    "Current exact-HEAD remote integration is still pending publication.",
+    "Local execution remains serial; achieved efficiency is removal of duplicate carriers and narrow daily checks, not universal method-level dependency proof."
   ],
-  "next_exact_step": "Freeze current verified source, independent exact-HEAD review, then publish through governed PR push using explicit affected checks and read current remote integration; no full local rerun.",
+  "next_exact_step": "Publish independently reviewed exact candidate using existing targeted-check publication entry, without restarting the historical local aggregate; verify current remote PR integration.",
   "id": "P4-EXECUTION-EFFICIENCY-01-20261203",
   "branch": "refactor/p4-execution-efficiency-20261203",
   "status": "verification_pending",

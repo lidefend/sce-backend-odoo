@@ -272,3 +272,10 @@ identity and create-id production paths before changing any oracle.
 保留34项已通过目标及失败原回执，未重新执行整轮。剩余ORM按实际标签去重并合并：native family 27项通过（1796305514245176013），行业反馈/P0C/工作流50项通过（1796305527659128942）。前端生命周期夹具补嵌套描述；付款状态测试与语义声明测试改为调用实际P1声明/P0编译，分别203项和16项通过。最后未执行目标日志为`.runtime/p4-shard-recovery/final-unexecuted-targets.log`；源码lint和严格类型检查通过。组合门禁的失败历史保持，不伪造整体PASS。
 
 当前本地定向证据已完成，待精确HEAD独立复核和远端集成。未实现本地并行、任意配置影响闭包或跨内容通用复用；这些限制不能冒充效率问题全部解决。
+
+
+### 本地重复验证自动消除
+
+P4计划器通过Make实际展开定义核对纯local.test配方、模块及正向selector包含关系，自动合并五个重复入口：native family覆盖view_set/contract，内容扩展类覆盖两项finalize方法，P0C覆盖同选择器action_id入口。未知配方、额外叶子先决条件、目标专属变量、排除selector均不去重；覆盖责任写入coveredOrmTargets，父目标必须真实执行通过。
+
+当前变更计划79→74个本地目标，18→13个ORM入口，减少约28%独立ORM启动。339项测试11.259秒通过，其中真实Make载体只执行一次并保留组合selector；独立复核无剩余阻断。证据见`.runtime/p4-shard-recovery/orm-dedup-effective-make-tests.log`及`orm-dedup-comparison.json`。本次仅工具变化，不重跑既有业务ORM；未引入跨内容证据复用或并行调度。
