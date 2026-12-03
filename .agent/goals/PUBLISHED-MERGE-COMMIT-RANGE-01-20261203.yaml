@@ -1,0 +1,51 @@
+schema_version: 1
+
+goal:
+  id: PUBLISHED-MERGE-COMMIT-RANGE-01-20261203
+  title: Permit short published branches to merge current main
+  status: active
+  formal_product_layer: P4
+  layer_target: >-
+    Governed published-history synchronization and commit-count validation.
+  module:
+    - scripts/ops/safe_branch_sync_main.py
+    - scripts/ops/test_safe_branch_sync_main.py
+    - make/codex.mk
+    - docs/ops/codex_execution_allowlist.md
+    - docs/ops/iterations
+  standard_vs_user_specific: platform_delivery_standard
+  objective: >-
+    Remove the accidental fourteen-commit minimum from published-history merges
+    while preserving the exact commit count and the fourteen-commit minimum for
+    non-published extended rewrites.
+  product_result: >-
+    A published PR branch with one to thirteen responsibility commits can merge
+    the exact current main without rewriting its published history. Extended
+    non-published rewrite protection remains unchanged.
+  why_here: >-
+    The defect is in P4 branch-synchronization validation, not in product code
+    or CI budgets. Changing the product branch or bypassing the governed sync
+    would leave the broken rule in place.
+  why_not_elsewhere:
+    - Do not rebase, cherry-pick or directly merge a published branch.
+    - Do not lower the lower bound for ordinary extended rewrites.
+    - Do not skip exact commit-count validation for published merges.
+    - Do not broaden into unrelated worktree or branch retirement.
+  blast_radius:
+    behavior:
+      - published merge accepts exact counts in 1..64
+      - ordinary extended sync still requires at least 13 commits
+      - exact main and remote source identities remain mandatory
+      - a governance worktree can run the merge against an explicitly selected sibling worktree
+    exclusions:
+      - product, contract, database and deployment behavior
+      - PR #1107 content changes
+      - branch deletion
+  acceptance:
+    - A one-commit published branch passes validation with the extended flag and exact count.
+    - An ordinary extended branch below thirteen commits still fails.
+    - Published merge start/finish tests continue preserving both exact parents.
+    - The corrected rule unblocks the eight-commit #1107 main synchronization.
+  rollback: >-
+    Revert this validator and test change. Branch-sync recovery bundles and
+    published history remain untouched.

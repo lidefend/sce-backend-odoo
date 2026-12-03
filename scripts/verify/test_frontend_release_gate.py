@@ -169,6 +169,61 @@ class FrontendReleaseGateFailClosedTests(unittest.TestCase):
     def test_always_aggregator_cannot_turn_failure_into_success(self):
         self.assert_reason("AUTHORITATIVE_COMMAND_FAILURE", command_outcome="failure")
 
+    def test_performance_inconclusive_and_budget_failure_keep_distinct_reasons(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            audit = root / "report.json"
+            performance = root / "performance.json"
+            audit.write_text(json.dumps(report()), encoding="utf-8")
+            performance.write_text(json.dumps({
+                "git_sha": SHA,
+                "result": "INCONCLUSIVE",
+            }), encoding="utf-8")
+            with self.assertRaisesRegex(GateError, "PERFORMANCE_INCONCLUSIVE"):
+                validate(
+                    [audit],
+                    expected_sha=SHA,
+                    expected_tree=TREE,
+                    command_outcome="skipped",
+                    performance_outcome="failure",
+                    performance_report=performance,
+                    expected_event="push",
+                    expected_run_id="7",
+                    expected_run_attempt="1",
+                )
+            performance.write_text(json.dumps({
+                "git_sha": SHA,
+                "result": "FAIL",
+            }), encoding="utf-8")
+            with self.assertRaisesRegex(GateError, "PERFORMANCE_BUDGET_EXCEEDED"):
+                validate(
+                    [audit],
+                    expected_sha=SHA,
+                    expected_tree=TREE,
+                    command_outcome="skipped",
+                    performance_outcome="failure",
+                    performance_report=performance,
+                    expected_event="push",
+                    expected_run_id="7",
+                    expected_run_attempt="1",
+                )
+            performance.write_text(json.dumps({
+                "git_sha": "d" * 40,
+                "result": "INCONCLUSIVE",
+            }), encoding="utf-8")
+            with self.assertRaisesRegex(GateError, "PERFORMANCE_REPORT_SHA_MISMATCH"):
+                validate(
+                    [audit],
+                    expected_sha=SHA,
+                    expected_tree=TREE,
+                    command_outcome="skipped",
+                    performance_outcome="failure",
+                    performance_report=performance,
+                    expected_event="push",
+                    expected_run_id="7",
+                    expected_run_attempt="1",
+                )
+
     def test_upload_diagnostics_cannot_override_release_failure(self):
         payload = report()
         payload["result"] = "FAIL"

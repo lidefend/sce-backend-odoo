@@ -1242,4 +1242,8 @@ operation entry、受管嵌套 Make 和真实 HTTP 登录复用隔离入口声�
 clean 工作树及恢复 bundle。确认值为 `MERGE_EXACT_MAIN_PRESERVING_PUBLISHED_HISTORY`。
 start 只准备本地 merge；冲突必须审查并暂存，finish 重新核对远端身份、恢复证据、
 路径范围与两个精确父提交后提交。源分支和 main 都不推送，不允许 rebase 已发布历史。
+已发布历史 merge 允许精确的 `1..64` 个责任提交；普通非发布 extended rebase
+仍要求至少 13 个提交。两者都必须提供精确 `EXPECTED_COMMIT_COUNT`。
+从治理工作树运行时，使用 `WORKSPACE_BRANCH_SYNC_ROOT=<目标工作树>`；
+入口会在该目标工作树中执行脚本，但以当前治理工作树提供权威脚本。
 此入口用于已授权专题的例行主线同步，不代表候选验证、PR 合并或部署成功。

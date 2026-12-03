@@ -44,11 +44,11 @@ def _role_surface_exposure_violations() -> list[dict]:
     if role_surface is None or not isinstance(role_surface, ast.Dict):
         return [{"kind": "role_surface_absent", "message": "ROLE_SURFACE_OVERRIDES not found"}]
     for key, value in zip(role_surface.keys, role_surface.values):
-        role = getattr(key, "s", "") if isinstance(key, ast.Constant) else ""
+        role = getattr(key, "value", "") if isinstance(key, ast.Constant) else ""
         if not role or not isinstance(value, ast.Dict):
             continue
         for field_key, field_value in zip(value.keys, value.values):
-            field = getattr(field_key, "s", "") if isinstance(field_key, ast.Constant) else ""
+            field = getattr(field_key, "value", "") if isinstance(field_key, ast.Constant) else ""
             if field != "primary_menu_xmlids":
                 continue
             count = len(field_value.elts) if isinstance(field_value, ast.List) else -1

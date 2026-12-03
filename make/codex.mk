@@ -285,6 +285,11 @@ PR_MERGE_METHOD ?= squash
 PR_MERGE_SUBJECT ?=
 PR_MERGE_BODY ?= Merged by Codex through make pr.merge.
 EXPECTED_HEAD ?=
+PR_BACKLOG_MANIFEST ?=
+PR_BACKLOG_MANIFEST_SHA256 ?=
+PR_BACKLOG_RECOVERY_BUNDLE ?= .runtime/pr-backlog-closure/recovery.bundle
+PR_BACKLOG_REPORT ?= .runtime/pr-backlog-closure/report.json
+PR_BACKLOG_CONFIRM ?=
 
 export PR PR_MERGE_METHOD PR_MERGE_SUBJECT PR_MERGE_BODY EXPECTED_HEAD
 
@@ -646,6 +651,7 @@ CREATE_WORKTREE ?=
 CREATE_WORKTREE_BRANCH ?=
 CREATE_WORKTREE_BASE ?=
 CREATE_WORKTREE_CONFIRM ?=
+WORKTREE_PREPARE_TARGETS ?= agent.pitfalls.read fe.install.cached
 CANDIDATE_WORKTREE ?= $(ROOT_DIR)
 EVIDENCE_ARCHIVE_MANIFEST ?=
 EVIDENCE_ARCHIVE_ROOT ?=
@@ -720,6 +726,9 @@ workspace.worktree.create: guard.prod.forbid
 		--branch "$(CREATE_WORKTREE_BRANCH)" \
 		--base "$(CREATE_WORKTREE_BASE)" \
 		$(if $(filter 1,$(APPLY)),--apply --confirm "$(CREATE_WORKTREE_CONFIRM)",)
+	@if [ "$(APPLY)" = "1" ]; then \
+	  $(MAKE) --no-print-directory -C "$(CREATE_WORKTREE)" $(WORKTREE_PREPARE_TARGETS); \
+	fi
 
 workspace.evidence.archive: guard.prod.forbid
 	@test -n "$(EVIDENCE_ARCHIVE_MANIFEST)" || { echo "❌ EVIDENCE_ARCHIVE_MANIFEST is required"; exit 2; }
@@ -780,8 +789,8 @@ workspace.branch.sync-main.extended: guard.prod.forbid
 # freezes a recovery bundle; finish requires reviewed, staged conflict resolution.
 .PHONY: workspace.branch.merge-main
 workspace.branch.merge-main: guard.prod.forbid
-	@python3 scripts/ops/safe_branch_sync_main.py \
-		--expected-root "$(CURDIR)" --governance-root "$(CURDIR)" \
+	@cd "$(WORKSPACE_BRANCH_SYNC_ROOT)" && python3 "$(ROOT_DIR)/scripts/ops/safe_branch_sync_main.py" \
+		--expected-root "$(WORKSPACE_BRANCH_SYNC_ROOT)" --governance-root "$(ROOT_DIR)" \
 		--expected-branch "$(EXPECTED_BRANCH)" --expected-head "$(EXPECTED_HEAD)" \
 		--expected-old-base "$(EXPECTED_OLD_BASE)" --expected-main "$(EXPECTED_MAIN)" \
 		--expected-remote-head "$(EXPECTED_REMOTE_HEAD)" \
@@ -1968,10 +1977,22 @@ verify.workspace.branch.sync-github.unit: guard.prod.forbid
 
 .PHONY: pr.close.superseded verify.pr.close.superseded
 pr.close.superseded: guard.prod.forbid
-	@python3 scripts/ops/close_superseded_pr.py --pr "$(PR)" --replacement "$(REPLACEMENT_PR)" \
-		--manifest "$(HISTORICAL_RETIREMENT_MANIFEST)" --manifest-sha256 "$(HISTORICAL_RETIREMENT_MANIFEST_SHA256)" \
-		--expected-main "$(HISTORICAL_RETIREMENT_EXPECTED_MAIN)" --bundle "$(HISTORICAL_RETIREMENT_BUNDLE)" \
-		--report "$(SUPERSEDED_PR_REPORT)" $(if $(filter 1,$(APPLY)),--apply --confirm "$(SUPERSEDED_PR_CONFIRM)",)
+	@if [ -n "$(PR_BACKLOG_MANIFEST)" ]; then \
+		test -n "$(PR_BACKLOG_MANIFEST_SHA256)" || { echo "[DENY] pr.close.superseded: PR_BACKLOG_MANIFEST_SHA256 is required"; exit 2; }; \
+		test -n "$(HISTORICAL_RETIREMENT_EXPECTED_MAIN)" || { echo "[DENY] pr.close.superseded: HISTORICAL_RETIREMENT_EXPECTED_MAIN is required"; exit 2; }; \
+		python3 scripts/ops/close_stale_pull_requests.py \
+			--manifest "$(PR_BACKLOG_MANIFEST)" \
+			--manifest-sha256 "$(PR_BACKLOG_MANIFEST_SHA256)" \
+			--expected-main "$(HISTORICAL_RETIREMENT_EXPECTED_MAIN)" \
+			--bundle "$(PR_BACKLOG_RECOVERY_BUNDLE)" \
+			--report "$(PR_BACKLOG_REPORT)" \
+			$(if $(filter 1,$(APPLY)),--apply --confirm "$(PR_BACKLOG_CONFIRM)",); \
+	else \
+		python3 scripts/ops/close_superseded_pr.py --pr "$(PR)" --replacement "$(REPLACEMENT_PR)" \
+			--manifest "$(HISTORICAL_RETIREMENT_MANIFEST)" --manifest-sha256 "$(HISTORICAL_RETIREMENT_MANIFEST_SHA256)" \
+			--expected-main "$(HISTORICAL_RETIREMENT_EXPECTED_MAIN)" --bundle "$(HISTORICAL_RETIREMENT_BUNDLE)" \
+			--report "$(SUPERSEDED_PR_REPORT)" $(if $(filter 1,$(APPLY)),--apply --confirm "$(SUPERSEDED_PR_CONFIRM)",); \
+	fi
 
 verify.pr.close.superseded: guard.prod.forbid
-	@python3 -m unittest scripts.ops.test_close_superseded_pr
+	@python3 -m unittest scripts.ops.test_close_superseded_pr scripts.ops.test_close_stale_pull_requests

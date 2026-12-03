@@ -147,7 +147,14 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
         from scripts.audit.verification_lane_coverage import parse_make
         _targets, _recipes, prerequisites, _phony = parse_make(Path(__file__).resolve().parents[2])
         self.assertIn("verify.frontend.release_tools.unit", prerequisites["verify.frontend.release.unit"])
-        self.assertEqual(set(prerequisites["verify.frontend.release_tools.unit"]), {"guard.prod.forbid"})
+        self.assertEqual(
+            set(prerequisites["verify.frontend.release_tools.unit"]),
+            {
+                "guard.prod.forbid",
+                "verify.frontend.performance.decision.unit",
+                "verify.frontend.performance.gate.unit",
+            },
+        )
         selected = select_iteration_targets(["scripts/verify/frontend_performance_budget.test.mjs"])
         self.assertIn("verify.frontend.release_tools.unit", selected)
         self.assertNotIn("verify.frontend.release.unit", selected)
@@ -1813,7 +1820,7 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertEqual(
                     select_targets([path]),
-                    ["verify.frontend.navigation_policy.unit"],
+                    ["verify.frontend.navigation_policy.unit", "verify.frontend.release_tools.unit"],
                 )
         for path in (
             "scripts/release/frontend_release_evidence.py",
@@ -1824,6 +1831,25 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
                     select_targets([path]),
                     ["verify.frontend.evidence_bundle.unit"],
                 )
+
+    def test_performance_measurement_decision_and_gate_inputs_are_owned(self) -> None:
+        for path in (
+            "scripts/verify/frontend_performance_decision.mjs",
+            "scripts/verify/frontend_performance_decision.test.mjs",
+            "config/frontend/release_performance_budgets_v1.json",
+        ):
+            with self.subTest(path=path):
+                selected = select_targets([path])
+                self.assertIn("verify.frontend.performance.decision.unit", selected)
+                self.assertIn("verify.frontend.release_tools.unit", selected)
+        for path in (
+            "scripts/verify/frontend_performance_gate.sh",
+            "scripts/verify/test_frontend_performance_gate.py",
+        ):
+            with self.subTest(path=path):
+                selected = select_targets([path])
+                self.assertIn("verify.frontend.performance.gate.unit", selected)
+                self.assertNotIn("verify.frontend.release.unit", selected)
 
     def test_navigation_contract_compiler_selects_navigation_and_boundary(self) -> None:
         for path in (
@@ -2650,6 +2676,7 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
                     select_targets([path]),
                     sorted([
                         "verify.frontend.delivery_hardening.guard",
+                        "verify.frontend.release_tools.unit",
                         "verify.frontend.standard_preview.unit",
                     ] + (["verify.frontend.playwright_vendor_coupling.guard"] if path.endswith(".mjs") else [])),
                 )
@@ -3573,6 +3600,9 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
                 "verify.product.primary_center.candidate.guard",
             ],
             "scripts/verify/scenario_seed_runtime_readback.py": [
+                "verify.nav01.native_authority.unit",
+            ],
+            "scripts/verify/fact_layer_authority_guard.py": [
                 "verify.nav01.native_authority.unit",
             ],
             "config/product_scenario_organization_v1.json": [

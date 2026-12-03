@@ -1,0 +1,186 @@
+{
+  "schema_version": 1,
+  "repository": {
+    "name": "sce-backend-odoo",
+    "origin_url": "https://github.com/lidefend/sce-backend-odoo.git"
+  },
+  "authorization": {
+    "owner": "lidefend",
+    "authorized_at": "2026-12-03",
+    "scope": "Close the fourteen exact historical pull requests listed below, retain every source branch, and keep PR #1107 open for the next product stage."
+  },
+  "keep_open": [
+    1107
+  ],
+  "pull_requests": [
+    {
+      "number": 851,
+      "branch": "fix/closed-pr-salvage-20261109",
+      "head": "2b268c0f76f06a614c95f2b11b8d69f4c1ac85b9",
+      "disposition": "stale_candidate",
+      "reason": "The historical salvage candidate conflicts with current main and has no review; later contract action, governance and frontend convergence work owns the live path.",
+      "evidence": [
+        "Current main conflicts with PR #851.",
+        "Later merged action and convergence work includes PR #849 and PR #862.",
+        "The source branch is retained for recovery."
+      ]
+    },
+    {
+      "number": 866,
+      "branch": "fix/scheduled-ci-performance-20261110",
+      "head": "798741d57de2970fc6d0aa2771273ef1e898972b",
+      "disposition": "superseded",
+      "reason": "The 2026-11-10 scheduled-CI performance candidate is conflict-stale; later startup, system-init and performance work replaced its delivery surface.",
+      "evidence": [
+        "Current main conflicts with PR #866.",
+        "Later merged performance work includes PR #887, PR #960, PR #962 and PR #1108.",
+        "The source branch is retained for recovery."
+      ]
+    },
+    {
+      "number": 895,
+      "branch": "audit/capability-explorer-05-d03-20261116",
+      "head": "d73ff352cd68831efa313fadb05cacdecd327a99",
+      "disposition": "historical_research",
+      "reason": "This one-time capability-explorer closeout record conflicts with current governance history and is no longer a merge candidate.",
+      "evidence": [
+        "Current main conflicts with PR #895.",
+        "The PR carries historical decision and audit records rather than current runtime code.",
+        "The source branch is retained for reference and recovery."
+      ]
+    },
+    {
+      "number": 896,
+      "branch": "audit/entitlement-01-20261116",
+      "head": "2e170c2b6b4b5886aa1451659ff482c3cce7a6ee",
+      "disposition": "historical_research",
+      "reason": "This read-only entitlement investigation conflicts with current main and is no longer an active delivery candidate.",
+      "evidence": [
+        "Current main conflicts with PR #896.",
+        "Later permission, capability and enterprise-role deliveries own current behavior.",
+        "The source branch is retained for reference and recovery."
+      ]
+    },
+    {
+      "number": 897,
+      "branch": "audit/cp00-20261116",
+      "head": "860280913b06b3016cf86e2d1053984ee99aa91a",
+      "disposition": "historical_research",
+      "reason": "The CP-00 capability-productization baseline is conflict-stale and was followed by later capability and Native Scene implementation batches.",
+      "evidence": [
+        "Current main conflicts with PR #897.",
+        "Later capability and scene work supersedes the baseline-only checkpoint.",
+        "The source branch is retained for reference and recovery."
+      ]
+    },
+    {
+      "number": 902,
+      "branch": "audit/native-scene-01-a01-a04-20261116",
+      "head": "ff6587d833f85469e1075c8ec3fcac09b9063462",
+      "disposition": "superseded",
+      "reason": "The Native Scene A01-A04 audit continued through the merged Native Scene implementation sequence and is no longer mergeable against current main.",
+      "evidence": [
+        "Current main conflicts with PR #902.",
+        "Merged successor work includes PR #904, PR #905, PR #906, PR #910 and subsequent Native Scene batches.",
+        "The source branch is retained for recovery."
+      ]
+    },
+    {
+      "number": 903,
+      "branch": "audit/native-scene-01-b-semantic-conversion-20261116",
+      "head": "89ce5325085c89513c83773787ff353e0ba2f5ce",
+      "disposition": "superseded",
+      "reason": "This stacked B-S1 checkpoint was superseded by the merged Native Action Contract and Native Scene delivery chain.",
+      "evidence": [
+        "PR #903 is stacked on PR #902 and current main conflicts with both.",
+        "Merged successor work includes PR #904, PR #905, PR #906 and PR #910.",
+        "The source branch is retained for recovery."
+      ]
+    },
+    {
+      "number": 931,
+      "branch": "audit/frontend-contract-business-journey-research-20261118",
+      "head": "0b4588670030e332e91cb8bcc1a5d35b94beb4f7",
+      "disposition": "historical_research",
+      "reason": "The 2026-11-18 frontend contract-journey research is conflict-stale and has been absorbed into later frontend delivery and efficiency work.",
+      "evidence": [
+        "Current main conflicts with PR #931.",
+        "Later frontend contract and runtime delivery work owns the active implementation path.",
+        "The source branch is retained for reference and recovery."
+      ]
+    },
+    {
+      "number": 960,
+      "branch": "fix/frontend-delivery-performance-20261122",
+      "head": "0e4292232a0f35a5e4019f261463095c8de0f370",
+      "disposition": "superseded",
+      "reason": "Later merged startup and performance work replaced this conflict-stale navigation optimization candidate.",
+      "evidence": [
+        "Current main conflicts with PR #960.",
+        "Later delivery performance work includes PR #1096, PR #1103, PR #1106 and PR #1108.",
+        "The source branch is retained for recovery."
+      ]
+    },
+    {
+      "number": 962,
+      "branch": "fix/mainline-performance-02-scene-facts-20261122",
+      "head": "d9429bcf7fa16d853bbd2711472266661031e6b4",
+      "disposition": "superseded",
+      "reason": "The system-init scene-fact performance candidate conflicts with current main and was replaced by later startup and delivery-performance repair.",
+      "evidence": [
+        "Current main conflicts with PR #962.",
+        "Later merged startup and performance work includes PR #1096, PR #1103, PR #1106 and PR #1108.",
+        "The source branch is retained for recovery."
+      ]
+    },
+    {
+      "number": 965,
+      "branch": "audit/fe-expression-03b-cross-page-20261122",
+      "head": "ea5c8e16604a3e5a28859491cacfe54bfb9158c7",
+      "disposition": "superseded",
+      "reason": "The FE-EXPRESSION-03B cross-page audit checkpoint was followed by merged P1-A and P1-B implementation work.",
+      "evidence": [
+        "Current main conflicts with draft PR #965.",
+        "Merged successor work includes PR #966 and PR #967.",
+        "The source branch is retained for recovery."
+      ]
+    },
+    {
+      "number": 1020,
+      "branch": "audit/verify-system-closeout-01-20261127",
+      "head": "da210fed05739d9565f5ad1be84ab113cd62cde9",
+      "disposition": "superseded",
+      "reason": "The R1 verification audit explicitly required later repair and was superseded by the merged R2 verification-system closure.",
+      "evidence": [
+        "Current main conflicts with draft PR #1020.",
+        "Merged successor work includes PR #1024 and PR #1037.",
+        "The source branch is retained for recovery."
+      ]
+    },
+    {
+      "number": 1028,
+      "branch": "audit/contract-execution-boundary-01-20261127",
+      "head": "c8e463f8fb827b765280d1bfe6a514e6fda3e73d",
+      "disposition": "superseded",
+      "reason": "The draft contract execution-boundary proposal was followed by merged native view, QWeb and execution-boundary audit and implementation work.",
+      "evidence": [
+        "Current main conflicts with draft PR #1028.",
+        "Merged successor work includes PR #1073, PR #1088 and PR #1089.",
+        "The source branch is retained for recovery."
+      ]
+    },
+    {
+      "number": 1070,
+      "branch": "feature/p1-native-view-frontend-main-afd7720d",
+      "head": "7fbcb42dc06bc95a5318ab5ab454d904debcc321",
+      "disposition": "superseded",
+      "reason": "The 2026-11-29 Native View frontend candidate conflicts with current main and was replaced by later merged native-view, QWeb and Contract V2 delivery.",
+      "evidence": [
+        "Current main conflicts with PR #1070.",
+        "Current main contains Native View, calendar, hierarchy and QWeb contract paths delivered after the candidate base.",
+        "Later merged successor work includes PR #1073, PR #1074, PR #1078, PR #1088 and PR #1089.",
+        "The source branch is retained for recovery."
+      ]
+    }
+  ]
+}

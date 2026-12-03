@@ -357,6 +357,22 @@
       ]
     },
     {
+      "id": "frontend_performance_policy_config",
+      "patterns": [
+        "config/frontend/release_performance_budgets_v1.json"
+      ],
+      "risk": "standard",
+      "frontend": true,
+      "frontend_runtime": false,
+      "backend": false,
+      "backend_runtime": false,
+      "control_plane": true,
+      "tool_checks": [
+        "verify.frontend.performance.decision.unit",
+        "verify.frontend.release_tools.unit"
+      ]
+    },
+    {
       "id": "shared_runtime_environment_tooling",
       "patterns": [
         "scripts/common/env.sh",

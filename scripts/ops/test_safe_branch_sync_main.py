@@ -123,6 +123,23 @@ class SafeBranchSyncMainTest(unittest.TestCase):
         with self.assertRaisesRegex(syncer.SyncError, "existing open PR"):
             self.plan(published_remote_head=self.head)
 
+    def test_published_merge_accepts_exact_short_history_with_extended_flag(self):
+        self.published_plan()
+        plan = self.plan(
+            published_remote_head=self.head,
+            pr_checker=lambda _: True,
+            allow_extended_history=True,
+            expected_commit_count=1,
+        )
+        self.assertEqual(plan.commit_count, 1)
+
+    def test_non_published_extended_rewrite_keeps_lower_bound(self):
+        with self.assertRaisesRegex(syncer.SyncError, r"within 13\.\.64"):
+            self.plan(
+                allow_extended_history=True,
+                expected_commit_count=1,
+            )
+
     def test_published_merge_finish_rejects_unrelated_staged_write(self):
         syncer.start_published_merge(self.published_plan())
         (self.root / "base.txt").write_text("unrelated\n")
@@ -1295,6 +1312,13 @@ class SafeBranchSyncMainTest(unittest.TestCase):
         )[0]
         self.assertIn('--expected-commit-count "$(EXPECTED_COMMIT_COUNT)"', extended_target)
         self.assertIn("--allow-extended-history", extended_target)
+        merge_target = makefile.split("workspace.branch.merge-main:", 1)[1].split(
+            "workspace.branch.sync-main:", 1
+        )[0]
+        self.assertIn('cd "$(WORKSPACE_BRANCH_SYNC_ROOT)"', merge_target)
+        self.assertIn('"$(ROOT_DIR)/scripts/ops/safe_branch_sync_main.py"', merge_target)
+        self.assertIn('--expected-root "$(WORKSPACE_BRANCH_SYNC_ROOT)"', merge_target)
+        self.assertIn('--governance-root "$(ROOT_DIR)"', merge_target)
 
     def test_repository_origin_identity_is_denied(self) -> None:
         with self.assertRaisesRegex(syncer.SyncError, "repository identity"):

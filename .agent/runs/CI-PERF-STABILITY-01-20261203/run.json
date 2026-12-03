@@ -1,0 +1,213 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "d79310444f1c6a5cbc4c42bea1b42067600db8a1",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/CI-PERF-STABILITY-01-20261203.yaml",
+    ".agent/runs/CI-PERF-STABILITY-01-20261203/run.json",
+    ".github/workflows/frontend_release_gate.yml",
+    "config/ci/path_ownership_v1.json",
+    "config/frontend/release_performance_budgets_v1.json",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md",
+    "docs/engineering_convergence/test_inventory.csv",
+    "docs/engineering_convergence/test_inventory_summary.md",
+    "docs/ops/iterations/ci_perf_stability_01_20261203.md",
+    "docs/ops/runtime_performance_baseline_v1.md",
+    "frontend/apps/web/scripts/workspace_scenario_lifecycle_test.ts",
+    "make/ci.mk",
+    "make/runtime_ops.mk",
+    "make/codex.mk",
+    "scripts/verify/frontend_delivery_hardening_browser.mjs",
+    "scripts/verify/frontend_delivery_hardening_guard.py",
+    "scripts/verify/frontend_performance_budget.mjs",
+    "scripts/verify/frontend_performance_budget.test.mjs",
+    "scripts/verify/fact_layer_authority_guard.py",
+    "scripts/verify/frontend_performance_decision.mjs",
+    "scripts/verify/frontend_performance_decision.test.mjs",
+    "scripts/verify/frontend_performance_gate.sh",
+    "scripts/verify/test_frontend_performance_gate.py",
+    "scripts/verify/frontend_release_audit.py",
+    "scripts/verify/frontend_release_gate.py",
+    "scripts/verify/test_frontend_delivery_hardening_guard.py",
+    "scripts/verify/test_frontend_release_audit.py",
+    "scripts/verify/test_frontend_release_gate.py",
+    "scripts/verify/test_frontend_release_local_entry.py",
+    "scripts/ci/test_ci_risk_workflow_contract.py",
+    "scripts/ci/test_ci_path_ownership.py",
+    "scripts/verify/frontend_dev_incremental.py",
+    "scripts/verify/test_frontend_dev_incremental.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "existing local Make tools and focused Node/Python tests; the performance runtime probe remains a separately governed acceptance run"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "The P4 measurement and decision logic requires focused non-zero unit tests, release-tool guards, workflow contract tests, lint/type checks and affected incremental selection."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The new workflow ordering and performance-only bounded retest must be proven on the exact candidate head."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "This ordinary P4 batch does not claim release qualification after merge."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "This batch changes performance sampling, decision and delivery tooling only."
+    }
+  },
+  "checks": {
+    "frontend_performance_decision": {
+      "target": "verify.frontend.performance.decision.unit",
+      "inputs": [
+        "scripts/verify/frontend_performance_decision.mjs",
+        "scripts/verify/frontend_performance_decision.test.mjs",
+        "config/frontend/release_performance_budgets_v1.json",
+        "make/frontend.mk"
+      ],
+      "kind": "offline"
+    },
+    "frontend_release_tools": {
+      "target": "verify.frontend.release_tools.unit",
+      "inputs": [
+        "scripts/verify/frontend_delivery_hardening_browser.mjs",
+        "scripts/verify/frontend_delivery_hardening_guard.py",
+        "scripts/verify/frontend_performance_budget.mjs",
+        "scripts/verify/frontend_performance_budget.test.mjs",
+        "scripts/verify/frontend_performance_decision.mjs",
+        "scripts/verify/frontend_performance_gate.sh",
+        "scripts/verify/frontend_release_audit.py",
+        "scripts/verify/frontend_release_gate.py",
+        "scripts/verify/test_frontend_delivery_hardening_guard.py",
+        "scripts/verify/test_frontend_release_audit.py",
+        "scripts/verify/test_frontend_release_gate.py",
+        "scripts/verify/test_frontend_release_local_entry.py",
+        "make/runtime_ops.mk",
+        "make/frontend.mk"
+      ],
+      "kind": "offline"
+    },
+    "frontend_incremental_planner": {
+      "target": "verify.frontend.dev.incremental.unit",
+      "inputs": [
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py",
+        "make/frontend.mk",
+        "make/ci.mk"
+      ],
+      "kind": "offline"
+    },
+    "workflow_contract": {
+      "target": "verify.ci.workflow.contract",
+      "inputs": [
+        ".github/workflows/frontend_release_gate.yml",
+        "scripts/ci/test_ci_risk_workflow_contract.py",
+        "config/ci/frontend_release_gate_v1.json",
+        "make/ci.mk"
+      ],
+      "kind": "offline"
+    },
+    "frontend_performance_runtime": {
+      "target": "verify.frontend.delivery_hardening.release.performance_gate",
+      "inputs": [
+        "scripts/verify/frontend_delivery_hardening_browser.mjs",
+        "scripts/verify/frontend_performance_gate.sh",
+        "scripts/verify/frontend_performance_decision.mjs",
+        "scripts/verify/frontend_runtime_performance_sample.mjs",
+        "config/frontend/release_performance_budgets_v1.json",
+        "make/runtime_ops.mk"
+      ],
+      "kind": "runtime",
+      "readback": {
+        "artifact": "artifacts/frontend-delivery-hardening/performance.json"
+      }
+    }
+  },
+  "results": [
+    {
+      "check": "frontend_performance_decision",
+      "status": "passed",
+      "test_count": 14,
+      "evidence": ".runtime/agent-runs/CI-PERF-STABILITY-01-20261203/review-fixes-79c657baf/decision.log"
+    },
+    {
+      "check": "frontend_release_tools",
+      "status": "passed",
+      "test_count": 16,
+      "evidence": ".runtime/agent-runs/CI-PERF-STABILITY-01-20261203/review-fix-2-7a3a46c7a/release-tools.log"
+    },
+    {
+      "check": "frontend_incremental_planner",
+      "status": "passed",
+      "test_count": 336,
+      "evidence": ".runtime/frontend-dev-validation/executions/20261203T025618Z-647429-749962569/verify.frontend.dev.incremental.unit.log"
+    },
+    {
+      "check": "workflow_contract",
+      "status": "passed",
+      "test_count": 37,
+      "evidence": ".runtime/agent-runs/CI-PERF-STABILITY-01-20261203/review-fixes-79c657baf/workflow.log"
+    },
+    {
+      "check": "frontend_performance_runtime",
+      "status": "passed",
+      "test_count": 7,
+      "attempt_count": 1,
+      "retry_count": 0,
+      "execution": "probe=0 cleanup=0 command=0",
+      "environment_fingerprint": "e1a4641818cb0b88fbfcf92d310cf36104b70029f3fb6ec6a8aab5a64fc688fd",
+      "evidence": "artifacts/frontend-delivery-hardening/performance.json"
+    },
+    {
+      "check": "review_targeted_validation",
+      "status": "passed",
+      "targets": [
+        "verify.frontend.performance.decision.unit",
+        "verify.frontend.performance.gate.unit",
+        "verify.frontend.release_tools.unit",
+        "verify.ci.workflow.contract"
+      ],
+      "evidence": ".runtime/agent-runs/CI-PERF-STABILITY-01-20261203/review-fixes-79c657baf/"
+    },
+    {
+      "check": "cross_layer_two_batch_aggregation",
+      "status": "passed",
+      "test_count": 35,
+      "evidence": ".runtime/agent-runs/CI-PERF-STABILITY-01-20261203/review-fix-2-7a3a46c7a/release-tools.log",
+      "reason": "Real Node aggregation produced PASS from two complete legal INCONCLUSIVE batches, and the real release audit accepted the aggregate."
+    },
+    {
+      "check": "pull_request_integration",
+      "status": "passed",
+      "pr": 1108,
+      "head": "e04ec24a15828e1b3d2017a7446174c964f398a5",
+      "base": "d79310444f1c6a5cbc4c42bea1b42067600db8a1",
+      "merge_commit": "560a10aa2f33b14a4651abcd1a8983facf43364f",
+      "tree": "21fd1f895bba150c9e585040355c1a992a9e2685",
+      "required_checks": [
+        "public_guard",
+        "merge_policy_gate",
+        "professional_quality_gate",
+        "frontend_release_gate"
+      ],
+      "reason": "All required checks succeeded on the exact PR head; squash merge tree matches the candidate tree."
+    }
+  ],
+  "blockers": [],
+  "next_exact_step": "No further work in this batch; PR #1108 merged as 560a10aa2f33b14a4651abcd1a8983facf43364f and the iteration is closed.",
+  "id": "CI-PERF-STABILITY-01-20261203",
+  "branch": "refactor/ci-perf-stability-01-20261203",
+  "status": "completed",
+  "goal": ".agent/goals/CI-PERF-STABILITY-01-20261203.yaml",
+  "record": "docs/ops/iterations/ci_perf_stability_01_20261203.md"
+}

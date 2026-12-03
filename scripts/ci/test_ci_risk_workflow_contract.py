@@ -200,6 +200,44 @@ class CIRiskWorkflowContractTests(unittest.TestCase):
                         output.read_text(),
                     )
 
+    def test_frontend_performance_retry_is_isolated_before_release(self) -> None:
+        workflow = yaml.safe_load(self.text("frontend_release_gate.yml"))
+        steps = workflow["jobs"]["frontend_release_gate"]["steps"]
+        names = [step.get("name") for step in steps]
+        performance_name = "Run bounded frontend performance gate"
+        release_name = "Run the single authoritative frontend release command"
+        self.assertLess(names.index(performance_name), names.index(release_name))
+        performance = steps[names.index(performance_name)]
+        self.assertEqual(
+            performance["run"].strip(),
+            "set -euo pipefail\n"
+            "make --no-print-directory verify.frontend.delivery_hardening.release.performance_gate",
+        )
+        release = steps[names.index(release_name)]
+        self.assertEqual(release["env"]["SC_REUSE_RELEASE_PERFORMANCE"], "1")
+        fail_closed = next(
+            step for step in steps
+            if step.get("name") == "Fail closed on command or evidence identity"
+        )
+        self.assertEqual(
+            fail_closed["env"]["PERFORMANCE_COMMAND_OUTCOME"],
+            "${{ steps.performance.outcome }}",
+        )
+        upload = next(
+            step for step in steps
+            if step.get("name") == "Upload current-run non-sensitive release evidence"
+        )
+        self.assertIn(
+            "artifacts/frontend-delivery-hardening/attempts/**/performance.json",
+            upload["with"]["path"],
+        )
+        upload_condition = " ".join(upload["if"].split())
+        self.assertIn("steps.performance.outcome != 'skipped'", upload_condition)
+        self.assertIn(
+            "artifacts/frontend-delivery-hardening/attempts/**/attempt-execution.json",
+            upload["with"]["path"],
+        )
+
     def test_professional_gate_pins_the_node_runtime_of_the_syntax_sweep(self) -> None:
         """The sweep behind ``test.unit``/``test.contract`` parses ``.js`` files.
 

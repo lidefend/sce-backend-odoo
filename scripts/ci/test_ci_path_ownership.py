@@ -185,10 +185,15 @@ class PathOwnershipRegistryTest(unittest.TestCase):
 
     def test_known_toolchain_config_paths_have_exact_nonruntime_owners(self):
         probe = "config/frontend/probe_toolchain_registry.json"
+        performance = "config/frontend/release_performance_budgets_v1.json"
         secrets = "config/security/secret_scan_false_positives.v1.json"
-        result = ownership.classify_paths([probe, secrets])
+        result = ownership.classify_paths([probe, performance, secrets])
 
         self.assertEqual(result.assignments[probe], "frontend_probe_toolchain_config")
+        self.assertEqual(
+            result.assignments[performance],
+            "frontend_performance_policy_config",
+        )
         self.assertEqual(result.assignments[secrets], "security_scan_exception_config")
         self.assertEqual(result.unknown_paths, ())
         self.assertTrue(result.frontend_changed)
@@ -198,6 +203,13 @@ class PathOwnershipRegistryTest(unittest.TestCase):
         self.assertEqual(
             result.category_for(probe).tool_checks,
             ("verify.local.dev.project_profile_write.unit",),
+        )
+        self.assertEqual(
+            result.category_for(performance).tool_checks,
+            (
+                "verify.frontend.performance.decision.unit",
+                "verify.frontend.release_tools.unit",
+            ),
         )
         self.assertEqual(
             result.category_for(secrets).tool_checks,
