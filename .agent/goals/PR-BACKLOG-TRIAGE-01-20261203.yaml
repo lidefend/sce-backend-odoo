@@ -3,7 +3,7 @@ schema_version: 1
 goal:
   id: PR-BACKLOG-TRIAGE-01-20261203
   title: Retire superseded pull requests with recoverable evidence
-  status: active
+  status: completed
   formal_product_layer: P4
   layer_target: >-
     Owner-authorized pull-request backlog closure, recovery evidence and
