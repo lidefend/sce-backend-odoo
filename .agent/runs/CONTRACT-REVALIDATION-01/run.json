@@ -220,7 +220,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Run generated-evidence preparation, commit the clean review-closeout candidate, build and publish its exact HEAD, then verify all required checks and run merge preflight before the final independent review.",
+  "next_exact_step": "Build and publish the clean review-closeout candidate, then verify all required checks and run merge preflight before the final independent review.",
   "id": "CONTRACT-REVALIDATION-01",
   "branch": "feature/contract-revalidation-01-20261203",
   "status": "verification_pending",

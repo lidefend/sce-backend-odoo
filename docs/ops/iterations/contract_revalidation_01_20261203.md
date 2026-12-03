@@ -148,9 +148,13 @@ ORM 回执均显示 `stale`，没有把旧 HEAD 结果改写成新候选通过�
 
 ## 当前状态
 
-- 审查收口代码、守卫、选测、回执声明和文案均未提交；本轮验证绑定
-  `6ff6922d4445ba136c508c9e06c66ce56f6264f4 + dirty scope`，不是 clean 候选身份。
-- 新 clean HEAD、生产构建、远端精确 HEAD 检查、独立复审和 merge preflight 尚未执行。
+- 审查收口代码、守卫、选测、回执声明和文案已提交到
+  `1df5f87c6f77c2282aca77f0396663a7e86347ba`；该 clean HEAD 重新执行
+  `make ci.local.iteration`，19 个目标实际执行、9 个目标复用，443 个测试和 5 个静态
+  检查全部通过，工作树 clean。回执：
+  `.runtime/frontend-dev-validation/executions/20261203T005606Z-3991647-219461671/receipt.json`。
+- 后续批次记录更新只改文档，不改变上述代码/守卫输入；生产构建、远端精确 HEAD 检查、
+  独立复审和 merge preflight 仍待当前最终 HEAD 执行。
 - 远端首轮 `frontend_release_gate` 的唯一产品失败是 create 表单热 304 被本批扩大到完整
   seal 后超过 1.6 s 中位预算。已将早期快路径收紧回无记录 create；列表仍走 seal 后的
   最终 ETag，新增 AST 反例锁定边界。
