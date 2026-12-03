@@ -106,7 +106,7 @@ REASON_SCENE_ACTION_BINDING_INVALID = _authority.REASON_SCENE_ACTION_BINDING_INV
 # contract on the delivery face.  Every change to the assembly inputs must
 # re-pin this literal, and scripts/verify/unified_page_contract_v2_assembler_guard.py
 # fails closed on a drift instead of letting the cache hide the change.
-ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v181"
+ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v182"
 
 
 def _create_defaults_fingerprint(env, model_name, params, ui_params):
@@ -623,7 +623,7 @@ class UiContractV2Handler(BaseIntentHandler):
             return result
         except NativeCapabilityGap as exc:
             _logger.warning("ui.contract.v2 native capability gap: %s", exc)
-            result = self._err(501, "当前契约尚未完整接管此原生能力")
+            result = self._err(501, "页面暂不支持该原生功能，请联系管理员处理")
             result.error.update(exc.public_details())
             return result
         except FormConfigurationError as exc:

@@ -274,6 +274,13 @@ RULES = (
     Rule(("addons/smart_core/handlers/", "addons/smart_construction_core/handlers/",
           "addons/smart_construction_scene/handlers/", "addons/smart_owner_core/handlers/"),
          ("verify.intent.execution_boundary.guard", "verify.extension.runtime_context.orm")),
+    Rule((
+        "addons/smart_core/handlers/ui_contract_v2.py",
+    ), ("verify.frontend.product_language.guard",)),
+    Rule((
+        "docs/low_code_config_capability_iteration.md",
+        "docs/low_code_config_capability_matrix.md",
+    ), ("verify.frontend.product_language.guard",)),
     Rule(("scripts/verify/lifecycle_audit_export.py", "scripts/verify/portal_bridge_e2e_smoke.js"),
          ("verify.product_surface_projection.orm", "verify.intent.execution_boundary.guard")),
     Rule((

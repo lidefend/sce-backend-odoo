@@ -724,3 +724,11 @@
 - 必须：生产依赖契约或对应测试夹具变化时，必须同时更新选测规则的直接源、消费接线和测试路径，并用真实新依赖运行测试；不能只验证目标内部断言或旧路径。
 - 验证：useRecordRelationshipNavigation.ts、useRecordRelationships.ts、relation_column_descriptor_authority_test.ts 单独路径均选中 verify.frontend.professional_relation_field.unit；该目标 25+40 tests 和前端断言 PASS；verify.frontend.dev.incremental.unit 345 tests passed。
 - 来源：PR 1119 exact HEAD cbd676631746231420711bc4fffcba84d85c3f40 run 47165521429: nativeFieldSubview is not a function; scripts/verify/frontend_dev_incremental.py mapping omission
+
+### PIT-089 — 用户文案扫描必须绑定扫描根选测
+
+- 现象：frontend full lane 在 business_config_user_language_guard 拒绝 ui_contract_v2.py 的“当前契约”用户提示；本地 ci.local.iteration 未选择该文案守卫，导致长时间 full lane 才失败并联动跳过浏览器证据。
+- 根因：文案守卫扫描 smart_core handlers，但对应的 handler 路径选测只登记 intent/runtime 检查，没有把允许用户文案的生成源映射到文案守卫。
+- 必须：用户文案守卫声明扫描的源根中，实际会生成用户可见文案的入口必须登记到该守卫；新增或修改错误提示时同时运行守卫，不能依赖 full release 最后兜底。
+- 验证：make verify.frontend.product_language.guard PASS；ui_contract_v2.py 与对应 low-code 文档路径均选中该目标；make verify.frontend.dev.incremental.unit 346 tests passed。
+- 来源：PR 1119 run 47176648833 job 144504229941: addons/smart_core/handlers/ui_contract_v2.py banned phrase 当前契约

@@ -178,3 +178,30 @@ flags 继续由同一 effective role surface 和既有 payload builder 生成。
 
 该优化仍需新的 clean HEAD full frontend lane 证明实际启动耗时改善；本地 ORM 通过不等于
 性能预算通过。
+
+
+### Startup performance proof 与用户文案守卫（PIT-089）
+
+替代候选 `30c39f754daf51dcb3c753da6d2ab22630d9579e` 的 exact-head AMD runner
+performance 已通过全部七个场景：
+
+| 场景 | median | p95 | max |
+| --- | ---: | ---: | ---: |
+| 登录到界面就绪 | 1888 ms | 1929 ms | 1929 ms |
+| 公司切换 | 1257 ms | 1301 ms | 1301 ms |
+| 新建表单打开 | 814 ms | 885 ms | 885 ms |
+
+相较前一候选的合并中位数（登录 3010 ms、公司切换 2164 ms），单次导航消费消除了重复
+原生菜单投影；`build_nav` 在远端启动 profile 中不再出现第二次重建。本机 clean
+performance probe 也一次通过（登录 2165 ms、公司切换 1577 ms）。
+
+同一 full lane 后续停在 `business_config_user_language_guard`：P0
+`ui_contract_v2.py` 的 `NativeCapabilityGap` 用户提示包含禁用短语“当前契约”。
+release 命令因此短路，后续 navigation、role projection、browser hardening、
+accessibility、responsive 和 recovery evidence 均未生成；audit 报告的 missing
+evidence 是这条短路的结果，不是六个独立产品失败。
+
+提示已改为“页面暂不支持该原生功能，请联系管理员处理”。本地选测规则现让
+`ui_contract_v2.py` 和两份低代码产品文档变化选中
+`verify.frontend.product_language.guard`，防止该扫描面只在 full lane 末尾才暴露。
+文案守卫通过，选测器 346 项测试通过。`PIT-089` 记录扫描根与选测归属必须同步。

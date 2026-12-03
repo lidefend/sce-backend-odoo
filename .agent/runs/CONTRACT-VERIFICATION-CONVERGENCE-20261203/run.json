@@ -672,6 +672,26 @@
       "test_count": 10,
       "evidence": ".runtime/test-baseline/1796322523148113748/receipt.json",
       "reason": "system.init now consumes the already-qualified EffectiveDeliveryService navigation instead of rebuilding the native navigation through NavDispatcher. Real TestIntentSmoke ORM methods passed; navigation_delivery unit and menu-boundary guards also passed."
+    },
+    {
+      "check": "frontend_release_performance_optimized",
+      "status": "passed",
+      "evidence": "https://github.com/lidefend/sce-backend-odoo/actions/runs/47176648833",
+      "reason": "The exact-head AMD runner passed all seven scenarios in one complete attempt: login 1888 ms, company switch 1257 ms, form open 814 ms, and every p95/max remained within budget. This is measured proof for the single-navigation startup change."
+    },
+    {
+      "check": "product_language_guard",
+      "status": "failed",
+      "pitfall_id": "PIT-089",
+      "evidence": "https://github.com/lidefend/sce-backend-odoo/actions/runs/47176648833",
+      "reason": "The authoritative release stopped before browser evidence because ui_contract_v2.py contained the banned user-facing phrase 当前契约. Missing navigation, role, hardening, accessibility, responsive and recovery reports were downstream skips, not independent failures."
+    },
+    {
+      "check": "product_language_selection",
+      "status": "passed",
+      "test_count": 346,
+      "evidence": ".runtime/p4-shard-recovery/user-language-guard-fix.log",
+      "reason": "Replaced the user-facing phrase with plain product language and mapped ui_contract_v2.py plus the low-code documents to verify.frontend.product_language.guard. The guard and 346-test incremental planner pass."
     }
   ],
   "blockers": [

@@ -1137,6 +1137,14 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertIn(owner, select_targets([path]))
 
+    def test_product_language_scan_roots_select_the_language_guard(self):
+        for path in (
+            "addons/smart_core/handlers/ui_contract_v2.py",
+            "docs/low_code_config_capability_iteration.md",
+        ):
+            with self.subTest(path=path):
+                self.assertIn("verify.frontend.product_language.guard", select_targets([path]))
+
     def test_native_view_label_scope_owner_is_registered(self):
         for path in (
             "scripts/ci/native_view_label_scope.py",
