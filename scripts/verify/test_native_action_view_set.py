@@ -34,6 +34,20 @@ class NativeActionViewSetTest(unittest.TestCase):
         self.assertEqual(view_set["defaultViewId"], 22)
         self.assertEqual(view_set["supplementedViewTypes"], ["pivot"])
 
+    def test_new_module_view_type_is_retained_as_a_configuration_fact(self):
+        view_set = MODULE.build_action_view_set(
+            views=[(71, "module_special_view"), (72, "form")],
+            view_mode="module_special_view,form",
+        )
+        self.assertEqual([row["viewType"] for row in view_set["orderedViews"]],
+                         ["module_special_view", "form"])
+        self.assertEqual(view_set["defaultViewType"], "module_special_view")
+        selected = MODULE.resolve_requested_action_view(view_set,
+            requested_view_id=71, requested_view_type="module_special_view")
+        self.assertTrue(selected["allowed"])
+        self.assertEqual(selected["view"]["viewId"], 71)
+        self.assertEqual(selected["view"]["viewType"], "module_special_view")
+
     def test_duplicate_same_type_action_views_remain_distinct(self):
         view_set = MODULE.build_action_view_set(
             views=[(11, "tree"), (12, "tree")],

@@ -52,6 +52,16 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class FrontendDevelopmentIncrementalTest(unittest.TestCase):
+    def test_native_projection_extensions_select_owning_checks(self):
+        for path in ("addons/smart_core/core/native_subview_descriptors.py",
+                     "addons/smart_core/core/native_relation_domain.py"):
+            selected = select_targets([path])
+            self.assertIn("verify.unified_page_contract.v2.assembler", selected)
+            self.assertIn("verify.frontend.professional_detail_collection.unit", selected)
+        selected = select_targets(["addons/smart_core/core/contract_source_extensions.py"])
+        self.assertIn("verify.business_config.formal_list.unit", selected)
+        self.assertNotIn("verify.frontend.professional_detail_collection.unit", selected)
+
     def test_deleted_odoo_test_path_does_not_attempt_ast_parsing(self):
         missing = "addons/smart_construction_core/tests/test_deleted_by_rename.py"
         with mock.patch.object(
@@ -617,8 +627,7 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
         self.assertIn(
             "scope_mode: ${{ (needs.professional_authorization.outputs."
             "backend_closure_required == 'true' || needs.professional_authorization.outputs."
-            "candidate_requested == 'true' || needs.professional_authorization.outputs."
-            "backend_tooling_changed == 'true') && 'full' || 'focused' }}",
+            "candidate_requested == 'true') && 'full' || 'focused' }}",
             professional,
         )
         self.assertIn("make ${TOOL_CHECKS}", professional)
@@ -3864,7 +3873,7 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             "docs/engineering_convergence/construction_core_extension_responsibility_map.md",
         ):
             with self.subTest(path=path):
-                self.assertEqual(select_targets([path]), ["verify.contract.architecture.suite"])
+                self.assertEqual(select_targets([path]), ["verify.construction.extension.boundaries"])
 
     def test_primitive_adapter_guard_changes_route_to_their_owned_contract(self) -> None:
         for path in (
@@ -5419,7 +5428,7 @@ class IncrementalExecutionTest(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertEqual(receipt["status"], "failed")
         self.assertNotEqual(receipt["targetResults"][-1]["returncode"], 0)
-        self.assertEqual(receipt["notRunTargets"], [])
+        self.assertEqual(receipt["notRunTargets"], ["verify.frontend.systemic.convergence.static"])
         self.assertFalse(receipt["verificationPassed"])
 
     def test_interruption_is_distinct_from_failure_and_not_pass(self) -> None:

@@ -256,6 +256,19 @@ AUDITED_TEST_PRODUCER_OWNERS = {
 }
 
 RULES = (
+    Rule((
+        "addons/smart_core/core/contract_content_extensions.py",
+        "addons/smart_core/core/contract_source_extensions.py",
+        "scripts/verify/test_contract_content_extensions.py",
+    ), ("verify.unified_page_contract.v2.assembler", "verify.business_config.formal_list.unit", "verify.contract.content_extensions.orm")),
+    Rule((
+        "addons/smart_core/core/form_configuration_compiler.py",
+        "addons/smart_core/core/native_subview_descriptors.py",
+        "addons/smart_core/core/native_relation_domain.py",
+        "scripts/verify/test_native_subview_descriptors.py",
+    ), ("verify.unified_page_contract.v2.assembler", "verify.frontend.professional_detail_collection.unit", "verify.contract.embedded_projection.orm", "verify.contract.native_context.orm")),
+    Rule(("config/ci/contract_generation_mechanisms_v1.json",),
+         ("verify.baseline.iteration.execution.policy",)),
     # Every handler declaration participates in the installed registry contract.
     # This supplements its behavior-specific tests and remote owning-module suite.
     Rule(("addons/smart_core/handlers/", "addons/smart_construction_core/handlers/",
@@ -2681,7 +2694,7 @@ RULES = (
         "scripts/verify/construction_core_extension_responsibility_map_guard.py",
         "docs/engineering_convergence/construction_core_extension_responsibility_map.md",
     ), (
-        "verify.contract.architecture.suite",
+        "verify.construction.extension.boundaries",
     )),
     # The baseline-backed iteration policy guard is the authority for the
     # governed make lanes: it asserts that each lane still declares the targets
@@ -5621,6 +5634,12 @@ def execute_targets(
         "identity": identity,
         "changedPaths": paths,
         "requiredTargets": required_targets,
+        "selectionGranularity": "registered_target",
+        "targetSelection": {
+            target: {"triggerPaths": [path for path in paths if target in select_iteration_targets([path])],
+                     "coverage": "registered target assertions; not method-level dependency proof"}
+            for target in required_targets
+        },
         "deferredRemoteTargets": sorted(deferred_remote),
         "remoteIntegrationScope": remote_scope_projection(paths),
         "completeAffectedTargets": sorted(full_affected),
@@ -5854,7 +5873,10 @@ def execute_targets(
     # is not a cross-candidate cache and never upgrades an old receipt.
     execution_source = runtime_tree_sha256(root, excluded_prefixes=())
     payload["executionSourceSha256"] = execution_source
-    for target in targets:
+    # Fail cheap syntax/type/lint gates before spending time on ORM carriers.
+    cheap = {"verify.frontend.lint.scripts", "verify.frontend.lint.src",
+             "verify.frontend.typecheck.strict", "verify.construction.extension.boundaries"}
+    for target in sorted(targets, key=lambda name: (name not in cheap, name)):
         if target in carried_results:
             result_rows[target] = carried_results[target]
             continue
@@ -5873,6 +5895,7 @@ def execute_targets(
                 "log": result_rows[name]["log"], "logSha256": result_rows[name]["logSha256"],
             } for name in satisfied}
         result["log"] = _json_path(log_path, root)
+        result["triggerPaths"] = payload["targetSelection"].get(target, {}).get("triggerPaths", [])
         result_rows[target] = result
         executed_targets.add(target)
         if result["status"] == "interrupted":

@@ -14,6 +14,16 @@ compatibility hooks into smart_core. It must not become a platform authority for
 generic app shell behavior, generic permissions, or persistence rules outside
 construction-owned policy.
 
+## Current P0/P1 Boundary (2026-12-03)
+
+The historical split stages below describe extraction history, not permission
+for P1 to modify protocol structure. P1 now supplies `smart_core_contract_content`
+and `smart_core_source_content` declarations. P0 validates and compiles their
+closed semantic slots. P1 keeps business rules and execution; source/final
+contract trees are never passed to an industry hook for replacement. The former
+finalize/normalize contract hooks are retired. Native fields and published page
+configuration replace project/partner/tax layout compatibility rewrites.
+
 ## Public Entry Points
 
 | Entry point | Responsibility | Boundary |

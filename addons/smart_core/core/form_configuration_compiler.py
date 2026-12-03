@@ -47,6 +47,15 @@ class FormConfigurationError(ValueError):
         return result
 
 
+class NativeCapabilityGap(FormConfigurationError):
+    """Valid native facts exceed the current P0 projection/consumer capability."""
+
+    def public_details(self):
+        return {"reason_code": self.code, "target": str(self.target)[:512],
+                "owner": "P0", "error_kind": "native_capability_gap",
+                "capability": str(self.details.get("capability") or "embedded_view_projection")[:128]}
+
+
 def _error(code, target, **details):
     raise FormConfigurationError(code, target, **details)
 

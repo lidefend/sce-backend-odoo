@@ -1,0 +1,45 @@
+decision:
+  id: ARCH-DECISION-MECHANISM-BASELINE-CONFIG-VERIFICATION
+  status: active
+  recorded_on: '2026-12-03'
+  authority: explicit_owner_instruction
+  structure_owner: P0
+  industry_extension: validated_content_only
+  mechanism_evidence: reuse_when_complete_inputs_unchanged
+  configuration_iteration: affected_effective_facts_to_contract
+  full_audit: explicit_separate_lane
+  inventory: config/ci/contract_generation_mechanisms_v1.json
+  implementation_status: boundary_migration_and_dependency_proof_in_progress
+  rules:
+    - P1 supplies industry facts and content; P0 alone defines and generates contract structure.
+    - A layout declared through P0 is content; arbitrary final-contract dictionary mutation is not.
+    - A mechanism baseline binds code, dependencies, verifier, environment and covered capabilities.
+    - Unchanged valid mechanism evidence is reused for affected configuration validation.
+    - Compare effective native facts with actual generated contracts using independent expectations.
+    - Configuration, generation, consumption and verification-tool defects have distinct owners.
+    - An inventory or a passing sample is not a complete mechanism or configuration proof.
+  business_execution_boundary:
+    P0: generic dispatch, native authorization enforcement, protocol validation and contract compilation
+    P1: industry eligibility, calculations, state transitions and business persistence
+    configuration_change: affected configuration constraints and projection verification
+    business_code_change: affected business rules, execution/readback and contract expression
+    mechanism_change: affected generic mechanism and downstream contract verification
+  native_capability_takeover:
+    purpose: represent_deliver_and_invoke_native_capabilities_without_silent_reduction
+    authority: preserve_native_authorization_and_business_constraints
+    unsupported_expression: explicit_contract_gap_then_fix_generation_or_consumption
+    content_schema: protocol_integrity_not_a_new_business_capability_allowlist
+    module_admission:
+      compare: effective_authorized_native_capabilities_to_projection_consumption_and_execution
+      gap_identity: [module, entry, capability, native_fact, owning_layer]
+      incomplete_scope: explicit_gap_not_admitted_as_complete
+      resolution: extend_P0_contract_and_consumers_then_verify_affected_capabilities
+      forbidden: [silent_capability_loss, P1_protocol_mutation, fake_success]
+      enforcement_status: partial_source_projection_checks_not_complete_module_admission
+  native_view_authority:
+    types: effective_Odoo_configuration_and_installed_module_declarations
+    entry_set_order_default: ir_actions_act_window_views
+    P0_role: project_facts_and_report_generation_or_consumption_gaps
+    forbidden: [product_view_type_allowlist, silent_filtering, substitute_view]
+    implementation_registry: coverage_evidence_not_configuration_authority
+    validation_scope: effective_action_view_declarations

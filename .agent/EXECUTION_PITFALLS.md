@@ -668,3 +668,11 @@
 - 必须：可分片的 TransactionCase 自行建立并回滚所需记录，断言自有记录身份；不能靠共享数据库、开启 demo 或跳过断言修复。
 - 验证：独立非 demo 库定向执行 TestHomeObjectsContract，再核验完整分片非零测试及覆盖回执。
 - 来源：https://github.com/lidefend/sce-backend-odoo/actions/runs/47089641430/job/144195641174 ; f2d595a52c83423055f99d872a3da03876e33b96
+
+### PIT-082 — 全声明契约检查不能继承抽样测试的隐含假设
+
+- 现象：从8入口扩为142入口的动作矩阵报告51项问题，含创建NewId、子视图与默认表单错配、列表能力语义混淆
+- 根因：抽样范围未声明且测试预期未绑定精确原生表面；全量通过与机制稳定的证明边界不清
+- 必须：先核对原生事实身份和协议语义，分别归类配置、机制及验证工具问题；不能把扩大样本或放宽断言当作完整证明
+- 验证：.runtime/test-baseline/1796297055559546607/receipt.json；.runtime/p4-shard-recovery/contract-matrix-observation.json
+- 来源：P4-EXECUTION-EFFICIENCY-01-20261203

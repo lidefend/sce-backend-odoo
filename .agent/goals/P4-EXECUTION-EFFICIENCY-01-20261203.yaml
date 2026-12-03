@@ -2,30 +2,44 @@ schema_version: 1
 
 goal:
   id: P4-EXECUTION-EFFICIENCY-01-20261203
-  title: Improve backend shard balancing and reuse clean-head push evidence
+  title: Align backend validation with fact-to-contract coverage and bounded execution
   status: active
-  formal_product_layer: P4
-  layer_target: Backend shard planning, push preflight evidence reuse and governed worktree environment preparation.
+  formal_product_layer: P0
+  supporting_product_layers: [P1, P4]
+  layer_target: P0 native capability projection and generic consumption, P1 business content, P4 precise validation.
   module:
+    - addons/smart_core
+    - addons/smart_construction_core
+    - frontend/apps/web
     - config/ci
     - scripts/ci
     - scripts/verify
     - make/codex.mk
   standard_vs_user_specific: platform_delivery_standard
   objective: >-
+    Owner scope update 2026-12-03: P0 owns contract structure and native capability
+    takeover; P1 retains business execution and supplies validated content only.
+    A new module with unsupported native capability must expose a contract gap
+    and extend the contract instead of silently reducing the module. Validate effective database facts to complete
+    contracts, distinguish structural/root coverage from role/state/action execution,
+    and avoid full product suites for explicitly owned pure control-plane tools.
     Remove avoidable CI latency without reducing coverage: use measured module
     durations when partitioning backend work, reuse a verified clean-HEAD
     ci.local.iteration receipt in pr.push, and let governed worktree creation
     consume the primary worktree ENV_FILE automatically.
   product_result: >-
-    Backend shards are scheduled from observable module cost instead of equal
-    unit weights, repeated push validation stops when an exact clean runtime
-    receipt already exists, and new governed worktrees can execute their
-    preparation targets without manually passing ENV_FILE.
+    Native configuration facts determine entry views, order, fields and actions.
+    P0 compiles typed P1 content and preserves native capability identity;
+    unsupported generation or consumption produces an explicit gap. Embedded
+    descriptors are bound to their actual child model and actor, and consumed
+    without a default-form fallback. Verification reuses valid stable mechanism
+    evidence and compares affected effective facts with actual contracts.
+    The original shard recovery and bounded execution improvements are retained.
   why_here: >-
-    Shard planning, push evidence and worktree preparation are P4 delivery
-    mechanisms. Product source, tests, budgets and runtime semantics remain
-    unchanged.
+    P0 owns protocol structure, generic projection and enforcement. P1 owns
+    industry decisions, calculations, state transitions and business persistence.
+    P4 owns bounded selection and truthful proof; moving business rules into P0
+    or arbitrary output mutation into P1 would violate this ownership.
   why_not_elsewhere:
     - Do not skip, merge or rewrite test outcomes to shorten CI.
     - Do not reuse evidence from a different runtime tree, dirty input set or failed execution.
@@ -39,14 +53,20 @@ goal:
       - missing, stale, failed or dirty evidence still executes ci.local.iteration
       - worktree preparation passes the primary worktree ENV_FILE by absolute path when the local file is absent
     exclusions:
-      - product behavior, contracts, permissions and browser acceptance
+      - new industry behavior, permission expansion and unrelated browser redesign
       - database contents, deployment and release qualification
   acceptance:
+    - Native effective view sets remain configuration facts, with explicit unsupported-capability ownership.
+    - Typed P1 content cannot mutate P0 protocol structure; native occurrence policies survive generation and consumption.
+    - Context projection preserves native precedence and live record dependencies within the declared supported scope.
+    - Ordinary backend plans exclude independent full configuration audits and record the exact exclusion; explicit full suites and audit implementation changes include them.
+    - Receipt reuse cannot substitute daily coverage for a required independent audit.
     - A weighted full product plan places known heavy modules before light modules and reports the duration source.
     - Missing historical duration falls back to a bounded repository baseline, not equal weight.
     - A verified exact clean-head receipt skips the duplicate iteration execution.
     - Missing or stale clean-head receipt remains fail-closed and runs the normal iteration.
     - Worktree preparation succeeds without a copied local secret file and continues to use the primary ENV_FILE authority.
   rollback: >-
-    Revert the planner weights, receipt reuse, Make wiring and tests. No product,
-    database or runtime state requires restoration.
+    Revert the owned source, consumer, policy and verification changes together;
+    invalidate affected contract caches. Only disposable synthetic test databases
+    are used; no persistent business-data rollback is involved.
