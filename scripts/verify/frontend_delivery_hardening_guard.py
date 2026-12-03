@@ -173,6 +173,15 @@ require(
     "NORMALIZED_ACTION_DIAGNOSTIC",
     "action label differs from declaration",
     "declaredErrorSurface",
+    "evaluatePerformanceAttempt(",
+    "DELIVERY_HARDENING_PERF_ATTEMPT",
+    "DELIVERY_HARDENING_MEASUREMENT_SESSION_ID",
+    "operationPhases(",
+    "operation_start_to_first_request_ms",
+    "first_request_to_last_response_ms",
+    "last_response_to_ready_ms",
+    "company_switch_directions",
+    "PERFORMANCE_RESULT.INCONCLUSIVE",
 )
 require(
     "frontend/apps/web/src/pages/contractForm/ContractFormProductHeader.vue",
@@ -193,6 +202,8 @@ performance_policy = json.loads(
 )
 company_switch_warmup_runs = performance_policy.get("company_switch_warmup_runs")
 minimum_sample_count = performance_policy.get("minimum_sample_count")
+maximum_attempts = performance_policy.get("maximum_attempts")
+measurement_uncertainty = performance_policy.get("measurement_uncertainty") or {}
 if (
     not isinstance(company_switch_warmup_runs, int)
     or not isinstance(minimum_sample_count, int)
@@ -201,6 +212,21 @@ if (
     raise SystemExit(
         "[frontend_delivery_hardening_guard] FAIL governed company-switch warm-up "
         "count must cover at least the measured sample count"
+    )
+if maximum_attempts != 2:
+    raise SystemExit(
+        "[frontend_delivery_hardening_guard] FAIL performance maximum_attempts "
+        "must be exactly one retry"
+    )
+if (
+    measurement_uncertainty.get("method") != "deterministic-bootstrap-median/v1"
+    or measurement_uncertainty.get("confidence_level") != 0.95
+    or not isinstance(measurement_uncertainty.get("iterations"), int)
+    or measurement_uncertainty.get("iterations") < 200
+):
+    raise SystemExit(
+        "[frontend_delivery_hardening_guard] FAIL performance uncertainty policy "
+        "must be predeclared, deterministic and bounded"
     )
 baseline_path = ROOT / str(performance_policy.get("relative_baseline_path") or "")
 if not baseline_path.is_file():
@@ -244,6 +270,9 @@ require(
     "make/runtime_ops.mk",
     "DELIVERY_HARDENING_PERF_ONLY=1",
     "DELIVERY_HARDENING_SKIP_PERF=1",
+    "verify.frontend.delivery_hardening.release.performance_gate:",
+    "DELIVERY_HARDENING_PERF_ATTEMPT",
+    "SC_REUSE_RELEASE_PERFORMANCE",
 )
 require(
     "frontend/apps/web/src/app/contracts/v2/client.ts",
@@ -316,8 +345,23 @@ require(
 )
 require(
     "scripts/verify/frontend_delivery_hardening_browser.mjs",
-    "if (performanceReport.result !== 'PASS') performanceReport.result = 'FAIL';",
+    "['PASS', 'FAIL', 'INCONCLUSIVE', 'CAPTURED'].includes(performanceReport.result)",
 )
+workflow = require(
+    ".github/workflows/frontend_release_gate.yml",
+    "- name: Run bounded frontend performance gate",
+    "- name: Run the single authoritative frontend release command",
+    "PERFORMANCE_COMMAND_OUTCOME",
+    "SC_REUSE_RELEASE_PERFORMANCE: '1'",
+    "artifacts/frontend-delivery-hardening/attempts/**/performance.json",
+)
+if workflow.index("- name: Run bounded frontend performance gate") > workflow.index(
+    "- name: Run the single authoritative frontend release command"
+):
+    raise SystemExit(
+        "[frontend_delivery_hardening_guard] FAIL the performance-only gate "
+        "must run before the remaining authoritative release command"
+    )
 forbid(
     "frontend/apps/web/src/pages/ContractFormRoute.vue",
     ':key="routeIdentity"',

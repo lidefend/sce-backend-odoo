@@ -3,6 +3,13 @@
   "minimum_sample_count": 5,
   "percentile_rule": "nearest-rank-p95",
   "company_switch_warmup_runs": 8,
+  "maximum_attempts": 2,
+  "measurement_uncertainty": {
+    "method": "deterministic-bootstrap-median/v1",
+    "confidence_level": 0.95,
+    "iterations": 10000,
+    "seed_scheme": "sha256-samples"
+  },
   "relative_baseline_path": "docs/frontend_productization/frontend_delivery_performance_baseline_v1.json",
   "maximum_relative_regression_percent": 10,
   "scenarios": {

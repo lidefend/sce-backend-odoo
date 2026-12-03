@@ -441,8 +441,40 @@ class ContractFormCacheOwnershipTest(unittest.TestCase):
         self.assertLess(source.index("!isComponentActive.value"), source.index("refreshForRecordContextChange()"))
 
     def test_later_functional_failure_preserves_isolated_performance_pass(self):
-        source = "if (performanceReport.result !== 'PASS') performanceReport.result = 'FAIL';"
-        self.assertIn("result !== 'PASS'", source)
+        source = (ROOT / "scripts/verify/frontend_delivery_hardening_browser.mjs").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn(
+            "['PASS', 'FAIL', 'INCONCLUSIVE', 'CAPTURED'].includes(performanceReport.result)",
+            source,
+        )
+
+    def test_performance_gate_runs_before_functional_release_and_reuses_pass(self):
+        workflow = (ROOT / ".github/workflows/frontend_release_gate.yml").read_text(
+            encoding="utf-8"
+        )
+        performance = "- name: Run bounded frontend performance gate"
+        release = "- name: Run the single authoritative frontend release command"
+        self.assertLess(workflow.index(performance), workflow.index(release))
+        self.assertIn("SC_REUSE_RELEASE_PERFORMANCE: '1'", workflow)
+        self.assertIn("PERFORMANCE_COMMAND_OUTCOME", workflow)
+        runtime_make = (ROOT / "make/runtime_ops.mk").read_text(encoding="utf-8")
+        self.assertIn("verify.frontend.delivery_hardening.release.performance_gate:", runtime_make)
+        self.assertIn("if [ \"$${SC_REUSE_RELEASE_PERFORMANCE:-0}\" != \"1\" ]", runtime_make)
+
+    def test_performance_probe_keeps_login_phases_and_switch_directions(self):
+        source = (ROOT / "scripts/verify/frontend_delivery_hardening_browser.mjs").read_text(
+            encoding="utf-8"
+        )
+        for marker in (
+            "operation_start_to_first_request_ms",
+            "first_request_to_last_response_ms",
+            "last_response_to_ready_ms",
+            "company_switch_directions",
+            "measurement: {",
+            "session_id: MEASUREMENT_SESSION_ID",
+        ):
+            self.assertIn(marker, source)
 
     def test_browser_matrix_rejects_persisted_relation_candidate_preload(self):
         source = "noEagerCandidateSurfaces.has(surface.name)"

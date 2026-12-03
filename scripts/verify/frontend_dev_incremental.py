@@ -216,7 +216,18 @@ AUDITED_TEST_PRODUCER_OWNERS = {
     'verify.frontend.professional_relation_lifecycle.unit': ('scripts/verify/test_frontend_professional_relation_lifecycle_guard.py',),
     'verify.frontend.professionalization.systemwide_public_metric.unit': ('scripts/verify/test_frontend_systemwide_public_metric_report.py',),
     'verify.frontend.relational_action_primitives.unit': ('scripts/verify/test_frontend_relational_action_primitives_guard.py',),
-    'verify.frontend.release_tools.unit': ('scripts/verify/frontend_performance_budget.test.mjs', 'scripts/verify/test_frontend_release_gate.py'),
+    'verify.frontend.performance.decision.unit': (
+        'scripts/verify/frontend_performance_decision.mjs',
+        'scripts/verify/frontend_performance_decision.test.mjs',
+    ),
+    'verify.frontend.release_tools.unit': (
+        'scripts/verify/frontend_performance_budget.test.mjs',
+        'scripts/verify/test_frontend_release_gate.py',
+    ),
+    'verify.frontend.performance.gate.unit': (
+        'scripts/verify/frontend_performance_gate.sh',
+        'scripts/verify/test_frontend_performance_gate.py',
+    ),
     'verify.frontend.runtime_environment.unit': ('scripts/verify/test_common_env_explicit_path.py',),
     'verify.frontend.state_dashboard.unit': ('scripts/verify/test_frontend_dashboard_state_guard.py',),
     'verify.frontend.typed_dependencies.unit': ('scripts/verify/typed_dependency_contract_test.mjs',),
@@ -2087,6 +2098,7 @@ RULES = (
     )),
     Rule((
         "scripts/verify/scenario_seed_runtime_readback.py",
+        "scripts/verify/fact_layer_authority_guard.py",
     ), (
         "verify.nav01.native_authority.unit",
     )),
@@ -2755,6 +2767,17 @@ RULES = (
     ), (
         "verify.frontend.standard_preview.unit",
         "verify.frontend.delivery_hardening.guard",
+        "verify.frontend.release_tools.unit",
+    )),
+    Rule((
+        "scripts/verify/frontend_performance_decision.mjs",
+        "scripts/verify/frontend_performance_decision.test.mjs",
+        "scripts/verify/frontend_performance_gate.sh",
+        "config/frontend/release_performance_budgets_v1.json",
+    ), (
+        "verify.frontend.performance.decision.unit",
+        "verify.frontend.performance.gate.unit",
+        "verify.frontend.release_tools.unit",
     )),
     Rule((
         "scripts/verify/frontend_payment_request_workflow_browser.mjs",
@@ -3821,8 +3844,11 @@ RULES = (
         "scripts/verify/test_frontend_release_navigation_policy_guard.py",
         "scripts/verify/frontend_release_audit.py",
         "scripts/verify/test_frontend_release_audit.py",
+        "scripts/verify/frontend_release_gate.py",
+        "scripts/verify/test_frontend_release_gate.py",
     ), (
         "verify.frontend.navigation_policy.unit",
+        "verify.frontend.release_tools.unit",
     )),
     Rule((
         "scripts/release/frontend_release_evidence.py",

@@ -1,3 +1,4 @@
+/* eslint-disable vue/one-component-per-file -- lifecycle probes intentionally compose multiple inline test components */
 import assert from 'node:assert/strict';
 import type { requireReadiness } from '../src/composables/useEnterpriseReadiness.ts';
 import './browser_globals_shim.ts';
@@ -1359,8 +1360,15 @@ assert.equal(
 // Readiness consumes native remediation and never displays another company's late response.
 const { useEnterpriseReadiness } = await import('../src/composables/useEnterpriseReadiness.ts');
 session.initStatus = 'ready';
-const diagnosisScope = effectScope();
-const diagnosis = diagnosisScope.run(() => useEnterpriseReadiness())!;
+let diagnosis!: ReturnType<typeof useEnterpriseReadiness>;
+const DiagnosisProbe = defineComponent({
+  setup() {
+    diagnosis = useEnterpriseReadiness();
+    return () => h('div');
+  },
+});
+const diagnosisApp = renderer.createApp(DiagnosisProbe);
+diagnosisApp.mount(hostNode('root'));
 await flush();
 const diagnosisResponse = (company: number, label = 'Native label') => {
   const response = {
@@ -1446,7 +1454,7 @@ pending.at(-1)!.settle(diagnosisResponse(1, 'After activation'));
 await flush();
 assert.equal(diagnosis.rules.value[0].label, 'After activation');
 const afterUnmount = await nextRequest(diagnosis.load);
-diagnosisScope.stop();
+diagnosisApp.unmount();
 afterUnmount.request.settle(diagnosisResponse(1));
 await afterUnmount.result;
 assert.deepEqual(diagnosis.rules.value, []);

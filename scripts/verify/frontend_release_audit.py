@@ -19,6 +19,10 @@ class EvidenceError(ValueError):
     pass
 
 
+class InconclusiveEvidenceError(EvidenceError):
+    pass
+
+
 def read_json(path: Path) -> dict[str, Any]:
     try:
         value = json.loads(path.read_text(encoding="utf-8"))
@@ -277,8 +281,37 @@ def validate_accessibility(report: dict[str, Any], expected_sha: str) -> dict[st
 
 def validate_performance(report: dict[str, Any], expected_sha: str) -> dict[str, Any]:
     require_sha(report, expected_sha, "performance")
-    if report.get("result") != "PASS" or not report.get("budget_source"):
+    decision = report.get("decision") or {}
+    if not isinstance(decision, dict) or not decision:
+        raise EvidenceError("PERFORMANCE_DECISION_MISSING")
+    same_environment = report.get("same_environment_regression")
+    if isinstance(same_environment, dict):
+        if same_environment.get("status") == "INCONCLUSIVE":
+            raise InconclusiveEvidenceError(
+                f"PERFORMANCE_SAME_ENVIRONMENT_INCONCLUSIVE:{same_environment.get('reason') or 'UNKNOWN'}"
+            )
+        if same_environment.get("status") != "PASS":
+            raise EvidenceError(
+                f"PERFORMANCE_SAME_ENVIRONMENT_REGRESSION:{same_environment.get('reason') or 'UNKNOWN'}"
+            )
+    if report.get("result") != "PASS" or decision.get("status") != "PASS":
+        if report.get("result") == "INCONCLUSIVE" or decision.get("status") == "INCONCLUSIVE":
+            raise InconclusiveEvidenceError(
+                f"PERFORMANCE_INCONCLUSIVE:{decision.get('reason') or report.get('measurement_reason') or 'UNKNOWN'}"
+            )
         raise EvidenceError("PERFORMANCE_NOT_PASS")
+    if not report.get("budget_source"):
+        raise EvidenceError("PERFORMANCE_BUDGET_SOURCE_MISSING")
+    attempts = decision.get("attempts")
+    if not isinstance(attempts, list) or not attempts or len(attempts) > 2:
+        raise EvidenceError("PERFORMANCE_ATTEMPTS_INVALID")
+    if int(decision.get("retry_count") or 0) > 1:
+        raise EvidenceError("PERFORMANCE_RETRY_LIMIT_EXCEEDED")
+    if any(not isinstance(attempt, dict) or not isinstance(attempt.get("decision"), dict)
+           for attempt in attempts):
+        raise EvidenceError("PERFORMANCE_ATTEMPT_EVIDENCE_INVALID")
+    if decision.get("retry_eligible") is not False:
+        raise EvidenceError("PERFORMANCE_RETRY_REMAINS_ELIGIBLE")
     scenarios = report.get("scenarios") or {}
     budgets = report.get("budgets") or {}
     policy = read_json(ROOT / "config/frontend/release_performance_budgets_v1.json")
@@ -303,6 +336,9 @@ def validate_performance(report: dict[str, Any], expected_sha: str) -> dict[str,
                     "p95_ms": ordered[math.ceil(len(ordered) * .95) - 1], "max_ms": ordered[-1]}
         if any(type(metrics.get(key)) not in (int, float) or metrics[key] != value for key, value in observed.items()):
             raise EvidenceError(f"PERFORMANCE_SUMMARY_MISMATCH:{name}")
+        scenario_decision = (decision.get("scenario_decisions") or {}).get(name) or {}
+        if scenario_decision.get("status") != "PASS":
+            raise EvidenceError(f"PERFORMANCE_DECISION_NOT_PASS:{name}")
         for metric in ("median_ms", "p95_ms", "max_ms"):
             within_absolute = float(metrics.get(metric) or 0) <= float(budget.get(metric) or 0)
             if not within_absolute:
@@ -314,6 +350,12 @@ def validate_performance(report: dict[str, Any], expected_sha: str) -> dict[str,
         "absolute_budget_pass": absolute_pass,
         "relative_budget_pass": relative_pass,
         "relative_baseline_path": report.get("relative_baseline_path"),
+        "decision": {
+            "status": "PASS",
+            "attempt_count": len(attempts),
+            "retry_count": int(decision.get("retry_count") or 0),
+            "environment_fingerprint": (decision.get("environment") or {}).get("fingerprint"),
+        },
     }
 
 
@@ -386,6 +428,7 @@ def aggregate(evidence_root: Path, expected_sha: str) -> dict[str, Any]:
     sections: dict[str, Any] = {}
     evidence: dict[str, Any] = {}
     failures: list[str] = []
+    inconclusive_failures: list[str] = []
     missing_evidence: list[str] = []
     receipt_path = evidence_root / "frontend-release-audit/release-snapshot-receipt.json"
     snapshot_receipt: dict[str, Any] | None = None
@@ -405,7 +448,8 @@ def aggregate(evidence_root: Path, expected_sha: str) -> dict[str, Any]:
                 "sha256": sha256(paths[name]),
             }
         except EvidenceError as exc:
-            sections[name] = {"result": "FAIL", "reason": str(exc)}
+            inconclusive = isinstance(exc, InconclusiveEvidenceError)
+            sections[name] = {"result": "INCONCLUSIVE" if inconclusive else "FAIL", "reason": str(exc)}
             if name == "navigation" and report is not None:
                 sections[name].update(
                     {
@@ -419,7 +463,10 @@ def aggregate(evidence_root: Path, expected_sha: str) -> dict[str, Any]:
                 sections[name]["roles"] = exc.role_sections
             if str(exc).startswith(("EVIDENCE_INVALID:", "EVIDENCE_NOT_OBJECT:")):
                 missing_evidence.append(str(exc))
-            failures.append(str(exc))
+            if inconclusive:
+                inconclusive_failures.append(str(exc))
+            else:
+                failures.append(str(exc))
     return {
         "schema_version": "frontend-release-audit/v2",
         "git_sha": expected_sha,
@@ -434,9 +481,10 @@ def aggregate(evidence_root: Path, expected_sha: str) -> dict[str, Any]:
             "pr_head_sha": os.environ.get("FRONTEND_RELEASE_PR_HEAD_SHA", ""),
         },
         "generated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-        "result": "FAIL" if failures else "PASS",
-        "summary_exit_code": 2 if failures else 0,
+        "result": "FAIL" if failures else "INCONCLUSIVE" if inconclusive_failures else "PASS",
+        "summary_exit_code": 2 if failures else 75 if inconclusive_failures else 0,
         "blocking_failures": failures,
+        "inconclusive_failures": inconclusive_failures,
         "missing_evidence": missing_evidence,
         "required_sections": sorted(validators),
         "evidence": evidence,
@@ -468,7 +516,7 @@ def main() -> int:
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(f"[frontend_release_audit] {report['result']} evidence={output.relative_to(ROOT)}")
-    return 0 if report["result"] == "PASS" else 2
+    return 0 if report["result"] == "PASS" else 75 if report["result"] == "INCONCLUSIVE" else 2
 
 
 if __name__ == "__main__":

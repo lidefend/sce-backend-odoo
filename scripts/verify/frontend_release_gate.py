@@ -38,6 +38,8 @@ def validate(
     expected_sha: str,
     expected_tree: str,
     command_outcome: str,
+    performance_outcome: str = "success",
+    performance_report: Path | None = None,
     expected_event: str,
     expected_run_id: str,
     expected_run_attempt: str,
@@ -45,6 +47,18 @@ def validate(
     policy = load_object(POLICY, "POLICY_INVALID")
     if len(reports) != 1:
         fail("REPORT_MISSING" if not reports else "DUPLICATE_REPORT")
+    if performance_outcome.lower() != "success":
+        if performance_report is None or not performance_report.is_file():
+            fail("PERFORMANCE_REPORT_MISSING")
+        performance = load_object(performance_report, "PERFORMANCE_REPORT_INVALID")
+        if performance.get("git_sha") != expected_sha:
+            fail("PERFORMANCE_REPORT_SHA_MISMATCH")
+        result = str(performance.get("result") or "")
+        if result == "INCONCLUSIVE":
+            fail("PERFORMANCE_INCONCLUSIVE")
+        if result == "FAIL":
+            fail("PERFORMANCE_BUDGET_EXCEEDED")
+        fail(f"PERFORMANCE_COMMAND_{performance_outcome.upper()}")
     if command_outcome.lower() in FAILED_OUTCOMES or command_outcome.lower() != "success":
         fail(f"AUTHORITATIVE_COMMAND_{command_outcome.upper()}")
     report = load_object(reports[0], "REPORT_INVALID")
@@ -54,6 +68,8 @@ def validate(
         fail("REPORT_SHA_MISMATCH")
     if report.get("git_tree") != expected_tree:
         fail("REPORT_TREE_MISMATCH")
+    if report.get("result") == "INCONCLUSIVE":
+        fail("RELEASE_AUDIT_INCONCLUSIVE")
     if report.get("result") != "PASS" or report.get("blocking_failures"):
         fail("RELEASE_AUDIT_NOT_PASS")
     if int(report.get("summary_exit_code", -1)) != 0:
@@ -97,9 +113,11 @@ def validate(
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--report", action="append", default=[])
+    parser.add_argument("--performance-report", default="")
     parser.add_argument("--sha", required=True)
     parser.add_argument("--tree", required=True)
     parser.add_argument("--command-outcome", required=True)
+    parser.add_argument("--performance-outcome", default="success")
     parser.add_argument("--event", required=True)
     parser.add_argument("--run-id", required=True)
     parser.add_argument("--run-attempt", required=True)
@@ -113,6 +131,8 @@ def main() -> int:
             expected_sha=args.sha,
             expected_tree=args.tree,
             command_outcome=args.command_outcome,
+            performance_outcome=args.performance_outcome,
+            performance_report=ROOT / args.performance_report if args.performance_report else None,
             expected_event=args.event,
             expected_run_id=args.run_id,
             expected_run_attempt=args.run_attempt,

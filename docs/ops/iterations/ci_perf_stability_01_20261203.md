@@ -1,0 +1,75 @@
+# CI 性能门禁稳定性治理（2026-12-03）
+
+## 批次身份与边界
+
+- 基线：`main@d79310444f1c6a5cbc4c42bea1b42067600db8a1`
+- 分支：`refactor/ci-perf-stability-01-20261203`
+- 正式产品层：P4 性能采样、判定、发布审计与 CI 编排
+- 标准归属：平台交付标准，不包含行业、客户或页面业务语义
+- 排除：毫秒预算调整、产品代码优化、完整浏览器矩阵扩张、部署、持久数据迁移
+
+## 工作树与环境准备
+
+- 工作树：`/home/lidefend/workspace/sce-backend-odoo-enterprise-center-lifecycle-20261130-ci-perf-stability-20261203`
+- 分支：`refactor/ci-perf-stability-01-20261203`
+- 基线：`d79310444f1c6a5cbc4c42bea1b42067600db8a1`
+- `make workspace.worktree.create` 在实际创建后自动执行
+  `agent.pitfalls.read` 与 `fe.install.cached`；预演模式只显示创建计划，不写环境。
+- 本工作树已通过 `fe.install.cached` 复用 lockfile 依赖，未手工安装系统包或拼装服务。
+
+## 问题事实
+
+PR #1107 在 `b5a32858dfe554faf6aa2d7ca9b21abee13fe7ad` 上首次运行失败：
+
+- `login_to_interactive` 中位 3004 ms，预算 3000 ms，超出 4 ms。
+- `company_switch` 中位 2215 ms，预算 2000 ms，超出 215 ms。
+- 所有场景 p95/max 通过，`form_open` 中位 1272 ms 低于 1600 ms 预算。
+
+同一 HEAD 的重跑通过，但公司切换中位仍为 1728 ms；两次相同代码的批量中位数差异
+表明现有五点中位数近阈值结果不足以单独支持 `PASS/FAIL`。重跑结果只作为诊断样本，
+不撤销首次失败，也不证明代码没有变慢。
+
+## 设计
+
+- 保持现有绝对毫秒预算和操作计时起点不变。
+- 每个场景保留原始样本和第一次批量；中位数仅超过预算且中位数不确定区间跨过预算时，
+  产出 `INCONCLUSIVE`，允许最多一次仅性能的受控复测。
+- 明确 p95/max 超限或中位数不确定区间完全高于预算时产出 `FAIL`，不重试。
+- 复测不得挑选更好结果；最终判定基于两批全部有效样本，并显式记录批次、环境和协议身份。
+- `INCONCLUSIVE` 在 release audit 与最终聚合门禁中保持非成功状态。
+- 登录保留登录提交、`system.init` 和 UI 就绪分段；公司切换保留 A/B 方向样本。
+- 同环境对照要求相同测量会话、runner 能力、数据库、浏览器、协议和预算身份；不同环境
+  不得直接合并。首批不调整预算，后续以实际校准结果收紧判定。
+
+## 执行顺序
+
+1. 实现纯判定器和非零正负用例。
+2. 将浏览器采样分段、方向、环境和协议身份写入报告。
+3. 增加性能专用 gate 和最多一次复测；复测只执行性能入口。
+4. release audit 区分超预算与测量未决；最终门禁保持 fail-closed。
+5. 增加 workflow/Make/选测守卫并运行定向验证。
+
+## 本地收敛结果（2026-12-03）
+
+- `make ci.local.iteration` 通过，当前 dirty 候选共执行 18 个非复用目标、739 项测试，
+  原始回执为
+  `.runtime/frontend-dev-validation/executions/20261203T025618Z-647429-749962569/receipt.json`。
+- 性能判定器 8 项通过，性能包装器 3 项通过；release tools、路径归属、工作流契约、
+  交付硬化守卫和时间线选测均以非零终态通过。
+- `ci.local.quick.run` 保持唯一 canonical 声明，并直接覆盖
+  `verify.frontend.performance.decision.unit` 与
+  `verify.frontend.performance.gate.unit`；本地 quick 预检通过 55 个目标。
+- 生命周期测试中的 Vue 组件改为真实挂载/卸载，消除无活动实例的
+  `onActivated/onDeactivated` 告警；脚本 lint 与 strict typecheck 均通过且无新增告警。
+- `fact_layer_authority_guard.py` 的弃用 AST 属性已替换为当前 API，并补入真实消费目标的选测规则；
+  独立修改该守卫会选中 `verify.nav01.native_authority.unit`，不再出现 unmapped path。
+- 本地证据仍是 dirty 开发态结果。性能运行时门禁尚未执行，必须在
+  `make ci.delivery.freeze.prepare`、审阅生成差异并提交 clean candidate 后单独运行。
+
+本轮没有调整毫秒预算，没有执行完整浏览器矩阵，也没有使用 PR #1107 的重跑成功覆盖
+首次性能失败。真实运行时结果、同环境 base/HEAD 比较和远端精确 HEAD 门禁继续待执行。
+
+## 回退
+
+回退本批 P4 decision、采样诊断、性能 gate、Make/workflow 接线和文档即可。没有
+schema、权限、持久数据、部署或客户数据变更。

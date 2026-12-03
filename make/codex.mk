@@ -646,6 +646,7 @@ CREATE_WORKTREE ?=
 CREATE_WORKTREE_BRANCH ?=
 CREATE_WORKTREE_BASE ?=
 CREATE_WORKTREE_CONFIRM ?=
+WORKTREE_PREPARE_TARGETS ?= agent.pitfalls.read fe.install.cached
 CANDIDATE_WORKTREE ?= $(ROOT_DIR)
 EVIDENCE_ARCHIVE_MANIFEST ?=
 EVIDENCE_ARCHIVE_ROOT ?=
@@ -720,6 +721,9 @@ workspace.worktree.create: guard.prod.forbid
 		--branch "$(CREATE_WORKTREE_BRANCH)" \
 		--base "$(CREATE_WORKTREE_BASE)" \
 		$(if $(filter 1,$(APPLY)),--apply --confirm "$(CREATE_WORKTREE_CONFIRM)",)
+	@if [ "$(APPLY)" = "1" ]; then \
+	  $(MAKE) --no-print-directory -C "$(CREATE_WORKTREE)" $(WORKTREE_PREPARE_TARGETS); \
+	fi
 
 workspace.evidence.archive: guard.prod.forbid
 	@test -n "$(EVIDENCE_ARCHIVE_MANIFEST)" || { echo "❌ EVIDENCE_ARCHIVE_MANIFEST is required"; exit 2; }

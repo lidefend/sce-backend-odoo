@@ -10,6 +10,7 @@ from pathlib import Path
 
 from frontend_release_audit import (
     EvidenceError,
+    InconclusiveEvidenceError,
     read_json,
     validate_accessibility,
     validate_navigation,
@@ -87,6 +88,14 @@ class FrontendReleaseAuditFailClosedTest(unittest.TestCase):
             "budgets": {"home": budget},
             "absolute_budget_pass": True,
             "relative_budget_pass": False,
+            "decision": {
+                "status": "PASS",
+                "retry_count": 0,
+                "retry_eligible": False,
+                "environment": {"fingerprint": "c" * 64},
+                "attempts": [{"decision": {"status": "PASS"}}],
+                "scenario_decisions": {"home": {"status": "PASS"}},
+            },
         }
         validate_performance(valid, SHA)
         for report in (
@@ -127,6 +136,57 @@ class FrontendReleaseAuditFailClosedTest(unittest.TestCase):
             regressed["metric_regression_percent"]["home"][metric] = 11.0
             with self.assertRaises(EvidenceError):
                 validate_performance(regressed, SHA)
+
+    @patch('frontend_release_audit.read_json', return_value={
+        'minimum_sample_count': 5,
+        'scenarios': {'home': {'median_ms': 20, 'p95_ms': 30, 'max_ms': 30}}})
+    def test_performance_inconclusive_is_not_collapsed_into_failure(self, policy_read):
+        report = {
+            "git_sha": SHA,
+            "result": "INCONCLUSIVE",
+            "budget_source": "config.json",
+            "decision": {"status": "INCONCLUSIVE", "reason": "MEDIAN_BUDGET_UNCERTAIN"},
+        }
+        with self.assertRaises(InconclusiveEvidenceError):
+            validate_performance(report, SHA)
+
+    @patch('frontend_release_audit.read_json', return_value={
+        'minimum_sample_count': 5,
+        'scenarios': {'home': {'median_ms': 20, 'p95_ms': 30, 'max_ms': 30}}})
+    def test_same_environment_regression_cannot_be_hidden_by_absolute_pass(self, policy_read):
+        metrics = {
+            "samples_ms": [10, 10, 10, 20, 20],
+            "sample_count": 5,
+            "median_ms": 10,
+            "p95_ms": 20,
+            "max_ms": 20,
+        }
+        report = {
+            "git_sha": SHA,
+            "result": "PASS",
+            "budget_source": "config.json",
+            "scenarios": {"home": metrics},
+            "budgets": {"home": {"median_ms": 20, "p95_ms": 30, "max_ms": 30}},
+            "absolute_budget_pass": True,
+            "relative_budget_pass": True,
+            "decision": {
+                "status": "PASS",
+                "retry_count": 0,
+                "retry_eligible": False,
+                "environment": {"fingerprint": "c" * 64},
+                "attempts": [{"decision": {"status": "PASS"}}],
+                "scenario_decisions": {"home": {"status": "PASS"}},
+            },
+            "same_environment_regression": {"status": "FAIL", "reason": "REGRESSION"},
+        }
+        with self.assertRaisesRegex(EvidenceError, "PERFORMANCE_SAME_ENVIRONMENT_REGRESSION"):
+            validate_performance(report, SHA)
+        report["same_environment_regression"] = {
+            "status": "INCONCLUSIVE",
+            "reason": "IDENTITY_NOT_PROVEN",
+        }
+        with self.assertRaises(InconclusiveEvidenceError):
+            validate_performance(report, SHA)
 
     def test_responsive_and_error_recovery_fail_closed(self):
         responsive = {
