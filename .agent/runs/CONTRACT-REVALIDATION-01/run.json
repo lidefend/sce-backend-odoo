@@ -30,8 +30,10 @@
     "scripts/verify/unified_page_contract_v2_assembler_guard.py",
     "scripts/verify/test_unified_page_contract_v2_assembler_guard.py",
     "scripts/verify/frontend_dev_incremental.py",
+    "scripts/verify/frontend_performance_gate.sh",
     "scripts/verify/test_frontend_dev_incremental.py",
     "scripts/verify/test_frontend_delivery_hardening_guard.py",
+    "scripts/verify/test_frontend_performance_gate.py",
     "scripts/audit/verification_lane_dispositions.json",
     "scripts/ci/test_ci_risk_workflow_contract.py",
     "scripts/verify/test_coverage_registry.yaml",
@@ -278,6 +280,18 @@
       "evidence": "verify.frontend.dev.incremental.unit"
     },
     {
+      "check": "performance_attempt_path_portability",
+      "status": "passed",
+      "test_count": 7,
+      "evidence": "scripts/verify/test_frontend_performance_gate.py"
+    },
+    {
+      "check": "workflow_recovery_after_performance_evidence_failure",
+      "status": "passed",
+      "executed_targets": 8,
+      "evidence": ".runtime/frontend-dev-validation/executions/20261203T090223Z-3263167-325458506/receipt.json"
+    },
+    {
       "check": "merged_main_sync",
       "status": "passed",
       "head": "83d66d5f57ee872848fb7f931d2d855eacc125ae",
@@ -388,7 +402,7 @@
     }
   ],
   "blockers": [],
-  "next_exact_step": "Commit the artifact-ownership fix and run record, publish the new exact HEAD, then verify every required check on that exact HEAD.",
+  "next_exact_step": "Commit the performance attempt-path fix and run record, publish the new exact HEAD, then verify every required check on that exact HEAD.",
   "id": "CONTRACT-REVALIDATION-01",
   "branch": "feature/contract-revalidation-01-20261203",
   "status": "verification_pending",

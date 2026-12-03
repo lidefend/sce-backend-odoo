@@ -221,3 +221,15 @@ ORM 回执均显示 `stale`，没有把旧 HEAD 结果改写成新候选通过�
 - 定向验证：`verify.frontend.delivery_hardening.guard` 的 18+44 项检查通过，
   workflow contract 的 37 项检查通过；修复后的 `ci.local.iteration` 执行 6 个
   受影响目标并通过，`verify.frontend.dev.incremental.unit` 337 项通过。
+
+### 性能原始证据路径可移植性修复
+
+- 第二次 full lane 已真实完成采样，但 `frontend_performance_decision` 返回
+  `DEFINITIVE_BUDGET_REGRESSION`。原始报告上传失败，原因是 attempt 目录使用了
+  GitHub 的 `run_id:attempt` 会话标识，冒号在 artifact 路径中非法。
+- performance gate 现在将会话标识净化为仅含字母、数字、点、下划线和连字符；
+  后端权限、会话身份和样本内容不变。7 项 gate 单测通过，其中新增
+  `47069297097:1 -> 47069297097_1` 的可移植路径反例。
+- 修复后的 `ci.local.iteration` 执行 8 个受影响目标并通过；回执
+  `.runtime/frontend-dev-validation/executions/20261203T090223Z-3263167-325458506/receipt.json`。
+- 这不改变性能失败判定。下一轮 full lane 必须保留真实场景样本，才能定位具体超限项。

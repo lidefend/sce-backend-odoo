@@ -106,6 +106,7 @@ class FrontendPerformanceGateWrapperTest(unittest.TestCase):
         first_execution: dict | None = None,
         second_execution: dict | None = None,
         control_path: str = "",
+        session_id: str = "gate-test",
     ):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
@@ -169,7 +170,7 @@ exit "$status"
                 "ROOT_DIR": str(ROOT),
                 "DELIVERY_HARDENING_BUDGET_JSON": str(BUDGET),
                 "DELIVERY_HARDENING_ARTIFACTS_DIR": str(output_root),
-                "DELIVERY_HARDENING_MEASUREMENT_SESSION_ID": "gate-test",
+                "DELIVERY_HARDENING_MEASUREMENT_SESSION_ID": session_id,
                 "GATE_CALLS": str(calls),
                 "GATE_FIRST_STATUS": str(first_status),
                 "GATE_SECOND_STATUS": str(second_status),
@@ -212,6 +213,23 @@ exit "$status"
         self.assertEqual(output["result"], "PASS")
         self.assertEqual(len(output["decision"]["attempts"]), 1)
         self.assertTrue((output_root / "performance-probe.json").is_file())
+
+    def test_attempt_directory_is_portable_for_github_run_attempt_identity(self):
+        result, _calls, output_root, _output = self.run_gate(
+            first_report=report(),
+            first_status=0,
+            session_id="47069297097:1",
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue(
+            (
+                output_root
+                / "attempts"
+                / "47069297097_1"
+                / "attempt-1"
+                / "performance.json"
+            ).is_file()
+        )
 
     def test_legal_median_inconclusive_gets_exactly_one_retest(self):
         result, calls, _output_root, output = self.run_gate(
