@@ -211,10 +211,10 @@ Generated from repository source files. This report is informational during the 
 | 963 | Python source | `addons/smart_construction_core/models/core/labor_management.py` |
 | 950 | Python source | `addons/smart_core/model/ui_tenant_extension_field.py` |
 | 948 | Python source | `scripts/ops/test_daily_runtime_duty_edition_release.py` |
+| 947 | Python source | `scripts/ci/test_backend_test_suite_dispatch_contract.py` |
 | 942 | Python source | `scripts/audit/test_verification_lane_coverage.py` |
 | 940 | Python source | `addons/smart_construction_core/tests/test_capability_registry_service.py` |
 | 940 | Python source | `scripts/verify/test_local_quick_evidence.py` |
-| 939 | Python source | `scripts/ci/test_backend_test_suite_dispatch_contract.py` |
 | 932 | TypeScript source | `frontend/apps/web/src/app/presentation/contractFormPresenter.ts` |
 | 921 | Python source | `scripts/verify/test_contract_fidelity_plan_guard.py` |
 | 920 | Python source | `scripts/ci/backend_suite_plan.py` |

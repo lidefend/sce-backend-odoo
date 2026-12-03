@@ -84,9 +84,17 @@ stop_heartbeat
         self.assertNotIn('BUILDX_BAKE_ENTITLEMENTS_FS=0', build)
         self.assertNotIn('fs=*', build)
 
-    def test_test_carriers_disable_only_application_health_probe(self):
+    def test_test_carriers_disable_application_health_probe_and_size_database_shm(self):
         overlay = yaml.safe_load((ROOT / 'docker-compose.test-isolation.yml').read_text())
-        self.assertEqual({'services': {'odoo': {'healthcheck': {'disable': True}}}}, overlay)
+        self.assertEqual(
+            {
+                'services': {
+                    'db': {'shm_size': '256m'},
+                    'odoo': {'healthcheck': {'disable': True}},
+                }
+            },
+            overlay,
+        )
         shell = (ROOT / 'scripts/test/test.sh').read_text()
         self.assertIn('-f "${ROOT_DIR}/docker-compose.test-isolation.yml" run --no-deps', shell)
         runner = (ROOT / 'scripts/dev/local_test_runner.py').read_text()
