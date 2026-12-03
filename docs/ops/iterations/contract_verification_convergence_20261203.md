@@ -116,3 +116,35 @@ clean 复用同时改用 executor 相同的 verified checkpoint 链与增量路�
 run baseline 重算后要求一份不存在的累计 receipt；当 exact cache key 不存在时，
 允许选择 exact current head、同 clean identity 且父链闭合的 checkpoint receipt。
 RunScopedPlannerTest 22 项通过。`PIT-086` 记录该一致性要求。
+
+
+### Frontend 真实依赖与失败证据路径收口（PIT-087 / PIT-088）
+
+候选 `cbd676631746231420711bc4fffcba84d85c3f40` 的 full frontend lane 中，
+performance probe 与 performance gate 已成功；authoritative release 的首个真实失败是
+`relation_column_descriptor_authority_test` 抛出 `nativeFieldSubview is not a function`。
+`useRecordRelationshipNavigation` 已改为消费嵌入原生子视图，但该测试仍注入旧的
+`loadModelContractV2` 依赖，且本地选测规则没有登记导航源和测试自身，因此
+`ci.local.iteration` 没有提前执行受影响目标。
+
+关系列测试现按真实依赖验证：可读关系消费嵌入 `subview.fields`，不可读或不存在的
+关系在 native/model contract I/O 前返回，可读但缺少字段权威时抛
+`ContractGapError`。`useRecordRelationshipNavigation.ts`、
+`useRecordRelationships.ts` 与测试文件单独变化时均选中
+`verify.frontend.professional_relation_field.unit`。
+
+同一运行的性能证据已生成，但 upload 拒绝
+`attempts/47165521429:1/attempt-1/attempt-execution.json`。门禁现保留逻辑 session
+身份，同时把 artifact 路径键规范为仅含字母、数字、点、下划线或连字符的安全形式。
+性能 gate 的新回归使用真实 `run:attempt` 形状并断言路径为
+`attempts/47165521429_1`。
+
+清理 `contract_source_extensions.py` 的 EOF 空白后，assembled cache 输入发生变化；
+按守卫要求将版本提升为 `v181` 并重钉摘要
+`a303420cb5b40254a2ea1f1e1e452a2fcb290f4d793db3c2cceaa4566ef2165b`。
+
+当前 dirty 候选的 `ci.local.iteration` 已通过 27 个 affected target、1041 项测试，
+回执为
+`.runtime/frontend-dev-validation/executions/20261203T180110Z-3315395-4034943/receipt.json`；
+其中关系列目标 40 项、performance gate 7 项、incremental selector 345 项。
+该回执不绑定 clean replacement HEAD，不能替代后续 `pr.push` 和新 HEAD 四项必需门禁。

@@ -687,7 +687,10 @@ RULES = (
     )),
     Rule((
         "frontend/apps/web/src/components/template/X2ManyRelationRenderer.vue",
+        "frontend/apps/web/src/pages/contractForm/useRecordRelationshipNavigation.ts",
+        "frontend/apps/web/src/pages/contractForm/useRecordRelationships.ts",
         "frontend/apps/web/scripts/readonly_block_component_test.mjs",
+        "frontend/apps/web/scripts/relation_column_descriptor_authority_test.ts",
         "frontend/apps/web/src/pages/contractForm/relationDescriptor.ts",
         "frontend/apps/web/scripts/relation_entry_option_limits_test.ts",
     ), ("verify.frontend.professional_relation_field.unit",)),

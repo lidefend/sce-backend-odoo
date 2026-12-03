@@ -708,3 +708,19 @@
 - 必须：任何 clean receipt 复用验证都必须用与实际执行阶段同一目标选择、ORM 去重和 remote 分流函数；历史重放只负责恢复变更路径和选择器版本，不能在聚合前改变执行口径。
 - 验证：PYTHONPATH=scripts/verify:scripts/ops python3 -m unittest scripts.verify.test_frontend_dev_incremental.RunScopedPlannerTest：22 tests passed，含历史重放调用 coalesce_orm_targets 的回归。
 - 来源：PR #1119 candidate 244f60935f28b64cd7385ac8fff6297ebae4ca5a: pr.push CLEAN_REUSE not_run reason=verified_exact_receipt_missing
+
+### PIT-087 — 性能 attempt 目录键必须文件系统安全
+
+- 现象：frontend performance 已产出通过报告，但最终 artifact 上传因 attempts/47165521429:1/attempt-1/attempt-execution.json 含冒号而失败，失败证据无法上传。
+- 根因：门禁把 GitHub run id 与 attempt 用冒号组合后直接作为 artifact 路径段，逻辑 session 身份与可上传文件名没有分离。
+- 必须：逻辑 measurement session 可以保留冒号，但任何 artifact 路径段必须先转换为仅含字母、数字、点、下划线或连字符的安全键；测试必须使用真实 run:attempt 形状并断言路径无非法字符。
+- 验证：make verify.frontend.performance.gate.unit：7 tests passed；新增 47165521429:1 路径回归断言生成 attempts/47165521429_1。
+- 来源：PR 1119 run 47165521429 job 144464420226 upload step: Colon is not allowed; scripts/verify/frontend_performance_gate.sh
+
+### PIT-088 — 测试依赖变更必须同步选测归属
+
+- 现象：full frontend release 在 relation_column_descriptor_authority_test 报 nativeFieldSubview is not a function；本地 ci.local.iteration 未选择 professional_relation_field 目标，因此未提前发现。
+- 根因：useRecordRelationshipNavigation 已从 loadModelContractV2/relationFieldDescriptors 依赖切换为 nativeFieldSubview/selectOne2manySubview，但本目标的路径选测规则和对应反例仍只登记旧渲染器与旧测试输入；测试夹具也继续注入旧依赖。
+- 必须：生产依赖契约或对应测试夹具变化时，必须同时更新选测规则的直接源、消费接线和测试路径，并用真实新依赖运行测试；不能只验证目标内部断言或旧路径。
+- 验证：useRecordRelationshipNavigation.ts、useRecordRelationships.ts、relation_column_descriptor_authority_test.ts 单独路径均选中 verify.frontend.professional_relation_field.unit；该目标 25+40 tests 和前端断言 PASS；verify.frontend.dev.incremental.unit 345 tests passed。
+- 来源：PR 1119 exact HEAD cbd676631746231420711bc4fffcba84d85c3f40 run 47165521429: nativeFieldSubview is not a function; scripts/verify/frontend_dev_incremental.py mapping omission

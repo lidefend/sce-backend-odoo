@@ -50,6 +50,7 @@
     "frontend/apps/web/scripts/collection_view_semantics_test.ts",
     "frontend/apps/web/scripts/professional_detail_collection_model_test.ts",
     "frontend/apps/web/scripts/professional_relation_lifecycle_model_test.ts",
+    "frontend/apps/web/scripts/relation_column_descriptor_authority_test.ts",
     "frontend/apps/web/src/pages/contractForm/nativeRelationDomain.ts",
     "frontend/apps/web/src/pages/contractForm/one2manyColumnOptionsRuntime.ts",
     "frontend/apps/web/src/pages/contractForm/one2manyUtils.ts",
@@ -73,11 +74,13 @@
     "scripts/verify/construction_core_extension_contract_normalizers_split_guard.py",
     "scripts/verify/construction_core_extension_responsibility_map_guard.py",
     "scripts/verify/frontend_dev_incremental.py",
+    "scripts/verify/frontend_performance_gate.sh",
     "scripts/verify/test_construction_semantic_declarations.py",
     "scripts/verify/test_contract_content_extensions.py",
     "scripts/verify/test_coverage_registry.yaml",
     "scripts/verify/test_formal_list_configuration_baseline.py",
     "scripts/verify/test_frontend_dev_incremental.py",
+    "scripts/verify/test_frontend_performance_gate.py",
     "scripts/verify/test_local_test_inputs.py",
     "scripts/verify/test_native_action_view_set.py",
     "scripts/verify/test_native_subview_descriptors.py",
@@ -632,13 +635,35 @@
       "source_head": "29e5efb88ca81707eb1fc0d05c1cf8a19992e2cb",
       "restored_pr1118_head": "5c94245ea0a62abef48f5b086e39843c5768b24d",
       "reason": "Product/tool source copied unchanged from independently reviewed candidate; only task registration relocated. PR1118 tree exactly equals previously passing a24d11d1."
+    },
+    {
+      "check": "frontend_release_relation_column_fixture",
+      "status": "failed",
+      "pitfall_id": "PIT-088",
+      "evidence": "https://github.com/lidefend/sce-backend-odoo/actions/runs/47165521429",
+      "reason": "PIT-088: authoritative frontend release failed with nativeFieldSubview is not a function after the navigation dependency contract changed. The local selector omitted the navigation source and its test, so the target was not run before push."
+    },
+    {
+      "check": "frontend_performance_artifact_upload",
+      "status": "failed",
+      "pitfall_id": "PIT-087",
+      "evidence": "https://github.com/lidefend/sce-backend-odoo/actions/runs/47165521429",
+      "reason": "PIT-087: performance sampling succeeded, but evidence upload rejected the attempt path because the run:attempt session key contained a colon."
+    },
+    {
+      "check": "relation_column_and_artifact_paths",
+      "status": "passed",
+      "test_count": 1041,
+      "executed_target_count": 27,
+      "evidence": ".runtime/frontend-dev-validation/executions/20261203T180110Z-3315395-4034943/receipt.json",
+      "reason": "Dirty-candidate ci.local.iteration passed all 27 affected targets and 1041 collected tests. It includes the corrected 40-test relation target, 7-test performance gate, 345-test incremental selector, and the v181 assembled-cache guard."
     }
   ],
   "blockers": [
-    "Separate follow-up exact-HEAD remote integration pending.",
-    "Local execution remains serial; only verified duplicate target carriers are eliminated."
+    "The 1041-test receipt binds dirty HEAD cbd676631746231420711bc4fffcba84d85c3f40 and cannot satisfy pr.push or exact-HEAD integration.",
+    "A clean replacement HEAD and all four required exact-HEAD remote workflows remain pending."
   ],
-  "next_exact_step": "Run affected local validation and publish the main-synchronized #1119 candidate; retarget the PR from the merged #1118 branch to main before exact-head integration checks.",
+  "next_exact_step": "Commit the bounded remediation in #1119, verify clean-HEAD receipt reuse, publish through make pr.push EXPECTED_HEAD=<new-head>, then require all four workflows on that exact head before merge preflight.",
   "id": "CONTRACT-VERIFICATION-CONVERGENCE-20261203",
   "branch": "refactor/contract-verification-convergence-20261203",
   "status": "verification_pending",

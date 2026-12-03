@@ -297,4 +297,3 @@ def _formal_list(env, data, policy):
             },
         }
     return locked
-
