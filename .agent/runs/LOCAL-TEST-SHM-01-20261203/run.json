@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "baseline_sha": "22b3d4cfe173edc51fe4fde80c204d03eca0342c",
+  "baseline_sha": "0d62cffb2e7ce145479f8edfdbd891e31ee46b46",
   "scope": [
     ".agent/active-runs.json",
     ".agent/goals/LOCAL-TEST-SHM-01-20261203.yaml",
@@ -103,7 +103,7 @@
     }
   ],
   "blockers": [],
-  "next_exact_step": "Commit and publish the test-only local.test shm_size fix, verify its exact-head checks and independent review, then merge and rerun the affected ORM case from current main.",
+  "next_exact_step": "Commit the synchronized baseline record, publish the new exact head, and rerun required checks before merge.",
   "id": "LOCAL-TEST-SHM-01-20261203",
   "branch": "fix/local-test-db-shm-20261203",
   "status": "active",
