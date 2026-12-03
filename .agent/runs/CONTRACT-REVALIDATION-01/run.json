@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "baseline_sha": "ffa6749411bd07cf118845d902914ad6403c5e95",
+  "baseline_sha": "804700cc485a97d8e4448d8abb8afe41ab5718d6",
   "scope": [
     ".agent/EXECUTION_PITFALLS.md",
     ".agent/active-runs.json",
@@ -419,10 +419,46 @@
       "head": "f9282db93f0950fa44c6769de507ee9410667da2",
       "test_count": 18,
       "evidence": ".runtime/frontend-dev-validation/executions/20261203T061032Z-2031397-858400481/receipt.json"
+    },
+    {
+      "check": "main_sync_after_1107_fix",
+      "status": "passed",
+      "head": "ff7a126a334a52107715442ef19690fa6b082e75",
+      "parents": [
+        "964e6656662d104d1ee66707ed989ec6b3bfeeab",
+        "804700cc485a97d8e4448d8abb8afe41ab5718d6"
+      ],
+      "conflicts": [
+        ".agent/EXECUTION_PITFALLS.md",
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "docs/audit/test_coverage_registry/test_coverage_registry.json",
+        "docs/engineering_convergence/complexity_budget_report.md",
+        "docs/engineering_convergence/split_plan_queue.md",
+        "docs/frontend_productization/rendering-detail/component-driver-takeover-inventory-v1.json",
+        "scripts/verify/frontend_performance_gate.sh",
+        "scripts/verify/test_frontend_performance_gate.py",
+        "scripts/verify/unified_page_contract_v2_assembler_guard.py"
+      ],
+      "reason": "Published-history merge retained the reviewed #1107 commit and integrated exact main 804700cc. Main's contract/temporal and performance fixes were retained; branch-only collection guard and database reuse behavior were preserved."
+    },
+    {
+      "check": "assembled_cache_after_main_sync",
+      "status": "passed",
+      "assembled_cache_version": "ui-contract-v2-demand-driven-snapshot-v184",
+      "assembled_cache_inputs_sha256": "b35ce60ffae638f0c5f730f9549699c7484b5f76f3cff70a91541cc0393b7cec",
+      "evidence": "make verify.unified_page_contract.v2.assembler",
+      "reason": "Merging the P0 native subview inputs with the collection revalidation guard changed the assembled output; version and digest were re-pinned after resolving the guard as a semantic union."
+    },
+    {
+      "check": "post_sync_local_iteration",
+      "status": "passed",
+      "executed_targets": 46,
+      "evidence": ".runtime/frontend-dev-validation/executions/20261203T212731Z-583523-551806523/receipt.json",
+      "reason": "All affected local frontend, backend, contract and governance targets passed on the merged worktree after exact-main synchronization."
     }
   ],
   "blockers": [],
-  "next_exact_step": "Run affected local iteration, commit the performance-prepared database reuse fix and PIT-080, publish the new exact HEAD, then verify every required check on that exact HEAD.",
+  "next_exact_step": "Commit the post-sync run record, publish the new exact HEAD, then verify every required check on that exact HEAD.",
   "id": "CONTRACT-REVALIDATION-01",
   "branch": "feature/contract-revalidation-01-20261203",
   "status": "verification_pending",

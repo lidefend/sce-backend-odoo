@@ -258,3 +258,27 @@ ORM 回执均显示 `stale`，没有把旧 HEAD 结果改写成新候选通过�
 声明其为 `remote_e2e_preflight`，冻结身份基线也经本批审阅后明确从 92 扩为 93。
 扩围同时保留 `unregistered/stale divergence = 0`；没有通过删除脚本覆盖或关闭审计。
 `verify.verification.lane_coverage` 的 77 项检查通过。
+
+### 合入当前 main 后的冲突收口
+
+候选在提交数据库复用修复后，通过 `workspace.branch.merge-main` 合入当时 exact main
+`804700cc485a97d8e4448d8abb8afe41ab5718d6`。保留历史的 merge commit 为
+`ff7a126a334a52107715442ef19690fa6b082e75`，两个父提交精确为
+`964e6656662d104d1ee66707ed989ec6b3bfeeab` 与上述 main。
+
+冲突按以下边界解决：
+
+- P0 handler 保留 main 的原生 capability 校验和错误映射，同时保留 1107 的最终
+  ETag 404/304 语义；
+- assembler guard 以 1107 的 collection cache boundary 检查为底座，补入 main 的
+  typed content、embedded native subview 和 temporal 输入；
+- 性能路径采用 main 已复审的文件系统安全键实现；
+- 生成报告采用 main 版本后由当前源码重新生成，不手工拼接；
+- 历史踩坑去重后顺延为 PIT-093（重复验收库准备）和 PIT-094（禁止独立账本 PR）。
+
+assembled cache 因合并后的 P0 输入变化提升为 `v184`，摘要重钉为
+`b35ce60ffae638f0c5f730f9549699c7484b5f76f3cff70a91541cc0393b7cec`。
+合并后的 `ci.local.iteration` 在 frontend/backend/contract/governance 四层执行
+46 个受影响目标并通过，回执
+`.runtime/frontend-dev-validation/executions/20261203T212731Z-583523-551806523/receipt.json`。
+下一步是提交本次同步记录并推送新精确 HEAD。
