@@ -105,6 +105,16 @@ Second-batch verification:
 - `make ci.local.iteration`: PASS, 35 affected targets,
   receipt `.runtime/frontend-dev-validation/executions/20261203T232801Z-1428926-29686314/receipt.json`.
 
+Clean frozen candidate verification:
+
+- candidate: `refactor/business-config-authority-20261204@032bf5af1c9dc8c4d79df1b3993ad3c49a6989f7`
+- worktree state: clean
+- `make ci.local.iteration`: PASS, 35 required targets with 20 unchanged
+  results resumed and 15 affected targets executed,
+  receipt `.runtime/frontend-dev-validation/executions/20261203T233309Z-1470863-284158278/receipt.json`
+- original log:
+  `.runtime/agent-runs/CONFIG-AUTHORITY-CLOSURE-01-20261204/ci-local-iteration-clean-032bf5af1.log`
+
 ## Rollback
 
 Revert the batch commit to restore tenant CRUD on the capability catalog, remove the

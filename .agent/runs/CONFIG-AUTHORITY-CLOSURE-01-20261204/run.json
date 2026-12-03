@@ -68,7 +68,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Commit and freeze the verified second batch, run the clean exact-head checks, then publish through the governed PR entrypoint.",
+  "next_exact_step": "Commit the clean verification bookkeeping, then publish the exact source candidate through the governed PR entrypoint and require current-head required CI.",
   "id": "CONFIG-AUTHORITY-CLOSURE-01-20261204",
   "branch": "refactor/business-config-authority-20261204",
   "status": "verification_pending",
