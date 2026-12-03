@@ -313,6 +313,13 @@
       "status": "passed",
       "executed_targets": 31,
       "evidence": ".runtime/frontend-dev-validation/executions/20261203T060632Z-2000070-813422467/receipt.json"
+    },
+    {
+      "check": "final_head_governance",
+      "status": "passed",
+      "head": "f9282db93f0950fa44c6769de507ee9410667da2",
+      "test_count": 18,
+      "evidence": ".runtime/frontend-dev-validation/executions/20261203T061032Z-2031397-858400481/receipt.json"
     }
   ],
   "blockers": [],
