@@ -17,6 +17,12 @@ BUSINESS_CONFIG_RUNTIME_MODELS = {
     "ui.menu.config.policy",
 }
 
+PRODUCT_DEFINITION_MODELS = {
+    "sc.business.category",
+    "sc.product.scenario",
+    "sc.product.scenario.entry",
+}
+
 VIEW_ORCHESTRATION_SOURCE_TENANT_LOWCODING = "smart_core.lowcode.business_config"
 VIEW_ORCHESTRATION_SOURCE_FIELD_POLICY = "smart_core.lowcode.form_field_policy"
 VIEW_ORCHESTRATION_SOURCE_ANALYSIS_EDITOR = "business_config_analysis_editor"
@@ -134,6 +140,14 @@ LAYER_TENANT_LOWCODING = 40
 
 def is_business_config_runtime_model(model: Any) -> bool:
     return str(model or "").strip() in BUSINESS_CONFIG_RUNTIME_MODELS
+
+
+def is_product_definition_model(model: Any) -> bool:
+    return str(model or "").strip() in PRODUCT_DEFINITION_MODELS
+
+
+def is_generic_configuration_write_blocked_model(model: Any) -> bool:
+    return is_business_config_runtime_model(model) or is_product_definition_model(model)
 
 
 def _payload_source(payload: Any) -> str:

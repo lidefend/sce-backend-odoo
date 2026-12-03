@@ -84,6 +84,17 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertIn(target, select_iteration_targets([path]))
 
+    def test_product_configuration_authority_paths_have_explicit_targets(self):
+        cases = {
+            "addons/smart_core/utils/backend_contract_boundaries.py":
+                "verify.business_config.unit",
+            "addons/smart_construction_core/views/support/business_category_views.xml":
+                "verify.role_capability_group_authority.unit",
+        }
+        for path, target in cases.items():
+            with self.subTest(path=path):
+                self.assertIn(target, select_iteration_targets([path]))
+
     def test_audited_producers_keep_live_make_owners_without_business_suites(self):
         from scripts.audit.verification_lane_coverage import parse_make
         from scripts.verify.frontend_dev_incremental import AUDITED_TEST_PRODUCER_OWNERS

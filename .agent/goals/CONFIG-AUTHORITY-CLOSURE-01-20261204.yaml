@@ -1,0 +1,45 @@
+schema_version: 1
+
+goal:
+  id: CONFIG-AUTHORITY-CLOSURE-01-20261204
+  title: "Close product capability, enterprise enablement, low-code, and business configuration authority"
+  status: active
+  formal_product_layer: "P0 platform boundary with P1 capability catalog and P3 low-code authoring surfaces"
+  layer_target: >-
+    Product-owned business capability definitions, enterprise scene enablement,
+    low-code presentation overlays, and enterprise-maintained business data.
+  module:
+    - smart_core
+    - smart_construction_core
+  standard_vs_user_specific: construction_industry_standard
+  objective: >-
+    Establish one explicit authority model so business capability definitions are
+    product-owned and read-only to tenants, enterprise administrators only select
+    published scenarios and maintain tenant-owned data, and low-code administrators
+    only override declared presentation or runtime policy through governed contracts.
+  why_here:
+    - smart_core owns generic configuration boundaries, source provenance, and generic page projection.
+    - smart_construction_core owns construction capability definitions and the enterprise product configuration surface.
+    - Tenant low-code must remain an overlay on product facts rather than a second definition of the product.
+  why_not_elsewhere:
+    - The frontend must not infer whether a configuration object is editable or which source wins.
+    - A generic ORM form must not become an undeclared low-code editor for product definition models.
+    - Customer-specific baseline data must not be placed in smart_construction_core.
+  blast_radius:
+    - Business category dictionary action, view, access and enterprise initialization entry.
+    - Product-definition model classification used by generic form settings and write boundaries.
+    - Documentation and guards for capability catalog, scenario enablement, low-code overlays and enterprise dictionaries.
+  acceptance:
+    - Product capability definitions are read-only in the enterprise product configuration surface.
+    - Generic form settings are not injected for product-definition models.
+    - Generic data-write entrypoints reject product-definition model writes.
+    - Enterprise initialization exposes capability/scenario selection rather than global definition editing.
+    - Authority documentation names one owner and one runtime consumer for each configuration class.
+  exclusions:
+    - No migration of existing customer data in this first batch.
+    - No production or persistent demo database mutation.
+    - No frontend renderer, ACL expansion, deployment, or production release.
+    - Full migration of business-category form_policy_json into product-release view orchestration is a follow-up batch.
+  rollback: >-
+    Revert this branch to restore the previous generic editability of business
+    category definitions and the prior enterprise initialization entry labels.

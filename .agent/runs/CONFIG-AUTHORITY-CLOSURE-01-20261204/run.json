@@ -1,0 +1,75 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "ecd1860508c74dd047b500e8fdced752f87349a8",
+  "scope": [
+    ".agent/EXECUTION_PITFALLS.md",
+    ".agent/active-runs.json",
+    ".agent/goals/CONFIG-AUTHORITY-CLOSURE-01-20261204.yaml",
+    ".agent/runs/CONFIG-AUTHORITY-CLOSURE-01-20261204/run.json",
+    "addons/smart_core/app_config_engine/services/assemblers/page_assembler.py",
+    "addons/smart_core/handlers/api_data_write.py",
+    "addons/smart_core/handlers/ui_contract_v2.py",
+    "addons/smart_core/tests/test_api_data_write_id_boundaries.py",
+    "addons/smart_core/tests/test_backend_contract_boundaries.py",
+    "addons/smart_core/tests/test_odoo_native_alignment_boundaries.py",
+    "addons/smart_core/utils/backend_contract_boundaries.py",
+    "addons/smart_construction_core/security/ir.model.access.csv",
+    "addons/smart_construction_core/tests/test_business_category_entry_policy.py",
+    "addons/smart_construction_core/views/support/business_category_views.xml",
+    "addons/smart_construction_core/views/support/enterprise_initialization_views.xml",
+    "docs/architecture/backend_contract_boundaries.md",
+    "docs/ops/iterations/business_config_authority_closure_01_20261204.md",
+    "scripts/verify/frontend_dev_incremental.py",
+    "scripts/verify/test_frontend_dev_incremental.py",
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "existing local Make tools for first-batch static and contract checks; no database or service writes"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.business_config.unit plus the affected smart_construction_core ORM test after implementation",
+      "reason": "Prove the shared product-definition boundary, generic write rejection, read-only capability catalog and enterprise initialization entry."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The batch changes P0 configuration classification, P1 access/view facts and P3 editing-boundary contracts."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI",
+      "reason": "This is a local product-governance batch before exact-head integration; scheduled release qualification is separate."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "The first batch changes backend configuration authority and XML entries only; no frontend renderer change is planned."
+    }
+  },
+  "checks": {
+    "business_config_unit": {
+      "target": "verify.business_config.unit",
+      "inputs": [
+        "addons/smart_core/utils/backend_contract_boundaries.py",
+        "addons/smart_core/tests/test_backend_contract_boundaries.py",
+        "addons/smart_core/tests/test_odoo_native_alignment_boundaries.py",
+        "addons/smart_core/handlers/api_data_write.py",
+        "addons/smart_core/app_config_engine/services/assemblers/page_assembler.py",
+        "make/runtime_ops.mk"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Commit this verified first batch, then start the product-release view_orchestration migration that retires direct business-category form_policy_json structure authority.",
+  "id": "CONFIG-AUTHORITY-CLOSURE-01-20261204",
+  "branch": "refactor/business-config-authority-20261204",
+  "status": "verification_pending",
+  "goal": ".agent/goals/CONFIG-AUTHORITY-CLOSURE-01-20261204.yaml",
+  "record": "docs/ops/iterations/business_config_authority_closure_01_20261204.md"
+}

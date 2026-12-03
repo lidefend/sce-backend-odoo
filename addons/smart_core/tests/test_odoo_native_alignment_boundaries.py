@@ -1837,6 +1837,26 @@ class TestOdooNativeAlignmentBoundaries(TransactionCase):
             for row in action_rows
         ))
 
+    def test_product_definition_models_do_not_expose_generic_form_settings(self):
+        assembler = PageAssembler(self.env, self.env["ir.model"].sudo().env)
+        for model_name in ("sc.business.category", "sc.product.scenario", "sc.product.scenario.entry"):
+            data = {
+                "buttons": [],
+                "toolbar": {"header": [], "sidebar": [], "footer": []},
+                "views": {"form": {}},
+                "fields": {"name": {"string": "Name", "type": "char"}},
+                "render_profile": "edit",
+            }
+            assembler._inject_current_form_settings_action(
+                data,
+                model_name=model_name,
+                action_id=1,
+                render_profile="edit",
+            )
+            self.assertFalse(data["buttons"], model_name)
+            self.assertEqual(data["toolbar"]["header"], [], model_name)
+            self.assertNotIn("current_form_field_settings", data.get("governance", {}), model_name)
+
     def test_transient_create_form_preserves_native_header_apply_action(self):
         assembler = PageAssembler(self.env, self.env["ir.model"].sudo().env)
         data = {

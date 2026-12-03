@@ -27,6 +27,36 @@ class CategoryEntryPolicyTest(unittest.TestCase):
         self.assertEqual(menu.get("groups"), "smart_construction_core.group_sc_cap_business_config_admin")
         action = tree.find(".//record[@id='action_sc_business_category']")
         self.assertEqual(action.find("field[@name='res_model']").text, "sc.business.category")
+        self.assertEqual(action.find("field[@name='name']").text, "业务能力目录")
+        self.assertIn("'create': False", action.find("field[@name='context']").text)
+        form = tree.find(".//record[@id='view_sc_business_category_form']/field[@name='arch']/form")
+        self.assertEqual(form.get("create"), "0")
+        self.assertEqual(form.get("edit"), "0")
+        self.assertEqual(form.get("delete"), "0")
+        tree_view = tree.find(".//record[@id='view_sc_business_category_tree']/field[@name='arch']/tree")
+        self.assertEqual(tree_view.get("create"), "0")
+        self.assertEqual(tree_view.get("edit"), "0")
+        self.assertEqual(tree_view.get("delete"), "0")
+
+    def test_business_config_admin_has_read_only_capability_catalog_access(self):
+        import csv
+
+        with (MODULE / "security/ir.model.access.csv").open() as stream:
+            access = next(
+                row for row in csv.DictReader(stream)
+                if row["id"] == "access_sc_business_category_business_config"
+            )
+        self.assertEqual(
+            [access[key] for key in ("perm_read", "perm_write", "perm_create", "perm_unlink")],
+            ["1", "0", "0", "0"],
+        )
+
+    def test_enterprise_initialization_marks_capability_catalog_read_only(self):
+        tree = ET.parse(MODULE / "views/support/enterprise_initialization_views.xml")
+        button = tree.find(".//button[@name='%(action_sc_business_category)d']")
+        self.assertEqual(button.get("string"), "业务能力目录")
+        group = tree.find(".//group[@name='enterprise_business_foundation']")
+        self.assertIn("企业只读查看", "".join(group.itertext()))
 
     def test_configuration_role_exposes_every_formal_product_configuration_menu(self):
         contract = json.loads(

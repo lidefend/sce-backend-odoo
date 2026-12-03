@@ -4,7 +4,7 @@
         <field name="name">sc.business.category.search</field>
         <field name="model">sc.business.category</field>
         <field name="arch" type="xml">
-            <search string="业务分类">
+            <search string="业务能力目录">
                 <field name="name"/>
                 <field name="code"/>
                 <field name="target_model"/>
@@ -26,7 +26,7 @@
         <field name="name">sc.business.category.tree</field>
         <field name="model">sc.business.category</field>
         <field name="arch" type="xml">
-            <tree string="业务分类字典" default_order="industry_template, domain, sequence, id">
+            <tree string="业务能力目录" create="0" edit="0" delete="0" default_order="industry_template, domain, sequence, id">
                 <field name="sequence" widget="handle"/>
                 <field name="code"/>
                 <field name="name"/>
@@ -45,10 +45,13 @@
         <field name="name">sc.business.category.form</field>
         <field name="model">sc.business.category</field>
         <field name="arch" type="xml">
-            <form string="业务分类字典">
+            <form string="业务能力目录" create="0" edit="0" delete="0">
+                <div class="alert alert-info" role="status">
+                    本目录由产品发布维护。企业使用“业务场景配置”启用已发布能力；业务字典、审批策略和页面展示调整请进入各自专用配置入口。
+                </div>
                 <header>
                     <button name="action_open_target_records" type="object" string="查看业务记录" class="oe_highlight"/>
-                    <button name="action_open_bound_entry" type="object" string="打开绑定入口"/>
+                    <button name="action_open_bound_entry" type="object" string="打开办理入口"/>
                 </header>
                 <sheet>
                     <group>
@@ -94,11 +97,11 @@
     </record>
 
     <record id="action_sc_business_category" model="ir.actions.act_window">
-        <field name="name">业务分类字典</field>
+        <field name="name">业务能力目录</field>
         <field name="res_model">sc.business.category</field>
         <field name="view_mode">tree,form</field>
         <field name="search_view_id" ref="view_sc_business_category_search"/>
-        <field name="context">{'search_default_active': 1, 'search_default_template_construction': 1}</field>
+        <field name="context">{'search_default_active': 1, 'search_default_template_construction': 1, 'create': False, 'edit': False, 'delete': False}</field>
         <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_business_config_admin')])]"/>
     </record>
 

@@ -17,6 +17,8 @@ classify_view_orchestration_contract = boundaries.classify_view_orchestration_co
 ensure_view_orchestration_source = boundaries.ensure_view_orchestration_source
 ensure_lowcode_contract_source_status = boundaries.ensure_lowcode_contract_source_status
 is_business_config_runtime_model = boundaries.is_business_config_runtime_model
+is_product_definition_model = boundaries.is_product_definition_model
+is_generic_configuration_write_blocked_model = boundaries.is_generic_configuration_write_blocked_model
 LOWCODE_SOURCE_STATUS_PRODUCT_RELEASE = boundaries.LOWCODE_SOURCE_STATUS_PRODUCT_RELEASE
 LOWCODE_SOURCE_STATUS_TENANT_RUNTIME = boundaries.LOWCODE_SOURCE_STATUS_TENANT_RUNTIME
 MENU_ORCHESTRATION_SOURCE_TENANT_LOWCODING = boundaries.MENU_ORCHESTRATION_SOURCE_TENANT_LOWCODING
@@ -50,6 +52,15 @@ class BackendContractBoundaryTests(unittest.TestCase):
         self.assertTrue(is_business_config_runtime_model("sc.approval.policy"))
         self.assertTrue(is_business_config_runtime_model("ui.business.config.contract"))
         self.assertFalse(is_business_config_runtime_model("project.project"))
+
+    def test_product_definition_model_scope_is_product_owned(self):
+        self.assertTrue(is_product_definition_model("sc.business.category"))
+        self.assertTrue(is_product_definition_model("sc.product.scenario"))
+        self.assertTrue(is_product_definition_model("sc.product.scenario.entry"))
+        self.assertFalse(is_product_definition_model("sc.dictionary"))
+        self.assertTrue(is_generic_configuration_write_blocked_model("sc.business.category"))
+        self.assertTrue(is_generic_configuration_write_blocked_model("ui.business.config.contract"))
+        self.assertFalse(is_generic_configuration_write_blocked_model("sc.dictionary"))
 
     def test_view_orchestration_source_is_attached_without_overwriting_views(self):
         payload = {"view_orchestration": {"views": {"form": {"fields": [{"name": "name"}]}}}}

@@ -41,6 +41,7 @@ from odoo.addons.smart_core.utils.backend_contract_boundaries import (
     BUSINESS_CONFIG_OWNER_LAYER,
     FORM_FIELD_CONFIG_INTENTS,
     is_business_config_runtime_model,
+    is_product_definition_model,
 )
 
 _RELATION_SEARCH_DIALOG_HOT_CACHE = {}
@@ -2900,7 +2901,7 @@ class PageAssembler:
         model = str(model_name or "").strip()
         if not model or model not in self.env:
             return
-        if is_business_config_runtime_model(model):
+        if is_business_config_runtime_model(model) or is_product_definition_model(model):
             return
         if str(render_profile or data.get("render_profile") or "").strip().lower() not in {"create", "edit", "readonly"}:
             return
