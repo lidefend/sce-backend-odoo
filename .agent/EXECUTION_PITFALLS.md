@@ -740,3 +740,11 @@
 - 必须：幂等验收数据库准备必须校验产品基线参数等 post-install 事实；模块已安装但声明事实缺失时，只能调用该模块提供的幂等声明 hook 修复并提交回读，不能伪造产品键或跳过状态检查。
 - 验证：python3 -m unittest scripts.verify.test_frontend_release_local_entry：31 tests passed；frontend_acceptance_db_ensure.sh 通过 bash -n；修复后仍需同一性能/发布顺序的 exact-head full lane。
 - 来源：PR 1119 run 47182052048: acceptance product baseline is not initialized after performance fresh install; scripts/test/frontend_acceptance_db_ensure.sh
+
+### PIT-091 — 全复用 clean receipt 也必须闭合检查点
+
+- 现象：clean HEAD 的 ci.local.iteration 成功且五个目标全部从已验证回执复用，但 --reuse-clean-worktree 仍报 verified_exact_receipt_missing，pr.push 又退回重复执行。
+- 根因：检查点闭合证明硬性要求 testsRun=true，把 executed=0 的 all-reused 成功回执排除在链外，尽管其 requiredTargets、targetResults、日志摘要和来源复用记录完整。
+- 必须：闭合检查点只要证明所有 required targets 都有可验证 passed 结果即可接受纯复用回执；仅当 testsRun=false 时必须同时要求 reused=true、executed=0、reused count 完整，且每个结果带 reusedFrom 和 reuseReason。
+- 验证：RunScopedPlannerTest 23 tests passed，新增 all-reused checkpoint 回归；verify.frontend.dev.incremental.unit 347 tests passed。
+- 来源：PR 1119 candidate 2d57a3e6709c3da4a844132c188ef3115e212e7a: clean iteration executed=0 reused=5 but CLEAN_REUSE not_run verified_exact_receipt_missing

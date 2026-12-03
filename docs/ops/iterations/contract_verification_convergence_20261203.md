@@ -223,3 +223,22 @@ Odoo 不会对已安装模块再次执行 `post_init_hook`，而原 ensure 只�
 
 `test_frontend_release_local_entry.py` 31 项通过并锁定该修复接线；`bash -n` 通过。
 该 DB 顺序修复仍需新的 clean HEAD full lane 证明 performance 与 release 两个步骤连续执行。
+
+
+### 全复用 clean 回执的检查点闭合（PIT-091）
+
+clean HEAD `2d57a3e6709c3da4a844132c188ef3115e212e7a` 的
+`ci.local.iteration` 已成功复用 5 个目标，并生成目标日志、摘要和来源都完整的
+`executedTargetCount=0` 回执；但 `--reuse-clean-worktree` 仍报
+`verified_exact_receipt_missing`。根因是检查点闭合器硬性要求 `testsRun=true`，把纯复用
+成功回执排除在链外。
+
+闭合条件现区分两种合法终态：
+
+- 真实执行：`testsRun=true`，目标结果完整；
+- 纯复用：`testsRun=false`、`reused=true`、`executedTargetCount=0`，
+  `reusedTargetCount` 覆盖全部 required targets，且每一行都有有效日志摘要、
+  `reusedFrom` 和 `reuseReason`。
+
+新增 all-reused checkpoint 回归；`RunScopedPlannerTest` 23 项和完整
+`verify.frontend.dev.incremental.unit` 347 项通过。`PIT-091` 记录该边界。

@@ -4711,7 +4711,6 @@ def _checkpoint_receipt_closed(root: Path, receipt: dict) -> bool:
             or receipt.get("mode") != "development_incremental_execution"
             or receipt.get("status") != "passed"
             or receipt.get("verificationPassed") is not True
-            or receipt.get("testsRun") is not True
             or not isinstance(identity, dict)
             or identity.get("worktreeClean") is not True
             or not _full_sha(identity.get("head"))
@@ -4762,6 +4761,14 @@ def _checkpoint_receipt_closed(root: Path, receipt: dict) -> bool:
             or not _full_sha(baseline)
         ):
             return False
+        reused_only = (
+            receipt.get("testsRun") is False
+            and receipt.get("reused") is True
+            and receipt.get("executedTargetCount") == 0
+            and receipt.get("reusedTargetCount") == len(required)
+        )
+        if receipt.get("testsRun") is not True and not reused_only:
+            return False
         if sorted(changed_paths) != _committed_paths_between(root, baseline, head):
             return False
         expected_targets, expected_remote = _historical_iteration_partition(root, head, changed_paths)
@@ -4781,6 +4788,13 @@ def _checkpoint_receipt_closed(root: Path, receipt: dict) -> bool:
                 not isinstance(target, str)
                 or row.get("status") != "passed"
                 or row.get("returncode") != 0
+            ):
+                return False
+            if reused_only and (
+                not isinstance(row.get("reusedFrom"), str)
+                or not row.get("reusedFrom")
+                or not isinstance(row.get("reuseReason"), str)
+                or not row.get("reuseReason")
             ):
                 return False
             result_targets.append(target)

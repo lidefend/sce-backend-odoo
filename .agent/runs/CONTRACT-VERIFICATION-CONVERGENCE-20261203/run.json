@@ -708,6 +708,20 @@
       "test_count": 31,
       "evidence": "python3 -m unittest scripts.verify.test_frontend_release_local_entry",
       "reason": "db.ensure now replays the installed bundle's own idempotent merge_construction_product_base_keys hook when the declared product baseline fact is absent, commits it, and re-reads before accepting the environment."
+    },
+    {
+      "check": "all_reused_checkpoint_closure",
+      "status": "failed",
+      "pitfall_id": "PIT-091",
+      "evidence": "https://github.com/lidefend/sce-backend-odoo/actions/runs/47182052048",
+      "reason": "The clean 2d57a3e receipt verified all five required targets from prior receipts but executed zero targets; checkpoint closure rejected testsRun=false, so CLEAN_REUSE could not reuse it."
+    },
+    {
+      "check": "all_reused_checkpoint_closure_fixed",
+      "status": "passed",
+      "test_count": 347,
+      "evidence": "verify.frontend.dev.incremental.unit",
+      "reason": "A closed checkpoint now accepts an all-reused receipt only when executedTargetCount=0, reusedTargetCount covers every required target, and every result carries verified reusedFrom/reuseReason plus valid log evidence. RunScopedPlannerTest and the full 347-test planner pass."
     }
   ],
   "blockers": [

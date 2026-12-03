@@ -6076,6 +6076,7 @@ class RunScopedPlannerTest(unittest.TestCase):
         baseline_sha: str,
         baseline_kind: str = "run_baseline",
         mutate=None,
+        reused_only: bool = False,
     ) -> Path:
         fixture = self.fixture
         affected = incremental.select_iteration_targets(changed_paths)
@@ -6093,13 +6094,22 @@ class RunScopedPlannerTest(unittest.TestCase):
                 "returncode": 0,
                 "log": str(log),
                 "logSha256": hashlib.sha256(log.read_bytes()).hexdigest(),
+                **({
+                    "reusedFrom": ".runtime/prior/receipt.json",
+                    "reuseReason": "verified passed target from prior execution",
+                } if reused_only else {}),
             })
         receipt = {
             "schemaVersion": 1,
             "mode": "development_incremental_execution",
             "status": "passed",
             "verificationPassed": True,
-            "testsRun": True,
+            "testsRun": not reused_only,
+            **({
+                "reused": True,
+                "executedTargetCount": 0,
+                "reusedTargetCount": len(targets),
+            } if reused_only else {}),
             "identity": {
                 "head": head,
                 "tree": fixture.git("rev-parse", f"{head}^{{tree}}"),
@@ -6175,6 +6185,33 @@ class RunScopedPlannerTest(unittest.TestCase):
         self.assertEqual(payload['iterationBaselineSha'], checkpoint)
         self.assertEqual(payload['iterationBaselineKind'], 'verified_incremental_receipt')
         self.assertEqual(payload['changedPathCount'], 1)
+
+    def test_all_reused_clean_receipt_is_a_closed_checkpoint(self):
+        fixture = self.fixture
+        self._install_checkpoint_authority()
+        checkpoint_path = "frontend/apps/web/src/ReusedCheckpoint.vue"
+        latest_path = "frontend/apps/web/src/ReusedLatest.vue"
+        fixture.write(checkpoint_path, "checkpoint")
+        fixture.git("add", ".")
+        fixture.git("commit", "-qm", "reused checkpoint")
+        checkpoint = fixture.git("rev-parse", "HEAD")
+        checkpoint_paths = fixture.git(
+            "diff", "--name-only", fixture.run["baseline_sha"], checkpoint
+        ).splitlines()
+        self._write_checkpoint_receipt(
+            checkpoint,
+            checkpoint_paths,
+            baseline_sha=fixture.run["baseline_sha"],
+            reused_only=True,
+        )
+        fixture.write(latest_path, "latest")
+        fixture.git("add", ".")
+        fixture.git("commit", "-qm", "latest after reused checkpoint")
+
+        resolved, kind, paths = iteration_scope(fixture.root, fixture.run)
+        self.assertEqual(resolved, checkpoint)
+        self.assertEqual(kind, "verified_incremental_receipt")
+        self.assertEqual(paths, [latest_path])
 
     def test_local_checkpoint_preserves_remote_module_obligations(self):
         fixture = self.fixture
