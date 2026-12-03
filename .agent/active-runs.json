@@ -6,6 +6,7 @@
     "fix/native-create-default-authority-20261201": ".agent/runs/NATIVE-CREATE-DEFAULT-AUTHORITY-20261201/run.json",
     "fix/native-intent-write-authority-20261130": ".agent/runs/NATIVE-INTENT-WRITE-AUTHORITY-20261130/run.json",
     "fix/product-default-role-consumption-20261130": ".agent/runs/P0-P1-PRODUCT-DEFAULT-ROLE-CONSUMPTION-20261130/run.json",
+    "fix/published-merge-commit-range-20261203": ".agent/runs/PUBLISHED-MERGE-COMMIT-RANGE-01-20261203/run.json",
     "fix/workspace-home-scenario-convergence-20261130": ".agent/runs/P1-WORKSPACE-HOME-SCENARIO-CONVERGENCE-20261130/run.json",
     "fix/enterprise-center-contract-closure-20261130": ".agent/runs/P1-ENTERPRISE-CENTER-CONTRACT-CLOSURE-20261130/run.json",
     "fix/enterprise-center-lifecycle-20261130": ".agent/runs/P1-ENTERPRISE-CENTER-LIFECYCLE-CLOSURE-20261130/run.json",

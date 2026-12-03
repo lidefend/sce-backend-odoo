@@ -1,0 +1,73 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "723b2d38af8763d6748e1ff80e4e944b77df7bd8",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/PUBLISHED-MERGE-COMMIT-RANGE-01-20261203.yaml",
+    ".agent/runs/PUBLISHED-MERGE-COMMIT-RANGE-01-20261203/run.json",
+    "docs/ops/codex_execution_allowlist.md",
+    "docs/ops/iterations/published_merge_commit_range_01_20261203.md",
+    "make/codex.mk",
+    "scripts/ops/safe_branch_sync_main.py",
+    "scripts/ops/test_safe_branch_sync_main.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "existing local Make tools and isolated Git repositories; no database or service access"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "The published merge validator requires focused positive and negative branch-range tests plus affected governance checks."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The corrected published-history path must pass all required checks on its exact candidate head."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "This ordinary P4 validator repair does not claim release qualification or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "The batch changes only Git synchronization validation."
+    }
+  },
+  "checks": {
+    "published_merge_validator": {
+      "target": "verify.workspace.branch.sync-main",
+      "inputs": [
+        "scripts/ops/safe_branch_sync_main.py",
+        "scripts/ops/test_safe_branch_sync_main.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "results": [
+    {
+      "check": "published_merge_validator",
+      "status": "passed",
+      "test_count": 61,
+      "evidence": ".runtime/agent-runs/PUBLISHED-MERGE-COMMIT-RANGE-01-20261203/published-merge-validator.log"
+    },
+    {
+      "check": "ci_local_iteration",
+      "status": "passed",
+      "executed_targets": 8,
+      "evidence": ".runtime/frontend-dev-validation/executions/20261203T054245Z-1813896-389694290/receipt.json"
+    }
+  ],
+  "blockers": [],
+  "next_exact_step": "Commit and publish the validator repair, verify its exact-head checks and independent review, merge it, then rerun the #1107 published merge from updated main.",
+  "id": "PUBLISHED-MERGE-COMMIT-RANGE-01-20261203",
+  "branch": "fix/published-merge-commit-range-20261203",
+  "status": "active",
+  "goal": ".agent/goals/PUBLISHED-MERGE-COMMIT-RANGE-01-20261203.yaml",
+  "record": "docs/ops/iterations/published_merge_commit_range_01_20261203.md"
+}

@@ -789,8 +789,8 @@ workspace.branch.sync-main.extended: guard.prod.forbid
 # freezes a recovery bundle; finish requires reviewed, staged conflict resolution.
 .PHONY: workspace.branch.merge-main
 workspace.branch.merge-main: guard.prod.forbid
-	@python3 scripts/ops/safe_branch_sync_main.py \
-		--expected-root "$(CURDIR)" --governance-root "$(CURDIR)" \
+	@cd "$(WORKSPACE_BRANCH_SYNC_ROOT)" && python3 "$(ROOT_DIR)/scripts/ops/safe_branch_sync_main.py" \
+		--expected-root "$(WORKSPACE_BRANCH_SYNC_ROOT)" --governance-root "$(ROOT_DIR)" \
 		--expected-branch "$(EXPECTED_BRANCH)" --expected-head "$(EXPECTED_HEAD)" \
 		--expected-old-base "$(EXPECTED_OLD_BASE)" --expected-main "$(EXPECTED_MAIN)" \
 		--expected-remote-head "$(EXPECTED_REMOTE_HEAD)" \

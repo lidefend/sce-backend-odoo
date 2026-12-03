@@ -474,7 +474,14 @@ def validate(
     if allow_extended_history:
         if expected_commit_count is None or expected_commit_count != len(commits):
             raise SyncError("extended sync requires an exact matching EXPECTED_COMMIT_COUNT")
-        minimum = 1 if covered_prefix else MAX_RESPONSIBILITY_COMMITS + 1
+        # Published merges preserve both exact parents instead of replaying the
+        # branch, so short published histories are valid. Ordinary extended
+        # rewrites still retain the larger-history floor.
+        minimum = (
+            1
+            if covered_prefix or published_remote_head
+            else MAX_RESPONSIBILITY_COMMITS + 1
+        )
         if not minimum <= len(commits) <= MAX_EXTENDED_RESPONSIBILITY_COMMITS:
             raise SyncError(
                 "extended responsibility commit count must be within "
