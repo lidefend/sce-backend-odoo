@@ -1,0 +1,96 @@
+{
+  "schema": "contract-generation-mechanisms/v1",
+  "status": "inventory_not_stability_evidence",
+  "structure_owner": "P0",
+  "groups": {
+    "request_and_identity": [
+      "addons/smart_core/controllers/intent_dispatcher.py",
+      "addons/smart_core/core/intent_router.py",
+      "addons/smart_core/security/intent_permission.py",
+      "addons/smart_core/identity/identity_resolver.py"
+    ],
+    "contract_entry": [
+      "addons/smart_core/handlers/ui_contract_v2.py",
+      "addons/smart_core/handlers/ui_contract_v2_adapters.py",
+      "addons/smart_core/handlers/ui_contract_preview.py"
+    ],
+    "native_fact_resolution": [
+      "addons/smart_core/app_config_engine/services/dispatchers/action_dispatcher.py",
+      "addons/smart_core/app_config_engine/services/resolvers/action_resolver.py",
+      "addons/smart_core/app_config_engine/services/contract_service.py",
+      "addons/smart_core/app_config_engine/services/native_parse_service.py"
+    ],
+    "native_view_projection": [
+      "addons/smart_core/core/native_view_projection.py",
+      "addons/smart_core/core/native_view_contract_projection.py",
+      "addons/smart_core/core/native_view_occurrence.py",
+      "addons/smart_core/core/native_qweb_semantics.py",
+      "addons/smart_core/core/native_subview_descriptors.py"
+    ],
+    "configuration_compilation": [
+      "addons/smart_core/core/form_configuration_compiler.py",
+      "addons/smart_core/utils/contract_governance.py",
+      "addons/smart_core/model/ui_business_config_contract.py",
+      "addons/smart_core/core/contract_source_extensions.py",
+      "addons/smart_core/core/contract_content_extensions.py"
+    ],
+    "canonical_assembly": [
+      "addons/smart_core/core/unified_page_contract_v2_assembler.py",
+      "addons/smart_core/handlers/ui_contract_v2_projection.py",
+      "addons/smart_core/handlers/ui_contract_v2_form_structure.py"
+    ],
+    "field_relation_widget": [
+      "addons/smart_core/utils/native_field_descriptor.py",
+      "addons/smart_core/core/native_widget_profile.py",
+      "addons/smart_core/core/native_relation_domain.py",
+      "addons/smart_core/core/contract_runtime/native_widget_contract.py"
+    ],
+    "permission_and_state": [
+      "addons/smart_core/core/native_action_permission.py",
+      "addons/smart_core/core/unified_page_contract_v2_permissions.py",
+      "addons/smart_core/core/unified_page_contract_v2_modifier_dependencies.py",
+      "addons/smart_core/core/native_modifier_context.py",
+      "addons/smart_core/core/native_modifier_comparison.py"
+    ],
+    "action_workflow": [
+      "addons/smart_core/core/native_action_contract.py",
+      "addons/smart_core/core/unified_page_contract_v2_runtime_actions.py",
+      "addons/smart_core/core/workflow_contract_injection.py"
+    ],
+    "scene_page_navigation": [
+      "addons/smart_core/handlers/system_init.py",
+      "addons/smart_core/core/scene_provider.py",
+      "addons/smart_core/core/scene_contract_builder.py",
+      "addons/smart_core/core/runtime_page_contract_builder.py",
+      "addons/smart_core/delivery/navigation_contract_compiler.py",
+      "addons/smart_core/core/page_contracts_builder.py"
+    ],
+    "version_delivery_integrity": [
+      "addons/smart_core/core/contract_version_negotiation.py",
+      "addons/smart_core/core/unified_page_contract_v2_client.py",
+      "addons/smart_core/handlers/ui_contract_v2_authority.py",
+      "addons/smart_core/core/contract_lifecycle.py",
+      "addons/smart_core/core/contract_supply_chain_attestation.py"
+    ],
+    "cache_asset_invalidation": [
+      "addons/smart_core/utils/load_contract_response_cache.py",
+      "addons/smart_core/core/native_view_parsed_cache.py",
+      "addons/smart_core/core/ui_base_contract_asset_producer.py",
+      "addons/smart_core/core/ui_base_contract_asset_repository.py",
+      "addons/smart_core/core/ui_base_contract_asset_event_queue.py"
+    ],
+    "extension_dispatch": [
+      "addons/smart_core/utils/extension_hooks.py"
+    ],
+    "industry_extension": [
+      "addons/smart_construction_core/core_extension.py"
+    ]
+  },
+  "runtime_closure_proven": false,
+  "unclosed": [
+    "Installed extension providers and Odoo registry dispatch dependency closure",
+    "P1 legacy projected/final contract mutators must become validated content declarations",
+    "Per-entry effective configuration dependency fingerprints",
+    "Role/state coverage and independent native fact oracle coverage"
+  ]
+}

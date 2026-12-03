@@ -29,6 +29,7 @@ import logging
 import re
 import sys
 import unittest
+import types
 from pathlib import Path
 from typing import Any
 
@@ -46,6 +47,7 @@ PAYMENT_DETAIL_SEMANTIC = "payment_settlement_detail_collection"
 # could pass while the page and this declaration disagreed.
 sys.path.insert(0, str(REPO_ROOT / "addons" / "smart_core"))
 from core.contract_runtime import semantic_resolver  # noqa: E402
+from core.contract_content_extensions import _apply_field_presentation
 
 _WANTED_ASSIGNMENTS = {
     "ATTACHMENT_ROLE_DECLARATIONS",
@@ -85,6 +87,20 @@ def load_normalizer_namespace() -> dict[str, Any]:
         "_sc_text": lambda value: str(value if value is not None else "").strip(),
     }
     exec(compile(ast.Module(body=body, type_ignores=[]), str(MODULE_REL), "exec"), namespace)
+    provider_path = REPO_ROOT / "addons/smart_construction_core/core_extension.py"
+    provider = next(node for node in ast.parse(provider_path.read_text()).body
+                    if isinstance(node, ast.FunctionDef) and node.name == "smart_core_contract_content")
+    declaration = next(node for node in provider.body if isinstance(node, ast.Assign)
+                       and any(isinstance(target, ast.Subscript)
+                               and isinstance(target.slice, ast.Constant)
+                               and target.slice.value == "field_presentation" for target in node.targets))
+    code = compile(ast.Module(body=[declaration], type_ignores=[]), str(provider_path), "exec")
+    def project(contract, *, model, view_type):
+        scope = {"content": {}, "model": model, "view_type": view_type,
+                 "deepcopy": copy.deepcopy, "_contract_normalizers": types.SimpleNamespace(**namespace)}
+        exec(code, scope)
+        _apply_field_presentation(contract, scope["content"]["field_presentation"])
+    namespace["project_declared_field_presentation"] = project
     return namespace
 
 
@@ -154,7 +170,7 @@ class DeclarationAuthorityTest(unittest.TestCase):
 class NormalizerConsumptionTest(unittest.TestCase):
     def setUp(self) -> None:
         self.namespace = load_normalizer_namespace()
-        self.normalize = self.namespace["normalize_declared_field_presentation"]
+        self.normalize = self.namespace["project_declared_field_presentation"]
 
     def payment_contract(self) -> dict[str, Any]:
         return {

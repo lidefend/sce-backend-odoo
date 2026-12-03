@@ -1,0 +1,65 @@
+schema_version: 1
+goal:
+  id: CONTRACT-VERIFICATION-CONVERGENCE-20261203
+  title: Typed contract ownership and focused verification follow-up
+  status: active
+  formal_product_layer: P0
+  supporting_product_layers:
+  - P1
+  - P4
+  layer_target: P0 native capability projection and generic consumption, P1 business
+    content, P4 precise validation.
+  module:
+  - addons/smart_core
+  - addons/smart_construction_core
+  - frontend/apps/web
+  - config/ci
+  - scripts/ci
+  - scripts/verify
+  - make/codex.mk
+  standard_vs_user_specific: platform_delivery_standard
+  objective: 'Separate follow-up to PR1118: enforce P0 contract ownership and typed
+    P1 content; verify effective configuration facts against generated contracts;
+    separate full audits and eliminate proven duplicate local ORM targets.'
+  product_result: Native configuration facts determine entry views, order, fields
+    and actions. P0 compiles typed P1 content and preserves native capability identity;
+    unsupported generation or consumption produces an explicit gap. Embedded descriptors
+    are bound to their actual child model and actor, and consumed without a default-form
+    fallback. Verification reuses valid stable mechanism evidence and compares affected
+    effective facts with actual contracts. The original shard recovery and bounded
+    execution improvements are retained.
+  why_here: P0 owns protocol structure, generic projection and enforcement. P1 owns
+    industry decisions, calculations, state transitions and business persistence.
+    P4 owns bounded selection and truthful proof; moving business rules into P0 or
+    arbitrary output mutation into P1 would violate this ownership.
+  why_not_elsewhere:
+  - Do not skip, merge or rewrite test outcomes to shorten CI.
+  - Do not reuse evidence from a different runtime tree, dirty input set or failed
+    execution.
+  - Do not copy or symlink secret ENV_FILE values into linked worktrees.
+  - Do not alter backend module coverage, test tags or performance budgets.
+  blast_radius:
+    behavior:
+    - P0/P1 typed contract boundary and native occurrence projection
+    - Explicit full audit versus daily target selection
+    - Five proven duplicate local ORM targets coalesced without new receipt reuse
+      authority
+    exclusions:
+    - new industry behavior, permission expansion and unrelated browser redesign
+    - database contents, deployment and release qualification
+  acceptance:
+  - Native effective view sets remain configuration facts, with explicit unsupported-capability
+    ownership.
+  - Typed P1 content cannot mutate P0 protocol structure; native occurrence policies
+    survive generation and consumption.
+  - Context projection preserves native precedence and live record dependencies within
+    the declared supported scope.
+  - Ordinary backend plans exclude independent full configuration audits and record
+    the exact exclusion; explicit full suites and audit implementation changes include
+    them.
+  - Receipt reuse cannot substitute daily coverage for a required independent audit.
+  - Effective Make definitions prove selector containment before duplicate ORM targets
+    are removed; unknown definitions retain independent execution.
+  rollback: Revert the owned source, consumer, policy and verification changes together;
+    invalidate affected contract caches. Only disposable synthetic test databases
+    are used; no persistent business-data rollback is involved.

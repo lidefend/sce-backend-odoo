@@ -570,6 +570,7 @@ class _TreeFormParserMixin:
         capabilities = {
             "inline_edit": False,
             "can_create": True,
+            "can_write": True,
             "can_delete": True,
             "can_import": True,
         }
@@ -587,6 +588,7 @@ class _TreeFormParserMixin:
                 default_order = root.get('default_order')
                 editable = (root.get('editable') or '').strip().lower()  # bottom/top/''/true
                 capabilities["inline_edit"] = editable in ('bottom', 'top', '1', 'true')
+                capabilities["can_write"] = self._view_bool_attr(root, "edit", True)
                 capabilities["can_create"] = (root.get('create', '1') not in ('0', 'false', 'False'))
                 capabilities["can_delete"] = (root.get('delete', '1') not in ('0', 'false', 'False'))
                 capabilities["can_import"] = (root.get('import', '1') not in ('0', 'false', 'False'))
@@ -619,6 +621,8 @@ class _TreeFormParserMixin:
                         **occurrence_identity,
                         "attributes": attributes,
                         "modifiers": occurrence_modifiers,
+                        "widget_options": self._safe_eval_expr(el.get("options")) if el.get("options") else {},
+                        "context": (self._safe_eval_expr(el.get("context")) or el.get("context")) if el.get("context") else {},
                     }
                     temporal = project_declared_field_temporal(occurrence["field_type"])
                     if temporal:
@@ -1790,7 +1794,7 @@ class _TreeFormParserMixin:
         if not relation_model:
             return {}
         try:
-            fields_map = self.env[relation_model].sudo().fields_get()
+            fields_map = self.env[relation_model].fields_get()
         except Exception:
             _logger.exception("collect x2many relation fields failed for %s", relation_model)
             return {}

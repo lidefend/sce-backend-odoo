@@ -151,6 +151,84 @@ class TestRelationEntryOverrideFailClosed(TransactionCase):
         self.assertEqual(second["relation_entry"], entry)
         self.assertEqual(second["fieldInfo"]["relation_entry"], entry)
 
+    def test_parent_relation_entries_and_overrides_stop_at_child_scope(self):
+        nested = {"type": "field", "name": "project_id", "fieldInfo": {
+            "relation_entry": {"model": "child.target"},
+            "widget_options": {"relation_entry": {"action_id": 99}},
+        }}
+        root = {"type": "field", "name": "project_id", "fieldInfo": {}}
+        views = {"form": {"layout": [root, {"type": "field", "name": "line_ids", "fieldInfo": {
+            "subview": {"form": {"layout": [nested]}}
+        }}]}}
+        self.assembler._project_relation_entries_into_views(views, {"project_id": {"model": "parent.target"}})
+        self.assertEqual(root["fieldInfo"]["relation_entry"]["model"], "parent.target")
+        self.assertEqual(nested["fieldInfo"]["relation_entry"]["model"], "child.target")
+        overrides, errors = self.assembler._relation_entry_overrides_from_views(views)
+        self.assertEqual(overrides, {})
+        self.assertEqual(errors, {})
+
+    def test_embedded_field_uses_its_native_owner_without_default_child_form(self):
+        subview = {"tree": {"columns": ["create_uid"]}}
+        data = {"model": "res.partner", "fields": self.env["res.partner"].fields_get(["child_ids"]),
+            "views": {"form": {"layout": [{"type": "field", "name": "child_ids", "fieldInfo": {
+                "relation": "res.partner", "subview": subview,
+            }}]}}}
+        self.assembler._inject_relation_entry_contract(data, model_name="res.partner")
+        descriptor = subview["fields"]["create_uid"]
+        self.assertEqual(set(subview["fields"]), {"create_uid"})
+        self.assertEqual(descriptor["type"], "many2one")
+        self.assertTrue(descriptor["readonly"])
+        self.assertEqual(descriptor["relationEntry"]["model"], "res.users")
+        self.assertFalse(descriptor["relationEntry"]["can_create"])
+
+    def test_embedded_occurrences_preserve_native_create_restrictions(self):
+        rows = [
+            {"name": "parent_id", "widget_options": {"no_create": True}},
+            {"name": "parent_id", "modifiers": {"readonly": {"kind": "static", "value": True}}},
+        ]
+        subview = {"tree": {"columns": ["parent_id"], "column_occurrences": rows}}
+        data = {"model": "res.partner", "fields": self.env["res.partner"].fields_get(["child_ids"]),
+                "views": {"form": {"layout": [{"type": "field", "name": "child_ids",
+                    "fieldInfo": {"relation": "res.partner", "subview": subview}}]}}}
+        self.assertTrue(self.env["res.partner"].check_access_rights("create", raise_exception=False))
+        self.assembler._inject_relation_entry_contract(data, model_name="res.partner")
+        for row in rows:
+            self.assertFalse(row["fieldDescriptor"]["relationEntry"]["can_create"])
+
+    def test_child_projection_environment_matches_effective_context(self):
+        observed = []
+        original = PageAssembler._inject_relation_entry_contract
+        def capture(assembler, data, **kwargs):
+            observed.append((dict(assembler.env.context), data["context"], kwargs))
+        with patch.object(PageAssembler, "_inject_relation_entry_contract", capture):
+            self.assembler._project_embedded_child({"context": {"embedded_case": "child"}}, "res.partner")
+        env_context, data_context, kwargs = observed[0]
+        self.assertEqual(env_context, data_context)
+        self.assertEqual(env_context["embedded_case"], "child")
+        self.assertNotIn("request_context", kwargs)
+        self.assertIs(PageAssembler._inject_relation_entry_contract, original)
+
+    def test_native_context_can_defer_record_values_without_evaluating_them(self):
+        from odoo.addons.smart_core.core.native_subview_descriptors import DeferredNativeContext
+        result = self.assembler._resolve_embedded_context("{'default_company_id': parent.company_id}", {"model": "res.partner"})
+        self.assertIsInstance(result, DeferredNativeContext)
+        self.assertEqual(result.expression["dependencies"], ["parent.company_id"])
+        self.assertEqual(result.expression["tree"]["kind"], "mapping")
+        loaded = self.assembler._resolve_embedded_context("{'default_company_id': company_id}",
+            {"model": "res.partner", "record": {"company_id": 7}})
+        self.assertIsInstance(loaded, DeferredNativeContext)
+        self.assertEqual(loaded.expression["dependencies"], ["company_id"])
+        tax = self.assembler._resolve_embedded_context("{'append_type_to_tax_name': not parent.invoice_filter_type_domain, 'active_test': True}", {"model": "account.move.line"})
+        self.assertIsInstance(tax, DeferredNativeContext)
+        self.assertEqual(tax.expression["dependencies"], ["parent.invoice_filter_type_domain"])
+
+    def test_deferred_context_chain_cannot_use_stale_static_context(self):
+        from odoo.addons.smart_core.core.form_configuration_compiler import NativeCapabilityGap
+        with self.assertRaises(NativeCapabilityGap) as caught:
+            self.assembler._resolve_embedded_context("{'default_x': context.get('x')}",
+                {"model": "res.partner", "context": {"x": 1}, "deferred_parent_context": True})
+        self.assertEqual(caught.exception.code, "NATIVE_SUBVIEW_CONTEXT_CHAIN_GAP")
+
     def _restricted_relation_assembler(self):
         hidden_group = self.env["res.groups"].create({"name": "Hidden relation menu test"})
         user = self.env["res.users"].with_context(no_reset_password=True).create({

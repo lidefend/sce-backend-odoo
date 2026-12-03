@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {
+  requireEmbeddedFieldDescriptor,
   collectOne2manyDraftValidationFromRows,
   createOne2manyDraftRow,
   initOne2manyRowsFromRelationSource,
@@ -893,3 +894,27 @@ assert.equal(resolveOne2manyColumnInvisible(emptyColumn, {hide_amount: true}), t
 assert.throws(() => resolveOne2manyColumnInvisible(emptyColumn, {}));
 assert.throws(() => resolveOne2manyColumnInvisible({...emptyColumn, modifiers: {column_invisible: {kind: 'field_truthy', field: 'display_type'}}}, {}));
 assert.throws(() => resolveOne2manyRowColumnBehavior(emptyColumn, {}, {hide_amount: false}));
+
+// Embedded fields belong to their host occurrence, not the comodel default form.
+const embeddedActor = { type: 'many2one', relation: 'res.users', relationEntry: {
+  model: 'res.users', can_read: true, can_create: false, can_open: true,
+} };
+const firstHost = { fields: { create_uid: embeddedActor } };
+const secondHost = { fields: { create_uid: { ...embeddedActor,
+  relationEntry: { ...embeddedActor.relationEntry, can_read: false, can_open: false },
+} } };
+assert.equal(requireEmbeddedFieldDescriptor(firstHost, 'create_uid'), embeddedActor);
+assert.equal(requireEmbeddedFieldDescriptor(secondHost, 'create_uid').relationEntry?.can_read, false);
+assert.throws(() => requireEmbeddedFieldDescriptor({ fields: {} }, 'create_uid'));
+assert.throws(() => requireEmbeddedFieldDescriptor({ fields: { create_uid: { type: 'many2one', relation: 'res.users' } } }, 'create_uid'));
+
+const repeatedEmbeddedColumns = one2manyColumnsFromSubview({ tree: { columns: ['create_uid'], column_occurrences: [
+  { name: 'create_uid', field_type: 'many2one', native_locator: 'first',
+    fieldDescriptor: embeddedActor },
+  { name: 'create_uid', field_type: 'many2one', native_locator: 'second',
+    fieldDescriptor: secondHost.fields.create_uid },
+] } }, () => embeddedActor);
+assert.equal(repeatedEmbeddedColumns.length, 2);
+assert.equal(repeatedEmbeddedColumns[0].relationReadable, true);
+assert.equal(repeatedEmbeddedColumns[1].relationReadable, false);
+assert.equal(repeatedEmbeddedColumns[1].nativeFieldDescriptor, secondHost.fields.create_uid);

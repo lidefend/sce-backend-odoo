@@ -1,0 +1,46 @@
+# Contract verification convergence — separate follow-up
+
+Base: restored PR #1118 at 5c94245ea0a62abef48f5b086e39843c5768b24d. Source candidate: 29e5efb88ca81707eb1fc0d05c1cf8a19992e2cb. Existing evidence below is inherited by unchanged relevant inputs, not by SHA alone. This draft does not change PR1118 scope.
+
+### 嵌套视图发生位置与上下文修复
+
+配置定义视图集合，P0 不得另设类型白名单。嵌套字段按当前用户、真实子模型及发生位置投影，空 fieldInfo、父子同名字段隔离已修复；每列独立保留 readonly/options/domain/context，最终装配编译列 domain，查询使用对应描述与上下文。原生 occurrence domain 优先于模型默认 domain，独立复核发现的覆盖错误已修正并加反例。
+
+20 项 smart_core ORM 通过，回执 `.runtime/test-baseline/1796300687917025180/receipt.json`；集合语义、实际查询参数、装配守卫与严格类型检查通过。其后 context/domain 传递改动仍需当前验证。动态 parent/row context 尚无完整运行时承接，明确报 NATIVE_SUBVIEW_CONTEXT_GAP，不伪装配置错误或完整能力覆盖。当前未推送、未触发远端 CI、未合并。
+
+
+### 精准验证与独立审计边界收敛
+
+最新全集诊断回执 `1796300820102227917`：142 声明入口，两组对账共 8 项失败（上次34），集中在原生动态上下文和已发布的 partner 隐藏字段配置。补齐单层 parent/row 的有序上下文步骤、not 数据表达式、查询上下文和依赖失效；实际配置隐藏 user_id 应被尊重，oracle 读取同 actor/action context 下的 native get_view 与有效发布配置，搜索表面亦不再用 sudo 原始 arch。多层动态 frame 和动态 context 链未实现部分明确报 P0 NativeCapabilityGap，不能宣称完整支持。
+
+21项嵌套ORM（`1796301726910373340`）、五个原失败入口回归一方法（`1796301735818619599`）、184项handler边界、查询正反例和严格类型检查通过。改动后的全集仍待当前审计回执。
+
+全集对账拆为独立审计类，日常保留实际失败入口回归。backend计划显式登记 included/excluded 与原因；分片和非分片都遵从，同一策略进入回执身份。显式完整套件及审计实现变动执行全集；普通配置迭代不默认运行全集。旧回执缺少或不匹配审计范围不能授权复用。没有修改通过状态冒充完整机制基线。
+
+
+### 当前声明全集对账通过
+
+回执 `.runtime/test-baseline/1796302814516068352/receipt.json`：2 个完整审计方法成功，两个矩阵均为 142 个声明入口、0 项问题。原始日志为 `.runtime/p4-shard-recovery/final-declared-matrix.log`，结构化结果为 `.runtime/p4-shard-recovery/final-declared-matrix-summary.json`。范围是 configured administrator 的原生配置/契约投影，不代替所有角色、状态和业务写入回读，也不宣称任意未来模块能力均已支持。
+
+冻结计划现在校验独立审计政策、focused范围和每个实际selector；历史估时只接受有限非负数，不改变类/方法数量/selector覆盖身份。161项计划器与回执测试通过。旧P1 finalize的权威闭环引用已迁移为P1 typed content provider与P0 validate/compile链路。当前需完成增量门禁、clean精确HEAD独立复核和新HEAD远端CI；尚未推送、未合并。
+
+
+### 本地验证耗时整改（未宣称整体门禁通过）
+
+本地执行器原为串行目标调度，远端四分片未用于本地。注册表修复后组合门禁通过34个目标，停于前端新增测试两处any；已修复并通过lint与集合语义。保留原回执，不重写为成功。便宜lint/typecheck前置，职责文档及三个守卫有独立入口，回执披露triggerPaths且明确仅目标级映射。尝试的manifest跨内容复用因依赖闭包未证明已撤回，严格复用规则保持。
+
+剩余9个ORM入口去重为4次不同选择：两项page-finalize方法已在73项回执1796304312495856519实际执行；native_action.family覆盖view_set和contract；p0c与action_id入口的MODULE/TEST_TAGS完全相同。保留剩余检查责任，不再从头重复77目标。尚未实现本地分片，不能宣称整个效率目标已完成。
+
+
+### 有界验证收尾
+
+保留34项已通过目标及失败原回执，未重新执行整轮。剩余ORM按实际标签去重并合并：native family 27项通过（1796305514245176013），行业反馈/P0C/工作流50项通过（1796305527659128942）。前端生命周期夹具补嵌套描述；付款状态测试与语义声明测试改为调用实际P1声明/P0编译，分别203项和16项通过。最后未执行目标日志为`.runtime/p4-shard-recovery/final-unexecuted-targets.log`；源码lint和严格类型检查通过。组合门禁的失败历史保持，不伪造整体PASS。
+
+当前本地定向证据已完成，待精确HEAD独立复核和远端集成。未实现本地并行、任意配置影响闭包或跨内容通用复用；这些限制不能冒充效率问题全部解决。
+
+
+### 本地重复验证自动消除
+
+P4计划器通过Make实际展开定义核对纯local.test配方、模块及正向selector包含关系，自动合并五个重复入口：native family覆盖view_set/contract，内容扩展类覆盖两项finalize方法，P0C覆盖同选择器action_id入口。未知配方、额外叶子先决条件、目标专属变量、排除selector均不去重；覆盖责任写入coveredOrmTargets，父目标必须真实执行通过。
+
+当前变更计划79→74个本地目标，18→13个ORM入口，减少约28%独立ORM启动。339项测试11.259秒通过，其中真实Make载体只执行一次并保留组合selector；独立复核无剩余阻断。证据见`.runtime/p4-shard-recovery/orm-dedup-effective-make-tests.log`及`orm-dedup-comparison.json`。本次仅工具变化，不重跑既有业务ORM；未引入跨内容证据复用或并行调度。

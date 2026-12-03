@@ -4060,6 +4060,12 @@ def _compile_native_subview_domain_expressions(value: dict[str, Any]) -> dict[st
         nested = field.get("subview")
         if isinstance(nested, dict):
             field["subview"] = _compile_native_subview_domain_expressions(nested)
+    for kind in ("tree", "list"):
+        for occurrence in _list(_dict(out.get(kind)).get("column_occurrences")):
+            descriptor = _dict(occurrence.get("fieldDescriptor"))
+            raw_domain = descriptor.get("domain")
+            if isinstance(raw_domain, str) and raw_domain.strip():
+                descriptor["domain_expression"] = compile_relation_domain(raw_domain)
     for key in ("subview", "subviews"):
         nested = out.get(key)
         if isinstance(nested, dict):

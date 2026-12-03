@@ -10,12 +10,14 @@ from copy import deepcopy
 from typing import Any, Dict, Optional
 from lxml import etree
 
-from ..core.form_configuration_compiler import FormConfigurationError
+from ..core.form_configuration_compiler import FormConfigurationError, NativeCapabilityGap
+from ..core.contract_content_extensions import apply_contract_content, requested_content_slots
 from ..core.contract_lifecycle import source_meta_for_identity
 from ..core.contract_version_negotiation import (
     ContractNegotiationError,
     negotiate_client_contract,
 )
+from ..core.contract_source_extensions import apply_source_content
 from ..core.base_handler import BaseIntentHandler
 from ..core.intent_execution_result import IntentExecutionResult
 from ..core.native_action_permission import apply_native_action_permission_verdicts
@@ -104,7 +106,7 @@ REASON_SCENE_ACTION_BINDING_INVALID = _authority.REASON_SCENE_ACTION_BINDING_INV
 # contract on the delivery face.  Every change to the assembly inputs must
 # re-pin this literal, and scripts/verify/unified_page_contract_v2_assembler_guard.py
 # fails closed on a drift instead of letting the cache hide the change.
-ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v178"
+ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v179"
 
 
 def _create_defaults_fingerprint(env, model_name, params, ui_params):
@@ -530,58 +532,6 @@ class UiContractV2Handler(BaseIntentHandler):
         normalized = str(name or "").strip()
         return aliases.get(normalized, normalized)
 
-    def _apply_extension_projected_contract_normalizers(
-        self,
-        source_contract: dict[str, Any],
-        *,
-        view_type: str,
-        client_type: str,
-        delivery_profile: str,
-    ) -> dict[str, Any]:
-        payload = call_extension_hook_first(
-            self.env,
-            "smart_core_normalize_projected_contract_data",
-            self.env,
-            source_contract,
-            {
-                "view_type": view_type,
-                "subject": "ui.contract.v2",
-                "meta": {
-                    "intent": self.INTENT_TYPE,
-                    "client_type": client_type,
-                    "delivery_profile": delivery_profile,
-                },
-            },
-        )
-        return dict(payload) if isinstance(payload, dict) else source_contract
-
-    def _apply_extension_unified_page_contract_normalizers(
-        self,
-        contract_v2: dict[str, Any],
-        *,
-        source_contract: dict[str, Any],
-        view_type: str,
-        client_type: str,
-        delivery_profile: str,
-    ) -> dict[str, Any]:
-        payload = call_extension_hook_first(
-            self.env,
-            "smart_core_normalize_unified_page_contract_v2",
-            self.env,
-            contract_v2,
-            {
-                "source_contract": source_contract,
-                "view_type": view_type,
-                "subject": "ui.contract.v2",
-                "meta": {
-                    "intent": self.INTENT_TYPE,
-                    "client_type": client_type,
-                    "delivery_profile": delivery_profile,
-                },
-            },
-        )
-        return dict(payload) if isinstance(payload, dict) else contract_v2
-
     def _v2_policy_projection(self, value: dict[str, Any], *, runtime_carrier: str, source_key: str) -> dict[str, Any]:
         return _adapters.v2_policy_projection(
             value,
@@ -670,6 +620,11 @@ class UiContractV2Handler(BaseIntentHandler):
                         code=304,
                         meta={**result.meta, "etag": delivered_etag},
                     )
+            return result
+        except NativeCapabilityGap as exc:
+            _logger.warning("ui.contract.v2 native capability gap: %s", exc)
+            result = self._err(501, "当前契约尚未完整接管此原生能力")
+            result.error.update(exc.public_details())
             return result
         except FormConfigurationError as exc:
             _logger.warning("ui.contract.v2 configuration rejected: %s", exc)
@@ -1351,9 +1306,9 @@ class UiContractV2Handler(BaseIntentHandler):
                 }
         hook_payload = call_extension_hook_first(
             self.env,
-            "smart_core_finalize_projected_contract_data",
+            "smart_core_source_content",
             self.env,
-            source_contract,
+            deepcopy(source_contract),
             {
                 "view_type": str(view_type or "").strip().lower(),
                 "subject": "ui.contract.v2",
@@ -1367,15 +1322,9 @@ class UiContractV2Handler(BaseIntentHandler):
                 },
             },
         )
-        if isinstance(hook_payload, dict):
-            source_contract = dict(hook_payload)
+        if hook_payload is not None:
+            source_contract = apply_source_content(self.env, source_contract, hook_payload)
         projected_contract_hook_at = time.monotonic()
-        source_contract = self._apply_extension_projected_contract_normalizers(
-            source_contract,
-            view_type=str(view_type or "").strip().lower(),
-            client_type=client_type,
-            delivery_profile=delivery_profile,
-        )
         projected_contract_normalizers_at = time.monotonic()
         self._project_action_group_entitlements(source_contract)
         action_entitlements_at = time.monotonic()
@@ -1407,24 +1356,17 @@ class UiContractV2Handler(BaseIntentHandler):
         self._apply_legacy_visible_list_layout(contract_v2, source_contract)
         self._project_v2_source_policies(contract_v2, source_contract)
         policies_projected_at = time.monotonic()
-        contract_v2 = self._apply_extension_unified_page_contract_normalizers(
-            contract_v2,
-            source_contract=source_contract,
-            view_type=str(view_type or "").strip().lower(),
-            client_type=client_type,
-            delivery_profile=delivery_profile,
-        )
         extensions_normalized_at = time.monotonic()
         self._apply_business_config_form_groups_to_v2(contract_v2, source_contract=source_contract)
         self._enforce_business_list_config_projection(contract_v2, source_contract)
         business_config_projected_at = time.monotonic()
         hook_payload = call_extension_hook_first(
             self.env,
-            "smart_core_finalize_unified_page_contract_v2",
+            "smart_core_contract_content",
             self.env,
-            contract_v2,
+            deepcopy(source_contract),
             {
-                "source_contract": source_contract,
+                "requested_slots": requested_content_slots(contract_v2),
                 "view_type": str(view_type or "").strip().lower(),
                 "subject": "ui.contract.v2",
                 "meta": {
@@ -1436,8 +1378,11 @@ class UiContractV2Handler(BaseIntentHandler):
                 },
             },
         )
-        if isinstance(hook_payload, dict):
-            contract_v2 = dict(hook_payload)
+        if hook_payload is not None:
+            try:
+                contract_v2 = apply_contract_content(contract_v2, hook_payload)
+            except ValueError as exc:
+                raise FormConfigurationError("CONTRACT_CONTENT_INVALID", "industry_content") from exc
         inject_workflow_contract(
             self.env,
             contract_v2,
