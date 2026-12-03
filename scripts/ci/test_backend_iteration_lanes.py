@@ -14,7 +14,7 @@ BASE = "b" * 40
 TREE = "c" * 40
 
 
-def plan(*, suite="product", head=HEAD, base="", modules=None):
+def plan(*, suite="product", head=HEAD, base="", modules=None, tasks=None):
     modules = modules or [f"{suite}_module"]
     return {
         "head": head,
@@ -22,7 +22,11 @@ def plan(*, suite="product", head=HEAD, base="", modules=None):
         "suite": suite,
         "scope_mode": "full",
         "modules": modules,
-        "shards": [{"index": 0, "modules": modules}],
+        "shards": [{
+            "index": 0,
+            "modules": modules,
+            **({"tasks": tasks} if tasks is not None else {}),
+        }],
     }
 
 
@@ -75,6 +79,41 @@ class PlanTests(unittest.TestCase):
                     head=HEAD,
                     suite="product",
                     expected_modules=["product_module"],
+                    allowed_bases={BASE},
+                )
+
+    def test_plan_accepts_unique_segment_tasks_and_rejects_task_drift(self):
+        modules = ["core", "portal"]
+        tasks = [
+            {
+                "module": "core",
+                "execution": f"core__part_{index}",
+                "test_tags": f"*/core:Test{index}",
+            }
+            for index in range(4)
+        ] + [{
+            "module": "portal",
+            "execution": "",
+            "test_tags": "",
+        }]
+        lanes.validate_plan(
+            plan(base=BASE, modules=modules, tasks=tasks),
+            head=HEAD,
+            suite="product",
+            expected_modules=modules,
+            allowed_bases={BASE},
+        )
+        for invalid_tasks in (
+            [*tasks, dict(tasks[0])],
+            [{**task, "execution": "bad execution"} for task in tasks],
+            tasks[:-1],
+        ):
+            with self.subTest(invalid_tasks=invalid_tasks), self.assertRaises(lanes.LaneError):
+                lanes.validate_plan(
+                    plan(base=BASE, modules=modules, tasks=invalid_tasks),
+                    head=HEAD,
+                    suite="product",
+                    expected_modules=modules,
                     allowed_bases={BASE},
                 )
 

@@ -12,10 +12,12 @@
     "docs/ops/iterations/p4_execution_efficiency_01_20261203.md",
     "make/codex.mk",
     "scripts/ci/backend_changed_test_coverage.py",
+    "scripts/ci/backend_iteration_lanes.py",
     "scripts/ci/backend_suite_plan.py",
     "scripts/ci/backend_test_receipt.py",
     "scripts/ci/main_full_release_evidence.py",
     "scripts/ci/test_backend_changed_test_coverage.py",
+    "scripts/ci/test_backend_iteration_lanes.py",
     "scripts/ci/test_backend_test_receipt.py",
     "scripts/ci/test_backend_test_suite_dispatch_contract.py",
     "scripts/ci/test_backend_suite_plan.py",
@@ -76,6 +78,17 @@
         "scripts/ci/test_main_full_release_evidence.py",
         "scripts/test/dependency_baseline.py",
         "scripts/test/test_dependency_baseline.py"
+      ],
+      "kind": "offline"
+    },
+    "backend_iteration_lanes": {
+      "target": "verify.backend_iteration_lanes.unit",
+      "inputs": [
+        "scripts/ci/backend_iteration_lanes.py",
+        "scripts/ci/backend_suite_plan.py",
+        "scripts/ci/test_backend_iteration_lanes.py",
+        "scripts/ci/test_backend_test_suite_dispatch_contract.py",
+        "make/codex.mk"
       ],
       "kind": "offline"
     },
@@ -151,6 +164,12 @@
       "status": "passed",
       "test_count": 6,
       "evidence": "verify.ci.main_full_release.unit"
+    },
+    {
+      "check": "backend_iteration_lanes",
+      "status": "passed",
+      "test_count": 21,
+      "evidence": "verify.backend_iteration_lanes.unit"
     },
     {
       "check": "github_actions_security",
@@ -261,12 +280,45 @@
       "status": "passed",
       "executed_targets": 7,
       "evidence": ".runtime/frontend-dev-validation/executions/20261203T110732Z-194786-294960279/receipt.json"
+    },
+    {
+      "check": "remote_integration",
+      "status": "passed",
+      "head": "5c94245ea0a62abef48f5b086e39843c5768b24d",
+      "workflows": {
+        "frontend_release_gate": 47122539204,
+        "professional_quality_gate": 47122538715,
+        "public_guard": 47122538817,
+        "merge_policy_gate": 47122538635
+      },
+      "backend_shard_durations_seconds": [446, 622, 378, 667],
+      "evidence": "All four exact-head required workflows succeeded; no failed checks."
+    },
+    {
+      "check": "merge_preflight_plan_reader",
+      "status": "failed",
+      "head": "5c94245ea0a62abef48f5b086e39843c5768b24d",
+      "failure_class": "validation_tool_defect",
+      "pitfall_id": "PIT-082",
+      "evidence": "make pr.merge.preflight: frozen plan identity/scope mismatch",
+      "reason": "backend_iteration_lanes still treated each module as unique across shards after smart_construction_core gained four exact execution tasks."
+    },
+    {
+      "check": "merge_preflight_plan_reader_recovery",
+      "status": "passed",
+      "test_count": 129,
+      "evidence": "test_backend_iteration_lanes + backend_suite_plan + dispatch workflow contract; verify.backend_iteration_lanes.unit passed 21 tests independently"
+    },
+    {
+      "check": "ci_local_iteration_merge_reader_recovery",
+      "status": "passed",
+      "executed_targets": 5,
+      "evidence": ".runtime/frontend-dev-validation/executions/20261203T142522Z-1694876-495337532/receipt.json",
+      "log": ".runtime/frontend-dev-validation/executions/20261203T142522Z-1694876-495337532/iteration.log"
     }
   ],
-  "blockers": [
-    "Home objects test must own its fixture; replacement exact-head integration pending."
-  ],
-  "next_exact_step": "Run changed-test ORM lane for self-contained home object fixture, then independently review and publish replacement candidate.",
+  "blockers": [],
+  "next_exact_step": "Commit the PIT-082 plan-reader repair, publish the new clean HEAD through make pr.push, then verify exact-head required CI and merge preflight before merging PR 1118.",
   "id": "P4-EXECUTION-EFFICIENCY-01-20261203",
   "branch": "refactor/p4-execution-efficiency-20261203",
   "status": "active",
