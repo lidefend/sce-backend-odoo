@@ -111,6 +111,29 @@ class Fixture:
             for name,data in members.items():archive.writestr(name,data)
         self.data[key]=stream.getvalue();artifact['digest']='sha256:'+hashlib.sha256(stream.getvalue()).hexdigest()
 
+    def change_segment_selection(self):
+        for artifact in self.artifacts['professional_quality_gate.yml']:
+            if not artifact['name'].startswith('backend-execution'):
+                continue
+            key=f"actions/artifacts/{artifact['id']}/zip"
+            members=receipts.archive_members(self.data[key])
+            for name in members:
+                if '/orm/' not in name or not name.endswith('/receipt.json'):
+                    continue
+                row=json.loads(members[name])
+                if not row.get('execution'):
+                    continue
+                row['selection']='/'+row['module']
+                members[name]=encoded(row)
+                stream=io.BytesIO()
+                with zipfile.ZipFile(stream,'w',zipfile.ZIP_DEFLATED) as archive:
+                    for member_name,data in members.items():
+                        archive.writestr(member_name,data)
+                self.data[key]=stream.getvalue()
+                artifact['digest']='sha256:'+hashlib.sha256(stream.getvalue()).hexdigest()
+                return
+        raise AssertionError('segmented ORM receipt fixture missing')
+
     def suite(self, workflow, suite, prefix):
         run=self.runs[workflow];plan=plans.build_plan('',self.head,suite=suite,include_inputs=True);plan_raw=encoded(plan)
         self.job(workflow,prefix+' / plan');self.job(workflow,prefix+' / verify_coverage')
@@ -119,7 +142,8 @@ class Fixture:
         for shard in plan['shards']:
             self.job(workflow,f"{prefix} / backend_suite ({shard['index']})")
             members={'scope-plan.json':plan_raw}
-            for module in shard['modules']:
+            for task in shard['tasks']:
+                module=task['module'];execution=task.get('execution','')
                 classes=[row for row in plan['changed_test_coverage'] if row['module']==module]
                 kind=kinds[module];count=max(1,len(classes))
                 # Native host unittest records its actual environment in python.json,
@@ -130,16 +154,19 @@ class Fixture:
                     log=(''.join(f"2026-11-27 00:00:00 INFO fixture_db {row['logger']}: Starting {row['class']}.{row['method']} ...\n" for row in classes)+f"0 failed, 0 error(s) of {count} tests when loading database 'fixture_db'\n").encode()+receipts.ENV_MARKER.encode()+encoded({'python':'3.fixture','packages':[{'name':'fixture'}]})+b'\n'
                 runtime={'services':{name:{'image_id':'sha256:'+'1'*64} for name in ('db','redis')},'odoo_image_id':'sha256:'+'2'*64}
                 files={'execution.log':log,'runtime.json':encoded(runtime),'python.json':encoded({'python':'3.fixture','packages':[{'name':'fixture'}]})}
-                row=dict(schema=receipts.SCHEMA,module=module,kind=kind,execution='',source_head=self.head,source_tree=self.tree,
+                row=dict(schema=receipts.SCHEMA,module=module,kind=kind,execution=execution,source_head=self.head,source_tree=self.tree,
                     input_binding={'policy':'whole-tracked-tree/v1','tree':self.tree},
                     test_source_blobs=plans.impact.git('ls-tree','-r',self.head,'--',*[root+'/'+module+'/tests' for root in plans.impact.ROOTS]).strip().splitlines(),
-                    selection='/'+module if kind=='orm' else 'test*.py',
-                    integration_base='',exit_code=0,test_count=count,database='fixture_db' if classes else '',scope_plan=receipts.scope_reference(plan_raw,head=self.head,base='',module=module),
+                    selection=(task.get('test_tags') or '/'+module) if kind=='orm' else 'test*.py',
+                    integration_base='',exit_code=0,test_count=count,database='fixture_db' if classes else '',scope_plan=receipts.scope_reference(plan_raw,head=self.head,base='',module=module,execution=execution),
                     issued_at=self.now.isoformat(),expires_at=(self.now+timedelta(hours=24)).isoformat(),reuse_ready=False,
                     provenance={'GITHUB_REPOSITORY':dispatch.REPOSITORY,'GITHUB_RUN_ID':str(run['id']),'GITHUB_RUN_ATTEMPT':'1'},
                     files={k:hashlib.sha256(v).hexdigest() for k,v in files.items()})
                 files['receipt.json']=encoded(row)
-                for name,raw in files.items():members[f'{module}/{kind}/{name}']=raw
+                prefix_path=f'{module}/{kind}/'
+                if execution:
+                    prefix_path+=execution+'/'
+                for name,raw in files.items():members[prefix_path+name]=raw
             self.artifact(workflow,f"backend-execution-{run['id']}-{suite}-{shard['index']}",members)
         self.artifact(workflow,f"changed-test-coverage-{run['id']}-{suite}",{'changed-test-coverage.json':encoded({'head':self.head,'base':'','tests':[dict(row,status='executed') for row in plan['changed_test_coverage']],'pending':[]})})
 
@@ -301,6 +328,10 @@ class OperatorCliTests(unittest.TestCase):
                 print('[qualification-execution-negative] '+fact,flush=True)
                 code,text,result,_=self.execute(lambda fixture:fixture.change_execution_fact(fact))
                 self.assertNotEqual(code,0,text);self.assertIn(reason,text);self.assertNotIn('verified_at',result)
+        code,text,result,_=self.execute(lambda fixture:fixture.change_segment_selection())
+        self.assertNotEqual(code,0,text)
+        self.assertIn('exact module segment selection',text)
+        self.assertNotIn('verified_at',result)
 
     def test_wait_queries_only_nonterminal_runs_and_rechecks_final_main(self):
         code,text,result,calls=self.execute(pending=True)

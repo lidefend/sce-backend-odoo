@@ -135,22 +135,45 @@ def redacted_log(log: Path, secrets_file: Path | None = None) -> str:
     return text
 
 
-def scope_reference(raw: bytes, *, head: str, base: str, module: str) -> dict:
+def scope_reference(
+    raw: bytes,
+    *,
+    head: str,
+    base: str,
+    module: str,
+    execution: str = '',
+) -> dict:
     plan = json.loads(raw)
     inventory = plan.get('input_inventory') or {}
     target = (inventory.get('targets') or {}).get(module) or {}
-    membership = [name for shard in plan.get('shards',[]) for name in shard.get('modules',[])]
+    has_tasks = any('tasks' in shard for shard in plan.get('shards', []))
+    if has_tasks:
+        membership_count = sum(
+            task.get('module') == module
+            and task.get('execution', '') == execution
+            for shard in plan.get('shards', [])
+            for task in shard.get('tasks', [])
+        )
+    else:
+        membership_count = sum(
+            name == module
+            for shard in plan.get('shards', [])
+            for name in shard.get('modules', [])
+        )
     if (plan.get('head') != head or plan.get('base') != base
-            or module not in plan.get('modules',[]) or membership.count(module) != 1
+            or module not in plan.get('modules',[]) or membership_count != 1
             or inventory.get('schema') != 'backend-known-input-inventory/v1'
             or target.get('target') != module
             or not re.fullmatch('[0-9a-f]{64}',str(target.get('known_inputs_sha256','')))):
         raise ValueError('scope plan identity or target mismatch')
     if not base and plan.get('mode') not in ('full','explicit_override'):
         raise ValueError('missing integration base without explicit full scope')
-    return {'sha256':digest(raw),'target':module,'known_inputs_sha256':target['known_inputs_sha256'],
-            'integration_base':base,'selection_mode':plan['mode'],
-            'dependency_closure_complete':bool(target.get('dependency_closure_complete'))}
+    reference = {'sha256':digest(raw),'target':module,'known_inputs_sha256':target['known_inputs_sha256'],
+                 'integration_base':base,'selection_mode':plan['mode'],
+                 'dependency_closure_complete':bool(target.get('dependency_closure_complete'))}
+    if execution:
+        reference['execution'] = execution
+    return reference
 
 
 def archive_attempt(*, output: Path, module: str, kind: str, attempt: int, head: str,
@@ -222,7 +245,13 @@ def record(root: Path, *, module: str, kind: str, head: str, base: str,
         command('git', 'cat-file', '-e', base + '^{commit}', cwd=root)
     elif scope_plan is None:
         raise ValueError('missing integration base without full scope plan')
-    scope = scope_reference(scope_plan.read_bytes(),head=head,base=base,module=module) if scope_plan else None
+    scope = scope_reference(
+        scope_plan.read_bytes(),
+        head=head,
+        base=base,
+        module=module,
+        execution=execution,
+    ) if scope_plan else None
     tree = command('git', 'rev-parse', head + '^{tree}', cwd=root)
     candidates = [prefix for prefix in ('addons/' + module, 'demo_addons/' + module)
                   if command('git', 'ls-tree', '-r', '--name-only', head, '--', prefix + '/__manifest__.py', cwd=root)]
@@ -319,7 +348,8 @@ def verify(directory: Path, *, expected_head: str, expected_digest: str,
             raise ValueError('evidence bytes changed: ' + name)
     if receipt.get('scope_plan') is not None:
         if scope_plan is None or scope_reference(scope_plan.read_bytes(),head=expected_head,
-                base=receipt['integration_base'],module=receipt['module']) != receipt['scope_plan']:
+                base=receipt['integration_base'],module=receipt['module'],
+                execution=receipt.get('execution','')) != receipt['scope_plan']:
             raise ValueError('scope plan missing or changed')
     # Integrity is not provenance authentication. Never promote this local
     # check to a successful reusable test verdict, even if JSON requests it.

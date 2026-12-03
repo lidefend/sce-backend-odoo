@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import argparse
+import ast
+from collections import Counter
 import fnmatch
 import hashlib
 import json
@@ -43,6 +45,28 @@ def module_runtime_weights() -> dict[str, float]:
                 or type(value) not in (int, float) or not math.isfinite(value) or value <= 0):
             raise ValueError('invalid backend module runtime weight')
         result[name] = float(value)
+    return result
+
+
+def module_segment_limits() -> dict[str, int]:
+    """Load reviewed heavy-module split points from the runtime authority."""
+    path = Path(__file__).resolve().parents[2] / MODULE_WEIGHTS_PATH
+    try:
+        data = json.loads(path.read_text(encoding='utf-8'))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise ValueError('invalid backend module runtime weights') from exc
+    segments = data.get('module_segments', {})
+    if not isinstance(segments, dict):
+        raise ValueError('invalid backend module segments')
+    result = {}
+    for name, count in segments.items():
+        if (not isinstance(name, str)
+                or not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*', name)
+                or type(count) is not int
+                or count < 2
+                or count > 4):
+            raise ValueError('invalid backend module segment limit')
+        result[name] = count
     return result
 
 
@@ -126,6 +150,193 @@ def partition(
     if sorted(flattened) != ordered or len(set(flattened)) != len(ordered):
         raise ValueError('shard union differs from selected scope')
     return shards
+
+
+def partition_tasks(
+    tasks: list[dict],
+    limit: int = 4,
+    groups: list[list[str]] | None = None,
+) -> list[dict]:
+    """Pack exact execution tasks while preserving module installation affinity."""
+    if not tasks or not 1 <= limit <= 4:
+        raise ValueError('execution tasks and bounded parallelism are required')
+    modules = {task.get('module') for task in tasks}
+    if any(not isinstance(module, str) for module in modules):
+        raise ValueError('execution task module is invalid')
+    executions = set()
+    for task in tasks:
+        module = task['module']
+        execution = task.get('execution', '')
+        test_tags = task.get('test_tags', '')
+        duration = task.get('estimated_duration_seconds')
+        if (not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*', module)
+                or (execution and not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_-]*', execution))
+                or not isinstance(test_tags, str)
+                or (type(duration) not in (int, float) or not math.isfinite(duration) or duration < 0)):
+            raise ValueError('invalid execution task')
+        key = (module, execution)
+        if key in executions:
+            raise ValueError('duplicate execution task')
+        executions.add(key)
+    units = []
+    grouped = set()
+    for group in groups or []:
+        group_set = set(group)
+        if (not group or len(group_set) != len(group)
+                or not group_set <= modules or grouped & group_set):
+            raise ValueError('affinity groups must be nonempty disjoint subsets of tasks')
+        units.append([task for task in tasks if task['module'] in group_set])
+        grouped.update(group_set)
+    units.extend([[task] for task in tasks if task['module'] not in grouped])
+    count = min(limit, len(units))
+    unit_weight = lambda unit: sum(float(task['estimated_duration_seconds']) for task in unit)
+    weighted = sorted(
+        units,
+        key=lambda unit: (
+            -unit_weight(unit),
+            sorted((task['module'], task.get('execution', '')) for task in unit),
+        ),
+    )
+    buckets = [[] for _ in range(count)]
+    loads = [0.0 for _ in range(count)]
+    for unit in weighted:
+        index = min(
+            range(count),
+            key=lambda candidate: (
+                loads[candidate],
+                len(buckets[candidate]),
+                candidate,
+            ),
+        )
+        buckets[index].extend(unit)
+        loads[index] += unit_weight(unit)
+    shards = []
+    flattened = []
+    for index, bucket in enumerate(buckets):
+        ordered_tasks = sorted(
+            bucket,
+            key=lambda task: (task['module'], task.get('execution', ''), task.get('test_tags', '')),
+        )
+        flattened.extend((task['module'], task.get('execution', '')) for task in ordered_tasks)
+        shards.append({
+            'index': index,
+            'modules': sorted({task['module'] for task in ordered_tasks}),
+            'tasks': ordered_tasks,
+            'estimated_duration_seconds': loads[index],
+        })
+    if len(flattened) != len(set(flattened)) or set(flattened) != executions:
+        raise ValueError('execution task partition differs from selected tasks')
+    return shards
+
+
+def _active_test_class_counts(head: str, module: str) -> dict[str, int]:
+    """Return classes imported by the module test package, by direct test count."""
+    init_path = f'addons/{module}/tests/__init__.py'
+    tree = ast.parse(impact.git('show', f'{head}:{init_path}'), filename=init_path)
+    imported = []
+    for node in tree.body:
+        if not isinstance(node, ast.ImportFrom) or node.level != 1:
+            continue
+        imported.extend(alias.name for alias in node.names)
+    counts: Counter[str] = Counter()
+    for test_module in sorted(set(imported)):
+        path = f'addons/{module}/tests/{test_module}.py'
+        source = impact.git('show', f'{head}:{path}')
+        for row in changed_coverage.inventory(source, path):
+            counts[row['class']] += 1
+    if not counts:
+        raise ValueError(f'segmented module has no active test classes: {module}')
+    return dict(counts)
+
+
+def segment_class_counts(
+    class_counts: dict[str, int],
+    *,
+    module: str,
+    total_duration_seconds: float,
+    limit: int,
+) -> list[dict]:
+    """Partition active classes deterministically by direct test-method count."""
+    if (not class_counts or not 2 <= limit <= 4
+            or any(not isinstance(name, str) or type(count) is not int or count <= 0
+                   for name, count in class_counts.items())):
+        raise ValueError('invalid test-class segmentation input')
+    count = min(limit, len(class_counts))
+    buckets = [[] for _ in range(count)]
+    loads = [0 for _ in range(count)]
+    for name, method_count in sorted(class_counts.items(), key=lambda item: (-item[1], item[0])):
+        index = min(range(count), key=lambda candidate: (loads[candidate], candidate))
+        buckets[index].append(name)
+        loads[index] += method_count
+    total_methods = sum(class_counts.values())
+    segments = []
+    for index, classes in enumerate(buckets):
+        if not classes:
+            raise ValueError('segmented test class partition contains an empty segment')
+        ordered = sorted(classes)
+        segments.append({
+            'id': f'{module}__part_{index}',
+            'classes': ordered,
+            'test_tags': ','.join(f'*/{module}:{name}' for name in ordered),
+            'test_method_count': loads[index],
+            'estimated_duration_seconds': (
+                float(total_duration_seconds) * loads[index] / total_methods
+            ),
+        })
+    return segments
+
+
+def execution_tasks(
+    head: str,
+    modules: list[str],
+    durations: dict[str, float],
+    *,
+    segment_limits: dict[str, int] | None = None,
+) -> tuple[list[dict], dict[str, list[dict]]]:
+    """Build module or exact test-class tasks and the manifest that proves coverage."""
+    limits = module_segment_limits() if segment_limits is None else segment_limits
+    tasks = []
+    manifest = {}
+    for module in sorted(modules):
+        limit = limits.get(module)
+        if not limit:
+            tasks.append({
+                'module': module,
+                'execution': '',
+                'test_tags': '',
+                'estimated_duration_seconds': float(durations.get(module, 1)),
+            })
+            continue
+        segments = segment_class_counts(
+            _active_test_class_counts(head, module),
+            module=module,
+            total_duration_seconds=float(durations.get(module, 1)),
+            limit=limit,
+        )
+        manifest[module] = segments
+        for segment in segments:
+            tasks.append({
+                'module': module,
+                'execution': segment['id'],
+                'test_tags': segment['test_tags'],
+                'test_method_count': segment['test_method_count'],
+                'estimated_duration_seconds': segment['estimated_duration_seconds'],
+            })
+    return tasks, manifest
+
+
+def shard_task_rows(plan: dict) -> list[dict]:
+    rows = []
+    for shard in plan.get('shards', []):
+        tasks = shard.get('tasks')
+        if tasks is None:
+            tasks = [{
+                'module': module,
+                'execution': '',
+                'test_tags': '',
+            } for module in shard.get('modules', [])]
+        rows.extend(tasks)
+    return rows
 
 
 def preparation_groups(graph: dict, modules: list[str]) -> list[list[str]]:
@@ -286,15 +497,19 @@ def build_plan(
         for name in selected['modules']
         if name in weights
     }
+    tasks, module_segments = execution_tasks(head, selected['modules'], durations)
+    shards = partition_tasks(tasks, groups=groups) if selected['modules'] else []
     plan = {**selected, 'base': base, 'head': head, 'suite': suite, 'scope_mode': 'full',
             'changed_deletions': sorted(deleted_paths),
             'preparation_groups': groups,
-            'shards': partition(selected['modules'], durations=durations, groups=groups) if selected['modules'] else []}
+            'module_segments': module_segments,
+            'shards': shards}
     plan['shard_scheduling'] = {
-        'method': 'dependency_affinity_then_longest_processing_time' if groups else 'longest_processing_time',
-        'estimate_policy': 'reviewed_observed_module_seconds',
+        'method': 'dependency_affinity_and_test_class_segments_then_longest_processing_time',
+        'estimate_policy': 'observed_module_seconds_allocated_by_active_test_methods',
         'duration_source': 'authenticated_history_then_observed_baseline',
         'weighted_modules': sorted(durations),
+        'segmented_modules': sorted(module_segments),
     }
     module_scope = set(plan['modules'])
     coverage = changed_coverage.changed_tests(base, head)
@@ -446,11 +661,18 @@ def build_focused_plan(base: str, head: str, *, include_inputs: bool = False) ->
             for group in complete.get('preparation_groups', [])
         ]
         groups = [group for group in groups if len(group) > 1]
+        tasks, _module_segments = execution_tasks(
+            head,
+            modules,
+            {},
+            segment_limits={},
+        )
         complete.update(
             scope_mode='focused',
             modules=modules,
             preparation_groups=groups,
-            shards=partition(modules, groups=groups),
+            module_segments={},
+            shards=partition_tasks(tasks, groups=groups),
             focused_modules=modules,
             focused_selectors=selectors,
             focused_orm_files={
@@ -720,12 +942,25 @@ def apply_reuse_decision(plan: dict, decisions: list[dict]) -> dict:
     }
     groups = [sorted(set(group) & run_set) for group in plan.get('preparation_groups', [])]
     groups = [group for group in groups if group]
-    result['shards'] = partition(run, durations=durations, groups=groups) if run else []
+    segment_limits = {
+        module: len(segments)
+        for module, segments in (plan.get('module_segments') or {}).items()
+        if segments
+    }
+    tasks, module_segments = execution_tasks(
+        plan['head'],
+        run,
+        durations,
+        segment_limits=segment_limits,
+    )
+    result['module_segments'] = module_segments
+    result['shards'] = partition_tasks(tasks, groups=groups) if run else []
     result['shard_scheduling'] = {
-        'method': 'dependency_affinity_then_longest_processing_time' if groups else 'longest_processing_time',
+        'method': 'dependency_affinity_and_test_class_segments_then_longest_processing_time',
         'estimate_policy': 'conservative_sum_without_assumed_preparation_savings',
         'duration_source': 'historical_actual_duration_or_unit_weight',
         'weighted_modules': sorted(durations),
+        'segmented_modules': sorted(module_segments),
     }
     result['reuse_decision'] = {'schema': 'backend-reuse-decision/v1',
                                 'run': run, 'reuse': reuse, 'block': block,
@@ -742,14 +977,41 @@ def validate_execution_plan(plan: dict, required: dict) -> dict:
     if plan.get('suite', 'product') != required.get('suite', 'product'):
         raise ValueError('frozen plan differs from required suite')
     shards = plan.get('shards', [])
-    executed = [name for shard in shards for name in shard['modules']]
     reused = plan.get('reuse_decision', {}).get('reuse', [])
-    if (len(executed) != len(set(executed)) or len(reused) != len(set(reused))
+    tasks = shard_task_rows(plan)
+    has_tasks = any('tasks' in shard for shard in shards)
+    task_keys = [(task.get('module'), task.get('execution', '')) for task in tasks]
+    executed = [module for module, _execution in task_keys]
+    if (len(reused) != len(set(reused))
             or set(executed) & set(reused)
             or set(executed) | set(reused) != set(required['modules'])
             or [s['index'] for s in shards] != list(range(len(shards)))
             or any(not s['modules'] for s in shards) or len(shards) > 4):
         raise ValueError('execution and reuse must partition required module identities')
+    if has_tasks:
+        if len(task_keys) != len(set(task_keys)) or any(
+            not isinstance(module, str)
+            or (execution and not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_-]*', execution))
+            for module, execution in task_keys
+        ):
+            raise ValueError('execution tasks must have unique exact identities')
+        segments = plan.get('module_segments', {})
+        required_segments = required.get('module_segments', {})
+        for module in set(executed):
+            module_tasks = [task for task in tasks if task['module'] == module]
+            expected_segments = segments.get(module, [])
+            if expected_segments:
+                if expected_segments != required_segments.get(module):
+                    raise ValueError('frozen module segments differ from exact source')
+                expected_executions = [segment['id'] for segment in expected_segments]
+                actual_executions = [task.get('execution', '') for task in module_tasks]
+                if (len(actual_executions) != len(expected_executions)
+                        or set(actual_executions) != set(expected_executions)):
+                    raise ValueError('module segment tasks differ from exact coverage manifest')
+                if sum(segment['test_method_count'] for segment in expected_segments) <= 0:
+                    raise ValueError('module segments contain no test methods')
+            elif len(module_tasks) != 1 or module_tasks[0].get('execution', ''):
+                raise ValueError('unsegmented module must have one whole-module task')
     if reused:
         decisions = plan['reuse_decision']['decisions']
         isolated = [row for row in decisions if row.get('authority') == 'isolated_python' and row['target'] in reused]
@@ -785,6 +1047,24 @@ def verify_execution_coverage(plan: dict, receipts: list[dict]) -> None:
     actual = {module for module, _kind, _execution in seen}
     if actual != expected:
         raise ValueError('actual receipt modules differ from frozen execution scope')
+    tasks = shard_task_rows(plan)
+    if any('tasks' in shard for shard in plan.get('shards', [])):
+        for module, segments in (plan.get('module_segments') or {}).items():
+            if module not in expected:
+                continue
+            expected_executions = {
+                segment['id']
+                for segment in segments
+            }
+            actual_executions = {
+                execution
+                for receipt_module, kind, execution in seen
+                if receipt_module == module and kind == 'orm'
+            }
+            if actual_executions != expected_executions:
+                raise ValueError(
+                    f'segmented execution receipts differ for {module}'
+                )
 
 
 def locate_scope_plan(receipt_path: Path) -> Path:
@@ -830,12 +1110,13 @@ def main() -> None:
     parser.add_argument('--selectors', action='store_true', help='Print exact selectors for one focused module')
     parser.add_argument('--orm-files', action='store_true', help='Print changed ORM test files for one focused module')
     parser.add_argument('--python-files', action='store_true', help='Print changed pure-Python test files for one focused module')
+    parser.add_argument('--module-tasks', action='store_true', help='Print exact execution tasks for one module in the selected shard')
     parser.add_argument('--module')
     parser.add_argument('--previous-candidate', action='append', help='Repeat for exact historical candidates, including same-SHA retry; source comparison only')
     parser.add_argument('--receipt-history', type=Path, help='JSON list of exact remote artifact locators; authenticate and select per target without skipping CI')
     parser.add_argument('--discover-receipts', action='store_true', help='Discover recent successful remote receipts and apply authenticated reuse before partition')
     args = parser.parse_args()
-    lookup = args.selectors or args.orm_files or args.python_files
+    lookup = args.selectors or args.orm_files or args.python_files or args.module_tasks
     if lookup and args.frozen_plan:
         if args.input_inventory:
             raise ValueError('frozen lookup cannot request input inventory')
@@ -882,6 +1163,21 @@ def main() -> None:
         if not values:
             raise ValueError('module has no focused Python files')
         print(' '.join(values))
+        return
+    if args.module_tasks:
+        if not args.module or args.shard is None:
+            raise ValueError('module task lookup requires module and shard')
+        if not 0 <= args.shard < len(plan['shards']):
+            raise ValueError('shard outside selected scope')
+        tasks = [
+            task
+            for task in shard_task_rows({'shards': [plan['shards'][args.shard]]})
+            if task['module'] == args.module
+        ]
+        if not tasks:
+            raise ValueError('module is not assigned to the selected shard')
+        for task in sorted(tasks, key=lambda row: row.get('execution', '')):
+            print(json.dumps(task, sort_keys=True, separators=(',', ':')))
         return
     if args.output is None:
         raise ValueError('output path is required')

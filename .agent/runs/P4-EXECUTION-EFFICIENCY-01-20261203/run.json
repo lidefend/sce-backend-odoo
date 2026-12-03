@@ -2,18 +2,29 @@
   "schema_version": 2,
   "baseline_sha": "ffa6749411bd07cf118845d902914ad6403c5e95",
   "scope": [
+    ".agent/EXECUTION_PITFALLS.md",
     ".agent/active-runs.json",
     ".agent/goals/P4-EXECUTION-EFFICIENCY-01-20261203.yaml",
     ".agent/runs/P4-EXECUTION-EFFICIENCY-01-20261203/run.json",
+    ".github/workflows/backend_test_suite.yml",
     "config/ci/backend_module_runtime_weights_v1.json",
     "docs/ops/codex_workspace_execution_rules.md",
     "docs/ops/iterations/p4_execution_efficiency_01_20261203.md",
     "make/codex.mk",
+    "scripts/ci/backend_changed_test_coverage.py",
     "scripts/ci/backend_suite_plan.py",
+    "scripts/ci/backend_test_receipt.py",
+    "scripts/ci/main_full_release_evidence.py",
+    "scripts/ci/test_backend_changed_test_coverage.py",
+    "scripts/ci/test_backend_test_receipt.py",
+    "scripts/ci/test_backend_test_suite_dispatch_contract.py",
     "scripts/ci/test_backend_suite_plan.py",
+    "scripts/ci/test_main_full_release_evidence.py",
     "scripts/ops/test_safe_worktree_create.py",
     "scripts/verify/frontend_dev_incremental.py",
+    "scripts/verify/github_actions_security_guard.py",
     "scripts/verify/test_frontend_dev_incremental.py",
+    "scripts/verify/test_github_actions_security_guard.py",
     "scripts/verify/test_pr_publish_preflight.py"
   ],
   "environment": {
@@ -46,11 +57,28 @@
   },
   "checks": {
     "backend_suite_plan": {
-      "target": "verify.ci.backend_impact_plan.unit",
+      "target": "verify.ci.workflow.contract",
       "inputs": [
+        ".github/workflows/backend_test_suite.yml",
         "config/ci/backend_module_runtime_weights_v1.json",
+        "scripts/ci/backend_changed_test_coverage.py",
         "scripts/ci/backend_suite_plan.py",
-        "scripts/ci/test_backend_suite_plan.py"
+        "scripts/ci/backend_test_receipt.py",
+        "scripts/ci/main_full_release_evidence.py",
+        "scripts/ci/test_backend_changed_test_coverage.py",
+        "scripts/ci/test_backend_test_suite_dispatch_contract.py",
+        "scripts/ci/test_backend_test_receipt.py",
+        "scripts/ci/test_backend_suite_plan.py",
+        "scripts/ci/test_main_full_release_evidence.py"
+      ],
+      "kind": "offline"
+    },
+    "github_actions_security": {
+      "target": "verify.github_actions.security",
+      "inputs": [
+        ".github/workflows/backend_test_suite.yml",
+        "scripts/verify/github_actions_security_guard.py",
+        "scripts/verify/test_github_actions_security_guard.py"
       ],
       "kind": "offline"
     },
@@ -77,8 +105,38 @@
     {
       "check": "backend_suite_plan",
       "status": "passed",
-      "test_count": 69,
-      "evidence": "python3 scripts/ci/test_backend_suite_plan.py"
+      "test_count": 74,
+      "evidence": "verify.ci.workflow.contract planner suite"
+    },
+    {
+      "check": "backend_segment_receipts",
+      "status": "passed",
+      "test_count": 82,
+      "changed_coverage_tests": 33,
+      "dispatch_tests": 34,
+      "evidence": "verify.ci.workflow.contract receipt, changed-coverage and dispatch suites"
+    },
+    {
+      "check": "main_full_release_segment_evidence",
+      "status": "passed",
+      "test_count": 6,
+      "evidence": "verify.ci.main_full_release.unit"
+    },
+    {
+      "check": "github_actions_security",
+      "status": "passed",
+      "test_count": 18,
+      "evidence": "verify.github_actions.security"
+    },
+    {
+      "check": "module_segmentation_plan",
+      "status": "passed",
+      "segmented_module": "smart_construction_core",
+      "segments": 4,
+      "active_classes": 212,
+      "active_test_methods": 1926,
+      "estimated_shard_seconds": [344, 549.04, 339.04, 556.92],
+      "evidence": "exact-head backend plan and prior run 47074576214 class coverage"
     },
     {
       "check": "frontend_incremental_planner",
@@ -101,12 +159,13 @@
     {
       "check": "ci_local_iteration",
       "status": "passed",
-      "executed_targets": 11,
-      "evidence": ".runtime/frontend-dev-validation/executions/20261203T085607Z-3201793-964487370/receipt.json"
+      "head": "71abb130ce6031fb78b24963486f3c43c09f1dd6",
+      "executed_targets": 8,
+      "evidence": ".runtime/frontend-dev-validation/executions/20261203T102340Z-4048006-900801875/receipt.json"
     }
   ],
   "blockers": [],
-  "next_exact_step": "Commit the validated P4 efficiency batch, publish it, and verify exact-head required checks and independent review.",
+  "next_exact_step": "Publish the clean test-class shard split, verify exact-head required checks, then inspect the four full-lane shard durations before merge.",
   "id": "P4-EXECUTION-EFFICIENCY-01-20261203",
   "branch": "refactor/p4-execution-efficiency-20261203",
   "status": "active",

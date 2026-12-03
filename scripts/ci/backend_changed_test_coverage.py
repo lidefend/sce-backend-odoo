@@ -132,7 +132,10 @@ def verify_logs(
     for source in sources:
         module = str(source.get('module') or '')
         kind = str(source.get('kind') or '')
-        execution = str(source.get('execution') or '')
+        # ORM module segments are independent logs for one logical module.
+        # Assemble their text for method-identity matching; per-file Python
+        # executions retain their exact execution identity.
+        execution = str(source.get('execution') or '') if kind != 'orm' else ''
         text = str(source.get('text') or '')
         key = (module, kind, execution)
         by_scope[key] = by_scope[key] + '\n' + text if key in by_scope else text

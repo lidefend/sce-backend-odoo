@@ -644,3 +644,11 @@
 - 必须：空筛选可回退同工作流有界列表并核对完整SHA；保留事件和最新运行选择、状态及artifact计划身份验证；API错误不回退为成功或调度
 - 验证：18项单测覆盖外来SHA、不同事件、最新失败、空结果和API错误；真实只读查询发现46939148449；独立复核无新增S0-S2
 - 来源：scripts/ci/backend_iteration_lanes.py; ci-head-discovery-unit.log
+
+### PIT-079 — 重模块只做模块级加权仍形成不可拆分关键路径
+
+- 现象：四个后端 shard 实测 20m34s / 7m52s / 6m31s / 3m09s；虽然已按历史模块耗时做 LPT，最慢 shard 仍由单个 smart_construction_core 决定。
+- 根因：调度粒度仍是整个模块；当单模块测试耗时超过四分之一总预算时，任何模块级装箱都无法降低关键路径，旧的平均约十分钟结论也不再成立。
+- 必须：持续监控 shard 墙钟和块级耗时；当单模块成为不可拆分关键路径时，必须按精确活动测试类拆分该模块，并保持每段 selector 互斥、测试全集不变、独立数据库日志 receipt、最终聚合校验全部任务。
+- 验证：backend_suite_plan 74 tests; test_backend_test_receipt 82 tests; dispatch workflow 34 tests; main_full_release evidence 6 tests; real plan class coverage against run 47074576214 and exact-head full lane.
+- 来源：PR #1118 run 47074576214 backend shard jobs 144143020638,144143020622,144143020599,144143020693; docs/ops/iterations/p4_execution_efficiency_01_20261203.md

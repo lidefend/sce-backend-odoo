@@ -303,6 +303,13 @@ jobs:
             self.assertIn("BACKEND_SUITE_TEST_ROUTING_NOT_FAIL_CLOSED", classes)
 
             workflow.write_text(
+                source.replace('execution_args', 'removed_execution_args'),
+                encoding="utf-8",
+            )
+            classes = {item.classification for item in guard.scan(root)}
+            self.assertIn("BACKEND_SUITE_TEST_ROUTING_NOT_FAIL_CLOSED", classes)
+
+            workflow.write_text(
                 source.replace(
                      'if ! evaluate_orm_outcome "${module_status}" "${module_log}"; then\n' ,
                     "if false; then\n",

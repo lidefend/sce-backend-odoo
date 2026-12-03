@@ -632,6 +632,43 @@ class ExecutionReceiptTest(unittest.TestCase):
             receipt.verify(self.output/'example'/'python',expected_head=self.head,
                 expected_digest=result['receipt_sha256'],now=self.now,scope_plan=plan)
 
+    def test_segmented_scope_requires_each_exact_task_execution(self):
+        plan = self.scope_fixture()
+        payload = json.loads(plan.read_text())
+        payload['shards'] = [{
+            'index': 0,
+            'modules': ['example'],
+            'tasks': [
+                {
+                    'module': 'example',
+                    'execution': 'example__part_0',
+                    'test_tags': '*/example:TestOne',
+                },
+                {
+                    'module': 'example',
+                    'execution': 'example__part_1',
+                    'test_tags': '*/example:TestTwo',
+                },
+            ],
+        }]
+        raw = receipt.canonical(payload)
+        reference = receipt.scope_reference(
+            raw,
+            head=self.head,
+            base=self.head,
+            module='example',
+            execution='example__part_0',
+        )
+        self.assertEqual('example__part_0', reference['execution'])
+        with self.assertRaisesRegex(ValueError, 'scope plan identity'):
+            receipt.scope_reference(
+                raw,
+                head=self.head,
+                base=self.head,
+                module='example',
+                execution='example__part_2',
+            )
+
     def test_wrong_head_base_target_or_shard_membership_is_rejected(self):
         plan=self.scope_fixture();original=json.loads(plan.read_text())
         for key,value in [('head','0'*40),('base','0'*40),('modules',[]),
