@@ -88,13 +88,59 @@
       "status": "passed",
       "executed_targets": 8,
       "evidence": ".runtime/frontend-dev-validation/executions/20261203T051244Z-1599571-92857707/receipt.json"
+    },
+    {
+      "check": "tooling_pr",
+      "status": "passed",
+      "pr": 1110,
+      "head": "e505d0765bf041396e5a6606084c5d0bc18fed97",
+      "base": "a6d08ed7def9f844e7ea767d7f8c8fb786ef9035",
+      "merge_commit": "10c332861a5d876eef9ce8eddf60bd6e37ac89a2",
+      "tree": "3d71a62ba45432bb917a0765ca55e3d3530b8cb7",
+      "review": {
+        "reviewer": "Leedefend",
+        "review_id": 6164143417,
+        "state": "APPROVED"
+      }
+    },
+    {
+      "check": "pull_request_backlog_closure",
+      "status": "passed",
+      "closed": [
+        851,
+        866,
+        895,
+        896,
+        897,
+        902,
+        903,
+        931,
+        960,
+        962,
+        965,
+        1020,
+        1028,
+        1070
+      ],
+      "open_after": [
+        1107
+      ],
+      "branches_retained": true,
+      "expected_main": "10c332861a5d876eef9ce8eddf60bd6e37ac89a2",
+      "manifest_sha256": "c4a2c8c0b54b53caadc0ae3acfb8b9c252fc550e3c2b4396386803cd43b27176",
+      "recovery_bundle": {
+        "path": ".runtime/pr-backlog-closure/recovery.bundle",
+        "sha256": "bb77988df5ee65940314700b6eff6a0071f465f19ba4ae850792fb414126256c",
+        "size": 1029653
+      },
+      "evidence": ".runtime/pr-backlog-closure/report.json"
     }
   ],
   "blockers": [],
-  "next_exact_step": "Commit and publish the clean closure-tool candidate, verify exact-head required checks and merge it; then run the approved apply from updated main and read back fourteen closed PRs with only #1107 open.",
+  "next_exact_step": "Continue CONTRACT-REVALIDATION-01 from the clean single-open-PR inventory; recover PR #1107 from current main without reopening the retired backlog.",
   "id": "PR-BACKLOG-TRIAGE-01-20261203",
   "branch": "refactor/pr-backlog-triage-20261203",
-  "status": "active",
+  "status": "completed",
   "goal": ".agent/goals/PR-BACKLOG-TRIAGE-01-20261203.yaml",
   "record": "docs/ops/iterations/pr_backlog_triage_01_20261203.md"
 }
