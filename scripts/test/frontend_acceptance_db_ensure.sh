@@ -161,7 +161,6 @@ print("[frontend.acceptance.entry] PASS namespace=%s alias=%s db=%s" % (
 ))
 PY
 ODOO_SHELL_RUN_ISOLATED=1 DB_NAME="$DB_NAME" bash scripts/ops/odoo_shell_exec.sh <<'PY'
-param = env['ir.config_parameter'].sudo().get_param('smart_core.release_operator.product_base_keys', '')
 states = {
     row.name: row.state
     for row in env['ir.module.module'].sudo().search([
@@ -173,7 +172,17 @@ states = {
         ])
     ])
 }
-if states.get('smart_construction_bundle') != 'installed' or 'construction' not in [v.strip() for v in param.split(',') if v.strip()]:
+product_keys = env['ir.config_parameter'].sudo().get_param('smart_core.release_operator.product_base_keys', '')
+if states.get('smart_construction_bundle') == 'installed' and 'construction' not in [
+    value.strip() for value in product_keys.split(',') if value.strip()
+]:
+    from odoo.addons.smart_construction_bundle.hooks import merge_construction_product_base_keys
+    merge_construction_product_base_keys(env)
+    env.cr.commit()
+    product_keys = env['ir.config_parameter'].sudo().get_param(
+        'smart_core.release_operator.product_base_keys', ''
+    )
+if states.get('smart_construction_bundle') != 'installed' or 'construction' not in [v.strip() for v in product_keys.split(',') if v.strip()]:
     raise RuntimeError('acceptance product baseline is not initialized')
 if states.get('smart_construction_seed') != 'installed':
     raise RuntimeError('acceptance product seed is not installed')
@@ -181,7 +190,7 @@ if states.get('smart_construction_acceptance_fixture') != 'installed':
     raise RuntimeError('acceptance fixture carrier is not installed')
 if states.get('smart_construction_demo') == 'installed':
     raise RuntimeError('acceptance module set must not install smart_construction_demo')
-print('[frontend.acceptance.ensure] product_base_keys=%s states=%s' % (param, states))
+print('[frontend.acceptance.ensure] product_base_keys=%s states=%s' % (product_keys, states))
 PY
 
 echo "[db.frontend.acceptance.ensure] PASS db=${DB_NAME}"

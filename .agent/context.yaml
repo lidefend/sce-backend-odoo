@@ -267,3 +267,13 @@ planning_references:
     report: docs/architecture/scene_layer_responsibility_20261105.md
     current_result: .agent/runs/SCENE-DIAGNOSIS-BOUNDARY-20261105/run.json
     principle: 原生发布能力，场景发布组合产品，两类状态与证据独立
+
+mechanism_configuration_validation:
+  decision: .agent/decisions/mechanism-baseline-config-verification.yaml
+  inventory: config/ci/contract_generation_mechanisms_v1.json
+  structure_owner: P0
+  industry_extension: validated_content_only
+  mechanism_evidence: reuse_when_complete_inputs_unchanged
+  configuration_iteration: affected_effective_facts_to_contract
+  full_audit: explicit_separate_lane
+  incomplete_dependencies: disclose_and_expand_only_unproven_scope

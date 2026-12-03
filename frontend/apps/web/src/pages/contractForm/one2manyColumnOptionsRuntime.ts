@@ -1,3 +1,5 @@
+import { nativeModifierRelationValue } from '../../app/nativeModifierRelationValue';
+import { evaluateNativeValueExpression } from './nativeRelationDomain';
 import { contractGapError } from '../../app/contract/contractGap';
 import { currentContextEpoch } from '../../app/contextEpoch';
 import { one2manyRelationDependencyKey } from '../../components/template/one2manyRelationQuery';
@@ -64,10 +66,10 @@ export function createOne2manyColumnOptionsRuntime(
   async function queryOne2manyColumnOptions(
     fieldName: string,
     rowKey: string,
-    column: { name: string },
+    column: { name: string; key?: string; nativeFieldDescriptor?: import('@sc/schema').FieldDescriptor },
     keyword = '',
   ): Promise<RelationOption[]> {
-    const key = `${fieldName}:${rowKey}:${column.name}`;
+    const key = `${fieldName}:${rowKey}:${column.key || column.name}`;
     const pageOwnsRequest = dependencies.captureRelationRequest?.(`one2many-column-options:${key}`) ?? (() => true);
     const contextEpoch = currentContextEpoch();
     const isCurrent = () => pageOwnsRequest() && currentContextEpoch() === contextEpoch;
@@ -79,7 +81,7 @@ export function createOne2manyColumnOptionsRuntime(
       throw error;
     }
     if (!isCurrent()) return [];
-    const descriptor = one2manyRelationFieldDescriptor(fieldName, column.name);
+    const descriptor = column.nativeFieldDescriptor || one2manyRelationFieldDescriptor(fieldName, column.name);
     const relation = relationModelFromDescriptor(descriptor);
     const entry = relationEntry(descriptor);
     if (!relation || entry?.canRead !== true) return [];
@@ -104,6 +106,32 @@ export function createOne2manyColumnOptionsRuntime(
       },
       currentFieldValue: (dependencyName: string) => rowValues[dependencyName],
     });
+    const effectiveContext: Record<string, unknown> = {
+      ...pickContractNavQuery(route.query as Record<string, unknown>),
+      ...(descriptor?.context || {}),
+    };
+    const fieldNameForContext = fieldName;
+    for (const deferred of descriptor?.nativeContextStages || []) {
+      if ('values' in deferred) { Object.assign(effectiveContext, deferred.values); continue; }
+      const expression = deferred.expression;
+      const evaluated = evaluateNativeValueExpression(expression, expression.raw, (name) => {
+        const parent = deferred.scope === 'parent' || name.startsWith('parent.');
+        const fieldName = name.startsWith('parent.') ? name.slice(7) : name;
+        const values = parent ? formData : rowValues;
+        const field = parent ? dependencies.parentFieldDescriptor?.(fieldName)
+          : one2manyRelationFieldDescriptor(fieldNameForContext, fieldName);
+        const value = values[fieldName];
+        if (!field && Array.isArray(value)) throw contractGapError({kind: 'contract_defect',
+          missing: `relation.context_dependency_type.${fieldName}`, requiredDeclarationLayer: 'P0:smart_core:native_context'},
+        '关系上下文依赖缺少类型声明');
+        return nativeModifierRelationValue(value, fieldType(field));
+      });
+      if (!evaluated || typeof evaluated !== 'object' || Array.isArray(evaluated)) {
+        throw contractGapError({ kind: 'contract_defect', missing: 'relation.context_expression',
+          requiredDeclarationLayer: 'P0:smart_core:native_context' }, '关系上下文声明不可求值');
+      }
+      Object.assign(effectiveContext, evaluated);
+    }
     const domain = relationDomainFromDescriptor({
       descriptor,
       dynamicDomain,
@@ -123,7 +151,7 @@ export function createOne2manyColumnOptionsRuntime(
           order: relationOrder(descriptor),
           domain,
           search_term: search || undefined,
-          context: pickContractNavQuery(route.query as Record<string, unknown>),
+          context: effectiveContext,
           silentErrors: true,
         });
         if (!isCurrent()) return [];
@@ -135,12 +163,19 @@ export function createOne2manyColumnOptionsRuntime(
   function one2manyColumnQueryScope(
     fieldName: string,
     rowKey: string,
-    column: { name: string; relationDomainSupported?: boolean },
+    column: { name: string; relationDomainSupported?: boolean; nativeFieldDescriptor?: import('@sc/schema').FieldDescriptor },
   ) {
-    const descriptor = one2manyRelationFieldDescriptor(fieldName, column.name);
+    const descriptor = column.nativeFieldDescriptor || one2manyRelationFieldDescriptor(fieldName, column.name);
     const relation = relationModelFromDescriptor(descriptor);
     const entry = relationEntry(descriptor);
-    const dependencies = dynamicDomainDependencyFields(descriptor);
+    const dependencies = [...dynamicDomainDependencyFields(descriptor)];
+    for (const deferred of descriptor?.nativeContextStages || []) {
+      if ('values' in deferred) continue;
+      for (const name of (deferred.expression.dependencies || []) as string[]) {
+        const scopedName = deferred.scope === 'parent' && !name.startsWith('parent.') ? `parent.${name}` : name;
+        if (!dependencies.includes(scopedName)) dependencies.push(scopedName);
+      }
+    }
     const rowValues = rowValuesFor(fieldName, rowKey);
     const resolveDependencyValue = (dependencyName: string) => {
       const normalized = String(dependencyName || '').trim();

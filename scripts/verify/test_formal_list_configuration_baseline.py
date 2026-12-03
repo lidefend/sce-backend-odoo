@@ -13,22 +13,41 @@ helpers = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(helpers)
 helpers._load_orchestrator()
 source = ROOT / 'addons/smart_construction_core/core_extension.py'
-node = next(n for n in ast.parse(source.read_text()).body if isinstance(n, ast.FunctionDef) and n.name == 'smart_core_finalize_projected_contract_data')
-namespace = {'_logger': logging.getLogger(__name__), '_user_confirmed_formal_list_action_ids': lambda env: {775}}
+node = next(n for n in ast.parse(source.read_text()).body if isinstance(n, ast.FunctionDef) and n.name == 'smart_core_source_content')
+namespace = {'_user_confirmed_formal_list_action_ids': lambda env: {775},
+             '_sc_text': lambda value: str(value or '').strip(),
+             '_sc_positive_int': lambda value, default: int(value or default)}
 exec(compile(ast.Module(body=[node], type_ignores=[]), str(source), 'exec'), namespace)
-finalize = namespace[node.name]
+import sys
+sys.path.insert(0, str(ROOT / 'addons/smart_core'))
+from core.contract_source_extensions import apply_source_content
+from core.form_configuration_compiler import FormConfigurationError
+from unittest.mock import patch
+
+
+def finalize(env, data, context):
+    declaration = namespace[node.name](env, data, context)
+    return apply_source_content(env, data, declaration)
+
 
 
 class Record:
+    id = 10
+    native_arch = '<tree><field name="name"/><field name="request_amount_display" sum="申请付款金额合计"/><field name="note" optional="hide"/></tree>'
+    def get_view(self, **_): return {"arch": self.native_arch}
     def sudo(self): return self
     def browse(self, _): return self
     def exists(self): return True
     def with_context(self, **_): return self
     def with_user(self, _): return self
-    def _generate_from_fields_view_get(self, *_): return self
+    def _safe_get_view_data(self, *_): return self.get_view()
+    def _generate_from_fields_view_get(self, *_, view_data=None):
+        if view_data != self.get_view():
+            raise AssertionError("projection must consume the same native view")
+        return self
     def get_contract_api(self, **_): return {'columns': [], 'columns_schema': []}
     def fields_get(self):
-        return {'name': {'string': '编号', 'type': 'char'}, 'request_amount_display': {'type': 'monetary'}, 'note': {'type': 'char'}}
+        return {'name': {'string': '编号', 'type': 'char'}, 'request_amount_display': {'type': 'monetary'}, 'note': {'type': 'char'}, 'amount': {'type': 'monetary'}, 'currency_id': {'type': 'many2one'}}
 
 
 class FormalListConfigurationTest(unittest.TestCase):
@@ -50,6 +69,80 @@ class FormalListConfigurationTest(unittest.TestCase):
         self.assertEqual(data, before, 'source must not be mutated')
         return result
 
+    def test_effective_inherited_view_is_the_native_fact(self):
+        with patch.object(Record, 'native_arch', '<tree><field name="note" string="Inherited label"/></tree>'):
+            result = self.run_hook()
+        self.assertEqual(result['views']['tree']['columns'], ['note'])
+        self.assertEqual(result['views']['tree']['columns_schema'][0]['label'], 'Inherited label')
+
+    def test_invalid_native_surface_is_an_explicit_gap(self):
+        with patch.object(Record, 'native_arch', '<form/>'):
+            with self.assertRaises(FormConfigurationError) as caught:
+                self.run_hook()
+        self.assertEqual(caught.exception.code, 'NATIVE_LIST_FACTS_UNAVAILABLE')
+
+    def test_missing_configured_column_cannot_be_silently_dropped(self):
+        with self.assertRaises(FormConfigurationError) as caught:
+            self.run_hook(['name', 'missing_column'])
+        self.assertEqual(caught.exception.code, 'CONTRACT_COLUMN_PROJECTION_GAP')
+        self.assertEqual(caught.exception.details['missing_columns'], ['missing_column'])
+
+    def test_configured_column_can_use_authorized_native_model_metadata(self):
+        result = self.run_hook(['amount', 'name'])
+        self.assertEqual(result['views']['tree']['columns'], ['amount', 'name'])
+        self.assertEqual(result['views']['tree']['columns_schema'][0]['type'], 'monetary')
+
+    def test_missing_native_field_metadata_is_an_explicit_gap(self):
+        with patch.object(Record, 'native_arch', '<tree><field name="unknown"/></tree>'):
+            with self.assertRaises(FormConfigurationError) as caught:
+                self.run_hook()
+        self.assertEqual(caught.exception.code, 'CONTRACT_FIELD_PROJECTION_GAP')
+
+    def test_missing_binding_reference_is_an_explicit_gap(self):
+        metadata = Record().fields_get()
+        del metadata['amount']
+        with patch.object(Record, 'fields_get', return_value=metadata):
+            with self.assertRaises(FormConfigurationError) as caught:
+                self.run_hook()
+        self.assertEqual(caught.exception.code, 'CONTRACT_FIELD_BINDING_GAP')
+
+    def test_source_content_cannot_replace_contract_structure(self):
+        source = {'views': {'tree': {'columns': ['name']}}}
+        before = deepcopy(source)
+        with self.assertRaises(FormConfigurationError):
+            apply_source_content(None, source, {'schema': 'contract-source-content/v1',
+                'authority': 'test', 'views': {}})
+        self.assertEqual(source, before)
+
+    def test_relation_restrictions_are_scoped_to_the_owner_occurrences(self):
+        nested = {'policies': {'can_create': True, 'can_unlink': True}}
+        relation = {'policies': {'can_create': False, 'can_unlink': True},
+                    'form': {'subviews': {'line_ids': nested}}}
+        source = {'model': 'parent', 'views': {'form': {
+            'layout': [{'type': 'notebook', 'pages': [{'kind': 'field', 'name': 'line_ids',
+                'field_info': {'subview': deepcopy(relation)}}]}],
+            'subviews': {'line_ids': relation}}}}
+        env = {'parent': types.SimpleNamespace(_fields={'line_ids': types.SimpleNamespace(type='one2many')})}
+        declaration = {'schema': 'contract-source-content/v1', 'authority': 'test',
+            'relation_restrictions': [{'owner_model': 'parent', 'field': 'line_ids',
+            'allow_create': True, 'allow_unlink': False, 'reason_code': 'business_state'}]}
+        result = apply_source_content(env, source, declaration)
+        form = result['views']['form']
+        for carrier in (form['subviews']['line_ids'], form['layout'][0]['pages'][0]['field_info']['subview']):
+            self.assertFalse(carrier['policies']['can_create'])
+            self.assertFalse(carrier['policies']['can_unlink'])
+            self.assertTrue(carrier['form']['subviews']['line_ids']['policies']['can_unlink'])
+        self.assertTrue(source['views']['form']['subviews']['line_ids']['policies']['can_unlink'])
+        declaration['relation_restrictions'][0]['owner_model'] = 'foreign'
+        with self.assertRaises(FormConfigurationError) as caught:
+            apply_source_content(env, source, declaration)
+        self.assertEqual(caught.exception.code, 'CONTRACT_RELATION_OWNER_MISMATCH')
+        declaration['relation_restrictions'][0]['owner_model'] = 'parent'
+        del source['views']['form']['subviews']['line_ids']['policies']
+        with self.assertRaises(FormConfigurationError) as caught:
+            apply_source_content(env, source, declaration)
+        self.assertEqual(caught.exception.code, 'CONTRACT_RELATION_POLICY_GAP')
+
     def test_label_only_keeps_native_schema_and_locks(self):
         base = self.run_hook()
         columns = base['views']['tree']['columns']
@@ -69,6 +162,38 @@ class FormalListConfigurationTest(unittest.TestCase):
         self.assertEqual([r['name'] for r in result['views']['tree']['columns_schema']], ['note', 'name'])
         self.assertEqual(result['list_profile']['preference_policy']['locked_columns'], ['note', 'name'])
         self.assertFalse(result['list_profile']['preference_policy']['allow_visibility'])
+
+    def test_formal_list_uses_the_tree_surface_identity(self):
+        action = Record()
+        action.res_model = 'payment.request'
+        action.view_id = Record()
+        action.view_id.arch_db = Record.native_arch
+        class Env(dict):
+            user = object()
+        env = Env({'ir.actions.act_window': action, 'app.view.config': Record(),
+                   'payment.request': Record()})
+        data = {
+            'model': 'payment.request',
+            'view_type': 'tree',
+            'action_id': 775,
+            'view_id': 999,
+            'fields': {},
+            'views': {'tree': {
+                'view_id': 777,
+                'meta': {'projection_identity': {
+                    'action_id': 775,
+                    'model': 'payment.request',
+                    'source_view_id': 777,
+                }},
+            }},
+        }
+        result = finalize(env, data, {'view_type': 'tree'})
+        self.assertEqual(result['views']['tree']['columns'], ['name', 'request_amount_display', 'note'])
+
+        data['views']['tree']['meta']['projection_identity']['source_view_id'] = 778
+        with self.assertRaises(FormConfigurationError) as caught:
+            finalize(env, data, {'view_type': 'tree'})
+        self.assertEqual(caught.exception.code, 'CONTRACT_SOURCE_VIEW_MISMATCH')
 
     def test_explicit_visibility_is_still_applied(self):
         result = self.run_hook(['name', 'note'], [{'name': 'name', 'sequence': 1}, {'name': 'note', 'sequence': 2, 'visible': True}])

@@ -42,6 +42,15 @@ CLOSURE_PATHS = {
     "scripts/test/dependency_baseline.py",
     "scripts/test/test.sh",
 }
+# These exact, declared control-plane tools have executable workflow/receipt
+# contract tests. Their changes do not change an Odoo database carrier.
+# Unknown backend tools and the carrier paths above still require all lanes.
+TOOL_ONLY_PATHS = frozenset({
+    "scripts/ci/backend_impact_plan.py",
+    "scripts/ci/backend_suite_plan.py",
+    "scripts/ci/backend_changed_test_coverage.py",
+    "scripts/ci/backend_test_receipt.py",
+})
 CLOSURE_PREFIXES = (
     ".github/workflows/backend_",
     "scripts/ci/backend_",
@@ -197,6 +206,8 @@ def required_for_paths(
 ) -> bool:
     ownership = impact.ci_path_ownership.classify_paths(paths)
     for path in paths:
+        if path in TOOL_ONLY_PATHS and impact.control_plane_targets(path):
+            continue
         if path == "make/ci.mk" and p4_make_ci_recipe_only(base, head):
             continue
         if path in CLOSURE_PATHS:

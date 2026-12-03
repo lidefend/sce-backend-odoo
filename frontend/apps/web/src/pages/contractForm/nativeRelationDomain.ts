@@ -10,7 +10,8 @@ function record(value: unknown): Node {
   return value as Node;
 }
 function truth(value: unknown): boolean {
-  return Array.isArray(value) ? value.length > 0 : Boolean(value);
+  return Array.isArray(value) ? value.length > 0
+    : value && typeof value === 'object' ? Object.keys(value).length > 0 : Boolean(value);
 }
 export function relationDomainExpression(expression: unknown, raw: unknown) {
   const envelope = record(expression);
@@ -32,9 +33,20 @@ export function relationDomainExpression(expression: unknown, raw: unknown) {
         || !/^(?:parent\.)?[A-Za-z][A-Za-z0-9_]*$/.test(node.name)) return gap();
       dependencies.add(node.name); return;
     }
-    if (!['sequence', 'tuple', 'concat', 'and', 'or'].includes(String(node.kind)) || !Array.isArray(node.items)
+    if (node.kind === 'mapping') {
+      if (Object.keys(node).some(key => !['kind', 'entries'].includes(key)) || !Array.isArray(node.entries)) return gap();
+      for (const item of node.entries) {
+        const entry = record(item);
+        if (Object.keys(entry).some(key => !['key', 'value'].includes(key)) || typeof entry.key !== 'string'
+          || ['__proto__', 'prototype', 'constructor'].includes(entry.key)) return gap();
+        validate(entry.value, depth + 1);
+      }
+      return;
+    }
+    if (!['sequence', 'tuple', 'concat', 'and', 'or', 'not'].includes(String(node.kind)) || !Array.isArray(node.items)
       || Object.keys(node).some(key => !['kind', 'items'].includes(key))
       || (node.kind === 'concat' && node.items.length !== 2)
+      || (node.kind === 'not' && node.items.length !== 1)
       || (['and', 'or'].includes(String(node.kind)) && node.items.length < 2)) return gap();
     node.items.forEach(item => validate(item, depth + 1));
   }
@@ -43,7 +55,7 @@ export function relationDomainExpression(expression: unknown, raw: unknown) {
   if (JSON.stringify(envelope.dependencies) !== JSON.stringify(names)) return gap();
   return { tree: envelope.tree, dependencies: names };
 }
-export function evaluateRelationDomainExpression(expression: unknown, raw: unknown, resolve: (field: string) => unknown): unknown[] {
+export function evaluateNativeValueExpression(expression: unknown, raw: unknown, resolve: (field: string) => unknown, allowMappingInput = true): unknown {
   const { tree } = relationDomainExpression(expression, raw);
   const tuples = new WeakSet<unknown[]>();
   let inputCount = 0;
@@ -52,6 +64,13 @@ export function evaluateRelationDomainExpression(expression: unknown, raw: unkno
     if (value === null || typeof value === 'string' || typeof value === 'boolean') return;
     if (typeof value === 'number' && Number.isFinite(value) && Math.abs(value) <= Number.MAX_SAFE_INTEGER) return;
     if (Array.isArray(value)) { value.forEach(item => checkInput(item, depth + 1)); return; }
+    if (allowMappingInput && value && typeof value === 'object') {
+      for (const [key, item] of Object.entries(value)) {
+        if (['__proto__', 'prototype', 'constructor'].includes(key)) return gap();
+        checkInput(item, depth + 1);
+      }
+      return;
+    }
     return gap();
   }
   function evaluate(value: unknown): unknown {
@@ -62,7 +81,11 @@ export function evaluateRelationDomainExpression(expression: unknown, raw: unkno
       checkInput(value);
       return value;
     }
+    if (node.kind === 'mapping') {
+      return Object.fromEntries((node.entries as Array<{key: string; value: unknown}>).map(entry => [entry.key, evaluate(entry.value)]));
+    }
     const items = node.items as unknown[];
+    if (node.kind === 'not') return !truth(evaluate(items[0]));
     if (node.kind === 'sequence' || node.kind === 'tuple') {
       const result = items.map(evaluate);
       if (node.kind === 'tuple') tuples.add(result);
@@ -83,8 +106,14 @@ export function evaluateRelationDomainExpression(expression: unknown, raw: unkno
     }
     return result;
   }
-  const domain = evaluate(tree);
-  if (!Array.isArray(domain) || tuples.has(domain) || domain.length > 512) return gap();
+  const result = evaluate(tree);
+  if (Array.isArray(result) && tuples.has(result)) return gap();
+  return result;
+}
+
+export function evaluateRelationDomainExpression(expression: unknown, raw: unknown, resolve: (field: string) => unknown): unknown[] {
+  const domain = evaluateNativeValueExpression(expression, raw, resolve, false);
+  if (!Array.isArray(domain) || domain.length > 512) return gap();
   // Validate prefix arity while preserving implicit conjunction and token order.
   const tokens: unknown[] = domain;
   let index = 0;

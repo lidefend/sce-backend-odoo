@@ -122,7 +122,6 @@ class PlanTests(unittest.TestCase):
             ".github/workflows/backend_test_suite.yml",
             ".github/workflows/professional_quality_gate.yml",
             "make/ci.mk",
-            "scripts/ci/backend_suite_plan.py",
             "scripts/test/test.sh",
         ):
             self.assertTrue(lanes.required_for_paths([path]), path)
@@ -135,6 +134,7 @@ class PlanTests(unittest.TestCase):
 
     def test_pure_p4_ci_contract_does_not_expand_to_backend_suites(self):
         for path in (
+            *lanes.TOOL_ONLY_PATHS,
             "scripts/ci/backend_iteration_lanes.py",
             "scripts/ci/test_backend_iteration_lanes.py",
             "scripts/ci/test_backend_test_suite_dispatch_contract.py",
@@ -143,7 +143,7 @@ class PlanTests(unittest.TestCase):
                 self.assertFalse(lanes.required_for_paths([path]))
         self.assertTrue(lanes.required_for_paths([
             "scripts/ci/backend_iteration_lanes.py",
-            "scripts/ci/backend_suite_plan.py",
+            "scripts/test/dependency_baseline.py",
         ]))
 
     def test_make_ci_closure_exemption_requires_an_exact_p4_recipe_scope(self):
@@ -160,7 +160,7 @@ class PlanTests(unittest.TestCase):
                 head=HEAD,
             ))
             self.assertTrue(lanes.required_for_paths(
-                ["make/ci.mk", "scripts/ci/backend_suite_plan.py"],
+                ["make/ci.mk", "scripts/test/dependency_baseline.py"],
                 base=BASE,
                 head=HEAD,
             ))
@@ -169,7 +169,7 @@ class PlanTests(unittest.TestCase):
     def test_pure_planner_test_does_not_expand_to_all_database_suites(self):
         pure = "scripts/ci/test_backend_impact_plan.py"
         self.assertFalse(lanes.required_for_paths([pure]))
-        for runtime in ("scripts/ci/backend_impact_plan.py",
+        for runtime in ("scripts/test/dependency_baseline.py",
                         ".github/workflows/backend_new_suite.yml", "scripts/ci/test_backend_unknown.py"):
             with self.subTest(runtime=runtime):
                 self.assertTrue(lanes.required_for_paths([pure, runtime]))

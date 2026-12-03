@@ -15,6 +15,27 @@ from odoo.addons.smart_core.utils import contract_governance
 from odoo.addons.smart_core.utils.contract_governance import apply_native_authority_domain_overrides
 
 
+from odoo.addons.smart_core.core.contract_content_extensions import (
+    apply_contract_content, requested_content_slots,
+)
+
+
+def _compile_industry_content(env, contract, context):
+    context = dict(context or {})
+    source = context.pop("source_contract", {})
+    context["requested_slots"] = requested_content_slots(contract)
+    result = apply_contract_content(contract, core_extension.smart_core_contract_content(env, source, context))
+    return result if result != contract else None
+
+
+from odoo.addons.smart_core.core.contract_source_extensions import apply_source_content
+
+
+def _compile_source_content(env, source, context):
+    declaration = core_extension.smart_core_source_content(env, source, context)
+    return apply_source_content(env, source, declaration) if declaration is not None else source
+
+
 @tagged("core_extension_v2_finalize")
 class TestCoreExtensionV2Finalize(TransactionCase):
     @staticmethod
@@ -784,7 +805,7 @@ class TestCoreExtensionV2Finalize(TransactionCase):
     def test_finalize_handles_non_dict_context_without_mutation(self):
         contract = self._base_project_contract()
 
-        projected = core_extension.smart_core_finalize_unified_page_contract_v2(None, contract, None)
+        projected = _compile_industry_content(None, contract, None)
 
         self.assertIsNone(projected)
         self.assertIn("field.user_id", {row["widgetId"] for row in contract["statusContract"]["widgetStatus"]})
@@ -793,7 +814,7 @@ class TestCoreExtensionV2Finalize(TransactionCase):
         contract = self._base_project_contract()
         source = {"model": "project.project", "view_type": "form", "render_profile": "edit"}
 
-        projected = core_extension.smart_core_finalize_unified_page_contract_v2(
+        projected = _compile_industry_content(
             self.env,
             contract,
             {"source_contract": source, "view_type": "form"},
@@ -831,7 +852,7 @@ class TestCoreExtensionV2Finalize(TransactionCase):
 
     def test_project_create_profile_does_not_add_collaborators(self):
         contract = self._base_project_contract()
-        projected = core_extension.smart_core_finalize_unified_page_contract_v2(
+        projected = _compile_industry_content(
             self.env,
             contract,
             {"source_contract": {"model": "project.project", "view_type": "form", "render_profile": "create"}},
@@ -850,7 +871,7 @@ class TestCoreExtensionV2Finalize(TransactionCase):
     def test_explicit_project_form_view_keeps_native_field_membership(self):
         contract = self._base_project_contract()
 
-        projected = core_extension.smart_core_finalize_unified_page_contract_v2(
+        projected = _compile_industry_content(
             self.env,
             contract,
             {
@@ -876,7 +897,7 @@ class TestCoreExtensionV2Finalize(TransactionCase):
     def test_non_project_contract_is_unchanged_without_workflow_record(self):
         contract = self._base_project_contract()
 
-        projected = core_extension.smart_core_finalize_unified_page_contract_v2(
+        projected = _compile_industry_content(
             self.env,
             contract,
             {"source_contract": {"model": "res.partner", "view_type": "tree"}, "view_type": "tree"},
@@ -990,7 +1011,7 @@ class TestCoreExtensionV2Finalize(TransactionCase):
         restored_visible = final_partner_visible_fields()
         self.assertIn("category_id", restored_visible)
 
-        projected = core_extension.smart_core_finalize_unified_page_contract_v2(
+        projected = _compile_industry_content(
             self.env,
             self._base_project_contract(),
             {"source_contract": {"model": "res.partner", "view_type": "form"}},
@@ -1032,7 +1053,7 @@ class TestCoreExtensionV2Finalize(TransactionCase):
             "runtimeContract": {},
         }
 
-        projected = core_extension.smart_core_finalize_unified_page_contract_v2(
+        projected = _compile_industry_content(
             self.env,
             contract,
             {"source_contract": {"model": "payment.request", "view_type": "form"}},
@@ -1203,7 +1224,7 @@ class TestCoreExtensionV2Finalize(TransactionCase):
 
         projected_by_model = {}
         for model_name, contract in contracts.items():
-            projected = core_extension.smart_core_finalize_unified_page_contract_v2(
+            projected = _compile_industry_content(
                 self.env,
                 contract,
                 {"source_contract": {"model": model_name, "view_type": "form"}},
@@ -1284,7 +1305,7 @@ class TestCoreExtensionV2Finalize(TransactionCase):
         }
         original = deepcopy(contract)
 
-        projected = core_extension.smart_core_normalize_unified_page_contract_v2(
+        projected = _compile_industry_content(
             self.env,
             contract,
             {"source_contract": {"model": "sc.general.contract", "view_type": "form"}},
@@ -1322,16 +1343,16 @@ class TestCoreExtensionV2Finalize(TransactionCase):
             "action_id": self.env.ref("smart_construction_core.action_project_material_plan").id,
             "list_profile": {
                 "columns": [
-                    "legacy_visible_01",
-                    "legacy_visible_02",
-                    "source_created_by",
-                    "source_created_at",
+                    "state",
+                    "name",
+                    "project_id",
+                    "date_plan",
                 ],
                 "fact_columns": [
-                    "legacy_visible_01",
-                    "legacy_visible_02",
-                    "source_created_by",
-                    "source_created_at",
+                    "state",
+                    "name",
+                    "project_id",
+                    "date_plan",
                 ],
                 "column_policy": {
                     "mode": "strict",
@@ -1340,19 +1361,46 @@ class TestCoreExtensionV2Finalize(TransactionCase):
             },
         }
 
-        projected = core_extension.smart_core_finalize_projected_contract_data(self.env, data, {"view_type": "tree"})
+        projected = _compile_source_content(self.env, data, {"view_type": "tree"})
 
         self.assertIsInstance(projected, dict)
+        self.assertEqual([row["name"] for row in projected["views"]["tree"]["columns_schema"]],
+                         data["list_profile"]["columns"])
         self.assertEqual(projected["views"]["tree"]["columns"], data["list_profile"]["columns"])
         self.assertFalse(projected["list_profile"]["preference_policy"]["allow_order"])
         self.assertFalse(projected["list_profile"]["preference_policy"]["allow_width"])
         self.assertEqual(projected["list_profile"]["preference_policy"]["locked_columns"], data["list_profile"]["columns"])
 
+    def test_formal_list_keeps_explicit_native_view_identity(self):
+        action = self.env.ref("smart_construction_core.action_payment_request_user_payment_apply")
+        view = self.env["ir.ui.view"].create({
+            "name": "test.payment.explicit.list", "model": "payment.request", "type": "tree",
+            "arch_db": '<tree><field name="name" string="Explicit list label"/></tree>',
+        })
+        projected = _compile_source_content(self.env, {
+            "model": "payment.request", "view_type": "tree", "action_id": action.id,
+            "view_id": view.id, "fields": {}, "views": {},
+        }, {"view_type": "tree"})
+        self.assertEqual(projected["views"]["tree"]["columns"], ["name"])
+        self.assertEqual(projected["views"]["tree"]["columns_schema"][0]["label"], "Explicit list label")
+        native_tree = self.env["app.view.config"].with_context(
+            contract_action_id=action.id, contract_view_id=view.id, contract_projection_readonly=True,
+        )._generate_from_fields_view_get("payment.request", "tree").get_contract_api(
+            filter_runtime=True, check_model_acl=True,
+        )
+        self.assertEqual(native_tree["meta"]["projection_identity"]["source_view_id"], view.id)
+        projected = _compile_source_content(self.env, {
+            "model": "payment.request", "view_type": "tree", "action_id": action.id,
+            "fields": {}, "views": {"tree": native_tree},
+        }, {"view_type": "tree"})
+        self.assertEqual(projected["views"]["tree"]["columns"], ["name"])
+        self.assertEqual(projected["views"]["tree"]["columns_schema"][0]["label"], "Explicit list label")
+
     def test_payment_request_formal_list_projects_page_and_total_amount_semantics(self):
         action = self.env.ref(
             "smart_construction_core.action_payment_request_user_payment_apply"
         )
-        projected = core_extension.smart_core_finalize_projected_contract_data(
+        projected = _compile_source_content(
             self.env,
             {
                 "model": "payment.request",

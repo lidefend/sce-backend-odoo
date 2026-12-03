@@ -1,10 +1,12 @@
 # -*- coding: utf-8 -*-
+from copy import deepcopy
 # 统一契约读取（P0：menu → entry 指针；兼容 nav/model/view/action_open），只读意图
 import json, re, hashlib, time, logging
 from collections.abc import Mapping
 from typing import Any, Dict, Optional
 from odoo import api, SUPERUSER_ID
 from odoo.tools.safe_eval import safe_eval
+from ..core.contract_source_extensions import apply_source_content
 from ..core.base_handler import BaseIntentHandler
 from ..core.intent_execution_result import IntentExecutionResult
 from ..core.native_view_contract_projection import inject_primary_view_projection
@@ -315,9 +317,9 @@ class UiContractHandler(BaseIntentHandler):
         inject_primary_view_projection(fixed_data, requested_view_type=view_type)
         hook_payload = call_extension_hook_first(
             self.env,
-            "smart_core_finalize_projected_contract_data",
+            "smart_core_source_content",
             self.env,
-            fixed_data,
+            deepcopy(fixed_data),
             {
                 "view_type": view_type,
                 "subject": subject,
@@ -325,8 +327,8 @@ class UiContractHandler(BaseIntentHandler):
                 "meta": meta or {},
             },
         )
-        if isinstance(hook_payload, Mapping):
-            fixed_data = dict(hook_payload)
+        if hook_payload is not None:
+            fixed_data = apply_source_content(self.env, fixed_data, hook_payload)
         return fixed_data, {"schema_version": "view-contract-1", "version": format_versions_safe(versions)}
 
     def _finalize_data(self, data, *, subject, meta=None):

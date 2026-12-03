@@ -676,3 +676,83 @@
 - 必须：任何执行粒度身份变化都必须检查计划生成、工作流消费、覆盖聚合、回执验证和 merge preflight 的全部消费者；分片计划必须按唯一 (module, execution) 校验，同时保留整模块计划兼容。
 - 验证：python3 -m unittest test_backend_iteration_lanes test_backend_suite_plan test_backend_test_suite_dispatch_contract：129 tests passed；make pr.merge.preflight 对精确 HEAD 通过。
 - 来源：PR #1118 HEAD 5c94245ea0a62abef48f5b086e39843c5768b24d; make pr.merge.preflight frozen plan identity/scope mismatch
+
+### PIT-083 — 全声明契约检查不能继承抽样测试的隐含假设
+
+- 现象：从8入口扩为142入口的动作矩阵报告51项问题，含创建NewId、子视图与默认表单错配、列表能力语义混淆
+- 根因：抽样范围未声明且测试预期未绑定精确原生表面；全量通过与机制稳定的证明边界不清
+- 必须：先核对原生事实身份和协议语义，分别归类配置、机制及验证工具问题；不能把扩大样本或放宽断言当作完整证明
+- 验证：.runtime/test-baseline/1796297055559546607/receipt.json；.runtime/p4-shard-recovery/contract-matrix-observation.json
+- 来源：P4-EXECUTION-EFFICIENCY-01-20261203
+
+### PIT-084 — 前端全量性能阶段必须在容器准备前预建 host-owned artifact 根
+
+- 现象：frontend_release_gate full lane 在 performance gate 的 mkdir 处报 Permission denied，release 未执行，audit 与 upload 因缺少 performance/report 文件联动失败。
+- 根因：isolated performance environment 先构建/运行容器，artifacts 根在 host 尚未预建和校验前已由容器创建为当前 runner 不可写；performance 前没有与 professional full lane 等价的 host-owned artifact root 准备步骤。
+- 必须：任何会在容器后写 host artifact 的 full lane，必须在第一个容器构建/运行之前创建目标根并由 ci_artifact_host_write_guard 验证 host 原子写；该步骤必须排在 performance environment 和 performance gate 之前。
+- 验证：python3 scripts/ci/test_ci_risk_workflow_contract.py：37 tests passed；PYTHONPATH=scripts/verify python3 scripts/verify/test_github_actions_security_guard.py：18 tests passed。
+- 来源：PR #1119 run 47146576976 job 144396126198: make/runtime_ops.mk:1478 mkdir Permission denied; frontend_release_gate.yml full lane
+
+### PIT-085 — formal list 编译必须按列表表面身份校验
+
+- 现象：付款申请列表 action 889/menu 565 在 full frontend lane 返回 409 CONTRACT_SOURCE_VIEW_MISMATCH；同一 action 的 form 契约已成功，随后列表导航超时。
+- 根因：P0 formal-list 编译把页面顶层活动 view_id 与 tree/list 子表面身份合并为一个集合；当顶层仍指向 sibling form 或另一活动表面时出现两个合法 view ID，被误判为列表视图不一致。
+- 必须：formal-list 结构校验必须以正在编译的 tree/list surface carrier 自身身份为权威；只有列表表面没有身份时才回退页面顶层活动 ID，同一列表表面内部出现多个身份仍须失败。
+- 验证：PYTHONPATH=addons/smart_core:scripts/verify python3 scripts/verify/test_formal_list_configuration_baseline.py：14 tests passed，包含跨 sibling form 顶层 ID 的正例和 tree 内部冲突负例。
+- 来源：PR #1119 run 47155711141 job 144429024204: action_id=889 menu_id=565 list navigation 409 CONTRACT_SOURCE_VIEW_MISMATCH
+
+### PIT-086 — clean-HEAD receipt 重放必须复用同一 ORM 去重口径
+
+- 现象：clean HEAD 已通过 ci.local.iteration 并生成完整 receipt，但 pr.push 的 --reuse-clean-worktree 仍报 verified_exact_receipt_missing，随后重复执行数十个目标。
+- 根因：历史 selector 重放直接使用原始 select_iteration_targets 结果，没有套用执行阶段已有的 coalesce_orm_targets；78 个实际 requiredTargets 与 83 个原始重放目标不一致，closed receipt 被判无效。
+- 必须：任何 clean receipt 复用验证都必须用与实际执行阶段同一目标选择、ORM 去重和 remote 分流函数；历史重放只负责恢复变更路径和选择器版本，不能在聚合前改变执行口径。
+- 验证：PYTHONPATH=scripts/verify:scripts/ops python3 -m unittest scripts.verify.test_frontend_dev_incremental.RunScopedPlannerTest：22 tests passed，含历史重放调用 coalesce_orm_targets 的回归。
+- 来源：PR #1119 candidate 244f60935f28b64cd7385ac8fff6297ebae4ca5a: pr.push CLEAN_REUSE not_run reason=verified_exact_receipt_missing
+
+### PIT-087 — 性能 attempt 目录键必须文件系统安全
+
+- 现象：frontend performance 已产出通过报告，但最终 artifact 上传因 attempts/47165521429:1/attempt-1/attempt-execution.json 含冒号而失败，失败证据无法上传。
+- 根因：门禁把 GitHub run id 与 attempt 用冒号组合后直接作为 artifact 路径段，逻辑 session 身份与可上传文件名没有分离。
+- 必须：逻辑 measurement session 可以保留冒号，但任何 artifact 路径段必须先转换为仅含字母、数字、点、下划线或连字符的安全键；测试必须使用真实 run:attempt 形状并断言路径无非法字符。
+- 验证：make verify.frontend.performance.gate.unit：7 tests passed；新增 47165521429:1 路径回归断言生成 attempts/47165521429_1。
+- 来源：PR 1119 run 47165521429 job 144464420226 upload step: Colon is not allowed; scripts/verify/frontend_performance_gate.sh
+
+### PIT-088 — 测试依赖变更必须同步选测归属
+
+- 现象：full frontend release 在 relation_column_descriptor_authority_test 报 nativeFieldSubview is not a function；本地 ci.local.iteration 未选择 professional_relation_field 目标，因此未提前发现。
+- 根因：useRecordRelationshipNavigation 已从 loadModelContractV2/relationFieldDescriptors 依赖切换为 nativeFieldSubview/selectOne2manySubview，但本目标的路径选测规则和对应反例仍只登记旧渲染器与旧测试输入；测试夹具也继续注入旧依赖。
+- 必须：生产依赖契约或对应测试夹具变化时，必须同时更新选测规则的直接源、消费接线和测试路径，并用真实新依赖运行测试；不能只验证目标内部断言或旧路径。
+- 验证：useRecordRelationshipNavigation.ts、useRecordRelationships.ts、relation_column_descriptor_authority_test.ts 单独路径均选中 verify.frontend.professional_relation_field.unit；该目标 25+40 tests 和前端断言 PASS；verify.frontend.dev.incremental.unit 345 tests passed。
+- 来源：PR 1119 exact HEAD cbd676631746231420711bc4fffcba84d85c3f40 run 47165521429: nativeFieldSubview is not a function; scripts/verify/frontend_dev_incremental.py mapping omission
+
+### PIT-089 — 用户文案扫描必须绑定扫描根选测
+
+- 现象：frontend full lane 在 business_config_user_language_guard 拒绝 ui_contract_v2.py 的“当前契约”用户提示；本地 ci.local.iteration 未选择该文案守卫，导致长时间 full lane 才失败并联动跳过浏览器证据。
+- 根因：文案守卫扫描 smart_core handlers，但对应的 handler 路径选测只登记 intent/runtime 检查，没有把允许用户文案的生成源映射到文案守卫。
+- 必须：用户文案守卫声明扫描的源根中，实际会生成用户可见文案的入口必须登记到该守卫；新增或修改错误提示时同时运行守卫，不能依赖 full release 最后兜底。
+- 验证：make verify.frontend.product_language.guard PASS；ui_contract_v2.py 与对应 low-code 文档路径均选中该目标；make verify.frontend.dev.incremental.unit 346 tests passed。
+- 来源：PR 1119 run 47176648833 job 144504229941: addons/smart_core/handlers/ui_contract_v2.py banned phrase 当前契约
+
+### PIT-090 — 幂等验收环境必须重放已安装模块的声明基线
+
+- 现象：performance 阶段 fresh install 已写入 product_base_keys，后续 authoritative release 再次执行 db.frontend.acceptance.ensure 时 bundle 仍为 installed 但 product_base_keys 缺失，环境准备直接失败并跳过全部浏览器证据。
+- 根因：重复 mod.install 不会对已安装模块再次执行 post_init_hook；ensure 只检查 installed 状态，没有在声明基线事实缺失时重放 bundle 自身幂等 hook。
+- 必须：幂等验收数据库准备必须校验产品基线参数等 post-install 事实；模块已安装但声明事实缺失时，只能调用该模块提供的幂等声明 hook 修复并提交回读，不能伪造产品键或跳过状态检查。
+- 验证：python3 -m unittest scripts.verify.test_frontend_release_local_entry：31 tests passed；frontend_acceptance_db_ensure.sh 通过 bash -n；修复后仍需同一性能/发布顺序的 exact-head full lane。
+- 来源：PR 1119 run 47182052048: acceptance product baseline is not initialized after performance fresh install; scripts/test/frontend_acceptance_db_ensure.sh
+
+### PIT-091 — 全复用 clean receipt 也必须闭合检查点
+
+- 现象：clean HEAD 的 ci.local.iteration 成功且五个目标全部从已验证回执复用，但 --reuse-clean-worktree 仍报 verified_exact_receipt_missing，pr.push 又退回重复执行。
+- 根因：检查点闭合证明硬性要求 testsRun=true，把 executed=0 的 all-reused 成功回执排除在链外，尽管其 requiredTargets、targetResults、日志摘要和来源复用记录完整。
+- 必须：闭合检查点只要证明所有 required targets 都有可验证 passed 结果即可接受纯复用回执；仅当 testsRun=false 时必须同时要求 reused=true、executed=0、reused count 完整，且每个结果带 reusedFrom 和 reuseReason。
+- 验证：RunScopedPlannerTest 23 tests passed，新增 all-reused checkpoint 回归；verify.frontend.dev.incremental.unit 347 tests passed。
+- 来源：PR 1119 candidate 2d57a3e6709c3da4a844132c188ef3115e212e7a: clean iteration executed=0 reused=5 but CLEAN_REUSE not_run verified_exact_receipt_missing
+
+### PIT-092 — 子视图重建后必须保留声明字段语义
+
+- 现象：#1119 分片 1 在 TestDailyContractSettlementNativeLowcode 发现 date_request 节点为 date 但 temporal 为 None；关系子视图 fields 重建后真实前端会以字段声明缺口停机。
+- 根因：native_subview_descriptors 新增以 fields_get 重建 subview.fields 和 occurrence fieldDescriptor 的路径，但只复制原生元数据，没有像既有 native field descriptor 投影一样按字段类型重新投影 temporal。
+- 必须：任何从 fields_get 重建的字段描述都必须保留现有 P0 派生语义，至少同步 project_declared_field_temporal；subview.fields 与 column_occurrences.fieldDescriptor 必须同时覆盖，并提升 assembled cache 版本后按守卫重新钉输入摘要。
+- 验证：python3 -m unittest scripts.verify.test_native_subview_descriptors（8 tests）；make local.test.test MODULE=smart_construction_core TEST_TAGS=/smart_construction_core:TestDailyContractSettlementNativeLowcode（13 tests）；make verify.contract.embedded_projection.orm（22 tests）；make verify.unified_page_contract.v2.assembler（PASS）。
+- 来源：https://github.com/lidefend/sce-backend-odoo/actions/runs/47187479359/job/144544329779 TestDailyContractSettlementNativeLowcode.test_relation_subview_date_columns_keep_temporal_authority; candidate 620e1b5694dbd768b6155cda64d6724b21c8d4c0

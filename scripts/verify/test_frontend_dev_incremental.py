@@ -52,6 +52,16 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class FrontendDevelopmentIncrementalTest(unittest.TestCase):
+    def test_native_projection_extensions_select_owning_checks(self):
+        for path in ("addons/smart_core/core/native_subview_descriptors.py",
+                     "addons/smart_core/core/native_relation_domain.py"):
+            selected = select_targets([path])
+            self.assertIn("verify.unified_page_contract.v2.assembler", selected)
+            self.assertIn("verify.frontend.professional_detail_collection.unit", selected)
+        selected = select_targets(["addons/smart_core/core/contract_source_extensions.py"])
+        self.assertIn("verify.business_config.formal_list.unit", selected)
+        self.assertNotIn("verify.frontend.professional_detail_collection.unit", selected)
+
     def test_deleted_odoo_test_path_does_not_attempt_ast_parsing(self):
         missing = "addons/smart_construction_core/tests/test_deleted_by_rename.py"
         with mock.patch.object(
@@ -617,8 +627,7 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
         self.assertIn(
             "scope_mode: ${{ (needs.professional_authorization.outputs."
             "backend_closure_required == 'true' || needs.professional_authorization.outputs."
-            "candidate_requested == 'true' || needs.professional_authorization.outputs."
-            "backend_tooling_changed == 'true') && 'full' || 'focused' }}",
+            "candidate_requested == 'true') && 'full' || 'focused' }}",
             professional,
         )
         self.assertIn("make ${TOOL_CHECKS}", professional)
@@ -1118,12 +1127,23 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             ("addons/smart_core/core/system_init_extension_fact_merger.py", "verify.backend.navigation_delivery.unit"),
             ("addons/smart_core/tests/test_system_init_extension_fact_merger.py", "verify.backend.navigation_delivery.unit"),
             ("frontend/apps/web/src/components/template/X2ManyRelationRenderer.vue", "verify.frontend.professional_relation_field.unit"),
+            ("frontend/apps/web/src/pages/contractForm/useRecordRelationshipNavigation.ts", "verify.frontend.professional_relation_field.unit"),
+            ("frontend/apps/web/src/pages/contractForm/useRecordRelationships.ts", "verify.frontend.professional_relation_field.unit"),
             ("frontend/apps/web/scripts/readonly_block_component_test.mjs", "verify.frontend.professional_relation_field.unit"),
+            ("frontend/apps/web/scripts/relation_column_descriptor_authority_test.ts", "verify.frontend.professional_relation_field.unit"),
             ("frontend/apps/web/src/pages/contractForm/relationDescriptor.ts", "verify.frontend.professional_relation_field.unit"),
             ("frontend/apps/web/scripts/relation_entry_option_limits_test.ts", "verify.frontend.professional_relation_field.unit"),
         ]:
             with self.subTest(path=path):
                 self.assertIn(owner, select_targets([path]))
+
+    def test_product_language_scan_roots_select_the_language_guard(self):
+        for path in (
+            "addons/smart_core/handlers/ui_contract_v2.py",
+            "docs/low_code_config_capability_iteration.md",
+        ):
+            with self.subTest(path=path):
+                self.assertIn("verify.frontend.product_language.guard", select_targets([path]))
 
     def test_native_view_label_scope_owner_is_registered(self):
         for path in (
@@ -3864,7 +3884,7 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             "docs/engineering_convergence/construction_core_extension_responsibility_map.md",
         ):
             with self.subTest(path=path):
-                self.assertEqual(select_targets([path]), ["verify.contract.architecture.suite"])
+                self.assertEqual(select_targets([path]), ["verify.construction.extension.boundaries"])
 
     def test_primitive_adapter_guard_changes_route_to_their_owned_contract(self) -> None:
         for path in (
@@ -5419,7 +5439,7 @@ class IncrementalExecutionTest(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertEqual(receipt["status"], "failed")
         self.assertNotEqual(receipt["targetResults"][-1]["returncode"], 0)
-        self.assertEqual(receipt["notRunTargets"], [])
+        self.assertEqual(receipt["notRunTargets"], ["verify.frontend.systemic.convergence.static"])
         self.assertFalse(receipt["verificationPassed"])
 
     def test_interruption_is_distinct_from_failure_and_not_pass(self) -> None:
@@ -6056,6 +6076,7 @@ class RunScopedPlannerTest(unittest.TestCase):
         baseline_sha: str,
         baseline_kind: str = "run_baseline",
         mutate=None,
+        reused_only: bool = False,
     ) -> Path:
         fixture = self.fixture
         affected = incremental.select_iteration_targets(changed_paths)
@@ -6073,13 +6094,22 @@ class RunScopedPlannerTest(unittest.TestCase):
                 "returncode": 0,
                 "log": str(log),
                 "logSha256": hashlib.sha256(log.read_bytes()).hexdigest(),
+                **({
+                    "reusedFrom": ".runtime/prior/receipt.json",
+                    "reuseReason": "verified passed target from prior execution",
+                } if reused_only else {}),
             })
         receipt = {
             "schemaVersion": 1,
             "mode": "development_incremental_execution",
             "status": "passed",
             "verificationPassed": True,
-            "testsRun": True,
+            "testsRun": not reused_only,
+            **({
+                "reused": True,
+                "executedTargetCount": 0,
+                "reusedTargetCount": len(targets),
+            } if reused_only else {}),
             "identity": {
                 "head": head,
                 "tree": fixture.git("rev-parse", f"{head}^{{tree}}"),
@@ -6155,6 +6185,33 @@ class RunScopedPlannerTest(unittest.TestCase):
         self.assertEqual(payload['iterationBaselineSha'], checkpoint)
         self.assertEqual(payload['iterationBaselineKind'], 'verified_incremental_receipt')
         self.assertEqual(payload['changedPathCount'], 1)
+
+    def test_all_reused_clean_receipt_is_a_closed_checkpoint(self):
+        fixture = self.fixture
+        self._install_checkpoint_authority()
+        checkpoint_path = "frontend/apps/web/src/ReusedCheckpoint.vue"
+        latest_path = "frontend/apps/web/src/ReusedLatest.vue"
+        fixture.write(checkpoint_path, "checkpoint")
+        fixture.git("add", ".")
+        fixture.git("commit", "-qm", "reused checkpoint")
+        checkpoint = fixture.git("rev-parse", "HEAD")
+        checkpoint_paths = fixture.git(
+            "diff", "--name-only", fixture.run["baseline_sha"], checkpoint
+        ).splitlines()
+        self._write_checkpoint_receipt(
+            checkpoint,
+            checkpoint_paths,
+            baseline_sha=fixture.run["baseline_sha"],
+            reused_only=True,
+        )
+        fixture.write(latest_path, "latest")
+        fixture.git("add", ".")
+        fixture.git("commit", "-qm", "latest after reused checkpoint")
+
+        resolved, kind, paths = iteration_scope(fixture.root, fixture.run)
+        self.assertEqual(resolved, checkpoint)
+        self.assertEqual(kind, "verified_incremental_receipt")
+        self.assertEqual(paths, [latest_path])
 
     def test_local_checkpoint_preserves_remote_module_obligations(self):
         fixture = self.fixture
@@ -6436,6 +6493,37 @@ class RunScopedPlannerTest(unittest.TestCase):
                     self.assertEqual(incremental.reuse_clean_worktree(fixture.root), 1)
                 self.assertIn(reason, output.getvalue())
 
+    def test_historical_iteration_reuses_the_executor_orm_coalescing(self):
+        source = '''\
+def select_iteration_targets(paths):
+    return ["verify.owner.orm", "verify.child.orm"]
+
+def remote_integration_targets(targets):
+    return set()
+'''
+        with (
+            mock.patch.object(incremental, "_historical_blob", return_value=source.encode()),
+            mock.patch.object(
+                incremental,
+                "coalesce_orm_targets",
+                return_value=(
+                    ["verify.owner.orm"],
+                    {"verify.child.orm": "verify.owner.orm"},
+                ),
+            ) as coalesce,
+        ):
+            local, remote = incremental._historical_iteration_partition(
+                self.fixture.root,
+                "a" * 40,
+                ["source/a.py"],
+            )
+        self.assertEqual(local, ["verify.owner.orm"])
+        self.assertEqual(remote, [])
+        coalesce.assert_called_once_with(
+            self.fixture.root,
+            ["verify.owner.orm", "verify.child.orm"],
+        )
+
     def test_worktree_execution_auto_registers_only_offline_affected_targets(self):
         fixture = self.fixture
         with (
@@ -6646,6 +6734,74 @@ class SameExecutionPrerequisiteEvidenceTest(unittest.TestCase):
                 "verify.database.orm": {"status": "passed", "returncode": 0}}
         self.assertEqual(incremental.completed_make_prerequisites(self.root, "verify.parent.unit", rows,
             declared_offline={"verify.child.unit"}), [])
+
+
+class OrmTargetCoalescingTest(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        (self.root / "make").mkdir()
+        (self.root / "Makefile").write_text("include make/guards.mk\n.PHONY: guard.prod.forbid\nguard.prod.forbid:\n\t@true\n")
+        self.owner = "verify.native_action.family.orm"
+        self.child = "verify.native_action.contract.orm"
+        self.recipe = self.root / "make/guards.mk"
+        self.original = (
+            self.owner + ": guard.prod.forbid\n"
+            "\t@$(MAKE) --no-print-directory local.test.test MODULE=smart_core TEST_TAGS=native_action_contract,native_action_view_set\n\n"
+            + self.child + ": guard.prod.forbid\n"
+            "\t@$(MAKE) --no-print-directory local.test.test MODULE=smart_core TEST_TAGS=native_action_contract\n")
+        self.recipe.write_text(self.original)
+
+    def selected(self):
+        return incremental.coalesce_orm_targets(self.root, [self.owner, self.child])
+
+    def test_verified_union_runs_one_real_make_carrier(self):
+        targets, covered = self.selected()
+        self.assertEqual(targets, [self.owner])
+        self.assertEqual(covered, {self.child: self.owner})
+        (self.root / "Makefile").write_text(
+            "include make/guards.mk\n.PHONY: guard.prod.forbid local.test.test\n"
+            "guard.prod.forbid:\n\t@true\nlocal.test.test:\n\t@echo CARRIER:$(MODULE):$(TEST_TAGS)\n")
+        result = subprocess.run(["make", "--no-print-directory", *targets], cwd=self.root, text=True, capture_output=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.count("CARRIER:"), 1)
+        self.assertIn("native_action_contract,native_action_view_set", result.stdout)
+
+    def test_recipe_drift_never_silently_drops_a_target(self):
+        mutations = [
+            self.original.replace("TEST_TAGS=native_action_contract,native_action_view_set", "TEST_TAGS=native_action_view_set"),
+            self.original.replace("MODULE=smart_core", "MODULE=another", 1),
+            self.original.replace(self.child + ": guard.prod.forbid", self.child + ": guard.prod.forbid extra.check"),
+            self.original + "\t@echo extra-assertion\n",
+            self.original + "\n" + self.child + ": guard.prod.forbid\n\t@false\n",
+            self.original.replace("TEST_TAGS=native_action_contract,native_action_view_set", "TEST_TAGS=native_action_contract,-native_action_view_set"),
+            self.original.replace("@$(MAKE)", "@SPECIAL=1 $(MAKE)", 1),
+        ]
+        for source in mutations:
+            with self.subTest(source=source):
+                self.recipe.write_text(source)
+                self.assertEqual(self.selected(), ([self.owner, self.child], {}))
+
+    def test_root_prerequisite_and_target_environment_are_not_dropped(self):
+        makefile = self.root / "Makefile"
+        original = makefile.read_text()
+        for extra in (self.child + ": extra.check\nextra.check:\n\t@false\n",
+                      self.child + ": export SPECIAL = 1\n"):
+            with self.subTest(extra=extra):
+                makefile.write_text(original + extra)
+                self.assertEqual(self.selected(), ([self.owner, self.child], {}))
+
+    def test_child_alone_is_never_dropped(self):
+        self.assertEqual(incremental.coalesce_orm_targets(self.root, [self.child]), ([self.child], {}))
+
+    def test_real_repository_covers_exactly_five_duplicate_entries(self):
+        owners = list(incremental.ORM_COVERAGE_CANDIDATES)
+        children = [child for rows in incremental.ORM_COVERAGE_CANDIDATES.values() for child in rows]
+        targets, covered = incremental.coalesce_orm_targets(incremental.ROOT, owners + children)
+        self.assertEqual(targets, owners)
+        self.assertEqual(set(covered), set(children))
+        self.assertEqual(len(covered), 5)
 
 
 if __name__ == "__main__":

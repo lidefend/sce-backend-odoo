@@ -19,5 +19,14 @@
   },
   "module_segments": {
     "smart_construction_core": 4
+  },
+  "independent_audits": {
+    "smart_construction_core": [
+      {
+        "class": "TestProductCapabilityContractMatrix",
+        "path": "addons/smart_construction_core/tests/test_product_capability_contract_matrix.py",
+        "target": "verify.product_capability_contract.orm"
+      }
+    ]
   }
 }

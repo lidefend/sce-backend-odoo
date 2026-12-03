@@ -171,6 +171,11 @@ def scope_reference(
     reference = {'sha256':digest(raw),'target':module,'known_inputs_sha256':target['known_inputs_sha256'],
                  'integration_base':base,'selection_mode':plan['mode'],
                  'dependency_closure_complete':bool(target.get('dependency_closure_complete'))}
+    audit_rows = (plan.get('independent_audits') or {}).get('audits') or []
+    selected_audits = [{'class': row['class'], 'included': row['included']}
+                       for row in audit_rows if row.get('module') == module]
+    if selected_audits:
+        reference['independent_audits'] = sorted(selected_audits, key=lambda row: row['class'])
     if execution:
         reference['execution'] = execution
     return reference

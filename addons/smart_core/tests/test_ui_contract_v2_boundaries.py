@@ -910,6 +910,17 @@ class TestUiContractV2Boundaries(unittest.TestCase):
         self.assertNotIn("assembler_source", self.module._captured)
         self.assertEqual(result.data, {})
 
+    def test_native_capability_gap_is_not_reported_as_bad_configuration(self):
+        from unittest.mock import patch
+        error = self.module.NativeCapabilityGap("NATIVE_SUBVIEW_CONTEXT_GAP", "x.child", secret="private")
+        handler = self.module.UiContractV2Handler(env={}, su_env={})
+        with patch.object(handler, "_dispatch_native_surface_source", side_effect=error):
+            result = handler.handle({"params": {"model": "res.partner", "view_type": "form"}})
+        self.assertEqual(result.code, 501)
+        self.assertEqual(result.error["owner"], "P0")
+        self.assertEqual(result.error["error_kind"], "native_capability_gap")
+        self.assertNotIn("private", json.dumps(result.to_legacy_dict()))
+
     def test_native_projection_plain_value_error_keeps_original_response(self):
         from unittest.mock import patch
         handler = self.module.UiContractV2Handler(env={}, su_env={})
@@ -1326,6 +1337,15 @@ class TestUiContractV2Boundaries(unittest.TestCase):
                              "dataMeta": {"sourceContext": {"context": {"allowed_company_ids": [3], "active_id": 9, "default_lines": lines or []}}}},
         }
         return Model(), contract
+
+    def test_create_modifier_id_dependency_has_no_persisted_identity(self):
+        model, contract = self._create_modifier_fixture()
+        model._fields = {**model._fields, "id": type(model._fields["has_lines"])("integer")}
+        contract["layoutContract"]["containerTree"][0]["modifiers"] = {
+            "readonly": {"kind": "field_truthy", "field": "id"}}
+        self.module.hydrate_final_modifier_dependencies({"x.document": model}, contract,
+            model="x.document", record_id=None, view_type="form")
+        self.assertIs(contract["dataContract"]["mainData"]["id"], False)
 
     def test_create_modifier_dependencies_use_native_draft_and_source_context(self):
         for lines in ([], [(0, 0, {"quantity": 2})]):
