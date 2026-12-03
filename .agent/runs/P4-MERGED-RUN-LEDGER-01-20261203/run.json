@@ -81,13 +81,20 @@
       "check": "delivery_freeze_prepare",
       "status": "passed",
       "evidence": ".runtime/validation-delivery/plan.json"
+    },
+    {
+      "check": "mainline_integration",
+      "status": "passed",
+      "pr": 1116,
+      "source_head": "0d06d439e40f36aa1afee766dca160e6ce80d716",
+      "merge_commit": "f73ba9f185f96cb949c1cff96b84510d1d75a0a1"
     }
   ],
   "blockers": [],
-  "next_exact_step": "Commit and publish the validated bookkeeping closeout, then verify its exact-head required checks and merge.",
+  "next_exact_step": "Completed. All four merged P4 run bindings have been retired.",
   "id": "P4-MERGED-RUN-LEDGER-01-20261203",
   "branch": "fix/p4-merged-run-ledger-20261203",
-  "status": "active",
+  "status": "completed",
   "goal": ".agent/goals/P4-MERGED-RUN-LEDGER-01-20261203.yaml",
   "record": "docs/ops/iterations/p4_merged_run_ledger_01_20261203.md"
 }
