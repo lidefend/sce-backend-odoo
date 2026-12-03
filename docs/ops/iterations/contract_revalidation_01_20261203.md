@@ -79,18 +79,18 @@ ETag。后端确认契约没有变化时返回 304，前端复用已成功解码
 
 | 检查 | 结果 | 数量 | 证据 |
 | --- | --- | ---: | --- |
-| `verify.backend.contract_lifecycle.authority` | passed | 57 | `.runtime/agent-runs/CONTRACT-REVALIDATION-01/backend-contract-lifecycle-authority.log` |
+| `verify.backend.contract_lifecycle.authority` | passed | 13 | merged-main execution log |
 | `verify.frontend.saved_search_capability.unit` | passed | 30 | `backend-saved-search-capability.log` |
-| `verify.business_config.formal_list.unit` | passed | 307 | `backend-formal-list-boundaries.log` |
-| `verify.unified_page_contract.v2.assembler` | passed | 7 + 6 + 10 | 定向运行；assembler guard `sources=4` |
+| `verify.business_config.formal_list.unit` | passed | 5 | merged-main execution log |
+| `verify.unified_page_contract.v2.assembler` | passed | 10 | assembler guard `sources=4` |
 | `verify.frontend.contract_v2_collection_revalidation.unit` | passed | 10 | 新增会话作用域与混合容量用例 |
-| `verify.frontend.contract_v2_runtime_policy.unit` | passed | 36 | `frontend-runtime-policy-2.log` |
-| `verify.frontend.intent_request_coalescing.unit` | passed | 1 | `frontend-intent-request-coalescing.log` |
-| `verify.frontend.contract_basis.unit` | passed | 15 | `frontend-contract-basis.log` |
-| `verify.frontend.dev.incremental.unit` | passed | 336 | 含真实 import 依赖选测用例 |
+| `verify.frontend.contract_v2_runtime_policy.unit` | passed | 6 | merged-main execution log |
+| `verify.frontend.intent_request_coalescing.unit` | passed | 1 | existing reusable receipt |
+| `verify.frontend.contract_basis.unit` | passed | 15 | merged-main targeted log |
+| `verify.frontend.dev.incremental.unit` | passed | 337 | 含真实 import 依赖选测用例 |
 | `verify.test.coverage.registry` | passed | 21 | `test-coverage-registry-2.log` |
 | `verify.verification.lane.coverage` | passed | 77 | `verification-lane-coverage.log` |
-| `verify.ui_contract.v2.revalidation.orm` | passed | 2 | `.runtime/test-baseline/1796251402357632398/receipt.json` |
+| `verify.ui_contract.v2.revalidation.orm` | passed | 2 | merged-main ORM readback |
 
 前端 lint、脚本 lint、strict typecheck 均通过；仅保留既有 3 条
 `workspace_scenario_lifecycle_test.ts` `vue/one-component-per-file` warning。
@@ -167,3 +167,17 @@ ORM 回执均显示 `stale`，没有把旧 HEAD 结果改写成新候选通过�
   保持预算阈值不变，不通过放宽性能门禁掩盖运行环境波动。
 - 旧 HEAD `6ff6922d4` 的远端检查只证明修复前实现；本轮回写后已失效，不能作为新候选
   的合并资格。主线集成、部署、版本发布和用户验收仍未开始。
+
+## 当前 main 同步与重新验证
+
+- 已通过受管 published-history merge 将当前 main
+  `c3b87a3c6efb322008b7dc1b114180fdcb571f7b` 合入候选，本地 HEAD 为
+  `83d66d5f57ee872848fb7f931d2d855eacc125ae`；两个父提交精确保留源
+  `b5a32858dfe554faf6aa2d7ca9b21abee13fe7ad` 与 main。
+- 两个生成报告冲突已由既有生成器刷新，没有手工合并生成值。
+- run 基线更新为当前 main；`make agent.run.resume` 显示 12 个声明检查全部
+  `reusable`，无 `stale`、无越界路径。
+- `make ci.local.iteration` 在同步后的本地 HEAD 上通过：38 个受影响目标、
+  frontend/backend/contract/governance 四层全部退出 0。
+- 远端 PR 尚未接收该 merge HEAD；精确 HEAD 检查、独立 review、merge preflight
+  和受保护合并仍待执行。

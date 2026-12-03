@@ -47,6 +47,6 @@ goal:
     revalidation path, focused tests, guards, and batch records. No schema,
     fixture, permission, persistent data, or deployment migration is introduced.
   next_exact_step: >-
-    Add a failing cross-boundary backend regression for hot-cache favorite
-    deletion and modification, then confirm the failure against the current
-    implementation before changing production code.
+    Publish the synchronized preserved-history candidate, verify all required
+    checks on its exact new HEAD, complete independent review and merge
+    preflight, then merge through the protected PR flow.

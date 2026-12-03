@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "baseline_sha": "d79310444f1c6a5cbc4c42bea1b42067600db8a1",
+  "baseline_sha": "c3b87a3c6efb322008b7dc1b114180fdcb571f7b",
   "scope": [
     ".agent/active-runs.json",
     ".agent/goals/CONTRACT-REVALIDATION-01.yaml",
@@ -216,11 +216,107 @@
         "addons/smart_core/tests/test_ui_contract_v2_revalidation_orm.py",
         "make/ci.mk"
       ],
-      "kind": "runtime"
+      "kind": "runtime",
+      "readback": {
+        "artifact": ".runtime/frontend-dev-validation/executions/20261203T055720Z-1928458-522669836/verify.ui_contract.v2.revalidation.orm.log"
+      }
     }
   },
+  "results": [
+    {
+      "check": "merged_main_sync",
+      "status": "passed",
+      "head": "83d66d5f57ee872848fb7f931d2d855eacc125ae",
+      "parents": [
+        "b5a32858dfe554faf6aa2d7ca9b21abee13fe7ad",
+        "c3b87a3c6efb322008b7dc1b114180fdcb571f7b"
+      ],
+      "regenerated_conflicts": [
+        "docs/engineering_convergence/complexity_budget_report.md",
+        "docs/engineering_convergence/split_plan_queue.md"
+      ]
+    },
+    {
+      "check": "backend_contract_lifecycle_authority",
+      "status": "passed",
+      "test_count": 13,
+      "evidence": ".runtime/frontend-dev-validation/executions/20261203T055720Z-1928458-522669836/verify.backend.contract_lifecycle.authority.log"
+    },
+    {
+      "check": "backend_saved_search_freshness",
+      "status": "passed",
+      "test_count": 30,
+      "evidence": ".runtime/agent-runs/CONTRACT-REVALIDATION-01/backend-saved-search-capability-final.log"
+    },
+    {
+      "check": "backend_formal_list_boundaries",
+      "status": "passed",
+      "test_count": 5,
+      "evidence": ".runtime/frontend-dev-validation/executions/20261203T055720Z-1928458-522669836/verify.business_config.formal_list.unit.log"
+    },
+    {
+      "check": "backend_v2_assembler_guard",
+      "status": "passed",
+      "test_count": 10,
+      "evidence": ".runtime/frontend-dev-validation/executions/20261203T055720Z-1928458-522669836/verify.unified_page_contract.v2.assembler.log"
+    },
+    {
+      "check": "frontend_collection_revalidation",
+      "status": "passed",
+      "test_count": 10,
+      "evidence": ".runtime/frontend-dev-validation/executions/20261203T055720Z-1928458-522669836/verify.frontend.contract_v2_collection_revalidation.unit.log"
+    },
+    {
+      "check": "frontend_runtime_policy",
+      "status": "passed",
+      "test_count": 6,
+      "evidence": ".runtime/frontend-dev-validation/executions/20261203T055720Z-1928458-522669836/verify.frontend.contract_v2_runtime_policy.unit.log"
+    },
+    {
+      "check": "frontend_intent_coalescing",
+      "status": "passed",
+      "test_count": 1,
+      "evidence": ".runtime/agent-runs/CONTRACT-REVALIDATION-01/frontend-intent-request-coalescing-final.log"
+    },
+    {
+      "check": "frontend_contract_basis",
+      "status": "passed",
+      "test_count": 15,
+      "evidence": ".runtime/agent-runs/CONTRACT-REVALIDATION-01/merged-main/frontend-contract-basis.log"
+    },
+    {
+      "check": "frontend_incremental_planner",
+      "status": "passed",
+      "test_count": 337,
+      "evidence": ".runtime/frontend-dev-validation/executions/20261203T055720Z-1928458-522669836/verify.frontend.dev.incremental.unit.log"
+    },
+    {
+      "check": "verification_lane_coverage",
+      "status": "passed",
+      "test_count": 77,
+      "evidence": ".runtime/agent-runs/CONTRACT-REVALIDATION-01/verification-lane-coverage.log"
+    },
+    {
+      "check": "test_coverage_registry",
+      "status": "passed",
+      "test_count": 21,
+      "evidence": ".runtime/agent-runs/CONTRACT-REVALIDATION-01/test-coverage-registry-2.log"
+    },
+    {
+      "check": "backend_revalidation_orm",
+      "status": "passed",
+      "test_count": 2,
+      "evidence": ".runtime/frontend-dev-validation/executions/20261203T055720Z-1928458-522669836/verify.ui_contract.v2.revalidation.orm.log"
+    },
+    {
+      "check": "ci_local_iteration",
+      "status": "passed",
+      "executed_targets": 38,
+      "evidence": ".runtime/frontend-dev-validation/executions/20261203T055720Z-1928458-522669836/receipt.json"
+    }
+  ],
   "blockers": [],
-  "next_exact_step": "Build and publish the clean review-closeout candidate, then verify all required checks and run merge preflight before the final independent review.",
+  "next_exact_step": "Run freeze preparation on the synchronized head, commit the run-baseline/evidence update, publish the preserved-history candidate to PR #1107, verify exact-head CI and independent review, then merge preflight and protected merge.",
   "id": "CONTRACT-REVALIDATION-01",
   "branch": "feature/contract-revalidation-01-20261203",
   "status": "verification_pending",
