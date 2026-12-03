@@ -154,13 +154,6 @@ def collect_modifier_dependency_fields(*sources: Any, known_fields: Any = None) 
             add(value.get("field"), depth)
         if kind == "field_compare":
             add(value.get("value_field"), depth)
-        for deferred in value.get("nativeContextStages") or []:
-            if not isinstance(deferred, dict):
-                continue
-            for dependency in (deferred.get("expression") or {}).get("dependencies") or []:
-                if deferred.get("scope") == "parent" and isinstance(dependency, str) and not dependency.startswith("parent."):
-                    dependency = "parent." + dependency
-                add(dependency, depth)
         for key, child in value.items():
             # Both the field descriptor and native projection preserve explicit
             # subview carriers. The plural carrier adds one scope, not one per
@@ -385,8 +378,7 @@ def _hydrate_create_modifier_dependencies(Model: Any, contract: dict[str, Any], 
 
     for name in missing:
         try:
-            # Odoo NewId is an in-memory identity, never a delivered record id.
-            main[name] = False if name == "id" else fields[name].convert_to_read(draft[name], draft, use_display_name=False)
+            main[name] = fields[name].convert_to_read(draft[name], draft, use_display_name=False)
         except Exception:
             # A failed compute/access is unknown, never a manufactured False.
             if logger is not None:

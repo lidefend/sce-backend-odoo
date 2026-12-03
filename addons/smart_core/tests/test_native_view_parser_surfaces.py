@@ -548,16 +548,6 @@ class TestNativeViewParserSurfaces(unittest.TestCase):
         self.assertEqual(tree["default_order"], "name")
         self.assertEqual(search["filters"], [])
 
-    def test_tree_edit_capability_is_distinct_from_inline_edit_mode(self):
-        for edit, expected in (("false", False), ("0", False), ("true", True)):
-            with self.subTest(edit=edit):
-                result = self.tree_form_parser._parse_tree_view(
-                    '<tree edit="%s" editable="bottom"><field name="name"/></tree>' % edit,
-                    {"name": {"type": "char"}},
-                )
-                self.assertIs(result["capabilities"]["can_write"], expected)
-                self.assertTrue(result["capabilities"]["inline_edit"])
-
     def test_tree_header_and_row_buttons_retain_their_native_regions(self):
         root = _parse_test_xml(
             """

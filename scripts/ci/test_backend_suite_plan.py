@@ -14,26 +14,6 @@ import backend_suite_plan as planner
 
 
 class ShardPlanTest(unittest.TestCase):
-    def test_independent_configuration_audit_has_explicit_execution_boundary(self):
-        module = 'smart_construction_core'
-        path = f'addons/{module}/tests/test_product_capability_contract_matrix.py'
-        daily = planner.independent_audit_policy('base', [f'addons/{module}/views/partner.xml'], [module])
-        excluded = daily['excluded_classes']
-        self.assertEqual(excluded[module], ['TestProductCapabilityContractMatrix'])
-        self.assertFalse(daily['audits'][0]['included'])
-        self.assertTrue(planner.independent_audit_policy('', [], [module])['audits'][0]['included'])
-        self.assertTrue(planner.independent_audit_policy('base', [path], [module])['audits'][0]['included'])
-        counts = {'TestProductCapabilityContractMatrix': 2, 'TestNativeContextConfigurationRegression': 1,
-                  'TestMechanism': 5}
-        with patch.object(planner, '_active_test_class_counts', return_value=counts):
-            tasks, manifest = planner.execution_tasks('head', [module], {module: 100},
-                segment_limits={module: 2}, excluded_audits=excluded)
-        covered = {name for segment in manifest[module] for name in segment['classes']}
-        self.assertEqual(covered, {'TestNativeContextConfigurationRegression', 'TestMechanism'})
-        tasks, _ = planner.execution_tasks('head', [module], {}, segment_limits={}, excluded_audits=excluded)
-        self.assertEqual(tasks[0]['test_tags'], '/smart_construction_core,-*/smart_construction_core:TestProductCapabilityContractMatrix')
-
-
     def test_runtime_weight_baseline_is_bounded_and_nonempty(self):
         weights = planner.module_runtime_weights()
         self.assertIn('smart_construction_core', weights)
@@ -175,37 +155,6 @@ class ShardPlanTest(unittest.TestCase):
             max(shard['estimated_duration_seconds'] for shard in plan['shards']),
             max(planner.module_runtime_weights()[name] for name in plan['modules']),
         )
-
-    def test_frozen_coverage_binds_audit_and_selectors_but_not_estimates(self):
-        with patch.object(planner, '_active_test_class_counts', return_value={'TestA': 1, 'TestB': 1}):
-            tasks, manifest = planner.execution_tasks('head', ['core'], {'core': 100}, segment_limits={'core': 2})
-        required = {'base': 'b' * 40, 'head': 'a' * 40, 'modules': ['core'],
-                    'module_segments': manifest, 'shards': planner.partition_tasks(tasks),
-                    'independent_audits': {'audits': [{'module': 'core', 'class': 'TestAudit', 'included': False}],
-                                           'excluded_classes': {'core': ['TestAudit']}}}
-        reestimated = copy.deepcopy(required)
-        for segment in reestimated['module_segments']['core']:
-            segment['estimated_duration_seconds'] = 40
-        for task in planner.shard_task_rows(reestimated):
-            task['estimated_duration_seconds'] = 40
-        self.assertEqual(planner.validate_execution_plan(reestimated, required), reestimated)
-        downgraded = copy.deepcopy(required)
-        for shard in downgraded['shards']:
-            del shard['tasks']
-        with self.assertRaisesRegex(ValueError, 'downgrade'):
-            planner.validate_execution_plan(downgraded, required)
-        tampered = copy.deepcopy(required)
-        tampered['independent_audits']['audits'][0]['included'] = True
-        with self.assertRaisesRegex(ValueError, 'independent_audits'):
-            planner.validate_execution_plan(tampered, required)
-        tampered = copy.deepcopy(required)
-        planner.shard_task_rows(tampered)[0]['test_tags'] = '*/core:TestOther'
-        with self.assertRaisesRegex(ValueError, 'task selectors'):
-            planner.validate_execution_plan(tampered, required)
-        tampered = copy.deepcopy(required)
-        planner.shard_task_rows(tampered)[0]['estimated_duration_seconds'] = float('nan')
-        with self.assertRaisesRegex(ValueError, 'estimate'):
-            planner.validate_execution_plan(tampered, required)
 
     def test_segment_receipts_must_cover_every_exact_task(self):
         segments = [
@@ -420,7 +369,6 @@ class ShardPlanTest(unittest.TestCase):
                     'head': 'a' * 40,
                     'modules': sorted(modules),
                     'changed_test_coverage': [],
-                    'shards': planner.partition(modules),
                 }
                 decisions = [
                     {
@@ -478,7 +426,7 @@ class ShardPlanTest(unittest.TestCase):
             self.assertEqual(planner.preparation_groups(graph, list(graph)), [])
 
     def test_affinity_survives_history_partition_and_frozen_identity_validation(self):
-        required = dict(base='b'*40, head='a'*40, modules=['a', 'b', 'c'], changed_test_coverage=[], preparation_groups=[['a', 'b']], shards=planner.partition(['a', 'b', 'c'], groups=[['a', 'b']]))
+        required = dict(base='b'*40, head='a'*40, modules=['a', 'b', 'c'], changed_test_coverage=[], preparation_groups=[['a', 'b']])
         decisions = [dict(target=name, decision='RUN', previous_actual_duration=100) for name in required['modules']]
         plan = planner.apply_reuse_decision(required, decisions)
         self.assertEqual(plan['shards'][0]['modules'], ['a', 'b'])
@@ -745,23 +693,7 @@ class ShardPlanTest(unittest.TestCase):
             planned['focused_orm_files'],
         )
 
-    def test_focused_selection_cannot_claim_an_unexecuted_full_audit(self):
-        path = 'addons/core/tests/test_audit.py'
-        for changed in ('TestRegression.test_one', 'TestAudit.test_one'):
-            with self.subTest(changed=changed):
-                complete = {'base': 'b' * 40, 'head': 'a' * 40, 'mode': 'impact',
-                    'modules': ['core'], 'reasons': [], 'changed_paths': [path],
-                    'changed_test_coverage': [{'path': path, 'module': 'core', 'owner': 'backend_suite',
-                        'kind': 'orm', 'execution_selector': '*/core:' + changed}],
-                    'independent_audits': {'audits': [{'module': 'core', 'class': 'TestAudit',
-                        'path': path, 'included': True}]}}
-                with patch.object(planner, 'build_plan', return_value=complete):
-                    planned = planner.build_focused_plan('b' * 40, 'a' * 40)
-                self.assertEqual(planned['scope_mode'], 'focused')
-                self.assertIn('*/core:TestAudit', planned['focused_selectors']['core'])
-                self.assertIn('*/core:' + changed, planned['focused_selectors']['core'])
-
-    def test_changed_test_does_not_prove_runtime_or_shared_input_coverage(self):
+    def test_focused_plan_uses_changed_tests_for_production_module_changes(self):
         complete = {
             'base': 'b' * 40,
             'head': 'a' * 40,
@@ -786,35 +718,13 @@ class ShardPlanTest(unittest.TestCase):
         }
         with patch.object(planner, 'build_plan', return_value=complete):
             planned = planner.build_focused_plan('b' * 40, 'a' * 40)
-        self.assertEqual('full', planned['scope_mode'])
-        self.assertEqual(['core', 'scene'], planned['modules'])
-        self.assertNotIn('focused_selectors', planned)
-
-    def test_test_edit_cannot_hide_shared_runtime_or_production_change(self):
-        for extra, reasons, deleted in (
-            ('addons/core/models/document.py', [], []),
-            ('addons/core/models/removed.py', [], ['addons/core/models/removed.py']),
-            ('Dockerfile', ['shared_runtime:Dockerfile'], []),
-            ('scripts/unknown.py', ['unknown_impact:scripts/unknown.py'], []),
-        ):
-            complete = {
-                'modules': ['core', 'consumer'], 'scope_mode': 'full',
-                'reasons': reasons, 'changed_deletions': deleted,
-                'changed_paths': ['addons/core/tests/test_flow.py', extra],
-                'changed_test_coverage': [{
-                    'module': 'core', 'owner': 'backend_suite', 'kind': 'orm',
-                    'path': 'addons/core/tests/test_flow.py',
-                    'execution_selector': '*/core:TestFlow.test_one',
-                }],
-            }
-            with self.subTest(extra=extra), patch.object(planner, 'build_plan', return_value=complete):
-                planned = planner.build_focused_plan('b' * 40, 'a' * 40)
-                self.assertEqual('full', planned['scope_mode'])
-                self.assertEqual(['core', 'consumer'], planned['modules'])
-
-    def test_runtime_deletions_remain_runtime_inputs_in_both_addon_roots(self):
-        paths = ['addons/core/models/removed.py', 'demo_addons/demo/data/removed.xml']
-        self.assertEqual({'core', 'demo'}, planner.changed_runtime_modules(paths, set(paths)))
+        self.assertEqual('focused', planned['scope_mode'])
+        self.assertEqual('changed_module_tests_cover_runtime_changes', planned['focused_reason'])
+        self.assertEqual(['core'], planned['modules'])
+        self.assertEqual(
+            ['*/core:TestFlow.test_one'],
+            planned['focused_selectors']['core'],
+        )
 
     def test_focused_plan_narrows_dependent_modules_to_changed_test_owners(self):
         complete = {

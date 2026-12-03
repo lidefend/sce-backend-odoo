@@ -51,37 +51,11 @@ def _readiness_patch(status="ready", message="当前可提交；提示项及提�
     return baseline, patch
 
 
-from odoo.addons.smart_core.core.contract_content_extensions import (
-    apply_contract_content, requested_content_slots,
-)
-
-
-def _compile_industry_content(env, contract, context):
-    context = dict(context or {})
-    source = context.pop("source_contract", {})
-    context["requested_slots"] = requested_content_slots(contract)
-    result = apply_contract_content(contract, core_extension.smart_core_contract_content(env, source, context))
-    return result if result != contract else None
-
-
-def _compile_readiness(env, contract, source):
-    compiled = _compile_industry_content(env, contract, {"source_contract": source})
-    if compiled is not None:
-        contract.clear()
-        contract.update(compiled)
-
-
 class SubmissionReadinessNoticeP1Tests(TransactionCase):
-
-    def test_readiness_failure_is_not_silently_omitted(self):
-        baseline, patch = _readiness_patch()
-        baseline.build_readiness.side_effect = RuntimeError("native readiness unavailable")
-        with patch, self.assertRaisesRegex(RuntimeError, "native readiness unavailable"):
-            _compile_readiness(self.env, _readiness_contract(), {"model": "project.project"})
 
     def test_notice_injected_for_declared_field(self):
         contract = _readiness_contract()
-        _compile_readiness(
+        core_extension._sc_inject_submission_readiness_notice(
             self.env, contract, {"model": "project.project"},
         )
         readiness = contract["noticeContract"]["submissionReadiness"]
@@ -107,14 +81,14 @@ class SubmissionReadinessNoticeP1Tests(TransactionCase):
                 }],
             },
         }
-        _compile_readiness(
+        core_extension._sc_inject_submission_readiness_notice(
             self.env, contract, {"model": "project.project"},
         )
         self.assertNotIn("noticeContract", contract)
 
     def test_notice_skipped_for_unrelated_model(self):
         contract = _readiness_contract()
-        _compile_readiness(
+        core_extension._sc_inject_submission_readiness_notice(
             self.env, contract, {"model": "res.partner"},
         )
         self.assertNotIn("noticeContract", contract)
@@ -123,7 +97,7 @@ class SubmissionReadinessNoticeP1Tests(TransactionCase):
         baseline, patch = _readiness_patch()
         contract = _readiness_contract()
         with patch:
-            _compile_readiness(
+            core_extension._sc_inject_submission_readiness_notice(
                 self.env, contract, {"model": "payment.request"},
             )
         readiness = contract["noticeContract"]["submissionReadiness"]
@@ -150,7 +124,7 @@ class SubmissionReadinessNoticeP1Tests(TransactionCase):
             "statusContract": {"globalStatus": {"pageAuth": "edit"}, "widgetStatus": []},
             "runtimeContract": {},
         }
-        projected = _compile_industry_content(
+        projected = core_extension.smart_core_finalize_unified_page_contract_v2(
             self.env,
             contract,
             {"source_contract": {"model": "project.project", "view_type": "form"}},

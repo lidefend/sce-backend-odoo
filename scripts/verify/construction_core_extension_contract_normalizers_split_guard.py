@@ -83,6 +83,7 @@ def main() -> int:
         line_budgets.advise_size("addons/smart_construction_core/core_extension.py", line_count, label="core_extension.py")
         for token in [
             "core_extension_contract_normalizers as _contract_normalizers",
+            "_contract_normalizers.general_contract_tax_contract(contract, source_contract=source_contract)",
             "return _contract_normalizers.model_specific_form_contract_policy(payload)",
             "return _contract_normalizers.form_field_aliases(payload)",
             "def smart_core_workflow_contract_profiles(env):",
@@ -102,8 +103,16 @@ def main() -> int:
         line_count = len(normalizer_text.splitlines())
         line_budgets.advise_size("addons/smart_construction_core/core_extension_contract_normalizers.py", line_count, label="core_extension_contract_normalizers.py")
         for token in [
+            "def general_contract_tax_contract(",
             "def model_specific_form_contract_policy(",
             "def form_field_aliases(",
+            "_sc_collect_field_nodes = _contract_helpers.sc_collect_field_nodes",
+            "_sc_set_v2_container_tree = _contract_helpers.sc_set_v2_container_tree",
+            "_sc_set_v2_widget_status = _contract_helpers.sc_set_v2_widget_status",
+            "_sc_set_v2_governance_patch = _contract_helpers.sc_set_v2_governance_patch",
+            "_sc_replace_contract_content = _contract_helpers.sc_replace_contract_content",
+            "_sc_form_layout_governance = _contract_helpers.sc_form_layout_governance",
+            "_sc_apply_form_layout_governance_to_group = _contract_helpers.sc_apply_form_layout_governance_to_group",
         ]:
             if token not in normalizer_text:
                 errors.append(f"contract normalizer module missing token: {token}")
@@ -131,14 +140,20 @@ def main() -> int:
         if "normalize_construction_diary_form" in core_text or "normalize_construction_diary_form" in normalizer_text:
             errors.append("retired diary layout rewrite must not replace native/configured V2 structure")
 
-        # Native XML owns the tax field occurrence; P1 must not synthesize a
-        # second layout/status tree after P0 projection.
-        import xml.etree.ElementTree as ET
-        native = ET.parse(ROOT / "addons/smart_construction_core/views/core/general_contract_views.xml")
-        if not native.findall(".//form//field[@name='tax_id']"):
-            errors.append("native general contract form must declare tax_id")
-        if "def general_contract_tax_contract(" in normalizer_text:
-            errors.append("retired P1 tax structure rewrite must not return")
+        tax_contract = {
+            "model": "sc.general.contract",
+            "fields": {"tax_id": _field("tax_id", "many2one", relation="account.tax")},
+            "layoutContract": {
+                "containerTree": [
+                    {"type": "group", "children": [{"type": "field", "name": "amount_total", "widgetId": "field.amount_total"}]}
+                ]
+            },
+            "statusContract": {"widgetStatus": [{"widgetId": "field.tax_rate", "visible": True}]},
+        }
+        normalizers.general_contract_tax_contract(tax_contract)
+        widget_ids = [row.get("widgetId") for row in tax_contract.get("statusContract", {}).get("widgetStatus", []) if isinstance(row, dict)]
+        if "field.tax_id" not in widget_ids or "field.tax_rate" in widget_ids:
+            errors.append("general contract tax normalizer must replace tax_rate status with tax_id")
 
         form_policy = normalizers.model_specific_form_contract_policy({
             "model": "sc.general.contract",

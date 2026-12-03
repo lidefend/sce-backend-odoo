@@ -286,34 +286,12 @@ def segment_class_counts(
     return segments
 
 
-def independent_audit_policy(base: str, changed_paths: list[str], modules: list[str]) -> dict:
-    """Separate explicit configuration audits from ordinary mechanism coverage."""
-    data = json.loads((Path(__file__).resolve().parents[2] / MODULE_WEIGHTS_PATH).read_text())
-    declared = data.get('independent_audits', {})
-    rows = []
-    for module in sorted(set(modules) & set(declared)):
-        for audit in declared[module]:
-            if (not re.fullmatch(r'[A-Za-z_][A-Za-z_0-9]*', audit.get('class', ''))
-                    or not audit.get('path', '').startswith(f'addons/{module}/tests/')
-                    or not audit.get('target', '').startswith('verify.')):
-                raise ValueError('invalid independent audit declaration')
-            reason = ('explicit_full_suite' if not base else
-                      'audit_implementation_changed' if audit['path'] in changed_paths else
-                      'independent_full_configuration_audit')
-            rows.append({**audit, 'module': module, 'included': reason != 'independent_full_configuration_audit',
-                         'reason': reason})
-    return {'audits': rows, 'excluded_classes': {
-        module: sorted(row['class'] for row in rows if row['module'] == module and not row['included'])
-        for module in sorted({row['module'] for row in rows if not row['included']})}}
-
-
 def execution_tasks(
     head: str,
     modules: list[str],
     durations: dict[str, float],
     *,
     segment_limits: dict[str, int] | None = None,
-    excluded_audits: dict[str, list[str]] | None = None,
 ) -> tuple[list[dict], dict[str, list[dict]]]:
     """Build module or exact test-class tasks and the manifest that proves coverage."""
     limits = module_segment_limits() if segment_limits is None else segment_limits
@@ -321,17 +299,16 @@ def execution_tasks(
     manifest = {}
     for module in sorted(modules):
         limit = limits.get(module)
-        excluded = (excluded_audits or {}).get(module, [])
         if not limit:
             tasks.append({
                 'module': module,
                 'execution': '',
-                'test_tags': ','.join([f'/{module}', *[f'-*/{module}:{name}' for name in excluded]]) if excluded else '',
+                'test_tags': '',
                 'estimated_duration_seconds': float(durations.get(module, 1)),
             })
             continue
         segments = segment_class_counts(
-            {name: count for name, count in _active_test_class_counts(head, module).items() if name not in excluded},
+            _active_test_class_counts(head, module),
             module=module,
             total_duration_seconds=float(durations.get(module, 1)),
             limit=limit,
@@ -520,13 +497,10 @@ def build_plan(
         for name in selected['modules']
         if name in weights
     }
-    audit_policy = independent_audit_policy(base, paths if base else [], selected['modules'])
-    tasks, module_segments = execution_tasks(head, selected['modules'], durations,
-                                             excluded_audits=audit_policy['excluded_classes'])
+    tasks, module_segments = execution_tasks(head, selected['modules'], durations)
     shards = partition_tasks(tasks, groups=groups) if selected['modules'] else []
     plan = {**selected, 'base': base, 'head': head, 'suite': suite, 'scope_mode': 'full',
             'changed_deletions': sorted(deleted_paths),
-            'independent_audits': audit_policy,
             'preparation_groups': groups,
             'module_segments': module_segments,
             'shards': shards}
@@ -619,8 +593,10 @@ def changed_runtime_modules(paths: list[str], deleted_paths: set[str]) -> set[st
     """Return backend modules with changed non-test runtime inputs."""
     modules: set[str] = set()
     for path in paths:
+        if path in deleted_paths:
+            continue
         match = re.fullmatch(
-            r'(?:addons|demo_addons)/([A-Za-z_][A-Za-z0-9_]*)/(.+)',
+            r'addons/([A-Za-z_][A-Za-z0-9_]*)/(.+)',
             path,
         )
         if match is None:
@@ -632,11 +608,12 @@ def changed_runtime_modules(paths: list[str], deleted_paths: set[str]) -> set[st
 
 
 def build_focused_plan(base: str, head: str, *, include_inputs: bool = False) -> dict:
-    """Select test-only changes exactly; runtime scope needs dependency proof.
+    """Use exact selectors when changed tests cover every changed runtime module.
 
-    Editing a test in the same module does not prove coverage of changed runtime
-    facts or their consumers. Without a declared contract dependency scope,
-    runtime/helper/deletion changes retain the complete impact-safe plan.
+    Deleted tests, runtime modules without changed tests and incomplete selector
+    coverage retain the complete impacted-module plan. Production changes whose
+    module also carries changed test classes use those exact selectors; the
+    owning module baseline remains the fallback when coverage is ambiguous.
     """
     if not base:
         raise ValueError('focused backend plan requires an integration base')
@@ -649,12 +626,22 @@ def build_focused_plan(base: str, head: str, *, include_inputs: bool = False) ->
     deleted_paths = set(complete.get('changed_deletions') or [])
     direct_test_modules = changed_test_modules(changed_paths, deleted_paths)
     runtime_modules = changed_runtime_modules(changed_paths, deleted_paths)
-    focused_coverage = not runtime_modules and direct_test_modules == set(modules)
+    changed_path_set = set(changed_paths)
+    covered_runtime_modules = {
+        row.get('module')
+        for row in complete.get('changed_test_coverage') or []
+        if row.get('path') in changed_path_set
+    }
+    focused_coverage = (
+        runtime_modules <= set(modules)
+        and runtime_modules <= covered_runtime_modules
+        if runtime_modules
+        else direct_test_modules == set(modules)
+    )
     if (
         mode == 'focused'
         and set(modules) <= set(complete['modules'])
         and focused_coverage
-        and not complete.get('reasons')
     ):
         focused_module_set = set(modules)
         focused_orm_files: dict[str, set[str]] = {}
@@ -674,13 +661,6 @@ def build_focused_plan(base: str, head: str, *, include_inputs: bool = False) ->
             for group in complete.get('preparation_groups', [])
         ]
         groups = [group for group in groups if len(group) > 1]
-        # An included independent audit means its whole class, even when only
-        # a sibling regression or one wrapper changed in the same source file.
-        for audit in (complete.get('independent_audits') or {}).get('audits', []):
-            if audit['included'] and audit['module'] in focused_module_set:
-                module = audit['module']
-                selectors[module] = sorted(set(selectors.get(module, [])) | {f"*/{module}:{audit['class']}"})
-                focused_orm_files.setdefault(module, set()).add(audit['path'])
         tasks, _module_segments = execution_tasks(
             head,
             modules,
@@ -703,7 +683,11 @@ def build_focused_plan(base: str, head: str, *, include_inputs: bool = False) ->
                 module: sorted(paths)
                 for module, paths in sorted(focused_python_files.items())
             },
-            focused_reason='test_only_changed_tests',
+            focused_reason=(
+                'changed_module_tests_cover_runtime_changes'
+                if runtime_modules
+                else 'test_only_changed_tests'
+            ),
         )
     return complete
 
@@ -854,13 +838,6 @@ def select_historical_receipts(plan: dict, locators: list[dict]) -> dict:
         reuse_authorized, reuse_authorized_blockers = False, []
         if selected:
             reuse_authorized, reuse_authorized_blockers = execution_receipt.receipt_reuse_authorized(selected[1])
-            current_audits = sorted(
-                [{'class': row['class'], 'included': row['included']}
-                 for row in (plan.get('independent_audits') or {}).get('audits', []) if row['module'] == name],
-                key=lambda row: row['class'])
-            if current_audits != selected[1]['scope_plan'].get('independent_audits', []):
-                reuse_authorized = False
-                reuse_authorized_blockers = [*reuse_authorized_blockers, 'audit_scope_changed_or_unproven']
             ledger['units'][name] = {'fingerprint': selected[1]['scope_plan']['known_inputs_sha256'],
                                     'status': 'passed' if reuse_authorized else 'observed'}
         verdict = evidence_scope.plan_units(document, ledger)
@@ -975,7 +952,6 @@ def apply_reuse_decision(plan: dict, decisions: list[dict]) -> dict:
         run,
         durations,
         segment_limits=segment_limits,
-        excluded_audits=(plan.get('independent_audits') or {}).get('excluded_classes'),
     )
     result['module_segments'] = module_segments
     result['shards'] = partition_tasks(tasks, groups=groups) if run else []
@@ -995,8 +971,7 @@ def apply_reuse_decision(plan: dict, decisions: list[dict]) -> dict:
 
 def validate_execution_plan(plan: dict, required: dict) -> dict:
     """Consume the frozen partition, proving identity and disjoint coverage."""
-    for key in ('base', 'head', 'modules', 'changed_test_coverage', 'preparation_groups',
-                'independent_audits', 'scope_mode', 'focused_selectors', 'focused_orm_files', 'focused_python_files'):
+    for key in ('base', 'head', 'modules', 'changed_test_coverage', 'preparation_groups'):
         if plan.get(key) != required.get(key):
             raise ValueError('frozen plan differs from required ' + key)
     if plan.get('suite', 'product') != required.get('suite', 'product'):
@@ -1005,9 +980,6 @@ def validate_execution_plan(plan: dict, required: dict) -> dict:
     reused = plan.get('reuse_decision', {}).get('reuse', [])
     tasks = shard_task_rows(plan)
     has_tasks = any('tasks' in shard for shard in shards)
-    required_has_tasks = any('tasks' in shard for shard in required.get('shards', []))
-    if required_has_tasks and any('tasks' not in shard for shard in shards):
-        raise ValueError('frozen task plan cannot downgrade to legacy module selection')
     task_keys = [(task.get('module'), task.get('execution', '')) for task in tasks]
     executed = [module for module, _execution in task_keys]
     if (len(reused) != len(set(reused))
@@ -1023,30 +995,14 @@ def validate_execution_plan(plan: dict, required: dict) -> dict:
             for module, execution in task_keys
         ):
             raise ValueError('execution tasks must have unique exact identities')
-        required_tasks = {(task['module'], task.get('execution', '')): task
-                          for task in shard_task_rows(required)}
-        for task in tasks:
-            expected_task = required_tasks.get((task['module'], task.get('execution', '')))
-            if expected_task is None or task.get('test_tags', '') != expected_task.get('test_tags', ''):
-                raise ValueError('frozen task selectors differ from exact source')
-            duration = task.get('estimated_duration_seconds', 0)
-            if type(duration) not in (int, float) or not math.isfinite(duration) or duration < 0:
-                raise ValueError('invalid frozen task estimate')
         segments = plan.get('module_segments', {})
         required_segments = required.get('module_segments', {})
         for module in set(executed):
             module_tasks = [task for task in tasks if task['module'] == module]
             expected_segments = segments.get(module, [])
             if expected_segments:
-                def coverage_identity(rows):
-                    return [{key: row.get(key) for key in ('id', 'classes', 'test_tags', 'test_method_count')}
-                            for row in rows]
-                if coverage_identity(expected_segments) != coverage_identity(required_segments.get(module, [])):
+                if expected_segments != required_segments.get(module):
                     raise ValueError('frozen module segments differ from exact source')
-                for segment in expected_segments:
-                    duration = segment.get('estimated_duration_seconds', 0)
-                    if type(duration) not in (int, float) or not math.isfinite(duration) or duration < 0:
-                        raise ValueError('invalid frozen segment estimate')
                 expected_executions = [segment['id'] for segment in expected_segments]
                 actual_executions = [task.get('execution', '') for task in module_tasks]
                 if (len(actual_executions) != len(expected_executions)

@@ -22,25 +22,6 @@ import type { FieldDescriptor } from '@sc/schema';
 import { evaluateNativeModifierValue } from './nativeLayoutUtils';
 import { analyzeDynamicRelationDomain, relationEntry } from './relationDescriptor';
 
-export function requireEmbeddedFieldDescriptor(subview: unknown, column: string): FieldDescriptor {
-  const surface = subview && typeof subview === 'object' && !Array.isArray(subview)
-    ? subview as Record<string, unknown> : {};
-  const fields = surface.fields && typeof surface.fields === 'object' && !Array.isArray(surface.fields)
-    ? surface.fields as Record<string, unknown> : {};
-  const value = fields[column];
-  const descriptor = value && typeof value === 'object' && !Array.isArray(value)
-    ? value as FieldDescriptor : undefined;
-  const type = String((descriptor as Record<string, unknown> | undefined)?.type
-    || (descriptor as Record<string, unknown> | undefined)?.ttype || '').trim();
-  if (!descriptor || !type || (['many2one', 'one2many', 'many2many'].includes(type)
-    && !relationEntry(descriptor))) {
-    throw contractGapError({ kind: 'contract_defect', missing: `subview.fields.${column}`,
-      requiredDeclarationLayer: 'P0:smart_core:embedded_native_field_projection',
-    }, `明细字段 ${column} 缺少当前子视图的契约描述`);
-  }
-  return descriptor;
-}
-
 export function subviewColumnCount(subview: unknown): number {
   if (!subview || typeof subview !== 'object' || Array.isArray(subview)) return 0;
   const tree = (subview as Record<string, unknown>).tree;
@@ -241,8 +222,7 @@ export function one2manyColumnsFromSubview(
       const colName = String(row.name || '').trim();
       if (!colName) return;
       const businessColumn = businessColumnsByName.get(colName) || {};
-      const descriptor = row.fieldDescriptor && typeof row.fieldDescriptor === 'object'
-        ? row.fieldDescriptor as FieldDescriptor : resolveDescriptor(colName);
+      const descriptor = resolveDescriptor(colName);
       const temporal = temporalDeclaration(
         colName,
         row.temporal,
@@ -268,7 +248,6 @@ export function one2manyColumnsFromSubview(
       out.push({
         key: locator || `${colName}@@${occurrenceIndex || out.length + 1}`,
         name: colName,
-        nativeFieldDescriptor: descriptor || undefined,
         ...one2manyNativeWidget(row, businessColumn),
         ...((attributes.force_save ?? row.force_save) === undefined ? {} : { forceSave: nativeForceSave(attributes.force_save ?? row.force_save) }),
         label: one2manyColumnLabel(

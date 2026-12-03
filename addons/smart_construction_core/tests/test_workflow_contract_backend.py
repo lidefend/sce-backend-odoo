@@ -28,19 +28,6 @@ RESET_TO_DRAFT_ENTRIES = {
 }
 
 
-from odoo.addons.smart_core.core.contract_content_extensions import (
-    apply_contract_content, requested_content_slots,
-)
-
-
-def _compile_industry_content(env, contract, context):
-    context = dict(context or {})
-    source = context.pop("source_contract", {})
-    context["requested_slots"] = requested_content_slots(contract)
-    result = apply_contract_content(contract, core_extension.smart_core_contract_content(env, source, context))
-    return result if result != contract else None
-
-
 @tagged("post_install", "-at_install", "workflow_contract_backend")
 class TestWorkflowContractBackend(BusinessTransactionCase):
     def setUp(self):
@@ -1217,7 +1204,7 @@ class TestWorkflowContractBackend(BusinessTransactionCase):
         self.fail("missing workflow action: %s" % key)
 
     def _project_with_platform_workflow(self, env, base_contract, source_contract):
-        projected = _compile_industry_content(
+        projected = core_extension.smart_core_finalize_unified_page_contract_v2(
             env,
             base_contract,
             {"source_contract": source_contract, "view_type": "form"},

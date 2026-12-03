@@ -16,13 +16,6 @@ INCLUDE_PATHS = {
 }
 
 
-MODULE_FILE_INPUTS = {
-    "smart_construction_core": {
-        "docs/product/frontend_business_entry_acceptance_v1.csv",
-    },
-}
-
-
 def module_dependencies(root: Path, module: str) -> set[str]:
     seen: set[str] = set()
     pending = [module]
@@ -68,7 +61,7 @@ def fingerprint(root: Path, module: str) -> str:
             r"(addons|demo_addons|addons_external)/([a-z][a-z0-9_]*)/(.*)$",
             name,
         )
-        include = name in INCLUDE_PATHS or name in MODULE_FILE_INPUTS.get(module, set())
+        include = name in INCLUDE_PATHS
         if match:
             folder, owner, relative = match.groups()
             if owner == module:

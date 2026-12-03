@@ -1,5 +1,4 @@
 # -*- coding: utf-8 -*-
-from copy import deepcopy
 # 📁 smart_core/handlers/load_contract.py
 import hashlib
 import json
@@ -10,7 +9,6 @@ from odoo import SUPERUSER_ID, api
 
 _logger = logging.getLogger(__name__)
 
-from ..core.contract_source_extensions import apply_source_content
 from ..core.base_handler import BaseIntentHandler
 from ..core.file_transfer_policy import resolve_file_upload_policy
 from ..core.request_params import parse_positive_int
@@ -351,17 +349,17 @@ class LoadContractHandler(BaseIntentHandler):
         self._inject_semantic_contract(data)
         hook_payload = call_extension_hook_first(
             self.env,
-            "smart_core_source_content",
+            "smart_core_finalize_projected_contract_data",
             self.env,
-            deepcopy(data),
+            data,
             {
                 "view_type": view_type_final,
                 "subject": "load_contract",
                 "meta": meta or {},
             },
         )
-        if hook_payload is not None:
-            data = apply_source_content(self.env, data, hook_payload)
+        if isinstance(hook_payload, dict):
+            data = hook_payload
 
         # ---------- 7) 计算聚合 ETag ----------
         etag_source = _json({

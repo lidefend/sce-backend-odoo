@@ -9,8 +9,7 @@ import logging
 import re
 import time
 from copy import deepcopy
-from odoo.addons.smart_core.core.form_configuration_compiler import FormConfigurationError, NativeCapabilityGap
-from odoo.addons.smart_core.core.native_subview_descriptors import DeferredNativeContext, owner_field_nodes, project_embedded_descriptors
+from odoo.addons.smart_core.core.form_configuration_compiler import FormConfigurationError
 from odoo.addons.smart_core.core.native_action_view_set import (
     ACTION_VIEW_RENDERER_CAPABILITIES,
     canonical_view_type,
@@ -3957,13 +3956,6 @@ class PageAssembler:
             data.get("views"),
             projected_relation_entries,
         )
-        project_embedded_descriptors(
-            data, model=model_name,
-            fields_get=lambda name: self.env[name].fields_get(),
-            project_child=self._project_embedded_child,
-            resolve_context=self._resolve_embedded_context,
-            fields_get_in_context=lambda name, context: self.env[name].with_context(**context).fields_get(),
-        )
         if relation_cache_key:
             for relation in relation_models:
                 local_key = ("search_dialog", relation, model_name)
@@ -3987,66 +3979,28 @@ class PageAssembler:
                 "relation_field_projection": int((time.monotonic() - relation_map_ready_at) * 1000),
             })
 
-    def _resolve_embedded_context(self, raw, owner):
-        if isinstance(raw, dict):
-            return deepcopy(raw)
-        from odoo.tools.safe_eval import safe_eval as native_safe_eval
-        record = owner.get("record") or {}
-        context = owner.get("context") or {}
-        namespace = {**record, "uid": self.env.uid, "user": self.env.user,
-                     "context": context, "active_model": owner.get("model"),
-                     "active_id": record.get("id"),
-                     "active_ids": [record["id"]] if record.get("id") else []}
-        import ast
-        from odoo.addons.smart_core.core.native_relation_domain import compile_native_context
-        try:
-            syntax = ast.parse(raw, mode="eval")
-        except (SyntaxError, TypeError) as exc:
-            raise NativeCapabilityGap("NATIVE_SUBVIEW_CONTEXT_GAP", str(owner.get("model") or "")) from exc
-        names = {node.id for node in ast.walk(syntax) if isinstance(node, ast.Name)}
-        record_dependencies = names - {"uid", "user", "context", "active_model", "active_id", "active_ids"}
-        if owner.get("deferred_parent_context") and "context" in names:
-            raise NativeCapabilityGap("NATIVE_SUBVIEW_CONTEXT_CHAIN_GAP", str(owner.get("model") or ""))
-        expression = compile_native_context(raw, namespace)
-        if isinstance(expression, dict) and (expression.get("tree") or {}).get("kind") == "mapping" and expression.get("dependencies"):
-            return DeferredNativeContext(expression)
-        if record_dependencies:
-            raise NativeCapabilityGap("NATIVE_SUBVIEW_CONTEXT_GAP", str(owner.get("model") or ""))
-        try:
-            result = native_safe_eval(raw, namespace)
-        except Exception as exc:
-            raise NativeCapabilityGap("NATIVE_SUBVIEW_CONTEXT_GAP", str(owner.get("model") or "")) from exc
-        if not isinstance(result, dict):
-            raise NativeCapabilityGap("NATIVE_SUBVIEW_CONTEXT_GAP", str(owner.get("model") or ""))
-        return result
-
-    def _project_embedded_child(self, child, model_name):
-        # Route authority reads env.context, while field policy reads data.context.
-        # Keep both aligned and do not reuse a parent request's resolved facts.
-        context = dict(self.env.context)
-        context.update(child.get("context") or {})
-        child["context"] = context
-        scoped_env = self.env(context=context)
-        assembler = type(self)(scoped_env,
-                              include_relation_search_dialogs=self.include_relation_search_dialogs)
-        assembler._inject_relation_entry_contract(child, model_name=model_name)
-
     def _project_relation_entries_into_views(self, views, entries):
         """Keep every native field occurrence aligned with field-level authority."""
         if not isinstance(entries, dict) or not entries:
             return
 
-        for view in views.values() if isinstance(views, dict) else []:
-            for node in owner_field_nodes(view):
-                entry = entries.get(str(node.get("name") or "").strip())
-                if not isinstance(entry, dict):
-                    continue
-                node["relation_entry"] = deepcopy(entry)
-                info = node.get("fieldInfo")
-                if not isinstance(info, dict):
-                    info = node.get("field_info")
-                if isinstance(info, dict):
-                    info["relation_entry"] = deepcopy(entry)
+        def visit(value):
+            if isinstance(value, dict):
+                if str(value.get("type") or "").strip().lower() == "field":
+                    field_name = str(value.get("name") or "").strip()
+                    entry = entries.get(field_name)
+                    if isinstance(entry, dict):
+                        value["relation_entry"] = deepcopy(entry)
+                        field_info = value.get("fieldInfo")
+                        if isinstance(field_info, dict):
+                            field_info["relation_entry"] = deepcopy(entry)
+                for nested in value.values():
+                    visit(nested)
+            elif isinstance(value, list):
+                for nested in value:
+                    visit(nested)
+
+        visit(views)
 
     def _relation_entry_overrides_from_views(self, views):
         """Project consistent native field relation-entry options into fields."""
@@ -4054,20 +4008,29 @@ class PageAssembler:
             views = views.get("form")
         candidates = {}
 
-        for value in owner_field_nodes(views):
-            field_name = str(value.get("name") or "").strip()
-            field_info = value.get("fieldInfo")
-            field_info = field_info if isinstance(field_info, dict) else {}
-            options = field_info.get("widget_options")
-            options = options if isinstance(options, dict) else {}
-            if field_name:
-                has_override = "relation_entry" in options
-                override = options.get("relation_entry")
-                candidates.setdefault(field_name, []).append(
-                    dict(override) if isinstance(override, dict)
-                    else "__invalid__" if has_override
-                    else None
-                )
+        def visit(value):
+            if isinstance(value, dict):
+                if str(value.get("type") or "").strip().lower() == "field":
+                    field_name = str(value.get("name") or "").strip()
+                    field_info = value.get("fieldInfo")
+                    field_info = field_info if isinstance(field_info, dict) else {}
+                    options = field_info.get("widget_options")
+                    options = options if isinstance(options, dict) else {}
+                    if field_name:
+                        has_override = "relation_entry" in options
+                        override = options.get("relation_entry")
+                        candidates.setdefault(field_name, []).append(
+                            dict(override) if isinstance(override, dict)
+                            else "__invalid__" if has_override
+                            else None
+                        )
+                for nested in value.values():
+                    visit(nested)
+            elif isinstance(value, list):
+                for nested in value:
+                    visit(nested)
+
+        visit(views)
         resolved = {}
         errors = {}
         for field_name, rows in candidates.items():

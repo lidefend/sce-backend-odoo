@@ -1,5 +1,5 @@
 import { triggerOnchange } from '../../api/onchange';
-import { requireEmbeddedFieldDescriptor, one2manyDataColumnsFromSubview, one2manyDataFieldNames } from './one2manyUtils';
+import { one2manyDataColumnsFromSubview, one2manyDataFieldNames } from './one2manyUtils';
 import { isContractGapError } from '../../app/contract/contractGap';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import type { FieldDescriptor } from '@sc/schema';
@@ -16,7 +16,7 @@ import type { One2ManyColumn, One2ManyInlineRow, One2manyChildInteraction, Relat
 type FieldDependencies = Record<string, any>;
 
 export function useRecordRelationshipFields(dependencies: FieldDependencies) {
-  const { ApiError, contractFieldLabel, deniedRelationModels, ensureOne2manyRows, fieldType, findNativeFieldNodeInTree, formData, isWritableFieldVisible, mergeHydratedOne2manyRecords, mergeRelationOptions, nativeFieldSubviewFromTree, nativeFormLayoutNodes, nativeNodeFieldDescriptorFromNode, normalizeRelationIds, one2manyCanCreateFromPolicies, one2manyCanInlineEditFromPolicies, one2manyCanUnlinkFromPolicies, one2manyColumnsFromSubview, one2manyCreateLabelFromPolicies, one2manyDraftSummary, one2manyFieldRows, one2manyPrimaryColumnFromColumns, one2manyRemovalLabelsFromPolicies, one2manyRowLabelFromPrimary, one2manySubviewPolicies, one2manyValidation, readContractFormRecord, relationEntry, relationModel, relationOptions, relationOptionsForFieldFromRuntime, relationOptionsFromRecords, relationReadFields, selectOne2manySubview, selectedRelationOptionsFromRuntime, v2ContractStore } = dependencies;
+  const { ApiError, contractFieldLabel, deniedRelationModels, ensureOne2manyRows, fieldType, findNativeFieldNodeInTree, formData, isWritableFieldVisible, mergeHydratedOne2manyRecords, mergeRelationOptions, nativeFieldSubviewFromTree, nativeFormLayoutNodes, nativeNodeFieldDescriptorFromNode, normalizeRelationIds, one2manyCanCreateFromPolicies, one2manyCanInlineEditFromPolicies, one2manyCanUnlinkFromPolicies, one2manyColumnsFromSubview, one2manyCreateLabelFromPolicies, one2manyDraftSummary, one2manyFieldRows, one2manyPrimaryColumnFromColumns, one2manyRemovalLabelsFromPolicies, one2manyRowLabelFromPrimary, one2manySubviewPolicies, one2manyValidation, readContractFormRecord, relationEntry, relationFieldDescriptors, relationModel, relationOptions, relationOptionsForFieldFromRuntime, relationOptionsFromRecords, relationReadFields, selectOne2manySubview, selectedRelationOptionsFromRuntime, v2ContractStore } = dependencies;
   const { captureRelationRequest, relationRuntimeGeneration } = dependencies;
   // Cell renderers repeatedly resolve relation metadata. Reuse its projection
   // until the reactive contract changes, including in-place descriptor updates.
@@ -99,9 +99,9 @@ export function useRecordRelationshipFields(dependencies: FieldDependencies) {
   function one2manyRelationFieldDescriptor(fieldName: string, column: string) {
     const model = one2manyRelationModel(fieldName);
     if (!model) return null;
-    const declared = (formFields()[fieldName] as Record<string, unknown> | undefined)?.subview;
-    const subview = selectOne2manySubview(declared, nativeFieldSubview(fieldName));
-    return requireEmbeddedFieldDescriptor(subview, column);
+    const map = relationFieldDescriptors.value[model] || {};
+    const descriptor = map[column];
+    return descriptor || null;
   }
 
   function nativeNodeFieldDescriptor(nodeRaw: NativeFormLayoutNode, fallback?: FieldDescriptor): FieldDescriptor | undefined {

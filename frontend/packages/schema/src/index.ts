@@ -928,8 +928,6 @@ export interface ViewButton {
 }
 
 export interface FieldDescriptor {
-  nativeContextStages?: Array<{ scope: 'parent' | 'row'; expression: Record<string, unknown> } | { values: Record<string, unknown> }>;
-  context?: Record<string, unknown>;
   name?: string;
   string?: string;
   type?: string;

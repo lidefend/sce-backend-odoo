@@ -1,23 +1,42 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import type { FieldDescriptor } from '@sc/schema';
-import { contractGapError } from '../../app/contract/contractGap';
+import { resolveContractV2FormFieldMap } from '../../app/contracts/v2/store';
 import { currentContextEpoch } from '../../app/contextEpoch';
 import { resolveRecordOpenTarget } from '../../app/runtime/recordEntryContract';
 
 type NavigationDependencies = Record<string, any>;
 
 export function useRecordRelationshipNavigation(dependencies: NavigationDependencies) {
-  const { actionId, captureRelationRequest, createContractFormRecord, effectiveFieldDescriptor, fetchRelationOptions, formData, nativeFieldSubview, selectOne2manySubview, model, normalizeFieldValue, one2manyRelationModel, openRelationCreateDialog, pickContractNavQuery, queryRelationOptions, relationCreateMode, relationEntry, relationIds, relationInlineCreate, relationKeyword, relationModel, relationUiLabel, route, router, sanitizeUiErrorMessage, setMany2oneOption, validationErrors } = dependencies;
+  const { actionId, captureRelationRequest, createContractFormRecord, effectiveFieldDescriptor, fetchRelationOptions, formData, loadModelContractV2, model, normalizeFieldValue, one2manyRelationModel, openRelationCreateDialog, pickContractNavQuery, queryRelationOptions, relationCreateMode, relationEntry, relationFieldDescriptors, relationIds, relationInlineCreate, relationKeyword, relationModel, relationUiLabel, route, router, sanitizeUiErrorMessage, setMany2oneOption, validationErrors } = dependencies;
   async function ensureRelationFieldDescriptors(name: string) {
     const relation = one2manyRelationModel(name);
     if (!relation) return;
-    const descriptor = effectiveFieldDescriptor?.(name);
-    if (relationEntry(descriptor)?.canRead !== true) return;
-    const subview = selectOne2manySubview(descriptor?.subview, nativeFieldSubview(name));
-    if (!subview || !subview.fields || typeof subview.fields !== 'object') {
-      throw contractGapError({ kind: 'contract_defect', missing: `subview.${name}.fields`,
-        requiredDeclarationLayer: 'P0:smart_core:embedded_native_field_projection',
-      }, `明细 ${name} 缺少当前子视图的字段描述`);
+    if (relationFieldDescriptors.value[relation]) return;
+    // The contract is authoritative about relation entitlements. Relation column
+    // descriptors are fetched only for a relation the projection explicitly
+    // declares readable; otherwise the backend answers 403 to a request the page
+    // was never entitled to issue. Fail closed on the declaration and keep the
+    // existing char-field fallback (mirrors openRelationSearchDialog).
+    if (relationEntry(effectiveFieldDescriptor?.(name))?.canRead !== true) return;
+    const ownsRequest = captureRelationRequest?.(`relation-field-descriptors:${relation}`) ?? (() => true);
+    const contextEpoch = currentContextEpoch();
+    const isCurrent = () => ownsRequest() && currentContextEpoch() === contextEpoch;
+    if (!isCurrent()) return;
+    try {
+      const response = await loadModelContractV2(relation, {
+        viewType: 'form',
+        renderProfile: 'edit',
+      });
+      if (!isCurrent()) return;
+      const fields = resolveContractV2FormFieldMap(response.store) as Record<string, FieldDescriptor>;
+      if (Object.keys(fields).length) {
+        relationFieldDescriptors.value = {
+          ...relationFieldDescriptors.value,
+          [relation]: fields as Record<string, FieldDescriptor>,
+        };
+      }
+    } catch {
+      // best effort; fallback to char fields
     }
   }
 

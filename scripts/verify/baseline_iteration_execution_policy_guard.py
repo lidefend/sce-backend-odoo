@@ -14,9 +14,6 @@ MARKER = "BASELINE_ITERATION_EXECUTION_POLICY=v1"
 
 DOCUMENT_REQUIREMENTS = {
     Path("AGENTS.md"): (
-        "机制基线验证转换规则；日常配置变更只验证受影响配置及其契约投影。",
-        "P0 独占契约协议结构",
-        "全量审计是独立入口，不是配置迭代默认路径。",
         "complete tracked+untracked fingerprint",
         "zero tests is a failure",
         "full immutable Git blob SHA",

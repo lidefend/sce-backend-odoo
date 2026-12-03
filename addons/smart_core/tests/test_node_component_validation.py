@@ -468,15 +468,15 @@ class NodeValidationTests(unittest.TestCase):
     def test_final_extension_is_validated(self):
         module, handler = self.handler()
         def finalizer(env, hook, *args):
-            if hook != 'smart_core_contract_content': return None
-            self.assertNotIn('layoutContract', args[1])
-            return {'schema': 'contract-content/v1', 'authority': 'fixture',
-                    'layoutContract': {'containerTree': []}}
+            if hook != 'smart_core_finalize_unified_page_contract_v2': return None
+            contract = copy.deepcopy(args[1])
+            contract['layoutContract']['containerTree'][0]['componentConfig']['unknown'] = True
+            return contract
         with patch.object(module, 'call_extension_hook_first', side_effect=finalizer), patch.object(
                 module, 'trim_unified_page_contract_v2', side_effect=AssertionError('trim before validation')):
             result = handler.handle(payload={'params': {'model': 'res.partner'}})
         self.assertFalse(result.ok)
-        self.assertEqual(result.error["reason_code"], "CONTRACT_CONTENT_INVALID")
+        self.assertEqual(result.error['reason_code'], 'FEEDBACK_CONFIG_INVALID')
 
     def test_final_normalizer_hidden_invalid_is_validated(self):
         module, handler = self.handler()

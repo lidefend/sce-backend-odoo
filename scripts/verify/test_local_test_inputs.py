@@ -9,19 +9,6 @@ from scripts.dev.local_test_inputs import fingerprint
 
 
 class LocalTestInputFingerprintTest(unittest.TestCase):
-    def test_contract_catalog_invalidates_owning_matrix_but_not_unrelated_tests(self):
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            subprocess.run(["git", "init", "-q"], cwd=root, check=True)
-            catalog = root / "docs/product/frontend_business_entry_acceptance_v1.csv"
-            catalog.parent.mkdir(parents=True)
-            catalog.write_text("menu_xmlid,action_xmlid,model\na,b,c\n")
-            before = fingerprint(root, "smart_construction_core")
-            unrelated = fingerprint(root, "example")
-            catalog.write_text("menu_xmlid,action_xmlid,model\na,b,d\n")
-            self.assertNotEqual(before, fingerprint(root, "smart_construction_core"))
-            self.assertEqual(unrelated, fingerprint(root, "example"))
-
     def test_only_test_runtime_inputs_invalidate_the_fingerprint(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

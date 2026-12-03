@@ -857,12 +857,12 @@
       "id": "BE-U01-G05",
       "owner_card": "BE-U05",
       "status": "closed",
-      "summary": "partner 字段隐藏与 project 结构由生效页面配置承担；P1 仅提供声明内容，P0 校验并生成最终契约结构。",
+      "summary": "res.partner 字段隐藏已由发布态 sparse field policy 承担；project.project 原生视图已拥有结构、标签和责任字段，finalize 不再修剪、重标或追加项目页面节点。",
       "refs": [
         {
           "path": "addons/smart_construction_core/core_extension.py",
           "kind": "python_symbol_excludes",
-          "value": "smart_core_contract_content",
+          "value": "smart_core_finalize_unified_page_contract_v2",
           "forbidden_tokens": [
             "_sc_hide_v2_widget_field(out, \"country_id\")",
             "_sc_hide_v2_widget_field(out, \"user_id\")"
@@ -876,20 +876,11 @@
         {
           "path": "addons/smart_construction_core/core_extension.py",
           "kind": "python_symbol_excludes",
-          "value": "smart_core_contract_content",
+          "value": "smart_core_finalize_unified_page_contract_v2",
           "forbidden_tokens": [
             "_sc_prune_and_label_project_nodes(tree)",
             "_sc_append_project_responsibility_group(out",
             "normalize_post_projected_container_tree(out"
-          ]
-        },
-        {
-          "path": "addons/smart_core/core/contract_content_extensions.py",
-          "kind": "python_symbol_tokens",
-          "value": "apply_contract_content",
-          "tokens": [
-            "validate_content(content)",
-            "out = deepcopy(contract)"
           ]
         }
       ]

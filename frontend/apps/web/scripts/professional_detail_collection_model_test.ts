@@ -363,7 +363,6 @@ console.log('[professional_detail_collection] native domain expression PASS case
 
 const fieldUtils = await import('../src/pages/contractForm/fieldUtils');
 let queriedDomain: unknown;
-let queriedContext: unknown;
 let queryCount = 0;
 let inlineValues: Record<string, unknown> = { company_id: [7, 'Synthetic company'] };
 let compiledRaw = nativeFixture.raw;
@@ -380,32 +379,11 @@ const positiveRuntime = createOne2manyColumnOptionsRuntime({
   parentFieldDescriptor: () => ({ type: 'many2one', relation: 'res.company' }),
   formData: { company_id: [1, 'Synthetic parent company'] }, route: { query: {} }, pickContractNavQuery: () => ({}),
   fetchRelationOptionsFromRuntime: async (request: { fetchOptions: (search: string, limit: number) => Promise<unknown> }) => request.fetchOptions('', 80),
-  listContractFormRecords: async (request: { domain: unknown; context: unknown }) => { queryCount++; queriedDomain = request.domain; queriedContext = request.context; return { records: [{ id: 11, display_name: 'Synthetic account' }] }; },
+  listContractFormRecords: async (request: { domain: unknown }) => { queryCount++; queriedDomain = request.domain; return { records: [{ id: 11, display_name: 'Synthetic account' }] }; },
 } as never);
 assert.deepEqual(await positiveRuntime.queryOne2manyColumnOptions('lines', 'draft-1', { name: 'account_id' }), [{ id: 11, label: 'Synthetic account' }]);
 assert.deepEqual(queriedDomain, expectedDomain(7), 'row company must win and tuple label must not enter domain');
 console.log('[professional_detail_collection] compiled domain actual query PASS');
-await positiveRuntime.queryOne2manyColumnOptions('lines', 'draft-1', {
-  name: 'account_id', key: 'account-second', nativeFieldDescriptor: {
-    type: 'many2one', relation: 'x.account', context: { embedded_scope: 'second' },
-    domain: compiledRaw, domain_expression: compiledExpression,
-    relationEntry: { can_read: true, options_limit: 80, options_search_limit: 20 },
-  } as never,
-});
-assert.deepEqual(queriedContext, { embedded_scope: 'second' });
-const contextExpression = { version: 1, raw: "{'default_company_id': parent.company_id}",
-  dependencies: ['parent.company_id'], tree: { kind: 'mapping', entries: [
-    {key: 'default_company_id', value: {kind: 'field', name: 'parent.company_id'}},
-  ] } };
-await positiveRuntime.queryOne2manyColumnOptions('lines', 'draft-1', {
-  name: 'account_id', nativeFieldDescriptor: {type: 'many2one', relation: 'x.account',
-    context: {static_value: true}, nativeContextStages: [{scope: 'row', expression: contextExpression}, {values: {default_company_id: 99}}],
-    relationEntry: {can_read: true, options_limit: 80, options_search_limit: 20},
-  } as never,
-});
-assert.deepEqual(queriedContext, {static_value: true, default_company_id: 99}, 'later static occurrence context overrides earlier deferred host context');
-
-
 
 let normalizedMissing = false;
 assert.throws(() => dynamicRelationDomainFromDescriptor({
@@ -423,7 +401,7 @@ for (const value of [[undefined], [{}], [Number.POSITIVE_INFINITY]]) {
 
 inlineValues = {};
 await assert.rejects(positiveRuntime.queryOne2manyColumnOptions('lines', 'draft-1', { name: 'account_id' }), { name: 'ContractGapError' });
-assert.equal(queryCount, 3, 'missing row company cannot inherit parent or issue another query');
+assert.equal(queryCount, 1, 'missing row company cannot inherit parent or issue another query');
 compiledRaw = nativeFixture.parentRaw; compiledExpression = nativeFixture.parentExpression;
 await positiveRuntime.queryOne2manyColumnOptions('lines', 'draft-1', { name: 'account_id' });
 assert.deepEqual(queriedDomain, expectedDomain(1), 'explicit parent.company_id consumes the parent field type');
@@ -473,12 +451,3 @@ console.log('[professional_detail_collection] row/parent missingness and type PA
   assert.deepEqual(await staleContextQuery, [], 'an old context epoch cannot publish row candidates');
 }
 console.log('[professional_detail_collection] row candidate owner/context epoch PASS');
-
-const { evaluateNativeValueExpression } = await import('../src/pages/contractForm/nativeRelationDomain');
-const taxContext = {version: 1, raw: "{'append_type_to_tax_name': not parent.invoice_filter_type_domain}",
-  dependencies: ['parent.invoice_filter_type_domain'], tree: {kind: 'mapping', entries: [
-    {key: 'append_type_to_tax_name', value: {kind: 'not', items: [{kind: 'field', name: 'parent.invoice_filter_type_domain'}]}},
-  ]}};
-assert.deepEqual(evaluateNativeValueExpression(taxContext, taxContext.raw, () => false), {append_type_to_tax_name: true});
-assert.deepEqual(evaluateNativeValueExpression(taxContext, taxContext.raw, () => 'sale'), {append_type_to_tax_name: false});
-assert.throws(() => evaluateNativeValueExpression(taxContext, taxContext.raw, () => undefined), {name: 'ContractGapError'});

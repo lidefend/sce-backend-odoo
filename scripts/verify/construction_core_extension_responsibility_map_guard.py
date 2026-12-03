@@ -11,8 +11,9 @@ SPLIT_QUEUE = ROOT / "docs/engineering_convergence/split_plan_queue.md"
 CI = ROOT / "make/ci.mk"
 
 PUBLIC_ENTRY_POINTS = [
-    "smart_core_contract_content",
-    "smart_core_source_content",
+    "smart_core_finalize_unified_page_contract_v2",
+    "smart_core_normalize_projected_contract_data",
+    "smart_core_normalize_unified_page_contract_v2",
     "get_capability_contributions",
     "get_system_init_fact_contributions",
     "smart_core_extend_system_init",
@@ -157,8 +158,8 @@ def main() -> int:
             errors.append("core_extension.py must import contract normalizers module")
         if "normalize_construction_diary_form" in core:
             errors.append("core_extension.py must not reintroduce the retired construction diary layout rewrite")
-        if "_contract_normalizers.general_contract_tax_contract(" in core:
-            errors.append("P1 must not restore the retired tax structure rewrite")
+        if "_contract_normalizers.general_contract_tax_contract(contract, source_contract=source_contract)" not in core:
+            errors.append("core_extension.py must delegate general contract tax normalizer")
         if "return _contract_normalizers.model_specific_form_contract_policy(payload)" not in core:
             errors.append("core_extension.py must delegate form contract policy helper")
         if "return _contract_normalizers.form_field_aliases(payload)" not in core:
