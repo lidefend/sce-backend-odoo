@@ -181,3 +181,20 @@ ORM 回执均显示 `stale`，没有把旧 HEAD 结果改写成新候选通过�
   frontend/backend/contract/governance 四层全部退出 0。
 - 远端 PR 尚未接收该 merge HEAD；精确 HEAD 检查、独立 review、merge preflight
   和受保护合并仍待执行。
+
+### 性能环境前置修复同步
+
+- #1107 新 HEAD 的首轮 full lane 因独立 Odoo 配置尚未生成而失败，确认责任人
+  是 P4 workflow 顺序，不是契约缓存实现或性能回归。
+- P4 PR #1113 已通过独立 review 和必需检查，并合并为 main
+  `22b3d4cfe173edc51fe4fde80c204d03eca0342c`。
+- #1107 随后通过保留历史 merge 引入该 main，本地 HEAD 为
+  `0909cfa217507ea82f7753ffcad484cde68cbd69`；两个父提交精确为旧候选
+  `c464c25aa5d43b6d37d0b913d3320eb498753ffa` 与新 main。
+- 最新工作流在 performance 前构建 Odoo 镜像、执行
+  `db.frontend.acceptance.ensure`，并导出掩码 fixture 密码。
+- 该同步本身没有冲突；仍需在推送后的精确 HEAD 上执行 full lane，确认环境准备、
+  fixture 和性能采样真实接通。
+- 同步后的本地 `ci.local.iteration` 通过：18 个受影响目标执行，
+  12 个声明检查全部 reusable；回执
+  `.runtime/frontend-dev-validation/executions/20261203T064407Z-2289718-481941905/receipt.json`。

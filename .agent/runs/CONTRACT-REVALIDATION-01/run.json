@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "baseline_sha": "c3b87a3c6efb322008b7dc1b114180fdcb571f7b",
+  "baseline_sha": "22b3d4cfe173edc51fe4fde80c204d03eca0342c",
   "scope": [
     ".agent/active-runs.json",
     ".agent/goals/CONTRACT-REVALIDATION-01.yaml",
@@ -237,6 +237,17 @@
       ]
     },
     {
+      "check": "main_sync_after_performance_prerequisite",
+      "status": "passed",
+      "head": "0909cfa217507ea82f7753ffcad484cde68cbd69",
+      "parents": [
+        "c464c25aa5d43b6d37d0b913d3320eb498753ffa",
+        "22b3d4cfe173edc51fe4fde80c204d03eca0342c"
+      ],
+      "included_pr": 1113,
+      "conflicts": []
+    },
+    {
       "check": "backend_contract_lifecycle_authority",
       "status": "passed",
       "test_count": 13,
@@ -311,8 +322,8 @@
     {
       "check": "ci_local_iteration",
       "status": "passed",
-      "executed_targets": 31,
-      "evidence": ".runtime/frontend-dev-validation/executions/20261203T060632Z-2000070-813422467/receipt.json"
+      "executed_targets": 18,
+      "evidence": ".runtime/frontend-dev-validation/executions/20261203T064407Z-2289718-481941905/receipt.json"
     },
     {
       "check": "final_head_governance",
@@ -323,7 +334,7 @@
     }
   ],
   "blockers": [],
-  "next_exact_step": "Run freeze preparation on the synchronized head, commit the run-baseline/evidence update, publish the preserved-history candidate to PR #1107, verify exact-head CI and independent review, then merge preflight and protected merge.",
+  "next_exact_step": "Commit and publish the candidate synchronized with workflow prerequisite PR #1113, then verify every required check on the new exact HEAD, including a real full-lane performance sample.",
   "id": "CONTRACT-REVALIDATION-01",
   "branch": "feature/contract-revalidation-01-20261203",
   "status": "verification_pending",
