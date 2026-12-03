@@ -271,7 +271,7 @@ class CIRiskClassifierTests(unittest.TestCase):
 
     def test_backend_ci_harness_is_backend_tooling_and_control_plane(self) -> None:
         result = classify(
-            ["scripts/ci/backend_iteration_lanes.py"],
+            ["scripts/ci/backend_suite_plan.py"],
             event_name="pull_request",
         )
         self.assertEqual(result.lane, "HIGH_RISK")

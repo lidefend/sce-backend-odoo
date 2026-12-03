@@ -197,6 +197,7 @@
     "fix/p1-enterprise-info-labels-20261129": ".agent/runs/P1-ENTERPRISE-INFO-LABELS-20261129/run.json",
     "fix/p1-role-capability-authority-20261126": ".agent/runs/P1-ROLE-CAPABILITY-AUTHORITY-20261126/run.json",
     "fix/p4-acceptance-artifact-20261103": ".agent/runs/P4-ACCEPTANCE-ARTIFACT-20261103/run.json",
+    "fix/p4-ci-tooling-lane-20261203": ".agent/runs/P4-CI-TOOLING-LANE-01-20261203/run.json",
     "fix/p4-navigation-shell-guard-20261128": ".agent/runs/P4-NAVIGATION-SHELL-GUARD-20261128/run.json",
     "fix/payment-contract-strict-decode-20261124": ".agent/runs/PAYMENT-REQUEST-STRICT-CONTRACT-20261124/run.json",
     "fix/payment-list-create": ".agent/runs/PAYMENT-LIST-CREATE/run.json",

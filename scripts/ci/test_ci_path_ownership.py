@@ -469,11 +469,35 @@ class FiveCiScenarioTest(unittest.TestCase):
         self.assertIn("verify.ci.workflow.contract", backend["tool_checks"])
         self.assertEqual(backend["scope_status"], "NOT_APPLICABLE")
         iteration_backend = self.plan("scripts/ci/backend_iteration_lanes.py")
-        self.assertTrue(iteration_backend["required"])
+        self.assertFalse(iteration_backend["required"])
         self.assertIn(
             "verify.backend_iteration_lanes.unit",
             iteration_backend["tool_checks"],
         )
+
+    def test_pure_p4_ci_contract_is_control_plane_not_backend_runtime(self):
+        for path in (
+            "scripts/ci/backend_iteration_lanes.py",
+            "scripts/ci/test_backend_iteration_lanes.py",
+            "scripts/ci/test_backend_test_suite_dispatch_contract.py",
+        ):
+            with self.subTest(path=path):
+                risk = self.classify(path)
+                backend = self.plan(path)
+                self.assertEqual(risk.lane, "HIGH_RISK")
+                self.assertEqual(risk.professional_mode, "full")
+                self.assertFalse(risk.frontend_changed)
+                self.assertFalse(risk.backend_changed)
+                self.assertFalse(risk.backend_runtime_changed)
+                self.assertFalse(risk.backend_tooling_changed)
+                self.assertTrue(risk.control_plane_changed)
+                self.assertFalse(risk.orm_required)
+                self.assertEqual(backend["modules"], [])
+                self.assertFalse(backend["required"])
+                self.assertIn(
+                    "verify.backend_iteration_lanes.unit",
+                    backend["tool_checks"],
+                )
 
     def test_release_and_security_control_plane_do_not_trigger_module_suite(self):
         paths = [
