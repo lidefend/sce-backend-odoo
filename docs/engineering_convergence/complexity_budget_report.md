@@ -6,7 +6,7 @@ Generated from repository source files. This report is informational during the 
 
 - Scanned files: `5473`
 - Files requiring split plan: `91`
-- Files above warning threshold: `175`
+- Files above warning threshold: `176`
 
 ## Split Plan Required
 
@@ -130,11 +130,11 @@ Generated from repository source files. This report is informational during the 
 | 1339 | Python source | `scripts/verify/acceptance_evolution_binding_guard.py` |
 | 1339 | Python source | `scripts/verify/release_v2_0_0_control_docs_guard.py` |
 | 1329 | XML data/view | `addons/smart_construction_core/security/sc_data_scope_ceiling_generated.xml` |
+| 1329 | Python source | `scripts/ci/test_ci_risk_workflow_contract.py` |
 | 1329 | Python source | `scripts/ops/test_safe_branch_sync_main.py` |
 | 1320 | Python source | `addons/smart_core/tests/test_contract_governance_project_form.py` |
 | 1317 | Python source | `addons/smart_core/core/view_orchestrator.py` |
 | 1316 | Python source | `addons/smart_construction_core/tests/test_p1_funding_authority.py` |
-| 1309 | Python source | `scripts/ci/test_ci_risk_workflow_contract.py` |
 | 1306 | TypeScript source | `frontend/apps/web/src/app/releaseOperatorActionContract.ts` |
 | 1301 | Python source | `scripts/ops/safe_branch_sync_main.py` |
 | 1299 | Python source | `addons/smart_core/tests/test_backend_semantic_copy_supply.py` |
@@ -264,10 +264,11 @@ Generated from repository source files. This report is informational during the 
 | 811 | Python source | `addons/smart_construction_core/tests/test_tax_deduction_native_lowcode.py` |
 | 810 | Vue source | `frontend/apps/web/src/components/action/HierarchicalWorksheet.vue` |
 | 807 | Python source | `addons/smart_construction_core/models/core/material_rental.py` |
+| 807 | Python source | `scripts/verify/test_frontend_delivery_hardening_guard.py` |
 | 806 | Python source | `addons/smart_construction_core/models/core/funding_baseline.py` |
 | 804 | Python source | `addons/smart_construction_core/tests/test_patch_b_read_aggregate_security.py` |
 | 804 | Python source | `addons/smart_core/handlers/chatter_timeline.py` |
-| 578 | YAML workflow | `.github/workflows/frontend_release_gate.yml` |
+| 589 | YAML workflow | `.github/workflows/frontend_release_gate.yml` |
 | 499 | Shell script | `scripts/dev/frontend_acceptance_baseline_rebuild.sh` |
 | 467 | Shell script | `scripts/audit/smoke_business_full.sh` |
 | 402 | Shell script | `scripts/dev/local_clean_finance_fixture.sh` |

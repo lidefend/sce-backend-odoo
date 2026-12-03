@@ -261,6 +261,17 @@ jobs:
           set -euo pipefail
           make verify.frontend.systemic.convergence.static
 
+      - name: Prepare isolated frontend performance environment
+        id: performance_environment
+        if: steps.effective_lane.outputs.frontend_mode == 'full' && env.PAYMENT_REQUEST_DIAGNOSTIC != '1'
+        run: |
+          set -euo pipefail
+          fixture_password="$(openssl rand -hex 32)"
+          echo "::add-mask::${fixture_password}"
+          printf 'SC_ACCEPTANCE_FIXTURE_PASSWORD=%s\n' "${fixture_password}" >> "${GITHUB_ENV}"
+          docker compose build odoo
+          make db.frontend.acceptance.ensure
+
       - name: Run bounded frontend performance gate
         id: performance
         if: steps.effective_lane.outputs.frontend_mode == 'full' && env.PAYMENT_REQUEST_DIAGNOSTIC != '1'
