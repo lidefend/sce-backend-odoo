@@ -1,0 +1,51 @@
+schema_version: 1
+
+goal:
+  id: FRONTEND-PERF-ENV-PREREQ-01-20261203
+  title: Prepare the managed acceptance environment before frontend performance sampling
+  status: active
+  formal_product_layer: P4
+  layer_target: Frontend release workflow environment ordering and cold-start evidence.
+  module:
+    - .github/workflows/frontend_release_gate.yml
+    - scripts/ci/test_ci_risk_workflow_contract.py
+    - scripts/verify/test_frontend_delivery_hardening_guard.py
+    - docs/ops/iterations
+  standard_vs_user_specific: platform_delivery_standard
+  objective: >-
+    Ensure the isolated frontend performance step runs only after its managed
+    Odoo image, configuration, database, registry and HTTP carrier are prepared,
+    while preserving the existing bounded performance decision and retry logic.
+  product_result: >-
+    A full-lane frontend release run enters fixture and performance sampling
+    with a valid isolated acceptance environment. If preparation fails, the
+    performance and release steps do not start and the job remains failed.
+  why_here: >-
+    Workflow stage ordering, isolated runtime preparation and evidence capture
+    are P4 delivery concerns. Product contract code and performance budgets are
+    already independently reviewed and do not need modification.
+  why_not_elsewhere:
+    - Do not relax performance budgets or retry deterministic environment failures.
+    - Do not duplicate database or Compose assembly inside the browser probe.
+    - Do not change contract cache behavior, fixtures or production code.
+    - Do not treat a skipped performance step as success.
+  blast_radius:
+    behavior:
+      - full frontend lane builds and prepares the isolated Odoo environment before performance
+      - fixture and performance sampling run only after successful preparation
+      - preparation failure skips sampling and remains a failed job
+      - preparation evidence is included in the current-run upload condition
+    exclusions:
+      - product source and contracts
+      - performance budget values and statistical decision rules
+      - persistent databases and deployment
+  acceptance:
+    - Workflow order is environment preparation, performance, then functional release.
+    - Preparation calls the existing managed db.frontend.acceptance.ensure entry.
+    - Cold-start image build precedes db ensure.
+    - The fixture credential is generated, masked and exported before the performance step.
+    - Preparation failure prevents fixture and sampling from running.
+    - Existing performance failure and retry semantics remain unchanged.
+  rollback: >-
+    Revert the workflow environment-preparation step and its focused ordering
+    tests. No product data, schema or persistent runtime requires rollback.
