@@ -281,6 +281,92 @@ test('explicit and URL preview contexts bypass both cache admission and restorat
   }
 });
 
+test('session scope changes prevent same-parameter candidate reuse', async () => {
+  const originalDb = session.sessionDb;
+  const originalToken = session.token;
+  const scenarios = [
+    {
+      name: 'database',
+      actionId: 9351,
+      mutate: () => { session.sessionDb = `scope-db-${Date.now()}`; },
+    },
+    {
+      name: 'token',
+      actionId: 9352,
+      mutate: () => { session.token = `scope-token-${Date.now()}`; },
+    },
+    {
+      name: 'context epoch',
+      actionId: 9353,
+      mutate: () => { beginContextTransition(); },
+    },
+  ];
+  try {
+    for (const scenario of scenarios) {
+      const etag = `upc-v2-sha256-scope-${scenario.name}`;
+      const calls = setFetch((request) => request.ifNoneMatch
+        ? response(undefined, 304, request.ifNoneMatch)
+        : response(collectionSnapshot(scenario.actionId, etag), 200, etag));
+      await loadActionContractV2(scenario.actionId, { viewType: 'list' });
+      scenario.mutate();
+      await loadActionContractV2(scenario.actionId, { viewType: 'list' });
+      assert.deepEqual(
+        calls.map((call) => call.ifNoneMatch),
+        ['', ''],
+        `${scenario.name} isolation must prevent the old candidate ETag`,
+      );
+
+      session.sessionDb = originalDb;
+      session.token = originalToken;
+    }
+  } finally {
+    session.sessionDb = originalDb;
+    session.token = originalToken;
+  }
+});
+
+test('a late create response cannot grow the shared cache beyond its capacity', async () => {
+  const formSnapshot = JSON.parse(fs.readFileSync(
+    'docs/architecture/unified_page_contract_v2/examples/form_project.json',
+    'utf8',
+  )) as { meta: { etag: string } };
+  const createEtag = 'upc-v2-sha256-concurrent-create';
+  formSnapshot.meta.etag = createEtag;
+  let resolveCreate!: (value: Response) => void;
+  setFetch((request) => {
+    if (request.body.params.op === 'model' && request.body.params.render_profile === 'create') {
+      return new Promise<Response>((resolve) => { resolveCreate = resolve; });
+    }
+    const actionId = Number(request.body.params.action_id || 0);
+    const etag = `upc-v2-sha256-capacity-${actionId}`;
+    return response(collectionSnapshot(actionId, etag), 200, etag);
+  });
+
+  const slowCreate = loadModelContractV2('project.project', {
+    actionId: 9711,
+    viewType: 'form',
+    renderProfile: 'create',
+  });
+  await Promise.resolve();
+  const collectionActionIds = Array.from({ length: 16 }, (_, index) => 9820 + index);
+  for (const actionId of collectionActionIds) {
+    await loadActionContractV2(actionId, { viewType: 'list' });
+  }
+  resolveCreate(response(formSnapshot, 200, createEtag));
+  await slowCreate;
+
+  const oldestCollection = collectionActionIds[0]!;
+  const probeCalls = setFetch((request) => request.ifNoneMatch
+    ? response(undefined, 304, request.ifNoneMatch)
+    : response(collectionSnapshot(oldestCollection, 'upc-v2-sha256-capacity-probe'), 200));
+  await loadActionContractV2(oldestCollection, { viewType: 'list' });
+  assert.equal(
+    probeCalls[0]!.ifNoneMatch,
+    '',
+    'the late create write must evict an entry before exceeding the shared cap',
+  );
+});
+
 test('304 restores an isolated store and never falls back to another candidate', async () => {
   const actionId = 9401;
   const etag = 'upc-v2-sha256-isolated';

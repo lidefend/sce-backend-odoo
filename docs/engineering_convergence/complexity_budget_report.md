@@ -16,12 +16,12 @@ Generated from repository source files. This report is informational during the 
 | 7092 | Python source | `scripts/verify/frontend_scene_component_bridge_guard.py` |
 | 6958 | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
 | 6606 | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
-| 6552 | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
-| 6102 | Python source | `scripts/verify/frontend_dev_incremental.py` |
+| 6570 | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
+| 6110 | Python source | `scripts/verify/frontend_dev_incremental.py` |
 | 5319 | Python source | `addons/smart_core/app_config_engine/services/assemblers/page_assembler.py` |
 | 5294 | Python source | `scripts/verify/business_config_approval_runtime_smoke.py` |
 | 5028 | JavaScript source | `scripts/verify/local_dev_candidate_visual_smoke.mjs` |
-| 4891 | Python source | `addons/smart_core/handlers/ui_contract_v2.py` |
+| 4892 | Python source | `addons/smart_core/handlers/ui_contract_v2.py` |
 | 4615 | Python source | `scripts/verify/test_payment_approval_state_machine.py` |
 | 4415 | TypeScript source | `frontend/apps/web/src/app/contracts/v2/schema.ts` |
 | 3895 | Vue source | `frontend/apps/web/src/views/ActionView.vue` |
@@ -185,12 +185,12 @@ Generated from repository source files. This report is informational during the 
 | 1095 | Python source | `addons/smart_construction_core/models/core/payment_ledger.py` |
 | 1094 | JavaScript source | `scripts/verify/list_search_group_usability_audit.js` |
 | 1091 | Python source | `scripts/ops/test_platform_security_admin_credential.py` |
+| 1091 | Python source | `scripts/verify/unified_page_contract_v2_assembler_guard.py` |
 | 1089 | Python source | `scripts/verify/frontend_v2_policy_projection_guard.py` |
 | 1081 | Python source | `addons/smart_core/tests/test_page_assembler_view_orchestration_versions.py` |
 | 1078 | JavaScript source | `scripts/verify/pfl035_payment_request_runtime_acceptance.mjs` |
 | 1075 | Python source | `scripts/verify/test_dev_acceptance_release_identity.py` |
 | 1073 | Python source | `scripts/ci/test_backend_test_receipt.py` |
-| 1072 | Python source | `scripts/verify/unified_page_contract_v2_assembler_guard.py` |
 | 1071 | Python source | `scripts/ops/agent_run_context.py` |
 | 1065 | Python source | `addons/smart_core/tests/test_platform_capability_explorer.py` |
 | 1062 | Python source | `addons/smart_core/model/ui_business_config_contract.py` |
@@ -292,12 +292,12 @@ Generated from repository source files. This report is informational during the 
 | 7092 | split_plan_required | Python source | `scripts/verify/frontend_scene_component_bridge_guard.py` |
 | 6958 | split_plan_required | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
 | 6606 | split_plan_required | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
-| 6552 | split_plan_required | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
-| 6102 | split_plan_required | Python source | `scripts/verify/frontend_dev_incremental.py` |
+| 6570 | split_plan_required | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
+| 6110 | split_plan_required | Python source | `scripts/verify/frontend_dev_incremental.py` |
 | 5319 | split_plan_required | Python source | `addons/smart_core/app_config_engine/services/assemblers/page_assembler.py` |
 | 5294 | split_plan_required | Python source | `scripts/verify/business_config_approval_runtime_smoke.py` |
 | 5028 | split_plan_required | JavaScript source | `scripts/verify/local_dev_candidate_visual_smoke.mjs` |
-| 4891 | split_plan_required | Python source | `addons/smart_core/handlers/ui_contract_v2.py` |
+| 4892 | split_plan_required | Python source | `addons/smart_core/handlers/ui_contract_v2.py` |
 | 4615 | split_plan_required | Python source | `scripts/verify/test_payment_approval_state_machine.py` |
 | 4415 | split_plan_required | TypeScript source | `frontend/apps/web/src/app/contracts/v2/schema.ts` |
 | 3895 | split_plan_required | Vue source | `frontend/apps/web/src/views/ActionView.vue` |

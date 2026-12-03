@@ -29,7 +29,7 @@ P1_PROJECT_LAYOUT_PATH = ROOT / "addons/smart_construction_core/core_extension_p
 # the version literal the handler serves to a digest of the code that produces
 # the assembled contract; on drift this guard fails closed and the author
 # re-pins both values deliberately instead of the cache hiding the change.
-ASSEMBLED_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v180"
+ASSEMBLED_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v181"
 ASSEMBLED_CACHE_HANDLER = "addons/smart_core/handlers/ui_contract_v2.py"
 ASSEMBLED_CACHE_MODULE = "addons/smart_core/utils/load_contract_response_cache.py"
 ASSEMBLED_CACHE_INPUTS = (
@@ -98,7 +98,7 @@ ASSEMBLED_CACHE_INPUTS = (
     "addons/smart_core/utils/contract_governance_field_semantics.py",
     "addons/smart_core/utils/native_field_descriptor.py",
 )
-ASSEMBLED_CACHE_INPUTS_SHA256 = "c51d2502b7e16457977b4956bc190928d5ff0ca3fdfd63c6325738634115c790"
+ASSEMBLED_CACHE_INPUTS_SHA256 = "4948efadb26f97f458654bf2064f4339d030383993e9635d8bb38bed623a3270"
 
 # Cache layers are deliberately separated:
 #   * dynamic per-request computation owns record facts, permission verdicts and
@@ -160,6 +160,25 @@ def check_frontend_contract_cache_boundary(errors: list[str]) -> None:
                 "the frontend create contract cache must stay limited to record-free "
                 f"non-preview contracts ({marker!r} is missing)",
             )
+
+    key_start = client_text.find("function createContractCacheKey")
+    key_end = client_text.find("function pruneContractCache", key_start)
+    cache_key_body = client_text[key_start:key_end] if key_start >= 0 and key_end > key_start else ""
+    if not cache_key_body:
+        fail(errors, "the frontend contract cache key builder is missing")
+    else:
+        for marker in (
+            "session.sessionDb",
+            "session.token || ''",
+            "currentContextEpoch()",
+            "JSON.stringify(params)",
+        ):
+            if marker not in cache_key_body:
+                fail(
+                    errors,
+                    "the frontend contract cache key must bind the active session "
+                    f"database, token, context epoch and complete params ({marker!r} is missing)",
+                )
 
     # Collection reuse is an online revalidation lane only. The exact action,
     # active collection view and complete request identity must be checked from

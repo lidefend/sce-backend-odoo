@@ -178,6 +178,10 @@ function cacheCreateContractResult(
   result: ContractV2LoadResult,
   now: number,
 ): void {
+  // A create response may arrive after collection requests have already filled
+  // the shared map. Enforce the capacity at every write, not only before the
+  // network request.
+  pruneContractCache(now);
   const cachedResult = cachedContractResult(result);
   if (permitsContractV2SnapshotReuse(result.snapshot.runtimeContract)) {
     contractCache.set(key, {

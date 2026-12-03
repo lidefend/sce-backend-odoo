@@ -50,12 +50,14 @@ ETag。后端确认契约没有变化时返回 304，前端复用已成功解码
 
 - 删除**列表**热缓存命中路径中 seal 之前的 304 短路。命中只跳过结构装配，收藏刷新、
   运行时运行时事实刷新与 seal 仍执行；最终 304 由 seal 之后的 `handle()` 比较。
-- 无记录 create 不承载 action-scoped 收藏事实，保留原有精确 ETag 快路径，避免 create
-  表单打开退化为重 seal；该快路径只允许 `is_create_request`，不能扩大到列表。
+- 保留既有“无记录 create 精确 ETag 快路径”，避免本批引入 create 表单打开的时序退化。
+  该路径不代表 create 全部运行态事实已经新鲜：真实 producer 仍可能携带搜索收藏投影，
+  所以本批不扩大 create 语义改造，也不声称覆盖其完整新鲜度。列表仍必须刷新并 seal
+  运行时事实后才能判定最终 ETag。
 - `contractSha256` 不再信任上一次交付的契约摘要；运行时 seal 始终根据当前契约载荷
   重算。已证明未变的 `sourceSha256` 继续复用。
 - 命中 304 时先比较最终 ETag，再执行组件能力交付校验；相同 ETag 不重复执行该校验。
-- assembled cache 版本最终推进到 v180，并重钉装配输入摘要。
+- assembled cache 版本最终推进到 v181，并重钉装配输入摘要。
 - 普通单元回归覆盖删除非最新收藏、修改名称/条件/默认状态；真实 ORM 回归覆盖
   `action -> ir.filters -> handler -> assembled hot cache -> refresh -> seal -> ETag`。
 
@@ -73,19 +75,19 @@ ETag。后端确认契约没有变化时返回 304，前端复用已成功解码
 - 列表候选复用统一 16 项容量淘汰；不保存恢复所需的完整 snapshot 之外的 `rawBody`。
 - create 的既有 ETag 路径也补齐 context epoch 检查与当前请求 trace。
 
-## 验证结果
+## 验证结果（审查收口后）
 
 | 检查 | 结果 | 数量 | 证据 |
 | --- | --- | ---: | --- |
 | `verify.backend.contract_lifecycle.authority` | passed | 57 | `.runtime/agent-runs/CONTRACT-REVALIDATION-01/backend-contract-lifecycle-authority.log` |
 | `verify.frontend.saved_search_capability.unit` | passed | 30 | `backend-saved-search-capability.log` |
 | `verify.business_config.formal_list.unit` | passed | 307 | `backend-formal-list-boundaries.log` |
-| `verify.unified_page_contract.v2.assembler` | passed | 22 | `backend-v2-assembler.log` |
-| `verify.frontend.contract_v2_collection_revalidation.unit` | passed | 8 | `frontend-collection-revalidation-metrics.log` |
+| `verify.unified_page_contract.v2.assembler` | passed | 7 + 6 + 10 | 定向运行；assembler guard `sources=4` |
+| `verify.frontend.contract_v2_collection_revalidation.unit` | passed | 10 | 新增会话作用域与混合容量用例 |
 | `verify.frontend.contract_v2_runtime_policy.unit` | passed | 36 | `frontend-runtime-policy-2.log` |
 | `verify.frontend.intent_request_coalescing.unit` | passed | 1 | `frontend-intent-request-coalescing.log` |
 | `verify.frontend.contract_basis.unit` | passed | 15 | `frontend-contract-basis.log` |
-| `verify.frontend.dev.incremental.unit` | passed | 335 | `frontend-incremental-planner-3.log` |
+| `verify.frontend.dev.incremental.unit` | passed | 336 | 含真实 import 依赖选测用例 |
 | `verify.test.coverage.registry` | passed | 21 | `test-coverage-registry-2.log` |
 | `verify.verification.lane.coverage` | passed | 77 | `verification-lane-coverage.log` |
 | `verify.ui_contract.v2.revalidation.orm` | passed | 2 | `.runtime/test-baseline/1796251402357632398/receipt.json` |
@@ -123,14 +125,32 @@ full_bytes=4739 restore_ms=0.333 unchanged_response_bytes=0
 前端恢复测试使用受控网络响应，证明 304 不返回完整响应体、恢复创建独立 store，并且
 不执行第二套契约解释。列表记录数据仍由原 `api.data` 链独立读取，本批没有缓存列表记录。
 
+## 复审收口
+
+- R1：assembler 静态守卫重新绑定 `createContractCacheKey()` 中的 database、token、
+  context epoch 和完整 params；参数化反例分别删除四项时均失败。客户端新增同参数候选
+  在 database、token、epoch 改变后不得发送旧 ETag 的行为用例；既有晚到响应拒绝用例保留。
+- R2：collection 重校验测试的实际 import 依赖已进入选测规则和 run inputs；单独修改
+  `schema.ts`、`store.ts`、`contextEpoch.ts`、`intents.ts`、model profile、会话 store
+  或 capability/carrier 文件均会选中该测试并使旧回执失效。
+- R3：源码注释、本记录和 PR 描述改为“保留继承的 create early-304，仅修复本批引入的
+  性能退化”，不再声称 create 不携带收藏事实或已覆盖 create 全部运行态新鲜度。
+- R4：共享缓存在实际写入前统一裁剪；慢 create 与 16 个 collection 混合完成后仍保持
+  16 项上限。assembler 输入因注释字节变化重钉为 v181。
+
+本轮 `make ci.local.iteration` 在 dirty 候选上执行 25 个受影响目标、811 个测试和
+7 个静态检查，全部退出 0；回执：
+
+`.runtime/frontend-dev-validation/executions/20261203T005058Z-3951190-581679006/receipt.json`
+
+受当前候选变化影响的旧 collection、assembler、planner、runtime policy、后端边界和
+ORM 回执均显示 `stale`，没有把旧 HEAD 结果改写成新候选通过。
+
 ## 当前状态
 
-- 本地实现与定向/受管 ORM 验证已完成。最终 `make ci.local.iteration` 通过 41 个受影响
-  目标，回执：
-  `.runtime/frontend-dev-validation/executions/20261202T220106Z-2903275-125761584/receipt.json`。
-- 提交后的 clean HEAD `e49f73bb75024b8bc26961e7ceb552c146626b4b` 再次通过增量门禁：
-  13 个未变目标复用，19 个目标实际执行并全部退出 0；回执
-  `.runtime/frontend-dev-validation/executions/20261202T221014Z-2972731-197439573/receipt.json`。
+- 审查收口代码、守卫、选测、回执声明和文案均未提交；本轮验证绑定
+  `6ff6922d4445ba136c508c9e06c66ce56f6264f4 + dirty scope`，不是 clean 候选身份。
+- 新 clean HEAD、生产构建、远端精确 HEAD 检查、独立复审和 merge preflight 尚未执行。
 - 远端首轮 `frontend_release_gate` 的唯一产品失败是 create 表单热 304 被本批扩大到完整
   seal 后超过 1.6 s 中位预算。已将早期快路径收紧回无记录 create；列表仍走 seal 后的
   最终 ETag，新增 AST 反例锁定边界。
@@ -141,4 +161,5 @@ full_bytes=4739 restore_ms=0.333 unchanged_response_bytes=0
 - 远端第三次运行中 `form_open` 稳定在 1225 ms，契约相关检查全部通过；唯一超标为
   `login_to_interactive` median 3155 ms（预算 3000 ms；同一代码的前两轮为 1830/2950 ms）。
   保持预算阈值不变，不通过放宽性能门禁掩盖运行环境波动。
-- 远端 PR、精确 HEAD 必需门禁、主线集成、部署、版本发布和用户验收均未开始。
+- 旧 HEAD `6ff6922d4` 的远端检查只证明修复前实现；本轮回写后已失效，不能作为新候选
+  的合并资格。主线集成、部署、版本发布和用户验收仍未开始。

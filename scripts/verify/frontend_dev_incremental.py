@@ -3323,8 +3323,16 @@ RULES = (
     Rule((
         "frontend/apps/web/src/app/contracts/v2/client.ts",
         "frontend/apps/web/src/app/contracts/v2/runtime.ts",
+        "frontend/apps/web/src/app/contracts/v2/schema.ts",
+        "frontend/apps/web/src/app/contracts/v2/store.ts",
+        "frontend/apps/web/src/app/contracts/v2/clientCapabilities.ts",
+        "frontend/apps/web/src/app/contracts/v2/carrierCapabilities.ts",
+        "frontend/apps/web/src/app/contextEpoch.ts",
         "frontend/apps/web/src/api/client.ts",
         "frontend/apps/web/src/api/configurationPreview.ts",
+        "frontend/apps/web/src/api/intents.ts",
+        "frontend/apps/web/src/api/modelContractProfile.ts",
+        "frontend/apps/web/src/stores/session.ts",
         "frontend/apps/web/scripts/contract_v2_collection_revalidation_test.ts",
         "frontend/apps/web/scripts/contract_v2_runtime_policy_test.ts",
     ), (

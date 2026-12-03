@@ -104,7 +104,7 @@ REASON_SCENE_ACTION_BINDING_INVALID = _authority.REASON_SCENE_ACTION_BINDING_INV
 # contract on the delivery face.  Every change to the assembly inputs must
 # re-pin this literal, and scripts/verify/unified_page_contract_v2_assembler_guard.py
 # fails closed on a drift instead of letting the cache hide the change.
-ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v180"
+ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v181"
 
 
 def _create_defaults_fingerprint(env, model_name, params, ui_params):
@@ -898,9 +898,10 @@ class UiContractV2Handler(BaseIntentHandler):
                 menu_id=menu_id,
                 action_id=action_id,
             )
-            # Create contracts do not carry action-scoped saved-filter facts.
-            # Preserve their exact-cache ETag fast path; lists must still refresh
-            # and seal runtime facts before the final ETag can be decided.
+            # Preserve the inherited record-free create exact-cache ETag fast
+            # path to prevent a form-open latency regression. This batch does
+            # not claim create runtime freshness. List contracts must still
+            # refresh and seal runtime facts before the final ETag is decided.
             client_contract_etag = self._client_contract_etag()
             cached_runtime_etag = CONTRACT_PROJECTION_HOT_CACHE.get_assembled_runtime_etag(
                 cache_key,

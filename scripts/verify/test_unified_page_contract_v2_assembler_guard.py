@@ -100,6 +100,18 @@ class FrontendContractCacheBoundaryTest(unittest.TestCase):
         )
         self.assertTrue(any("shared runtime policy helper" in error for error in self.check(broken)))
 
+    def test_cache_key_scope_regressions_fail(self) -> None:
+        for marker, message in (
+            ("    session.sessionDb,\n", "session database"),
+            ("    session.token || '',\n", "token"),
+            ("    currentContextEpoch(),\n", "context epoch"),
+            ("    JSON.stringify(params),\n", "complete params"),
+        ):
+            broken = self.client_text.replace(marker, "", 1)
+            with self.subTest(marker=marker):
+                errors = self.check(broken)
+                self.assertTrue(any(message in error for error in errors), errors)
+
 
 VALID_COLLABORATION = {
     "user_search_intent": "collaboration.users.search",
