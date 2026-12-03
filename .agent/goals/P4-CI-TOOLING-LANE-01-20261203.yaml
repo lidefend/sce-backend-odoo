@@ -3,7 +3,7 @@ schema_version: 1
 goal:
   id: P4-CI-TOOLING-LANE-01-20261203
   title: Route pure P4 CI tooling changes through a governance lane
-  status: active
+  status: completed
   formal_product_layer: P4
   layer_target: CI path ownership, backend closure routing and P4 tooling verification.
   module:

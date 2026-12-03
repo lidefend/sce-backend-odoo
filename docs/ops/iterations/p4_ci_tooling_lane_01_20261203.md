@@ -41,6 +41,15 @@ Negative coverage retains the broad route when `p4_make_ci_recipe_only()` cannot
 prove the exact recipe scope and when a real backend CI harness path is mixed
 into the change set.
 
+## Mainline integration
+
+PR #1115 merged source
+`c8dc9d31e59b9bc64bade61b9714ec453e460a2c` as squash commit
+`0d62cffb2e7ce145479f8edfdbd891e31ee46b46`. Its exact-head CI confirmed the
+intended split: pure P4 checks ran successfully, while product, demo and
+acceptance backend closure jobs were skipped. The separate #1114 test-carrier
+change still selected the real product backend shards.
+
 ## Rollback
 
 Revert the ownership category, closure-routing change and tests. No product data,

@@ -106,13 +106,20 @@
       "check": "delivery_freeze_prepare",
       "status": "passed",
       "evidence": ".runtime/validation-delivery/plan.json"
+    },
+    {
+      "check": "mainline_integration",
+      "status": "passed",
+      "pr": 1115,
+      "source_head": "c8dc9d31e59b9bc64bade61b9714ec453e460a2c",
+      "merge_commit": "0d62cffb2e7ce145479f8edfdbd891e31ee46b46"
     }
   ],
   "blockers": [],
-  "next_exact_step": "Commit the validated P4 routing change, publish it, and verify the exact candidate's required checks and independent review.",
+  "next_exact_step": "Completed. Use the merged P4 governance route for pure CI tooling changes.",
   "id": "P4-CI-TOOLING-LANE-01-20261203",
   "branch": "fix/p4-ci-tooling-lane-20261203",
-  "status": "active",
+  "status": "completed",
   "goal": ".agent/goals/P4-CI-TOOLING-LANE-01-20261203.yaml",
   "record": "docs/ops/iterations/p4_ci_tooling_lane_01_20261203.md"
 }

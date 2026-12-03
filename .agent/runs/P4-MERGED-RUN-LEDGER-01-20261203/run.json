@@ -1,0 +1,93 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "298cf4831fa854498472531c7302999a3623fafa",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/FRONTEND-PERF-ENV-PREREQ-01-20261203.yaml",
+    ".agent/goals/LOCAL-TEST-SHM-01-20261203.yaml",
+    ".agent/goals/P4-CI-TOOLING-LANE-01-20261203.yaml",
+    ".agent/goals/P4-MERGED-RUN-LEDGER-01-20261203.yaml",
+    ".agent/goals/PUBLISHED-MERGE-COMMIT-RANGE-01-20261203.yaml",
+    ".agent/runs/FRONTEND-PERF-ENV-PREREQ-01-20261203/run.json",
+    ".agent/runs/LOCAL-TEST-SHM-01-20261203/run.json",
+    ".agent/runs/P4-CI-TOOLING-LANE-01-20261203/run.json",
+    ".agent/runs/P4-MERGED-RUN-LEDGER-01-20261203/run.json",
+    ".agent/runs/PUBLISHED-MERGE-COMMIT-RANGE-01-20261203/run.json",
+    "docs/ops/iterations/frontend_perf_env_prereq_01_20261203.md",
+    "docs/ops/iterations/local_test_shm_01_20261203.md",
+    "docs/ops/iterations/p4_ci_tooling_lane_01_20261203.md",
+    "docs/ops/iterations/p4_merged_run_ledger_01_20261203.md",
+    "docs/ops/iterations/published_merge_commit_range_01_20261203.md"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "existing local Make tools and read-only GitHub PR identity queries; no database or service access"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "The active-run index, goals, runs and iteration records require ledger consistency and governance checks."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The closeout must bind the exact bookkeeping candidate head against current main."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Bookkeeping does not claim release qualification, deployment or user acceptance."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "The batch changes only P4 lifecycle metadata and records."
+    }
+  },
+  "checks": {
+    "agent_ledger": {
+      "target": "verify.agent.ledger.unit",
+      "inputs": [
+        ".agent/active-runs.json",
+        ".agent/goals/FRONTEND-PERF-ENV-PREREQ-01-20261203.yaml",
+        ".agent/goals/LOCAL-TEST-SHM-01-20261203.yaml",
+        ".agent/goals/P4-CI-TOOLING-LANE-01-20261203.yaml",
+        ".agent/goals/PUBLISHED-MERGE-COMMIT-RANGE-01-20261203.yaml",
+        ".agent/runs/FRONTEND-PERF-ENV-PREREQ-01-20261203/run.json",
+        ".agent/runs/LOCAL-TEST-SHM-01-20261203/run.json",
+        ".agent/runs/P4-CI-TOOLING-LANE-01-20261203/run.json",
+        ".agent/runs/PUBLISHED-MERGE-COMMIT-RANGE-01-20261203/run.json"
+      ],
+      "kind": "offline"
+    }
+  },
+  "results": [
+    {
+      "check": "agent_ledger",
+      "status": "passed",
+      "test_count": 18,
+      "evidence": ".runtime/frontend-dev-validation/executions/20261203T075707Z-2774734-983462130/receipt.json"
+    },
+    {
+      "check": "ci_local_iteration",
+      "status": "passed",
+      "executed_targets": 1,
+      "evidence": ".runtime/frontend-dev-validation/executions/20261203T075707Z-2774734-983462130/receipt.json"
+    },
+    {
+      "check": "delivery_freeze_prepare",
+      "status": "passed",
+      "evidence": ".runtime/validation-delivery/plan.json"
+    }
+  ],
+  "blockers": [],
+  "next_exact_step": "Commit and publish the validated bookkeeping closeout, then verify its exact-head required checks and merge.",
+  "id": "P4-MERGED-RUN-LEDGER-01-20261203",
+  "branch": "fix/p4-merged-run-ledger-20261203",
+  "status": "active",
+  "goal": ".agent/goals/P4-MERGED-RUN-LEDGER-01-20261203.yaml",
+  "record": "docs/ops/iterations/p4_merged_run_ledger_01_20261203.md"
+}

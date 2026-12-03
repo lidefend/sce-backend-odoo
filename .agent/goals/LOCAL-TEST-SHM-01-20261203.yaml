@@ -3,7 +3,7 @@ schema_version: 1
 goal:
   id: LOCAL-TEST-SHM-01-20261203
   title: Raise isolated test database shared memory safely
-  status: active
+  status: completed
   formal_product_layer: P4
   layer_target: Worktree-scoped local.test PostgreSQL shared-memory capacity.
   module:
