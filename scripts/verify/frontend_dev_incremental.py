@@ -4866,12 +4866,17 @@ def latest_verified_iteration_checkpoint(root: Path, baseline_sha: str) -> tuple
 
 def exact_head_checkpoint_receipt(
     root: Path,
-    baseline_sha: str,
-    current_identity: dict,
+    run: dict,
 ) -> Path | None:
     """Return a clean exact-head receipt whose complete checkpoint chain is closed."""
     execution_root = root / ".runtime/frontend-dev-validation/executions"
-    current_head = current_identity.get("head")
+    baseline_sha = run["baseline_sha"]
+    current_head = subprocess.run(
+        ["git", "-C", str(root), "rev-parse", "HEAD"],
+        check=True,
+        text=True,
+        stdout=subprocess.PIPE,
+    ).stdout.strip()
     if not execution_root.is_dir() or not _full_sha(current_head):
         return None
     by_head: dict[str, list[dict]] = {}
@@ -4894,6 +4899,8 @@ def exact_head_checkpoint_receipt(
             continue
     for _, path, receipt in sorted(candidates, key=lambda item: item[0], reverse=True):
         identity = receipt["identity"]
+        required = set(receipt.get("requiredTargets") or []) - validation_exclusion_targets(run)
+        current_identity = governed_environment_identity(root, run, required)
         if (
             identity.get("worktreeClean") is not True
             or identity.get("runtimeTreeSha256") != current_identity.get("runtimeTreeSha256")
@@ -6202,8 +6209,7 @@ def reuse_clean_worktree(root: Path = ROOT) -> int:
     if receipt is None:
         receipt = exact_head_checkpoint_receipt(
             root,
-            run["baseline_sha"],
-            identity,
+            run,
         )
     if receipt is None:
         print("[local.incremental] CLEAN_REUSE not_run reason=verified_exact_receipt_missing")
