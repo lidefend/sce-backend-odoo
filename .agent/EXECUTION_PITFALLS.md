@@ -772,3 +772,11 @@
 - 必须：每个 PR 必须对应一个独立可验收的功能或环境结果，并在开 PR 前写明目标、非目标、验收、边界、依赖和回滚；账本、run/goal 状态与分支绑定应随同一功能 PR 或下一真实功能 PR 提交。
 - 验证：make verify.agent.pitfalls.unit；make verify.agent.ledger.unit；PR 开立前检查独立结果、明确验收和非目标，缺少任一项即停止。
 - 来源：docs/ops/iterations/p4_ci_tooling_lane_01_20261203.md; docs/ops/iterations/p4_merged_run_ledger_01_20261203.md
+
+### PIT-095 — Focused mixed Python files must bind to their planned execution identity
+
+- 现象：PR 1120 backend_suite shard 0 executed 536 passing ORM tests and three passing mixed Python files, then failed with ValueError scope plan identity or target mismatch during receipt recording.
+- 根因：backend_test_receipt.scope_reference only counted shard task execution or module membership; focused_python_files entries in a focused plan were visible to the workflow but excluded from the execution membership identity.
+- 必须：For a non-empty mixed-python execution, receipt membership must match the exact basename in focused_python_files for the same module. Unmatched executions fail closed and must not fall back to module-only membership.
+- 验证：PYTHONPATH=scripts/ci python3 -m unittest scripts.ci.test_backend_test_receipt: 83 tests passed; make verify.ci.workflow.contract: PASS, including backend suite plan, dispatch and receipt contracts.
+- 来源：https://github.com/lidefend/sce-backend-odoo/actions/runs/47229560715/job/144693408888; scripts/ci/backend_test_receipt.py; scripts/ci/test_backend_test_receipt.py; candidate bdca81e0f8319328296bb0c71b99bc8d82d89078

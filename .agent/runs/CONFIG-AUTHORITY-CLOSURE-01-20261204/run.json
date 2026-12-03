@@ -23,7 +23,9 @@
     "docs/ops/iterations/business_config_authority_closure_01_20261204.md",
     "scripts/verify/frontend_dev_incremental.py",
     "scripts/verify/test_frontend_dev_incremental.py",
-    "scripts/verify/unified_page_contract_v2_assembler_guard.py"
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+    "scripts/ci/backend_test_receipt.py",
+    "scripts/ci/test_backend_test_receipt.py"
   ],
   "environment": {
     "kind": "offline",
@@ -63,6 +65,18 @@
         "addons/smart_core/handlers/api_data_write.py",
         "addons/smart_core/app_config_engine/services/assemblers/page_assembler.py",
         "make/runtime_ops.mk"
+      ],
+      "kind": "offline"
+    },
+    "ci_workflow_contract": {
+      "target": "verify.ci.workflow.contract",
+      "inputs": [
+        "scripts/ci/backend_test_receipt.py",
+        "scripts/ci/test_backend_test_receipt.py",
+        "scripts/ci/backend_suite_plan.py",
+        "scripts/ci/test_backend_suite_plan.py",
+        "scripts/ci/test_backend_test_suite_dispatch_contract.py",
+        "make/ci.mk"
       ],
       "kind": "offline"
     }

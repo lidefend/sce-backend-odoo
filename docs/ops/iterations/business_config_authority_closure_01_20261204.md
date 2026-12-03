@@ -115,6 +115,34 @@ Clean frozen candidate verification:
 - original log:
   `.runtime/agent-runs/CONFIG-AUTHORITY-CLOSURE-01-20261204/ci-local-iteration-clean-032bf5af1.log`
 
+## Remote Integration Recovery - PR 1120
+
+The first exact-head PR run executed all product tests successfully but one backend
+shard failed while recording receipts:
+
+- ORM: 536 tests, 0 failures.
+- mixed Python: 13, 18 and 185 tests, 0 failures.
+- failure: `ValueError: scope plan identity or target mismatch`.
+
+Classification: `validation_tool_defect`. Focused plans publish
+`focused_python_files`, but `backend_test_receipt.scope_reference()` only counted
+ORM task executions or module membership. A mixed Python execution therefore had
+no exact membership identity even though it ran from the frozen plan.
+
+The receipt resolver now:
+
+- matches a non-empty execution to the exact Python file stem in
+  `focused_python_files` for the same module;
+- fails closed for an unplanned Python execution;
+- does not fall back to module-only membership when an execution is supplied.
+
+Recovery verification:
+
+- `PYTHONPATH=scripts/ci python3 -m unittest scripts.ci.test_backend_test_receipt`:
+  PASS, 83 tests.
+- `make verify.ci.workflow.contract`: PASS, 581 tests.
+- new permanent pitfall: `PIT-095`.
+
 ## Rollback
 
 Revert the batch commit to restore tenant CRUD on the capability catalog, remove the

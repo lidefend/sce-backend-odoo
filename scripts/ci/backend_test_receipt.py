@@ -148,18 +148,30 @@ def scope_reference(
     target = (inventory.get('targets') or {}).get(module) or {}
     has_tasks = any('tasks' in shard for shard in plan.get('shards', []))
     if has_tasks:
-        membership_count = sum(
+        task_membership_count = sum(
             task.get('module') == module
             and task.get('execution', '') == execution
             for shard in plan.get('shards', [])
             for task in shard.get('tasks', [])
         )
     else:
-        membership_count = sum(
+        task_membership_count = sum(
             name == module
             for shard in plan.get('shards', [])
             for name in shard.get('modules', [])
         )
+    focused_python_membership_count = sum(
+        PurePosixPath(str(path)).stem == execution
+        for path in ((plan.get('focused_python_files') or {}).get(module) or [])
+    ) if execution else 0
+    if execution:
+        membership_count = (
+            focused_python_membership_count
+            if focused_python_membership_count
+            else task_membership_count if has_tasks else 0
+        )
+    else:
+        membership_count = task_membership_count
     if (plan.get('head') != head or plan.get('base') != base
             or module not in plan.get('modules',[]) or membership_count != 1
             or inventory.get('schema') != 'backend-known-input-inventory/v1'

@@ -669,6 +669,33 @@ class ExecutionReceiptTest(unittest.TestCase):
                 execution='example__part_2',
             )
 
+    def test_focused_python_file_binds_to_its_exact_module_execution(self):
+        plan = self.scope_fixture()
+        payload = json.loads(plan.read_text())
+        payload.update({
+            'scope_mode': 'focused',
+            'focused_python_files': {
+                'example': ['addons/example/tests/test_mixed_boundaries.py'],
+            },
+        })
+        raw = receipt.canonical(payload)
+        reference = receipt.scope_reference(
+            raw,
+            head=self.head,
+            base=self.head,
+            module='example',
+            execution='test_mixed_boundaries',
+        )
+        self.assertEqual('test_mixed_boundaries', reference['execution'])
+        with self.assertRaisesRegex(ValueError, 'scope plan identity'):
+            receipt.scope_reference(
+                raw,
+                head=self.head,
+                base=self.head,
+                module='example',
+                execution='test_unplanned_boundaries',
+            )
+
     def test_wrong_head_base_target_or_shard_membership_is_rejected(self):
         plan=self.scope_fixture();original=json.loads(plan.read_text())
         for key,value in [('head','0'*40),('base','0'*40),('modules',[]),
