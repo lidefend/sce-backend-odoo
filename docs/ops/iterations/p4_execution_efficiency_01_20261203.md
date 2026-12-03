@@ -141,3 +141,31 @@ module template and created a distinct disposable attempt database.
 `make ci.local.iteration` then passed seven affected targets, including the
 changed-test ORM gate, workflow contract and coverage registry. Receipt:
 `.runtime/frontend-dev-validation/executions/20261203T110732Z-194786-294960279/receipt.json`.
+
+
+## Exact-head integration and merge-reader recovery (PIT-082)
+
+Candidate `5c94245ea0a62abef48f5b086e39843c5768b24d` passed all four required
+workflows. The product backend shards completed in `7m26s / 10m22s / 6m18s /
+11m07s`; the previous `20m34s` critical path is removed, while this run also
+shows that the planned `344 / 549 / 339 / 557s` task estimates remain separate
+from job overhead and must not be reported as end-to-end savings.
+
+The first exact-head `make pr.merge.preflight` then failed with
+`frozen plan identity/scope mismatch`. The remote plan correctly contained four
+unique `smart_construction_core` execution tasks, but
+`backend_iteration_lanes.py` still required each module name to appear only
+once when reading the plan artifact. This was a validation-tool defect and did
+not alter the successful remote test evidence.
+
+The P4 repair validates unique `(module, execution)` tasks and each shard's
+module membership, while retaining whole-module plan compatibility. The exact
+regressions passed: 21 `verify.backend_iteration_lanes.unit` tests and 129
+combined lane/planner/dispatch tests. `PIT-082` now requires execution-granularity
+changes to update generation, workflow execution, coverage, receipts and merge
+preflight consumers together.
+
+`make ci.local.iteration` then selected and passed five affected governance
+targets, including the new backend iteration-lane reader and the composed CI
+workflow contract. Receipt:
+`.runtime/frontend-dev-validation/executions/20261203T142522Z-1694876-495337532/receipt.json`.

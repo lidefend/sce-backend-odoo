@@ -668,3 +668,11 @@
 - 必须：可分片的 TransactionCase 自行建立并回滚所需记录，断言自有记录身份；不能靠共享数据库、开启 demo 或跳过断言修复。
 - 验证：独立非 demo 库定向执行 TestHomeObjectsContract，再核验完整分片非零测试及覆盖回执。
 - 来源：https://github.com/lidefend/sce-backend-odoo/actions/runs/47089641430/job/144195641174 ; f2d595a52c83423055f99d872a3da03876e33b96
+
+### PIT-082 — 精确任务计划必须贯通合并前远端 artifact 校验
+
+- 现象：分片执行、覆盖和回执均已按唯一 execution 通过，但 merge preflight 仍按每模块只能出现一次校验远端 plan artifact，报 frozen plan identity/scope mismatch。
+- 根因：执行计划已从模块粒度扩展到 (module, execution) 任务粒度，merge 前 reader 仍用 shard 模块列表判断完整性与唯一性，形成消费者遗漏。
+- 必须：任何执行粒度身份变化都必须检查计划生成、工作流消费、覆盖聚合、回执验证和 merge preflight 的全部消费者；分片计划必须按唯一 (module, execution) 校验，同时保留整模块计划兼容。
+- 验证：python3 -m unittest test_backend_iteration_lanes test_backend_suite_plan test_backend_test_suite_dispatch_contract：129 tests passed；make pr.merge.preflight 对精确 HEAD 通过。
+- 来源：PR #1118 HEAD 5c94245ea0a62abef48f5b086e39843c5768b24d; make pr.merge.preflight frozen plan identity/scope mismatch

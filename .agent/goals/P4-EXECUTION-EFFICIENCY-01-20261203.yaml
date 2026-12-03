@@ -5,7 +5,7 @@ goal:
   title: Improve backend shard balancing and reuse clean-head push evidence
   status: active
   formal_product_layer: P4
-  layer_target: Backend shard planning, push preflight evidence reuse and governed worktree environment preparation.
+  layer_target: Backend shard planning, exact-task merge preflight, push evidence reuse and governed worktree environment preparation.
   module:
     - config/ci
     - scripts/ci
@@ -19,9 +19,10 @@ goal:
     consume the primary worktree ENV_FILE automatically.
   product_result: >-
     Backend shards are scheduled from observable module cost instead of equal
-    unit weights, repeated push validation stops when an exact clean runtime
-    receipt already exists, and new governed worktrees can execute their
-    preparation targets without manually passing ENV_FILE.
+    unit weights, merge preflight consumes the same exact execution task
+    identities as remote plans, repeated push validation stops when an exact
+    clean runtime receipt already exists, and new governed worktrees can
+    execute their preparation targets without manually passing ENV_FILE.
   why_here: >-
     Shard planning, push evidence and worktree preparation are P4 delivery
     mechanisms. Product source, tests, budgets and runtime semantics remain
@@ -34,6 +35,7 @@ goal:
   blast_radius:
     behavior:
       - backend partition consumes repository-declared measured module weights with historical durations preferred
+      - merge preflight validates unique module/execution tasks while retaining whole-module compatibility
       - module identity and total test coverage remain unchanged
       - push preflight reuses only a verified same-runtime-tree clean iteration receipt
       - missing, stale, failed or dirty evidence still executes ci.local.iteration
