@@ -29,6 +29,17 @@ def git(
 
 
 class SafeWorktreeCreateTest(unittest.TestCase):
+    def test_governed_make_entry_passes_primary_env_file_to_preparation(self):
+        source = (Path(__file__).resolve().parents[2] / "make/codex.mk").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("WORKTREE_PREPARE_ENV_FILE ?= $(ROOT_DIR)/.env.dev", source)
+        self.assertIn(
+            'ENV=dev ENV_FILE="$(WORKTREE_PREPARE_ENV_FILE)" '
+            "$(WORKTREE_PREPARE_TARGETS)",
+            source,
+        )
+
     def setUp(self) -> None:
         self.temp = tempfile.TemporaryDirectory()
         self.root = Path(self.temp.name) / "repo"

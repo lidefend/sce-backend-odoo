@@ -68,6 +68,33 @@ class TestNavigation(TransactionCase):
             'odoo.addons.example.tests.test_nav: Starting TestNavigation.test_upgrade ...')])
         self.assertEqual(['executed', 'pending'], [r['status'] for r in result])
 
+    def test_orm_logs_from_multiple_exact_tasks_are_combined(self):
+        sources = [
+            {
+                'module': 'example',
+                'kind': 'orm',
+                'execution': 'example__part_0',
+                'text': (
+                    'odoo.addons.example.tests.test_nav: '
+                    'Starting TestNavigation.test_upgrade ...'
+                ),
+            },
+            {
+                'module': 'example',
+                'kind': 'orm',
+                'execution': 'example__part_1',
+                'text': (
+                    'odoo.addons.example.tests.test_nav: '
+                    'Starting TestNavigation.test_delete ...'
+                ),
+            },
+        ]
+        result = coverage.verify_logs(self.rows(), sources)
+        self.assertEqual(
+            ['executed', 'executed'],
+            [row['status'] for row in result],
+        )
+
     def test_skipped_is_not_execution(self):
         result = coverage.verify_logs(self.rows(), [self.orm_src(
             'odoo.addons.example.tests.test_nav: Starting TestNavigation.test_upgrade ...\n'

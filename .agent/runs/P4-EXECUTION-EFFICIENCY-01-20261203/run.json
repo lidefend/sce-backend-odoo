@@ -1,0 +1,327 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "ffa6749411bd07cf118845d902914ad6403c5e95",
+  "scope": [
+    ".agent/EXECUTION_PITFALLS.md",
+    ".agent/active-runs.json",
+    ".agent/goals/P4-EXECUTION-EFFICIENCY-01-20261203.yaml",
+    ".agent/runs/P4-EXECUTION-EFFICIENCY-01-20261203/run.json",
+    ".github/workflows/backend_test_suite.yml",
+    "config/ci/backend_module_runtime_weights_v1.json",
+    "docs/ops/codex_workspace_execution_rules.md",
+    "docs/ops/iterations/p4_execution_efficiency_01_20261203.md",
+    "make/codex.mk",
+    "scripts/ci/backend_changed_test_coverage.py",
+    "scripts/ci/backend_iteration_lanes.py",
+    "scripts/ci/backend_suite_plan.py",
+    "scripts/ci/backend_test_receipt.py",
+    "scripts/ci/main_full_release_evidence.py",
+    "scripts/ci/test_backend_changed_test_coverage.py",
+    "scripts/ci/test_backend_iteration_lanes.py",
+    "scripts/ci/test_backend_test_receipt.py",
+    "scripts/ci/test_backend_test_suite_dispatch_contract.py",
+    "scripts/ci/test_backend_suite_plan.py",
+    "scripts/ci/test_main_full_release_evidence.py",
+    "scripts/ops/test_safe_worktree_create.py",
+    "scripts/verify/frontend_dev_incremental.py",
+    "scripts/verify/github_actions_security_guard.py",
+    "scripts/verify/test_frontend_dev_incremental.py",
+    "scripts/verify/test_github_actions_security_guard.py",
+    "scripts/verify/test_pr_publish_preflight.py",
+    "scripts/test/dependency_baseline.py",
+    "scripts/test/test_dependency_baseline.py",
+    "scripts/verify/test_test_coverage_registry_audit.py",
+    "addons/smart_construction_core/tests/test_home_objects_contract.py"
+  ],
+  "environment": {
+    "kind": "runtime",
+    "authority": "Governed worktree-scoped local.test disposable synthetic database; no persistent service/database writes."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Planner, receipt reuse and worktree preparation changes require focused routing, negative and integration checks."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The exact candidate must prove workflow contracts and unchanged backend selection behavior."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "This ordinary P4 efficiency batch does not claim release qualification or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "The batch changes only CI planning and delivery-tool evidence reuse."
+    }
+  },
+  "checks": {
+    "backend_suite_plan": {
+      "target": "verify.ci.workflow.contract",
+      "inputs": [
+        ".github/workflows/backend_test_suite.yml",
+        "config/ci/backend_module_runtime_weights_v1.json",
+        "scripts/ci/backend_changed_test_coverage.py",
+        "scripts/ci/backend_suite_plan.py",
+        "scripts/ci/backend_test_receipt.py",
+        "scripts/ci/main_full_release_evidence.py",
+        "scripts/ci/test_backend_changed_test_coverage.py",
+        "scripts/ci/test_backend_test_suite_dispatch_contract.py",
+        "scripts/ci/test_backend_test_receipt.py",
+        "scripts/ci/test_backend_suite_plan.py",
+        "scripts/ci/test_main_full_release_evidence.py",
+        "scripts/test/dependency_baseline.py",
+        "scripts/test/test_dependency_baseline.py"
+      ],
+      "kind": "offline"
+    },
+    "backend_iteration_lanes": {
+      "target": "verify.backend_iteration_lanes.unit",
+      "inputs": [
+        "scripts/ci/backend_iteration_lanes.py",
+        "scripts/ci/backend_suite_plan.py",
+        "scripts/ci/test_backend_iteration_lanes.py",
+        "scripts/ci/test_backend_test_suite_dispatch_contract.py",
+        "make/codex.mk"
+      ],
+      "kind": "offline"
+    },
+    "github_actions_security": {
+      "target": "verify.github_actions.security",
+      "inputs": [
+        ".github/workflows/backend_test_suite.yml",
+        "scripts/verify/github_actions_security_guard.py",
+        "scripts/verify/test_github_actions_security_guard.py"
+      ],
+      "kind": "offline"
+    },
+    "frontend_incremental_planner": {
+      "target": "verify.frontend.dev.incremental.unit",
+      "inputs": [
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py",
+        "scripts/ops/incremental_execution.py"
+      ],
+      "kind": "offline"
+    },
+    "push_preflight": {
+      "target": "verify.pr.push.unit",
+      "inputs": [
+        "make/codex.mk",
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_pr_publish_preflight.py"
+      ],
+      "kind": "offline"
+    },
+    "coverage_registry": {
+      "target": "verify.test.coverage.registry",
+      "inputs": [
+        "scripts/verify/test_test_coverage_registry_audit.py",
+        "scripts/verify/test_coverage_registry_audit.py",
+        "scripts/verify/test_coverage_registry.yaml",
+        ".github/workflows/backend_test_suite.yml"
+      ],
+      "kind": "offline"
+    },
+    "home_objects_contract": {
+      "target": "verify.changed_tests.orm",
+      "inputs": [
+        "addons/smart_construction_core/tests/test_home_objects_contract.py",
+        "addons/smart_construction_core/core_extension_system_init_rows.py",
+        "addons/smart_construction_core/core_extension.py",
+        "scripts/dev/run_changed_odoo_tests.py",
+        "scripts/dev/local_test_runner.py"
+      ],
+      "kind": "runtime",
+      "readback": {
+        "artifact": ".runtime/test-baseline/1796295998852227587/receipt.json"
+      }
+    }
+  },
+  "results": [
+    {
+      "check": "backend_suite_plan",
+      "status": "passed",
+      "test_count": 74,
+      "evidence": "verify.ci.workflow.contract planner suite"
+    },
+    {
+      "check": "backend_segment_receipts",
+      "status": "passed",
+      "test_count": 82,
+      "changed_coverage_tests": 33,
+      "dispatch_tests": 34,
+      "evidence": "verify.ci.workflow.contract receipt, changed-coverage and dispatch suites"
+    },
+    {
+      "check": "main_full_release_segment_evidence",
+      "status": "passed",
+      "test_count": 6,
+      "evidence": "verify.ci.main_full_release.unit"
+    },
+    {
+      "check": "backend_iteration_lanes",
+      "status": "passed",
+      "test_count": 21,
+      "evidence": "verify.backend_iteration_lanes.unit"
+    },
+    {
+      "check": "github_actions_security",
+      "status": "passed",
+      "test_count": 18,
+      "evidence": "verify.github_actions.security"
+    },
+    {
+      "check": "module_segmentation_plan",
+      "status": "passed",
+      "segmented_module": "smart_construction_core",
+      "segments": 4,
+      "active_classes": 212,
+      "active_test_methods": 1926,
+      "estimated_shard_seconds": [
+        344,
+        549.04,
+        339.04,
+        556.92
+      ],
+      "evidence": "exact-head backend plan and prior run 47074576214 class coverage"
+    },
+    {
+      "check": "frontend_incremental_planner",
+      "status": "passed",
+      "test_count": 338,
+      "evidence": "verify.frontend.dev.incremental.unit within ci.local.iteration"
+    },
+    {
+      "check": "push_preflight",
+      "status": "passed",
+      "test_count": 9,
+      "evidence": "python3 -m unittest scripts.verify.test_pr_publish_preflight"
+    },
+    {
+      "check": "worktree_prepare",
+      "status": "passed",
+      "test_count": 9,
+      "evidence": "python3 -m unittest scripts.ops.test_safe_worktree_create"
+    },
+    {
+      "check": "ci_local_iteration",
+      "status": "passed",
+      "head": "71abb130ce6031fb78b24963486f3c43c09f1dd6",
+      "executed_targets": 8,
+      "evidence": ".runtime/frontend-dev-validation/executions/20261203T102340Z-4048006-900801875/receipt.json"
+    },
+    {
+      "check": "remote_integration",
+      "status": "failed",
+      "head": "c91c7e44e98736080652d1c05b788b237e2537a5",
+      "run_id": 47086872609,
+      "failure_class": "validation_tool_defect",
+      "pitfall_id": "PIT-080",
+      "evidence": "https://github.com/lidefend/sce-backend-odoo/actions/runs/47086872609",
+      "reason": "Partition target database rejected before ORM startup; coverage registry shell fixture omitted task_test_tags."
+    },
+    {
+      "check": "partition_dependency_and_registry_recovery",
+      "status": "passed",
+      "test_count": 36,
+      "evidence": ".runtime/p4-shard-recovery-targeted.log",
+      "candidate": "c91c7e44e98736080652d1c05b788b237e2537a5 + declared recovery diff"
+    },
+    {
+      "check": "workflow_contract_recovery",
+      "status": "passed",
+      "evidence": ".runtime/p4-shard-recovery-workflow.log",
+      "dispatch_test_count": 34,
+      "candidate": "c91c7e44e98736080652d1c05b788b237e2537a5 + declared recovery diff"
+    },
+    {
+      "check": "ci_local_iteration_recovery",
+      "status": "passed",
+      "executed_targets": 6,
+      "evidence": ".runtime/frontend-dev-validation/executions/20261203T104449Z-42624-265802209/receipt.json",
+      "candidate": "c91c7e44e98736080652d1c05b788b237e2537a5 + declared recovery diff"
+    },
+    {
+      "check": "remote_integration",
+      "status": "failed",
+      "head": "f2d595a52c83423055f99d872a3da03876e33b96",
+      "run_id": 47089641430,
+      "evidence": ".runtime/p4-shard-recovery/shard3-job.log",
+      "reason": "part_2 471 passed; part_3 493 tests with one failure: TestHomeObjectsContract assumes preexisting business records in fresh non-demo database.",
+      "failure_class": "validation_tool_defect",
+      "pitfall_id": "PIT-081"
+    },
+    {
+      "check": "home_objects_contract_attempt_1",
+      "status": "failed",
+      "pitfall_id": "PIT-019",
+      "failure_class": "baseline_evidence_defect",
+      "evidence": ".runtime/test-baseline/1796295830054395438/receipt.json",
+      "reason": "ORM process and result guard passed two tests; concurrent run/record documentation updates changed full source fingerprint. Receipt correctly refused; retry after all tracked inputs are stationary."
+    },
+    {
+      "check": "home_objects_contract",
+      "status": "passed",
+      "test_count": 2,
+      "evidence": ".runtime/test-baseline/1796295998852227587/receipt.json",
+      "log": ".runtime/p4-shard-recovery/home-objects-orm-stable.log",
+      "candidate": "f2d595a52c83423055f99d872a3da03876e33b96 + test fixture diff",
+      "environment": "sc-local-test-b492f43c73cb/sc_test_b492f43c73cb_79cf8fc36f3e"
+    },
+    {
+      "check": "ci_local_iteration_fixture_recovery",
+      "status": "passed",
+      "executed_targets": 7,
+      "evidence": ".runtime/frontend-dev-validation/executions/20261203T110732Z-194786-294960279/receipt.json"
+    },
+    {
+      "check": "remote_integration",
+      "status": "passed",
+      "head": "5c94245ea0a62abef48f5b086e39843c5768b24d",
+      "workflows": {
+        "frontend_release_gate": 47122539204,
+        "professional_quality_gate": 47122538715,
+        "public_guard": 47122538817,
+        "merge_policy_gate": 47122538635
+      },
+      "backend_shard_durations_seconds": [446, 622, 378, 667],
+      "evidence": "All four exact-head required workflows succeeded; no failed checks."
+    },
+    {
+      "check": "merge_preflight_plan_reader",
+      "status": "failed",
+      "head": "5c94245ea0a62abef48f5b086e39843c5768b24d",
+      "failure_class": "validation_tool_defect",
+      "pitfall_id": "PIT-082",
+      "evidence": "make pr.merge.preflight: frozen plan identity/scope mismatch",
+      "reason": "backend_iteration_lanes still treated each module as unique across shards after smart_construction_core gained four exact execution tasks."
+    },
+    {
+      "check": "merge_preflight_plan_reader_recovery",
+      "status": "passed",
+      "test_count": 129,
+      "evidence": "test_backend_iteration_lanes + backend_suite_plan + dispatch workflow contract; verify.backend_iteration_lanes.unit passed 21 tests independently"
+    },
+    {
+      "check": "ci_local_iteration_merge_reader_recovery",
+      "status": "passed",
+      "executed_targets": 5,
+      "evidence": ".runtime/frontend-dev-validation/executions/20261203T142522Z-1694876-495337532/receipt.json",
+      "log": ".runtime/frontend-dev-validation/executions/20261203T142522Z-1694876-495337532/iteration.log"
+    }
+  ],
+  "blockers": [],
+  "next_exact_step": "Commit the PIT-082 plan-reader repair, publish the new clean HEAD through make pr.push, then verify exact-head required CI and merge preflight before merging PR 1118.",
+  "id": "P4-EXECUTION-EFFICIENCY-01-20261203",
+  "branch": "refactor/p4-execution-efficiency-20261203",
+  "status": "active",
+  "goal": ".agent/goals/P4-EXECUTION-EFFICIENCY-01-20261203.yaml",
+  "record": "docs/ops/iterations/p4_execution_efficiency_01_20261203.md"
+}

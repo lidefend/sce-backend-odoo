@@ -1,0 +1,23 @@
+{
+  "schema_version": "backend-module-runtime-weights/v1",
+  "observed_at": "2026-12-03T09:40:17Z",
+  "source": "GitHub Actions run 47074576214 product module receipts",
+  "duration_unit": "seconds",
+  "modules": {
+    "sc_norm_engine": 103,
+    "smart_construction_bootstrap": 10,
+    "smart_construction_bundle": 78,
+    "smart_construction_core": 1115,
+    "smart_construction_portal": 9,
+    "smart_construction_scene": 69,
+    "smart_construction_seed": 11,
+    "smart_core": 344,
+    "smart_license_core": 13,
+    "smart_owner_bundle": 12,
+    "smart_owner_core": 13,
+    "smart_scene": 12
+  },
+  "module_segments": {
+    "smart_construction_core": 4
+  }
+}

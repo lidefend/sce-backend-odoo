@@ -152,7 +152,14 @@ def required_runner_kinds(head, modules):
             for module in modules}
 
 
-def verify_execution_facts(directory, receipt, head, tree, python_environment):
+def verify_execution_facts(
+    directory,
+    receipt,
+    head,
+    tree,
+    python_environment,
+    expected_task=None,
+):
     module = receipt['module']
     if receipt.get('input_binding') != {'policy': 'whole-tracked-tree/v1', 'tree': tree}:
         raise ValueError('execution input tree binding missing or changed')
@@ -163,7 +170,18 @@ def verify_execution_facts(directory, receipt, head, tree, python_environment):
     selection = str(receipt.get('selection', ''))
     if receipt['kind'] == 'orm':
         selectors = [part.strip() for part in selection.split(',')]
-        if '/' + module not in selectors or any(part.startswith('-') for part in selectors):
+        expected_execution = str((expected_task or {}).get('execution', ''))
+        expected_selectors = [
+            part.strip()
+            for part in str((expected_task or {}).get('test_tags', '')).split(',')
+            if part.strip()
+        ]
+        if receipt.get('execution', '') != expected_execution:
+            raise ValueError('execution task identity differs from frozen plan')
+        if expected_execution:
+            if not expected_selectors or selectors != expected_selectors:
+                raise ValueError('execution does not prove exact module segment selection')
+        elif '/' + module not in selectors or any(part.startswith('-') for part in selectors):
             raise ValueError('execution does not prove full module selection')
     elif receipt['kind'] != 'python' or selection != 'test*.py':
         raise ValueError('execution does not prove full Python discovery')
@@ -245,7 +263,23 @@ def verify_suite(reader, run, jobs, artifacts, suite, prefix, head, tree):
                                                  receipt['exit_code'], path.parent / 'execution.log')
                 if count != receipt['test_count']:
                     raise ValueError('receipt count differs from actual runner log')
-                verify_execution_facts(path.parent, receipt, head, tree, python_environment)
+                expected_task = next(
+                    (
+                        task
+                        for task in shard.get('tasks', [])
+                        if task['module'] == receipt['module']
+                        and task.get('execution', '') == receipt.get('execution', '')
+                    ),
+                    None,
+                )
+                verify_execution_facts(
+                    path.parent,
+                    receipt,
+                    head,
+                    tree,
+                    python_environment,
+                    expected_task,
+                )
                 log_sources.append({'module': receipt['module'], 'kind': receipt['kind'],
                     'execution': receipt.get('execution', ''), 'text': (path.parent / 'execution.log').read_text()})
                 found.append(receipt)
@@ -253,9 +287,17 @@ def verify_suite(reader, run, jobs, artifacts, suite, prefix, head, tree):
                 raise ValueError('shard execution evidence incomplete')
             observed.extend(found)
     plans.verify_execution_coverage(plan, observed)
-    for module in {name for shard in plan['shards'] for name in shard['modules']}:
-        if not any(row['module'] == module and row['kind'] == kinds[module]
-                   and not row.get('execution') for row in observed):
+    tasks_by_module = {}
+    for task in plans.shard_task_rows(plan):
+        tasks_by_module.setdefault(task['module'], []).append(task)
+    for module, module_tasks in tasks_by_module.items():
+        expected_executions = {task.get('execution', '') for task in module_tasks}
+        observed_executions = {
+            row.get('execution', '')
+            for row in observed
+            if row['module'] == module and row['kind'] == kinds[module]
+        }
+        if observed_executions != expected_executions:
             raise ValueError('required full-suite runner missing for ' + module)
     coverage = one_json(reader.artifact(run, artifacts, f"changed-test-coverage-{run['id']}-{suite}",
         jobs[prefix + ' / verify_coverage']), 'changed-test-coverage.json')

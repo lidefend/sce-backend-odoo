@@ -66,7 +66,10 @@ def identity(env: dict) -> dict:
     module, database = env.get('SC_TEST_TARGET_MODULE', ''), env.get('SC_TEST_TARGET_DB', '')
     if not re.fullmatch('[a-zA-Z_][a-zA-Z_0-9]*', module):
         raise ValueError('invalid target module')
-    if database not in (f'sc_suite_ci_{module}', f'sc_suite_ci_{module}_retry1') or len(database) > 63:
+    # The planner's class partitions retain the owning module identity while
+    # each execution (and its one retry) gets a fresh database.
+    target_pattern = rf'sc_suite_ci_{re.escape(module)}(?:__part_(?:0|[1-9][0-9]*))?(?:_retry1)?'
+    if not re.fullmatch(target_pattern, database) or len(database) > 63:
         raise ValueError('invalid isolated target database')
     return dict(run=run, attempt=attempt, shard=shard, suite=suite, head=head,
                 dependency=('smart_core' if module == 'smart_core' else CORE),

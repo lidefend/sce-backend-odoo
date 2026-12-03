@@ -255,7 +255,8 @@ python3() {
         run = next(s['run'] for s in suite['steps'] if s['name'] == 'Run backend test suite per module')
         self.assertIn('timeout --foreground --signal=TERM --kill-after=10', run)
         self.assertIn('"${BACKEND_MODULE_TIMEOUT_SECONDS:-1200}"', run)
-        self.assertIn('start_heartbeat "${module}" "${module_log}" "${module_attempt}"', run)
+        self.assertIn('start_heartbeat "${task_id}" "${module_log}" "${module_attempt}"', run)
+        self.assertIn('"${execution_args[@]}"', run)
         self.assertIn('pipeline_status=("${PIPESTATUS[@]}")', run)
         self.assertNotIn('scripts/ci/run_backend_module_test.py', run)
         self.assertIn('--module "${module}" --selectors', run)
@@ -268,6 +269,7 @@ python3() {
             'echo "PLAN_SHA256=${PLAN_SHA256}" >> "${GITHUB_ENV}"',
             resolve['run'],
         )
+        self.assertIn('--module "${module}" --module-tasks', resolve['run'])
 
     def test_full_scope_runs_every_test_owned_by_each_module(self):
         workflow = yaml.safe_load(
@@ -473,6 +475,7 @@ python3() {
                     '    case "$*" in\n'
                     '      *--orm-files*) [ -n "${STUB_ORM:-}" ] && printf "%s\\n" "${STUB_ORM}" || return 1 ;;\n'
                     '      *--python-files*) [ -n "${STUB_PYTHON:-}" ] && printf "%s\\n" "${STUB_PYTHON}" || return 1 ;;\n'
+                    '      *--module-tasks*) printf \'{"module":"core","execution":"","test_tags":""}\\n\' ;;\n'
                     '      *) return 2 ;;\n'
                     '    esac\n'
                     '  fi\n'
@@ -482,8 +485,11 @@ python3() {
                     f'SUITE_MODE={mode}\n'
                     'IMPACT_BASE=' + 'b' * 40 + '\n'
                     'HEAD_SHA=' + 'a' * 40 + '\n'
-                    'RUNNER_TEMP=/tmp\n'
+                    f'RUNNER_TEMP={tmp}\n'
                     'PLAN_SHA256=fixture\n'
+                    'SHARD_INDEX=0\n'
+                    f'orm_tasks_json={Path(tmp) / "orm-tasks.jsonl"}\n'
+                    ': > "${orm_tasks_json}"\n'
                     f'STUB_ORM="{stub_orm}"\n'
                     f'STUB_PYTHON="{stub_python}"\n'
                     'MODULES=""\nPYTHON_MODULES=""\nMIXED_PYTHON_FILES=""\n'
@@ -884,6 +890,17 @@ class AttemptArchiveControlFlowTest(unittest.TestCase):
 make() {
   local db='' arg
   for arg in "$@"; do case "$arg" in DB_NAME=*) db="${arg#DB_NAME=}";; esac; done
+  if [ "$CASE" = segmented ]; then
+    # Feed the workflow-produced database into the real preparation guard.
+    SC_TEST_TARGET_DB="$db" command python3 -c '
+import os
+from scripts.test.dependency_baseline import identity
+identity(dict(os.environ, GITHUB_RUN_ID="12", GITHUB_RUN_ATTEMPT="1",
+    SOURCE_SHA="a"*40, SUITE_NAME="product", SHARD_INDEX="0",
+    COMPOSE_PROJECT_NAME="sc-suite-12-product-0", SC_ENVIRONMENT="test",
+    SC_ALLOW_DEMO_DATA="0", SC_TEST_TARGET_MODULE="example"))
+' || return 1
+  fi
   if [ "$CASE" = orm_fail ]; then return 1; fi
   if [[ "$CASE" == retry* ]] && [[ "$db" != *_retry1 ]]; then return 137; fi
   printf '2026-10-24 00:00:00 INFO %s odoo.addons.example.tests.test_fixture: Starting Fixture.test_one ...\n' "$db"
@@ -919,19 +936,32 @@ python3() {
   return 0
 }
 """
-        for case,expected,archives,records in [('pass',0,1,1),('retry',0,2,1),('orm_fail',1,1,0),
+        for case,expected,archives,records in [('pass',0,1,1),('segmented',0,2,2),('retry',0,2,1),('orm_fail',1,1,0),
                 ('python_fail',1,1,0),('python_pass',0,1,1),('archive_fail',1,1,0),
                 ('python_isolated_run',0,0,0),('python_isolated_reuse',0,0,0),('python_isolated_fail',1,0,0)]:
             with self.subTest(case=case),tempfile.TemporaryDirectory() as tmp:
                 folder=Path(tmp);(folder/'backend-plan.json').write_text('{}')
+                orm_tasks=folder/'orm-tasks.jsonl'
+                if case == 'segmented':
+                    orm_tasks.write_text(
+                        '{"module":"example","execution":"example__part_0","test_tags":"*/example:TestOne"}\n'
+                        '{"module":"example","execution":"example__part_1","test_tags":"*/example:TestTwo"}\n'
+                    )
+                else:
+                    orm_tasks.write_text(
+                        '' if case.startswith('python') else
+                        '{"module":"example","execution":"","test_tags":""}\n'
+                    )
                 environment={**os.environ,'CASE':case,'RUNNER_TEMP':tmp,'GITHUB_RUN_ID':'fixture',
                     'GITHUB_ENV':str(folder/'env'),'GITHUB_STEP_SUMMARY':str(folder/'summary'),
-                    'HEAD_SHA':'a'*40,'IMPACT_BASE':'b'*40,'SHARD_INDEX':'0','DB_NAME':'fixture_db',
+                    'HEAD_SHA':'a'*40,'IMPACT_BASE':'b'*40,'SHARD_INDEX':'0',
+                    'DB_NAME':'sc_suite_ci' if case == 'segmented' else 'fixture_db',
                     'ENV_FILE':str(folder/'managed.env'),'TEST_TAGS_INPUT':'','GITHUB_EVENT_NAME':'pull_request',
                     'BACKEND_MODULE_TIMEOUT_SECONDS':'2','BACKEND_MODULE_HEARTBEAT_SECONDS':'0.05',
                     'SC_BACKEND_ISOLATED_PYTHON':'1' if case.startswith('python_isolated') else '0',
                     'MODULES':'' if case.startswith('python') else 'example',
-                    'PYTHON_MODULES':'smart_construction_scene' if case.startswith('python') else ''}
+                    'PYTHON_MODULES':'smart_construction_scene' if case.startswith('python') else '',
+                    'ORM_TASKS_JSON':str(orm_tasks)}
                 result=subprocess.run(['bash','-e','-c',stubs+step],cwd=ROOT,env=environment,capture_output=True,text=True)
                 self.assertEqual(expected,result.returncode,result.stdout+result.stderr)
                 calls=(folder/'calls').read_text().splitlines()
@@ -941,6 +971,15 @@ python3() {
                     attempts=[line for line in calls if ' archive-attempt ' in line]
                     self.assertIn('--attempt 1',attempts[0]);self.assertIn('--status 137',attempts[0])
                     self.assertIn('--attempt 2',attempts[1]);self.assertIn('--status 0',attempts[1])
+                if case=='segmented':
+                    executions=[
+                        line.split('--execution ',1)[1].split()[0]
+                        for line in calls if ' record ' in line
+                    ]
+                    self.assertEqual(
+                        executions,
+                        ['example__part_0','example__part_1'],
+                    )
 
 
 if __name__ == "__main__":

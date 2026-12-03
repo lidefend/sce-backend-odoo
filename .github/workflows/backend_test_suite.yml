@@ -240,6 +240,8 @@ jobs:
           MODULES=""
           PYTHON_MODULES=""
           MIXED_PYTHON_FILES=""
+          orm_tasks_json="${RUNNER_TEMP}/backend-orm-tasks-shard-${SHARD_INDEX}.jsonl"
+          : > "${orm_tasks_json}"
           changed_tests="$(git diff --no-renames --diff-filter=AM --name-only "${IMPACT_BASE}" "${HEAD_SHA}" -- 'addons/*/tests/*.py' 'demo_addons/*/tests/*.py' || true)"
           # Verify required scope from exact trees, then consume the frozen partition.
           candidates="$(python3 scripts/ci/backend_suite_plan.py --base "${IMPACT_BASE}" \
@@ -284,12 +286,20 @@ jobs:
               }
               if [ -n "${module_orm_files}" ]; then
                 MODULES="${MODULES} ${module}"
+                python3 scripts/ci/backend_suite_plan.py \
+                  --head "${HEAD_SHA}" --frozen-plan "${RUNNER_TEMP}/frozen-plan/backend-plan.json" \
+                  --plan-sha256 "${PLAN_SHA256}" --shard "${SHARD_INDEX}" \
+                  --module "${module}" --module-tasks >> "${orm_tasks_json}"
                 MIXED_PYTHON_FILES="${MIXED_PYTHON_FILES} ${module_python_files}"
               else
                 PYTHON_MODULES="${PYTHON_MODULES} ${module}"
               fi
             elif grep -RqsE '(^|[[:space:]])(from|import)[[:space:]]+odoo\.tests' "${test_dir}"; then
               MODULES="${MODULES} ${module}"
+              python3 scripts/ci/backend_suite_plan.py \
+                --head "${HEAD_SHA}" --frozen-plan "${RUNNER_TEMP}/frozen-plan/backend-plan.json" \
+                --plan-sha256 "${PLAN_SHA256}" --shard "${SHARD_INDEX}" \
+                --module "${module}" --module-tasks >> "${orm_tasks_json}"
               # A mixed addon owns both ORM suites and standalone unittest
               # files.  The whole-addon ORM classification above would drop the
               # changed pure Python files, so collect only those for a
@@ -313,6 +323,7 @@ jobs:
           PYTHON_MODULES="${PYTHON_MODULES# }"
           MIXED_PYTHON_FILES="${MIXED_PYTHON_FILES# }"
           echo "MODULES=${MODULES}" >> "${GITHUB_ENV}"
+          echo "ORM_TASKS_JSON=${orm_tasks_json}" >> "${GITHUB_ENV}"
           echo "PYTHON_MODULES=${PYTHON_MODULES}" >> "${GITHUB_ENV}"
           echo "MIXED_PYTHON_FILES=${MIXED_PYTHON_FILES}" >> "${GITHUB_ENV}"
           printf 'backend Odoo modules:\n%s\n' "${MODULES:-<none>}"
@@ -492,7 +503,7 @@ jobs:
               heartbeat_pid=""
             fi
           }
-          planned_odoo="$(printf '%s\n' ${MODULES} | wc -w | tr -d ' ')"
+          planned_odoo="$(wc -l < "${ORM_TASKS_JSON}" | tr -d ' ')"
           planned_python="$(printf '%s\n' ${PYTHON_MODULES} | wc -w | tr -d ' ')"
           planned_mixed="$(printf '%s\n' ${MIXED_PYTHON_FILES:-} | wc -w | tr -d ' ')"
           receipt_dir="${RUNNER_TEMP}/backend-receipts-${GITHUB_RUN_ID}-${SHARD_INDEX}"
@@ -501,12 +512,17 @@ jobs:
           python3 scripts/ci/backend_test_receipt.py context --output "${receipt_dir}/runtime-context.json" || exit 1
           cp "${RUNNER_TEMP}/backend-plan.json" "${receipt_dir}/scope-plan.json" || exit 1
           receipt_base="${IMPACT_BASE}"
-          for module in ${MODULES}; do
+          while IFS= read -r task_json; do
+            test -n "${task_json}" || continue
+            module="$(jq -r '.module' <<<"${task_json}")"
+            execution="$(jq -r '.execution // ""' <<<"${task_json}")"
+            task_test_tags="$(jq -r '.test_tags // ""' <<<"${task_json}")"
+            task_id="${execution:-${module}}"
             attempted=$((attempted + 1))
-            echo "===== backend suite: ${module} ====="
+            echo "===== backend suite: ${task_id} ====="
             # Each module gets a fresh isolated database: modules must not
             # observe state left behind by earlier modules in the same run.
-            module_db="${DB_NAME}_${module}"
+            module_db="${DB_NAME}_${task_id}"
             module_test_tags="${TEST_TAGS_INPUT}"
             if [ "${SUITE_MODE:-full}" = "focused" ]; then
               module_test_tags="$(python3 scripts/ci/backend_suite_plan.py \
@@ -517,6 +533,8 @@ jobs:
                 echo "focused backend module ${module} has no exact test selectors" >&2
                 exit 1
               }
+            elif [ -n "${task_test_tags}" ]; then
+              module_test_tags="${task_test_tags}"
             elif [ -z "${module_test_tags}" ]; then
               # Full release scope executes every test owned by the selected
               # module. Keep the explicit gate/special tags in the selector
@@ -561,9 +579,9 @@ jobs:
                       "${module_env_file}" > "${attempt_env_file}"
                 fi
               fi
-              module_log="${RUNNER_TEMP}/backend-suite-odoo-${module}-${GITHUB_RUN_ID}-attempt${module_attempt}.log"
+              module_log="${RUNNER_TEMP}/backend-suite-odoo-${task_id}-${GITHUB_RUN_ID}-attempt${module_attempt}.log"
               attempt_started=${SECONDS}
-              start_heartbeat "${module}" "${module_log}" "${module_attempt}"
+              start_heartbeat "${task_id}" "${module_log}" "${module_attempt}"
               if [ -n "${attempt_env_file}" ]; then
                 ENV_FILE="${attempt_env_file}" timeout --foreground --signal=TERM --kill-after=10 \
                   "${BACKEND_MODULE_TIMEOUT_SECONDS:-1200}" \
@@ -584,8 +602,12 @@ jobs:
                 module_evidence_failed=1
                 failed=1
               fi
+              execution_args=()
+              if [ -n "${execution}" ]; then
+                execution_args=(--execution "${execution}")
+              fi
               if ! python3 scripts/ci/backend_test_receipt.py archive-attempt \
-                  --module "${module}" --kind orm --attempt "${module_attempt}" --head "${HEAD_SHA}" \
+                  --module "${module}" --kind orm "${execution_args[@]}" --attempt "${module_attempt}" --head "${HEAD_SHA}" \
                   --status "${module_status}" --log-status "${module_log_status}" --database "${attempt_db}" \
                   --log "${module_log}" --secrets-file "${attempt_env_file:-${ENV_FILE}}" --output "${receipt_dir}"; then
                 echo "::error::attempt diagnostic collection failed for ${module}"
@@ -632,13 +654,14 @@ jobs:
               failed=1
             elif ! python3 scripts/ci/backend_test_receipt.py record \
                 --module "${module}" --kind orm --head "${HEAD_SHA}" --base "${receipt_base}" \
+                "${execution_args[@]}" \
                 --secrets-file "${attempt_env_file:-${ENV_FILE}}" --selection="${module_test_tags}" --duration-seconds "${module_duration}" \
                 --database "${attempt_db}" --status "${module_status}" --log "${module_log}" \
                 --context "${receipt_dir}/runtime-context.json" --scope-plan "${receipt_dir}/scope-plan.json" --output "${receipt_dir}" ${readback_args}; then
               echo "::error::backend execution evidence collection failed for ${module}"
               failed=1
             fi
-          done
+          done < "${ORM_TASKS_JSON}"
           for module in ${PYTHON_MODULES}; do
             attempted=$((attempted + 1))
             echo "===== backend Python unit suite: ${module} ====="

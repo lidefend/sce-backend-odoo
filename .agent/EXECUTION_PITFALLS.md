@@ -644,3 +644,35 @@
 - 必须：空筛选可回退同工作流有界列表并核对完整SHA；保留事件和最新运行选择、状态及artifact计划身份验证；API错误不回退为成功或调度
 - 验证：18项单测覆盖外来SHA、不同事件、最新失败、空结果和API错误；真实只读查询发现46939148449；独立复核无新增S0-S2
 - 来源：scripts/ci/backend_iteration_lanes.py; ci-head-discovery-unit.log
+
+### PIT-079 — 重模块只做模块级加权仍形成不可拆分关键路径
+
+- 现象：四个后端 shard 实测 20m34s / 7m52s / 6m31s / 3m09s；虽然已按历史模块耗时做 LPT，最慢 shard 仍由单个 smart_construction_core 决定。
+- 根因：调度粒度仍是整个模块；当单模块测试耗时超过四分之一总预算时，任何模块级装箱都无法降低关键路径，旧的平均约十分钟结论也不再成立。
+- 必须：持续监控 shard 墙钟和块级耗时；当单模块成为不可拆分关键路径时，必须按精确活动测试类拆分该模块，并保持每段 selector 互斥、测试全集不变、独立数据库日志 receipt、最终聚合校验全部任务。
+- 验证：backend_suite_plan 74 tests; test_backend_test_receipt 82 tests; dispatch workflow 34 tests; main_full_release evidence 6 tests; real plan class coverage against run 47074576214 and exact-head full lane.
+- 来源：PR #1118 run 47074576214 backend shard jobs 144143020638,144143020622,144143020599,144143020693; docs/ops/iterations/p4_execution_efficiency_01_20261203.md
+
+### PIT-080 — 分片执行身份必须贯通准备守卫和覆盖夹具
+
+- 现象：PR1118 分片在测试前报 invalid isolated target database，coverage registry 两个用例因 shell 未定义变量退出。
+- 根因：规划器增加模块分片身份和 task_test_tags，但依赖准备仍只接受模块数据库名，截取真实 shell 的覆盖夹具未初始化新增输入。
+- 必须：改变执行粒度时核对准备、执行、重试和证据全链消费者；真实工作流产生的身份必须通过准备守卫，夹具必须明确设置当前选择模式和输入。
+- 验证：运行依赖准备合法分片和非法身份拒绝测试、真实工作流分片循环接准备校验、coverage registry 和精确 HEAD 远端 CI。
+- 来源：https://github.com/lidefend/sce-backend-odoo/actions/runs/47086872609 ; c91c7e44e98736080652d1c05b788b237e2537a5
+
+### PIT-081 — 分片测试必须自行建立业务夹具
+
+- 现象：分片独立新库中 TestHomeObjectsContract 返回空行，原整模块执行未暴露此依赖。
+- 根因：测试只断言数据库已有项目合同付款记录，没有创建自有业务夹具，隐式依赖演示数据或其他测试残留。
+- 必须：可分片的 TransactionCase 自行建立并回滚所需记录，断言自有记录身份；不能靠共享数据库、开启 demo 或跳过断言修复。
+- 验证：独立非 demo 库定向执行 TestHomeObjectsContract，再核验完整分片非零测试及覆盖回执。
+- 来源：https://github.com/lidefend/sce-backend-odoo/actions/runs/47089641430/job/144195641174 ; f2d595a52c83423055f99d872a3da03876e33b96
+
+### PIT-082 — 精确任务计划必须贯通合并前远端 artifact 校验
+
+- 现象：分片执行、覆盖和回执均已按唯一 execution 通过，但 merge preflight 仍按每模块只能出现一次校验远端 plan artifact，报 frozen plan identity/scope mismatch。
+- 根因：执行计划已从模块粒度扩展到 (module, execution) 任务粒度，merge 前 reader 仍用 shard 模块列表判断完整性与唯一性，形成消费者遗漏。
+- 必须：任何执行粒度身份变化都必须检查计划生成、工作流消费、覆盖聚合、回执验证和 merge preflight 的全部消费者；分片计划必须按唯一 (module, execution) 校验，同时保留整模块计划兼容。
+- 验证：python3 -m unittest test_backend_iteration_lanes test_backend_suite_plan test_backend_test_suite_dispatch_contract：129 tests passed；make pr.merge.preflight 对精确 HEAD 通过。
+- 来源：PR #1118 HEAD 5c94245ea0a62abef48f5b086e39843c5768b24d; make pr.merge.preflight frozen plan identity/scope mismatch

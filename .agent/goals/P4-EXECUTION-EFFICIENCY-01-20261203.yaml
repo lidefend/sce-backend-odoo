@@ -1,0 +1,54 @@
+schema_version: 1
+
+goal:
+  id: P4-EXECUTION-EFFICIENCY-01-20261203
+  title: Improve backend shard balancing and reuse clean-head push evidence
+  status: active
+  formal_product_layer: P4
+  layer_target: Backend shard planning, exact-task merge preflight, push evidence reuse and governed worktree environment preparation.
+  module:
+    - config/ci
+    - scripts/ci
+    - scripts/verify
+    - make/codex.mk
+  standard_vs_user_specific: platform_delivery_standard
+  objective: >-
+    Remove avoidable CI latency without reducing coverage: use measured module
+    durations when partitioning backend work, reuse a verified clean-HEAD
+    ci.local.iteration receipt in pr.push, and let governed worktree creation
+    consume the primary worktree ENV_FILE automatically.
+  product_result: >-
+    Backend shards are scheduled from observable module cost instead of equal
+    unit weights, merge preflight consumes the same exact execution task
+    identities as remote plans, repeated push validation stops when an exact
+    clean runtime receipt already exists, and new governed worktrees can
+    execute their preparation targets without manually passing ENV_FILE.
+  why_here: >-
+    Shard planning, push evidence and worktree preparation are P4 delivery
+    mechanisms. Product source, tests, budgets and runtime semantics remain
+    unchanged.
+  why_not_elsewhere:
+    - Do not skip, merge or rewrite test outcomes to shorten CI.
+    - Do not reuse evidence from a different runtime tree, dirty input set or failed execution.
+    - Do not copy or symlink secret ENV_FILE values into linked worktrees.
+    - Do not alter backend module coverage, test tags or performance budgets.
+  blast_radius:
+    behavior:
+      - backend partition consumes repository-declared measured module weights with historical durations preferred
+      - merge preflight validates unique module/execution tasks while retaining whole-module compatibility
+      - module identity and total test coverage remain unchanged
+      - push preflight reuses only a verified same-runtime-tree clean iteration receipt
+      - missing, stale, failed or dirty evidence still executes ci.local.iteration
+      - worktree preparation passes the primary worktree ENV_FILE by absolute path when the local file is absent
+    exclusions:
+      - product behavior, contracts, permissions and browser acceptance
+      - database contents, deployment and release qualification
+  acceptance:
+    - A weighted full product plan places known heavy modules before light modules and reports the duration source.
+    - Missing historical duration falls back to a bounded repository baseline, not equal weight.
+    - A verified exact clean-head receipt skips the duplicate iteration execution.
+    - Missing or stale clean-head receipt remains fail-closed and runs the normal iteration.
+    - Worktree preparation succeeds without a copied local secret file and continues to use the primary ENV_FILE authority.
+  rollback: >-
+    Revert the planner weights, receipt reuse, Make wiring and tests. No product,
+    database or runtime state requires restoration.
