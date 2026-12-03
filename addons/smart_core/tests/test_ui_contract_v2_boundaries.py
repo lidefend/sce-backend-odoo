@@ -536,6 +536,40 @@ class TestNodeValidationSnapshotConsumption(unittest.TestCase):
                     self.assertEqual(ns["node_validation_contract"], {"nested": {"value": "before"}} if copies else None)
 
 
+class TestRuntimeContractRevalidationBoundary(unittest.TestCase):
+    """Runtime ETag equality is valid only after runtime facts have been sealed."""
+
+    def test_only_create_keeps_the_early_hot_cache_etag_shortcut(self):
+        path = Path(__file__).resolve().parents[1] / "handlers/ui_contract_v2.py"
+        tree = ast.parse(path.read_text())
+        handle_contract = next(
+            node
+            for node in ast.walk(tree)
+            if isinstance(node, ast.FunctionDef) and node.name == "_handle_contract"
+        )
+        early_runtime_etag_reads = [
+            node
+            for node in ast.walk(handle_contract)
+            if isinstance(node, ast.Assign)
+            and "get_assembled_runtime_etag" in ast.unparse(node)
+        ]
+        self.assertEqual(len(early_runtime_etag_reads), 1)
+        guard = ast.unparse(early_runtime_etag_reads[0].value)
+        self.assertIn("is_create_request", guard)
+        self.assertIn("not runtime_record_id", guard)
+        self.assertNotIn("not is_create_request", guard)
+
+        handle = next(
+            node
+            for node in ast.walk(tree)
+            if isinstance(node, ast.FunctionDef) and node.name == "handle"
+        )
+        handle_text = ast.unparse(handle)
+        self.assertIn("_handle_contract", handle_text)
+        self.assertIn("delivered_etag", handle_text)
+        self.assertIn("_client_contract_etag", handle_text)
+
+
 class TestUiContractV2Boundaries(unittest.TestCase):
     def setUp(self):
         self.module = _load_handler()
@@ -637,11 +671,15 @@ class TestUiContractV2Boundaries(unittest.TestCase):
             data={"meta": {"etag": "upc-v2-stable"}},
             meta={"intent": "ui.contract.v2"},
         )
-        with patch.object(handler, "_handle_contract", return_value=delivered):
+        with patch.object(handler, "_handle_contract", return_value=delivered), patch(
+            "odoo.addons.smart_core.core.node_component_capabilities."
+            "validate_component_capabilities"
+        ) as validate:
             result = handler.handle({})
         self.assertEqual(result.code, 304)
         self.assertIsNone(result.data)
         self.assertEqual(result.meta["etag"], "upc-v2-stable")
+        validate.assert_not_called()
 
     def test_non_matching_if_none_match_keeps_full_delivery(self):
         handler = self.module.UiContractV2Handler(

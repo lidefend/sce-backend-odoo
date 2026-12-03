@@ -1968,6 +1968,7 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             "verify.business_config.formal_list.unit",
             "verify.contract.entry_equivalence.guard",
             "verify.form_structure_authority_unification.unit",
+            "verify.ui_contract.v2.revalidation.orm",
             "verify.unified_page_contract.v2.assembler",
         ]
         for path in (
@@ -1987,6 +1988,21 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
                 "verify.product_center.policy.unit",
             ],
         )
+
+    def test_collection_revalidation_tracks_real_import_dependencies(self) -> None:
+        target = "verify.frontend.contract_v2_collection_revalidation.unit"
+        for path in (
+            "frontend/apps/web/src/app/contracts/v2/schema.ts",
+            "frontend/apps/web/src/app/contracts/v2/store.ts",
+            "frontend/apps/web/src/app/contracts/v2/clientCapabilities.ts",
+            "frontend/apps/web/src/app/contracts/v2/carrierCapabilities.ts",
+            "frontend/apps/web/src/app/contextEpoch.ts",
+            "frontend/apps/web/src/api/intents.ts",
+            "frontend/apps/web/src/api/modelContractProfile.ts",
+            "frontend/apps/web/src/stores/session.ts",
+        ):
+            with self.subTest(path=path):
+                self.assertIn(target, select_targets([path]))
 
     def test_admin_close_management_surfaces_select_their_owning_families(self) -> None:
         for path in (
@@ -2605,10 +2621,13 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
                 "verify.frontend.canonical_form_presenter.unit",
                 "verify.frontend.contract_fidelity.plan.unit",
                 "verify.frontend.contract_record_action_state.unit",
+                "verify.frontend.contract_v2_collection_revalidation.unit",
                 "verify.frontend.contract_v2_occurrence_authority.unit",
+                "verify.frontend.contract_v2_runtime_policy.unit",
                 "verify.frontend.lint.src",
                 "verify.frontend.systemic.convergence.static",
                 "verify.frontend.typecheck.strict",
+                "verify.unified_page_contract.v2.assembler",
                 "verify.unified_page_contract.v2.stable_projection",
             ],
         )
@@ -3760,6 +3779,12 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
                     if path == "make/runtime_ops.mk"
                     else ["verify.baseline.iteration.execution.policy"],
                 )
+        self.assertEqual(
+            select_targets([
+                "scripts/dev/frontend_release_acceptance_database.sh",
+            ]),
+            ["verify.frontend.standard_preview.unit"],
+        )
         self.assertEqual(
             select_targets(["make/ci.mk"]),
             [

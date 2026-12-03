@@ -382,6 +382,56 @@ load_profile
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual(calls.read_text(encoding="utf-8").splitlines(), expected)
 
+    def test_release_acceptance_database_reuse_is_executable(self) -> None:
+        source = ROOT / "scripts/dev/frontend_release_acceptance_database.sh"
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            capture = root / "calls"
+            fake_make = root / "make"
+            fake_make.write_text(
+                "#!/bin/sh\n"
+                "printf '%s\\n' \"$*\" >> \"$CAPTURE\"\n"
+                "exit \"${MAKE_STATUS:-0}\"\n",
+                encoding="utf-8",
+            )
+            fake_make.chmod(0o755)
+            environment = {
+                **os.environ,
+                "PATH": f"{root}:{os.environ['PATH']}",
+                "CAPTURE": str(capture),
+            }
+            for reuse, make_status, expected_status, expected_calls in (
+                ("1", "0", 0, []),
+                ("0", "0", 0, ["--no-print-directory db.frontend.acceptance.ensure"]),
+                ("invalid", "0", 2, []),
+                ("0", "23", 23, ["--no-print-directory db.frontend.acceptance.ensure"]),
+            ):
+                with self.subTest(reuse=reuse, make_status=make_status):
+                    capture.unlink(missing_ok=True)
+                    result = subprocess.run(
+                        ["bash", str(source)],
+                        cwd=root,
+                        env={
+                            **environment,
+                            "SC_REUSE_RELEASE_PERFORMANCE": reuse,
+                            "MAKE_STATUS": make_status,
+                        },
+                        text=True,
+                        capture_output=True,
+                    )
+                    self.assertEqual(result.returncode, expected_status, result.stderr)
+                    actual_calls = (
+                        capture.read_text(encoding="utf-8").splitlines()
+                        if capture.exists()
+                        else []
+                    )
+                    self.assertEqual(actual_calls, expected_calls)
+                    if reuse == "1":
+                        self.assertIn(
+                            "REUSE performance-prepared acceptance database",
+                            result.stdout,
+                        )
+
     def test_unknown_database_create_result_fails_closed(self) -> None:
         source = ROOT / "scripts/test/frontend_acceptance_db_ensure.sh"
         with tempfile.TemporaryDirectory() as temporary:

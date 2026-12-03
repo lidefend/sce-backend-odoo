@@ -5,6 +5,7 @@ import path from 'node:path';
 import {
   permitsContractV2SnapshotReuse,
   requiresContractV2EtagRevalidation,
+  supportsContractV2CollectionEtagRevalidation,
 } from '../src/app/contracts/v2/runtime';
 import { createContractV2Store, resolveContractV2RuntimePolicy } from '../src/app/contracts/v2/store';
 import type { ContractV2RuntimeContract } from '../src/app/contracts/v2/types';
@@ -27,16 +28,54 @@ assert.equal(permitsContractV2SnapshotReuse(runtime('none')), false);
 assert.equal(requiresContractV2EtagRevalidation(runtime('snapshot')), false);
 assert.equal(requiresContractV2EtagRevalidation(runtime('etag')), true);
 assert.equal(requiresContractV2EtagRevalidation(runtime('none')), false);
+const collectionSnapshot = {
+  runtimeContract: runtime('etag'),
+  meta: { etag: 'upc-v2-sha256-collection' },
+  pageInfo: { viewType: 'list', model: 'x.project' },
+  nativeActionContract: {
+    identity: { actionType: 'ir.actions.act_window', actionId: 31, model: 'x.project' },
+    viewSet: {
+      activeViewType: 'tree',
+      orderedViews: [{
+        viewType: 'tree',
+        viewId: 41,
+        surfaceRole: 'collection',
+        projectionStatus: 'ready',
+        rendererStatus: 'ready',
+        selectable: true,
+      }],
+    },
+  },
+} as never;
+assert.equal(
+  supportsContractV2CollectionEtagRevalidation(collectionSnapshot, {
+    actionId: 31,
+    viewType: 'list',
+    viewId: 41,
+    hasConfigurationPreview: false,
+  }),
+  true,
+);
+assert.equal(
+  supportsContractV2CollectionEtagRevalidation(collectionSnapshot, {
+    actionId: 31,
+    viewType: 'list',
+    hasConfigurationPreview: true,
+  }),
+  false,
+  'preview context never enters local collection reuse',
+);
 const clientSource = fs.readFileSync(
   path.resolve('frontend/apps/web/src/app/contracts/v2/client.ts'),
   'utf8',
 );
 assert.match(clientSource, /permitsContractV2SnapshotReuse/);
 assert.match(clientSource, /requiresContractV2EtagRevalidation/);
+assert.match(clientSource, /supportsContractV2CollectionEtagRevalidation/);
 assert.match(clientSource, /permitsContractV2SnapshotReuse\(result\.snapshot\.runtimeContract\)/);
 assert.match(clientSource, /requiresContractV2EtagRevalidation\(result\.snapshot\.runtimeContract\)/);
 assert.match(clientSource, /headers: \{ 'If-None-Match': ifNoneMatch \}/);
-assert.match(clientSource, /if \(response\.notModified\) return null;/);
+assert.match(clientSource, /kind: 'notModified', traceId: response\.traceId/);
 assert.doesNotMatch(clientSource, /cachePolicy === 'etag'/);
 
 const validCollaboration = {
@@ -185,6 +224,7 @@ assert.deepEqual(
     'view.graph.v1',
     'view.calendar.v1',
     'view.gantt.v1',
+    'view.hierarchy.v1',
     'view.activity.v1',
     'view.dashboard.v1',
   ],

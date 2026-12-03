@@ -482,6 +482,20 @@ class ContractFormCacheOwnershipTest(unittest.TestCase):
             "printf 'SC_ACCEPTANCE_FIXTURE_PASSWORD=%s\\n' \"${fixture_password}\" >> \"${GITHUB_ENV}\"",
             preparation_block,
         )
+        self.assertIn(
+            "mkdir -p artifacts/frontend-delivery-hardening artifacts/frontend-release-audit",
+            preparation_block,
+        )
+        self.assertLess(
+            preparation_block.index(
+                "mkdir -p artifacts/frontend-delivery-hardening artifacts/frontend-release-audit"
+            ),
+            preparation_block.index("docker compose build odoo"),
+        )
+        self.assertIn(
+            "test -w artifacts/frontend-release-audit",
+            preparation_block,
+        )
         self.assertLess(
             preparation_block.index("docker compose build odoo"),
             preparation_block.index("make db.frontend.acceptance.ensure"),
@@ -491,6 +505,13 @@ class ContractFormCacheOwnershipTest(unittest.TestCase):
         runtime_make = (ROOT / "make/runtime_ops.mk").read_text(encoding="utf-8")
         self.assertIn("verify.frontend.delivery_hardening.release.performance_gate:", runtime_make)
         self.assertIn("if [ \"$${SC_REUSE_RELEASE_PERFORMANCE:-0}\" != \"1\" ]", runtime_make)
+        release_audit = runtime_make.split(
+            "verify.frontend.release.audit:", 1
+        )[1].split("\n\n", 1)[0]
+        self.assertIn(
+            "bash scripts/dev/frontend_release_acceptance_database.sh",
+            release_audit,
+        )
 
     def test_performance_probe_keeps_login_phases_and_switch_directions(self):
         source = (ROOT / "scripts/verify/frontend_delivery_hardening_browser.mjs").read_text(

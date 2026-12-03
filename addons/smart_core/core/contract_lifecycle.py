@@ -235,8 +235,12 @@ def build_lifecycle_evidence(
         },
         "integrity": {
             "algorithm": HASH_ALGORITHM,
-            "contractSha256": _reusable_digest(reuse_digests, "contractSha256")
-            or payload_sha256(contract_semantic_payload(contract)),
+            # A previous delivery's contract digest only describes the contract
+            # graph that produced it. Runtime refresh can replace action-scoped
+            # facts (for example saved filters) in this caller-owned graph before
+            # sealing, so a prior contract memo is never fresh enough to choose
+            # the final ETag. The unchanged source envelope remains reusable.
+            "contractSha256": payload_sha256(contract_semantic_payload(contract)),
         },
         "authority": deepcopy(source_authority if isinstance(source_authority, dict) else {}),
     }

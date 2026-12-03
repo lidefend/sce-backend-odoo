@@ -45,6 +45,7 @@ from . import test_principal_group_signature_request_scope_orm
 from . import test_tenant_payload_operator_lifecycle
 from . import test_platform_maintenance_access_http
 from . import test_contract_assembly_determinism
+from . import test_ui_contract_v2_revalidation_orm
 from . import test_submission_readiness_notice_suppression
 from . import test_extension_runtime_context
 from . import test_execution_family_catalog

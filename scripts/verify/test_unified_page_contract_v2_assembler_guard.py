@@ -51,6 +51,68 @@ class AssembledCacheInputClosureTest(unittest.TestCase):
         self.assertNotEqual(before, after)
 
 
+class FrontendContractCacheBoundaryTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.guard = load_guard()
+        cls.client_text = (
+            Path(__file__).resolve().parents[2]
+            / "frontend/apps/web/src/app/contracts/v2/client.ts"
+        ).read_text(encoding="utf-8")
+
+    def check(self, text: str) -> list[str]:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            client = root / self.guard.FRONTEND_CONTRACT_CLIENT
+            client.parent.mkdir(parents=True)
+            client.write_text(text, encoding="utf-8")
+            errors: list[str] = []
+            with patch.object(self.guard, "ROOT", root):
+                self.guard.check_frontend_contract_cache_boundary(errors)
+        return errors
+
+    def test_current_create_and_collection_paths_pass(self) -> None:
+        self.assertEqual(self.check(self.client_text), [])
+
+    def test_missing_online_revalidation_admission_fails(self) -> None:
+        broken = self.client_text.replace(
+            "supportsContractV2CollectionEtagRevalidation(candidate.result.snapshot, admission)",
+            "true",
+            1,
+        )
+        self.assertTrue(any("online ETag revalidation" in error for error in self.check(broken)))
+
+    def test_list_ttl_reuse_fails(self) -> None:
+        broken = self.client_text.replace(
+            "policy: 'etag',\n        etag: String(result.snapshot.meta.etag || '').trim(),",
+            "policy: 'etag',\n        expiresAt: Date.now() + 30_000,\n"
+            "        etag: String(result.snapshot.meta.etag || '').trim(),",
+            1,
+        )
+        self.assertTrue(any("local TTL" in error for error in self.check(broken)))
+
+    def test_inline_raw_cache_policy_check_fails(self) -> None:
+        broken = self.client_text.replace(
+            "export function loadActionContractV2",
+            "const forbidden = snapshot.runtimeContract.cachePolicy === 'etag';\n"
+            "export function loadActionContractV2",
+            1,
+        )
+        self.assertTrue(any("shared runtime policy helper" in error for error in self.check(broken)))
+
+    def test_cache_key_scope_regressions_fail(self) -> None:
+        for marker, message in (
+            ("    session.sessionDb,\n", "session database"),
+            ("    session.token || '',\n", "token"),
+            ("    currentContextEpoch(),\n", "context epoch"),
+            ("    JSON.stringify(params),\n", "complete params"),
+        ):
+            broken = self.client_text.replace(marker, "", 1)
+            with self.subTest(marker=marker):
+                errors = self.check(broken)
+                self.assertTrue(any(message in error for error in errors), errors)
+
+
 VALID_COLLABORATION = {
     "user_search_intent": "collaboration.users.search",
     "chatter": {

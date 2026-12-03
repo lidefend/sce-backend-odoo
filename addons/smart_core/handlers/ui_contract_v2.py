@@ -106,7 +106,7 @@ REASON_SCENE_ACTION_BINDING_INVALID = _authority.REASON_SCENE_ACTION_BINDING_INV
 # contract on the delivery face.  Every change to the assembly inputs must
 # re-pin this literal, and scripts/verify/unified_page_contract_v2_assembler_guard.py
 # fails closed on a drift instead of letting the cache hide the change.
-ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v183"
+ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v184"
 
 
 def _create_defaults_fingerprint(env, model_name, params, ui_params):
@@ -610,8 +610,6 @@ class UiContractV2Handler(BaseIntentHandler):
         try:
             result = self._handle_contract(payload, ctx)
             if result.ok and result.code != 304:
-                from ..core.node_component_capabilities import validate_component_capabilities
-                validate_component_capabilities(result.data, self._params(payload))
                 delivered_etag = str((result.data.get("meta") or {}).get("etag") or "").strip()
                 if delivered_etag and self._client_contract_etag() == delivered_etag:
                     return IntentExecutionResult(
@@ -620,6 +618,8 @@ class UiContractV2Handler(BaseIntentHandler):
                         code=304,
                         meta={**result.meta, "etag": delivered_etag},
                     )
+                from ..core.node_component_capabilities import validate_component_capabilities
+                validate_component_capabilities(result.data, self._params(payload))
             return result
         except NativeCapabilityGap as exc:
             _logger.warning("ui.contract.v2 native capability gap: %s", exc)
@@ -853,6 +853,10 @@ class UiContractV2Handler(BaseIntentHandler):
                 menu_id=menu_id,
                 action_id=action_id,
             )
+            # Preserve the inherited record-free create exact-cache ETag fast
+            # path to prevent a form-open latency regression. This batch does
+            # not claim create runtime freshness. List contracts must still
+            # refresh and seal runtime facts before the final ETag is decided.
             client_contract_etag = self._client_contract_etag()
             cached_runtime_etag = CONTRACT_PROJECTION_HOT_CACHE.get_assembled_runtime_etag(
                 cache_key,
@@ -863,7 +867,8 @@ class UiContractV2Handler(BaseIntentHandler):
                 delivery_profile=delivery_profile,
                 limit_params=limit_params,
             ) if (
-                not runtime_record_id
+                is_create_request
+                and not runtime_record_id
                 and cache_key
                 and source_token
                 and client_contract_etag
@@ -1107,6 +1112,7 @@ class UiContractV2Handler(BaseIntentHandler):
                 raise FormConfigurationError("REQUESTED_VIEW_TYPE_MISMATCH", "pageInfo.viewType")
             if not requested_view_renderer_supported(contract_v2):
                 raise FormConfigurationError("REQUESTED_VIEW_RENDERER_UNSUPPORTED", "nativeActionContract.viewSet")
+            reusable_digests = _reusable_assembled_digests(assembled_cached)
             contract_v2 = _authority.seal_runtime_contract(
                 self,
                 contract_v2,
@@ -1116,7 +1122,14 @@ class UiContractV2Handler(BaseIntentHandler):
                 trace_id,
                 client_type,
                 action_id=action_id,
-                reuse_digests=_reusable_assembled_digests(assembled_cached),
+                # Saved filters and other action-scoped runtime facts are
+                # refreshed inside this seal. Their previous contract digest is
+                # therefore not reusable even while the structural source is.
+                reuse_digests=(
+                    {"sourceSha256": reusable_digests["sourceSha256"]}
+                    if reusable_digests.get("sourceSha256")
+                    else None
+                ),
             )
             runtime_etag_slot = assembled_cached.get("runtime_etag")
             if isinstance(runtime_etag_slot, dict):

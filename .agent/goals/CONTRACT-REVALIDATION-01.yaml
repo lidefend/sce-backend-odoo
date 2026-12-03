@@ -1,0 +1,52 @@
+schema_version: 1
+goal:
+  id: CONTRACT-REVALIDATION-01
+  title: 列表契约在线重校验与收藏筛选新鲜度闭环
+  status: active
+  formal_product_layer: P0 platform kernel contract production/cache and generic frontend contract consumption
+  layer_target: ui.contract.v2 runtime ETag freshness and Contract V2 collection revalidation
+  module:
+    - addons/smart_core
+    - frontend/apps/web/src/app/contracts/v2
+    - frontend/apps/web/src/api
+    - scripts/verify
+  standard_vs_user_specific: platform_engineering_standard
+  why_here: >-
+    Contract freshness, response sealing, HTTP ETag semantics, and generic
+    contract loading are P0 platform mechanisms. Saved filters are an
+    action-scoped runtime fact that must be refreshed before a final semantic
+    ETag is decided, while the frontend must consume that explicit contract
+    revalidation policy without inventing product semantics.
+  why_not_elsewhere:
+    - no industry or customer-specific model, menu, permission, field, label, or default change
+    - no low-code configuration or persisted business-data migration
+    - no local TTL bypass for list contracts and no model-level favorite cache
+    - no deployment, release qualification, or product acceptance claim
+  objective: >-
+    First prove and close the backend freshness gap where a hot assembled
+    contract can return 304 before saved-filter runtime changes are sealed or
+    can reuse an obsolete contract digest. Then let supported collection
+    actions revalidate a previously decoded contract by ETag while preserving
+    current data reads, scope isolation, trace identity, and explicit failure
+    behavior.
+  acceptance:
+    - a hot-cache list request after deleting or modifying a favorite returns the current full contract, with favorites and contractSha256 matching the delivered payload
+    - a second unchanged request with the new ETag may return 304, while source and assembled cache reuse remains available
+    - supported collection actions send one conditional contract request and restore an independently copied candidate only when the 304 request identity and context epoch still match
+    - preview, record, form-edit, unknown-view, scope mismatch, missing-candidate 304, authorization error, network error, and decode error bypass or fail closed
+    - the 304 path preserves the current request trace while leaving backend-sealed snapshot lifecycle fields unchanged
+    - backend and frontend focused tests execute non-zero; static guards, lint, strict typecheck, affected builds, and governed local iteration pass
+  exclusions:
+    - local TTL reuse of complete list contracts
+    - collection types beyond an explicitly declared supported tree/list surface in this batch
+    - structure-only runtime-state splitting or automatic publication-driven synchronization
+    - data request caching or changed list-record freshness
+    - deployment, version release, user acceptance, or global favorite-version service
+  rollback: >-
+    Revert the backend freshness and digest changes, frontend collection
+    revalidation path, focused tests, guards, and batch records. No schema,
+    fixture, permission, persistent data, or deployment migration is introduced.
+  next_exact_step: >-
+    Publish the synchronized preserved-history candidate, verify all required
+    checks on its exact new HEAD, complete independent review and merge
+    preflight, then merge through the protected PR flow.

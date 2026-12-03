@@ -4,6 +4,7 @@ import { useSessionStore } from '../stores/session';
 import { currentContextEpoch, currentContextSignal } from '../app/contextEpoch';
 import { redirectForExpiredSession } from '../app/sessionExpiredRecovery';
 import { logger } from '../utils/logger';
+import { readConfigurationPreviewToken } from './configurationPreview';
 
 type UnknownObject = Record<string, unknown>;
 
@@ -112,7 +113,7 @@ async function apiRequestRawUncoalesced<T>(path: string, options: RequestInit = 
   const existingTrace = headers.get('x-trace-id');
   const traceId = existingTrace || generateTraceId();
 
-  const previewToken = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('preview_token') : '';
+  const previewToken = readConfigurationPreviewToken();
   if (previewToken) headers.set('X-Configuration-Preview', previewToken);
   headers.set('Content-Type', 'application/json');
   headers.set('x-trace-id', traceId);
@@ -241,13 +242,20 @@ async function apiRequestRawUncoalesced<T>(path: string, options: RequestInit = 
     });
   }
 
-  if (response.status === 304 && headers.has('if-none-match')) {
-    return {
-      body: undefined as T,
-      traceId: resolveTraceId(response, undefined, traceId),
-      status: 304,
-      etag: response.headers.get('etag') || '',
-    };
+  if (response.status === 304) {
+    if (headers.has('if-none-match')) {
+      return {
+        body: undefined as T,
+        traceId: resolveTraceId(response, undefined, traceId),
+        status: 304,
+        etag: response.headers.get('etag') || '',
+      };
+    }
+    throw new ApiError('unexpected 304 without a conditional request', 304, traceId, {
+      reasonCode: 'UNCONDITIONAL_304',
+      kind: 'contract',
+      retryable: false,
+    });
   }
 
   if (!response.ok) {

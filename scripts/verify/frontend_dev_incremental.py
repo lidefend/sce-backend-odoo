@@ -98,6 +98,7 @@ NODE_TOOL_REQUIREMENTS = {
     "verify.frontend.canonical_form_presenter.unit": "esbuild",
     "verify.frontend.approval_contract.closure.unit": "esbuild",
     "verify.frontend.contract_v2_occurrence_authority.unit": "esbuild",
+    "verify.frontend.contract_v2_collection_revalidation.unit": "esbuild",
     "verify.frontend.contract_fidelity.plan.unit": "esbuild",
     "verify.frontend.contract_reason_dialog.browser": "node",
     "verify.frontend.primitive_adapter.unit": "esbuild",
@@ -2728,6 +2729,7 @@ RULES = (
     )),
     Rule((
         "make/runtime_ops.mk",
+        "scripts/dev/frontend_release_acceptance_database.sh",
         "scripts/dev/frontend_cached_dependencies_restore.sh",
         "scripts/dev/frontend_standard_preview.py",
         "scripts/dev/frontend_acceptance_runtime.sh",
@@ -3375,6 +3377,36 @@ RULES = (
         "verify.unified_page_contract.v2.schema",
     )),
     Rule((
+        "frontend/apps/web/src/app/contracts/v2/client.ts",
+        "frontend/apps/web/src/app/contracts/v2/runtime.ts",
+        "frontend/apps/web/src/app/contracts/v2/schema.ts",
+        "frontend/apps/web/src/app/contracts/v2/store.ts",
+        "frontend/apps/web/src/app/contracts/v2/clientCapabilities.ts",
+        "frontend/apps/web/src/app/contracts/v2/carrierCapabilities.ts",
+        "frontend/apps/web/src/app/contextEpoch.ts",
+        "frontend/apps/web/src/api/client.ts",
+        "frontend/apps/web/src/api/configurationPreview.ts",
+        "frontend/apps/web/src/api/intents.ts",
+        "frontend/apps/web/src/api/modelContractProfile.ts",
+        "frontend/apps/web/src/stores/session.ts",
+        "frontend/apps/web/scripts/contract_v2_collection_revalidation_test.ts",
+        "frontend/apps/web/scripts/contract_v2_runtime_policy_test.ts",
+    ), (
+        "verify.frontend.contract_v2_collection_revalidation.unit",
+        "verify.frontend.contract_v2_runtime_policy.unit",
+        "verify.unified_page_contract.v2.assembler",
+    )),
+    Rule((
+        "addons/smart_core/tests/test_saved_search_capability_projection.py",
+    ), (
+        "verify.frontend.saved_search_capability.unit",
+    )),
+    Rule((
+        "addons/smart_core/tests/test_contract_lifecycle.py",
+    ), (
+        "verify.backend.contract_lifecycle.authority",
+    )),
+    Rule((
         "scripts/verify/contract_v2_render_authority_matrix.py",
         "docs/frontend_productization/rendering-detail/contract-v2-render-authority-matrix-v1.json",
     ), (
@@ -3452,7 +3484,9 @@ RULES = (
         "addons/smart_core/app_config_engine/services/assemblers/page_assembler.py",
         "addons/smart_core/tests/test_action_dispatcher_server_mapping.py",
         "addons/smart_core/app_config_engine/models/app_view_config.py",
+        "addons/smart_core/tests/__init__.py",
         "addons/smart_core/tests/test_ui_contract_v2_boundaries.py",
+        "addons/smart_core/tests/test_ui_contract_v2_revalidation_orm.py",
         "addons/smart_core/tests/test_odoo_native_alignment_boundaries.py",
         "scripts/verify/contract_v2_entry_equivalence_guard.py",
         "scripts/verify/test_contract_v2_entry_equivalence_guard.py",
@@ -3461,6 +3495,7 @@ RULES = (
         "verify.form_structure_authority_unification.unit",
         "verify.unified_page_contract.v2.assembler",
         "verify.contract.entry_equivalence.guard",
+        "verify.ui_contract.v2.revalidation.orm",
     )),
     Rule((
         "addons/smart_core/app_config_engine/services/assemblers/page_assembler.py",

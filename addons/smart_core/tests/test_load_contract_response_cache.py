@@ -1069,7 +1069,7 @@ class TestSharedReadConsumerGuards(unittest.TestCase):
         ]
         self.assertTrue(fallback, "the isolated get() fallback was removed")
 
-    def test_the_early_runtime_etag_hit_excludes_record_bound_requests(self):
+    def test_only_create_can_short_circuit_before_runtime_sealing(self):
         handler = self._handler()
         assignments = [
             node for node in ast.walk(handler)
@@ -1077,7 +1077,8 @@ class TestSharedReadConsumerGuards(unittest.TestCase):
             and "get_assembled_runtime_etag" in ast.unparse(node)
         ]
         self.assertEqual(len(assignments), 1)
-        guard = ast.unparse(assignments[0])
+        guard = ast.unparse(assignments[0].value)
+        self.assertIn("is_create_request", guard)
         self.assertIn("not runtime_record_id", guard)
 
     def test_the_assembled_branch_and_the_accessor_share_one_gate(self):

@@ -1589,7 +1589,7 @@ verify.frontend.release.audit:
 		export VITE_ODOO_DB="$(FRONTEND_ACCEPTANCE_DB)"; \
 		export VITE_ODOO_DB_LOCKED=1; \
 		export VITE_APP_ENV=acceptance; \
-		$(MAKE) --no-print-directory db.frontend.acceptance.ensure || status=$$?; \
+		bash scripts/dev/frontend_release_acceptance_database.sh || status=$$?; \
 	fi; \
 	if [ "$$status" -eq 0 ]; then \
 		$(MAKE) --no-print-directory verify.frontend.page_identity.browser || status=$$?; \

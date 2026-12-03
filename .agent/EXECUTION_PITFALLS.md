@@ -756,3 +756,19 @@
 - 必须：任何从 fields_get 重建的字段描述都必须保留现有 P0 派生语义，至少同步 project_declared_field_temporal；subview.fields 与 column_occurrences.fieldDescriptor 必须同时覆盖，并提升 assembled cache 版本后按守卫重新钉输入摘要。
 - 验证：python3 -m unittest scripts.verify.test_native_subview_descriptors（8 tests）；make local.test.test MODULE=smart_construction_core TEST_TAGS=/smart_construction_core:TestDailyContractSettlementNativeLowcode（13 tests）；make verify.contract.embedded_projection.orm（22 tests）；make verify.unified_page_contract.v2.assembler（PASS）。
 - 来源：https://github.com/lidefend/sce-backend-odoo/actions/runs/47187479359/job/144544329779 TestDailyContractSettlementNativeLowcode.test_relation_subview_date_columns_keep_temporal_authority; candidate 620e1b5694dbd768b6155cda64d6724b21c8d4c0
+
+### PIT-093 — 前置阶段与正式阶段重复准备同一验收库
+
+- 现象：full lane 的性能阶段已通过，随后 authoritative release 再次执行 db.frontend.acceptance.ensure；persistent 分支升级 smart_core 时将 product_base_keys 覆盖为 platform，最终以 acceptance product baseline is not initialized 失败。
+- 根因：性能阶段前移后只补了它所需的环境前置，却保留正式 release 内再次 ensure 的旧调用，形成同一 exact-HEAD job 的重复数据库准备和状态覆盖。
+- 必须：同一 job 中若前置阶段已经完成并验证同一受管验收环境，正式阶段必须通过显式复用信号跳过硬件的重复 ensure；复用必须绑定同一 exact HEAD，独立入口仍保留自行准备环境的能力。
+- 验证：verify.frontend.delivery_hardening.guard；verify.frontend.release.local_entry；精确 HEAD full lane 必须证明 performance 与 authoritative release 使用同一 environment identity。
+- 来源：PR #1107 run 47073218643 frontend job 144137678434; docs/ops/iterations/contract_revalidation_01_20261203.md
+
+### PIT-094 — 独立账本 PR 不是可验收功能结果
+
+- 现象：P4 工具与测试载体 PR 合并后，为关闭 run/goal 状态继续创建独立账本 PR，形成没有产品结果的连续 PR。
+- 根因：把合并后的账本收口误当成独立交付批次，没有在原始 PR 冻结前确定自退役策略，也没有限制后续 PR 必须承载独立可验收结果。
+- 必须：每个 PR 必须对应一个独立可验收的功能或环境结果，并在开 PR 前写明目标、非目标、验收、边界、依赖和回滚；账本、run/goal 状态与分支绑定应随同一功能 PR 或下一真实功能 PR 提交。
+- 验证：make verify.agent.pitfalls.unit；make verify.agent.ledger.unit；PR 开立前检查独立结果、明确验收和非目标，缺少任一项即停止。
+- 来源：docs/ops/iterations/p4_ci_tooling_lane_01_20261203.md; docs/ops/iterations/p4_merged_run_ledger_01_20261203.md

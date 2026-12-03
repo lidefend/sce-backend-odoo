@@ -13,11 +13,13 @@ import logging
 import sys
 import types
 import unittest
+from copy import deepcopy
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 SEARCH_PATH = ROOT / "addons/smart_core/app_config_engine/models/app_search_config.py"
 AUTHORITY_PATH = ROOT / "addons/smart_core/handlers/ui_contract_v2_authority.py"
+LIFECYCLE_PATH = ROOT / "addons/smart_core/core/contract_lifecycle.py"
 
 
 def _load_module_definitions(path: Path, stubs: dict) -> dict:
@@ -161,6 +163,16 @@ def _load_module():
     spec = importlib.util.spec_from_file_location("smart_core_test_saved_search_capability", SEARCH_PATH)
     module = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = module
+    assert spec and spec.loader
+    spec.loader.exec_module(module)
+    return module
+
+
+def _load_lifecycle_module():
+    spec = importlib.util.spec_from_file_location(
+        "contract_lifecycle_after_favorite_refresh", LIFECYCLE_PATH
+    )
+    module = importlib.util.module_from_spec(spec)
     assert spec and spec.loader
     spec.loader.exec_module(module)
     return module
@@ -387,6 +399,109 @@ class CachedFavoriteRuntimeTests(unittest.TestCase):
             owner, contract, {'model': 'x.demo'}, 'ui.contract', 'r', 't', 'web_pc', action_id=775,
         )
         self.assertEqual(events, [('refresh', 'x.demo', 775), ('seal', 0)])
+
+    def test_refreshed_favorite_content_cannot_reuse_the_matching_previous_contract_digest(self):
+        """A hot contract's old digest is proof for its old favorites only.
+
+        This runs the shipped saved-search refresh and lifecycle seal. The
+        cached favorite set changes while the source payload stays stable, so
+        the runtime payload moves and must produce a different ETag.
+        """
+        module = _load_module()
+        lifecycle = _load_lifecycle_module()
+        source = {"model": "x.demo", "view_type": "tree"}
+        scenarios = (
+            (
+                "delete_non_latest",
+                [
+                    {"id": 7, "name": "Mine", "owner": 7, "write_date": "2026-12-03 10:00:00"},
+                    {"id": 3, "name": "Older", "owner": 7, "write_date": "2026-12-02 10:00:00"},
+                ],
+                [
+                    {"id": 7, "name": "Mine", "owner": 7, "write_date": "2026-12-03 10:00:00"},
+                ],
+                [7],
+            ),
+            (
+                "modify_name_domain_default",
+                [
+                    {
+                        "id": 7,
+                        "name": "Old name",
+                        "owner": 7,
+                        "domain": [["state", "=", "draft"]],
+                        "is_default": False,
+                    },
+                ],
+                [
+                    {
+                        "id": 7,
+                        "name": "Updated name",
+                        "owner": 7,
+                        "domain": [["state", "=", "done"]],
+                        "is_default": True,
+                    },
+                ],
+                [7],
+            ),
+        )
+        for name, cached_rows, refreshed_rows, expected_ids in scenarios:
+            with self.subTest(scenario=name):
+                record = _record(
+                    module,
+                    _Env(filters=_FilterModel(create_allowed=True)),
+                    rows=refreshed_rows,
+                )
+                cached_contract = {
+                    "searchContract": {
+                        "saved_filters": deepcopy(cached_rows),
+                        "filters": [{"key": "native"}],
+                    },
+                    "meta": {},
+                }
+                first = lifecycle.seal_unified_page_contract(
+                    deepcopy(cached_contract),
+                    source_payload=source,
+                    source_type="ui.contract",
+                    request_id="first",
+                    trace_id="first",
+                )
+                first_lifecycle = first["meta"]["lifecycle"]
+                previous_digests = {
+                    "contractSha256": first_lifecycle["integrity"]["contractSha256"],
+                    "sourceSha256": first_lifecycle["generation"]["sourceSha256"],
+                }
+
+                runtime_contract = deepcopy(cached_contract)
+                record.refresh_saved_search_runtime(
+                    runtime_contract["searchContract"], "x.demo", action_id=775
+                )
+                current = lifecycle.seal_unified_page_contract(
+                    runtime_contract,
+                    source_payload=source,
+                    source_type="ui.contract",
+                    request_id="second",
+                    trace_id="second",
+                    reuse_digests=previous_digests,
+                )
+
+                self.assertEqual(
+                    [row["id"] for row in current["searchContract"]["saved_filters"]],
+                    expected_ids,
+                )
+                self.assertEqual(
+                    current["meta"]["lifecycle"]["generation"]["sourceSha256"],
+                    previous_digests["sourceSha256"],
+                    "the unchanged source digest remains reusable",
+                )
+                valid, reason = lifecycle.verify_unified_page_contract_integrity(current)
+                self.assertTrue(valid, reason)
+                self.assertNotEqual(current["meta"]["etag"], first["meta"]["etag"])
+                if name == "modify_name_domain_default":
+                    row = current["searchContract"]["saved_filters"][0]
+                    self.assertEqual(row["name"], "Updated name")
+                    self.assertEqual(row["domain"], [["state", "=", "done"]])
+                    self.assertTrue(row["is_default"])
 
 
 class SavedSearchDeleteCapabilityTests(unittest.TestCase):

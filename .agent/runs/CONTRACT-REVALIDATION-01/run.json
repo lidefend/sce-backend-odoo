@@ -1,0 +1,467 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "804700cc485a97d8e4448d8abb8afe41ab5718d6",
+  "scope": [
+    ".agent/EXECUTION_PITFALLS.md",
+    ".agent/active-runs.json",
+    ".agent/goals/CONTRACT-REVALIDATION-01.yaml",
+    ".agent/runs/CONTRACT-REVALIDATION-01/run.json",
+    ".github/workflows/frontend_release_gate.yml",
+    "docs/ops/iterations/contract_revalidation_01_20261203.md",
+    "docs/architecture/contract_runtime_cache_layers_v1.md",
+    "docs/audit/test_coverage_registry/test_coverage_registry.json",
+    "addons/smart_core/handlers/ui_contract_v2.py",
+    "addons/smart_core/handlers/ui_contract_v2_authority.py",
+    "addons/smart_core/core/contract_lifecycle.py",
+    "addons/smart_core/utils/load_contract_response_cache.py",
+    "addons/smart_core/tests/test_contract_lifecycle.py",
+    "addons/smart_core/tests/test_ui_contract_v2_boundaries.py",
+    "addons/smart_core/tests/__init__.py",
+    "addons/smart_core/tests/test_ui_contract_v2_revalidation_orm.py",
+    "addons/smart_core/tests/test_saved_search_capability_projection.py",
+    "addons/smart_core/tests/test_load_contract_response_cache.py",
+    "frontend/apps/web/src/app/contracts/v2/client.ts",
+    "frontend/apps/web/src/app/contracts/v2/runtime.ts",
+    "frontend/apps/web/src/app/contextEpoch.ts",
+    "frontend/apps/web/src/api/client.ts",
+    "frontend/apps/web/src/api/configurationPreview.ts",
+    "frontend/apps/web/scripts/contract_v2_collection_revalidation_test.ts",
+    "frontend/apps/web/scripts/contract_v2_runtime_policy_test.ts",
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+    "scripts/verify/test_unified_page_contract_v2_assembler_guard.py",
+    "scripts/dev/frontend_release_acceptance_database.sh",
+    "scripts/verify/frontend_dev_incremental.py",
+    "scripts/verify/frontend_performance_gate.sh",
+    "scripts/verify/test_frontend_dev_incremental.py",
+    "scripts/verify/test_frontend_delivery_hardening_guard.py",
+    "scripts/verify/test_frontend_performance_gate.py",
+    "scripts/verify/test_frontend_release_local_entry.py",
+    "scripts/audit/verification_lane_dispositions.json",
+    "scripts/audit/verification_lane_baseline.json",
+    "scripts/audit/verification_lane_exemptions.json",
+    "scripts/ci/test_ci_risk_workflow_contract.py",
+    "scripts/verify/test_coverage_registry.yaml",
+    "make/frontend.mk",
+    "make/ci.mk",
+    "make/runtime_ops.mk"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "existing local Make tools and governed local.test runtime when a backend ORM check requires it; no persistent development, sample, acceptance, or production data"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "The changed backend contract/cache behavior and frontend contract consumer require affected static guards, non-zero focused tests, lint, strict typecheck, affected build, and governed runtime evidence."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The published candidate must prove the backend freshness fix and frontend revalidation against the current target base; local evidence cannot substitute for exact-head integration."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration and is not claimed by this ordinary product batch."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "The frontend collection path consumes the same runtime ETag and sealed-contract semantics proven by the backend freshness checks in this run."
+    }
+  },
+  "checks": {
+    "backend_contract_lifecycle_authority": {
+      "target": "verify.backend.contract_lifecycle.authority",
+      "inputs": [
+        "addons/smart_core/core/contract_lifecycle.py",
+        "addons/smart_core/tests/test_contract_lifecycle.py",
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "scripts/verify/backend_contract_lifecycle_authority_guard.py",
+        "make/dev_test.mk"
+      ],
+      "kind": "offline"
+    },
+    "backend_saved_search_freshness": {
+      "target": "verify.frontend.saved_search_capability.unit",
+      "inputs": [
+        "addons/smart_core/app_config_engine/models/app_search_config.py",
+        "addons/smart_core/core/contract_lifecycle.py",
+        "addons/smart_core/tests/test_saved_search_capability_projection.py",
+        "addons/smart_core/tests/test_search_favorite_handler_boundaries.py",
+        "make/frontend.mk"
+      ],
+      "kind": "offline"
+    },
+    "backend_formal_list_boundaries": {
+      "target": "verify.business_config.formal_list.unit",
+      "inputs": [
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "addons/smart_core/handlers/ui_contract_v2_authority.py",
+        "addons/smart_core/utils/load_contract_response_cache.py",
+        "addons/smart_core/tests/test_ui_contract_v2_boundaries.py",
+        "addons/smart_core/tests/test_load_contract_response_cache.py",
+        "make/runtime_ops.mk"
+      ],
+      "kind": "offline"
+    },
+    "backend_v2_assembler_guard": {
+      "target": "verify.unified_page_contract.v2.assembler",
+      "inputs": [
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "addons/smart_core/handlers/ui_contract_v2_authority.py",
+        "addons/smart_core/core/contract_lifecycle.py",
+        "addons/smart_core/utils/load_contract_response_cache.py",
+        "frontend/apps/web/src/app/contracts/v2/client.ts",
+        "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+        "scripts/verify/test_unified_page_contract_v2_assembler_guard.py",
+        "docs/architecture/unified_page_contract_v2/fixtures",
+        "docs/architecture/unified_page_contract_v2/snapshots/assembler_mapping_snapshot_v2.json",
+        "make/ci.mk"
+      ],
+      "kind": "offline"
+    },
+    "frontend_collection_revalidation": {
+      "target": "verify.frontend.contract_v2_collection_revalidation.unit",
+      "inputs": [
+        "frontend/apps/web/src/app/contracts/v2/client.ts",
+        "frontend/apps/web/src/app/contracts/v2/runtime.ts",
+        "frontend/apps/web/src/app/contracts/v2/schema.ts",
+        "frontend/apps/web/src/app/contracts/v2/store.ts",
+        "frontend/apps/web/src/app/contracts/v2/clientCapabilities.ts",
+        "frontend/apps/web/src/app/contracts/v2/carrierCapabilities.ts",
+        "frontend/apps/web/src/app/contextEpoch.ts",
+        "frontend/apps/web/src/api/client.ts",
+        "frontend/apps/web/src/api/configurationPreview.ts",
+        "frontend/apps/web/src/api/intents.ts",
+        "frontend/apps/web/src/api/modelContractProfile.ts",
+        "frontend/apps/web/src/stores/session.ts",
+        "frontend/apps/web/scripts/contract_v2_collection_revalidation_test.ts",
+        "frontend/apps/web/scripts/browser_globals_shim.ts",
+        "docs/architecture/unified_page_contract_v2/examples/list_project.json",
+        "docs/architecture/unified_page_contract_v2/examples/form_project.json",
+        "frontend/apps/web/package.json",
+        "frontend/pnpm-lock.yaml",
+        "make/frontend.mk"
+      ],
+      "kind": "offline"
+    },
+    "frontend_runtime_policy": {
+      "target": "verify.frontend.contract_v2_runtime_policy.unit",
+      "inputs": [
+        "frontend/apps/web/src/app/contracts/v2/client.ts",
+        "frontend/apps/web/src/app/contracts/v2/runtime.ts",
+        "frontend/apps/web/src/app/contracts/v2/store.ts",
+        "frontend/apps/web/scripts/contract_v2_runtime_policy_test.ts",
+        "frontend/apps/web/package.json",
+        "frontend/pnpm-lock.yaml",
+        "make/frontend.mk"
+      ],
+      "kind": "offline"
+    },
+    "frontend_intent_coalescing": {
+      "target": "verify.frontend.intent_request_coalescing.unit",
+      "inputs": [
+        "frontend/apps/web/src/api/client.ts",
+        "frontend/apps/web/src/api/intents.ts",
+        "frontend/apps/web/scripts/intent_request_coalescing_test.ts",
+        "make/frontend.mk"
+      ],
+      "kind": "offline"
+    },
+    "frontend_contract_basis": {
+      "target": "verify.frontend.contract_basis.unit",
+      "inputs": [
+        "frontend/apps/web/src",
+        "docs/architecture/frontend_contract_basis_ledger.json",
+        "scripts/verify/frontend_contract_basis_guard.py",
+        "scripts/verify/test_frontend_contract_basis_guard.py",
+        "make/frontend.mk"
+      ],
+      "kind": "offline"
+    },
+    "frontend_incremental_planner": {
+      "target": "verify.frontend.dev.incremental.unit",
+      "inputs": [
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py",
+    "scripts/verify/test_frontend_delivery_hardening_guard.py",
+        "scripts/verify/test_incremental_environment.py",
+        "make/frontend.mk",
+        "make/ci.mk"
+      ],
+      "kind": "offline"
+    },
+    "verification_lane_coverage": {
+      "target": "verify.verification.lane_coverage",
+      "inputs": [
+        "scripts/audit/verification_lane_coverage.py",
+        "scripts/audit/test_verification_lane_coverage.py",
+        "scripts/audit/verification_lane_baseline.json",
+        "scripts/audit/verification_lane_dispositions.json",
+        "make/guards.mk"
+      ],
+      "kind": "offline"
+    },
+    "test_coverage_registry": {
+      "target": "verify.test.coverage.registry",
+      "inputs": [
+        "scripts/verify/test_coverage_registry.yaml",
+        "docs/audit/test_coverage_registry/test_coverage_registry.json",
+        "scripts/verify/test_test_coverage_registry_audit.py",
+        "make/guards.mk"
+      ],
+      "kind": "offline"
+    },
+    "backend_revalidation_orm": {
+      "target": "verify.ui_contract.v2.revalidation.orm",
+      "inputs": [
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "addons/smart_core/handlers/ui_contract_v2_authority.py",
+        "addons/smart_core/core/contract_lifecycle.py",
+        "addons/smart_core/utils/load_contract_response_cache.py",
+        "addons/smart_core/app_config_engine/models/app_search_config.py",
+        "addons/smart_core/tests/__init__.py",
+        "addons/smart_core/tests/test_ui_contract_v2_revalidation_orm.py",
+        "make/ci.mk"
+      ],
+      "kind": "runtime",
+      "readback": {
+        "artifact": ".runtime/frontend-dev-validation/executions/20261203T055720Z-1928458-522669836/verify.ui_contract.v2.revalidation.orm.log"
+      }
+    }
+  },
+  "results": [
+    {
+      "check": "main_sync_after_performance_environment_and_p4_closure",
+      "status": "passed",
+      "head": "cd345c683b1e06aae585daa94f59f0e1a043a53c",
+      "parents": [
+        "188718b7fdbe82bd606d188976c7da534d4ea9be",
+        "ffa6749411bd07cf118845d902914ad6403c5e95"
+      ],
+      "conflicts": []
+    },
+    {
+      "check": "synchronized_candidate_local_iteration",
+      "status": "passed",
+      "head": "cd345c683b1e06aae585daa94f59f0e1a043a53c",
+      "executed_targets": 20,
+      "reused_targets": 13,
+      "evidence": ".runtime/frontend-dev-validation/executions/20261203T082240Z-2938283-17245851/receipt.json"
+    },
+    {
+      "check": "agent_pitfalls",
+      "status": "passed",
+      "test_count": 7,
+      "evidence": "PIT-079 recorded in .agent/EXECUTION_PITFALLS.md"
+    },
+    {
+      "check": "delivery_freeze_prepare",
+      "status": "passed",
+      "evidence": ".runtime/validation-delivery/plan.json"
+    },
+    {
+      "check": "performance_output_directory_ownership_fix",
+      "status": "passed",
+      "workflow_contract_tests": 37,
+      "delivery_hardening_guard_tests": 62,
+      "evidence": "frontend_release_gate.yml pre-creates artifact directories before Compose"
+    },
+    {
+      "check": "synchronized_candidate_workflow_recovery",
+      "status": "passed",
+      "head": "608a479646315eccca55c58f42163faa412d77fe",
+      "executed_targets": 6,
+      "evidence": ".runtime/frontend-dev-validation/executions/20261203T083859Z-3057446-331231215/receipt.json"
+    },
+    {
+      "check": "frontend_incremental_planner_refresh",
+      "status": "passed",
+      "test_count": 337,
+      "evidence": "verify.frontend.dev.incremental.unit"
+    },
+    {
+      "check": "performance_attempt_path_portability",
+      "status": "passed",
+      "test_count": 7,
+      "evidence": "scripts/verify/test_frontend_performance_gate.py"
+    },
+    {
+      "check": "performance_prepared_database_reuse",
+      "status": "passed",
+      "delivery_hardening_guard_tests": 62,
+      "release_local_entry_tests": 32,
+      "evidence": "executable database-selection entry covers reuse, prepare, invalid signal and preparation failure"
+    },
+    {
+      "check": "verification_lane_registration",
+      "status": "passed",
+      "test_count": 77,
+      "remote_only_scripts": 93,
+      "evidence": "make verify.verification.lane_coverage",
+      "reason": "The new full-release database selector is explicitly registered as a remote E2E preflight surface. The frozen remote-only identity set was deliberately widened by one; unregistered and stale divergence remain zero."
+    },
+    {
+      "check": "workflow_recovery_after_performance_evidence_failure",
+      "status": "passed",
+      "executed_targets": 8,
+      "evidence": ".runtime/frontend-dev-validation/executions/20261203T090223Z-3263167-325458506/receipt.json"
+    },
+    {
+      "check": "merged_main_sync",
+      "status": "passed",
+      "head": "83d66d5f57ee872848fb7f931d2d855eacc125ae",
+      "parents": [
+        "b5a32858dfe554faf6aa2d7ca9b21abee13fe7ad",
+        "c3b87a3c6efb322008b7dc1b114180fdcb571f7b"
+      ],
+      "regenerated_conflicts": [
+        "docs/engineering_convergence/complexity_budget_report.md",
+        "docs/engineering_convergence/split_plan_queue.md"
+      ]
+    },
+    {
+      "check": "main_sync_after_performance_prerequisite",
+      "status": "passed",
+      "head": "0909cfa217507ea82f7753ffcad484cde68cbd69",
+      "parents": [
+        "c464c25aa5d43b6d37d0b913d3320eb498753ffa",
+        "22b3d4cfe173edc51fe4fde80c204d03eca0342c"
+      ],
+      "included_pr": 1113,
+      "conflicts": []
+    },
+    {
+      "check": "backend_contract_lifecycle_authority",
+      "status": "passed",
+      "test_count": 13,
+      "evidence": ".runtime/frontend-dev-validation/executions/20261203T055720Z-1928458-522669836/verify.backend.contract_lifecycle.authority.log"
+    },
+    {
+      "check": "backend_saved_search_freshness",
+      "status": "passed",
+      "test_count": 30,
+      "evidence": ".runtime/agent-runs/CONTRACT-REVALIDATION-01/backend-saved-search-capability-final.log"
+    },
+    {
+      "check": "backend_formal_list_boundaries",
+      "status": "passed",
+      "test_count": 5,
+      "evidence": ".runtime/frontend-dev-validation/executions/20261203T055720Z-1928458-522669836/verify.business_config.formal_list.unit.log"
+    },
+    {
+      "check": "backend_v2_assembler_guard",
+      "status": "passed",
+      "test_count": 10,
+      "evidence": ".runtime/frontend-dev-validation/executions/20261203T055720Z-1928458-522669836/verify.unified_page_contract.v2.assembler.log"
+    },
+    {
+      "check": "frontend_collection_revalidation",
+      "status": "passed",
+      "test_count": 10,
+      "evidence": ".runtime/frontend-dev-validation/executions/20261203T055720Z-1928458-522669836/verify.frontend.contract_v2_collection_revalidation.unit.log"
+    },
+    {
+      "check": "frontend_runtime_policy",
+      "status": "passed",
+      "test_count": 6,
+      "evidence": ".runtime/frontend-dev-validation/executions/20261203T055720Z-1928458-522669836/verify.frontend.contract_v2_runtime_policy.unit.log"
+    },
+    {
+      "check": "frontend_intent_coalescing",
+      "status": "passed",
+      "test_count": 1,
+      "evidence": ".runtime/agent-runs/CONTRACT-REVALIDATION-01/frontend-intent-request-coalescing-final.log"
+    },
+    {
+      "check": "frontend_contract_basis",
+      "status": "passed",
+      "test_count": 15,
+      "evidence": ".runtime/agent-runs/CONTRACT-REVALIDATION-01/merged-main/frontend-contract-basis.log"
+    },
+    {
+      "check": "frontend_incremental_planner",
+      "status": "passed",
+      "test_count": 337,
+      "evidence": ".runtime/frontend-dev-validation/executions/20261203T055720Z-1928458-522669836/verify.frontend.dev.incremental.unit.log"
+    },
+    {
+      "check": "verification_lane_coverage",
+      "status": "passed",
+      "test_count": 77,
+      "evidence": ".runtime/agent-runs/CONTRACT-REVALIDATION-01/verification-lane-coverage.log"
+    },
+    {
+      "check": "test_coverage_registry",
+      "status": "passed",
+      "test_count": 21,
+      "evidence": ".runtime/agent-runs/CONTRACT-REVALIDATION-01/test-coverage-registry-2.log"
+    },
+    {
+      "check": "backend_revalidation_orm",
+      "status": "passed",
+      "test_count": 2,
+      "evidence": ".runtime/frontend-dev-validation/executions/20261203T055720Z-1928458-522669836/verify.ui_contract.v2.revalidation.orm.log"
+    },
+    {
+      "check": "ci_local_iteration",
+      "status": "passed",
+      "executed_targets": 18,
+      "evidence": ".runtime/frontend-dev-validation/executions/20261203T064407Z-2289718-481941905/receipt.json"
+    },
+    {
+      "check": "final_head_governance",
+      "status": "passed",
+      "head": "f9282db93f0950fa44c6769de507ee9410667da2",
+      "test_count": 18,
+      "evidence": ".runtime/frontend-dev-validation/executions/20261203T061032Z-2031397-858400481/receipt.json"
+    },
+    {
+      "check": "main_sync_after_1107_fix",
+      "status": "passed",
+      "head": "ff7a126a334a52107715442ef19690fa6b082e75",
+      "parents": [
+        "964e6656662d104d1ee66707ed989ec6b3bfeeab",
+        "804700cc485a97d8e4448d8abb8afe41ab5718d6"
+      ],
+      "conflicts": [
+        ".agent/EXECUTION_PITFALLS.md",
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "docs/audit/test_coverage_registry/test_coverage_registry.json",
+        "docs/engineering_convergence/complexity_budget_report.md",
+        "docs/engineering_convergence/split_plan_queue.md",
+        "docs/frontend_productization/rendering-detail/component-driver-takeover-inventory-v1.json",
+        "scripts/verify/frontend_performance_gate.sh",
+        "scripts/verify/test_frontend_performance_gate.py",
+        "scripts/verify/unified_page_contract_v2_assembler_guard.py"
+      ],
+      "reason": "Published-history merge retained the reviewed #1107 commit and integrated exact main 804700cc. Main's contract/temporal and performance fixes were retained; branch-only collection guard and database reuse behavior were preserved."
+    },
+    {
+      "check": "assembled_cache_after_main_sync",
+      "status": "passed",
+      "assembled_cache_version": "ui-contract-v2-demand-driven-snapshot-v184",
+      "assembled_cache_inputs_sha256": "b35ce60ffae638f0c5f730f9549699c7484b5f76f3cff70a91541cc0393b7cec",
+      "evidence": "make verify.unified_page_contract.v2.assembler",
+      "reason": "Merging the P0 native subview inputs with the collection revalidation guard changed the assembled output; version and digest were re-pinned after resolving the guard as a semantic union."
+    },
+    {
+      "check": "post_sync_local_iteration",
+      "status": "passed",
+      "executed_targets": 46,
+      "evidence": ".runtime/frontend-dev-validation/executions/20261203T212731Z-583523-551806523/receipt.json",
+      "reason": "All affected local frontend, backend, contract and governance targets passed on the merged worktree after exact-main synchronization."
+    }
+  ],
+  "blockers": [],
+  "next_exact_step": "Commit the post-sync run record, publish the new exact HEAD, then verify every required check on that exact HEAD.",
+  "id": "CONTRACT-REVALIDATION-01",
+  "branch": "feature/contract-revalidation-01-20261203",
+  "status": "verification_pending",
+  "goal": ".agent/goals/CONTRACT-REVALIDATION-01.yaml",
+  "record": "docs/ops/iterations/contract_revalidation_01_20261203.md"
+}
