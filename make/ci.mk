@@ -1054,6 +1054,8 @@ verify.ci.execution_alignment.orders: guard.prod.forbid
 	done
 	@python3 -c 'import json; from pathlib import Path; from scripts.verify.test_baseline_contract import compare; root=Path(".runtime/ci-execution-alignment/orders"); print("[ci.execution_alignment.orders] PASS cases=" + str(compare([json.loads((root/(order+".json")).read_text()) for order in ("forward", "reverse", "random")])))'
 
+# CI checks the real CI output root; local tool verification uses its own writable worktree output.
+CI_HOST_ARTIFACT_ROOT ?= $(if $(filter true,$(GITHUB_ACTIONS)),artifacts,.runtime/ci-host-artifacts)
 verify.ci.scheduled_gates: guard.prod.forbid verify.github_actions.security verify.ci.main_full_release.unit
 	@python3 -m py_compile scripts/verify/frontend_release_gate.py scripts/verify/test_frontend_release_gate.py scripts/verify/ci_artifact_host_write_guard.py scripts/verify/test_ci_artifact_host_write_guard.py
 	@PYTHONPATH=scripts/verify python3 scripts/verify/test_frontend_release_gate.py
@@ -1064,7 +1066,7 @@ verify.ci.scheduled_gates: guard.prod.forbid verify.github_actions.security veri
 	@python3 scripts/ci/test_merge_policy_gate.py
 	@python3 scripts/ci/test_release_candidate_gate.py
 	@python3 scripts/ci/test_release_condition.py
-	@python3 scripts/verify/ci_artifact_host_write_guard.py
+	@python3 scripts/verify/ci_artifact_host_write_guard.py --artifacts "$(CI_HOST_ARTIFACT_ROOT)"
 	@echo "[verify.ci.scheduled_gates] PASS"
 
 ci: guard.prod.forbid verify.contract.page_v1_zero_residue.guard security.legacy_credential_guard verify.repository.clean_history verify.tenant.data_responsibility_boundary verify.tenant.module_set_matrix verify.tenant.payload_boundary verify.tenant.product_legacy_boundary verify.tenant.legacy_xmlid_boundary verify.tenant.product_fresh_install ci.generated_reports.guard architecture.complexity_baseline_lock verify.contract.structure_lock verify.unified_page_contract.v2 test.unit test.frontend test.contract test.e2e.preflight
@@ -1952,3 +1954,14 @@ verify.construction.extension.boundaries: guard.prod.forbid
 	@python3 scripts/verify/construction_core_extension_capability_rows_split_guard.py
 	@python3 scripts/verify/construction_core_extension_contract_normalizers_split_guard.py
 	@python3 scripts/verify/construction_core_extension_responsibility_map_guard.py
+
+# Independent mechanism influence decision, consumed by existing plan/CI entries.
+.PHONY: verify.contract.mechanism_impact.unit
+verify.contract.mechanism_impact.unit: guard.prod.forbid
+	@PYTHONPATH=. python3 scripts/ci/test_contract_mechanism_impact.py
+
+verify.ci.orm_selection.unit: verify.contract.mechanism_impact.unit
+
+.PHONY: verify.configuration.fact_validity.orm
+verify.configuration.fact_validity.orm: guard.prod.forbid
+	@$(MAKE) --no-print-directory local.test.test MODULE=smart_construction_core TEST_TAGS=/smart_construction_core:TestConfigurationFactValidity

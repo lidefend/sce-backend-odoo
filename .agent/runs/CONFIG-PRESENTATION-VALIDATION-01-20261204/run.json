@@ -1,0 +1,109 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "8b566f6615883d5f8a5579d0c785791f78822edc",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/CONFIG-PRESENTATION-VALIDATION-01-20261204.yaml",
+    ".agent/runs/CONFIG-PRESENTATION-VALIDATION-01-20261204/run.json",
+    ".github/workflows/frontend_release_gate.yml",
+    "addons/smart_construction_core/tests/__init__.py",
+    "addons/smart_construction_core/tests/test_configuration_fact_validity.py",
+    "config/ci/contract_mechanism_impact_v1.json",
+    "config/ci/path_ownership_v1.json",
+    "docs/audit/test_coverage_registry/test_coverage_registry.json",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md",
+    "docs/engineering_convergence/test_inventory.csv",
+    "docs/engineering_convergence/test_inventory_summary.md",
+    "docs/ops/iteration_validation_responsibility_v1.md",
+    "docs/ops/iterations/config_presentation_validation_01_20261204.md",
+    "make/ci.mk",
+    "scripts/ci/backend_suite_plan.py",
+    "scripts/ci/backend_test_receipt.py",
+    "scripts/ci/ci_risk_classifier.py",
+    "scripts/ci/contract_mechanism_impact.py",
+    "scripts/ci/test_backend_suite_plan.py",
+    "scripts/ci/test_backend_test_receipt.py",
+    "scripts/ci/test_ci_risk_workflow_contract.py",
+    "scripts/ci/test_contract_mechanism_impact.py",
+    "scripts/verify/frontend_dev_incremental.py",
+    "scripts/verify/test_ci_artifact_host_write_guard.py",
+    "scripts/verify/test_coverage_registry.yaml"
+  ],
+  "environment": {
+    "kind": "runtime",
+    "authority": "Existing worktree-scoped local.test template and disposable synthetic attempt DB; no persistent database or deployment."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "P4 selector, execution and workflow consumer regression tests, with positive and negative exact-diff evidence."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Exact-head four required gates for changed CI control plane; no deployment."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "checks": {
+    "planner": {
+      "target": "verify.frontend.dev.incremental.unit",
+      "inputs": [
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py"
+      ],
+      "kind": "offline"
+    },
+    "ci": {
+      "target": "verify.ci.workflow.contract",
+      "inputs": [
+        "scripts/ci",
+        "make/ci.mk",
+        ".github/workflows/frontend_release_gate.yml"
+      ],
+      "kind": "offline"
+    },
+    "selection": {
+      "target": "verify.ci.orm_selection.unit",
+      "inputs": [
+        "scripts/ci/contract_mechanism_impact.py",
+        "scripts/ci/test_contract_mechanism_impact.py",
+        "config/ci/contract_mechanism_impact_v1.json",
+        "scripts/ci/ci_risk_classifier.py",
+        "scripts/ci/test_ci_risk_workflow_contract.py",
+        ".github/workflows/frontend_release_gate.yml",
+        "make/ci.mk"
+      ],
+      "kind": "offline"
+    },
+    "native_fact_validity": {
+      "target": "verify.configuration.fact_validity.orm",
+      "inputs": [
+        "addons/smart_construction_core",
+        "addons/smart_core",
+        "make/ci.mk"
+      ],
+      "kind": "runtime"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Publish the reviewed clean candidate, verify exact-head required PR CI, and merge through protected PR under owner authorization; no deployment.",
+  "id": "CONFIG-PRESENTATION-VALIDATION-01-20261204",
+  "branch": "refactor/config-presentation-validation-20261204",
+  "status": "verification_pending",
+  "goal": ".agent/goals/CONFIG-PRESENTATION-VALIDATION-01-20261204.yaml",
+  "record": "docs/ops/iterations/config_presentation_validation_01_20261204.md"
+}

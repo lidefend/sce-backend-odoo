@@ -201,3 +201,5 @@ from . import test_business_role
 from . import test_native_business_execution
 
 from . import test_configuration_pack_execution
+
+from . import test_configuration_fact_validity

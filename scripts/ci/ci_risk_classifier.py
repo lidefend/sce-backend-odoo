@@ -18,42 +18,17 @@ try:
     from scripts.ci import ci_path_ownership
     from scripts.ci import contract_only_scope
     from scripts.ci import native_view_label_scope
+    from scripts.ci import contract_mechanism_impact
 except ImportError:  # Direct script execution adds scripts/ci to sys.path.
     import ci_path_ownership
     import contract_only_scope
     import native_view_label_scope
+    import contract_mechanism_impact
 
 
 ROOT = Path(__file__).resolve().parents[2]
 POLICY_ROOT = Path(__file__).resolve().parents[2]
 POLICY_PATH = ROOT / "config/ci/risk_tiering_v1.json"
-FRONTEND_CONTRACT_DIAGNOSTIC_PATHS = (
-    # Contract producers, projection services and their canonical decoder.
-    "addons/smart_core/app_config_engine/**",
-    "addons/smart_core/core/*contract*.py",
-    "addons/smart_core/core/contract_runtime/**",
-    "addons/smart_core/core/unified_page_contract_v2_*.py",
-    "addons/smart_core/handlers/*contract*.py",
-    "addons/smart_core/model/*contract*.py",
-    "addons/smart_core/utils/*contract*.py",
-    "frontend/apps/web/src/app/contracts/v2/**",
-    "addons/smart_construction_core/core_extension_contract_normalizers.py",
-    # Generic consumers whose failures only appear when form, overlay and
-    # relation composition is mounted together.
-    "frontend/apps/web/src/components/design-system/ScDialog.vue",
-    "frontend/apps/web/src/components/design-system/ScDrawer.vue",
-    "frontend/apps/web/src/composables/useModalLifecycle.ts",
-    "frontend/apps/web/src/pages/contractForm/canonicalFormRenderer.ts",
-    "frontend/apps/web/src/pages/contractForm/CanonicalFormNodeRenderer.vue",
-    "frontend/apps/web/src/pages/contractForm/canonicalNativeFormBridge.ts",
-    "frontend/apps/web/src/pages/contractForm/useRecordFormActions.ts",
-    "frontend/apps/web/src/pages/contractForm/useRecordRelationshipFields.ts",
-    "frontend/apps/web/src/pages/contractForm/one2manyUtils.ts",
-    "frontend/apps/web/src/pages/contractForm/RelationSearchDialog.vue",
-    "frontend/apps/web/src/components/template/FormSection.vue",
-    "frontend/apps/web/src/components/template/formSection.types.ts",
-    "frontend/apps/web/src/components/template/X2ManyRelationRenderer.vue",
-)
 
 
 @dataclass(frozen=True)
@@ -74,6 +49,7 @@ class Classification:
     contract_only_excluded_targets: tuple[str, ...] = ()
     frontend_runtime_changed: bool = False
     backend_tooling_changed: bool = False
+    mechanism_impact: dict | None = None
 
     @property
     def frontend_mode(self) -> str:
@@ -89,10 +65,8 @@ class Classification:
 
     @property
     def frontend_contract_diagnostic_required(self) -> bool:
-        return any(
-            _matches(path, FRONTEND_CONTRACT_DIAGNOSTIC_PATHS)
-            for path in self.paths
-        )
+        impact = self.mechanism_impact or contract_mechanism_impact.assess(self.paths)
+        return impact["mechanism_changed"]
 
     @property
     def frontend_contract_release_required(self) -> bool:
@@ -156,6 +130,8 @@ class Classification:
     def outputs(self) -> dict[str, str]:
         return {
             "lane": self.lane,
+            "contract_mechanism_changed": str(self.frontend_contract_release_required).lower(),
+            "contract_mechanism_impact_json": json.dumps(self.mechanism_impact or contract_mechanism_impact.assess(self.paths), separators=(",", ":")),
             "frontend_mode": self.frontend_mode,
             "professional_mode": self.professional_mode,
             "frontend_changed": str(self.frontend_changed).lower(),
@@ -394,7 +370,16 @@ def git_scheduled_gate_recipe_only(base: str, head: str) -> bool:
         return False
 
 
-def classify(
+def classify(paths: Iterable[str], **kwargs) -> Classification:
+    paths = tuple(paths)
+    result = _classify_paths(paths, **kwargs)
+    impact = contract_mechanism_impact.assess(
+        paths, root=ROOT, base=kwargs.get("base", ""), head=kwargs.get("head", ""),
+    )
+    return replace(result, mechanism_impact=impact)
+
+
+def _classify_paths(
     paths: Iterable[str],
     *,
     event_name: str,

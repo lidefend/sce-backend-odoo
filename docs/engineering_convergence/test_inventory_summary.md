@@ -4,20 +4,20 @@ Generated from `test_inventory.csv`.
 
 ## Totals
 
-- Total assets: `1793`
+- Total assets: `1795`
 - Review queue: `4`
 - Unknown runtime: `3`
 - Long-running assets: `253`
 - Manual gate review: `4`
 - Aggregate-covered assets: `225`
-- PR dedupe candidates: `1315`
+- PR dedupe candidates: `1317`
 
 ## By Layer
 
 | Layer | Count |
 | --- | ---: |
 | governance | 647 |
-| contract | 441 |
+| contract | 443 |
 | unit | 369 |
 | odoo_integration | 166 |
 | e2e | 58 |
@@ -30,7 +30,7 @@ Generated from `test_inventory.csv`.
 
 | Decision Gate | Count |
 | --- | ---: |
-| pr_candidate | 1534 |
+| pr_candidate | 1536 |
 | integration_candidate | 194 |
 | release_candidate | 56 |
 | manual_review | 4 |
@@ -43,7 +43,7 @@ Generated from `test_inventory.csv`.
 
 | Disposition | Count |
 | --- | ---: |
-| deduplicate_before_required | 1315 |
+| deduplicate_before_required | 1317 |
 | covered_by_aggregate | 220 |
 | keep_integration_or_release_only | 193 |
 | keep_release_only | 56 |
@@ -142,7 +142,7 @@ Generated from `test_inventory.csv`.
 
 | Runtime | Count |
 | --- | ---: |
-| <5m | 1536 |
+| <5m | 1538 |
 | 10-30m | 195 |
 | 30-60m | 58 |
 | unknown | 3 |
@@ -153,7 +153,7 @@ Generated from `test_inventory.csv`.
 | Owner | Count |
 | --- | ---: |
 | architecture owner | 647 |
-| platform owner | 441 |
+| platform owner | 443 |
 | test owner | 370 |
 | backend owner | 166 |
 | qa owner | 58 |
@@ -168,7 +168,7 @@ Generated from `test_inventory.csv`.
 | scripts/verify | 1528 |
 | scripts/ops | 127 |
 | frontend/apps/web/scripts | 64 |
-| scripts/ci | 45 |
+| scripts/ci | 47 |
 | scripts/audit | 13 |
 | make | 5 |
 | scripts/e2e | 5 |
@@ -257,6 +257,7 @@ Generated from `test_inventory.csv`.
 | T-ASSET-1ba143bf | governance | `scripts/ci/assert_audit_tp08.py` | architecture owner |
 | T-ASSET-72aae83a | unit | `scripts/ci/backend_changed_test_coverage.py` | test owner |
 | T-ASSET-c0d084cf | unit | `scripts/ci/backend_test_receipt.py` | test owner |
+| T-ASSET-51cc74f2 | contract | `scripts/ci/contract_mechanism_impact.py` | platform owner |
 | T-ASSET-b9173395 | contract | `scripts/ci/contract_only_scope.py` | platform owner |
 | T-ASSET-c7dce78f | contract | `scripts/ci/enforce_contract_structure_lock.py` | platform owner |
 | T-ASSET-0998f4e2 | governance | `scripts/ci/frontend_professional_extension_guard.py` | architecture owner |
@@ -275,8 +276,7 @@ Generated from `test_inventory.csv`.
 | T-ASSET-ed18de8c | unit | `scripts/ci/test_backend_suite_plan.py` | test owner |
 | T-ASSET-33ece664 | unit | `scripts/ci/test_backend_test_receipt.py` | test owner |
 | T-ASSET-0a7689dc | contract | `scripts/ci/test_backend_test_suite_dispatch_contract.py` | platform owner |
-| T-ASSET-a09b0856 | unit | `scripts/ci/test_ci_path_ownership.py` | test owner |
-| ... | ... | 1235 more | ... |
+| ... | ... | 1237 more | ... |
 
 ## Dedupe Hotspots
 

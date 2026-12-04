@@ -144,3 +144,62 @@ Previously recorded exact-head remote checks do not carry across the new base.
   modules that own those changed tests; unaffected dependency consumers are
   not rerun. Production code, test helpers, deleted tests, mixed changes and
   incomplete selectors retain full impacted-module coverage.
+
+## 配置事实与前端呈现的快速迭代（2026-12-04）
+
+所有者裁定：事实配置是契约化逻辑的输入，输入改变不等于转换逻辑改变。
+契约化逻辑未变化时，生产与消费的对齐性沿用锁定基线，不重新做跨端全量对账。
+该结论只说明对齐机制未变，不表示新配置合法、界面正确或测试已经执行。
+
+唯一影响判定由 `config/ci/contract_mechanism_impact_v1.json` 与
+`scripts/ci/contract_mechanism_impact.py` 提供，本地计划和远端风险分类共用。
+因素独立列为：生成/解析、协议/schema、前端解释、扩展接线、运行依赖；
+现有机制清单中的路径也纳入判定。安全权限、业务规则、配置有效性仍有自己的验证责任，
+不能因“不影响契约化逻辑”而免除。
+
+| 实际变化 | 对齐结论 | 本次需要验证 |
+| --- | --- | --- |
+| 视图、菜单、动作参数等 XML/JSON 配置事实 | 继承锁定机制 | 配置语法、引用、原生约束及受影响业务检查 |
+| 普通呈现资源；通用 Vue 组件仅末尾 style 内容变更且脚本/模板/属性完全未变 | 继承锁定机制 | 相关呈现检查、前端 lint/type/build；必要的页面/状态验证 |
+| 解析、组合、转换、schema、前端契约解释代码 | 需要机制验证 | 命中因素及消费者回归，权威跨端验证 |
+| 影响机制的扩展接线、运行依赖 | 需要机制验证 | 依赖变化对应的机制及集成验证 |
+| 测试或选测工具本身 | 独立工具验证 | 工具正反例和实际消费者；工具与运行码混改时不能自证减测 |
+
+操作路径：
+
+1. 开始时只恢复当前 run：`make agent.run.resume`。不重扫历史，不重建未失效环境。
+2. 先看影响：`make verify.frontend.dev.incremental.plan`。
+   计划中的 `remoteIntegrationScope.contractMechanismImpact` 包含因素命中、事实/呈现清单、
+   精确基线和对齐结论；本地 dirty 结果标为 `WORKTREE`，不冒充提交证据。
+3. 配置走 `make ci.local.backend.iteration`；呈现走 `make ci.local.frontend.iteration`；
+   同时修改二者时只跑一次 `make ci.local.iteration`，不再依次重复三条入口。
+   同一计划同时展示必跑、复用和下沉远端项目。
+4. 发布普通 PR，通过 open/synchronize 触发当前 HEAD 的四项必需 CI。
+   不用 `ci:candidate` 或 full-release dispatch 补发普通迭代；它们主动要求全量候选证明。
+5. 机制未变不因 XML 文件位于某模块就增加跨端对账；仍按原生配置/业务影响决定 ORM。
+   当前 owning-module 依赖不完整的配置仍保留远端模块验证，这是配置/业务覆盖限制，
+   不能报告为机制失效。后续缩小该范围需补配置到测试依赖，不能粗暴关闭 ORM。
+
+普通呈现变化不保证自动成为纯样式变化：没有精确 Git 差异、修改 script/template、
+增删样式块、改样式属性、动态 CSS 绑定或外部样式导入时，不采用纯样式证明。
+计划不是 PASS。只有命中机制因素时才要求重新证明契约化对齐；不重复运行未受影响的
+机制测试来解释配置内容变更。
+
+
+后端快速分支由同一判定器的 `native_configuration_scope` 证明，首批落到
+`smart_construction_core` 已存在的原生视图、菜单、窗口动作 XML 事实。
+精确 base/head 之间记录身份、权限和查询策略不变，且配置检查载体未变时：
+
+- 本地移除该变更触发的 `.module_baseline` 和其他重型 ORM 目标，执行
+  `verify.configuration.fact_validity.orm`；仍保留命中的离线配置守卫。
+- 普通 PR 后端计划使用 `focused`，只选择
+  `TestConfigurationFactValidity`，不传播到未改动的下游模块，不跑整模块分片。
+- 检查真实安装后的声明身份、视图原生有效性、动作模型与视图关系；不重新调用
+  契约生成器做全入口对账。有效模板可复用，实际测试仍要求非零。
+- 创建/删除记录、ACL/规则、分组/domain/context 策略变化、业务数据 seed、执行命令、
+  不支持模块或混合源码变化不能借用该范围证明，仍选择各自已有的验证。
+- 定时全量、显式 candidate 和 full suite 继续使用完整基线；普通配置 PR 不触发它们。
+
+本地 plan/receipt 的 `configurationFactScope` 与远端 frozen plan 的
+`configuration_fact_scope` 记录同一个证明，包括源文件、记录身份、精确基线与候选、
+实际测试选择器。合并前 frozen plan 校验也验证该字段，不接受手改减测计划。

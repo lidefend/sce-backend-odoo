@@ -19,6 +19,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import backend_impact_plan as impact
+import contract_mechanism_impact as mechanism_impact
 import backend_changed_test_coverage as changed_coverage
 import backend_test_receipt as execution_receipt
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'ops'))
@@ -386,6 +387,8 @@ def preparation_groups(graph: dict, modules: list[str]) -> list[list[str]]:
 # Known execution dependencies supplement the existing selector; this inventory
 # does not certify imports, external packages, dynamic contracts or SQL reads.
 EXECUTION_INPUTS = impact.GLOBAL + ('scripts/ci/backend_suite_plan.py',
+    'scripts/ci/contract_mechanism_impact.py', 'config/ci/contract_mechanism_impact_v1.json',
+    'config/ci/contract_generation_mechanisms_v1.json',
     'scripts/ops/evidence_scope.py', 'scripts/ci/backend_changed_test_coverage.py', 'scripts/ci/scheduled_validation.py',
     'scripts/ci/ci_risk_classifier.py', 'config/ci/risk_tiering_v1.json',
     'scripts/ci/backend_test_receipt.py',
@@ -646,6 +649,23 @@ def build_focused_plan(base: str, head: str, *, include_inputs: bool = False) ->
         complete.get('changed_test_coverage') or [],
     )
     changed_paths = complete.get('changed_paths') or []
+    configuration = mechanism_impact.native_configuration_scope(
+        changed_paths, root=impact.ROOT, base=base, head=head)
+    if configuration and not complete.get('reasons'):
+        module = configuration['module']
+        if module not in complete['modules']:
+            raise ValueError('configuration owner missing from backend impact scope')
+        tasks, _ = execution_tasks(head, [module], {}, segment_limits={})
+        complete.update(
+            scope_mode='focused', modules=[module],
+            excluded=sorted((set(complete.get('excluded', [])) | set(complete['modules'])) - {module}),
+            preparation_groups=[], module_segments={},
+            shards=partition_tasks(tasks), focused_modules=[module],
+            focused_selectors={module: [configuration['selector']]},
+            focused_orm_files={module: [configuration['test_path']]}, focused_python_files={},
+            focused_reason=configuration['reason'], configuration_fact_scope=configuration,
+        )
+        return complete
     deleted_paths = set(complete.get('changed_deletions') or [])
     direct_test_modules = changed_test_modules(changed_paths, deleted_paths)
     runtime_modules = changed_runtime_modules(changed_paths, deleted_paths)
@@ -996,7 +1016,7 @@ def apply_reuse_decision(plan: dict, decisions: list[dict]) -> dict:
 def validate_execution_plan(plan: dict, required: dict) -> dict:
     """Consume the frozen partition, proving identity and disjoint coverage."""
     for key in ('base', 'head', 'modules', 'changed_test_coverage', 'preparation_groups',
-                'independent_audits', 'scope_mode', 'focused_selectors', 'focused_orm_files', 'focused_python_files'):
+                'independent_audits', 'scope_mode', 'focused_selectors', 'focused_orm_files', 'focused_python_files', 'configuration_fact_scope'):
         if plan.get(key) != required.get(key):
             raise ValueError('frozen plan differs from required ' + key)
     if plan.get('suite', 'product') != required.get('suite', 'product'):

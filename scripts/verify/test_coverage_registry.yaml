@@ -2021,3 +2021,19 @@ entries:
   gate: 'make:verify.local.dev.workspace.feedback.orm :: workspace_processing_feedback'
   reason: Reachable only through a hand-invoked make/test entry; no recurring workflow selects this group.
     Keep as an on-demand disposition until a scheduled or PR gate selects it.
+
+- group: configuration_fact_validity
+  kind: odoo_tag
+  status: gated
+  owner: platform-ci
+  dispose: class-selected
+  gate: 'make:verify.configuration.fact_validity.orm :: configuration_fact_validity'
+  reason: Native configuration validity on its installed owner; contract mechanism regressions remain separately selected.
+
+- group: scripts/ci/test_contract_mechanism_impact.py
+  kind: ci_unit_script
+  status: gated
+  owner: platform-ci
+  dispose: class-selected
+  gate: 'make:verify.contract.mechanism_impact.unit'
+  reason: Shared mechanism factors and native fact scope are tested through the ordinary CI selection gate.

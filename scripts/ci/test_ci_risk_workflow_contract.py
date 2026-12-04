@@ -153,7 +153,7 @@ class CIRiskWorkflowContractTests(unittest.TestCase):
         )
         cases = (
             ("schedule", "skip", "false", "false", "false", "full", "false"),
-            ("pull_request", "full", "true", "false", "false", "standard", "false"),
+            ("pull_request", "full", "true", "false", "false", "full", "false"),
             ("pull_request", "full", "false", "true", "false", "full", "false"),
             ("pull_request", "standard", "false", "false", "false", "standard", "false"),
             ("pull_request", "full", "false", "false", "false", "standard", "false"),
@@ -177,6 +177,7 @@ class CIRiskWorkflowContractTests(unittest.TestCase):
                     script = (
                         step["run"]
                         .replace("${{ steps.risk.outputs.frontend_mode }}", mode)
+                        .replace("${{ steps.risk.outputs.contract_mechanism_changed }}", full_required)
                         .replace(
                             "${{ steps.risk.outputs.frontend_contract_diagnostic_required }}",
                             diagnostic,
@@ -794,7 +795,7 @@ class CIRiskWorkflowContractTests(unittest.TestCase):
         )
         self.assertIn('if [ "${GITHUB_EVENT_NAME}" = "schedule" ]', effective["run"])
         self.assertIn(
-            'contract_release=\'${{ steps.risk.outputs.frontend_contract_release_required }}\'',
+            'contract_release=\'${{ steps.risk.outputs.contract_mechanism_changed }}\'',
             effective["run"],
         )
         self.assertIn('[ "${contract_release}" = "true" ]', effective["run"])

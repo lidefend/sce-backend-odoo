@@ -14,6 +14,31 @@ import backend_suite_plan as planner
 
 
 class ShardPlanTest(unittest.TestCase):
+    def test_native_configuration_runs_only_its_fact_carrier(self):
+        module = 'smart_construction_core'
+        path = f'addons/{module}/views/core/contract_views.xml'
+        scope = {'module': module, 'selector': f'*/{module}:TestConfigurationFactValidity',
+                 'test_path': f'addons/{module}/tests/test_configuration_fact_validity.py',
+                 'reason': 'native_configuration_facts_with_locked_mechanism'}
+        complete = {'modules': [module, 'smart_construction_scene'], 'reasons': [],
+                    'excluded': ['unrelated'], 'changed_paths': [path],
+                    'changed_test_coverage': [], 'independent_audits': {'audits': []}}
+        with patch.object(planner, 'build_plan', return_value=copy.deepcopy(complete)), \
+                patch.object(planner.mechanism_impact, 'native_configuration_scope', return_value=scope) as proof:
+            result = planner.build_focused_plan('a' * 40, 'b' * 40)
+        self.assertEqual([module], result['modules'])
+        self.assertEqual('focused', result['scope_mode'])
+        self.assertEqual([scope['selector']], result['focused_selectors'][module])
+        self.assertEqual([scope['test_path']], result['focused_orm_files'][module])
+        self.assertIn('smart_construction_scene', result['excluded'])
+        self.assertEqual(1, sum(len(shard['tasks']) for shard in result['shards']))
+        self.assertEqual({}, result['module_segments'])
+        tampered = copy.deepcopy(result)
+        tampered['configuration_fact_scope']['reason'] = 'unproven'
+        with self.assertRaisesRegex(ValueError, 'configuration_fact_scope'):
+            planner.validate_execution_plan(tampered, result)
+        proof.assert_called_once_with([path], root=planner.impact.ROOT, base='a' * 40, head='b' * 40)
+
     def test_independent_configuration_audit_has_explicit_execution_boundary(self):
         module = 'smart_construction_core'
         path = f'addons/{module}/tests/test_product_capability_contract_matrix.py'
