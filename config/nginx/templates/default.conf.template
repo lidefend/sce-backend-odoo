@@ -46,7 +46,7 @@ map $request_uri $sc_entry_cookie_path {
 # face must leave the upstream path untouched, otherwise the prefix is applied
 # twice (`/platform-admin/platform-admin/`) and the browser sends the cookie to
 # a path that never answers.
-map $sc_entry_platform_strip $sc_proxy_cookie_path {
+map $sc_entry_cookie_scope $sc_proxy_cookie_path {
   default  $sc_entry_cookie_path;
   "1"      /;
 }
@@ -68,6 +68,10 @@ server {
   # native `/api/...`.  The hop is declared, never guessed: entry renders 0 and
   # the platform_control duty renders 1.
   set $sc_entry_platform_strip "${SC_ENTRY_PLATFORM_STRIP}";
+  # The serving entry scopes the public session cookie to the namespace prefix.
+  # A private tenant/platform face sits behind that entry and must leave the
+  # cookie path at "/" so the outer face performs the rewrite exactly once.
+  set $sc_entry_cookie_scope "${SC_ENTRY_COOKIE_SCOPE}";
 
   # Batch C: a client database hint is a conflict, not a routing input.
   if ($sc_client_db_header_present) {

@@ -18,6 +18,7 @@ goal:
     - existing demo and platform paths remain reachable
   scope:
     - .agent/active-runs.json
+    - .agent/EXECUTION_PITFALLS.md
     - .agent/goals/PRACTICE-PUBLIC-ENTRY-01-20261204.yaml
     - .agent/runs/PRACTICE-PUBLIC-ENTRY-01-20261204/run.json
     - config/ci/path_ownership_v1.json
@@ -32,10 +33,12 @@ goal:
     - make/codex.mk
     - scripts/ops/daily_runtime_database_duty.py
     - scripts/ops/daily_runtime_namespace_route_entry.py
+    - scripts/ops/daily_runtime_release_orchestration.py
     - scripts/ops/platform_namespace_register.py
     - scripts/ops/test_daily_runtime_database_duty.py
     - scripts/ops/test_daily_runtime_entry.py
     - scripts/ops/test_daily_runtime_namespace_route_entry.py
+    - scripts/ops/test_daily_runtime_release_orchestration.py
     - scripts/ops/test_platform_namespace_register.py
     - scripts/release/production_route_manifest.py
     - scripts/release/test_production_route_manifest.py

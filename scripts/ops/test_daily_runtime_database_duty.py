@@ -3306,6 +3306,29 @@ class ApplicationCredentialTests(unittest.TestCase):
             rendered = self.carrier(run)
         self.assertIn("SC_PLATFORM_ADMIN_PASSWORD=admin", rendered)
 
+    def test_cookie_scope_is_owned_by_the_serving_entry(self):
+        with tempfile.TemporaryDirectory() as root:
+            serving = self.duty(
+                os.path.join(root, "absent.env"),
+                provision_frontend_artifact(root, []),
+            )
+            private = copy.deepcopy(serving)
+            private["duty"] = "customer_tenant_alpha"
+            private["routing"]["nginx_bind_host"] = "127.0.0.1"
+
+            def run(namespace, _ops_root):
+                namespace["ENV_TEMPLATE"] = (
+                    ROOT / "config/ops/daily_runtime_duty_stack.env"
+                ).read_text(encoding="utf-8")
+                return (
+                    namespace["render_env"](serving, self.render_credentials()),
+                    namespace["render_env"](private, self.render_credentials()),
+                )
+
+            serving_env, private_env = self.carrier(run)
+        self.assertIn("SC_ENTRY_COOKIE_SCOPE=0", serving_env)
+        self.assertIn("SC_ENTRY_COOKIE_SCOPE=1", private_env)
+
     def test_the_platform_duty_refuses_to_render_without_its_credential(self):
         with tempfile.TemporaryDirectory() as root:
             duty = self.platform_duty(root)

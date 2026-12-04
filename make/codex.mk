@@ -1762,7 +1762,7 @@ agent.hooks.install: guard.prod.forbid
 	@echo "[agent.hooks.install] pre-commit auto-refresh hook installed"
 
 daily.runtime.main.release: guard.prod.forbid verify.daily.runtime.release_orchestration.unit daily.runtime.namespace.route_entry
-	@CONFIRM_DAILY_RUNTIME_RELEASE="$${CONFIRM_DAILY_RUNTIME_RELEASE:-}" python3 scripts/ops/daily_runtime_release_orchestration.py --mode main $(DAILY_RUNTIME_RELEASE_ARGS) $(if $(filter 1,$(DAILY_RUNTIME_RELEASE_PLAN)),--plan,)
+	@CONFIRM_DAILY_RUNTIME_RELEASE="$${CONFIRM_DAILY_RUNTIME_RELEASE:-}" python3 scripts/ops/daily_runtime_release_orchestration.py --mode main --entry-declaration "$(DAILY_RUNTIME_GENERATED_ENTRY)" --namespace-route-report "$(DAILY_RUNTIME_NAMESPACE_ROUTE_REPORT)" $(DAILY_RUNTIME_RELEASE_ARGS) $(if $(filter 1,$(DAILY_RUNTIME_RELEASE_PLAN)),--plan,)
 
 daily.runtime.candidate.release: guard.prod.forbid verify.daily.runtime.release_orchestration.unit
 	@CONFIRM_DAILY_RUNTIME_RELEASE="$${CONFIRM_DAILY_RUNTIME_RELEASE:-}" python3 scripts/ops/daily_runtime_release_orchestration.py --mode candidate $(DAILY_RUNTIME_RELEASE_ARGS) $(if $(filter 1,$(DAILY_RUNTIME_RELEASE_PLAN)),--plan,)

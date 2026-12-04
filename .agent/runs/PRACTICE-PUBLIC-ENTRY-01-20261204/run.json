@@ -3,6 +3,7 @@
   "baseline_sha": "ec88c82ade446df0d9412e3f01dc3d3417406be5",
   "scope": [
     ".agent/active-runs.json",
+    ".agent/EXECUTION_PITFALLS.md",
     ".agent/goals/PRACTICE-PUBLIC-ENTRY-01-20261204.yaml",
     ".agent/runs/PRACTICE-PUBLIC-ENTRY-01-20261204/run.json",
     "config/ci/path_ownership_v1.json",
@@ -17,10 +18,12 @@
     "make/codex.mk",
     "scripts/ops/daily_runtime_database_duty.py",
     "scripts/ops/daily_runtime_namespace_route_entry.py",
+    "scripts/ops/daily_runtime_release_orchestration.py",
     "scripts/ops/platform_namespace_register.py",
     "scripts/ops/test_daily_runtime_database_duty.py",
     "scripts/ops/test_daily_runtime_entry.py",
     "scripts/ops/test_daily_runtime_namespace_route_entry.py",
+    "scripts/ops/test_daily_runtime_release_orchestration.py",
     "scripts/ops/test_platform_namespace_register.py",
     "scripts/release/production_route_manifest.py",
     "scripts/release/test_production_route_manifest.py",
@@ -94,12 +97,22 @@
       ],
       "kind": "offline"
     },
+    "release_route_consumption": {
+      "target": "verify.daily.runtime.deployment_identity.unit",
+      "inputs": [
+        "scripts/ops/daily_runtime_release_orchestration.py",
+        "scripts/ops/test_daily_runtime_release_orchestration.py",
+        "scripts/ops/daily_runtime_namespace_route_entry.py",
+        "config/ops/daily_runtime_entry.v1.json",
+        "make/codex.mk"
+      ],
+      "kind": "offline"
+    },
     "route_manifest": {
       "target": "verify.production.route_manifest",
       "inputs": [
         "scripts/release/production_route_manifest.py",
-        "scripts/release/test_production_route_manifest.py",
-        "config/nginx/templates/default.conf.template"
+        "scripts/release/test_production_route_manifest.py"
       ],
       "kind": "offline"
     },

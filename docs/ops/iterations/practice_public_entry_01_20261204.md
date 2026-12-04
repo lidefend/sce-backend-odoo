@@ -46,7 +46,8 @@ duty instances after exact identity checks.
 | Exact identity | required | Git preflight + `make agent.run.resume` | Bind branch, baseline and owned scope |
 | Route-entry behavior | passed, 7 tests | `make verify.daily.runtime.namespace.route_entry.unit` | Validate projection, binding, lifecycle and map failures |
 | Platform namespace control | passed, 6 tests | `make verify.platform.namespace.register.unit` | Legacy tenant-key bind fails closed and never rewrites an existing key |
-| Duty route consumption | passed, 174 tests | `make verify.daily.runtime.database.duty` | Validate one mount and one map per duty, no static customer identity |
+| Duty route consumption | passed, 175 tests | `make verify.daily.runtime.database.duty` | Validate one mount and one map per duty, no static customer identity |
+| Release route consumption | passed, 58 tests | `make verify.daily.runtime.deployment_identity.unit` | The generated entry and its active tenant duties drive release refresh/upgrade/verify |
 | Route manifest contract | passed, 24 tests | `make verify.production.route_manifest` | Preserve generated-map contract and database-free output |
 | Planner and ownership | passed, 358 tests | `make verify.frontend.dev.incremental.unit` | Ensure changed inputs select the owning checks |
 | Remote integration | required | exact-head required PR CI | Candidate integration against current base |
@@ -54,10 +55,11 @@ duty instances after exact identity checks.
 
 ## Results
 
-`make ci.local.iteration` passed all 20 required targets. The run receipt is:
+The first complete affected-set iteration passed all 20 required targets. The
+final focused iteration after review fixes passed all 12 required targets:
 
 ```text
-.runtime/frontend-dev-validation/executions/20261204T125702Z-3679102-366899249/receipt.json
+.runtime/frontend-dev-validation/executions/20261204T143855Z-151436-313352343/receipt.json
 ```
 
 The generated entry builder composes active platform namespace facts with
@@ -73,6 +75,16 @@ The platform namespace control entry now has a dedicated
 `bind_tenant_key` operation. It can fill only an empty legacy tenant key after
 matching namespace ID, database, duty, audience and primary alias; it cannot
 replace an existing key.
+
+Independent review found and this candidate fixes two integration regressions:
+
+1. The daily release previously generated the namespace runtime entry but still
+   refreshed the static entry and only `demo/platform_control`. Release
+   `duty-refresh`, `duty-upgrade` and `entry-verify` now consume the generated
+   entry and its active duty selection.
+2. A tenant request crossed two Nginx layers whose cookie rewrites could both
+   add `/t/<tenant>/`. The serving entry now owns namespace cookie scoping;
+   private platform and tenant faces explicitly preserve `/`.
 
 ## Local empty tenant boundary
 

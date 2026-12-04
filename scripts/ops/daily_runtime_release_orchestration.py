@@ -21,6 +21,12 @@ ALLOWED_BRANCH = re.compile(r"^(feature|fix|refactor|audit|release|codex)/.+$")
 SSH_HOST = re.compile(r"^[A-Za-z0-9._-]+$")
 CONFIRMATION = "PUBLISH_EXACT_DAILY_RUNTIME_VERSION"
 ENTRY_DECLARATION = Path("config/ops/daily_runtime_entry.v1.json")
+GENERATED_ENTRY_DECLARATION = Path(
+    ".runtime/final-acceptance/daily-deployed/runtime-entry.generated.json"
+)
+NAMESPACE_ROUTE_REPORT = Path(
+    ".runtime/final-acceptance/daily-deployed/namespace-route-entry.json"
+)
 DUTY_DECLARATION = Path("config/ops/daily_runtime_database_duties.v1.json")
 DEFAULT_REPORT_ROOT = ".runtime/final-acceptance/daily-deployed/release"
 DUTY_PLAN_REPORT = ".runtime/final-acceptance/daily-deployed/database-duty-plan.json"
@@ -136,8 +142,20 @@ def validate_identity(
     )
 
 
-def load_entry(repository: Path) -> dict:
-    path = repository / ENTRY_DECLARATION
+def resolve_entry_path(repository: Path, args: argparse.Namespace) -> Path:
+    declared = Path(
+        getattr(args, "entry_declaration", "")
+        or (
+            GENERATED_ENTRY_DECLARATION
+            if args.mode == "main"
+            else ENTRY_DECLARATION
+        )
+    )
+    return declared if declared.is_absolute() else repository / declared
+
+
+def load_entry(repository: Path, path: Path | None = None) -> dict:
+    path = path or (repository / ENTRY_DECLARATION)
     try:
         payload = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
@@ -149,6 +167,52 @@ def load_entry(repository: Path) -> dict:
         if public.get(key) in ("", None):
             raise ReleaseError(f"entry declaration public_entry.{key} is missing")
     return payload
+
+
+def namespace_duties(entry: dict) -> list[str]:
+    rows = (entry.get("namespace_routes") or {}).get("namespaces")
+    if not isinstance(rows, list) or not rows:
+        raise ReleaseError("entry declaration has no namespace routes")
+    duties = {
+        str(row.get("duty") or "")
+        for row in rows
+        if isinstance(row, dict) and str(row.get("duty") or "")
+    }
+    if "demo" not in duties or "platform_control" not in duties:
+        raise ReleaseError("entry namespace routes must include demo and platform_control")
+    return [
+        "demo",
+        "platform_control",
+        *sorted(duties - {"demo", "platform_control"}),
+    ]
+
+
+def load_namespace_route_digest(
+    repository: Path,
+    args: argparse.Namespace,
+    entry_path: Path,
+) -> str:
+    declared = str(getattr(args, "namespace_route_report", "") or "")
+    if not declared:
+        if args.mode == "main":
+            raise ReleaseError("main release requires the generated namespace route report")
+        return ""
+    path = Path(declared)
+    path = path if path.is_absolute() else repository / path
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise ReleaseError(f"namespace route report is unreadable: {exc}") from exc
+    digest = str(payload.get("entry_digest") or "")
+    if not FULL_DIGEST.fullmatch(digest):
+        raise ReleaseError("namespace route report lacks a valid entry digest")
+    output = Path(str(payload.get("output") or ""))
+    output = output if output.is_absolute() else repository / output
+    if output.resolve() != entry_path.resolve():
+        raise ReleaseError("namespace route report does not describe the configured runtime entry")
+    if payload.get("status") != "PASS":
+        raise ReleaseError("namespace route report is not PASS")
+    return digest
 
 
 def load_duty_routing(repository: Path, duties: Sequence[str]) -> dict[str, int]:
@@ -191,7 +255,10 @@ def plan_steps(
     args: argparse.Namespace,
     identity: Identity,
 ) -> list[Step]:
-    entry = load_entry(repository)
+    entry_path = resolve_entry_path(repository, args)
+    entry = load_entry(repository, entry_path)
+    duties = namespace_duties(entry)
+    duty_selection = " ".join(duties)
     public = entry["public_entry"]
     duty_ports = load_duty_routing(repository, ("demo", "platform_control"))
     demo_base = (
@@ -286,8 +353,9 @@ def plan_steps(
             variables={
                 **common,
                 "DAILY_RUNTIME_EXPECTED_SHA": identity.expected_sha,
-                "DAILY_RUNTIME_DATABASE_DUTY_SELECTION": "demo platform_control",
+                "DAILY_RUNTIME_DATABASE_DUTY_SELECTION": duty_selection,
                 "DAILY_RUNTIME_DATABASE_DUTY_DECLARATION_DIGEST": args.declaration_digest,
+                "DAILY_RUNTIME_ENTRY_DECLARATION": str(entry_path),
                 "DAILY_RUNTIME_ENTRY_DECLARATION_DIGEST": args.entry_digest,
                 "DAILY_RUNTIME_DATABASE_DUTY_REFRESH_REPORT": str(refresh_report),
             },
@@ -302,8 +370,9 @@ def plan_steps(
             variables={
                 **common,
                 "DAILY_RUNTIME_EXPECTED_SHA": identity.expected_sha,
-                "DAILY_RUNTIME_DATABASE_DUTY_SELECTION": "demo platform_control",
+                "DAILY_RUNTIME_DATABASE_DUTY_SELECTION": duty_selection,
                 "DAILY_RUNTIME_DATABASE_DUTY_DECLARATION_DIGEST": args.declaration_digest,
+                "DAILY_RUNTIME_ENTRY_DECLARATION": str(entry_path),
                 "DAILY_RUNTIME_ENTRY_DECLARATION_DIGEST": args.entry_digest,
                 "DAILY_RUNTIME_DATABASE_DUTY_UPGRADE_REPORT": str(upgrade_report),
             },
@@ -365,6 +434,7 @@ def plan_steps(
             variables={
                 **common,
                 "DAILY_RUNTIME_EXPECTED_SHA": identity.expected_sha,
+                "DAILY_RUNTIME_ENTRY_DECLARATION": str(entry_path),
                 "DAILY_RUNTIME_ENTRY_VERIFY_REPORT": str(entry_report),
             },
             environment={},
@@ -400,7 +470,14 @@ def plan_steps(
     return steps
 
 
-def derive_digests(repository: Path, args: argparse.Namespace, identity: Identity) -> tuple[str, str]:
+def derive_digests(
+    repository: Path,
+    args: argparse.Namespace,
+    identity: Identity,
+    *,
+    entry_path: Path | None = None,
+    duties: Sequence[str] | None = None,
+) -> tuple[str, str]:
     """Derive the reviewed declaration and entry digests from the governed plan.
 
     The declaration digest is over the template merged with the remote managed
@@ -436,12 +513,19 @@ def derive_digests(repository: Path, args: argparse.Namespace, identity: Identit
         if identity.mode == "main" and identity.expected_candidate_sha
         else identity.expected_old_sha
     )
+    resolved_entry = entry_path or resolve_entry_path(repository, args)
+    resolved_duties = list(duties or namespace_duties(
+        load_entry(repository, resolved_entry)
+    ))
     environment.update({
         "DAILY_RUNTIME_SSH_HOST": args.ssh_host,
         "DAILY_RUNTIME_EXPECTED_SHA": plan_sha,
-        "DAILY_RUNTIME_DATABASE_DUTY_SELECTION": "demo platform_control",
+        "DAILY_RUNTIME_DATABASE_DUTY_SELECTION": " ".join(resolved_duties),
+        "DAILY_RUNTIME_ENTRY_DECLARATION": str(resolved_entry),
         "DAILY_RUNTIME_DATABASE_DUTY_PLAN_REPORT": str(plan_report),
     })
+    if args.entry_digest:
+        environment["DAILY_RUNTIME_ENTRY_DECLARATION_DIGEST"] = args.entry_digest
     result = subprocess.run(
         command,
         cwd=repository,
@@ -542,6 +626,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--ssh-host", default="sc-root")
     parser.add_argument("--declaration-digest", default="")
     parser.add_argument("--entry-digest", default="")
+    parser.add_argument("--entry-declaration", default="")
+    parser.add_argument("--namespace-route-report", default="")
     parser.add_argument("--published-face-login", default="demo_full")
     parser.add_argument("--report-root", default=DEFAULT_REPORT_ROOT)
     parser.add_argument("--report", type=Path)
@@ -551,6 +637,12 @@ def main(argv: list[str] | None = None) -> int:
     repository = args.repo_root.resolve()
     try:
         identity = validate_identity(repository, args, require_workspace=not args.plan)
+        entry_path = resolve_entry_path(repository, args)
+        route_digest = load_namespace_route_digest(repository, args, entry_path)
+        if route_digest:
+            if args.entry_digest and args.entry_digest != route_digest:
+                raise ReleaseError("operator entry digest disagrees with the namespace route report")
+            args.entry_digest = route_digest
         steps = plan_steps(repository, args, identity)
     except ReleaseError as exc:
         print(f"[daily.runtime.release] BLOCKED {exc}")
@@ -565,7 +657,14 @@ def main(argv: list[str] | None = None) -> int:
     # This both removes the error-prone manual digest and validates the
     # declaration/entry/identity before the first remote write.
     try:
-        declaration_digest, entry_digest = derive_digests(repository, args, identity)
+        duties = namespace_duties(load_entry(repository, entry_path))
+        declaration_digest, entry_digest = derive_digests(
+            repository,
+            args,
+            identity,
+            entry_path=entry_path,
+            duties=duties,
+        )
         if args.declaration_digest and args.declaration_digest != declaration_digest:
             raise ReleaseError("operator declaration digest disagrees with the governed plan")
         if args.entry_digest and args.entry_digest != entry_digest:

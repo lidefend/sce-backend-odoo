@@ -2001,6 +2001,7 @@ def render_env(duty, credentials):
     # serving entry face forwards the prefix unchanged (0) and the platform duty
     # face strips it for its own Odoo (1).
     platform_strip = "1" if duty.get("duty") and duty.get("duty") == platform_duty else "0"
+    cookie_scope = "0" if duty.get("duty") == serving else "1"
     route_version = "entry-" + hashlib.sha256(
         json.dumps(entry, sort_keys=True, separators=(",", ":")).encode("utf-8")
     ).hexdigest()[:16]
@@ -2043,6 +2044,7 @@ def render_env(duty, credentials):
         "SC_ENTRY_SHARED_SECRET": entry_shared_secret(),
         "SC_ENTRY_ROUTE_VERSION": route_version,
         "SC_ENTRY_PLATFORM_STRIP": platform_strip,
+        "SC_ENTRY_COOKIE_SCOPE": cookie_scope,
         "SC_DAILY_ENTRY_NETWORK": entry_network,
         "FRONTEND_DIST_DIR": duty["stack"]["frontend_dist_dir"],
         "DEMO_ADDONS_ROOT": duty["stack"]["demo_addons_root"],
