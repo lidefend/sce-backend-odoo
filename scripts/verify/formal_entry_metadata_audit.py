@@ -51,7 +51,6 @@ EXCLUDE_PREFIXES = (
     "payment.transaction",
 )
 EXCLUDE_MODELS = {
-    "sc.business.category",
 }
 ENTRY_PAIRS = (
     ("legacy_source_created_by", "legacy_source_created_at"),

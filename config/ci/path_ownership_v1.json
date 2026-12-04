@@ -604,8 +604,7 @@
     {
       "id": "release_gate_fail_closed",
       "patterns": [
-        "addons/smart_core/delivery/effective_delivery_service.py",
-        "addons/smart_core/tests/test_release_gate_category_options.py"
+        "addons/smart_core/delivery/effective_delivery_service.py"
       ],
       "risk": "high",
       "frontend": false,

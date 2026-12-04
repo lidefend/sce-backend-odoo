@@ -52,7 +52,7 @@ class TestExpenseClaimNativeLowcode(TransactionCase):
 
     CLAIM_DECLARED = (
         "state", "validation_status", "name", "claim_flow_label", "claim_type", "direction",
-        "business_category_id", "source_origin", "project_id", "operation_strategy", "company_id",
+        "source_origin", "project_id", "operation_strategy", "company_id",
         "company_name_text", "partner_id", "payment_request_id", "applicant_name", "department_name",
         "expense_type", "summary", "date_claim", "fill_date", "handling_kind", "business_axis",
         "amount", "approved_amount", "paid_amount", "unpaid_amount", "currency_id", "payment_state",
@@ -64,7 +64,7 @@ class TestExpenseClaimNativeLowcode(TransactionCase):
     )
     DEDUCTION_DECLARED = (
         "state", "validation_status", "name", "claim_flow_label", "claim_type", "direction",
-        "business_category_id", "source_origin", "project_id", "operation_strategy", "company_id",
+        "source_origin", "project_id", "operation_strategy", "company_id",
         "company_name_text", "partner_id", "payment_request_id", "expense_type", "summary",
         "date_claim", "fill_date", "handling_kind", "business_axis", "deduction_line_ids",
         "deduction_line_amount_total", "amount", "approved_amount", "paid_amount", "unpaid_amount",

@@ -2,13 +2,13 @@
   "version": 1,
   "generated_by": "scripts/verify/test_coverage_registry_audit.py --export",
   "counts": {
-    "odoo_tags": 253,
+    "odoo_tags": 249,
     "gated": 5,
-    "on_demand": 116,
-    "unwired": 132,
-    "odoo_tag_declarations": 496,
-    "gated_declarations": 108,
-    "uncovered_declarations": 388,
+    "on_demand": 115,
+    "unwired": 129,
+    "odoo_tag_declarations": 493,
+    "gated_declarations": 109,
+    "uncovered_declarations": 384,
     "ci_unit_scripts": 27,
     "ci_unit_scripts_wired": 27,
     "ci_unit_scripts_unwired": 0
@@ -18,7 +18,7 @@
       "group": "sc_gate",
       "status": "gated",
       "kind": "odoo_tag",
-      "declarations": 78,
+      "declarations": 79,
       "files": [
         "addons/sc_norm_engine/tests/test_boq_norm_link.py",
         "addons/smart_construction_acceptance_fixture/tests/test_acceptance_fixture_guard.py",
@@ -34,6 +34,7 @@
         "addons/smart_construction_bundle/tests/test_workspace_role_routes.py",
         "addons/smart_construction_core/tests/test_acl_matrix_gate.py",
         "addons/smart_construction_core/tests/test_action_groups_gate.py",
+        "addons/smart_construction_core/tests/test_business_category_retirement_facts.py",
         "addons/smart_construction_core/tests/test_cost_fact_concurrency_v2.py",
         "addons/smart_construction_core/tests/test_cost_fact_model_v2.py",
         "addons/smart_construction_core/tests/test_daily_contract_settlement.py",
@@ -1144,18 +1145,6 @@
       "declarations": 1,
       "files": [
         "addons/smart_construction_core/tests/test_contract_execution_component_profile.py"
-      ],
-      "owner": "construction-product",
-      "evidence": [],
-      "disposition": "wire-pending"
-    },
-    {
-      "group": "contract_handling_page_policy",
-      "status": "unwired",
-      "kind": "odoo_tag",
-      "declarations": 1,
-      "files": [
-        "addons/smart_construction_core/tests/test_contract_handling_page_policy.py"
       ],
       "owner": "construction-product",
       "evidence": [],
@@ -2670,32 +2659,6 @@
       "disposition": "class-selected"
     },
     {
-      "group": "release_gate_category_options",
-      "status": "unwired",
-      "kind": "odoo_tag",
-      "declarations": 1,
-      "files": [
-        "addons/smart_core/tests/test_release_gate_category_options.py"
-      ],
-      "owner": "platform-team",
-      "evidence": [],
-      "disposition": "wire-pending"
-    },
-    {
-      "group": "release_gate_fail_closed",
-      "status": "on-demand",
-      "kind": "odoo_tag",
-      "declarations": 1,
-      "files": [
-        "addons/smart_core/tests/test_release_gate_category_options.py"
-      ],
-      "owner": "platform-team",
-      "evidence": [
-        "make:verify.local.dev.snapshot_gate_fail_closed.orm :: /TestReleaseGateFailClosed (class selection)"
-      ],
-      "disposition": "class-selected"
-    },
-    {
       "group": "release_runtime_user_preview",
       "status": "on-demand",
       "kind": "odoo_tag",
@@ -3000,18 +2963,6 @@
         "make:verify.local.dev.platform_database_governance.orm :: platform_database_governance,selection_reflection_metadata"
       ],
       "disposition": "class-selected"
-    },
-    {
-      "group": "settlement_native_structure",
-      "status": "unwired",
-      "kind": "odoo_tag",
-      "declarations": 1,
-      "files": [
-        "addons/smart_construction_core/tests/test_contract_handling_page_policy.py"
-      ],
-      "owner": "construction-product",
-      "evidence": [],
-      "disposition": "wire-pending"
     },
     {
       "group": "smart_construction_bootstrap",

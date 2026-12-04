@@ -95,11 +95,6 @@
       "class": "root"
     },
     {
-      "model": "sc.business.category",
-      "anchor": "approval_policy_id.company_id",
-      "class": "root"
-    },
-    {
       "model": "sc.business.entity",
       "anchor": "company_id",
       "class": "root"

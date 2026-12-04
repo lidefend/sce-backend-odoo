@@ -23,7 +23,6 @@ def main():
     Fact = env["sc.finance.business.fact"].sudo()  # noqa: F821
     ResponsibilityFact = env["sc.company.contractor.responsibility.fact"].sudo()  # noqa: F821
     Summary = env["sc.company.contractor.responsibility.summary"].sudo()  # noqa: F821
-    Category = env["sc.business.category"].sudo()  # noqa: F821
     Audit = env["sc.audit.log"].sudo()  # noqa: F821
 
     project = env["project.project"].sudo().search([("active", "=", True), ("company_id", "!=", False)], limit=1)  # noqa: F821
@@ -64,17 +63,6 @@ def main():
         Ledger.search([("source_model", "=", "sc.self.funding.registration"), ("source_res_id", "in", old.ids)]).write(
             {"state": "void"}
         )
-
-    income_category = Category.search(
-        [("code", "=", "finance.self_funding.income"), ("target_model", "=", "sc.self.funding.registration")],
-        limit=1,
-    )
-    refund_category = Category.search(
-        [("code", "=", "finance.self_funding.refund"), ("target_model", "=", "sc.self.funding.registration")],
-        limit=1,
-    )
-    if not income_category or not refund_category:
-        fail("self funding business categories missing")
 
     income_action = env.ref("smart_construction_core.action_sc_self_funding_registration_income", raise_if_not_found=False)  # noqa: F821
     refund_action = env.ref("smart_construction_core.action_sc_self_funding_registration_refund", raise_if_not_found=False)  # noqa: F821

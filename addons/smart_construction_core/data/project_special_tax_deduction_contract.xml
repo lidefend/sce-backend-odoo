@@ -13,12 +13,10 @@
          tells the mechanism this entry resolves the `project_special` slice of
          the same model; it is not a second structure.  The read-only facts the
          retired body declared (`state`, `deduction_scope`,
-         `business_category_id`, `source_origin`, `currency_id`,
+         `source_origin`, `currency_id`,
          `operation_strategy`, `partner_name`, `company_id`,
          `deduction_flow_label`, `name`, `tax_rate_text`) are now stated on the
-         native arch, with `business_category_id` restricted by
-         `deduction_scope` so this scope stays read-only while 抵扣登记 keeps
-         its editable category. -->
+         native arch with `deduction_scope` retaining the entry distinction. -->
     <record id="business_config_contract_project_special_tax_deduction_form_v1" model="ui.business.config.contract">
         <field name="name">project_special_tax_deduction_form_v1</field>
         <field name="model">sc.tax.deduction.registration</field>

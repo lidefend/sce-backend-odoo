@@ -514,11 +514,7 @@ export function useRecordRelationships(dependencies: RelationshipDependencies) {
       formData,
       relationKeywords,
       replaceRoute: (query) => router.replace({ query }),
-      currentContextCode: () => String(
-        route.query.current_business_category_code
-          || route.query.default_business_category_code
-          || '',
-      ).trim(),
+      currentContextCode: () => '',
       reload,
     });
   }

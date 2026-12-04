@@ -229,7 +229,6 @@ class TestP1FinanceProjectionAuthority(BusinessTransactionCase):
             receipt.with_context(sc_receipt_fact_authority_token=object()).write({"amount": 76})
         terminal_mutations = (
             {"source_kind": "residual_receipt"},
-            {"business_category_id": False},
             {"document_no": "P1-FORGED-RECEIPT"},
             {"receipt_type": "forged"},
             {"income_category": "forged"},
@@ -289,7 +288,6 @@ class TestP1FinanceProjectionAuthority(BusinessTransactionCase):
         self.assertIn("received", cancel_button[0].get("invisible", ""))
         for field_name in (
             "source_kind",
-            "business_category_id",
             "date_receipt",
             "document_no",
             "project_id",
@@ -320,13 +318,12 @@ class TestP1FinanceProjectionAuthority(BusinessTransactionCase):
         with self.assertRaisesRegex(UserError, "不可删除"):
             receipt.with_user(self.finance_manager).unlink()
 
-        category = self.env.ref("smart_construction_core.business_category_finance_deduction_bill")
         claim = self.env["sc.expense.claim"].create(
             {
                 "project_id": self.project.id,
                 "partner_id": self.partner.id,
-                "business_category_id": category.id,
                 "claim_type": "expense",
+                "expense_type": "扣款单",
                 "amount": 10,
                 "currency_id": self.env.company.currency_id.id,
                 "deduction_line_ids": [
@@ -853,9 +850,6 @@ class TestP1FinanceProjectionAuthority(BusinessTransactionCase):
         self.assertEqual(first.finance_identity_state, "legacy_observed_identity")
         with self.assertRaisesRegex(UserError, "只能归属于一张"):
             self.env["sc.receipt.income"]._create_legacy_authoritative(values)
-        deduction_category = self.env.ref(
-            "smart_construction_core.business_category_finance_deduction_paid"
-        )
         with self.assertRaisesRegex(UserError, "只能归属于一张"):
             self.env["sc.expense.claim"]._create_legacy_authoritative(
                 {
@@ -863,8 +857,8 @@ class TestP1FinanceProjectionAuthority(BusinessTransactionCase):
                     "company_id": self.env.company.id,
                     "partner_id": self.partner.id,
                     "payment_request_id": request.id,
-                    "business_category_id": deduction_category.id,
                     "claim_type": "expense",
+                    "expense_type": "扣款实缴登记",
                     "amount": 21,
                     "currency_id": request.currency_id.id,
                     "state": "legacy_confirmed",
@@ -928,10 +922,8 @@ class TestP1FinanceProjectionAuthority(BusinessTransactionCase):
                 "company_id": self.env.company.id,
                 "partner_id": self.partner.id,
                 "payment_request_id": wrong_kind_request.id,
-                "business_category_id": self.env.ref(
-                    "smart_construction_core.business_category_finance_deduction_bill"
-                ).id,
                 "claim_type": "expense",
+                "expense_type": "扣款单",
                 "amount": 11,
                 "currency_id": wrong_kind_request.currency_id.id,
                 "state": "legacy_confirmed",
@@ -984,9 +976,6 @@ class TestP1FinanceProjectionAuthority(BusinessTransactionCase):
         supplement = Contract.create(
             {
                 "subject": "P1 支出补充合同",
-                "business_category_id": self.env.ref(
-                    "smart_construction_core.business_category_contract_expense_supplement"
-                ).id,
                 "original_contract_id": base.id,
             }
         )
@@ -1494,10 +1483,8 @@ class TestP1FinanceProjectionAuthority(BusinessTransactionCase):
                 "company_id": project.company_id.id,
                 "partner_id": partner.id,
                 "payment_request_id": request.id,
-                "business_category_id": setup_env.ref(
-                    "smart_construction_core.business_category_finance_deduction_paid"
-                ).id,
                 "claim_type": "expense",
+                "expense_type": "扣款实缴登记",
                 "amount": 31,
                 "currency_id": request.currency_id.id,
                 "state": "legacy_confirmed",
@@ -1646,7 +1633,6 @@ class TestP1FinanceProjectionAuthority(BusinessTransactionCase):
         )
 
     def test_deduction_paid_uses_authoritative_handling_kind(self):
-        category = self.env.ref("smart_construction_core.business_category_finance_deduction_paid")
         request = self.env["payment.request"].create(
             {
                 "name": "P1 deduction paid request",
@@ -1661,8 +1647,8 @@ class TestP1FinanceProjectionAuthority(BusinessTransactionCase):
             {
                 "project_id": self.project.id,
                 "partner_id": self.partner.id,
-                "business_category_id": category.id,
                 "claim_type": "expense",
+                "expense_type": "扣款实缴登记",
                 "amount": 12,
                 "currency_id": request.currency_id.id,
                 "payment_request_id": request.id,

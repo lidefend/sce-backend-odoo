@@ -1,11 +1,11 @@
-# 143 个办理面业务组织整合
+# 142 个办理面业务组织整合
 
 - 状态：`APPROVED_FOR_IMPLEMENTATION`
 - 批准日期：`2026-11-20`
-- 已发布办理面：`143`
-- 已组织办理面：`143`
+- 已发布办理面：`142`
+- 已组织办理面：`142`
 - 业务办理分组（已定稿场景）：`49`
-- 去重覆盖：`143/143`
+- 去重覆盖：`142/142`
 - 运行时场景种子：`addons/smart_construction_core/data/scenario_product_surface.json`
 
 ## 组织口径
@@ -63,7 +63,7 @@
 | 行政中心 | 证照与制度文件<br>`admin.documents` | 维护企业证照和制度文件的有效性与留存。 | business_config_admin | 企业主体；文件原件或扫描件；有效期限和责任人 | sc.document.admin.document | 形成证照和制度文件记录。 |
 | 行政中心 | 行政资产管理<br>`admin.assets` | 登记企业内部办公资产及使用状态。 | business_config_admin | 企业/部门范围；资产基础资料；使用责任人 | sc.office.asset | 形成办公资产和责任人记录。 |
 | 产品配置 | 企业初始化<br>`config.enterprise_initialization` | 企业初始化 | business_config_admin | 当前企业；配置管理员权限 | res.company | 配置已保存并可回读。 |
-| 产品配置 | 业务基础配置<br>`config.business_foundation` | 业务基础配置 | business_config_admin | 当前企业；配置管理员权限 | sc.business.category, sc.dictionary, project.cost.code, sc.project.stage.requirement.item | 配置已保存并可回读。 |
+| 产品配置 | 业务基础配置<br>`config.business_foundation` | 业务基础配置 | business_config_admin | 当前企业；配置管理员权限 | sc.dictionary, project.cost.code, sc.project.stage.requirement.item | 配置已保存并可回读。 |
 | 产品配置 | 企业人员权限配置<br>`config.enterprise_access` | 为已建立人员分配业务角色和允许公司范围，并完成目标用户回读。 | business_config_admin | 企业管理员权限；已建立用户、员工、部门和岗位；可分配角色和允许公司 | res.users, res.groups, res.company | 用户获得权限后可进入对应业务场景；企业场景启用与用户权限分别判断 |
 | 产品配置 | 审批策略配置<br>`config.approval` | 为业务单据配置适用审批层级和角色，使提交后产生真实审批步骤。 | business_config_admin | 目标业务模型或业务类别；审批角色；企业审批规则 | sc.approval.policy | 审批策略被付款、结算、采购、合同和资源场景消费 |
 | 产品配置 | 场景与页面配置<br>`config.presentation` | 调整业务办理页面的字段、表单和菜单呈现，不改变业务事实和权限。 | business_config_admin | 已发布产品入口；字段/表单/菜单契约；管理员权限 | ui.business.config.contract, ui.form.field.policy, ui.menu.config.policy | 重新进入目标业务页面，以同一业务身份回读呈现结果 |
@@ -199,8 +199,7 @@
 | 行政中心 | 证照与制度文件<br>`admin.documents` | `smart_construction_core.menu_sc_product_policy_document_v1`<br>制度文件 | 独立：维护企业制度文件及版本；本页产出：产生或更新 sc.document.admin.document 业务记录（制度文件） | 独立维护项：制度文件不依赖证照 | 无已发布后续办理面；完成后在本页或默认列表回读本页结果 | 必须/可选事实：必须已有：当前公司；可选择或新建：可新建或选择制度文件对应的业务记录；续办时携带 sc.document.admin.document ID；结果展示：产生或更新 sc.document.admin.document 业务记录（制度文件）后到行政中心/制度文件回读；执行返回：有来源则回原来源，无来源则回该列表 |
 | 行政中心 | 行政资产管理<br>`admin.assets` | `smart_construction_core.menu_sc_product_office_asset_v1`<br>办公资产 | 独立：登记、领用和归还行政办公资产；本页产出：产生或更新 sc.office.asset 业务记录（办公资产） | 独立维护项：资产登记不依赖制度文件或证照 | 无已发布后续办理面；完成后在本页或默认列表回读本页结果 | 必须/可选事实：必须已有：当前公司；可选择或新建：可新建或选择办公资产对应的业务记录；续办时携带 sc.office.asset ID；结果展示：产生或更新 sc.office.asset 业务记录（办公资产）后到行政中心/办公资产回读；执行返回：有来源则回原来源，无来源则回该列表 |
 | 产品配置 | 企业初始化<br>`config.enterprise_initialization` | `smart_construction_core.menu_sc_enterprise_initialization`<br>企业初始化 | 办理：按企业、组织、岗位和人员顺序完成准备，再引用后续配置事项；本页产出：产生或更新 res.company 业务记录（企业初始化） | 启动依据：当前企业；配置管理员权限 | 无已发布后续办理面；完成后在本页或默认列表回读本页结果 | 必须/可选事实：必须已有：当前企业；配置管理员权限；可选择或新建：可新建或选择企业初始化对应的业务记录；续办时携带 res.company ID；结果展示：产生或更新 res.company 业务记录（企业初始化）后到产品配置/企业初始化回读；执行返回：有来源则回原来源，无来源则回该列表 |
-| 产品配置 | 业务基础配置<br>`config.business_foundation` | `smart_construction_core.menu_sc_business_category`<br>业务分类字典 | 办理：维护企业业务分类；本页产出：产生或更新 sc.business.category 业务记录（业务分类字典） | 启动依据：当前企业；配置管理员权限 | 同组后续：数据字典 | 必须/可选事实：必须已有：当前企业；配置管理员权限；可选择或新建：可新建或选择业务分类字典对应的业务记录；续办时携带 sc.business.category ID；结果展示：产生或更新 sc.business.category 业务记录（业务分类字典）后到产品配置/业务分类字典回读；执行返回：有来源则回原来源，无来源则回该列表 |
-| 产品配置 | 业务基础配置<br>`config.business_foundation` | `smart_construction_core.menu_sc_dictionary`<br>数据字典 | 办理：查阅与维护现有授权范围内的业务字典；本页产出：产生或更新 sc.dictionary 业务记录（数据字典） | 同组前序：业务分类字典 | 同组后续：预算类型 | 必须/可选事实：必须已有：当前企业；前置办理：业务分类字典；可选择或新建：可新建或选择数据字典对应的业务记录；续办时携带 sc.dictionary ID；结果展示：产生或更新 sc.dictionary 业务记录（数据字典）后到产品配置/数据字典回读；执行返回：有来源则回原来源，无来源则回该列表 |
+| 产品配置 | 业务基础配置<br>`config.business_foundation` | `smart_construction_core.menu_sc_dictionary`<br>数据字典 | 办理：查阅与维护现有授权范围内的业务字典；本页产出：产生或更新 sc.dictionary 业务记录（数据字典） | 启动依据：当前企业；配置管理员权限 | 同组后续：预算类型 | 必须/可选事实：必须已有：当前企业；配置管理员权限；可选择或新建：可新建或选择数据字典对应的业务记录；续办时携带 sc.dictionary ID；结果展示：产生或更新 sc.dictionary 业务记录（数据字典）后到产品配置/数据字典回读；执行返回：有来源则回原来源，无来源则回该列表 |
 | 产品配置 | 业务基础配置<br>`config.business_foundation` | `smart_construction_core.menu_sc_project_cost_code`<br>预算类型 | 办理：维护预算类型；本页产出：产生或更新 project.cost.code 业务记录（预算类型） | 同组前序：数据字典 | 同组后续：阶段要求配置 | 必须/可选事实：必须已有：当前企业；前置办理：数据字典；可选择或新建：可新建或选择预算类型对应的业务记录；续办时携带 project.cost.code ID；结果展示：产生或更新 project.cost.code 业务记录（预算类型）后到产品配置/预算类型回读；执行返回：有来源则回原来源，无来源则回该列表 |
 | 产品配置 | 业务基础配置<br>`config.business_foundation` | `smart_construction_core.menu_sc_project_stage_requirement_items`<br>阶段要求配置 | 办理：维护项目阶段要求；本页产出：产生或更新 sc.project.stage.requirement.item 业务记录（阶段要求配置） | 同组前序：预算类型 | 无已发布后续办理面；完成后在本页或默认列表回读本页结果 | 必须/可选事实：必须已有：当前企业；前置办理：预算类型；可选择或新建：可新建或选择阶段要求配置对应的业务记录；续办时携带 sc.project.stage.requirement.item ID；结果展示：产生或更新 sc.project.stage.requirement.item 业务记录（阶段要求配置）后到产品配置/阶段要求配置回读；执行返回：有来源则回原来源，无来源则回该列表 |
 | 产品配置 | 企业人员权限配置<br>`config.enterprise_access` | `smart_construction_core.menu_business_role`<br>企业业务角色 | 先办：定义企业业务角色与能力组合，发布后保留原有授权事实；本页产出：产生或更新 sc.business.role 业务记录（企业业务角色） | 启动依据：企业管理员权限；已建立用户、员工、部门和岗位；可分配角色和允许公司 | 同组后续：企业角色分配；用户获得权限后可进入对应业务场景；企业场景启用与用户权限分别判断 | 必须/可选事实：必须已有：企业管理员权限；已建立用户、员工、部门和岗位；可分配角色和允许公司；可选择或新建：可新建或选择企业业务角色对应的业务记录；续办时携带 sc.business.role ID；结果展示：产生或更新 sc.business.role 业务记录（企业业务角色）后到产品配置/企业业务角色回读；执行返回：有来源则回原来源，无来源则回该列表 |
@@ -422,7 +421,6 @@
 - **企业初始化** (`config.enterprise_initialization`)：企业初始化
   - 企业初始化（`smart_construction_core.menu_sc_enterprise_initialization`，办理；主归属；本页产出：产生或更新 res.company 业务记录（企业初始化））；后续：无已发布后续办理面；完成后在本页或默认列表回读本页结果
 - **业务基础配置** (`config.business_foundation`)：业务基础配置
-  - 业务分类字典（`smart_construction_core.menu_sc_business_category`，办理；主归属；本页产出：产生或更新 sc.business.category 业务记录（业务分类字典））；后续：同组后续：数据字典
   - 数据字典（`smart_construction_core.menu_sc_dictionary`，办理；主归属；本页产出：产生或更新 sc.dictionary 业务记录（数据字典））；后续：同组后续：预算类型
   - 预算类型（`smart_construction_core.menu_sc_project_cost_code`，办理；主归属；本页产出：产生或更新 project.cost.code 业务记录（预算类型））；后续：同组后续：阶段要求配置
   - 阶段要求配置（`smart_construction_core.menu_sc_project_stage_requirement_items`，办理；主归属；本页产出：产生或更新 sc.project.stage.requirement.item 业务记录（阶段要求配置））；后续：无已发布后续办理面；完成后在本页或默认列表回读本页结果

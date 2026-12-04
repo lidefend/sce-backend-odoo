@@ -69,10 +69,9 @@
     },
     "defaults": {
       "type": "object",
-      "required": ["default_type", "default_business_category_code"],
+      "required": ["default_type"],
       "properties": {
-        "default_type": {"type": "string"},
-        "default_business_category_code": {"type": "string"}
+        "default_type": {"type": "string"}
       }
     },
     "collected_at": {

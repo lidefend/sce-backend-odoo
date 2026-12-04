@@ -1830,11 +1830,6 @@
       "owner": "platform-team",
       "reason": "B3 引用口径求真（文档不再是执行引用）后显露的零执行引用 target；批次叙述/台账提及：docs/audit/deposit_handling_closure_2026-06-12.md。登记待接线或退役，B3 按族处理。"
     },
-    "verify.finance_interfund_category.handling_policy.audit": {
-      "disposition": "history_probe_runbook",
-      "owner": "platform-team",
-      "reason": "B3 引用口径求真（文档不再是执行引用）后显露的零执行引用 target；批次叙述/台账提及：docs/audit/finance_handling_chain_matrix_2026-06-11.md。登记待接线或退役，B3 按族处理。"
-    },
     "verify.finance_legacy_cash_ledger.backfill.audit": {
       "disposition": "diagnostic_cli",
       "owner": "platform-team",
@@ -2370,16 +2365,6 @@
       "reason": "B3 引用口径求真（文档不再是执行引用）后显露的零执行引用 target；仅生成清单提及（无人类所有者）：docs/audit/guard_registry/guard_registry.json。登记待接线或退役，B3 按族处理。"
     },
     "verify.income_contract_settlement_surface.cutover": {
-      "disposition": "candidate",
-      "owner": "platform-team",
-      "reason": "B3 引用口径求真（文档不再是执行引用）后显露的零执行引用 target；仅生成清单提及（无人类所有者）：docs/audit/guard_registry/guard_registry.json。登记待接线或退役，B3 按族处理。"
-    },
-    "verify.industry_form.required_marker_audit": {
-      "disposition": "candidate",
-      "owner": "platform-team",
-      "reason": "B3 引用口径求真（文档不再是执行引用）后显露的零执行引用 target；仅生成清单提及（无人类所有者）：docs/audit/guard_registry/guard_registry.json。登记待接线或退役，B3 按族处理。"
-    },
-    "verify.industry_list.delete_action_audit": {
       "disposition": "candidate",
       "owner": "platform-team",
       "reason": "B3 引用口径求真（文档不再是执行引用）后显露的零执行引用 target；仅生成清单提及（无人类所有者）：docs/audit/guard_registry/guard_registry.json。登记待接线或退役，B3 按族处理。"
@@ -3242,11 +3227,6 @@
       "owner": "platform-team",
       "reason": "B3 引用口径求真（文档不再是执行引用）后显露的零执行引用 target；仅生成清单提及（无人类所有者）：docs/audit/guard_registry/guard_registry.json。登记待接线或退役，B3 按族处理。"
     },
-    "verify.user_menu.preference.runtime_audit": {
-      "disposition": "candidate",
-      "owner": "platform-team",
-      "reason": "B3 引用口径求真（文档不再是执行引用）后显露的零执行引用 target；仅生成清单提及（无人类所有者）：docs/audit/guard_registry/guard_registry.json。登记待接线或退役，B3 按族处理。"
-    },
     "verify.user_priority.page_alignment.complete": {
       "disposition": "diagnostic_cli",
       "owner": "platform-team",
@@ -3314,11 +3294,6 @@
       "owner": "platform-team",
       "reason": "运维工具：仓库内零引用；登记待接线或退役。"
     },
-    "scripts/ops/validate_business_category_dictionary.sh": {
-      "disposition": "runtime_audit_probe",
-      "owner": "platform-team",
-      "reason": "对受管数据库执行一次性运行时审计的 make 外手工入口：odoo shell 管道消费 scripts/verify/<topic>_audit.py。验证对象是已集成批次的话题，能力仍需要（当前无受管车道承载），登记为待接线探针而非删除；审查时决定接入审计车道或随批次退役。"
-    },
     "scripts/ops/validate_company_contractor_responsibility_context.sh": {
       "disposition": "runtime_audit_probe",
       "owner": "platform-team",
@@ -3334,32 +3309,12 @@
       "owner": "platform-team",
       "reason": "对受管数据库执行一次性运行时审计的 make 外手工入口：odoo shell 管道消费 scripts/verify/<topic>_audit.py。验证对象是已集成批次的话题，能力仍需要（当前无受管车道承载），登记为待接线探针而非删除；审查时决定接入审计车道或随批次退役。"
     },
-    "scripts/ops/validate_contract_business_categories.sh": {
-      "disposition": "runtime_audit_probe",
-      "owner": "platform-team",
-      "reason": "对受管数据库执行一次性运行时审计的 make 外手工入口：odoo shell 管道消费 scripts/verify/<topic>_audit.py。验证对象是已集成批次的话题，能力仍需要（当前无受管车道承载），登记为待接线探针而非删除；审查时决定接入审计车道或随批次退役。"
-    },
-    "scripts/ops/validate_contract_business_category_binding.sh": {
-      "disposition": "runtime_audit_probe",
-      "owner": "platform-team",
-      "reason": "对受管数据库执行一次性运行时审计的 make 外手工入口：odoo shell 管道消费 scripts/verify/<topic>_audit.py。验证对象是已集成批次的话题，能力仍需要（当前无受管车道承载），登记为待接线探针而非删除；审查时决定接入审计车道或随批次退役。"
-    },
     "scripts/ops/validate_contract_settlement_payment_closure.sh": {
       "disposition": "runtime_audit_probe",
       "owner": "platform-team",
       "reason": "对受管数据库执行一次性运行时审计的 make 外手工入口：odoo shell 管道消费 scripts/verify/<topic>_audit.py。验证对象是已集成批次的话题，能力仍需要（当前无受管车道承载），登记为待接线探针而非删除；审查时决定接入审计车道或随批次退役。"
     },
     "scripts/ops/validate_finance_browser_acceptance.sh": {
-      "disposition": "runtime_audit_probe",
-      "owner": "platform-team",
-      "reason": "对受管数据库执行一次性运行时审计的 make 外手工入口：odoo shell 管道消费 scripts/verify/<topic>_audit.py。验证对象是已集成批次的话题，能力仍需要（当前无受管车道承载），登记为待接线探针而非删除；审查时决定接入审计车道或随批次退役。"
-    },
-    "scripts/ops/validate_finance_business_categories.sh": {
-      "disposition": "runtime_audit_probe",
-      "owner": "platform-team",
-      "reason": "对受管数据库执行一次性运行时审计的 make 外手工入口：odoo shell 管道消费 scripts/verify/<topic>_audit.py。验证对象是已集成批次的话题，能力仍需要（当前无受管车道承载），登记为待接线探针而非删除；审查时决定接入审计车道或随批次退役。"
-    },
-    "scripts/ops/validate_finance_business_category_runtime.sh": {
       "disposition": "runtime_audit_probe",
       "owner": "platform-team",
       "reason": "对受管数据库执行一次性运行时审计的 make 外手工入口：odoo shell 管道消费 scripts/verify/<topic>_audit.py。验证对象是已集成批次的话题，能力仍需要（当前无受管车道承载），登记为待接线探针而非删除；审查时决定接入审计车道或随批次退役。"
@@ -3394,21 +3349,6 @@
       "owner": "platform-team",
       "reason": "对受管数据库执行一次性运行时审计的 make 外手工入口：odoo shell 管道消费 scripts/verify/<topic>_audit.py。验证对象是已集成批次的话题，能力仍需要（当前无受管车道承载），登记为待接线探针而非删除；审查时决定接入审计车道或随批次退役。"
     },
-    "scripts/ops/validate_invoice_tax_business_categories.sh": {
-      "disposition": "runtime_audit_probe",
-      "owner": "platform-team",
-      "reason": "对受管数据库执行一次性运行时审计的 make 外手工入口：odoo shell 管道消费 scripts/verify/<topic>_audit.py。验证对象是已集成批次的话题，能力仍需要（当前无受管车道承载），登记为待接线探针而非删除；审查时决定接入审计车道或随批次退役。"
-    },
-    "scripts/ops/validate_invoice_tax_business_category_runtime.sh": {
-      "disposition": "runtime_audit_probe",
-      "owner": "platform-team",
-      "reason": "对受管数据库执行一次性运行时审计的 make 外手工入口：odoo shell 管道消费 scripts/verify/<topic>_audit.py。验证对象是已集成批次的话题，能力仍需要（当前无受管车道承载），登记为待接线探针而非删除；审查时决定接入审计车道或随批次退役。"
-    },
-    "scripts/ops/validate_invoice_tax_category_binding.sh": {
-      "disposition": "runtime_audit_probe",
-      "owner": "platform-team",
-      "reason": "对受管数据库执行一次性运行时审计的 make 外手工入口：odoo shell 管道消费 scripts/verify/<topic>_audit.py。验证对象是已集成批次的话题，能力仍需要（当前无受管车道承载），登记为待接线探针而非删除；审查时决定接入审计车道或随批次退役。"
-    },
     "scripts/ops/validate_invoice_tax_downstream_traceability.sh": {
       "disposition": "runtime_audit_probe",
       "owner": "platform-team",
@@ -3435,21 +3375,6 @@
       "reason": "对受管数据库执行一次性运行时审计的 make 外手工入口：odoo shell 管道消费 scripts/verify/<topic>_audit.py。验证对象是已集成批次的话题，能力仍需要（当前无受管车道承载），登记为待接线探针而非删除；审查时决定接入审计车道或随批次退役。"
     },
     "scripts/ops/validate_labor_usage_legacy_settlement_projection.sh": {
-      "disposition": "runtime_audit_probe",
-      "owner": "platform-team",
-      "reason": "对受管数据库执行一次性运行时审计的 make 外手工入口：odoo shell 管道消费 scripts/verify/<topic>_audit.py。验证对象是已集成批次的话题，能力仍需要（当前无受管车道承载），登记为待接线探针而非删除；审查时决定接入审计车道或随批次退役。"
-    },
-    "scripts/ops/validate_material_business_categories.sh": {
-      "disposition": "runtime_audit_probe",
-      "owner": "platform-team",
-      "reason": "对受管数据库执行一次性运行时审计的 make 外手工入口：odoo shell 管道消费 scripts/verify/<topic>_audit.py。验证对象是已集成批次的话题，能力仍需要（当前无受管车道承载），登记为待接线探针而非删除；审查时决定接入审计车道或随批次退役。"
-    },
-    "scripts/ops/validate_material_business_category_binding.sh": {
-      "disposition": "runtime_audit_probe",
-      "owner": "platform-team",
-      "reason": "对受管数据库执行一次性运行时审计的 make 外手工入口：odoo shell 管道消费 scripts/verify/<topic>_audit.py。验证对象是已集成批次的话题，能力仍需要（当前无受管车道承载），登记为待接线探针而非删除；审查时决定接入审计车道或随批次退役。"
-    },
-    "scripts/ops/validate_material_business_category_runtime.sh": {
       "disposition": "runtime_audit_probe",
       "owner": "platform-team",
       "reason": "对受管数据库执行一次性运行时审计的 make 外手工入口：odoo shell 管道消费 scripts/verify/<topic>_audit.py。验证对象是已集成批次的话题，能力仍需要（当前无受管车道承载），登记为待接线探针而非删除；审查时决定接入审计车道或随批次退役。"

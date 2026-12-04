@@ -402,20 +402,20 @@ assert.equal(settleRelationCreateDialog({
 assert.equal(backfillCount, 1);
 assert.equal(closeSearchCount, 1);
 
-const contextSwitchFormData: Record<string, unknown> = { business_category_id: 7, note: '保留未保存内容' };
-const contextSwitchKeywords: Record<string, string> = { business_category_id: '付款申请' };
+const contextSwitchFormData: Record<string, unknown> = { source_type: 7, note: '保留未保存内容' };
+const contextSwitchKeywords: Record<string, string> = { source_type: '来源类型' };
 let contextCode = '';
 let contextReloads = 0;
 let valueSeenByRouteGuard: unknown = 'not-observed';
 let otherDirtyValueSeenByRouteGuard = '';
 assert.equal(await applyInternalRelationContextSwitch({
-  fieldName: 'business_category_id',
+  fieldName: 'source_type',
   formData: contextSwitchFormData,
   relationKeywords: contextSwitchKeywords,
   previousValue: false,
   previousKeyword: '',
   replaceRoute: async () => {
-    valueSeenByRouteGuard = contextSwitchFormData.business_category_id;
+    valueSeenByRouteGuard = contextSwitchFormData.source_type;
     otherDirtyValueSeenByRouteGuard = String(contextSwitchFormData.note || '');
     contextCode = 'finance.payment.apply.pay';
   },
@@ -424,14 +424,14 @@ assert.equal(await applyInternalRelationContextSwitch({
 }), true);
 assert.equal(valueSeenByRouteGuard, false, 'internal context navigation must not dirty itself');
 assert.equal(otherDirtyValueSeenByRouteGuard, '保留未保存内容', 'unrelated dirty values must remain guarded');
-assert.equal(contextSwitchFormData.business_category_id, 7, 'selected required relation must survive route replacement');
-assert.equal(contextSwitchKeywords.business_category_id, '付款申请');
+assert.equal(contextSwitchFormData.source_type, 7, 'selected required relation must survive route replacement');
+assert.equal(contextSwitchKeywords.source_type, '来源类型');
 assert.equal(contextReloads, 1, 'an applied internal context route must reload exactly once');
 
 contextCode = '';
 contextReloads = 0;
 assert.equal(await applyInternalRelationContextSwitch({
-  fieldName: 'business_category_id',
+  fieldName: 'source_type',
   formData: contextSwitchFormData,
   relationKeywords: contextSwitchKeywords,
   previousValue: false,
@@ -440,7 +440,7 @@ assert.equal(await applyInternalRelationContextSwitch({
   contextApplied: () => false,
   reload: async () => { contextReloads += 1; },
 }), false);
-assert.equal(contextSwitchFormData.business_category_id, 7, 'cancelled navigation must preserve the selected relation');
+assert.equal(contextSwitchFormData.source_type, 7, 'cancelled navigation must preserve the selected relation');
 assert.equal(contextReloads, 0, 'cancelled navigation must not reload and clear the form');
 
 let settledDirtyCount = 0;
@@ -468,25 +468,25 @@ assert.equal(await settleRelationSelectionContextSwitch({
 }), false, 'cancelled context navigation must settle as an ordinary local selection');
 assert.equal(settledDirtyCount, 1, 'cancelled navigation must mark the selection dirty exactly once');
 assert.equal(settledDependentClearCount, 1, 'cancelled navigation must clear dependents exactly once');
-assert.equal(contextSwitchFormData.business_category_id, 7, 'cancel bookkeeping must retain the selected value');
+assert.equal(contextSwitchFormData.source_type, 7, 'cancel bookkeeping must retain the selected value');
 
 const rejectedContextFormData: Record<string, unknown> = {
-  business_category_id: 11,
+  source_type: 11,
   note: '拒绝后仍保留的其他未保存内容',
 };
-const rejectedContextKeywords: Record<string, string> = { business_category_id: '付款申请' };
+const rejectedContextKeywords: Record<string, string> = { source_type: '来源类型' };
 let rejectedReloads = 0;
 let rejectedGuardValue: unknown = 'not-observed';
 let rejectedErrorReports = 0;
 assert.equal(await settleRelationSelectionContextSwitch({
   switchContext: () => applyInternalRelationContextSwitch({
-    fieldName: 'business_category_id',
+    fieldName: 'source_type',
     formData: rejectedContextFormData,
     relationKeywords: rejectedContextKeywords,
     previousValue: false,
     previousKeyword: '',
     replaceRoute: async () => {
-      rejectedGuardValue = rejectedContextFormData.business_category_id;
+      rejectedGuardValue = rejectedContextFormData.source_type;
       throw new Error('ROUTE_REPLACE_REJECTED');
     },
     contextApplied: () => false,
@@ -507,8 +507,8 @@ assert.equal(settledError, 'ROUTE_REPLACE_REJECTED', 'rejected navigation must r
 assert.equal(rejectedErrorReports, 1, 'rejected navigation must report its error exactly once');
 assert.equal(rejectedGuardValue, false, 'the selected relation must not trip its own route guard');
 assert.equal(rejectedReloads, 0, 'rejected navigation must never reload');
-assert.equal(rejectedContextFormData.business_category_id, 11, 'rejected navigation must restore the selected value');
-assert.equal(rejectedContextKeywords.business_category_id, '付款申请', 'rejected navigation must restore the selected label');
+assert.equal(rejectedContextFormData.source_type, 11, 'rejected navigation must restore the selected value');
+assert.equal(rejectedContextKeywords.source_type, '来源类型', 'rejected navigation must restore the selected label');
 assert.equal(rejectedContextFormData.note, '拒绝后仍保留的其他未保存内容', 'other unsaved fields must remain protected');
 
 function snapshot(): ContractV2Snapshot {
@@ -4316,7 +4316,7 @@ explainedUnavailableSnapshot.workflowContract = {
     method: 'transition_42',
     enabled: false,
     reason_code: 'PROJECT_TERMINAL_BLOCKED',
-    blocked_message: '存在未完结付款申请，暂不能关闭项目。',
+    blocked_message: '存在未完结来源类型，暂不能关闭项目。',
     target: { model: 'project.project', id: 7, method: 'transition_42' },
   }],
 };
@@ -4327,7 +4327,7 @@ assert.equal(explainedUnavailable.enabled, false);
 assert.equal(explainedUnavailable.reasonCode, 'PROJECT_TERMINAL_BLOCKED');
 assert.equal(
   explainedUnavailable.reasonMessage,
-  '存在未完结付款申请，暂不能关闭项目。',
+  '存在未完结来源类型，暂不能关闭项目。',
   'workflow-disabled actions must retain the backend user-facing reason',
 );
 console.log('[canonical_form_presenter] complete declaration identity cases PASS count=10');
@@ -4546,7 +4546,7 @@ const explainedStateDeniedSnapshot = declaredSnapshot({
   enabled: false,
   disabled: true,
   reasonCode: 'STATE_NOT_APPROVED',
-  reasonMessage: '付款申请必须处于已批准状态。',
+  reasonMessage: '来源类型必须处于已批准状态。',
   visible: {
     attrs: {
       invisible: { kind: 'field_compare', field: 'state', operator: '!=', value: 'approved' },
@@ -4556,7 +4556,7 @@ const explainedStateDeniedSnapshot = declaredSnapshot({
 explainedStateDeniedSnapshot.statusContract.buttonStatus[0].visible = true;
 explainedStateDeniedSnapshot.statusContract.buttonStatus[0].disabled = true;
 explainedStateDeniedSnapshot.statusContract.buttonStatus[0].reasonCode = 'STATE_NOT_APPROVED';
-explainedStateDeniedSnapshot.statusContract.buttonStatus[0].reasonMessage = '付款申请必须处于已批准状态。';
+explainedStateDeniedSnapshot.statusContract.buttonStatus[0].reasonMessage = '来源类型必须处于已批准状态。';
 explainedStateDeniedSnapshot.statusContract.buttonStatus[0].visibilityExplanation = 'business_state';
 const explainedStateDenied = presentContractV2Form(
   createContractV2Store(decodeContractV2Snapshot(explainedStateDeniedSnapshot)), 'edit',
@@ -4569,7 +4569,7 @@ assert.equal(
 assert.equal(explainedStateDenied?.enabled, false, 'the explained business-state denial must remain disabled');
 assert.equal(
   explainedStateDenied?.reasonMessage,
-  '付款申请必须处于已批准状态。',
+  '来源类型必须处于已批准状态。',
   'the explained business-state denial must keep its user-facing reason',
 );
 
@@ -4590,7 +4590,7 @@ assert.equal(
 );
 assert.equal(
   unprovenStateDenied?.reasonMessage,
-  '付款申请必须处于已批准状态。',
+  '来源类型必须处于已批准状态。',
   'explicit business unavailability retains the backend reason',
 );
 

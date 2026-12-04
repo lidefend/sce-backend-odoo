@@ -31,23 +31,6 @@ export function buildRouteContractContext(routeQuery: Record<string, unknown>) {
   Object.entries(routeQuery).forEach(([key, value]) => {
     if (key.startsWith('default_')) context[key] = normalizeRouteDefault(value);
   });
-  [
-    'current_business_category_code',
-    'default_business_category_code',
-    'allowed_business_category_codes',
-    'current_business_category_label',
-    'default_business_category_label',
-  ].forEach((key) => {
-    const value = routeQuery[key];
-    if (value === undefined || value === null || value === '') return;
-    if (Array.isArray(value)) {
-      const items = value.map((item) => String(item || '').trim()).filter((item) => item !== '');
-      if (items.length) context[key] = items;
-      return;
-    }
-    const text = String(value).trim();
-    if (text) context[key] = text;
-  });
   const intakeMode = String(routeQuery.intake_mode || '').trim().toLowerCase();
   if (intakeMode === 'quick' || intakeMode === 'standard') context.intake_mode = intakeMode;
   return context;
@@ -102,28 +85,6 @@ export function normalizeSearchFilters(rows: unknown) {
       };
     })
     .filter((row) => row.key && row.label);
-}
-
-export function resolveBusinessCategoryContext(params: {
-  contractRecord: unknown;
-  routeQuery: Record<string, unknown>;
-  relationBusinessCategoryLabel: string;
-  relationBusinessCategorySelected: boolean;
-}) {
-  const query = params.routeQuery;
-  return {
-    label: String(
-      query.current_business_category_label
-      || query.default_business_category_label
-      || (params.relationBusinessCategorySelected ? params.relationBusinessCategoryLabel : '')
-      || '',
-    ).trim(),
-    code: String(
-      query.current_business_category_code
-      || query.default_business_category_code
-      || '',
-    ).trim(),
-  };
 }
 
 export function buildWorkflowTransitions(params: {

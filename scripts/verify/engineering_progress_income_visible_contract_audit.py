@@ -17,7 +17,7 @@ VIEW_XMLID = "smart_construction_core.view_sc_receipt_income_engineering_progres
 ACTION_NAME = "工程进度款收入登记"
 MODEL_NAME = "sc.receipt.income"
 EXPECTED_DOMAIN = [
-    ("business_category_id.code", "=", "finance.receipt.income.progress"),
+    ("income_category", "=", "工程进度款收入"),
 ]
 EXPECTED_FIELDS = [
     ("state", "单据状态"),

@@ -13,7 +13,6 @@ from psycopg2 import sql
 
 INCLUDE_PREFIXES = ("sc.", "project.", "construction.", "payment.", "tender.")
 EXCLUDE_MODELS = {
-    "sc.business.category",
 }
 EXCLUDE_PREFIXES = (
     "sc.legacy.",

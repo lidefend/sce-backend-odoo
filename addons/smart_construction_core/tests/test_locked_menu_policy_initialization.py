@@ -529,7 +529,6 @@ class TestLockedMenuPolicyInitialization(TransactionCase):
 
     def test_product_configuration_surface_migration_adds_all_missing_menus_once(self):
         missing_xmlids = {
-            "smart_construction_core.menu_sc_business_category",
             "smart_construction_core.menu_sc_dictionary",
             "smart_construction_core.menu_sc_project_cost_code",
             "smart_construction_core.menu_sc_project_stage_requirement_items",
@@ -620,7 +619,6 @@ class TestLockedMenuPolicyInitialization(TransactionCase):
             "smart_construction_core.menu_sc_business_config_center"
         )
         for xmlid in (
-            "smart_construction_core.menu_sc_business_category",
             "smart_construction_core.menu_sc_dictionary",
             "smart_construction_core.menu_sc_project_cost_code",
             "smart_construction_core.menu_sc_project_stage_requirement_items",

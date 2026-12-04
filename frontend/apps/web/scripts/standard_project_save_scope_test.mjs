@@ -18,7 +18,7 @@ for (const [key, value] of [['ids', [11]], ['ids', [10, 11]], ['model', 'payment
   });
 }
 
-import { expenseProbeWriteKind, permitsExpensePolicyWrite } from './standard_expense_success_scope.mjs';
+import { expenseProbeWriteKind } from './standard_expense_success_scope.mjs';
 const expenseScope = { phase: 'create', id: 120, request: { op: 'create', model: 'sc.expense.claim',
   vals: { summary: 'TPL53-EXPENSE-SUCCESS-1790802321792' }, context: { company_id: 8, menu_id: '564', action_id: '758' } }, filename: 'probe.txt', data: 'ZmlsZQ==' };
 test('expense writes bind exact create request and reject changed values/role/replay', () => {
@@ -42,18 +42,6 @@ test('expense submit binds identity, entry and exact action', () => {
   assert.equal(expenseProbeWriteKind('fixture_role_finance', body, scope), 'submit');
   assert.equal(expenseProbeWriteKind('fixture_role_finance', { ...body, meta: { menu_id: 545, action_id: 775 } }, scope), null);
   assert.equal(expenseProbeWriteKind('fixture_role_finance', { ...body, params: { ...body.params, button: { name: 'action_done', type: 'object' } } }, scope), null);
-});
-
-test('expense policy permit binds administrator, exact record, field and allowed value', () => {
-  const permit = { id: 18, value: 'recommended' };
-  const body = { intent: 'api.data', params: { op: 'write', model: 'sc.business.category', ids: [18], vals: { attachment_policy: 'recommended' } } };
-  assert.equal(permitsExpensePolicyWrite('fixture_role_config_admin', body, permit), true);
-  assert.equal(permitsExpensePolicyWrite('fixture_role_finance', body, permit), false);
-  assert.equal(permitsExpensePolicyWrite('fixture_role_config_admin', body, null), false);
-  for (const patch of [{ ids: [19] }, { ids: [18, 19] }, { op: 'create' }, { model: 'sc.expense.claim' },
-    { vals: { attachment_policy: 'none' } }, { vals: { attachment_policy: 'recommended', active: false } }]) {
-    assert.equal(permitsExpensePolicyWrite('fixture_role_config_admin', { ...body, params: { ...body.params, ...patch } }, permit), false);
-  }
 });
 
 test('expense partial upload permits only current exact file and rejects confirmed replay', () => {
@@ -226,15 +214,14 @@ test('version review action permit binds actual review origin and actor without 
 
 import { paymentReviewWriteKind } from './standard_expense_success_scope.mjs';
 const paymentDefaults = { company_id: 8, default_payment_request_id: 1710, default_project_id: 10,
-  default_partner_id: 56, default_planned_amount: 2000, default_document_no: 'FE-A-PR-003',
-  default_business_category_id: 16, default_business_category_code: 'finance.payment.execution.partner' };
+  default_partner_id: 56, default_planned_amount: 2000, default_document_no: 'FE-A-PR-003' };
 const paymentScope = { model: 'sc.payment.execution', marker: 'TPL53-PAYMENT-REVIEW-1790816000000',
   source: { id: 1710, company_id: 8 }, baseline: { execution_ids: [186], source: [{ id: 1710, company_id: [8, 'A'],
     project_id: [10, 'Project'], partner_id: [56, 'Partner'], amount: 2000, unpaid_amount: 2000, state: 'approved' }] },
   phase: 'create', paymentDate: '2026-10-01',
   continuation: { id: 803, menu_id: 335, res_model: 'sc.payment.execution', context: paymentDefaults },
   request: { op: 'create', model: 'sc.payment.execution', context: { ...paymentDefaults, action_id: 803, menu_id: 335 },
-    vals: { business_category_id: 16, date_payment: '2026-10-01', paid_amount: 1, planned_amount: 2000,
+    vals: { date_payment: '2026-10-01', paid_amount: 1, planned_amount: 2000,
       payment_method: '银行转账', document_no: 'FE-A-PR-003', note: 'TPL53-PAYMENT-REVIEW-1790816000000',
       payment_account_name: 'FE Company A Operating Account', payment_bank_name: 'FE Construction Bank',
       payment_account_no: 'FE-PAYER-0001', attachment_ids: [[6, 0, []]] } } };
@@ -298,7 +285,7 @@ test('payment review continuation only opens the authorized source without grant
 
 test('payment create binds native defaults and baseline even when captured request is replaced', () => {
   for (const patch of [{ default_payment_request_id: 30 }, { default_state: 'confirmed' }, { default_project_id: 99 },
-    { default_company_id: 1 }, { default_business_category_id: 17 }]) {
+    { default_company_id: 1 }]) {
     const request = { ...paymentScope.request, context: { ...paymentScope.request.context, ...patch } };
     assert.equal(paymentReviewWriteKind('fixture_role_pfl035_finance_user', { intent: 'api.data', params: request }, { ...paymentScope, request }), null);
   }
@@ -446,10 +433,9 @@ function paymentSourceFixture(kind = 'subcontract') {
   r.readback = { record: source, unreserved_amount: 100 };
   const marker = `TPL53-PAYMENT-SOURCE-${kind.toUpperCase()}-1790802321792`;
   const scope = { receipt: r, source, marker, menuId: 545, actionId: 775, phase: 'create', id: null,
-    dateRequest: '2026-10-01', businessCategoryId: 12, request: { op: 'create', model: 'payment.request',
+    dateRequest: '2026-10-01', request: { op: 'create', model: 'payment.request',
       vals: { note: marker, project_id: r.project_id, [r.source_field]: 40, amount: 100, partner_id: 744, currency_id: 6, type: 'pay' },
       context: { company_id: 8, allowed_company_ids: [8, 9], menu_id: '545', action_id: '775', default_type: 'pay',
-        default_business_category_code: 'finance.payment.apply.pay', allowed_business_category_codes: ['finance.payment.apply.pay'],
         lang: 'zh_CN', search_default_type_pay: 1, search_default_group_by_project_id: 1 } } };
   return scope;
 }
@@ -480,7 +466,7 @@ test('payment source rejects forged captured values and carrier contexts', () =>
     const s = paymentSourceFixture(); s.request[carrier] = { context: { skip_validation_check: true } };
     assert.equal(paymentSourceDraftWriteKind('fixture_role_finance', { intent: 'api.data', params: s.request }, s), null, carrier);
   }
-  for (const context of [{ company_id: 9 }, { allowed_company_ids: [8, 9, 10] }, { allowed_business_category_codes: ['finance.payment.apply.receive'] }, { default_state: 'approved' }, { skip_validation_check: true }]) {
+  for (const context of [{ company_id: 9 }, { allowed_company_ids: [8, 9, 10] }, { default_state: 'approved' }, { skip_validation_check: true }]) {
     const s = paymentSourceFixture();
     assert.equal(paymentSourceDraftWriteKind('fixture_role_finance', { intent: 'api.data', params: s.request, context }, s), null);
     s.request.context = { ...s.request.context, ...context };

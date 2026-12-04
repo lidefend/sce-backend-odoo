@@ -374,29 +374,30 @@ class ScInterfundMovementFact(models.Model):
                         20000000 + loan.id AS id,
                         COALESCE(loan.name, '借款事实') AS display_name,
                         CASE
-                            WHEN category.code = 'finance.loan.contractor_project_borrow'
-                              OR (category.id IS NULL AND COALESCE(loan.purpose, '') ILIKE '%借%项目%款%')
+                            WHEN COALESCE(loan.purpose, '') ILIKE '%承包人借项目款%'
+                              OR COALESCE(loan.purpose, '') ILIKE '%借%项目%款%'
                                 THEN 'project_to_contractor_borrow'
                             ELSE 'company_to_project_borrow'
                         END AS movement_type,
                         CASE
-                            WHEN category.code = 'finance.loan.contractor_project_borrow'
-                              OR (category.id IS NULL AND COALESCE(loan.purpose, '') ILIKE '%借%项目%款%')
+                            WHEN COALESCE(loan.purpose, '') ILIKE '%承包人借项目款%'
+                              OR COALESCE(loan.purpose, '') ILIKE '%借%项目%款%'
                                 THEN 'out'
                             ELSE 'in'
                         END AS direction,
                         CASE
-                            WHEN category.code IN ('finance.loan.contractor_project_borrow', 'finance.loan.project_borrow_company')
+                            WHEN COALESCE(loan.purpose, '') ILIKE '%承包人借项目款%'
+                              OR COALESCE(loan.purpose, '') ILIKE '%项目借公司款%'
                                 THEN 'high'
                             ELSE 'medium'
                         END AS classification_confidence,
                         CASE
-                            WHEN category.code = 'finance.loan.contractor_project_borrow'
-                                THEN 'business_category=finance.loan.contractor_project_borrow'
-                            WHEN category.code = 'finance.loan.project_borrow_company'
-                                THEN 'business_category=finance.loan.project_borrow_company'
+                            WHEN COALESCE(loan.purpose, '') ILIKE '%承包人借项目款%'
+                                THEN 'purpose=承包人借项目款'
+                            WHEN COALESCE(loan.purpose, '') ILIKE '%项目借公司款%'
+                                THEN 'purpose=项目借公司款登记'
                             WHEN COALESCE(loan.purpose, '') ILIKE '%借%项目%款%'
-                                THEN 'fallback: loan_type=borrowing_request and ordered purpose text matches 借...项目...款'
+                                THEN 'loan_type=borrowing_request and ordered purpose text matches 借...项目...款'
                             ELSE 'loan_type=borrowing_request and direction=borrowed_fund'
                         END AS classification_reason,
                         'sc.financing.loan' AS source_model,
@@ -404,8 +405,6 @@ class ScInterfundMovementFact(models.Model):
                         loan.name AS source_record_name,
                         loan.document_no AS source_document_no,
                         CASE
-                            WHEN category.id IS NOT NULL
-                                THEN COALESCE(category.name->>'zh_CN', category.name->>'en_US', category.code)
                             WHEN COALESCE(loan.purpose, '') ILIKE '%借%项目%款%'
                                 THEN '承包人借项目款'
                             ELSE '项目借公司款登记'
@@ -415,26 +414,26 @@ class ScInterfundMovementFact(models.Model):
                         loan.currency_id,
                         COALESCE(loan.amount, 0.0) AS amount,
                         CASE
-                            WHEN category.code = 'finance.loan.contractor_project_borrow'
-                              OR (category.id IS NULL AND COALESCE(loan.purpose, '') ILIKE '%借%项目%款%')
+                            WHEN COALESCE(loan.purpose, '') ILIKE '%承包人借项目款%'
+                              OR COALESCE(loan.purpose, '') ILIKE '%借%项目%款%'
                                 THEN loan.project_id
                             ELSE NULL::integer
                         END AS source_project_id,
                         CASE
-                            WHEN category.code = 'finance.loan.contractor_project_borrow'
-                              OR (category.id IS NULL AND COALESCE(loan.purpose, '') ILIKE '%借%项目%款%')
+                            WHEN COALESCE(loan.purpose, '') ILIKE '%承包人借项目款%'
+                              OR COALESCE(loan.purpose, '') ILIKE '%借%项目%款%'
                                 THEN p.project_name
                             ELSE NULL::varchar
                         END AS source_project_name,
                         CASE
-                            WHEN category.code = 'finance.loan.contractor_project_borrow'
-                              OR (category.id IS NULL AND COALESCE(loan.purpose, '') ILIKE '%借%项目%款%')
+                            WHEN COALESCE(loan.purpose, '') ILIKE '%承包人借项目款%'
+                              OR COALESCE(loan.purpose, '') ILIKE '%借%项目%款%'
                                 THEN NULL::integer
                             ELSE loan.project_id
                         END AS target_project_id,
                         CASE
-                            WHEN category.code = 'finance.loan.contractor_project_borrow'
-                              OR (category.id IS NULL AND COALESCE(loan.purpose, '') ILIKE '%借%项目%款%')
+                            WHEN COALESCE(loan.purpose, '') ILIKE '%承包人借项目款%'
+                              OR COALESCE(loan.purpose, '') ILIKE '%借%项目%款%'
                                 THEN NULL::varchar
                             ELSE p.project_name
                         END AS target_project_name,
@@ -453,7 +452,6 @@ class ScInterfundMovementFact(models.Model):
                     FROM sc_financing_loan loan
                     LEFT JOIN project_names p ON p.id = loan.project_id
                     LEFT JOIN res_partner rp ON rp.id = loan.partner_id
-                    LEFT JOIN sc_business_category category ON category.id = loan.business_category_id
                     WHERE loan.active IS TRUE
                       AND loan.loan_type = 'borrowing_request'
                       AND loan.direction = 'borrowed_fund'
@@ -463,27 +461,15 @@ class ScInterfundMovementFact(models.Model):
                         30000000 + claim.id AS id,
                         COALESCE(claim.name, '还款事实') AS display_name,
                         CASE
-                            WHEN category.code = 'finance.repayment.contractor_project'
-                                THEN 'contractor_to_project_repay'
-                            WHEN category.code IN ('finance.repayment.project_company', 'finance.repayment.registration')
-                                THEN 'project_to_company_repay'
                             WHEN claim.claim_type = 'project_company_repay'
                                 THEN 'project_to_company_repay'
                             ELSE 'contractor_to_project_repay'
                         END AS movement_type,
                         CASE
-                            WHEN category.code = 'finance.repayment.contractor_project' THEN 'in'
-                            WHEN category.code IN ('finance.repayment.project_company', 'finance.repayment.registration') THEN 'out'
                             WHEN claim.claim_type = 'project_company_repay' THEN 'out'
                             ELSE 'in'
                         END AS direction,
                         CASE
-                            WHEN category.code IN (
-                                'finance.repayment.contractor_project',
-                                'finance.repayment.project_company',
-                                'finance.repayment.registration'
-                            )
-                                THEN 'high'
                             WHEN claim.claim_type = 'project_company_repay'
                              AND claim.expense_type = '项目还公司款登记'
                                 THEN 'high'
@@ -492,12 +478,6 @@ class ScInterfundMovementFact(models.Model):
                             ELSE 'high'
                         END AS classification_confidence,
                         CASE
-                            WHEN category.code IN (
-                                'finance.repayment.contractor_project',
-                                'finance.repayment.project_company',
-                                'finance.repayment.registration'
-                            )
-                                THEN 'business_category=' || category.code
                             WHEN claim.claim_type = 'project_company_repay'
                              AND claim.expense_type = '项目还公司款登记'
                                 THEN 'claim_type=project_company_repay and expense_type=项目还公司款登记'
@@ -549,7 +529,6 @@ class ScInterfundMovementFact(models.Model):
                     FROM sc_expense_claim claim
                     LEFT JOIN project_names p ON p.id = claim.project_id
                     LEFT JOIN res_partner rp ON rp.id = claim.partner_id
-                    LEFT JOIN sc_business_category category ON category.id = claim.business_category_id
                     WHERE claim.active IS TRUE
                       AND (
                             claim.claim_type = 'project_company_repay'

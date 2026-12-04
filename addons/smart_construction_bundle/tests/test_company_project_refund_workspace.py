@@ -66,20 +66,19 @@ class TestCompanyProjectRefundWorkspace(BusinessTransactionCase):
         self.assertTrue(policy.get("menu_groups"), policy)
         self.assertTrue(workspace._sc_route_authority(), "published route authority empty after successful policy/gate")
         cases = (
-            (workspace.action_deduction_refund, "sc.expense.claim", "finance.deduction.refund"),
-            (workspace.action_bid_deposit_return, "sc.expense.claim", "finance.deposit.bid.return"),
-            (workspace.action_contract_deposit_return, "sc.expense.claim", "finance.deposit.contract.return"),
-            (workspace.action_self_funding_refund, "sc.self.funding.registration", "finance.self_funding.refund"),
+            (workspace.action_deduction_refund, "sc.expense.claim"),
+            (workspace.action_bid_deposit_return, "sc.expense.claim"),
+            (workspace.action_contract_deposit_return, "sc.expense.claim"),
+            (workspace.action_self_funding_refund, "sc.self.funding.registration"),
         )
         resolved = 0
-        for call, model, category in cases:
+        for call, model in cases:
             action = call()
             resolved += 1
             self.assertEqual(action["res_model"], model)
             self.assertEqual(action["view_mode"], "form")
             self.assertEqual(action["context"]["default_project_id"], self.project.id)
             self.assertEqual(action["context"]["default_partner_id"], self.partner.id)
-            self.assertEqual(action["context"]["default_business_category_code"], category)
             self.assertEqual(action["menu_id"], self.env.ref("smart_construction_core.menu_sc_product_company_project_refund_v1").id)
         self.assertEqual(resolved, len(cases), "every declared handling carrier must be operable")
 

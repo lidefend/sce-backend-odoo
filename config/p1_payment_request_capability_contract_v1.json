@@ -61,7 +61,6 @@
     "acceptance_fixture_and_audit": [
       "addons/smart_construction_acceptance_fixture/tools/frontend_productization_fixture.py",
       "scripts/audit/generate_nav_product_exposure.py",
-      "scripts/verify/finance_business_category_action_audit.py",
       "scripts/verify/finance_handling_http_surface_smoke.py",
       "scripts/verify/frontend_delivery_hardening_runtime_ids.py",
       "scripts/verify/frontend_financial_workspace_runtime_ids.py",

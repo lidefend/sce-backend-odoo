@@ -88,12 +88,20 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
         cases = {
             "addons/smart_core/utils/backend_contract_boundaries.py":
                 "verify.business_config.unit",
-            "addons/smart_construction_core/views/support/business_category_views.xml":
-                "verify.role_capability_group_authority.unit",
         }
         for path, target in cases.items():
             with self.subTest(path=path):
                 self.assertIn(target, select_iteration_targets([path]))
+
+    def test_business_category_retirement_guard_has_exact_owner(self):
+        selected = set(select_iteration_targets([
+            "scripts/verify/business_category_retirement_guard.py",
+        ]))
+        self.assertTrue({
+            "verify.business_config.unit",
+            "verify.guard.registry",
+            "verify.verification.lane_coverage",
+        }.issubset(selected))
 
     def test_audited_producers_keep_live_make_owners_without_business_suites(self):
         from scripts.audit.verification_lane_coverage import parse_make
@@ -3015,7 +3023,6 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
         for path in (
             "addons/smart_construction_core/security/sc_role_entry_groups.xml",
             "addons/smart_construction_core/security/sc_discover_entry_groups.xml",
-            "addons/smart_construction_core/tests/test_business_category_entry_policy.py",
         ):
             with self.subTest(path=path):
                 self.assertEqual(

@@ -77,7 +77,7 @@
                             'identity_fields': ['name'],
                             'columns': 2,
                             'sections': [
-                                {'key': 'processing_main', 'title': '办理主信息', 'sequence': 10, 'columns': 2, 'fields': ['state', 'validation_status', 'name', 'type', 'payment_flow_label', 'business_category_id', 'date_request']},
+                                {'key': 'processing_main', 'title': '办理主信息', 'sequence': 10, 'columns': 2, 'fields': ['state', 'validation_status', 'name', 'type', 'payment_flow_label', 'date_request']},
                                 {'key': 'project_contract', 'title': '项目与合同', 'sequence': 20, 'columns': 2, 'fields': ['project_id', 'company_id', 'partner_id', 'contract_id', 'settlement_id', 'material_settlement_id']},
                                 {'key': 'request_amount', 'title': '申请金额', 'sequence': 30, 'columns': 2, 'fields': ['amount', 'amount_uppercase', 'request_amount_display', 'paid_amount_total', 'unpaid_amount', 'currency_id']},
                                 {'key': 'payment_account', 'title': '收付款账户', 'sequence': 40, 'columns': 2, 'fields': ['payer_unit', 'actual_payee_unit', 'payment_account_name', 'payment_bank_name', 'payment_account_no', 'partner_account_name', 'partner_bank_name', 'partner_bank_account']},
@@ -91,7 +91,7 @@
                                 {'name': 'name', 'sequence': 30},
                                 {'name': 'type', 'sequence': 40},
                                 {'name': 'payment_flow_label', 'sequence': 50, 'readonly': True},
-                                {'name': 'business_category_id', 'sequence': 60},
+                                {'sequence': 60},
                                 {'name': 'date_request', 'sequence': 70},
                                 {'name': 'project_id', 'sequence': 80},
                                 {'name': 'company_id', 'sequence': 90, 'readonly': True},

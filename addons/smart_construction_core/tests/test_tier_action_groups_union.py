@@ -131,10 +131,8 @@ class TestTierActionGroupsUnion(TransactionCase):
             {
                 "project_id": project.id,
                 "partner_id": self._create_partner("TIER-UNION-NORAISE Partner").id,
-                "business_category_id": self.env.ref(
-                    "smart_construction_core.business_category_finance_deduction_bill"
-                ).id,
                 "claim_type": "expense",
+                "expense_type": "扣款单",
                 "amount": 100.0,
             }
         )

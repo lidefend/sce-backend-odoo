@@ -1,0 +1,46 @@
+schema_version: 1
+
+goal:
+  id: RETIRE-BUSINESS-CATEGORY-01-20261204
+  title: "Retire business categories in favor of product scenarios"
+  status: active
+  formal_product_layer: "P1 construction product definition with P0 contract consumption"
+  layer_target: >-
+    Product scenario directory, scenario entry navigation, native business model
+    fields, and Contract V2 page projection.
+  module:
+    - smart_core
+    - smart_construction_core
+  standard_vs_user_specific: construction_industry_standard
+  objective: >-
+    Remove sc.business.category as a product directory, policy carrier, form source
+    and document classification field. Product scenarios and their native menu/action
+    entries are the only user-facing handling directory; ui.business.config.contract
+    is the only maintained form structure.
+  why_here:
+    - smart_construction_core owns construction product scenarios, menus, actions and industry models.
+    - smart_core owns generic page contract assembly and must not retain a category-specific second source.
+    - Development has no generated database requiring migration, so the clean product model can be rebuilt.
+  why_not_elsewhere:
+    - The frontend must not translate or infer a retired category into a scenario.
+    - A compatibility model would preserve the duplicate fact source and is explicitly excluded.
+    - Business records must use native model fields or scenario navigation facts rather than a second catalog.
+  blast_radius:
+    - Business category model, seed, menu, action, views, ACL and product-scenario registry.
+    - business_category_id fields and domains across construction business models and contracts.
+    - smart_core category form/default/relation projections and affected tests.
+  acceptance:
+    - sc.business.category no longer exists in the active product model or data load.
+    - No active menu, action, view or ACL exposes a business-category directory.
+    - No business model declares business_category_id or resolves category defaults.
+    - Contract V2 has no business-category form/default/relation source.
+    - Product scenario and native menu/action facts remain the only handling directory.
+    - Fresh disposable installation and affected non-zero tests pass.
+  exclusions:
+    - No persistent development, acceptance or production database migration.
+    - No deployment before a fresh database rebuild is verified.
+    - No unrelated worktree changes.
+  rollback: >-
+    Revert the retirement commits; because no generated database is retained,
+    restoring the previous source and rebuilding the development database restores
+    the former business-category model.

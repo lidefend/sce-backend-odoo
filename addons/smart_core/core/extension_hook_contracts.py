@@ -30,7 +30,6 @@ SINGLE_OWNER_HOOKS = frozenset({
     "smart_core_build_project_execution_service",
     "smart_core_build_project_plan_bootstrap_service",
     "smart_core_build_settlement_slice_service",
-    "smart_core_business_category_policy_bindings",
     "smart_core_business_config_admin_group_xmlids",
     "smart_core_business_config_approval_policy_refs",
     "smart_core_business_config_approval_targets",

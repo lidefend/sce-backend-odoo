@@ -54,14 +54,6 @@ class ScFundAccountOperation(models.Model):
         tracking=True,
         index=True,
     )
-    business_category_id = fields.Many2one(
-        "sc.business.category",
-        string="业务分类",
-        domain="[('target_model', '=', 'sc.fund.account.operation')]",
-        index=True,
-        tracking=True,
-        ondelete="restrict",
-    )
     operation_date = fields.Date(
         string="单据日期",
         required=True,
@@ -458,7 +450,6 @@ class ScFundAccountOperation(models.Model):
             if context_note:
                 vals.setdefault("note", context_note)
             vals = self._normalize_fund_relation_values(vals)
-            vals.setdefault("business_category_id", self._resolve_business_category_id(vals))
             if vals.get("name", "/") == "/":
                 vals["name"] = seq.next_by_code("sc.fund.account.operation") or _("资金账户操作单")
         return super().create(vals_list)
@@ -507,32 +498,6 @@ class ScFundAccountOperation(models.Model):
     def unlink(self):
         self._assert_readonly_legacy_archive_not_mutated()
         return super().unlink()
-
-    @api.model
-    def _resolve_business_category_code(self, vals):
-        code = (
-            vals.get("business_category_code")
-            or self.env.context.get("default_business_category_code")
-            or self.env.context.get("business_category_code")
-            or self.env.context.get("current_business_category_code")
-        )
-        if code:
-            return code
-        operation_type = vals.get("operation_type") or self.env.context.get("default_operation_type")
-        if operation_type == "fund_daily_report":
-            return "finance.fund.daily_report"
-        if operation_type == "balance_adjustment":
-            return "finance.fund.balance_adjustment"
-        return "finance.fund.transfer"
-
-    @api.model
-    def _resolve_business_category_id(self, vals):
-        code = self._resolve_business_category_code(vals)
-        category = self.env["sc.business.category"].sudo().search(
-            [("code", "=", code), ("target_model", "=", self._name)],
-            limit=1,
-        )
-        return category.id if category else False
 
     def action_confirm(self):
         self._assert_readonly_legacy_archive_not_mutated()
@@ -723,8 +688,6 @@ class ScFundAccountOperation(models.Model):
         return {
             "state": self.state,
             "operation_type": self.operation_type,
-            "business_category_id": self.business_category_id.id,
-            "business_category_code": self.business_category_id.code,
             "operation_date": fields.Date.to_string(self.operation_date) if self.operation_date else False,
             "source_account_id": self.source_account_id.id,
             "target_account_id": self.target_account_id.id,

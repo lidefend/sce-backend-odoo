@@ -47,7 +47,6 @@ def _config_center_product_baseline_menu_xmlids_hook(env, hook_name, *args, **kw
         "smart_construction_core.menu_sc_business_config_center",
         "smart_construction_core.menu_sc_business_base_config_group",
         "smart_construction_core.menu_sc_lowcode_system_config_group",
-        "smart_construction_core.menu_sc_business_category",
         "smart_construction_core.menu_sc_dictionary",
         "smart_construction_core.menu_sc_approval_scope",
         "smart_construction_core.menu_sc_approval_policy",
@@ -2293,7 +2292,6 @@ class TestMenuConfigurationAudit(unittest.TestCase):
         config_center = _Menu(297, "配置中心", parent=root, sequence=70)
         business_base = _Menu(852, "业务基础数据", parent=config_center, sequence=10)
         lowcode = _Menu(853, "低代码系统配置", parent=config_center, sequence=20)
-        business_category = _Menu(410, "业务分类字典", parent=business_base, sequence=5, action="ir.actions.act_window(1010,)")
         dictionary = _Menu(449, "数据字典", parent=business_base, sequence=70, action="ir.actions.act_window(1011,)")
         approval_scope = _Menu(414, "审批岗位人员", parent=business_base, sequence=30, action="ir.actions.act_window(1012,)")
         approval_policy = _Menu(413, "审批配置", parent=business_base, sequence=31, action="ir.actions.act_window(1013,)")
@@ -2310,7 +2308,6 @@ class TestMenuConfigurationAudit(unittest.TestCase):
                 config_center,
                 business_base,
                 lowcode,
-                business_category,
                 dictionary,
                 approval_scope,
                 approval_policy,
@@ -2321,13 +2318,12 @@ class TestMenuConfigurationAudit(unittest.TestCase):
                 form_policy,
                 custom_field,
             ],
-            visible_ids=[291, 464, 297, 852, 853, 410, 449, 414, 413, 451, 406, 827, 646, 644, 645],
+            visible_ids=[291, 464, 297, 852, 853, 449, 414, 413, 451, 406, 827, 646, 644, 645],
         )
         xmlid_rows = [
             (297, "menu_sc_business_config_center"),
             (852, "menu_sc_business_base_config_group"),
             (853, "menu_sc_lowcode_system_config_group"),
-            (410, "menu_sc_business_category"),
             (449, "menu_sc_dictionary"),
             (414, "menu_sc_approval_scope"),
             (413, "menu_sc_approval_policy"),
@@ -2343,7 +2339,6 @@ class TestMenuConfigurationAudit(unittest.TestCase):
                 "ir.ui.menu": menus,
                 "ir.actions.act_window": _ActionWindowModel([
                     _ActionWindow(1009, res_model="ui.business.config.contract"),
-                    _ActionWindow(1010, res_model="sc.business.category"),
                     _ActionWindow(1011, res_model="sc.dictionary"),
                     _ActionWindow(1012, res_model="sc.approval.scope"),
                     _ActionWindow(1013, res_model="sc.approval.policy"),
@@ -2413,7 +2408,7 @@ class TestMenuConfigurationAudit(unittest.TestCase):
         lowcode_node = next(child for child in config_node["children"] if child["menu_id"] == 853)
         self.assertEqual(
             [node_label(child) for child in business_base_node["children"]],
-            ["业务分类字典", "审批岗位人员", "审批配置", "阶段要求配置", "预算类型", "数据字典"],
+            ["审批岗位人员", "审批配置", "阶段要求配置", "预算类型", "数据字典"],
         )
         self.assertEqual(
             [node_label(child) for child in lowcode_node["children"]],

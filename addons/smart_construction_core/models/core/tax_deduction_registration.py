@@ -37,13 +37,6 @@ class ScTaxDeductionRegistration(models.Model):
         required=True,
         index=True,
     )
-    business_category_id = fields.Many2one(
-        "sc.business.category",
-        string="业务分类",
-        index=True,
-        ondelete="restrict",
-        domain="[('target_model', '=', 'sc.tax.deduction.registration')]",
-    )
     deduction_scope = fields.Selection(
         [
             ("general", "普通税额抵扣"),
@@ -202,15 +195,6 @@ class ScTaxDeductionRegistration(models.Model):
         ),
     ]
 
-    @api.constrains("deduction_scope", "business_category_id")
-    def _check_deduction_scope_category(self):
-        for record in self:
-            code = record.business_category_id.code
-            if record.deduction_scope == "project_special" and code != "tax.deduction.project_special":
-                raise ValidationError(_("项目专项抵扣必须使用项目专项抵扣业务分类。"))
-            if code == "tax.deduction.project_special" and record.deduction_scope != "project_special":
-                raise ValidationError(_("项目专项抵扣业务分类只能用于项目专项抵扣范围。"))
-
     @api.model
     def _context_project_id(self):
         project_id = self.env.context.get("default_project_id") or self.env.context.get("current_project_id")
@@ -236,17 +220,6 @@ class ScTaxDeductionRegistration(models.Model):
         partner_id = res.get("partner_id") or self._context_partner_id()
         if partner_id and "partner_id" in fields_list:
             res["partner_id"] = partner_id
-        # An entry that declares its business category (action context
-        # ``default_business_category_code``) must present the same fact before
-        # the first save that ``create()`` will persist.  Otherwise the create
-        # form shows an empty required 业务分类 while the saved record carries
-        # the entry category, and the operator cannot tell which entry the
-        # record will belong to.  Resolve from the same authority used by
-        # create(); never let the client derive the relation from a code.
-        if "business_category_id" in fields_list and not res.get("business_category_id"):
-            category_id = self._resolve_business_category_id(res)
-            if category_id:
-                res["business_category_id"] = category_id
         return res
 
     @api.model
@@ -284,17 +257,11 @@ class ScTaxDeductionRegistration(models.Model):
                 raise UserError(_("抵扣登记公司必须与项目公司一致。"))
             vals["company_id"] = project.company_id.id
             vals["finance_identity_state"] = vals.get("finance_identity_state") if legacy_authority else "normalized"
-            category_code = self.env.context.get("default_business_category_code") or self.env.context.get(
-                "current_business_category_code"
-            )
-            if category_code == "tax.deduction.project_special":
-                vals["deduction_scope"] = "project_special"
             if vals.get("project_id"):
                 self._require_visible_company_project(vals["project_id"])
             partner_id = self._context_partner_id()
             if partner_id:
                 vals.setdefault("partner_id", partner_id)
-            vals.setdefault("business_category_id", self._resolve_business_category_id(vals))
             context_date = self.env.context.get("default_document_date") or self.env.context.get("current_document_date")
             if context_date:
                 vals.setdefault("document_date", context_date)
@@ -345,20 +312,6 @@ class ScTaxDeductionRegistration(models.Model):
             "legacy_observed_identity" if evidence_complete else "legacy_unresolved_identity"
         )
         return self.with_context(sc_tax_fact_authority_token=_TAX_FACT_AUTHORITY_TOKEN).create(values)
-
-    def _resolve_business_category_id(self, vals):
-        code = self.env.context.get("default_business_category_code") or self.env.context.get(
-            "current_business_category_code"
-        )
-        is_transfer_out = vals.get("is_transfer_out", self.env.context.get("default_is_transfer_out", False))
-        if not code and not is_transfer_out:
-            scope = vals.get("deduction_scope") or self.env.context.get("default_deduction_scope") or "general"
-            code = "tax.deduction.project_special" if scope == "project_special" else "tax.deduction.registration"
-        category = self.env["sc.business.category"].sudo().search(
-            [("code", "=", code), ("target_model", "=", "sc.tax.deduction.registration")],
-            limit=1,
-        )
-        return category.id if category else False
 
 
     @api.depends("invoice_amount_untaxed", "invoice_tax_amount")
@@ -477,7 +430,7 @@ class ScTaxDeductionRegistration(models.Model):
         if not authoritative and (vals.get("state") in {"deducted", "legacy_confirmed"} or "finance_identity_state" in vals):
             raise UserError(_("抵扣终态及财务身份只能由正式业务动作或迁移写入。"))
         terminal_business_fields = {
-            "project_id", "company_id", "currency_id", "partner_id", "business_category_id",
+            "project_id", "company_id", "currency_id", "partner_id",
             "document_date", "deduction_confirm_date", "deduction_amount", "deduction_tax_amount",
             "deduction_surcharge_amount", "withholding_amount", "is_transfer_out", "active",
         }
@@ -660,7 +613,6 @@ class ScTaxDeductionRegistration(models.Model):
             "state": self.state,
             "reject_reason": self.reject_reason,
             "source_origin": self.source_origin,
-            "business_category_code": self.business_category_id.code,
             "deduction_scope": self.deduction_scope,
             "project_id": self.project_id.id,
             "partner_id": self.partner_id.id,

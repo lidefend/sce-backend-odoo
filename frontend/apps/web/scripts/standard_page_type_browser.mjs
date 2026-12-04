@@ -5,7 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { paymentSourceReceiptValid, paymentSourceDraftWriteKind, documentFlowWriteKind, paymentReviewOriginalSteps, paymentReviewFlowSteps, paymentReviewWriteKind, versionReviewWriteKind, planExecutionWriteKind, reportProbeWriteKind, eventProbeWriteKind, diaryProbeWriteKind, expenseProbeWriteKind, permitsExpensePolicyWrite } from './standard_expense_success_scope.mjs';
+import { paymentSourceReceiptValid, paymentSourceDraftWriteKind, documentFlowWriteKind, paymentReviewOriginalSteps, paymentReviewFlowSteps, paymentReviewWriteKind, versionReviewWriteKind, planExecutionWriteKind, reportProbeWriteKind, eventProbeWriteKind, diaryProbeWriteKind, expenseProbeWriteKind } from './standard_expense_success_scope.mjs';
 import { launchChromium } from '../../../../scripts/verify/playwright_runtime.mjs';
 import { permitsProjectNameWrite } from './standard_project_save_scope.mjs';
 
@@ -257,7 +257,6 @@ const expensePartialUpload = process.env.TPL07_EXPENSE_PARTIAL_UPLOAD === '1';
 assert.ok(!expensePartialUpload || (expenseSaveSuccess && expenseSaveProbe && expenseFailureStage === 'upload'));
 let expenseSuccess = null;
 let paymentReview = null;
-let expensePolicyPermit = null;
 const expenseRecoveryPath = path.join(out, 'expense-success-recovery.json');
 async function expenseCleanup(stage) {
   const output = execFileSync('make', ['verify.business_config.approval_runtime', 'SC_ACCEPTANCE_RUNTIME_PROFILE=local'], {
@@ -346,14 +345,7 @@ async function login(role) {
     if (planNodeReadGate && role === 'fixture_role_pm' && body?.intent === 'api.data'
       && body.params?.op === 'read' && body.params.model === 'sc.plan.line'
       && body.params.ids?.length === 1 && body.params.ids[0] === reportSuccess?.nodeId
-      && body.params.fields?.includes('name')) await planNodeReadGate;
-    if (permitsExpensePolicyWrite(role, body, expensePolicyPermit)) {
-      report.expensePolicyWrites ??= [];
-      report.expensePolicyWrites.push({ ...expensePolicyPermit });
-      expensePolicyPermit = null;
-      return route.continue();
-    }
-    const planKind = planExecutionWriteKind(role, body, reportSuccess);
+      && body.params.fields?.includes('name')) await planNodeReadGate;    const planKind = planExecutionWriteKind(role, body, reportSuccess);
     if (planKind) {
       reportSuccess.phase = `${planKind}_in_flight`;
       await fs.writeFile(expenseRecoveryPath, JSON.stringify(reportSuccess, null, 2));
@@ -1292,97 +1284,21 @@ try {
       await ctx.close();
     }
   } else if (process.env.TPL07_SCOPE === 'expense-policy') {
-    const admin = await login('fixture_role_config_admin');
-    const resolveEntry = (xmlid) => {
-      const entries = ['primary_actions', 'role_home_actions', 'contextual_actions', 'admin_actions']
-        .flatMap((key) => report.routeAuthority?.[key] || []).filter((row) => row.menu_xmlid === xmlid);
-      assert.equal(entries.length, 1, `one authorized entry: ${xmlid}`);
-      assert.ok(Number(entries[0].menu_id) > 0 && Number(entries[0].action_id) > 0);
-      return entries[0];
-    };
-    const categoryEntry = resolveEntry('smart_construction_core.menu_sc_business_category');
-    const request = (params) => admin.page.evaluate(async (params) => {
-      const token = Object.entries(sessionStorage).find(([key]) => key.startsWith('sc_auth_token:'))?.[1];
-      const response = await fetch('/api/v1/intent?db=sc_frontend_acceptance', {
-        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token || ''}`, 'X-Odoo-DB': 'sc_frontend_acceptance' },
-        body: JSON.stringify({ intent: 'api.data', params }),
-      });
-      return response.json();
-    }, params);
-    const found = await request({ op: 'list', model: 'sc.business.category',
-      domain: [['code', '=', 'finance.expense.reimbursement'], ['active', '=', true]],
-      fields: ['id', 'code', 'attachment_policy'], limit: 2 });
-    assert.equal(found.ok, true);
-    assert.equal(found.data?.records?.length, 1);
-    const baseline = found.data.records[0];
-    assert.equal(baseline.attachment_policy, 'required');
-    const read = async () => {
-      const result = await request({ op: 'read', model: 'sc.business.category', ids: [baseline.id], fields: ['id', 'code', 'attachment_policy'] });
-      assert.equal(result.ok, true);
-      assert.equal(result.data?.records?.length, 1);
-      return result.data.records[0];
-    };
-    const recovery = { database: 'sc_frontend_acceptance', role: 'fixture_role_config_admin', baseline, restored: false };
-    const recoveryPath = path.join(out, 'expense-policy-recovery.json');
-    await fs.writeFile(recoveryPath, JSON.stringify(recovery, null, 2));
-    report.expensePolicy = recovery;
     const finance = await login('fixture_role_finance');
-    const expenseEntry = resolveEntry('smart_construction_core.menu_sc_reimbursement_request');
-    const observe = async (value, stage) => {
-      const start = report.contractResponses?.length || 0;
-      await form(finance.page, `/f/sc.expense.claim/new?menu_id=${expenseEntry.menu_id}&action_id=${expenseEntry.action_id}`, `expense-policy-${stage}`);
-      const authority = (report.contractResponses || []).slice(start).map((row) => findRecordAuthority(row.contract))
-        .findLast((row) => row?.model === 'sc.expense.claim' && !Number(row.mainData?.id));
-      check(`policy ${stage}: effective contract value`, authority?.mainData?.submission_attachment_policy === value);
-      await finance.page.getByRole('button', { name: '提交审批', exact: true }).click();
-      const message = value === 'required' ? '当前业务分类要求上传附件后才能提交、批准或完成。' : '请先补充必填信息，再保存草稿或提交。';
-      await finance.page.getByText(message, { exact: true }).first().waitFor();
-      check(`policy ${stage}: submission feedback`, true);
-      await finance.page.screenshot({ path: path.join(out, `expense-policy-${stage}-feedback.png`) });
-    };
-    const change = async (value, label) => {
-      const start = report.contractResponses?.length || 0;
-      await form(admin.page, `/f/sc.business.category/${baseline.id}?menu_id=${categoryEntry.menu_id}&action_id=${categoryEntry.action_id}`, `expense-policy-admin-${value}`);
-      const authority = (report.contractResponses || []).slice(start).map((row) => findRecordAuthority(row.contract))
-        .findLast((row) => row?.model === 'sc.business.category' && Number(row.mainData?.id) === baseline.id);
-      const save = authority?.actions?.actionRuleList?.find((row) => row.actionSemantics?.purpose === 'save_draft');
-      check('policy: authorized save action', save?.enabled === true && save.target?.operation === 'write');
-      await admin.page.locator('[data-field-name="attachment_policy"] input').click();
-      // Select options carry their text as the standard `title` attribute; the
-      // vendor class is not part of the declared public surface here.
-      await admin.page.locator('li[title]:visible').filter({ hasText: label }).click();
-      expensePolicyPermit = { id: baseline.id, value };
-      const response = admin.page.waitForResponse((res) => {
-        try { const body = res.request().postDataJSON(); return body?.intent === 'api.data' && body.params?.op === 'write'; } catch { return false; }
-      });
-      const [saved] = await Promise.all([response, admin.page.getByRole('button', { name: save.label, exact: true }).click()]);
-      assert.equal((await saved.json()).ok, true);
-      check(`policy ${value}: authoritative readback`, (await read()).attachment_policy === value);
-    };
-    try {
-      await observe('required', 'before');
-      await change('recommended', '建议上传');
-      await observe('recommended', 'changed');
-      await change('required', '必须上传');
-      await observe('required', 'restored');
-    } finally {
-      expensePolicyPermit = null;
-      const current = await read();
-      assert.equal(current.code, baseline.code);
-      assert.ok(['required', 'recommended'].includes(current.attachment_policy), 'external configuration change; refuse overwrite');
-      if (current.attachment_policy !== baseline.attachment_policy) {
-        expensePolicyPermit = { id: baseline.id, value: baseline.attachment_policy };
-        const restored = await request({ op: 'write', model: 'sc.business.category', ids: [baseline.id], vals: { attachment_policy: baseline.attachment_policy } });
-        assert.equal(restored.ok, true);
-      }
-      expensePolicyPermit = null;
-      assert.deepEqual(await read(), baseline);
-      recovery.restored = true;
-      await fs.writeFile(recoveryPath, JSON.stringify(recovery, null, 2));
-      check('policy: baseline restored', true);
-    }
+    const entries = ['primary_actions', 'role_home_actions', 'contextual_actions', 'admin_actions']
+      .flatMap((key) => report.routeAuthority?.[key] || [])
+      .filter((row) => row.menu_xmlid === 'smart_construction_core.menu_sc_reimbursement_request');
+    assert.equal(entries.length, 1, 'one authorized reimbursement entry');
+    const expenseEntry = entries[0];
+    const start = report.contractResponses?.length || 0;
+    await form(finance.page, `/f/sc.expense.claim/new?menu_id=${expenseEntry.menu_id}&action_id=${expenseEntry.action_id}`, 'expense-policy-native');
+    const authority = (report.contractResponses || []).slice(start).map((row) => findRecordAuthority(row.contract))
+      .findLast((row) => row?.model === 'sc.expense.claim' && !Number(row.mainData?.id));
+    check('policy: native handling declares attachment requirement', authority?.mainData?.submission_attachment_policy === 'required');
+    await finance.page.getByRole('button', { name: '提交审批', exact: true }).click();
+    await finance.page.getByText('当前业务办理要求上传附件后才能提交、批准或完成。', { exact: true }).first().waitFor();
+    check('policy: submission feedback', true);
     await finance.ctx.close();
-    await admin.ctx.close();
   } else if (['favorite-lifecycle', 'favorite-lifecycle-resume', 'favorite-active-delete', 'favorite-active-delete-resume'].includes(process.env.TPL07_SCOPE)) {
     const finance = await login('fixture_role_finance');
     const page = finance.page;
@@ -1495,7 +1411,7 @@ try {
     check('task: native tree is sole layout authority', authority.structure?.structureAuthority === 'container_tree');
     check('task: retired slots remain empty', Array.isArray(authority.structure?.slots) && authority.structure.slots.length === 0);
     check('task: effective native tree is present', Boolean(authority.layout?.containerTree));
-    const requiredHandlingFields = ['business_category_id', 'date_request', 'project_id', 'partner_id', 'amount'];
+    const requiredHandlingFields = ['date_request', 'project_id', 'partner_id', 'amount'];
     for (const field of requiredHandlingFields) {
       check(`task: required ${field} visible`, await finance.page.locator(`[data-field-name="${field}"]`).first().isVisible());
     }
@@ -2128,9 +2044,8 @@ try {
           await session.page.getByRole('button', { name: '保存草稿', exact: true }).click();
           await captured;
           await session.page.getByText('付款来源定向载荷捕获，请重试保存', { exact: true }).first().waitFor();
-          const category = authority.mainData?.business_category_id;
           paymentSourceSuccess = { receipt, source, marker, menuId: 545, actionId: 775, phase: 'create', id: null,
-            dateRequest: authority.mainData?.date_request, businessCategoryId: Array.isArray(category) ? category[0] : category,
+            dateRequest: authority.mainData?.date_request,
             request: structuredClone(report.paymentSourceAttempt) };
           check('payment source: captured payload obeys exact bounded save permit', paymentSourceDraftWriteKind(spec.role,
             { intent: 'api.data', params: paymentSourceSuccess.request }, paymentSourceSuccess) === 'create');

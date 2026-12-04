@@ -260,6 +260,128 @@ AUDITED_TEST_PRODUCER_OWNERS = {
     'verify.user_permission_view_contract_boundary.unit': ('scripts/verify/test_user_permission_view_contract_boundary_guard.py',),
 }
 
+RETIRED_BUSINESS_CATEGORY_IMPACT_PATHS = (
+    "addons/smart_construction_core/core_extension_relation_entry_policy.py",
+    "addons/smart_construction_core/data/business_category_seed.xml",
+    "addons/smart_construction_core/data/business_category_template_binding_sync.xml",
+    "addons/smart_construction_core/data/contract_execution_component_profile_data.xml",
+    "addons/smart_construction_core/data/expense_claim_category_migration.xml",
+    "addons/smart_construction_core/data/expense_claim_form_productization_contract.xml",
+    "addons/smart_construction_core/data/financing_loan_form_productization_contract.xml",
+    "addons/smart_construction_core/data/payment_request_form_productization_contract.xml",
+    "addons/smart_construction_core/data/payment_settlement_component_profile_data.xml",
+    "addons/smart_construction_core/data/project_special_tax_deduction_contract.xml",
+    "addons/smart_construction_core/data/remaining_p2_form_productization_contract.xml",
+    "addons/smart_construction_core/data/remaining_p3_form_productization_contract.xml",
+    "addons/smart_construction_core/data/settlement_order_form_productization_contract.xml",
+    "addons/smart_construction_core/data/tax_deduction_certificate_form_productization_contract.xml",
+    "addons/smart_construction_core/models/core/expense_claim.py",
+    "addons/smart_construction_core/models/core/financing_loan.py",
+    "addons/smart_construction_core/models/core/fund_account_operation.py",
+    "addons/smart_construction_core/models/core/invoice_registration.py",
+    "addons/smart_construction_core/models/core/material_plan.py",
+    "addons/smart_construction_core/models/core/payment_execution.py",
+    "addons/smart_construction_core/models/core/receipt_income.py",
+    "addons/smart_construction_core/models/core/self_funding_registration.py",
+    "addons/smart_construction_core/models/core/settlement_order.py",
+    "addons/smart_construction_core/models/core/tax_deduction_registration.py",
+    "addons/smart_construction_core/models/projection/company_operation_summary.py",
+    "addons/smart_construction_core/models/projection/finance_business_fact.py",
+    "addons/smart_construction_core/models/projection/interfund_movement_fact.py",
+    "addons/smart_construction_core/models/support/business_category.py",
+    "addons/smart_construction_core/models/support/business_form_policy_templates.py",
+    "addons/smart_construction_core/models/support/contract_center.py",
+    "addons/smart_construction_core/models/support/contract_professional.py",
+    "addons/smart_construction_core/security/sc_data_scope_ceiling_generated.xml",
+    "addons/smart_construction_core/security/sc_record_rules.xml",
+    "addons/smart_construction_core/views/core/expense_business_fact_taxonomy_views.xml",
+    "addons/smart_construction_core/views/core/expense_claim_views.xml",
+    "addons/smart_construction_core/views/core/financing_loan_views.xml",
+    "addons/smart_construction_core/views/core/fund_account_operation_views.xml",
+    "addons/smart_construction_core/views/core/invoice_registration_views.xml",
+    "addons/smart_construction_core/views/core/material_plan_views.xml",
+    "addons/smart_construction_core/views/core/payment_execution_views.xml",
+    "addons/smart_construction_core/views/core/receipt_income_views.xml",
+    "addons/smart_construction_core/views/core/self_funding_registration_views.xml",
+    "addons/smart_construction_core/views/core/tax_deduction_registration_views.xml",
+    "addons/smart_construction_core/views/support/business_category_views.xml",
+    "addons/smart_construction_core/views/support/user_confirmed_formal_list_alignment_views.xml",
+    "addons/smart_construction_scene/providers/finance_center_provider.py",
+    "addons/smart_construction_scene/providers/finance_workspace_provider.py",
+    "addons/smart_construction_scene/services/handling_entry_catalog.py",
+    "addons/smart_core/core/unified_page_contract_v2_form_structure.py",
+    "scripts/ci/summarize_test_inventory.py",
+    "scripts/ops/config_center_menu_baseline_sync.py",
+    "scripts/ops/finance_legacy_cash_ledger_backfill.py",
+    "scripts/ops/finance_legacy_source_less_ledger_attach.py",
+    "scripts/ops/formal_entry_metadata_surface_write.py",
+    "scripts/ops/validate_business_category_dictionary.sh",
+    "scripts/ops/validate_contract_business_categories.sh",
+    "scripts/ops/validate_contract_business_category_binding.sh",
+    "scripts/ops/validate_finance_business_categories.sh",
+    "scripts/ops/validate_finance_business_category_runtime.sh",
+    "scripts/ops/validate_finance_interfund_category_handling_policy.sh",
+    "scripts/ops/validate_invoice_tax_business_categories.sh",
+    "scripts/ops/validate_invoice_tax_business_category_runtime.sh",
+    "scripts/ops/validate_invoice_tax_category_binding.sh",
+    "scripts/ops/validate_material_business_categories.sh",
+    "scripts/ops/validate_material_business_category_binding.sh",
+    "scripts/ops/validate_material_business_category_runtime.sh",
+    "scripts/verify/action_view_responsibility_map_guard.py",
+    "scripts/verify/baselines/user_confirmed_formal_menu_policy_62.json",
+    "scripts/verify/business_category_dictionary_audit.py",
+    "scripts/verify/business_config_approval_runtime_smoke.py",
+    "scripts/verify/business_form_historical_logic_coverage_audit.py",
+    "scripts/verify/business_form_interaction_capability_audit.py",
+    "scripts/verify/business_form_policy_coverage_audit.py",
+    "scripts/verify/business_form_policy_field_hit_audit.py",
+    "scripts/verify/business_form_user_perspective_acceptance.py",
+    "scripts/verify/company_contractor_responsibility_context_audit.py",
+    "scripts/verify/construction_core_extension_relation_entry_policy_split_guard.py",
+    "scripts/verify/contract_business_category_action_audit.py",
+    "scripts/verify/contract_business_category_binding_audit.py",
+    "scripts/verify/contract_form_handling_policy_audit.py",
+    "scripts/verify/engineering_progress_income_visible_contract_audit.py",
+    "scripts/verify/finance_business_category_action_audit.py",
+    "scripts/verify/finance_business_category_runtime_audit.py",
+    "scripts/verify/finance_expense_approval_policy_audit.py",
+    "scripts/verify/finance_expense_category_handling_policy_audit.py",
+    "scripts/verify/finance_handling_entry_catalog_audit.py",
+    "scripts/verify/finance_handling_http_surface_smoke.py",
+    "scripts/verify/finance_interfund_category_handling_policy_audit.py",
+    "scripts/verify/finance_legacy_cash_ledger_backfill_readiness_audit.py",
+    "scripts/verify/finance_legacy_source_less_ledger_reconciliation_audit.py",
+    "scripts/verify/formal_business_operation_capability_matrix.py",
+    "scripts/verify/formal_business_operation_core_flow_smoke.py",
+    "scripts/verify/formal_entry_metadata_audit.py",
+    "scripts/verify/formal_surface_transition_field_audit.py",
+    "scripts/verify/full_product_capability_scope_audit.py",
+    "scripts/verify/industry_form_required_marker_audit.py",
+    "scripts/verify/industry_list_delete_action_audit.py",
+    "scripts/verify/interfund_borrow_classification_gap_audit.py",
+    "scripts/verify/invoice_tax_business_category_action_audit.py",
+    "scripts/verify/invoice_tax_business_category_runtime_audit.py",
+    "scripts/verify/invoice_tax_category_binding_audit.py",
+    "scripts/verify/invoice_tax_downstream_traceability_audit.py",
+    "scripts/verify/invoice_tax_handling_evidence_audit.py",
+    "scripts/verify/layout_vocabulary_lint.py",
+    "scripts/verify/local_dev_data_scope_ceiling_readiness.py",
+    "scripts/verify/local_dev_demo_data_space_onboarding_plan.py",
+    "scripts/verify/local_dev_material_domain_ids.py",
+    "scripts/verify/local_dev_payment_request_floorplan_submit.mjs",
+    "scripts/verify/local_dev_payment_request_native_parity_ids.py",
+    "scripts/verify/locked_fact_formal_model_continuity_guard.py",
+    "scripts/verify/material_business_category_action_audit.py",
+    "scripts/verify/material_business_category_binding_audit.py",
+    "scripts/verify/material_business_category_runtime_audit.py",
+    "scripts/verify/material_cost_trigger_policy_audit.py",
+    "scripts/verify/payment_execution_form_productization_runtime_guard.py",
+    "scripts/verify/self_funding_handling_audit.py",
+    "scripts/verify/user_confirmed_62_business_entry_integration_matrix.py",
+    "scripts/verify/user_confirmed_menu_surface_guard.py",
+    "scripts/verify/user_menu_preference_runtime_audit.py",
+)
+
 RULES = (
     Rule(("scripts/verify/ci_artifact_host_write_guard.py", "scripts/verify/test_ci_artifact_host_write_guard.py"), ("verify.ci.scheduled_gates",)),
     Rule(("scripts/ci/contract_mechanism_impact.py", "scripts/ci/test_contract_mechanism_impact.py", "config/ci/contract_mechanism_impact_v1.json"), ("verify.contract.mechanism_impact.unit",)),
@@ -477,12 +599,6 @@ RULES = (
     Rule((
         "addons/smart_core/utils/backend_contract_boundaries.py",
     ), ("verify.business_config.unit",)),
-    Rule((
-        "addons/smart_construction_core/views/support/business_category_views.xml",
-    ), (
-        "verify.role_capability_group_authority.unit",
-        "verify.frontend.navigation_shell.unit",
-    )),
     Rule((
         "addons/smart_core/handlers/scene_health.py",
         "addons/smart_core/tests/test_scene_health_params.py",
@@ -2446,7 +2562,6 @@ RULES = (
         "addons/smart_construction_core/security/sc_discover_entry_groups.xml",
         "addons/smart_construction_core/security/sc_entry_groups.xml",
         "addons/smart_construction_core/security/sc_role_groups.xml",
-        "addons/smart_construction_core/tests/test_business_category_entry_policy.py",
         "scripts/verify/role_capability_group_authority_guard.py",
         "scripts/verify/test_role_capability_group_authority_guard.py",
     ), (
@@ -3976,6 +4091,26 @@ RULES = (
         "verify.industry_business_model_02.data_audit",
     )),
     Rule(('config/frontend/acceptance_environments_v1.json', 'scripts/dev/frontend_acceptance_carrier_common.sh', 'scripts/dev/frontend_acceptance_runtime_profile.py', 'scripts/dev/frontend_release_disposable.py', 'scripts/verify/g1_acceptance_baseline_guard.py', 'scripts/verify/test_frontend_release_disposable.py', 'scripts/verify/test_g1_acceptance_baseline_guard.py'), ("verify.acceptance.disposable.unit",)),
+    Rule(("config/frontend/candidate_contract_receipt_v1.schema.json",), (
+        "verify.acceptance.evolution.binding",
+    )),
+    Rule(("scripts/verify/business_category_retirement_guard.py",), (
+        "verify.business_config.unit",
+        "verify.guard.registry",
+        "verify.verification.lane_coverage",
+    )),
+    Rule(RETIRED_BUSINESS_CATEGORY_IMPACT_PATHS, (
+        "ci.generated_reports.guard",
+        "verify.business_config.unit",
+        "verify.changed_tests.orm",
+        "verify.contract.architecture.suite",
+        "verify.guard.registry",
+        "verify.smart_construction_core.module_baseline",
+        "verify.smart_construction_scene.module_baseline",
+        "verify.smart_core.close_02.module_baseline",
+        "verify.test.coverage.registry",
+        "verify.verification.lane_coverage",
+    ), exact_paths=True),
 )
 FALLBACK_TARGET = "verify.frontend.typecheck.strict"
 LANE_COVERAGE_TARGET = "audit.verification.lane_coverage.check"
@@ -5103,10 +5238,14 @@ def print_plan(
     targets -= excluded_targets
     targets.difference_update(covered_orm)
     targets.difference_update(reusable | blocked)
+    path_targets = {
+        path: set(select_iteration_targets([path]))
+        for path in paths
+    }
     unmapped_paths = [
         path
         for path in paths
-        if not select_iteration_targets([path])
+        if not path_targets.get(path)
         and not path.replace("\\", "/").startswith(NON_SOURCE_PATH_PREFIXES)
         and path.replace("\\", "/") not in NON_SOURCE_PATHS
     ]
@@ -5849,6 +5988,10 @@ def execute_targets(
             )
         )
     handoff_targets = set(handoff_results) if not handoff_missing else set()
+    path_targets = {
+        path: set(select_iteration_targets([path]))
+        for path in paths
+    }
     targets = [
         target
         for target in required_targets
@@ -5857,7 +6000,7 @@ def execute_targets(
     unmapped_paths = [
         path
         for path in paths
-        if not select_iteration_targets([path])
+        if not path_targets.get(path)
         and not path.replace("\\", "/").startswith(NON_SOURCE_PATH_PREFIXES)
         and path.replace("\\", "/") not in NON_SOURCE_PATHS
     ]
@@ -5882,7 +6025,10 @@ def execute_targets(
         "coveredOrmTargets": covered_orm,
         "selectionGranularity": "registered_target",
         "targetSelection": {
-            target: {"triggerPaths": [path for path in paths if target in select_iteration_targets([path])],
+            target: {"triggerPaths": [
+                         path for path, selected in path_targets.items()
+                         if target in selected
+                     ],
                      "coverage": "registered target assertions; not method-level dependency proof"}
             for target in required_targets
         },

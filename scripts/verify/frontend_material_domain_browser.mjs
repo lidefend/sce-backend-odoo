@@ -875,7 +875,7 @@ async function inspectMaterialHandlingReview() {
     && report.primary.returnPathDecision?.return_menu_in_formal_baseline === false
     && report.primary.returnPathDecision?.return_menu_parent_active === false
     && report.primary.returnPathDecision?.route_authority_roles?.length === 0
-    && !report.primary.returnPathDecision?.outbound_allowed_business_category_codes?.includes('material.return'),
+  && report.primary.returnPathDecision?.return_menu_parent_active === false,
   'material return was incorrectly treated as a formal user path', report.primary.returnPathDecision);
   check(report.primary.errors.length === 0, 'material handling review has browser errors', report.primary.errors);
   check(report.primary.mutations.length === 0, 'material handling review mutated business data', report.primary.mutations);

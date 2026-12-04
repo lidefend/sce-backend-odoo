@@ -91,10 +91,6 @@
       "kind": "platform_initialization"
     },
     {
-      "menu_xmlid": "smart_construction_core.menu_sc_business_category",
-      "kind": "configuration"
-    },
-    {
       "menu_xmlid": "smart_construction_core.menu_sc_dictionary",
       "kind": "configuration"
     },
@@ -1941,7 +1937,6 @@
       "sequence": 45,
       "intents": {
         "master_data": [
-          "smart_construction_core.menu_sc_business_category",
           "smart_construction_core.menu_sc_dictionary",
           "smart_construction_core.menu_sc_project_cost_code",
           "smart_construction_core.menu_sc_project_stage_requirement_items"
@@ -1949,7 +1944,7 @@
       },
       "bindings": [
         {
-          "menu_key": "smart_construction_core.menu_sc_business_category",
+          "menu_key": "smart_construction_core.menu_sc_dictionary",
           "intent": "master_data",
           "sequence": 1,
           "center_key": "construction.center.product_configuration",
@@ -1957,7 +1952,7 @@
           "center_sequence": 110
         },
         {
-          "menu_key": "smart_construction_core.menu_sc_dictionary",
+          "menu_key": "smart_construction_core.menu_sc_project_cost_code",
           "intent": "master_data",
           "sequence": 2,
           "center_key": "construction.center.product_configuration",
@@ -1965,17 +1960,9 @@
           "center_sequence": 110
         },
         {
-          "menu_key": "smart_construction_core.menu_sc_project_cost_code",
-          "intent": "master_data",
-          "sequence": 3,
-          "center_key": "construction.center.product_configuration",
-          "center_name": "产品配置",
-          "center_sequence": 110
-        },
-        {
           "menu_key": "smart_construction_core.menu_sc_project_stage_requirement_items",
           "intent": "master_data",
-          "sequence": 4,
+          "sequence": 3,
           "center_key": "construction.center.product_configuration",
           "center_name": "产品配置",
           "center_sequence": 110
@@ -2171,8 +2158,8 @@
   ],
   "validation": {
     "scenario_count": 49,
-    "binding_count": 143,
-    "unique_menu_count": 143,
-    "direct_platform_count": 25
+    "binding_count": 142,
+    "unique_menu_count": 142,
+    "direct_platform_count": 24
   }
 }

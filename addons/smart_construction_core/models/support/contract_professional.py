@@ -159,9 +159,6 @@ class ConstructionContractIncome(models.Model):
             self.with_context(
                 skip_professional_contract_wrapper_sync=True,
                 default_type=self._contract_type,
-                default_business_category_code=(
-                    "contract.income" if self._contract_type == "out" else "contract.expense"
-                ),
             ),
         ).create(vals_list)
 
@@ -199,9 +196,6 @@ class ConstructionContractExpense(models.Model):
             self.with_context(
                 skip_professional_contract_wrapper_sync=True,
                 default_type=self._contract_type,
-                default_business_category_code=(
-                    "contract.income" if self._contract_type == "out" else "contract.expense"
-                ),
             ),
         ).create(vals_list)
 

@@ -33,7 +33,6 @@ DOMAIN_FIELD_SEMANTICS = {
         'amount_uppercase': 'text',
         'amount_uppercase_display': 'text',
         'attachment_ids': 'relation_collection',
-        'business_category_id': 'relation',
         'can_review': 'boolean',
         'company_contractor_arrival_over_processed_amount': 'number',
         'company_contractor_arrival_unprocessed_amount': 'number',

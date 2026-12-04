@@ -804,7 +804,6 @@ class MenuService:
                 targets[pair] = {
                     "scene_key": scene_key, "route": route, "entry_target": entry_target,
                     "menu_key": str(meta.get("menu_key") or node.get("key") or "").strip(),
-                    "business_category_options": meta.get("business_category_options") or [],
                 }
             targets.update(MenuService._nav_target_index(node.get("children") or []))
         return targets
@@ -1669,7 +1668,7 @@ class MenuService:
                     entry["scene_key"] = target["scene_key"]
                 if target.get("entry_target"):
                     entry["entry_target"] = target["entry_target"]
-                for field in ("menu_key", "business_category_options"):
+                for field in ("menu_key",):
                     if target.get(field):
                         entry[field] = target[field]
 
@@ -2362,8 +2361,6 @@ class MenuService:
             "fact_model",
             "disposition_policy",
             "integration_target",
-            "default_business_category_code",
-            "allowed_business_category_codes",
             "required_relationships",
             "locked_data_policy",
             "productization_source",
@@ -2711,174 +2708,6 @@ class MenuService:
             return "current_project"
         return policy
 
-    def _business_category_codes(self, items: list[dict]) -> list[str]:
-        codes = []
-        seen = set()
-        for item in items or []:
-            if not isinstance(item, dict):
-                continue
-            meta = item.get("meta") if isinstance(item.get("meta"), dict) else {}
-            raw_allowed = meta.get("allowed_business_category_codes")
-            candidates = raw_allowed if isinstance(raw_allowed, list) and raw_allowed else [meta.get("default_business_category_code")]
-            for candidate in candidates:
-                code = str(candidate or "").strip()
-                if code and code not in seen:
-                    seen.add(code)
-                    codes.append(code)
-        return codes
-
-    def _business_category_options(self, items: list[dict]) -> list[dict]:
-        codes = self._business_category_codes(items)
-        category_by_code = self._business_category_default_index(codes)
-        options = []
-        seen = set()
-        item_by_code = {}
-        for item in items or []:
-            if not isinstance(item, dict):
-                continue
-            meta = item.get("meta") if isinstance(item.get("meta"), dict) else {}
-            default_code = str(meta.get("default_business_category_code") or "").strip()
-            raw_allowed = meta.get("allowed_business_category_codes")
-            candidates = raw_allowed if isinstance(raw_allowed, list) and raw_allowed else [default_code]
-            for candidate in candidates:
-                code = str(candidate or "").strip()
-                if code and code not in item_by_code:
-                    item_by_code[code] = item
-        for code in codes:
-            if not code or code in seen:
-                continue
-            seen.add(code)
-            category = category_by_code.get(code, {})
-            default_values = category.get("default_values") if isinstance(category.get("default_values"), dict) else {}
-            category_id = category.get("id")
-            item = item_by_code.get(code, {})
-            meta = item.get("meta") if isinstance(item.get("meta"), dict) else {}
-            label = str(
-                category.get("name")
-                or meta.get("default_business_category_label")
-                or meta.get("current_business_category_label")
-                or item.get("label")
-                or item.get("title")
-                or ""
-            ).strip()
-            options.append(
-                {
-                    "code": code,
-                    "label": label,
-                    "category_id": category_id,
-                    "default_values": default_values,
-                    "menu_id": item.get("menu_id") or item.get("id"),
-                    "menu_xmlid": str(meta.get("menu_xmlid") or "").strip(),
-                    "integration_target": str(meta.get("integration_target") or "").strip(),
-                }
-            )
-        return options
-
-    def _business_category_default_index(self, codes: list[str]) -> dict[str, dict]:
-        if not codes or self.env is None or "sc.business.category" not in self.env:
-            return {}
-        categories = self.env["sc.business.category"].sudo().search([("code", "in", codes)])
-        index = {}
-        for category in categories:
-            defaults = {}
-            raw_defaults = str(category.default_values_json or "").strip()
-            if raw_defaults:
-                try:
-                    parsed = json.loads(raw_defaults)
-                    if isinstance(parsed, dict):
-                        defaults = parsed
-                except Exception:
-                    defaults = {}
-            index[str(category.code or "").strip()] = {
-                "id": category.id,
-                "name": category.name,
-                "default_values": defaults,
-            }
-        return index
-
-    def _group_merge_by_category_nodes(self, nodes: list[dict], parent_key: str = "") -> list[dict]:
-        grouped = {}
-        passthrough = []
-        for node in nodes:
-            if not isinstance(node, dict):
-                continue
-            key = self._merge_by_category_key(node)
-            if not key:
-                passthrough.append(node)
-                continue
-            grouped.setdefault(key, []).append(node)
-        synthetic_groups = []
-        for key, items in grouped.items():
-            first = items[0]
-            meta = first.get("meta") if isinstance(first.get("meta"), dict) else {}
-            integration_meta = self._merged_integration_meta(items)
-            if not integration_meta:
-                synthetic_groups.extend(items)
-                continue
-            label = self._merge_by_category_label(first)
-            node_key = f"{parent_key}.merge_by_category:{key}" if parent_key else f"merge_by_category:{key}"
-            sequence_candidates = [
-                self._node_sequence(item)
-                for item in items
-                if self._node_sequence(item) > 0
-            ]
-            sequence = min(sequence_candidates) if sequence_candidates else 0
-            record_scope_policy = self._merged_record_scope_policy(items)
-            group_meta = {
-                "business_entry_group": True,
-                "synthetic": True,
-                "configurable": False,
-                "node_kind": "navigation_group",
-                "merge_by_category_group": len(items) > 1,
-                "single_category_integrated_entry": len(items) <= 1,
-                "allowed_business_category_codes": self._business_category_codes(items),
-                "business_category_options": self._business_category_options(items),
-                "product_domain": meta.get("product_domain"),
-                "product_domain_label": meta.get("product_domain_label"),
-                "integration_target": meta.get("integration_target"),
-                "fact_model": meta.get("fact_model") or meta.get("model"),
-                "integration_model": meta.get("integration_model"),
-                "entry_intent": meta.get("entry_intent"),
-                "entry_intent_label": meta.get("entry_intent_label"),
-                "disposition_policy": meta.get("disposition_policy"),
-                "business_entry_contract_version": meta.get("business_entry_contract_version"),
-                "entry_target_policy": "merge_to_list_form_by_business_category",
-                "record_scope_policy": record_scope_policy,
-                "project_scope_policy": "current_project" if record_scope_policy == "current_record" else record_scope_policy,
-                "source": "delivery_engine",
-                "source_authority": self.source_authority_contract(),
-            }
-            for field in ("action_id", "action_xmlid", "model", "view_modes"):
-                value = integration_meta.get(field)
-                if value not in (None, "", []):
-                    group_meta[field] = value
-            route = ""
-            entry_target = integration_meta.get("entry_target") if isinstance(integration_meta.get("entry_target"), dict) else {}
-            if entry_target:
-                route = str(entry_target.get("route") or "").strip()
-                if route:
-                    group_meta["route"] = route
-            node = {
-                "key": node_key,
-                "label": label,
-                "title": label,
-                "menu_id": synthetic_menu_id(node_key, base=870_000_000, span=10_000_000),
-                "children": [],
-                "meta": group_meta,
-                "configurable": False,
-            }
-            for field in ("action_id", "action_xmlid", "model", "view_modes", "route"):
-                value = group_meta.get(field)
-                if value not in (None, "", []):
-                    node[field] = value
-            if entry_target:
-                node["entry_target"] = dict(entry_target)
-            if sequence > 0:
-                node["sequence"] = sequence
-                group_meta["sequence"] = sequence
-            synthetic_groups.append(node)
-        return passthrough + synthetic_groups
-
     def _group_children_by_business_intent(self, nodes: list[dict], parent_key: str = "") -> list[dict]:
         next_nodes = []
         for node in nodes:
@@ -2911,11 +2740,7 @@ class MenuService:
             if not items:
                 continue
             intent_parent_key = parent_key or "root"
-            children = (
-                self._group_merge_by_category_nodes(items, parent_key=f"{intent_parent_key}.intent.{bucket_key}")
-                if bucket_key == "handling"
-                else items
-            )
+            children = items
             for child in self._sort_delivery_nodes(children):
                 next_child = self._intent_labeled_node(child)
                 next_child = dict(next_child)

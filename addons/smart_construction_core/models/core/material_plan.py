@@ -16,13 +16,6 @@ class ProjectMaterialPlan(models.Model):
 
     name = fields.Char("单号", default="新建", copy=False, readonly=True)
     project_id = fields.Many2one("project.project", string="项目", required=True, index=True)
-    business_category_id = fields.Many2one(
-        "sc.business.category",
-        string="业务分类",
-        index=True,
-        ondelete="restrict",
-        domain="[('target_model', '=', 'project.material.plan')]",
-    )
     company_id = fields.Many2one(
         "res.company",
         string="公司",
@@ -83,20 +76,8 @@ class ProjectMaterialPlan(models.Model):
         ),
     ]
 
-    def _resolve_business_category_id(self, vals):
-        code = self.env.context.get("default_business_category_code") or self.env.context.get(
-            "current_business_category_code"
-        ) or "material.plan"
-        category = self.env["sc.business.category"].sudo().search(
-            [("code", "=", code), ("target_model", "=", "project.material.plan")],
-            limit=1,
-        )
-        return category.id if category else False
-
     @api.model_create_multi
     def create(self, vals_list):
-        for vals in vals_list:
-            vals.setdefault("business_category_id", self._resolve_business_category_id(vals))
         return super().create(vals_list)
 
 

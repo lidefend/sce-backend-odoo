@@ -52,14 +52,6 @@ BASELINE = (
         "group_xmlids": LOWCODE_GROUPS,
     },
     {
-        "xmlid": "smart_construction_core.menu_sc_business_category",
-        "name": "业务分类字典",
-        "parent_xmlid": "smart_construction_core.menu_sc_business_base_config_group",
-        "sequence": 5,
-        "action_xmlid": "smart_construction_core.action_sc_business_category",
-        "group_xmlids": BUSINESS_CONFIG_GROUPS,
-    },
-    {
         "xmlid": "smart_construction_core.menu_sc_approval_scope",
         "name": "审批岗位人员",
         "parent_xmlid": "smart_construction_core.menu_sc_business_base_config_group",

@@ -16,7 +16,7 @@
              `legacy_record_id` / `legacy_document_state`, and the mixin facts
              `source_created_by` / `source_created_at` on the 迁移来源 page) and
              now states the same read-only restrictions the retired bodies
-             declared for `state`, `business_category_id`, `source_origin` and
+             declared for `state`, `source_origin` and
              `currency_id`.  `withholding_amount` was presented twice by the
              authority body and stays presented once, in the amount section
              where the retired body had it, so retiring a body cannot double a

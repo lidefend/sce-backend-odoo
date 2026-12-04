@@ -32,7 +32,6 @@ INITIAL_RECORD_SEED_FIELDS = (
     "state",
     "company_id",
     "project_id",
-    "business_category_id",
     "operation_strategy",
 )
 

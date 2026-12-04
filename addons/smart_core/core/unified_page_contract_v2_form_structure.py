@@ -44,8 +44,6 @@ FORM_STRUCTURE_SOURCE_ROLE_MAP = {
     "amounts": "context",
     "status_dates": "context",
     "details": "relation",
-    "business_category_section": "task",
-    "business_category_fields": "context",
 }
 
 

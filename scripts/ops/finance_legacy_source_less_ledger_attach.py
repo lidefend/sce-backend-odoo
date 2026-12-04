@@ -87,7 +87,7 @@ def _prepare_match_tables():
             'legacy_actual_outflow'::varchar AS source_kind,
             COALESCE(e.paid_amount, 0.0) AS amount,
             e.currency_id,
-            e.payment_family AS business_category
+            e.payment_family AS handling_label
         FROM sc_payment_execution e
         WHERE e.source_origin = 'legacy'
           AND e.state = 'legacy_confirmed'
@@ -107,7 +107,7 @@ def _prepare_match_tables():
             'legacy_receipt'::varchar AS source_kind,
             COALESCE(r.amount, 0.0) AS amount,
             r.currency_id,
-            COALESCE(NULLIF(r.income_category, ''), NULLIF(r.legacy_receipt_type, ''), r.source_family) AS business_category
+            COALESCE(NULLIF(r.income_category, ''), NULLIF(r.legacy_receipt_type, ''), r.source_family) AS handling_label
         FROM sc_receipt_income r
         WHERE r.source_origin = 'legacy'
           AND r.state = 'legacy_confirmed'
@@ -127,7 +127,7 @@ def _prepare_match_tables():
             CASE WHEN c.direction = 'inflow' THEN 'legacy_receipt' ELSE 'legacy_actual_outflow' END::varchar AS source_kind,
             COALESCE(c.approved_amount, c.amount, 0.0) AS amount,
             c.currency_id,
-            COALESCE(NULLIF(c.expense_type, ''), c.claim_type) AS business_category
+            COALESCE(NULLIF(c.expense_type, ''), c.claim_type) AS handling_label
         FROM sc_expense_claim c
         WHERE c.source_origin = 'legacy'
           AND c.state = 'legacy_confirmed'
@@ -143,7 +143,7 @@ def _prepare_match_tables():
             c.source_res_id,
             c.source_record_name,
             c.document_date,
-            c.business_category
+            c.handling_label
         FROM tmp_finance_legacy_source_attach_source_less l
         JOIN tmp_finance_legacy_source_attach_candidates c
           ON c.legacy_record_id = l.legacy_record_id

@@ -430,9 +430,8 @@ class ScFinanceBusinessFact(models.Model):
                         COALESCE(c.note, c.summary) AS source_note
                     FROM sc_expense_claim c
                     LEFT JOIN res_partner rp ON rp.id = c.partner_id
-                    LEFT JOIN sc_business_category bc ON bc.id = c.business_category_id
                     WHERE c.active IS TRUE
-                      AND bc.code = 'finance.deduction.bill'
+                      AND c.handling_kind = 'deduction_bill'
                       AND c.state IN ('done', 'legacy_confirmed')
                       AND c.finance_identity_state IN ('normalized', 'legacy_observed_identity')
                 ),

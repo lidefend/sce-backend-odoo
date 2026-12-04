@@ -113,16 +113,13 @@ class TestTeamLoanDeductionWorkspace(BusinessTransactionCase):
             )
             workspace.action_register_loan()
 
-        loan_category = self.env["sc.business.category"].search(
-            [("code", "=", "finance.loan.contractor_project_borrow")], limit=1
-        )
         loan = self.env["sc.financing.loan"].with_user(self.project_user).create(
             {
                 "project_id": self.project.id,
                 "partner_id": self.partner.id,
                 "loan_type": "borrowing_request",
                 "direction": "borrowed_fund",
-                "business_category_id": loan_category.id,
+                "purpose": "承包人借项目款",
                 "amount": 100,
                 "document_date": "2026-08-11",
             }
@@ -133,14 +130,10 @@ class TestTeamLoanDeductionWorkspace(BusinessTransactionCase):
         loan.with_user(self.finance_manager).action_done()
         self.assertEqual(loan.state, "done")
 
-        deduction_category = self.env["sc.business.category"].search(
-            [("code", "=", "finance.deduction.bill")], limit=1
-        )
         deduction = self.env["sc.expense.claim"].with_user(self.project_user).create(
             {
                 "project_id": self.project.id,
                 "partner_id": self.partner.id,
-                "business_category_id": deduction_category.id,
                 "claim_type": "expense",
                 "expense_type": "扣款登记",
                 "summary": "测试扣款",

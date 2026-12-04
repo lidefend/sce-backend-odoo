@@ -36,7 +36,6 @@ export type ContractV2FormPresentationMode = 'task' | 'workspace';
 export type ContractV2FormStructureSource =
   | 'native_view'
   | 'business_orchestration'
-  | 'business_category_policy'
   | 'entry_semantic_surface';
 
 /**

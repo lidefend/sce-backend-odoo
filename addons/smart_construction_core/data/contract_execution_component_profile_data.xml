@@ -9,7 +9,6 @@
     <record id="action_construction_contract_income" model="ir.actions.act_window">
         <field name="context" eval="{
             'default_type': 'out',
-            'default_business_category_code': 'contract.income',
             'search_default_visible_income': 1,
             'hierarchical_worksheet': {
                 'navigation_mode': 'sheet_groups',
@@ -21,7 +20,6 @@
                 'tree_column': 'subject',
                 'presentation_mode': 'source_order',
                 'navigation_title': '收入合同履约结构',
-                'exclude_fields': ['business_category_id'],
                 'column_widths': {
                     'document_status': 96,
                     'date_contract': 112,
@@ -60,7 +58,6 @@
     <record id="action_construction_contract_expense" model="ir.actions.act_window">
         <field name="context" eval="{
             'default_type': 'in',
-            'default_business_category_code': 'contract.expense',
             'hierarchical_worksheet': {
                 'navigation_mode': 'sheet_groups',
                 'navigation_groups': [
@@ -71,7 +68,6 @@
                 'tree_column': 'subject',
                 'presentation_mode': 'source_order',
                 'navigation_title': '支出合同履约结构',
-                'exclude_fields': ['business_category_id'],
                 'column_widths': {
                     'document_status': 96,
                     'date_contract': 112,

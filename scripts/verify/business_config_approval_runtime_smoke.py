@@ -1392,11 +1392,9 @@ def _financing_approval_checks(group, created):
         "approval_scope_key": policy._approval_scope_for_group(group), "approve_group_id": group.id})
     policy.sync_tier_definitions()
     if borrowing:
-        for code, direction in (("finance.loan.contractor_project_borrow", "out"), ("finance.loan.project_borrow_company", "in")):
-            category = env["sc.business.category"].sudo().search([("code", "=", code), ("active", "=", True)], limit=1)
-            assert category and category.target_model == model, "existing authoritative borrowing category required: " + code
-            record = document(loan_type="borrowing_request", direction="borrowed_fund", business_category_id=category.id)
-            assert record.business_category_id == category and record.loan_type == "borrowing_request"
+        for purpose, direction in (("承包人借项目款", "out"), ("项目借公司款登记", "in")):
+            record = document(loan_type="borrowing_request", direction="borrowed_fund", purpose=purpose)
+            assert record.loan_type == "borrowing_request"
             def ledgers():
                 return env["sc.treasury.ledger"].sudo().search([("source_model", "=", model), ("source_res_id", "=", record.id)])
             record.action_confirm()
@@ -2437,8 +2435,8 @@ def _material_settlement_approval_checks(project, group, created):
     denied(required.line_ids.unlink)
     denied(required.unlink)
     print("APPROVAL_CHECK=material_settlement_approved_facts_remain_immutable")
-    cost_enabled = required._sc_business_category_cost_trigger("material.settlement", "confirm_project_cost_ledger", default=True)
-    payment_enabled = required._sc_business_category_cost_trigger("material.settlement", "confirm_payment_request", default=True)
+    cost_enabled = True
+    payment_enabled = True
     required.action_confirm()
     ledger, requests = downstream(required)
     created.extend([(record._name, record.id) for record in ledger])
@@ -3706,7 +3704,7 @@ def _expense_cash_execution_checks(created):
     try:
         policies.write({"approval_required": False, "mode": "none"})
         policies.sync_tier_definitions()
-        rec = env["sc.expense.claim"].with_context(default_business_category_code="finance.expense.reimbursement").create({
+        rec = env["sc.expense.claim"].create({
             "claim_type": "expense", "expense_type": "报销申请", "payment_request_id": request.id,
             "project_id": request.project_id.id, "partner_id": request.partner_id.id,
             "currency_id": request.currency_id.id, "amount": request.amount, "approved_amount": request.amount,
@@ -3850,9 +3848,7 @@ def _expense_finance_execution_checks(group, created):
 
 def _expense_readiness_checks(project, partner, created):
     env = _env()
-    claim = env["sc.expense.claim"].sudo().with_context(
-        default_business_category_code="finance.expense.reimbursement"
-    ).create({"claim_type": "expense", "expense_type": "报销申请", "project_id": project.id,
+    claim = env["sc.expense.claim"].sudo().create({"claim_type": "expense", "expense_type": "报销申请", "project_id": project.id,
         "partner_id": partner.id, "amount": 100.0, "approved_amount": 100.0,
         "payee_account": "READINESS-RECEIVER", "payer_account": "READINESS-PAYER"})
     created.append((claim._name, claim.id))
@@ -3891,9 +3887,7 @@ def _expense_deduction_line_checks(project, partner, created):
     env = _env()
     lines = env["sc.expense.claim.deduction.line"].sudo()
     def document():
-        rec = env["sc.expense.claim"].sudo().with_context(
-            default_business_category_code="finance.deduction.bill"
-        ).create({"claim_type": "expense", "expense_type": "扣款登记",
+        rec = env["sc.expense.claim"].sudo().create({"claim_type": "expense", "expense_type": "扣款登记",
                   "project_id": project.id, "partner_id": partner.id,
                   "amount": 100.0, "approved_amount": 100.0,
                   "deduction_line_ids": [(0, 0, {"item_name": "Approval content check",
@@ -3957,18 +3951,17 @@ def validate_expense_create_probe(probe):
     source = probe.get("source", {})
     assert request.get("op") == "create" and request.get("model") == "sc.expense.claim"
     vals, context = request.get("vals", {}), request.get("context", {})
-    allowed_vals = {"business_category_id", "date_claim", "fill_date", "amount", "project_id", "partner_id",
+    allowed_vals = {"date_claim", "fill_date", "amount", "project_id", "partner_id",
                     "payment_request_id", "guarantee_type", "payee_account", "payer_account", "is_returned", "summary", "attachment_ids"}
     allowed_context = {"company_id", "default_claim_type", "default_expense_type", "default_summary",
-                       "default_business_category_code", "search_default_active_rows", "search_default_expense_reimbursement",
-                       "search_default_group_project", "allowed_business_category_codes", "allowed_company_ids", "lang", "menu_id", "action_id"}
+                       "search_default_active_rows", "search_default_expense_reimbursement",
+                       "search_default_group_project", "allowed_company_ids", "lang", "menu_id", "action_id"}
     assert set(vals) <= allowed_vals and set(context) <= allowed_context
     assert source.get("type") == "pay" and source.get("id", 0) > 0
     assert vals.get("payment_request_id") == source["id"]
     assert vals.get("project_id") == source["project_id"][0] and vals.get("partner_id") == source["partner_id"][0]
     assert vals.get("amount") == source["amount"] and vals["amount"] > 0
     assert vals.get("attachment_ids") == [[6, 0, []]], "probe cannot mutate attachments"
-    assert context.get("default_business_category_code") == "finance.expense.reimbursement"
     assert context.get("company_id") == source["company_id"][0]
     assert len(probe.get("report_sha256", "")) == 64
     return request
@@ -3987,8 +3980,6 @@ def _expense_create_request_checks():
     assert not user_env.su
     menu = user_env.ref("smart_construction_core.menu_sc_reimbursement_request")
     assert int(request["context"]["menu_id"]) == menu.id and int(request["context"]["action_id"]) == menu.action.id
-    category = user_env["sc.business.category"].browse(request["vals"]["business_category_id"])
-    assert category.code == "finance.expense.reimbursement"
     source = user_env["payment.request"].browse(probe["source"]["id"])
     fields_to_read = list(probe["source"])
     # HTTP JSON represents Odoo many2one tuples as arrays. Compare at the same

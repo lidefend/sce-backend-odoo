@@ -30,7 +30,7 @@ WITH expected AS (
         'sc.payment.execution'::varchar AS source_model,
         e.id AS source_res_id,
         e.name AS source_record_name,
-        e.payment_family AS business_category,
+        e.payment_family AS handling_label,
         e.date_payment AS document_date,
         e.project_id,
         e.partner_id,
@@ -53,7 +53,7 @@ WITH expected AS (
         'sc.receipt.income'::varchar AS source_model,
         r.id AS source_res_id,
         r.name AS source_record_name,
-        COALESCE(NULLIF(r.income_category, ''), NULLIF(r.legacy_receipt_type, ''), r.source_family) AS business_category,
+        COALESCE(NULLIF(r.income_category, ''), NULLIF(r.legacy_receipt_type, ''), r.source_family) AS handling_label,
         r.date_receipt AS document_date,
         r.project_id,
         r.partner_id,
@@ -76,7 +76,7 @@ WITH expected AS (
         'sc.expense.claim'::varchar AS source_model,
         c.id AS source_res_id,
         c.name AS source_record_name,
-        COALESCE(NULLIF(c.expense_type, ''), c.claim_type) AS business_category,
+        COALESCE(NULLIF(c.expense_type, ''), c.claim_type) AS handling_label,
         c.date_claim AS document_date,
         c.project_id,
         c.partner_id,
@@ -153,13 +153,13 @@ by_category = _fetchall_dict(
         lane,
         direction,
         source_kind,
-        COALESCE(NULLIF(business_category, ''), '<empty>') AS business_category,
+        COALESCE(NULLIF(handling_label, ''), '<empty>') AS handling_label,
         COUNT(*)::integer AS expected_count,
         COUNT(*) FILTER (WHERE ledger_id IS NULL)::integer AS missing_count,
         COALESCE(SUM(amount), 0.0) AS expected_amount
     FROM matched
-    GROUP BY lane, direction, source_kind, COALESCE(NULLIF(business_category, ''), '<empty>')
-    ORDER BY expected_count DESC, lane, business_category
+    GROUP BY lane, direction, source_kind, COALESCE(NULLIF(handling_label, ''), '<empty>')
+    ORDER BY expected_count DESC, lane, handling_label
     LIMIT 40
     """
 )
@@ -266,7 +266,7 @@ missing_samples = _fetchall_dict(
         source_model,
         source_res_id,
         source_record_name,
-        business_category,
+        handling_label,
         project_id,
         partner_id,
         direction,

@@ -1839,7 +1839,7 @@ class TestOdooNativeAlignmentBoundaries(TransactionCase):
 
     def test_product_definition_models_do_not_expose_generic_form_settings(self):
         assembler = PageAssembler(self.env, self.env["ir.model"].sudo().env)
-        for model_name in ("sc.business.category", "sc.product.scenario", "sc.product.scenario.entry"):
+        for model_name in ("sc.product.scenario", "sc.product.scenario.entry"):
             data = {
                 "buttons": [],
                 "toolbar": {"header": [], "sidebar": [], "footer": []},

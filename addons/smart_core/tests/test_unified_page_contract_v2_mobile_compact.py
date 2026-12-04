@@ -3976,7 +3976,7 @@ class TestUnifiedPageContractV2MobileCompact(unittest.TestCase):
                 }]},
             ]}},
             "form_structure_contract": {
-                "source": "ui.contract.v2.business_category_form_policy",
+                "source": "ui.contract.v2.native_structure",
                 "slots": [{
                     "slot": "legacy_group",
                     "title": "旧分类模板",

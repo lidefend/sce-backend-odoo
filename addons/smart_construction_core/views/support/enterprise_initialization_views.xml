@@ -55,9 +55,8 @@
                     </group>
                     <group name="enterprise_business_foundation" string="业务基础配置">
                         <div class="text-muted" colspan="2">
-                            业务能力目录由产品发布维护，企业只读查看；可启用的业务组合请在“场景配置”中操作。
+                            业务场景由产品发布维护，企业只启用已发布场景；业务数据仍由企业维护。
                         </div>
-                        <button name="%(action_sc_business_category)d" type="action" string="业务能力目录"/>
                         <button name="%(action_sc_dictionary_manage)d" type="action" string="业务字典"/>
                         <button name="%(action_project_cost_code)d" type="action" string="预算类型"/>
                         <button name="%(action_sc_project_stage_requirement_items)d" type="action" string="阶段要求"/>

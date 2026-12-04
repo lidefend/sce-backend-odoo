@@ -185,29 +185,6 @@ def _tier_definition_count(model_name):
     return 0
 
 
-def _business_category_profile(model_name):
-    Category = env.get("sc.business.category")
-    if Category is None:
-        return []
-    rows = Category.sudo().search([])
-    out = []
-    for row in rows:
-        policy = row.ledger_policy_json or ""
-        if model_name in policy:
-            try:
-                parsed = json.loads(policy)
-            except Exception:
-                parsed = {}
-            out.append({
-                "code": row.code,
-                "name": row.name,
-                "terminal_action": parsed.get("terminal_action") or "",
-                "payment_request_policy": parsed.get("payment_request_policy") or "",
-                "cashflow_policy": parsed.get("cashflow_policy") or "",
-            })
-    return out
-
-
 def _workflow_contract_supported_models():
     if "sc.workflow.contract.service" not in env.registry.models:
         return set()
@@ -291,19 +268,6 @@ def _print_model(row):
             )
         if len(row["buttons"]) > 20:
             print("  - ... %s more" % (len(row["buttons"]) - 20))
-    if row["business_categories"]:
-        print("- Business categories:")
-        for category in row["business_categories"][:12]:
-            print(
-                "  - `%s` %s terminal=%s payment_policy=%s cashflow=%s"
-                % (
-                    category["code"],
-                    category["name"],
-                    category["terminal_action"] or "-",
-                    category["payment_request_policy"] or "-",
-                    category["cashflow_policy"] or "-",
-                )
-            )
     print("")
 
 
@@ -319,8 +283,7 @@ def main():
         workflow_methods = _workflow_methods(model_obj)
         buttons = _button_rows(model_name)
         tier_count = _tier_definition_count(model_name)
-        business_categories = _business_category_profile(model_name)
-        if not any([state_fields, approval_fields, workflow_methods, buttons, tier_count, business_categories]):
+        if not any([state_fields, approval_fields, workflow_methods, buttons, tier_count]):
             continue
         rows.append({
             "model": model_name,
@@ -330,7 +293,6 @@ def main():
             "workflow_methods": workflow_methods,
             "buttons": buttons,
             "tier_definition_count": tier_count,
-            "business_categories": business_categories,
             "button_state_refs": _statusbar_fields(buttons),
             "workflow_contract_covered": model_name in covered_models,
         })

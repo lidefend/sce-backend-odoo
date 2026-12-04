@@ -223,7 +223,7 @@
       "literal": "system.init",
       "path": "frontend/apps/web/src/views/ActionView.vue",
       "lines": [
-        1577
+        1548
       ],
       "occurrences": 1,
       "classification": "contract-derived",
@@ -263,7 +263,7 @@
       "literal": "system.init",
       "path": "frontend/apps/web/src/views/SceneView.vue",
       "lines": [
-        668
+        658
       ],
       "occurrences": 1,
       "classification": "contract-derived",
@@ -386,7 +386,7 @@
       "literal": "scene",
       "path": "frontend/apps/web/src/views/ActionView.vue",
       "lines": [
-        1566
+        1537
       ],
       "occurrences": 1,
       "classification": "excluded-render-interaction",
@@ -847,8 +847,8 @@
       "literal": "editing",
       "path": "frontend/apps/web/src/app/pageIdentityAdapters.ts",
       "lines": [
-        94,
-        101
+        93,
+        100
       ],
       "occurrences": 2,
       "classification": "excluded-render-interaction",
@@ -862,8 +862,8 @@
       "literal": "empty",
       "path": "frontend/apps/web/src/app/pageIdentityAdapters.ts",
       "lines": [
-        103,
-        129
+        102,
+        128
       ],
       "occurrences": 2,
       "classification": "excluded-render-interaction",
@@ -877,9 +877,9 @@
       "literal": "error",
       "path": "frontend/apps/web/src/app/pageIdentityAdapters.ts",
       "lines": [
-        80,
-        103,
-        129
+        79,
+        102,
+        128
       ],
       "occurrences": 3,
       "classification": "excluded-render-interaction",
@@ -893,7 +893,7 @@
       "literal": "idle",
       "path": "frontend/apps/web/src/app/pageIdentityAdapters.ts",
       "lines": [
-        103
+        102
       ],
       "occurrences": 1,
       "classification": "excluded-render-interaction",
@@ -907,8 +907,8 @@
       "literal": "loading",
       "path": "frontend/apps/web/src/app/pageIdentityAdapters.ts",
       "lines": [
-        80,
-        103
+        79,
+        102
       ],
       "occurrences": 2,
       "classification": "excluded-render-interaction",
@@ -922,7 +922,7 @@
       "literal": "ok",
       "path": "frontend/apps/web/src/app/pageIdentityAdapters.ts",
       "lines": [
-        129
+        128
       ],
       "occurrences": 1,
       "classification": "excluded-render-interaction",
@@ -936,7 +936,7 @@
       "literal": "saving",
       "path": "frontend/apps/web/src/app/pageIdentityAdapters.ts",
       "lines": [
-        94
+        93
       ],
       "occurrences": 1,
       "classification": "excluded-render-interaction",
@@ -1137,7 +1137,7 @@
       "literal": "empty",
       "path": "frontend/apps/web/src/pages/ContractFormPage.vue",
       "lines": [
-        1420
+        1418
       ],
       "occurrences": 1,
       "classification": "excluded-render-interaction",
@@ -1153,7 +1153,7 @@
       "lines": [
         84,
         90,
-        1420
+        1418
       ],
       "occurrences": 3,
       "classification": "excluded-render-interaction",
@@ -1170,7 +1170,7 @@
         42,
         92,
         94,
-        1420
+        1418
       ],
       "occurrences": 4,
       "classification": "excluded-render-interaction",
@@ -1184,7 +1184,7 @@
       "literal": "success",
       "path": "frontend/apps/web/src/pages/ContractFormPage.vue",
       "lines": [
-        1420
+        1418
       ],
       "occurrences": 1,
       "classification": "excluded-render-interaction",
@@ -1269,7 +1269,7 @@
       "literal": "LOCKED",
       "path": "frontend/apps/web/src/pages/contractForm/contractRuntimeVm.ts",
       "lines": [
-        70
+        53
       ],
       "occurrences": 1,
       "classification": "contract-derived",
@@ -1450,7 +1450,7 @@
       "literal": "saved",
       "path": "frontend/apps/web/src/views/ActionView.vue",
       "lines": [
-        3240
+        3169
       ],
       "occurrences": 1,
       "classification": "excluded-render-interaction",
@@ -1690,7 +1690,7 @@
       "literal": "disabled_permission",
       "path": "frontend/apps/web/src/views/SceneView.vue",
       "lines": [
-        1061
+        1051
       ],
       "occurrences": 1,
       "classification": "contract-derived",
@@ -1739,12 +1739,12 @@
         94,
         99,
         105,
-        146,
-        170,
+        145,
+        169,
+        174,
         175,
-        176,
-        178,
-        182
+        177,
+        181
       ],
       "occurrences": 11,
       "classification": "excluded-render-interaction",

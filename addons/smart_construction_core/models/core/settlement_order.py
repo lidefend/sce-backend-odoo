@@ -60,13 +60,6 @@ class ScSettlementOrder(models.Model):
         string="收支类型",
         default="out",
     )
-    business_category_id = fields.Many2one(
-        "sc.business.category",
-        string="业务分类",
-        index=True,
-        ondelete="restrict",
-        domain="[('target_model', '=', 'sc.settlement.order')]",
-    )
     settlement_flow_label = fields.Char(string="办理事项", compute="_compute_settlement_flow_label")
     expense_contract_category_id = fields.Many2one(
         "sc.dictionary",
@@ -850,11 +843,6 @@ class ScSettlementOrder(models.Model):
     # 合同联动：选合同后自动带出项目/公司/币种/往来单位/收支类型
     # ------------------------------------------------------------------
     def _settlement_type_from_context(self):
-        code = self.env.context.get("current_business_category_code") or self.env.context.get("default_business_category_code")
-        if code == "settlement.income":
-            return "in"
-        if code == "settlement.expense":
-            return "out"
         settlement_type = self.env.context.get("current_settlement_type") or self.env.context.get("default_settlement_type")
         return settlement_type if settlement_type in ("in", "out") else False
 
@@ -1031,19 +1019,6 @@ class ScSettlementOrder(models.Model):
         except (TypeError, ValueError):
             return False
 
-    def _resolve_business_category_id(self, vals):
-        code = self.env.context.get("default_business_category_code") or self.env.context.get(
-            "current_business_category_code"
-        )
-        settlement_type = self._effective_settlement_type(vals.get("settlement_type")) or "out"
-        if not code:
-            code = "settlement.income" if settlement_type == "in" else "settlement.expense"
-        category = self.env["sc.business.category"].sudo().search(
-            [("code", "=", code), ("target_model", "=", "sc.settlement.order")],
-            limit=1,
-        )
-        return category.id if category else False
-
     @api.model
     def _settlement_stage_id_by_code(self, code):
         code = str(code or "").strip() or "declared"
@@ -1082,10 +1057,6 @@ class ScSettlementOrder(models.Model):
             settlement_type = self._settlement_type_from_context()
             if settlement_type:
                 res["settlement_type"] = settlement_type
-        if "business_category_id" in fields_list and not res.get("business_category_id"):
-            category_id = self._resolve_business_category_id(res)
-            if category_id:
-                res["business_category_id"] = category_id
         if "settlement_stage_id" in fields_list and not res.get("settlement_stage_id"):
             stage_id = self._settlement_stage_id_by_code(res.get("settlement_stage") or "declared")
             if stage_id:
@@ -1101,7 +1072,6 @@ class ScSettlementOrder(models.Model):
             project_id = self._context_project_id()
             if project_id:
                 vals.setdefault("project_id", project_id)
-            vals.setdefault("business_category_id", self._resolve_business_category_id(vals))
             if vals.get("name", "新建") in (False, "新建"):
                 seq = self.env["ir.sequence"].next_by_code("sc.settlement.order")
                 vals["name"] = seq or _("Settlement")

@@ -534,7 +534,7 @@ async function requestCreateSaveReopenJourney(browser, page) {
   }
   const backend = await intent(reopen, 'api.data', {
     op: 'list', model: 'payment.request',
-    fields: ['id', 'business_category_id', 'project_id', 'partner_id', 'contract_id', 'settlement_id', 'amount', 'date_request', 'note', 'attachment_ids', 'contract_payment_terms', 'settlement_period_start', 'settlement_period_end', 'settlement_submitted_amount', 'settlement_approved_amount', 'settlement_deduction_amount'],
+    fields: ['id', 'project_id', 'partner_id', 'contract_id', 'settlement_id', 'amount', 'date_request', 'note', 'attachment_ids', 'contract_payment_terms', 'settlement_period_start', 'settlement_period_end', 'settlement_submitted_amount', 'settlement_approved_amount', 'settlement_deduction_amount'],
     domain: [['id', '=', createdId]], limit: 1,
   }, 'request-create-reopen');
   const row = backend.data?.records?.[0] || null;

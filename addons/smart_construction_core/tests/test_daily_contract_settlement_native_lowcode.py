@@ -322,7 +322,7 @@ class TestDailyContractSettlementNativeLowcode(TransactionCase):
     # Rendered business field set, in document order, de-duplicated.
     RENDERED_FIELDS = (
         "validation_status", "can_review", "state", "currency_id",
-        "settlement_stage", "compliance_state", "business_category_id",
+        "settlement_stage", "compliance_state",
         "project_id", "contract_source_kind", "contract_id",
         "general_contract_id", "source_contract_name", "source_contract_no",
         "partner_id", "settlement_unit_id", "operation_strategy", "company_id",

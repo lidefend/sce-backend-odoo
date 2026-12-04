@@ -2586,7 +2586,7 @@ function decodeCollaborationContract(
 }
 
 const FORM_STRUCTURE_SOURCES = [
-  'native_view', 'business_orchestration', 'business_category_policy', 'entry_semantic_surface',
+  'native_view', 'business_orchestration', 'entry_semantic_surface',
 ] as const;
 const FORM_STRUCTURE_AUTHORITIES = ['container_tree', 'native_form_slots', 'task_sections'] as const;
 

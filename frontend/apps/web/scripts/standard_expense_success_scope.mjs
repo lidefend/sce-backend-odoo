@@ -36,13 +36,6 @@ export function documentFlowWriteKind(role, body, scope) {
   return ['submit', 'archive'].includes(scope.phase) && ({ submit: 'action_submit', archive: 'action_archive' })[scope.phase] === p.button.name ? scope.phase : null;
 }
 
-export function permitsExpensePolicyWrite(role, body, permit) {
-  const p = body?.params;
-  return Boolean(permit && role === 'fixture_role_config_admin' && body?.intent === 'api.data'
-    && p?.op === 'write' && p.model === 'sc.business.category' && isDeepStrictEqual(p.ids, [permit.id])
-    && ['required', 'recommended'].includes(permit.value) && isDeepStrictEqual(p.vals, { attachment_policy: permit.value }));
-}
-
 export function expenseProbeWriteKind(role, body, scope) {
   if (!scope || role !== 'fixture_role_finance') return null;
   const p = body?.params;
@@ -203,16 +196,13 @@ function paymentReviewCreateMatchesContract(p, scope) {
     || Object.keys(defaults).filter(key => key.startsWith('default_')).some(key => !isDeepStrictEqual(context[key], defaults[key]))) return false;
   const vals = p.vals || {};
   const expected = {
-    business_category_id: defaults.default_business_category_id,
     date_payment: scope.paymentDate,
     paid_amount: 1, planned_amount: source.amount, payment_method: '银行转账',
     document_no: defaults.default_document_no, note: scope.marker,
     payment_account_name: 'FE Company A Operating Account', payment_bank_name: 'FE Construction Bank',
     payment_account_no: 'FE-PAYER-0001', attachment_ids: [[6, 0, []]],
   };
-  return defaults.default_business_category_id === 16
-    && defaults.default_business_category_code === 'finance.payment.execution.partner'
-    && /^\d{4}-\d{2}-\d{2}$/.test(scope.paymentDate || '')
+  return /^\d{4}-\d{2}-\d{2}$/.test(scope.paymentDate || '')
     && typeof defaults.default_document_no === 'string' && Boolean(defaults.default_document_no)
     && isDeepStrictEqual(vals, expected);
 }
@@ -307,8 +297,8 @@ export function paymentSourceDraftWriteKind(role, body, scope) {
   const safeContext = c => c === undefined || (c && typeof c === 'object' && !Array.isArray(c)
     && Object.entries(c).every(([key, value]) => {
       const fixed = { company_id: 8, allowed_company_ids: [8, 9], lang: 'zh_CN', project_id: r.project_id,
-        menu_id: 545, action_id: 775, default_type: 'pay', default_business_category_code: 'finance.payment.apply.pay',
-        search_default_type_pay: 1, search_default_group_by_project_id: 1, allowed_business_category_codes: ['finance.payment.apply.pay'] };
+        menu_id: 545, action_id: 775, default_type: 'pay',
+        search_default_type_pay: 1, search_default_group_by_project_id: 1 };
       return Object.hasOwn(fixed, key) && (['menu_id', 'action_id'].includes(key) ? Number(value) === fixed[key] : isDeepStrictEqual(value, fixed[key]));
     }));
   if (p.context?.company_id !== 8 || Number(p.context.menu_id) !== 545 || Number(p.context.action_id) !== 775
@@ -317,13 +307,12 @@ export function paymentSourceDraftWriteKind(role, body, scope) {
   if (!v || v.note !== scope.marker || v.project_id !== r.project_id || v[r.source_field] !== r.source_id || v.amount !== 100) return null;
   const fixed = { note: scope.marker, project_id: r.project_id, [r.source_field]: r.source_id, amount: 100,
     company_id: 8, partner_id: r.partner_id, currency_id: r.currency_id, type: 'pay', state: 'draft',
-    date_request: scope.dateRequest, business_category_id: scope.businessCategoryId, attachment_ids: [[6, 0, []]],
+    date_request: scope.dateRequest, attachment_ids: [[6, 0, []]],
     actual_payee_unit: scope.source[r.kind === 'rental' ? 'supplier_id' : 'subcontractor_id']?.[1] };
   const empty = ['contract_id', 'settlement_id', 'material_settlement_id', 'accepted_amount_uppercase', 'rental_settlement_id', 'subcontract_settlement_id', 'expense_claim_id',
     'payer_unit', 'actual_payee_unit', 'payment_account_name', 'payment_bank_name', 'payment_account_no'];
   if (Object.entries(v).some(([k, value]) => !(Object.hasOwn(fixed, k) && fixed[k] !== undefined && isDeepStrictEqual(value, fixed[k]))
     && !(empty.includes(k) && k !== r.source_field && [false, null, ''].includes(value)))) return null;
   if (v.date_request !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(scope.dateRequest)) return null;
-  if (v.business_category_id !== undefined && (!Number.isInteger(scope.businessCategoryId) || scope.businessCategoryId <= 0)) return null;
   return isDeepStrictEqual(body.params, p) ? 'create' : null;
 }

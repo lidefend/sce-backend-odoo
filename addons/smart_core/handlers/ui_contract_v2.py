@@ -56,7 +56,6 @@ from ..utils.contract_governance import (
     resolve_contract_surface,
 )
 from ..utils.extension_hooks import call_extension_hook_first
-from ..utils.backend_contract_boundaries import business_category_policy_authority
 from ..core.workflow_contract_injection import inject_workflow_contract
 from ..utils.load_contract_response_cache import (
     CONTRACT_PROJECTION_HOT_CACHE,
@@ -1258,13 +1257,7 @@ class UiContractV2Handler(BaseIntentHandler):
             view_type=str(view_type or "").strip().lower(),
         )
         form_settings_action_at = time.monotonic()
-        self._inject_record_business_category_context(
-            source_contract,
-            model=str(model or "").strip(),
-            record_id=params.get("record_id") or params.get("recordId") or ui_params.get("record_id") or ui_params.get("recordId"),
-        )
-        business_category_context_at = time.monotonic()
-        self._inject_business_category_form_policy(
+        self._inject_form_contract_context(
             source_contract,
             params=params,
             ui_params=ui_params,
@@ -1277,7 +1270,7 @@ class UiContractV2Handler(BaseIntentHandler):
                 else ""
             ),
         )
-        business_category_policy_at = time.monotonic()
+        form_context_at = time.monotonic()
         self._inject_business_operation_contract(
             source_contract,
             model=str(model or "").strip(),
@@ -1591,9 +1584,8 @@ class UiContractV2Handler(BaseIntentHandler):
             "route_collection_presentation": int((collection_presentation_at - route_source_ready_at) * 1000),
             "route_action_window": int((action_window_at - collection_presentation_at) * 1000),
             "route_form_settings_action": int((form_settings_action_at - action_window_at) * 1000),
-            "route_business_category_context": int((business_category_context_at - form_settings_action_at) * 1000),
-            "route_business_category_policy": int((business_category_policy_at - business_category_context_at) * 1000),
-            "route_business_operation": int((business_operation_at - business_category_policy_at) * 1000),
+            "route_form_contract_context": int((form_context_at - form_settings_action_at) * 1000),
+            "route_business_operation": int((business_operation_at - form_context_at) * 1000),
             "route_submit_header_button": int((submit_header_button_at - business_operation_at) * 1000),
             "route_collaboration_contract": int((collaboration_contract_at - submit_header_button_at) * 1000),
             "route_native_group_layout": int((native_group_layout_at - collaboration_contract_at) * 1000),
@@ -2082,7 +2074,7 @@ class UiContractV2Handler(BaseIntentHandler):
         except Exception:
             _logger.debug("ui.contract.v2 current form settings action injection skipped", exc_info=True)
 
-    def _inject_business_category_form_policy(
+    def _inject_form_contract_context(
         self,
         source_contract: dict[str, Any],
         *,
@@ -2134,42 +2126,14 @@ class UiContractV2Handler(BaseIntentHandler):
                 if isinstance(raw_context, dict):
                     request_context.update(raw_context)
 
-            def normalize_allowed_business_category_codes(value: Any) -> list[str]:
-                if value in (None, ""):
-                    return []
-                if isinstance(value, (list, tuple, set)):
-                    raw_items = value
-                else:
-                    raw_items = str(value).replace(";", ",").split(",")
-                result = []
-                seen = set()
-                for item in raw_items:
-                    code = str(item or "").strip()
-                    if not code or code in seen:
-                        continue
-                    seen.add(code)
-                    result.append(code)
-                return result
-
             for key in (
-                "current_business_category_code",
-                "default_business_category_code",
-                "current_business_category_label",
-                "default_business_category_label",
-                "default_business_category_id",
                 "default_type",
                 "default_subject",
-                "allowed_business_category_codes",
             ):
                 if params.get(key) not in (None, ""):
                     request_context[key] = params.get(key)
                 elif ui_params.get(key) not in (None, ""):
                     request_context[key] = ui_params.get(key)
-            allowed_codes = normalize_allowed_business_category_codes(
-                request_context.get("allowed_business_category_codes")
-            )
-            if allowed_codes:
-                request_context["allowed_business_category_codes"] = allowed_codes
             if request_context:
                 current_context = source_contract.get("context") if isinstance(source_contract.get("context"), dict) else {}
                 merged_context = PageAssembler._merge_entry_context(current_context, request_context)
@@ -2205,15 +2169,6 @@ class UiContractV2Handler(BaseIntentHandler):
             source_contract["render_profile"] = normalized_render_profile
             context_ready_at = time.monotonic()
             assembler = PageAssembler(self.env, self.su_env)
-            assembler._inject_business_category_form_policy(
-                source_contract,
-                model_name=model,
-                render_profile=normalized_render_profile,
-            )
-            business_form_policy, business_policy_groups, business_policy_field_policies = (
-                _projection.snapshot_business_form_policy(source_contract))
-            has_business_form_policy = bool(business_form_policy)
-            policy_injected_at = time.monotonic()
             assembler._inject_relation_entry_contract(
                 source_contract,
                 model,
@@ -2224,15 +2179,13 @@ class UiContractV2Handler(BaseIntentHandler):
             _apply_form_view_capabilities(source_contract)
             source_record_id = str(source_contract.get("record_id") or "").strip().lower()
             if (
-                not has_business_form_policy
-                and normalized_render_profile != "create"
+                normalized_render_profile != "create"
                 and source_record_id != "new"
             ):
                 if stage_timings is not None:
                     stage_timings.update({
-                        "category_context_merge": int((context_ready_at - started_at) * 1000),
-                        "category_policy_inject": int((policy_injected_at - context_ready_at) * 1000),
-                        "category_relation_contract": int((relation_contract_at - policy_injected_at) * 1000),
+                        "form_context_merge": int((context_ready_at - started_at) * 1000),
+                        "form_relation_contract": int((relation_contract_at - context_ready_at) * 1000),
                     })
                 # The record surface still carries the entry's declared form
                 # semantics. A dispatch context declares what saving means and
@@ -2250,7 +2203,7 @@ class UiContractV2Handler(BaseIntentHandler):
             # The resolved native view already owns field placement and visibility.
             # Generic governance derives core/advanced groups and create visibility,
             # so running it here would silently introduce a second structure owner.
-            # Explicit category policies and relation capabilities are retained below.
+            # Native structure and relation capabilities are retained below.
             if native_structure:
                 _mark_record_dependent_native_buttons_hidden_on_create(source_contract)
                 # A resolved native view owns the form structure, so the generic
@@ -2277,81 +2230,20 @@ class UiContractV2Handler(BaseIntentHandler):
                     head["context"] = dict(merged_context)
                     source_contract["head"] = head
             governed_at = time.monotonic()
-            if not has_business_form_policy:
-                if stage_timings is not None:
-                    stage_timings.update({
-                        "category_context_merge": int((context_ready_at - started_at) * 1000),
-                        "category_policy_inject": int((policy_injected_at - context_ready_at) * 1000),
-                        "category_relation_contract": int((relation_contract_at - policy_injected_at) * 1000),
-                    })
-                # The record surface still carries the entry's declared form
-                # semantics. A dispatch context declares what saving means and
-                # that the transient context is not kept, and that declaration
-                # holds after the row is written. It is not structure, so it is
-                # applied without turning the structural governance pass back on.
-                apply_native_authority_domain_overrides(source_contract, resolve_contract_mode(params))
-                return
-            _projection.restore_business_form_policy(source_contract, business_form_policy, business_policy_field_policies)
-            business_policy_root = source_contract.get("business_form_policy") if isinstance(source_contract.get("business_form_policy"), dict) else {}
-            business_policy_fields = deepcopy(
-                business_policy_root.get("fields")
-                if isinstance(business_policy_root.get("fields"), list)
-                else []
-            )
-            if business_policy_fields:
-                business_policy = source_contract.get("business_form_policy") if isinstance(source_contract.get("business_form_policy"), dict) else {}
-                field_aliases = self._form_field_aliases(model, source_contract)
-                if field_aliases and isinstance(business_policy_fields, list):
-                    business_policy_fields = [
-                        {**item, "name": self._resolve_form_field_alias(item.get("name") or item.get("field"), field_aliases)}
-                        if isinstance(item, dict) and str(item.get("name") or item.get("field") or "").strip() in field_aliases
-                        else item
-                        for item in business_policy_fields
-                    ]
-                business_policy["fields"] = business_policy_fields
-                source_contract["business_form_policy"] = business_policy
-            if business_policy_groups:
-                field_aliases = self._form_field_aliases(model, source_contract)
-                if field_aliases and isinstance(source_contract.get("fields"), dict):
-                    normalized_groups = []
-                    for group in business_policy_groups:
-                        if not isinstance(group, dict):
-                            normalized_groups.append(group)
-                            continue
-                        copied = dict(group)
-                        fields = []
-                        for raw_name in group.get("fields") if isinstance(group.get("fields"), list) else []:
-                            name = self._resolve_form_field_alias(str(raw_name or "").strip(), field_aliases)
-                            if name and name not in fields:
-                                fields.append(name)
-                        copied["fields"] = fields
-                        normalized_groups.append(copied)
-                    business_policy_groups = normalized_groups
-                source_contract["field_groups"] = business_policy_groups
-                _projection.ensure_business_policy_layout_fields_visible(
-                    source_contract,
-                    business_policy_groups,
-                )
-            aliases_projected_at = time.monotonic()
             self._inject_relation_entry_policies(source_contract, model=model)
             relation_policies_at = time.monotonic()
-            self._inject_business_category_form_structure(source_contract, model=model)
-            form_structure_at = time.monotonic()
             self._sync_contract_original_contract_relation_to_v2_nodes(source_contract)
             nodes_synced_at = time.monotonic()
             if stage_timings is not None:
                 stage_timings.update({
-                    "category_context_merge": int((context_ready_at - started_at) * 1000),
-                    "category_policy_inject": int((policy_injected_at - context_ready_at) * 1000),
-                    "category_relation_contract": int((relation_contract_at - policy_injected_at) * 1000),
-                    "category_contract_governance": int((governed_at - relation_contract_at) * 1000),
-                    "category_alias_projection": int((aliases_projected_at - governed_at) * 1000),
-                    "category_relation_policies": int((relation_policies_at - aliases_projected_at) * 1000),
-                    "category_form_structure": int((form_structure_at - relation_policies_at) * 1000),
-                    "category_node_sync": int((nodes_synced_at - form_structure_at) * 1000),
+                    "form_context_merge": int((context_ready_at - started_at) * 1000),
+                    "form_relation_contract": int((relation_contract_at - context_ready_at) * 1000),
+                    "form_contract_governance": int((governed_at - relation_contract_at) * 1000),
+                    "form_relation_policies": int((relation_policies_at - governed_at) * 1000),
+                    "form_node_sync": int((nodes_synced_at - relation_policies_at) * 1000),
                 })
         except Exception:
-            _logger.debug("ui.contract.v2 business category form policy injection skipped", exc_info=True)
+            _logger.debug("ui.contract.v2 form contract context injection skipped", exc_info=True)
 
     def _inject_relation_entry_policies(self, source_contract: dict[str, Any], *, model: str) -> None:
         fields = source_contract.get("fields") if isinstance(source_contract.get("fields"), dict) else {}
@@ -2440,178 +2332,7 @@ class UiContractV2Handler(BaseIntentHandler):
 
         walk(roots)
 
-    def _inject_business_category_form_structure(self, source_contract: dict[str, Any], *, model: str) -> None:
-        policy = source_contract.get("business_form_policy") if isinstance(source_contract.get("business_form_policy"), dict) else {}
-        groups = source_contract.get("field_groups") if isinstance(source_contract.get("field_groups"), list) else []
-        field_map = source_contract.get("fields") if isinstance(source_contract.get("fields"), dict) else {}
-        if not policy or not groups or not field_map:
-            return
-        structure_governance = self._form_structure_governance(
-            source_contract,
-            model=model,
-            view_type="form",
-        )
-        if _projection.has_selected_form_structure_authority(structure_governance):
-            return
-        field_aliases = self._form_field_aliases(model, source_contract)
-        if field_aliases:
-            normalized_groups = []
-            for group in groups:
-                if not isinstance(group, dict):
-                    normalized_groups.append(group)
-                    continue
-                copied = dict(group)
-                fields = []
-                for raw_name in group.get("fields") if isinstance(group.get("fields"), list) else []:
-                    name = self._resolve_form_field_alias(str(raw_name or "").strip(), field_aliases)
-                    if name and name not in fields:
-                        fields.append(name)
-                copied["fields"] = fields
-                normalized_groups.append(copied)
-            groups = normalized_groups
-        field_policies = source_contract.get("field_policies") if isinstance(source_contract.get("field_policies"), dict) else {}
-        render_profile = str(
-            source_contract.get("render_profile")
-            or policy.get("render_profile")
-            or ""
-        ).strip().lower()
-        if render_profile in {"read", "view"}:
-            render_profile = "readonly"
-        if render_profile not in {"create", "edit", "readonly"}:
-            render_profile = "edit"
-        explicit_visible_profiles: dict[str, list[str]] = {}
-        policy_field_labels = policy.get("field_labels") if isinstance(policy.get("field_labels"), dict) else {}
-        for row in policy.get("fields") if isinstance(policy.get("fields"), list) else []:
-            if not isinstance(row, dict):
-                continue
-            name = str(row.get("name") or row.get("field") or "").strip()
-            profiles = row.get("visible_profiles")
-            if name and isinstance(profiles, list) and profiles:
-                explicit_visible_profiles[name] = [str(item) for item in profiles]
-            label = str(row.get("label") or row.get("string") or "").strip()
-            if name and label:
-                policy_field_labels[name] = label
-
-        def field_visible_for_profile(name: str) -> bool:
-            if name in explicit_visible_profiles:
-                return render_profile in set(explicit_visible_profiles.get(name) or [])
-            field_policy = field_policies.get(name) if isinstance(field_policies.get(name), dict) else {}
-            visible_profiles = field_policy.get("visible_profiles")
-            if isinstance(visible_profiles, list) and visible_profiles:
-                return render_profile in {str(item) for item in visible_profiles}
-            if isinstance(field_policy.get("visible"), bool):
-                return bool(field_policy.get("visible"))
-            return True
-
-        slots: list[dict[str, Any]] = []
-        field_roles: dict[str, dict[str, Any]] = {}
-        source_titles: list[str] = []
-        for index, group in enumerate(groups):
-            if not isinstance(group, dict):
-                continue
-            group_visible_profiles = group.get("visible_profiles")
-            if isinstance(group_visible_profiles, list) and group_visible_profiles:
-                allowed_profiles = {str(item).strip().lower() for item in group_visible_profiles if str(item).strip()}
-                if render_profile not in allowed_profiles:
-                    continue
-            group_name = str(group.get("name") or f"business_category_section_{index + 1}").strip()
-            title = str(group.get("label") or group.get("title") or group_name).strip()
-            field_refs: list[str] = []
-            for raw_name in group.get("fields") if isinstance(group.get("fields"), list) else []:
-                name = str(raw_name or "").strip()
-                if not name or name not in field_map or name in field_refs:
-                    continue
-                if not field_visible_for_profile(name):
-                    continue
-                field_refs.append(name)
-                field_roles.setdefault(name, {
-                    "role": "business_fact",
-                    "slot": group_name,
-                    "group": group_name,
-                })
-            if not field_refs:
-                continue
-            if title:
-                source_titles.append(title)
-            slots.append({
-                "slot": group_name,
-                "title": title or group_name,
-                "role": "business_category_section",
-                "groups": [{
-                    "name": group_name,
-                    "title": title or group_name,
-                    "role": "business_category_fields",
-                    "fieldRefs": field_refs,
-                    "fieldLabels": {
-                        name: str(
-                            policy_field_labels.get(name)
-                            or (field_map.get(name) if isinstance(field_map.get(name), dict) else {}).get("string")
-                            or (field_map.get(name) if isinstance(field_map.get(name), dict) else {}).get("label")
-                            or name
-                        ).strip()
-                        for name in field_refs
-                    },
-                }],
-            })
-        if not slots:
-            return
-        category_authority = business_category_policy_authority()
-        source_contract["form_structure_contract"] = {
-            "source": "ui.contract.v2.form_structure_contract",
-            "structureVersion": "1.1",
-            "model": model,
-            "viewType": "form",
-            "mode": "business_category_task_form",
-            "presentationMode": "task",
-            "structureSource": "business_category_policy",
-            "structureAuthority": "task_sections",
-            "objectProfile": {
-                "model": model,
-                "kind": "business_form",
-                "factAuthority": "sc.business.category.form_policy_json",
-            },
-            "navigation": {
-                "title": str(policy.get("category_name") or "业务办理").strip() or "业务办理",
-            },
-            "sourceSectionTitles": source_titles,
-            "fieldLabels": {
-                name: str(label or "").strip()
-                for name, label in policy_field_labels.items()
-                if str(name or "").strip() and str(label or "").strip()
-            },
-            "slots": slots,
-            "fieldRoles": field_roles,
-            "surfaces": self._form_structure_surfaces(model=model),
-            "sourceAuthority": {
-                "kind": self.SOURCE_KIND,
-                "runtime_carrier": "ui.contract.v2.form_structure_contract",
-                "projection_only": True,
-                "no_business_fact_authority": True,
-                "governed_form_structure": True,
-                "governance_source": {
-                    "source": str(policy.get("source") or "business_category_form_policy"),
-                    "sourceStatus": category_authority["source_status"],
-                    "authorityLayer": category_authority["authority_layer"],
-                    "structureMode": category_authority["structure_mode"],
-                    **({"categoryId": int(policy.get("category_id"))} if policy.get("category_id") else {}),
-                    **({"categoryCode": str(policy.get("category_code"))} if policy.get("category_code") else {}),
-                    **({"targetModel": str(policy.get("target_model"))} if policy.get("target_model") else {}),
-                },
-            },
-        }
-
     def _inject_business_operation_contract(self, source_contract: dict[str, Any], *, model: str, view_type: str) -> None:
-        if (
-            view_type == "form"
-            and isinstance(source_contract.get("business_form_policy"), dict)
-            and isinstance(source_contract.get("form_structure_contract"), dict)
-        ):
-            # A legacy category-only page may still publish the fallback
-            # structure above.  When a selected native/semantic authority
-            # prevented that fallback, continue through the ordinary form
-            # structure builder so the authoritative source is not left with
-            # no normalized structure at all.
-            return
         try:
             has_model = bool(model and model in self.env)
         except Exception:
@@ -3912,51 +3633,6 @@ class UiContractV2Handler(BaseIntentHandler):
             },
         })
         source_contract["header_buttons"] = header_buttons
-
-    def _inject_record_business_category_context(self, source_contract: dict[str, Any], *, model: str, record_id: Any) -> None:
-        if not model:
-            return
-        try:
-            model_available = model in self.env
-        except Exception:
-            return
-        if not model_available:
-            return
-        record_id_int, _record_id_error = parse_positive_int(record_id, allow_empty=True)
-        record_id_int = int(record_id_int or 0)
-        if record_id_int <= 0:
-            return
-        Model = self.env[model]
-        if "business_category_id" not in getattr(Model, "_fields", {}):
-            return
-        try:
-            record = Model.browse(record_id_int).exists()
-            category = record.business_category_id if record else None
-        except Exception:
-            _logger.debug("ui.contract.v2 business category context injection skipped", exc_info=True)
-            return
-        if not category:
-            return
-        code = str(getattr(category, "code", "") or "").strip()
-        label = str(getattr(category, "name", "") or getattr(category, "display_name", "") or code).strip()
-        if not code and not label:
-            return
-        context = source_contract.get("context") if isinstance(source_contract.get("context"), dict) else {}
-        merged_context = dict(context)
-        if code:
-            merged_context.setdefault("current_business_category_code", code)
-            merged_context.setdefault("default_business_category_code", code)
-        if label:
-            merged_context.setdefault("current_business_category_label", label)
-            merged_context.setdefault("default_business_category_label", label)
-        source_contract["context"] = merged_context
-        head = source_contract.get("head") if isinstance(source_contract.get("head"), dict) else {}
-        head = dict(head)
-        head_context = head.get("context") if isinstance(head.get("context"), dict) else {}
-        merged_head_context = dict(head_context)
-        merged_head_context.update(merged_context)
-        head["context"] = merged_head_context
-        source_contract["head"] = head
 
     def _hydrate_record_snapshot(
         self,

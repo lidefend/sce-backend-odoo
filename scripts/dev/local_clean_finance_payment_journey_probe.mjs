@@ -43,13 +43,6 @@ const PARTNER = {
   model: 'res.partner',
   label: String(fixture.partner?.display_name || fixture.partner?.name || '').trim(),
 };
-const CATEGORY = {
-  id: Number(fixture.business_category?.id || 0),
-  model: 'sc.business.category',
-  label: String(
-    fixture.business_category?.display_name || fixture.business_category?.name || '',
-  ).trim(),
-};
 const CONTRACT = {
   id: Number(fixture.payment_basis?.contract_id || 0),
   model: 'construction.contract',
@@ -96,7 +89,6 @@ for (const [name, target] of Object.entries({
   company: { id: COMPANY_ID },
   project: PROJECT,
   partner: PARTNER,
-  business_category: CATEGORY,
   contract: CONTRACT,
   settlement: SETTLEMENT,
 })) {
@@ -210,7 +202,6 @@ async function readPayment(page, id) {
         'validation_status',
         'project_id',
         'partner_id',
-        'business_category_id',
         'date_request',
         'amount',
         'currency_id',
@@ -472,7 +463,6 @@ try {
   );
   await shot(page, '02-payment-new');
 
-  await fillRelation(page, { field: 'business_category_id', ...CATEGORY });
   await fillRelation(page, { field: 'project_id', ...PROJECT });
   await fillRelation(page, { field: 'partner_id', ...PARTNER });
   await fillRelation(page, { field: 'contract_id', ...CONTRACT });
@@ -519,7 +509,6 @@ try {
   for (const [field, expected] of [
     ['project_id', PROJECT.label],
     ['partner_id', PARTNER.label],
-    ['business_category_id', CATEGORY.label],
     ['contract_id', CONTRACT.label],
     ['settlement_id', SETTLEMENT.label],
   ]) {
@@ -569,10 +558,6 @@ try {
   report.readback.after_save = afterSave;
   check(Number(afterSave.project_id?.[0] || afterSave.project_id) === PROJECT.id, 'saved project matches selection');
   check(Number(afterSave.partner_id?.[0] || afterSave.partner_id) === PARTNER.id, 'saved partner matches selection');
-  check(
-    Number(afterSave.business_category_id?.[0] || afterSave.business_category_id) === CATEGORY.id,
-    'saved business category matches selection',
-  );
   check(String(afterSave.date_request || '') === '2026-11-28', 'saved date matches input');
   check(Number(afterSave.amount || 0) === AMOUNT, 'saved amount matches input');
   check(String(afterSave.note || '') === NOTE, 'saved note matches input');

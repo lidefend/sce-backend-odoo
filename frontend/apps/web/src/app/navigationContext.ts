@@ -36,9 +36,6 @@ export const CONTRACT_NAV_QUERY_KEYS = [
   'integration_target',
   'entry_target_policy',
   'business_entry_contract_version',
-  'current_business_category_code',
-  'default_business_category_code',
-  'allowed_business_category_codes',
   'return_url',
   'return_product_key',
 ] as const;
@@ -50,9 +47,6 @@ export const BUSINESS_ENTRY_NAV_QUERY_KEYS = [
   'integration_target',
   'entry_target_policy',
   'business_entry_contract_version',
-  'current_business_category_code',
-  'default_business_category_code',
-  'allowed_business_category_codes',
 ] as const;
 
 const CROSS_MODEL_SHELL_QUERY_KEYS = ['hud'] as const;
@@ -172,56 +166,16 @@ function normalizeNavValue(value: unknown): unknown {
 
 export function buildBusinessEntryNavQuery(source: Record<string, unknown> | null | undefined) {
   const raw = source || {};
-  const categoryCode = asText(raw.current_business_category_code || raw.default_business_category_code);
   const out: Record<string, unknown> = {};
   BUSINESS_ENTRY_NAV_QUERY_KEYS.forEach((key) => {
     const value = normalizeNavValue(raw[key]);
     if (value !== undefined) out[key] = value;
   });
-  if (categoryCode) {
-    out.current_business_category_code = asText(out.current_business_category_code) || categoryCode;
-    out.default_business_category_code = asText(out.default_business_category_code) || categoryCode;
-  }
   return out;
-}
-
-export type BusinessCategoryCreateNavOption = {
-  code?: unknown;
-  label?: unknown;
-  categoryId?: unknown;
-  defaultValues?: Record<string, unknown> | null;
-};
-
-export function buildBusinessCategoryCreateNavQuery(options: {
-  categoryCode?: unknown;
-  option?: BusinessCategoryCreateNavOption | null;
-  fallbackLabel?: unknown;
-}): Record<string, unknown> | undefined {
-  const code = asText(options.categoryCode);
-  if (!code) return undefined;
-  const option = options.option || null;
-  const defaults: Record<string, string> = {};
-  const categoryId = Number(option?.categoryId || 0);
-  if (Number.isFinite(categoryId) && categoryId > 0) {
-    defaults.default_business_category_id = String(categoryId);
-  }
-  Object.entries(option?.defaultValues || {}).forEach(([key, value]) => {
-    const normalizedKey = asText(key);
-    if (!normalizedKey || value === undefined || value === null) return;
-    if (Array.isArray(value) || typeof value === 'object') return;
-    defaults[`default_${normalizedKey}`] = String(value);
-  });
-  return {
-    current_business_category_code: code,
-    default_business_category_code: code,
-    ctx_source: 'business_category_create_picker',
-    ...defaults,
-  };
 }
 
 export function buildBusinessEntryRequestContext(source: Record<string, unknown>) {
   const raw = source || {};
-  const categoryCode = asText(raw.current_business_category_code || raw.default_business_category_code);
   const out: Record<string, unknown> = {};
   [
     'product_domain',
@@ -233,9 +187,5 @@ export function buildBusinessEntryRequestContext(source: Record<string, unknown>
     const value = asText(raw[key]);
     if (value) out[key] = value;
   });
-  if (categoryCode) {
-    out.current_business_category_code = categoryCode;
-    out.default_business_category_code = asText(raw.default_business_category_code) || categoryCode;
-  }
   return out;
 }

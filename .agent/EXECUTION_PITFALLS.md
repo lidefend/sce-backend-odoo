@@ -796,3 +796,11 @@
 - 必须：在所属P1模块原生ACL收回租户定义写权限，保留独立产品维护身份；真实验证读取、拒绝CRUD、产品维护CRUD及企业启停。
 - 验证：TestContractHandlingPagePolicy八项ORM及EnterpriseInitializationJourney企业启停一项ORM通过；独立增量审查无剩余S0-S2。
 - 来源：PR1120 independent review; receipts 1796343809135574333 and 1796343866819934128
+
+### PIT-098 — 增量规划器重复选测形成 O(N²) 卡顿
+
+- 现象：make ci.local.iteration 在选测阶段长时间无子进程、无结果，几千个 target 与 path 组合反复扫描。
+- 根因：execute_targets 和 print_plan 在逐 target 生成 triggerPaths 时，对每个 target、每个 path 重复调用 select_iteration_targets，形成 O(targets×paths²) 的纯规划开销。
+- 必须：路径选测必须先按 path 预计算一次 target 集合并复用；changed paths、unmapped 判定和 triggerPaths 都读取同一份冻结选择事实。
+- 验证：make verify.frontend.dev.incremental.unit 349 tests PASS；scripts/verify/frontend_dev_incremental.py 的 path_targets 预计算路径。
+- 来源：.runtime/frontend-dev-validation/executions/20261204T060649Z-439052-32141481/receipt.json; scripts/verify/frontend_dev_incremental.py

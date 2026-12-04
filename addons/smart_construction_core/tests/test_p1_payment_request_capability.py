@@ -37,7 +37,7 @@ class TestP1PaymentRequestCapability(BusinessTransactionCase):
     # that the native form must keep presenting, field by field.
     EXECUTION_FORM_BODY_FIELDS = (
         "payment_request_id", "project_id", "partner_id", "contract_id",
-        "payment_request_partner_relation", "business_category_id", "state",
+        "payment_request_partner_relation", "state",
         "date_payment", "planned_amount", "paid_amount", "currency_id",
         "invoice_amount", "payment_method", "receipt_account_name",
         "receipt_bank_name", "receipt_account_no", "payment_account_name",
@@ -1115,10 +1115,7 @@ class TestP1PaymentRequestCapability(BusinessTransactionCase):
 
     def test_approved_complete_payment_can_open_and_create_execution(self):
         request = self._set_request_state(self._request())
-        action = request.with_context(
-            current_business_category_code="finance.payment.apply.pay",
-            current_business_category_label="付款申请",
-        ).action_create_payment_execution()
+        action = request.action_create_payment_execution()
         self.assertEqual(action.get("res_model"), "sc.payment.execution")
         self.assertEqual(action.get("view_mode"), "form")
         self.assertEqual(action.get("target"), "new")
@@ -1139,10 +1136,9 @@ class TestP1PaymentRequestCapability(BusinessTransactionCase):
         self.assertEqual(action.get("context", {}).get("default_partner_id_label"), self.partner.display_name)
         self.assertEqual(action.get("context", {}).get("default_contract_id_label"), self.contract.display_name)
         self.assertEqual(
-            action.get("context", {}).get("default_business_category_code"),
-            "finance.payment.execution.partner",
+            action.get("context", {}).get("default_payment_family"),
+            "往来单位付款",
         )
-        self.assertEqual(action.get("context", {}).get("default_business_category_label"), "往来单位付款")
         execution = self.env["sc.payment.execution"].create(
             {"payment_request_id": request.id}
         )
@@ -2317,10 +2313,6 @@ class TestP1PaymentRequestCapability(BusinessTransactionCase):
             ["header", "sheet"],
         )
         category_sheet = container_tree[-1]
-        self.assertNotEqual(
-            category_sheet.get("name") or category_sheet.get("string"),
-            "business_category_form_sheet",
-        )
         self.assertTrue(
             collect_native_locators(category_sheet),
             "readonly layout must retain native occurrence identity",
@@ -2356,7 +2348,6 @@ class TestP1PaymentRequestCapability(BusinessTransactionCase):
                     visit_contract(nested, layout=layout)
 
         required_fields = {
-            "business_category_id",
             "payment_flow_label",
             "name",
             "state",
@@ -2399,7 +2390,7 @@ class TestP1PaymentRequestCapability(BusinessTransactionCase):
         }
         visit_contract(contract)
         visit_contract(container_tree, layout=True)
-        self.assertEqual(len(required_fields), 40)
+        self.assertEqual(len(required_fields), 39)
         self.assertFalse(
             required_fields - declared_fields,
             "readonly normalized payload fields missing: %s"
@@ -2571,10 +2562,6 @@ class TestP1PaymentRequestCapability(BusinessTransactionCase):
             ["header", "sheet"],
         )
         edit_sheet = edit_container_tree[-1]
-        self.assertNotEqual(
-            edit_sheet.get("name") or edit_sheet.get("string"),
-            "business_category_form_sheet",
-        )
         self.assertTrue(
             collect_native_locators(edit_sheet),
             "edit layout must retain native occurrence identity",
@@ -2605,7 +2592,7 @@ class TestP1PaymentRequestCapability(BusinessTransactionCase):
         # is carried by the normalized modifier/status authority rather than
         # by deleting the rejected-only field from the layout tree.
         expected_edit_layout_fields = required_fields - semantic_enhancement_fields
-        self.assertEqual(len(expected_edit_layout_fields), 38)
+        self.assertEqual(len(expected_edit_layout_fields), 37)
         self.assertEqual(
             edit_layout_fields & required_fields,
             expected_edit_layout_fields,

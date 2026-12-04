@@ -857,28 +857,6 @@
       :title="vm.hud?.title || 'View Context'"
       :entries="vm.hud?.entries || []"
     />
-    <ScDialog
-      :open="businessCategoryCreatePickerVisible"
-      title="选择办理类型"
-      :description="actionMetaName || vm.page.title || '新建业务'"
-      panel-class="business-category-picker"
-      @close="closeBusinessCategoryCreatePicker"
-    >
-      <div class="business-category-picker-list" data-semantic-component="BusinessCategoryPickerOptions">
-        <ScButton
-          v-for="(option, optionIndex) in businessCategoryCreateOptions"
-          :key="option.code"
-          class="business-category-picker-option"
-          appearance="menu-item"
-          type="button"
-          :data-dialog-primary="optionIndex === 0 ? '' : undefined"
-          variant="secondary"
-          @click="openCreateRecordWithBusinessCategory(option.code)"
-        >
-          <span>{{ option.label }}</span>
-        </ScButton>
-      </div>
-    </ScDialog>
     </template>
     </ActionSurfaceRendererHost>
     </component>
@@ -1172,7 +1150,7 @@ import {
   buildWorkbenchRouteTarget,
 } from '../app/runtime/actionViewRouteRuntime';
 import { buildCanonicalSceneRouteTarget, buildEntryTargetRouteTarget } from '../app/routeQuery';
-import { buildBusinessCategoryCreateNavQuery, buildBusinessEntryNavQuery, buildBusinessEntryRequestContext, contextReturnHref as resolveContextReturnHref } from '../app/navigationContext';
+import { buildBusinessEntryNavQuery, buildBusinessEntryRequestContext, contextReturnHref as resolveContextReturnHref } from '../app/navigationContext';
 import {
   hasRoutePresetGroupPageStateChanged,
   resolveRoutePresetActiveFilterValue,
@@ -1439,12 +1417,6 @@ type ContractActionGroupRaw = {
   overflow_actions?: Array<Record<string, unknown>>;
   overflow_count?: number;
 };
-type BusinessCategoryCreateOption = {
-  code: string;
-  label: string;
-  categoryId?: number;
-  defaultValues: Record<string, unknown>;
-};
 const actionId = computed(() => instanceRouteActionId.value);
 const actionMeta = computed(() => session.currentAction);
 function resolveActionCollectionScopeContext(): Record<string, unknown> {
@@ -1454,7 +1426,6 @@ function resolveActionCollectionScopeContext(): Record<string, unknown> {
     ? { ...(requestContext as Record<string, unknown>) }
     : {};
 }
-const businessCategoryCreatePickerVisible = ref(false);
 const menuId = computed(() => instanceRouteMenuId.value);
 const keepSceneRoute = computed(() => String(route.name || '').toLowerCase() === 'scene');
 const sceneKey = computed(() => {
@@ -1814,50 +1785,13 @@ const showGlobalEmptyNext = computed(() =>
   }),
 );
 
-const businessCategoryCreateOptions = computed<BusinessCategoryCreateOption[]>(() => {
-  const meta = actionMeta.value as Record<string, unknown> | null;
-  const rawOptions = Array.isArray(meta?.business_category_options) ? meta.business_category_options : [];
-  const seen = new Set<string>();
-  return rawOptions
-    .map((raw) => {
-      const row = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw as Record<string, unknown> : {};
-      const code = String(row.code || '').trim();
-      const label = String(row.label || '').trim();
-      const defaultValuesRaw = row.default_values || row.defaultValues;
-      const defaultValues = defaultValuesRaw && typeof defaultValuesRaw === 'object' && !Array.isArray(defaultValuesRaw)
-        ? defaultValuesRaw as Record<string, unknown>
-        : {};
-      const categoryIdRaw = Number(row.category_id || row.categoryId || 0);
-      const categoryId = Number.isFinite(categoryIdRaw) && categoryIdRaw > 0 ? categoryIdRaw : undefined;
-      if (!code || seen.has(code)) return null;
-      seen.add(code);
-      const option: BusinessCategoryCreateOption = { code, label, defaultValues };
-      if (categoryId) option.categoryId = categoryId;
-      return option;
-    })
-    .filter((row): row is BusinessCategoryCreateOption => Boolean(row));
-});
-
-function closeBusinessCategoryCreatePicker() { businessCategoryCreatePickerVisible.value = false; }
-
-function createRouteQueryForBusinessCategory(categoryCode = '') {
-  const code = String(categoryCode || '').trim();
-  const option = code ? businessCategoryCreateOptions.value.find((row) => row.code === code) : undefined;
-  return resolveCarryQuery(buildBusinessCategoryCreateNavQuery({
-    categoryCode: code,
-    option,
-    fallbackLabel: actionMeta.value?.name || currentMenuTitle.value || '办理类型',
-  }));
-}
-
-async function openCreateRecordWithBusinessCategory(categoryCode = '') {
+async function openCreateRecordForTarget() {
   const entry = resolveCollectionCreateEntry(actionContract.value);
   const targetModel = String(entry.target.model || '').trim();
   if (!targetModel || !canCreateRecord.value) return;
-  closeBusinessCategoryCreatePicker();
   await router.push({
     path: `/f/${encodeURIComponent(targetModel)}/new`,
-    query: createRouteQueryForBusinessCategory(categoryCode),
+    query: resolveCarryQuery({}),
   } as never);
 }
 
@@ -1875,12 +1809,7 @@ async function openCreateRecord() {
   if (targetType !== 'record_create') return;
   const targetModel = String(entry.target.model || '').trim();
   if (!targetModel) return;
-  const existingCategoryCode = String(route.query.default_business_category_code || route.query.current_business_category_code || '').trim();
-  if (!existingCategoryCode && businessCategoryCreateOptions.value.length > 1) {
-    businessCategoryCreatePickerVisible.value = true;
-    return;
-  }
-  await openCreateRecordWithBusinessCategory(existingCategoryCode || businessCategoryCreateOptions.value[0]?.code || '');
+  await openCreateRecordForTarget();
 }
 const availableViewModes = computed(() => resolveActionViewAvailableModes({ contractViewTypeRaw: contractViewType.value,
   metaViewModesRaw: (actionMeta.value as { view_modes?: unknown } | null)?.view_modes,
@@ -3892,4 +3821,3 @@ function refreshForRecordContextChange(): void {
   }
 }
 </style>
-<style scoped src="./actionView/businessCategoryPicker.css"></style>

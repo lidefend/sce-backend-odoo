@@ -610,14 +610,6 @@ async function verifyAuthorizedProjectRelationCreate(browser) {
     );
     await paymentSurface.locator('[data-contract-form-driver]').waitFor({ timeout: 45000 });
     await paymentSurface.locator('.product-form-loading').waitFor({ state: 'detached', timeout: 45000 });
-    await chooseUniqueRelationOption(projectPage, paymentSurface, {
-      fieldName: 'business_category_id',
-      relationModel: 'sc.business.category',
-      query: '付款申请',
-      expectedLabel: '付款申请',
-    });
-    // Same-value business-category re-selection is a no-op context switch in
-    // the official form; wait for the declared driver, not a navigation param.
     await paymentSurface.locator('.product-form-loading').waitFor({ state: 'detached', timeout: 45000 });
     await Promise.all(paymentAuthorityTasks);
     const projectRelationAuthority = paymentAuthoritySnapshots.at(-1);
@@ -974,14 +966,6 @@ async function verifyAuthorizedProjectRelationCreate(browser) {
     }, { expectedProject: projectName }, { timeout: 30000 });
     check((await returnedProjectInput.inputValue()).includes(projectName),
       'returned parent project field did not retain the created record identity');
-    const returnedCategoryInput = await requireUnique(
-      projectPage,
-      returnedPaymentSurface.locator('[data-field-name="business_category_id"] input'),
-      'returned parent business category input',
-      { enabled: true },
-    );
-    check(/付款申请/.test(await returnedCategoryInput.inputValue()),
-      'parent business category was not retained across relation create');
     const returnedPartnerInput = await requireUnique(
       projectPage,
       returnedPaymentSurface.locator('[data-field-name="partner_id"] input'),
@@ -1339,7 +1323,7 @@ try {
   const createSections = createMetrics.sectionFields;
   const sectionFieldsOf = (target) => [...(createSections[target] || [])].sort();
   check(JSON.stringify(sectionFieldsOf('node:sc_payment_request_pay_basic:business-section')) === JSON.stringify([
-    'business_category_id', 'company_id', 'date_request', 'operation_strategy',
+    'company_id', 'date_request', 'operation_strategy',
     'partner_id', 'partner_transaction_eligibility', 'project_id',
   ]), 'payment create basic section must expose the authoritative application facts', createMetrics);
   check(JSON.stringify(sectionFieldsOf('node:sc_payment_request_pay_basis:business-section')) === JSON.stringify([
@@ -1358,28 +1342,14 @@ try {
   ]), 'payment create notes section must expose the authoritative note and attachment facts', createMetrics);
   check(JSON.stringify([...createMetrics.relationFields].sort()) === JSON.stringify(['attachment_ids', 'outflow_line_ids']),
     'payment create surface must expose the authoritative relation capabilities', createMetrics);
-  for (const fieldName of ['business_category_id', 'project_id', 'partner_id']) {
+  for (const fieldName of ['project_id', 'partner_id']) {
     const capability = createMetrics.many2oneCapabilities.find((item) => item.fieldName === fieldName);
     check(capability?.fieldState === 'required',
       `required many2one field ${fieldName} lost its required authority`, createMetrics.many2oneCapabilities);
   }
   await page.screenshot({ path: path.join(outputDir, 'create-product-floorplan-desktop.png'), fullPage: true });
-  await chooseUniqueRelationOption(page, createSurface, {
-    fieldName: 'business_category_id',
-    relationModel: 'sc.business.category',
-    query: '付款申请',
-    expectedLabel: '付款申请',
-  });
-  // The create profile already defaults to the pay-application business
-  // category, so a same-value re-selection is a no-op context switch: the
-  // official form settles without publishing a business-category navigation
-  // parameter.  Wait for the declared form driver instead of that parameter.
   await createSurface.locator('.product-form-loading').waitFor({ state: 'detached', timeout: 45000 });
   await createSurface.locator('[data-contract-form-driver]').waitFor({ timeout: 45000 });
-  check(await page.locator('[data-dialog-purpose="intent-confirmation"][role="dialog"]:visible').count() === 0,
-    'internal business category context switch triggered the unsaved-leave confirmation');
-  check(/付款申请/.test(await createSurface.locator('[data-field-name="business_category_id"] input').inputValue()),
-    'business category selection was cleared by the internal context switch');
   const projectField = await requireUnique(page, createSurface.locator('[data-field-name="project_id"]'), 'payment create project field');
   const createProjectInput = await requireUnique(
     page,

@@ -8,7 +8,6 @@
                 <search string="抵扣税务办理">
                     <field name="name"/>
                     <field name="document_no"/>
-                    <field name="business_category_id"/>
                     <field name="deduction_scope"/>
                     <field name="project_id"/>
                     <field name="partner_id"/>
@@ -43,7 +42,6 @@
                 <tree string="抵扣税务办理">
                     <field name="name"/>
                     <field name="deduction_flow_label"/>
-                    <field name="business_category_id" optional="show"/>
                     <field name="deduction_scope" optional="show"/>
                     <field name="document_date"/>
                     <field name="deduction_confirm_date"/>
@@ -103,7 +101,6 @@
                                      not fall back to a client-side default. -->
                                 <field name="deduction_flow_label" readonly="1"
                                        invisible="not deduction_flow_label"/>
-                                <field name="business_category_id" readonly="deduction_scope == 'project_special' or state == 'legacy_confirmed'"/>
                                 <field name="deduction_scope" readonly="1"/>
                                 <field name="document_no" readonly="state == 'legacy_confirmed'"/>
                                 <field name="document_date" readonly="state == 'legacy_confirmed'"/>

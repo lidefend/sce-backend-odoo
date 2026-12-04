@@ -94,9 +94,6 @@ function resolveActivityRoute(to: RouteLocationNormalized, actionId: number, men
       'integration_target',
       'entry_target_policy',
       'business_entry_contract_version',
-      'allowed_business_category_codes',
-      'default_business_category_code',
-      'current_business_category_code',
     ]);
     return `/a/${actionId}${query}`;
   }
@@ -105,8 +102,6 @@ function resolveActivityRoute(to: RouteLocationNormalized, actionId: number, men
       'menu_id',
       'action_id',
       'activity_page_id',
-      'current_business_category_code',
-      'default_business_category_code',
     ]);
     const prefix = to.name === 'record' ? '/r' : '/f';
     return `${prefix}/${encodeURIComponent(model)}/${encodeURIComponent(recordId)}${query}`;

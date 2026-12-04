@@ -11,16 +11,6 @@ INVENTORY = ROOT / "docs" / "engineering_convergence" / "test_inventory.csv"
 SUMMARY = ROOT / "docs" / "engineering_convergence" / "test_inventory_summary.md"
 
 RESIDUAL_HOTSPOT_DISPOSITIONS = {
-    "scripts/verify/business_form_policy": {
-        "owner": "architecture owner",
-        "gate": "owner-reviewed PR candidates",
-        "disposition": "Retain as explicit PR candidates; no confirmed aggregate gate covers both policy coverage and field-hit audit.",
-    },
-    "scripts/verify/contract_business_category": {
-        "owner": "platform owner",
-        "gate": "owner-reviewed PR candidates",
-        "disposition": "Retain as explicit PR candidates; action audit and binding audit are only wrapped by separate ops scripts.",
-    },
     "scripts/verify/form_m2_payment": {
         "owner": "test owner",
         "gate": "owner-reviewed PR candidates",
@@ -35,11 +25,6 @@ RESIDUAL_HOTSPOT_DISPOSITIONS = {
         "owner": "platform owner",
         "gate": "helper debt, no aggregate gate",
         "disposition": "Retain as helper debt; utility modules are consumed by multiple smokes and should not be marked covered by one gate.",
-    },
-    "scripts/verify/material_business_category": {
-        "owner": "architecture owner",
-        "gate": "owner-reviewed PR candidates",
-        "disposition": "Retain as explicit PR candidates; action and binding audits are only wrapped by separate ops scripts.",
     },
     "scripts/verify/material_settlement_payment": {
         "owner": "architecture owner",

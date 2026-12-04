@@ -4,10 +4,7 @@ import {
   normalizeEmbeddedSceneQuery,
   stripCanonicalSceneIdentityQuery,
 } from '../src/app/routeQuery';
-import {
-  buildBusinessCategoryCreateNavQuery,
-  pickContractNavQuery,
-} from '../src/app/navigationContext';
+import { pickContractNavQuery } from '../src/app/navigationContext';
 import { resolveRoutePresetAppliedLabel } from '../src/app/runtime/actionViewRoutePresetRuntime';
 
 const malformedActionQuery = normalizeEmbeddedSceneQuery({
@@ -93,21 +90,6 @@ assert.deepEqual(pickContractNavQuery({
   context_raw: '{}',
   return_url: '/s/projects.ledger',
 });
-assert.deepEqual(buildBusinessCategoryCreateNavQuery({
-  categoryCode: 'finance.payment.apply.pay',
-  option: {
-    label: 'Payment request',
-    categoryId: 7,
-    defaultValues: { project_id: 9 },
-  },
-}), {
-  current_business_category_code: 'finance.payment.apply.pay',
-  default_business_category_code: 'finance.payment.apply.pay',
-  ctx_source: 'business_category_create_picker',
-  default_business_category_id: '7',
-  default_project_id: '9',
-});
-
 const pageText = (_key: string, fallback: string) => fallback;
 assert.equal(
   resolveRoutePresetAppliedLabel({

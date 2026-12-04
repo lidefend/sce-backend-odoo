@@ -1196,8 +1196,6 @@ class ScProductPolicy(models.Model):
                         "entry_intent": _text(menu.get("entry_intent")),
                         "disposition_policy": _text(menu.get("disposition_policy")),
                         "integration_target": _text(menu.get("integration_target")),
-                        "default_business_category_code": _text(menu.get("default_business_category_code")),
-                        "allowed_business_category_codes": menu.get("allowed_business_category_codes") if isinstance(menu.get("allowed_business_category_codes"), list) else [],
                         "entry_target_policy": _text(menu.get("entry_target_policy")),
                     }
                 )

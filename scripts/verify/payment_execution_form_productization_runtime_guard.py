@@ -15,7 +15,6 @@ MAX_FORM_FIELDS = 45
 REQUIRED_FIELDS = {
     "name",
     "state",
-    "business_category_id",
     "project_id",
     "partner_id",
     "payment_request_id",

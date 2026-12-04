@@ -63,8 +63,12 @@ def smart_core_relation_entry_policy(env, payload):
             },
         }
     if relation == "res.partner" and model == "sc.self.funding.registration" and field_name == "partner_id":
-        category_code = _sc_text(context.get("current_business_category_code") or context.get("default_business_category_code"))
-        if category_code == "finance.self_funding.refund":
+        funding_type = _sc_text(
+            context.get("default_funding_type")
+            or context.get("current_funding_type")
+            or record.get("funding_type")
+        )
+        if funding_type == "refund":
             contractor_ids = []
             try:
                 summaries = env["sc.company.contractor.responsibility.summary"].sudo().search([
@@ -92,8 +96,12 @@ def smart_core_relation_entry_policy(env, payload):
                 },
             }
     if relation == "res.partner" and model == "sc.expense.claim" and field_name == "partner_id":
-        category_code = _sc_text(context.get("current_business_category_code") or context.get("default_business_category_code"))
-        if category_code == "finance.deduction.bill":
+        handling_kind = _sc_text(record.get("handling_kind"))
+        claim_type = _sc_text(context.get("default_claim_type") or record.get("claim_type"))
+        expense_type = _sc_text(context.get("default_expense_type") or record.get("expense_type"))
+        if handling_kind == "deduction_bill" or (
+            claim_type == "expense" and expense_type in {"扣款单", "扣款登记"}
+        ):
             partner_ids = []
             try:
                 summaries = env["sc.company.contractor.responsibility.summary"].sudo().search([("partner_id", "!=", False)])
@@ -118,16 +126,8 @@ def smart_core_relation_entry_policy(env, payload):
                 },
             }
     if relation == "construction.contract" and model == "construction.contract" and field_name == "original_contract_id":
-        category_code = _sc_text(context.get("current_business_category_code") or context.get("default_business_category_code"))
         contract_type = _sc_text(context.get("default_type") or context.get("type") or record.get("type"))
-        domain = []
-        if category_code == "contract.income.supplement":
-            domain = [["type", "=", "out"]]
-        elif category_code == "contract.expense.supplement":
-            domain = [["type", "=", "in"]]
-        elif contract_type in {"out", "in"}:
-            domain = [["type", "=", contract_type]]
-        if not domain:
+        if contract_type not in {"out", "in"}:
             return None
         return {
             "has_page": False,
@@ -136,7 +136,7 @@ def smart_core_relation_entry_policy(env, payload):
             "create_mode": "disabled",
             "display_field": "display_name",
             "order": "id desc",
-            "domain": domain,
+            "domain": [["type", "=", contract_type]],
             "ui_labels": {
                 "search_more": "搜索原合同...",
                 "dialog_title": "原合同：搜索更多",

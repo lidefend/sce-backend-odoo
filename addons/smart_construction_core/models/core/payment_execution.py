@@ -53,13 +53,6 @@ class ScPaymentExecution(models.Model):
         index=True,
     )
     execution_flow_label = fields.Char(string="办理事项", compute="_compute_execution_flow_label")
-    business_category_id = fields.Many2one(
-        "sc.business.category",
-        string="业务分类",
-        index=True,
-        ondelete="restrict",
-        domain="[('target_model', '=', 'sc.payment.execution')]",
-    )
     state = fields.Selection(
         [
             ("draft", "草稿"),
@@ -288,7 +281,6 @@ class ScPaymentExecution(models.Model):
         "source_kind",
         "payment_method",
         "note",
-        "business_category_id",
         "payment_account_name",
         "attachment_ids",
         "kingdee_document_no",
@@ -309,7 +301,7 @@ class ScPaymentExecution(models.Model):
             record.partner_payment_category_display = record.payment_family or record.payment_method or ""
             record.partner_payment_content_display = record.note or ""
             record.partner_payment_method_display = record.payment_family or record.payment_method or ""
-            record.partner_payment_cost_type_display = record.business_category_id.display_name or record.payment_family or record.payment_method or ""
+            record.partner_payment_cost_type_display = record.payment_family or record.payment_method or ""
             record.partner_payment_account_name_display = record.payment_account_name or ""
             record.partner_payment_attachment_text = record._partner_payment_attachment_label()
             record.partner_payment_voucher_no = record.kingdee_document_no or ""
@@ -328,7 +320,6 @@ class ScPaymentExecution(models.Model):
         "paid_amount",
         "payment_family",
         "payment_method",
-        "business_category_id",
         "receipt_account_name",
         "partner_id",
         "payment_account_name",
@@ -349,7 +340,6 @@ class ScPaymentExecution(models.Model):
             record.company_finance_cost_type_display = (
                 record.payment_method
                 or record.payment_family
-                or record.business_category_id.display_name
                 or ""
             )
             record.company_finance_payee_unit = record.receipt_account_name or record.partner_id.display_name or ""
@@ -649,7 +639,6 @@ class ScPaymentExecution(models.Model):
         requests._assert_payment_execution_ready(require_authorized_actor=True)
         request_by_id = {request.id: request for request in requests}
         basis_contracts_by_request = self._payment_basis_contracts_map(requests)
-        category_by_code = {}
         for incoming_vals in vals_list:
             vals = dict(incoming_vals)
             project_id = self._context_project_id()
@@ -681,11 +670,6 @@ class ScPaymentExecution(models.Model):
                     vals[field_name] = request_values.get(field_name) or ""
                 for field_name, value in request_values.items():
                     vals.setdefault(field_name, value)
-            if not vals.get("business_category_id"):
-                category_code = self._resolve_business_category_code(vals)
-                if category_code not in category_by_code:
-                    category_by_code[category_code] = self._resolve_business_category_id(vals)
-                vals["business_category_id"] = category_by_code[category_code]
             if vals.get("name", "新建") == "新建":
                 vals["name"] = seq.next_by_code("sc.payment.execution") or _("Payment Execution")
             normalized_vals_list.append(vals)
@@ -704,27 +688,6 @@ class ScPaymentExecution(models.Model):
                 raise ValidationError(_("该付款申请已存在办理中的付款登记，请刷新后查看。")) from error
             raise
 
-    @api.model
-    def _resolve_business_category_code(self, vals):
-        code = self.env.context.get("default_business_category_code") or self.env.context.get(
-            "current_business_category_code"
-        )
-        if code:
-            return code
-        payment_family = vals.get("payment_family") or self.env.context.get("default_payment_family") or ""
-        if payment_family in ("公司财务支出", "actual_outflow"):
-            return "finance.payment.execution.company"
-        return "finance.payment.execution.partner"
-
-    @api.model
-    def _resolve_business_category_id(self, vals):
-        code = self._resolve_business_category_code(vals)
-        category = self.env["sc.business.category"].sudo().search(
-            [("code", "=", code), ("target_model", "=", self._name)],
-            limit=1,
-        )
-        return category.id if category else False
-
     def _history_surface_allowed_write_fields(self):
         return {"attachment_ids"}
 
@@ -736,7 +699,6 @@ class ScPaymentExecution(models.Model):
         much is paid and through which accounts must not drift after submit.
         """
         return {
-            "business_category_id",
             "date_payment",
             "document_no",
             "payment_family",

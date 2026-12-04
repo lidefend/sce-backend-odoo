@@ -28,13 +28,6 @@ class ScSelfFundingRegistration(models.Model):
         index=True,
         tracking=True,
     )
-    business_category_id = fields.Many2one(
-        "sc.business.category",
-        string="业务分类",
-        domain="[('target_model', '=', 'sc.self.funding.registration'), ('active', '=', True)]",
-        index=True,
-        tracking=True,
-    )
     state = fields.Selection(
         [
             ("draft", "草稿"),
@@ -119,26 +112,6 @@ class ScSelfFundingRegistration(models.Model):
         ),
     ]
 
-    @api.model
-    def _category_code_for_type(self, funding_type):
-        if funding_type == "refund":
-            return "finance.self_funding.refund"
-        return "finance.self_funding.income"
-
-    @api.model
-    def _resolve_business_category_id(self, vals):
-        code = (
-            vals.get("business_category_code")
-            or self.env.context.get("default_business_category_code")
-            or self.env.context.get("business_category_code")
-            or self._category_code_for_type(vals.get("funding_type") or self.env.context.get("default_funding_type"))
-        )
-        category = self.env["sc.business.category"].sudo().search(
-            [("code", "=", code), ("target_model", "=", self._name), ("active", "=", True)],
-            limit=1,
-        )
-        return category.id if category else False
-
     @api.model_create_multi
     def create(self, vals_list):
         authoritative = self.env.context.get("sc_self_funding_authority_token") is _SELF_FUNDING_AUTHORITY_TOKEN
@@ -162,7 +135,6 @@ class ScSelfFundingRegistration(models.Model):
                 raise UserError(_("自筹办理公司必须与项目公司一致。"))
             vals["company_id"] = project.company_id.id
             vals["finance_identity_state"] = vals.get("finance_identity_state") if legacy_authority else "normalized"
-            vals.setdefault("business_category_id", self._resolve_business_category_id(vals))
             if vals.get("name", "新建") == "新建":
                 vals["name"] = seq.next_by_code("sc.self.funding.registration") or _("Self Funding")
         return super().create(vals_list)
@@ -187,7 +159,7 @@ class ScSelfFundingRegistration(models.Model):
         if not authoritative and {"state", "source_origin", "finance_identity_state"}.intersection(vals):
             raise UserError(_("自筹状态、来源与财务身份只能由正式业务动作写入。"))
         reviewed_fields = {
-            "project_id", "company_id", "partner_id", "funding_type", "business_category_id",
+            "project_id", "company_id", "partner_id", "funding_type",
             "amount", "currency_id", "document_date", "document_no", "payment_account_name",
             "partner_account_name", "bank_name", "bank_account", "summary", "attachment_ids", "active",
         }
@@ -345,7 +317,6 @@ class ScSelfFundingRegistration(models.Model):
         return {
             "state": self.state,
             "funding_type": self.funding_type,
-            "business_category_code": self.business_category_id.code,
             "project_id": self.project_id.id,
             "company_id": self.company_id.id,
             "partner_id": self.partner_id.id,

@@ -107,8 +107,8 @@ class ScenarioProductOrganizationTest(unittest.TestCase):
             'config.enterprise_initialization', 'config.business_foundation',
             'config.enterprise_access', 'config.approval', 'config.presentation', 'config.system_governance'])
         pages = [page['menu_xmlid'] for row in rows for page in row['pages']]
-        self.assertEqual(len(pages), 18)
-        self.assertEqual(len(set(pages)), 18)
+        self.assertEqual(len(pages), 17)
+        self.assertEqual(len(set(pages)), 17)
         self.assertEqual(rows[3]['pages'][0]['menu_xmlid'], 'smart_construction_core.menu_sc_approval_scope')
         self.assertEqual(rows[4]['pages'][0]['menu_xmlid'], 'smart_construction_core.menu_sc_product_scenario_business_config')
         with self.assertRaisesRegex(ValueError, 'duplicate'):
@@ -167,33 +167,33 @@ class ScenarioProductOrganizationTest(unittest.TestCase):
             "config/product_scenario_organization_v1.json",
         )
         scenarios = surface["scenarios"]
-        self.assertEqual(len(scenarios), 48)
+        self.assertEqual(len(scenarios), 49)
         direct_pages = surface["direct_platform_pages"]
-        self.assertEqual(len(direct_pages), 25)
+        self.assertEqual(len(direct_pages), 24)
         self.assertEqual(
             len({row["menu_xmlid"] for row in direct_pages}),
-            25,
+            24,
         )
         self.assertEqual(
             {row["kind"] for row in direct_pages},
             {"workbench_direct", "configuration", "platform_initialization"},
         )
-        self.assertEqual(surface["validation"]["direct_platform_count"], 25)
+        self.assertEqual(surface["validation"]["direct_platform_count"], 24)
         self.assertEqual(
             [row["key"] for row in scenarios],
             [row["key"] for row in self.payload["scenarios"]],
         )
         self.assertEqual(
             [row["sequence"] for row in scenarios],
-            list(range(1, 49)),
+            list(range(1, 50)),
         )
         bindings = [
             binding
             for scenario in scenarios
             for binding in scenario["bindings"]
         ]
-        self.assertEqual(len(bindings), 143)
-        self.assertEqual(len({row["menu_key"] for row in bindings}), 143)
+        self.assertEqual(len(bindings), 142)
+        self.assertEqual(len({row["menu_key"] for row in bindings}), 142)
         self.assertEqual(
             {row["menu_key"] for row in bindings},
             set(self.product_pages),
@@ -203,7 +203,6 @@ class ScenarioProductOrganizationTest(unittest.TestCase):
             for row in bindings
         ))
         self.assertFalse({
-            "workspace.home",
             "governance.organization",
             "governance.configuration",
             "project.management",

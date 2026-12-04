@@ -143,11 +143,6 @@ if not partner:
         "supplier_rank": 1,
     })
 
-business_category = env["sc.business.category"].sudo().search(
-    [("code", "=", "finance.payment.apply.pay")], limit=1
-)
-if not business_category:
-    raise RuntimeError("missing finance.payment.apply.pay business category")
 payment_currency = env["res.currency"].sudo().search([("name", "=", "CNY")], limit=1)
 if not payment_currency:
     raise RuntimeError("missing CNY payment currency")
@@ -274,7 +269,6 @@ try:
         payment = user_env["payment.request"].create({
             "project_id": project.id,
             "partner_id": partner.id,
-            "business_category_id": business_category.id,
             "date_request": "2026-11-28",
             "amount": 123.45,
             "currency_id": payment_currency.id,
@@ -284,7 +278,6 @@ try:
             "id": payment.id,
             "project_id": payment.project_id.id,
             "partner_id": payment.partner_id.id,
-            "business_category_id": payment.business_category_id.id,
             "amount": payment.amount,
         }
         raise RuntimeError("rollback fixture access probe")
@@ -343,11 +336,6 @@ payload = {
         "name": partner.name,
         "display_name": partner.display_name,
     },
-    "business_category": {
-        "id": business_category.id,
-        "name": business_category.name,
-        "display_name": business_category.display_name,
-    },
     "approval_principals": {
         fixture_login: {
             "uid": fixture_user.id,
@@ -361,7 +349,6 @@ payload = {
         for fixture_login, fixture_user in fixture_users.items()
     },
     "partner_id": partner.id,
-    "business_category_id": business_category.id,
     "payment_basis": {
         "tax_id": tax.id,
         "currency_id": payment_currency.id,

@@ -35,6 +35,11 @@ import yaml
 import jsonschema
 
 ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from scripts.verify.business_category_retirement_guard import FORBIDDEN_TOKENS
+
 SEMANTIC_REL = Path("contracts/registry/semantic.yaml")
 IMPLEMENTATION_REL = Path(
     "frontend/apps/web/src/app/presentation/implementation_registry.yaml"
@@ -58,6 +63,9 @@ DOMAIN_SEMANTICS_REL = Path(
 # meaning, so it is read first and a surface that only re-lists the field cannot
 # overwrite it.
 SURFACE_ORDER = ("form", "kanban", "tree", "search", "graph", "pivot", "activity")
+RETIRED_FIELD_NAMES = frozenset(
+    token for token in FORBIDDEN_TOKENS if token.endswith("_id")
+)
 
 WHEN_KEYS = ("field_types", "widgets", "widgets_exclude", "widget_suffix")
 
@@ -708,7 +716,7 @@ def _surface_field_facts(surface: dict) -> dict[str, dict]:
             if node.get("tag") == "field":
                 attrs = node.get("attrs")
                 name = str((attrs or {}).get("name") or "").strip()
-                if name and isinstance(attrs, dict):
+                if name and name not in RETIRED_FIELD_NAMES and isinstance(attrs, dict):
                     facts.setdefault(name, attrs)
             for child in node.get("children") or []:
                 walk(child)
