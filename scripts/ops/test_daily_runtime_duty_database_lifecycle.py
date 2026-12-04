@@ -97,6 +97,7 @@ class DeclarationTests(unittest.TestCase):
                 "ODOO_IMAGE": "odoo17-odoo:latest",
             },
             control,
+            "7696799124996268070",
         )
         self.assertEqual(
             identity,
