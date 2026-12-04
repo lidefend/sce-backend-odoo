@@ -14,10 +14,10 @@ Generated from repository source files. This report is informational during the 
 | ---: | --- | --- |
 | 7960 | Python source | `addons/smart_core/core/unified_page_contract_v2_assembler.py` |
 | 7092 | Python source | `scripts/verify/frontend_scene_component_bridge_guard.py` |
-| 6869 | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
+| 6915 | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
 | 6751 | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
+| 6647 | Python source | `scripts/verify/frontend_dev_incremental.py` |
 | 6606 | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
-| 6578 | Python source | `scripts/verify/frontend_dev_incremental.py` |
 | 5285 | Python source | `scripts/verify/business_config_approval_runtime_smoke.py` |
 | 5028 | JavaScript source | `scripts/verify/local_dev_candidate_visual_smoke.mjs` |
 | 4748 | Python source | `addons/smart_core/app_config_engine/services/assemblers/page_assembler.py` |
@@ -225,8 +225,8 @@ Generated from repository source files. This report is informational during the 
 | 897 | Python source | `addons/smart_core/utils/idempotency.py` |
 | 887 | Python source | `addons/smart_construction_scene/profiles/workspace_home_scene_content.py` |
 | 886 | Python source | `scripts/verify/release_capability_audit.py` |
-| 881 | Python source | `scripts/ci/test_ci_risk_classifier.py` |
 | 879 | Python source | `scripts/verify/business_oca_runtime_smoke.py` |
+| 878 | Python source | `scripts/ci/test_ci_risk_classifier.py` |
 | 878 | Python source | `scripts/release/test_production_release_contract.py` |
 | 875 | Python source | `addons/smart_core/core/node_component_validation.py` |
 | 869 | Python source | `addons/smart_core/handlers/ui_contract.py` |
@@ -290,10 +290,10 @@ Generated from repository source files. This report is informational during the 
 | ---: | --- | --- | --- |
 | 7960 | split_plan_required | Python source | `addons/smart_core/core/unified_page_contract_v2_assembler.py` |
 | 7092 | split_plan_required | Python source | `scripts/verify/frontend_scene_component_bridge_guard.py` |
-| 6869 | split_plan_required | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
+| 6915 | split_plan_required | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
 | 6751 | split_plan_required | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
+| 6647 | split_plan_required | Python source | `scripts/verify/frontend_dev_incremental.py` |
 | 6606 | split_plan_required | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
-| 6578 | split_plan_required | Python source | `scripts/verify/frontend_dev_incremental.py` |
 | 5285 | split_plan_required | Python source | `scripts/verify/business_config_approval_runtime_smoke.py` |
 | 5028 | split_plan_required | JavaScript source | `scripts/verify/local_dev_candidate_visual_smoke.mjs` |
 | 4748 | split_plan_required | Python source | `addons/smart_core/app_config_engine/services/assemblers/page_assembler.py` |

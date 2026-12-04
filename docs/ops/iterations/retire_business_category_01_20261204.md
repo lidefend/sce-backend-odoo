@@ -303,3 +303,12 @@ Python 3.10 兼容性现在只选实际变化的四个独立生产工具及对�
 上述证据证明所选本地调用链与修复，不替代下一候选远端精确 HEAD CI。已知完整发布性能预算及持久库迁移边界仍按前文保留。
 
 本地通用 `ci.local.iteration` 另行探查未通过：首轮 run scope 漏登已提交的 frontend workflow，已补登记；v2 在选路阶段报告 4 个 unmapped paths 并停止，实际运行测试为 0（`.runtime/architecture-local-iteration-v2.log`）。该历史本地聚合器仍按全分支路径展开旧 ORM 目标，不作为本轮已通过证据，也没有执行它建议的无关 ORM。当前验收采用上列已登记精准入口及实际 CI 调用链；本地通用聚合器尚未与精准车道完全统一，明确保留此工具限制。
+
+
+### 本地聚合车道统一与契约身份补齐（2026-12-04）
+
+所有者明确要求同时修复旧 `ci.local.iteration`，并再次确认契约生成与执行调度应分别锁定；事实变化不扩大为机制回归。P4 将实际完整工作树与远端同一 reviewed generation 输入匹配，检查未提交及未跟踪的产品输入；新输入使匹配失效并报 bounded mapping gap。配置与工具混改只追加控制面工具检查。退役路径不再统一触发三个模块基线/changed ORM；付款离线测试、权限声明工具、职责映射守卫分别验证自身。前端通用解释变化不再自动选付款业务诊断，显式 workflow 诊断输入保留。
+
+本地实际聚合入口 v2 (`.runtime/local-precise-aggregate-execution-v2.log`) 已消除 4 个 unmapped paths，但在第 11 个目标发现 schema 身份漂移：权威 schema 的摘要是 10624211f3fde557f88ceee41b1150e45bc40159a3468bb31070f354c7f5ac66，运行时及 4 个文档示例仍发布旧摘要。归属为 baseline_evidence_defect / PIT-083，保留真实摘要相等断言。通过原有 `contract.schema.declaration.sync` 仅同步这 5 个声明字符串，没有修改生成/调度算法。`verify.backend.contract_lifecycle.authority` 通过，原始日志 `.runtime/schema-identity-alignment.log`。
+
+此产品身份修正已实际触发精准选择器的 `precise_validation_mapping_required`，证明新输入不能继承旧匹配。将以该同步后的不可变提交作为新的 reviewed_input_head，保留原 base、原验证义务及未闭合依赖声明；它是执行范围绑定，不代表自动通过。后续完整本地聚合回跑与新精确 HEAD CI 仍待完成。
