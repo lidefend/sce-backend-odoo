@@ -279,6 +279,7 @@ def runtime_contract(manifest: dict, env_values: dict, capability: str) -> dict:
 def remote_script(operation: str, contract: dict) -> str:
     return r'''
 import json
+from odoo.exceptions import AccessDenied
 from odoo.addons.smart_core.security import data_space_provisioning as provisioning
 
 contract = json.loads(__CONTRACT__)
@@ -417,7 +418,9 @@ if any(xmlid in effective_xmlids for xmlid in forbidden_groups):
     raise RuntimeError("TCB_FORBIDDEN_ADMIN_GROUP_EFFECTIVE")
 if any(xmlid not in effective_xmlids for xmlid in desired_groups):
     raise RuntimeError("TCB_DESIRED_ADMIN_GROUP_NOT_EFFECTIVE")
-if not password or not admin._crypt_context().verify(password, admin.password):
+try:
+    admin.with_user(admin)._check_credentials(password, {"interactive": False})
+except AccessDenied:
     raise RuntimeError("TCB_ADMIN_PASSWORD_READBACK_FAILED")
 if admin.company_id != company or set(admin.company_ids.ids) != {company.id}:
     raise RuntimeError("TCB_ADMIN_COMPANY_SCOPE_MISMATCH")

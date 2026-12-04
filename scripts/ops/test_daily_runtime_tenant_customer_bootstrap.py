@@ -169,6 +169,9 @@ class TenantCustomerBootstrapTests(unittest.TestCase):
         self.assertIn("sc.tenant.company.registration", source)
         self.assertIn("env(\n            user=admin,", source)
         self.assertNotIn("env(user=admin).with_context", source)
+        self.assertIn("admin.with_user(admin)._check_credentials", source)
+        self.assertIn('{"interactive": False}', source)
+        self.assertNotIn("verify(password, admin.password)", source)
 
     def test_receipt_requires_company_registration_password_and_clean_counts(self):
         duty = bootstrap.resolve_duty(declaration(), "customer_tenant_practice")
