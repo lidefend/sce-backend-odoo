@@ -1,0 +1,35 @@
+schema_version: 1
+goal:
+  id: PRACTICE-NAMESPACE-PROBE-FIX-20261204
+  title: 从声明 compose project 定位平台 Odoo 容器
+  status: active
+  kind: governed_delivery
+  baseline_sha: 0df11babbd9cd4206d507bc9efb859d98537f41d
+  formal_product_layer: P4
+  layer_target: daily runtime namespace projection container identity
+  module: daily_runtime_ops
+  standard_vs_user_specific: platform mechanism
+  why_here: the projection probe is a deployment tool and must target the Odoo process, not PostgreSQL
+  why_not_elsewhere: no route, tenant, contract or frontend semantics need to change
+  blast_radius:
+    - scripts/ops/daily_runtime_namespace_route_entry.py container derivation
+    - one command-construction regression
+  scope:
+    - .agent/active-runs.json
+    - .agent/EXECUTION_PITFALLS.md
+    - .agent/goals/PRACTICE-NAMESPACE-PROBE-FIX-20261204.yaml
+    - .agent/runs/PRACTICE-NAMESPACE-PROBE-FIX-20261204/run.json
+    - docs/ops/iterations/practice_namespace_probe_fix_20261204.md
+    - scripts/ops/daily_runtime_namespace_route_entry.py
+    - scripts/ops/test_daily_runtime_namespace_route_entry.py
+  acceptance:
+    - the probe derives <compose-project>-odoo-1
+    - the database container is rejected by a discriminating regression
+    - a real daily release plan reaches the platform namespace projection
+  exclusions:
+    - no namespace or route data changes
+    - no deploy before protected merge and exact-head checks
+  rollback:
+    action: revert this PR; the deployed main remains unchanged
+    production_effect: none
+  next_exact_step: derive the Odoo container from compose project, verify command identity, then publish and merge

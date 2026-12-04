@@ -13,6 +13,7 @@ import argparse
 import copy
 import hashlib
 import json
+import re
 import shlex
 import subprocess
 import sys
@@ -30,6 +31,7 @@ from scripts.release import production_route_manifest as route_manifest
 PROJECTION_SCHEMA = route_manifest.NAMESPACE_SCHEMA_VERSION
 MARKER = "DAILY_RUNTIME_NAMESPACE_PROJECTION="
 PLATFORM_DUTY = "platform_control"
+COMPOSE_PROJECT = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 
 
 class RouteEntryError(RuntimeError):
@@ -211,6 +213,27 @@ print("%s" + json.dumps(rows, ensure_ascii=False, sort_keys=True))
 """ % MARKER
 
 
+def projection_command(platform: dict) -> tuple[str, str, str]:
+    cluster = platform.get("cluster") or {}
+    project = str(cluster.get("compose_project") or "")
+    database = str(platform.get("database") or "")
+    if not COMPOSE_PROJECT.fullmatch(project):
+        raise RouteEntryError("platform control compose project is invalid")
+    if not database:
+        raise RouteEntryError("platform control database is incomplete")
+    container = "%s-odoo-1" % project
+    remote = (
+        "docker exec -i %s %s shell -c %s -d %s --no-http --log-level=error"
+        % (
+            shlex.quote(container),
+            shlex.quote(duty_runtime.APPLICATION_ENTRY),
+            shlex.quote(duty_runtime.ODOO_CONF),
+            shlex.quote(database),
+        )
+    )
+    return container, database, remote
+
+
 def fetch_projection(ssh_host: str, declaration_path: Path, environment_id: str) -> dict:
     declaration = duty_identity.load_declaration(
         declaration_path,
@@ -225,19 +248,7 @@ def fetch_projection(ssh_host: str, declaration_path: Path, environment_id: str)
     )
     if not isinstance(platform, dict):
         raise RouteEntryError("platform control duty is not declared")
-    container = str((platform.get("cluster") or {}).get("container") or "")
-    database = str(platform.get("database") or "")
-    if not container or not database:
-        raise RouteEntryError("platform control runtime identity is incomplete")
-    remote = (
-        "docker exec -i %s %s shell -c %s -d %s --no-http --log-level=error"
-        % (
-            shlex.quote(container),
-            shlex.quote(duty_runtime.APPLICATION_ENTRY),
-            shlex.quote(duty_runtime.ODOO_CONF),
-            shlex.quote(database),
-        )
-    )
+    _container, _database, remote = projection_command(platform)
     result = subprocess.run(
         [
             "ssh",

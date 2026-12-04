@@ -1,0 +1,60 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "0df11babbd9cd4206d507bc9efb859d98537f41d",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/EXECUTION_PITFALLS.md",
+    ".agent/goals/PRACTICE-NAMESPACE-PROBE-FIX-20261204.yaml",
+    ".agent/runs/PRACTICE-NAMESPACE-PROBE-FIX-20261204/run.json",
+    "docs/ops/iterations/practice_namespace_probe_fix_20261204.md",
+    "scripts/ops/daily_runtime_namespace_route_entry.py",
+    "scripts/ops/test_daily_runtime_namespace_route_entry.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "repository tests plus read-only inspection of the declared platform containers"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Validate platform Odoo container derivation and the affected route-entry owner."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Validate the fix against current main."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI",
+      "reason": "Release qualification is separate from this bounded execution repair."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "No frontend contract surface is changed."
+    }
+  },
+  "checks": {
+    "namespace_probe_container": {
+      "target": "verify.daily.runtime.namespace.route_entry.unit",
+      "inputs": [
+        "scripts/ops/daily_runtime_namespace_route_entry.py",
+        "scripts/ops/test_daily_runtime_namespace_route_entry.py",
+        "scripts/ops/daily_runtime_duty_identity.py",
+        "scripts/ops/daily_runtime_duty_payload.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Verify the derived Odoo container, commit, publish and merge the exact fix.",
+  "id": "PRACTICE-NAMESPACE-PROBE-FIX-20261204",
+  "branch": "fix/practice-public-entry-namespace-probe-20261204",
+  "status": "active",
+  "goal": ".agent/goals/PRACTICE-NAMESPACE-PROBE-FIX-20261204.yaml",
+  "record": "docs/ops/iterations/practice_namespace_probe_fix_20261204.md"
+}
