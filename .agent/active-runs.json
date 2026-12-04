@@ -271,6 +271,6 @@
     "fix/daily-entry-cookie-verifier-20261205": ".agent/runs/DAILY-ENTRY-COOKIE-VERIFIER-01-20261205/run.json",
     "fix/layered-tenant-prefix-routing-20261205": ".agent/runs/DAILY-TENANT-LAYERED-PREFIX-ROUTING-01-20261205/run.json",
     "fix/tenant-customer-bootstrap-20261205": ".agent/runs/DAILY-TENANT-CUSTOMER-BOOTSTRAP-01-20261205/run.json",
-    "fix/tenant-customer-bootstrap-env-context-20261205": ".agent/runs/DAILY-TENANT-CUSTOMER-BOOTSTRAP-ENV-CONTEXT-01-20261205/run.json"
+    "fix/tenant-customer-bootstrap-capability-20261205": ".agent/runs/DAILY-TENANT-CUSTOMER-BOOTSTRAP-CAPABILITY-01-20261205/run.json"
   }
 }

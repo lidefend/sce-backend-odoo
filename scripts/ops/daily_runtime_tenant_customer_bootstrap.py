@@ -8,11 +8,11 @@ import hashlib
 import json
 import os
 import re
+import secrets
 import shlex
 import subprocess
 import sys
 import tempfile
-import uuid
 from pathlib import Path
 
 
@@ -250,6 +250,8 @@ def read_duty_env(host: str, declaration: dict, duty: dict) -> tuple[Path, dict]
 
 
 def runtime_contract(manifest: dict, env_values: dict, capability: str) -> dict:
+    if not SHA256.fullmatch(capability or ""):
+        raise BootstrapError("maintenance capability must be 64 lowercase hex")
     password = env_values.get("ADMIN_PASSWD", "")
     if not password:
         raise BootstrapError("duty environment has no ADMIN_PASSWD")
@@ -556,7 +558,7 @@ def execute(
     env_path, env_values = read_duty_env(ssh_host, declaration, duty)
     if env_values.get("DB_NAME") != str(duty.get("database")):
         raise BootstrapError("duty environment database disagrees with declaration")
-    capability = uuid.uuid4().hex
+    capability = secrets.token_hex(32)
     contract = runtime_contract(manifest, env_values, capability)
     contract["database"] = str(duty["database"])
     script = remote_script(operation, contract)
