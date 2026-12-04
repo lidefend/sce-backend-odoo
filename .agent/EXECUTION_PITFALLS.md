@@ -828,3 +828,11 @@
 - 必须：A Make-invoked repository script must establish the repository root before importing scripts.* modules, and at least one regression must execute the real file rather than import it as a module.
 - 验证：verify.daily.runtime.namespace.route_entry.unit: 8 tests, including direct python3 scripts/ops/daily_runtime_namespace_route_entry.py --help without PYTHONPATH.
 - 来源：daily.runtime.main.release plan on main ae1fbc42497cfc2e467c550c4f47566ec19d3eaa
+
+### PIT-102 — Duty cluster container is not the Odoo container
+
+- 现象：The namespace projection probe tried to run odoo shell in sc-platform-control-dev-db-1 and failed with executable not found.
+- 根因：The ops entry reused cluster.container, which identifies PostgreSQL, instead of deriving the application container from cluster.compose_project.
+- 必须：When an ops entry targets Odoo rather than the cluster, derive the application container from the declared compose project and add a regression proving the database container is not used.
+- 验证：verify.daily.runtime.namespace.route_entry.unit: 9 tests, including exact platform Odoo container command construction.
+- 来源：daily.runtime.main.release plan on main 0df11babbd9cd4206d507bc9efb859d98537f41d

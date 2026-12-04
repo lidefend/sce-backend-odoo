@@ -231,6 +231,20 @@ class DailyRuntimeNamespaceRouteEntryTests(unittest.TestCase):
         self.assertEqual(process.returncode, 0, process.stderr)
         self.assertIn("usage:", process.stdout)
 
+    def test_projection_uses_the_odoo_container_not_the_database_container(self):
+        platform = {
+            "database": "sc_platform_control",
+            "cluster": {
+                "container": "sc-platform-control-dev-db-1",
+                "compose_project": "sc-platform-control-dev",
+            },
+        }
+        container, database, command = entry_builder.projection_command(platform)
+        self.assertEqual(container, "sc-platform-control-dev-odoo-1")
+        self.assertEqual(database, "sc_platform_control")
+        self.assertIn("docker exec -i sc-platform-control-dev-odoo-1 odoo shell", command)
+        self.assertNotIn("sc-platform-control-dev-db-1", command)
+
 
 if __name__ == "__main__":
     unittest.main()
