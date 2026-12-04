@@ -4285,6 +4285,16 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
                 "verify.daily.runtime.namespace.route_entry.unit",
                 "verify.production.route_manifest",
             ],
+            "scripts/ops/daily_runtime_tenant_namespace_projection.py": [
+                "verify.daily.runtime.namespace.projection.unit",
+                "verify.daily.runtime.namespace.route_entry.unit",
+                "verify.production.route_manifest",
+            ],
+            "scripts/ops/test_daily_runtime_tenant_namespace_projection.py": [
+                "verify.daily.runtime.namespace.projection.unit",
+                "verify.daily.runtime.namespace.route_entry.unit",
+                "verify.production.route_manifest",
+            ],
             "config/nginx/templates/default.conf.template": [
                 "verify.daily.runtime.database.duty",
                 "verify.daily.runtime.duty.identity.unit",

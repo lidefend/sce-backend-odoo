@@ -266,6 +266,7 @@
     "fix/duty-lifecycle-cluster-identity-20261205": ".agent/runs/DAILY-DUTY-DATABASE-LIFECYCLE-CLUSTER-IDENTITY-01-20261205/run.json",
     "fix/duty-lifecycle-separate-cluster-20261205": ".agent/runs/DAILY-DUTY-DATABASE-LIFECYCLE-SEPARATE-CLUSTER-01-20261205/run.json",
     "fix/duty-lifecycle-target-env-20261205": ".agent/runs/DAILY-DUTY-DATABASE-LIFECYCLE-TARGET-ENV-01-20261205/run.json",
-    "fix/duty-lifecycle-network-helper-20261205": ".agent/runs/DAILY-DUTY-DATABASE-LIFECYCLE-NETWORK-HELPER-01-20261205/run.json"
+    "fix/duty-lifecycle-network-helper-20261205": ".agent/runs/DAILY-DUTY-DATABASE-LIFECYCLE-NETWORK-HELPER-01-20261205/run.json",
+    "fix/tenant-namespace-projection-20261205": ".agent/runs/DAILY-TENANT-NAMESPACE-PROJECTION-01-20261205/run.json"
   }
 }

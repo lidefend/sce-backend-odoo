@@ -1,0 +1,42 @@
+schema_version: 1
+goal:
+  id: DAILY-TENANT-NAMESPACE-PROJECTION-01-20261205
+  title: Project an active customer namespace into its exact daily tenant database
+  status: active
+  kind: governed_delivery
+  baseline_sha: aa4cb5747c51d55698a88a5c402e00b7bd20f010
+  formal_product_layer: P4
+  layer_target: daily runtime customer tenant namespace projection transport
+  module: daily_runtime_ops
+  standard_vs_user_specific: platform mechanism consuming exact platform and duty declarations
+  why_here: the platform control registry is already the namespace authority and the tenant needs one exact idempotent local projection
+  why_not_elsewhere: frontend routing and business modules must not write or infer namespace records, and operators must not use ad hoc Odoo shell or SQL
+  blast_radius:
+    - one exact customer namespace projection transport
+    - its offline unit test and Make entry
+    - affected-check routing and verification-lane debt registration
+  scope:
+    - .agent/active-runs.json
+    - .agent/goals/DAILY-TENANT-NAMESPACE-PROJECTION-01-20261205.yaml
+    - .agent/runs/DAILY-TENANT-NAMESPACE-PROJECTION-01-20261205/run.json
+    - docs/ops/iterations/daily_tenant_namespace_projection_01_20261205.md
+    - make/codex.mk
+    - scripts/audit/verification_lane_baseline.json
+    - scripts/audit/verification_lane_dispositions.json
+    - scripts/ops/daily_runtime_tenant_namespace_projection.py
+    - scripts/ops/test_daily_runtime_tenant_namespace_projection.py
+    - scripts/verify/frontend_dev_incremental.py
+    - scripts/verify/test_frontend_dev_incremental.py
+  acceptance:
+    - only one active projection row matching the exact customer duty is accepted
+    - target execution uses the customer duty Odoo container and database
+    - apply is idempotent and fails closed on local identity conflict
+    - readback proves namespace, environment role and bound tenant key
+  exclusions:
+    - no business company or business row
+    - no first human administrator
+    - no Demo or platform-control namespace change
+  rollback:
+    action: remove the transport and do not replay an unapproved namespace projection
+    production_effect: the tenant remains without a local namespace projection and its routed login fails closed
+  next_exact_step: run the affected iteration, publish the exact candidate, and apply the reviewed projection after protected merge
