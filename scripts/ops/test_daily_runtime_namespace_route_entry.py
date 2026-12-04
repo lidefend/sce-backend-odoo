@@ -3,6 +3,9 @@ from __future__ import annotations
 
 import copy
 import json
+import os
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -208,6 +211,25 @@ class DailyRuntimeNamespaceRouteEntryTests(unittest.TestCase):
             entry_builder._digest({"b": 2, "a": 1}),
             entry_builder._digest({"a": 1, "b": 2}),
         )
+
+    def test_the_real_file_can_be_executed_as_a_script(self):
+        environment = os.environ.copy()
+        environment.pop("PYTHONPATH", None)
+        process = subprocess.run(
+            [
+                sys.executable,
+                str(ROOT / "scripts/ops/daily_runtime_namespace_route_entry.py"),
+                "--help",
+            ],
+            cwd=ROOT,
+            env=environment,
+            text=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            check=False,
+        )
+        self.assertEqual(process.returncode, 0, process.stderr)
+        self.assertIn("usage:", process.stdout)
 
 
 if __name__ == "__main__":

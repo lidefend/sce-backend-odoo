@@ -18,12 +18,15 @@ import subprocess
 import sys
 from pathlib import Path
 
+ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
 from scripts.ops import daily_runtime_duty_identity as duty_identity
 from scripts.ops import daily_runtime_duty_payload as duty_runtime
 from scripts.release import production_route_manifest as route_manifest
 
 
-ROOT = Path(__file__).resolve().parents[2]
 PROJECTION_SCHEMA = route_manifest.NAMESPACE_SCHEMA_VERSION
 MARKER = "DAILY_RUNTIME_NAMESPACE_PROJECTION="
 PLATFORM_DUTY = "platform_control"

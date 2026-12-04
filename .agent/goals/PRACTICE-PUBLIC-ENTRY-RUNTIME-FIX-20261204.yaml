@@ -1,0 +1,37 @@
+schema_version: 1
+goal:
+  id: PRACTICE-PUBLIC-ENTRY-RUNTIME-FIX-20261204
+  title: 修复 daily namespace route entry 的直接执行入口
+  status: active
+  kind: governed_delivery
+  baseline_sha: ae1fbc42497cfc2e467c550c4f47566ec19d3eaa
+  formal_product_layer: P4
+  layer_target: daily runtime namespace route entry executable import boundary
+  module: daily_runtime_ops
+  standard_vs_user_specific: platform mechanism
+  why_here: the failure is in the Make-invoked ops executable, before any tenant or route mutation
+  why_not_elsewhere: no product contract, frontend, tenant data or release semantics need to change
+  blast_radius:
+    - scripts/ops/daily_runtime_namespace_route_entry.py direct execution
+    - one regression that executes the real file as a script
+  scope:
+    - .agent/active-runs.json
+    - .agent/EXECUTION_PITFALLS.md
+    - .agent/goals/PRACTICE-PUBLIC-ENTRY-RUNTIME-FIX-20261204.yaml
+    - .agent/runs/PRACTICE-PUBLIC-ENTRY-RUNTIME-FIX-20261204/run.json
+    - docs/engineering_convergence/complexity_budget_report.md
+    - docs/engineering_convergence/split_plan_queue.md
+    - docs/ops/iterations/practice_public_entry_runtime_fix_20261204.md
+    - scripts/ops/daily_runtime_namespace_route_entry.py
+    - scripts/ops/test_daily_runtime_namespace_route_entry.py
+  acceptance:
+    - python3 scripts/ops/daily_runtime_namespace_route_entry.py --help succeeds without PYTHONPATH
+    - module imports remain correct under unittest discovery
+    - the real deployment plan can reach platform projection and generated entry steps
+  exclusions:
+    - no route selection, Nginx, tenant data or platform namespace behavior changes
+    - no deploy before protected merge and exact-head gates
+  rollback:
+    action: revert this fix; deployed source remains on the previous main until a later release
+    production_effect: none
+  next_exact_step: add the repository-root import boundary and execute the script directly in a non-zero regression

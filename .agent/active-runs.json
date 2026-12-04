@@ -257,6 +257,7 @@
     "refactor/contract-verification-convergence-20261203": ".agent/runs/CONTRACT-VERIFICATION-CONVERGENCE-20261203/run.json",
     "refactor/config-presentation-validation-20261204": ".agent/runs/CONFIG-PRESENTATION-VALIDATION-01-20261204/run.json",
     "refactor/retire-business-category-20261204": ".agent/runs/RETIRE-BUSINESS-CATEGORY-01-20261204/run.json",
-    "feature/practice-public-entry-20261204": ".agent/runs/PRACTICE-PUBLIC-ENTRY-01-20261204/run.json"
+    "feature/practice-public-entry-20261204": ".agent/runs/PRACTICE-PUBLIC-ENTRY-01-20261204/run.json",
+    "fix/practice-public-entry-runtime-fix-20261204": ".agent/runs/PRACTICE-PUBLIC-ENTRY-RUNTIME-FIX-20261204/run.json"
   }
 }

@@ -1,0 +1,63 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "ae1fbc42497cfc2e467c550c4f47566ec19d3eaa",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/EXECUTION_PITFALLS.md",
+    ".agent/goals/PRACTICE-PUBLIC-ENTRY-RUNTIME-FIX-20261204.yaml",
+    ".agent/runs/PRACTICE-PUBLIC-ENTRY-RUNTIME-FIX-20261204/run.json",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md",
+    "docs/ops/iterations/practice_public_entry_runtime_fix_20261204.md",
+    "scripts/ops/daily_runtime_namespace_route_entry.py",
+    "scripts/ops/test_daily_runtime_namespace_route_entry.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "repository test execution and a non-mutating --help probe of the real script"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Validate direct executable import behavior plus the affected route-entry owner."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Validate the fix against the current main baseline."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI",
+      "reason": "This is a bounded executable-entry repair; release qualification remains separate."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "No frontend contract surface is changed."
+    }
+  },
+  "checks": {
+    "namespace_route_executable": {
+      "target": "verify.daily.runtime.namespace.route_entry.unit",
+      "inputs": [
+        "scripts/ops/daily_runtime_namespace_route_entry.py",
+        "scripts/ops/test_daily_runtime_namespace_route_entry.py",
+        "scripts/ops/daily_runtime_duty_identity.py",
+        "scripts/ops/daily_runtime_duty_payload.py",
+        "scripts/release/production_route_manifest.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Add the root import boundary, verify direct execution, commit, push and merge through exact-head gates.",
+  "id": "PRACTICE-PUBLIC-ENTRY-RUNTIME-FIX-20261204",
+  "branch": "fix/practice-public-entry-runtime-fix-20261204",
+  "status": "active",
+  "goal": ".agent/goals/PRACTICE-PUBLIC-ENTRY-RUNTIME-FIX-20261204.yaml",
+  "record": "docs/ops/iterations/practice_public_entry_runtime_fix_20261204.md"
+}
