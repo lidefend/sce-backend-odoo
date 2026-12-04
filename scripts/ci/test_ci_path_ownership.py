@@ -321,6 +321,33 @@ class PathOwnershipRegistryTest(unittest.TestCase):
                     ("verify.ci.scheduled_gates",),
                 )
 
+    def test_product_configuration_fact_owners_are_precise_control_plane(self):
+        paths = {
+            "config/frontend/candidate_contract_receipt_v1.schema.json",
+            "config/p1_payment_request_capability_contract_v1.json",
+            "config/product_scenario_organization_v1.json",
+            "scripts/contract/generate_semantic_registry.py",
+        }
+        result = ownership.classify_paths(paths)
+        self.assertEqual(
+            set(result.assignments.values()),
+            {"product_configuration_fact_owners"},
+        )
+        self.assertTrue(result.control_plane_changed)
+        self.assertFalse(result.backend_changed)
+        self.assertFalse(result.backend_runtime_changed)
+        self.assertFalse(result.frontend_changed)
+        self.assertFalse(result.unknown_paths)
+        self.assertEqual(
+            set(result.tool_checks),
+            {
+                "verify.acceptance.evolution.binding",
+                "verify.native_business.declarations.guard",
+                "verify.product.scenario.organization.unit",
+                "verify.semantic.registry.lint",
+            },
+        )
+
     def test_database_lifecycle_tooling_selects_managed_consumer_without_module_shards(self):
         paths = [
             "scripts/db/create.sh",

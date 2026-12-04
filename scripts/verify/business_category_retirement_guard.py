@@ -16,6 +16,7 @@ PRODUCTION_ROOTS = (
     ROOT / "addons" / "smart_construction_scene",
     ROOT / "frontend" / "apps" / "web" / "src",
     ROOT / "config",
+    ROOT / "docs" / "architecture" / "unified_page_contract_v2",
 )
 TEXT_SUFFIXES = {".py", ".xml", ".json", ".ts", ".vue"}
 FORBIDDEN_TOKENS = (
@@ -23,6 +24,7 @@ FORBIDDEN_TOKENS = (
     "business_category_id",
     "business_category_code",
     "business_category_options",
+    "business_category_policy",
     "form_policy_json",
 )
 SCENARIO_ENTRY_FILE = (

@@ -114,6 +114,27 @@
       "local_targeted": true
     },
     {
+      "id": "product_configuration_fact_owners",
+      "patterns": [
+        "config/frontend/candidate_contract_receipt_v1.schema.json",
+        "config/p1_payment_request_capability_contract_v1.json",
+        "config/product_scenario_organization_v1.json",
+        "scripts/contract/generate_semantic_registry.py"
+      ],
+      "risk": "standard",
+      "frontend": false,
+      "backend": false,
+      "backend_runtime": false,
+      "control_plane": true,
+      "tool_checks": [
+        "verify.acceptance.evolution.binding",
+        "verify.native_business.declarations.guard",
+        "verify.product.scenario.organization.unit",
+        "verify.semantic.registry.lint"
+      ],
+      "local_targeted": true
+    },
+    {
       "id": "platform_industry_capability_separation",
       "patterns": [
         "addons/smart_core/core/platform_capability_catalog.py",

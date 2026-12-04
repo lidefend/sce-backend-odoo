@@ -3051,7 +3051,6 @@
           "enum": [
             "native_view",
             "business_orchestration",
-            "business_category_policy",
             "entry_semantic_surface"
           ]
         },

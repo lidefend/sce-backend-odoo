@@ -32,6 +32,16 @@ GLOBAL = ('Dockerfile*', 'docker-compose*', 'requirements*', 'odoo.conf',
 # require their owning tool gate, and concrete test-file consumers take priority.
 # Do not exempt scripts/**: runner and unknown paths retain conservative scope.
 CONTROL_PLANE = {
+    'config/frontend/candidate_contract_receipt_v1.schema.json':
+        'verify.acceptance.evolution.binding',
+    'config/industry_product_configuration_capability_v1.json':
+        'verify.industry_product_configuration.capability',
+    'config/p1_payment_request_capability_contract_v1.json':
+        'verify.native_business.declarations.guard',
+    'config/product_scenario_organization_v1.json':
+        'verify.product.scenario.organization.unit',
+    'scripts/contract/generate_semantic_registry.py':
+        'verify.semantic.registry.lint',
     'make/ci.mk': 'verify.ci.workflow.contract',
     'make/codex.mk': 'verify.baseline.iteration.execution.policy',
     '.github/workflows/backend_test_suite.yml': 'verify.ci.workflow.contract',
