@@ -1,0 +1,63 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "5b7427479c4fb0b4da33343667942bc9209782cc",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/DAILY-TENANT-LAYERED-PREFIX-ROUTING-01-20261205.yaml",
+    ".agent/runs/DAILY-TENANT-LAYERED-PREFIX-ROUTING-01-20261205/run.json",
+    "config/nginx/templates/default.conf.template",
+    "docs/ops/iterations/daily_tenant_layered_prefix_routing_01_20261205.md",
+    "scripts/ops/daily_runtime_database_duty.py",
+    "scripts/ops/test_daily_runtime_database_duty.py",
+    "scripts/ops/test_daily_runtime_entry.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "repository unit tests; no database or service access"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Validate generated public/private maps and tenant prefix stripping ownership."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Validate the layered route correction against current main."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI",
+      "reason": "This is a bounded P4 routing correction."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "No frontend contract surface is changed."
+    }
+  },
+  "checks": {
+    "layered_tenant_prefix": {
+      "target": "verify.daily.runtime.database.duty",
+      "inputs": [
+        "config/nginx/templates/default.conf.template",
+        "scripts/ops/daily_runtime_database_duty.py",
+        "scripts/ops/test_daily_runtime_database_duty.py",
+        "scripts/ops/test_daily_runtime_entry.py",
+        "config/ops/daily_runtime_entry.v1.json",
+        "config/ops/daily_runtime_database_duties.v1.json"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Publish the clean exact candidate, merge it, deploy the generated maps, and verify practice API routing.",
+  "id": "DAILY-TENANT-LAYERED-PREFIX-ROUTING-01-20261205",
+  "branch": "fix/layered-tenant-prefix-routing-20261205",
+  "status": "active",
+  "goal": ".agent/goals/DAILY-TENANT-LAYERED-PREFIX-ROUTING-01-20261205.yaml",
+  "record": "docs/ops/iterations/daily_tenant_layered_prefix_routing_01_20261205.md"
+}

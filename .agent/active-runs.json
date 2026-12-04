@@ -268,6 +268,7 @@
     "fix/duty-lifecycle-target-env-20261205": ".agent/runs/DAILY-DUTY-DATABASE-LIFECYCLE-TARGET-ENV-01-20261205/run.json",
     "fix/duty-lifecycle-network-helper-20261205": ".agent/runs/DAILY-DUTY-DATABASE-LIFECYCLE-NETWORK-HELPER-01-20261205/run.json",
     "fix/tenant-namespace-projection-20261205": ".agent/runs/DAILY-TENANT-NAMESPACE-PROJECTION-01-20261205/run.json",
-    "fix/daily-entry-cookie-verifier-20261205": ".agent/runs/DAILY-ENTRY-COOKIE-VERIFIER-01-20261205/run.json"
+    "fix/daily-entry-cookie-verifier-20261205": ".agent/runs/DAILY-ENTRY-COOKIE-VERIFIER-01-20261205/run.json",
+    "fix/layered-tenant-prefix-routing-20261205": ".agent/runs/DAILY-TENANT-LAYERED-PREFIX-ROUTING-01-20261205/run.json"
   }
 }

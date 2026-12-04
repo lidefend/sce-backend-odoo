@@ -1,0 +1,39 @@
+schema_version: 1
+goal:
+  id: DAILY-TENANT-LAYERED-PREFIX-ROUTING-01-20261205
+  title: Preserve tenant prefixes across layered daily nginx routing
+  status: active
+  kind: governed_delivery
+  baseline_sha: 5b7427479c4fb0b4da33343667942bc9209782cc
+  formal_product_layer: P4
+  layer_target: daily public and private nginx tenant path routing
+  module: daily_runtime_ops
+  standard_vs_user_specific: platform delivery routing mechanism
+  why_here: the generated namespace map decides which nginx face owns prefix stripping
+  why_not_elsewhere: frontend or business modules must not repair a deployment routing boundary
+  blast_radius:
+    - one upstream-derived tenant strip predicate
+    - private duty path namespace map
+    - focused route and template tests
+  scope:
+    - .agent/active-runs.json
+    - .agent/goals/DAILY-TENANT-LAYERED-PREFIX-ROUTING-01-20261205.yaml
+    - .agent/runs/DAILY-TENANT-LAYERED-PREFIX-ROUTING-01-20261205/run.json
+    - config/nginx/templates/default.conf.template
+    - docs/ops/iterations/daily_tenant_layered_prefix_routing_01_20261205.md
+    - scripts/ops/daily_runtime_database_duty.py
+    - scripts/ops/test_daily_runtime_database_duty.py
+    - scripts/ops/test_daily_runtime_entry.py
+  acceptance:
+    - serving-duty tenant requests still strip the public prefix once
+    - requests routed to a private tenant nginx preserve the prefix
+    - the private tenant nginx parses and strips its own prefix once
+    - practice API runtime-version reaches sc_tenant_practice_dev after deployment
+  exclusions:
+    - no frontend or contract semantics change
+    - no database or tenant data write
+    - no change to namespace authority
+  rollback:
+    action: revert the tenant strip predicate and private path map
+    production_effect: non-serving tenant API routes fail closed instead of reaching their tenant database
+  next_exact_step: run affected checks, publish the exact candidate, and verify practice routing after deployment

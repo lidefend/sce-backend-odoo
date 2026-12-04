@@ -51,6 +51,11 @@ map $sc_entry_cookie_scope $sc_proxy_cookie_path {
   "1"      /;
 }
 
+map $sc_proxy_upstream $sc_entry_tenant_strip {
+  default              1;
+  "~-nginx-1:80$"      0;
+}
+
 server {
   listen 80;
   server_name _;
@@ -151,7 +156,9 @@ server {
     if ($sc_declared_ns = "") {
       return 404 '{"error":"NS_UNKNOWN_NAMESPACE"}';
     }
-    rewrite ^/t/[a-z0-9][a-z0-9-]*(/api/.*)$ $1 break;
+    if ($sc_entry_tenant_strip = "1") {
+      rewrite ^/t/[a-z0-9][a-z0-9-]*(/api/.*)$ $1 break;
+    }
     proxy_pass http://$sc_entry_upstream;
     proxy_redirect off;
     proxy_cookie_path / $sc_proxy_cookie_path;
@@ -212,7 +219,9 @@ server {
     if ($sc_declared_ns = "") {
       return 404 '{"error":"NS_UNKNOWN_NAMESPACE"}';
     }
-    rewrite ^/t/[a-z0-9][a-z0-9-]*(/.*)$ $1 break;
+    if ($sc_entry_tenant_strip = "1") {
+      rewrite ^/t/[a-z0-9][a-z0-9-]*(/.*)$ $1 break;
+    }
     proxy_pass http://$sc_entry_upstream;
     proxy_redirect off;
     proxy_cookie_path / $sc_proxy_cookie_path;
@@ -272,7 +281,9 @@ server {
     if ($sc_declared_ns = "") {
       return 404 '{"error":"NS_UNKNOWN_NAMESPACE"}';
     }
-    rewrite ^/t/[a-z0-9][a-z0-9-]*(/.*)$ $1 break;
+    if ($sc_entry_tenant_strip = "1") {
+      rewrite ^/t/[a-z0-9][a-z0-9-]*(/.*)$ $1 break;
+    }
     proxy_pass http://$sc_entry_upstream;
     proxy_http_version 1.1;
     proxy_set_header Upgrade    $http_upgrade;

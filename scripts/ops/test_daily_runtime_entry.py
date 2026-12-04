@@ -185,6 +185,15 @@ class DailyRuntimeEntryTest(unittest.TestCase):
         self.assertIn('if ($sc_declared_ns = "")', template)
         self.assertIn("map $sc_entry_cookie_scope $sc_proxy_cookie_path {", template)
 
+    def test_tenant_prefix_is_stripped_by_the_face_that_serves_the_database(self):
+        template = TEMPLATE.read_text(encoding="utf-8")
+        self.assertIn("map $sc_proxy_upstream $sc_entry_tenant_strip {", template)
+        self.assertIn('"~-nginx-1:80$"', template)
+        self.assertEqual(
+            3,
+            template.count('if ($sc_entry_tenant_strip = "1")'),
+        )
+
     def test_an_empty_alias_declaration_cannot_render_an_open_whitelist(self):
         entry_doc, _ = shipped()
         entry_doc["namespace_routes"]["namespaces"] = []

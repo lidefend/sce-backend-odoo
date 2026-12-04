@@ -2272,6 +2272,7 @@ class RuntimeRouteMapTests(unittest.TestCase):
 
     def test_private_duty_receives_only_its_own_alias_and_odoo(self):
         alpha = self.facts()["maps"]["customer_tenant_alpha"]
+        self.assertIn("map $uri $sc_path_ns {", alpha)
         self.assertIn('"alpha" "odoo:8069";', alpha)
         self.assertNotIn('"demo"', alpha)
         self.assertNotIn('"platform"', alpha)
@@ -2279,6 +2280,7 @@ class RuntimeRouteMapTests(unittest.TestCase):
 
     def test_platform_private_map_strips_once_and_forwards_to_odoo(self):
         platform = self.facts()["maps"]["platform_control"]
+        self.assertIn("map $uri $sc_path_ns {", platform)
         self.assertIn('"platform" "odoo:8069";', platform)
         self.assertNotIn('"alpha"', platform)
 
