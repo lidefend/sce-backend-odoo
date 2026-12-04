@@ -42,7 +42,7 @@ def resolve_request(environ) -> dict:
             "PLATFORM_NAMESPACE_REGISTRATION_CONFIRMATION_REQUIRED:" + CONFIRM_ENV
         )
     operation = str(environ.get(OPERATION_ENV) or "").strip()
-    if operation not in {"register", "activate"}:
+    if operation not in {"register", "activate", "bind_tenant_key"}:
         raise NamespaceRegistrationError("PLATFORM_NAMESPACE_OPERATION_INVALID")
     namespace_id = str(environ.get(NAMESPACE_ID_ENV) or "").strip()
     alias = str(environ.get(ALIAS_ENV) or "").strip()
@@ -106,6 +106,25 @@ def identity_matches(record, request) -> bool:
         and record["duty_key"] == request["duty_key"]
         and record["audience"] == request["audience"]
         and (record["tenant_key"] or "") == request["tenant_key"]
+    )
+
+
+def legacy_tenant_identity_matches(record, request) -> bool:
+    """Match a legacy tenant namespace whose stable tenant key is still empty.
+
+    Older seed rows predate the route projection's tenant-key requirement. The
+    database, duty, audience and primary alias still identify the namespace
+    unambiguously, so a dedicated bind operation may fill only the missing key.
+    Once a key exists this matcher never authorises a replacement.
+    """
+
+    if request["audience"] != "tenant" or not request["tenant_key"]:
+        return False
+    if record["tenant_key"]:
+        return False
+    return identity_matches(
+        dict(record, tenant_key=request["tenant_key"]),
+        request,
     )
 
 
@@ -175,7 +194,7 @@ def _run_operation(env, environ, receipt):
                 "is_primary": True,
             })
             changed = True
-    else:
+    elif request["operation"] == "activate":
         if not record:
             raise NamespaceRegistrationError("PLATFORM_NAMESPACE_NOT_REGISTERED")
         if not identity_matches(_record_dict(record), request):
@@ -188,6 +207,18 @@ def _run_operation(env, environ, receipt):
             changed = True
         else:
             raise NamespaceRegistrationError("PLATFORM_NAMESPACE_NOT_ACTIVATABLE")
+    else:
+        if not record:
+            raise NamespaceRegistrationError("PLATFORM_NAMESPACE_NOT_REGISTERED")
+        if identity_matches(_record_dict(record), request):
+            changed = False
+        elif legacy_tenant_identity_matches(_record_dict(record), request):
+            record.with_context(sc_platform_namespace_managed=True).sudo().write({
+                "tenant_key": request["tenant_key"],
+            })
+            changed = True
+        else:
+            raise NamespaceRegistrationError("PLATFORM_NAMESPACE_IDENTITY_CONFLICT")
     try:
         receipt.effects["commit_state"] = "unknown"
         env.cr.commit()

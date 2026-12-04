@@ -3866,6 +3866,7 @@ RULES = (
     Rule((
         "config/ops/daily_runtime_database_duties.v1.json",
         "config/ops/daily_runtime_duty_stack",
+        "config/nginx/templates/default.conf.template",
         "scripts/ops/daily_runtime_duty_identity.py",
         "scripts/ops/daily_runtime_database_duty.py",
         "scripts/ops/daily_runtime_tenant_topology_inventory.py",
@@ -3878,6 +3879,13 @@ RULES = (
         "verify.daily.runtime.duty.identity.unit",
         "verify.daily.runtime.database.duty",
         "verify.daily.runtime.product_version.unit",
+    )),
+    Rule((
+        "scripts/ops/daily_runtime_namespace_route_entry.py",
+        "scripts/ops/test_daily_runtime_namespace_route_entry.py",
+    ), (
+        "verify.daily.runtime.namespace.route_entry.unit",
+        "verify.production.route_manifest",
     )),
     # The daily-runtime read-only inventories and the governed stand-down entry
     # each carry their own non-zero unit target. Editing one of those tools, its
@@ -3998,6 +4006,8 @@ RULES = (
     Rule((
         "scripts/ops/daily_runtime_database_duty.py",
         "scripts/ops/test_daily_runtime_database_duty.py",
+        "scripts/ops/test_daily_runtime_entry.py",
+        "scripts/verify/daily_runtime_entry_guard.py",
     ), (
         "verify.daily.runtime.database.duty",
     )),

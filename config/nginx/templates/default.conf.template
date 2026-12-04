@@ -3,6 +3,12 @@ map $http_upgrade $connection_upgrade {
   ''      close;
 }
 
+# The namespace allowlist, upstream map and audience map are generated from the
+# active platform namespace projection. The serving entry receives every active
+# tenant upstream; a private tenant face receives only its own alias mapped to
+# its own odoo. Neither document carries a physical database name.
+include /etc/nginx/sc-routes/routes.map.conf;
+
 # Batch C: the path prefix decides the namespace.  A client database hint
 # (X-Odoo-DB / X-DB / ?db=) is no longer a routing input: it is stripped before
 # proxying and refused by Odoo as a conflict.
@@ -10,27 +16,6 @@ map $uri $sc_path_ns {
   ~^/t/([a-z0-9][a-z0-9-]*)(/|$)  $1;
   ~^/platform-admin(/|$)               platform;
   default                              "";
-}
-
-# The path parser above only extracts an alias-shaped token.  It must never be
-# treated as a declared namespace by itself: the alias whitelist is rendered
-# from the entry declaration so an undeclared but well-formed `/t/<alias>/`
-# cannot fall through to the SPA shell or the default upstream.
-map $sc_path_ns $sc_declared_ns {
-  default                                  "";
-  ~^(${SC_DECLARED_NAMESPACE_ALIASES})$    $sc_path_ns;
-}
-
-map $sc_path_ns $sc_ns_audience {
-  default   tenant;
-  platform  platform-admin;
-}
-
-# Each namespace resolves to exactly one duty upstream.  The serving duty owns
-# the public entry; the platform administration namespace has its own upstream.
-map $sc_path_ns $sc_proxy_upstream {
-  default   ${SC_PROXY_DEFAULT_UPSTREAM};
-  platform  ${SC_PROXY_PLATFORM_UPSTREAM};
 }
 
 # Batch C: refuse a client database hint at the entry itself, before nginx
@@ -61,7 +46,7 @@ map $request_uri $sc_entry_cookie_path {
 # face must leave the upstream path untouched, otherwise the prefix is applied
 # twice (`/platform-admin/platform-admin/`) and the browser sends the cookie to
 # a path that never answers.
-map $sc_entry_platform_strip $sc_proxy_cookie_path {
+map $sc_entry_cookie_scope $sc_proxy_cookie_path {
   default  $sc_entry_cookie_path;
   "1"      /;
 }
@@ -83,6 +68,10 @@ server {
   # native `/api/...`.  The hop is declared, never guessed: entry renders 0 and
   # the platform_control duty renders 1.
   set $sc_entry_platform_strip "${SC_ENTRY_PLATFORM_STRIP}";
+  # The serving entry scopes the public session cookie to the namespace prefix.
+  # A private tenant/platform face sits behind that entry and must leave the
+  # cookie path at "/" so the outer face performs the rewrite exactly once.
+  set $sc_entry_cookie_scope "${SC_ENTRY_COOKIE_SCOPE}";
 
   # Batch C: a client database hint is a conflict, not a routing input.
   if ($sc_client_db_header_present) {

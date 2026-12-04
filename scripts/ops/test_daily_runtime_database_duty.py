@@ -2216,6 +2216,73 @@ class EntryGuardTests(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertIn("commit identity", output)
 
+
+class RuntimeRouteMapTests(unittest.TestCase):
+    def facts(self):
+        entry = copy.deepcopy(ENTRY_PAYLOAD)
+        entry["routes"].append({
+            "database": "sc_tenant_alpha_dev",
+            "duty": "customer_tenant_alpha",
+            "upstream": "sc-tenant-alpha-dev-nginx-1:80",
+            "default": False,
+        })
+        entry["namespace_routes"]["namespaces"].append({
+            "alias": "alpha",
+            "namespace_id": "ns_000000000099",
+            "database": "sc_tenant_alpha_dev",
+            "duty": "customer_tenant_alpha",
+            "alias_kind": "path",
+            "audience": "tenant",
+            "lifecycle_state": "active",
+            "tenant_key": "alpha",
+        })
+        declaration = {
+            "duties": [
+                {
+                    "duty": "platform_control",
+                    "database": "sc_platform_control",
+                    "tenant_key": "",
+                    "data_purpose": "platform_control",
+                    "cluster": {"compose_project": "sc-platform-control-dev"},
+                },
+                {
+                    "duty": "demo",
+                    "database": "sc_demo",
+                    "tenant_key": "sc-demo-main",
+                    "data_purpose": "demo",
+                    "cluster": {"compose_project": "sc-demo-dev"},
+                },
+                {
+                    "duty": "customer_tenant_alpha",
+                    "database": "sc_tenant_alpha_dev",
+                    "tenant_key": "alpha",
+                    "data_purpose": "customer",
+                    "cluster": {"compose_project": "sc-tenant-alpha-dev"},
+                },
+            ],
+        }
+        return duty_entry.runtime_route_maps(entry, declaration)
+
+    def test_serving_duty_receives_every_active_upstream(self):
+        public = self.facts()["maps"]["demo"]
+        self.assertIn('"platform" "sc-platform-control-dev-nginx-1:80";', public)
+        self.assertIn('"demo" "odoo:8069";', public)
+        self.assertIn('"alpha" "sc-tenant-alpha-dev-nginx-1:80";', public)
+        self.assertNotIn("sc_tenant_alpha_dev", public)
+
+    def test_private_duty_receives_only_its_own_alias_and_odoo(self):
+        alpha = self.facts()["maps"]["customer_tenant_alpha"]
+        self.assertIn('"alpha" "odoo:8069";', alpha)
+        self.assertNotIn('"demo"', alpha)
+        self.assertNotIn('"platform"', alpha)
+        self.assertNotIn("sc-tenant-alpha-dev-nginx-1:80", alpha)
+
+    def test_platform_private_map_strips_once_and_forwards_to_odoo(self):
+        platform = self.facts()["maps"]["platform_control"]
+        self.assertIn('"platform" "odoo:8069";', platform)
+        self.assertNotIn('"alpha"', platform)
+
+
 class FakeResult:
     """The shape of one finished command inside the rendered carrier."""
 
@@ -2429,6 +2496,14 @@ class CarrierExecutionTests(unittest.TestCase):
             "bootstrap_timeout": bootstrap_timeout,
             "bootstrap_poll": bootstrap_poll,
             "entry": ENTRY_PAYLOAD,
+            "route_maps": {
+                duty["duty"]: (
+                    'map $sc_path_ns $sc_declared_ns { default ""; }\n'
+                    'map $sc_path_ns $sc_proxy_upstream { default ""; }\n'
+                    "map $sc_path_ns $sc_ns_audience { default tenant; }\n"
+                )
+                for duty in duties
+            },
             "duties": duties,
         }
 
@@ -3230,6 +3305,48 @@ class ApplicationCredentialTests(unittest.TestCase):
 
             rendered = self.carrier(run)
         self.assertIn("SC_PLATFORM_ADMIN_PASSWORD=admin", rendered)
+
+    def test_cookie_scope_is_owned_by_the_serving_entry(self):
+        with tempfile.TemporaryDirectory() as root:
+            serving = self.duty(
+                os.path.join(root, "absent.env"),
+                provision_frontend_artifact(root, []),
+            )
+            private = copy.deepcopy(serving)
+            private["duty"] = "customer_tenant_alpha"
+            private["routing"]["nginx_bind_host"] = "127.0.0.1"
+
+            def run(namespace, _ops_root):
+                namespace["ENV_TEMPLATE"] = (
+                    ROOT / "config/ops/daily_runtime_duty_stack.env"
+                ).read_text(encoding="utf-8")
+                return (
+                    namespace["render_env"](serving, self.render_credentials()),
+                    namespace["render_env"](private, self.render_credentials()),
+                )
+
+            serving_env, private_env = self.carrier(run)
+        self.assertIn("SC_ENTRY_COOKIE_SCOPE=0", serving_env)
+        self.assertIn("SC_ENTRY_COOKIE_SCOPE=1", private_env)
+
+    def test_route_version_matches_the_generated_map_identity(self):
+        with tempfile.TemporaryDirectory() as root:
+            duty = self.duty(
+                os.path.join(root, "absent.env"),
+                provision_frontend_artifact(root, []),
+            )
+
+            def run(namespace, _ops_root):
+                namespace["ENV_TEMPLATE"] = (
+                    ROOT / "config/ops/daily_runtime_duty_stack.env"
+                ).read_text(encoding="utf-8")
+                return (
+                    namespace["render_env"](duty, self.render_credentials()),
+                    namespace["route_version_for_entry"](namespace["PAYLOAD"]["entry"]),
+                )
+
+            rendered, expected = self.carrier(run)
+        self.assertIn("SC_ENTRY_ROUTE_VERSION=%s" % expected, rendered)
 
     def test_the_platform_duty_refuses_to_render_without_its_credential(self):
         with tempfile.TemporaryDirectory() as root:

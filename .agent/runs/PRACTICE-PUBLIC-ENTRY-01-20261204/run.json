@@ -1,0 +1,137 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "ec88c82ade446df0d9412e3f01dc3d3417406be5",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/EXECUTION_PITFALLS.md",
+    ".agent/goals/PRACTICE-PUBLIC-ENTRY-01-20261204.yaml",
+    ".agent/runs/PRACTICE-PUBLIC-ENTRY-01-20261204/run.json",
+    "config/ci/path_ownership_v1.json",
+    "config/nginx/templates/default.conf.template",
+    "config/ops/daily_runtime_duty_stack.env",
+    "config/ops/daily_runtime_duty_stack.yml",
+    "docs/ops/iterations/practice_public_entry_01_20261204.md",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md",
+    "docs/engineering_convergence/test_inventory.csv",
+    "docs/engineering_convergence/test_inventory_summary.md",
+    "make/codex.mk",
+    "scripts/ops/daily_runtime_database_duty.py",
+    "scripts/ops/daily_runtime_namespace_route_entry.py",
+    "scripts/ops/daily_runtime_release_orchestration.py",
+    "scripts/ops/platform_namespace_register.py",
+    "scripts/ops/test_daily_runtime_database_duty.py",
+    "scripts/ops/test_daily_runtime_entry.py",
+    "scripts/ops/test_daily_runtime_namespace_route_entry.py",
+    "scripts/ops/test_daily_runtime_release_orchestration.py",
+    "scripts/ops/test_platform_namespace_register.py",
+    "scripts/release/production_route_manifest.py",
+    "scripts/release/test_production_route_manifest.py",
+    "scripts/verify/frontend_dev_incremental.py",
+    "scripts/verify/daily_runtime_entry_guard.py",
+    "scripts/verify/test_frontend_dev_incremental.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "repository tests and the existing daily runtime declaration; no service or database mutation in local validation"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Validate route entry construction, Nginx map consumers, path ownership and affected governance checks."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Validate the exact candidate against the current target base."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI",
+      "reason": "This batch produces an integration candidate; deployment and user acceptance follow only after protected merge."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "The runtime route map is an ops projection, not a frontend contract change."
+    }
+  },
+  "checks": {
+    "namespace_route_entry": {
+      "target": "verify.daily.runtime.namespace.route_entry.unit",
+      "inputs": [
+        "scripts/ops/daily_runtime_namespace_route_entry.py",
+        "scripts/ops/test_daily_runtime_namespace_route_entry.py",
+        "scripts/release/production_route_manifest.py",
+        "scripts/ops/platform_namespace_register.py",
+        "scripts/ops/test_platform_namespace_register.py",
+        "scripts/ops/daily_runtime_duty_identity.py",
+        "scripts/ops/daily_runtime_duty_payload.py",
+        "config/ops/daily_runtime_database_duties.v1.json",
+        "config/ops/daily_runtime_entry.v1.json"
+      ],
+      "kind": "offline"
+    },
+    "platform_namespace_control": {
+      "target": "verify.platform.namespace.register.unit",
+      "inputs": [
+        "scripts/ops/platform_namespace_register.py",
+        "scripts/ops/test_platform_namespace_register.py"
+      ],
+      "kind": "offline"
+    },
+    "daily_duty_route_consumption": {
+      "target": "verify.daily.runtime.database.duty",
+      "inputs": [
+        "scripts/ops/daily_runtime_database_duty.py",
+        "scripts/ops/test_daily_runtime_database_duty.py",
+        "config/ops/daily_runtime_duty_stack.yml",
+        "config/ops/daily_runtime_duty_stack.env",
+        "config/nginx/templates/default.conf.template",
+        "scripts/verify/daily_runtime_entry_guard.py",
+        "scripts/ops/test_daily_runtime_entry.py",
+        "config/ops/daily_runtime_entry.v1.json"
+      ],
+      "kind": "offline"
+    },
+    "release_route_consumption": {
+      "target": "verify.daily.runtime.deployment_identity.unit",
+      "inputs": [
+        "scripts/ops/daily_runtime_release_orchestration.py",
+        "scripts/ops/test_daily_runtime_release_orchestration.py",
+        "scripts/ops/daily_runtime_namespace_route_entry.py",
+        "config/ops/daily_runtime_entry.v1.json",
+        "make/codex.mk"
+      ],
+      "kind": "offline"
+    },
+    "route_manifest": {
+      "target": "verify.production.route_manifest",
+      "inputs": [
+        "scripts/release/production_route_manifest.py",
+        "scripts/release/test_production_route_manifest.py"
+      ],
+      "kind": "offline"
+    },
+    "iteration_planner": {
+      "target": "verify.frontend.dev.incremental.unit",
+      "inputs": [
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py",
+        "config/ci/path_ownership_v1.json",
+        "make/codex.mk"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Run ci.delivery.freeze.prepare, review generated changes, commit the exact candidate, push the PR, and bind all required checks to the new HEAD.",
+  "id": "PRACTICE-PUBLIC-ENTRY-01-20261204",
+  "branch": "feature/practice-public-entry-20261204",
+  "status": "verification_pending",
+  "goal": ".agent/goals/PRACTICE-PUBLIC-ENTRY-01-20261204.yaml",
+  "record": "docs/ops/iterations/practice_public_entry_01_20261204.md"
+}

@@ -4221,7 +4221,6 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
                 "verify.platform.database.rehearsal.unit",
                 "verify.platform.duty.contract.unit",
                 "verify.platform.multi_company.orm",
-                "verify.platform.namespace.enrollment.evidence",
                 "verify.platform.namespace.enrollment.evidence.unit",
                 "verify.platform.namespace.register.unit",
                 "verify.smart_core.close_02.module_baseline",
@@ -4231,7 +4230,6 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
                 "verify.platform.database.rehearsal.unit",
                 "verify.platform.duty.contract.unit",
                 "verify.platform.multi_company.orm",
-                "verify.platform.namespace.enrollment.evidence",
                 "verify.platform.namespace.enrollment.evidence.unit",
                 "verify.platform.namespace.register.unit",
                 "verify.smart_core.close_02.module_baseline",
@@ -4241,7 +4239,6 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
                 "verify.platform.database.rehearsal.unit",
                 "verify.platform.duty.contract.unit",
                 "verify.platform.multi_company.orm",
-                "verify.platform.namespace.enrollment.evidence",
                 "verify.platform.namespace.enrollment.evidence.unit",
                 "verify.platform.namespace.register.unit",
                 "verify.smart_core.close_02.module_baseline",
@@ -4265,6 +4262,35 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertEqual(select_targets([path]), targets)
         self.assertEqual(select_targets(["ARCHITECTURE_GUARD.md"]), [])
+
+    def test_daily_namespace_route_paths_select_their_real_dependencies(self) -> None:
+        expected = {
+            "scripts/ops/daily_runtime_namespace_route_entry.py": [
+                "verify.daily.runtime.namespace.route_entry.unit",
+                "verify.production.route_manifest",
+            ],
+            "scripts/ops/test_daily_runtime_namespace_route_entry.py": [
+                "verify.daily.runtime.namespace.route_entry.unit",
+                "verify.production.route_manifest",
+            ],
+            "config/nginx/templates/default.conf.template": [
+                "verify.daily.runtime.database.duty",
+                "verify.daily.runtime.duty.identity.unit",
+                "verify.daily.runtime.namespace.route_entry.unit",
+                "verify.daily.runtime.product_version.unit",
+                "verify.tenant.product_payload_boundary",
+            ],
+            "config/ops/daily_runtime_duty_stack.env": [
+                "verify.daily.runtime.database.duty",
+                "verify.daily.runtime.duty.identity.unit",
+                "verify.daily.runtime.namespace.route_entry.unit",
+                "verify.daily.runtime.product_version.unit",
+                "verify.tenant.product_payload_boundary",
+            ],
+        }
+        for path, targets in expected.items():
+            with self.subTest(path=path):
+                self.assertEqual(select_targets([path]), targets)
 
     def test_execution_pitfall_sources_route_to_their_own_gate(self) -> None:
         expected = {

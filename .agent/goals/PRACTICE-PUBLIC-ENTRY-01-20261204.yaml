@@ -1,0 +1,75 @@
+schema_version: 1
+goal:
+  id: PRACTICE-PUBLIC-ENTRY-01-20261204
+  title: 平台命名空间驱动的 practice 公网入口投影
+  status: active
+  kind: governed_delivery
+  baseline_sha: ec88c82ade446df0d9412e3f01dc3d3417406be5
+  formal_product_layer: P4
+  layer_target: daily runtime namespace route projection and nginx consumption
+  module: daily_runtime_ops
+  standard_vs_user_specific: platform mechanism plus runtime-only tenant binding
+  why_here: namespace projection, upstream binding, route-map rendering and container mount are deployment facts
+  why_not_elsewhere: tenant identity must not be hard-coded in frontend, business modules or a second tracked route list
+  blast_radius:
+    - active platform namespace projection is normalized into a daily runtime entry
+    - the serving duty receives the complete upstream map
+    - each non-serving duty receives only its own tenant map and forwards to its own odoo
+    - existing demo and platform paths remain reachable
+  scope:
+    - .agent/active-runs.json
+    - .agent/EXECUTION_PITFALLS.md
+    - .agent/goals/PRACTICE-PUBLIC-ENTRY-01-20261204.yaml
+    - .agent/runs/PRACTICE-PUBLIC-ENTRY-01-20261204/run.json
+    - config/ci/path_ownership_v1.json
+    - config/nginx/templates/default.conf.template
+    - config/ops/daily_runtime_duty_stack.env
+    - config/ops/daily_runtime_duty_stack.yml
+    - docs/ops/iterations/practice_public_entry_01_20261204.md
+    - docs/engineering_convergence/complexity_budget_report.md
+    - docs/engineering_convergence/split_plan_queue.md
+    - docs/engineering_convergence/test_inventory.csv
+    - docs/engineering_convergence/test_inventory_summary.md
+    - make/codex.mk
+    - scripts/ops/daily_runtime_database_duty.py
+    - scripts/ops/daily_runtime_namespace_route_entry.py
+    - scripts/ops/daily_runtime_release_orchestration.py
+    - scripts/ops/platform_namespace_register.py
+    - scripts/ops/test_daily_runtime_database_duty.py
+    - scripts/ops/test_daily_runtime_entry.py
+    - scripts/ops/test_daily_runtime_namespace_route_entry.py
+    - scripts/ops/test_daily_runtime_release_orchestration.py
+    - scripts/ops/test_platform_namespace_register.py
+    - scripts/release/production_route_manifest.py
+    - scripts/release/test_production_route_manifest.py
+    - scripts/verify/frontend_dev_incremental.py
+    - scripts/verify/daily_runtime_entry_guard.py
+    - scripts/verify/test_frontend_dev_incremental.py
+  target:
+    environment: daily development server
+    control_database: sc_platform_control
+    tenant_key: practice
+    database: sc_tenant_practice_dev
+    alias: practice
+    serving_duty: demo
+    tenant_duty: customer_tenant_practice
+    public_path: /t/practice/
+    tenant_upstream: sc-tenant-practice-dev-nginx-1:80
+  acceptance:
+    - the route entry is generated from active platform namespace projections and runtime duty bindings
+    - physical database names are absent from rendered public route maps
+    - active platform, demo and practice aliases each map to exactly one upstream
+    - practice private nginx accepts only practice and forwards to its own odoo:8069 after one prefix strip
+    - unknown aliases and database hints remain refused
+    - missing, stale, duplicate or lifecycle-inactive namespace facts fail closed
+    - future stack refresh consumes the generated route map without manual nginx edits
+  exclusions:
+    - no tenant business rows, administrator account or company registration
+    - no tenant-database namespace projection
+    - no production gateway deployment
+    - no module install, upgrade or seed
+    - no public release before merge and exact-head gates
+  rollback:
+    action: remove the generated route entry/maps and restore the previous Nginx template, stack bindings and container definitions from their exact prior revisions
+    production_effect: tenant database and business state remain unchanged
+  next_exact_step: register the run, implement the projection-to-entry and per-duty map boundary, then run focused non-zero tests

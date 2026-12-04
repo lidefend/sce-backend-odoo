@@ -4,6 +4,7 @@ import argparse
 import contextlib
 import importlib.util
 import io
+import json
 import os
 import sys
 import unittest
@@ -24,7 +25,7 @@ OLD = "b" * 40
 CANDIDATE = "c" * 40
 
 
-def arguments(mode: str = "candidate") -> argparse.Namespace:
+def arguments(mode: str = "candidate", *, entry_declaration: str = "") -> argparse.Namespace:
     return argparse.Namespace(
         mode=mode,
         expected_sha=HEAD,
@@ -34,6 +35,8 @@ def arguments(mode: str = "candidate") -> argparse.Namespace:
         ssh_host="sc-root",
         declaration_digest="d" * 64,
         entry_digest="e" * 64,
+        entry_declaration=entry_declaration,
+        namespace_route_report="",
         published_face_login="demo_full",
         report_root=".runtime/release-test",
     )
@@ -48,6 +51,29 @@ def identity(mode: str = "candidate") -> orchestration.Identity:
         expected_old_sha=OLD,
         expected_candidate_sha=CANDIDATE if mode == "main" else "",
     )
+
+
+def generated_entry(path: Path) -> Path:
+    payload = json.loads((ROOT / orchestration.ENTRY_DECLARATION).read_text())
+    payload["routes"].append({
+        "database": "sc_tenant_alpha_dev",
+        "duty": "customer_tenant_alpha",
+        "upstream": "sc-tenant-alpha-dev-nginx-1:80",
+        "default": False,
+    })
+    payload["namespace_routes"]["namespaces"].append({
+        "alias": "alpha",
+        "namespace_id": "ns_000000000099",
+        "database": "sc_tenant_alpha_dev",
+        "duty": "customer_tenant_alpha",
+        "alias_kind": "path",
+        "audience": "tenant",
+        "lifecycle_state": "active",
+        "tenant_key": "alpha",
+    })
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(payload, indent=2) + "\n")
+    return path
 
 
 class DailyRuntimeReleaseOrchestrationTest(unittest.TestCase):
@@ -150,12 +176,34 @@ class DailyRuntimeReleaseOrchestrationTest(unittest.TestCase):
         )
 
     def test_main_sequence_uses_the_main_bundle_entry(self):
-        steps = orchestration.plan_steps(ROOT, arguments("main"), identity("main"))
+        entry = generated_entry(ROOT / ".runtime" / "test-main-runtime-entry.json")
+        steps = orchestration.plan_steps(
+            ROOT,
+            arguments("main", entry_declaration=str(entry)),
+            identity("main"),
+        )
         self.assertEqual(steps[0].target, "daily.runtime.main.bundle_sync")
         self.assertEqual(
             steps[0].variables["DAILY_RUNTIME_EXPECTED_CANDIDATE_SHA"],
             CANDIDATE,
         )
+        self.assertEqual(
+            steps[3].variables["DAILY_RUNTIME_ENTRY_DECLARATION"],
+            str(entry),
+        )
+        self.assertEqual(
+            steps[3].variables["DAILY_RUNTIME_DATABASE_DUTY_SELECTION"],
+            "demo platform_control customer_tenant_alpha",
+        )
+        self.assertEqual(
+            steps[4].variables["DAILY_RUNTIME_DATABASE_DUTY_SELECTION"],
+            "demo platform_control customer_tenant_alpha",
+        )
+        self.assertEqual(
+            steps[8].variables["DAILY_RUNTIME_ENTRY_DECLARATION"],
+            str(entry),
+        )
+        entry.unlink()
 
     def test_execute_stops_at_the_first_failed_step_and_records_receipt(self):
         steps = orchestration.plan_steps(ROOT, arguments(), identity())
@@ -231,6 +279,38 @@ class DailyRuntimeReleaseOrchestrationTest(unittest.TestCase):
             "verify.daily.runtime.release_orchestration.unit",
             ci_makefile,
         )
+        self.assertIn(
+            '--entry-declaration "$(DAILY_RUNTIME_GENERATED_ENTRY)"',
+            makefile,
+        )
+        self.assertIn(
+            '--namespace-route-report "$(DAILY_RUNTIME_NAMESPACE_ROUTE_REPORT)"',
+            makefile,
+        )
+
+    def test_namespace_route_report_is_bound_to_the_runtime_entry(self):
+        entry = generated_entry(ROOT / ".runtime" / "test-route-entry.json")
+        report = ROOT / ".runtime" / "test-route-report.json"
+        report.write_text(json.dumps({
+            "status": "PASS",
+            "entry_digest": "e" * 64,
+            "output": str(entry),
+        }) + "\n")
+        args = arguments("main", entry_declaration=str(entry))
+        args.namespace_route_report = str(report)
+        self.assertEqual(
+            orchestration.load_namespace_route_digest(ROOT, args, entry),
+            "e" * 64,
+        )
+        report.write_text(json.dumps({
+            "status": "PASS",
+            "entry_digest": "e" * 64,
+            "output": str(entry) + ".other",
+        }) + "\n")
+        with self.assertRaisesRegex(orchestration.ReleaseError, "does not describe"):
+            orchestration.load_namespace_route_digest(ROOT, args, entry)
+        entry.unlink()
+        report.unlink()
 
     def test_execution_requires_the_single_release_confirmation(self):
         argv = [
@@ -274,6 +354,14 @@ class DailyRuntimeReleaseOrchestrationTest(unittest.TestCase):
         self.assertEqual(
             environment["DAILY_RUNTIME_DATABASE_DUTY_SELECTION"],
             "demo platform_control",
+        )
+        self.assertEqual(
+            environment["DAILY_RUNTIME_ENTRY_DECLARATION"],
+            str(ROOT / orchestration.ENTRY_DECLARATION),
+        )
+        self.assertEqual(
+            environment["DAILY_RUNTIME_ENTRY_DECLARATION_DIGEST"],
+            "e" * 64,
         )
         self.assertNotIn("MAKEFLAGS", environment)
         self.assertNotIn("MAKEOVERRIDES", environment)
@@ -327,7 +415,11 @@ class DailyRuntimeReleaseOrchestrationTest(unittest.TestCase):
         with mock.patch.object(orchestration, "DUTY_PLAN_REPORT", ".runtime/test-duty-plan-candidate.json"):
             with mock.patch.object(orchestration.subprocess, "run", run):
                 orchestration.derive_digests(
-                    ROOT, arguments("main"), identity("main")
+                    ROOT,
+                    arguments("main"),
+                    identity("main"),
+                    entry_path=ROOT / orchestration.ENTRY_DECLARATION,
+                    duties=["demo", "platform_control"],
                 )
         environment = run.call_args.kwargs["env"]
         self.assertEqual(environment["DAILY_RUNTIME_EXPECTED_SHA"], CANDIDATE)

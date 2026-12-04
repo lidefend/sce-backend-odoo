@@ -1270,6 +1270,11 @@ DAILY_RUNTIME_ENTRY_DECLARATION ?= config/ops/daily_runtime_entry.v1.json
 DAILY_RUNTIME_ENTRY_DECLARATION_DIGEST ?=
 DAILY_RUNTIME_ENTRY_FLAGS ?= --entry "$(DAILY_RUNTIME_ENTRY_DECLARATION)" $(if $(DAILY_RUNTIME_ENTRY_DECLARATION_DIGEST),--expect-entry-digest "$(DAILY_RUNTIME_ENTRY_DECLARATION_DIGEST)")
 DAILY_RUNTIME_ENTRY_VERIFY_REPORT ?= .runtime/final-acceptance/daily-deployed/entry-verify.json
+DAILY_RUNTIME_NAMESPACE_ENVIRONMENT_ID ?= daily-dev
+DAILY_RUNTIME_NAMESPACE_PROJECTION ?=
+DAILY_RUNTIME_NAMESPACE_PROJECTION_REPORT ?= .runtime/final-acceptance/daily-deployed/platform-namespace-projection.json
+DAILY_RUNTIME_GENERATED_ENTRY ?= .runtime/final-acceptance/daily-deployed/runtime-entry.generated.json
+DAILY_RUNTIME_NAMESPACE_ROUTE_REPORT ?= .runtime/final-acceptance/daily-deployed/namespace-route-entry.json
 
 # The resolver's own refusals and the customer-binding write path. The product
 # tree may not carry a customer identity, so the concrete binding lives 0600
@@ -1290,6 +1295,19 @@ verify.daily.runtime.entry: guard.prod.forbid
 	@python3 -m py_compile scripts/verify/daily_runtime_entry_guard.py scripts/ops/test_daily_runtime_entry.py
 	@python3 -m unittest scripts.ops.test_daily_runtime_entry
 	@python3 scripts/verify/daily_runtime_entry_guard.py
+
+.PHONY: verify.daily.runtime.namespace.route_entry.unit daily.runtime.namespace.route_entry
+verify.daily.runtime.namespace.route_entry.unit: guard.prod.forbid
+	@python3 -m py_compile scripts/ops/daily_runtime_namespace_route_entry.py scripts/ops/test_daily_runtime_namespace_route_entry.py
+	@python3 -m unittest scripts.ops.test_daily_runtime_namespace_route_entry
+
+# Read-only platform projection plus managed duty bindings produce an ignored
+# runtime entry. The tracked bootstrap entry remains customer-agnostic; the
+# generated file is the only place a customer route identity can appear.
+daily.runtime.namespace.route_entry: guard.prod.forbid verify.daily.runtime.namespace.route_entry.unit
+	@args="--ssh-host $(DAILY_RUNTIME_SSH_HOST) --declaration $(DAILY_RUNTIME_DATABASE_DUTY_DECLARATION) --base-entry $(DAILY_RUNTIME_ENTRY_DECLARATION) --environment-id $(DAILY_RUNTIME_NAMESPACE_ENVIRONMENT_ID) --projection-output $(DAILY_RUNTIME_NAMESPACE_PROJECTION_REPORT) --output $(DAILY_RUNTIME_GENERATED_ENTRY) --report $(DAILY_RUNTIME_NAMESPACE_ROUTE_REPORT)"; \
+	if [ -n "$(DAILY_RUNTIME_NAMESPACE_PROJECTION)" ]; then args="$$args --projection $(DAILY_RUNTIME_NAMESPACE_PROJECTION)"; fi; \
+	python3 scripts/ops/daily_runtime_namespace_route_entry.py $$args
 
 # Live acceptance of the one public entry.  The guard above proves the
 # declaration and the reviewed files agree; this target proves the running host
@@ -1743,8 +1761,8 @@ agent.hooks.install: guard.prod.forbid
 	chmod +x "$$hook_dir/pre-commit"
 	@echo "[agent.hooks.install] pre-commit auto-refresh hook installed"
 
-daily.runtime.main.release: guard.prod.forbid verify.daily.runtime.release_orchestration.unit
-	@CONFIRM_DAILY_RUNTIME_RELEASE="$${CONFIRM_DAILY_RUNTIME_RELEASE:-}" python3 scripts/ops/daily_runtime_release_orchestration.py --mode main $(DAILY_RUNTIME_RELEASE_ARGS) $(if $(filter 1,$(DAILY_RUNTIME_RELEASE_PLAN)),--plan,)
+daily.runtime.main.release: guard.prod.forbid verify.daily.runtime.release_orchestration.unit daily.runtime.namespace.route_entry
+	@CONFIRM_DAILY_RUNTIME_RELEASE="$${CONFIRM_DAILY_RUNTIME_RELEASE:-}" python3 scripts/ops/daily_runtime_release_orchestration.py --mode main --entry-declaration "$(DAILY_RUNTIME_GENERATED_ENTRY)" --namespace-route-report "$(DAILY_RUNTIME_NAMESPACE_ROUTE_REPORT)" $(DAILY_RUNTIME_RELEASE_ARGS) $(if $(filter 1,$(DAILY_RUNTIME_RELEASE_PLAN)),--plan,)
 
 daily.runtime.candidate.release: guard.prod.forbid verify.daily.runtime.release_orchestration.unit
 	@CONFIRM_DAILY_RUNTIME_RELEASE="$${CONFIRM_DAILY_RUNTIME_RELEASE:-}" python3 scripts/ops/daily_runtime_release_orchestration.py --mode candidate $(DAILY_RUNTIME_RELEASE_ARGS) $(if $(filter 1,$(DAILY_RUNTIME_RELEASE_PLAN)),--plan,)

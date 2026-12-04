@@ -804,3 +804,19 @@
 - 必须：路径选测必须先按 path 预计算一次 target 集合并复用；changed paths、unmapped 判定和 triggerPaths 都读取同一份冻结选择事实。
 - 验证：make verify.frontend.dev.incremental.unit 349 tests PASS；scripts/verify/frontend_dev_incremental.py 的 path_targets 预计算路径。
 - 来源：.runtime/frontend-dev-validation/executions/20261204T060649Z-439052-32141481/receipt.json; scripts/verify/frontend_dev_incremental.py
+
+### PIT-099 — Generated runtime route artifacts must drive every release consumer
+
+- 现象：A release generated a namespace-derived runtime entry but refreshed the static entry and selected only demo/platform_control.
+- 根因：The producer was added without updating the release plan digest, duty selection, refresh, upgrade and entry-verification consumers.
+- 必须：When a generated route or projection becomes authoritative, every plan, digest, refresh, verification and selected-duty consumer must bind that same exact artifact.
+- 验证：verify.daily.runtime.deployment_identity.unit: 58 tests covering generated entry selection and tenant duty propagation.
+- 来源：PR #1123 review at 4e9e8923f445af054d8b769c36df9cb775f17bb1
+
+### PIT-100 — Layered namespace nginx must rewrite cookies only at the outer face
+
+- 现象：A tenant prefix crossing public and private Nginx could be added to Set-Cookie Path twice and break browser sessions.
+- 根因：Both layers used the request URI to apply the same namespace cookie-path rewrite.
+- 必须：Only the serving entry may add the public namespace cookie prefix; private platform and tenant faces must preserve Path=/ for the outer rewrite.
+- 验证：verify.daily.runtime.database.duty: 175 tests including serving/private SC_ENTRY_COOKIE_SCOPE assertions and the shipped Nginx map.
+- 来源：PR #1123 review at 4e9e8923f445af054d8b769c36df9cb775f17bb1

@@ -149,15 +149,15 @@ class ProductionRouteManifestTests(unittest.TestCase):
 
     def test_duplicate_alias_namespace_tenant_and_upstream_are_rejected(self) -> None:
         cases = (
-            ("alias", ("acme", "/t/acme", "tenant-edge-other:80")),
-            ("namespace_id", ("beta", "/t/beta", "tenant-edge-other:80")),
-            ("tenant_id", ("beta", "/t/beta", "tenant-edge-other:80")),
-            ("upstream", ("beta", "/t/beta", "tenant-edge-acme:80")),
+            ("alias", {"alias": "acme", "path_prefix": "/t/acme"}),
+            ("namespace_id", {"namespace_id": "ns_000000000002"}),
+            ("tenant_id", {"tenant_id": "ten_acme"}),
+            ("upstream", {"upstream": "tenant-edge-acme:80"}),
         )
-        for field, values in cases:
+        for field, changes in cases:
             payload = manifest()
             row = payload["entries"][2]
-            row[field], row["path_prefix"], row["upstream"] = values
+            row.update(changes)
             with self.subTest(field=field), self.assertRaises(routes.RouteManifestError):
                 routes.validate_manifest(payload)
 
@@ -255,6 +255,19 @@ class ProductionRouteManifestTests(unittest.TestCase):
             {"platform", "acme"},
         )
         self.assertNotIn("retired", routes.render_nginx_maps(composed))
+        self.assertIn('"acme" "tenant-edge-acme:80";', routes.render_nginx_maps(composed))
+
+    def test_existing_platform_tenant_keys_are_valid_route_identities(self) -> None:
+        projection = namespace_projection()
+        bindings = upstream_bindings()
+        projection["namespaces"][1]["tenant_key"] = "sc-demo-main"
+        bindings["bindings"][1]["tenant_id"] = "sc-demo-main"
+        composed = routes.compose_manifest(
+            projection,
+            bindings,
+            environment_id="prod",
+            route_version="prod-routes-20261204-01",
+        )
         self.assertIn('"acme" "tenant-edge-acme:80";', routes.render_nginx_maps(composed))
 
     def test_bindings_must_exactly_cover_active_namespaces(self) -> None:

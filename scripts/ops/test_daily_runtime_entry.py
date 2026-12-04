@@ -174,15 +174,16 @@ class DailyRuntimeEntryTest(unittest.TestCase):
         declared = {row["alias"] for row in entry_doc["namespace_routes"]["namespaces"]}
         self.assertNotIn(alias, declared)
 
-    def test_declared_alias_whitelist_is_rendered_from_the_entry(self):
+    def test_declared_alias_whitelist_is_consumed_from_the_generated_map(self):
         entry_doc, _ = shipped()
         self.assertEqual(
             "demo|platform", entry.entry_namespace_alias_pattern(entry_doc)
         )
         template = TEMPLATE.read_text(encoding="utf-8")
-        self.assertIn("map $sc_path_ns $sc_declared_ns {", template)
-        self.assertIn("~^(${SC_DECLARED_NAMESPACE_ALIASES})$", template)
+        self.assertIn("include /etc/nginx/sc-routes/routes.map.conf;", template)
+        self.assertNotIn("map $sc_path_ns $sc_declared_ns {", template)
         self.assertIn('if ($sc_declared_ns = "")', template)
+        self.assertIn("map $sc_entry_cookie_scope $sc_proxy_cookie_path {", template)
 
     def test_an_empty_alias_declaration_cannot_render_an_open_whitelist(self):
         entry_doc, _ = shipped()
@@ -237,7 +238,8 @@ class DailyRuntimeEntryTest(unittest.TestCase):
 
     def test_platform_hop_does_not_double_scope_the_session_cookie(self):
         template = TEMPLATE.read_text(encoding="utf-8")
-        self.assertIn("map $sc_entry_platform_strip $sc_proxy_cookie_path {", template)
+        self.assertIn("map $sc_entry_cookie_scope $sc_proxy_cookie_path {", template)
+        self.assertIn('set $sc_entry_cookie_scope "${SC_ENTRY_COOKIE_SCOPE}";', template)
         self.assertIn("proxy_cookie_path / $sc_proxy_cookie_path;", template)
         self.assertNotIn("proxy_cookie_path / $sc_entry_cookie_path;", template)
 

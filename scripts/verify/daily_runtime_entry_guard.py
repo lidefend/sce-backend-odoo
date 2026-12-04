@@ -51,12 +51,11 @@ def probe() -> list[str]:
 
     if template:
         for token in (
+            "include /etc/nginx/sc-routes/routes.map.conf;",
             "map $uri $sc_path_ns {",
             "~^/t/([a-z0-9][a-z0-9-]*)(/|$)  $1;",
-            "map $sc_path_ns $sc_declared_ns {",
-            "~^(${SC_DECLARED_NAMESPACE_ALIASES})$",
-            "map $sc_path_ns $sc_proxy_upstream {",
             "SC_ENTRY_PLATFORM_STRIP",
+            "SC_ENTRY_COOKIE_SCOPE",
             "absolute_redirect off;",
             "default_type application/json;",
             "return 409 '{\"error\":\"NS_DATABASE_HINT_CONFLICT\"}';",
@@ -64,7 +63,7 @@ def probe() -> list[str]:
             "return 404 '{\"error\":\"NS_UNKNOWN_NAMESPACE\"}';",
             "proxy_set_header X-SC-Namespace",
             "map $request_uri $sc_entry_cookie_path {",
-            "map $sc_entry_platform_strip $sc_proxy_cookie_path {",
+            "map $sc_entry_cookie_scope $sc_proxy_cookie_path {",
             "proxy_cookie_path / $sc_proxy_cookie_path;",
             "proxy_pass http://$sc_entry_upstream;",
             "proxy_pass http://$sc_proxy_upstream;",
@@ -86,10 +85,13 @@ def probe() -> list[str]:
             "SC_PROXY_DEFAULT_UPSTREAM: ${SC_PROXY_DEFAULT_UPSTREAM}",
             "SC_PROXY_PLATFORM_UPSTREAM: ${SC_PROXY_PLATFORM_UPSTREAM}",
             "SC_DECLARED_NAMESPACE_ALIASES: ${SC_DECLARED_NAMESPACE_ALIASES}",
+            "ROUTE_MAP_FILE: ${ROUTE_MAP_FILE}",
+            "${ROUTE_MAP_FILE}:/etc/nginx/sc-routes/routes.map.conf:ro",
             "SC_ENTRY_SHARED_SECRET: ${SC_ENTRY_SHARED_SECRET}",
             "SC_ENTRY_ROUTE_VERSION: ${SC_ENTRY_ROUTE_VERSION}",
             "SC_ENTRY_PLATFORM_STRIP: ${SC_ENTRY_PLATFORM_STRIP}",
-            "NGINX_ENVSUBST_FILTER: '^SC_(PROXY_(DEFAULT_NAMESPACE|DEFAULT_UPSTREAM|PLATFORM_UPSTREAM)|ENTRY_(SHARED_SECRET|ROUTE_VERSION|PLATFORM_STRIP)|DECLARED_NAMESPACE_ALIASES)$'",
+            "SC_ENTRY_COOKIE_SCOPE: ${SC_ENTRY_COOKIE_SCOPE}",
+            "NGINX_ENVSUBST_FILTER: '^SC_(PROXY_(DEFAULT_NAMESPACE|DEFAULT_UPSTREAM|PLATFORM_UPSTREAM)|ENTRY_(SHARED_SECRET|ROUTE_VERSION|PLATFORM_STRIP|COOKIE_SCOPE)|DECLARED_NAMESPACE_ALIASES)$'",
             "sc-daily-entry:",
             "name: ${SC_DAILY_ENTRY_NETWORK:-sc-daily-entry}",
         ):
@@ -109,9 +111,11 @@ def probe() -> list[str]:
             "SC_PROXY_DEFAULT_UPSTREAM=@SC_PROXY_DEFAULT_UPSTREAM@",
             "SC_PROXY_PLATFORM_UPSTREAM=@SC_PROXY_PLATFORM_UPSTREAM@",
             "SC_DECLARED_NAMESPACE_ALIASES=\"@SC_DECLARED_NAMESPACE_ALIASES@\"",
+            "ROUTE_MAP_FILE=@ROUTE_MAP_FILE@",
             "SC_ENTRY_SHARED_SECRET=@SC_ENTRY_SHARED_SECRET@",
             "SC_ENTRY_ROUTE_VERSION=@SC_ENTRY_ROUTE_VERSION@",
             "SC_ENTRY_PLATFORM_STRIP=@SC_ENTRY_PLATFORM_STRIP@",
+            "SC_ENTRY_COOKIE_SCOPE=@SC_ENTRY_COOKIE_SCOPE@",
             "SC_DAILY_ENTRY_NETWORK=@SC_DAILY_ENTRY_NETWORK@",
         ):
             if key not in env_template:
