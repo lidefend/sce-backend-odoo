@@ -113,6 +113,7 @@ def maintenance_identity(
     values: dict,
     control: dict,
     system_identifier: str = "",
+    host: str = "db",
 ) -> dict:
     required = (
         "DB_MAINTENANCE_USER",
@@ -127,7 +128,7 @@ def maintenance_identity(
     if not system_identifier:
         _fail("control duty declares no cluster system identifier")
     return {
-        "host": "db",
+        "host": host,
         "port": 5432,
         "user": values["DB_MAINTENANCE_USER"],
         "password": values["DB_MAINTENANCE_PASSWORD"],
@@ -149,15 +150,26 @@ def readback_command(control: dict, base: list[str]) -> list[str]:
 
 def apply_command(
     control: dict,
-    base: list[str],
+    duty: dict,
+    application: dict,
     *,
+    env_file: Path,
     maintenance_file: Path,
     target_maintenance_file: Path,
     evidence_dir: Path,
     environment: dict,
 ) -> list[str]:
-    args = base + [
-        "run", "--rm", "--no-deps", "-T",
+    args = [
+        "docker", "run", "--rm", "-i",
+        "--network", "%s_default" % control["compose_project"],
+        "--network", "%s_default" % duty["compose_project"],
+    ]
+    for destination, mount in sorted((application.get("mounts") or {}).items()):
+        source = str((mount or {}).get("source") or "")
+        if source:
+            mode = "rw" if (mount or {}).get("rw") else "ro"
+            args.extend(["--volume", "%s:%s:%s" % (source, destination, mode)])
+    args.extend([
         "--label", "sc.daily-duty-database-lifecycle=true",
         "--label", "sc.daily-duty=%s" % control["duty"],
         "--volume", "%s:%s:ro" % (maintenance_file, MAINTENANCE_MOUNT),
@@ -166,12 +178,13 @@ def apply_command(
             TARGET_MAINTENANCE_MOUNT,
         ),
         "--volume", "%s:%s:rw" % (evidence_dir, EVIDENCE_MOUNT),
-    ]
+        "--env-file", str(env_file),
+    ])
     for key, value in sorted(environment.items()):
         args.extend(["-e", "%s=%s" % (key, value)])
     args.extend([
         "--entrypoint", duty_runtime.APPLICATION_ENTRY,
-        "odoo", "shell", "-c", duty_runtime.ODOO_CONF,
+        application["image"], "shell", "-c", duty_runtime.ODOO_CONF,
         "-d", control["database"],
         "--no-http", "--log-level=error",
     ])
@@ -391,11 +404,13 @@ def execute(
         values,
         control,
         str((control_row.get("cluster") or {}).get("system_identifier") or ""),
+        control["database_container"],
     )
     target_identity = maintenance_identity(
         target_values,
         duty,
         str((target_row.get("cluster") or {}).get("system_identifier") or ""),
+        duty["database_container"],
     )
     execution_id = uuid.uuid4().hex
     request = {
@@ -434,10 +449,11 @@ def execute(
             target_maintenance_file,
         ):
             os.chown(path, uid, uid)
-        base = duty_runtime.compose_base(control, ops_root, env_path, stack)
         command = apply_command(
             control,
-            base,
+            duty,
+            application,
+            env_file=env_path,
             maintenance_file=maintenance_file,
             target_maintenance_file=target_maintenance_file,
             evidence_dir=evidence_dir,

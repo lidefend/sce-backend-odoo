@@ -55,6 +55,12 @@ derived from the target duty's rendered environment and declared cluster system
 identifier. Control writes and audit reconciliation continue to use the control
 maintenance identity; target presence and admission use the target identity.
 
+The two clusters are on separate Docker networks. Apply now uses a disposable
+Odoo shell container attached to both declared networks, with the exact control
+image, mounts and rendered environment. Maintenance configs address unique DB
+container names rather than the ambiguous service alias `db`; the helper is
+removed on exit.
+
 The first retry caught a parameter-name error in the new connection selector:
 the config file path was passed where the environment variable name was
 required. The implementation now selects the target environment variable name;
