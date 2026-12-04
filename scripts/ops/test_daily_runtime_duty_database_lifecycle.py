@@ -133,17 +133,26 @@ class CommandTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             maintenance = root / "maintenance.json"
+            target_maintenance = root / "target-maintenance.json"
             evidence = root / "evidence"
             evidence.mkdir()
             command = lifecycle_transport.apply_command(
                 control,
                 ["docker", "compose", "--project-name", control["compose_project"]],
                 maintenance_file=maintenance,
+                target_maintenance_file=target_maintenance,
                 evidence_dir=evidence,
                 environment={"PLATFORM_DATABASE_LIFECYCLE_OPERATION": "activate"},
             )
         self.assertEqual(command[command.index("-d") + 1], CONTROL_DATABASE)
         self.assertIn("%s:%s:ro" % (maintenance, lifecycle_transport.MAINTENANCE_MOUNT), command)
+        self.assertIn(
+            "%s:%s:ro" % (
+                target_maintenance,
+                lifecycle_transport.TARGET_MAINTENANCE_MOUNT,
+            ),
+            command,
+        )
         self.assertIn("%s:%s:rw" % (evidence, lifecycle_transport.EVIDENCE_MOUNT), command)
         self.assertIn(
             "PLATFORM_DATABASE_LIFECYCLE_OPERATION=activate",

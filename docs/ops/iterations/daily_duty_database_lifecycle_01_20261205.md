@@ -49,6 +49,12 @@ The fix candidate passed 13 lifecycle tests and the five-target affected local
 increment. The prior failed apply made no database operation; retry remains
 pending a new exact clean HEAD and merge.
 
+The target database may live in a different cluster from the platform control
+database. The transport now supplies a separate target maintenance identity,
+derived from the target duty's rendered environment and declared cluster system
+identifier. Control writes and audit reconciliation continue to use the control
+maintenance identity; target presence and admission use the target identity.
+
 ## Cluster identity follow-up
 
 After the shell fix was merged, the next attempt reached the Python transport but

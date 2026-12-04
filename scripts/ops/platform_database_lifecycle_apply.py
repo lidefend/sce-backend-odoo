@@ -41,6 +41,7 @@ TARGET_ENV = "PLATFORM_DATABASE_LIFECYCLE_DB"
 OPERATION_ENV = "PLATFORM_DATABASE_LIFECYCLE_OPERATION"
 REASON_ENV = "PLATFORM_DATABASE_LIFECYCLE_REASON"
 OUTPUT_ENV = "PLATFORM_DATABASE_LIFECYCLE_OUTPUT"
+TARGET_MAINTENANCE_CONFIG_ENV = "PLATFORM_DATABASE_LIFECYCLE_TARGET_MAINTENANCE_CONFIG"
 DEFAULT_OUTPUT = "/tmp/platform_database_lifecycle_apply.json"
 
 #: Operation -> the connection-level fact the database must show. ``none`` is an
@@ -140,13 +141,17 @@ def assert_effect_reached(effect, facts):
     return "connectable" if facts["allow_connections"] else "cut_off"
 
 
-def maintenance_connection(database="postgres"):
+def maintenance_connection(
+    database="postgres",
+    *,
+    config_env="PLATFORM_DATABASE_MAINTENANCE_CONFIG",
+):
     """Open an autocommit connection for statements PostgreSQL forbids in a tx."""
     import psycopg2
     import json
     from pathlib import Path
 
-    config_path = os.environ.get("PLATFORM_DATABASE_MAINTENANCE_CONFIG")
+    config_path = os.environ.get(config_env)
     if not config_path:
         raise LifecycleApplyError("PLATFORM_DATABASE_MAINTENANCE_IDENTITY_REQUIRED")
     config = json.loads(Path(config_path).read_text())
@@ -252,7 +257,10 @@ def _run_operation(env, environ, receipt):
     # changing admission or killing another user's transaction.
     Registry._assert_governance_principal()
     record = Registry._resolve_entry(request["db_name"])
-    connection = maintenance_connection()
+    target_config_env = str(
+        environ.get(TARGET_MAINTENANCE_CONFIG_ENV) or "PLATFORM_DATABASE_MAINTENANCE_CONFIG"
+    )
+    connection = maintenance_connection(config_env=target_config_env)
     before = None
     external_started = False
     committed = False

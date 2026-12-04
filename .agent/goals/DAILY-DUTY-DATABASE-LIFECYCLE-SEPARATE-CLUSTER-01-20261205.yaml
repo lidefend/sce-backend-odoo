@@ -1,0 +1,37 @@
+schema_version: 1
+goal:
+  id: DAILY-DUTY-DATABASE-LIFECYCLE-SEPARATE-CLUSTER-01-20261205
+  title: 日常 duty 生命周期多集群维护连接修复
+  status: active
+  kind: governed_delivery
+  baseline_sha: 0036231243cec7dc7d93e993597bb0ed48d28595
+  formal_product_layer: P4
+  layer_target: daily runtime duty database lifecycle maintenance connection
+  module: daily_runtime_ops
+  standard_vs_user_specific: platform mechanism
+  why_here: control and target databases may live in separate tenant clusters, so lifecycle facts need separate maintenance connections
+  why_not_elsewhere: the platform model owns state transitions, while the ops transport owns cluster connection identity
+  blast_radius:
+    - lifecycle entry connection selection
+    - transport mounts and readback validation
+    - no lifecycle vocabulary or business data change
+  scope:
+    - .agent/active-runs.json
+    - .agent/goals/DAILY-DUTY-DATABASE-LIFECYCLE-SEPARATE-CLUSTER-01-20261205.yaml
+    - .agent/runs/DAILY-DUTY-DATABASE-LIFECYCLE-SEPARATE-CLUSTER-01-20261205/run.json
+    - docs/ops/iterations/daily_duty_database_lifecycle_01_20261205.md
+    - scripts/ops/daily_runtime_duty_database_lifecycle.py
+    - scripts/ops/platform_database_lifecycle_apply.py
+    - scripts/ops/test_daily_runtime_duty_database_lifecycle.py
+  acceptance:
+    - control audit reads use the control maintenance identity
+    - target database presence and admission use the target maintenance identity
+    - both configs are temporary, private and bound to the declared cluster identifiers
+    - local tests pass without touching a persistent database
+  exclusions:
+    - no lifecycle state-machine changes
+    - no direct SQL, Odoo shell or business data write
+  rollback:
+    action: revert the two connection-selection changes
+    production_effect: separate-cluster lifecycle operations would be refused as target-not-present
+  next_exact_step: publish and validate the separate-cluster maintenance binding
