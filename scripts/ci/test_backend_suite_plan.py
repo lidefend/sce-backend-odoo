@@ -1498,6 +1498,34 @@ class HistoricalReceiptSelectionTest(unittest.TestCase):
         self.assertTrue(result['reuse_decision']['execution_required'])
         self.assertEqual(['scene'],result['shard_scheduling']['weighted_modules'])
 
+    def test_focused_reuse_preserves_frozen_tasks_and_rejects_selector_tampering(self):
+        source = copy.deepcopy(self.plan)
+        source.update(scope_mode='focused', focused_selectors={'core': ['*/core:TestFacts']},
+                      independent_audits={'excluded_classes': {'core': ['TestUnrelatedAudit']}},
+                      shards=planner.partition_tasks([
+                          {'module': module, 'execution': '', 'test_tags': '', 'estimated_duration_seconds': 1.0}
+                          for module in source['modules']]))
+        for reused in (set(), {'scene'}, set(source['modules'])):
+            with self.subTest(reused=reused):
+                decisions = [{'target': module, 'decision': 'REUSE' if module in reused else 'RUN',
+                              'previous_receipt': {'locator': {'target': module}}}
+                             for module in source['modules']]
+                frozen = planner.apply_reuse_decision(source, decisions)
+                roundtrip = json.loads(json.dumps(frozen))
+                with patch.object(planner, 'select_historical_receipts', return_value={'decisions': decisions}) as authority:
+                    planner.validate_execution_plan(roundtrip, source)
+                    if reused:
+                        authority.assert_called_once()
+                if reused:
+                    with patch.object(planner, 'select_historical_receipts', return_value={'decisions': []}):
+                        with self.assertRaisesRegex(ValueError, 'reuse evidence is no longer valid'):
+                            planner.validate_execution_plan(roundtrip, source)
+                self.assertTrue(all(task['test_tags'] == '' for task in planner.shard_task_rows(frozen)))
+                if frozen['shards']:
+                    frozen['shards'][0]['tasks'][0]['test_tags'] = '/core'
+                    with self.assertRaisesRegex(ValueError, 'frozen task selectors'):
+                        planner.validate_execution_plan(frozen, source)
+
     def test_apply_reuse_decision_all_reuse_has_zero_shards(self):
         decisions=[{'target':'core','decision':'REUSE'},{'target':'scene','decision':'REUSE'}]
         result=planner.apply_reuse_decision(self.plan,decisions)

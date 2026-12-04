@@ -1056,13 +1056,22 @@ def apply_reuse_decision(plan: dict, decisions: list[dict]) -> dict:
         for module, segments in (plan.get('module_segments') or {}).items()
         if segments
     }
-    tasks, module_segments = execution_tasks(
-        plan['head'],
-        run,
-        durations,
-        segment_limits=segment_limits,
-        excluded_audits=(plan.get('independent_audits') or {}).get('excluded_classes'),
-    )
+    if plan.get('scope_mode') == 'focused':
+        # Reuse only partitions an already proven scope. Rebuilding full-suite
+        # tasks here injects audit exclusions and changes the frozen selectors.
+        tasks = [dict(task, estimated_duration_seconds=durations.get(task['module'],
+                      task.get('estimated_duration_seconds', 1.0)))
+                 for task in shard_task_rows(plan) if task['module'] in run_set]
+        module_segments = {module: segments for module, segments in
+                           (plan.get('module_segments') or {}).items() if module in run_set}
+    else:
+        tasks, module_segments = execution_tasks(
+            plan['head'],
+            run,
+            durations,
+            segment_limits=segment_limits,
+            excluded_audits=(plan.get('independent_audits') or {}).get('excluded_classes'),
+        )
     result['module_segments'] = module_segments
     result['shards'] = partition_tasks(tasks, groups=groups) if run else []
     result['shard_scheduling'] = {

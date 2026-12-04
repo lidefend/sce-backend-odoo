@@ -94,9 +94,9 @@ Generated from repository source files. This report is informational during the 
 | 1579 | Python source | `addons/smart_core/tests/test_load_contract_response_cache.py` |
 | 1573 | Python source | `addons/smart_construction_core/models/core/settlement_order.py` |
 | 1573 | Vue source | `frontend/apps/web/src/layouts/AppShell.vue` |
+| 1554 | Python source | `scripts/ci/test_backend_suite_plan.py` |
 | 1544 | Python source | `addons/smart_core/handlers/business_config_surface.py` |
 | 1538 | Python source | `scripts/ops/agent_dispatch_inbox.py` |
-| 1526 | Python source | `scripts/ci/test_backend_suite_plan.py` |
 | 1525 | Python source | `addons/smart_core/tests/test_view_orchestrator.py` |
 | 1509 | Python source | `addons/smart_construction_scene/tests/test_action_only_scene_semantic_supply.py` |
 | 1107 | Shell script | `scripts/dev/frontend_acceptance_runtime.sh` |
@@ -121,8 +121,8 @@ Generated from repository source files. This report is informational during the 
 | 1424 | Python source | `addons/smart_construction_core/tests/test_usage_performance_native_lowcode.py` |
 | 1397 | Python source | `addons/smart_core/model/ui_menu_config_policy.py` |
 | 1392 | Python source | `scripts/ops/change_impact_planner.py` |
+| 1391 | Python source | `scripts/ci/backend_suite_plan.py` |
 | 1389 | Python source | `addons/smart_construction_core/models/core/expense_claim.py` |
-| 1382 | Python source | `scripts/ci/backend_suite_plan.py` |
 | 1368 | JavaScript source | `addons/smart_construction_core/static/src/js/sc_sidebar.js` |
 | 1363 | Python source | `addons/smart_core/delivery/edition_release_snapshot_service.py` |
 | 1363 | Vue source | `frontend/apps/web/src/views/PlatformCapabilityExplorerView.vue` |
