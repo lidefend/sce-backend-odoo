@@ -43,3 +43,7 @@
 主线集成授权：所有者要求“集成主线”。发布预检识别测试清单陈旧（PIT-012），通过 ci.delivery.freeze.prepare 更新测试资产与复杂度派生报告；不修改产品源码或覆盖基线。沿用 squash 合并方式，待当前 HEAD 独立复核和必需远端 CI 通过后执行受保护合并。
 
 独立复核修正：发现 app/contracts/v2 外实际 decoder 未纳入机制因素；扩展为 app/contracts/** 并加入 onchangeFeedbackEvaluation.ts 与 unifiedPageContractV2.ts 实际路径反例（PIT-088）。配置事实继承对齐的所有者裁定不变。
+
+所有者追加修正：旧 make/ci.mk 多片段工具改动被扩大为三类后端全量，改为精确 Git 上组合 P4 片段证明；保留其他字节、既有目标前置依赖、共享变量、执行器和未知变更的保守范围。新增反例覆盖混合运行时与 Make 注入。首轮测试遇到 package/direct-script 导入差异（PIT-017），仅对测试导入范围补齐脚本目录。
+
+组合证明验证通过：选测/closure 正反例 9+62+37+21 项；ci.local.iteration 执行 5 个受影响目标全部通过，回执 `.runtime/frontend-dev-validation/executions/20261204T025707Z-3077208-993619524/receipt.json`。独立增量代码复核无 S0–S2；当前待冻结新 HEAD 的远端 CI。

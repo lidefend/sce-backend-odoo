@@ -370,6 +370,92 @@ def git_scheduled_gate_recipe_only(base: str, head: str) -> bool:
         return False
 
 
+
+# These bounded additions only wire existing verification consumers. They do not
+# change the shared local.test runner, installation recipes or suite carriers.
+P4_VERIFICATION_ENTRIES = """
+# Independent mechanism influence decision, consumed by existing plan/CI entries.
+.PHONY: verify.contract.mechanism_impact.unit
+verify.contract.mechanism_impact.unit: guard.prod.forbid
+	@PYTHONPATH=. python3 scripts/ci/test_contract_mechanism_impact.py
+
+verify.ci.orm_selection.unit: verify.contract.mechanism_impact.unit
+
+.PHONY: verify.configuration.fact_validity.orm
+verify.configuration.fact_validity.orm: guard.prod.forbid
+	@$(MAKE) --no-print-directory local.test.test MODULE=smart_construction_core TEST_TAGS=/smart_construction_core:TestConfigurationFactValidity
+"""
+P4_ARTIFACT_DECLARATION = (
+    '# CI checks the real CI output root; local tool verification uses its own writable worktree output.\n'
+    'CI_HOST_ARTIFACT_ROOT ?= $(if $(filter true,$(GITHUB_ACTIONS)),artifacts,.runtime/ci-host-artifacts)\n'
+)
+P4_ARTIFACT_COMMAND = '\t@python3 scripts/verify/ci_artifact_host_write_guard.py'
+
+
+def verification_recipe_only(before: str, after: str) -> bool:
+    """Compose declared P4 fragments; every remaining byte must be identical.
+
+    No generic target/variable exemption: fixed new entries, existing local tool
+    bodies, and literal workflow test invocations are the only erased content.
+    Headers of existing targets are retained, including their prerequisites.
+    """
+    def retained(text: str) -> str | None:
+        if text.count(P4_VERIFICATION_ENTRIES) > 1:
+            return None
+        text = text.replace(P4_VERIFICATION_ENTRIES, '')
+        artifact_call = P4_ARTIFACT_COMMAND + ' --artifacts "$(CI_HOST_ARTIFACT_ROOT)"\n'
+        if 'CI_HOST_ARTIFACT_ROOT' in text:
+            if text.count(P4_ARTIFACT_DECLARATION) != 1 or text.count(artifact_call) != 1:
+                return None
+            text = text.replace(P4_ARTIFACT_DECLARATION, '')
+            text = text.replace(artifact_call, P4_ARTIFACT_COMMAND + '\n')
+            if 'CI_HOST_ARTIFACT_ROOT' in text:
+                return None  # shared/unknown references or assignments
+        lines = text.splitlines(keepends=True)
+        headers = (*LOCAL_ITERATION_TARGETS, 'verify.ci.scheduled_gates', 'verify.ci.workflow.contract')
+        if any(sum(line.startswith(target + ':') for line in lines) > 1 for target in headers):
+            return None
+        result, target = [], ''
+        literal_python = re.compile(
+            r'\t@python3 (?:scripts/(?:ci|verify)/[A-Za-z0-9_]+\.py'
+            r'|-m unittest scripts\.(?:ci|verify)\.[A-Za-z0-9_]+'
+            r'|-m py_compile scripts/(?:ci|verify)/[A-Za-z0-9_]+\.py)\n')
+        for line in lines:
+            if not line.startswith('\t'):
+                target = next((name for name in headers if line.startswith(name + ':')), '')
+            elif target:
+                if re.search(r'\$[({]\s*(?:eval|shell|file)\b', line) or line.rstrip().endswith('\\'):
+                    return None
+                if target != 'verify.ci.workflow.contract' or literal_python.fullmatch(line):
+                    continue
+            result.append(line)
+        return ''.join(result)
+
+    old, new = retained(before), retained(after)
+    return before != after and old is not None and old == new
+
+
+def git_verification_recipe_only(base: str, head: str) -> bool:
+    """Bind the combined proof to regular, exact merge-base/candidate blobs."""
+    if not all(re.fullmatch(r'[0-9a-f]{40}', sha) for sha in (base, head)):
+        return False
+
+    def git(*args):
+        return subprocess.run(['git', *args], cwd=ROOT, check=True,
+                              capture_output=True, timeout=15).stdout.decode('utf-8')
+    try:
+        ancestor = git('merge-base', base, head).strip()
+        texts = []
+        for sha in (ancestor, head):
+            if not re.fullmatch(r'100644 blob [0-9a-f]{40}\tmake/ci\.mk\n',
+                                git('ls-tree', sha, '--', 'make/ci.mk')):
+                return False
+            texts.append(git('show', f'{sha}:make/ci.mk'))
+        return verification_recipe_only(*texts)
+    except (OSError, subprocess.SubprocessError, UnicodeError):
+        return False
+
+
 def classify(paths: Iterable[str], **kwargs) -> Classification:
     paths = tuple(paths)
     result = _classify_paths(paths, **kwargs)
@@ -492,6 +578,7 @@ def _classify_paths(
         'make/ci.mk' in changed
         and git_scheduled_gate_recipe_only(base, head)
     )
+    verification_scoped = 'make/ci.mk' in changed and git_verification_recipe_only(base, head)
     native_labels = native_view_label_scope.qualify_change(
         ROOT,
         base=base,
@@ -503,7 +590,7 @@ def _classify_paths(
         (),
         "base_and_head_required",
     )
-    if recipe_scoped or local_iteration_scoped or scheduled_gate_scoped:
+    if recipe_scoped or local_iteration_scoped or scheduled_gate_scoped or verification_scoped:
         frontend_full = any(
             _matches(path, policy["frontend_full_paths"]) for path in changed
             if path != "make/ci.mk"
@@ -537,6 +624,8 @@ def _classify_paths(
             reasons.append("invalid_path")
         if unknown:
             reasons.append("unknown_path_fail_closed")
+        if verification_scoped:
+            reasons.append('make_ci_verification_only_exact_git_scope')
         if recipe_scoped:
             reasons.append('make_ci_backend_recipe_only_exact_git_scope')
         if local_iteration_scoped:

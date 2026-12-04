@@ -203,3 +203,5 @@ Previously recorded exact-head remote checks do not carry across the new base.
 本地 plan/receipt 的 `configurationFactScope` 与远端 frozen plan 的
 `configuration_fact_scope` 记录同一个证明，包括源文件、记录身份、精确基线与候选、
 实际测试选择器。合并前 frozen plan 校验也验证该字段，不接受手改减测计划。
+
+纯验证工具的 Make 改动采用组合 P4 片段证明：已声明的本地工具配方、固定配置测试入口、局部产物目录声明可同时变化，剥离这些片段后其余字节必须一致。固定 ORM 入口仅调用原有 local.test.test 的所属模块/测试类，不改共享执行器。未知目标、共享变量、前置依赖及运行环境变化仍按原规则验证；不能仅因修改 make/ci.mk 就把多个已证明的工具片段扩大为 product/demo/acceptance 全量。

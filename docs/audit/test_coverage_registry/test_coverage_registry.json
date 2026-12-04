@@ -1090,7 +1090,9 @@
       ],
       "owner": "construction-product",
       "evidence": [
-        "make:verify.configuration.fact_validity.orm :: /TestConfigurationFactValidity (class selection)"
+        "make:verify.configuration.fact_validity.orm :: /TestConfigurationFactValidity (class selection)",
+        "scripts/ci/ci_risk_classifier.py :: /TestConfigurationFactValidity (class selection)",
+        "scripts/ci/test_ci_risk_classifier.py :: /TestConfigurationFactValidity (class selection)"
       ],
       "disposition": "class-selected"
     },
