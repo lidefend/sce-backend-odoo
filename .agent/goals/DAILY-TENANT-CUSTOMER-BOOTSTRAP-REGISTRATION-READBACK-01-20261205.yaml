@@ -1,0 +1,41 @@
+schema_version: 1
+goal:
+  id: DAILY-TENANT-CUSTOMER-BOOTSTRAP-REGISTRATION-READBACK-01-20261205
+  title: Rebind signed customer registration before privileged post-provisioning readback
+  status: verification_pending
+  kind: governed_delivery
+  baseline_sha: 9d7ae51823ef13e30d8a82319d75c78b7303021e
+  formal_product_layer: P4
+  layer_target: signed customer development bootstrap registration readback
+  module: daily_runtime_ops
+  standard_vs_user_specific: platform delivery transport consuming a signed customer-specific manifest
+  why_here: the P4 apply program owns the lifecycle of its temporary signed-import environment
+  why_not_elsewhere: the importer ACL is correct product security; the transport must stop using its temporary recordset after provisioning
+  blast_radius:
+    - one registration rebinding expression
+    - one focused source-contract regression
+    - one recorded execution pitfall
+  scope:
+    - .agent/EXECUTION_PITFALLS.md
+    - .agent/active-runs.json
+    - .agent/goals/DAILY-TENANT-CUSTOMER-BOOTSTRAP-REGISTRATION-READBACK-01-20261205.yaml
+    - .agent/runs/DAILY-TENANT-CUSTOMER-BOOTSTRAP-REGISTRATION-READBACK-01-20261205/run.json
+    - docs/ops/iterations/daily_tenant_customer_bootstrap_registration_readback_01_20261205.md
+    - scripts/ops/daily_runtime_tenant_customer_bootstrap.py
+    - scripts/ops/test_daily_runtime_tenant_customer_bootstrap.py
+  acceptance:
+    - the created registration is rebound through the privileged transport recordset
+    - regression requires that rebinding in the embedded apply program
+    - the focused bootstrap unit target passes with a non-zero test count
+    - the exact candidate passes required PR CI and merges through the protected PR path
+    - the signed practice apply succeeds and readback proves customer registration, business role and clean business counts
+    - the practice tenant accepts ordinary password login and exposes system.init to the business administrator
+  exclusions:
+    - no change to signed-import ACL or platform permissions
+    - no production tenant onboarding
+    - no business data writes beyond the signed first-admin bootstrap
+    - no frontend or product contract change
+  rollback:
+    action: revert the registration rebinding correction
+    production_effect: signed practice bootstrap fails closed before commit and leaves no customer registration
+  next_exact_step: commit the verified candidate, publish it, and close the exact-head required checks
