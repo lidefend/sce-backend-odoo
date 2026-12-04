@@ -25,7 +25,8 @@
     "scripts/verify/test_frontend_dev_incremental.py",
     "scripts/verify/unified_page_contract_v2_assembler_guard.py",
     "scripts/ci/backend_test_receipt.py",
-    "scripts/ci/test_backend_test_receipt.py"
+    "scripts/ci/test_backend_test_receipt.py",
+    "addons/smart_construction_core/tests/test_system_permission_separation.py"
   ],
   "environment": {
     "kind": "offline",
@@ -82,9 +83,9 @@
     }
   },
   "blockers": [
-    "Required remote CI on the corrected final HEAD is pending; old HEAD failures are not waived."
+    "New exact-head remote CI pending after the existing permission-family expectation alignment."
   ],
-  "next_exact_step": "Publish the clean corrected candidate to PR1120, bind independent review to its exact SHA, wait for all required remote checks, then protected merge and main readback.",
+  "next_exact_step": "Publish the clean permission-test alignment candidate to PR1120, require its exact-head CI and independent review, then protected merge and main readback.",
   "id": "CONFIG-AUTHORITY-CLOSURE-01-20261204",
   "branch": "refactor/business-config-authority-20261204",
   "status": "verification_pending",

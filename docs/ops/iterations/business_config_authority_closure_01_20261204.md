@@ -205,3 +205,24 @@ Receipt: `.runtime/test-baseline/1796343866819934128/receipt.json`.
 `.runtime/frontend-dev-validation/executions/20261204T002442Z-1848384-699778189/receipt.json`.
 Independent read-only review found no remaining S0-S2 code findings after the ACL
 fix; final clean SHA and its remote checks remain required before merge.
+
+### Existing Permission Family Alignment
+
+Candidate `9b1115cd4bfbc4cc89b181dcd512a3645459ba81` passed backend shards
+0, 1 and 2, including the previous catalog failure. Shard 3 of run 47236569928
+failed only the four create/write subtests for scenario definitions in
+`TestSystemPermissionSeparation.test_configuration_responsibilities_have_native_permissions`.
+Classification: baseline_evidence_defect, PIT-097; the old test still expected
+enterprise administrators to maintain global product definitions. The existing
+family now explicitly asserts read access and denies create/write/unlink for
+category/scenario/entry definitions. Other enterprise configuration write assertions
+remain intact. Product code and the previously passing 8+1 ORM evidence are unchanged.
+Raw log: `.runtime/agent-runs/CONFIG-AUTHORITY-CLOSURE-01-20261204/remote-9b1115cd4-shard3.log`.
+
+Permission-family recovery: PASS, 52 real ORM tests in TestSystemPermissionSeparation;
+receipt `.runtime/test-baseline/1796345338102847765/receipt.json`.
+Affected `ci.local.iteration`: PASS, 3 targets, receipt
+`.runtime/frontend-dev-validation/executions/20261204T004936Z-2025818-631338506/receipt.json`.
+Independent review confirmed the new assertions strengthen the intended boundary,
+retain all unrelated configuration write assertions, and found no other stale
+enterprise scenario-definition write expectation in the targeted repository search.
