@@ -3329,6 +3329,25 @@ class ApplicationCredentialTests(unittest.TestCase):
         self.assertIn("SC_ENTRY_COOKIE_SCOPE=0", serving_env)
         self.assertIn("SC_ENTRY_COOKIE_SCOPE=1", private_env)
 
+    def test_route_version_matches_the_generated_map_identity(self):
+        with tempfile.TemporaryDirectory() as root:
+            duty = self.duty(
+                os.path.join(root, "absent.env"),
+                provision_frontend_artifact(root, []),
+            )
+
+            def run(namespace, _ops_root):
+                namespace["ENV_TEMPLATE"] = (
+                    ROOT / "config/ops/daily_runtime_duty_stack.env"
+                ).read_text(encoding="utf-8")
+                return (
+                    namespace["render_env"](duty, self.render_credentials()),
+                    namespace["route_version_for_entry"](namespace["PAYLOAD"]["entry"]),
+                )
+
+            rendered, expected = self.carrier(run)
+        self.assertIn("SC_ENTRY_ROUTE_VERSION=%s" % expected, rendered)
+
     def test_the_platform_duty_refuses_to_render_without_its_credential(self):
         with tempfile.TemporaryDirectory() as root:
             duty = self.platform_duty(root)

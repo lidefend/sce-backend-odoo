@@ -46,7 +46,7 @@ duty instances after exact identity checks.
 | Exact identity | required | Git preflight + `make agent.run.resume` | Bind branch, baseline and owned scope |
 | Route-entry behavior | passed, 7 tests | `make verify.daily.runtime.namespace.route_entry.unit` | Validate projection, binding, lifecycle and map failures |
 | Platform namespace control | passed, 6 tests | `make verify.platform.namespace.register.unit` | Legacy tenant-key bind fails closed and never rewrites an existing key |
-| Duty route consumption | passed, 175 tests | `make verify.daily.runtime.database.duty` | Validate one mount and one map per duty, no static customer identity |
+| Duty route consumption | passed, 176 tests | `make verify.daily.runtime.database.duty` | Validate one mount and one map per duty, no static customer identity |
 | Release route consumption | passed, 58 tests | `make verify.daily.runtime.deployment_identity.unit` | The generated entry and its active tenant duties drive release refresh/upgrade/verify |
 | Route manifest contract | passed, 24 tests | `make verify.production.route_manifest` | Preserve generated-map contract and database-free output |
 | Planner and ownership | passed, 358 tests | `make verify.frontend.dev.incremental.unit` | Ensure changed inputs select the owning checks |
@@ -85,6 +85,8 @@ Independent review found and this candidate fixes two integration regressions:
 2. A tenant request crossed two Nginx layers whose cookie rewrites could both
    add `/t/<tenant>/`. The serving entry now owns namespace cookie scoping;
    private platform and tenant faces explicitly preserve `/`.
+3. Route-map reporting and forwarded request headers used `daily-<hash>` versus
+   `entry-<hash>` for the same entry. Both now use one version function.
 
 ## Local empty tenant boundary
 

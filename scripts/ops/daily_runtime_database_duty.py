@@ -1282,6 +1282,12 @@ def local_route_map(alias, audience):
     return "\n".join(lines)
 
 
+def route_version_for_entry(entry):
+    return "daily-" + hashlib.sha256(
+        json.dumps(entry, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    ).hexdigest()[:16]
+
+
 def runtime_route_maps(entry, declaration):
     """Build one public map and one private map per duty from the entry routes."""
 
@@ -1330,9 +1336,7 @@ def runtime_route_maps(entry, declaration):
         })
         namespace_by_duty[duty_name] = namespace
     environment_id = "daily"
-    route_version = "daily-" + hashlib.sha256(
-        json.dumps(entry, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
-    ).hexdigest()[:16]
+    route_version = route_version_for_entry(entry)
     manifest = route_manifest.compose_manifest(
         {
             "schema_version": route_manifest.NAMESPACE_SCHEMA_VERSION,
@@ -1964,6 +1968,8 @@ def entry_shared_secret():
 
 __ENTRY_NAMESPACE_ALIAS_PATTERN__
 
+__ROUTE_VERSION_FOR_ENTRY__
+
 
 __DECLARED_BIND_HOST__
 
@@ -2002,9 +2008,7 @@ def render_env(duty, credentials):
     # face strips it for its own Odoo (1).
     platform_strip = "1" if duty.get("duty") and duty.get("duty") == platform_duty else "0"
     cookie_scope = "0" if duty.get("duty") == serving else "1"
-    route_version = "entry-" + hashlib.sha256(
-        json.dumps(entry, sort_keys=True, separators=(",", ":")).encode("utf-8")
-    ).hexdigest()[:16]
+    route_version = route_version_for_entry(entry)
     values = {
         "DUTY_NAME": duty["duty"],
         "COMPOSE_PROJECT_NAME": duty["cluster"]["compose_project"],
@@ -3275,6 +3279,9 @@ def render_remote_program(payload):
     ).replace(
         "__ENTRY_NAMESPACE_ALIAS_PATTERN__",
         textwrap.dedent(inspect.getsource(entry_namespace_alias_pattern)),
+    ).replace(
+        "__ROUTE_VERSION_FOR_ENTRY__",
+        textwrap.dedent(inspect.getsource(route_version_for_entry)),
     ).replace(
         "__DECLARED_BIND_HOST__",
         textwrap.dedent(inspect.getsource(declared_bind_host)),
