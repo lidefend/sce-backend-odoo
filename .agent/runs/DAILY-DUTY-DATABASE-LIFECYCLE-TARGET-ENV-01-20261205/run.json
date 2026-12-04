@@ -1,0 +1,57 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "a5cdedbca480fe572905506df8b1139f4e7245bf",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/DAILY-DUTY-DATABASE-LIFECYCLE-TARGET-ENV-01-20261205.yaml",
+    ".agent/runs/DAILY-DUTY-DATABASE-LIFECYCLE-TARGET-ENV-01-20261205/run.json",
+    "docs/ops/iterations/daily_duty_database_lifecycle_01_20261205.md",
+    "scripts/ops/platform_database_lifecycle_apply.py",
+    "scripts/verify/test_platform_database_lifecycle_entry.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "repository unit tests; no platform Odoo or PostgreSQL write"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Validate target maintenance environment selection and existing lifecycle behavior."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Validate the exact fix against current main."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI",
+      "reason": "This is a bounded P4 environment-selection fix."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "No frontend contract surface is changed."
+    }
+  },
+  "checks": {
+    "target_env_selection": {
+      "target": "verify.platform.database.lifecycle.unit",
+      "inputs": [
+        "scripts/ops/platform_database_lifecycle_apply.py",
+        "scripts/verify/test_platform_database_lifecycle_entry.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Publish the target environment selector fix and retry practice provision.",
+  "id": "DAILY-DUTY-DATABASE-LIFECYCLE-TARGET-ENV-01-20261205",
+  "branch": "fix/duty-lifecycle-target-env-20261205",
+  "status": "active",
+  "goal": ".agent/goals/DAILY-DUTY-DATABASE-LIFECYCLE-TARGET-ENV-01-20261205.yaml",
+  "record": "docs/ops/iterations/daily_duty_database_lifecycle_01_20261205.md"
+}

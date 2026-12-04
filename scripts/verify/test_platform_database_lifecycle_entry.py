@@ -441,6 +441,15 @@ class TestLifecycleOrchestration(unittest.TestCase):
         self.env.cr.commit.assert_called_once()
         self.connection.close.assert_called_once()
 
+    def test_target_config_selects_the_target_environment_variable(self):
+        self.environment[lifecycle_entry.TARGET_MAINTENANCE_CONFIG_ENV] = (
+            "/run/target-maintenance.json"
+        )
+        lifecycle_entry.run(self.env, self.environment)
+        self.maintenance_connection.assert_called_once_with(
+            config_env=lifecycle_entry.TARGET_MAINTENANCE_CONFIG_ENV,
+        )
+
     def test_lock_is_held_through_committed_readback(self):
         def readback(*_):
             self.env.cr.commit.assert_called_once()

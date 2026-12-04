@@ -55,6 +55,11 @@ derived from the target duty's rendered environment and declared cluster system
 identifier. Control writes and audit reconciliation continue to use the control
 maintenance identity; target presence and admission use the target identity.
 
+The first retry caught a parameter-name error in the new connection selector:
+the config file path was passed where the environment variable name was
+required. The implementation now selects the target environment variable name;
+the resolved path stays inside the container environment.
+
 ## Cluster identity follow-up
 
 After the shell fix was merged, the next attempt reached the Python transport but

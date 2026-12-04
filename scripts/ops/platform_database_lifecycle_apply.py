@@ -257,8 +257,10 @@ def _run_operation(env, environ, receipt):
     # changing admission or killing another user's transaction.
     Registry._assert_governance_principal()
     record = Registry._resolve_entry(request["db_name"])
-    target_config_env = str(
-        environ.get(TARGET_MAINTENANCE_CONFIG_ENV) or "PLATFORM_DATABASE_MAINTENANCE_CONFIG"
+    target_config_env = (
+        TARGET_MAINTENANCE_CONFIG_ENV
+        if str(environ.get(TARGET_MAINTENANCE_CONFIG_ENV) or "").strip()
+        else "PLATFORM_DATABASE_MAINTENANCE_CONFIG"
     )
     connection = maintenance_connection(config_env=target_config_env)
     before = None
