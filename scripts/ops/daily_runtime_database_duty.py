@@ -1263,6 +1263,12 @@ def local_route_map(alias, audience):
     rendered_alias = json.dumps(alias, ensure_ascii=True)
     lines = [
         "# Generated private duty route map; do not edit.",
+        "map $uri $sc_path_ns {",
+        "  ~^/t/([a-z0-9][a-z0-9-]*)(/|$)  $1;",
+        "  ~^/platform-admin(/|$)          platform;",
+        '  default                         "";',
+        "}",
+        "",
         "map $sc_path_ns $sc_declared_ns {",
         '  default "";',
         f"  {rendered_alias} {rendered_alias};",
@@ -1361,6 +1367,11 @@ def runtime_route_maps(entry, declaration):
         if namespace is None:
             maps[duty_name] = (
                 "# Generated private duty route map; no active namespace.\n"
+                "map $uri $sc_path_ns {\n"
+                "  ~^/t/([a-z0-9][a-z0-9-]*)(/|$)  $1;\n"
+                "  ~^/platform-admin(/|$)          platform;\n"
+                '  default                         "";\n'
+                "}\n"
                 "map $sc_path_ns $sc_declared_ns { default \"\"; }\n"
                 "map $sc_path_ns $sc_proxy_upstream { default \"\"; }\n"
                 "map $sc_path_ns $sc_ns_audience { default tenant; }\n"
