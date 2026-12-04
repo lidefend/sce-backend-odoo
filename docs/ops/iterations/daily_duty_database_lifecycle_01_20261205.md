@@ -49,6 +49,15 @@ The fix candidate passed 13 lifecycle tests and the five-target affected local
 increment. The prior failed apply made no database operation; retry remains
 pending a new exact clean HEAD and merge.
 
+## Cluster identity follow-up
+
+After the shell fix was merged, the next attempt reached the Python transport but
+stopped because `duty_identity.resolve()` intentionally returns a normalized
+runtime identity without `cluster.system_identifier`. The complete control duty
+row carries that fact. The transport now reads it from the full row while the
+normalized identity continues to supply database, container and compose checks.
+No database operation was attempted by the failed invocation.
+
 ## Evidence
 
 - `verify.daily.duty.database_lifecycle`: 12 tests.

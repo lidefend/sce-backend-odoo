@@ -1,0 +1,57 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "76a32c8322e9c913c035abb6653fe91509102b68",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/DAILY-DUTY-DATABASE-LIFECYCLE-CLUSTER-IDENTITY-01-20261205.yaml",
+    ".agent/runs/DAILY-DUTY-DATABASE-LIFECYCLE-CLUSTER-IDENTITY-01-20261205/run.json",
+    "docs/ops/iterations/daily_duty_database_lifecycle_01_20261205.md",
+    "scripts/ops/daily_runtime_duty_database_lifecycle.py",
+    "scripts/ops/test_daily_runtime_duty_database_lifecycle.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "repository unit tests; no platform Odoo or PostgreSQL write"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Validate the declared cluster identifier binding and preserve the existing lifecycle transport checks."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Validate the exact fix against current main."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI",
+      "reason": "This is a bounded P4 identity-binding fix."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "No frontend contract surface is changed."
+    }
+  },
+  "checks": {
+    "cluster_identity_binding": {
+      "target": "verify.daily.duty.database_lifecycle",
+      "inputs": [
+        "scripts/ops/daily_runtime_duty_database_lifecycle.py",
+        "scripts/ops/test_daily_runtime_duty_database_lifecycle.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Implement and publish the complete-duty cluster identity binding.",
+  "id": "DAILY-DUTY-DATABASE-LIFECYCLE-CLUSTER-IDENTITY-01-20261205",
+  "branch": "fix/duty-lifecycle-cluster-identity-20261205",
+  "status": "active",
+  "goal": ".agent/goals/DAILY-DUTY-DATABASE-LIFECYCLE-CLUSTER-IDENTITY-01-20261205.yaml",
+  "record": "docs/ops/iterations/daily_duty_database_lifecycle_01_20261205.md"
+}

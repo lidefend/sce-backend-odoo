@@ -1,0 +1,35 @@
+schema_version: 1
+goal:
+  id: DAILY-DUTY-DATABASE-LIFECYCLE-CLUSTER-IDENTITY-01-20261205
+  title: 日常 duty 生命周期维护身份 cluster 事实修复
+  status: active
+  kind: governed_delivery
+  baseline_sha: 76a32c8322e9c913c035abb6653fe91509102b68
+  formal_product_layer: P4
+  layer_target: daily runtime duty database lifecycle maintenance identity
+  module: daily_runtime_ops
+  standard_vs_user_specific: platform mechanism
+  why_here: the lifecycle transport must read the declared cluster system identifier from the complete duty row
+  why_not_elsewhere: the normalized runtime identity intentionally excludes this fact, and loosening cluster validation would permit the wrong database cluster
+  blast_radius:
+    - one lifecycle transport helper
+    - one regression
+    - no lifecycle transition or database write
+  scope:
+    - .agent/active-runs.json
+    - .agent/goals/DAILY-DUTY-DATABASE-LIFECYCLE-CLUSTER-IDENTITY-01-20261205.yaml
+    - .agent/runs/DAILY-DUTY-DATABASE-LIFECYCLE-CLUSTER-IDENTITY-01-20261205/run.json
+    - docs/ops/iterations/daily_duty_database_lifecycle_01_20261205.md
+    - scripts/ops/daily_runtime_duty_database_lifecycle.py
+    - scripts/ops/test_daily_runtime_duty_database_lifecycle.py
+  acceptance:
+    - maintenance identity receives the declared cluster system identifier
+    - normalized duty identity still controls database, container and compose checks
+    - local validation performs no database write
+  exclusions:
+    - no lifecycle semantics or database mutation
+    - no changes to duty declarations or clusters
+  rollback:
+    action: revert the helper change
+    production_effect: lifecycle apply stops before transport execution because the normalized identity lacks cluster system identifier
+  next_exact_step: implement and publish the complete-duty cluster identity binding

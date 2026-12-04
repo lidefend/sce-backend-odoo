@@ -108,7 +108,11 @@ def resolve_duty(duty_name: str, declaration: Path | None = None) -> dict:
     return duty
 
 
-def maintenance_identity(values: dict, control: dict) -> dict:
+def maintenance_identity(
+    values: dict,
+    control: dict,
+    system_identifier: str = "",
+) -> dict:
     required = (
         "DB_MAINTENANCE_USER",
         "DB_MAINTENANCE_PASSWORD",
@@ -118,7 +122,7 @@ def maintenance_identity(values: dict, control: dict) -> dict:
     if missing:
         _fail("duty environment lacks %s" % ",".join(missing))
     cluster = control.get("cluster") or {}
-    system_identifier = _text(cluster.get("system_identifier"))
+    system_identifier = _text(system_identifier or cluster.get("system_identifier"))
     if not system_identifier:
         _fail("control duty declares no cluster system identifier")
     return {
@@ -306,8 +310,21 @@ def execute(
         if not reason:
             _fail("apply requires a reason")
     duty = resolve_duty(duty_name, declaration)
-    control = duty_identity.resolve(PLATFORM_CONTROL_DUTY, declaration)
-    ops_root = Path(duty_identity.load_declaration(declaration).get("ops_root") or "")
+    declaration_payload = duty_identity.load_declaration(declaration)
+    control_row = next(
+        (
+            row for row in declaration_payload.get("duties") or []
+            if isinstance(row, dict) and row.get("duty") == PLATFORM_CONTROL_DUTY
+        ),
+        None,
+    )
+    if not isinstance(control_row, dict):
+        _fail("platform control duty is not declared")
+    control = duty_identity.duty_identity(
+        control_row,
+        declaration_payload.get("naming") or {},
+    )
+    ops_root = Path(declaration_payload.get("ops_root") or "")
     if not ops_root.is_absolute():
         _fail("the declaration must name an absolute ops root")
     env_path = duty_identity.duty_env_path(control, ops_root, reading=True)
@@ -353,7 +370,11 @@ def execute(
             "tool_sha": duty_runtime_tool_sha(root),
         }
 
-    identity = maintenance_identity(values, control)
+    identity = maintenance_identity(
+        values,
+        control,
+        str((control_row.get("cluster") or {}).get("system_identifier") or ""),
+    )
     execution_id = uuid.uuid4().hex
     request = {
         lifecycle.CONFIRM_ENV: lifecycle.CONFIRM_VALUE,
