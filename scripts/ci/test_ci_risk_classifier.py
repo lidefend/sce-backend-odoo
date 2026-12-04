@@ -794,5 +794,75 @@ class ORMScopeTests(unittest.TestCase):
         self.assertEqual(('module_suite',), classify(['addons/other/models/record.py'], event_name='pull_request').orm_scopes)
 
 
+class BackendTestRuntimeScopeTests(unittest.TestCase):
+    def test_exact_test_scope_removes_only_product_runtime_quality_duty(self):
+        registration = 'addons/smart_construction_core/tests/__init__.py'
+        test = 'addons/smart_construction_core/tests/test_added.py'
+        existing = 'addons/smart_construction_core/tests/test_existing.py'
+        model = 'addons/smart_construction_core/models/example.py'
+        lifecycle = 'scripts/test/frontend_acceptance_db_ensure.sh'
+        before = 'from . import test_existing\n'
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            def git(*args):
+                return subprocess.check_output(['git', '-c', 'core.hooksPath=/dev/null',
+                    '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid',
+                    '-c', 'commit.gpgsign=false', '-c', 'core.autocrlf=false', *args],
+                    cwd=root, stderr=subprocess.DEVNULL, text=True).strip()
+            git('init', '-q')
+            for path, text in ((registration, before), (existing, 'class TestExisting: pass\n'), (model, '# original\n'), (lifecycle, '# initial\n')):
+                (root / path).parent.mkdir(parents=True, exist_ok=True)
+                (root / path).write_text(text)
+            git('add', '.'); git('commit', '-qm', 'base'); base = git('rev-parse', 'HEAD')
+            (root / registration).write_text(before + 'from . import test_added\n')
+            (root / test).write_text('from odoo.tests import TransactionCase\nclass TestAdded(TransactionCase):\n    def test_fact(self): pass\n')
+            git('add', '.'); git('commit', '-qm', 'test only'); head = git('rev-parse', 'HEAD')
+            with patch.object(ci_risk_classifier, 'ROOT', root):
+                result = classify([registration, test], event_name='pull_request', base=base, head=head)
+                self.assertFalse(result.backend_runtime_changed)
+                self.assertTrue(result.backend_changed)
+                self.assertTrue(result.orm_required)
+                self.assertIn('module_suite', result.orm_scopes)
+                self.assertEqual((registration, test), result.backend_test_paths)
+                self.assertEqual('true', result.outputs()['backend_test_changed'])
+                self.assertEqual('false', result.outputs()['backend_runtime_changed'])
+                # Ordinary non-high-risk test changes choose governance directly;
+                # HIGH_RISK/full is likewise downgraded by the workflow's runtime flag.
+                self.assertIn(result.professional_mode, ('governance', 'full'))
+                self.assertTrue(classify([registration, test], event_name='pull_request').backend_runtime_changed)
+                for event in ('schedule', 'workflow_dispatch'):
+                    release = classify([registration, test], event_name=event, base=base, head=head)
+                    self.assertTrue(release.backend_runtime_changed)
+                    self.assertEqual('full', release.professional_mode)
+                (root / lifecycle).write_text('# changed lifecycle tool\n')
+                git('add', '.'); git('commit', '-qm', 'mixed lifecycle')
+                combined = classify([registration, test, lifecycle], event_name='pull_request', base=base, head=git('rev-parse', 'HEAD'))
+                self.assertFalse(combined.backend_runtime_changed)
+                self.assertEqual(('managed_acceptance', 'module_suite'), combined.orm_scopes)
+                lifecycle_only = classify([lifecycle], event_name='pull_request', base=base, head=git('rev-parse', 'HEAD'))
+                self.assertEqual(('managed_acceptance',), lifecycle_only.orm_scopes)
+                (root / registration).write_text('unsafe()\n')
+                self.assertFalse(classify([registration, test], event_name='pull_request', base=base, head=head).backend_runtime_changed)
+                git('add', '.'); git('commit', '-qm', 'unsafe initialization')
+                unsafe = git('rev-parse', 'HEAD')
+                self.assertTrue(classify([registration, test], event_name='pull_request', base=base, head=unsafe).backend_runtime_changed)
+                (root / registration).write_text(before + 'from . import test_added\n')
+                (root / model).write_text('# changed runtime\n')
+                git('add', '.'); git('commit', '-qm', 'mixed runtime')
+                mixed = classify([registration, test, model], event_name='pull_request', base=base, head=git('rev-parse', 'HEAD'))
+                self.assertTrue(mixed.backend_runtime_changed)
+                self.assertTrue(mixed.orm_required)
+                self.assertIn(mixed.professional_mode, ('standard_backend', 'full'))
+                (root / existing).unlink(); git('add', '.'); git('commit', '-qm', 'test deletion')
+                deleted = classify([existing], event_name='pull_request', base=base, head=git('rev-parse', 'HEAD'))
+                self.assertTrue(deleted.backend_runtime_changed)
+                self.assertEqual((), deleted.backend_test_paths)
+                (root / test).unlink(); (root / test).symlink_to('test_existing.py')
+                git('add', '.'); git('commit', '-qm', 'special file')
+                linked = classify([test], event_name='pull_request', base=base, head=git('rev-parse', 'HEAD'))
+                self.assertTrue(linked.backend_runtime_changed)
+                self.assertEqual((), linked.backend_test_paths)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -310,7 +310,8 @@
       "id": "backend_suite_planner_unit_tests",
       "patterns": [
         "scripts/ci/test_backend_suite_plan.py",
-        "scripts/ci/test_backend_test_receipt.py"
+        "scripts/ci/test_backend_test_receipt.py",
+        "scripts/ci/backend_test_scope.py"
       ],
       "risk": "high",
       "frontend": false,

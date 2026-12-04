@@ -60,6 +60,7 @@ WATCH_ROOTS = (
     "scripts/ops/incremental_execution.py",
 )
 CHECKPOINT_AUTHORITY_PATHS = (
+    "scripts/ci/backend_test_scope.py",
     "scripts/ci/contract_mechanism_impact.py",
     "config/ci/contract_mechanism_impact_v1.json",
     "config/ci/contract_generation_mechanisms_v1.json",

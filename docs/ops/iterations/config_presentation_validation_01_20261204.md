@@ -57,3 +57,7 @@
 最终追加修正本地通过：直接脚本入口 54 项、模块选测入口及 closure、349 项本地规划器测试均通过；最终增量执行 6 个目标全部通过，回执 `.runtime/frontend-dev-validation/executions/20261204T030916Z-3224907-76748166/receipt.json`。生成证据预检通过；独立代码复核无剩余 S0–S2，待新提交远端验证。
 
 6fff05c7 远端已验证 demo/acceptance 跳过、product 为单 focused task；执行前 frozen-plan 校验发现复用分配器重新生成整模块任务，注入独立审计排除 tags，导致与 focused 源任务不一致（PIT-082）。本地同计划复现后改为 focused 仅分配已证明任务并更新耗时，不重建选择器；RUN/部分REUSE/全REUSE的JSON往返与篡改拒绝有回归，冻结校验不放宽。
+
+所有者要求拆分第三项质量触发：共享 backend_test_scope 证明用于质量分类和focused计划，纯测试及安全登记从产品runtime投影排除，ORM不取消；helper纳入远端计划、isolated回执和本地checkpoint输入。复核补齐 tests+数据库生命周期工具混改仍保留 module_suite（PIT-088），单独生命周期工具仍为 managed_acceptance。
+
+第三项质量拆分最终本地验证通过：直接脚本55项、workflow contract及既有规划器回归通过；ci.local.iteration全部12目标PASS，回执 `.runtime/frontend-dev-validation/executions/20261204T033134Z-3415683-758045447/receipt.json`。配置ORM复用非零通过证据，未重建产品环境；独立复核S2已关闭。

@@ -21,6 +21,7 @@
     "scripts/ci/backend_iteration_lanes.py",
     "scripts/ci/backend_suite_plan.py",
     "scripts/ci/backend_test_receipt.py",
+    "scripts/ci/backend_test_scope.py",
     "scripts/ci/ci_risk_classifier.py",
     "scripts/ci/contract_mechanism_impact.py",
     "scripts/ci/test_backend_iteration_lanes.py",
@@ -103,7 +104,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Freeze and verify actual candidate closure=false and focused owner test plan; update PR 1121, verify latest remote required checks and merge.",
+  "next_exact_step": "Verify exact candidate quality role is governance with retained module_suite ORM, focused single-class backend and frozen-plan roundtrip; update PR1121 and merge after current required checks.",
   "id": "CONFIG-PRESENTATION-VALIDATION-01-20261204",
   "branch": "refactor/config-presentation-validation-20261204",
   "status": "verification_pending",

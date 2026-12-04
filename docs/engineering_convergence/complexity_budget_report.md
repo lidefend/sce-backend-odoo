@@ -4,9 +4,9 @@ Generated from repository source files. This report is informational during the 
 
 ## Summary
 
-- Scanned files: `5482`
+- Scanned files: `5483`
 - Files requiring split plan: `93`
-- Files above warning threshold: `174`
+- Files above warning threshold: `175`
 
 ## Split Plan Required
 
@@ -17,7 +17,7 @@ Generated from repository source files. This report is informational during the 
 | 6985 | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
 | 6844 | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
 | 6606 | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
-| 6427 | Python source | `scripts/verify/frontend_dev_incremental.py` |
+| 6428 | Python source | `scripts/verify/frontend_dev_incremental.py` |
 | 5362 | Python source | `addons/smart_core/app_config_engine/services/assemblers/page_assembler.py` |
 | 5294 | Python source | `scripts/verify/business_config_approval_runtime_smoke.py` |
 | 5028 | JavaScript source | `scripts/verify/local_dev_candidate_visual_smoke.mjs` |
@@ -121,7 +121,6 @@ Generated from repository source files. This report is informational during the 
 | 1424 | Python source | `addons/smart_construction_core/tests/test_usage_performance_native_lowcode.py` |
 | 1397 | Python source | `addons/smart_core/model/ui_menu_config_policy.py` |
 | 1392 | Python source | `scripts/ops/change_impact_planner.py` |
-| 1391 | Python source | `scripts/ci/backend_suite_plan.py` |
 | 1389 | Python source | `addons/smart_construction_core/models/core/expense_claim.py` |
 | 1368 | JavaScript source | `addons/smart_construction_core/static/src/js/sc_sidebar.js` |
 | 1363 | Python source | `addons/smart_core/delivery/edition_release_snapshot_service.py` |
@@ -130,6 +129,7 @@ Generated from repository source files. This report is informational during the 
 | 1354 | Python source | `addons/smart_construction_core/models/support/business_form_policy_templates.py` |
 | 1353 | Python source | `scripts/ops/local_quick_evidence.py` |
 | 1347 | Python source | `scripts/ci/test_ci_risk_workflow_contract.py` |
+| 1345 | Python source | `scripts/ci/backend_suite_plan.py` |
 | 1344 | Python source | `addons/smart_construction_core/core_extension_policy_maps.py` |
 | 1339 | Python source | `scripts/verify/acceptance_evolution_binding_guard.py` |
 | 1339 | Python source | `scripts/verify/release_v2_0_0_control_docs_guard.py` |
@@ -171,10 +171,10 @@ Generated from repository source files. This report is informational during the 
 | 1158 | Python source | `addons/smart_construction_core/tests/test_role_surface_project_member.py` |
 | 1157 | Python source | `scripts/verify/fact_source_coverage_guard.py` |
 | 1150 | Python source | `addons/smart_core/utils/tenant_payload_import_service.py` |
+| 1147 | Python source | `scripts/ci/test_backend_test_receipt.py` |
 | 1145 | Python source | `addons/smart_core/tests/test_execute_button_server_action_boundaries.py` |
 | 1145 | TypeScript source | `frontend/apps/web/src/pages/contractForm/one2manyUtils.ts` |
 | 1145 | Python source | `scripts/verify/visible_data_usability_matrix_probe.py` |
-| 1143 | Python source | `scripts/ci/test_backend_test_receipt.py` |
 | 1134 | Python source | `addons/smart_core/handlers/ui_contract_v2_projection.py` |
 | 1133 | Python source | `scripts/verify/test_local_development_lifecycle.py` |
 | 1131 | Python source | `scripts/release/test_release_publication.py` |
@@ -231,6 +231,7 @@ Generated from repository source files. This report is informational during the 
 | 878 | Python source | `scripts/release/test_production_release_contract.py` |
 | 875 | Python source | `addons/smart_core/core/node_component_validation.py` |
 | 869 | Python source | `addons/smart_core/handlers/ui_contract.py` |
+| 868 | Python source | `scripts/ci/test_ci_risk_classifier.py` |
 | 864 | Python source | `addons/smart_construction_core/tests/test_company_project_refund_feedback.py` |
 | 862 | Python source | `scripts/release/release_candidate.py` |
 | 861 | Python source | `addons/smart_construction_core/models/core/financing_loan.py` |
@@ -294,7 +295,7 @@ Generated from repository source files. This report is informational during the 
 | 6985 | split_plan_required | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
 | 6844 | split_plan_required | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
 | 6606 | split_plan_required | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
-| 6427 | split_plan_required | Python source | `scripts/verify/frontend_dev_incremental.py` |
+| 6428 | split_plan_required | Python source | `scripts/verify/frontend_dev_incremental.py` |
 | 5362 | split_plan_required | Python source | `addons/smart_core/app_config_engine/services/assemblers/page_assembler.py` |
 | 5294 | split_plan_required | Python source | `scripts/verify/business_config_approval_runtime_smoke.py` |
 | 5028 | split_plan_required | JavaScript source | `scripts/verify/local_dev_candidate_visual_smoke.mjs` |

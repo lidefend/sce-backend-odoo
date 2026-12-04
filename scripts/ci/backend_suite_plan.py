@@ -19,6 +19,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import backend_impact_plan as impact
+import backend_test_scope as test_scope
 import contract_mechanism_impact as mechanism_impact
 import backend_changed_test_coverage as changed_coverage
 import backend_test_receipt as execution_receipt
@@ -387,6 +388,7 @@ def preparation_groups(graph: dict, modules: list[str]) -> list[list[str]]:
 # Known execution dependencies supplement the existing selector; this inventory
 # does not certify imports, external packages, dynamic contracts or SQL reads.
 EXECUTION_INPUTS = impact.GLOBAL + ('scripts/ci/backend_suite_plan.py',
+    'scripts/ci/backend_test_scope.py',
     'scripts/ci/contract_mechanism_impact.py', 'config/ci/contract_mechanism_impact_v1.json',
     'config/ci/contract_generation_mechanisms_v1.json',
     'scripts/ops/evidence_scope.py', 'scripts/ci/backend_changed_test_coverage.py', 'scripts/ci/scheduled_validation.py',
@@ -602,55 +604,7 @@ def module_changes_are_test_only(
 
 
 def added_test_registration_only(path: str, paths: list[str], base: str, head: str) -> bool:
-    """Prove __init__ only imports newly added, independently selected test files.
-
-    Removing/reordering existing registrations, helpers, executable statements,
-    conditional/absolute imports and newly importing preexisting tests fall back.
-    """
-    if not all(re.fullmatch(r'[0-9a-f]{40}', sha) for sha in (base, head)):
-        return False
-    def imports(text):
-        names = []
-        for node in ast.parse(text).body:
-            if not isinstance(node, ast.ImportFrom) or node.level != 1 or node.module is not None:
-                raise ValueError('not a literal relative test registration')
-            for alias in node.names:
-                if alias.asname or not re.fullmatch(r'test_[A-Za-z0-9_]+', alias.name):
-                    raise ValueError('not a direct test import')
-                names.append(alias.name)
-        return names
-    try:
-        ancestor = impact.git('merge-base', base, head).strip()
-        for sha in (ancestor, head):
-            if not re.fullmatch(r'100644 blob [0-9a-f]{40}\t' + re.escape(path) + r'\n',
-                                impact.git('ls-tree', sha, '--', path)):
-                return False
-        old = imports(impact.git('show', f'{ancestor}:{path}'))
-        new = imports(impact.git('show', f'{head}:{path}'))
-        additions = [name for name in new if name not in old]
-        if not additions or len(additions) != len(set(additions)) or [name for name in new if name in old] != old:
-            return False
-        added_paths = set(impact.git('diff', '--name-only', '--no-renames', '--diff-filter=A', ancestor, head).splitlines())
-        for name in additions:
-            test_path = str(Path(path).parent / (name + '.py'))
-            if test_path not in added_paths or test_path not in paths:
-                return False
-            if not re.fullmatch(r'100644 blob [0-9a-f]{40}\t' + re.escape(test_path) + r'\n',
-                                impact.git('ls-tree', head, '--', test_path)):
-                return False
-            source = impact.git('show', f'{head}:{test_path}')
-            tree = ast.parse(source)
-            classes = [node.name for node in tree.body if isinstance(node, ast.ClassDef)]
-            if any(not isinstance(node, (ast.Import, ast.ImportFrom, ast.ClassDef))
-                   and not (isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant)
-                            and isinstance(node.value.value, str)) for node in tree.body):
-                return False
-            collected = {row['class'] for row in changed_coverage.inventory(source, test_path)}
-            if not classes or len(classes) != len(set(classes)) or set(classes) != collected:
-                return False  # inherited-only / unenumerated new classes need broader coverage
-        return True
-    except (ValueError, SyntaxError, OSError, subprocess.SubprocessError):
-        return False
+    return test_scope.added_test_registration_only(path, paths, base, head, root=impact.ROOT)
 
 
 def changed_test_modules(paths: list[str], deleted_paths: set[str], *,

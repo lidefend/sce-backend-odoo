@@ -18,12 +18,13 @@ try:
     from scripts.ci import ci_path_ownership
     from scripts.ci import contract_only_scope
     from scripts.ci import native_view_label_scope
-    from scripts.ci import contract_mechanism_impact
+    from scripts.ci import contract_mechanism_impact, backend_test_scope
 except ImportError:  # Direct script execution adds scripts/ci to sys.path.
     import ci_path_ownership
     import contract_only_scope
     import native_view_label_scope
     import contract_mechanism_impact
+    import backend_test_scope
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -50,6 +51,7 @@ class Classification:
     frontend_runtime_changed: bool = False
     backend_tooling_changed: bool = False
     mechanism_impact: dict | None = None
+    backend_test_paths: tuple[str, ...] = ()
 
     @property
     def frontend_mode(self) -> str:
@@ -93,7 +95,7 @@ class Classification:
         # Acceptance database tools are exercised by their owning tool suite
         # and isolated managed ORM chain. They are not business runtime inputs.
         scopes = set()
-        if not self.database_lifecycle_paths or self.backend_runtime_changed:
+        if not self.database_lifecycle_paths or self.backend_runtime_changed or self.backend_test_paths:
             scopes.add('module_suite')
         if self.database_lifecycle_paths:
             scopes.add('managed_acceptance')
@@ -139,6 +141,8 @@ class Classification:
             "backend_changed": str(self.backend_changed).lower(),
             "control_plane_changed": str(self.control_plane_changed).lower(),
             "backend_runtime_changed": str(self.backend_runtime_changed).lower(),
+            "backend_test_changed": str(bool(self.backend_test_paths)).lower(),
+            "backend_test_paths_json": json.dumps(self.backend_test_paths, separators=(",", ":")),
             "backend_tooling_changed": str(self.backend_tooling_changed).lower(),
             "ownership_categories_json": json.dumps(
                 self.ownership_categories, separators=(",", ":")
@@ -462,7 +466,19 @@ def classify(paths: Iterable[str], **kwargs) -> Classification:
     impact = contract_mechanism_impact.assess(
         paths, root=ROOT, base=kwargs.get("base", ""), head=kwargs.get("head", ""),
     )
-    return replace(result, mechanism_impact=impact)
+    test_paths = ()
+    if kwargs.get('event_name') == 'pull_request' and result.lane != 'RELEASE':
+        test_paths = backend_test_scope.proven_test_paths(
+            paths, root=ROOT, base=kwargs.get('base', ''), head=kwargs.get('head', ''))
+        if test_paths:
+            policy = kwargs.get('policy') or load_policy()
+            remaining = ci_path_ownership.classify_paths(
+                [path for path in paths if path not in test_paths],
+                registry_path=POLICY_ROOT / validate_path_ownership_policy(policy))
+            if not remaining.invalid_paths and not remaining.unknown_paths:
+                result = replace(result, backend_runtime_changed=remaining.backend_runtime_changed,
+                                 reasons=(*result.reasons, 'proven_backend_test_inputs'))
+    return replace(result, mechanism_impact=impact, backend_test_paths=test_paths)
 
 
 def _classify_paths(
