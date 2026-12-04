@@ -6,7 +6,7 @@ Generated from repository source files. This report is informational during the 
 
 - Scanned files: `5436`
 - Files requiring split plan: `92`
-- Files above warning threshold: `173`
+- Files above warning threshold: `174`
 
 ## Split Plan Required
 
@@ -92,7 +92,7 @@ Generated from repository source files. This report is informational during the 
 | 1583 | Python source | `scripts/verify/test_acceptance_evolution_binding_guard.py` |
 | 1579 | Python source | `addons/smart_construction_core/tests/test_core_extension_v2_finalize.py` |
 | 1573 | Vue source | `frontend/apps/web/src/layouts/AppShell.vue` |
-| 1554 | Python source | `scripts/ci/test_backend_suite_plan.py` |
+| 1563 | Python source | `scripts/ci/test_backend_suite_plan.py` |
 | 1544 | Python source | `addons/smart_core/handlers/business_config_surface.py` |
 | 1543 | Python source | `addons/smart_construction_core/models/core/settlement_order.py` |
 | 1538 | Python source | `scripts/ops/agent_dispatch_inbox.py` |
@@ -100,8 +100,8 @@ Generated from repository source files. This report is informational during the 
 | 1505 | Python source | `addons/smart_core/tests/test_load_contract_response_cache.py` |
 | 1107 | Shell script | `scripts/dev/frontend_acceptance_runtime.sh` |
 | 922 | YAML workflow | `.github/workflows/backend_test_suite.yml` |
-| 687 | YAML workflow | `.github/workflows/professional_quality_gate.yml` |
-| 601 | YAML workflow | `.github/workflows/frontend_release_gate.yml` |
+| 699 | YAML workflow | `.github/workflows/professional_quality_gate.yml` |
+| 600 | YAML workflow | `.github/workflows/frontend_release_gate.yml` |
 | 599 | Shell script | `scripts/audit/smoke_role_matrix.sh` |
 | 551 | Shell script | `scripts/ops/audit_project_actions.sh` |
 
@@ -119,14 +119,14 @@ Generated from repository source files. This report is informational during the 
 | 1424 | Python source | `addons/smart_construction_core/tests/test_usage_performance_native_lowcode.py` |
 | 1397 | Python source | `addons/smart_core/model/ui_menu_config_policy.py` |
 | 1392 | Python source | `scripts/ops/change_impact_planner.py` |
+| 1388 | Python source | `scripts/ci/test_ci_risk_workflow_contract.py` |
+| 1378 | Python source | `scripts/ci/backend_suite_plan.py` |
 | 1374 | Python source | `addons/smart_construction_core/models/support/contract_center.py` |
 | 1368 | JavaScript source | `addons/smart_construction_core/static/src/js/sc_sidebar.js` |
 | 1363 | Python source | `addons/smart_core/delivery/edition_release_snapshot_service.py` |
 | 1363 | Vue source | `frontend/apps/web/src/views/PlatformCapabilityExplorerView.vue` |
-| 1361 | Python source | `scripts/ci/test_ci_risk_workflow_contract.py` |
 | 1361 | Python source | `scripts/ops/test_safe_worktree_cleanup.py` |
 | 1353 | Python source | `scripts/ops/local_quick_evidence.py` |
-| 1345 | Python source | `scripts/ci/backend_suite_plan.py` |
 | 1343 | Python source | `addons/smart_construction_core/core_extension_policy_maps.py` |
 | 1339 | Python source | `scripts/verify/acceptance_evolution_binding_guard.py` |
 | 1339 | Python source | `scripts/verify/release_v2_0_0_control_docs_guard.py` |
@@ -218,18 +218,18 @@ Generated from repository source files. This report is informational during the 
 | 932 | TypeScript source | `frontend/apps/web/src/app/presentation/contractFormPresenter.ts` |
 | 921 | Python source | `scripts/verify/test_contract_fidelity_plan_guard.py` |
 | 919 | Python source | `addons/smart_construction_core/handlers/my_work_summary.py` |
-| 914 | Python source | `scripts/ci/backend_iteration_lanes.py` |
 | 910 | Python source | `addons/smart_construction_core/models/core/equipment_management.py` |
 | 907 | JavaScript source | `scripts/verify/frontend_color_role_browser_audit.mjs` |
+| 905 | Python source | `scripts/ci/backend_iteration_lanes.py` |
 | 900 | Python source | `scripts/verify/frontend_decision_authority.py` |
 | 897 | Python source | `addons/smart_core/utils/idempotency.py` |
 | 887 | Python source | `addons/smart_construction_scene/profiles/workspace_home_scene_content.py` |
 | 886 | Python source | `scripts/verify/release_capability_audit.py` |
+| 881 | Python source | `scripts/ci/test_ci_risk_classifier.py` |
 | 879 | Python source | `scripts/verify/business_oca_runtime_smoke.py` |
 | 878 | Python source | `scripts/release/test_production_release_contract.py` |
 | 875 | Python source | `addons/smart_core/core/node_component_validation.py` |
 | 869 | Python source | `addons/smart_core/handlers/ui_contract.py` |
-| 869 | Python source | `scripts/ci/test_ci_risk_classifier.py` |
 | 864 | Python source | `addons/smart_construction_core/tests/test_company_project_refund_feedback.py` |
 | 862 | Python source | `scripts/release/release_candidate.py` |
 | 859 | JavaScript source | `scripts/verify/record_relation_roundtrip_acceptance.js` |
@@ -256,6 +256,7 @@ Generated from repository source files. This report is informational during the 
 | 826 | Python source | `scripts/ops/daily_runtime_published_face_converge.py` |
 | 825 | Python source | `addons/smart_core/tests/test_platform_admin_duty_contract.py` |
 | 825 | Python source | `scripts/verify/frontend_product_page_header_guard.py` |
+| 822 | Python source | `addons/smart_core/tests/test_system_init_payload_builder_semantics.py` |
 | 822 | Python source | `scripts/verify/test_frontend_acceptance_runtime_profile.py` |
 | 821 | TypeScript source | `frontend/apps/web/src/app/contracts/v2/fieldDescriptor.ts` |
 | 814 | Vue source | `frontend/apps/web/src/components/professional-fields/PaymentSettlementIntroduceDialog.vue` |

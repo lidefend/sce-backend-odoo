@@ -62,6 +62,27 @@ class ShardPlanTest(unittest.TestCase):
                 git('add', '.'); git('commit', '-qm', 'symlink')
                 self.assertIsNone(planner.changed_test_modules(paths, set(), base=base, head=git('rev-parse', 'HEAD')))
 
+    def test_reviewed_baseline_runs_declared_methods_and_freezes_obligation(self):
+        module = 'smart_construction_core'
+        path = f'addons/{module}/tests/test_example.py'
+        baseline = {'module': module, 'tests': {path: ['TestExample.test_fact']},
+                    'selectors': [f'/{module}:TestExample.test_fact']}
+        complete = {'modules': [module, 'smart_core'], 'reasons': ['unmapped'],
+                    'changed_paths': ['addons/smart_core/handler.py'],
+                    'changed_test_coverage': [], 'excluded': []}
+        with patch.object(planner, 'build_plan', return_value=copy.deepcopy(complete)), \
+                patch.object(planner.mechanism_impact, 'native_configuration_scope', return_value=None), \
+                patch.object(planner.mechanism_impact, 'reviewed_generation_baseline', return_value=baseline), \
+                patch.object(planner.impact, 'git', return_value='class TestExample:\n def test_fact(self): pass\n def test_unrelated(self): pass\n'):
+            result = planner.build_focused_plan('a' * 40, 'b' * 40)
+        self.assertEqual([module], result['modules'])
+        self.assertEqual(baseline['selectors'], result['focused_selectors'][module])
+        self.assertEqual(['test_fact'], [r['method'] for r in result['changed_test_coverage']])
+        tampered = copy.deepcopy(result)
+        tampered['generation_baseline_scope']['selectors'] = []
+        with self.assertRaisesRegex(ValueError, 'generation_baseline_scope'):
+            planner.validate_execution_plan(tampered, result)
+
     def test_native_configuration_runs_only_its_fact_carrier(self):
         module = 'smart_construction_core'
         path = f'addons/{module}/views/core/contract_views.xml'
@@ -770,11 +791,8 @@ class ShardPlanTest(unittest.TestCase):
         with patch.object(planner, 'build_plan', return_value=complete), \
                 patch.object(planner.impact, 'snapshot', return_value={}), \
                 patch.object(planner, 'preparation_groups', return_value=[]):
-            planned = planner.build_focused_plan('b' * 40, 'a' * 40)
-        self.assertEqual(complete, planned)
-        self.assertEqual('full', planned['scope_mode'])
-        self.assertEqual(['core', 'scene'], planned['modules'])
-        self.assertNotIn('focused_selectors', planned)
+            with self.assertRaisesRegex(ValueError, 'precise_validation_mapping_required'):
+                planner.build_focused_plan('b' * 40, 'a' * 40)
 
     def test_focused_plan_uses_exact_selectors_for_test_only_modules(self):
         complete = {
@@ -858,10 +876,8 @@ class ShardPlanTest(unittest.TestCase):
             }],
         }
         with patch.object(planner, 'build_plan', return_value=complete):
-            planned = planner.build_focused_plan('b' * 40, 'a' * 40)
-        self.assertEqual('full', planned['scope_mode'])
-        self.assertEqual(['core', 'scene'], planned['modules'])
-        self.assertNotIn('focused_selectors', planned)
+            with self.assertRaisesRegex(ValueError, 'precise_validation_mapping_required'):
+                planner.build_focused_plan('b' * 40, 'a' * 40)
 
     def test_test_edit_cannot_hide_shared_runtime_or_production_change(self):
         for extra, reasons, deleted in (
@@ -881,9 +897,8 @@ class ShardPlanTest(unittest.TestCase):
                 }],
             }
             with self.subTest(extra=extra), patch.object(planner, 'build_plan', return_value=complete):
-                planned = planner.build_focused_plan('b' * 40, 'a' * 40)
-                self.assertEqual('full', planned['scope_mode'])
-                self.assertEqual(['core', 'consumer'], planned['modules'])
+                with self.assertRaisesRegex(ValueError, 'precise_validation_mapping_required'):
+                    planner.build_focused_plan('b' * 40, 'a' * 40)
 
     def test_runtime_deletions_remain_runtime_inputs_in_both_addon_roots(self):
         paths = ['addons/core/models/removed.py', 'demo_addons/demo/data/removed.xml']
@@ -1067,9 +1082,8 @@ class ShardPlanTest(unittest.TestCase):
             }],
         }
         with patch.object(planner, 'build_plan', return_value=complete):
-            planned = planner.build_focused_plan('b' * 40, 'a' * 40)
-        self.assertEqual('full', planned['scope_mode'])
-        self.assertNotIn('focused_python_files', planned)
+            with self.assertRaisesRegex(ValueError, 'precise_validation_mapping_required'):
+                planner.build_focused_plan('b' * 40, 'a' * 40)
 
     def test_focused_plan_retains_full_scope_for_production_or_helper_changes(self):
         rows = [{
@@ -1098,13 +1112,11 @@ class ShardPlanTest(unittest.TestCase):
                 'build_plan',
                 return_value=complete,
             ):
-                planned = planner.build_focused_plan('b' * 40, 'a' * 40)
-                expected = (
-                    'focused'
-                    if path.endswith('/tests/test_flow.py')
-                    else 'full'
-                )
-                self.assertEqual(expected, planned['scope_mode'])
+                if path.endswith('/tests/test_flow.py'):
+                    self.assertEqual('focused', planner.build_focused_plan('b' * 40, 'a' * 40)['scope_mode'])
+                else:
+                    with self.assertRaisesRegex(ValueError, 'precise_validation_mapping_required'):
+                        planner.build_focused_plan('b' * 40, 'a' * 40)
 
     def test_focused_plan_falls_back_to_complete_modules_without_changed_tests(self):
         complete = {
@@ -1118,11 +1130,8 @@ class ShardPlanTest(unittest.TestCase):
             'changed_test_coverage': [],
         }
         with patch.object(planner, 'build_plan', return_value=complete):
-            planned = planner.build_focused_plan('b' * 40, 'a' * 40)
-        self.assertEqual(complete, planned)
-        self.assertEqual('full', planned['scope_mode'])
-        self.assertEqual(['core'], planned['modules'])
-        self.assertNotIn('focused_selectors', planned)
+            with self.assertRaisesRegex(ValueError, 'precise_validation_mapping_required'):
+                planner.build_focused_plan('b' * 40, 'a' * 40)
 
     def test_focused_plan_rejects_selectors_outside_impact_scope(self):
         complete = {

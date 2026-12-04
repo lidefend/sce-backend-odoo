@@ -415,7 +415,7 @@ class TestScenarioDirectInitialization(TransactionCase):
         self.assertNotIn("workspace.home.workbench", center_keys)
         self.assertNotIn("construction.center.administration", center_keys)
         self.assertIn("construction.center.product_configuration", center_keys)
-        self.assertEqual([node["label"] for node in projected["nav"]], ["产品配置"])
+        self.assertEqual([node["label"] for node in projected["nav"]], ["业务场景"])
 
         workbench_entry = Entry.search([
             ("menu_id", "=", menus[

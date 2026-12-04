@@ -2847,8 +2847,8 @@
       "owner": "construction-product",
       "evidence": [
         "make:verify.configuration.database_facts :: /TestScenarioDirectInitialization (class selection)",
-        "make:verify.daily.permission_truth.capability.orm :: /TestScenarioDirectInitialization (class selection)",
-        "make:verify.local.test.template.bundle.orm :: /TestScenarioDirectInitialization (class selection)"
+        "make:verify.contract.generation.baseline.installed :: /TestScenarioDirectInitialization (class selection)",
+        "make:verify.daily.permission_truth.capability.orm :: /TestScenarioDirectInitialization (class selection)"
       ],
       "disposition": "class-selected"
     },

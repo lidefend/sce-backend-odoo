@@ -93,5 +93,15 @@
     "P1 legacy projected/final contract mutators must become validated content declarations",
     "Per-entry effective configuration dependency fingerprints",
     "Role/state coverage and independent native fact oracle coverage"
+  ],
+  "reviewed_baselines": [
+    {
+      "id": "retired_category_generation_20261204",
+      "base": "7878808d0011bc13d439e504575e88693fe1a593",
+      "reviewed_input_head": "9007cc2f39f796ee75841e677c18477d23092b8b",
+      "approval_record": "docs/ops/iterations/retire_business_category_01_20261204.md",
+      "unit_target": "verify.contract.generation.baseline.unit",
+      "coverage": "Installed configuration and configured-administrator native projection after category overlay retirement; no execution/role-state/browser claim."
+    }
   ]
 }

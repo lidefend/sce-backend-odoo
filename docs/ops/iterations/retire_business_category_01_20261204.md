@@ -253,3 +253,30 @@ ORM 属于验证器定向诊断：从 HEAD 未变化的真实 ACL 源声明选�
 新增受管入口 `make verify.configuration.database_facts`，仅调用安装后的直接事实对账方法。登记过的 XML 安装事实选择该入口；候选推送通过 `PR_PUBLISH_TARGETED_CHECKS=verify.configuration.database_facts` 使用同一验收，不扩展为 ORM 回归。交付状态以实际推送回读为准；独立复核、远端精确 HEAD 集成及合并尚未冒充完成。
 
 正常调用路径的直接事实对账已通过：`.runtime/fact-delivery-normal-path.log`，回执 `.runtime/test-baseline/1796374221276365683/receipt.json`；1 个事实对账入口，源码与测试载体稳定，复用安装模板。候选提交后由同一验收入口绑定最终 HEAD。
+
+
+### 精准选测纠偏与受影响生成基线（2026-12-04）
+
+所有者确认：纯配置数据变化不改变自动解析、自动组装或执行调度机制。旧实现却在通用生成之后按 `sc.business.category` 专门注入布局、字段、必填和上下文；本次退役同时删除了这些耦合代码。不能把文件路径命中当作通用机制变化，也不能把清理注入代码伪称只有配置值变化。核对 base `7878808d0011bc13d439e504575e88693fe1a593` 与 HEAD `9007cc2f39f796ee75841e677c18477d23092b8b`：原生解析服务、模型/视图配置生成、native view projection、canonical assembler，以及动作分发、intent dispatcher/router/permission、native operation proxy 共 10 个文件的 Git blob 未变。PageAssembler 的 82 个现存方法 AST 未变；3 个现存方法删除分类专用分支，15 个分类注入及其辅助方法删除。V2 handler 保留 60 个方法 AST，另移除分类注入并保留正常表单上下文处理。
+
+所有者随后明确同意验证受影响生成基线。范围：原生布局不被业务专用覆盖、字段权限投影、关系入口元数据、最终布局字段/标签和源指纹；安装数据库上的真实契约与原生事实对账，再加既有场景/角色/中心直接对账。使用 `verify.contract.generation.baseline`，不执行整模块、付款业务、导航维护、demo/acceptance 回归或浏览器发布。此入口只用于生成链变化后的明确基线重建，不成为后续配置迭代前置。
+
+CI 整改仍在工作树：阻止 P4 改动自动扩成三套后端全量；未知范围给出具体映射缺口；事实与工具同时变化时分别验证且聚合器要求各自通过；普通 PR 不因分类器 HIGH_RISK 就启动 managed ORM/付款回归/前端完整发布。选测器 208 项定向检查通过，日志 `.runtime/fast-ci-precise-selection.log`。尚未提交、未宣称远端整改生效；生成基线结果待本次实际运行。
+
+
+基线首轮：13 项选定的纯生成断言通过；本地执行器拒绝 `*` 选择器后已改用原有标准 tag 的精确方法名，未扩大范围。安装库回执 `.runtime/test-baseline/1796375319585067800/receipt.json` 如实为 failed：两个矩阵断言都只报告同一项退役声明错误——验收 CSV 仍含 `menu_sc_business_category` / `action_sc_business_category`（PIT-083，验证载体未同步），其余 294 个原生视图投影未报告差异。直接事实对账方法仍 matched（49 场景、142 场景入口、24 直达菜单、11 中心、12 角色）。source/test_surface/profile/image 全部 unchanged，隔离库 cleanup=absent。删除 CSV 中这一条过期声明，保留所有剩余声明和断言；仅重跑受影响的两个矩阵方法，不重跑已通过的直接场景事实对账。补充导航去重的实际变更分支与缓存事实变化/稳定性两个方向的定向断言。
+
+
+### 生成基线通过与 CI 集成（2026-12-04）
+
+受影响基线已通过：原有 13 项生成断言与补充 5 项导航/缓存断言；两个数据库矩阵方法回执 `.runtime/test-baseline/1796375914367832980/receipt.json` 为 passed、count=2，源码/测试载体/环境/镜像 unchanged，临时库 cleanup=absent。294 个视图的动作对账 issue_count=0；入口能力对账通过。既有直接场景事实方法前轮 matched，未因 CSV 行删除重复执行。日志分别为 `.runtime/contract-generation-baseline.log`、`.runtime/contract-generation-baseline-supplement.log`、`.runtime/contract-generation-projection-baseline-v2.log`。失败首轮仍保留 failed，不覆盖。
+
+远端 9007cc2 的 public_guard 成功，其余失败已读回：professional 47301276342 的两个矩阵仅缺退役菜单；另一分片保留菜单数量 18、访问已退役 exclude_fields、旧导航标签断言；acceptance 和 managed ORM 的共同错误是测试删除策略记录后仍调用无显式 XML 参数的初始化入口。已同步这些旧验证载体，未修改产品代码以迁就测试。它们不代表本次又执行了完整生命周期/业务回归。
+
+精准集成将当前已审查的 backend 产品输入绑定到 9007cc2 的不可变树及精确 base：输入一致时后端仅执行两个矩阵方法与一个直接事实方法，质量任务执行 18 项生成断言及变更工具自己的检查。分支名不参与匹配；后续 backend 产品/协议/安装依赖变化使映射失效并报告具体缺口；单纯文档/P4/提交身份变化不扩大数据库验证。该登记是验证义务元数据，不是业务 JSON 事实源，也不是复用通过状态。已变更但不在本轮义务中的测试单独列为 nonselected_changed_tests，不伪称执行。普通配置继续使用独立的安装事实对账入口。
+
+Python 3.10 兼容性现在只选实际变化的四个独立生产工具及对应测试；显式全审计仍覆盖四项。当前退役候选不会选中。选测器 212 项和 GitHub Actions 安全 18 项通过（`.runtime/fast-ci-baseline-integration-v2.log`）；该日志之后仅补充安装依赖路径绑定与 inventory 的工具归属，待最终定向检查。
+
+前端旧 run 47301276223 的独立性能失败真实保留：my_work median=12562ms/p95=12646ms，登录 median=8608ms/p95=8927ms，system.init 样本 build_nav 约 5.8–5.9 秒。证据 `.runtime/remote-9007-frontend-evidence/frontend-delivery-hardening/performance.json`。本轮不宣称该发布性能预算已修复；PR 采用前端 standard 集成，完整发布性能资格仍未成立，不部署。
+
+最终本地集成：`.runtime/fast-ci-integration-final.log` 的 212 项精准选测和 18 项 Actions 安全检查通过；归属测试同步“工具变化不触发 managed/full”预期。完整工作流工具检查发现 Gitee 显式 candidate 丢失 full 选择，已修复调度而非降低断言；失败组与后续 dispatch 检查分别 112、34 项通过（`.runtime/fast-ci-workflow-remaining.log`），其余工作流检查通过记录保留在 `.runtime/fast-ci-workflow-final.log`。4 个旧测试载体语法检查通过，未声称已运行生命周期回归。

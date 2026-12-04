@@ -32,6 +32,16 @@ POLICY_ROOT = Path(__file__).resolve().parents[2]
 POLICY_PATH = ROOT / "config/ci/risk_tiering_v1.json"
 
 
+# These standalone scripts and their unit tests use only the Python standard
+# library. Product configuration is not an input to this syntax/runtime check.
+PYTHON310_TOOLS = (
+    "production_admin_identity_baseline",
+    "production_user_activation_readiness",
+    "production_user_activation_predeploy",
+    "production_public_signup_close",
+)
+
+
 @dataclass(frozen=True)
 class Classification:
     lane: str
@@ -53,16 +63,13 @@ class Classification:
     mechanism_impact: dict | None = None
     backend_test_paths: tuple[str, ...] = ()
     configuration_fact_scope: dict | None = None
+    generation_baseline_scope: dict | None = None
 
     @property
     def frontend_mode(self) -> str:
         if self.configuration_fact_scope and self.lane != "RELEASE":
             return "skip"
-        if (
-            self.lane == "RELEASE"
-            or self.frontend_full_required
-            or self.frontend_contract_release_required
-        ):
+        if self.lane == "RELEASE":
             return "full"
         if self.frontend_runtime_changed:
             return "standard"
@@ -71,16 +78,17 @@ class Classification:
     @property
     def frontend_contract_diagnostic_required(self) -> bool:
         impact = self.mechanism_impact or contract_mechanism_impact.assess(self.paths)
-        return (impact.get("contract_generation_changed", impact["mechanism_changed"])
-                or impact.get("frontend_interpretation_changed", False))
+        return impact.get("frontend_interpretation_changed", False)
 
     @property
     def frontend_contract_release_required(self) -> bool:
-        """Generic contract consumption changes need the authoritative browser."""
-        return self.frontend_contract_diagnostic_required
+        """Full browser release qualification requires an explicit release event."""
+        return self.lane == "RELEASE"
 
     @property
     def professional_mode(self) -> str:
+        if self.generation_baseline_scope and self.lane != "RELEASE":
+            return "generation_baseline"
         if self.configuration_fact_scope and self.lane != "RELEASE":
             return "configuration"
         if self.lane in {"HIGH_RISK", "RELEASE"}:
@@ -103,46 +111,30 @@ class Classification:
             # backend plan. Filename matches must not schedule duplicate
             # payment/acceptance lifecycle suites for the same configuration.
             return ("module_suite",)
-        # Acceptance database tools are exercised by their owning tool suite
-        # and isolated managed ORM chain. They are not business runtime inputs.
-        scopes = set()
-        if not self.database_lifecycle_paths or self.backend_runtime_changed or self.backend_test_paths:
-            scopes.add('module_suite')
-        if self.database_lifecycle_paths:
-            scopes.add('managed_acceptance')
-        shared = ('addons/smart_core/**', 'Dockerfile*', 'docker-compose*',
-                  'requirements*', 'config/requirements*', 'scripts/test/**',
-                  'scripts/ci/orm_*', 'scripts/ci/*_orm_*',
-                  'make/dev_test.mk', 'Makefile')
-        payment = ('addons/smart_construction_core/**/*payment*',
-                   'addons/smart_construction_core/**/*settlement*',
-                   'addons/smart_construction_core/**/*component*profile*')
-        navigation = ('addons/**/*navigation*', 'addons/**/*scenario*',
-                      'addons/**/*menu*', 'addons/**/*business_scene*',
-                      'addons/smart_construction_scene/models/product_policy.py',
-                      'addons/smart_construction_scene/models/scene_company_enablement.py',
-                      'addons/smart_construction_scene/services/enterprise_readiness_diagnosis.py',
-                      'addons/smart_construction_scene/services/tenant_scene_activation.py')
-        database_paths = set(self.database_lifecycle_paths)
-        shared_runtime_paths = [path for path in self.paths if path not in database_paths]
-        expand = (self.lane == 'RELEASE' or 'unknown_path_fail_closed' in self.reasons
-                  or 'invalid_path' in self.reasons
-                  or any(_matches(p, shared) for p in shared_runtime_paths))
-        if expand or any(_matches(p, payment) for p in self.paths):
-            scopes.add('payment_settlement')
-        if expand or any(_matches(p, navigation) for p in self.paths):
-            scopes.add('navigation_maintenance')
-        return tuple(sorted(scopes))
+        if self.lane != 'RELEASE':
+            # PR plans own exact fact/changed-mechanism evidence. Filename
+            # matches must not add payment, navigation or acceptance regressions.
+            return ('module_suite',) if self.backend_runtime_changed or self.backend_test_paths else ()
+        return ('module_suite', 'navigation_maintenance', 'payment_settlement')
 
     @property
     def managed_orm_required(self) -> bool:
-        return (bool(self.database_lifecycle_paths)
-                or 'navigation_maintenance' in self.orm_scopes or any(
-            path.startswith('addons/smart_construction_acceptance_fixture/tests/') for path in self.paths))
+        return self.lane == 'RELEASE'
+
+    @property
+    def python310_tools(self) -> tuple[str, ...]:
+        if self.lane == "RELEASE":
+            return PYTHON310_TOOLS
+        return tuple(name for name in PYTHON310_TOOLS if any(
+            path in {f"scripts/release/{name}.py", f"scripts/release/test_{name}.py"}
+            for path in self.paths
+        ))
 
     def outputs(self) -> dict[str, str]:
         return {
             "lane": self.lane,
+            "python310_tools": " ".join(self.python310_tools),
+            "generation_baseline_required": str(bool(self.generation_baseline_scope) and self.lane != "RELEASE").lower(),
             "configuration_fact_only": str(bool(self.configuration_fact_scope) and self.lane != "RELEASE").lower(),
             "configuration_fact_scope_json": json.dumps(self.configuration_fact_scope, separators=(",", ":")),
             "contract_mechanism_changed": str(self.frontend_contract_release_required).lower(),
@@ -499,8 +491,10 @@ def classify(paths: Iterable[str], **kwargs) -> Classification:
     if configuration:
         result = replace(result, orm_required=True, frontend_full_required=False,
                          backend_changed=True, backend_runtime_changed=False)
+    baseline = contract_mechanism_impact.reviewed_generation_baseline(
+        root=ROOT, base=kwargs.get("base", ""), head=kwargs.get("head", "")) if kwargs.get("event_name") == "pull_request" else None
     return replace(result, mechanism_impact=impact, backend_test_paths=test_paths,
-                   configuration_fact_scope=configuration)
+                   configuration_fact_scope=configuration, generation_baseline_scope=baseline)
 
 
 def _classify_paths(

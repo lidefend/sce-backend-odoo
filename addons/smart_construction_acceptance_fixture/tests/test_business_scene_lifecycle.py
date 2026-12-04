@@ -92,7 +92,12 @@ class TestBusinessSceneLifecycle(TransactionCase):
         policy.search([('product_key', 'in', [
             'construction.standard', 'construction.preview',
         ])]).unlink()
-        policy.sync_construction_menu_product_policies()
+        # Reinstall the explicit product declaration in this test transaction.
+        # The removed file-catalog fallback is not an installation API.
+        from odoo.tools.convert import convert_file
+        convert_file(self.env, 'smart_construction_core',
+                     'data/product_policy_menu_sync.xml', {}, mode='update',
+                     noupdate=False, kind='data')
         publish_scenarios(self.env)
 
     def _state(self, company):

@@ -27,6 +27,52 @@ CONFIG_TEST_CLASS = 'TestConfigurationFactValidity'
 CONFIG_TARGET = 'verify.configuration.fact_validity.orm'
 
 
+
+def reviewed_generation_baseline(*, root=ROOT, base='', head=''):
+    """Select approved assertions for exact reviewed product inputs, not a branch.
+
+    This is execution selection, never evidence reuse or a passing receipt.
+    New product inputs invalidate the mapping; ordinary configuration diffs use
+    native_configuration_scope instead. P4 tools retain their independent checks.
+    """
+    if not SHA.fullmatch(base) or not SHA.fullmatch(head):
+        return None
+    def git(*args):
+        return subprocess.run(['git', *args], cwd=root, check=True,
+                              capture_output=True, text=True, timeout=20).stdout.strip()
+    try:
+        inventory = json.loads((root / 'config/ci/contract_generation_mechanisms_v1.json').read_text())
+        for row in inventory.get('reviewed_baselines', []):
+            anchor = row['reviewed_input_head']
+            if row['base'] != base or not SHA.fullmatch(anchor):
+                continue
+            if git('merge-base', base, head) != base or git('merge-base', anchor, head) != anchor:
+                continue
+            # Bind every backend product input, including additions/deletions,
+            # plus shared protocol and runtime dependencies. Test carriers are
+            # assertions, selected below; they are not product fact authority.
+            paths = git('diff', '--name-only', '--no-renames', anchor, head, '--',
+                        'addons', 'demo_addons', 'customer_addons', 'contracts',
+                        'docs/architecture/unified_page_contract_v2', 'requirements.txt',
+                        'requirements-dev.txt', 'Dockerfile', 'docker', 'config/tenant',
+                        'docker-compose*.yml', 'compose*.yml', 'scripts/test',
+                        'scripts/dev/local_test_runner.py').splitlines()
+            if any('/tests/' not in path for path in paths):
+                continue
+            module = 'smart_construction_core'
+            tests = {
+                f'addons/{module}/tests/test_product_capability_contract_matrix.py': [
+                    'TestProductCapabilityContractMatrix.test_all_product_handling_capabilities_align_with_contract_facts',
+                    'TestProductCapabilityContractMatrix.test_all_product_action_controls_align_with_native_contract_facts'],
+                f'addons/{module}/tests/test_scenario_direct_entry_initialization.py': [
+                    'TestScenarioDirectInitialization.test_installed_database_facts_match_contract'],
+            }
+            return {**row, 'module': module, 'tests': tests,
+                    'selectors': [f'/{module}:{test}' for values in tests.values() for test in values]}
+    except (OSError, KeyError, ValueError, subprocess.SubprocessError):
+        return None
+    return None
+
 def native_configuration_xml(path, text):
     """Normalize Odoo ACL CSV declarations into the existing fact vocabulary."""
     if not path.endswith('.csv'):
@@ -66,7 +112,20 @@ def native_configuration_scope(paths, *, root=ROOT, base='', head='WORKTREE'):
     """
     paths = sorted(set(paths))
     bookkeeping = ('.agent/goals/', '.agent/runs/', 'docs/ops/iterations/')
-    product = [p for p in paths if p != '.agent/active-runs.json' and not p.startswith(bookkeeping)]
+    # Tool changes retain their own checks, without contaminating the database
+    # fact scope. Only registered P4 owners with executable checks qualify.
+    try:
+        from scripts.ci import ci_path_ownership
+    except ImportError:
+        import ci_path_ownership
+    ownership = ci_path_ownership.classify_paths(paths)
+    def tooling_only(path):
+        category = ownership.category_for(path)
+        return bool(category and category.control_plane and category.tool_checks
+                    and not category.backend_runtime and not category.frontend_runtime
+                    and not path.startswith(('addons/', 'demo_addons/', 'customer_addons/')))
+    product = [p for p in paths if p != '.agent/active-runs.json'
+               and not p.startswith(bookkeeping) and not tooling_only(p)]
     if not product or assess(product, root=root, base=base, head=head)['mechanism_changed'] or not SHA.fullmatch(base or ''):
         return None
     manifest_path = f'addons/{CONFIG_MODULE}/__manifest__.py'
@@ -79,7 +138,10 @@ def native_configuration_scope(paths, *, root=ROOT, base='', head='WORKTREE'):
         # Missing result mapping is a bounded fact-evidence gap, not evidence
         # that the generation or execution mechanism changed.
         return {'module': CONFIG_MODULE, 'target': CONFIG_TARGET, 'test_path': CONFIG_TEST_PATH,
-                'selector': f'*/{CONFIG_MODULE}:{CONFIG_TEST_CLASS}', 'paths': product,
+                'selector': f'*/{CONFIG_MODULE}:{CONFIG_TEST_CLASS}',
+                'selectors': [f'*/{CONFIG_MODULE}:{CONFIG_TEST_CLASS}.{method}' for method in
+                              ('test_installed_native_configuration_facts', 'test_scoped_configuration_contract_projection')],
+                'paths': product,
                 'base': base, 'head': head, 'unresolved_fact_scope': reason,
                 'evidence_obligations': ['database_installation', 'installed_facts_to_generated_contract'],
                 'reason': 'configuration_result_mapping_required'}
@@ -210,7 +272,10 @@ def native_configuration_scope(paths, *, root=ROOT, base='', head='WORKTREE'):
     except (ValueError, OSError, subprocess.CalledProcessError, ElementTree.ParseError, SyntaxError) as exc:
         return unresolved(type(exc).__name__ + ': ' + str(exc))
     return {'module': CONFIG_MODULE, 'target': CONFIG_TARGET, 'test_path': CONFIG_TEST_PATH,
-            'selector': f'*/{CONFIG_MODULE}:{CONFIG_TEST_CLASS}', 'paths': product,
+            'selector': f'*/{CONFIG_MODULE}:{CONFIG_TEST_CLASS}',
+                'selectors': [f'*/{CONFIG_MODULE}:{CONFIG_TEST_CLASS}.{method}' for method in
+                              ('test_installed_native_configuration_facts', 'test_scoped_configuration_contract_projection')],
+                'paths': product,
             'selectors': [f'*/{CONFIG_MODULE}:{CONFIG_TEST_CLASS}.{method}' for method in
                           ('test_installed_native_configuration_facts', 'test_scoped_configuration_contract_projection')],
             'record_identities': records, 'base': base, 'head': head,
@@ -381,8 +446,8 @@ def assess(paths, *, root=ROOT, base='', head='', policy=None):
         return bool(unknown or any(set(names) & factors for names in hits.values()))
     return {'schema': 'contract-mechanism-impact/v1', 'mechanism_changed': changed,
             'contract_generation_changed': influenced(generation | shared),
-            'runtime_dispatch_changed': influenced({'runtime_dispatch'} | shared),
-            'frontend_interpretation_changed': influenced({'frontend_interpretation', 'protocol_schema'} | shared),
+            'runtime_dispatch_changed': influenced({'runtime_dispatch', 'runtime_dependencies', 'shared_mechanism_dependencies'}),
+            'frontend_interpretation_changed': influenced({'frontend_interpretation', 'protocol_schema', 'runtime_dependencies'}),
             'mechanism_evidence_status': 'affected_mechanism_only' if changed else 'reuse_confirmed_mechanism_baseline',
             'alignment': 'revalidation_required' if changed else 'inherited_locked_mechanism',
             'factor_hits': hits,
@@ -397,11 +462,17 @@ def assess(paths, *, root=ROOT, base='', head='', policy=None):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--base')
-    parser.add_argument('--configuration-test', action='store_true')
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument('--configuration-test', action='store_true')
+    modes.add_argument('--generation-baseline', action='store_true',
+                       help='Explicitly rebuild the generation baseline and installed-fact proof')
     parser.add_argument('--head', default='HEAD')
     parser.add_argument('--output')
     parser.add_argument('--worktree', action='store_true')
     args = parser.parse_args()
+    if args.generation_baseline:
+        raise SystemExit(subprocess.run(
+            ['make', '--no-print-directory', 'verify.contract.generation.baseline'], cwd=ROOT).returncode)
     if args.configuration_test:
         branch = _git(ROOT, 'branch', '--show-current').strip()
         bindings = json.loads((ROOT / '.agent/active-runs.json').read_text())

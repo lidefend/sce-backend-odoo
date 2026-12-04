@@ -1,4 +1,6 @@
 # -*- coding: utf-8 -*-
+import ast
+from copy import deepcopy
 import importlib.util
 import json
 import os
@@ -775,6 +777,45 @@ class TestSystemInitPayloadBuilderSemantics(unittest.TestCase):
         self.assertEqual(((((blocks_by_view.get("form") or [])[0]) or {}).get("kind")), "body")
         self.assertEqual(((((blocks_by_view.get("kanban") or [])[0]) or {}).get("kind")), "kanban_board")
         self.assertEqual(((scene.get("view_orchestration_contract") or {}).get("schema_version")), "2.0.0")
+
+
+class TestRetiredCategoryNavigationIdentity(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        # Execute the shipped projection and its shipped text normalizer without
+        # importing the unrelated system.init environment/dispatch machinery.
+        namespace = {}
+        for relative, symbol in (
+            ('delivery/effective_delivery_inputs.py', '_text'),
+            ('handlers/system_init.py', '_dedupe_nav_siblings_by_identity'),
+        ):
+            path = CORE_DIR.parent / relative
+            tree = ast.parse(path.read_text())
+            node = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == symbol)
+            exec(compile(ast.Module(body=[node], type_ignores=[]), str(path), 'exec'), namespace)
+        cls.project = staticmethod(namespace['_dedupe_nav_siblings_by_identity'])
+
+    def test_retired_metadata_cannot_split_one_declared_entry_identity(self):
+        entries = [
+            {'menu_id': 1, 'label': 'Entry', 'model': 'x.document',
+             'meta': {'entry_intent': 'open', 'default_business_category_code': 'retired-a'}},
+            {'menu_id': 2, 'label': 'Entry', 'model': 'x.document',
+             'meta': {'entry_intent': 'open', 'default_business_category_code': 'retired-b'}},
+        ]
+        original = deepcopy(entries)
+        result = self.project(entries)
+        self.assertEqual(1, len(result))
+        self.assertEqual(original, entries)
+
+    def test_distinct_declared_entry_intents_are_preserved(self):
+        entries = [{'label': 'Entry', 'model': 'x.document', 'meta': {'entry_intent': intent}}
+                   for intent in ('open', 'create')]
+        self.assertEqual(entries, self.project(entries))
+
+    def test_native_menu_identity_remains_distinct_without_semantic_override(self):
+        entries = [{'menu_id': identity, 'label': 'Entry', 'model': 'x.document'}
+                   for identity in (1, 2)]
+        self.assertEqual(entries, self.project(entries))
 
 
 if __name__ == "__main__":

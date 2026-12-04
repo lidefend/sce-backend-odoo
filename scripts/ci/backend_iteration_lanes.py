@@ -200,18 +200,9 @@ def required_for_paths(
     base: str = "",
     head: str = "",
 ) -> bool:
-    ownership = impact.ci_path_ownership.classify_paths(paths)
-    for path in paths:
-        if path in TOOL_ONLY_PATHS and impact.control_plane_targets(path):
-            continue
-        if path == "make/ci.mk" and p4_make_ci_recipe_only(base, head):
-            continue
-        if path in CLOSURE_PATHS:
-            return True
-        if any(path.startswith(prefix) for prefix in CLOSURE_PREFIXES):
-            category = ownership.category_for(path)
-            if category is None or category.backend_tooling or not category.local_targeted:
-                return True
+    # Full product/demo/acceptance closure is an explicit release audit.
+    # Neither CI carrier edits nor unknown paths authorize it for a PR.
+    # Their owners must supply bounded tool/runtime evidence instead.
     return False
 
 

@@ -348,7 +348,7 @@ class PathOwnershipRegistryTest(unittest.TestCase):
             },
         )
 
-    def test_database_lifecycle_tooling_selects_managed_consumer_without_module_shards(self):
+    def test_database_lifecycle_tooling_selects_own_checks_without_managed_regression(self):
         paths = [
             "scripts/db/create.sh",
             "scripts/test/frontend_acceptance_db_ensure.sh",
@@ -367,8 +367,8 @@ class PathOwnershipRegistryTest(unittest.TestCase):
                 self.assertFalse(risk.backend_runtime_changed)
                 self.assertTrue(risk.control_plane_changed)
                 self.assertTrue(risk.orm_required)
-                self.assertEqual(risk.orm_scopes, ("managed_acceptance",))
-                self.assertTrue(risk.managed_orm_required)
+                self.assertEqual(risk.orm_scopes, ())
+                self.assertFalse(risk.managed_orm_required)
                 self.assertEqual(risk.outputs()["payment_orm_required"], "false")
                 self.assertEqual(backend["mode"], "incremental")
                 self.assertEqual(backend["modules"], [])
@@ -540,7 +540,7 @@ class FiveCiScenarioTest(unittest.TestCase):
         self.assertTrue(risk.control_plane_changed)
         self.assertFalse(risk.backend_runtime_changed)
         self.assertFalse(risk.orm_required)
-        self.assertEqual(risk.frontend_mode, "full")
+        self.assertEqual(risk.frontend_mode, "skip")
         self.assertEqual(backend["modules"], [])
         self.assertIn("verify.ci.scheduled_gates", backend["tool_checks"])
         self.assertIn("verify.github_actions.security", backend["tool_checks"])

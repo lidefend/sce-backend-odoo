@@ -13,6 +13,59 @@ except ImportError:
 
 
 class ContractMechanismImpactTests(unittest.TestCase):
+    def test_explicit_generation_baseline_dispatches_guarded_target_and_preserves_failure(self):
+        from types import SimpleNamespace
+        with patch('sys.argv', ['contract_mechanism_impact.py', '--generation-baseline']), \
+                patch.object(impact.subprocess, 'run', return_value=SimpleNamespace(returncode=7)) as run:
+            with self.assertRaises(SystemExit) as raised:
+                impact.main()
+        self.assertEqual(raised.exception.code, 7)
+        run.assert_called_once_with(
+            ['make', '--no-print-directory', 'verify.contract.generation.baseline'], cwd=impact.ROOT)
+
+    def test_reviewed_baseline_binds_product_inputs_and_base_not_branch_or_sha_churn(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            def git(*args):
+                return subprocess.run(['git', *args], cwd=root, check=True,
+                                      text=True, capture_output=True).stdout.strip()
+            git('init', '-q')
+            git('config', 'user.email', 'ci@example.invalid')
+            git('config', 'user.name', 'CI')
+            source = root / 'addons/core/handler.py'
+            source.parent.mkdir(parents=True)
+            source.write_text('before')
+            git('add', '.'); git('commit', '-qm', 'base')
+            base = git('rev-parse', 'HEAD')
+            source.write_text('reviewed generation cleanup')
+            git('add', '.'); git('commit', '-qm', 'reviewed')
+            anchor = git('rev-parse', 'HEAD')
+            policy = root / 'config/ci/contract_generation_mechanisms_v1.json'
+            policy.parent.mkdir(parents=True)
+            policy.write_text(json.dumps({'reviewed_baselines': [{
+                'id': 'test', 'base': base, 'reviewed_input_head': anchor}]}))
+            git('add', '.'); git('commit', '-qm', 'register obligation')
+            candidate = git('rev-parse', 'HEAD')
+            scope = impact.reviewed_generation_baseline(root=root, base=base, head=candidate)
+            self.assertEqual(len(scope['selectors']), 3)
+            self.assertIsNone(impact.reviewed_generation_baseline(root=root, base=anchor, head=candidate))
+            for path in ('addons/core/handler.py', 'addons/core/new.py',
+                         'contracts/protocol.json', 'scripts/test/test.sh'):
+                file = root / path
+                file.parent.mkdir(parents=True, exist_ok=True)
+                old = file.read_text() if file.exists() else None
+                file.write_text('unreviewed input')
+                git('add', '.'); git('commit', '-qm', 'change input')
+                self.assertIsNone(impact.reviewed_generation_baseline(
+                    root=root, base=base, head=git('rev-parse', 'HEAD')), path)
+                if old is None:
+                    file.unlink()
+                else:
+                    file.write_text(old)
+                git('add', '.'); git('commit', '-qm', 'restore input')
+                self.assertIsNotNone(impact.reviewed_generation_baseline(
+                    root=root, base=base, head=git('rev-parse', 'HEAD')))
+
     def test_acl_csv_maps_only_changed_permission_facts(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -46,6 +99,13 @@ class ContractMechanismImpactTests(unittest.TestCase):
             self.assertEqual('configuration', result.professional_mode)
             self.assertEqual('skip', result.frontend_mode)
             self.assertFalse(result.backend_runtime_changed)
+            with patch.object(risk, 'ROOT', root):
+                mixed = risk.classify([path, 'scripts/ci/backend_suite_plan.py'],
+                                      event_name='pull_request', base=base, head='WORKTREE')
+            self.assertEqual('configuration', mixed.professional_mode)
+            self.assertEqual([path], mixed.configuration_fact_scope['paths'])
+            self.assertFalse(mixed.managed_orm_required)
+            self.assertEqual('skip', mixed.frontend_mode)
             for invalid in (original.replace('1,1,0,0', '1,maybe,0,0'),
                             original + 'acl,Duplicate,model_x,,1,0,0,0\n'):
                 file.write_text(invalid)

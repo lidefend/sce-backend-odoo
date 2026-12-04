@@ -92,7 +92,7 @@ class TestContractExecutionComponentProfile(TransactionCase):
                 }
                 referenced_fields.update(profile["column_widths"])
                 referenced_fields.update(profile["column_precisions"])
-                referenced_fields.update(profile["exclude_fields"])
+                referenced_fields.update(profile.get("exclude_fields", []))
                 referenced_fields.update(
                     field
                     for tab in profile["tabs"]
