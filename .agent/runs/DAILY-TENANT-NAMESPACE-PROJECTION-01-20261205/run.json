@@ -1,0 +1,67 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "aa4cb5747c51d55698a88a5c402e00b7bd20f010",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/DAILY-TENANT-NAMESPACE-PROJECTION-01-20261205.yaml",
+    ".agent/runs/DAILY-TENANT-NAMESPACE-PROJECTION-01-20261205/run.json",
+    "docs/ops/iterations/daily_tenant_namespace_projection_01_20261205.md",
+    "make/codex.mk",
+    "scripts/ops/daily_runtime_tenant_namespace_projection.py",
+    "scripts/ops/test_daily_runtime_tenant_namespace_projection.py",
+    "scripts/audit/verification_lane_baseline.json",
+    "scripts/audit/verification_lane_dispositions.json",
+    "scripts/verify/frontend_dev_incremental.py",
+    "scripts/verify/test_frontend_dev_incremental.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "repository unit tests; no database or service access"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Validate namespace projection identity, target command and receipt rejection boundaries."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Validate the P4 transport against current main."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI",
+      "reason": "This is a bounded P4 deployment transport change."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "No frontend contract surface is changed."
+    }
+  },
+  "checks": {
+    "tenant_namespace_projection": {
+      "target": "verify.daily.runtime.namespace.projection.unit",
+      "inputs": [
+        "scripts/ops/daily_runtime_tenant_namespace_projection.py",
+        "scripts/ops/test_daily_runtime_tenant_namespace_projection.py",
+        "scripts/ops/daily_runtime_namespace_route_entry.py",
+        "scripts/ops/daily_runtime_duty_identity.py",
+        "scripts/release/production_route_manifest.py",
+        "config/ops/daily_runtime_database_duties.v1.json",
+        "make/codex.mk"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Publish the clean exact candidate and complete remote integration; apply the reviewed projection only after the merged main contains this transport.",
+  "id": "DAILY-TENANT-NAMESPACE-PROJECTION-01-20261205",
+  "branch": "fix/tenant-namespace-projection-20261205",
+  "status": "active",
+  "goal": ".agent/goals/DAILY-TENANT-NAMESPACE-PROJECTION-01-20261205.yaml",
+  "record": "docs/ops/iterations/daily_tenant_namespace_projection_01_20261205.md"
+}

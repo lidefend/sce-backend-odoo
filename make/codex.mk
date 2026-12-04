@@ -1282,6 +1282,9 @@ DAILY_RUNTIME_NAMESPACE_CONTROL_ALIAS ?=
 DAILY_RUNTIME_NAMESPACE_CONTROL_DISPLAY_NAME ?=
 DAILY_RUNTIME_NAMESPACE_CONTROL_REASON ?=
 DAILY_RUNTIME_NAMESPACE_CONTROL_EVIDENCE ?= .runtime/final-acceptance/daily-deployed/namespace-control.json
+DAILY_RUNTIME_TENANT_NAMESPACE_DUTY ?=
+DAILY_RUNTIME_TENANT_NAMESPACE_OPERATION ?= readback
+DAILY_RUNTIME_TENANT_NAMESPACE_EVIDENCE ?= .runtime/final-acceptance/daily-deployed/tenant-namespace-projection.json
 
 # The resolver's own refusals and the customer-binding write path. The product
 # tree may not carry a customer identity, so the concrete binding lives 0600
@@ -1303,7 +1306,7 @@ verify.daily.runtime.entry: guard.prod.forbid
 	@python3 -m unittest scripts.ops.test_daily_runtime_entry
 	@python3 scripts/verify/daily_runtime_entry_guard.py
 
-.PHONY: verify.daily.runtime.namespace.route_entry.unit verify.daily.runtime.namespace.control.unit daily.runtime.namespace.control daily.runtime.namespace.route_entry
+.PHONY: verify.daily.runtime.namespace.route_entry.unit verify.daily.runtime.namespace.control.unit verify.daily.runtime.namespace.projection.unit daily.runtime.namespace.control daily.runtime.namespace.projection daily.runtime.namespace.route_entry
 verify.daily.runtime.namespace.route_entry.unit: guard.prod.forbid
 	@python3 -m py_compile scripts/ops/daily_runtime_namespace_route_entry.py scripts/ops/test_daily_runtime_namespace_route_entry.py
 	@python3 -m unittest scripts.ops.test_daily_runtime_namespace_route_entry
@@ -1311,6 +1314,10 @@ verify.daily.runtime.namespace.route_entry.unit: guard.prod.forbid
 verify.daily.runtime.namespace.control.unit: guard.prod.forbid
 	@python3 -m py_compile scripts/ops/daily_runtime_namespace_control.py scripts/ops/test_daily_runtime_namespace_control.py
 	@python3 -m unittest scripts.ops.test_daily_runtime_namespace_control
+
+verify.daily.runtime.namespace.projection.unit: guard.prod.forbid
+	@python3 -m py_compile scripts/ops/daily_runtime_tenant_namespace_projection.py scripts/ops/test_daily_runtime_tenant_namespace_projection.py
+	@python3 -m unittest scripts.ops.test_daily_runtime_tenant_namespace_projection
 
 daily.runtime.namespace.control: guard.prod.forbid verify.daily.runtime.namespace.control.unit
 	@if [ -n "$(DAILY_RUNTIME_NAMESPACE_CONTROL_DUTY)" ]; then \
@@ -1331,6 +1338,20 @@ daily.runtime.namespace.control: guard.prod.forbid verify.daily.runtime.namespac
 	else \
 	  echo "[daily.runtime.namespace.control] no explicit operation requested"; \
 	fi
+
+daily.runtime.namespace.projection: guard.prod.forbid verify.daily.runtime.namespace.projection.unit
+	@test -n "$(DAILY_RUNTIME_TENANT_NAMESPACE_DUTY)" || { echo "DAILY_RUNTIME_TENANT_NAMESPACE_DUTY is required" >&2; exit 2; }
+	@test "$(DAILY_RUNTIME_TENANT_NAMESPACE_OPERATION)" = "readback" -o "$(DAILY_RUNTIME_TENANT_NAMESPACE_OPERATION)" = "apply" || { echo "invalid tenant namespace operation" >&2; exit 2; }
+	@if [ "$(DAILY_RUNTIME_TENANT_NAMESPACE_OPERATION)" = "apply" ]; then \
+	  test "$${SC_CONFIRM_DAILY_RUNTIME_TENANT_NAMESPACE:-}" = "PROJECT_ACTIVE_TENANT_NAMESPACE" || { echo "exact tenant namespace projection confirmation is required" >&2; exit 2; }; \
+	fi
+	@python3 scripts/ops/daily_runtime_tenant_namespace_projection.py \
+		--ssh-host "$(DAILY_RUNTIME_SSH_HOST)" \
+		--declaration "$(DAILY_RUNTIME_DATABASE_DUTY_DECLARATION)" \
+		--duty "$(DAILY_RUNTIME_TENANT_NAMESPACE_DUTY)" \
+		--environment-id "$(DAILY_RUNTIME_NAMESPACE_ENVIRONMENT_ID)" \
+		--operation "$(DAILY_RUNTIME_TENANT_NAMESPACE_OPERATION)" \
+		--evidence "$(DAILY_RUNTIME_TENANT_NAMESPACE_EVIDENCE)"
 
 # Read-only platform projection plus managed duty bindings produce an ignored
 # runtime entry. The tracked bootstrap entry remains customer-agnostic; the

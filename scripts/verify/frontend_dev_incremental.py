@@ -3894,6 +3894,14 @@ RULES = (
         "verify.daily.runtime.namespace.control.unit",
     )),
     Rule((
+        "scripts/ops/daily_runtime_tenant_namespace_projection.py",
+        "scripts/ops/test_daily_runtime_tenant_namespace_projection.py",
+    ), (
+        "verify.daily.runtime.namespace.projection.unit",
+        "verify.daily.runtime.namespace.route_entry.unit",
+        "verify.production.route_manifest",
+    )),
+    Rule((
         "scripts/ops/daily_runtime_duty_database_lifecycle.py",
         "scripts/ops/test_daily_runtime_duty_database_lifecycle.py",
         "scripts/ops/platform_database_lifecycle_apply.py",
