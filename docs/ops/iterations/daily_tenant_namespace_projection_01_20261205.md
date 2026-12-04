@@ -46,7 +46,7 @@ database binding or alias fails before commit. `readback` performs no write.
 
 ## State boundaries
 
-- Batch: affected local validation passed; clean exact-head validation and remote integration pending
+- Batch: clean exact-head local validation passed; remote integration pending
 - Mainline: not integrated
 - Deployment: no write performed by source validation
 - User acceptance: not started
@@ -58,8 +58,10 @@ database binding or alias fails before commit. `readback` performs no write.
 - `verify.production.route_manifest`: 24 tests passed.
 - `verify.frontend.dev.incremental.unit`: 359 tests passed.
 - `verify.verification.lane.coverage`: 77 tests passed.
-- `make ci.local.iteration`: 13 required targets and 611 observed tests passed
-  on the dirty candidate.
+- `make ci.local.iteration`: 13 required targets and 612 observed tests passed
+  on clean HEAD `21da9189a20c4c196e54de7966dd9be11ffd6e7a`.
+- Receipt:
+  `.runtime/frontend-dev-validation/executions/20261204T182302Z-1817062-355190582/receipt.json`.
 
 ## Rollback
 

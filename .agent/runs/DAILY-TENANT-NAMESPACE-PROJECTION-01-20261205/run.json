@@ -58,7 +58,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Implement and validate the exact tenant namespace projection transport.",
+  "next_exact_step": "Publish the clean exact candidate and complete remote integration; apply the reviewed projection only after the merged main contains this transport.",
   "id": "DAILY-TENANT-NAMESPACE-PROJECTION-01-20261205",
   "branch": "fix/tenant-namespace-projection-20261205",
   "status": "active",
