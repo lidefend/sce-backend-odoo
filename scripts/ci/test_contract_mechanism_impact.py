@@ -31,6 +31,8 @@ class ContractMechanismImpactTests(unittest.TestCase):
         for path in ('addons/smart_core/core/native_view_projection.py',
                      'addons/smart_core/app_config_engine/services/native_parse_service.py',
                      'frontend/apps/web/src/app/contracts/v2/schema.ts',
+                     'frontend/apps/web/src/app/contracts/onchangeFeedbackEvaluation.ts',
+                     'frontend/apps/web/src/app/contracts/unifiedPageContractV2.ts',
                      'frontend/apps/web/src/pages/contractForm/one2manyUtils.ts',
                      'addons/smart_construction_core/core_extension_contract_normalizers.py',
                      'frontend/pnpm-lock.yaml'):

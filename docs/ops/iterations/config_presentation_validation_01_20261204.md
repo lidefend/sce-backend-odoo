@@ -41,3 +41,5 @@
 最终本地增量 v7 通过全部 11 个目标；回执 `.runtime/frontend-dev-validation/executions/20261204T023857Z-2880609-29654970/receipt.json`，日志 `.runtime/contract-mechanism-ci-local-v7.log`。日志中的 child.unit 失败行为是 349 项规划器单测覆盖的负例，顶层目标及最终执行结果均为 PASS。远端 CI 尚未执行。
 
 主线集成授权：所有者要求“集成主线”。发布预检识别测试清单陈旧（PIT-012），通过 ci.delivery.freeze.prepare 更新测试资产与复杂度派生报告；不修改产品源码或覆盖基线。沿用 squash 合并方式，待当前 HEAD 独立复核和必需远端 CI 通过后执行受保护合并。
+
+独立复核修正：发现 app/contracts/v2 外实际 decoder 未纳入机制因素；扩展为 app/contracts/** 并加入 onchangeFeedbackEvaluation.ts 与 unifiedPageContractV2.ts 实际路径反例（PIT-088）。配置事实继承对齐的所有者裁定不变。

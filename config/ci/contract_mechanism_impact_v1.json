@@ -21,7 +21,7 @@
       "addons/smart_core/controllers/*.py"
     ],
     "frontend_interpretation": [
-      "frontend/apps/web/src/app/contracts/v2/**",
+      "frontend/apps/web/src/app/contracts/**",
       "frontend/apps/web/src/components/design-system/ScDialog.vue",
       "frontend/apps/web/src/components/design-system/ScDrawer.vue",
       "frontend/apps/web/src/composables/useModalLifecycle.ts",
