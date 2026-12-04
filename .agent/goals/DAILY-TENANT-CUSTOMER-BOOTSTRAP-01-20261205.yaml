@@ -1,0 +1,44 @@
+schema_version: 1
+goal:
+  id: DAILY-TENANT-CUSTOMER-BOOTSTRAP-01-20261205
+  title: Bootstrap the first business company and administrator in a customer dev tenant
+  status: active
+  kind: governed_delivery
+  baseline_sha: 831408cbc90f1146cb5817efb1707070aeb5ef84
+  formal_product_layer: P4
+  layer_target: signed customer development tenant bootstrap transport
+  module: daily_runtime_ops
+  standard_vs_user_specific: deployment tool consuming a signed customer-specific manifest
+  why_here: the transport verifies external signature, exact duty identity and runtime readback without adding customer semantics to platform code
+  why_not_elsewhere: direct password resets or user-group edits would bypass the existing signed customer registration boundary
+  blast_radius:
+    - one signed bootstrap manifest verifier and transport
+    - exact development customer duty only
+    - focused offline tests and Make entry
+  scope:
+    - .agent/active-runs.json
+    - .agent/goals/DAILY-TENANT-CUSTOMER-BOOTSTRAP-01-20261205.yaml
+    - .agent/runs/DAILY-TENANT-CUSTOMER-BOOTSTRAP-01-20261205/run.json
+    - docs/ops/iterations/daily_tenant_customer_bootstrap_01_20261205.md
+    - make/codex.mk
+    - scripts/audit/verification_lane_baseline.json
+    - scripts/audit/verification_lane_dispositions.json
+    - scripts/ops/daily_runtime_tenant_customer_bootstrap.py
+    - scripts/ops/test_daily_runtime_tenant_customer_bootstrap.py
+    - scripts/verify/frontend_dev_incremental.py
+    - scripts/verify/test_frontend_dev_incremental.py
+  acceptance:
+    - Ed25519 manifest signature and env password digest are both verified
+    - the target is a declared customer development duty
+    - a non-bootstrap company is registered through signed import context
+    - the administrator password, allowed company and business role are read back
+    - platform and importer groups are not effective after provisioning
+    - protected business model counts remain unchanged
+  exclusions:
+    - no production tenant onboarding
+    - no historical payload migration
+    - no frontend or business contract change
+  rollback:
+    action: revert the transport and do not replay an unapproved manifest
+    production_effect: the tenant remains at its bootstrap carrier with no customer company registration
+  next_exact_step: validate the transport, sign the practice manifest, apply it, and perform password login acceptance

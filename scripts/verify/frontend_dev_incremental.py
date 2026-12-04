@@ -3902,6 +3902,12 @@ RULES = (
         "verify.production.route_manifest",
     )),
     Rule((
+        "scripts/ops/daily_runtime_tenant_customer_bootstrap.py",
+        "scripts/ops/test_daily_runtime_tenant_customer_bootstrap.py",
+    ), (
+        "verify.daily.runtime.tenant.customer_bootstrap.unit",
+    )),
+    Rule((
         "scripts/ops/daily_runtime_duty_database_lifecycle.py",
         "scripts/ops/test_daily_runtime_duty_database_lifecycle.py",
         "scripts/ops/platform_database_lifecycle_apply.py",
