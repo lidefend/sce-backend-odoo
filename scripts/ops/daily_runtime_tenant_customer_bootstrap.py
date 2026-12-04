@@ -363,9 +363,13 @@ if operation == "apply":
             "company_ids": [(4, company.id)],
         })
         admin.invalidate_recordset()
-        imported_env = env(user=admin).with_context(
-            sc_tenant_payload_import=True,
-            sc_tenant_payload_maintenance_capability=contract["maintenance_capability"],
+        imported_env = env(
+            user=admin,
+            context={
+                **env.context,
+                "sc_tenant_payload_import": True,
+                "sc_tenant_payload_maintenance_capability": contract["maintenance_capability"],
+            },
         )
         registration = imported_env["sc.tenant.company.registration"].create({
             "tenant_key": contract["tenant_key"],

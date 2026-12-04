@@ -159,6 +159,8 @@ class TenantCustomerBootstrapTests(unittest.TestCase):
         compile(source, "<tenant-customer-bootstrap>", "exec")
         self.assertIn("sc_tenant_payload_import", source)
         self.assertIn("sc.tenant.company.registration", source)
+        self.assertIn("env(\n            user=admin,", source)
+        self.assertNotIn("env(user=admin).with_context", source)
 
     def test_receipt_requires_company_registration_password_and_clean_counts(self):
         duty = bootstrap.resolve_duty(declaration(), "customer_tenant_practice")

@@ -1,0 +1,34 @@
+schema_version: 1
+goal:
+  id: DAILY-TENANT-CUSTOMER-BOOTSTRAP-ENV-CONTEXT-01-20261205
+  title: Correct the customer bootstrap temporary Odoo environment construction
+  status: active
+  kind: governed_delivery
+  baseline_sha: e09d573b80dba169b5a7eb1839d5973a87d94ef1
+  formal_product_layer: P4
+  layer_target: signed customer development bootstrap runtime execution
+  module: daily_runtime_ops
+  standard_vs_user_specific: platform delivery verification mechanism
+  why_here: the transport owns construction of the temporary signed-import Odoo environment
+  why_not_elsewhere: the failure is in the P4 execution carrier and does not change platform registration semantics
+  blast_radius:
+    - one Odoo environment construction expression
+    - one focused regression assertion
+  scope:
+    - .agent/active-runs.json
+    - .agent/goals/DAILY-TENANT-CUSTOMER-BOOTSTRAP-ENV-CONTEXT-01-20261205.yaml
+    - .agent/runs/DAILY-TENANT-CUSTOMER-BOOTSTRAP-ENV-CONTEXT-01-20261205/run.json
+    - docs/ops/iterations/daily_tenant_customer_bootstrap_env_context_01_20261205.md
+    - scripts/ops/daily_runtime_tenant_customer_bootstrap.py
+    - scripts/ops/test_daily_runtime_tenant_customer_bootstrap.py
+  acceptance:
+    - the temporary user environment is constructed with env(user=..., context=...)
+    - no Environment.with_context call remains
+    - bootstrap tests pass and the real apply can proceed
+  exclusions:
+    - no registration or role model change
+    - no runtime write by local validation
+  rollback:
+    action: revert the environment construction correction
+    production_effect: customer bootstrap stops before registration without committing
+  next_exact_step: validate and merge the correction, then retry the signed practice apply
