@@ -1275,6 +1275,13 @@ DAILY_RUNTIME_NAMESPACE_PROJECTION ?=
 DAILY_RUNTIME_NAMESPACE_PROJECTION_REPORT ?= .runtime/final-acceptance/daily-deployed/platform-namespace-projection.json
 DAILY_RUNTIME_GENERATED_ENTRY ?= .runtime/final-acceptance/daily-deployed/runtime-entry.generated.json
 DAILY_RUNTIME_NAMESPACE_ROUTE_REPORT ?= .runtime/final-acceptance/daily-deployed/namespace-route-entry.json
+DAILY_RUNTIME_NAMESPACE_CONTROL_DUTY ?=
+DAILY_RUNTIME_NAMESPACE_CONTROL_OPERATION ?=
+DAILY_RUNTIME_NAMESPACE_CONTROL_NAMESPACE_ID ?=
+DAILY_RUNTIME_NAMESPACE_CONTROL_ALIAS ?=
+DAILY_RUNTIME_NAMESPACE_CONTROL_DISPLAY_NAME ?=
+DAILY_RUNTIME_NAMESPACE_CONTROL_REASON ?=
+DAILY_RUNTIME_NAMESPACE_CONTROL_EVIDENCE ?= .runtime/final-acceptance/daily-deployed/namespace-control.json
 
 # The resolver's own refusals and the customer-binding write path. The product
 # tree may not carry a customer identity, so the concrete binding lives 0600
@@ -1296,15 +1303,39 @@ verify.daily.runtime.entry: guard.prod.forbid
 	@python3 -m unittest scripts.ops.test_daily_runtime_entry
 	@python3 scripts/verify/daily_runtime_entry_guard.py
 
-.PHONY: verify.daily.runtime.namespace.route_entry.unit daily.runtime.namespace.route_entry
+.PHONY: verify.daily.runtime.namespace.route_entry.unit verify.daily.runtime.namespace.control.unit daily.runtime.namespace.control daily.runtime.namespace.route_entry
 verify.daily.runtime.namespace.route_entry.unit: guard.prod.forbid
 	@python3 -m py_compile scripts/ops/daily_runtime_namespace_route_entry.py scripts/ops/test_daily_runtime_namespace_route_entry.py
 	@python3 -m unittest scripts.ops.test_daily_runtime_namespace_route_entry
 
+verify.daily.runtime.namespace.control.unit: guard.prod.forbid
+	@python3 -m py_compile scripts/ops/daily_runtime_namespace_control.py scripts/ops/test_daily_runtime_namespace_control.py
+	@python3 -m unittest scripts.ops.test_daily_runtime_namespace_control
+
+daily.runtime.namespace.control: guard.prod.forbid verify.daily.runtime.namespace.control.unit
+	@if [ -n "$(DAILY_RUNTIME_NAMESPACE_CONTROL_DUTY)" ]; then \
+	  test -n "$(DAILY_RUNTIME_NAMESPACE_CONTROL_OPERATION)" || { echo "DAILY_RUNTIME_NAMESPACE_CONTROL_OPERATION is required" >&2; exit 2; }; \
+	  test -n "$(DAILY_RUNTIME_NAMESPACE_CONTROL_REASON)" || { echo "DAILY_RUNTIME_NAMESPACE_CONTROL_REASON is required" >&2; exit 2; }; \
+	  test "$${SC_CONFIRM_DAILY_RUNTIME_NAMESPACE_CONTROL:-}" = "APPLY_GOVERNED_DAILY_RUNTIME_NAMESPACE_OPERATION" || { echo "exact daily runtime namespace control confirmation is required" >&2; exit 2; }; \
+	  python3 scripts/ops/daily_runtime_namespace_control.py \
+	    --ssh-host "$(DAILY_RUNTIME_SSH_HOST)" \
+	    --declaration "$(DAILY_RUNTIME_DATABASE_DUTY_DECLARATION)" \
+	    --entry "$(DAILY_RUNTIME_ENTRY_DECLARATION)" \
+	    --duty "$(DAILY_RUNTIME_NAMESPACE_CONTROL_DUTY)" \
+	    --operation "$(DAILY_RUNTIME_NAMESPACE_CONTROL_OPERATION)" \
+	    $(if $(DAILY_RUNTIME_NAMESPACE_CONTROL_NAMESPACE_ID),--namespace-id "$(DAILY_RUNTIME_NAMESPACE_CONTROL_NAMESPACE_ID)",) \
+	    $(if $(DAILY_RUNTIME_NAMESPACE_CONTROL_ALIAS),--alias "$(DAILY_RUNTIME_NAMESPACE_CONTROL_ALIAS)",) \
+	    $(if $(DAILY_RUNTIME_NAMESPACE_CONTROL_DISPLAY_NAME),--display-name "$(DAILY_RUNTIME_NAMESPACE_CONTROL_DISPLAY_NAME)",) \
+	    --reason "$(DAILY_RUNTIME_NAMESPACE_CONTROL_REASON)" \
+	    --evidence "$(DAILY_RUNTIME_NAMESPACE_CONTROL_EVIDENCE)"; \
+	else \
+	  echo "[daily.runtime.namespace.control] no explicit operation requested"; \
+	fi
+
 # Read-only platform projection plus managed duty bindings produce an ignored
 # runtime entry. The tracked bootstrap entry remains customer-agnostic; the
 # generated file is the only place a customer route identity can appear.
-daily.runtime.namespace.route_entry: guard.prod.forbid verify.daily.runtime.namespace.route_entry.unit
+daily.runtime.namespace.route_entry: guard.prod.forbid verify.daily.runtime.namespace.route_entry.unit daily.runtime.namespace.control
 	@args="--ssh-host $(DAILY_RUNTIME_SSH_HOST) --declaration $(DAILY_RUNTIME_DATABASE_DUTY_DECLARATION) --base-entry $(DAILY_RUNTIME_ENTRY_DECLARATION) --environment-id $(DAILY_RUNTIME_NAMESPACE_ENVIRONMENT_ID) --projection-output $(DAILY_RUNTIME_NAMESPACE_PROJECTION_REPORT) --output $(DAILY_RUNTIME_GENERATED_ENTRY) --report $(DAILY_RUNTIME_NAMESPACE_ROUTE_REPORT)"; \
 	if [ -n "$(DAILY_RUNTIME_NAMESPACE_PROJECTION)" ]; then args="$$args --projection $(DAILY_RUNTIME_NAMESPACE_PROJECTION)"; fi; \
 	python3 scripts/ops/daily_runtime_namespace_route_entry.py $$args

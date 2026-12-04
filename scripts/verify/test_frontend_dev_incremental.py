@@ -4266,10 +4266,22 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
     def test_daily_namespace_route_paths_select_their_real_dependencies(self) -> None:
         expected = {
             "scripts/ops/daily_runtime_namespace_route_entry.py": [
+                "verify.daily.runtime.namespace.control.unit",
                 "verify.daily.runtime.namespace.route_entry.unit",
                 "verify.production.route_manifest",
             ],
             "scripts/ops/test_daily_runtime_namespace_route_entry.py": [
+                "verify.daily.runtime.namespace.control.unit",
+                "verify.daily.runtime.namespace.route_entry.unit",
+                "verify.production.route_manifest",
+            ],
+            "scripts/ops/daily_runtime_namespace_control.py": [
+                "verify.daily.runtime.namespace.control.unit",
+                "verify.daily.runtime.namespace.route_entry.unit",
+                "verify.production.route_manifest",
+            ],
+            "scripts/ops/test_daily_runtime_namespace_control.py": [
+                "verify.daily.runtime.namespace.control.unit",
                 "verify.daily.runtime.namespace.route_entry.unit",
                 "verify.production.route_manifest",
             ],

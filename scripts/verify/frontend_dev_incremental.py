@@ -3887,6 +3887,12 @@ RULES = (
         "verify.daily.runtime.namespace.route_entry.unit",
         "verify.production.route_manifest",
     )),
+    Rule((
+        "scripts/ops/daily_runtime_namespace_control.py",
+        "scripts/ops/test_daily_runtime_namespace_control.py",
+    ), (
+        "verify.daily.runtime.namespace.control.unit",
+    )),
     # The daily-runtime read-only inventories and the governed stand-down entry
     # each carry their own non-zero unit target. Editing one of those tools, its
     # tests, or the declaration it consumes used to fall through to

@@ -1,0 +1,42 @@
+schema_version: 1
+goal:
+  id: DAILY-RUNTIME-NAMESPACE-CONTROL-01-20261205
+  title: 日常运行面 namespace 控制操作运输层
+  status: active
+  kind: governed_delivery
+  baseline_sha: 185c70ca146dd138df8a23e83849b7b4427913c0
+  formal_product_layer: P4
+  layer_target: daily runtime platform namespace control transport
+  module: daily_runtime_ops
+  standard_vs_user_specific: platform mechanism
+  why_here: platform namespace mutation is an ops transport around the platform-owned entry
+  why_not_elsewhere: the operations registry remains the writer; Nginx and tenant modules must not mutate it directly
+  blast_radius:
+    - one workstation-side transport invoking the existing namespace registration entry
+    - explicit operation, confirmation, source digest and witness validation
+    - no new namespace semantics or lifecycle vocabulary
+  scope:
+    - .agent/active-runs.json
+    - .agent/goals/DAILY-RUNTIME-NAMESPACE-CONTROL-01-20261205.yaml
+    - .agent/runs/DAILY-RUNTIME-NAMESPACE-CONTROL-01-20261205/run.json
+    - config/ci/path_ownership_v1.json
+    - docs/ops/iterations/daily_runtime_namespace_control_01_20261205.md
+    - make/codex.mk
+    - scripts/ops/daily_runtime_namespace_control.py
+    - scripts/ops/test_daily_runtime_namespace_control.py
+    - scripts/verify/frontend_dev_incremental.py
+    - scripts/verify/test_frontend_dev_incremental.py
+  acceptance:
+    - bind, register and activate are explicit operations with exact confirmation
+    - the embedded reviewed source digest is recorded
+    - the command executes in the declared platform Odoo container
+    - operation result identity is checked and evidence is read back
+    - normal release route-entry generation can optionally run namespace control before projection
+  exclusions:
+    - no lifecycle vocabulary change
+    - no direct host database write
+    - no deploy before protected merge and exact-head checks
+  rollback:
+    action: stop using the transport; platform operation receipts remain the immutable audit
+    production_effect: namespace state is changed only when an explicit operation is invoked
+  next_exact_step: freeze and publish the reviewed transport, pass exact-head CI, merge, then use it for the legacy demo tenant-key bind
