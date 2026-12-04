@@ -130,21 +130,38 @@ class CommandTests(unittest.TestCase):
 
     def test_apply_mounts_private_maintenance_and_evidence_paths(self):
         control = duty_identity.resolve("platform_control")
+        duty = lifecycle_transport.resolve_duty(CUSTOMER_DUTY)
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             maintenance = root / "maintenance.json"
             target_maintenance = root / "target-maintenance.json"
+            env_file = root / "control.env"
             evidence = root / "evidence"
             evidence.mkdir()
             command = lifecycle_transport.apply_command(
                 control,
-                ["docker", "compose", "--project-name", control["compose_project"]],
+                duty,
+                {
+                    "image": "odoo17-odoo:latest",
+                    "mounts": {
+                        "/mnt/scripts": {
+                            "source": "/srv/scripts",
+                            "rw": False,
+                        },
+                    },
+                },
+                env_file=env_file,
                 maintenance_file=maintenance,
                 target_maintenance_file=target_maintenance,
                 evidence_dir=evidence,
                 environment={"PLATFORM_DATABASE_LIFECYCLE_OPERATION": "activate"},
             )
+        self.assertEqual(command[:5], ["docker", "run", "--rm", "-i", "--network"])
+        self.assertIn("odoo17-odoo:latest", command)
         self.assertEqual(command[command.index("-d") + 1], CONTROL_DATABASE)
+        self.assertIn("%s_default" % control["compose_project"], command)
+        self.assertIn("%s_default" % duty["compose_project"], command)
+        self.assertIn("/srv/scripts:/mnt/scripts:ro", command)
         self.assertIn("%s:%s:ro" % (maintenance, lifecycle_transport.MAINTENANCE_MOUNT), command)
         self.assertIn(
             "%s:%s:ro" % (
@@ -158,7 +175,7 @@ class CommandTests(unittest.TestCase):
             "PLATFORM_DATABASE_LIFECYCLE_OPERATION=activate",
             command,
         )
-        self.assertIn("--no-deps", command)
+        self.assertIn("--no-http", command)
 
     def test_apply_script_embeds_source_and_requires_odoo_shell(self):
         source = (ROOT / lifecycle_transport.ENTRY_SOURCE).read_text(encoding="utf-8")

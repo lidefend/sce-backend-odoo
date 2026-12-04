@@ -1,0 +1,36 @@
+schema_version: 1
+goal:
+  id: DAILY-DUTY-DATABASE-LIFECYCLE-NETWORK-HELPER-01-20261205
+  title: 日常 duty 生命周期跨集群网络 helper
+  status: active
+  kind: governed_delivery
+  baseline_sha: 59d49936acddcbb97afbc6311dc78515c4dc4855
+  formal_product_layer: P4
+  layer_target: daily runtime duty database lifecycle cross-cluster helper
+  module: daily_runtime_ops
+  standard_vs_user_specific: platform mechanism
+  why_here: the lifecycle operation must connect to control and tenant clusters without permanently changing either network
+  why_not_elsewhere: the control Odoo container cannot resolve the tenant DB network
+  blast_radius:
+    - one disposable Odoo shell helper
+    - exact control image, mounts and rendered environment
+    - no persistent container or network mutation
+  scope:
+    - .agent/active-runs.json
+    - .agent/goals/DAILY-DUTY-DATABASE-LIFECYCLE-NETWORK-HELPER-01-20261205.yaml
+    - .agent/runs/DAILY-DUTY-DATABASE-LIFECYCLE-NETWORK-HELPER-01-20261205/run.json
+    - docs/ops/iterations/daily_duty_database_lifecycle_01_20261205.md
+    - scripts/ops/daily_runtime_duty_database_lifecycle.py
+    - scripts/ops/test_daily_runtime_duty_database_lifecycle.py
+  acceptance:
+    - apply runs in a disposable Odoo shell attached to both networks
+    - exact control image, mounts and rendered env are reused
+    - maintenance configs use unique DB container names
+    - helper is removed on exit
+  exclusions:
+    - no persistent network attachment
+    - no lifecycle or business data change locally
+  rollback:
+    action: revert the helper construction
+    production_effect: cross-cluster lifecycle cannot reach the target cluster and stops before mutation
+  next_exact_step: publish the cross-cluster helper and retry practice provision
