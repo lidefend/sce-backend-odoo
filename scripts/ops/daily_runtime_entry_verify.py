@@ -65,6 +65,16 @@ def database_selector_offenders(conf):
     return offenders
 
 
+def rendered_cookie_scope_once(conf):
+    """A rendered face scopes cookies by its declared outer-face role."""
+
+    return bool(conf) and (
+        "map $sc_entry_cookie_scope $sc_proxy_cookie_path {" in conf
+        and "proxy_cookie_path / $sc_proxy_cookie_path;" in conf
+        and "proxy_cookie_path / $sc_entry_cookie_path;" not in conf
+    )
+
+
 REMOTE_PROGRAM = r'''
 import json
 import re
@@ -74,6 +84,7 @@ import urllib.parse
 import urllib.request
 
 __SELECTOR_HELPER__
+__COOKIE_HELPER__
 
 ENTRY = json.loads(__ENTRY__)
 DUTIES = json.loads(__DUTIES__)
@@ -551,12 +562,9 @@ for label, container, expected_strip in (
         and "rewrite ^/platform-admin" in conf,
         {"container": container, "strip_guard_present": "$sc_entry_platform_strip" in conf})
     add("%s_rendered_config_scopes_the_session_cookie_once" % label,
-        bool(conf)
-        and "map $sc_entry_platform_strip $sc_proxy_cookie_path {" in conf
-        and "proxy_cookie_path / $sc_proxy_cookie_path;" in conf
-        and "proxy_cookie_path / $sc_entry_cookie_path;" not in conf,
+        rendered_cookie_scope_once(conf),
         {"container": container,
-         "cookie_map_present": "map $sc_entry_platform_strip $sc_proxy_cookie_path {" in conf,
+         "cookie_map_present": "map $sc_entry_cookie_scope $sc_proxy_cookie_path {" in conf,
          "double_rewrite_present": "proxy_cookie_path / $sc_entry_cookie_path;" in conf})
     add("%s_rendered_config_refuses_every_declared_database_hint" % label,
         bool(conf) and all(
@@ -605,7 +613,11 @@ print("DAILY_ENTRY_VERIFY=" + json.dumps({
     "network_members": sorted(members),
     "checks": checks,
 }, ensure_ascii=False, sort_keys=True))
-'''.replace("__SELECTOR_HELPER__", inspect.getsource(database_selector_offenders))
+'''.replace(
+    "__SELECTOR_HELPER__", inspect.getsource(database_selector_offenders)
+).replace(
+    "__COOKIE_HELPER__", inspect.getsource(rendered_cookie_scope_once)
+)
 
 
 def main() -> int:

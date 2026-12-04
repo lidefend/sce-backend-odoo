@@ -4295,6 +4295,9 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
                 "verify.daily.runtime.namespace.route_entry.unit",
                 "verify.production.route_manifest",
             ],
+            "scripts/ops/daily_runtime_entry_verify.py": [
+                "verify.daily.runtime.entry",
+            ],
             "config/nginx/templates/default.conf.template": [
                 "verify.daily.runtime.database.duty",
                 "verify.daily.runtime.duty.identity.unit",

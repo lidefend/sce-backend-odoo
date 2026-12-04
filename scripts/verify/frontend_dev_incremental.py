@@ -4034,6 +4034,11 @@ RULES = (
     ), (
         "verify.daily.runtime.database.duty",
     )),
+    Rule((
+        "scripts/ops/daily_runtime_entry_verify.py",
+    ), (
+        "verify.daily.runtime.entry",
+    )),
     # The Odoo config renderer is consumed by the duty stack and by the release
     # lane; its own test runs inside `test.unit`, which is the layer that would
     # actually catch a broken render.

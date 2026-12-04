@@ -238,10 +238,27 @@ class DailyRuntimeEntryTest(unittest.TestCase):
 
     def test_platform_hop_does_not_double_scope_the_session_cookie(self):
         template = TEMPLATE.read_text(encoding="utf-8")
-        self.assertIn("map $sc_entry_cookie_scope $sc_proxy_cookie_path {", template)
         self.assertIn('set $sc_entry_cookie_scope "${SC_ENTRY_COOKIE_SCOPE}";', template)
-        self.assertIn("proxy_cookie_path / $sc_proxy_cookie_path;", template)
-        self.assertNotIn("proxy_cookie_path / $sc_entry_cookie_path;", template)
+        self.assertTrue(verifier.rendered_cookie_scope_once(template))
+
+    def test_cookie_scope_verifier_rejects_the_obsolete_map_key(self):
+        obsolete = (
+            "map $sc_entry_platform_strip $sc_proxy_cookie_path {\n"
+            "  default $sc_entry_cookie_path;\n"
+            "}\n"
+            "proxy_cookie_path / $sc_proxy_cookie_path;\n"
+        )
+        self.assertFalse(verifier.rendered_cookie_scope_once(obsolete))
+
+    def test_cookie_scope_verifier_rejects_double_rewrite(self):
+        conf = (
+            "map $sc_entry_cookie_scope $sc_proxy_cookie_path {\n"
+            "  default $sc_entry_cookie_path;\n"
+            "}\n"
+            "proxy_cookie_path / $sc_proxy_cookie_path;\n"
+            "proxy_cookie_path / $sc_entry_cookie_path;\n"
+        )
+        self.assertFalse(verifier.rendered_cookie_scope_once(conf))
 
     def test_mutating_a_route_database_does_not_change_the_declaration_digest(self):
         entry_doc, _ = shipped()
