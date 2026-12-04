@@ -820,3 +820,11 @@
 - 必须：Only the serving entry may add the public namespace cookie prefix; private platform and tenant faces must preserve Path=/ for the outer rewrite.
 - 验证：verify.daily.runtime.database.duty: 175 tests including serving/private SC_ENTRY_COOKIE_SCOPE assertions and the shipped Nginx map.
 - 来源：PR #1123 review at 4e9e8923f445af054d8b769c36df9cb775f17bb1
+
+### PIT-101 — Directly executed repository scripts must add the repository root to sys.path
+
+- 现象：make daily.runtime.main.release failed at the real namespace route entry with ModuleNotFoundError: scripts, although unittest imports passed.
+- 根因：Python set sys.path[0] to scripts/ops for direct execution, while tests imported the file through the repository package path.
+- 必须：A Make-invoked repository script must establish the repository root before importing scripts.* modules, and at least one regression must execute the real file rather than import it as a module.
+- 验证：verify.daily.runtime.namespace.route_entry.unit: 8 tests, including direct python3 scripts/ops/daily_runtime_namespace_route_entry.py --help without PYTHONPATH.
+- 来源：daily.runtime.main.release plan on main ae1fbc42497cfc2e467c550c4f47566ec19d3eaa
