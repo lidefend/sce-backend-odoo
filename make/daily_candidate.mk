@@ -419,7 +419,7 @@ daily.runtime.duty.database_lifecycle.remote_apply: daily.runtime.duty.database_
 	@test -n "$(DAILY_DUTY_LIFECYCLE_REASON)" || { echo "DAILY_DUTY_LIFECYCLE_REASON is required" >&2; exit 2; }
 	@[[ "$(DAILY_DUTY_LIFECYCLE_DUTY)" =~ ^[a-z][a-z0-9_]*$$ ]] || { echo "DAILY_DUTY_LIFECYCLE_DUTY is invalid" >&2; exit 2; }
 	@[[ "$(DAILY_DUTY_LIFECYCLE_OPERATION)" =~ ^[a-z][a-z0-9_]*$$ ]] || { echo "DAILY_DUTY_LIFECYCLE_OPERATION is invalid" >&2; exit 2; }
-	@[[ "$(DAILY_DUTY_LIFECYCLE_REASON)" =~ ^[A-Za-z0-9][A-Za-z0-9\ .,;:_-]{9,199}$$ ]] || { echo "DAILY_DUTY_LIFECYCLE_REASON is invalid" >&2; exit 2; }
+	@reason_pattern='^[A-Za-z0-9][A-Za-z0-9 .,;:_-]{9,199}$$'; [[ "$(DAILY_DUTY_LIFECYCLE_REASON)" =~ $$reason_pattern ]] || { echo "DAILY_DUTY_LIFECYCLE_REASON is invalid" >&2; exit 2; }
 	@test -z "$(DAILY_DUTY_LIFECYCLE_EVIDENCE)" || [[ "$(DAILY_DUTY_LIFECYCLE_EVIDENCE)" =~ ^/tmp/[A-Za-z0-9._/-]+$$ ]] || { echo "DAILY_DUTY_LIFECYCLE_EVIDENCE must be a /tmp path" >&2; exit 2; }
 	@test "$${CONFIRM_DAILY_DUTY_DATABASE_LIFECYCLE:-}" = "APPLY_DECLARED_DAILY_DUTY_DATABASE_LIFECYCLE" || { echo "exact daily duty database lifecycle confirmation is required" >&2; exit 2; }
 	@ssh "$(DAILY_CANDIDATE_SSH_HOST)" \

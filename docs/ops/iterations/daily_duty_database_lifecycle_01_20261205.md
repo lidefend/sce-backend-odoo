@@ -35,6 +35,20 @@
 - Deployment: not changed by local validation
 - User acceptance: not started
 
+## Follow-up shell fix
+
+The first post-merge apply invocation stopped in the Make recipe because the
+inline reason regex contained an unquoted semicolon. The Python transport did
+not start and no database operation was attempted.
+
+The fix stores the regex in a single-quoted shell variable before `[[ =~ ]]`,
+matching the existing duty registration entry. A regression extracts the real
+recipe, substitutes a reason containing `;`, and executes it through Bash.
+
+The fix candidate passed 13 lifecycle tests and the five-target affected local
+increment. The prior failed apply made no database operation; retry remains
+pending a new exact clean HEAD and merge.
+
 ## Evidence
 
 - `verify.daily.duty.database_lifecycle`: 12 tests.
