@@ -143,9 +143,36 @@ def remote_command(container: str, database: str, environment: dict) -> str:
     return " ".join(shlex.quote(value) for value in args)
 
 
-def validate_receipt(payload: dict, request: dict, operation: str) -> None:
+def receipt_request(environment: dict) -> dict:
+    return {
+        key: str(environment.get(key) or "")
+        for key in (
+            namespace_entry.OPERATION_ENV,
+            namespace_entry.NAMESPACE_ID_ENV,
+            namespace_entry.ALIAS_ENV,
+            namespace_entry.DISPLAY_NAME_ENV,
+            namespace_entry.DUTY_KEY_ENV,
+            namespace_entry.AUDIENCE_ENV,
+            namespace_entry.DATABASE_ENV,
+            namespace_entry.TENANT_KEY_ENV,
+            namespace_entry.REASON_ENV,
+        )
+    }
+
+
+def validate_receipt(
+    payload: dict,
+    request: dict,
+    operation: str,
+    execution_id: str,
+    request_identity: dict,
+) -> None:
     if payload.get("ok") is not True or payload.get("status") != "passed":
         raise NamespaceControlError("operation receipt is not a committed success")
+    if payload.get("execution_id") != execution_id:
+        raise NamespaceControlError("operation receipt names another execution")
+    if payload.get("request") != request_identity:
+        raise NamespaceControlError("operation receipt names another request")
     if payload.get("entry") != namespace_entry.ENTRY:
         raise NamespaceControlError("operation receipt names another entry")
     if payload.get("operation") != operation:
@@ -220,6 +247,7 @@ def execute(
     environment = dict(request)
     environment["SC_PLATFORM_CONTROL_DB"] = database
     environment[namespace_entry.EXECUTION_ID_ENV] = uuid.uuid4().hex
+    request_identity = receipt_request(environment)
     command = remote_command(container, database, environment)
     result = subprocess.run(
         [
@@ -250,7 +278,13 @@ def execute(
             break
     if not isinstance(payload, dict):
         raise NamespaceControlError("operation emitted no receipt")
-    validate_receipt(payload, request, operation)
+    validate_receipt(
+        payload,
+        request,
+        operation,
+        environment[namespace_entry.EXECUTION_ID_ENV],
+        request_identity,
+    )
     return {
         "schema_version": "daily_runtime_namespace_control.v1",
         "status": "PASS",

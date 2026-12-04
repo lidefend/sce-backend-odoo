@@ -32,8 +32,12 @@
 ## Local evidence
 
 - `make ci.local.iteration`: 13 required targets passed, 566 tests.
+- After adding exact execution/request receipt checks, the affected three-target
+  set passed again; the original full set remains valid for unaffected targets.
 - `verify.daily.runtime.namespace.control.unit`: 8 tests.
 - Receipt:
   `.runtime/frontend-dev-validation/executions/20261204T161107Z-793095-604668329/receipt.json`
+- Follow-up affected receipt:
+  `.runtime/frontend-dev-validation/executions/20261204T161718Z-866307-678518046/receipt.json`
 - The transport rejects malformed, mismatched or no-longer-active readback instead
   of writing a success evidence file.

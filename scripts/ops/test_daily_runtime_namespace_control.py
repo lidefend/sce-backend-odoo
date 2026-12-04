@@ -43,10 +43,16 @@ def request_for(operation: str = "activate") -> dict:
     )
 
 
-def success_receipt(request: dict, operation: str = "activate") -> dict:
+def success_receipt(
+    request: dict,
+    operation: str = "activate",
+    execution_id: str = "a" * 32,
+) -> dict:
     return {
         "ok": True,
         "status": "passed",
+        "execution_id": execution_id,
+        "request": control.receipt_request(request),
         "entry": namespace_entry.ENTRY,
         "operation": operation,
         "namespace_id": request[namespace_entry.NAMESPACE_ID_ENV],
@@ -126,6 +132,8 @@ class DailyRuntimeNamespaceControlTests(unittest.TestCase):
 
     def test_execute_accepts_only_a_readback_for_the_requested_identity(self):
         payload = success_receipt(request_for())
+        execution_id = "b" * 32
+        payload["execution_id"] = execution_id
         completed = types.SimpleNamespace(
             returncode=0,
             stdout=control.MARKER + json.dumps(payload),
@@ -139,6 +147,10 @@ class DailyRuntimeNamespaceControlTests(unittest.TestCase):
             control,
             "load_json",
             return_value=entry(),
+        ), mock.patch.object(
+            control.uuid,
+            "uuid4",
+            return_value=types.SimpleNamespace(hex=execution_id),
         ), mock.patch.object(
             control.subprocess,
             "run",
@@ -158,11 +170,14 @@ class DailyRuntimeNamespaceControlTests(unittest.TestCase):
             )
         self.assertEqual(report["status"], "PASS")
         self.assertEqual(report["receipt"]["readback"]["duty_key"], "demo")
+        self.assertEqual(report["execution_id"], execution_id)
         self.assertEqual(len(report["source_sha256"]), 64)
 
     def test_readback_identity_or_lifecycle_mismatch_fails_closed(self):
         request = request_for()
         for mutate, pattern in (
+            (lambda value: value.update(execution_id="c" * 32), "execution"),
+            (lambda value: value["request"].update(alias="other"), "request"),
             (lambda value: value["readback"].update(duty_key="other"), "duty_key"),
             (lambda value: value["readback"].update(database_bound=False), "database-bound"),
             (lambda value: value["readback"].update(lifecycle_state="declared"), "not active"),
@@ -173,7 +188,13 @@ class DailyRuntimeNamespaceControlTests(unittest.TestCase):
                 control.NamespaceControlError,
                 pattern,
             ):
-                control.validate_receipt(payload, request, "activate")
+                control.validate_receipt(
+                    payload,
+                    request,
+                    "activate",
+                    "a" * 32,
+                    control.receipt_request(request),
+                )
 
     def test_the_real_file_can_be_executed_as_a_script(self):
         environment = os.environ.copy()
