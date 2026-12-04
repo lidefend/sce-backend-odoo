@@ -3893,6 +3893,15 @@ RULES = (
     ), (
         "verify.daily.runtime.namespace.control.unit",
     )),
+    Rule((
+        "scripts/ops/daily_runtime_duty_database_lifecycle.py",
+        "scripts/ops/test_daily_runtime_duty_database_lifecycle.py",
+        "scripts/ops/platform_database_lifecycle_apply.py",
+        "make/daily_candidate.mk",
+    ), (
+        "verify.daily.duty.database_lifecycle",
+        "verify.platform.database.lifecycle.unit",
+    )),
     # The daily-runtime read-only inventories and the governed stand-down entry
     # each carry their own non-zero unit target. Editing one of those tools, its
     # tests, or the declaration it consumes used to fall through to

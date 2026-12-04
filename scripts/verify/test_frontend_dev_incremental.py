@@ -4304,6 +4304,30 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertEqual(select_targets([path]), targets)
 
+    def test_database_lifecycle_transport_paths_select_the_governed_entry(self) -> None:
+        expected = (
+            "scripts/ops/daily_runtime_duty_database_lifecycle.py",
+            "scripts/ops/test_daily_runtime_duty_database_lifecycle.py",
+            "scripts/ops/platform_database_lifecycle_apply.py",
+        )
+        for path in expected:
+            with self.subTest(path=path):
+                self.assertEqual(
+                    select_targets([path]),
+                    [
+                        "verify.daily.duty.database_lifecycle",
+                        "verify.platform.database.lifecycle.unit",
+                    ],
+                )
+        self.assertEqual(
+            select_targets(["make/daily_candidate.mk"]),
+            [
+                "verify.daily.duty.database_lifecycle",
+                "verify.platform.database.lifecycle.unit",
+                "verify.r10.performance_ab.profile",
+            ],
+        )
+
     def test_execution_pitfall_sources_route_to_their_own_gate(self) -> None:
         expected = {
             ".agent/EXECUTION_PITFALLS.md": [

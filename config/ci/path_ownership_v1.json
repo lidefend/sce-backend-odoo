@@ -939,6 +939,25 @@
       "local_targeted": true
     },
     {
+      "id": "daily_runtime_database_lifecycle",
+      "patterns": [
+        "scripts/ops/daily_runtime_duty_database_lifecycle.py",
+        "scripts/ops/test_daily_runtime_duty_database_lifecycle.py",
+        "scripts/ops/platform_database_lifecycle_apply.py",
+        "make/daily_candidate.mk"
+      ],
+      "risk": "high",
+      "frontend": false,
+      "backend": false,
+      "backend_runtime": false,
+      "control_plane": true,
+      "tool_checks": [
+        "verify.daily.duty.database_lifecycle",
+        "verify.platform.database.lifecycle.unit"
+      ],
+      "local_targeted": true
+    },
+    {
       "id": "frontend_runtime",
       "patterns": [
         "frontend/**"
