@@ -14,9 +14,9 @@ Generated from repository source files. This report is informational during the 
 | ---: | --- | --- |
 | 7960 | Python source | `addons/smart_core/core/unified_page_contract_v2_assembler.py` |
 | 7092 | Python source | `scripts/verify/frontend_scene_component_bridge_guard.py` |
-| 6915 | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
+| 6918 | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
 | 6751 | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
-| 6647 | Python source | `scripts/verify/frontend_dev_incremental.py` |
+| 6649 | Python source | `scripts/verify/frontend_dev_incremental.py` |
 | 6606 | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
 | 5285 | Python source | `scripts/verify/business_config_approval_runtime_smoke.py` |
 | 5028 | JavaScript source | `scripts/verify/local_dev_candidate_visual_smoke.mjs` |
@@ -204,7 +204,7 @@ Generated from repository source files. This report is informational during the 
 | 992 | Python source | `addons/smart_construction_core/tests/test_boq_dangerous_import_handler.py` |
 | 986 | Python source | `scripts/ci/test_backend_test_suite_dispatch_contract.py` |
 | 981 | Python source | `addons/smart_core/delivery/product_policy_catalog_sync_service.py` |
-| 973 | Python source | `scripts/release/test_locked_menu_policy_contract.py` |
+| 977 | Python source | `scripts/release/test_locked_menu_policy_contract.py` |
 | 973 | Python source | `scripts/verify/local_dev_runtime_contract_role_matrix_probe.py` |
 | 965 | Python source | `scripts/ops/test_daily_runtime_duty_identity.py` |
 | 963 | Python source | `addons/smart_construction_core/models/core/labor_management.py` |
@@ -290,9 +290,9 @@ Generated from repository source files. This report is informational during the 
 | ---: | --- | --- | --- |
 | 7960 | split_plan_required | Python source | `addons/smart_core/core/unified_page_contract_v2_assembler.py` |
 | 7092 | split_plan_required | Python source | `scripts/verify/frontend_scene_component_bridge_guard.py` |
-| 6915 | split_plan_required | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
+| 6918 | split_plan_required | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
 | 6751 | split_plan_required | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
-| 6647 | split_plan_required | Python source | `scripts/verify/frontend_dev_incremental.py` |
+| 6649 | split_plan_required | Python source | `scripts/verify/frontend_dev_incremental.py` |
 | 6606 | split_plan_required | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
 | 5285 | split_plan_required | Python source | `scripts/verify/business_config_approval_runtime_smoke.py` |
 | 5028 | split_plan_required | JavaScript source | `scripts/verify/local_dev_candidate_visual_smoke.mjs` |

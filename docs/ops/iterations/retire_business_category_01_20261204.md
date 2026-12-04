@@ -312,3 +312,10 @@ Python 3.10 兼容性现在只选实际变化的四个独立生产工具及对�
 本地实际聚合入口 v2 (`.runtime/local-precise-aggregate-execution-v2.log`) 已消除 4 个 unmapped paths，但在第 11 个目标发现 schema 身份漂移：权威 schema 的摘要是 10624211f3fde557f88ceee41b1150e45bc40159a3468bb31070f354c7f5ac66，运行时及 4 个文档示例仍发布旧摘要。归属为 baseline_evidence_defect / PIT-083，保留真实摘要相等断言。通过原有 `contract.schema.declaration.sync` 仅同步这 5 个声明字符串，没有修改生成/调度算法。`verify.backend.contract_lifecycle.authority` 通过，原始日志 `.runtime/schema-identity-alignment.log`。
 
 此产品身份修正已实际触发精准选择器的 `precise_validation_mapping_required`，证明新输入不能继承旧匹配。将以该同步后的不可变提交作为新的 reviewed_input_head，保留原 base、原验证义务及未闭合依赖声明；它是执行范围绑定，不代表自动通过。后续完整本地聚合回跑与新精确 HEAD CI 仍待完成。
+
+
+安装基线已完成：`.runtime/test-baseline/1796378573363839036/receipt.json` passed、count=3，source/test_surface/profile/image unchanged，cleanup=absent；`.runtime/local-precise-generation-installed.log` 保存入口日志。离线 -k 全选中范围完成后暴露 5 项独立问题，失败原证据 `.runtime/local-precise-selected-offline.log` 保留：文档数量常量、导航测试误改未知模型语义、退役分类确认框后脚本计数、初始化夹具缺显式安装声明、schema 身份变化后缓存输入摘要。前四项只修验证载体，保留集合/身份/缺失原生动作断言；文档一致性不作为数据库事实证据。
+
+缓存输入守卫要求 schema 身份变化同步缓存版本及摘要：按守卫固定 v189，只有缓存身份声明变化，没有调整生成和调度算法。受影响缓存/生成单测及 assembler 守卫验证此变化；数据库基线已经完成，不因 P4 聚合器回跑重复启动数据库。`ci.local.iteration` 的 generation 模式显式区分本地 `.baseline.unit` 和 `deferred_remote` 的 `.baseline.installed`；精确 HEAD 远端仍须执行并对账 3 个方法，不能用本地延后状态冒充通过。普通 configuration 车道继续本地事实对账，不受此分工改变。
+
+所有者新增方向：后续数据库对账按变化事实及受影响契约增量执行，包含新增/修改/删除；本轮完整退役基线不得变成日常配置默认范围。
