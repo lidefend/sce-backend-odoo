@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 from odoo.tests import tagged
 from odoo.tests.common import TransactionCase
+from odoo.exceptions import AccessError
 from odoo.tools.safe_eval import safe_eval
 from odoo.tools.convert import convert_file
 
@@ -77,6 +78,66 @@ class TestContractHandlingPagePolicy(TransactionCase):
                     self.env.ref("smart_construction_core.%s" % category_xmlid),
                 )
 
+    def test_capability_catalog_keeps_static_product_explanation(self):
+        action = self.env.ref("smart_construction_core.action_sc_business_category")
+        menu = self.env.ref("smart_construction_core.menu_sc_business_category")
+        category = self.env.ref("smart_construction_core.business_category_contract_income")
+        result = UiContractV2Handler(self.env, su_env=self.env["ir.model"].sudo().env).handle({
+            "model": "sc.business.category", "view_type": "form",
+            "action_id": action.id, "menu_id": menu.id, "record_id": category.id,
+            "client_type": "web_pc", "accepted_contract_versions": ["2.7.x"],
+            "render_profile": "readonly",
+        })
+        envelope = result.to_legacy_dict() if hasattr(result, "to_legacy_dict") else result
+        self.assertTrue(envelope.get("ok"), envelope)
+        nodes = list(self._nodes(envelope["data"]["layoutContract"]["containerTree"]))
+        explanations = [node for node in nodes if "本目录由产品发布维护" in str(node.get("text", ""))]
+        self.assertTrue(explanations, "The native static explanation must survive contract generation")
+        self.assertTrue(all(node.get("semanticType") != "feedback_message" for node in explanations))
+
+    def test_scenario_definitions_are_read_only_to_enterprise_configuration(self):
+        groups = self.env.ref("base.group_user") | self.env.ref(
+            "smart_construction_core.group_sc_cap_business_config_admin"
+        )
+        actor = self.env["res.users"].with_context(no_reset_password=True).create({
+            "name": "Scenario definition reader", "login": "scenario_definition_reader",
+            "groups_id": [(6, 0, groups.ids)],
+        })
+        maintainer = self.env["res.users"].with_context(no_reset_password=True).create({
+            "name": "Scenario product maintainer", "login": "scenario_product_maintainer",
+            "groups_id": [(6, 0, (self.env.ref("base.group_user") | self.env.ref(
+                "smart_construction_core.group_sc_cap_config_admin"
+            )).ids)],
+        })
+        scenario = self.env["sc.product.scenario"].with_user(maintainer).create({
+            "name": "Synthetic product definition", "code": "test.authority.definition",
+        })
+        entry = self.env["sc.product.scenario.entry"].with_user(maintainer).create({
+            "scenario_id": scenario.id,
+            "menu_id": self.env.ref("smart_construction_core.menu_sc_construction_contract").id,
+        })
+        for record, create_vals in (
+            (scenario, {"name": "Forbidden", "code": "test.authority.forbidden"}),
+            (entry, {"scenario_id": scenario.id, "menu_id": entry.menu_id.id}),
+        ):
+            with self.subTest(model=record._name):
+                reader_record = record.with_user(actor)
+                self.assertEqual(reader_record.read(["id"])[0]["id"], record.id)
+                for operation in ("create", "write", "unlink"):
+                    with self.subTest(operation=operation), self.assertRaises(AccessError):
+                        if operation == "create":
+                            reader_record.create(create_vals)
+                        elif operation == "write":
+                            reader_record.write({"sequence": 99})
+                        else:
+                            reader_record.unlink()
+                record.write({"sequence": 31})
+                self.assertEqual(record.sequence, 31)
+        entry.unlink()
+        scenario.unlink()
+        self.assertFalse(entry.exists())
+        self.assertFalse(scenario.exists())
+
     def test_direct_model_binding_remains_authoritative(self):
         resolved = self.assembler._business_category_from_context(
             {"context": {"default_business_category_code": "contract.income"}},
@@ -126,6 +187,13 @@ class TestContractHandlingPagePolicy(TransactionCase):
                      "context": context, "render_profile": profile}, action=action.read()[0])
                 self.assertEqual(page["business_form_policy"]["category_code"], code)
                 self.assertEqual(page["business_form_policy"]["layout_fields"], [])
+                self.assertEqual(page["business_form_policy"]["source_status"], "product_release")
+                self.assertEqual(
+                    page["business_form_policy"]["authority_layer"],
+                    "P1_industry_standard_business_policy",
+                )
+                self.assertFalse(page["business_form_policy"]["authority"]["tenant_editable"])
+                self.assertEqual(page["business_form_policy"]["authority"]["structure_mode"], "fallback_only")
                 self.assertEqual(page["field_policies"]["state"]["visible_profiles"], ["edit", "readonly"])
                 self.assertEqual(page["field_policies"]["tax_id"]["required_profiles"], ["create", "edit"])
 

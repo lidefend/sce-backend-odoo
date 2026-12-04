@@ -56,6 +56,7 @@ from ..utils.contract_governance import (
     resolve_contract_surface,
 )
 from ..utils.extension_hooks import call_extension_hook_first
+from ..utils.backend_contract_boundaries import business_category_policy_authority
 from ..core.workflow_contract_injection import inject_workflow_contract
 from ..utils.load_contract_response_cache import (
     CONTRACT_PROJECTION_HOT_CACHE,
@@ -106,7 +107,7 @@ REASON_SCENE_ACTION_BINDING_INVALID = _authority.REASON_SCENE_ACTION_BINDING_INV
 # contract on the delivery face.  Every change to the assembly inputs must
 # re-pin this literal, and scripts/verify/unified_page_contract_v2_assembler_guard.py
 # fails closed on a drift instead of letting the cache hide the change.
-ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v184"
+ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v186"
 
 
 def _create_defaults_fingerprint(env, model_name, params, ui_params):
@@ -2554,6 +2555,7 @@ class UiContractV2Handler(BaseIntentHandler):
             })
         if not slots:
             return
+        category_authority = business_category_policy_authority()
         source_contract["form_structure_contract"] = {
             "source": "ui.contract.v2.form_structure_contract",
             "structureVersion": "1.1",
@@ -2588,6 +2590,9 @@ class UiContractV2Handler(BaseIntentHandler):
                 "governed_form_structure": True,
                 "governance_source": {
                     "source": str(policy.get("source") or "business_category_form_policy"),
+                    "sourceStatus": category_authority["source_status"],
+                    "authorityLayer": category_authority["authority_layer"],
+                    "structureMode": category_authority["structure_mode"],
                     **({"categoryId": int(policy.get("category_id"))} if policy.get("category_id") else {}),
                     **({"categoryCode": str(policy.get("category_code"))} if policy.get("category_code") else {}),
                     **({"targetModel": str(policy.get("target_model"))} if policy.get("target_model") else {}),

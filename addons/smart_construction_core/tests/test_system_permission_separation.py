@@ -28,7 +28,6 @@ class TestSystemPermissionSeparation(BusinessTransactionCase):
             'sc.approval.step', 'sc.approval.scope', 'sc.approval.scope.user.wizard',
             'sc.dictionary', 'project.dictionary', 'project.cost.code',
             'sc.project.stage.requirement.item', 'sc.project.member.assignment',
-            'sc.product.scenario', 'sc.product.scenario.entry',
             'sc.product.system.settings', 'ui.business.config.contract',
             'ui.business.config.change.set', 'ui.business.config.change.set.item',
             'ui.menu.config.policy', 'ui.form.field.policy', 'ui.form.custom.field.wizard',
@@ -39,6 +38,15 @@ class TestSystemPermissionSeparation(BusinessTransactionCase):
             for operation in ('read', 'create', 'write'):
                 with self.subTest(model=name, operation=operation):
                     self.assertTrue(model.check_access_rights(operation, raise_exception=False))
+        # Product definitions are inspected here; company enablement has its
+        # own authority and must not grant writes to the global definition.
+        for name in ('sc.business.category', 'sc.product.scenario', 'sc.product.scenario.entry'):
+            model = self.env[name].with_user(self.manager)
+            with self.subTest(model=name, operation='read'):
+                self.assertTrue(model.check_access_rights('read', raise_exception=False))
+            for operation in ('create', 'write', 'unlink'):
+                with self.subTest(model=name, operation=operation):
+                    self.assertFalse(model.check_access_rights(operation, raise_exception=False))
         for name in ('res.company', 'ir.sequence'):
             model = self.env[name].with_user(self.manager)
             self.assertTrue(model.check_access_rights('write', raise_exception=False))

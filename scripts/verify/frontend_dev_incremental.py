@@ -469,6 +469,15 @@ RULES = (
         "addons/smart_core/tests/test_business_config_surface.py",
     ), ("verify.business_config.unit",)),
     Rule((
+        "addons/smart_core/utils/backend_contract_boundaries.py",
+    ), ("verify.business_config.unit",)),
+    Rule((
+        "addons/smart_construction_core/views/support/business_category_views.xml",
+    ), (
+        "verify.role_capability_group_authority.unit",
+        "verify.frontend.navigation_shell.unit",
+    )),
+    Rule((
         "addons/smart_core/handlers/scene_health.py",
         "addons/smart_core/tests/test_scene_health_params.py",
     ), ("verify.p0_contract_producer.p0a.backend_unit",)),

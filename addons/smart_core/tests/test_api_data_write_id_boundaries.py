@@ -343,6 +343,19 @@ class TestApiDataWriteIdBoundaries(unittest.TestCase):
         self.assertEqual(result["error"]["reason_code"], "UNSUPPORTED_SOURCE")
         self.assertIn("专用配置入口", result["error"]["message"])
 
+    def test_product_definition_model_cannot_use_generic_write_proxy(self):
+        handler = self.module.ApiDataWriteHandler(
+            env={"sc.business.category": _Model()},
+            params={"model": "sc.business.category", "id": 9, "vals": {"name": "Tenant rewrite"}},
+        )
+
+        result = handler.handle(payload={"intent": "api.data.write"})
+
+        self.assertFalse(result["ok"])
+        self.assertEqual(result["code"], 403)
+        self.assertEqual(result["error"]["reason_code"], "UNSUPPORTED_SOURCE")
+        self.assertIn("产品发布入口", result["error"]["message"])
+
 
 
 if __name__ == "__main__":

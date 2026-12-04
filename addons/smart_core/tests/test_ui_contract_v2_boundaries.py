@@ -6604,6 +6604,13 @@ class TestUiContractV2Boundaries(unittest.TestCase):
             source["form_structure_contract"]["structureAuthority"],
             "task_sections",
         )
+        governance_source = source["form_structure_contract"]["sourceAuthority"]["governance_source"]
+        self.assertEqual(governance_source["sourceStatus"], "product_release")
+        self.assertEqual(
+            governance_source["authorityLayer"],
+            "P1_industry_standard_business_policy",
+        )
+        self.assertEqual(governance_source["structureMode"], "fallback_only")
 
     def test_real_payment_contract_only_annotates_existing_native_fields(self):
         repository = Path(__file__).resolve().parents[3]

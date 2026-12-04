@@ -47,7 +47,10 @@ from ..utils.reason_codes import (
     REASON_USER_ERROR,
     failure_meta_for_reason,
 )
-from ..utils.backend_contract_boundaries import is_business_config_runtime_model
+from ..utils.backend_contract_boundaries import (
+    is_business_config_runtime_model,
+    is_product_definition_model,
+)
 
 _logger = logging.getLogger(__name__)
 
@@ -252,6 +255,8 @@ class _ApiDataMutationHandler(BaseIntentHandler):
 
         if not model:
             return self._err(400, "缺少参数 model", REASON_MISSING_PARAMS)
+        if is_product_definition_model(model):
+            return self._err(403, f"产品定义模型必须通过产品发布入口写入: {model}", REASON_UNSUPPORTED_SOURCE)
         if is_business_config_runtime_model(model):
             return self._err(403, f"运行时配置模型必须通过专用配置入口写入: {model}", REASON_UNSUPPORTED_SOURCE)
         if model not in self.env:
