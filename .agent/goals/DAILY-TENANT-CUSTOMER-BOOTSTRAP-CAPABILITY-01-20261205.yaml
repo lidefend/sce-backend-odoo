@@ -1,0 +1,42 @@
+schema_version: 1
+goal:
+  id: DAILY-TENANT-CUSTOMER-BOOTSTRAP-CAPABILITY-01-20261205
+  title: Supply the signed tenant import with its required maintenance capability
+  status: verification_pending
+  kind: governed_delivery
+  baseline_sha: 3066c15b12c091bd5d5d6aa549820a8cba10b795
+  formal_product_layer: P4
+  layer_target: signed customer development bootstrap transport
+  module: daily_runtime_ops
+  standard_vs_user_specific: platform delivery transport for a signed customer-specific manifest
+  why_here: the P4 transport creates the ephemeral signed-import capability and encodes the target command
+  why_not_elsewhere: the signed-import producer already owns capability verification; platform or customer business code must not weaken it
+  blast_radius:
+    - one capability generation expression
+    - one runtime contract validation
+    - one focused negative regression
+  scope:
+    - .agent/active-runs.json
+    - .agent/goals/DAILY-TENANT-CUSTOMER-BOOTSTRAP-CAPABILITY-01-20261205.yaml
+    - .agent/goals/DAILY-TENANT-CUSTOMER-BOOTSTRAP-ENV-CONTEXT-01-20261205.yaml
+    - .agent/runs/DAILY-TENANT-CUSTOMER-BOOTSTRAP-CAPABILITY-01-20261205/run.json
+    - .agent/runs/DAILY-TENANT-CUSTOMER-BOOTSTRAP-ENV-CONTEXT-01-20261205/run.json
+    - docs/ops/iterations/daily_tenant_customer_bootstrap_capability_01_20261205.md
+    - scripts/ops/daily_runtime_tenant_customer_bootstrap.py
+    - scripts/ops/test_daily_runtime_tenant_customer_bootstrap.py
+  acceptance:
+    - the generated maintenance capability is 64 lowercase hexadecimal characters
+    - short or malformed capabilities are rejected before remote execution
+    - the focused bootstrap unit target passes with a non-zero test count
+    - the exact candidate passes required PR CI and merges through the protected PR path
+    - the signed practice apply succeeds and readback proves customer registration, business role and clean business counts
+    - the practice tenant accepts ordinary password login and exposes system.init to the business administrator
+  exclusions:
+    - no change to smart_core capability verification
+    - no production tenant onboarding
+    - no business data writes beyond the signed first-admin bootstrap
+    - no frontend or product contract change
+  rollback:
+    action: revert the transport correction and do not replay an unapproved manifest
+    production_effect: the practice tenant remains without a committed customer company registration
+  next_exact_step: commit the verified candidate, publish it, and close the exact-head required checks

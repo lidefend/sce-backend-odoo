@@ -2,7 +2,7 @@ schema_version: 1
 goal:
   id: DAILY-TENANT-CUSTOMER-BOOTSTRAP-ENV-CONTEXT-01-20261205
   title: Correct the customer bootstrap temporary Odoo environment construction
-  status: active
+  status: completed
   kind: governed_delivery
   baseline_sha: e09d573b80dba169b5a7eb1839d5973a87d94ef1
   formal_product_layer: P4

@@ -125,14 +125,14 @@ class TenantCustomerBootstrapTests(unittest.TestCase):
         contract = bootstrap.runtime_contract(
             manifest(),
             {"ADMIN_PASSWD": "practice-secret", "SC_BOOTSTRAP_LOGIN": "admin"},
-            "c" * 32,
+            "c" * 64,
         )
         self.assertEqual(contract["admin_password"], "practice-secret")
         with self.assertRaisesRegex(bootstrap.BootstrapError, "password_sha256"):
             bootstrap.runtime_contract(
                 manifest(),
                 {"ADMIN_PASSWD": "wrong", "SC_BOOTSTRAP_LOGIN": "admin"},
-                "c" * 32,
+                "c" * 64,
             )
 
     def test_remote_command_binds_target_and_capability(self):
@@ -140,7 +140,7 @@ class TenantCustomerBootstrapTests(unittest.TestCase):
         contract = bootstrap.runtime_contract(
             manifest(),
             {"ADMIN_PASSWD": "practice-secret", "SC_BOOTSTRAP_LOGIN": "admin"},
-            "c" * 32,
+            "c" * 64,
         )
         command = bootstrap.remote_command(duty, contract)
         self.assertIn("sc-tenant-practice-dev-odoo-1", command)
@@ -148,11 +148,19 @@ class TenantCustomerBootstrapTests(unittest.TestCase):
         self.assertIn("SC_TENANT_PAYLOAD_MAINTENANCE_CAPABILITY", command)
         self.assertNotIn("practice-secret", command)
 
+    def test_capability_requires_the_signed_import_hex_length(self):
+        with self.assertRaisesRegex(bootstrap.BootstrapError, "64 lowercase hex"):
+            bootstrap.runtime_contract(
+                manifest(),
+                {"ADMIN_PASSWD": "practice-secret", "SC_BOOTSTRAP_LOGIN": "admin"},
+                "c" * 32,
+            )
+
     def test_embedded_program_compiles(self):
         contract = bootstrap.runtime_contract(
             manifest(),
             {"ADMIN_PASSWD": "practice-secret", "SC_BOOTSTRAP_LOGIN": "admin"},
-            "c" * 32,
+            "c" * 64,
         )
         contract["database"] = "sc_tenant_practice_dev"
         source = bootstrap.remote_script("apply", contract)
@@ -167,7 +175,7 @@ class TenantCustomerBootstrapTests(unittest.TestCase):
         contract = bootstrap.runtime_contract(
             manifest(),
             {"ADMIN_PASSWD": "practice-secret", "SC_BOOTSTRAP_LOGIN": "admin"},
-            "c" * 32,
+            "c" * 64,
         )
         contract["database"] = "sc_tenant_practice_dev"
         receipt = {

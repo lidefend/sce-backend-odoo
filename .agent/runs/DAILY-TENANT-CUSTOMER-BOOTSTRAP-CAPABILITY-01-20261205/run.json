@@ -1,0 +1,63 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "3066c15b12c091bd5d5d6aa549820a8cba10b795",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/DAILY-TENANT-CUSTOMER-BOOTSTRAP-CAPABILITY-01-20261205.yaml",
+    ".agent/goals/DAILY-TENANT-CUSTOMER-BOOTSTRAP-ENV-CONTEXT-01-20261205.yaml",
+    ".agent/runs/DAILY-TENANT-CUSTOMER-BOOTSTRAP-CAPABILITY-01-20261205/run.json",
+    ".agent/runs/DAILY-TENANT-CUSTOMER-BOOTSTRAP-ENV-CONTEXT-01-20261205/run.json",
+    "docs/ops/iterations/daily_tenant_customer_bootstrap_capability_01_20261205.md",
+    "scripts/ops/daily_runtime_tenant_customer_bootstrap.py",
+    "scripts/ops/test_daily_runtime_tenant_customer_bootstrap.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "repository unit tests; no database or service access during local validation"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.daily.runtime.tenant.customer_bootstrap.unit and make ci.local.iteration",
+      "reason": "Validate the ephemeral capability contract and affected P4 transport without a runtime write."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Validate the correction against the current main baseline."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI",
+      "reason": "This is a bounded P4 transport correction and does not alter release qualification."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "No frontend or shared contract surface is changed."
+    }
+  },
+  "checks": {
+    "tenant_customer_bootstrap": {
+      "target": "verify.daily.runtime.tenant.customer_bootstrap.unit",
+      "inputs": [
+        "scripts/ops/daily_runtime_tenant_customer_bootstrap.py",
+        "scripts/ops/test_daily_runtime_tenant_customer_bootstrap.py",
+        "scripts/ops/daily_runtime_duty_identity.py",
+        "scripts/ops/daily_runtime_duty_payload.py",
+        "config/ops/daily_runtime_database_duties.v1.json",
+        "make/codex.mk"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Commit the verified candidate, publish it, and close the exact-head required checks.",
+  "id": "DAILY-TENANT-CUSTOMER-BOOTSTRAP-CAPABILITY-01-20261205",
+  "branch": "fix/tenant-customer-bootstrap-capability-20261205",
+  "status": "verification_pending",
+  "goal": ".agent/goals/DAILY-TENANT-CUSTOMER-BOOTSTRAP-CAPABILITY-01-20261205.yaml",
+  "record": "docs/ops/iterations/daily_tenant_customer_bootstrap_capability_01_20261205.md"
+}

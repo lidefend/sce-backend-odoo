@@ -48,10 +48,10 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Validate and publish the corrected Odoo environment construction.",
+  "next_exact_step": "Retry the signed practice apply under the capability correction run.",
   "id": "DAILY-TENANT-CUSTOMER-BOOTSTRAP-ENV-CONTEXT-01-20261205",
   "branch": "fix/tenant-customer-bootstrap-env-context-20261205",
-  "status": "active",
+  "status": "completed",
   "goal": ".agent/goals/DAILY-TENANT-CUSTOMER-BOOTSTRAP-ENV-CONTEXT-01-20261205.yaml",
   "record": "docs/ops/iterations/daily_tenant_customer_bootstrap_env_context_01_20261205.md"
 }
