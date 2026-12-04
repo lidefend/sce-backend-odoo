@@ -1,19 +1,22 @@
-"""Pure declarations shared by scenario organization producers and consumers."""
+"""Installation declarations for offline tooling/tests; runtime reads the database."""
 from __future__ import annotations
 
-import json
+import ast
+from xml.etree import ElementTree
 from pathlib import Path
 
 
 SURFACE_PATH = (
     Path(__file__).resolve().parents[1]
     / "data"
-    / "scenario_product_surface.json"
+    / "product_scenario_seed.xml"
 )
 
 
 def _load_surface() -> dict:
-    surface = json.loads(SURFACE_PATH.read_text(encoding="utf-8"))
+    tree = ElementTree.parse(SURFACE_PATH)
+    surface = ast.literal_eval(tree.find(".//function[@name='import_scenario_product_surface']/value").get('eval'))
+    surface['direct_platform_pages'] = ast.literal_eval(tree.find(".//function[@name='initialize_navigation_entry_exemptions']/value").get('eval'))
     if not isinstance(surface, dict):
         raise ValueError("scenario product surface must be an object")
     return surface

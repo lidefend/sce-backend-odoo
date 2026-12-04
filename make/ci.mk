@@ -1964,4 +1964,9 @@ verify.ci.orm_selection.unit: verify.contract.mechanism_impact.unit
 
 .PHONY: verify.configuration.fact_validity.orm
 verify.configuration.fact_validity.orm: guard.prod.forbid
-	@$(MAKE) --no-print-directory local.test.test MODULE=smart_construction_core TEST_TAGS=/smart_construction_core:TestConfigurationFactValidity
+	@python3 scripts/ci/contract_mechanism_impact.py --configuration-test
+
+# Installation plus direct fact/contract reconciliation, without class regressions.
+.PHONY: verify.configuration.database_facts
+verify.configuration.database_facts: guard.prod.forbid
+	@$(MAKE) --no-print-directory local.test.test MODULE=smart_construction_core TEST_TAGS=/smart_construction_core:TestScenarioDirectInitialization.test_installed_database_facts_match_contract

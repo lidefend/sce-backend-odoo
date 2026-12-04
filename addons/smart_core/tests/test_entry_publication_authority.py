@@ -540,10 +540,10 @@ class EntryPublicationTest(unittest.TestCase):
         scope = {"_text": lambda value: str(value or "").strip()}
         exec(compile(ast.Module(body=[key_reader], type_ignores=[]), str(path), "exec"), scope)
         authority = {"primary_actions": [{"action_id": 775, "menu_id": 42, **target}]}
-        for release_key in ("published.aggregate", "system.menu_43"):
+        for release_key, expected_count in (("published.aggregate", 1), ("system.menu_42", 1), ("system.menu_43", 0)):
             result = self.project(authority, filter_nodes=lambda nodes: [
                 row for row in nodes if release_key in scope["_node_release_gate_keys"](row)])
-            self.assertEqual(len(result["primary_actions"]), 1, release_key)
+            self.assertEqual(len(result["primary_actions"]), expected_count, release_key)
 
     def test_shared_normalizer_resolves_current_refs_and_preserves_scene(self):
         path = ROOT / "delivery/delivery_engine.py"

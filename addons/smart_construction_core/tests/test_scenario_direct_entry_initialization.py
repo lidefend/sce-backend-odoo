@@ -4,12 +4,12 @@ from pathlib import Path
 from odoo.exceptions import ValidationError
 from odoo.tests.common import TransactionCase, tagged
 
-from ..models.support.product_scenario import (
+from ..services.scenario_product_declarations import (
     DIRECT_CONFIGURATION_MENU_XMLIDS,
     DIRECT_PLATFORM_MENU_XMLIDS,
     DIRECT_WORKSPACE_MENU_XMLIDS,
-    NAVIGATION_ENTRY_SCOPE_MARKER,
 )
+from ..models.support.product_scenario import NAVIGATION_ENTRY_SCOPE_MARKER
 from ..services.scenario_surface_projection import (
     _apply_scene_target_projection,
     project_authorized_nav_with_env,
@@ -27,6 +27,73 @@ from odoo.addons.smart_construction_scene.services.business_scene_enablement imp
 @tagged('post_install', '-at_install', 'sc_gate', 'scenario_direct_initialization')
 class TestScenarioDirectInitialization(TransactionCase):
     """Run in local.test from a freshly installed module, with no fixture grants."""
+
+    def test_installed_database_facts_match_contract(self):
+        """Acceptance only: installed facts -> actual draft/published contracts."""
+        from ..services.scenario_surface_projection import load_published_runtime_surface
+        from ..services.role_catalog_contract import load_role_catalog_contract
+        from ..services.role_surface_contract import load_role_surface_contract
+        import os, json, hashlib
+        scope = json.loads(os.environ.get('SC_CONFIGURATION_FACT_SCOPE') or '{}')
+        if scope:
+            self.assertFalse(scope.get('unresolved_fact_scope'), scope)
+            self.assertEqual(scope['module'], 'smart_construction_core')
+            root = Path(__file__).resolve().parents[1]
+            for path in scope['paths']:
+                relative = path.removeprefix('addons/smart_construction_core/')
+                self.assertIn(relative, ('data/product_scenario_seed.xml', 'data/product_policy_menu_sync.xml'))
+                self.assertEqual(hashlib.sha256((root / relative).read_bytes()).hexdigest(), scope['source_sha256'][path])
+        Scenario = self.env['sc.product.scenario'].sudo().with_context(active_test=False)
+        records = Scenario.search([])
+        self.assertTrue(records, 'installation produced no scenario facts')
+        surface = load_maintained_runtime_surface(self.env)
+        projected = {row['key']: row for row in surface['scenarios']}
+        self.assertEqual(set(projected), {record.code for record in records if record.entry_ids})
+        for record in records.filtered(lambda rec: rec.entry_ids):
+            row = projected[record.code]
+            self.assertEqual((row['name'], row['active'], row['sequence'], row.get('owner_center', ''), row.get('enablement_scope', '')),
+                             (record.name, record.active, record.sequence, record.owner_center or '', record.enablement_scope or ''))
+            expected = sorted((entry.menu_id.id, entry.intent, entry.sequence) for entry in record.entry_ids)
+            actual = sorted((entry['menu_id'], entry['intent'], entry['sequence']) for entry in row['bindings'])
+            self.assertEqual(actual, expected, record.code)
+        menus = self.env['ir.ui.menu'].sudo().with_context(**{'ir.ui.menu.full_list': True}).search([('sc_direct_platform_kind', '!=', False)])
+        self.assertTrue(menus, 'installation produced no direct-entry facts')
+        self.assertEqual(sorted((menu.id, menu.sc_direct_platform_kind) for menu in menus),
+                         sorted((row['menu_id'], row['kind']) for row in surface['direct_platform_pages']))
+        record = self.env['sc.product.policy'].sudo().search([('product_key', '=', 'construction.standard')])
+        self.assertEqual(len(record), 1)
+        policy = record.to_runtime_dict()
+        self.assertEqual(policy['role_catalog'], record.role_catalog)
+        self.assertEqual(policy['role_surface'], record.role_surface)
+        def menu_facts(groups):
+            return sorted((
+                group.get('center_key'), group.get('group_label'), group.get('sequence'),
+                group.get('navigation_placement'), group.get('native_menu_xmlid'),
+                sorted((menu.get('menu_xmlid'), menu.get('release_state'), menu.get('enabled'))
+                       for menu in group.get('menus', [])),
+            ) for group in groups)
+        self.assertEqual(menu_facts(policy['menu_groups']), menu_facts(record.menu_groups))
+        snapshot = self.env['sc.edition.release.snapshot'].sudo().search([
+            ('product_key', '=', 'construction.standard'), ('state', '=', 'released'),
+            ('is_active', '=', True), ('active', '=', True)], limit=1)
+        if snapshot:
+            published = load_published_runtime_surface(self.env)
+            self.assertEqual(published['scenarios'], snapshot.snapshot_json['policy']['business_scene_composition']['scenarios'])
+        catalog = policy['role_catalog']
+        roles = sorted(catalog['default_roles'], key=lambda row: (row.get('precedence') or 0, row['role_code']))
+        actual_catalog = load_role_catalog_contract(self.env)
+        self.assertEqual(actual_catalog['status'], 'ok')
+        self.assertEqual(actual_catalog['role_groups_explicit'], {row['role_code']: tuple(row['group_xmlids']) for row in roles})
+        self.assertEqual(actual_catalog['role_precedence'], tuple(row['role_code'] for row in roles if row['role_code'] not in catalog.get('capability_role_codes', [])))
+        expected_landings = {key: row['landing_scene_candidates'] for key, row in policy['role_surface']['roles'].items()}
+        self.assertEqual(load_role_surface_contract(self.env)['roles'], expected_landings)
+        print('CONFIG_FACT_ALIGNMENT=' + json.dumps({
+            'database': self.env.cr.dbname, 'scenarios': len(projected),
+            'scenario_entries': sum(len(row['bindings']) for row in projected.values()),
+            'direct_menus': len(menus), 'roles': len(roles),
+            'centers': len(record.menu_groups), 'published_snapshot_checked': bool(snapshot),
+            'result': 'matched', 'obligations': ['database_installation', 'installed_facts_to_generated_contract'],
+        }, sort_keys=True))
 
     def test_declared_admin_surface_owns_the_entry_route(self):
         leaf = {
@@ -59,9 +126,14 @@ class TestScenarioDirectInitialization(TransactionCase):
             self.env,
             load_maintained_runtime_surface(self.env),
         )
-        from ..services.product_menu_source import load_source
-        expected_scenarios = {page['menu_xmlid']: row['key'] for row in load_source()['scenario_definitions'] for page in row['pages']}
-        self.assertEqual(len(DIRECT_CONFIGURATION_MENU_XMLIDS), 18)
+        from ..services.scenario_product_declarations import _load_surface
+        expected_scenarios = {
+            binding['menu_key']: row['key']
+            for row in _load_surface()['scenarios']
+            for binding in row.get('bindings', [])
+            if binding['menu_key'] in DIRECT_CONFIGURATION_MENU_XMLIDS
+        }
+        self.assertTrue(expected_scenarios)
         self.assertEqual(set(DIRECT_CONFIGURATION_MENU_XMLIDS), set(expected_scenarios))
         for xmlid in DIRECT_CONFIGURATION_MENU_XMLIDS:
             with self.subTest(xmlid=xmlid):

@@ -121,7 +121,7 @@ class ScProductPolicy(models.Model):
                     vals["capabilities"] = normalized_capabilities
         draft_fields = {"menu_groups", "scenes", "business_scene_composition", "capabilities", "scene_version_bindings", "state",
                         "access_level", "allowed_role_codes", "label", "version", "active",
-                        "product_key", "base_product_key", "edition_key"} & set(vals)
+                        "product_key", "base_product_key", "edition_key", "role_catalog", "role_surface"} & set(vals)
         if draft_fields:
             from odoo.exceptions import ValidationError
             for rec in self:

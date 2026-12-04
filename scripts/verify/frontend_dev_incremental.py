@@ -4419,7 +4419,7 @@ def select_targets(paths: list[str]) -> list[str]:
 
 def configuration_scope_for_iteration(paths, *, root=None, source_head="WORKTREE"):
     root = ROOT if root is None else root
-    if not any(re.fullmatch(r"addons/smart_construction_core/(views|data)/.+\.xml", p) for p in paths):
+    if not any(p == "addons/smart_construction_core/__manifest__.py" or re.fullmatch(r"addons/smart_construction_core/(views|data|security)/.+\.(?:xml|json|csv)", p) for p in paths):
         return None
     try:
         selected = resolve_run(root)
@@ -4438,7 +4438,18 @@ def configuration_scope_for_iteration(paths, *, root=None, source_head="WORKTREE
         return None
 
 
-def select_iteration_targets(paths: list[str], *, source_head: str = "WORKTREE") -> list[str]:
+_CONFIGURATION_SCOPE_UNSET = object()
+
+
+def iteration_path_targets(paths, *, source_head="WORKTREE"):
+    # One frozen configuration decision per plan, not one Git/XML scan per path.
+    scope = configuration_scope_for_iteration(paths, source_head=source_head)
+    return {path: set(select_iteration_targets([path], source_head=source_head,
+                                              configuration_scope=scope)) for path in paths}
+
+
+def select_iteration_targets(paths: list[str], *, source_head: str = "WORKTREE",
+                             configuration_scope=_CONFIGURATION_SCOPE_UNSET) -> list[str]:
     """Select affected checks for a local iteration.
 
     Tests with a focused ORM owner keep that owner. Bare test files otherwise
@@ -4497,11 +4508,10 @@ def select_iteration_targets(paths: list[str], *, source_head: str = "WORKTREE")
         selected.difference_update(MODULE_BASELINE_TARGETS.get(module, set()))
         selected.difference_update(test_only_focused_orm.get(module, set()))
         selected.add(changed_test_target(module))
-    configuration = configuration_scope_for_iteration(paths, source_head=source_head)
+    configuration = (configuration_scope_for_iteration(paths, source_head=source_head)
+                     if configuration_scope is _CONFIGURATION_SCOPE_UNSET else configuration_scope)
     if configuration:
-        selected = {target for target in selected
-                    if not target.endswith((".orm", ".module_baseline", ".extension_module_baseline"))}
-        selected.add(configuration["target"])
+        selected = {configuration["target"]}
     return sorted(selected)
 
 
@@ -5238,10 +5248,7 @@ def print_plan(
     targets -= excluded_targets
     targets.difference_update(covered_orm)
     targets.difference_update(reusable | blocked)
-    path_targets = {
-        path: set(select_iteration_targets([path]))
-        for path in paths
-    }
+    path_targets = iteration_path_targets(paths)
     unmapped_paths = [
         path
         for path in paths
@@ -5988,10 +5995,7 @@ def execute_targets(
             )
         )
     handoff_targets = set(handoff_results) if not handoff_missing else set()
-    path_targets = {
-        path: set(select_iteration_targets([path]))
-        for path in paths
-    }
+    path_targets = iteration_path_targets(paths)
     targets = [
         target
         for target in required_targets

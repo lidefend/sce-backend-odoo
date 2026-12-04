@@ -259,7 +259,9 @@
     "scripts/verify/user_confirmed_62_business_entry_integration_matrix.py",
     "scripts/verify/user_confirmed_menu_surface_guard.py",
     "scripts/verify/user_menu_preference_runtime_audit.py",
-    "scripts/verify/workflow_create_statusbar_browser_acceptance.js"
+    "scripts/verify/workflow_create_statusbar_browser_acceptance.js",
+    ".github/workflows/backend_test_suite.yml",
+    ".github/workflows/professional_quality_gate.yml"
   ],
   "environment": {
     "kind": "runtime",
@@ -268,8 +270,8 @@
   "verification_responsibility": {
     "local_targeted": {
       "status": "required",
-      "entrypoint": "make ci.local.iteration plus affected non-zero ORM tests and a fresh disposable rebuild",
-      "reason": "The retirement removes a product model and rewires menus, actions, contracts and business model fields."
+      "entrypoint": "make verify.configuration.database_facts",
+      "reason": "Owner acceptance: installation plus same-database effective facts to generated contracts only. No ORM mechanism, business regression, browser matrix or publication prerequisite. Final local receipt: .runtime/test-baseline/1796373926948600538/receipt.json."
     },
     "remote_integration": {
       "status": "required",
@@ -300,8 +302,11 @@
       "kind": "offline"
     }
   },
-  "blockers": [],
-  "next_exact_step": "Commit the verified configuration-fact retirement, push the exact branch HEAD, and wait for required remote PR checks before merge.",
+  "blockers": [
+    "Exact-head remote CI has not run for the current uncommitted changes.",
+    "Persistent installations require explicit backfill of the newly persisted metadata before rollout; no persistent migration or snapshot refresh was performed."
+  ],
+  "next_exact_step": "Commit the reviewed candidate, run the direct database-fact acceptance via pr.push review mode, publish to the existing PR, and read back exact-head CI. Do not run ORM regression suites or create snapshots.",
   "id": "RETIRE-BUSINESS-CATEGORY-01-20261204",
   "branch": "refactor/retire-business-category-20261204",
   "status": "verification_pending",

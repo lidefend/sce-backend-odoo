@@ -20,46 +20,22 @@ from odoo.addons.smart_construction_core.services.locked_menu_policy_contract im
     PLATFORM_SAFE_LANDING_SCENE,
     REQUIRED_PRODUCT_KEYS,
     LockedMenuPolicyContractError,
-    default_contract_paths,
-    load_locked_menu_policy_contract,
     role_landing_candidates,
 )
 
 SOURCE_KIND = "formal_product_role_surface_contract_projection"
-SOURCE_AUTHORITIES = ("formal_business_product_menu_policy.v1",)
+SOURCE_AUTHORITIES = ("sc.edition.release.snapshot.policy.role_surface",)
 NO_BUSINESS_FACT_AUTHORITY = True
 PROVIDER_KEY = "role_surface_contract"
 
-_CACHE: dict[str, Any] = {}
-
-
-def _contract_stamp() -> tuple | None:
-    baseline, checksum = default_contract_paths()
+def load_role_surface_contract(env=None, *, published=True) -> dict:
+    """Read role landing declarations from the active database publication."""
+    result: dict[str, Any] = {"status": "unavailable", "reason": "database_role_facts_unavailable"}
     try:
-        baseline_stat = baseline.stat()
-        checksum_stat = checksum.stat()
-    except OSError:
-        return None
-    return (
-        str(baseline),
-        baseline_stat.st_mtime_ns,
-        baseline_stat.st_size,
-        str(checksum),
-        checksum_stat.st_mtime_ns,
-        checksum_stat.st_size,
-    )
-
-
-def load_role_surface_contract() -> dict:
-    """Load the versioned contract, cached until the contract files change."""
-    stamp = _contract_stamp()
-    if stamp is not None and _CACHE.get("stamp") == stamp:
-        return _CACHE["value"]
-    result: dict[str, Any] = {"status": "unavailable", "reason": "contract_files_missing"}
-    try:
-        contract = load_locked_menu_policy_contract()
+        from .role_catalog_contract import load_database_role_contract
+        contract = load_database_role_contract(env, published=published)
         declared: dict[str, list[str]] = {}
-        for product_key in REQUIRED_PRODUCT_KEYS:
+        for product_key in contract['products']:
             for role_code, candidates in role_landing_candidates(contract, product_key).items():
                 declared[role_code] = list(candidates)
         result = {
@@ -72,13 +48,10 @@ def load_role_surface_contract() -> dict:
         result = {"status": "unavailable", "reason": exc.code, "detail": exc.detail}
     except Exception as exc:  # pragma: no cover - defensive, never break login
         result = {"status": "unavailable", "reason": type(exc).__name__}
-    if stamp is not None:
-        _CACHE["stamp"] = stamp
-        _CACHE["value"] = result
     return result
 
 
-def apply_contract_role_landing(role_surface_overrides: dict | None) -> tuple[dict, dict]:
+def apply_contract_role_landing(role_surface_overrides: dict | None, env=None) -> tuple[dict, dict]:
     """Overlay the contract-declared landing candidates onto the provider slot.
 
     Returns the overlaid overrides plus a projection receipt for diagnostics.
@@ -90,7 +63,7 @@ def apply_contract_role_landing(role_surface_overrides: dict | None) -> tuple[di
             continue
         base[role_key] = dict(role_meta) if isinstance(role_meta, dict) else {}
 
-    contract = load_role_surface_contract()
+    contract = load_role_surface_contract(env)
     declared = contract.get("roles") if isinstance(contract.get("roles"), dict) else {}
     overlaid: list[str] = []
     for role_code, candidates in declared.items():

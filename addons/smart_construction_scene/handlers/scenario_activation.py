@@ -10,9 +10,6 @@ from odoo.addons.smart_construction_scene.services.tenant_scene_activation impor
     ENABLEMENT_STORAGE_SOURCE,
     enablement_param_key,
 )
-from odoo.addons.smart_construction_core.services.scenario_product_declarations import (
-    SCENARIO_OWNER_CENTER_BY_KEY,
-)
 
 CATALOG_VERSION = "scenario_activation_catalog.v4"
 CENTER_ACTIVATION_VERSION = "scenario_center_activation.v1"
@@ -115,7 +112,7 @@ def _business_center_catalog(surface, business_scenarios):
             continue
         scene_key = str(scene.get("key") or "").strip()
         owner_center = str(
-            SCENARIO_OWNER_CENTER_BY_KEY.get(scene_key, "")
+            scene.get("owner_center", "")
         ).strip()
         if scene_key and owner_center:
             scenes_by_owner.setdefault(owner_center, []).append(scene_key)

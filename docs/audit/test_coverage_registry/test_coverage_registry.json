@@ -1092,7 +1092,6 @@
       ],
       "owner": "construction-product",
       "evidence": [
-        "make:verify.configuration.fact_validity.orm :: /TestConfigurationFactValidity (class selection)",
         "scripts/ci/ci_risk_classifier.py :: /TestConfigurationFactValidity (class selection)",
         "scripts/ci/test_ci_risk_classifier.py :: /TestConfigurationFactValidity (class selection)"
       ],
@@ -2847,9 +2846,9 @@
       ],
       "owner": "construction-product",
       "evidence": [
+        "make:verify.configuration.database_facts :: /TestScenarioDirectInitialization (class selection)",
         "make:verify.daily.permission_truth.capability.orm :: /TestScenarioDirectInitialization (class selection)",
-        "make:verify.local.test.template.bundle.orm :: /TestScenarioDirectInitialization (class selection)",
-        "make:verify.navigation.projection.orm :: /TestScenarioDirectInitialization (class selection)"
+        "make:verify.local.test.template.bundle.orm :: /TestScenarioDirectInitialization (class selection)"
       ],
       "disposition": "class-selected"
     },

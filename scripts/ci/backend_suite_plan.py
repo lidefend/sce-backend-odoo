@@ -674,7 +674,7 @@ def build_focused_plan(base: str, head: str, *, include_inputs: bool = False) ->
             excluded=sorted((set(complete.get('excluded', [])) | set(complete['modules'])) - {module}),
             preparation_groups=[], module_segments={},
             shards=partition_tasks(tasks), focused_modules=[module],
-            focused_selectors={module: [configuration['selector']]},
+            focused_selectors={module: configuration.get('selectors', [configuration['selector']])},
             focused_orm_files={module: [configuration['test_path']]}, focused_python_files={},
             focused_reason=configuration['reason'], configuration_fact_scope=configuration,
         )

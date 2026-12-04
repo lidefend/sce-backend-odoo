@@ -12,10 +12,10 @@ SOURCE_AUTHORITIES = (
     "sc.product.scenario",
     "sc.edition.release.snapshot",
     "sc.scene.company.enablement",
-    "data/product_menu_source.json",
+    "sc.product.policy.menu_groups",
     "ir.config_parameter",
 )
-RELEASE_CENTER_SOURCE = "construction.product_menu_source.v1"
+RELEASE_CENTER_SOURCE = "sc.edition.release.snapshot.policy.menu_groups"
 
 
 def _text(value: Any) -> str:
@@ -208,17 +208,9 @@ def load_capability_explorer_release_projection(
 
 def get_platform_capability_explorer_scope(env):
     """Declare the construction product root without relying on its label."""
-    source = None
-    try:
-        from .product_menu_source import load_source
-
-        source = load_source()
-        root_xmlid = _text(source.get("root_menu_xmlid"))
-    except Exception:
-        root_xmlid = ""
-    return {
-        "root_menu_xmlids": [root_xmlid] if root_xmlid else [],
-    }
+    from .scenario_surface_projection import BUSINESS_ROOT_XMLID
+    menu = env.ref(BUSINESS_ROOT_XMLID, raise_if_not_found=False)
+    return {'root_menu_xmlids': [BUSINESS_ROOT_XMLID] if menu and menu._name == 'ir.ui.menu' else []}
 
 
 def _scene_bindings(env, menu_ids: list[int]) -> dict[str, list[dict[str, Any]]]:

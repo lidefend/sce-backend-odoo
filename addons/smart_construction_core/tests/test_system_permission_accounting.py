@@ -512,7 +512,7 @@ class TestSystemPermissionAccounting(BusinessTransactionCase):
 
     def test_explicit_accounting_roles_publish_journal_entry(self):
         from odoo.addons.smart_construction_core.services.role_catalog_contract import load_role_catalog_contract
-        catalog = load_role_catalog_contract()
+        catalog = load_role_catalog_contract(self.env)
         self.assertEqual(catalog['status'], 'ok', catalog)
         from odoo.addons.smart_core.delivery.runtime_route_authority import build_runtime_route_authority
         from odoo.addons.smart_core.handlers.route_authority_validate import RouteAuthorityValidateHandler

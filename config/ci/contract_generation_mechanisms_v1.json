@@ -43,7 +43,8 @@
       "addons/smart_core/utils/native_field_descriptor.py",
       "addons/smart_core/core/native_widget_profile.py",
       "addons/smart_core/core/native_relation_domain.py",
-      "addons/smart_core/core/contract_runtime/native_widget_contract.py"
+      "addons/smart_core/core/contract_runtime/native_widget_contract.py",
+      "addons/smart_core/utils/contract_governance_field_semantics.py"
     ],
     "permission_and_state": [
       "addons/smart_core/core/native_action_permission.py",

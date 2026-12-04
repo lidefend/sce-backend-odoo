@@ -54,6 +54,8 @@ def _load_role_surface_contract_module():
     assert spec and spec.loader
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
+    module.__package__ = 'odoo.addons.smart_construction_core.services'
+    sys.modules['odoo.addons.smart_construction_core.services.role_catalog_contract'] = _load_role_catalog_contract_module()
     _ROLE_SURFACE_MODULE_CACHE["module"] = module
     return module
 
@@ -115,6 +117,9 @@ def _load_role_catalog_contract_module():
     assert spec and spec.loader
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
+    # This explicit artifact fixture supplies the database transport boundary;
+    # production providers no longer load the shipped file themselves.
+    module.load_database_role_contract = lambda env=None, **kwargs: CONTRACT.load_locked_menu_policy_contract()
     _ROLE_CATALOG_MODULE_CACHE["module"] = module
     return module
 
@@ -328,7 +333,6 @@ class LockedMenuPolicyContractTests(unittest.TestCase):
 
     def test_contract_role_landing_overlay_uses_contract_as_authority(self):
         module = _load_role_surface_contract_module()
-        module._CACHE.clear()
         contract = CONTRACT.load_locked_menu_policy_contract(self.baseline, self.checksum)
         sentinel = {
             "business_config_admin": {"label": "业务配置管理员"},
@@ -350,18 +354,17 @@ class LockedMenuPolicyContractTests(unittest.TestCase):
 
     def test_role_landing_overlay_falls_back_safely_when_contract_unreadable(self):
         module = _load_role_surface_contract_module()
-        original = module.load_locked_menu_policy_contract
-        module._CACHE.clear()
-        module.load_locked_menu_policy_contract = lambda *a, **k: (_ for _ in ()).throw(
+        provider = _load_role_catalog_contract_module()
+        original = provider.load_database_role_contract
+        provider.load_database_role_contract = lambda *a, **k: (_ for _ in ()).throw(
             CONTRACT.LockedMenuPolicyContractError("LOCKED_MENU_BASELINE_MISSING", "test")
         )
         try:
             sentinel = {"pm": {"landing_scene_candidates": ["workspace.home", "portal.dashboard"]}}
             overrides, receipt = module.apply_contract_role_landing(sentinel)
         finally:
-            module.load_locked_menu_policy_contract = original
-            module._CACHE.clear()
-        self.assertEqual(receipt["contract_status"], "unavailable")
+            provider.load_database_role_contract = original
+            self.assertEqual(receipt["contract_status"], "unavailable")
         self.assertEqual(overrides["pm"]["landing_scene_candidates"], ["workspace.home", "portal.dashboard"])
 
     def test_code_role_surface_maps_mirror_the_released_contract(self):

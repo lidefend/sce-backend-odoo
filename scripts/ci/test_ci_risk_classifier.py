@@ -35,7 +35,7 @@ class CIRiskClassifierTests(unittest.TestCase):
     def test_documentation_is_fast(self) -> None:
         self.assertEqual(self.lane("docs/ops/runbook.md"), "FAST")
 
-    def test_native_view_label_only_scope_selects_fast_lane(self) -> None:
+    def test_native_view_label_only_scope_keeps_installation_and_fact_lane(self) -> None:
         paths = (
             "addons/smart_construction_core/views/support/enterprise_initialization_views.xml",
             ".agent/active-runs.json",
@@ -63,8 +63,9 @@ class CIRiskClassifierTests(unittest.TestCase):
             result.reasons,
             ("native_view_string_labels_only",),
         )
-        self.assertFalse(result.orm_required)
-        self.assertEqual(result.professional_mode, "fast")
+        self.assertTrue(result.orm_required)
+        self.assertEqual(result.professional_mode, "configuration")
+        self.assertEqual(result.frontend_mode, "skip")
 
     def test_native_view_non_label_change_stays_out_of_fast_lane(self) -> None:
         paths = (

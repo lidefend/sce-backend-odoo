@@ -1327,6 +1327,20 @@ class ParallelQualityExecutionTest(unittest.TestCase):
             positions['Report ORM verification selection'],
         )
 
+    def test_configuration_verdict_requires_installed_fact_contract_success(self):
+        jobs = self.jobs()
+        self.assertIn("configuration_fact_only != 'true'", jobs['professional_quality_checks']['if'])
+        self.assertIn("configuration_fact_only != 'true'", jobs['python310_runtime_compatibility']['if'])
+        step = next(step for step in jobs['professional_quality_gate']['steps']
+                    if step['name'] == 'Enforce quality and compatibility execution')
+        for fact in ('success', 'failure', 'cancelled', 'skipped', ''):
+            for quality in ('success', 'skipped'):
+                result = subprocess.run(['bash', '-c', step['run']], env={**os.environ,
+                    'EVENT_NAME': 'pull_request', 'CONFIGURATION_ONLY': 'true',
+                    'CONFIGURATION_RESULT': fact, 'QUALITY_RESULT': quality, 'PYTHON_RESULT': 'skipped'},
+                    capture_output=True, text=True)
+                self.assertEqual(result.returncode == 0, fact == 'success' and quality == 'skipped')
+
     def test_actual_aggregate_script_rejects_missing_failed_cancelled_and_skipped(self):
         steps = self.jobs()['professional_quality_gate']['steps']
         step = next(s for s in steps if s['name'] == 'Enforce quality and compatibility execution')
@@ -1338,7 +1352,7 @@ class ParallelQualityExecutionTest(unittest.TestCase):
                     with self.subTest(event=event, quality=quality, python=python):
                         expected = quality == 'success' and python == ('skipped' if event == 'push' else 'success')
                         result = subprocess.run(['bash', '-c', step['run']],
-                            env={**os.environ, 'EVENT_NAME': event, 'QUALITY_RESULT': quality, 'PYTHON_RESULT': python},
+                            env={**os.environ, 'EVENT_NAME': event, 'QUALITY_RESULT': quality, 'PYTHON_RESULT': python, 'CONFIGURATION_ONLY': 'false'},
                             capture_output=True, text=True)
                         self.assertEqual(result.returncode == 0, expected)
 

@@ -123,7 +123,7 @@ class BusinessRole(models.Model):
         _admin(self.env)
         product_codes = {
             row["role_code"]
-            for row in load_product_default_roles()["roles"]
+            for row in load_product_default_roles(self.env)["roles"]
         }
         for vals in vals_list:
             if set(vals) - {'name', 'code', 'company_id', 'description'}:
@@ -184,7 +184,7 @@ class BusinessRole(models.Model):
     @api.model
     def import_product_default_roles(self, company_ids=None, role_codes=None, reset=False):
         """Materialize missing product default roles into tenant-owned copies."""
-        catalog = load_product_default_roles()
+        catalog = load_product_default_roles(self.env)
         selected_codes = {
             str(code or "").strip()
             for code in role_codes or []

@@ -32,6 +32,7 @@ jobs:
       backend_impact_required: ${{ steps.risk.outputs.contract_only_scope != '' && 'false' || steps.backend_impact.outputs.required }}
       lane: ${{ steps.risk.outputs.lane }}
       professional_mode: ${{ steps.risk.outputs.professional_mode }}
+      configuration_fact_only: ${{ steps.risk.outputs.configuration_fact_only }}
       frontend_changed: ${{ steps.risk.outputs.frontend_changed }}
       frontend_runtime_changed: ${{ steps.risk.outputs.frontend_runtime_changed }}
       backend_changed: ${{ steps.risk.outputs.backend_changed }}
@@ -199,7 +200,11 @@ jobs:
 
   python310_runtime_compatibility:
     name: python310_runtime_compatibility
+    needs: professional_authorization
     if: >-
+      needs.professional_authorization.result == 'success' &&
+      (needs.professional_authorization.outputs.configuration_fact_only != 'true' ||
+      needs.professional_authorization.outputs.candidate_requested == 'true') &&
       github.repository == 'lidefend/sce-backend-odoo' &&
       github.event_name != 'push' &&
       ((github.event_name == 'pull_request' &&
@@ -265,6 +270,8 @@ jobs:
     needs: professional_authorization
     if: >-
       !cancelled() && needs.professional_authorization.result == 'success' &&
+      (needs.professional_authorization.outputs.configuration_fact_only != 'true' ||
+      needs.professional_authorization.outputs.candidate_requested == 'true') &&
       (github.event.action != 'labeled' || github.event.label.name == 'ci:candidate') &&
       github.repository == 'lidefend/sce-backend-odoo' &&
       ((github.event_name == 'pull_request' &&
@@ -646,11 +653,21 @@ jobs:
 
       - name: Enforce quality and compatibility execution
         env:
+          CONFIGURATION_ONLY: ${{ needs.professional_authorization.outputs.configuration_fact_only == 'true' && needs.professional_authorization.outputs.candidate_requested != 'true' }}
+          CONFIGURATION_RESULT: ${{ needs.backend_impact_suite.result }}
           EVENT_NAME: ${{ github.event_name }}
           QUALITY_RESULT: ${{ needs.professional_quality_checks.result }}
           PYTHON_RESULT: ${{ needs.python310_runtime_compatibility.result }}
         run: |
           set -euo pipefail
+          if [ "${CONFIGURATION_ONLY}" = true ]; then
+            # Installation and exact-scope fact/contract reconciliation already
+            # ran in backend_impact_suite. Do not repeat mechanism validation.
+            test "${CONFIGURATION_RESULT}" = success
+            test "${QUALITY_RESULT}" = skipped
+            test "${PYTHON_RESULT}" = skipped
+            exit 0
+          fi
           test "${QUALITY_RESULT}" = success
           if [ "${EVENT_NAME}" = push ]; then
             test "${PYTHON_RESULT}" = skipped
@@ -659,6 +676,7 @@ jobs:
           fi
 
       - name: Enforce control-plane tool check execution
+        if: needs.professional_authorization.outputs.configuration_fact_only != 'true' || needs.professional_authorization.outputs.candidate_requested == 'true'
         env:
           TOOL_CHECKS: ${{ needs.professional_authorization.outputs.tool_checks }}
           TOOL_CHECKS_RAN: ${{ needs.professional_quality_checks.outputs.tool_checks_ran }}

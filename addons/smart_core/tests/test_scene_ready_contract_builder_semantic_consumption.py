@@ -219,7 +219,7 @@ class TestSceneReadyContractBuilderSemanticConsumption(unittest.TestCase):
         self.assertEqual(((row.get("handling_entry_catalog") or {}).get("contract_version")), "handling_entry_catalog.v1")
         self.assertEqual(((row.get("handling_entry_catalog") or {}).get("item_count")), 1)
         self.assertEqual(
-            ((((row.get("handling_entry_catalog") or {}).get("groups") or [])[0].get("items") or [])[0].get("action_xmlid")),
+            ((((row.get("handling_entry_catalog") or {}).get("groups") or [])[0].get("items") or [])[0].get("target", {}).get("action_xmlid")),
             "smart_construction_core.action_payment_request_user_payment_apply",
         )
         self.assertEqual(

@@ -23,22 +23,10 @@ from odoo.addons.smart_core.core.navigation_identity import (
 from odoo.addons.smart_core.delivery.product_center_policy import (
     stable_center_key as stable_published_center_key,
 )
-from .product_menu_source import center_identity, stable_center_key
 
 
 SURFACE_PATH = Path(__file__).resolve().parents[1] / "data" / "scenario_product_surface.json"
 SCHEMA = "construction.scenario_product_surface.v2"
-DIRECT_PLATFORM_DECLARATIONS = tuple(
-    {
-        "menu_xmlid": str(row.get("menu_xmlid") or "").strip(),
-        "kind": str(row.get("kind") or "").strip(),
-    }
-    for row in json.loads(SURFACE_PATH.read_text(encoding="utf-8")).get(
-        "direct_platform_pages",
-        [],
-    )
-    if isinstance(row, dict)
-)
 INTENT_ORDER = ("handle", "view", "approve", "report", "master_data")
 INTENT_LABELS = {
     "handle": "办理",
@@ -268,7 +256,9 @@ def project_scenario_navigation(
     in the legacy navigation and are reported in diagnostics.
     """
     try:
-        source = surface if surface is not None else load_surface()
+        if surface is None:
+            raise ValueError("scenario projection requires explicit database or published facts")
+        source = surface
         if _text(source.get("schema")) != SCHEMA:
             raise ValueError(f"invalid scenario product surface schema: {source.get('schema')!r}")
         leaves = list(authorized_leaves)
@@ -366,9 +356,8 @@ def project_scenario_navigation(
         })
 
     platform = list(native_platform)
-    product_configuration = center_identity(
-        "construction.center.product_configuration"
-    ) or {}
+    product_configuration = next((row for row in source.get('centers', [])
+                                  if row.get('key') == 'construction.center.product_configuration'), {})
 
     grouped_menu_count = sum(len(v) for v in by_menu.values()) + len(native_platform)
     return {
@@ -600,6 +589,20 @@ def _menu_external_ids(menus) -> dict[int, str]:
         return {}
 
 
+def _database_center_identity(env, value, *, published=False):
+    if published:
+        from odoo.addons.smart_core.delivery.product_policy_service import ProductPolicyService
+        policy = ProductPolicyService(env).get_published_policy(product_key='construction.standard') or {}
+        groups = policy.get('menu_groups', [])
+    else:
+        record = env['sc.product.policy'].sudo().search([('product_key', '=', 'construction.standard')], limit=1)
+        groups = record.menu_groups if record else []
+    for group in groups or []:
+        if value in (group.get('center_key'), group.get('native_menu_xmlid')):
+            return dict(group, stable_key=group.get('center_key'), name=group.get('group_label') or group.get('label'))
+    return None
+
+
 def legacy_native_center_seed(env, menu) -> dict[str, Any]:
     """Read the current native center once for migration/seed initialization."""
     if env is None:
@@ -629,11 +632,11 @@ def legacy_native_center_seed(env, menu) -> dict[str, Any]:
             "center_sequence": 900,
         }
     center_xmlid = _menu_external_id(env, center)
-    identity = center_identity(center_xmlid) or center_identity(_text(center.name))
+    identity = _database_center_identity(env, center_xmlid)
     stable_key = (
         _text(identity.get("stable_key"))
         if identity
-        else stable_center_key(center_xmlid) or f"center:{center.id}"
+        else f"center:{center.id}"
     )
     return {
         "center_key": stable_key,
@@ -653,7 +656,6 @@ def load_maintained_runtime_surface(env):
     """
     if env is None:
         raise ValueError("scenario runtime requires an Odoo environment")
-    from .scenario_product_declarations import SCENARIO_ENABLEMENT_SCOPE_BY_KEY
     scenarios = env["sc.product.scenario"].sudo().with_context(active_test=False).search([])
     menu_xmlids = _menu_external_ids(scenarios.mapped("entry_ids.menu_id"))
     source_db = _text(getattr(getattr(env, "cr", None), "dbname", ""))
@@ -697,35 +699,28 @@ def load_maintained_runtime_surface(env):
                     center["scenarios"].append(scenario.code)
         row = {
             "key": scenario.code,
+            "owner_center": scenario.owner_center or "",
             "name": scenario.name,
             "active": bool(scenario.active),
             "sequence": scenario.sequence,
             "intents": intents,
             "bindings": bindings,
         }
-        if scenario.code in SCENARIO_ENABLEMENT_SCOPE_BY_KEY:
-            row["enablement_scope"] = SCENARIO_ENABLEMENT_SCOPE_BY_KEY[scenario.code]
+        if scenario.enablement_scope:
+            row["enablement_scope"] = scenario.enablement_scope
         rows.append(row)
     rows = [row for row in rows if row["bindings"]]
-    direct_declarations = DIRECT_PLATFORM_DECLARATIONS
-    if not direct_declarations:
-        raise ValueError("scenario product surface requires direct_platform_pages")
     direct_platform_pages = []
-    ref = getattr(env, "ref", None)
-    if not callable(ref):
-        ref = None
-    for declaration in direct_declarations:
-        if ref is None:
-            break
-        xmlid = declaration["menu_xmlid"]
-        menu = ref(xmlid, raise_if_not_found=False)
-        if not menu or str(getattr(menu, "_name", "")) != "ir.ui.menu":
-            continue
+    menus = env['ir.ui.menu'].sudo().with_context(**{'ir.ui.menu.full_list': True}).search([
+        ('sc_direct_platform_kind', '!=', False)])
+    xmlids = _menu_external_ids(menus)
+    for menu in menus:
+        xmlid = (xmlids[menu.id] if menu.id in xmlids else _menu_external_id(env, menu)) or f'menu:{menu.id}'
         center = legacy_native_center_seed(env, menu)
         direct_platform_pages.append({
             "menu_xmlid": xmlid,
             "menu_id": int(menu.id),
-            "kind": declaration["kind"],
+            "kind": menu.sc_direct_platform_kind,
             **center,
             "source_db": source_db,
         })
@@ -750,7 +745,6 @@ def load_published_runtime_surface(
     """Return composition fixed by the active released product snapshot."""
     if env is None:
         return None
-    from .scenario_product_declarations import SCENARIO_ENABLEMENT_SCOPE_BY_KEY
     empty = {
         "schema": SCHEMA,
         "centers": [],
@@ -786,12 +780,6 @@ def load_published_runtime_surface(
     if _text(composition.get("schema")) != SCHEMA:
         return empty
     published = deepcopy(composition)
-    for scenario in published.get("scenarios") or []:
-        if not isinstance(scenario, dict):
-            continue
-        scene_key = _text(scenario.get("key"))
-        if scene_key in SCENARIO_ENABLEMENT_SCOPE_BY_KEY:
-            scenario["enablement_scope"] = SCENARIO_ENABLEMENT_SCOPE_BY_KEY[scene_key]
     published["runtime_scope"] = "published_release"
     return published
 
@@ -925,15 +913,10 @@ def runtime_menu_scope(env, surface=None):
     """
     surface = load_runtime_surface(env) if surface is None else surface
     direct_platform_kinds = {
-        _text(row.get("menu_xmlid")): _text(row.get("kind"))
-        for row in DIRECT_PLATFORM_DECLARATIONS
-        if _text(row.get("menu_xmlid"))
+        _text(row.get('menu_xmlid')): _text(row.get('kind'))
+        for row in surface.get('direct_platform_pages') or []
+        if isinstance(row, dict) and _text(row.get('menu_xmlid'))
     }
-    direct_platform_kinds.update({
-        _text(row.get("menu_xmlid")): _text(row.get("kind"))
-        for row in surface.get("direct_platform_pages") or []
-        if isinstance(row, dict) and _text(row.get("menu_xmlid"))
-    })
     index = _resolved_menu_index(env, surface)
     declared_keys_by_menu_id: dict[int, list[str]] = {}
     for menu_key, location in index.items():
@@ -1141,8 +1124,7 @@ def resolve_horizontal_work_center(env, surface: dict[str, Any] | None = None) -
     if env is None:
         return None
     try:
-        source = surface if isinstance(surface, dict) else load_surface()
-        identity = center_identity(WORKBENCH_GROUP_KEY)
+        identity = _database_center_identity(env, WORKBENCH_GROUP_KEY)
         root_xmlid = _text((identity or {}).get("native_menu_xmlid"))
         menu = env.ref(root_xmlid, raise_if_not_found=False) if root_xmlid else None
     except Exception:
@@ -1181,7 +1163,7 @@ def composition_center_for_leaf(
     raw_policy_center_key = _text(leaf.get("policy_center_key"))
     policy_center_key = (
         stable_published_center_key(raw_policy_center_key)
-        or stable_center_key(raw_policy_center_key)
+        or stable_published_center_key(raw_policy_center_key)
     )
     if policy_center_key:
         return {
@@ -1195,18 +1177,10 @@ def composition_center_for_leaf(
     binding = binding if isinstance(binding, dict) else {}
     center_key = _text(binding.get("center_key"))
     if center_key:
-        identity = center_identity(center_key)
-        stable_key = _text(identity.get("stable_key")) if identity else stable_center_key(center_key)
         return {
-            "key": stable_key or center_key,
-            "name": _text(binding.get("center_name"))
-            or _text(identity.get("name") if identity else "")
-            or stable_key
-            or center_key,
-            "sequence": _int_or(
-                binding.get("center_sequence"),
-                _int_or(identity.get("sequence") if identity else 10, 10),
-            ),
+            'key': center_key,
+            'name': _text(binding.get('center_name')) or center_key,
+            'sequence': _int_or(binding.get('center_sequence'), 10),
         }
     group_key = _text(
         leaf.get("policy_group_key")
@@ -1217,22 +1191,10 @@ def composition_center_for_leaf(
         or (leaf.get("meta") or {}).get("group_label")
     )
     if group_key or group_label:
-        identity = center_identity(group_key) or center_identity(group_label)
-        stable_key = (
-            _text(identity.get("stable_key"))
-            if identity
-            else stable_center_key(group_key)
-        )
         return {
-            "key": stable_key or group_key or f"policy:{group_label}",
-            "name": group_label
-            or _text(identity.get("name") if identity else "")
-            or stable_key
-            or group_key,
-            "sequence": _int_or(
-                identity.get("sequence") if identity else 500,
-                500,
-            ),
+            'key': stable_published_center_key(group_key) or group_key or f'policy:{group_label}',
+            'name': group_label or group_key,
+            'sequence': _int_or(leaf.get('policy_center_sequence'), 500),
         }
     return {
         "key": "system.entry",
@@ -1451,7 +1413,7 @@ def _scenarioized_navigation(env, centers, route_authority) -> list[dict[str, An
             group_node["meta"]["canonical_group_key"] = _text(center.get("canonical_group_key"))
         if center.get("native_center_xmlid"):
             group_node["meta"]["native_center_xmlid"] = _text(center.get("native_center_xmlid"))
-        identity = center_identity(center.get("canonical_group_key") or center.get("key"))
+        identity = _database_center_identity(env, center.get("canonical_group_key") or center.get("key"), published=True)
         if identity and identity.get("navigation_placement") == "root":
             root_nodes.append(group_node)
         else:
@@ -1608,7 +1570,7 @@ def project_authorized_nav_with_env(
             continue
         policy_center_key = (
             stable_published_center_key(_text(leaf.get("policy_center_key")))
-            or stable_center_key(_text(leaf.get("policy_center_key")))
+            or stable_published_center_key(_text(leaf.get("policy_center_key")))
         )
         if (
             not binding

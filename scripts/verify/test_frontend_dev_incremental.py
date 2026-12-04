@@ -52,6 +52,21 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class FrontendDevelopmentIncrementalTest(unittest.TestCase):
+    def test_configuration_scope_is_frozen_once_for_per_path_selection(self):
+        paths = ['addons/smart_construction_core/views/a.xml',
+                 'addons/smart_construction_core/views/b.xml']
+        scope = {'target': 'verify.configuration.fact_validity.orm'}
+        with mock.patch.object(incremental, 'configuration_scope_for_iteration', return_value=scope) as proof:
+            selected = incremental.iteration_path_targets(paths)
+        proof.assert_called_once_with(paths, source_head='WORKTREE')
+        for targets in selected.values():
+            self.assertIn(scope['target'], targets)
+            self.assertFalse(any(t.endswith('.module_baseline') for t in targets))
+        with mock.patch.object(incremental, 'configuration_scope_for_iteration', return_value=None) as proof:
+            selected = incremental.iteration_path_targets(paths)
+        proof.assert_called_once()
+        self.assertFalse(any(scope['target'] in targets for targets in selected.values()))
+
     def test_native_projection_extensions_select_owning_checks(self):
         for path in ("addons/smart_core/core/native_subview_descriptors.py",
                      "addons/smart_core/core/native_relation_domain.py"):

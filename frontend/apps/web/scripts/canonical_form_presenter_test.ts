@@ -90,7 +90,6 @@ import {
   presentDeclaredBusinessValue,
   resolveCurrencyDisplayLabel,
 } from '../src/app/presentation/businessValuePresentation';
-import { resolveBusinessCategoryContext } from '../src/pages/contractForm/contractRuntimeVm';
 import { useRelationRuntime } from '../src/pages/contractForm/useRelationRuntime';
 import { collectUnifiedPageContractV2FieldWidgets } from '../src/app/contracts/unifiedPageContractV2';
 import { computed, reactive, ref } from 'vue';
@@ -158,19 +157,6 @@ await relationRuntime.createRelationFromSearchDialog({
 assert.equal(openedCreateField, 'project_id');
 assert.equal(openedCreateModel, 'project.project', 'dialog creation must resolve the current canonical field descriptor');
 assert.equal(relationRuntime.relationSearchDialog.open, false, 'dialog creation temporarily hides the preserved search surface');
-
-assert.equal(resolveBusinessCategoryContext({
-  contractRecord: null,
-  routeQuery: {},
-  relationBusinessCategoryLabel: '仅为搜索关键词',
-  relationBusinessCategorySelected: false,
-}).label, '', 'an unselected relation search keyword must not become business context authority');
-assert.equal(resolveBusinessCategoryContext({
-  contractRecord: null,
-  routeQuery: {},
-  relationBusinessCategoryLabel: '已选业务分类',
-  relationBusinessCategorySelected: true,
-}).label, '已选业务分类', 'a selected relation may supply its display label');
 
 assert.deepEqual(normalizeMonetaryDigits([16, 2]), [16, 2]);
 assert.equal(normalizeMonetaryDigits([16, -1]), undefined);

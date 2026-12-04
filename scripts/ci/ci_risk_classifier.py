@@ -52,9 +52,12 @@ class Classification:
     backend_tooling_changed: bool = False
     mechanism_impact: dict | None = None
     backend_test_paths: tuple[str, ...] = ()
+    configuration_fact_scope: dict | None = None
 
     @property
     def frontend_mode(self) -> str:
+        if self.configuration_fact_scope and self.lane != "RELEASE":
+            return "skip"
         if (
             self.lane == "RELEASE"
             or self.frontend_full_required
@@ -68,7 +71,8 @@ class Classification:
     @property
     def frontend_contract_diagnostic_required(self) -> bool:
         impact = self.mechanism_impact or contract_mechanism_impact.assess(self.paths)
-        return impact["mechanism_changed"]
+        return (impact.get("contract_generation_changed", impact["mechanism_changed"])
+                or impact.get("frontend_interpretation_changed", False))
 
     @property
     def frontend_contract_release_required(self) -> bool:
@@ -77,6 +81,8 @@ class Classification:
 
     @property
     def professional_mode(self) -> str:
+        if self.configuration_fact_scope and self.lane != "RELEASE":
+            return "configuration"
         if self.lane in {"HIGH_RISK", "RELEASE"}:
             return "full"
         if self.lane == "STANDARD" and self.backend_runtime_changed:
@@ -92,6 +98,11 @@ class Classification:
     def orm_scopes(self) -> tuple[str, ...]:
         if not self.orm_required:
             return ()
+        if self.configuration_fact_scope and self.lane != "RELEASE":
+            # Installed facts and their projection are owned by the frozen
+            # backend plan. Filename matches must not schedule duplicate
+            # payment/acceptance lifecycle suites for the same configuration.
+            return ("module_suite",)
         # Acceptance database tools are exercised by their owning tool suite
         # and isolated managed ORM chain. They are not business runtime inputs.
         scopes = set()
@@ -132,7 +143,10 @@ class Classification:
     def outputs(self) -> dict[str, str]:
         return {
             "lane": self.lane,
+            "configuration_fact_only": str(bool(self.configuration_fact_scope) and self.lane != "RELEASE").lower(),
+            "configuration_fact_scope_json": json.dumps(self.configuration_fact_scope, separators=(",", ":")),
             "contract_mechanism_changed": str(self.frontend_contract_release_required).lower(),
+            "runtime_dispatch_changed": str((self.mechanism_impact or contract_mechanism_impact.assess(self.paths)).get("runtime_dispatch_changed", False)).lower(),
             "contract_mechanism_impact_json": json.dumps(self.mechanism_impact or contract_mechanism_impact.assess(self.paths), separators=(",", ":")),
             "frontend_mode": self.frontend_mode,
             "professional_mode": self.professional_mode,
@@ -478,7 +492,15 @@ def classify(paths: Iterable[str], **kwargs) -> Classification:
             if not remaining.invalid_paths and not remaining.unknown_paths:
                 result = replace(result, backend_runtime_changed=remaining.backend_runtime_changed,
                                  reasons=(*result.reasons, 'proven_backend_test_inputs'))
-    return replace(result, mechanism_impact=impact, backend_test_paths=test_paths)
+    configuration = None
+    if kwargs.get("event_name") == "pull_request" and result.lane != "RELEASE":
+        configuration = contract_mechanism_impact.native_configuration_scope(
+            paths, root=ROOT, base=kwargs.get("base", ""), head=kwargs.get("head", ""))
+    if configuration:
+        result = replace(result, orm_required=True, frontend_full_required=False,
+                         backend_changed=True, backend_runtime_changed=False)
+    return replace(result, mechanism_impact=impact, backend_test_paths=test_paths,
+                   configuration_fact_scope=configuration)
 
 
 def _classify_paths(
