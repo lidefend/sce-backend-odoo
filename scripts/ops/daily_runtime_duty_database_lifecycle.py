@@ -27,6 +27,7 @@ READBACK_MARKER = "DAILY_DUTY_DATABASE_LIFECYCLE_READBACK="
 ENTRY_SOURCE = "scripts/ops/platform_database_lifecycle_apply.py"
 PLATFORM_CONTROL_DUTY = "platform_control"
 MAINTENANCE_MOUNT = "/run/daily-duty-maintenance.json"
+TARGET_MAINTENANCE_MOUNT = "/run/daily-duty-target-maintenance.json"
 EVIDENCE_MOUNT = "/run/daily-duty-evidence"
 EVIDENCE_OUTPUT = EVIDENCE_MOUNT + "/receipt.json"
 VALID_ACTIONS = ("readback", "apply")
@@ -151,6 +152,7 @@ def apply_command(
     base: list[str],
     *,
     maintenance_file: Path,
+    target_maintenance_file: Path,
     evidence_dir: Path,
     environment: dict,
 ) -> list[str]:
@@ -159,6 +161,10 @@ def apply_command(
         "--label", "sc.daily-duty-database-lifecycle=true",
         "--label", "sc.daily-duty=%s" % control["duty"],
         "--volume", "%s:%s:ro" % (maintenance_file, MAINTENANCE_MOUNT),
+        "--volume", "%s:%s:ro" % (
+            target_maintenance_file,
+            TARGET_MAINTENANCE_MOUNT,
+        ),
         "--volume", "%s:%s:rw" % (evidence_dir, EVIDENCE_MOUNT),
     ]
     for key, value in sorted(environment.items()):
@@ -320,6 +326,15 @@ def execute(
     )
     if not isinstance(control_row, dict):
         _fail("platform control duty is not declared")
+    target_row = next(
+        (
+            row for row in declaration_payload.get("duties") or []
+            if isinstance(row, dict) and row.get("duty") == duty_name
+        ),
+        None,
+    )
+    if not isinstance(target_row, dict):
+        _fail("target duty is not declared: %s" % duty_name)
     control = duty_identity.duty_identity(
         control_row,
         declaration_payload.get("naming") or {},
@@ -329,6 +344,8 @@ def execute(
         _fail("the declaration must name an absolute ops root")
     env_path = duty_identity.duty_env_path(control, ops_root, reading=True)
     values = duty_runtime.read_duty_env(env_path, control)
+    target_env_path = duty_identity.duty_env_path(duty, ops_root, reading=True)
+    target_values = duty_runtime.read_duty_env(target_env_path, duty)
     stack = duty_runtime.stack_compose_path(ops_root)
     application = duty_runtime.inspect_odoo_container(control, values)
     root = tool_root or ROOT
@@ -375,6 +392,11 @@ def execute(
         control,
         str((control_row.get("cluster") or {}).get("system_identifier") or ""),
     )
+    target_identity = maintenance_identity(
+        target_values,
+        duty,
+        str((target_row.get("cluster") or {}).get("system_identifier") or ""),
+    )
     execution_id = uuid.uuid4().hex
     request = {
         lifecycle.CONFIRM_ENV: lifecycle.CONFIRM_VALUE,
@@ -384,10 +406,12 @@ def execute(
         lifecycle.OUTPUT_ENV: EVIDENCE_OUTPUT,
         database_receipt_execution_env(): execution_id,
         "PLATFORM_DATABASE_MAINTENANCE_CONFIG": MAINTENANCE_MOUNT,
+        lifecycle.TARGET_MAINTENANCE_CONFIG_ENV: TARGET_MAINTENANCE_MOUNT,
     }
     with tempfile.TemporaryDirectory(prefix="daily-duty-lifecycle-") as temporary:
         stage = Path(temporary)
         maintenance_file = stage / "maintenance.json"
+        target_maintenance_file = stage / "target-maintenance.json"
         evidence_dir = stage / "evidence"
         evidence_dir.mkdir(mode=0o700)
         uid = int(duty_runtime.run(
@@ -397,14 +421,25 @@ def execute(
             json.dumps(identity, sort_keys=True) + "\n",
             encoding="utf-8",
         )
+        target_maintenance_file.write_text(
+            json.dumps(target_identity, sort_keys=True) + "\n",
+            encoding="utf-8",
+        )
         maintenance_file.chmod(0o600)
-        for path in (stage, evidence_dir, maintenance_file):
+        target_maintenance_file.chmod(0o600)
+        for path in (
+            stage,
+            evidence_dir,
+            maintenance_file,
+            target_maintenance_file,
+        ):
             os.chown(path, uid, uid)
         base = duty_runtime.compose_base(control, ops_root, env_path, stack)
         command = apply_command(
             control,
             base,
             maintenance_file=maintenance_file,
+            target_maintenance_file=target_maintenance_file,
             evidence_dir=evidence_dir,
             environment=request,
         )
@@ -467,6 +502,9 @@ def execute(
         "receipt": persisted,
         "maintenance_identity": {
             key: value for key, value in identity.items() if key != "password"
+        },
+        "target_maintenance_identity": {
+            key: value for key, value in target_identity.items() if key != "password"
         },
         "source_sha256": source_sha256,
         "application": application,

@@ -263,6 +263,7 @@
     "feature/daily-runtime-namespace-control-20261205": ".agent/runs/DAILY-RUNTIME-NAMESPACE-CONTROL-01-20261205/run.json",
     "feature/daily-duty-database-lifecycle-20261205": ".agent/runs/DAILY-DUTY-DATABASE-LIFECYCLE-01-20261205/run.json",
     "fix/duty-lifecycle-reason-validation-20261205": ".agent/runs/DAILY-DUTY-DATABASE-LIFECYCLE-REASON-FIX-01-20261205/run.json",
-    "fix/duty-lifecycle-cluster-identity-20261205": ".agent/runs/DAILY-DUTY-DATABASE-LIFECYCLE-CLUSTER-IDENTITY-01-20261205/run.json"
+    "fix/duty-lifecycle-cluster-identity-20261205": ".agent/runs/DAILY-DUTY-DATABASE-LIFECYCLE-CLUSTER-IDENTITY-01-20261205/run.json",
+    "fix/duty-lifecycle-separate-cluster-20261205": ".agent/runs/DAILY-DUTY-DATABASE-LIFECYCLE-SEPARATE-CLUSTER-01-20261205/run.json"
   }
 }
