@@ -1,0 +1,67 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "59e1e37cce29cfca13f49bd59fde4f76fbfaa9c2",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/DAILY-DUTY-DATABASE-LIFECYCLE-01-20261205.yaml",
+    ".agent/runs/DAILY-DUTY-DATABASE-LIFECYCLE-01-20261205/run.json",
+    "config/ci/path_ownership_v1.json",
+    "docs/ops/iterations/daily_duty_database_lifecycle_01_20261205.md",
+    "make/daily_candidate.mk",
+    "scripts/ops/daily_runtime_duty_database_lifecycle.py",
+    "scripts/ops/test_daily_runtime_duty_database_lifecycle.py",
+    "scripts/audit/verification_lane_baseline.json",
+    "scripts/audit/verification_lane_dispositions.json",
+    "scripts/verify/frontend_dev_incremental.py",
+    "scripts/verify/test_frontend_dev_incremental.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "repository unit tests; no platform Odoo or PostgreSQL write during local validation"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Validate target resolution, maintenance identity, source embedding, confirmation, command construction and receipt/readback checks."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Validate the exact candidate against current main."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI",
+      "reason": "This P4 transport is covered by focused checks; the persistent lifecycle operation happens only after merge and explicit deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "No frontend contract surface is changed."
+    }
+  },
+  "checks": {
+    "database_lifecycle_transport": {
+      "target": "verify.daily.duty.database_lifecycle",
+      "inputs": [
+        "scripts/ops/daily_runtime_duty_database_lifecycle.py",
+        "scripts/ops/test_daily_runtime_duty_database_lifecycle.py",
+        "scripts/ops/daily_runtime_duty_identity.py",
+        "scripts/ops/daily_runtime_duty_payload.py",
+        "scripts/ops/platform_database_lifecycle_apply.py",
+        "scripts/ops/platform_database_receipt.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Freeze and publish the reviewed lifecycle transport, pass exact-head CI and independent review, then apply practice activation after merge.",
+  "id": "DAILY-DUTY-DATABASE-LIFECYCLE-01-20261205",
+  "branch": "feature/daily-duty-database-lifecycle-20261205",
+  "status": "verification_pending",
+  "goal": ".agent/goals/DAILY-DUTY-DATABASE-LIFECYCLE-01-20261205.yaml",
+  "record": "docs/ops/iterations/daily_duty_database_lifecycle_01_20261205.md"
+}

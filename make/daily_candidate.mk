@@ -94,11 +94,13 @@ daily.candidate.continuity.remote_install: guard.prod.forbid
 		scripts/ops/daily_runtime_duty_edition_release.py \
 		scripts/ops/daily_runtime_duty_operator_grant.py \
 		scripts/ops/daily_runtime_duty_database_registration.py \
+		scripts/ops/daily_runtime_duty_database_lifecycle.py \
 		scripts/ops/daily_runtime_platform_security_admin_bootstrap.py \
 		scripts/ops/platform_security_admin_bootstrap.py \
 		scripts/ops/daily_runtime_platform_security_admin_credential.py \
 		scripts/ops/platform_security_admin_credential.py \
 		scripts/ops/platform_database_register.py \
+		scripts/ops/platform_database_lifecycle_apply.py \
 		scripts/ops/platform_database_receipt.py \
 		addons/smart_core/security/data_space_provisioning.py \
 		addons/smart_core/security/database_governance.py \
@@ -381,6 +383,47 @@ daily.runtime.duty.database_registration.remote_register: daily.runtime.duty.dat
 	@test "$${CONFIRM_DAILY_DUTY_DATABASE_REGISTRATION:-}" = "REGISTER_DECLARED_DAILY_DUTY_IN_PLATFORM_REGISTRY" || { echo "exact daily duty database registration confirmation is required" >&2; exit 2; }
 	@ssh "$(DAILY_CANDIDATE_SSH_HOST)" \
 		'CONFIRM_DAILY_DUTY_DATABASE_REGISTRATION=REGISTER_DECLARED_DAILY_DUTY_IN_PLATFORM_REGISTRY python3 "$(DAILY_DUTY_REGISTRATION_TOOL)" register --duty "$(DAILY_DUTY_REGISTRATION_DUTY)" --reason "$(DAILY_DUTY_REGISTRATION_REASON)" --evidence "$(DAILY_DUTY_REGISTRATION_EVIDENCE)"'
+
+# The lifecycle entry is the only production caller of the platform-owned
+# lifecycle model. This binding reads the target/maintenance identity from the
+# declared control duty, executes the immutable entry in that duty's container
+# with a temporary root-owned config, and requires matching registration, audit
+# and PostgreSQL readback before writing its own evidence.
+DAILY_DUTY_LIFECYCLE_TOOL ?= $(DAILY_CONTINUITY_REMOTE_ROOT)/scripts/ops/daily_runtime_duty_database_lifecycle.py
+DAILY_DUTY_LIFECYCLE_DUTY ?=
+DAILY_DUTY_LIFECYCLE_OPERATION ?=
+DAILY_DUTY_LIFECYCLE_REASON ?=
+DAILY_DUTY_LIFECYCLE_EVIDENCE ?=
+
+.PHONY: verify.daily.duty.database_lifecycle daily.runtime.duty.database_lifecycle.remote_install daily.runtime.duty.database_lifecycle.remote_readback daily.runtime.duty.database_lifecycle.remote_apply
+
+verify.daily.duty.database_lifecycle: guard.prod.forbid
+	@python3 -m py_compile scripts/ops/daily_runtime_duty_database_lifecycle.py scripts/ops/test_daily_runtime_duty_database_lifecycle.py scripts/ops/platform_database_lifecycle_apply.py
+	@python3 -m unittest scripts.ops.test_daily_runtime_duty_database_lifecycle
+
+daily.runtime.duty.database_lifecycle.remote_install: daily.candidate.continuity.remote_install
+	@test -n "$(DAILY_CANDIDATE_SSH_HOST)" || { echo "DAILY_CANDIDATE_SSH_HOST is required" >&2; exit 2; }
+
+daily.runtime.duty.database_lifecycle.remote_readback: daily.runtime.duty.database_lifecycle.remote_install
+	@test -n "$(DAILY_CANDIDATE_SSH_HOST)" || { echo "DAILY_CANDIDATE_SSH_HOST is required" >&2; exit 2; }
+	@test -n "$(DAILY_DUTY_LIFECYCLE_DUTY)" || { echo "DAILY_DUTY_LIFECYCLE_DUTY is required" >&2; exit 2; }
+	@[[ "$(DAILY_DUTY_LIFECYCLE_DUTY)" =~ ^[a-z][a-z0-9_]*$$ ]] || { echo "DAILY_DUTY_LIFECYCLE_DUTY is invalid" >&2; exit 2; }
+	@test -z "$(DAILY_DUTY_LIFECYCLE_EVIDENCE)" || [[ "$(DAILY_DUTY_LIFECYCLE_EVIDENCE)" =~ ^/tmp/[A-Za-z0-9._/-]+$$ ]] || { echo "DAILY_DUTY_LIFECYCLE_EVIDENCE must be a /tmp path" >&2; exit 2; }
+	@ssh "$(DAILY_CANDIDATE_SSH_HOST)" \
+		'python3 "$(DAILY_DUTY_LIFECYCLE_TOOL)" readback --duty "$(DAILY_DUTY_LIFECYCLE_DUTY)" $(if $(DAILY_DUTY_LIFECYCLE_EVIDENCE),--evidence "$(DAILY_DUTY_LIFECYCLE_EVIDENCE)",)'
+
+daily.runtime.duty.database_lifecycle.remote_apply: daily.runtime.duty.database_lifecycle.remote_install
+	@test -n "$(DAILY_CANDIDATE_SSH_HOST)" || { echo "DAILY_CANDIDATE_SSH_HOST is required" >&2; exit 2; }
+	@test -n "$(DAILY_DUTY_LIFECYCLE_DUTY)" || { echo "DAILY_DUTY_LIFECYCLE_DUTY is required" >&2; exit 2; }
+	@test -n "$(DAILY_DUTY_LIFECYCLE_OPERATION)" || { echo "DAILY_DUTY_LIFECYCLE_OPERATION is required" >&2; exit 2; }
+	@test -n "$(DAILY_DUTY_LIFECYCLE_REASON)" || { echo "DAILY_DUTY_LIFECYCLE_REASON is required" >&2; exit 2; }
+	@[[ "$(DAILY_DUTY_LIFECYCLE_DUTY)" =~ ^[a-z][a-z0-9_]*$$ ]] || { echo "DAILY_DUTY_LIFECYCLE_DUTY is invalid" >&2; exit 2; }
+	@[[ "$(DAILY_DUTY_LIFECYCLE_OPERATION)" =~ ^[a-z][a-z0-9_]*$$ ]] || { echo "DAILY_DUTY_LIFECYCLE_OPERATION is invalid" >&2; exit 2; }
+	@[[ "$(DAILY_DUTY_LIFECYCLE_REASON)" =~ ^[A-Za-z0-9][A-Za-z0-9\ .,;:_-]{9,199}$$ ]] || { echo "DAILY_DUTY_LIFECYCLE_REASON is invalid" >&2; exit 2; }
+	@test -z "$(DAILY_DUTY_LIFECYCLE_EVIDENCE)" || [[ "$(DAILY_DUTY_LIFECYCLE_EVIDENCE)" =~ ^/tmp/[A-Za-z0-9._/-]+$$ ]] || { echo "DAILY_DUTY_LIFECYCLE_EVIDENCE must be a /tmp path" >&2; exit 2; }
+	@test "$${CONFIRM_DAILY_DUTY_DATABASE_LIFECYCLE:-}" = "APPLY_DECLARED_DAILY_DUTY_DATABASE_LIFECYCLE" || { echo "exact daily duty database lifecycle confirmation is required" >&2; exit 2; }
+	@ssh "$(DAILY_CANDIDATE_SSH_HOST)" \
+		'CONFIRM_DAILY_DUTY_DATABASE_LIFECYCLE=APPLY_DECLARED_DAILY_DUTY_DATABASE_LIFECYCLE python3 "$(DAILY_DUTY_LIFECYCLE_TOOL)" apply --duty "$(DAILY_DUTY_LIFECYCLE_DUTY)" --operation "$(DAILY_DUTY_LIFECYCLE_OPERATION)" --reason "$(DAILY_DUTY_LIFECYCLE_REASON)" $(if $(DAILY_DUTY_LIFECYCLE_EVIDENCE),--evidence "$(DAILY_DUTY_LIFECYCLE_EVIDENCE)",)'
 
 # The independent approving identity is a platform mechanism: the maintenance
 # authorization flow must be approved by a real, named security administrator,

@@ -1,0 +1,45 @@
+schema_version: 1
+goal:
+  id: DAILY-DUTY-DATABASE-LIFECYCLE-01-20261205
+  title: 日常运行面数据库生命周期受管运输
+  status: active
+  kind: governed_delivery
+  baseline_sha: 59e1e37cce29cfca13f49bd59fde4f76fbfaa9c2
+  formal_product_layer: P4
+  layer_target: daily runtime duty database lifecycle transport
+  module: daily_runtime_ops
+  standard_vs_user_specific: platform mechanism
+  why_here: database lifecycle mutation is an ops transport around the platform-owned lifecycle entry and must consume the declared duty identity
+  why_not_elsewhere: the platform registry and lifecycle model remain the writer; namespace control and deployment scripts must not hide direct database lifecycle writes
+  blast_radius:
+    - one workstation-to-host lifecycle transport
+    - explicit operation, confirmation, source digest, maintenance identity and readback validation
+    - no state-machine or product semantics change
+  scope:
+    - .agent/active-runs.json
+    - .agent/goals/DAILY-DUTY-DATABASE-LIFECYCLE-01-20261205.yaml
+    - .agent/runs/DAILY-DUTY-DATABASE-LIFECYCLE-01-20261205/run.json
+    - config/ci/path_ownership_v1.json
+    - docs/ops/iterations/daily_duty_database_lifecycle_01_20261205.md
+    - make/daily_candidate.mk
+    - scripts/ops/daily_runtime_duty_database_lifecycle.py
+    - scripts/ops/test_daily_runtime_duty_database_lifecycle.py
+    - scripts/audit/verification_lane_baseline.json
+    - scripts/audit/verification_lane_dispositions.json
+    - scripts/verify/frontend_dev_incremental.py
+    - scripts/verify/test_frontend_dev_incremental.py
+  acceptance:
+    - lifecycle operations are explicit and require an exact confirmation
+    - the transport resolves target database and maintenance identity from the declared duty
+    - the immutable lifecycle source and its digest are recorded
+    - the operation commits one receipt and returns matching native registration, audit and PostgreSQL readback
+    - a read-only operation writes nothing
+  exclusions:
+    - no change to lifecycle vocabulary or allowed transitions
+    - no direct ad-hoc Odoo shell or SQL command
+    - no tenant business data write
+    - no deployment before protected merge and exact-head checks
+  rollback:
+    action: stop using the transport; committed operations remain audited in the platform registry
+    production_effect: platform lifecycle changes only when an explicit operation is invoked
+  next_exact_step: freeze and publish the reviewed lifecycle transport, pass exact-head CI and independent review, then activate practice after merge

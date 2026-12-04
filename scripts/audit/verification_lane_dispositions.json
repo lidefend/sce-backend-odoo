@@ -417,6 +417,16 @@
       "owner": "platform-team",
       "reason": "日常 duty 运维入口：需要在 duty 主机上以真实凭据串行执行（远程安装/计划/执行/回读），没有任何自动化通道可以消费它，按 make 的公开入口由运行手册驱动。"
     },
+    "daily.runtime.duty.database_lifecycle.remote_apply": {
+      "disposition": "ops_runbook",
+      "owner": "platform-team",
+      "reason": "日常 duty 数据库生命周期写入口：必须在 duty 主机上使用受管平台身份和显式确认执行，并由运行手册驱动；本地 CI 只消费同名 verify 目标。"
+    },
+    "daily.runtime.duty.database_lifecycle.remote_readback": {
+      "disposition": "ops_runbook",
+      "owner": "platform-team",
+      "reason": "日常 duty 数据库生命周期只读回读入口：必须在 duty 主机上读取真实注册与 PostgreSQL 事实，供运行手册和变更前后对账使用。"
+    },
     "daily.runtime.duty.operator_grant.remote_grant": {
       "disposition": "ops_runbook",
       "owner": "platform-team",

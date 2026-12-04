@@ -260,6 +260,7 @@
     "feature/practice-public-entry-20261204": ".agent/runs/PRACTICE-PUBLIC-ENTRY-01-20261204/run.json",
     "fix/practice-public-entry-runtime-fix-20261204": ".agent/runs/PRACTICE-PUBLIC-ENTRY-RUNTIME-FIX-20261204/run.json"
     ,"fix/practice-public-entry-namespace-probe-20261204": ".agent/runs/PRACTICE-NAMESPACE-PROBE-FIX-20261204/run.json",
-    "feature/daily-runtime-namespace-control-20261205": ".agent/runs/DAILY-RUNTIME-NAMESPACE-CONTROL-01-20261205/run.json"
+    "feature/daily-runtime-namespace-control-20261205": ".agent/runs/DAILY-RUNTIME-NAMESPACE-CONTROL-01-20261205/run.json",
+    "feature/daily-duty-database-lifecycle-20261205": ".agent/runs/DAILY-DUTY-DATABASE-LIFECYCLE-01-20261205/run.json"
   }
 }
