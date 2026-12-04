@@ -579,7 +579,7 @@ class BackendRecipeScopeTests(unittest.TestCase):
 
     def test_combined_scope_binds_exact_git_and_backend_closure(self):
         with patch.object(sys, "path", [str(Path(__file__).resolve().parent), *sys.path]):
-            from scripts.ci import backend_iteration_lanes as lanes
+            import backend_iteration_lanes as lanes
         before, after = self.verification_pair()
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

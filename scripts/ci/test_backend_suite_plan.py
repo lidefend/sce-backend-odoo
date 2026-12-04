@@ -4,6 +4,7 @@ import hashlib
 import io
 import json
 import sys
+import subprocess
 import tempfile
 import unittest
 import copy
@@ -14,6 +15,53 @@ import backend_suite_plan as planner
 
 
 class ShardPlanTest(unittest.TestCase):
+    def test_added_registration_selects_new_test_and_rejects_other_initialization(self):
+        registration = 'addons/core/tests/__init__.py'
+        new_test = 'addons/core/tests/test_new.py'
+        paths = [registration, new_test]
+        before = 'from . import test_existing\nfrom . import test_other\n'
+        after = before + '\nfrom . import test_new\n'
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            def git(*args):
+                return subprocess.check_output(['git', '-c', 'core.hooksPath=/dev/null',
+                    '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid',
+                    '-c', 'commit.gpgsign=false', '-c', 'core.autocrlf=false', *args],
+                    cwd=root, stderr=subprocess.DEVNULL, text=True).strip()
+            git('init', '-q'); (root / registration).parent.mkdir(parents=True)
+            (root / registration).write_text(before)
+            (root / 'addons/core/tests/test_preexisting.py').write_text('')
+            git('add', '.'); git('commit', '-qm', 'base'); base = git('rev-parse', 'HEAD')
+            (root / new_test).write_text('class TestNew:\n    def test_new(self): pass\n')
+            (root / registration).write_text(after)
+            git('add', '.'); git('commit', '-qm', 'new test'); head = git('rev-parse', 'HEAD')
+            with patch.object(planner.impact, 'ROOT', root):
+                self.assertEqual({'core'}, planner.changed_test_modules(paths, set(), base=base, head=head))
+                self.assertIsNone(planner.changed_test_modules([registration], set(), base=base, head=head))
+                self.assertIsNone(planner.changed_test_modules(paths, set()))
+                inherited = 'addons/core/tests/test_inherited.py'
+                (root / inherited).write_text('from .test_existing import BaseCase\nclass TestInherited(BaseCase):\n    def setUp(self): pass\n')
+                (root / registration).write_text(after + 'from . import test_inherited\n')
+                git('add', '.'); git('commit', '-qm', 'inherited-only new class')
+                self.assertIsNone(planner.changed_test_modules([*paths, inherited], set(), base=base, head=git('rev-parse', 'HEAD')))
+                for invalid in (
+                    'from . import test_new\n',
+                    'from . import test_other\nfrom . import test_existing\nfrom . import test_new\n',
+                    after + 'SIDE_EFFECT = True\n',
+                    after.replace('from . import test_new', 'from . import test_new as other'),
+                    after.replace('from . import test_new', 'import test_new'),
+                    after + 'from . import test_new\n',
+                    before + 'from . import test_preexisting\n',
+                    before + 'if True:\n    from . import test_new\n',
+                ):
+                    (root / registration).write_text(invalid)
+                    git('add', '.'); git('commit', '-qm', 'unproven registration')
+                    with self.subTest(source=invalid):
+                        self.assertIsNone(planner.changed_test_modules(paths, set(), base=base, head=git('rev-parse', 'HEAD')))
+                (root / registration).unlink(); (root / registration).symlink_to('test_new.py')
+                git('add', '.'); git('commit', '-qm', 'symlink')
+                self.assertIsNone(planner.changed_test_modules(paths, set(), base=base, head=git('rev-parse', 'HEAD')))
+
     def test_native_configuration_runs_only_its_fact_carrier(self):
         module = 'smart_construction_core'
         path = f'addons/{module}/views/core/contract_views.xml'
@@ -898,6 +946,22 @@ class ShardPlanTest(unittest.TestCase):
             planned['focused_python_files'],
         )
         self.assertEqual({}, planned['focused_selectors'])
+
+    def test_new_registration_executes_whole_orm_classes_or_python_files(self):
+        path = 'addons/core/tests/test_new.py'
+        for kind in ('orm', 'python'):
+            complete = {'base': 'b' * 40, 'head': 'a' * 40, 'mode': 'incremental',
+                        'scope_mode': 'full', 'reasons': [], 'modules': ['core'],
+                        'changed_paths': [path, 'addons/core/tests/__init__.py'],
+                        'preparation_groups': [], 'changed_test_coverage': [{
+                            'path': path, 'module': 'core', 'owner': 'backend_suite',
+                            'kind': kind, 'execution_selector': '*/core:TestNew.test_one'}]}
+            with self.subTest(kind=kind), patch.object(planner, 'build_plan', return_value=complete), \
+                    patch.object(planner, 'added_test_registration_only', return_value=True):
+                planned = planner.build_focused_plan('b' * 40, 'a' * 40)
+            self.assertEqual('focused', planned['scope_mode'])
+            self.assertEqual({'core': ['*/core:TestNew']} if kind == 'orm' else {}, planned['focused_selectors'])
+            self.assertEqual({'core': [path]}, planned['focused_orm_files' if kind == 'orm' else 'focused_python_files'])
 
     def test_focused_plan_binds_each_changed_python_file_once(self):
         paths = [

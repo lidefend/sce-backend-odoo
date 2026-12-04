@@ -23,6 +23,7 @@
     "scripts/ci/backend_test_receipt.py",
     "scripts/ci/ci_risk_classifier.py",
     "scripts/ci/contract_mechanism_impact.py",
+    "scripts/ci/test_backend_iteration_lanes.py",
     "scripts/ci/test_backend_suite_plan.py",
     "scripts/ci/test_backend_test_receipt.py",
     "scripts/ci/test_ci_risk_classifier.py",
@@ -102,7 +103,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Validate combined P4 Make fragment proof, refresh the same PR, and merge only the reviewed latest HEAD after required remote CI; old HEAD suites do not establish new-head results.",
+  "next_exact_step": "Freeze and verify actual candidate closure=false and focused owner test plan; update PR 1121, verify latest remote required checks and merge.",
   "id": "CONFIG-PRESENTATION-VALIDATION-01-20261204",
   "branch": "refactor/config-presentation-validation-20261204",
   "status": "verification_pending",

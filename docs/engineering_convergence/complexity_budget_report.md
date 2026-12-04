@@ -5,8 +5,8 @@ Generated from repository source files. This report is informational during the 
 ## Summary
 
 - Scanned files: `5482`
-- Files requiring split plan: `92`
-- Files above warning threshold: `175`
+- Files requiring split plan: `93`
+- Files above warning threshold: `174`
 
 ## Split Plan Required
 
@@ -96,6 +96,7 @@ Generated from repository source files. This report is informational during the 
 | 1573 | Vue source | `frontend/apps/web/src/layouts/AppShell.vue` |
 | 1544 | Python source | `addons/smart_core/handlers/business_config_surface.py` |
 | 1538 | Python source | `scripts/ops/agent_dispatch_inbox.py` |
+| 1526 | Python source | `scripts/ci/test_backend_suite_plan.py` |
 | 1525 | Python source | `addons/smart_core/tests/test_view_orchestrator.py` |
 | 1509 | Python source | `addons/smart_construction_scene/tests/test_action_only_scene_semantic_supply.py` |
 | 1107 | Shell script | `scripts/dev/frontend_acceptance_runtime.sh` |
@@ -114,7 +115,6 @@ Generated from repository source files. This report is informational during the 
 | 1491 | Python source | `scripts/verify/local_dev_runtime_contract_request_probe.py` |
 | 1490 | Python source | `addons/smart_construction_core/tests/test_workflow_contract_backend.py` |
 | 1469 | Python source | `addons/smart_construction_core/models/support/contract_center.py` |
-| 1462 | Python source | `scripts/ci/test_backend_suite_plan.py` |
 | 1449 | Python source | `addons/smart_core/utils/contract_governance.py` |
 | 1435 | Python source | `addons/smart_construction_core/tests/test_business_role.py` |
 | 1432 | Python source | `scripts/product/build_capability_productization_v1.py` |
@@ -122,6 +122,7 @@ Generated from repository source files. This report is informational during the 
 | 1397 | Python source | `addons/smart_core/model/ui_menu_config_policy.py` |
 | 1392 | Python source | `scripts/ops/change_impact_planner.py` |
 | 1389 | Python source | `addons/smart_construction_core/models/core/expense_claim.py` |
+| 1382 | Python source | `scripts/ci/backend_suite_plan.py` |
 | 1368 | JavaScript source | `addons/smart_construction_core/static/src/js/sc_sidebar.js` |
 | 1363 | Python source | `addons/smart_core/delivery/edition_release_snapshot_service.py` |
 | 1363 | Vue source | `frontend/apps/web/src/views/PlatformCapabilityExplorerView.vue` |
@@ -137,7 +138,6 @@ Generated from repository source files. This report is informational during the 
 | 1320 | Python source | `addons/smart_core/tests/test_contract_governance_project_form.py` |
 | 1317 | Python source | `addons/smart_core/core/view_orchestrator.py` |
 | 1316 | Python source | `addons/smart_construction_core/tests/test_p1_funding_authority.py` |
-| 1316 | Python source | `scripts/ci/backend_suite_plan.py` |
 | 1306 | TypeScript source | `frontend/apps/web/src/app/releaseOperatorActionContract.ts` |
 | 1301 | Python source | `scripts/ops/safe_branch_sync_main.py` |
 | 1299 | Python source | `addons/smart_core/tests/test_backend_semantic_copy_supply.py` |

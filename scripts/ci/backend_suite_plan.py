@@ -600,7 +600,61 @@ def module_changes_are_test_only(
     return True
 
 
-def changed_test_modules(paths: list[str], deleted_paths: set[str]) -> set[str] | None:
+
+def added_test_registration_only(path: str, paths: list[str], base: str, head: str) -> bool:
+    """Prove __init__ only imports newly added, independently selected test files.
+
+    Removing/reordering existing registrations, helpers, executable statements,
+    conditional/absolute imports and newly importing preexisting tests fall back.
+    """
+    if not all(re.fullmatch(r'[0-9a-f]{40}', sha) for sha in (base, head)):
+        return False
+    def imports(text):
+        names = []
+        for node in ast.parse(text).body:
+            if not isinstance(node, ast.ImportFrom) or node.level != 1 or node.module is not None:
+                raise ValueError('not a literal relative test registration')
+            for alias in node.names:
+                if alias.asname or not re.fullmatch(r'test_[A-Za-z0-9_]+', alias.name):
+                    raise ValueError('not a direct test import')
+                names.append(alias.name)
+        return names
+    try:
+        ancestor = impact.git('merge-base', base, head).strip()
+        for sha in (ancestor, head):
+            if not re.fullmatch(r'100644 blob [0-9a-f]{40}\t' + re.escape(path) + r'\n',
+                                impact.git('ls-tree', sha, '--', path)):
+                return False
+        old = imports(impact.git('show', f'{ancestor}:{path}'))
+        new = imports(impact.git('show', f'{head}:{path}'))
+        additions = [name for name in new if name not in old]
+        if not additions or len(additions) != len(set(additions)) or [name for name in new if name in old] != old:
+            return False
+        added_paths = set(impact.git('diff', '--name-only', '--no-renames', '--diff-filter=A', ancestor, head).splitlines())
+        for name in additions:
+            test_path = str(Path(path).parent / (name + '.py'))
+            if test_path not in added_paths or test_path not in paths:
+                return False
+            if not re.fullmatch(r'100644 blob [0-9a-f]{40}\t' + re.escape(test_path) + r'\n',
+                                impact.git('ls-tree', head, '--', test_path)):
+                return False
+            source = impact.git('show', f'{head}:{test_path}')
+            tree = ast.parse(source)
+            classes = [node.name for node in tree.body if isinstance(node, ast.ClassDef)]
+            if any(not isinstance(node, (ast.Import, ast.ImportFrom, ast.ClassDef))
+                   and not (isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant)
+                            and isinstance(node.value.value, str)) for node in tree.body):
+                return False
+            collected = {row['class'] for row in changed_coverage.inventory(source, test_path)}
+            if not classes or len(classes) != len(set(classes)) or set(classes) != collected:
+                return False  # inherited-only / unenumerated new classes need broader coverage
+        return True
+    except (ValueError, SyntaxError, OSError, subprocess.SubprocessError):
+        return False
+
+
+def changed_test_modules(paths: list[str], deleted_paths: set[str], *,
+                         base: str = '', head: str = '') -> set[str] | None:
     """Return direct changed test modules, or None when any backend input is not one."""
     modules: set[str] = set()
     for path in paths:
@@ -612,7 +666,12 @@ def changed_test_modules(paths: list[str], deleted_paths: set[str]) -> set[str] 
             r'tests/test[A-Za-z0-9_.-]*\.py',
             path,
         )
-        if match is None or path in deleted_paths:
+        if match is None:
+            if re.fullmatch(r'(?:addons|demo_addons)/[A-Za-z_][A-Za-z0-9_]*/tests/__init__\.py', path) and added_test_registration_only(path, paths, base, head):
+                modules.add(parts[1])
+                continue
+            return None
+        if path in deleted_paths:
             return None
         modules.add(match.group(1))
     return modules
@@ -667,7 +726,7 @@ def build_focused_plan(base: str, head: str, *, include_inputs: bool = False) ->
         )
         return complete
     deleted_paths = set(complete.get('changed_deletions') or [])
-    direct_test_modules = changed_test_modules(changed_paths, deleted_paths)
+    direct_test_modules = changed_test_modules(changed_paths, deleted_paths, base=base, head=head)
     runtime_modules = changed_runtime_modules(changed_paths, deleted_paths)
     focused_coverage = not runtime_modules and direct_test_modules == set(modules)
     if (
@@ -677,6 +736,13 @@ def build_focused_plan(base: str, head: str, *, include_inputs: bool = False) ->
         and not complete.get('reasons')
     ):
         focused_module_set = set(modules)
+        # New registrations select whole classes, including inherited methods.
+        # Their source proof already rejects every class absent from inventory.
+        registered_modules = {path.split('/')[1] for path in changed_paths
+                              if path.endswith('/tests/__init__.py')}
+        for module in registered_modules:
+            if module in selectors:  # pure Python tests execute their whole files
+                selectors[module] = sorted({value.split('.', 1)[0] for value in selectors[module]})
         focused_orm_files: dict[str, set[str]] = {}
         focused_python_files: dict[str, set[str]] = {}
         for row in complete.get('changed_test_coverage') or []:

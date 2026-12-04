@@ -205,3 +205,5 @@ Previously recorded exact-head remote checks do not carry across the new base.
 实际测试选择器。合并前 frozen plan 校验也验证该字段，不接受手改减测计划。
 
 纯验证工具的 Make 改动采用组合 P4 片段证明：已声明的本地工具配方、固定配置测试入口、局部产物目录声明可同时变化，剥离这些片段后其余字节必须一致。固定 ORM 入口仅调用原有 local.test.test 的所属模块/测试类，不改共享执行器。未知目标、共享变量、前置依赖及运行环境变化仍按原规则验证；不能仅因修改 make/ci.mk 就把多个已证明的工具片段扩大为 product/demo/acceptance 全量。
+
+新增测试的 tests/__init__.py 只有在精确 Git 证明“仅新增对本候选新建普通 test_*.py 的直接相对导入，原导入顺序和集合不变”时，才随新增测试进入 focused 计划。新增业务代码、已有测试的重新注册、删除/重排、条件导入或其他初始化逻辑仍回退；纯规划器测试登记为工具检查，不扩散到数据库套件。

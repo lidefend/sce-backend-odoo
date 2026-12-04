@@ -47,3 +47,11 @@
 所有者追加修正：旧 make/ci.mk 多片段工具改动被扩大为三类后端全量，改为精确 Git 上组合 P4 片段证明；保留其他字节、既有目标前置依赖、共享变量、执行器和未知变更的保守范围。新增反例覆盖混合运行时与 Make 注入。首轮测试遇到 package/direct-script 导入差异（PIT-017），仅对测试导入范围补齐脚本目录。
 
 组合证明验证通过：选测/closure 正反例 9+62+37+21 项；ci.local.iteration 执行 5 个受影响目标全部通过，回执 `.runtime/frontend-dev-validation/executions/20261204T025707Z-3077208-993619524/receipt.json`。独立增量代码复核无 S0–S2；当前待冻结新 HEAD 的远端 CI。
+
+实际候选计划发现两项残留粗粒度触发（PIT-088）：两份纯规划器测试仍归 backend_tooling，新增 tests/__init__.py 注册使 focused 回退 full。已将前者登记到既有 P4 工具测试分类；后者仅允许精确 Git 中对本次新增普通测试文件的直接相对导入增量，保留原顺序/集合，其他初始化语义保守回退。真实计划回读 closure=false，focused 仅 smart_construction_core 新配置事实测试方法；完整 CI 工具契约及 closure 单测通过。
+
+独立复核补齐新注册的继承测试与纯 Python 分支：新注册文件每个类都必须可枚举，否则回退；ORM 选整类含继承方法，纯 Python 保持整文件执行，避免空 ORM selector 的 KeyError（PIT-017）。混合不可枚举继承类、整类/整文件选择均有回归。
+
+远端 fb1eb5d2 的 public_guard 失败根因是新增测试仅支持包导入，直接脚本入口缺 scripts 包；merge_policy 为连带失败。清除 PYTHONPATH 在本地复现后修为脚本目录导入，直接入口通过（PIT-017）。增量校验另检出两个工具测试被附带额外 closure 自测；为其独立登记既有 workflow 工具目标，保持精准本地选测断言。旧 HEAD 的取消/失败不作为新候选通过证据。
+
+最终追加修正本地通过：直接脚本入口 54 项、模块选测入口及 closure、349 项本地规划器测试均通过；最终增量执行 6 个目标全部通过，回执 `.runtime/frontend-dev-validation/executions/20261204T030916Z-3224907-76748166/receipt.json`。生成证据预检通过；独立代码复核无剩余 S0–S2，待新提交远端验证。

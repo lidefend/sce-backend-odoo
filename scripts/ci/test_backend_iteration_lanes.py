@@ -138,6 +138,8 @@ class PlanTests(unittest.TestCase):
             "scripts/ci/backend_iteration_lanes.py",
             "scripts/ci/test_backend_iteration_lanes.py",
             "scripts/ci/test_backend_test_suite_dispatch_contract.py",
+            "scripts/ci/test_backend_suite_plan.py",
+            "scripts/ci/test_backend_test_receipt.py",
         ):
             with self.subTest(path=path):
                 self.assertFalse(lanes.required_for_paths([path]))
