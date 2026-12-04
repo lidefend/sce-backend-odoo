@@ -353,6 +353,10 @@ class IsolatedPythonDecisionTest(unittest.TestCase):
                    'scripts/ci/backend_suite_plan.py':'planner',
                    'scripts/ci/backend_changed_test_coverage.py':'coverage',
                    'scripts/ci/ci_risk_classifier.py':'classifier','config/ci/risk_tiering_v1.json':'policy',
+                   'scripts/ci/contract_mechanism_impact.py':'mechanism assessor',
+                   'scripts/ci/backend_test_scope.py':'test scope assessor',
+                   'config/ci/contract_mechanism_impact_v1.json':'mechanism policy',
+                   'config/ci/contract_generation_mechanisms_v1.json':'mechanism inventory',
                    '.github/workflows/backend_test_suite.yml':'suite',
                    '.github/workflows/professional_quality_gate.yml':'caller'}
             for path,value in paths.items():
@@ -370,6 +374,12 @@ class IsolatedPythonDecisionTest(unittest.TestCase):
             (root/'docs/unrelated.md').write_text('new bookkeeping')
             git('add','.');git('commit','-qm','bookkeeping')
             self.assertEqual(first['fingerprint'],snapshot(git('rev-parse','HEAD'),'notes')['fingerprint'])
+            (root/'scripts/ci/backend_test_scope.py').write_text('changed test scope proof')
+            git('add','.');git('commit','-qm','test scope proof')
+            self.assertNotEqual(first['fingerprint'],snapshot(git('rev-parse','HEAD'),'test_scope')['fingerprint'])
+            (root/'config/ci/contract_mechanism_impact_v1.json').write_text('changed mechanism policy')
+            git('add','.');git('commit','-qm','mechanism policy')
+            self.assertNotEqual(first['fingerprint'],snapshot(git('rev-parse','HEAD'),'mechanism')['fingerprint'])
             (root/'docs/input.json').write_text('{"changed":true}')
             git('add','.');git('commit','-qm','input')
             self.assertNotEqual(first['fingerprint'],snapshot(git('rev-parse','HEAD'),'input')['fingerprint'])

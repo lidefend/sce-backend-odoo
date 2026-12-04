@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "CONFIG-PRESENTATION-VALIDATION-01-20261204",
+    "title": "配置事实与前端呈现的精准验证路径",
+    "status": "active",
+    "formal_product_layer": "P4",
+    "layer_target": "Shared local and remote impact selection and validation execution",
+    "module": [
+      "CI and local validation tools"
+    ],
+    "standard_vs_user_specific": "standard",
+    "objective": "Reduce redundant validation using exact semantic change proofs while preserving required coverage and fail-closed fallback.",
+    "why_here": [
+      "Validation selection belongs to P4; no P0-P3 product semantics change."
+    ],
+    "why_not_elsewhere": [
+      "Do not weaken native authorization or contract validation to reduce test duration."
+    ],
+    "blast_radius": [
+      "Local incremental planner, remote risk and backend suite planners, frontend workflow."
+    ],
+    "acceptance": [
+      "Eligible configuration and presentation diffs select bounded non-zero checks.",
+      "Mechanism, ACL, mixed and unknown changes retain required broad checks.",
+      "Local and remote scope decisions share the same proof."
+    ],
+    "exclusions": [
+      "No persistent database changes, deployments or new runtime authority."
+    ],
+    "rollback": "Revert this P4 change to restore previous conservative selectors."
+  }
+}

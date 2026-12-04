@@ -18,42 +18,18 @@ try:
     from scripts.ci import ci_path_ownership
     from scripts.ci import contract_only_scope
     from scripts.ci import native_view_label_scope
+    from scripts.ci import contract_mechanism_impact, backend_test_scope
 except ImportError:  # Direct script execution adds scripts/ci to sys.path.
     import ci_path_ownership
     import contract_only_scope
     import native_view_label_scope
+    import contract_mechanism_impact
+    import backend_test_scope
 
 
 ROOT = Path(__file__).resolve().parents[2]
 POLICY_ROOT = Path(__file__).resolve().parents[2]
 POLICY_PATH = ROOT / "config/ci/risk_tiering_v1.json"
-FRONTEND_CONTRACT_DIAGNOSTIC_PATHS = (
-    # Contract producers, projection services and their canonical decoder.
-    "addons/smart_core/app_config_engine/**",
-    "addons/smart_core/core/*contract*.py",
-    "addons/smart_core/core/contract_runtime/**",
-    "addons/smart_core/core/unified_page_contract_v2_*.py",
-    "addons/smart_core/handlers/*contract*.py",
-    "addons/smart_core/model/*contract*.py",
-    "addons/smart_core/utils/*contract*.py",
-    "frontend/apps/web/src/app/contracts/v2/**",
-    "addons/smart_construction_core/core_extension_contract_normalizers.py",
-    # Generic consumers whose failures only appear when form, overlay and
-    # relation composition is mounted together.
-    "frontend/apps/web/src/components/design-system/ScDialog.vue",
-    "frontend/apps/web/src/components/design-system/ScDrawer.vue",
-    "frontend/apps/web/src/composables/useModalLifecycle.ts",
-    "frontend/apps/web/src/pages/contractForm/canonicalFormRenderer.ts",
-    "frontend/apps/web/src/pages/contractForm/CanonicalFormNodeRenderer.vue",
-    "frontend/apps/web/src/pages/contractForm/canonicalNativeFormBridge.ts",
-    "frontend/apps/web/src/pages/contractForm/useRecordFormActions.ts",
-    "frontend/apps/web/src/pages/contractForm/useRecordRelationshipFields.ts",
-    "frontend/apps/web/src/pages/contractForm/one2manyUtils.ts",
-    "frontend/apps/web/src/pages/contractForm/RelationSearchDialog.vue",
-    "frontend/apps/web/src/components/template/FormSection.vue",
-    "frontend/apps/web/src/components/template/formSection.types.ts",
-    "frontend/apps/web/src/components/template/X2ManyRelationRenderer.vue",
-)
 
 
 @dataclass(frozen=True)
@@ -74,6 +50,8 @@ class Classification:
     contract_only_excluded_targets: tuple[str, ...] = ()
     frontend_runtime_changed: bool = False
     backend_tooling_changed: bool = False
+    mechanism_impact: dict | None = None
+    backend_test_paths: tuple[str, ...] = ()
 
     @property
     def frontend_mode(self) -> str:
@@ -89,10 +67,8 @@ class Classification:
 
     @property
     def frontend_contract_diagnostic_required(self) -> bool:
-        return any(
-            _matches(path, FRONTEND_CONTRACT_DIAGNOSTIC_PATHS)
-            for path in self.paths
-        )
+        impact = self.mechanism_impact or contract_mechanism_impact.assess(self.paths)
+        return impact["mechanism_changed"]
 
     @property
     def frontend_contract_release_required(self) -> bool:
@@ -119,7 +95,7 @@ class Classification:
         # Acceptance database tools are exercised by their owning tool suite
         # and isolated managed ORM chain. They are not business runtime inputs.
         scopes = set()
-        if not self.database_lifecycle_paths or self.backend_runtime_changed:
+        if not self.database_lifecycle_paths or self.backend_runtime_changed or self.backend_test_paths:
             scopes.add('module_suite')
         if self.database_lifecycle_paths:
             scopes.add('managed_acceptance')
@@ -156,6 +132,8 @@ class Classification:
     def outputs(self) -> dict[str, str]:
         return {
             "lane": self.lane,
+            "contract_mechanism_changed": str(self.frontend_contract_release_required).lower(),
+            "contract_mechanism_impact_json": json.dumps(self.mechanism_impact or contract_mechanism_impact.assess(self.paths), separators=(",", ":")),
             "frontend_mode": self.frontend_mode,
             "professional_mode": self.professional_mode,
             "frontend_changed": str(self.frontend_changed).lower(),
@@ -163,6 +141,8 @@ class Classification:
             "backend_changed": str(self.backend_changed).lower(),
             "control_plane_changed": str(self.control_plane_changed).lower(),
             "backend_runtime_changed": str(self.backend_runtime_changed).lower(),
+            "backend_test_changed": str(bool(self.backend_test_paths)).lower(),
+            "backend_test_paths_json": json.dumps(self.backend_test_paths, separators=(",", ":")),
             "backend_tooling_changed": str(self.backend_tooling_changed).lower(),
             "ownership_categories_json": json.dumps(
                 self.ownership_categories, separators=(",", ":")
@@ -394,7 +374,114 @@ def git_scheduled_gate_recipe_only(base: str, head: str) -> bool:
         return False
 
 
-def classify(
+
+# These bounded additions only wire existing verification consumers. They do not
+# change the shared local.test runner, installation recipes or suite carriers.
+P4_VERIFICATION_ENTRIES = """
+# Independent mechanism influence decision, consumed by existing plan/CI entries.
+.PHONY: verify.contract.mechanism_impact.unit
+verify.contract.mechanism_impact.unit: guard.prod.forbid
+	@PYTHONPATH=. python3 scripts/ci/test_contract_mechanism_impact.py
+
+verify.ci.orm_selection.unit: verify.contract.mechanism_impact.unit
+
+.PHONY: verify.configuration.fact_validity.orm
+verify.configuration.fact_validity.orm: guard.prod.forbid
+	@$(MAKE) --no-print-directory local.test.test MODULE=smart_construction_core TEST_TAGS=/smart_construction_core:TestConfigurationFactValidity
+"""
+P4_ARTIFACT_DECLARATION = (
+    '# CI checks the real CI output root; local tool verification uses its own writable worktree output.\n'
+    'CI_HOST_ARTIFACT_ROOT ?= $(if $(filter true,$(GITHUB_ACTIONS)),artifacts,.runtime/ci-host-artifacts)\n'
+)
+P4_ARTIFACT_COMMAND = '\t@python3 scripts/verify/ci_artifact_host_write_guard.py'
+
+
+def verification_recipe_only(before: str, after: str) -> bool:
+    """Compose declared P4 fragments; every remaining byte must be identical.
+
+    No generic target/variable exemption: fixed new entries, existing local tool
+    bodies, and literal workflow test invocations are the only erased content.
+    Headers of existing targets are retained, including their prerequisites.
+    """
+    def retained(text: str) -> str | None:
+        if text.count(P4_VERIFICATION_ENTRIES) > 1:
+            return None
+        text = text.replace(P4_VERIFICATION_ENTRIES, '')
+        artifact_call = P4_ARTIFACT_COMMAND + ' --artifacts "$(CI_HOST_ARTIFACT_ROOT)"\n'
+        if 'CI_HOST_ARTIFACT_ROOT' in text:
+            if text.count(P4_ARTIFACT_DECLARATION) != 1 or text.count(artifact_call) != 1:
+                return None
+            text = text.replace(P4_ARTIFACT_DECLARATION, '')
+            text = text.replace(artifact_call, P4_ARTIFACT_COMMAND + '\n')
+            if 'CI_HOST_ARTIFACT_ROOT' in text:
+                return None  # shared/unknown references or assignments
+        lines = text.splitlines(keepends=True)
+        headers = (*LOCAL_ITERATION_TARGETS, 'verify.ci.scheduled_gates', 'verify.ci.workflow.contract')
+        if any(sum(line.startswith(target + ':') for line in lines) > 1 for target in headers):
+            return None
+        result, target = [], ''
+        literal_python = re.compile(
+            r'\t@python3 (?:scripts/(?:ci|verify)/[A-Za-z0-9_]+\.py'
+            r'|-m unittest scripts\.(?:ci|verify)\.[A-Za-z0-9_]+'
+            r'|-m py_compile scripts/(?:ci|verify)/[A-Za-z0-9_]+\.py)\n')
+        for line in lines:
+            if not line.startswith('\t'):
+                target = next((name for name in headers if line.startswith(name + ':')), '')
+            elif target:
+                if re.search(r'\$[({]\s*(?:eval|shell|file)\b', line) or line.rstrip().endswith('\\'):
+                    return None
+                if target != 'verify.ci.workflow.contract' or literal_python.fullmatch(line):
+                    continue
+            result.append(line)
+        return ''.join(result)
+
+    old, new = retained(before), retained(after)
+    return before != after and old is not None and old == new
+
+
+def git_verification_recipe_only(base: str, head: str) -> bool:
+    """Bind the combined proof to regular, exact merge-base/candidate blobs."""
+    if not all(re.fullmatch(r'[0-9a-f]{40}', sha) for sha in (base, head)):
+        return False
+
+    def git(*args):
+        return subprocess.run(['git', *args], cwd=ROOT, check=True,
+                              capture_output=True, timeout=15).stdout.decode('utf-8')
+    try:
+        ancestor = git('merge-base', base, head).strip()
+        texts = []
+        for sha in (ancestor, head):
+            if not re.fullmatch(r'100644 blob [0-9a-f]{40}\tmake/ci\.mk\n',
+                                git('ls-tree', sha, '--', 'make/ci.mk')):
+                return False
+            texts.append(git('show', f'{sha}:make/ci.mk'))
+        return verification_recipe_only(*texts)
+    except (OSError, subprocess.SubprocessError, UnicodeError):
+        return False
+
+
+def classify(paths: Iterable[str], **kwargs) -> Classification:
+    paths = tuple(paths)
+    result = _classify_paths(paths, **kwargs)
+    impact = contract_mechanism_impact.assess(
+        paths, root=ROOT, base=kwargs.get("base", ""), head=kwargs.get("head", ""),
+    )
+    test_paths = ()
+    if kwargs.get('event_name') == 'pull_request' and result.lane != 'RELEASE':
+        test_paths = backend_test_scope.proven_test_paths(
+            paths, root=ROOT, base=kwargs.get('base', ''), head=kwargs.get('head', ''))
+        if test_paths:
+            policy = kwargs.get('policy') or load_policy()
+            remaining = ci_path_ownership.classify_paths(
+                [path for path in paths if path not in test_paths],
+                registry_path=POLICY_ROOT / validate_path_ownership_policy(policy))
+            if not remaining.invalid_paths and not remaining.unknown_paths:
+                result = replace(result, backend_runtime_changed=remaining.backend_runtime_changed,
+                                 reasons=(*result.reasons, 'proven_backend_test_inputs'))
+    return replace(result, mechanism_impact=impact, backend_test_paths=test_paths)
+
+
+def _classify_paths(
     paths: Iterable[str],
     *,
     event_name: str,
@@ -507,6 +594,7 @@ def classify(
         'make/ci.mk' in changed
         and git_scheduled_gate_recipe_only(base, head)
     )
+    verification_scoped = 'make/ci.mk' in changed and git_verification_recipe_only(base, head)
     native_labels = native_view_label_scope.qualify_change(
         ROOT,
         base=base,
@@ -518,7 +606,7 @@ def classify(
         (),
         "base_and_head_required",
     )
-    if recipe_scoped or local_iteration_scoped or scheduled_gate_scoped:
+    if recipe_scoped or local_iteration_scoped or scheduled_gate_scoped or verification_scoped:
         frontend_full = any(
             _matches(path, policy["frontend_full_paths"]) for path in changed
             if path != "make/ci.mk"
@@ -552,6 +640,8 @@ def classify(
             reasons.append("invalid_path")
         if unknown:
             reasons.append("unknown_path_fail_closed")
+        if verification_scoped:
+            reasons.append('make_ci_verification_only_exact_git_scope')
         if recipe_scoped:
             reasons.append('make_ci_backend_recipe_only_exact_git_scope')
         if local_iteration_scoped:

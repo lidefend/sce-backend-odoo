@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import unittest
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 from unittest.mock import patch
@@ -540,6 +541,75 @@ class BackendRecipeScopeTests(unittest.TestCase):
         'unrelated:\n\t@unchanged\n'
     )
 
+    def verification_pair(self):
+        artifact = ci_risk_classifier.P4_ARTIFACT_COMMAND + '\n'
+        before = self.before + self.local_before + self.scheduled_before.replace(
+            '\t@old-scheduled\n', artifact)
+        after = self.after + self.local_after + self.scheduled_after.replace(
+            'verify.ci.scheduled_gates:',
+            ci_risk_classifier.P4_ARTIFACT_DECLARATION + 'verify.ci.scheduled_gates:',
+        ).replace('\t@new-scheduled\n', artifact.rstrip('\n') +
+                  ' --artifacts "$(CI_HOST_ARTIFACT_ROOT)"\n')
+        return before, after + ci_risk_classifier.P4_VERIFICATION_ENTRIES
+
+    def test_combined_verification_scope_preserves_every_unowned_byte(self):
+        before, after = self.verification_pair()
+        self.assertTrue(ci_risk_classifier.verification_recipe_only(before, after))
+        self.assertTrue(ci_risk_classifier.verification_recipe_only(after, before))
+        self.assertFalse(ci_risk_classifier.verification_recipe_only(before, before))
+        for changed in (
+            after + 'TEST_TAGS = /other\n',
+            after + 'include another.mk\n',
+            after + 'unknown.target:\n\t@python3 scripts/ci/test_probe.py\n',
+            after + 'export CI_HOST_ARTIFACT_ROOT\n',
+            after + 'shared:\n\t@echo $(CI_HOST_ARTIFACT_ROOT)\n',
+            after.replace('verify.ci.scheduled_gates: guard', 'verify.ci.scheduled_gates: other'),
+            after.replace('MODULE=smart_construction_core', 'MODULE=smart_core'),
+            after.replace('TEST_TAGS=/smart_construction_core:TestConfigurationFactValidity', 'TEST_TAGS=/smart_construction_core'),
+            after.replace('verify.configuration.fact_validity.orm: guard.prod.forbid', 'verify.configuration.fact_validity.orm:'),
+            after + '\t@echo extra\n',
+            after.replace('@new-all', '@$(eval SHARED := changed)'),
+            after.replace('@new-all', '@$(shell echo changed)'),
+            after.replace('@new-all', '@new-all' + chr(92) + '\n\tmore'),
+            after.replace('artifacts,.runtime/ci-host-artifacts', 'other,.runtime/ci-host-artifacts'),
+            after + ci_risk_classifier.P4_VERIFICATION_ENTRIES,
+        ):
+            with self.subTest(changed=changed):
+                self.assertFalse(ci_risk_classifier.verification_recipe_only(before, changed))
+
+    def test_combined_scope_binds_exact_git_and_backend_closure(self):
+        with patch.object(sys, "path", [str(Path(__file__).resolve().parent), *sys.path]):
+            import backend_iteration_lanes as lanes
+        before, after = self.verification_pair()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            def git(*args):
+                return subprocess.check_output(['git', '-c', 'core.hooksPath=/dev/null',
+                    '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid',
+                    '-c', 'commit.gpgsign=false', '-c', 'core.autocrlf=false', *args],
+                    cwd=root, stderr=subprocess.DEVNULL, text=True).strip()
+            git('init', '-q'); (root / 'make').mkdir()
+            path = root / 'make/ci.mk'; path.write_text(before)
+            git('add', '.'); git('commit', '-qm', 'base'); base = git('rev-parse', 'HEAD')
+            path.write_text(after); git('add', '.'); git('commit', '-qm', 'tools')
+            head = git('rev-parse', 'HEAD')
+            with patch.object(ci_risk_classifier, 'ROOT', root), patch.object(lanes, 'ci_risk_classifier', ci_risk_classifier):
+                self.assertTrue(ci_risk_classifier.git_verification_recipe_only(base, head))
+                self.assertFalse(lanes.required_for_paths(['make/ci.mk'], base=base, head=head))
+                result = classify(['make/ci.mk'], event_name='pull_request', base=base, head=head)
+                self.assertEqual('skip', result.frontend_mode)
+                for runtime in ('scripts/test/test.sh', 'scripts/test/dependency_baseline.py',
+                                '.github/workflows/backend_test_suite.yml'):
+                    self.assertTrue(lanes.required_for_paths(['make/ci.mk', runtime], base=base, head=head))
+                path.write_text(after + 'SHARED := changed\n')
+                self.assertTrue(ci_risk_classifier.git_verification_recipe_only(base, head))
+                git('add', '.'); git('commit', '-qm', 'runtime')
+                self.assertFalse(ci_risk_classifier.git_verification_recipe_only(base, git('rev-parse', 'HEAD')))
+                path.unlink(); path.symlink_to('../target.mk')
+                git('add', '.'); git('commit', '-qm', 'symlink')
+                self.assertFalse(ci_risk_classifier.git_verification_recipe_only(base, git('rev-parse', 'HEAD')))
+        self.assertFalse(ci_risk_classifier.git_verification_recipe_only('main', 'HEAD'))
+
     def test_literal_backend_recipe_change_is_recognized(self):
         self.assertTrue(ci_risk_classifier.backend_recipe_only(self.before, self.after))
         self.assertTrue(ci_risk_classifier.backend_recipe_only(self.after, self.before))
@@ -722,6 +792,76 @@ class ORMScopeTests(unittest.TestCase):
 
     def test_unrelated_module_still_selects_module_suite(self):
         self.assertEqual(('module_suite',), classify(['addons/other/models/record.py'], event_name='pull_request').orm_scopes)
+
+
+class BackendTestRuntimeScopeTests(unittest.TestCase):
+    def test_exact_test_scope_removes_only_product_runtime_quality_duty(self):
+        registration = 'addons/smart_construction_core/tests/__init__.py'
+        test = 'addons/smart_construction_core/tests/test_added.py'
+        existing = 'addons/smart_construction_core/tests/test_existing.py'
+        model = 'addons/smart_construction_core/models/example.py'
+        lifecycle = 'scripts/test/frontend_acceptance_db_ensure.sh'
+        before = 'from . import test_existing\n'
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            def git(*args):
+                return subprocess.check_output(['git', '-c', 'core.hooksPath=/dev/null',
+                    '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid',
+                    '-c', 'commit.gpgsign=false', '-c', 'core.autocrlf=false', *args],
+                    cwd=root, stderr=subprocess.DEVNULL, text=True).strip()
+            git('init', '-q')
+            for path, text in ((registration, before), (existing, 'class TestExisting: pass\n'), (model, '# original\n'), (lifecycle, '# initial\n')):
+                (root / path).parent.mkdir(parents=True, exist_ok=True)
+                (root / path).write_text(text)
+            git('add', '.'); git('commit', '-qm', 'base'); base = git('rev-parse', 'HEAD')
+            (root / registration).write_text(before + 'from . import test_added\n')
+            (root / test).write_text('from odoo.tests import TransactionCase\nclass TestAdded(TransactionCase):\n    def test_fact(self): pass\n')
+            git('add', '.'); git('commit', '-qm', 'test only'); head = git('rev-parse', 'HEAD')
+            with patch.object(ci_risk_classifier, 'ROOT', root):
+                result = classify([registration, test], event_name='pull_request', base=base, head=head)
+                self.assertFalse(result.backend_runtime_changed)
+                self.assertTrue(result.backend_changed)
+                self.assertTrue(result.orm_required)
+                self.assertIn('module_suite', result.orm_scopes)
+                self.assertEqual((registration, test), result.backend_test_paths)
+                self.assertEqual('true', result.outputs()['backend_test_changed'])
+                self.assertEqual('false', result.outputs()['backend_runtime_changed'])
+                # Ordinary non-high-risk test changes choose governance directly;
+                # HIGH_RISK/full is likewise downgraded by the workflow's runtime flag.
+                self.assertIn(result.professional_mode, ('governance', 'full'))
+                self.assertTrue(classify([registration, test], event_name='pull_request').backend_runtime_changed)
+                for event in ('schedule', 'workflow_dispatch'):
+                    release = classify([registration, test], event_name=event, base=base, head=head)
+                    self.assertTrue(release.backend_runtime_changed)
+                    self.assertEqual('full', release.professional_mode)
+                (root / lifecycle).write_text('# changed lifecycle tool\n')
+                git('add', '.'); git('commit', '-qm', 'mixed lifecycle')
+                combined = classify([registration, test, lifecycle], event_name='pull_request', base=base, head=git('rev-parse', 'HEAD'))
+                self.assertFalse(combined.backend_runtime_changed)
+                self.assertEqual(('managed_acceptance', 'module_suite'), combined.orm_scopes)
+                lifecycle_only = classify([lifecycle], event_name='pull_request', base=base, head=git('rev-parse', 'HEAD'))
+                self.assertEqual(('managed_acceptance',), lifecycle_only.orm_scopes)
+                (root / registration).write_text('unsafe()\n')
+                self.assertFalse(classify([registration, test], event_name='pull_request', base=base, head=head).backend_runtime_changed)
+                git('add', '.'); git('commit', '-qm', 'unsafe initialization')
+                unsafe = git('rev-parse', 'HEAD')
+                self.assertTrue(classify([registration, test], event_name='pull_request', base=base, head=unsafe).backend_runtime_changed)
+                (root / registration).write_text(before + 'from . import test_added\n')
+                (root / model).write_text('# changed runtime\n')
+                git('add', '.'); git('commit', '-qm', 'mixed runtime')
+                mixed = classify([registration, test, model], event_name='pull_request', base=base, head=git('rev-parse', 'HEAD'))
+                self.assertTrue(mixed.backend_runtime_changed)
+                self.assertTrue(mixed.orm_required)
+                self.assertIn(mixed.professional_mode, ('standard_backend', 'full'))
+                (root / existing).unlink(); git('add', '.'); git('commit', '-qm', 'test deletion')
+                deleted = classify([existing], event_name='pull_request', base=base, head=git('rev-parse', 'HEAD'))
+                self.assertTrue(deleted.backend_runtime_changed)
+                self.assertEqual((), deleted.backend_test_paths)
+                (root / test).unlink(); (root / test).symlink_to('test_existing.py')
+                git('add', '.'); git('commit', '-qm', 'special file')
+                linked = classify([test], event_name='pull_request', base=base, head=git('rev-parse', 'HEAD'))
+                self.assertTrue(linked.backend_runtime_changed)
+                self.assertEqual((), linked.backend_test_paths)
 
 
 if __name__ == "__main__":

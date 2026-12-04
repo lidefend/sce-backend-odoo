@@ -2,6 +2,23 @@
   "schema_version": "ci-path-ownership/v1",
   "categories": [
     {
+      "id": "contract_mechanism_impact_tooling",
+      "patterns": [
+        "scripts/ci/contract_mechanism_impact.py",
+        "scripts/ci/test_contract_mechanism_impact.py",
+        "config/ci/contract_mechanism_impact_v1.json"
+      ],
+      "risk": "high",
+      "frontend": false,
+      "backend": false,
+      "backend_runtime": false,
+      "control_plane": true,
+      "tool_checks": [
+        "verify.contract.mechanism_impact.unit"
+      ],
+      "local_targeted": true
+    },
+    {
       "id": "backend_execution_transport_tooling",
       "patterns": [
         "scripts/verify/controller_allowlist_policy.py",
@@ -286,6 +303,24 @@
       "control_plane": true,
       "tool_checks": [
         "verify.ci.backend_impact_plan.unit"
+      ],
+      "local_targeted": true
+    },
+    {
+      "id": "backend_suite_planner_unit_tests",
+      "patterns": [
+        "scripts/ci/test_backend_suite_plan.py",
+        "scripts/ci/test_backend_test_receipt.py",
+        "scripts/ci/backend_test_scope.py"
+      ],
+      "risk": "high",
+      "frontend": false,
+      "backend": false,
+      "backend_runtime": false,
+      "control_plane": true,
+      "backend_tooling": false,
+      "tool_checks": [
+        "verify.ci.workflow.contract"
       ],
       "local_targeted": true
     },

@@ -90,7 +90,7 @@ jobs:
           set -euo pipefail
           mode='${{ steps.risk.outputs.frontend_mode }}'
           contract_diagnostic='${{ steps.risk.outputs.frontend_contract_diagnostic_required }}'
-          contract_release='${{ steps.risk.outputs.frontend_contract_release_required }}'
+          contract_release='${{ steps.risk.outputs.contract_mechanism_changed }}'
           if [ "${GITHUB_EVENT_NAME}" = "schedule" ] || \
             [ "${CANDIDATE_REQUESTED}" = "true" ] || \
             [ "${contract_release}" = "true" ]; then

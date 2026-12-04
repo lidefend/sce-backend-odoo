@@ -191,11 +191,7 @@ def p4_make_ci_recipe_only(base: str, head: str) -> bool:
     """Prove a make/ci.mk change is confined to an owned P4 recipe scope."""
     if not base or not head:
         return False
-    return any((
-        ci_risk_classifier.git_backend_recipe_only(base, head),
-        ci_risk_classifier.git_local_iteration_recipe_only(base, head),
-        ci_risk_classifier.git_scheduled_gate_recipe_only(base, head),
-    ))
+    return ci_risk_classifier.git_verification_recipe_only(base, head)
 
 
 def required_for_paths(

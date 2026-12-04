@@ -42,7 +42,7 @@ from scripts.ops.incremental_execution import (
     write_index as write_incremental_index,
 )
 from scripts.dev import changed_odoo_tests
-from scripts.ci import ci_path_ownership
+from scripts.ci import ci_path_ownership, contract_mechanism_impact
 from scripts.verify.contract_fidelity_plan_guard import UNIT_INPUTS as CONTRACT_FIDELITY_UNIT_INPUTS
 
 WATCH_ROOTS = (
@@ -60,6 +60,10 @@ WATCH_ROOTS = (
     "scripts/ops/incremental_execution.py",
 )
 CHECKPOINT_AUTHORITY_PATHS = (
+    "scripts/ci/backend_test_scope.py",
+    "scripts/ci/contract_mechanism_impact.py",
+    "config/ci/contract_mechanism_impact_v1.json",
+    "config/ci/contract_generation_mechanisms_v1.json",
     "scripts/verify/frontend_dev_incremental.py",
     "scripts/ops/incremental_execution.py",
     "make/frontend.mk",
@@ -257,6 +261,8 @@ AUDITED_TEST_PRODUCER_OWNERS = {
 }
 
 RULES = (
+    Rule(("scripts/verify/ci_artifact_host_write_guard.py", "scripts/verify/test_ci_artifact_host_write_guard.py"), ("verify.ci.scheduled_gates",)),
+    Rule(("scripts/ci/contract_mechanism_impact.py", "scripts/ci/test_contract_mechanism_impact.py", "config/ci/contract_mechanism_impact_v1.json"), ("verify.contract.mechanism_impact.unit",)),
     Rule((
         "addons/smart_core/core/contract_content_extensions.py",
         "addons/smart_core/core/contract_source_extensions.py",
@@ -4151,7 +4157,7 @@ def remote_integration_targets(targets: set[str] | list[str]) -> set[str]:
     }
 
 
-def remote_scope_projection(paths: list[str]) -> dict:
+def remote_scope_projection(paths: list[str], *, base: str = "", head: str = "") -> dict:
     """Describe remote responsibility from the shared path-ownership registry.
 
     This projection does not select backend modules or frontend targets; those
@@ -4197,6 +4203,7 @@ def remote_scope_projection(paths: list[str]) -> dict:
     })
     return {
         "authority": "exact_head_remote_planners",
+        "contractMechanismImpact": contract_mechanism_impact.assess(normalized, base=base, head=head),
         "pathOwnershipRegistry": "config/ci/path_ownership_v1.json",
         "backendSuiteRequired": bool(
             backend_runtime_paths
@@ -4275,7 +4282,28 @@ def select_targets(paths: list[str]) -> list[str]:
     return targets
 
 
-def select_iteration_targets(paths: list[str]) -> list[str]:
+def configuration_scope_for_iteration(paths, *, root=None, source_head="WORKTREE"):
+    root = ROOT if root is None else root
+    if not any(re.fullmatch(r"addons/smart_construction_core/(views|data)/.+\.xml", p) for p in paths):
+        return None
+    try:
+        selected = resolve_run(root)
+        if selected is None:
+            return None
+        base = selected[1]["baseline_sha"]
+        if source_head == "WORKTREE":
+            complete_paths = _paths_since(root, base)
+        else:
+            complete_paths = _git_paths(root, "diff", "--name-only", "--no-renames", "-z", base, source_head)
+        if not set(paths).issubset(complete_paths):
+            return None
+        return contract_mechanism_impact.native_configuration_scope(
+            complete_paths, root=root, base=base, head=source_head)
+    except (RunError, ValueError, OSError, subprocess.CalledProcessError):
+        return None
+
+
+def select_iteration_targets(paths: list[str], *, source_head: str = "WORKTREE") -> list[str]:
     """Select affected checks for a local iteration.
 
     Tests with a focused ORM owner keep that owner. Bare test files otherwise
@@ -4334,6 +4362,11 @@ def select_iteration_targets(paths: list[str]) -> list[str]:
         selected.difference_update(MODULE_BASELINE_TARGETS.get(module, set()))
         selected.difference_update(test_only_focused_orm.get(module, set()))
         selected.add(changed_test_target(module))
+    configuration = configuration_scope_for_iteration(paths, source_head=source_head)
+    if configuration:
+        selected = {target for target in selected
+                    if not target.endswith((".orm", ".module_baseline", ".extension_module_baseline"))}
+        selected.add(configuration["target"])
     return sorted(selected)
 
 
@@ -4729,7 +4762,9 @@ def _historical_iteration_partition(root: Path, head: str, paths: list[str]) -> 
         sys.modules.pop(module_name, None)
     if not callable(selector) or not callable(partition):
         raise ValueError("historical verifier has no iteration responsibility selector")
-    selected = selector(paths)
+    import inspect
+    selected = (selector(paths, source_head=head)
+                if "source_head" in inspect.signature(selector).parameters else selector(paths))
     if (
         not isinstance(selected, list)
         or any(not isinstance(target, str) or not target for target in selected)
@@ -5094,7 +5129,8 @@ def print_plan(
         "changedPathCount": len(paths),
         "requiredTargets": sorted(required_targets),
         "deferredRemoteTargets": sorted(deferred_remote),
-        "remoteIntegrationScope": remote_scope_projection(paths),
+        "remoteIntegrationScope": remote_scope_projection(paths, base=iteration_baseline_sha, head="WORKTREE"),
+        "configurationFactScope": configuration_scope_for_iteration(paths),
         "completeAffectedTargets": sorted(full_affected),
         "channelAffectedTargets": sorted(channel_affected),
         "sharedTargets": sorted(shared_targets),
@@ -5851,7 +5887,8 @@ def execute_targets(
             for target in required_targets
         },
         "deferredRemoteTargets": sorted(deferred_remote),
-        "remoteIntegrationScope": remote_scope_projection(paths),
+        "remoteIntegrationScope": remote_scope_projection(paths, base=iteration_checkpoint_sha, head="WORKTREE"),
+        "configurationFactScope": configuration_scope_for_iteration(paths, root=root),
         "completeAffectedTargets": sorted(full_affected),
         "channelAffectedTargets": channel_affected,
         "sharedTargets": shared_targets,
