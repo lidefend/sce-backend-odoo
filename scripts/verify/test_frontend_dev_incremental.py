@@ -3644,7 +3644,10 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
                 "verify.nav01.native_authority.unit",
             ],
             "config/product_scenario_organization_v1.json": [
+                "verify.acceptance.evolution.binding",
+                "verify.native_business.declarations.guard",
                 "verify.product.scenario.organization.unit",
+                "verify.semantic.registry.lint",
             ],
             "addons/smart_construction_core/views/menu_product_configuration_wave1.xml": [
                 "verify.navigation.publication_consumers.unit",
