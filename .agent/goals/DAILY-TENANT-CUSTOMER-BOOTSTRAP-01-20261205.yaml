@@ -2,7 +2,7 @@ schema_version: 1
 goal:
   id: DAILY-TENANT-CUSTOMER-BOOTSTRAP-01-20261205
   title: Bootstrap the first business company and administrator in a customer dev tenant
-  status: active
+  status: completed
   kind: governed_delivery
   baseline_sha: 831408cbc90f1146cb5817efb1707070aeb5ef84
   formal_product_layer: P4
@@ -41,4 +41,4 @@ goal:
   rollback:
     action: revert the transport and do not replay an unapproved manifest
     production_effect: the tenant remains at its bootstrap carrier with no customer company registration
-  next_exact_step: validate the transport, sign the practice manifest, apply it, and perform password login acceptance
+  next_exact_step: completed; the signed practice tenant was applied, read back, and accepted through ordinary password login

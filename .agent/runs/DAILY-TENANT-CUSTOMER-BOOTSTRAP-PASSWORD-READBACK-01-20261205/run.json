@@ -53,10 +53,10 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Commit the verified candidate, publish it, and close the exact-head required checks.",
+  "next_exact_step": "Completed: PR #1139 merged as 9d7ae51823ef13e30d8a82319d75c78b7303021e and native credential readback passed.",
   "id": "DAILY-TENANT-CUSTOMER-BOOTSTRAP-PASSWORD-READBACK-01-20261205",
   "branch": "fix/tenant-customer-bootstrap-password-readback-20261205",
-  "status": "verification_pending",
+  "status": "completed",
   "goal": ".agent/goals/DAILY-TENANT-CUSTOMER-BOOTSTRAP-PASSWORD-READBACK-01-20261205.yaml",
   "record": "docs/ops/iterations/daily_tenant_customer_bootstrap_password_readback_01_20261205.md"
 }

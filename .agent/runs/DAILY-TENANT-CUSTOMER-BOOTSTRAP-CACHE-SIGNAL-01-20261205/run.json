@@ -1,0 +1,70 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "c8dc020bfe85d95eccb67903da417f2bf1fb2355",
+  "scope": [
+    ".agent/EXECUTION_PITFALLS.md",
+    ".agent/active-runs.json",
+    ".agent/goals/DAILY-TENANT-CUSTOMER-BOOTSTRAP-01-20261205.yaml",
+    ".agent/goals/DAILY-TENANT-CUSTOMER-BOOTSTRAP-CAPABILITY-01-20261205.yaml",
+    ".agent/goals/DAILY-TENANT-CUSTOMER-BOOTSTRAP-PASSWORD-READBACK-01-20261205.yaml",
+    ".agent/goals/DAILY-TENANT-CUSTOMER-BOOTSTRAP-REGISTRATION-READBACK-01-20261205.yaml",
+    ".agent/goals/DAILY-TENANT-CUSTOMER-BOOTSTRAP-CACHE-SIGNAL-01-20261205.yaml",
+    ".agent/runs/DAILY-TENANT-CUSTOMER-BOOTSTRAP-01-20261205/run.json",
+    ".agent/runs/DAILY-TENANT-CUSTOMER-BOOTSTRAP-CAPABILITY-01-20261205/run.json",
+    ".agent/runs/DAILY-TENANT-CUSTOMER-BOOTSTRAP-PASSWORD-READBACK-01-20261205/run.json",
+    ".agent/runs/DAILY-TENANT-CUSTOMER-BOOTSTRAP-REGISTRATION-READBACK-01-20261205/run.json",
+    ".agent/runs/DAILY-TENANT-CUSTOMER-BOOTSTRAP-CACHE-SIGNAL-01-20261205/run.json",
+    "docs/ops/iterations/daily_tenant_customer_bootstrap_cache_signal_01_20261205.md",
+    "scripts/ops/daily_runtime_tenant_customer_bootstrap.py",
+    "scripts/ops/test_daily_runtime_tenant_customer_bootstrap.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "repository unit tests and already-collected practice runtime evidence; no repeated business write"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.daily.runtime.tenant.customer_bootstrap.unit and make ci.local.iteration",
+      "reason": "Validate the commit-to-cross-process-signal sequence and affected P4 transport."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Validate the correction against the current main baseline."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI",
+      "reason": "This is a bounded P4 transport lifecycle correction."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "No frontend or shared contract surface is changed."
+    }
+  },
+  "checks": {
+    "tenant_customer_bootstrap": {
+      "target": "verify.daily.runtime.tenant.customer_bootstrap.unit",
+      "inputs": [
+        "scripts/ops/daily_runtime_tenant_customer_bootstrap.py",
+        "scripts/ops/test_daily_runtime_tenant_customer_bootstrap.py",
+        "scripts/ops/daily_runtime_duty_identity.py",
+        "scripts/ops/daily_runtime_duty_payload.py",
+        "config/ops/daily_runtime_database_duties.v1.json",
+        "make/codex.mk"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Commit the verified candidate, publish it, and close the exact-head required checks.",
+  "id": "DAILY-TENANT-CUSTOMER-BOOTSTRAP-CACHE-SIGNAL-01-20261205",
+  "branch": "fix/tenant-customer-bootstrap-cache-signal-20261205",
+  "status": "verification_pending",
+  "goal": ".agent/goals/DAILY-TENANT-CUSTOMER-BOOTSTRAP-CACHE-SIGNAL-01-20261205.yaml",
+  "record": "docs/ops/iterations/daily_tenant_customer_bootstrap_cache_signal_01_20261205.md"
+}

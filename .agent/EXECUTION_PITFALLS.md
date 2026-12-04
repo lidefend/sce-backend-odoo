@@ -852,3 +852,11 @@
 - 必须：After a scoped signed-import create, rebind the created record through the privileged transport readback environment before removing the temporary importer membership; never use the temporary import recordset for post-provisioning assertions.
 - 验证：Require the generated apply program to rebind the created registration through Registration.browse(registration.id), then rerun the signed practice apply and full readback.
 - 来源：PR #1139 merge 9d7ae51823ef13e30d8a82319d75c78b7303021e; signed practice apply AccessError on Tenant Company Registration after importer removal
+
+### PIT-105 — Odoo shell commits must signal cross-process cache invalidation
+
+- 现象：The signed practice apply and readback passed, ordinary password login returned 200, but the first system.init returned 403 Access to unauthorized or invalid companies until the duty Odoo worker was manually restarted.
+- 根因：The embedded Odoo shell committed the user, company and group write directly but did not call registry.signal_changes. Odoo request-service code normally performs that signaling; the standalone shell therefore left long-running workers holding stale identity cache.
+- 必须：After an Odoo shell operation mutates ORM/cache state and commits, explicitly call env.registry.signal_changes before reporting success, and cover the commit-to-signal sequence in the tool regression.
+- 验证：Require env.cr.commit() followed by env.registry.signal_changes() in the generated apply program; then rerun the focused bootstrap tests and runtime readback/login acceptance.
+- 来源：PR #1140 merge c8dc020bfe85d95eccb67903da417f2bf1fb2355; practice system.init 403 until governed duty restart; Odoo service/model.py signal_changes boundary

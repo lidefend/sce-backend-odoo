@@ -437,6 +437,7 @@ if after_counts != before_counts:
     raise RuntimeError("TCB_PROTECTED_COUNTS_CHANGED")
 if operation == "apply":
     env.cr.commit()
+    env.registry.signal_changes()
 
 print(__MARKER__ + json.dumps({
     "ok": True,
