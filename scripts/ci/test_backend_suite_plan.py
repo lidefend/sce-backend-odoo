@@ -113,10 +113,19 @@ class ShardPlanTest(unittest.TestCase):
         path = f'addons/{module}/tests/test_product_capability_contract_matrix.py'
         daily = planner.independent_audit_policy('base', [f'addons/{module}/views/partner.xml'], [module])
         excluded = daily['excluded_classes']
-        self.assertEqual(excluded[module], ['TestProductCapabilityContractMatrix'])
-        self.assertFalse(daily['audits'][0]['included'])
+        self.assertEqual(
+            excluded[module],
+            ['TestBusinessRole', 'TestProductCapabilityContractMatrix'],
+        )
+        self.assertFalse(next(
+            row for row in daily['audits']
+            if row['class'] == 'TestProductCapabilityContractMatrix'
+        )['included'])
         self.assertTrue(planner.independent_audit_policy('', [], [module])['audits'][0]['included'])
-        self.assertTrue(planner.independent_audit_policy('base', [path], [module])['audits'][0]['included'])
+        self.assertTrue(next(
+            row for row in planner.independent_audit_policy('base', [path], [module])['audits']
+            if row['class'] == 'TestProductCapabilityContractMatrix'
+        )['included'])
         counts = {'TestProductCapabilityContractMatrix': 2, 'TestNativeContextConfigurationRegression': 1,
                   'TestMechanism': 5}
         with patch.object(planner, '_active_test_class_counts', return_value=counts):
@@ -125,8 +134,78 @@ class ShardPlanTest(unittest.TestCase):
         covered = {name for segment in manifest[module] for name in segment['classes']}
         self.assertEqual(covered, {'TestNativeContextConfigurationRegression', 'TestMechanism'})
         tasks, _ = planner.execution_tasks('head', [module], {}, segment_limits={}, excluded_audits=excluded)
-        self.assertEqual(tasks[0]['test_tags'], '/smart_construction_core,-*/smart_construction_core:TestProductCapabilityContractMatrix')
+        self.assertEqual(
+            tasks[0]['test_tags'],
+            '/smart_construction_core,'
+            '-*/smart_construction_core:TestBusinessRole,'
+            '-*/smart_construction_core:TestProductCapabilityContractMatrix',
+        )
 
+    def test_runtime_input_audit_maps_api_data_to_business_role_class(self):
+        runtime_path = 'addons/smart_core/handlers/api_data.py'
+        policy = planner.independent_audit_policy(
+            'base',
+            [runtime_path],
+            ['smart_construction_core', 'smart_core'],
+        )
+        audit = next(
+            row for row in policy['audits']
+            if row['class'] == 'TestBusinessRole'
+        )
+        self.assertTrue(audit['included'])
+        self.assertEqual('runtime_input_covered', audit['reason'])
+        self.assertEqual([runtime_path], audit['covered_runtime_inputs'])
+        self.assertNotIn(
+            'TestBusinessRole',
+            policy['excluded_classes'].get('smart_construction_core', []),
+        )
+
+        complete = {
+            'base': 'b' * 40,
+            'head': 'a' * 40,
+            'modules': ['smart_construction_core', 'smart_core'],
+            'scope_mode': 'full',
+            'reasons': [],
+            'changed_paths': [
+                runtime_path,
+                'addons/smart_core/tests/test_api_data_sudo_scope_order_boundaries.py',
+                'addons/smart_construction_core/tests/test_business_role.py',
+            ],
+            'changed_deletions': [],
+            'preparation_groups': [],
+            'independent_audits': policy,
+            'changed_test_coverage': [
+                {
+                    'path': 'addons/smart_core/tests/test_api_data_sudo_scope_order_boundaries.py',
+                    'module': 'smart_core',
+                    'kind': 'python',
+                    'owner': 'backend_suite',
+                    'execution_selector': (
+                        '*/smart_core:TestApiDataSudoScopeOrderBoundaries.test_scope_does_not_write_readonly_company_fields'
+                    ),
+                },
+                {
+                    'path': 'addons/smart_construction_core/tests/test_business_role.py',
+                    'module': 'smart_construction_core',
+                    'kind': 'orm',
+                    'owner': 'backend_suite',
+                    'execution_selector': (
+                        '*/smart_construction_core:TestBusinessRole.test_api_role_assignment_does_not_write_related_company_scope'
+                    ),
+                },
+            ],
+        }
+        with patch.object(planner, 'build_plan', return_value=copy.deepcopy(complete)):
+            planned = planner.build_focused_plan('b' * 40, 'a' * 40)
+        self.assertEqual('focused', planned['scope_mode'])
+        self.assertEqual(
+            ['smart_construction_core', 'smart_core'],
+            planned['modules'],
+        )
+        self.assertIn(
+            '*/smart_construction_core:TestBusinessRole',
+            planned['focused_selectors']['smart_construction_core'],
+        )
 
     def test_runtime_weight_baseline_is_bounded_and_nonempty(self):
         weights = planner.module_runtime_weights()

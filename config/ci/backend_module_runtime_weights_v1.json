@@ -26,6 +26,14 @@
         "class": "TestProductCapabilityContractMatrix",
         "path": "addons/smart_construction_core/tests/test_product_capability_contract_matrix.py",
         "target": "verify.product_capability_contract.orm"
+      },
+      {
+        "class": "TestBusinessRole",
+        "path": "addons/smart_construction_core/tests/test_business_role.py",
+        "target": "verify.business_role.orm",
+        "runtime_inputs": [
+          "addons/smart_core/handlers/api_data.py"
+        ]
       }
     ]
   }

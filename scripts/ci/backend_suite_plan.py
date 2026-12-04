@@ -299,11 +299,35 @@ def independent_audit_policy(base: str, changed_paths: list[str], modules: list[
                     or not audit.get('path', '').startswith(f'addons/{module}/tests/')
                     or not audit.get('target', '').startswith('verify.')):
                 raise ValueError('invalid independent audit declaration')
-            reason = ('explicit_full_suite' if not base else
-                      'audit_implementation_changed' if audit['path'] in changed_paths else
-                      'independent_full_configuration_audit')
-            rows.append({**audit, 'module': module, 'included': reason != 'independent_full_configuration_audit',
-                         'reason': reason})
+            runtime_inputs = audit.get('runtime_inputs', [])
+            if (
+                not isinstance(runtime_inputs, list)
+                or any(
+                    not isinstance(path, str)
+                    or not path.startswith('addons/')
+                    or '/tests/' in path
+                    for path in runtime_inputs
+                )
+            ):
+                raise ValueError('invalid independent audit runtime input')
+            covered_runtime_inputs = sorted(set(runtime_inputs) & set(changed_paths))
+            reason = (
+                'explicit_full_suite'
+                if not base
+                else 'audit_implementation_changed'
+                if audit['path'] in changed_paths
+                else 'runtime_input_covered'
+                if covered_runtime_inputs
+                else 'independent_full_configuration_audit'
+            )
+            rows.append({
+                **audit,
+                'module': module,
+                'runtime_inputs': runtime_inputs,
+                'covered_runtime_inputs': covered_runtime_inputs,
+                'included': reason != 'independent_full_configuration_audit',
+                'reason': reason,
+            })
     return {'audits': rows, 'excluded_classes': {
         module: sorted(row['class'] for row in rows if row['module'] == module and not row['included'])
         for module in sorted({row['module'] for row in rows if not row['included']})}}
@@ -703,7 +727,34 @@ def build_focused_plan(base: str, head: str, *, include_inputs: bool = False) ->
     deleted_paths = set(complete.get('changed_deletions') or [])
     direct_test_modules = changed_test_modules(changed_paths, deleted_paths, base=base, head=head)
     runtime_modules = changed_runtime_modules(changed_paths, deleted_paths)
-    focused_coverage = not runtime_modules and direct_test_modules == set(modules)
+    runtime_inputs = {
+        path
+        for path in changed_paths
+        if path.startswith(('addons/', 'demo_addons/'))
+        and '/tests/' not in path
+    }
+    covered_runtime_inputs = {
+        path
+        for audit in (complete.get('independent_audits') or {}).get('audits', [])
+        if audit.get('included')
+        for path in audit.get('covered_runtime_inputs', [])
+    }
+    changed_test_modules_with_coverage = {
+        row.get('module')
+        for row in complete.get('changed_test_coverage') or []
+        if row.get('owner') == 'backend_suite' and row.get('path')
+    }
+    if runtime_inputs:
+        focused_coverage = (
+            runtime_inputs.issubset(covered_runtime_inputs)
+            and changed_test_modules_with_coverage == set(modules)
+            and not deleted_paths
+        )
+    else:
+        focused_coverage = (
+            direct_test_modules == set(modules)
+            and not deleted_paths
+        )
     if (
         mode == 'focused'
         and set(modules) <= set(complete['modules'])

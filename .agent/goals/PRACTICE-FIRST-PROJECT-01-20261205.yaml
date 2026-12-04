@@ -26,9 +26,12 @@ goal:
     - addons/smart_core/handlers/api_data.py
     - addons/smart_core/tests/test_api_data_sudo_scope_order_boundaries.py
     - addons/smart_construction_core/tests/test_business_role.py
+    - config/ci/backend_module_runtime_weights_v1.json
     - docs/ops/iterations/practice_first_project_01_20261205.md
     - scripts/ops/daily_runtime_tenant_customer_bootstrap.py
     - scripts/ops/test_daily_runtime_tenant_customer_bootstrap.py
+    - scripts/ci/backend_suite_plan.py
+    - scripts/ci/test_backend_suite_plan.py
   acceptance:
     - the Practice configuration administrator creates a department, project-manager position and real password account
     - project-manager enterprise role assignment is active and effective

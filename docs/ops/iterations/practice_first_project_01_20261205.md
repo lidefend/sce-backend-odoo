@@ -43,6 +43,10 @@ from the project ledger after logout/login.
   `company_id` from its role and rejects an explicit company write, so the
   enterprise role-assignment form returned 403 despite a valid configuration
   administrator and role.
+- The backend impact planner had no precise runtime-input mapping for
+  `handlers/api_data.py`. The candidate now declares `TestBusinessRole` as the
+  exact affected class for that dispatch input; the planner still excludes
+  unrelated full configuration audits.
 - The Practice account form did not default the personnel “在职” field to true.
   The account itself was active; the journey explicitly edits the personnel
   record to in-service before role assignment.
