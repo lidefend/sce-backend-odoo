@@ -4295,6 +4295,12 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
                 "verify.daily.runtime.namespace.route_entry.unit",
                 "verify.production.route_manifest",
             ],
+            "scripts/ops/daily_runtime_tenant_customer_bootstrap.py": [
+                "verify.daily.runtime.tenant.customer_bootstrap.unit",
+            ],
+            "scripts/ops/test_daily_runtime_tenant_customer_bootstrap.py": [
+                "verify.daily.runtime.tenant.customer_bootstrap.unit",
+            ],
             "scripts/ops/daily_runtime_entry_verify.py": [
                 "verify.daily.runtime.entry",
             ],

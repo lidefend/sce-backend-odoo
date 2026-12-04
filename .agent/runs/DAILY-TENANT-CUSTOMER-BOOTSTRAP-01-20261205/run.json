@@ -1,0 +1,66 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "831408cbc90f1146cb5817efb1707070aeb5ef84",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/DAILY-TENANT-CUSTOMER-BOOTSTRAP-01-20261205.yaml",
+    ".agent/runs/DAILY-TENANT-CUSTOMER-BOOTSTRAP-01-20261205/run.json",
+    "docs/ops/iterations/daily_tenant_customer_bootstrap_01_20261205.md",
+    "make/codex.mk",
+    "scripts/audit/verification_lane_baseline.json",
+    "scripts/audit/verification_lane_dispositions.json",
+    "scripts/ops/daily_runtime_tenant_customer_bootstrap.py",
+    "scripts/ops/test_daily_runtime_tenant_customer_bootstrap.py",
+    "scripts/verify/frontend_dev_incremental.py",
+    "scripts/verify/test_frontend_dev_incremental.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "repository unit tests; no database or service access"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Validate signed bootstrap identity, target scoping and receipt boundaries."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Validate the P4 bootstrap transport against current main."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI",
+      "reason": "This is a bounded development-tenant onboarding transport."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "No frontend contract surface is changed."
+    }
+  },
+  "checks": {
+    "tenant_customer_bootstrap": {
+      "target": "verify.daily.runtime.tenant.customer_bootstrap.unit",
+      "inputs": [
+        "scripts/ops/daily_runtime_tenant_customer_bootstrap.py",
+        "scripts/ops/test_daily_runtime_tenant_customer_bootstrap.py",
+        "scripts/ops/daily_runtime_duty_identity.py",
+        "scripts/ops/daily_runtime_duty_payload.py",
+        "config/ops/daily_runtime_database_duties.v1.json",
+        "make/codex.mk"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Publish the clean exact candidate, merge it, apply the signed practice manifest, and complete password login acceptance.",
+  "id": "DAILY-TENANT-CUSTOMER-BOOTSTRAP-01-20261205",
+  "branch": "fix/tenant-customer-bootstrap-20261205",
+  "status": "active",
+  "goal": ".agent/goals/DAILY-TENANT-CUSTOMER-BOOTSTRAP-01-20261205.yaml",
+  "record": "docs/ops/iterations/daily_tenant_customer_bootstrap_01_20261205.md"
+}
