@@ -253,6 +253,28 @@ class ValidationTests(unittest.TestCase):
 
 
 class ExecutionBoundaryTests(unittest.TestCase):
+    def test_make_reason_validation_parses_a_semicolon_reason(self):
+        source = (ROOT / "make/daily_candidate.mk").read_text(encoding="utf-8")
+        recipe = next(
+            line.strip().lstrip("@")
+            for line in source.splitlines()
+            if "reason_pattern=" in line and "DAILY_DUTY_LIFECYCLE_REASON" in line
+        )
+        shell = (
+            recipe
+            .replace("$(DAILY_DUTY_LIFECYCLE_REASON)", REASON + "; reviewed")
+            .replace("$$", "$")
+        )
+        process = subprocess.run(
+            ["bash", "-c", shell],
+            cwd=ROOT,
+            text=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            check=False,
+        )
+        self.assertEqual(process.returncode, 0, process.stderr)
+
     def test_apply_requires_confirmation_before_duty_resolution(self):
         with mock.patch.dict(os.environ, {}, clear=True), mock.patch.object(
             lifecycle_transport,

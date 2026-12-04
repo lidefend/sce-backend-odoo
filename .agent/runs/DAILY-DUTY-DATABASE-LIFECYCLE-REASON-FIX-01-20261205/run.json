@@ -1,0 +1,57 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "1c29fc2e05e81049d6972a1678160e846bcec5a8",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/DAILY-DUTY-DATABASE-LIFECYCLE-REASON-FIX-01-20261205.yaml",
+    ".agent/runs/DAILY-DUTY-DATABASE-LIFECYCLE-REASON-FIX-01-20261205/run.json",
+    "docs/ops/iterations/daily_duty_database_lifecycle_01_20261205.md",
+    "make/daily_candidate.mk",
+    "scripts/ops/test_daily_runtime_duty_database_lifecycle.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "repository unit and shell parsing tests; no platform Odoo or PostgreSQL access"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Validate the Make reason pattern through a real Bash parse and rerun the lifecycle transport unit."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Validate the exact fix against current main."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI",
+      "reason": "This is a bounded P4 command-construction fix."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "No frontend contract surface is changed."
+    }
+  },
+  "checks": {
+    "reason_shell_parse": {
+      "target": "verify.daily.duty.database_lifecycle",
+      "inputs": [
+        "make/daily_candidate.mk",
+        "scripts/ops/test_daily_runtime_duty_database_lifecycle.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Freeze and publish the shell-parse fix, pass exact-head CI and independent review, then retry practice provision.",
+  "id": "DAILY-DUTY-DATABASE-LIFECYCLE-REASON-FIX-01-20261205",
+  "branch": "fix/duty-lifecycle-reason-validation-20261205",
+  "status": "verification_pending",
+  "goal": ".agent/goals/DAILY-DUTY-DATABASE-LIFECYCLE-REASON-FIX-01-20261205.yaml",
+  "record": "docs/ops/iterations/daily_duty_database_lifecycle_01_20261205.md"
+}

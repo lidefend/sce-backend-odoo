@@ -1,0 +1,36 @@
+schema_version: 1
+goal:
+  id: DAILY-DUTY-DATABASE-LIFECYCLE-REASON-FIX-01-20261205
+  title: 日常 duty 生命周期 reason 校验 shell 修复
+  status: active
+  kind: governed_delivery
+  baseline_sha: 1c29fc2e05e81049d6972a1678160e846bcec5a8
+  formal_product_layer: P4
+  layer_target: daily runtime duty database lifecycle Make transport
+  module: daily_runtime_ops
+  standard_vs_user_specific: platform mechanism
+  why_here: the failure is in Make-to-shell validation before the reviewed lifecycle transport starts
+  why_not_elsewhere: changing lifecycle semantics or bypassing the Make entry would hide a command-construction defect
+  blast_radius:
+    - one Make recipe
+    - one shell-parse regression
+    - no lifecycle state-machine or database write
+  scope:
+    - .agent/active-runs.json
+    - .agent/goals/DAILY-DUTY-DATABASE-LIFECYCLE-REASON-FIX-01-20261205.yaml
+    - .agent/runs/DAILY-DUTY-DATABASE-LIFECYCLE-REASON-FIX-01-20261205/run.json
+    - docs/ops/iterations/daily_duty_database_lifecycle_01_20261205.md
+    - make/daily_candidate.mk
+    - scripts/ops/test_daily_runtime_duty_database_lifecycle.py
+  acceptance:
+    - a reason containing a semicolon is shell-parseable through the Make validation line
+    - the lifecycle transport test target passes with the new regression
+    - no persistent database operation is attempted by local validation
+  exclusions:
+    - no changes to lifecycle source or state transitions
+    - no database writes
+    - no unrelated make targets
+  rollback:
+    action: revert the single shell quoting fix
+    production_effect: the old recipe fails before transport execution for reasons containing semicolons
+  next_exact_step: implement the shell-parse regression and publish the exact fix
