@@ -10,7 +10,6 @@
                     <field name="document_no"/>
                     <field name="project_id"/>
                     <field name="partner_id"/>
-                    <field name="business_category_id"/>
                     <field name="summary"/>
                     <filter string="自筹垫付" name="funding_income" domain="[('funding_type', '=', 'income')]"/>
                     <filter string="自筹退回" name="funding_refund" domain="[('funding_type', '=', 'refund')]"/>
@@ -36,7 +35,6 @@
                     <field name="project_id"/>
                     <field name="operation_strategy"/>
                     <field name="partner_id"/>
-                    <field name="business_category_id" optional="show"/>
                     <field name="amount" sum="金额"/>
                     <field name="company_contractor_self_funding_balance" string="自筹未退余额" optional="show" sum="自筹未退余额"/>
                     <field name="company_contractor_responsibility_state" optional="show"/>
@@ -76,9 +74,6 @@
                                     <group>
                                         <field name="name" readonly="1"/>
                                         <field name="funding_type" readonly="state == 'done'"/>
-                                        <field name="business_category_id"
-                                               readonly="state == 'done'"
-                                               options="{'no_create': True}"/>
                                     </group>
                                     <group>
                                         <field name="state" readonly="1"/>
@@ -198,8 +193,8 @@
                 (0, 0, {'view_mode': 'form', 'view_id': ref('view_sc_self_funding_registration_form')})
             ]"/>
             <field name="search_view_id" ref="view_sc_self_funding_registration_search"/>
-            <field name="domain">[('business_category_id.code', '=', 'finance.self_funding.income')]</field>
-            <field name="context">{'default_funding_type': 'income', 'default_business_category_code': 'finance.self_funding.income', 'search_default_funding_income': 1}</field>
+            <field name="domain">[('funding_type', '=', 'income')]</field>
+            <field name="context">{'default_funding_type': 'income', 'search_default_funding_income': 1}</field>
             <field name="groups_id" eval="[(4, ref('smart_construction_core.group_sc_cap_business_initiator')),
                                            (4, ref('smart_construction_core.group_sc_cap_finance_read')),
                                            (4, ref('smart_construction_core.group_sc_cap_finance_user')),
@@ -217,8 +212,8 @@
                 (0, 0, {'view_mode': 'form', 'view_id': ref('view_sc_self_funding_registration_form')})
             ]"/>
             <field name="search_view_id" ref="view_sc_self_funding_registration_search"/>
-            <field name="domain">[('business_category_id.code', '=', 'finance.self_funding.refund')]</field>
-            <field name="context">{'default_funding_type': 'refund', 'default_business_category_code': 'finance.self_funding.refund', 'search_default_funding_refund': 1}</field>
+            <field name="domain">[('funding_type', '=', 'refund')]</field>
+            <field name="context">{'default_funding_type': 'refund', 'search_default_funding_refund': 1}</field>
             <field name="groups_id" eval="[(4, ref('smart_construction_core.group_sc_cap_business_initiator')),
                                            (4, ref('smart_construction_core.group_sc_cap_finance_read')),
                                            (4, ref('smart_construction_core.group_sc_cap_finance_user')),

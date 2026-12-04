@@ -238,8 +238,8 @@ def main() -> int:
             "ctx_source: 'business_category_create_picker'",
             "default_business_category_id",
         ]:
-            if token not in navigation_context:
-                errors.append(f"navigationContext.ts missing token: {token}")
+            if token in navigation_context:
+                errors.append(f"navigationContext.ts must not carry retired token: {token}")
         for token in [
             "router.push",
             "router.replace",

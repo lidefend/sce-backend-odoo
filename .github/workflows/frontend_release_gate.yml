@@ -92,14 +92,17 @@ jobs:
           contract_diagnostic='${{ steps.risk.outputs.frontend_contract_diagnostic_required }}'
           contract_release='${{ steps.risk.outputs.contract_mechanism_changed }}'
           if [ "${GITHUB_EVENT_NAME}" = "schedule" ] || \
-            [ "${CANDIDATE_REQUESTED}" = "true" ] || \
-            [ "${contract_release}" = "true" ]; then
+            [ "${CANDIDATE_REQUESTED}" = "true" ]; then
             mode='full'
           elif [ "${CANDIDATE_REQUESTED}" != "true" ] && [ "${mode}" = "full" ]; then
             mode='standard'
           fi
           if [ "${mode}" = "full" ]; then
             contract_diagnostic='false'
+          fi
+          if [ "${PAYMENT_REQUEST_DIAGNOSTIC:-0}" = "1" ]; then
+            mode='skip'
+            contract_diagnostic='true'
           fi
           printf 'frontend_mode=%s\n' "${mode}" >> "${GITHUB_OUTPUT}"
           printf 'run_contract_diagnostic=%s\n' "${contract_diagnostic}" >> "${GITHUB_OUTPUT}"

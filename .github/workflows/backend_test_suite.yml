@@ -545,6 +545,15 @@ jobs:
                 module_test_tags="${module_test_tags},contract_assembly_determinism/${module},lowcode_contract_write_authority/${module}"
               fi
             fi
+            # Scope comes from the exact frozen plan verified above. Empty for
+            # mechanism/business/full runs; never infer it from file names here.
+            SC_CONFIGURATION_FACT_SCOPE=""
+            if [ "${SUITE_MODE:-full}" = "focused" ]; then
+              SC_CONFIGURATION_FACT_SCOPE="$(jq -c --arg module "${module}" \
+                'if .configuration_fact_scope.module == $module then .configuration_fact_scope else empty end' \
+                "${RUNNER_TEMP}/frozen-plan/backend-plan.json")"
+            fi
+            export SC_CONFIGURATION_FACT_SCOPE
             module_env_file=""
             if [ "${module}" = "smart_construction_demo" ]; then
               # The demo payload's pre_init_hook refuses non-demo databases

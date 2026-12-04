@@ -89,7 +89,7 @@ class TestTaxDeductionNativeLowcode(TransactionCase):
     # scenario.  They keep a list-scope and a chatter-scope expression of their
     # own and are asserted below.
     GENERAL_DECLARED = (
-        "state", "name", "deduction_flow_label", "business_category_id", "source_origin", "project_id",
+        "state", "name", "deduction_flow_label", "source_origin", "project_id",
         "company_id", "partner_id", "partner_name", "deduction_unit_name", "document_no", "document_date",
         "invoice_no", "invoice_code", "invoice_date", "tax_rate_text", "invoice_amount_untaxed",
         "invoice_tax_amount", "invoice_amount_total", "withholding_amount", "deduction_amount",
@@ -100,7 +100,7 @@ class TestTaxDeductionNativeLowcode(TransactionCase):
         "active",
     )
     SPECIAL_DECLARED = (
-        "state", "name", "deduction_flow_label", "deduction_scope", "business_category_id", "source_origin",
+        "state", "name", "deduction_flow_label", "deduction_scope", "source_origin",
         "project_id", "company_id", "operation_strategy", "partner_id", "partner_name", "document_no",
         "document_date", "invoice_no", "invoice_code", "invoice_date", "deduction_confirm_date",
         "tax_rate_text", "invoice_amount_untaxed", "invoice_tax_amount", "invoice_amount_total",
@@ -121,13 +121,10 @@ class TestTaxDeductionNativeLowcode(TransactionCase):
         "legacy_source_table", "legacy_record_id", "legacy_document_state", "creator_name",
         "created_time", "source_created_by", "source_created_at",
     )
-    # 879 additionally declared these read-only, and 790 declared
-    # business_category_id authorable: the arch has to keep both entries right
-    # although they share one body.
+    # The arch has to keep both tax entries correct although they share one body.
     SPECIAL_DECLARED_READONLY_FACTS = (
-        "deduction_scope", "business_category_id", "source_origin", "operation_strategy", "currency_id",
+        "deduction_scope", "source_origin", "operation_strategy", "currency_id",
     )
-    GENERAL_AUTHORABLE_FACTS = ("business_category_id",)
 
     ANCHORS = (
         "deduction_business_direction", "deduction_project_partner", "deduction_invoice_info",
@@ -425,26 +422,6 @@ class TestTaxDeductionNativeLowcode(TransactionCase):
                             (self.SPECIAL_ENTRY[0], name))
             self.assertTrue((special_status.get(name) or {}).get("readonly"),
                             (self.SPECIAL_ENTRY[0], name, "declared read-only fact is editable"))
-        # ... while 790 keeps the category authorable in its own scope.  The
-        # shared body states the restriction as the scope condition the two
-        # retired bodies implied (879 declared it read-only, 790 did not), not
-        # as an unconditional read-only that would take the category away
-        # from 抵扣登记.
-        general = self.contract(*self.GENERAL_ENTRY[:2])
-        for name in self.GENERAL_AUTHORABLE_FACTS:
-            # the arch still has to state the scope condition ...
-            self.assertTrue(
-                (self.field_node(general, name).get("modifiers") or {}).get("readonly"),
-                (self.GENERAL_ENTRY[0], name, "the arch dropped the scope condition"),
-            )
-            # ... and the renderer has to resolve it to an editable fact for the
-            # entry that declared it authorable.  Asserting the resolved policy
-            # rather than the modifier expression keeps this a behaviour check.
-            policy = self.widget_status(general).get(name) or {}
-            self.assertIs(policy.get("readonly"), False,
-                          (self.GENERAL_ENTRY[0], name, "a fact 790 declared authorable became read-only"))
-            self.assertEqual(policy.get("auth"), "edit", (self.GENERAL_ENTRY[0], name))
-
     def test_declared_facts_keep_a_visible_business_label(self):
         """A fact the user is asked to read or fill keeps a visible label.
 
@@ -502,10 +479,6 @@ class TestTaxDeductionNativeLowcode(TransactionCase):
                          "not company_contractor_responsibility_summary_id", view_key)
         # the read-only restriction the retired bodies declared is stated on the arch
         self.assertEqual(arch.xpath('.//header/field[@name="state"]/@readonly'), ["1"], view_key)
-        self.assertEqual(
-            arch.xpath('.//field[@name="business_category_id"]/@readonly'),
-            ["deduction_scope == 'project_special' or state == 'legacy_confirmed'"], view_key,
-        )
         # no business section became conditional by accident
         for anchor in self.ANCHORS:
             if anchor in ("contractor_responsibility", "deduction_source_trace"):
@@ -599,67 +572,6 @@ class TestTaxDeductionNativeLowcode(TransactionCase):
                 declared.add(name)
         return declared
 
-    def test_entry_category_is_presented_on_the_create_surface(self):
-        """The entry category must be visible on the form, not only persisted.
-
-        Both entries declare 业务分类 through their action context
-        (``default_business_category_code``) and narrow their list domain to the
-        same code.  ``create()`` already resolves that declaration, so the saved
-        record carries the entry category; a create surface that leaves the
-        relation empty cannot tell the operator which entry the record will
-        belong to, and 879 renders the fact read-only, so it could never be
-        filled by hand either.  The declaration has to reach the surface that
-        collects the fact.
-        """
-        model = "sc.tax.deduction.registration"
-        for action_key, _view_id, _title in self.FORMAL_ENTRIES:
-            with self.subTest(action=action_key):
-                context = self._entry_context(action_key)
-                code = context["default_business_category_code"]
-                category = self._entry_category(model, code)
-                defaults = self.env[model].with_context(**context).default_get(
-                    ["business_category_id", "deduction_scope"]
-                )
-                self.assertEqual(
-                    defaults.get("business_category_id"),
-                    category.id,
-                    "the create surface must present the category its entry declares",
-                )
-                self.assertEqual(defaults.get("deduction_scope"), context["default_deduction_scope"])
-
-    def test_create_surface_presents_the_fact_the_save_persists(self):
-        """Preview and persisted fact must be the same entry category.
-
-        Behaviour, not implementation: whatever the create surface presents for
-        业务分类 is what ``create()`` writes for the same entry context.  This
-        also exercises the entry that declares no context code, where the
-        category follows the record's own scope in both steps.
-        """
-        model = self.env["sc.tax.deduction.registration"]
-        project = self.env["project.project"].create({
-            "name": "抵扣登记入口一致性项目",
-            "company_id": self.env.company.id,
-            "operation_strategy": "direct",
-        })
-        cases = [
-            (self._entry_context(self.GENERAL_ENTRY[0]), {}),
-            (self._entry_context(self.SPECIAL_ENTRY[0]), {}),
-            ({}, {"default_deduction_scope": "general"}),
-        ]
-        for index, (context, extra) in enumerate(cases):
-            with self.subTest(case=index):
-                context = {**context, **extra}
-                presented = model.with_context(**context).default_get(["business_category_id"])
-                record = model.with_context(**context).create({
-                    "project_id": project.id,
-                    "invoice_no": "ENTRY-PREVIEW-%d" % index,
-                })
-                self.assertEqual(
-                    record.business_category_id.id,
-                    presented.get("business_category_id"),
-                    "the create surface and the save disagree about the entry category",
-                )
-
     def test_auxiliary_derived_fact_is_presented_only_when_a_value_is_returned(self):
         """办理事项 is an auxiliary derived label, so absence must not become a row.
 
@@ -726,86 +638,8 @@ class TestTaxDeductionNativeLowcode(TransactionCase):
                     (action_key, "a returned value must present the auxiliary row"),
                 )
 
-    def test_an_unresolvable_entry_category_is_not_replaced_by_a_guess(self):
-        """A declared code with no matching category must not be substituted.
-
-        The entry declares the category it creates; when that declaration cannot
-        be resolved the surface and the save both leave the fact unset instead
-        of inventing the other entry's category.
-        """
-        model = self.env["sc.tax.deduction.registration"]
-        context = {"default_business_category_code": "tax.deduction.absent"}
-        self.assertFalse(
-            self.env["sc.business.category"].sudo().search(
-                [("code", "=", "tax.deduction.absent")], limit=1
-            ),
-            "the fixture must not define this code",
-        )
-        defaults = model.with_context(**context).default_get(["business_category_id"])
-        self.assertFalse(defaults.get("business_category_id"))
-        self.assertFalse(model.with_context(**context)._resolve_business_category_id({"deduction_scope": "general"}))
-
-    def test_entry_candidate_scope_is_the_entry_category(self):
-        """The selectable candidates are the entry's own category, not the model's.
-
-        The entry narrows ``business_category_id`` to one code.  If the contract
-        only carried the model-wide domain
-        (``target_model = sc.tax.deduction.registration``) the operator could
-        pick the other entry's category, and a record saved under the wrong
-        entry could not be found again from the entry it was created in.
-        """
-        model = self.env["sc.tax.deduction.registration"]
-        for action_key, view_id, _title in self.FORMAL_ENTRIES:
-            with self.subTest(action=action_key):
-                context = self._entry_context(action_key)
-                code = context["default_business_category_code"]
-                data = self.contract(action_key, view_id, record_id="new")
-                entry = ((self.field_node(data, "business_category_id").get("fieldInfo") or {})
-                         .get("relation_entry") or {})
-                domain = [tuple(row) for row in entry.get("domain") or []]
-                self.assertIn(("code", "in", [code]), domain)
-                self.assertIn(("target_model", "=", model._name), domain)
-                codes = [row[2] for row in domain if row[0] == "code" and row[1] == "in"]
-                self.assertEqual(codes, [[code]], "the entry must offer exactly its own category")
-
-    def test_an_out_of_entry_category_is_not_silently_saved(self):
-        """A save may not place the record outside the entry that created it.
-
-        The candidate surface already offers only the entry's own category.  A
-        client that posts a category from the other entry anyway must be told,
-        not silently filed under a scope the originating entry filters out:
-        the record would then be invisible from the entry the operator used.
-        Nothing may be persisted by the rejected attempt.
-        """
-        model_name = "sc.tax.deduction.registration"
-        model = self.env[model_name]
-        project = self.env["project.project"].create({
-            "name": "抵扣登记入口越界反例项目",
-            "company_id": self.env.company.id,
-            "operation_strategy": "direct",
-        })
-        other_entry = self._entry_category(model_name, "tax.deduction.project_special")
-        context = self._entry_context(self.GENERAL_ENTRY[0])
-        self.assertEqual(context["default_deduction_scope"], "general")
-        with self.assertRaises(ValidationError):
-            model.with_context(**context).create({
-                "project_id": project.id,
-                "business_category_id": other_entry.id,
-                "invoice_no": "ENTRY-SCOPE-REJECTED",
-            })
-        self.assertFalse(
-            model.sudo().search([("invoice_no", "=", "ENTRY-SCOPE-REJECTED")]),
-            "the rejected save must not persist a record outside the entry scope",
-        )
-
     def _entry_context(self, action_key):
         import ast
+
         raw = self.ref(action_key).context
         return dict(ast.literal_eval(raw)) if isinstance(raw, str) else dict(raw or {})
-
-    def _entry_category(self, model, code):
-        category = self.env["sc.business.category"].sudo().search(
-            [("code", "=", code), ("target_model", "=", model)], limit=1
-        )
-        self.assertTrue(category, "the entry category %s must exist" % code)
-        return category

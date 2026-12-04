@@ -81,10 +81,6 @@ function createUrl(scenario) {
   const params = new URLSearchParams({
     db: DB_NAME,
     action_id: String(scenario.actionId),
-    current_business_category_code: scenario.code,
-    default_business_category_code: scenario.code,
-    current_business_category_label: scenario.name,
-    default_business_category_label: scenario.name,
     ctx_source: 'workflow_create_statusbar_browser_acceptance',
   });
   if (scenario.menuId) {

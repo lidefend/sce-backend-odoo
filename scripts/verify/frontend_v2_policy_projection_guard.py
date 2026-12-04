@@ -304,7 +304,6 @@ ALLOWED_STRICT_STORE_SNAKE_CASE_TOKENS = {
 FORM_STRUCTURE_STRUCTURE_SOURCE_VALUES = (
     "native_view",
     "business_orchestration",
-    "business_category_policy",
     "entry_semantic_surface",
 )
 FORM_STRUCTURE_STRUCTURE_AUTHORITY_VALUES = ("container_tree", "native_form_slots", "task_sections")

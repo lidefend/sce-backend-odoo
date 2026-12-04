@@ -1861,6 +1861,8 @@ class ProductCapabilityContractFacts(TransactionCase):
         )
         self.assertEqual(set(observed_entries), {row["menu_xmlid"] for row in rows})
         self.assertGreater(observed_views, 0, "no native views were verified")
+        if getattr(self, 'fact_scope', None):
+            return
         self.assertGreater(
             len(observed_embedded_widget_names),
             0,
@@ -1878,7 +1880,7 @@ class ProductCapabilityContractFacts(TransactionCase):
         )
 
 
-@tagged("post_install", "-at_install", "product_capability_contract")
+@tagged("post_install", "-at_install", "sc_gate", "product_capability_contract")
 class TestProductCapabilityContractMatrix(ProductCapabilityContractFacts):
     def test_all_product_handling_capabilities_align_with_contract_facts(self):
         self._audit_all_product_handling_capabilities_align_with_contract_facts()

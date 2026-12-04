@@ -6,7 +6,8 @@
       "patterns": [
         "scripts/ci/contract_mechanism_impact.py",
         "scripts/ci/test_contract_mechanism_impact.py",
-        "config/ci/contract_mechanism_impact_v1.json"
+        "config/ci/contract_mechanism_impact_v1.json",
+        "config/ci/contract_generation_mechanisms_v1.json"
       ],
       "risk": "high",
       "frontend": false,
@@ -110,6 +111,27 @@
       "tool_checks": [
         "verify.frontend.list_surface_search_contract.unit",
         "verify.frontend.professional_collaboration.unit"
+      ],
+      "local_targeted": true
+    },
+    {
+      "id": "product_configuration_fact_owners",
+      "patterns": [
+        "config/frontend/candidate_contract_receipt_v1.schema.json",
+        "config/p1_payment_request_capability_contract_v1.json",
+        "config/product_scenario_organization_v1.json",
+        "scripts/contract/generate_semantic_registry.py"
+      ],
+      "risk": "standard",
+      "frontend": false,
+      "backend": false,
+      "backend_runtime": false,
+      "control_plane": true,
+      "tool_checks": [
+        "verify.acceptance.evolution.binding.unit",
+        "verify.native_business.declarations.guard",
+        "verify.product.scenario.organization.unit",
+        "verify.semantic.registry.lint"
       ],
       "local_targeted": true
     },
@@ -604,8 +626,7 @@
     {
       "id": "release_gate_fail_closed",
       "patterns": [
-        "addons/smart_core/delivery/effective_delivery_service.py",
-        "addons/smart_core/tests/test_release_gate_category_options.py"
+        "addons/smart_core/delivery/effective_delivery_service.py"
       ],
       "risk": "high",
       "frontend": false,

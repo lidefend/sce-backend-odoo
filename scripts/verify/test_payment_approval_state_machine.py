@@ -896,7 +896,7 @@ class PaymentApprovalStateMachineTests(unittest.TestCase):
             self.assertIsNotNone(dependency)
             self.assertEqual(dependency.get('invisible'), '1')
 
-    def test_expense_create_defaults_resolve_category_and_model_semantics(self):
+    def test_expense_create_defaults_resolve_model_semantics(self):
         path = MODEL.with_name('expense_claim.py')
         method = next(n for n in ast.walk(ast.parse(path.read_text())) if isinstance(n, ast.FunctionDef) and n.name == 'default_get')
         method.decorator_list = []
@@ -905,20 +905,13 @@ class PaymentApprovalStateMachineTests(unittest.TestCase):
         ns = {'super': lambda: types.SimpleNamespace(default_get=lambda fields: dict(defaults))}
         exec(compile(ast.Module(body=[method], type_ignores=[]), str(path), 'exec'), ns)
         row = types.SimpleNamespace(_context_project_id=lambda: False, _context_partner_id=lambda: False,
-            _resolve_business_category_id=lambda vals: 31,
             new=lambda vals: candidates.append(vals) or {'financial_flow': 'cash_out', 'payment_anchor_policy': 'pay_request_required', 'payment_request_types': ['pay'], 'submission_attachment_policy': 'required'})
-        result = ns['default_get'](row, ['business_category_id', 'financial_flow', 'payment_anchor_policy', 'payment_request_types', 'submission_attachment_policy'])
-        self.assertEqual(result['business_category_id'], 31)
+        result = ns['default_get'](row, ['financial_flow', 'payment_anchor_policy', 'payment_request_types', 'submission_attachment_policy'])
         self.assertEqual(result['financial_flow'], 'cash_out')
         self.assertEqual(result['payment_anchor_policy'], 'pay_request_required')
         self.assertEqual(result['payment_request_types'], ['pay'])
         self.assertEqual(result['submission_attachment_policy'], 'required')
         self.assertNotIn('financial_flow', candidates[0])
-        defaults.clear()
-        defaults['business_category_id'] = 42
-        result = ns['default_get'](row, ['business_category_id'])
-        self.assertEqual(result, {'business_category_id': 42})
-        self.assertEqual(len(candidates), 1, 'no unrelated compute for a category-only default request')
 
     def test_expense_readiness_is_shared_by_contract_and_execution(self):
         path = MODEL.with_name('expense_claim.py')
@@ -944,7 +937,7 @@ class PaymentApprovalStateMachineTests(unittest.TestCase):
                 amount=100, approved_amount=100, paid_amount=0, payment_anchor_policy='pay_request_required',
                 payment_request_id=9, financial_flow='cash_out', payee_account='receiver',
                 receipt_account_name='', payee='', payer_account='payer', payment_account_name='',
-                business_category_id=types.SimpleNamespace(attachment_policy='required'), attachment_ids=[1]))
+                submission_attachment_policy='required', attachment_ids=[1]))
             row.__dict__.update(overrides)
             return row
         projection_owner = types.SimpleNamespace(_gate=lambda code, message: {'reasonCode': code, 'message': message})
@@ -967,7 +960,7 @@ class PaymentApprovalStateMachineTests(unittest.TestCase):
         ns['_check_business_ready']([good])
         with self.assertRaises(ValueError): ns['_check_attachment_policy_or_raise'](record(attachment_ids=[]))
         ns['_check_attachment_policy_or_raise'](good)
-        optional = record(business_category_id=types.SimpleNamespace(attachment_policy='optional'), attachment_ids=[])
+        optional = record(submission_attachment_policy='optional', attachment_ids=[])
         self.assertEqual(optional._business_readiness_errors(), [])
         legacy = record(source_origin='legacy', state='legacy_confirmed', partner_id=False, attachment_ids=[])
         self.assertEqual(legacy._business_readiness_errors(), [])
@@ -4270,10 +4263,7 @@ class PaymentContinuationDestinationTest(unittest.TestCase):
         return ns[name]
 
     def record(self):
-        category = types.SimpleNamespace(id=16, code='finance.payment.execution.partner', name='Partner payment')
         def ref(xmlid):
-            if xmlid.endswith('business_category_finance_payment_execution_partner'):
-                return category
             if xmlid.endswith('action_sc_payment_execution_actual_outflow'):
                 return types.SimpleNamespace(read=lambda: [{'id': 803, 'res_model': 'sc.payment.execution'}])
             if xmlid.endswith('menu_sc_payment_execution'):
@@ -4298,7 +4288,7 @@ class PaymentContinuationDestinationTest(unittest.TestCase):
         result = self.method('action_create_payment_execution')(row)
         self.assertEqual((result['id'], result['menu_id'], result['target']), (803, 335, 'new'))
         self.assertEqual(result['context']['default_payment_request_id'], 1710)
-        self.assertEqual(result['context']['default_business_category_code'], 'finance.payment.execution.partner')
+        self.assertEqual(result['context']['default_payment_family'], '往来单位付款')
         self.assertEqual(row.checked, {'require_authorized_actor': True})
 
     def test_existing_continuation_uses_same_entry_and_preserves_record_and_permission(self):
@@ -4497,67 +4487,6 @@ class PaymentNameSearchDeclarationTests(unittest.TestCase):
         self.assertTrue({'name', 'project_id.name', 'partner_id.name'}.issubset(paths))
 
 
-class PaymentCategoryDefaultTests(unittest.TestCase):
-    def defaults(self, initial, context, requested):
-        names = {'default_get', '_resolve_business_category_code', '_resolve_business_category_id'}
-        methods = [node for node in ast.walk(ast.parse(MODEL.read_text()))
-                   if isinstance(node, ast.FunctionDef) and node.name in names]
-        for method in methods:
-            method.decorator_list = []
-        namespace = {'super': lambda: types.SimpleNamespace(default_get=lambda fields: dict(initial))}
-        exec(compile(ast.Module(body=methods, type_ignores=[]), str(MODEL), 'exec'), namespace)
-        calls = []
-
-        class Category:
-            def sudo(self):
-                return self
-
-            def search(self, domain, limit):
-                calls.append((domain, limit))
-                code = dict((key, value) for key, operator, value in domain)['code']
-                return types.SimpleNamespace(id={'finance.payment.apply.pay': 31,
-                    'finance.payment.apply.receive': 32, 'configured.category': 33}.get(code, False))
-
-        class Env:
-            def __getitem__(self, model):
-                self_model = model
-                assert self_model == 'sc.business.category'
-                return Category()
-
-        env = Env()
-        env.context = context
-        row = types.SimpleNamespace(_name='payment.request', env=env, _context_project_id=lambda: False,
-                                    _basis_payment_request_values=lambda seed: {})
-        row._resolve_business_category_code = lambda values: namespace['_resolve_business_category_code'](row, values)
-        row._resolve_business_category_id = lambda values: namespace['_resolve_business_category_id'](row, values)
-        return namespace['default_get'](row, requested), calls
-
-    def test_payment_and_receipt_entry_defaults_share_create_category_resolution(self):
-        for context, expected in [({'default_business_category_code': 'finance.payment.apply.pay'}, 31),
-                                  ({'default_business_category_code': 'finance.payment.apply.receive'}, 32),
-                                  ({'default_type': 'receive'}, 32),
-                                  ({'current_business_category_code': 'configured.category'}, 33), ({}, 31)]:
-            with self.subTest(context=context):
-                result, calls = self.defaults({}, context, ['business_category_id'])
-                self.assertEqual(result, {'business_category_id': expected})
-                self.assertEqual(len(calls), 1)
-                self.assertIn(('target_model', '=', 'payment.request'), calls[0][0])
-
-    def test_explicit_category_and_unrequested_field_do_not_trigger_resolution(self):
-        for initial, requested in [({'business_category_id': 42}, ['business_category_id']),
-                                   ({'business_category_id': False}, ['business_category_id']),
-                                   ({'type': 'pay'}, ['type'])]:
-            result, calls = self.defaults(initial, {'default_business_category_code': 'finance.payment.apply.pay'}, requested)
-            self.assertEqual(result, initial)
-            self.assertEqual(calls, [])
-
-    def test_unknown_declared_category_is_not_replaced_by_payment_fallback(self):
-        result, calls = self.defaults({}, {'default_business_category_code': 'missing.category'}, ['business_category_id'])
-        self.assertEqual(result, {'business_category_id': False})
-        self.assertEqual(calls[0][0][0], ('code', '=', 'missing.category'))
-
-
-
 class NativeCreateDefaultStateGuardTests(unittest.TestCase):
     def test_all_sixteen_create_methods_validate_effective_state_before_side_effects(self):
         count = 0
@@ -4580,7 +4509,6 @@ class NativeCreateDefaultStateGuardTests(unittest.TestCase):
                             effects.append(('lookup', key))
                             return types.SimpleNamespace(next_by_code=lambda code: 'TEST')
                     row = types.SimpleNamespace(env=Env(),
-                        _sc_resolve_material_business_category_id=lambda vals: False,
                         _sc_apply_system_defaults=lambda *args: None,
                         _apply_purchase_request_defaults=lambda *args: None,
                         _apply_purchase_order_defaults=lambda *args: None)

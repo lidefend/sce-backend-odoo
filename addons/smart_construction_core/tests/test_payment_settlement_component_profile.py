@@ -46,7 +46,6 @@ PROFILE_CASES = (
 @tagged("payment_settlement_component_profile", "post_install", "-at_install")
 class TestPaymentSettlementComponentProfile(TransactionCase):
     def test_income_settlement_form_uses_recorded_native_structure_authority(self):
-        self.env["sc.business.category"]._sync_seed_form_policies()
         action = self.env.ref("smart_construction_core.action_sc_settlement_order_income")
         menu = self.env.ref("smart_construction_core.menu_sc_p1_income_settlement")
         result = UiContractV2Handler(

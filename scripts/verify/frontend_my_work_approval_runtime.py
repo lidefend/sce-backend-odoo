@@ -47,7 +47,6 @@ def create_probe(login):
         project_read = False
     values = {
                 "type": "pay",
-                "business_category_id": env.ref("smart_construction_core.business_category_finance_payment_apply_pay").id,
                 "project_id": project.id,
                 "contract_id": env.ref("smart_construction_acceptance_fixture.fe_contract_a").id,
                 "settlement_id": env.ref("smart_construction_acceptance_fixture.fe_journey_settlement_a").id,

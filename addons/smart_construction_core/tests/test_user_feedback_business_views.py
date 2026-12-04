@@ -178,22 +178,6 @@ class TestUserFeedbackBusinessViews(BusinessTransactionCase):
         for action_name in ("action_submit", "action_receive", "action_reset_draft", "action_cancel"):
             self.assertIn('name="%s"' % action_name, form_arch)
         self.assertIn("group_sc_cap_material_manager", form_arch)
-
-    def test_material_inbound_policy_keeps_field_semantics_without_structure(self):
-        from odoo.addons.smart_construction_core.models.support.business_form_policy_templates import (
-            get_business_category_form_policy_templates,
-        )
-
-        policy = get_business_category_form_policy_templates()["material.inbound"]
-        self.assertNotIn("sections", policy)
-        fields = {row["name"]: row for row in policy["fields"]}
-        for name in ("business_category_id", "project_id", "warehouse_id", "dest_location_id"):
-            self.assertEqual(fields[name]["required_profiles"], ["create", "edit"])
-        for name in ("business_category_id", "state", "name", "amount_total", "tax_included_amount"):
-            self.assertEqual(fields[name]["readonly_profiles"], ["create", "edit", "readonly"])
-        self.assertEqual(fields["stock_picking_id"]["visible_profiles"], ["readonly"])
-        self.assertIn("line_ids", fields)
-
     def test_material_acceptance_line_has_authoritative_business_display_name(self):
         acceptance = self.env["sc.material.acceptance"].create(
             {
@@ -222,70 +206,6 @@ class TestUserFeedbackBusinessViews(BusinessTransactionCase):
         self.assertIn(inbound.name, display_name)
         self.assertIn(self.product.display_name, display_name)
         self.assertNotIn("sc.material.inbound.line,", display_name)
-
-    def test_material_outbound_and_return_policies_keep_semantics_without_structure(self):
-        from odoo.addons.smart_construction_core.models.support.business_form_policy_templates import (
-            get_business_category_form_policy_templates,
-        )
-
-        policies = get_business_category_form_policy_templates()
-        for category_code in ("material.outbound", "material.return"):
-            policy = policies[category_code]
-            self.assertNotIn("sections", policy)
-            fields = {row["name"]: row for row in policy["fields"]}
-            for name in ("outbound_type", "outbound_date", "warehouse_id", "line_ids"):
-                self.assertIn(name, fields, (category_code, name))
-
-        view_arch = (
-            Path(__file__).resolve().parents[1]
-            / "views"
-            / "core"
-            / "material_acceptance_views.xml"
-        ).read_text(encoding="utf-8")
-        outbound_form = view_arch[view_arch.index('id="view_sc_material_outbound_form"') :]
-        for title in ("出退库主信息", "材料明细", "说明与附件", "来源追溯"):
-            self.assertIn('string="%s"' % title, outbound_form)
-        self.assertIn('name="line_ids" string="材料明细"', outbound_form)
-        self.assertLess(
-            outbound_form.index('name="material_catalog_id"'),
-            outbound_form.index('name="origin_issue_line_id"'),
-        )
-        self.assertLess(
-            outbound_form.index('name="amount" sum="出库金额合计"'),
-            outbound_form.index('name="origin_issue_line_id"'),
-        )
-
-    def test_material_supplier_return_policy_and_view_preserve_business_sections(self):
-        from odoo.addons.smart_construction_core.models.support.business_form_policy_templates import (
-            get_business_category_form_policy_templates,
-        )
-
-        policy = get_business_category_form_policy_templates()["material.supplier_return"]
-        sections = {section["name"]: section for section in policy["sections"]}
-        self.assertEqual(sections["business_facts"]["title"], "基本资料")
-        self.assertIn("source_inbound_id", sections["business_facts"]["fields"])
-        self.assertEqual(sections["document_lines"]["fields"], ["line_ids"])
-        self.assertEqual(
-            sections["handling"]["fields"], ["reason", "attachment_ids"]
-        )
-
-        view_arch = (
-            Path(__file__).resolve().parents[1]
-            / "views"
-            / "core"
-            / "material_supplier_return_views.xml"
-        ).read_text(encoding="utf-8")
-        self.assertLess(
-            view_arch.index('page string="退货明细"'),
-            view_arch.index('page string="退货说明与附件"'),
-        )
-        self.assertIn('name="product_id" invisible="1"', view_arch)
-        self.assertEqual(
-            self.env["sc.material.supplier.return"]._fields["state"].string,
-            "状态",
-        )
-
-        self.assertIn("'current_business_category_code': 'material.supplier_return'", view_arch)
 
     def test_material_inbound_system_defaults_do_not_block_draft_creation(self):
         inbound = self.env["sc.material.inbound"].create(
@@ -1927,7 +1847,7 @@ class TestUserFeedbackBusinessViews(BusinessTransactionCase):
         })
         self.assertEqual(registration.state, "draft")
         self.assertEqual(registration.source_origin, "manual")
-        self.assertEqual(registration.business_category_id.code, "finance.self_funding.refund")
+        self.assertEqual(registration.funding_type, "refund")
         with self.assertRaises(UserError):
             registration.write({"state": "done"})
         def supply_evidence(record):
@@ -2058,7 +1978,6 @@ class TestUserFeedbackBusinessViews(BusinessTransactionCase):
         ):
             for token in (
                 "business_axis",
-                "handling_kind",
                 "financial_flow",
                 "payment_anchor_policy",
                 "direction",
@@ -2102,7 +2021,6 @@ class TestUserFeedbackBusinessViews(BusinessTransactionCase):
             self.assertEqual(action.view_id, tree)
             self.assertIn(tree, action.view_ids.mapped("view_id"))
         for token in (
-            "business_category_id",
             "project_id",
             "partner_id",
             "expense_type",
@@ -2113,7 +2031,6 @@ class TestUserFeedbackBusinessViews(BusinessTransactionCase):
             self.assertIn(token, tree_arch)
         for token in (
             "business_axis",
-            "handling_kind",
             "financial_flow",
             "payment_anchor_policy",
             "direction",
@@ -2132,7 +2049,7 @@ class TestUserFeedbackBusinessViews(BusinessTransactionCase):
             "deposit_bid_return",
             "deposit_contract_pay",
             "deposit_contract_return",
-            "group_business_category",
+            "group_handling_kind",
             "group_project",
             "group_partner",
         ):
@@ -2141,70 +2058,21 @@ class TestUserFeedbackBusinessViews(BusinessTransactionCase):
             "finance_noncash",
             "finance_interfund",
             "business_axis",
-            "handling_kind",
             "financial_flow",
             "payment_anchor_policy",
         ):
             self.assertNotIn(token, search)
         for code in (
-            "finance.expense.reimbursement",
-            "finance.expense.project",
-            "finance.deposit.bid.pay",
-            "finance.deposit.bid.return",
-            "finance.deposit.contract.pay",
-            "finance.deposit.contract.return",
+            "expense_reimbursement",
+            "project_expense",
+            "bid_deposit_pay",
+            "bid_deposit_return",
+            "contract_deposit_pay",
+            "contract_deposit_return",
         ):
             self.assertIn(code, main_action.domain)
         self.assertNotIn("deposit_self_funding_return", search)
-        self.assertNotIn("finance.deposit.self_funding.return", main_action.domain)
-
-    def test_expense_deposit_application_contract_scopes_business_category_relation(self):
-        action = self.env.ref("smart_construction_core.action_sc_expense_claim")
-        result = UiContractHandler(self.env).handle(
-            {
-                "op": "action_open",
-                "action_id": action.id,
-                "source_mode": "backend_internal",
-                "contract_surface": "user",
-            },
-            {},
-        )
-        if hasattr(result, "to_legacy_dict"):
-            result = result.to_legacy_dict()
-        data = result.get("data") or {}
-        allowed_codes = data.get("context", {}).get("allowed_business_category_codes") or []
-        expected_codes = [
-            "finance.expense.reimbursement",
-            "finance.expense.project",
-            "finance.deposit.bid.pay",
-            "finance.deposit.bid.return",
-            "finance.deposit.contract.pay",
-            "finance.deposit.contract.return",
-        ]
-        self.assertEqual(allowed_codes, expected_codes)
-        relation_domain = (
-            data.get("fields", {})
-            .get("business_category_id", {})
-            .get("relation_entry", {})
-            .get("domain", [])
-        )
-        self.assertIn(["code", "in", expected_codes], relation_domain)
-        self.assertIn(["target_model", "=", "sc.expense.claim"], relation_domain)
-        self.assertNotIn("finance.deposit.self_funding.return", str(relation_domain))
-        search_dialog = (
-            data.get("fields", {})
-            .get("business_category_id", {})
-            .get("relation_entry", {})
-            .get("search_dialog", {})
-        )
-        self.assertEqual(
-            [column.get("name") for column in search_dialog.get("columns", [])],
-            ["name"],
-        )
-        self.assertNotIn("domain", search_dialog.get("read_fields", []))
-        self.assertNotIn("target_model", search_dialog.get("read_fields", []))
-        self.assertNotIn("action_xmlid", search_dialog.get("read_fields", []))
-
+        self.assertNotIn("self_funding_deposit_return", main_action.domain)
     def test_expense_deposit_legacy_cash_actions_do_not_reuse_generic_search(self):
         application_search = self.env.ref("smart_construction_core.view_sc_expense_claim_application_search")
         application_tree = self.env.ref("smart_construction_core.view_sc_expense_claim_application_tree")
@@ -2214,8 +2082,8 @@ class TestUserFeedbackBusinessViews(BusinessTransactionCase):
         expense_action = self.env.ref("smart_construction_core.action_sc_expense_claim_expense")
         self.assertEqual(expense_action.search_view_id, application_search)
         self.assertEqual(expense_action.view_id, application_tree)
-        self.assertIn("finance.expense.reimbursement", expense_action.domain)
-        self.assertIn("finance.expense.project", expense_action.domain)
+        self.assertIn("expense_reimbursement", expense_action.domain)
+        self.assertIn("project_expense", expense_action.domain)
         self.assertIn("'search_default_expense_business': 1", expense_action.context)
 
         deposit_actions = {
@@ -2246,14 +2114,13 @@ class TestUserFeedbackBusinessViews(BusinessTransactionCase):
         for arch in (deposit_search.arch_db, tender_search.arch_db):
             for token in (
                 "business_axis",
-                "handling_kind",
                 "financial_flow",
                 "payment_anchor_policy",
             ):
                 self.assertNotIn(token, arch)
         self.assertNotIn("deposit_self_funding_return", deposit_search.arch_db)
         self.assertIn(
-            "('business_category_id.code', '!=', 'finance.deposit.self_funding.return')",
+            "('handling_kind', '!=', 'self_funding_deposit_return')",
             self.env.ref("smart_construction_core.action_sc_expense_claim_deposit_refund").domain,
         )
         for menu_xmlid in (
@@ -2263,23 +2130,10 @@ class TestUserFeedbackBusinessViews(BusinessTransactionCase):
             self.assertFalse(self.env.ref(menu_xmlid).active)
 
     def test_self_funding_deposit_refund_is_not_bid_deposit_return(self):
-        category = self.env.ref("smart_construction_core.business_category_finance_deposit_self_funding_return")
-        bid_return = self.env.ref("smart_construction_core.business_category_finance_deposit_bid_return")
         action = self.env.ref("smart_construction_core.action_sc_self_funding_deposit_refund")
 
-        self.assertEqual(category.code, "finance.deposit.self_funding.return")
-        self.assertEqual(category.target_model, "sc.expense.claim")
-        self.assertIn("finance.deposit.self_funding.return", action.domain)
-        self.assertIn("'default_business_category_code': 'finance.deposit.self_funding.return'", action.context)
-
-        resolved_code = self.env["sc.expense.claim"]._resolve_business_category_code(
-            {
-                "claim_type": "deposit_refund",
-                "guarantee_type": "bid",
-                "expense_type": "自筹保证金退回",
-            }
-        )
-        self.assertEqual(resolved_code, "finance.deposit.self_funding.return")
+        self.assertIn("self_funding_deposit_return", action.domain)
+        self.assertIn("'default_expense_type': '自筹保证金退回'", action.context)
 
         self.env["sc.expense.claim"].create({
             "project_id": self.project.id, "partner_id": self.partner.id,
@@ -2294,8 +2148,6 @@ class TestUserFeedbackBusinessViews(BusinessTransactionCase):
             limit=20,
         )
         self.assertTrue(self_funding_records)
-        self.assertFalse(self_funding_records.filtered(lambda rec: rec.business_category_id == bid_return))
-        self.assertTrue(all(rec.business_category_id == category for rec in self_funding_records))
         self.assertTrue(all(rec.handling_kind == "self_funding_deposit_return" for rec in self_funding_records))
 
     def test_self_funding_refund_menu_opens_formal_self_funding_refunds(self):
@@ -2304,21 +2156,20 @@ class TestUserFeedbackBusinessViews(BusinessTransactionCase):
 
         self.assertEqual(menu.action, action)
         self.assertEqual(action.res_model, "sc.self.funding.registration")
-        self.assertIn("finance.self_funding.refund", action.domain)
+        self.assertIn("funding_type", action.domain)
         self.env["sc.self.funding.registration"].create({
             "project_id": self.project.id, "partner_id": self.partner.id,
             "funding_type": "refund", "amount": 25,
         })
         self.assertTrue(
             self.env["sc.self.funding.registration"].search_count(
-                [("business_category_id.code", "=", "finance.self_funding.refund")]
+                [("funding_type", "=", "refund")]
             )
         )
 
     def test_formal_user_menu_search_and_list_views_hide_internal_fact_tokens(self):
         bad_search_tokens = (
             "business_axis",
-            "handling_kind",
             "financial_flow",
             "payment_anchor_policy",
         )
@@ -2373,7 +2224,6 @@ class TestUserFeedbackBusinessViews(BusinessTransactionCase):
 
     def test_deduction_registration_action_creates_deduction_bill_lines(self):
         action = self.env.ref("smart_construction_core.action_sc_expense_claim_deduction_bill")
-        category = self.env.ref("smart_construction_core.business_category_finance_deduction_bill")
         tree = self.env.ref("smart_construction_core.view_sc_expense_claim_deduction_registration_tree")
         form = self.env.ref("smart_construction_core.view_sc_expense_claim_deduction_registration_form")
         noncash_group = self.env.ref("smart_construction_core.menu_sc_noncash_business_group")
@@ -2432,9 +2282,7 @@ class TestUserFeedbackBusinessViews(BusinessTransactionCase):
                 ],
             }
         )
-        auto_amount_claim = self.env["sc.expense.claim"].with_context(
-            default_business_category_code="finance.deduction.bill",
-        ).create(
+        auto_amount_claim = self.env["sc.expense.claim"].create(
             {
                 "claim_type": "expense",
                 "expense_type": "扣款登记",
@@ -2463,9 +2311,7 @@ class TestUserFeedbackBusinessViews(BusinessTransactionCase):
                 ],
             }
         )
-        amount_sync_claim = self.env["sc.expense.claim"].with_context(
-            default_business_category_code="finance.deduction.bill",
-        ).create(
+        amount_sync_claim = self.env["sc.expense.claim"].create(
             {
                 "claim_type": "expense",
                 "expense_type": "扣款登记",
@@ -2545,7 +2391,6 @@ class TestUserFeedbackBusinessViews(BusinessTransactionCase):
         self.assertFalse(new_claim.payment_request_id)
         self.assertEqual(new_claim.financial_flow, 'noncash')
         self.assertIn(form, action.view_ids.mapped("view_id"))
-        self.assertEqual(category.name, "扣款登记")
         self.assertEqual(legacy_claim.handling_kind, "deduction_bill")
         self.assertEqual(new_claim.handling_kind, "deduction_bill")
         self.assertEqual(new_claim.business_axis, "deduction")
@@ -2591,7 +2436,7 @@ class TestUserFeedbackBusinessViews(BusinessTransactionCase):
                             for row in bindings))
         action = self.env.ref("smart_construction_core.action_sc_expense_claim_deduction_bill")
         self.assertEqual(action.res_model, "sc.expense.claim")
-        self.assertIn("finance.deduction.bill", action.domain)
+        self.assertIn("deduction_bill", action.domain)
 
 
     def test_tax_product_entries_are_released_in_tax_center(self):
@@ -2742,7 +2587,7 @@ class TestUserFeedbackBusinessViews(BusinessTransactionCase):
                             for row in bindings))
         action = self.env.ref("smart_construction_core.action_sc_self_funding_registration_refund")
         self.assertEqual(action.res_model, "sc.self.funding.registration")
-        self.assertIn("finance.self_funding.refund", action.domain)
+        self.assertIn("refund", action.domain)
         self.assertNotEqual(action.res_model, "sc.expense.claim")
 
 
@@ -2761,7 +2606,7 @@ class TestUserFeedbackBusinessViews(BusinessTransactionCase):
         self.assertEqual(claim.business_axis, "interfund")
         self.assertEqual(claim.handling_kind, "repayment_registration")
         self.assertEqual(claim.financial_flow, "interfund")
-        self.assertIn("finance.repayment.registration", action.domain)
+        self.assertIn("repayment_registration", action.domain)
         self.assertIn("'search_default_repayment_registration': 1", action.context)
         self.assertNotIn("'search_default_finance_interfund': 1", action.context)
         self.assertFalse(self.env.ref("smart_construction_core.view_audit_fields_view_sc_expense_claim_tree").active)

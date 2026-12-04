@@ -132,7 +132,6 @@
               class="handling-item"
               appearance="surface-tile"
               :disabled="!isHandlingEntryActionable(item)"
-              :title="item.business_category_code"
               :data-action-xmlid="item.action_xmlid"
               @click="openHandlingEntry(item)"
             >
@@ -310,10 +309,8 @@ type SceneBlockViewMode = 'form' | 'list' | 'kanban';
 type HandlingEntryItem = {
   key: string;
   label: string;
-  business_category_code?: string;
   action_xmlid: string;
   entry_mode?: string;
-  business_category_options?: Array<Record<string, unknown>>;
   target: Record<string, unknown>;
 };
 type HandlingEntryGroup = {
@@ -367,23 +364,17 @@ const handlingEntryGroups = computed<HandlingEntryGroup[]>(() => {
         .map((rawItem, itemIndex) => {
           const item = rawItem && typeof rawItem === 'object' ? rawItem as Record<string, unknown> : {};
           const label = String(item.label || '').trim();
-          const categoryCode = String(item.business_category_code || '').trim();
           const actionXmlid = String(item.action_xmlid || '').trim();
-          const categoryOptions = Array.isArray(item.business_category_options)
-            ? item.business_category_options.filter((option) => option && typeof option === 'object') as Array<Record<string, unknown>>
-            : [];
           const target = item.target && typeof item.target === 'object' && !Array.isArray(item.target)
             ? item.target as Record<string, unknown>
             : {};
           const targetActionXmlid = String(target.action_xmlid || '').trim();
-          if (!label || (!categoryCode && !categoryOptions.length && !actionXmlid && !targetActionXmlid)) return null;
+          if (!label || (!actionXmlid && !targetActionXmlid)) return null;
           const mappedItem: HandlingEntryItem = {
             key: String(item.key || `${String(group.key || 'group')}.${itemIndex + 1}`).trim(),
             label,
-            business_category_code: categoryCode || undefined,
             action_xmlid: actionXmlid || targetActionXmlid,
             entry_mode: String(item.entry_mode || '').trim() || undefined,
-            business_category_options: categoryOptions,
             target,
           };
           return mappedItem;
@@ -636,7 +627,6 @@ function openHandlingEntry(item: HandlingEntryItem) {
     query: asRouteQuery(navigationQuery({
       menu_id: Number(resolvedAction.menuId || 0) || undefined,
       action_id: resolvedAction.actionId,
-      business_category_code: item.business_category_code || undefined,
     })),
   });
 }

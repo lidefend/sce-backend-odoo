@@ -767,7 +767,7 @@ import {
   buildWorkflowTransitions,
   buildRouteContractContext,
   buildContractFormPolicyContext,
-  resolveBusinessCategoryContext, resolveContractFormReadContext,
+  resolveContractFormReadContext,
   resolveNativeStructureAuthority,
   resolveRuntimeRoleCode,
   type FormContractReadiness,
@@ -835,8 +835,6 @@ function formRouteIdentity() {
     String(query.action_id || ''),
     String(query.menu_id || ''),
     String(recordId.value ? '' : (query.view_id || query.viewId || '')),
-    String(recordId.value ? '' : (query.current_business_category_code || query.default_business_category_code || '')),
-    String(recordId.value ? '' : (query.allowed_business_category_codes || '')),
     String(recordId.value ? '' : createRouteDefaultsFingerprint(query)),
   ].join('|');
 }
@@ -1569,15 +1567,7 @@ const one2manyValidation = computed(() => collectOne2manyDraftValidation());
 const currentActionMeta = computed(() => findActionMetaByMenu(session.menuTree, menuId.value, actionId.value || undefined));
 const currentRouteAuthority = computed(() => findRouteAuthority(session.routeAuthority, { actionId: actionId.value, menuId: menuId.value, query: route.query as Record<string, unknown>,
   companyId: Number(session.recordContext?.company_id || session.recordContext?.selected?.company_id || 0) || null, selectedRecordId: Number(session.recordContext?.selected?.id || 0) || null }));
-const currentBusinessCategoryContext = computed(() => resolveBusinessCategoryContext({
-  contractRecord: contract.value,
-  routeQuery: route.query as Record<string, unknown>,
-  relationBusinessCategoryLabel: relationKeywords.business_category_id,
-  relationBusinessCategorySelected: Number(formData.business_category_id || 0) > 0,
-}));
-const currentBusinessCategoryLabel = computed(() => currentBusinessCategoryContext.value.label);
-const currentBusinessCategoryCode = computed(() => currentBusinessCategoryContext.value.code);
-const pageIdentityInput = computed(() => buildContractFormPageIdentity({ action: currentActionMeta.value, authoritativeActionName: currentRouteAuthority.value?.action_name, breadcrumbs: resolveRoutePageIdentity(route, session.menuTree, session.pageContracts).breadcrumbs, businessCategoryLabel: currentBusinessCategoryLabel.value,
+const pageIdentityInput = computed(() => buildContractFormPageIdentity({ action: currentActionMeta.value, authoritativeActionName: currentRouteAuthority.value?.action_name, breadcrumbs: resolveRoutePageIdentity(route, session.menuTree, session.pageContracts).breadcrumbs,
   contract: contract.value, formData, recordData: resolveContractV2MainData(v2ContractStore.value), isCreate: !recordId.value, isEdit: route.name === 'model-form', menuName: currentMenuTitle.value, modelName: model.value,
   recordMissing: recordMissing.value, renderError: Boolean(renderErrorMessage.value), status: status.value }));
 function publishActivityPageTitle(title: string) {
@@ -1737,7 +1727,7 @@ const {
   collectLowCodeLayoutFromViewOrchestration, collectNativeFieldStructureGroups, collectNativeLayoutGroupTitles,
   contract, contractActionRuleClientMode, contractActionRuleControl,
   contractActionRuleKey, contractFieldLabel: (...args: [string]) => contractFieldLabel(...args), contractFieldSequence: (fieldKey: string, fallback?: number) => contractFieldSequence(fieldKey, fallback),
-  contractModeFeedback, contractV2ActionRules, currentBusinessCategoryLabel,
+  contractModeFeedback, contractV2ActionRules,
   effectiveFieldGroupTitleFromDrafts, ensureFieldOrderDraftStartsFromCurrentLayout: (...args: []) => ensureFieldOrderDraftStartsFromCurrentLayout(...args), errorMessage,
   extractLowCodeFormFieldDraftState, extractLowCodeLayoutDraftState, filterFormDesignerFieldRows,
   formSettingsActiveTab, formatFormConfigAuditSummary, formatFormConfigOperationSummaryText,
@@ -2260,17 +2250,14 @@ useFormAuxiliaryWatchersRuntime({
     intakeAutosaveKey.value,
     ...Object.keys(formData).sort().map((key) => comparableFieldValue(key, formData[key])),
   ],
-  businessCategoryCode: () => currentBusinessCategoryCode.value,
-  businessCategoryLabel: () => currentBusinessCategoryLabel.value,
   chatterLoading: () => chatterLoading.value,
-  collaborationReady: () => Boolean(nativeChatterActions.value.length || nativeAttachments.value), currentQuery: () => route.query as Record<string, unknown>,
+  collaborationReady: () => Boolean(nativeChatterActions.value.length || nativeAttachments.value),
   isActive: () => isComponentActive.value,
   isIntake: () => isIntakeCreateMode.value,
   loadNativeChatterTimeline: () => loadNativeChatterTimeline(), modelName: () => model.value,
   nativeChatterAutoLoadKey,
   persistIntakeAutosave: () => persistIntakeAutosave(), primaryReady: () => status.value === 'ok',
   recordId: () => recordId.value,
-  router,
 });
 watch(() => route.query.config_mode, (mode) => applyRouteConfigMode(mode), { immediate: true });
 const boundFormDesignerSnapshot = computed(() => {

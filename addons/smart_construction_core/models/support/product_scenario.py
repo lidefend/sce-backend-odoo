@@ -12,12 +12,6 @@ from __future__ import annotations
 
 from odoo import api, fields, models
 from odoo.exceptions import ValidationError
-from odoo.addons.smart_construction_core.services.scenario_product_declarations import (
-    DIRECT_CONFIGURATION_MENU_XMLIDS,
-    DIRECT_NAVIGATION_MENU_XMLIDS,
-    DIRECT_PLATFORM_MENU_XMLIDS,
-    DIRECT_WORKSPACE_MENU_XMLIDS,
-)
 
 
 SCENARIO_INTENTS = [
@@ -28,7 +22,6 @@ SCENARIO_INTENTS = [
     ("master_data", "基础信息维护"),
 ]
 SCENARIO_INTENT_CODES = tuple(item[0] for item in SCENARIO_INTENTS)
-DIRECT_NAVIGATION_MENU_XMLID_SET = frozenset(DIRECT_NAVIGATION_MENU_XMLIDS)
 NAVIGATION_ENTRY_SCOPE_MARKER = (
     "smart_construction_core.navigation_entry_scope.v3"
 )
@@ -39,11 +32,7 @@ EXTERNAL_CENTER_SEED_KEY = "smart_construction_core.external_center_seed.v1"
 def _is_direct_navigation_menu(menu) -> bool:
     if not menu:
         return False
-    try:
-        xmlid = menu.get_external_id().get(menu.id, "")
-    except Exception:
-        xmlid = ""
-    return str(xmlid or "").strip() in DIRECT_NAVIGATION_MENU_XMLID_SET
+    return bool(menu.sc_direct_platform_kind)
 
 
 class ScProductScenario(models.Model):
@@ -59,6 +48,8 @@ class ScProductScenario(models.Model):
             "organization. It is not the current company's enablement switch."
         ),
     )
+    owner_center = fields.Char()
+    enablement_scope = fields.Char()
     sequence = fields.Integer(default=10)
     code = fields.Char(required=True, index=True)
     name = fields.Char(required=True)
@@ -108,15 +99,13 @@ class ScProductScenario(models.Model):
             ("name", "=", "smart_construction_core"),
         ], limit=1)
         if module.state in ("to install", "installing"):
-            for xmlid in DIRECT_CONFIGURATION_MENU_XMLIDS:
-                menu = self.env.ref(xmlid)
-                if menu._name != "ir.ui.menu" or not menu.action:
-                    raise ValidationError("Direct configuration declaration requires an action menu: %s" % xmlid)
-                menu.sudo().write({"sc_scenario_exempt": True})
+            menus = self.env['ir.ui.menu'].sudo().with_context(**{'ir.ui.menu.full_list': True}).search([
+                ('sc_direct_platform_kind', '=', 'configuration')])
+            menus.write({'sc_scenario_exempt': True})
         params.set_param(marker, "1")
 
     @api.model
-    def initialize_navigation_entry_exemptions(self):
+    def initialize_navigation_entry_exemptions(self, declarations=None):
         """Declare system shell and platform entries that are not business scenes.
 
         These are native menu facts, not scene-created permissions. Native ACL
@@ -127,35 +116,34 @@ class ScProductScenario(models.Model):
         marker = NAVIGATION_ENTRY_SCOPE_MARKER
         if params.get_param(marker):
             return
-        for xmlid in DIRECT_NAVIGATION_MENU_XMLIDS:
+        for declaration in declarations or []:
+            xmlid = declaration['menu_xmlid']
             menu = self.env.ref(xmlid, raise_if_not_found=False)
             if not menu or str(getattr(menu, "_name", "")) != "ir.ui.menu":
                 raise ValidationError(
                     "Direct navigation declaration requires an available menu: %s" % xmlid
                 )
-            if not menu.action and xmlid not in DIRECT_WORKSPACE_MENU_XMLIDS:
+            if not menu.action and declaration['kind'] != 'workbench_direct':
                 raise ValidationError(
                     "Direct platform declaration requires an action menu: %s" % xmlid
                 )
+            menu.sc_direct_platform_kind = declaration['kind']
             if not menu.sc_scenario_exempt:
                 menu.sudo().write({"sc_scenario_exempt": True})
         params.set_param(marker, "1")
 
     @api.model
-    def import_scenario_product_surface(self):
+    def import_scenario_product_surface(self, surface=None):
         """Initialize once, atomically; later upgrades preserve even deletions.
 
         This is a fresh-install seed initializer. It runs once and never
         overwrites or deletes maintained records.
         """
-        from odoo.addons.smart_construction_core.services.scenario_surface_projection import (
-            load_surface,
-        )
-
         Param = self.env["ir.config_parameter"].sudo()
         if Param.get_param(SCENARIO_SEED_KEY):
             return {"created_scenarios": 0, "skipped_scenarios": 0, "created_entries": 0}
-        surface = load_surface()
+        if surface is None:
+            raise ValidationError("Scenario installation requires explicit XML declarations.")
         Scenario = self.sudo().with_context(active_test=False)
         Entry = self.env["sc.product.scenario.entry"].sudo()
         existing_codes = {rec.code: rec for rec in Scenario.search([])}
@@ -174,6 +162,8 @@ class ScProductScenario(models.Model):
                     "name": name,
                     "description": str(scenario.get("description") or "").strip(),
                     "sequence": int(scenario.get("sequence") or 10),
+                    "enablement_scope": str(scenario.get("enablement_scope") or "").strip(),
+                    "owner_center": str(scenario.get("owner_center") or "").strip(),
                 })
                 existing_codes[code] = record
                 created_scenarios += 1
@@ -220,16 +210,13 @@ class ScProductScenario(models.Model):
         }
 
     @api.model
-    def initialize_external_navigation_centers(self):
+    def initialize_external_navigation_centers(self, declarations=None):
         """Seed stable external-menu placement once, independently of scenarios."""
-        import json
-        from odoo.addons.smart_construction_core.services.product_menu_source import SOURCE_PATH
 
         Param = self.env["ir.config_parameter"].sudo()
         if Param.get_param(EXTERNAL_CENTER_SEED_KEY):
             return
-        source = json.loads(SOURCE_PATH.read_text(encoding="utf-8"))
-        for entry in source.get("entries", []):
+        for entry in declarations or []:
             placement = entry.get("external_presentation")
             if not placement:
                 continue
@@ -245,6 +232,10 @@ class ScProductScenario(models.Model):
 class IrUiMenu(models.Model):
     _inherit = "ir.ui.menu"
 
+    sc_direct_platform_kind = fields.Selection([
+        ('workbench_direct', 'Workbench'), ('configuration', 'Configuration'),
+        ('platform_initialization', 'Platform initialization'),
+    ])
     sc_product_center_id = fields.Many2one(
         "ir.ui.menu", string="External Product Center", ondelete="restrict",
         help="Placement for entries outside the business root. A native business parent chain takes precedence.",
@@ -272,7 +263,7 @@ class IrUiMenu(models.Model):
                     "while bound to a business scenario."
                 )
         result = super().write(vals)
-        if {"sc_scenario_exempt", "sc_product_center_id", "parent_id"}.intersection(vals):
+        if {"sc_scenario_exempt", "sc_direct_platform_kind", "sc_product_center_id", "parent_id"}.intersection(vals):
             self.env.registry.clear_cache()
         return result
 

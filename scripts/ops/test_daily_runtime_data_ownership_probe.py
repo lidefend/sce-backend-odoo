@@ -191,10 +191,10 @@ class VerdictTests(unittest.TestCase):
 
     def test_dotted_predicate_translation_is_checked_not_assumed(self):
         observed = payload(
-            installed_rules={"sc.business.category": [
+            installed_rules={"sc.approval.policy": [
                 {"name": "r", "is_global": False, "domain": SHARED_DOMAIN, "active": True}]},
-            unset_owner_rows_sql={"sc.business.category": 47},
-            anchor_decomposition={"sc.business.category": {
+            unset_owner_rows_sql={"sc.approval.policy": 47},
+            anchor_decomposition={"sc.approval.policy": {
                 "head_field": "approval_policy_id", "dotted": True,
                 "head_missing_any_state": 47, "head_missing_active": 47,
                 "tail_null_any_state": 0, "tail_null_active": 0,
@@ -207,10 +207,10 @@ class VerdictTests(unittest.TestCase):
         # If the plain dotted leaf ever starts matching the head-missing rows, the
         # recorded translation must be re-examined rather than silently accepted.
         drifted = payload(
-            installed_rules={"sc.business.category": [
+            installed_rules={"sc.approval.policy": [
                 {"name": "r", "is_global": False, "domain": SHARED_DOMAIN, "active": True}]},
-            unset_owner_rows_sql={"sc.business.category": 47},
-            anchor_decomposition={"sc.business.category": {
+            unset_owner_rows_sql={"sc.approval.policy": 47},
+            anchor_decomposition={"sc.approval.policy": {
                 "head_field": "approval_policy_id", "dotted": True,
                 "head_missing_any_state": 47, "head_missing_active": 47,
                 "tail_null_any_state": 0, "tail_null_active": 0,

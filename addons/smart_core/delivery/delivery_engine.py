@@ -293,7 +293,6 @@ class DeliveryEngine:
                     "scene_key",
                     "entry_target",
                     "menu_key",
-                    "business_category_options",
                     "context_requirements",
                 ):
                     value = target.get(field)

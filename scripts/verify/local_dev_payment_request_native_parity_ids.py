@@ -415,22 +415,12 @@ if os.environ.get("CONTRACT_REFERENCE_PREFLIGHT") == "1":
             hits = guidance_reference_paths(definition, fields)
             if hits:
                 references.append(dict(identity, references=hits))
-    for item in env["sc.business.category"].sudo().search([("active", "=", True), ("target_model", "in", models)]):
-        definition = json.loads(item.form_policy_json or "{}")
-        identity = {"carrier": "sc.business.category", "id": item.id, "xmlid": xmlid(item),
-                    "model": item.target_model, "active": bool(item.active),
-                    "composition_mode": definition.get("composition_mode"),
-                    "structure_owner": "sc.business.category.form_policy_json"}
-        carriers.append(identity)
-        hits = guidance_reference_paths(definition, fields)
-        if hits:
-            references.append(dict(identity, references=hits))
     admin_record = actionable_record.with_user(project_create_user).sudo(False)
     admin_record.check_access_rights("read")
     admin_record.check_access_rule("read")
     payload["guidance_reference_preflight"] = {
         "fields": list(fields), "models": models, "references": references, "carriers": carriers,
-        "scope": "metadata only; two models/three declared carriers; no retirement decision",
+        "scope": "metadata only; two models/two declared carriers; no retirement decision",
         "system_admin_floorplan": {"actor_id": project_create_user.id, "login": project_create_user.login,
             "actor_xmlid": xmlid(project_create_user), "company_id": project_create_user.company_id.id,
             "record_id": admin_record.id, "record_xmlid": xmlid(admin_record),

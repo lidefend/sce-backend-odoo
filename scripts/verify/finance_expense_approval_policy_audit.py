@@ -12,20 +12,6 @@ from odoo import fields
 from odoo.exceptions import AccessError, UserError, ValidationError
 
 
-EXPENSE_CATEGORY_CODES = [
-    "finance.expense.reimbursement",
-    "finance.expense.project",
-    "finance.deposit.bid.pay",
-    "finance.deposit.bid.return",
-    "finance.deposit.contract.pay",
-    "finance.deposit.contract.return",
-    "finance.deduction.bill",
-    "finance.deduction.paid",
-    "finance.deduction.refund",
-    "finance.repayment.registration",
-    "finance.repayment.contractor_project",
-    "finance.repayment.project_company",
-]
 
 
 def _token():
@@ -144,30 +130,6 @@ def _treasury_ledger(record):
     )
 
 
-def _category_policy_rows(failures, expected_policy):
-    rows = []
-    Category = env["sc.business.category"].sudo()  # noqa: F821
-    for code in EXPENSE_CATEGORY_CODES:
-        category = Category.search([("code", "=", code)], limit=1)
-        if not category:
-            failures.append("%s: missing business category" % code)
-            continue
-        rows.append(
-            {
-                "code": code,
-                "approval_policy": category.approval_policy_id.code,
-                "policy_runtime_state": category.approval_policy_id.runtime_state,
-                "policy_mode": category.approval_policy_id.mode,
-            }
-        )
-        if category.approval_policy_id != expected_policy:
-            failures.append(
-                "%s: expected approval_policy_id=%s, got %s"
-                % (code, expected_policy.code, category.approval_policy_id.code)
-            )
-    return rows
-
-
 failures = []
 evidence = {}
 policy = False
@@ -187,7 +149,6 @@ try:
             "mode": policy.mode,
             "runtime_state": policy.runtime_state,
         }
-        category_rows = _category_policy_rows(failures, policy)
         project = _project()
         partner = _partner()
 
@@ -229,8 +190,6 @@ try:
         evidence = {
             "policy_id": policy.id,
             "policy_code": policy.code,
-            "category_count": len(category_rows),
-            "categories": category_rows,
             "optional_claim_id": optional_claim.id,
             "optional_claim_state": optional_claim.state,
             "required_claim_id": required_claim.id,

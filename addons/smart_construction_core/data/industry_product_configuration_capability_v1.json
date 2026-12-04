@@ -126,7 +126,6 @@
       "examples": [
         "cost_ledger_source",
         "approval_mode",
-        "default_business_category",
         "default_payment_terms"
       ]
     },

@@ -41,11 +41,6 @@
             <field name="sequence">40</field>
             <field name="active">True</field>
         </record>
-        <record id="menu_sc_business_category" model="ir.ui.menu">
-            <field name="parent_id" ref="smart_construction_core.menu_sc_business_config_center"/>
-            <field name="sequence">2</field>
-            <field name="active">True</field>
-        </record>
         <record id="menu_sc_dictionary" model="ir.ui.menu">
             <field name="parent_id" ref="smart_construction_core.menu_sc_business_config_center"/>
             <field name="sequence">3</field>

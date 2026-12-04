@@ -140,7 +140,7 @@
         <field name="view_mode">tree,form</field>
         <field name="view_id" ref="smart_construction_core.view_sc_tax_deduction_registration_formal_deduction_bill_tree"/>
         <field name="view_ids" eval="[(5, 0, 0), (0, 0, {'view_mode': 'tree', 'view_id': ref('smart_construction_core.view_sc_tax_deduction_registration_formal_deduction_bill_tree')})]"/>
-        <field name="domain">[('business_category_id.code', '=', 'finance.tax.deduction')]</field>
+        <field name="domain">[]</field>
         <field name="context">{'search_default_group_project': 1}</field>
                 <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_internal_user')])]" />
         </record>
@@ -189,8 +189,8 @@
         <field name="view_mode">tree,form</field>
         <field name="view_id" ref="smart_construction_core.view_sc_material_outbound_tree"/>
         <field name="view_ids" eval="[(5, 0, 0), (0, 0, {'view_mode': 'tree', 'view_id': ref('smart_construction_core.view_sc_material_outbound_tree')}), (0, 0, {'view_mode': 'form', 'view_id': ref('smart_construction_core.view_sc_material_outbound_form')})]"/>
-        <field name="domain">[('outbound_type', '=', 'issue'), ('business_category_id.code', '=', 'material.outbound')]</field>
-        <field name="context">{'search_default_group_project': 1, 'default_outbound_type': 'issue', 'default_business_category_code': 'material.outbound', 'current_business_category_code': 'material.outbound'}</field>
+        <field name="domain">[('outbound_type', '=', 'issue')]</field>
+        <field name="context">{'search_default_group_project': 1, 'default_outbound_type': 'issue'}</field>
     </record>
 
     <record id="view_construction_contract_expense_execution_acceptance_aligned_tree" model="ir.ui.view">
@@ -222,7 +222,7 @@
     <record id="action_construction_contract_expense_execution" model="ir.actions.act_window">
         <field name="view_id" ref="smart_construction_core.view_construction_contract_expense_tree"/>
         <field name="view_ids" eval="[(5, 0, 0), (0, 0, {'view_mode': 'tree', 'view_id': ref('smart_construction_core.view_construction_contract_expense_tree')}), (0, 0, {'view_mode': 'form', 'view_id': ref('smart_construction_core.view_construction_contract_expense_form')})]"/>
-        <field name="domain">['&amp;', '&amp;', ('business_category_id.code', '=', 'contract.expense'), ('state', 'in', ['confirmed', 'running']), ('subject', 'not ilike', '结算')]</field>
-        <field name="context">{'default_type': 'in', 'default_business_category_code': 'contract.expense'}</field>
+        <field name="domain">['&amp;', ('type', '=', 'in'), ('state', 'in', ['confirmed', 'running']), ('subject', 'not ilike', '结算')]</field>
+        <field name="context">{'default_type': 'in'}</field>
     </record>
 </odoo>

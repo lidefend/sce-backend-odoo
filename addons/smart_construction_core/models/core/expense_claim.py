@@ -110,13 +110,6 @@ class ScExpenseClaim(models.Model):
         index=True,
     )
     claim_flow_label = fields.Char(string="办理事项", compute="_compute_claim_flow_label")
-    business_category_id = fields.Many2one(
-        "sc.business.category",
-        string="业务分类",
-        index=True,
-        ondelete="restrict",
-        domain="[('target_model', '=', 'sc.expense.claim')]",
-    )
     state = fields.Selection(
         [
             ("draft", "草稿"),
@@ -211,7 +204,13 @@ class ScExpenseClaim(models.Model):
         default=lambda self: self.env.ref("base.CNY", raise_if_not_found=False).id or self.env.company.currency_id.id,
     )
     submission_attachment_policy = fields.Selection(
-        related="business_category_id.attachment_policy", readonly=True,
+        [
+            ("none", "不要求"),
+            ("recommended", "建议上传"),
+            ("required", "必须上传"),
+        ],
+        string="提交附件要求",
+        compute="_compute_submission_attachment_policy",
     )
     payment_request_types = fields.Json(
         string="申请方向候选", compute="_compute_payment_request_types", readonly=True,
@@ -295,58 +294,60 @@ class ScExpenseClaim(models.Model):
             else:
                 rec.claim_flow_label = expense_type or _("费用办理")
 
-    @api.depends("business_category_id.code", "claim_type", "expense_type", "summary", "guarantee_type")
+    @api.depends("claim_type", "expense_type", "summary", "guarantee_type")
     def _compute_handling_kind(self):
         for rec in self:
-            code = rec.business_category_id.code or ""
             expense_type = (rec.expense_type or "").strip()
             summary = (rec.summary or "").strip()
             text = "%s %s" % (expense_type, summary)
-            if code == "finance.expense.project" or expense_type == "项目费用报销单":
+            if expense_type == "项目费用报销单":
                 rec.handling_kind = "project_expense"
-            elif code == "finance.expense.reimbursement":
-                if rec.claim_type == "deposit_receive":
-                    rec.handling_kind = "self_funding_deposit" if expense_type == "自筹保证金" else "deposit_receive"
-                else:
-                    rec.handling_kind = "expense_reimbursement"
-            elif code == "finance.deduction.bill" or rec._is_noncash_deduction_bill():
+            elif rec._is_noncash_deduction_bill():
                 rec.handling_kind = "deduction_bill"
-            elif code == "finance.deduction.paid" or expense_type == "扣款实缴登记":
+            elif expense_type == "扣款实缴登记":
                 rec.handling_kind = "deduction_paid"
-            elif code == "finance.deduction.refund" or rec.claim_type == "deduction_refund" or expense_type == "扣款实缴退回":
+            elif rec.claim_type == "deduction_refund" or expense_type == "扣款实缴退回":
                 rec.handling_kind = "deduction_refund"
-            elif code == "finance.deposit.bid.pay" or (rec.claim_type == "deposit_pay" and rec.guarantee_type != "contract"):
+            elif rec.claim_type == "deposit_pay" and rec.guarantee_type != "contract":
                 rec.handling_kind = "bid_deposit_pay"
-            elif code == "finance.deposit.self_funding.return" or (
+            elif (
                 rec.claim_type == "deposit_refund" and expense_type == "自筹保证金退回"
             ):
                 rec.handling_kind = "self_funding_deposit_return"
-            elif code == "finance.deposit.bid.return" or (
+            elif (
                 rec.claim_type == "deposit_refund"
                 and rec.guarantee_type != "contract"
                 and expense_type != "自筹保证金退回"
             ):
                 rec.handling_kind = "bid_deposit_return"
-            elif code == "finance.deposit.contract.pay" or (rec.claim_type == "deposit_pay" and rec.guarantee_type == "contract"):
+            elif rec.claim_type == "deposit_pay" and rec.guarantee_type == "contract":
                 rec.handling_kind = "contract_deposit_pay"
-            elif code == "finance.deposit.contract.return" or (
+            elif (
                 rec.claim_type == "deposit_refund" and rec.guarantee_type == "contract"
             ):
                 rec.handling_kind = "contract_deposit_return"
-            elif code == "finance.repayment.contractor_project" or (
+            elif (
                 rec.claim_type == "deposit_receive" and "承包人还项目款" in text
             ):
                 rec.handling_kind = "repayment_contractor_project"
-            elif code == "finance.repayment.project_company" or (
+            elif (
                 rec.claim_type == "project_company_repay" and "项目还公司款" in text
             ):
                 rec.handling_kind = "repayment_project_company"
-            elif code == "finance.repayment.registration" or rec.claim_type == "project_company_repay":
+            elif rec.claim_type == "project_company_repay":
                 rec.handling_kind = "repayment_registration"
             elif rec.claim_type == "deposit_receive":
                 rec.handling_kind = "self_funding_deposit" if expense_type == "自筹保证金" else "deposit_receive"
             else:
-                rec.handling_kind = "other"
+                rec.handling_kind = "expense_reimbursement" if rec.claim_type == "expense" else "other"
+
+    @api.depends("handling_kind")
+    def _compute_submission_attachment_policy(self):
+        recommended_kinds = {"other"}
+        for rec in self:
+            rec.submission_attachment_policy = (
+                "recommended" if rec.handling_kind in recommended_kinds else "required"
+            )
 
     @api.depends("handling_kind")
     def _compute_business_and_finance_axes(self):
@@ -412,7 +413,6 @@ class ScExpenseClaim(models.Model):
         "claim_type",
         "expense_type",
         "summary",
-        "business_category_id.code",
     )
     def _compute_payment_anchor_policy(self):
         for rec in self:
@@ -439,9 +439,7 @@ class ScExpenseClaim(models.Model):
     def _is_noncash_deduction_bill(self):
         self.ensure_one()
         expense_type = (self.expense_type or "").strip()
-        return self.business_category_id.code == "finance.deduction.bill" or (
-            self.claim_type == "expense" and expense_type in {"扣款单", "扣款登记"}
-        )
+        return self.claim_type == "expense" and expense_type in {"扣款单", "扣款登记"}
 
     def _expected_payment_request_type(self):
         self.ensure_one()
@@ -491,13 +489,6 @@ class ScExpenseClaim(models.Model):
 
     @api.model
     def _vals_is_noncash_deduction_bill(self, vals):
-        if self.env.context.get("default_business_category_code") == "finance.deduction.bill":
-            return True
-        category_id = vals.get("business_category_id")
-        if category_id:
-            category = self.env["sc.business.category"].sudo().browse(category_id)
-            if category.exists() and category.code == "finance.deduction.bill":
-                return True
         expense_type = (vals.get("expense_type") or self.env.context.get("default_expense_type") or "").strip()
         return expense_type in {"扣款登记", "扣款单"}
 
@@ -531,49 +522,6 @@ class ScExpenseClaim(models.Model):
             return False
 
     @api.model
-    def _resolve_business_category_code(self, vals):
-        code = self.env.context.get("default_business_category_code") or self.env.context.get(
-            "current_business_category_code"
-        )
-        if code:
-            return code
-        claim_type = vals.get("claim_type", self.env.context.get("default_claim_type") or "expense")
-        guarantee_type = vals.get("guarantee_type", self.env.context.get("default_guarantee_type") or "bid")
-        expense_type = (vals.get("expense_type") or self.env.context.get("default_expense_type") or "").strip()
-        summary = (vals.get("summary") or self.env.context.get("default_summary") or "").strip()
-        text = "%s %s" % (expense_type, summary)
-        if claim_type == "deposit_pay":
-            return "finance.deposit.contract.pay" if guarantee_type == "contract" else "finance.deposit.bid.pay"
-        if claim_type == "deposit_refund":
-            if expense_type == "自筹保证金退回" or "自筹保证金退回" in text:
-                return "finance.deposit.self_funding.return"
-            return "finance.deposit.contract.return" if guarantee_type == "contract" else "finance.deposit.bid.return"
-        if claim_type == "deduction_refund" or expense_type == "扣款实缴退回":
-            return "finance.deduction.refund"
-        if claim_type == "project_company_repay":
-            if expense_type == "项目还公司款登记" or "项目还公司款" in text:
-                return "finance.repayment.project_company"
-            return "finance.repayment.registration"
-        if claim_type == "deposit_receive" and "承包人还项目款" in text:
-            return "finance.repayment.contractor_project"
-        if expense_type == "扣款实缴登记":
-            return "finance.deduction.paid"
-        if expense_type in {"扣款登记", "扣款单"} or "扣款登记" in text or "扣款单" in text:
-            return "finance.deduction.bill"
-        if expense_type == "项目费用报销单":
-            return "finance.expense.project"
-        return "finance.expense.reimbursement"
-
-    @api.model
-    def _resolve_business_category_id(self, vals):
-        code = self._resolve_business_category_code(vals)
-        category = self.env["sc.business.category"].sudo().search(
-            [("code", "=", code), ("target_model", "=", "sc.expense.claim")],
-            limit=1,
-        )
-        return category.id if category else False
-
-    @api.model
     def default_get(self, fields_list):
         res = super().default_get(fields_list)
         project_id = res.get("project_id") or self._context_project_id()
@@ -582,8 +530,6 @@ class ScExpenseClaim(models.Model):
         partner_id = res.get("partner_id") or self._context_partner_id()
         if partner_id and "partner_id" in fields_list:
             res["partner_id"] = partner_id
-        if "business_category_id" in fields_list and "business_category_id" not in res:
-            res["business_category_id"] = self._resolve_business_category_id(res)
         # The create contract consumes default_get before any onchange. Project
         # the same model-computed semantics used after persistence, so a cash
         # entry cannot initially hide its required payment-request anchor.
@@ -665,7 +611,6 @@ class ScExpenseClaim(models.Model):
                 vals["name"] = seq.next_by_code("sc.expense.claim") or _("Expense Claim")
             self._apply_deduction_line_amount_defaults(vals)
             vals.setdefault("approved_amount", vals.get("amount", 0.0))
-            vals.setdefault("business_category_id", self._resolve_business_category_id(vals))
         return super().create(vals_list)
 
     @api.model
@@ -726,7 +671,7 @@ class ScExpenseClaim(models.Model):
         if not authoritative and {"state", "source_origin", "finance_identity_state"}.intersection(vals):
             raise UserError(_("费用与扣款状态、来源及财务身份只能由正式业务动作或迁移写入。"))
         terminal_business_fields = {
-            "project_id", "company_id", "currency_id", "partner_id", "business_category_id",
+            "project_id", "company_id", "currency_id", "partner_id",
             "claim_type", "date_claim", "amount", "approved_amount", "paid_amount", "active",
             "payment_request_id", "deduction_line_ids",
         }
@@ -752,7 +697,6 @@ class ScExpenseClaim(models.Model):
                 "payment_state",
                 "paid_amount",
                 "active",
-                "business_category_id",
                 "direction",
                 "handling_kind",
                 "business_axis",
@@ -823,44 +767,6 @@ class ScExpenseClaim(models.Model):
                AND financial_flow IN ('cash_in', 'cash_out')
             """
         )
-
-    @api.model
-    def _migrate_self_funding_deposit_return_category(self):
-        category = self.env["sc.business.category"].sudo().search(
-            [
-                ("code", "=", "finance.deposit.self_funding.return"),
-                ("target_model", "=", "sc.expense.claim"),
-            ],
-            limit=1,
-        )
-        if not category:
-            return False
-        self.env.cr.execute(
-            """
-            UPDATE sc_expense_claim claim
-               SET business_category_id = %s,
-                   handling_kind = 'self_funding_deposit_return',
-                   business_axis = 'guarantee',
-                   financial_flow = 'cash_out',
-                   payment_anchor_policy = CASE
-                       WHEN source_origin = 'legacy' THEN 'legacy_optional'
-                       ELSE 'pay_request_required'
-                   END
-             WHERE claim.claim_type = 'deposit_refund'
-               AND (
-                   COALESCE(claim.expense_type, '') = '自筹保证金退回'
-                   OR COALESCE(claim.expense_type, '') || ' ' || COALESCE(claim.summary, '') LIKE '%%自筹保证金退回%%'
-               )
-               AND (
-                   claim.business_category_id IS NULL
-                   OR claim.business_category_id <> %s
-                   OR claim.handling_kind IS DISTINCT FROM 'self_funding_deposit_return'
-                   OR claim.financial_flow IS DISTINCT FROM 'cash_out'
-               )
-            """,
-            (category.id, category.id),
-        )
-        return True
 
     def action_submit(self):
         policy = self.env["sc.approval.policy"]
@@ -1039,9 +945,8 @@ class ScExpenseClaim(models.Model):
                             "扣款单明细金额合计必须等于本次扣款金额。当前明细合计：%s，本次扣款金额：%s。" % (total, expected),
                         )
                     )
-        category = record.business_category_id
-        if category and category.attachment_policy == "required" and not record.attachment_ids:
-            gates.append(error("EXPENSE_ATTACHMENT_REQUIRED", "当前业务分类要求上传附件后才能提交、批准或完成。"))
+        if record.submission_attachment_policy == "required" and not record.attachment_ids:
+            gates.append(error("EXPENSE_ATTACHMENT_REQUIRED", "当前业务办理要求上传附件后才能提交、批准或完成。"))
         if record.financial_flow == "cash_out":
             payee_account = record.payee_account or record.receipt_account_name or record.payee
             payer_account = record.payer_account or record.payment_account_name

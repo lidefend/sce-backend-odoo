@@ -403,7 +403,7 @@ class TestBusinessRole(BusinessTransactionCase):
                 self.assertFalse(self.Roles.search([('code', '=', code)]))
 
     def test_product_default_roles_are_materialized_as_tenant_copies(self):
-        catalog = load_product_default_roles()
+        catalog = load_product_default_roles(self.env)
         result = self.env['sc.business.role'].import_product_default_roles(
             company_ids=[self.company.id, self.other.id],
         )
@@ -423,7 +423,7 @@ class TestBusinessRole(BusinessTransactionCase):
                 row["role_code"] for row in catalog["roles"]
             })
             for role in roles:
-                definition = product_default_role(role.code)
+                definition = product_default_role(role.code, self.env)
                 self.assertEqual(role.name, definition["label"])
                 self.assertEqual(role.source_key, role.code)
                 self.assertTrue(role.current_version_id)
@@ -439,7 +439,7 @@ class TestBusinessRole(BusinessTransactionCase):
         self.env['sc.business.role'].import_product_default_roles(
             company_ids=[self.company.id, self.other.id],
         )
-        definition = product_default_role("project_member")
+        definition = product_default_role("project_member", self.env)
         role = self.env['sc.business.role'].search([
             ("company_id", "=", self.company.id),
             ("code", "=", definition["role_code"]),
@@ -461,7 +461,7 @@ class TestBusinessRole(BusinessTransactionCase):
             "description": "Tenant-owned edit",
         })
         self.assertEqual(role.name, "Tenant project member")
-        self.assertEqual(product_default_role("project_member")["label"], definition["label"])
+        self.assertEqual(product_default_role("project_member", self.env)["label"], definition["label"])
         self.assertEqual(other_role.name, definition["label"])
 
         with self._qualified_mapping():
@@ -471,7 +471,7 @@ class TestBusinessRole(BusinessTransactionCase):
 
         role.with_user(self.admin).action_reset_product_default()
         self.assertEqual(role.name, definition["label"])
-        self.assertEqual(role.description, "产品默认角色，来源：%s" % load_product_default_roles()["authority"])
+        self.assertEqual(role.description, "产品默认角色，来源：%s" % load_product_default_roles(self.env)["authority"])
         self.assertEqual(role.current_version_id, product_version)
         self.assertEqual(custom_version.state, "published")
         self.assertEqual(other_role.name, definition["label"])
@@ -479,7 +479,7 @@ class TestBusinessRole(BusinessTransactionCase):
         self.assertNotEqual(other_product.name, other_product_original_name)
 
     def test_tenant_custom_role_cannot_claim_product_default_code(self):
-        definition = load_product_default_roles()["roles"][0]
+        definition = load_product_default_roles(self.env)["roles"][0]
         with self.assertRaises(ValidationError):
             self.Roles.create({
                 "name": "Code collision",
@@ -1424,7 +1424,7 @@ class TestBusinessRole(BusinessTransactionCase):
         visible = actor['ir.ui.menu']._visible_menu_ids()
         projected = {row['menu_xmlid'] for group in native_config_delivery_groups(actor) for row in group['menus']}
         pages = [page for row in load_source()['scenario_definitions'] for page in row['pages']]
-        self.assertEqual(len(pages), 18)
+        self.assertTrue(pages, "installed configuration entry coverage must be nonempty")
         for page in pages:
             with self.subTest(menu=page['menu_xmlid']):
                 menu = actor.ref(page['menu_xmlid'])

@@ -70,8 +70,8 @@ ENTRIES = [
         "action_xmlid": f"{MODULE}.action_sc_receipt_income_engineering_progress",
         "model": "sc.receipt.income",
         "fields": ["id", "name", "source_kind", "state", "project_id", "partner_id", "contract_id", "payment_request_id", "amount", "attachment_ids"],
-        "list_domain": [["business_category_id.code", "=", "finance.receipt.income.progress"]],
-        "handled_domain": [["business_category_id.code", "=", "finance.receipt.income.progress"], ["state", "in", ["received", "legacy_confirmed"]]],
+        "list_domain": [["income_category", "=", "工程进度款收入"]],
+        "handled_domain": [["income_category", "=", "工程进度款收入"], ["state", "in", ["received", "legacy_confirmed"]]],
         "trace": {"model": "sc.treasury.ledger", "source_model": "sc.receipt.income"},
         "trace_required": False,
     },
@@ -91,7 +91,6 @@ ENTRIES = [
             "project_id",
             "partner_id",
             "amount",
-            "business_category_id",
             "company_contractor_responsibility_state",
             "company_contractor_self_funding_balance",
         ],
@@ -116,7 +115,6 @@ ENTRIES = [
             "project_id",
             "partner_id",
             "amount",
-            "business_category_id",
             "company_contractor_responsibility_state",
             "company_contractor_self_funding_balance",
         ],
@@ -142,7 +140,6 @@ ENTRIES = [
 EXPENSE_FIELDS = [
     "id",
     "name",
-    "business_category_id",
     "claim_type",
     "guarantee_type",
     "expense_type",
@@ -167,7 +164,7 @@ def expense_category_entry(
     trace_required: bool = False,
     sample_required: bool = True,
 ) -> dict[str, Any]:
-    domain = [["business_category_id.code", "=", category_code]]
+    domain = []
     return {
         "key": key,
         "label": label,

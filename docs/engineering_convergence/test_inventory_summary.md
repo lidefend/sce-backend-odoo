@@ -4,25 +4,25 @@ Generated from `test_inventory.csv`.
 
 ## Totals
 
-- Total assets: `1796`
+- Total assets: `1767`
 - Review queue: `4`
 - Unknown runtime: `3`
-- Long-running assets: `253`
+- Long-running assets: `248`
 - Manual gate review: `4`
 - Aggregate-covered assets: `225`
-- PR dedupe candidates: `1318`
+- PR dedupe candidates: `1294`
 
 ## By Layer
 
 | Layer | Count |
 | --- | ---: |
-| governance | 647 |
-| contract | 443 |
-| unit | 370 |
-| odoo_integration | 166 |
+| governance | 630 |
+| contract | 438 |
+| unit | 369 |
+| odoo_integration | 162 |
 | e2e | 58 |
 | security | 57 |
-| frontend_acceptance | 51 |
+| frontend_acceptance | 49 |
 | gate | 2 |
 | data_migration | 2 |
 
@@ -30,8 +30,8 @@ Generated from `test_inventory.csv`.
 
 | Decision Gate | Count |
 | --- | ---: |
-| pr_candidate | 1537 |
-| integration_candidate | 194 |
+| pr_candidate | 1513 |
+| integration_candidate | 189 |
 | release_candidate | 56 |
 | manual_review | 4 |
 | release_required | 2 |
@@ -43,9 +43,9 @@ Generated from `test_inventory.csv`.
 
 | Disposition | Count |
 | --- | ---: |
-| deduplicate_before_required | 1318 |
+| deduplicate_before_required | 1294 |
 | covered_by_aggregate | 220 |
-| keep_integration_or_release_only | 193 |
+| keep_integration_or_release_only | 188 |
 | keep_release_only | 56 |
 | canonical_entry | 5 |
 | review_or_archive | 4 |
@@ -142,8 +142,8 @@ Generated from `test_inventory.csv`.
 
 | Runtime | Count |
 | --- | ---: |
-| <5m | 1539 |
-| 10-30m | 195 |
+| <5m | 1515 |
+| 10-30m | 190 |
 | 30-60m | 58 |
 | unknown | 3 |
 | 10-15m | 1 |
@@ -152,22 +152,22 @@ Generated from `test_inventory.csv`.
 
 | Owner | Count |
 | --- | ---: |
-| architecture owner | 647 |
-| platform owner | 443 |
-| test owner | 371 |
-| backend owner | 166 |
+| architecture owner | 630 |
+| platform owner | 438 |
+| test owner | 370 |
+| backend owner | 162 |
 | qa owner | 58 |
 | security owner | 57 |
-| frontend owner | 52 |
+| frontend owner | 50 |
 | data owner | 2 |
 
 ## By Directory
 
 | Directory | Count |
 | --- | ---: |
-| scripts/verify | 1528 |
-| scripts/ops | 127 |
-| frontend/apps/web/scripts | 64 |
+| scripts/verify | 1503 |
+| scripts/ops | 125 |
+| frontend/apps/web/scripts | 62 |
 | scripts/ci | 48 |
 | scripts/audit | 13 |
 | make | 5 |
@@ -200,7 +200,6 @@ Generated from `test_inventory.csv`.
 | T-ASSET-0775b9c5 | frontend_acceptance | `frontend/apps/web/scripts/business_config_approval_target_test.mjs` | frontend owner |
 | T-ASSET-2f0dd974 | frontend_acceptance | `frontend/apps/web/scripts/business_config_context_race_test.mjs` | frontend owner |
 | T-ASSET-22671f34 | frontend_acceptance | `frontend/apps/web/scripts/business_config_draft_scope_race_test.mjs` | frontend owner |
-| T-ASSET-45afe216 | frontend_acceptance | `frontend/apps/web/scripts/business_form_all_category_direct_acceptance.mjs` | frontend owner |
 | T-ASSET-9a9e78e4 | frontend_acceptance | `frontend/apps/web/scripts/business_form_frontend_full_walk_acceptance.mjs` | frontend owner |
 | T-ASSET-e0c88b98 | frontend_acceptance | `frontend/apps/web/scripts/collection_aggregate_currency_component_test.mjs` | frontend owner |
 | T-ASSET-82495e35 | frontend_acceptance | `frontend/apps/web/scripts/designer_draft_ownership_test.mjs` | frontend owner |
@@ -211,7 +210,6 @@ Generated from `test_inventory.csv`.
 | T-ASSET-3069491e | frontend_acceptance | `frontend/apps/web/scripts/frontend_product_baseline_guard.mjs` | frontend owner |
 | T-ASSET-eabbe08b | frontend_acceptance | `frontend/apps/web/scripts/frontend_product_maturity_audit.mjs` | frontend owner |
 | T-ASSET-da43b053 | security | `frontend/apps/web/scripts/frontend_role_journey_audit.mjs` | security owner |
-| T-ASSET-0d3124c5 | frontend_acceptance | `frontend/apps/web/scripts/handling_entry_catalog_smoke.mjs` | frontend owner |
 | T-ASSET-df4ac839 | contract | `frontend/apps/web/scripts/list_selection_contract_smoke.mjs` | platform owner |
 | T-ASSET-ad47d598 | frontend_acceptance | `frontend/apps/web/scripts/list_surface_component_test.mjs` | frontend owner |
 | T-ASSET-14218ba4 | frontend_acceptance | `frontend/apps/web/scripts/low_code_business_config_acceptance.mjs` | frontend owner |
@@ -276,7 +274,9 @@ Generated from `test_inventory.csv`.
 | T-ASSET-54ea7ac4 | unit | `scripts/ci/test_backend_iteration_lanes.py` | test owner |
 | T-ASSET-ed18de8c | unit | `scripts/ci/test_backend_suite_plan.py` | test owner |
 | T-ASSET-33ece664 | unit | `scripts/ci/test_backend_test_receipt.py` | test owner |
-| ... | ... | 1238 more | ... |
+| T-ASSET-0a7689dc | contract | `scripts/ci/test_backend_test_suite_dispatch_contract.py` | platform owner |
+| T-ASSET-a09b0856 | unit | `scripts/ci/test_ci_path_ownership.py` | test owner |
+| ... | ... | 1214 more | ... |
 
 ## Dedupe Hotspots
 
@@ -354,9 +354,7 @@ Generated from `test_inventory.csv`.
 | `scripts/ci/test_trusted_scan` | 2 | test owner | requires owner review | Requires owner review before mapping to an aggregate gate. |
 | `scripts/verify/be_close_01` | 2 | test owner | requires owner review | Requires owner review before mapping to an aggregate gate. |
 | `scripts/verify/business_entry_matrix` | 2 | test owner | requires owner review | Requires owner review before mapping to an aggregate gate. |
-| `scripts/verify/business_form_policy` | 2 | architecture owner | owner-reviewed PR candidates | Retain as explicit PR candidates; no confirmed aggregate gate covers both policy coverage and field-hit audit. |
 | `scripts/verify/close_02_backend` | 2 | test owner | requires owner review | Requires owner review before mapping to an aggregate gate. |
-| `scripts/verify/contract_business_category` | 2 | platform owner | owner-reviewed PR candidates | Retain as explicit PR candidates; action audit and binding audit are only wrapped by separate ops scripts. |
 | `scripts/verify/contract_form_runtime` | 2 | test owner | requires owner review | Requires owner review before mapping to an aggregate gate. |
 | `scripts/verify/contract_slo_telemetry` | 2 | test owner | requires owner review | Requires owner review before mapping to an aggregate gate. |
 | `scripts/verify/contract_supply_chain` | 2 | test owner | requires owner review | Requires owner review before mapping to an aggregate gate. |
@@ -374,7 +372,6 @@ Generated from `test_inventory.csv`.
 | `scripts/verify/frontend_systemwide_coverage` | 2 | test owner | requires owner review | Requires owner review before mapping to an aggregate gate. |
 | `scripts/verify/intent_smoke_utils` | 2 | platform owner | helper debt, no aggregate gate | Retain as helper debt; utility modules are consumed by multiple smokes and should not be marked covered by one gate. |
 | `scripts/verify/local_dev_runtime` | 2 | test owner | requires owner review | Requires owner review before mapping to an aggregate gate. |
-| `scripts/verify/material_business_category` | 2 | architecture owner | owner-reviewed PR candidates | Retain as explicit PR candidates; action and binding audits are only wrapped by separate ops scripts. |
 | `scripts/verify/material_settlement_payment` | 2 | architecture owner | owner-reviewed PR candidates | Retain as explicit PR candidates; approval policy and reversal audits are not covered by the traceability aggregate. |
 | `scripts/verify/p0_contract_producer` | 2 | test owner | requires owner review | Requires owner review before mapping to an aggregate gate. |
 | `scripts/verify/product_primary_center` | 2 | test owner | requires owner review | Requires owner review before mapping to an aggregate gate. |

@@ -40,7 +40,7 @@ class TestSystemPermissionSeparation(BusinessTransactionCase):
                     self.assertTrue(model.check_access_rights(operation, raise_exception=False))
         # Product definitions are inspected here; company enablement has its
         # own authority and must not grant writes to the global definition.
-        for name in ('sc.business.category', 'sc.product.scenario', 'sc.product.scenario.entry'):
+        for name in ('sc.product.scenario', 'sc.product.scenario.entry'):
             model = self.env[name].with_user(self.manager)
             with self.subTest(model=name, operation='read'):
                 self.assertTrue(model.check_access_rights('read', raise_exception=False))

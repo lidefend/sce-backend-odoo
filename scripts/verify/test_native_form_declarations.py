@@ -84,7 +84,6 @@ class NativeFormDeclarationTest(unittest.TestCase):
         self.assertEqual(entry.find("field[@name='res_model']").text, 'payment.request')
         context = ast.literal_eval(entry.find("field[@name='context']").text)
         self.assertEqual(context['default_type'], 'pay')
-        self.assertEqual(context['default_business_category_code'], 'finance.payment.apply.pay')
         self.assertNotEqual(context.get('create'), False)
         self.assertFalse(context.get('no_create', False))
         fields = {field.get('name') for field in tree.iter('field')}
@@ -108,9 +107,6 @@ class NativeFormDeclarationTest(unittest.TestCase):
                         if isinstance(target, ast.Name):
                             fields[target.id] = {'sc_ui_usage': 'interaction'}
         self.assertIn('company_contractor_responsibility_notice', fields)
-        templates = runpy.run_path(str(product / 'models/support/business_form_policy_templates.py'))
-        for policy in templates['get_business_category_form_policy_templates']().values():
-            usage.assert_configuration_field_usage(policy, fields)
         checked = 0
         for directory in ('views', 'data'):
             for path in (product / directory).rglob('*.xml'):

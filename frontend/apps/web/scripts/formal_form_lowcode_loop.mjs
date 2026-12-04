@@ -354,10 +354,6 @@ export async function runFormalFormLoop() {
         const { checkDocumentDefaults } = await import('./formal_form_document_journey.mjs');
         await checkDocumentDefaults({ page, entry, outside, contract, out, report });
       }
-      if (invoiceTopic) {
-        const { checkInvoiceDefaults } = await import('./formal_form_invoice_journey.mjs');
-        await checkInvoiceDefaults({ page, scope, contract, out, report });
-      }
       if (replayOnly) {
         // Read-only replay: the designer journey (which opens drafts) is skipped
         // on purpose so a failing entry surface can be attributed without writes.

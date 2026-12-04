@@ -13,16 +13,6 @@ from .state_guard import raise_guard
 _logger = logging.getLogger(__name__)
 
 CONTRACT_TAX_PERCENTAGES = (1.0, 3.0, 6.0, 9.0, 13.0)
-SUPPLEMENT_CONTRACT_CATEGORY_CODES = {
-    "contract.income.supplement",
-    "contract.expense.supplement",
-}
-SUPPLEMENT_CONTRACT_EXPECTED_TYPES = {
-    "contract.income.supplement": "out",
-    "contract.expense.supplement": "in",
-}
-
-
 class ScTenantCompanyRegistration(models.Model):
     _inherit = "sc.tenant.company.registration"
 
@@ -94,19 +84,12 @@ class ConstructionContract(models.Model):
         tracking=True,
         default="out",
     )
-    business_category_id = fields.Many2one(
-        "sc.business.category",
-        string="业务分类",
-        index=True,
-        ondelete="restrict",
-        domain="[('code', 'in', ['contract.income', 'contract.income.supplement', 'contract.expense', 'contract.expense.supplement'])]",
-    )
     original_contract_id = fields.Many2one(
         "construction.contract",
         string="原合同",
         index=True,
         ondelete="restrict",
-        domain="[('id', '!=', id), ('type', '=', type), ('business_category_id.code', 'not in', ['contract.income.supplement', 'contract.expense.supplement'])]",
+        domain="[('id', '!=', id), ('type', '=', type), ('original_contract_id', '=', False)]",
         help="补充合同必须直接关联被补充的原合同。",
     )
     supplement_contract_ids = fields.One2many(
@@ -542,44 +525,6 @@ class ConstructionContract(models.Model):
             return False
 
     @api.model
-    def _contract_type_from_business_category_code(self, code):
-        code = str(code or "").strip()
-        if code in {"contract.income", "contract.income.supplement"}:
-            return "out"
-        if code in {"contract.expense", "contract.expense.supplement"}:
-            return "in"
-        return False
-
-    @api.model
-    def _contract_type_from_business_category_id(self, category_id):
-        if not category_id:
-            return False
-        category = self.env["sc.business.category"].sudo().browse(category_id).exists()
-        return self._contract_type_from_business_category_code(category.code) if category else False
-
-    @api.model
-    def _business_category_code_from_id(self, category_id):
-        if not category_id:
-            return False
-        category = self.env["sc.business.category"].sudo().browse(category_id).exists()
-        return category.code if category else False
-
-    @api.model
-    def _business_category_code_from_vals(self, vals, record=False):
-        if "business_category_id" in vals:
-            return self._business_category_code_from_id(vals.get("business_category_id"))
-        if record and record.business_category_id:
-            return record.business_category_id.code
-        code = self.env.context.get("default_business_category_code") or self.env.context.get(
-            "current_business_category_code"
-        )
-        return code or False
-
-    @api.model
-    def _is_supplement_contract_category_code(self, code):
-        return code in SUPPLEMENT_CONTRACT_CATEGORY_CODES
-
-    @api.model
     def _original_contract_from_vals(self, vals, record=False):
         if "original_contract_id" in vals:
             original_id = vals.get("original_contract_id")
@@ -625,31 +570,7 @@ class ConstructionContract(models.Model):
 
     @api.model
     def _context_contract_type(self):
-        code = self.env.context.get("default_business_category_code") or self.env.context.get(
-            "current_business_category_code"
-        )
-        return self._contract_type_from_business_category_code(code) or self.env.context.get("default_type") or False
-
-    def _resolve_business_category_id(self, vals):
-        code = self.env.context.get("default_business_category_code") or self.env.context.get(
-            "current_business_category_code"
-        )
-        contract_type = (
-            self._contract_type_from_business_category_code(code)
-            or self.env.context.get("default_type")
-            or vals.get("type")
-            or "out"
-        )
-        if not code:
-            code = "contract.income" if contract_type == "out" else "contract.expense"
-        category = self.env["sc.business.category"].sudo().search(
-            [
-                ("code", "=", code),
-                ("target_model", "in", ["construction.contract", "construction.contract.income", "construction.contract.expense"]),
-            ],
-            limit=1,
-        )
-        return category.id if category else False
+        return self.env.context.get("default_type") or False
 
     @api.model
     def default_get(self, fields_list):
@@ -661,21 +582,14 @@ class ConstructionContract(models.Model):
             project = self.env["project.project"].browse(project_id).exists()
             if project:
                 res["operation_strategy"] = project.operation_strategy
-        context_code = self.env.context.get("default_business_category_code") or self.env.context.get(
-            "current_business_category_code"
-        )
-        category_type = self._contract_type_from_business_category_code(context_code)
-        contract_type = category_type or self.env.context.get("default_type") or res.get("type") or "out"
-        if "type" in fields_list and (category_type or not res.get("type")):
+        context_type = self.env.context.get("default_type")
+        contract_type = context_type or res.get("type") or "out"
+        if "type" in fields_list and (context_type or not res.get("type")):
             res["type"] = contract_type
         tax = self.env["account.tax"].browse(res.get("tax_id")).exists() if res.get("tax_id") else False
         if "tax_id" in fields_list and (not tax or not self._is_contract_tax_compatible(tax, contract_type)):
             default_tax = self._get_default_tax(contract_type)
             res["tax_id"] = default_tax.id
-        if "business_category_id" in fields_list and not res.get("business_category_id"):
-            category_id = self._resolve_business_category_id(res)
-            if category_id:
-                res["business_category_id"] = category_id
         return res
 
     @api.onchange("type")
@@ -885,24 +799,17 @@ class ConstructionContract(models.Model):
             if contract.tax_id.price_include:
                 raise ValidationError("合同税率必须为不含税价，请选择未含税的税率。")
 
-    @api.constrains("business_category_id", "original_contract_id", "type", "project_id", "partner_id")
+    @api.constrains("original_contract_id", "type", "project_id", "partner_id")
     def _check_supplement_original_contract(self):
         for contract in self:
-            code = contract.business_category_id.code if contract.business_category_id else False
-            is_supplement = self._is_supplement_contract_category_code(code)
-            if not is_supplement:
-                if contract.original_contract_id:
-                    raise ValidationError("原合同仅用于补充合同办理。")
-                continue
             original = contract.original_contract_id
             if not original:
-                raise ValidationError("补充合同必须先选择原合同。")
+                continue
             if original == contract:
                 raise ValidationError("补充合同不能关联自身作为原合同。")
-            if self._is_supplement_contract_category_code(original.business_category_id.code if original.business_category_id else False):
+            if original.original_contract_id:
                 raise ValidationError("补充合同应直接关联原合同，不能再关联另一份补充合同。")
-            expected_type = SUPPLEMENT_CONTRACT_EXPECTED_TYPES.get(code)
-            if expected_type and (contract.type != expected_type or original.type != expected_type):
+            if contract.type != original.type:
                 raise ValidationError("补充合同的办理类型必须与原合同方向一致。")
             if contract.project_id and original.project_id and contract.project_id != original.project_id:
                 raise ValidationError("补充合同的项目必须与原合同一致。")
@@ -1011,11 +918,9 @@ class ConstructionContract(models.Model):
             project_id = self._context_project_id()
             if project_id:
                 vals.setdefault("project_id", project_id)
-            category_contract_type = self._contract_type_from_business_category_id(vals.get("business_category_id"))
             context_contract_type = self._context_contract_type()
-            if category_contract_type or context_contract_type or not vals.get("type"):
-                vals["type"] = category_contract_type or context_contract_type or vals.get("type") or "out"
-            vals.setdefault("business_category_id", self._resolve_business_category_id(vals))
+            if context_contract_type or not vals.get("type"):
+                vals["type"] = context_contract_type or vals.get("type") or "out"
             self._apply_original_contract_defaults_to_vals(vals)
             tax = self.env["account.tax"].browse(vals.get("tax_id")).exists() if vals.get("tax_id") else False
             if not self._is_contract_tax_compatible(tax, vals.get("type")):

@@ -542,14 +542,6 @@ class TestCostFactModelV2(BusinessTransactionCase):
         self.assertEqual(rows.qty, -3)
         self.assertEqual(rows.source_amount, -45)
         self.assertEqual(rows.reporting_treatment, "operational_actual")
-        category = self.env["sc.business.category"].search(
-            [("code", "=", "material.return")], limit=1
-        )
-        self.assertTrue(category)
-        policy = json.loads(category.ledger_policy_json)
-        self.assertTrue(
-            policy["cost_triggers"]["issue_project_cost_ledger"]
-        )
         self.assertEqual(issue.line_ids.returned_qty, 3)
         with self.assertRaises(UserError):
             issue.line_ids.write({"qty": 6})

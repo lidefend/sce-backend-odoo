@@ -345,8 +345,8 @@ class TestApiDataWriteIdBoundaries(unittest.TestCase):
 
     def test_product_definition_model_cannot_use_generic_write_proxy(self):
         handler = self.module.ApiDataWriteHandler(
-            env={"sc.business.category": _Model()},
-            params={"model": "sc.business.category", "id": 9, "vals": {"name": "Tenant rewrite"}},
+            env={"sc.product.scenario": _Model()},
+            params={"model": "sc.product.scenario", "id": 9, "vals": {"name": "Tenant rewrite"}},
         )
 
         result = handler.handle(payload={"intent": "api.data.write"})

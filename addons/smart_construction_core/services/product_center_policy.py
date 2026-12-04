@@ -11,38 +11,10 @@ from odoo.addons.smart_core.delivery.product_center_policy import (
     product_center_index as _product_center_index,
 )
 
-from .product_menu_source import (
-    center_for_primary_key,
-    center_identity,
-    center_identity_contract,
-)
 
 
 def _text(value: Any) -> str:
     return str(value or "").strip()
-
-
-def resolve_legacy_center(group: dict[str, Any], index: int) -> dict[str, Any] | None:
-    """Resolve a persisted legacy construction group to its stable center."""
-    candidate = _text(
-        group.get("center_key")
-        or group.get("group_key")
-        or group.get("key")
-    )
-    label = _text(
-        group.get("group_label")
-        or group.get("label")
-        or group.get("title")
-    )
-    center = center_identity(candidate) or center_identity(label)
-    if not center:
-        return None
-    return {
-        "stable_key": _text(center.get("stable_key")),
-        "key": _text(center.get("key")),
-        "name": _text(center.get("name")),
-        "sequence": int(center.get("sequence") or (index + 1) * 10),
-    }
 
 
 def normalize_construction_product_policy(
@@ -50,7 +22,6 @@ def normalize_construction_product_policy(
 ) -> dict[str, Any]:
     return normalize_product_policy(
         policy,
-        legacy_center_resolver=resolve_legacy_center,
     )
 
 
@@ -59,7 +30,6 @@ def construction_product_center_index(
 ) -> dict[str, Any]:
     return _product_center_index(
         policy,
-        legacy_center_resolver=resolve_legacy_center,
     )
 
 
@@ -73,7 +43,6 @@ def apply_construction_product_center_updates(
         policy,
         center_updates=center_updates,
         entry_placements=entry_placements,
-        legacy_center_resolver=resolve_legacy_center,
     )
 
 
@@ -100,34 +69,17 @@ def released_center_projection(policy: dict[str, Any] | None) -> dict[str, Any]:
         "by_menu": by_menu,
         "source": "published_product_policy",
         "center_contract": {
-            "schema": center_identity_contract()["schema"],
-            "baseline_id": center_identity_contract()["baseline_id"],
+            "source": "sc.edition.release.snapshot.policy.menu_groups",
         },
     }
 
 
-def center_contract_options() -> list[dict[str, Any]]:
-    return [
-        {
-            "center_key": _text(center.get("stable_key")),
-            "primary_key": _text(center.get("key")),
-            "label": _text(center.get("name")),
-            "sequence": int(center.get("sequence") or 10),
-        }
-        for center in center_identity_contract()["centers"]
-    ]
+def center_contract_options(policy) -> list[dict[str, Any]]:
+    return [dict(row) for row in construction_product_center_index(policy)['centers']]
 
 
-def center_definition(center_key: str) -> dict[str, Any] | None:
-    center = center_identity(center_key)
-    if not center:
-        return None
-    return {
-        "center_key": _text(center.get("stable_key")),
-        "primary_key": _text(center.get("key")),
-        "label": _text(center.get("name")),
-        "sequence": int(center.get("sequence") or 10),
-    }
+def center_definition(center_key: str, policy) -> dict[str, Any] | None:
+    return next((row for row in center_contract_options(policy) if row['center_key'] == center_key), None)
 
 
 def normalize_hook_result(policy: dict[str, Any] | None) -> dict[str, Any]:

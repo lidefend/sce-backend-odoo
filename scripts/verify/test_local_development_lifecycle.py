@@ -600,7 +600,7 @@ class LocalDevelopmentLifecycleTest(unittest.TestCase):
         self.assertNotIn("auditRegion.locator('summary')", submit_browser)
         self.assertEqual(
             submit_browser.count('[data-dialog-purpose="intent-confirmation"][role="dialog"]:visible'),
-            3,
+            2,
         )
         self.assertIn(
             "submittedStatusbar.getAttribute('data-workflow-current')",

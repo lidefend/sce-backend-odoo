@@ -753,13 +753,10 @@ class TestWorkflowContractBackend(BusinessTransactionCase):
             self._assert_workflow_contract_schema(contract, record)
 
     def test_deduction_bill_missing_lines_disables_submit(self):
-        category = self.env["sc.business.category"].search([("code", "=", "finance.deduction.bill")], limit=1)
-        self.assertTrue(category, "扣款单业务分类应已初始化。")
         claim = self.env["sc.expense.claim"].create(
             {
                 "project_id": self.project.id,
                 "partner_id": self.partner.id,
-                "business_category_id": category.id,
                 "expense_type": "扣款单",
                 "amount": 100.0,
                 "summary": "workflow-deduction-gate",

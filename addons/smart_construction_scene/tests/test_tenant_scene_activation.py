@@ -142,10 +142,12 @@ def _runtime_model(name, env):
     surface = scenario_surface.load_surface()
     index = scenario_surface.build_menu_index(surface, parent_by_menu={
         child: root for root, children in getattr(env, "roots", {}).items() for child in children})
+    direct_kinds = {row['menu_xmlid']: row['kind'] for row in surface['direct_platform_pages']}
     menus = {}
     for number, (key, location) in enumerate(index.items(), 1):
         menu = types.SimpleNamespace(id=number, action=types.SimpleNamespace(id=number),
-                                     sc_scenario_exempt=location["location"] != "scenario")
+                                     sc_scenario_exempt=location["location"] != "scenario",
+                                     sc_direct_platform_kind=direct_kinds.get(key, False), parent_id=False, sc_product_center_id=False)
         menu.get_external_id = lambda number=number, key=key: {number: key}
         menus[key] = menu
     if name == "ir.model.data":
@@ -174,8 +176,10 @@ def _runtime_model(name, env):
                 for key in keys
             ]
             records.append(types.SimpleNamespace(code=row["key"], name=row.get("name", row["key"]),
-                                                 active=True, sequence=10, entry_ids=bindings))
-    model = types.SimpleNamespace(search=lambda domain: NativeRecordsetDouble(records),
+                                                 active=True, sequence=10, entry_ids=bindings,
+                                                 owner_center=row.get("owner_center", ""), enablement_scope=row.get("enablement_scope", "")))
+    model = types.SimpleNamespace(search=lambda domain: NativeRecordsetDouble(
+        [row for row in records if row.sc_direct_platform_kind] if domain == [('sc_direct_platform_kind', '!=', False)] else records),
         browse=lambda ids: _native_menu_browse(ids, {row.id for row in records}))
     model.sudo = lambda: model
     model.with_context = lambda **kwargs: model
@@ -2492,11 +2496,12 @@ class TestMaintainedScenarioScope(unittest.TestCase):
                                      get_external_id=lambda: {})
         entry = types.SimpleNamespace(menu_id=menu, intent="view", sequence=3)
         scenario = types.SimpleNamespace(code="maintained", name="Edited", active=False,
-                                         sequence=4, entry_ids=[entry])
+                                         sequence=4, entry_ids=[entry], owner_center="maintained.center", enablement_scope="business.v1")
         class Env:
             def __getitem__(self, name):
                 rows = {"ir.ui.menu": [menu], "sc.product.scenario": [scenario]}[name]
-                model = types.SimpleNamespace(search=lambda domain: NativeRecordsetDouble(rows))
+                model = types.SimpleNamespace(search=lambda domain: NativeRecordsetDouble(
+                    [] if domain == [('sc_direct_platform_kind', '!=', False)] else rows))
                 model.sudo = lambda: model
                 model.with_context = lambda **kwargs: model
                 return model

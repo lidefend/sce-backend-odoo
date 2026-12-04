@@ -14,10 +14,10 @@
   "validation": {
     "ok": true,
     "errors": [],
-    "released_page_count": 143,
-    "organized_page_count": 143,
+    "released_page_count": 142,
+    "organized_page_count": 142,
     "scenario_count": 49,
-    "unique_page_count": 143,
+    "unique_page_count": 142,
     "duplicate_page_count": 0,
     "unassigned_page_count": 0,
     "unknown_page_count": 0
@@ -3794,33 +3794,12 @@
         "配置管理员权限"
       ],
       "result_objects": [
-        "sc.business.category",
         "sc.dictionary",
         "project.cost.code",
         "sc.project.stage.requirement.item"
       ],
       "result": "配置已保存并可回读。",
       "pages": [
-        {
-          "menu_xmlid": "smart_construction_core.menu_sc_business_category",
-          "purpose": "维护企业业务分类。",
-          "mode": "办理",
-          "declared_intent": "master_data",
-          "direct_kind": "configuration",
-          "source_menu_name": "业务分类字典",
-          "menu_name": "业务分类字典",
-          "center_key": "construction.center.product_configuration",
-          "center_name": "产品配置",
-          "native_group_name": "",
-          "alternative_group": "",
-          "page_output": "产生或更新 sc.business.category 业务记录（业务分类字典）",
-          "preceding_or_related": "启动依据：当前企业；配置管理员权限",
-          "following": "同组后续：数据字典",
-          "entry_context_and_return": "必须/可选事实：必须已有：当前企业；配置管理员权限；可选择或新建：可新建或选择业务分类字典对应的业务记录；续办时携带 sc.business.category ID；结果展示：产生或更新 sc.business.category 业务记录（业务分类字典）后到产品配置/业务分类字典回读；执行返回：有来源则回原来源，无来源则回该列表",
-          "shared_reference": "",
-          "scenario_sequence": 44,
-          "page_sequence": 0
-        },
         {
           "menu_xmlid": "smart_construction_core.menu_sc_dictionary",
           "purpose": "查阅与维护现有授权范围内的业务字典。",
@@ -3834,12 +3813,12 @@
           "native_group_name": "",
           "alternative_group": "",
           "page_output": "产生或更新 sc.dictionary 业务记录（数据字典）",
-          "preceding_or_related": "同组前序：业务分类字典",
+          "preceding_or_related": "启动依据：当前企业；配置管理员权限",
           "following": "同组后续：预算类型",
-          "entry_context_and_return": "必须/可选事实：必须已有：当前企业；前置办理：业务分类字典；可选择或新建：可新建或选择数据字典对应的业务记录；续办时携带 sc.dictionary ID；结果展示：产生或更新 sc.dictionary 业务记录（数据字典）后到产品配置/数据字典回读；执行返回：有来源则回原来源，无来源则回该列表",
+          "entry_context_and_return": "必须/可选事实：必须已有：当前企业；配置管理员权限；可选择或新建：可新建或选择数据字典对应的业务记录；续办时携带 sc.dictionary ID；结果展示：产生或更新 sc.dictionary 业务记录（数据字典）后到产品配置/数据字典回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
           "scenario_sequence": 44,
-          "page_sequence": 1
+          "page_sequence": 0
         },
         {
           "menu_xmlid": "smart_construction_core.menu_sc_project_cost_code",
@@ -3859,7 +3838,7 @@
           "entry_context_and_return": "必须/可选事实：必须已有：当前企业；前置办理：数据字典；可选择或新建：可新建或选择预算类型对应的业务记录；续办时携带 project.cost.code ID；结果展示：产生或更新 project.cost.code 业务记录（预算类型）后到产品配置/预算类型回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
           "scenario_sequence": 44,
-          "page_sequence": 2
+          "page_sequence": 1
         },
         {
           "menu_xmlid": "smart_construction_core.menu_sc_project_stage_requirement_items",
@@ -3879,7 +3858,7 @@
           "entry_context_and_return": "必须/可选事实：必须已有：当前企业；前置办理：预算类型；可选择或新建：可新建或选择阶段要求配置对应的业务记录；续办时携带 sc.project.stage.requirement.item ID；结果展示：产生或更新 sc.project.stage.requirement.item 业务记录（阶段要求配置）后到产品配置/阶段要求配置回读；执行返回：有来源则回原来源，无来源则回该列表",
           "shared_reference": "",
           "scenario_sequence": 44,
-          "page_sequence": 3
+          "page_sequence": 2
         }
       ],
       "dependencies": [],

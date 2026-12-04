@@ -117,64 +117,15 @@ class PlanTests(unittest.TestCase):
                     allowed_bases={BASE},
                 )
 
-    def test_closure_surface_is_exact_and_unknown_paths_do_not_require_all_lanes(self):
+    def test_pr_changes_never_request_all_three_release_suites(self):
         for path in (
-            ".github/workflows/backend_test_suite.yml",
-            ".github/workflows/professional_quality_gate.yml",
-            "make/ci.mk",
-            "scripts/test/test.sh",
-        ):
-            self.assertTrue(lanes.required_for_paths([path]), path)
-        for path in (
-            "addons/smart_construction_core/models/project.py",
-            "docs/ops/readme.md",
-            "frontend/apps/web/src/App.vue",
-        ):
-            self.assertFalse(lanes.required_for_paths([path]), path)
-
-    def test_pure_p4_ci_contract_does_not_expand_to_backend_suites(self):
-        for path in (
-            *lanes.TOOL_ONLY_PATHS,
-            "scripts/ci/backend_iteration_lanes.py",
-            "scripts/ci/test_backend_iteration_lanes.py",
-            "scripts/ci/test_backend_test_suite_dispatch_contract.py",
-            "scripts/ci/test_backend_suite_plan.py",
-            "scripts/ci/test_backend_test_receipt.py",
+            '.github/workflows/backend_test_suite.yml',
+            '.github/workflows/professional_quality_gate.yml', 'make/ci.mk',
+            'scripts/test/test.sh', 'scripts/test/dependency_baseline.py',
+            'scripts/ci/backend_unknown.py', 'addons/smart_core/core/intent_router.py',
         ):
             with self.subTest(path=path):
-                self.assertFalse(lanes.required_for_paths([path]))
-        self.assertTrue(lanes.required_for_paths([
-            "scripts/ci/backend_iteration_lanes.py",
-            "scripts/test/dependency_baseline.py",
-        ]))
-
-    def test_make_ci_closure_exemption_requires_an_exact_p4_recipe_scope(self):
-        with patch.object(lanes, "p4_make_ci_recipe_only", return_value=False):
-            self.assertTrue(lanes.required_for_paths(
-                ["make/ci.mk"],
-                base=BASE,
-                head=HEAD,
-            ))
-        with patch.object(lanes, "p4_make_ci_recipe_only", return_value=True):
-            self.assertFalse(lanes.required_for_paths(
-                ["make/ci.mk"],
-                base=BASE,
-                head=HEAD,
-            ))
-            self.assertTrue(lanes.required_for_paths(
-                ["make/ci.mk", "scripts/test/dependency_baseline.py"],
-                base=BASE,
-                head=HEAD,
-            ))
-        self.assertTrue(lanes.required_for_paths(["make/ci.mk"]))
-
-    def test_pure_planner_test_does_not_expand_to_all_database_suites(self):
-        pure = "scripts/ci/test_backend_impact_plan.py"
-        self.assertFalse(lanes.required_for_paths([pure]))
-        for runtime in ("scripts/test/dependency_baseline.py",
-                        ".github/workflows/backend_new_suite.yml", "scripts/ci/test_backend_unknown.py"):
-            with self.subTest(runtime=runtime):
-                self.assertTrue(lanes.required_for_paths([pure, runtime]))
+                self.assertFalse(lanes.required_for_paths([path], base=BASE, head=HEAD))
 
     def test_direct_run_selection_requires_exact_title_head_and_event(self):
         title = lanes.direct_run_title("demo", HEAD)
@@ -327,13 +278,8 @@ class MergeGateTests(unittest.TestCase):
             return_value=({"number": 99}, BASE, TREE),
         ):
             missing = Path(tmp) / "missing.json"
-            with self.assertRaisesRegex(lanes.LaneError, "receipt is missing"):
-                lanes.verify_manifest(
-                    Client(["make/ci.mk"]),
-                    pr=99,
-                    head=HEAD,
-                    receipt=missing,
-                )
+            self.assertEqual('not_required', lanes.verify_manifest(
+                Client(['make/ci.mk']), pr=99, head=HEAD, receipt=missing)['status'])
             self.assertEqual(
                 "not_required",
                 lanes.verify_manifest(
@@ -399,7 +345,7 @@ class AutomaticClosureTests(unittest.TestCase):
     def test_merge_uses_remote_all_suite_artifacts_without_local_receipt(self, *_):
         client = self.client()
         with patch.object(lanes, "read_plan_artifact", side_effect=self.artifacts) as read:
-            result = lanes.verify_manifest(client, pr=99, head=HEAD, receipt=Path("/missing.json"))
+            result = lanes.verify_automatic_closure(client, head=HEAD, base=BASE)
         self.assertEqual(set(lanes.SUITES), set(result["suites"]))
         self.assertEqual(3, read.call_count)
         client.dispatch.assert_not_called()
@@ -439,7 +385,7 @@ class AutomaticClosureTests(unittest.TestCase):
         client.dispatch.assert_not_called()
 
     def test_plan_uses_same_selection_as_merge(self):
-        for paths, expected in [(["make/ci.mk"], True), (["docs/a.md"], False),
+        for paths, expected in [(["make/ci.mk"], False), (["docs/a.md"], False),
                                 (["scripts/ci/test_backend_impact_plan.py"], False)]:
             with tempfile.TemporaryDirectory() as tmp, patch.object(lanes, "git", return_value="\n".join(paths)):
                 output = Path(tmp)/"outputs"

@@ -932,52 +932,15 @@ class TestActionOnlySceneSemanticSupply(unittest.TestCase):
         self.assertEqual(handoff.get("final_scene"), "finance.center")
         self.assertEqual(((handoff.get("acceptance") or {}).get("workflow_ready")), True)
 
-    def test_finance_provider_supplies_integrated_handling_catalog(self):
+    def test_finance_provider_does_not_define_a_catalog_fact_source(self):
         payload = finance_center_provider.build(scene_key="finance.center", runtime={"company_id": 9})
-        catalog = payload.get("handling_entry_catalog") or {}
-        groups = catalog.get("groups") or []
-        items = [item for group in groups for item in group.get("items", [])]
+        self.assertNotIn("handling_entry_catalog", payload)
+        self.assertEqual(payload.get("extensions"), {})
 
-        self.assertEqual(catalog.get("contract_version"), "handling_entry_catalog.v1")
-        self.assertEqual(catalog.get("entry_mode"), "integrated_handling")
-        self.assertEqual(catalog.get("group_count"), 4)
-        self.assertEqual(catalog.get("item_count"), 13)
-        self.assertEqual([group.get("title") for group in groups], [
-            "收付款办理",
-            "开票与税务办理",
-            "费用与报销办理",
-            "资金往来办理",
-        ])
-        self.assertIn("票税办理", [item.get("label") for item in items])
-        self.assertIn("费用/扣款/保证金办理", [item.get("label") for item in items])
-        self.assertNotIn("报销申请", [item.get("label") for item in items])
-        self.assertNotIn("销项开票登记", [item.get("label") for item in items])
-        self.assertTrue(all(item.get("business_category_code") or item.get("business_category_options") for item in items))
-        self.assertTrue(all((item.get("target") or {}).get("action_xmlid") for item in items))
-        category_options = [
-            option
-            for item in items
-            for option in (item.get("business_category_options") or [])
-        ]
-        self.assertIn("报销申请", [option.get("label") for option in category_options])
-        self.assertIn("销项开票登记", [option.get("label") for option in category_options])
-        self.assertEqual(
-            ((catalog.get("preserve_data_policy") or {}).get("legacy_recognition_carrier")),
-            "business_category_code",
-        )
-        self.assertFalse((catalog.get("preserve_data_policy") or {}).get("delete_business_records"))
-
-    def test_finance_workspace_reuses_integrated_handling_catalog_contract(self):
+    def test_finance_workspace_does_not_shadow_native_handling_catalog(self):
         payload = finance_workspace_provider.build(scene_key="finance.workspace", runtime={"company_id": 9})
-        catalog = payload.get("handling_entry_catalog") or {}
-
-        self.assertEqual(catalog.get("contract_version"), "handling_entry_catalog.v1")
-        self.assertEqual(catalog.get("group_count"), 4)
-        self.assertEqual(catalog.get("item_count"), 13)
-        self.assertEqual(
-            ((payload.get("extensions") or {}).get("handling_entry_catalog_v1") or {}).get("item_count"),
-            13,
-        )
+        self.assertNotIn("handling_entry_catalog", payload)
+        self.assertEqual(payload.get("extensions"), {})
 
     def test_wave1_task_provider_supplies_delivery_handoff(self):
         payload = task_center_provider.build(scene_key="task.center", runtime={"company_id": 9})

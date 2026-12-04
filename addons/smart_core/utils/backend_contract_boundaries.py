@@ -18,14 +18,9 @@ BUSINESS_CONFIG_RUNTIME_MODELS = {
 }
 
 PRODUCT_DEFINITION_MODELS = {
-    "sc.business.category",
     "sc.product.scenario",
     "sc.product.scenario.entry",
 }
-
-BUSINESS_CATEGORY_POLICY_SOURCE = "sc.business.category.form_policy_json"
-BUSINESS_CATEGORY_POLICY_SOURCE_STATUS = "product_release"
-BUSINESS_CATEGORY_POLICY_LAYER = "P1_industry_standard_business_policy"
 
 VIEW_ORCHESTRATION_SOURCE_TENANT_LOWCODING = "smart_core.lowcode.business_config"
 VIEW_ORCHESTRATION_SOURCE_FIELD_POLICY = "smart_core.lowcode.form_field_policy"
@@ -152,24 +147,6 @@ def is_product_definition_model(model: Any) -> bool:
 
 def is_generic_configuration_write_blocked_model(model: Any) -> bool:
     return is_business_config_runtime_model(model) or is_product_definition_model(model)
-
-
-def business_category_policy_authority() -> dict[str, Any]:
-    return {
-        "kind": "business_capability_form_policy",
-        "authority_layer": BUSINESS_CATEGORY_POLICY_LAYER,
-        "source": BUSINESS_CATEGORY_POLICY_SOURCE,
-        "source_status": BUSINESS_CATEGORY_POLICY_SOURCE_STATUS,
-        "tenant_editable": False,
-        "structure_mode": "fallback_only",
-        "explicit_structure_wins": True,
-        "allowed_contributions": [
-            "required_fields",
-            "field_visibility",
-            "field_labels",
-            "semantic_sections",
-        ],
-    }
 
 
 def _payload_source(payload: Any) -> str:

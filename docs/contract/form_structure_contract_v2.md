@@ -48,7 +48,7 @@ shape. Native renderer selection remains an implementation detail of the
 `mode`, `structureSource` and `structureAuthority` remain structural metadata for
 the normalized form projection.  `structureSource` names where the delivered body
 structure comes from (`native_view`, `business_orchestration`,
-`business_category_policy`, `entry_semantic_surface`) and `structureAuthority`
+`entry_semantic_surface`) and `structureAuthority`
 names the carrier that is the final structural authority (`container_tree`,
 `native_form_slots`, `task_sections`); the retired single `layoutPolicy` string
 described implementation history instead of the fact and is refused by

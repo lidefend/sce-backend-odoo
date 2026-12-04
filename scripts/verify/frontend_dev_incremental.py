@@ -260,6 +260,128 @@ AUDITED_TEST_PRODUCER_OWNERS = {
     'verify.user_permission_view_contract_boundary.unit': ('scripts/verify/test_user_permission_view_contract_boundary_guard.py',),
 }
 
+RETIRED_BUSINESS_CATEGORY_IMPACT_PATHS = (
+    "addons/smart_construction_core/core_extension_relation_entry_policy.py",
+    "addons/smart_construction_core/data/business_category_seed.xml",
+    "addons/smart_construction_core/data/business_category_template_binding_sync.xml",
+    "addons/smart_construction_core/data/contract_execution_component_profile_data.xml",
+    "addons/smart_construction_core/data/expense_claim_category_migration.xml",
+    "addons/smart_construction_core/data/expense_claim_form_productization_contract.xml",
+    "addons/smart_construction_core/data/financing_loan_form_productization_contract.xml",
+    "addons/smart_construction_core/data/payment_request_form_productization_contract.xml",
+    "addons/smart_construction_core/data/payment_settlement_component_profile_data.xml",
+    "addons/smart_construction_core/data/project_special_tax_deduction_contract.xml",
+    "addons/smart_construction_core/data/remaining_p2_form_productization_contract.xml",
+    "addons/smart_construction_core/data/remaining_p3_form_productization_contract.xml",
+    "addons/smart_construction_core/data/settlement_order_form_productization_contract.xml",
+    "addons/smart_construction_core/data/tax_deduction_certificate_form_productization_contract.xml",
+    "addons/smart_construction_core/models/core/expense_claim.py",
+    "addons/smart_construction_core/models/core/financing_loan.py",
+    "addons/smart_construction_core/models/core/fund_account_operation.py",
+    "addons/smart_construction_core/models/core/invoice_registration.py",
+    "addons/smart_construction_core/models/core/material_plan.py",
+    "addons/smart_construction_core/models/core/payment_execution.py",
+    "addons/smart_construction_core/models/core/receipt_income.py",
+    "addons/smart_construction_core/models/core/self_funding_registration.py",
+    "addons/smart_construction_core/models/core/settlement_order.py",
+    "addons/smart_construction_core/models/core/tax_deduction_registration.py",
+    "addons/smart_construction_core/models/projection/company_operation_summary.py",
+    "addons/smart_construction_core/models/projection/finance_business_fact.py",
+    "addons/smart_construction_core/models/projection/interfund_movement_fact.py",
+    "addons/smart_construction_core/models/support/business_category.py",
+    "addons/smart_construction_core/models/support/business_form_policy_templates.py",
+    "addons/smart_construction_core/models/support/contract_center.py",
+    "addons/smart_construction_core/models/support/contract_professional.py",
+    "addons/smart_construction_core/security/sc_data_scope_ceiling_generated.xml",
+    "addons/smart_construction_core/security/sc_record_rules.xml",
+    "addons/smart_construction_core/views/core/expense_business_fact_taxonomy_views.xml",
+    "addons/smart_construction_core/views/core/expense_claim_views.xml",
+    "addons/smart_construction_core/views/core/financing_loan_views.xml",
+    "addons/smart_construction_core/views/core/fund_account_operation_views.xml",
+    "addons/smart_construction_core/views/core/invoice_registration_views.xml",
+    "addons/smart_construction_core/views/core/material_plan_views.xml",
+    "addons/smart_construction_core/views/core/payment_execution_views.xml",
+    "addons/smart_construction_core/views/core/receipt_income_views.xml",
+    "addons/smart_construction_core/views/core/self_funding_registration_views.xml",
+    "addons/smart_construction_core/views/core/tax_deduction_registration_views.xml",
+    "addons/smart_construction_core/views/support/business_category_views.xml",
+    "addons/smart_construction_core/views/support/user_confirmed_formal_list_alignment_views.xml",
+    "addons/smart_construction_scene/providers/finance_center_provider.py",
+    "addons/smart_construction_scene/providers/finance_workspace_provider.py",
+    "addons/smart_construction_scene/services/handling_entry_catalog.py",
+    "addons/smart_core/core/unified_page_contract_v2_form_structure.py",
+    "scripts/ci/summarize_test_inventory.py",
+    "scripts/ops/config_center_menu_baseline_sync.py",
+    "scripts/ops/finance_legacy_cash_ledger_backfill.py",
+    "scripts/ops/finance_legacy_source_less_ledger_attach.py",
+    "scripts/ops/formal_entry_metadata_surface_write.py",
+    "scripts/ops/validate_business_category_dictionary.sh",
+    "scripts/ops/validate_contract_business_categories.sh",
+    "scripts/ops/validate_contract_business_category_binding.sh",
+    "scripts/ops/validate_finance_business_categories.sh",
+    "scripts/ops/validate_finance_business_category_runtime.sh",
+    "scripts/ops/validate_finance_interfund_category_handling_policy.sh",
+    "scripts/ops/validate_invoice_tax_business_categories.sh",
+    "scripts/ops/validate_invoice_tax_business_category_runtime.sh",
+    "scripts/ops/validate_invoice_tax_category_binding.sh",
+    "scripts/ops/validate_material_business_categories.sh",
+    "scripts/ops/validate_material_business_category_binding.sh",
+    "scripts/ops/validate_material_business_category_runtime.sh",
+    "scripts/verify/action_view_responsibility_map_guard.py",
+    "scripts/verify/baselines/user_confirmed_formal_menu_policy_62.json",
+    "scripts/verify/business_category_dictionary_audit.py",
+    "scripts/verify/business_config_approval_runtime_smoke.py",
+    "scripts/verify/business_form_historical_logic_coverage_audit.py",
+    "scripts/verify/business_form_interaction_capability_audit.py",
+    "scripts/verify/business_form_policy_coverage_audit.py",
+    "scripts/verify/business_form_policy_field_hit_audit.py",
+    "scripts/verify/business_form_user_perspective_acceptance.py",
+    "scripts/verify/company_contractor_responsibility_context_audit.py",
+    "scripts/verify/construction_core_extension_relation_entry_policy_split_guard.py",
+    "scripts/verify/contract_business_category_action_audit.py",
+    "scripts/verify/contract_business_category_binding_audit.py",
+    "scripts/verify/contract_form_handling_policy_audit.py",
+    "scripts/verify/engineering_progress_income_visible_contract_audit.py",
+    "scripts/verify/finance_business_category_action_audit.py",
+    "scripts/verify/finance_business_category_runtime_audit.py",
+    "scripts/verify/finance_expense_approval_policy_audit.py",
+    "scripts/verify/finance_expense_category_handling_policy_audit.py",
+    "scripts/verify/finance_handling_entry_catalog_audit.py",
+    "scripts/verify/finance_handling_http_surface_smoke.py",
+    "scripts/verify/finance_interfund_category_handling_policy_audit.py",
+    "scripts/verify/finance_legacy_cash_ledger_backfill_readiness_audit.py",
+    "scripts/verify/finance_legacy_source_less_ledger_reconciliation_audit.py",
+    "scripts/verify/formal_business_operation_capability_matrix.py",
+    "scripts/verify/formal_business_operation_core_flow_smoke.py",
+    "scripts/verify/formal_entry_metadata_audit.py",
+    "scripts/verify/formal_surface_transition_field_audit.py",
+    "scripts/verify/full_product_capability_scope_audit.py",
+    "scripts/verify/industry_form_required_marker_audit.py",
+    "scripts/verify/industry_list_delete_action_audit.py",
+    "scripts/verify/interfund_borrow_classification_gap_audit.py",
+    "scripts/verify/invoice_tax_business_category_action_audit.py",
+    "scripts/verify/invoice_tax_business_category_runtime_audit.py",
+    "scripts/verify/invoice_tax_category_binding_audit.py",
+    "scripts/verify/invoice_tax_downstream_traceability_audit.py",
+    "scripts/verify/invoice_tax_handling_evidence_audit.py",
+    "scripts/verify/layout_vocabulary_lint.py",
+    "scripts/verify/local_dev_data_scope_ceiling_readiness.py",
+    "scripts/verify/local_dev_demo_data_space_onboarding_plan.py",
+    "scripts/verify/local_dev_material_domain_ids.py",
+    "scripts/verify/local_dev_payment_request_floorplan_submit.mjs",
+    "scripts/verify/local_dev_payment_request_native_parity_ids.py",
+    "scripts/verify/locked_fact_formal_model_continuity_guard.py",
+    "scripts/verify/material_business_category_action_audit.py",
+    "scripts/verify/material_business_category_binding_audit.py",
+    "scripts/verify/material_business_category_runtime_audit.py",
+    "scripts/verify/material_cost_trigger_policy_audit.py",
+    "scripts/verify/payment_execution_form_productization_runtime_guard.py",
+    "scripts/verify/self_funding_handling_audit.py",
+    "scripts/verify/user_confirmed_62_business_entry_integration_matrix.py",
+    "scripts/verify/user_confirmed_menu_surface_guard.py",
+    "scripts/verify/user_menu_preference_runtime_audit.py",
+)
+
 RULES = (
     Rule(("scripts/verify/ci_artifact_host_write_guard.py", "scripts/verify/test_ci_artifact_host_write_guard.py"), ("verify.ci.scheduled_gates",)),
     Rule(("scripts/ci/contract_mechanism_impact.py", "scripts/ci/test_contract_mechanism_impact.py", "config/ci/contract_mechanism_impact_v1.json"), ("verify.contract.mechanism_impact.unit",)),
@@ -477,12 +599,6 @@ RULES = (
     Rule((
         "addons/smart_core/utils/backend_contract_boundaries.py",
     ), ("verify.business_config.unit",)),
-    Rule((
-        "addons/smart_construction_core/views/support/business_category_views.xml",
-    ), (
-        "verify.role_capability_group_authority.unit",
-        "verify.frontend.navigation_shell.unit",
-    )),
     Rule((
         "addons/smart_core/handlers/scene_health.py",
         "addons/smart_core/tests/test_scene_health_params.py",
@@ -803,11 +919,13 @@ RULES = (
     )),
     Rule((
         "addons/smart_core/utils/contract_governance.py",
-        "scripts/verify/ui_contract_v2_responsibility_map_guard.py",
         "docs/engineering_convergence/ui_contract_v2_responsibility_map.md",
     ), (
         "verify.contract.architecture.suite",
         "verify.unified_page_contract.v2.assembler",
+    )),
+    Rule(("scripts/verify/ui_contract_v2_responsibility_map_guard.py",), (
+        "verify.ui_contract_v2.responsibility.guard",
     )),
     Rule((
         "contracts/generated/contract_structure_fingerprint.json",
@@ -875,7 +993,7 @@ RULES = (
         "scripts/verify/test_acceptance_evolution_binding_guard.py",
         "scripts/verify/test_acceptance_evolution_integration.py",
     ), (
-        "verify.acceptance.evolution.binding",
+        "verify.acceptance.evolution.binding.unit",
     )),
     Rule((
         "config/acceptance/frontend_presentation_targets.v1.json",
@@ -2446,7 +2564,6 @@ RULES = (
         "addons/smart_construction_core/security/sc_discover_entry_groups.xml",
         "addons/smart_construction_core/security/sc_entry_groups.xml",
         "addons/smart_construction_core/security/sc_role_groups.xml",
-        "addons/smart_construction_core/tests/test_business_category_entry_policy.py",
         "scripts/verify/role_capability_group_authority_guard.py",
         "scripts/verify/test_role_capability_group_authority_guard.py",
     ), (
@@ -3134,10 +3251,12 @@ RULES = (
         "addons/smart_construction_core/models/core/payment_request.py",
         "addons/smart_construction_core/models/core/project_core.py",
         "addons/smart_construction_core/tests/test_workflow_contract_backend.py",
-        "scripts/verify/test_payment_approval_state_machine.py",
     ), (
         "verify.workflow_contract.be_close_01.unit",
         "verify.workflow_contract.be_close_01.orm",
+        "verify.payment.approval_state_machine.unit",
+    )),
+    Rule(("scripts/verify/test_payment_approval_state_machine.py",), (
         "verify.payment.approval_state_machine.unit",
     )),
     Rule((
@@ -3529,6 +3648,9 @@ RULES = (
         "addons/smart_construction_core/security/contract_settlement_capability_bridge.xml",
         "addons/smart_construction_core/security/ir.model.access.csv",
     ), ("verify.role_capability_group_authority.unit", "verify.smart_construction_core.module_baseline")),
+    Rule(("scripts/verify/data_scope_declarations.json",), (
+        "verify.sc_data_scope.rule_coverage",
+    )),
     Rule((
         "addons/smart_core/models/res_users_group_authority.py",
         "addons/smart_core/models/group_authority_reconciliation.py",
@@ -3544,7 +3666,6 @@ RULES = (
     ), ("verify.backend.model_declaration.guard", "verify.smart_construction_core.module_baseline")),
     Rule((
         "addons/smart_construction_core/data/tenant/scoped_business_models.v1.json",
-        "scripts/verify/data_scope_declarations.json",
     ), ("verify.sc_data_scope.rule_coverage", "verify.smart_construction_core.module_baseline")),
     Rule((
         "addons/smart_core/models/res_users_group_authority.py",
@@ -3976,6 +4097,21 @@ RULES = (
         "verify.industry_business_model_02.data_audit",
     )),
     Rule(('config/frontend/acceptance_environments_v1.json', 'scripts/dev/frontend_acceptance_carrier_common.sh', 'scripts/dev/frontend_acceptance_runtime_profile.py', 'scripts/dev/frontend_release_disposable.py', 'scripts/verify/g1_acceptance_baseline_guard.py', 'scripts/verify/test_frontend_release_disposable.py', 'scripts/verify/test_g1_acceptance_baseline_guard.py'), ("verify.acceptance.disposable.unit",)),
+    Rule(("config/frontend/candidate_contract_receipt_v1.schema.json",), (
+        "verify.acceptance.evolution.binding.unit",
+    )),
+    Rule(("scripts/verify/business_category_retirement_guard.py",), (
+        "verify.business_config.unit",
+        "verify.guard.registry",
+        "verify.verification.lane_coverage",
+    )),
+    Rule(RETIRED_BUSINESS_CATEGORY_IMPACT_PATHS, (
+        "ci.generated_reports.guard",
+        "verify.business_config.unit",
+        "verify.guard.registry",
+        "verify.test.coverage.registry",
+        "verify.verification.lane_coverage",
+    ), exact_paths=True),
 )
 FALLBACK_TARGET = "verify.frontend.typecheck.strict"
 LANE_COVERAGE_TARGET = "audit.verification.lane_coverage.check"
@@ -4154,6 +4290,7 @@ def remote_integration_targets(targets: set[str] | list[str]) -> set[str]:
         target
         for target in targets
         if target.endswith(".module_baseline")
+        or target == "verify.contract.generation.baseline.installed"
     }
 
 
@@ -4284,7 +4421,7 @@ def select_targets(paths: list[str]) -> list[str]:
 
 def configuration_scope_for_iteration(paths, *, root=None, source_head="WORKTREE"):
     root = ROOT if root is None else root
-    if not any(re.fullmatch(r"addons/smart_construction_core/(views|data)/.+\.xml", p) for p in paths):
+    if not any(p == "addons/smart_construction_core/__manifest__.py" or re.fullmatch(r"addons/smart_construction_core/(views|data|security)/.+\.(?:xml|json|csv)", p) for p in paths):
         return None
     try:
         selected = resolve_run(root)
@@ -4303,13 +4440,86 @@ def configuration_scope_for_iteration(paths, *, root=None, source_head="WORKTREE
         return None
 
 
-def select_iteration_targets(paths: list[str], *, source_head: str = "WORKTREE") -> list[str]:
+def generation_scope_for_iteration(paths, *, root=None, source_head="WORKTREE"):
+    root = ROOT if root is None else root
+    try:
+        selected = resolve_run(root)
+        if selected is None:
+            return None
+        base = selected[1]["baseline_sha"]
+        complete = (_paths_since(root, base) if source_head == "WORKTREE" else
+                    _git_paths(root, "diff", "--name-only", "--no-renames", "-z", base, source_head))
+        # Only a complete managed iteration can claim the reviewed input scope.
+        if set(paths) != set(complete):
+            return None
+        scope = contract_mechanism_impact.reviewed_generation_baseline(
+            root=root, base=base, head=source_head)
+        inventory = json.loads((root / 'config/ci/contract_generation_mechanisms_v1.json').read_text())
+        if scope is None and any(row.get('base') == base for row in inventory.get('reviewed_baselines', [])):
+            if contract_mechanism_impact.native_configuration_scope(
+                    complete, root=root, base=base, head=source_head) is None:
+                return {'unresolved_generation_scope': 'reviewed product inputs changed; map affected generation/execution assertions'}
+        return scope
+    except (RunError, ValueError, OSError, subprocess.CalledProcessError):
+        return None
+
+
+def generation_iteration_targets(paths):
+    """Use the reviewed backend obligation and independent CI tool owners.
+
+    Historical retirement path hits are structural cleanup checks, not evidence
+    that an unchanged business dispatcher needs to run again.
+    """
+    targets = set()
+    ownership = ci_path_ownership.classify_paths(paths)
+    for path in paths:
+        if path.startswith(("addons/", "demo_addons/", "customer_addons/", "contracts/")):
+            targets.update(("verify.contract.generation.baseline.unit",
+                            "verify.contract.generation.baseline.installed"))
+        elif path.startswith(("frontend/apps/web/", "frontend/packages/")):
+            targets.update(FRONTEND_SOURCE_TARGETS)
+            targets.update(("verify.frontend.pr.unit", "verify.frontend.lint.scripts"))
+        else:
+            category = ownership.category_for(path)
+            if category and category.tool_checks:
+                targets.update(category.tool_checks)
+            elif path in RETIRED_BUSINESS_CATEGORY_IMPACT_PATHS:
+                targets.update(("verify.business_config.unit", "verify.verification.lane_coverage"))
+            else:
+                targets.update(select_targets([path]))
+    if any(is_registry_audit_input(p) for p in paths):
+        targets.add(REGISTRY_AUDIT_TARGET)
+    if any(p.startswith(VERIFICATION_SURFACE_PREFIXES) for p in paths):
+        targets.add(LANE_COVERAGE_TARGET)
+    return sorted(targets)
+
+
+_CONFIGURATION_SCOPE_UNSET = object()
+
+
+def iteration_path_targets(paths, *, source_head="WORKTREE"):
+    # One frozen configuration decision per plan, not one Git/XML scan per path.
+    scope = configuration_scope_for_iteration(paths, source_head=source_head)
+    generation = generation_scope_for_iteration(paths, source_head=source_head)
+    return {path: set(select_iteration_targets([path], source_head=source_head,
+                                              configuration_scope=scope, generation_scope=generation)) for path in paths}
+
+
+def select_iteration_targets(paths: list[str], *, source_head: str = "WORKTREE",
+                             configuration_scope=_CONFIGURATION_SCOPE_UNSET,
+                             generation_scope=_CONFIGURATION_SCOPE_UNSET) -> list[str]:
     """Select affected checks for a local iteration.
 
     Tests with a focused ORM owner keep that owner. Bare test files otherwise
     run only their changed classes. A production change in the same module
     retains the owning-module baseline.
     """
+    generation = (generation_scope_for_iteration(paths, source_head=source_head)
+                  if generation_scope is _CONFIGURATION_SCOPE_UNSET else generation_scope)
+    if generation:
+        if generation.get('unresolved_generation_scope'):
+            raise RunError('precise_validation_mapping_required: ' + generation['unresolved_generation_scope'])
+        return generation_iteration_targets(paths)
     selected = set(select_targets(paths))
     if any(is_registry_audit_input(path) for path in paths):
         selected.add(REGISTRY_AUDIT_TARGET)
@@ -4362,11 +4572,15 @@ def select_iteration_targets(paths: list[str], *, source_head: str = "WORKTREE")
         selected.difference_update(MODULE_BASELINE_TARGETS.get(module, set()))
         selected.difference_update(test_only_focused_orm.get(module, set()))
         selected.add(changed_test_target(module))
-    configuration = configuration_scope_for_iteration(paths, source_head=source_head)
+    configuration = (configuration_scope_for_iteration(paths, source_head=source_head)
+                     if configuration_scope is _CONFIGURATION_SCOPE_UNSET else configuration_scope)
     if configuration:
-        selected = {target for target in selected
-                    if not target.endswith((".orm", ".module_baseline", ".extension_module_baseline"))}
-        selected.add(configuration["target"])
+        ownership = ci_path_ownership.classify_paths(paths)
+        tool_checks = {target for path in paths
+                       if (category := ownership.category_for(path)) and category.control_plane
+                       and not category.backend_runtime and not category.frontend_runtime
+                       for target in category.tool_checks}
+        selected = {configuration["target"]} | tool_checks
     return sorted(selected)
 
 
@@ -5103,10 +5317,11 @@ def print_plan(
     targets -= excluded_targets
     targets.difference_update(covered_orm)
     targets.difference_update(reusable | blocked)
+    path_targets = iteration_path_targets(paths)
     unmapped_paths = [
         path
         for path in paths
-        if not select_iteration_targets([path])
+        if not path_targets.get(path)
         and not path.replace("\\", "/").startswith(NON_SOURCE_PATH_PREFIXES)
         and path.replace("\\", "/") not in NON_SOURCE_PATHS
     ]
@@ -5131,6 +5346,7 @@ def print_plan(
         "deferredRemoteTargets": sorted(deferred_remote),
         "remoteIntegrationScope": remote_scope_projection(paths, base=iteration_baseline_sha, head="WORKTREE"),
         "configurationFactScope": configuration_scope_for_iteration(paths),
+        "generationBaselineScope": generation_scope_for_iteration(paths),
         "completeAffectedTargets": sorted(full_affected),
         "channelAffectedTargets": sorted(channel_affected),
         "sharedTargets": sorted(shared_targets),
@@ -5849,6 +6065,7 @@ def execute_targets(
             )
         )
     handoff_targets = set(handoff_results) if not handoff_missing else set()
+    path_targets = iteration_path_targets(paths)
     targets = [
         target
         for target in required_targets
@@ -5857,7 +6074,7 @@ def execute_targets(
     unmapped_paths = [
         path
         for path in paths
-        if not select_iteration_targets([path])
+        if not path_targets.get(path)
         and not path.replace("\\", "/").startswith(NON_SOURCE_PATH_PREFIXES)
         and path.replace("\\", "/") not in NON_SOURCE_PATHS
     ]
@@ -5882,13 +6099,17 @@ def execute_targets(
         "coveredOrmTargets": covered_orm,
         "selectionGranularity": "registered_target",
         "targetSelection": {
-            target: {"triggerPaths": [path for path in paths if target in select_iteration_targets([path])],
+            target: {"triggerPaths": [
+                         path for path, selected in path_targets.items()
+                         if target in selected
+                     ],
                      "coverage": "registered target assertions; not method-level dependency proof"}
             for target in required_targets
         },
         "deferredRemoteTargets": sorted(deferred_remote),
         "remoteIntegrationScope": remote_scope_projection(paths, base=iteration_checkpoint_sha, head="WORKTREE"),
         "configurationFactScope": configuration_scope_for_iteration(paths, root=root),
+        "generationBaselineScope": generation_scope_for_iteration(paths, root=root),
         "completeAffectedTargets": sorted(full_affected),
         "channelAffectedTargets": channel_affected,
         "sharedTargets": shared_targets,

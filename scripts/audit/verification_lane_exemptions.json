@@ -137,6 +137,12 @@
   ],
   "remote_only": [
     {
+      "script": "scripts/verify/business_category_retirement_guard.py",
+      "lane_owner": "remote",
+      "reason_code": "remote_unit_shard",
+      "reason": "P1 configuration-fact retirement guard. It scans production facts for the retired business-category source and is executed by verify.business_config.unit in the frontend PR/release unit lane; it is not a local quick-only check."
+    },
+    {
       "script": "scripts/verify/contract_fidelity_plan_guard.py",
       "lane_owner": "remote",
       "reason_code": "remote_unit_shard",

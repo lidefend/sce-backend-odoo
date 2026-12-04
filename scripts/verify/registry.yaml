@@ -91,12 +91,6 @@ entries:
   date: '2026-07-20'
   wire_or_retire: file-consumed
   reason: consumed only by scripts/tests; no governed make/workflow entry
-- script: business_category_dictionary_audit.py
-  status: active
-  owner: platform-team
-  date: '2026-07-20'
-  wire_or_retire: file-consumed
-  reason: consumed only by scripts/tests; no governed make/workflow entry
 - script: business_data_model_write_flow_probe.py
   status: orphan
   owner: platform-team
@@ -121,36 +115,6 @@ entries:
   date: '2026-07-20'
   wire_or_retire: file-consumed
   reason: consumed only by scripts/tests; no governed make/workflow entry
-- script: business_form_historical_logic_coverage_audit.py
-  status: orphan
-  owner: platform-team
-  date: '2026-07-20'
-  review_by: '2026-09-30'
-  reason: unreferenced by make/CI at R7 first-round onboarding
-- script: business_form_interaction_capability_audit.py
-  status: orphan
-  owner: platform-team
-  date: '2026-07-20'
-  review_by: '2026-09-30'
-  reason: unreferenced by make/CI at R7 first-round onboarding
-- script: business_form_policy_coverage_audit.py
-  status: orphan
-  owner: platform-team
-  date: '2026-07-20'
-  review_by: '2026-09-30'
-  reason: unreferenced by make/CI at R7 first-round onboarding
-- script: business_form_policy_field_hit_audit.py
-  status: orphan
-  owner: platform-team
-  date: '2026-07-20'
-  review_by: '2026-09-30'
-  reason: unreferenced by make/CI at R7 first-round onboarding
-- script: business_form_user_perspective_acceptance.py
-  status: orphan
-  owner: platform-team
-  date: '2026-07-20'
-  review_by: '2026-09-30'
-  reason: unreferenced by make/CI at R7 first-round onboarding
 - script: business_real_user_browser_assert.py
   status: active
   owner: platform-team
@@ -322,18 +286,6 @@ entries:
   date: '2026-07-20'
   wire_or_retire: file-consumed
   reason: consumed only by scripts/tests; no governed make/workflow entry
-- script: contract_business_category_action_audit.py
-  status: active
-  owner: platform-team
-  date: '2026-07-20'
-  wire_or_retire: file-consumed
-  reason: consumed only by scripts/tests; no governed make/workflow entry
-- script: contract_business_category_binding_audit.py
-  status: active
-  owner: platform-team
-  date: '2026-07-20'
-  wire_or_retire: file-consumed
-  reason: consumed only by scripts/tests; no governed make/workflow entry
 - script: contract_form_action_plan_builder_guard.py
   status: active
   owner: platform-team
@@ -344,12 +296,6 @@ entries:
   owner: platform-team
   date: '2026-07-20'
   reason: consumed only by scripts/tests; no governed make/workflow entry
-- script: contract_form_handling_policy_audit.py
-  status: orphan
-  owner: platform-team
-  date: '2026-07-20'
-  review_by: '2026-09-30'
-  reason: unreferenced by make/CI at R7 first-round onboarding
 - script: contract_form_onchange_normalization_guard.py
   status: active
   owner: platform-team
@@ -550,18 +496,6 @@ entries:
   owner: platform-team
   date: '2026-10-01'
   reason: consumed only by scripts/tests; no governed make/workflow entry
-- script: finance_business_category_action_audit.py
-  status: active
-  owner: platform-team
-  date: '2026-08-16'
-  wire_or_retire: file-consumed
-  reason: consumed only by scripts/tests; no governed make/workflow entry
-- script: finance_business_category_runtime_audit.py
-  status: active
-  owner: platform-team
-  date: '2026-07-20'
-  wire_or_retire: file-consumed
-  reason: consumed only by scripts/tests; no governed make/workflow entry
 - script: finance_downstream_traceability_audit.py
   status: active
   owner: platform-team
@@ -569,12 +503,6 @@ entries:
   wire_or_retire: file-consumed
   reason: consumed only by scripts/tests; no governed make/workflow entry
 - script: finance_expense_approval_policy_audit.py
-  status: active
-  owner: platform-team
-  date: '2026-07-20'
-  wire_or_retire: file-consumed
-  reason: consumed only by scripts/tests; no governed make/workflow entry
-- script: finance_expense_category_handling_policy_audit.py
   status: active
   owner: platform-team
   date: '2026-07-20'
@@ -592,12 +520,6 @@ entries:
   date: '2026-07-20'
   wire_or_retire: file-consumed
   reason: consumed only by scripts/tests; no governed make/workflow entry
-- script: finance_handling_entry_catalog_audit.py
-  status: orphan
-  owner: platform-team
-  date: '2026-07-20'
-  review_by: '2026-09-30'
-  reason: unreferenced by make/CI at R7 first-round onboarding
 - script: finance_handling_evidence_audit.py
   status: active
   owner: platform-team
@@ -610,12 +532,6 @@ entries:
   date: '2026-07-20'
   review_by: '2026-09-30'
   reason: unreferenced by make/CI at R7 first-round onboarding
-- script: finance_interfund_category_handling_policy_audit.py
-  status: active
-  owner: platform-team
-  date: '2026-07-20'
-  wire_or_retire: file-consumed
-  reason: consumed only by scripts/tests; no governed make/workflow entry
 - script: finance_interfund_handling_entry_audit.py
   status: active
   owner: platform-team
@@ -790,24 +706,6 @@ entries:
   wire_or_retire: file-consumed
   reason: consumed only by scripts/tests; no governed make/workflow entry
 - script: interfund_treasury_ledger_backfill_readiness_audit.py
-  status: active
-  owner: platform-team
-  date: '2026-07-20'
-  wire_or_retire: file-consumed
-  reason: consumed only by scripts/tests; no governed make/workflow entry
-- script: invoice_tax_business_category_action_audit.py
-  status: active
-  owner: platform-team
-  date: '2026-07-20'
-  wire_or_retire: file-consumed
-  reason: consumed only by scripts/tests; no governed make/workflow entry
-- script: invoice_tax_business_category_runtime_audit.py
-  status: active
-  owner: platform-team
-  date: '2026-07-20'
-  wire_or_retire: file-consumed
-  reason: consumed only by scripts/tests; no governed make/workflow entry
-- script: invoice_tax_category_binding_audit.py
   status: active
   owner: platform-team
   date: '2026-07-20'
@@ -1080,30 +978,6 @@ entries:
   status: active
   owner: platform-team
   date: '2026-07-20'
-  reason: consumed only by scripts/tests; no governed make/workflow entry
-- script: material_business_category_action_audit.py
-  status: active
-  owner: platform-team
-  date: '2026-08-12'
-  wire_or_retire: file-consumed
-  reason: consumed only by scripts/tests; no governed make/workflow entry
-- script: material_business_category_binding_audit.py
-  status: active
-  owner: platform-team
-  date: '2026-07-20'
-  wire_or_retire: file-consumed
-  reason: consumed only by scripts/tests; no governed make/workflow entry
-- script: material_business_category_runtime_audit.py
-  status: active
-  owner: platform-team
-  date: '2026-08-12'
-  wire_or_retire: file-consumed
-  reason: consumed only by scripts/tests; no governed make/workflow entry
-- script: material_cost_trigger_policy_audit.py
-  status: active
-  owner: platform-team
-  date: '2026-07-20'
-  wire_or_retire: file-consumed
   reason: consumed only by scripts/tests; no governed make/workflow entry
 - script: material_cross_document_traceability_audit.py
   status: active
@@ -2247,18 +2121,6 @@ entries:
   status: active
   owner: platform-team
   date: '2026-07-20'
-  wire_or_retire: file-consumed
-  reason: consumed only by scripts/tests; no governed make/workflow entry
-- script: user_confirmed_62_business_entry_integration_matrix.py
-  status: active
-  owner: platform-team
-  date: '2026-07-20'
-  wire_or_retire: file-consumed
-  reason: consumed only by scripts/tests; no governed make/workflow entry
-- script: user_confirmed_menu_surface_guard.py
-  status: active
-  owner: platform-team
-  date: '2026-08-12'
   wire_or_retire: file-consumed
   reason: consumed only by scripts/tests; no governed make/workflow entry
 - script: user_confirmed_settlement_usability_audit.py

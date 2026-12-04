@@ -45,7 +45,6 @@
                     <field name="partner_id"/>
                     <field name="settlement_category_id" string="结算分类"/>
                     <field name="settlement_category_display" string="结算分类"/>
-                    <field name="business_category_id"/>
                     <field name="settlement_stage_id"/>
                     <field name="settlement_stage" invisible="1"/>
                     <filter name="category_material_settlement" string="材料" domain="[('settlement_category_id.code', '=', 'material')]"/>
@@ -111,7 +110,6 @@
                         <group name="sc_settlement_business_object" string="项目与合同相对方" col="4"
                                data-sc-anchor="settlement-business-object"
                                data-sc-form-structure-group="business_object">
-                            <field name="business_category_id" options="{'no_create': True}" readonly="1"/>
                             <group>
                                     <field name="project_id" options="{'no_create': True}" required="1"
                                            readonly="state in ['approve', 'done', 'cancel']"/>

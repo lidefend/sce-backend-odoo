@@ -273,7 +273,6 @@ ROLE_SURFACE_OVERRIDES = {
             },
         ],
         "admin_menu_xmlids": [
-            "smart_construction_core.menu_sc_business_category",
             "smart_construction_core.menu_sc_dictionary",
             "smart_construction_core.menu_sc_project_cost_code",
             "smart_construction_core.menu_sc_project_stage_requirement_items",

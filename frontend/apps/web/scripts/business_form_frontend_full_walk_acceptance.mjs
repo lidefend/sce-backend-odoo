@@ -92,10 +92,8 @@ function collectHandlingEntries(nav) {
       const menuId = Number(node.menu_id || node.id || meta.menu_id || 0);
       const actionId = Number(meta.action_id || refs.action_id || 0);
       const model = String(refs.model || meta.model || "").trim();
-      const categoryCode = String(meta.default_business_category_code || "").trim();
-      const deliveryMode = String(refs.delivery_mode || "").trim();
       const currentPath = [...pathLabels, label].filter(Boolean);
-      if (menuId > 0 && actionId > 0 && model && (categoryCode || deliveryMode === "merge_by_category_integration")) {
+      if (menuId > 0 && actionId > 0 && model) {
         rows.push({
           label,
           path: currentPath.join(" / "),
@@ -170,18 +168,9 @@ async function validateCreatePage(page, row, screenshotName) {
   const screenshotPath = path.join(ARTIFACT_ROOT, `${screenshotName}.png`);
   await page.screenshot({ path: screenshotPath, fullPage: true });
   const url = new URL(page.url());
-  const expectedCode = String(row.option?.code || row.categoryCode || "").trim();
-  const defaultCode = url.searchParams.get("default_business_category_code") || "";
-  const currentCode = url.searchParams.get("current_business_category_code") || "";
   const leaked = ["来源与系统追溯", "迁移来源", "历史账户线索", "legacy_"].filter((token) => bodyText.includes(token));
   const failures = [];
   if (!page.url().includes("/new")) failures.push("not on new form route");
-  if (expectedCode && defaultCode !== expectedCode) {
-    failures.push(`default_business_category_code mismatch expected=${expectedCode} actual=${defaultCode}`);
-  }
-  if (expectedCode && currentCode !== expectedCode) {
-    failures.push(`current_business_category_code mismatch expected=${expectedCode} actual=${currentCode}`);
-  }
   if (bodyText.includes("加载表单中")) failures.push("form still loading");
   if (bodyText.includes("发生错误") || bodyText.includes("加载失败")) failures.push("visible error state");
   if (leaked.length) failures.push(`create form leaked readonly/source text: ${leaked.join(",")}`);

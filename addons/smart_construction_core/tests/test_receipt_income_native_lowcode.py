@@ -39,7 +39,7 @@ class TestReceiptIncomeNativeLowcode(TransactionCase):
     )
     SHARED_PRESENT_FIELDS = (
         "state", "validation_status", "receipt_flow_label", "source_origin", "source_kind",
-        "business_category_id", "date_receipt", "document_no", "operation_strategy",
+        "date_receipt", "document_no", "operation_strategy",
         "partner_id", "contract_id", "payment_request_id", "receipt_type", "income_category",
         "payment_method", "bill_no", "invoice_ref", "receiving_account", "receiving_account_name",
         "receiving_account_no", "receiving_bank_name", "amount", "deducted_invoice_amount",
@@ -216,14 +216,13 @@ class TestReceiptIncomeNativeLowcode(TransactionCase):
         self.assertEqual(action.view_mode, "tree,form")
         views = {row.view_mode: row.view_id.id for row in action.view_ids}
         self.assertEqual(views.get("form"), self.ref("view_sc_receipt_income_form").id)
-        self.assertEqual(action.domain, "[('business_category_id.code', '=', 'finance.receipt.income.progress')]")
+        self.assertEqual(action.domain, "[('income_category', '=', '工程进度款收入')]")
         data = self.contract("action_sc_receipt_income_engineering_progress")
         g = data["formStructureContract"]["sourceAuthority"]["governance_source"]
         self.assertEqual(g["formStructureAuthority"], "native_authority")
         self.assertEqual(g["configuredSections"], [])
         # the entry's own action context keeps pre-filling the business defaults
-        self.assertIn("default_business_category_code", action.context)
-        self.assertIn("finance.receipt.income.progress", action.context)
+        self.assertIn("'default_income_category': '工程进度款收入'", action.context)
 
     def test_scoped_lowcode_preview_publish_and_rollback_after_migration(self):
         from odoo.addons.smart_core.handlers.business_config_change_set import (

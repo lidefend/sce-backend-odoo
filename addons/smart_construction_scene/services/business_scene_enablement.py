@@ -25,10 +25,6 @@ def business_states(stored):
 
 def business_catalog(surface, release_states, stored, *, can_manage=False):
     from odoo.addons.smart_construction_core.services.scenario_surface_projection import build_menu_index
-    from odoo.addons.smart_construction_core.services.scenario_product_declarations import (
-        SCENARIO_ENABLEMENT_SCOPE_BY_KEY,
-        SCENARIO_OWNER_CENTER_BY_KEY,
-    )
 
     index = build_menu_index(surface)
     enabled = business_states(stored)
@@ -43,7 +39,6 @@ def business_catalog(surface, release_states, stored, *, can_manage=False):
         key = scene["key"].strip()
         scope = str(
             scene.get("enablement_scope")
-            or SCENARIO_ENABLEMENT_SCOPE_BY_KEY.get(key)
             or BUSINESS_SCOPE
         ).strip()
         if scope != BUSINESS_SCOPE:
@@ -76,7 +71,6 @@ def business_catalog(surface, release_states, stored, *, can_manage=False):
             actions.append({"key": "enable", "label": "启用", "enabled": True})
         center_key = str(
             scene.get("owner_center")
-            or SCENARIO_OWNER_CENTER_BY_KEY.get(key)
             or ""
         ).strip()
         center = centers.get(center_key) or {}

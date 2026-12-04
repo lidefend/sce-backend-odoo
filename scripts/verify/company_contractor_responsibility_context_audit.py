@@ -287,7 +287,7 @@ ExpenseClaim = env["sc.expense.claim"]  # noqa: F821
 expense_constraint_rows = []
 expense_self_funding_sample = ExpenseClaim.search(
     [
-        ("business_category_id.code", "=", "finance.repayment.contractor_project"),
+        ("handling_kind", "=", "repayment_contractor_project"),
         ("company_contractor_responsibility_summary_id", "!=", False),
         ("company_contractor_responsibility_state", "=", "self_funding_open"),
     ],

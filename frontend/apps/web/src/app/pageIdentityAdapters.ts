@@ -42,7 +42,6 @@ export function buildContractFormPageIdentity(input: {
   action: BusinessMetadata;
   authoritativeActionName?: unknown;
   breadcrumbs?: PageBreadcrumb[];
-  businessCategoryLabel?: unknown;
   contract: BusinessMetadata;
   formData: Record<string, unknown>;
   recordData?: Record<string, unknown>;
@@ -58,9 +57,9 @@ export function buildContractFormPageIdentity(input: {
     ? input.contract.head as Record<string, unknown>
     : {};
   const modelLabel = head.model_label || input.action?.model_label;
-  const businessName = input.businessCategoryLabel || head.title || actionName(input.action);
+  const businessName = head.title || actionName(input.action);
   const identityName = input.isCreate
-    ? input.authoritativeActionName || input.businessCategoryLabel || modelLabel || businessName
+    ? input.authoritativeActionName || modelLabel || businessName
     : businessName;
   // Identity may be absent from body controls but present in the authorized
   // record snapshot. Keep it out of the writable draft; current edits win.

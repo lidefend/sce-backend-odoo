@@ -426,10 +426,6 @@ def _build_settlement_entry_actions(env, record):
         raise_if_not_found=False,
     )
     action = payment_menu.action if payment_menu else None
-    category = env.ref(
-        "smart_construction_core.business_category_finance_payment_apply_pay",
-        raise_if_not_found=False,
-    )
     if not (can_create and has_finance_capability and payment_menu and action):
         return []
     route_query = {
@@ -437,12 +433,6 @@ def _build_settlement_entry_actions(env, record):
         "action_id": int(action.id),
         "project_scope_policy": "exempt",
         "default_type": "pay",
-        "current_business_category_code": "finance.payment.apply.pay",
-        "default_business_category_code": "finance.payment.apply.pay",
-        "current_business_category_label": "付款申请",
-        "default_business_category_label": "付款申请",
-        "default_business_category_id": int(category.id) if category else 0,
-        "default_business_category_id_label": _text(category.display_name) if category else "付款申请",
         "default_project_id": int(record.project_id.id) if record.project_id else 0,
         "default_project_id_label": _text(record.project_id.display_name) if record.project_id else "",
         "default_contract_id": int(record.contract_id.id) if record.contract_id else 0,

@@ -7,14 +7,13 @@ import json
 from typing import Any
 
 from .locked_menu_policy_contract import (
-    load_locked_menu_policy_contract,
     role_catalog,
     role_catalog_resolution,
 )
 
 
 SOURCE_KIND = "product_default"
-SOURCE_AUTHORITY = "formal_business_product_menu_policy.v1:role_catalog"
+SOURCE_AUTHORITY = "sc.product.policy:role_catalog"
 
 
 def _text(value: Any) -> str:
@@ -47,9 +46,10 @@ def _digest(payload: dict[str, Any]) -> str:
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
-def load_product_default_roles() -> dict[str, Any]:
+def load_product_default_roles(env=None) -> dict[str, Any]:
     """Return the complete product-owned role definitions from one authority."""
-    contract = load_locked_menu_policy_contract()
+    from .role_catalog_contract import load_database_role_contract
+    contract = load_database_role_contract(env, published=False)
     catalog = role_catalog(contract)
     resolution = role_catalog_resolution(contract)
     rows = catalog.get("default_roles")
@@ -96,9 +96,9 @@ def load_product_default_roles() -> dict[str, Any]:
     }
 
 
-def product_default_role(code: str) -> dict[str, Any]:
+def product_default_role(code: str, env=None) -> dict[str, Any]:
     role_code = _text(code)
-    for row in load_product_default_roles()["roles"]:
+    for row in load_product_default_roles(env)["roles"]:
         if row["role_code"] == role_code:
             return row
     raise ValueError("PRODUCT_DEFAULT_ROLE_MISSING: %s" % role_code)
@@ -117,7 +117,7 @@ def resolve_product_default_groups(env, role: dict[str, Any]):
 
 
 def product_default_authority_snapshot(env, role: dict[str, Any]) -> dict[str, Any]:
-    catalog = load_product_default_roles()
+    catalog = load_product_default_roles(env)
     roots = resolve_product_default_groups(env, role)
     closure = roots | roots.trans_implied_ids
     return {

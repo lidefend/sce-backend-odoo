@@ -27,7 +27,7 @@ const identityByModel = {
   },
   'construction.contract': {
     title: 'subject',
-    fields: ['subject', 'name', 'type', 'document_status', 'business_category_id'],
+    fields: ['subject', 'name', 'type', 'document_status'],
     status: ['state', 'document_status', 'validation_status'],
   },
 };

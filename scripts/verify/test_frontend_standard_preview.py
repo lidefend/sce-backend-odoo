@@ -19,7 +19,7 @@ class ExpenseCreateProbeScopeTest(unittest.TestCase):
         self.validate = ns['validate_expense_create_probe']
         self.probe = {'request': {'op': 'create', 'model': 'sc.expense.claim', 'vals': {'payment_request_id': 21,
             'project_id': 10, 'partner_id': 56, 'amount': 999, 'attachment_ids': [[6, 0, []]]},
-            'context': {'company_id': 8, 'default_business_category_code': 'finance.expense.reimbursement'}},
+            'context': {'company_id': 8}},
             'source': {'id': 21, 'project_id': [10, 'P'], 'partner_id': [56, 'Partner'], 'company_id': [8, 'Company'], 'amount': 999, 'type': 'pay'},
             'report_sha256': 'a' * 64}
 

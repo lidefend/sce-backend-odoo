@@ -223,7 +223,7 @@ try:
 
     scope_probe = []
     for model_name in ('payment.request', 'sc.general.contract', 'project.project',
-                       'sc.business.category', 'ui.form.field.policy', 'res.users'):
+                       'ui.form.field.policy', 'res.users'):
         if model_name not in env:
             continue
         scope_probe.append({
@@ -237,8 +237,7 @@ try:
     # under the technical carrier has no registered owner, so nothing can decide
     # whether it belongs to a customer, demo or test realm.
     bootstrap_probe = []
-    for model_name in ('payment.request', 'sc.general.contract', 'project.project',
-                       'sc.business.category'):
+    for model_name in ('payment.request', 'sc.general.contract', 'project.project'):
         if model_name not in env or 'company_id' not in env[model_name]._fields:
             continue
         for company in env['res.company'].sudo().search(

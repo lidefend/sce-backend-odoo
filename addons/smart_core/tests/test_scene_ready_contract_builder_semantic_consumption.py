@@ -185,7 +185,6 @@ class TestSceneReadyContractBuilderSemanticConsumption(unittest.TestCase):
                         {
                             "key": "receipt_payment.1",
                             "label": "付款申请",
-                            "business_category_code": "finance.payment.apply.pay",
                             "target": {
                                 "type": "action",
                                 "action_xmlid": "smart_construction_core.action_payment_request_user_payment_apply",
@@ -220,8 +219,8 @@ class TestSceneReadyContractBuilderSemanticConsumption(unittest.TestCase):
         self.assertEqual(((row.get("handling_entry_catalog") or {}).get("contract_version")), "handling_entry_catalog.v1")
         self.assertEqual(((row.get("handling_entry_catalog") or {}).get("item_count")), 1)
         self.assertEqual(
-            ((((row.get("handling_entry_catalog") or {}).get("groups") or [])[0].get("items") or [])[0].get("business_category_code")),
-            "finance.payment.apply.pay",
+            ((((row.get("handling_entry_catalog") or {}).get("groups") or [])[0].get("items") or [])[0].get("target", {}).get("action_xmlid")),
+            "smart_construction_core.action_payment_request_user_payment_apply",
         )
         self.assertEqual(
             (((row.get("extensions") or {}).get("handling_entry_catalog_v1") or {}).get("contract_version")),

@@ -69,7 +69,6 @@ STRUCTURE_AUTHORITY_FIELD = "structureAuthority"
 STRUCTURE_SOURCES = (
     "native_view",
     "business_orchestration",
-    "business_category_policy",
     "entry_semantic_surface",
 )
 STRUCTURE_AUTHORITIES = ("container_tree", "native_form_slots", "task_sections")

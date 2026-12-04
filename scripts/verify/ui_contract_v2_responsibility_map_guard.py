@@ -25,7 +25,7 @@ REQUIRED_METHODS = [
     "_handle_contract",
     "_dispatch_native_surface_source",
     "_inject_action_window_contract",
-    "_inject_business_category_form_policy",
+    "_inject_form_contract_context",
     "_form_structure_governance",
     "_merge_business_list_profile",
     "_hydrate_record_snapshot",

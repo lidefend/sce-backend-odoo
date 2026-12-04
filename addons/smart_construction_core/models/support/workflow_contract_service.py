@@ -1772,18 +1772,6 @@ class ScWorkflowContractService(models.AbstractModel):
             gates.append(self._gate("FINANCING_LOAN_MISSING_DATE", "请先填写单据日期后再完成融资借款。"))
         if (record.amount or 0.0) <= 0:
             gates.append(self._gate("FINANCING_LOAN_INVALID_AMOUNT", "融资借款金额必须大于 0。"))
-        if record.loan_type == "borrowing_request" and record.direction == "borrowed_fund":
-            allowed_codes = {
-                "finance.loan.contractor_project_borrow",
-                "finance.loan.project_borrow_company",
-            }
-            if record.business_category_id.code not in allowed_codes:
-                gates.append(
-                    self._gate(
-                        "FINANCING_LOAN_INVALID_BORROWING_CATEGORY",
-                        "借款办理必须选择“承包人借项目款”或“项目借公司款登记”业务分类后才能完成。",
-                    )
-                )
         if getattr(record, "validation_status", "") in ("waiting", "pending"):
             gates.append(
                 self._gate(

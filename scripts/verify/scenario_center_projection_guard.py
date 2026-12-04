@@ -27,28 +27,6 @@ NAV_IDENTITY_SPEC = importlib.util.spec_from_file_location(
 NAV_IDENTITY = importlib.util.module_from_spec(NAV_IDENTITY_SPEC)
 NAV_IDENTITY_SPEC.loader.exec_module(NAV_IDENTITY)
 sys.modules["odoo.addons.smart_core.core.navigation_identity"] = NAV_IDENTITY
-PRODUCT_MENU_SOURCE_NAME = "smart_construction_core.services.product_menu_source"
-PRODUCT_MENU_SOURCE_SPEC = importlib.util.spec_from_file_location(
-    PRODUCT_MENU_SOURCE_NAME,
-    ROOT / "addons/smart_construction_core/services/product_menu_source.py",
-)
-PRODUCT_MENU_SOURCE = importlib.util.module_from_spec(PRODUCT_MENU_SOURCE_SPEC)
-sys.modules[PRODUCT_MENU_SOURCE_NAME] = PRODUCT_MENU_SOURCE
-PRODUCT_MENU_SOURCE_SPEC.loader.exec_module(PRODUCT_MENU_SOURCE)
-SCENARIO_PRODUCT_DECLARATIONS_NAME = (
-    "smart_construction_core.services.scenario_product_declarations"
-)
-SCENARIO_PRODUCT_DECLARATIONS_SPEC = importlib.util.spec_from_file_location(
-    SCENARIO_PRODUCT_DECLARATIONS_NAME,
-    ROOT / "addons/smart_construction_core/services/scenario_product_declarations.py",
-)
-SCENARIO_PRODUCT_DECLARATIONS = importlib.util.module_from_spec(
-    SCENARIO_PRODUCT_DECLARATIONS_SPEC
-)
-sys.modules[SCENARIO_PRODUCT_DECLARATIONS_NAME] = SCENARIO_PRODUCT_DECLARATIONS
-SCENARIO_PRODUCT_DECLARATIONS_SPEC.loader.exec_module(
-    SCENARIO_PRODUCT_DECLARATIONS
-)
 for package_name in (
     "odoo",
     "odoo.addons",
@@ -73,10 +51,44 @@ SPEC = importlib.util.spec_from_file_location(
 PROJ = importlib.util.module_from_spec(SPEC)
 sys.modules[SPEC.name] = PROJ
 SPEC.loader.exec_module(PROJ)
-FINANCE_CENTER_STABLE_KEY = PRODUCT_MENU_SOURCE.stable_center_key(
-    "smart_construction_core.menu_sc_finance_center"
-)
-PROJECT_CENTER_STABLE_KEY = PRODUCT_MENU_SOURCE.stable_center_key("项目中心")
+# Independent fixture facts; no disk catalog supplies expected identities.
+FINANCE_CENTER_STABLE_KEY = "construction.center.finance"
+PROJECT_CENTER_STABLE_KEY = "construction.center.project"
+
+
+class _Policy:
+    """Explicit installed/published facts for this projection fixture."""
+    def __init__(self):
+        self.menu_groups = [
+            {'center_key': FINANCE_CENTER_STABLE_KEY,
+             'native_menu_xmlid': 'smart_construction_core.menu_sc_finance_center',
+             'group_label': '财务账款', 'sequence': 50},
+            {'center_key': PROJECT_CENTER_STABLE_KEY,
+             'native_menu_xmlid': 'smart_construction_core.menu_sc_project_center',
+             'group_label': '项目中心', 'sequence': 20},
+            {'center_key': 'construction.center.product_configuration',
+             'native_menu_xmlid': 'smart_construction_core.menu_sc_business_config_center',
+             'group_label': '产品配置', 'sequence': 100},
+        ]
+
+    def sudo(self):
+        return self
+
+    def search(self, domain, limit=None):
+        assert domain == [('product_key', '=', 'construction.standard')]
+        assert limit == 1
+        return self
+
+
+class _PublishedPolicyService:
+    def __init__(self, env):
+        self.env = env
+
+    def get_published_policy(self, *, product_key):
+        assert product_key == 'construction.standard'
+        return {'menu_groups': copy.deepcopy(self.env.policy.menu_groups)}
+
+
 
 
 class _Menu:
@@ -167,6 +179,7 @@ class _Scenario:
 
 class _Env:
     def __init__(self):
+        self.policy = _Policy()
         root = _Menu(1, None, "智慧施工管理平台", "smart_construction_core.menu_sc_root")
         finance = _Menu(10, root, "财务账款", "smart_construction_core.menu_sc_finance_center", 50)
         project = _Menu(20, root, "项目中心", "smart_construction_core.menu_sc_project_center", 20)
@@ -188,13 +201,15 @@ class _Env:
             _Entry(
                 self.menus[101],
                 payment,
-                center_key="smart_construction_core.menu_sc_finance_center",
+                center_key=FINANCE_CENTER_STABLE_KEY,
                 center_name="财务账款",
                 center_sequence=50,
             )
         ])
 
     def __getitem__(self, key):
+        if key == "sc.product.policy":
+            return self.policy
         if key == "ir.ui.menu":
             return _Menus(self.menus)
         if key == "sc.product.scenario.entry":
@@ -268,6 +283,13 @@ def _canonical_leaves(nodes):
 
 
 class ScenarioCenterProjectionGuard(unittest.TestCase):
+    def setUp(self):
+        service_module = types.ModuleType('odoo.addons.smart_core.delivery.product_policy_service')
+        service_module.ProductPolicyService = _PublishedPolicyService
+        patcher = patch.dict(sys.modules, {service_module.__name__: service_module})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
     def test_unbound_direct_configuration_survives_disabled_center(self):
         env = _Env()
         leaf = _leaf(
@@ -395,11 +417,11 @@ class ScenarioCenterProjectionGuard(unittest.TestCase):
         self.assertTrue(result["ok"])
         centers = {center["key"]: center for center in result["tree"]["centers"]}
         self.assertIn(FINANCE_CENTER_STABLE_KEY, centers)
-        self.assertIn(PROJECT_CENTER_STABLE_KEY, centers)
+        self.assertIn("policy.project_center", centers)
         finance = centers[FINANCE_CENTER_STABLE_KEY]
         self.assertEqual(finance["scenarios"][0]["key"], "payment.capital")
         self.assertEqual(finance["scenarios"][0]["entries"][0]["configured"], True)
-        project = centers[PROJECT_CENTER_STABLE_KEY]
+        project = centers["policy.project_center"]
         self.assertEqual(project["entries"][0]["configured"], False)
 
     def test_disabled_scenario_keeps_authorized_entry_unconfigured(self):
@@ -407,7 +429,7 @@ class ScenarioCenterProjectionGuard(unittest.TestCase):
         env.entries = _Entries([_Entry(
             env.menus[101],
             _Scenario("payment.capital", "付款与资金办理", active=False),
-            center_key="smart_construction_core.menu_sc_finance_center",
+            center_key=FINANCE_CENTER_STABLE_KEY,
             center_name="财务账款",
             center_sequence=50,
         )])
@@ -425,7 +447,7 @@ class ScenarioCenterProjectionGuard(unittest.TestCase):
             env.menus[101],
             _Scenario("cost.budget", "成本与预算管理", sequence=20),
             sequence=20,
-            center_key=env.menus[20].xmlid,
+            center_key=PROJECT_CENTER_STABLE_KEY,
             center_name=env.menus[20].name,
             center_sequence=env.menus[20].sequence,
         )
@@ -446,7 +468,7 @@ class ScenarioCenterProjectionGuard(unittest.TestCase):
                         "sequence": 10,
                         "entry_id": 1,
                         "intent": "handle",
-                        "center_key": env.menus[10].xmlid,
+                        "center_key": FINANCE_CENTER_STABLE_KEY,
                         "center_name": env.menus[10].name,
                         "center_sequence": env.menus[10].sequence,
                     }
@@ -455,7 +477,7 @@ class ScenarioCenterProjectionGuard(unittest.TestCase):
                     "101": [{
                         "scenario_key": "cost.budget",
                         "scenario_name": "成本与预算管理",
-                        "center_key": env.menus[20].xmlid,
+                        "center_key": PROJECT_CENTER_STABLE_KEY,
                     }]
                 },
             },
@@ -487,7 +509,7 @@ class ScenarioCenterProjectionGuard(unittest.TestCase):
         env.entries = _Entries([_Entry(
             account_menu,
             _Scenario("accounting.management", "会计核算"),
-            center_key="smart_construction_core.menu_sc_finance_center",
+            center_key=FINANCE_CENTER_STABLE_KEY,
             center_name="财务账款",
             center_sequence=50,
         )])
@@ -546,7 +568,7 @@ class ScenarioCenterProjectionGuard(unittest.TestCase):
                 env.menus[101],
                 scenario,
                 9,
-                center_key=env.menus[10].xmlid,
+                center_key=FINANCE_CENTER_STABLE_KEY,
                 center_name=env.menus[10].name,
                 center_sequence=env.menus[10].sequence,
             ),
@@ -554,7 +576,7 @@ class ScenarioCenterProjectionGuard(unittest.TestCase):
                 env.menus[201],
                 scenario,
                 0,
-                center_key=env.menus[10].xmlid,
+                center_key=FINANCE_CENTER_STABLE_KEY,
                 center_name=env.menus[10].name,
                 center_sequence=env.menus[10].sequence,
             ),

@@ -150,13 +150,6 @@ class PaymentRequest(models.Model):
         index=True,
     )
     payment_flow_label = fields.Char(string="办理事项", compute="_compute_payment_flow_label")
-    business_category_id = fields.Many2one(
-        "sc.business.category",
-        string="业务分类",
-        index=True,
-        ondelete="restrict",
-        domain="[('target_model', '=', 'payment.request')]",
-    )
     receipt_type = fields.Char(
         string="登记类型",
         index=True,
@@ -774,7 +767,6 @@ class PaymentRequest(models.Model):
     _business_fact_fields = frozenset(
         {
             "type",
-            "business_category_id",
             "project_id",
             "contract_id",
             "settlement_id",
@@ -797,19 +789,13 @@ class PaymentRequest(models.Model):
         }
     )
 
-    @api.depends("type", "receipt_type", "cost_category_name", "material_settlement_id", "business_category_id.code")
+    @api.depends("type", "receipt_type", "cost_category_name", "material_settlement_id")
     def _compute_payment_flow_label(self):
         for record in self:
             if record.type == "receive":
                 record.payment_flow_label = record.receipt_type or _("收款申请")
             elif record.material_settlement_id:
                 record.payment_flow_label = _("材料结算付款申请")
-            elif (
-                record.business_category_id
-                and record.business_category_id.target_model == "payment.request"
-                and record.business_category_id.name
-            ):
-                record.payment_flow_label = record.business_category_id.name
             elif record.cost_category_name:
                 record.payment_flow_label = _("付款申请：%s") % record.cost_category_name
             else:
@@ -1129,8 +1115,6 @@ class PaymentRequest(models.Model):
     @api.model
     def default_get(self, fields_list):
         res = super().default_get(fields_list)
-        if "business_category_id" in fields_list and "business_category_id" not in res:
-            res["business_category_id"] = self._resolve_business_category_id(res)
         project_id = res.get("project_id") or self._context_project_id()
         if project_id and "project_id" in fields_list:
             res["project_id"] = project_id
@@ -1562,24 +1546,8 @@ class PaymentRequest(models.Model):
         # so every client consumes the same authoritative handling step.
         action["target"] = "new"
         continuation_context = dict(self.env.context or {})
-        for key in (
-            "current_business_category_code",
-            "current_business_category_label",
-            "default_business_category_code",
-            "default_business_category_label",
-            "default_business_category_id",
-        ):
-            continuation_context.pop(key, None)
-        execution_category = self.env.ref(
-            "smart_construction_core.business_category_finance_payment_execution_partner"
-        )
         action["context"] = {
             **continuation_context,
-            "current_business_category_code": execution_category.code,
-            "current_business_category_label": execution_category.name,
-            "default_business_category_code": execution_category.code,
-            "default_business_category_label": execution_category.name,
-            "default_business_category_id": execution_category.id,
             "default_payment_request_id": self.id,
             "default_payment_request_id_label": self.display_name,
             "default_source_kind": "actual_outflow",
@@ -2032,7 +2000,6 @@ class PaymentRequest(models.Model):
                 ).id
             for field_name, value in self._basis_payment_request_values(vals).items():
                 vals.setdefault(field_name, value)
-            vals.setdefault("business_category_id", self._resolve_business_category_id(vals))
             if not vals.get("name") or vals.get("name") == "New":
                 vals["name"] = seq.next_by_code("payment.request") or _("Payment Request")
         records = super().create(vals_list)
@@ -2047,27 +2014,6 @@ class PaymentRequest(models.Model):
             )._enforce_funding_gate()
         records._check_detail_amount_consistency()
         return records
-
-    @api.model
-    def _resolve_business_category_code(self, vals):
-        code = self.env.context.get("default_business_category_code") or self.env.context.get(
-            "current_business_category_code"
-        )
-        if code:
-            return code
-        request_type = vals.get("type") or self.env.context.get("default_type") or "pay"
-        if request_type == "receive":
-            return "finance.payment.apply.receive"
-        return "finance.payment.apply.pay"
-
-    @api.model
-    def _resolve_business_category_id(self, vals):
-        code = self._resolve_business_category_code(vals)
-        category = self.env["sc.business.category"].sudo().search(
-            [("code", "=", code), ("target_model", "=", self._name)],
-            limit=1,
-        )
-        return category.id if category else False
 
     def _assert_rental_attribution_unchanged(self, vals):
         if "rental_settlement_id" not in vals:
@@ -2186,13 +2132,10 @@ class PaymentRequest(models.Model):
 
     def _snapshot_audit_payload(self):
         self.ensure_one()
-        business_category = self.business_category_id.sudo()
         return {
             "state": self.state,
             "amount": self.amount,
             "partner_id": self.partner_id.id if self.partner_id else False,
-            "business_category_id": business_category.id if business_category else False,
-            "business_category_code": business_category.code if business_category else False,
             "attachment_count": self._get_attachment_count(),
             "validation_status": self.validation_status,
         }

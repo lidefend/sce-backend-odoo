@@ -43,17 +43,11 @@ class TestProjectSpecialTaxDeduction(BusinessTransactionCase):
         general = self.env["sc.tax.deduction.registration"].create(self._values("GENERAL-001"))
         special = self.env["sc.tax.deduction.registration"].with_context(
             default_deduction_scope="project_special",
-            default_business_category_code="tax.deduction.project_special",
         ).create(self._values("SPECIAL-001"))
 
         self.assertEqual(general.deduction_scope, "general")
-        self.assertEqual(general.business_category_id.code, "tax.deduction.registration")
         self.assertEqual(special.deduction_scope, "project_special")
-        self.assertEqual(special.business_category_id.code, "tax.deduction.project_special")
         self.assertEqual(special.deduction_flow_label, "项目专项抵扣")
-
-        with self.assertRaises(ValidationError), self.env.cr.savepoint():
-            general.write({"deduction_scope": "project_special"})
 
         general_action = self.env.ref("smart_construction_core.action_sc_tax_deduction_registration_user")
         special_action = self.env.ref("smart_construction_core.action_sc_product_project_tax_deduction_v1")
@@ -62,7 +56,7 @@ class TestProjectSpecialTaxDeduction(BusinessTransactionCase):
         self.assertIn("deduction_scope", special_action.domain)
         self.assertIn("project_special", special_action.domain)
         special_context = ast.literal_eval(special_action.context)
-        self.assertEqual(special_context["default_business_category_code"], "tax.deduction.project_special")
+        self.assertEqual(special_context["default_deduction_scope"], "project_special")
 
         contract = self.env.ref(
             "smart_construction_core.business_config_contract_project_special_tax_deduction_form_v1"
@@ -76,7 +70,6 @@ class TestProjectSpecialTaxDeduction(BusinessTransactionCase):
     def test_project_special_deduction_keeps_existing_tax_fact_chain(self):
         special = self.env["sc.tax.deduction.registration"].with_context(
             default_deduction_scope="project_special",
-            default_business_category_code="tax.deduction.project_special",
         ).create(self._values("SPECIAL-FACT-001"))
         special.with_user(self.finance_manager).action_confirm()
         special.with_user(self.finance_manager).action_deduct()

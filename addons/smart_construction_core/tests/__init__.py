@@ -62,7 +62,6 @@ from . import test_api_data_write_unlink_idempotency_backend
 from . import test_project_context_resolver
 from . import test_project_structure_component_profile
 from . import test_contract_execution_component_profile
-from . import test_contract_handling_page_policy
 from . import test_project_authorization_foundation
 from . import test_patch_b_read_aggregate_security
 from . import test_my_work_backend
@@ -167,6 +166,7 @@ from . import test_scenario_direct_entry_initialization
 
 from . import test_product_policy_fact_authority
 from . import test_product_capability_contract_matrix
+from . import test_business_category_retirement_facts
 
 from . import test_approval_step_upgrade
 

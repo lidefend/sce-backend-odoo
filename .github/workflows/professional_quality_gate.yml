@@ -32,6 +32,9 @@ jobs:
       backend_impact_required: ${{ steps.risk.outputs.contract_only_scope != '' && 'false' || steps.backend_impact.outputs.required }}
       lane: ${{ steps.risk.outputs.lane }}
       professional_mode: ${{ steps.risk.outputs.professional_mode }}
+      python310_tools: ${{ steps.risk.outputs.python310_tools }}
+      generation_baseline_required: ${{ steps.risk.outputs.generation_baseline_required }}
+      configuration_fact_only: ${{ steps.risk.outputs.configuration_fact_only }}
       frontend_changed: ${{ steps.risk.outputs.frontend_changed }}
       frontend_runtime_changed: ${{ steps.risk.outputs.frontend_runtime_changed }}
       backend_changed: ${{ steps.risk.outputs.backend_changed }}
@@ -199,7 +202,11 @@ jobs:
 
   python310_runtime_compatibility:
     name: python310_runtime_compatibility
+    needs: professional_authorization
     if: >-
+      needs.professional_authorization.result == 'success' &&
+      (needs.professional_authorization.outputs.python310_tools != '' ||
+      needs.professional_authorization.outputs.candidate_requested == 'true') &&
       github.repository == 'lidefend/sce-backend-odoo' &&
       github.event_name != 'push' &&
       ((github.event_name == 'pull_request' &&
@@ -221,50 +228,47 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Classify change risk
-        id: risk
-        run: |
-          set -euo pipefail
-          python3 scripts/ci/ci_risk_classifier.py \
-            --base "${BASE_SHA}" \
-            --head "${CHECKOUT_SHA}" \
-            --event "${GITHUB_EVENT_NAME}" \
-            --head-ref "${{ github.event.pull_request.head.ref || '' }}" \
-            --ref "${GITHUB_REF}" \
-            --github-output "${GITHUB_OUTPUT}"
-
       - name: Install Python 3.10
-        if: github.event_name == 'schedule' || steps.risk.outputs.professional_mode == 'full'
         uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
         with:
           python-version: "3.10"
 
-      - name: Verify production admin identity tool on Python 3.10
-        if: github.event_name == 'schedule' || steps.risk.outputs.professional_mode == 'full'
+      - name: Verify selected production tools on Python 3.10
+        env:
+          SELECTED_TOOLS: ${{ needs.professional_authorization.outputs.python310_tools }}
+          FULL_AUDIT: ${{ needs.professional_authorization.outputs.candidate_requested }}
         run: |
           set -euo pipefail
           python --version
-          python -m py_compile scripts/release/production_admin_identity_baseline.py
-          python scripts/release/test_production_admin_identity_baseline.py
-          python -m py_compile scripts/release/production_user_activation_readiness.py
-          python scripts/release/test_production_user_activation_readiness.py
-          python -m py_compile scripts/release/production_user_activation_predeploy.py
-          python scripts/release/test_production_user_activation_predeploy.py
-          python -m py_compile scripts/release/production_public_signup_close.py
-          python scripts/release/test_production_public_signup_close.py
-          set +e
-          output="$(env -i PATH="${PATH}" python \
-            scripts/release/production_admin_identity_baseline.py 2>&1)"
-          status=$?
-          set -e
-          test "${status}" -ne 0
-          grep -F "ENV=prod is required" <<<"${output}"
+          if [ "${FULL_AUDIT}" = true ]; then
+            SELECTED_TOOLS="production_admin_identity_baseline production_user_activation_readiness production_user_activation_predeploy production_public_signup_close"
+          fi
+          test -n "${SELECTED_TOOLS}"
+          for tool in ${SELECTED_TOOLS}; do
+            case "${tool}" in
+              production_admin_identity_baseline|production_user_activation_readiness|production_user_activation_predeploy|production_public_signup_close) ;;
+              *) exit 1 ;;
+            esac
+            python -m py_compile "scripts/release/${tool}.py"
+            python "scripts/release/test_${tool}.py"
+            if [ "${tool}" = production_admin_identity_baseline ]; then
+              set +e
+              output="$(env -i PATH="${PATH}" python scripts/release/production_admin_identity_baseline.py 2>&1)"
+              status=$?
+              set -e
+              test "${status}" -ne 0
+              grep -F "ENV=prod is required" <<<"${output}"
+            fi
+          done
 
   professional_quality_checks:
     name: professional_quality_checks
     needs: professional_authorization
     if: >-
       !cancelled() && needs.professional_authorization.result == 'success' &&
+      (needs.professional_authorization.outputs.configuration_fact_only != 'true' ||
+      needs.professional_authorization.outputs.tool_checks != '' ||
+      needs.professional_authorization.outputs.candidate_requested == 'true') &&
       (github.event.action != 'labeled' || github.event.label.name == 'ci:candidate') &&
       github.repository == 'lidefend/sce-backend-odoo' &&
       ((github.event_name == 'pull_request' &&
@@ -431,7 +435,12 @@ jobs:
       # These checks are cheap and have failed independently of backend
       # runtime. Run them before any container or persistent environment
       # preparation so a static regression cannot wait behind a long ORM lane.
+      - name: Verify selected contract generation baseline
+        if: needs.professional_authorization.outputs.generation_baseline_required == 'true'
+        run: make verify.contract.generation.baseline.unit
+
       - name: Run early static quality owners
+        if: env.PROFESSIONAL_MODE != 'configuration' && env.PROFESSIONAL_MODE != 'generation_baseline'
         run: |
           set -euo pipefail
           make architecture.complexity_baseline_lock
@@ -443,6 +452,7 @@ jobs:
           make verify.unified_page_contract.v2.assembler
 
       - name: Bind code evolution to acceptance impact
+        if: env.PROFESSIONAL_MODE != 'configuration' && env.PROFESSIONAL_MODE != 'generation_baseline'
         run: |
           set -euo pipefail
           make verify.acceptance.evolution.binding
@@ -646,16 +656,36 @@ jobs:
 
       - name: Enforce quality and compatibility execution
         env:
+          CONFIGURATION_ONLY: ${{ needs.professional_authorization.outputs.configuration_fact_only == 'true' && needs.professional_authorization.outputs.candidate_requested != 'true' }}
+          CONFIGURATION_RESULT: ${{ needs.backend_impact_suite.result }}
+          TOOL_CHECKS: ${{ needs.professional_authorization.outputs.tool_checks }}
           EVENT_NAME: ${{ github.event_name }}
           QUALITY_RESULT: ${{ needs.professional_quality_checks.result }}
           PYTHON_RESULT: ${{ needs.python310_runtime_compatibility.result }}
+          PYTHON_REQUIRED: ${{ github.event_name != 'push' && (needs.professional_authorization.outputs.python310_tools != '' || needs.professional_authorization.outputs.candidate_requested == 'true') }}
         run: |
           set -euo pipefail
+          if [ "${CONFIGURATION_ONLY}" = true ]; then
+            # Installation and exact-scope fact/contract reconciliation already
+            # ran in backend_impact_suite. Do not repeat mechanism validation.
+            test "${CONFIGURATION_RESULT}" = success
+            if [ -n "${TOOL_CHECKS:-}" ]; then
+              test "${QUALITY_RESULT}" = success
+            else
+              test "${QUALITY_RESULT}" = skipped
+            fi
+            if [ "${PYTHON_REQUIRED}" = true ]; then
+              test "${PYTHON_RESULT}" = success
+            else
+              test "${PYTHON_RESULT}" = skipped
+            fi
+            exit 0
+          fi
           test "${QUALITY_RESULT}" = success
-          if [ "${EVENT_NAME}" = push ]; then
-            test "${PYTHON_RESULT}" = skipped
-          else
+          if [ "${PYTHON_REQUIRED}" = true ]; then
             test "${PYTHON_RESULT}" = success
+          else
+            test "${PYTHON_RESULT}" = skipped
           fi
 
       - name: Enforce control-plane tool check execution

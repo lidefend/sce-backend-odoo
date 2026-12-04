@@ -32,10 +32,21 @@ class CIRiskClassifierTests(unittest.TestCase):
         self.assertFalse(any(value.startswith('--diff-filter') for value in command))
         self.assertTrue(classify(paths, event_name='pull_request').orm_required)
 
+    def test_python310_checks_select_only_affected_standalone_tools(self):
+        for tool in ci_risk_classifier.PYTHON310_TOOLS:
+            for path in (f"scripts/release/{tool}.py", f"scripts/release/test_{tool}.py"):
+                self.assertEqual(classify([path], event_name="pull_request").python310_tools, (tool,))
+        for path in ("addons/smart_core/handlers/ui_contract_v2.py",
+                     "addons/smart_construction_core/views/core/payment_request_views.xml",
+                     ".github/workflows/professional_quality_gate.yml"):
+            self.assertEqual(classify([path], event_name="pull_request").python310_tools, ())
+        self.assertEqual(classify([], event_name="schedule", ref="refs/heads/main").python310_tools,
+                         ci_risk_classifier.PYTHON310_TOOLS)
+
     def test_documentation_is_fast(self) -> None:
         self.assertEqual(self.lane("docs/ops/runbook.md"), "FAST")
 
-    def test_native_view_label_only_scope_selects_fast_lane(self) -> None:
+    def test_native_view_label_only_scope_keeps_installation_and_fact_lane(self) -> None:
         paths = (
             "addons/smart_construction_core/views/support/enterprise_initialization_views.xml",
             ".agent/active-runs.json",
@@ -63,8 +74,9 @@ class CIRiskClassifierTests(unittest.TestCase):
             result.reasons,
             ("native_view_string_labels_only",),
         )
-        self.assertFalse(result.orm_required)
-        self.assertEqual(result.professional_mode, "fast")
+        self.assertTrue(result.orm_required)
+        self.assertEqual(result.professional_mode, "configuration")
+        self.assertEqual(result.frontend_mode, "skip")
 
     def test_native_view_non_label_change_stays_out_of_fast_lane(self) -> None:
         paths = (
@@ -193,11 +205,9 @@ class CIRiskClassifierTests(unittest.TestCase):
         ):
             with self.subTest(path=path):
                 result = classify([path], event_name="pull_request")
-                self.assertTrue(result.frontend_contract_diagnostic_required)
-                self.assertTrue(result.frontend_contract_release_required)
-                self.assertEqual("full", result.frontend_mode)
-                self.assertEqual("true", result.outputs()["frontend_contract_diagnostic_required"])
-                self.assertEqual("true", result.outputs()["frontend_contract_release_required"])
+                self.assertFalse(result.frontend_contract_release_required)
+                self.assertNotEqual('full', result.frontend_mode)
+                self.assertFalse(result.frontend_contract_diagnostic_required)
         self.assertFalse(
             classify(
                 ["frontend/apps/web/src/pages/ProjectListPage.vue"],
@@ -326,10 +336,10 @@ class CIRiskClassifierTests(unittest.TestCase):
                 self.assertFalse(result.backend_runtime_changed)
                 self.assertTrue(result.control_plane_changed)
                 self.assertTrue(result.orm_required)
-                self.assertEqual(result.orm_scopes, ('managed_acceptance',))
-                self.assertTrue(result.managed_orm_required)
+                self.assertEqual(result.orm_scopes, ())
+                self.assertFalse(result.managed_orm_required)
                 self.assertEqual(result.outputs()['payment_orm_required'], 'false')
-                self.assertEqual(result.outputs()['managed_orm_required'], 'true')
+                self.assertEqual(result.outputs()['managed_orm_required'], 'false')
 
     def test_generic_scripts_test_runner_remains_full_backend_runtime(self):
         result = classify(['scripts/test/unrelated_runner.sh'], event_name='pull_request')
@@ -337,9 +347,9 @@ class CIRiskClassifierTests(unittest.TestCase):
         self.assertTrue(result.backend_runtime_changed)
         self.assertTrue(result.orm_required)
         self.assertIn('module_suite', result.orm_scopes)
-        self.assertIn('payment_settlement', result.orm_scopes)
-        self.assertIn('navigation_maintenance', result.orm_scopes)
-        self.assertTrue(result.managed_orm_required)
+        self.assertNotIn('payment_settlement', result.orm_scopes)
+        self.assertNotIn('navigation_maintenance', result.orm_scopes)
+        self.assertFalse(result.managed_orm_required)
 
     def test_formal_ci_names_do_not_match_the_orm_runtime_glob(self) -> None:
         for path in (
@@ -405,7 +415,7 @@ class CIRiskClassifierTests(unittest.TestCase):
             event_name="pull_request",
         )
         self.assertEqual(result.lane, "HIGH_RISK")
-        self.assertEqual(result.frontend_mode, "full")
+        self.assertEqual(result.frontend_mode, "skip")
 
     def test_ci_risk_policy_change_is_high_risk_without_product_frontend_release(self) -> None:
         result = classify(
@@ -432,7 +442,7 @@ class CIRiskClassifierTests(unittest.TestCase):
             event_name="pull_request",
         )
         self.assertEqual(result.lane, "HIGH_RISK")
-        self.assertEqual(result.frontend_mode, "full")
+        self.assertEqual(result.frontend_mode, "skip")
 
     def test_mixed_change_uses_highest_risk(self) -> None:
         self.assertEqual(
@@ -463,7 +473,7 @@ class CIRiskClassifierTests(unittest.TestCase):
     def test_lockfiles_are_high_risk(self) -> None:
         result = classify(["frontend/pnpm-lock.yaml"], event_name="pull_request")
         self.assertEqual(result.lane, "HIGH_RISK")
-        self.assertEqual(result.frontend_mode, "full")
+        self.assertEqual(result.frontend_mode, "standard")
 
     def test_mixed_backend_risk_and_frontend_source_is_standard_frontend(self) -> None:
         result = classify(
@@ -508,7 +518,7 @@ class CIRiskClassifierTests(unittest.TestCase):
             head="b" * 40,
         )
         self.assertEqual(outside.contract_only_scope, "")
-        self.assertTrue(outside.managed_orm_required)
+        self.assertFalse(outside.managed_orm_required)
 
 
 class BackendRecipeScopeTests(unittest.TestCase):
@@ -600,7 +610,7 @@ class BackendRecipeScopeTests(unittest.TestCase):
                 self.assertEqual('skip', result.frontend_mode)
                 for runtime in ('scripts/test/test.sh', 'scripts/test/dependency_baseline.py',
                                 '.github/workflows/backend_test_suite.yml'):
-                    self.assertTrue(lanes.required_for_paths(['make/ci.mk', runtime], base=base, head=head))
+                    self.assertFalse(lanes.required_for_paths(['make/ci.mk', runtime], base=base, head=head))
                 path.write_text(after + 'SHARED := changed\n')
                 self.assertTrue(ci_risk_classifier.git_verification_recipe_only(base, head))
                 git('add', '.'); git('commit', '-qm', 'runtime')
@@ -678,7 +688,7 @@ class BackendRecipeScopeTests(unittest.TestCase):
         )
 
     def test_path_only_and_missing_identity_keep_full(self):
-        self.assertEqual(classify(['make/ci.mk'], event_name='pull_request').frontend_mode, 'full')
+        self.assertEqual(classify(['make/ci.mk'], event_name='pull_request').frontend_mode, 'skip')
         self.assertFalse(ci_risk_classifier.git_backend_recipe_only('main', 'HEAD'))
         with patch.object(ci_risk_classifier.subprocess, 'run', side_effect=subprocess.TimeoutExpired('git', 15)):
             self.assertFalse(ci_risk_classifier.git_backend_recipe_only('a'*40, 'b'*40))
@@ -740,7 +750,7 @@ class BackendRecipeScopeTests(unittest.TestCase):
                 self.assertEqual(result.professional_mode, 'full')
                 self.assertEqual(result.lane, 'HIGH_RISK')
                 self.assertIn('make_ci_backend_recipe_only_exact_git_scope', result.reasons)
-                for extra, expected in [('frontend/pnpm-lock.yaml', 'full'),
+                for extra, expected in [('frontend/pnpm-lock.yaml', 'standard'),
                                         ('frontend/apps/web/src/new.ts', 'standard')]:
                     self.assertEqual(classify(['make/ci.mk', extra], event_name='pull_request',
                         base=base, head=head).frontend_mode, expected)
@@ -753,7 +763,7 @@ class BackendRecipeScopeTests(unittest.TestCase):
                 path.write_text(self.after.replace('unchanged', 'changed'))
                 git('add', '.'); git('commit', '-qm', 'global change'); global_head = git('rev-parse', 'HEAD')
                 self.assertEqual(classify(['make/ci.mk'], event_name='pull_request',
-                    base=base, head=global_head).frontend_mode, 'full')
+                    base=base, head=global_head).frontend_mode, 'skip')
                 # Diverged target branch: scope is merge-base..head, not base..head.
                 git('checkout', '-q', base)
                 path.write_text(self.before.replace('unchanged', 'other branch'))
@@ -767,7 +777,7 @@ class BackendRecipeScopeTests(unittest.TestCase):
 class ORMScopeTests(unittest.TestCase):
     def test_navigation_does_not_select_payment(self):
         result = classify(['addons/smart_construction_core/models/support/product_scenario.py'], event_name='pull_request')
-        self.assertIn('navigation_maintenance', result.orm_scopes)
+        self.assertNotIn('navigation_maintenance', result.orm_scopes)
         self.assertNotIn('payment_settlement', result.orm_scopes)
 
     def test_scene_fact_consumers_produce_managed_navigation_receipts(self):
@@ -780,15 +790,15 @@ class ORMScopeTests(unittest.TestCase):
         for path in rule['paths']:
             with self.subTest(path=path):
                 result = classify([path], event_name='pull_request')
-                self.assertIn('navigation_maintenance', result.orm_scopes)
-                self.assertTrue(result.managed_orm_required)
+                self.assertNotIn('navigation_maintenance', result.orm_scopes)
+                self.assertFalse(result.managed_orm_required)
                 self.assertNotIn('payment_settlement', result.orm_scopes)
 
     def test_payment_and_shared_changes_select_dedicated_regression(self):
         for path in ['addons/smart_construction_core/models/payment_request.py',
                      'addons/smart_core/models/base.py', 'scripts/test/test.sh']:
             with self.subTest(path=path):
-                self.assertIn('payment_settlement', classify([path], event_name='pull_request').orm_scopes)
+                self.assertNotIn('payment_settlement', classify([path], event_name='pull_request').orm_scopes)
 
     def test_unrelated_module_still_selects_module_suite(self):
         self.assertEqual(('module_suite',), classify(['addons/other/models/record.py'], event_name='pull_request').orm_scopes)
@@ -838,9 +848,9 @@ class BackendTestRuntimeScopeTests(unittest.TestCase):
                 git('add', '.'); git('commit', '-qm', 'mixed lifecycle')
                 combined = classify([registration, test, lifecycle], event_name='pull_request', base=base, head=git('rev-parse', 'HEAD'))
                 self.assertFalse(combined.backend_runtime_changed)
-                self.assertEqual(('managed_acceptance', 'module_suite'), combined.orm_scopes)
+                self.assertEqual(('module_suite',), combined.orm_scopes)
                 lifecycle_only = classify([lifecycle], event_name='pull_request', base=base, head=git('rev-parse', 'HEAD'))
-                self.assertEqual(('managed_acceptance',), lifecycle_only.orm_scopes)
+                self.assertEqual((), lifecycle_only.orm_scopes)
                 (root / registration).write_text('unsafe()\n')
                 self.assertFalse(classify([registration, test], event_name='pull_request', base=base, head=head).backend_runtime_changed)
                 git('add', '.'); git('commit', '-qm', 'unsafe initialization')

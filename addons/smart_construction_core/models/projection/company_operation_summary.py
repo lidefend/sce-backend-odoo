@@ -130,7 +130,8 @@ class ScCompanyOperationSummary(models.Model):
             "公司财务收入",
             [
                 ("active", "=", True),
-                ("business_category_id.code", "=", "finance.receipt.company"),
+                ("source_kind", "=", "receipt_income"),
+                ("income_category", "=", "公司财务收入"),
             ]
             + self._date_month_domain("date_receipt"),
             {"create": False, "search_default_group_income_category": 1},

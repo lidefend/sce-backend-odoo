@@ -21,46 +21,47 @@ from typing import Any
 
 from odoo.addons.smart_construction_core.services.locked_menu_policy_contract import (
     LockedMenuPolicyContractError,
-    default_contract_paths,
-    load_locked_menu_policy_contract,
     role_catalog,
     role_catalog_bindings,
     role_catalog_resolution,
 )
 
 SOURCE_KIND = "formal_product_role_catalog_contract_projection"
-SOURCE_AUTHORITIES = ("formal_business_product_menu_policy.v1",)
+SOURCE_AUTHORITIES = ("sc.edition.release.snapshot.policy.role_catalog",)
 NO_BUSINESS_FACT_AUTHORITY = True
 PROVIDER_KEY = "role_catalog_contract"
 
-_CACHE: dict[str, Any] = {}
+def load_database_role_contract(env, *, published=True):
+    """Read effective role declarations; disk baselines are never a fallback."""
+    if env is None:
+        raise ValueError('role facts require a database identity')
+    key = str(env.context.get('product_key') or env.context.get('delivery_product_key') or 'construction.standard')
+    if published:
+        from odoo.addons.smart_core.delivery.product_policy_service import ProductPolicyService
+        service = ProductPolicyService(env)
+        # A remote/unavailable authority must never silently become local facts.
+        published = (service._platform_policy_db() != env.cr.dbname
+                     or service.has_active_release_snapshot(product_key=key))
+        if published:
+            policy = service.get_published_policy(product_key=key)
+    if not published:
+        record = env['sc.product.policy'].sudo().search([('product_key', '=', key), ('active', '=', True)], limit=1)
+        policy = record.to_runtime_dict() if record else None
+    if not isinstance(policy, dict) or not policy.get('role_catalog'):
+        raise ValueError('database role catalog is unavailable: ' + key)
+    import hashlib
+    import json
+    digest = hashlib.sha256(json.dumps(policy, sort_keys=True, default=str).encode()).hexdigest()
+    return {'payload': {'role_catalog': policy['role_catalog']},
+            'products': {key: policy}, 'sha256': digest,
+            'path': 'sc.edition.release.snapshot' if published else 'sc.product.policy'}
 
 
-def _contract_stamp() -> tuple | None:
-    baseline, checksum = default_contract_paths()
+def load_role_catalog_contract(env=None, *, published=True) -> dict:
+    """Project the published database role catalog into resolver-ready maps."""
+    result: dict[str, Any] = {"status": "unavailable", "reason": "database_role_facts_unavailable"}
     try:
-        baseline_stat = baseline.stat()
-        checksum_stat = checksum.stat()
-    except OSError:
-        return None
-    return (
-        str(baseline),
-        baseline_stat.st_mtime_ns,
-        baseline_stat.st_size,
-        str(checksum),
-        checksum_stat.st_mtime_ns,
-        checksum_stat.st_size,
-    )
-
-
-def load_role_catalog_contract() -> dict:
-    """Project ``role_catalog`` into resolver-ready maps, cached by file stamp."""
-    stamp = _contract_stamp()
-    if stamp is not None and _CACHE.get("stamp") == stamp:
-        return _CACHE["value"]
-    result: dict[str, Any] = {"status": "unavailable", "reason": "contract_files_missing"}
-    try:
-        contract = load_locked_menu_policy_contract()
+        contract = load_database_role_contract(env, published=published)
         catalog = role_catalog(contract)
         resolution = role_catalog_resolution(contract)
         if not catalog or not resolution.get("precedence"):
@@ -92,9 +93,6 @@ def load_role_catalog_contract() -> dict:
         result = {"status": "unavailable", "reason": exc.code, "detail": exc.detail}
     except Exception as exc:  # pragma: no cover - defensive, never break login
         result = {"status": "unavailable", "reason": type(exc).__name__}
-    if stamp is not None:
-        _CACHE["stamp"] = stamp
-        _CACHE["value"] = result
     return result
 
 
@@ -107,7 +105,7 @@ def _merged_order(declared, base) -> tuple:
     return tuple(ordered)
 
 
-def apply_contract_role_catalog(base: dict | None) -> tuple[dict, dict]:
+def apply_contract_role_catalog(base: dict | None, env=None) -> tuple[dict, dict]:
     """Overlay the contract-declared role catalog onto the provider slot.
 
     Roles declared by the contract are authoritative for their own group
@@ -133,7 +131,7 @@ def apply_contract_role_catalog(base: dict | None) -> tuple[dict, dict]:
         "role_count": len(source.get("role_precedence") or ()),
     }
 
-    contract = load_role_catalog_contract()
+    contract = load_role_catalog_contract(env)
     overlaid: list[str] = []
     if contract.get("status") == "ok":
         projected["role_precedence"] = _merged_order(contract.get("role_precedence"), projected["role_precedence"])

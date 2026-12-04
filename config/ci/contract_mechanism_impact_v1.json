@@ -5,20 +5,11 @@
   "inventory": "config/ci/contract_generation_mechanisms_v1.json",
   "factors": {
     "generation_and_resolution": [
-      "addons/smart_core/app_config_engine/*.py",
-      "addons/smart_core/core/*contract*.py",
-      "addons/smart_core/core/contract_runtime/**",
+      "addons/smart_core/app_config_engine/**/*.py",
       "addons/smart_core/core/unified_page_contract_v2_*.py",
-      "addons/smart_core/handlers/*contract*.py",
-      "addons/smart_core/model/*contract*.py",
-      "addons/smart_core/utils/*contract*.py",
-      "addons/smart_construction_core/core_extension_contract_normalizers.py",
-      "addons/smart_core/core/*.py",
-      "addons/smart_core/utils/*.py",
-      "addons/smart_core/handlers/*.py",
-      "addons/smart_core/model/*.py",
-      "addons/smart_core/models/*.py",
-      "addons/smart_core/controllers/*.py"
+      "addons/smart_core/core/contract_runtime/*.py",
+      "addons/smart_core/handlers/ui_contract*.py",
+      "addons/smart_construction_core/core_extension_contract_normalizers.py"
     ],
     "frontend_interpretation": [
       "frontend/apps/web/src/app/contracts/**",
@@ -66,6 +57,25 @@
       "config/ci/contract_mechanism_impact_v1.json",
       "config/ci/contract_generation_mechanisms_v1.json",
       "scripts/ci/contract_mechanism_impact.py"
+    ],
+    "runtime_dispatch": [
+      "addons/smart_core/controllers/intent_dispatcher.py",
+      "addons/smart_core/core/intent_router.py",
+      "addons/smart_core/security/intent_permission.py",
+      "addons/smart_core/core/native_operation_proxy.py",
+      "addons/smart_core/core/api_data_execution_policy.py",
+      "addons/smart_core/handlers/api_data*.py",
+      "addons/smart_core/handlers/execute_button.py",
+      "addons/smart_core/core/intent_operation_policy.py",
+      "addons/smart_core/core/extension_loader.py",
+      "addons/smart_core/core/http_result_policy.py",
+      "addons/smart_core/core/request_identity.py",
+      "addons/smart_core/core/work_item_action_authority.py"
+    ],
+    "shared_mechanism_dependencies": [
+      "addons/smart_core/core/base_handler.py",
+      "addons/smart_core/core/intent_execution_result.py",
+      "addons/smart_core/utils/extension_hooks.py"
     ]
   },
   "configuration_patterns": [
@@ -74,11 +84,16 @@
     "addons/*/data/*.json",
     "customer_addons/*/views/*.xml",
     "customer_addons/*/data/*.xml",
-    "customer_addons/*/data/*.json"
+    "customer_addons/*/data/*.json",
+    "addons/*/security/*.xml",
+    "addons/*/security/*.csv",
+    "customer_addons/*/security/*.xml",
+    "customer_addons/*/security/*.csv"
   ],
   "presentation_patterns": [
     "frontend/apps/web/src/**",
     "frontend/packages/ui/src/**",
     "frontend/packages/design-tokens/**"
-  ]
+  ],
+  "generation_input_manifest": "scripts/verify/unified_page_contract_v2_assembler_guard.py"
 }

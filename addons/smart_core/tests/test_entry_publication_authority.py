@@ -525,11 +525,14 @@ class EntryPublicationTest(unittest.TestCase):
         }
         exec(compile(ast.Module(body=[method], type_ignores=[]), str(path), "exec"), scope)
         menus._nav_target_index = scope[method.name]
-        node = {"key": "published.aggregate", "menu_id": 42, "meta": {"action_id": 775,
-                "business_category_options": [{"menu_id": 43, "menu_xmlid": "product.category"}]}}
+        node = {
+            "key": "published.aggregate",
+            "menu_id": 42,
+            "meta": {"action_id": 775, "menu_key": "published.aggregate"},
+            "entry_target": {"compatibility_refs": {"menu_id": 43}},
+        }
         target = menus._nav_target_index([node])[(42, 775)]
         self.assertEqual(target["menu_key"], "published.aggregate")
-        self.assertEqual(target["business_category_options"], node["meta"]["business_category_options"])
         # Execute the real publication key reader after route projection.
         path = ROOT / "delivery/effective_delivery_inputs.py"
         key_reader = next(n for n in ast.parse(path.read_text()).body
@@ -537,10 +540,10 @@ class EntryPublicationTest(unittest.TestCase):
         scope = {"_text": lambda value: str(value or "").strip()}
         exec(compile(ast.Module(body=[key_reader], type_ignores=[]), str(path), "exec"), scope)
         authority = {"primary_actions": [{"action_id": 775, "menu_id": 42, **target}]}
-        for release_key in ("published.aggregate", "product.category", "system.menu_43"):
+        for release_key, expected_count in (("published.aggregate", 1), ("system.menu_42", 1), ("system.menu_43", 0)):
             result = self.project(authority, filter_nodes=lambda nodes: [
                 row for row in nodes if release_key in scope["_node_release_gate_keys"](row)])
-            self.assertEqual(len(result["primary_actions"]), 1, release_key)
+            self.assertEqual(len(result["primary_actions"]), expected_count, release_key)
 
     def test_shared_normalizer_resolves_current_refs_and_preserves_scene(self):
         path = ROOT / "delivery/delivery_engine.py"

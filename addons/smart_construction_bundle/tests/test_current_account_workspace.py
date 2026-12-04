@@ -64,42 +64,36 @@ class TestCurrentAccountWorkspace(BusinessTransactionCase):
             (
                 workspace.action_project_borrow_company,
                 "sc.financing.loan",
-                "finance.loan.project_borrow_company",
                 False,
             ),
             (
                 workspace.action_project_repay_company,
                 "sc.expense.claim",
-                "finance.repayment.project_company",
                 False,
             ),
             (
                 workspace.action_contractor_borrow_project,
                 "sc.financing.loan",
-                "finance.loan.contractor_project_borrow",
                 True,
             ),
             (
                 workspace.action_contractor_repay_project,
                 "sc.expense.claim",
-                "finance.repayment.contractor_project",
                 True,
             ),
             (
                 workspace.action_account_transfer,
                 "sc.fund.account.operation",
-                "finance.fund.transfer",
                 False,
             ),
         )
         resolved = 0
-        for call, model, category, needs_partner in cases:
+        for call, model, needs_partner in cases:
             action = call()
             resolved += 1
             self.assertEqual(action["res_model"], model)
             self.assertEqual(action["view_mode"], "form")
             self.assertEqual(action["context"]["default_project_id"], self.project.id)
-            self.assertEqual(action["context"]["default_business_category_code"], category)
             self.assertEqual(action["menu_id"], self.env.ref("smart_construction_core.menu_sc_product_current_account_v1").id)
             if needs_partner:
                 self.assertEqual(action["context"]["default_partner_id"], self.partner.id)

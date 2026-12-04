@@ -4,7 +4,6 @@ from odoo import SUPERUSER_ID, api
 
 PRODUCT_CONFIG_PARENT_XMLID = "smart_construction_core.menu_sc_business_config_center"
 PRODUCT_CONFIG_MENU_XMLIDS = (
-    "smart_construction_core.menu_sc_business_category",
     "smart_construction_core.menu_sc_dictionary",
     "smart_construction_core.menu_sc_project_cost_code",
     "smart_construction_core.menu_sc_project_stage_requirement_items",

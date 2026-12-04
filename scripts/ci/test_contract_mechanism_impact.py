@@ -13,13 +13,122 @@ except ImportError:
 
 
 class ContractMechanismImpactTests(unittest.TestCase):
+    def test_explicit_generation_baseline_dispatches_guarded_target_and_preserves_failure(self):
+        from types import SimpleNamespace
+        with patch('sys.argv', ['contract_mechanism_impact.py', '--generation-baseline']), \
+                patch.object(impact.subprocess, 'run', return_value=SimpleNamespace(returncode=7)) as run:
+            with self.assertRaises(SystemExit) as raised:
+                impact.main()
+        self.assertEqual(raised.exception.code, 7)
+        run.assert_called_once_with(
+            ['make', '--no-print-directory', 'verify.contract.generation.baseline'], cwd=impact.ROOT)
+
+    def test_reviewed_baseline_binds_product_inputs_and_base_not_branch_or_sha_churn(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            def git(*args):
+                return subprocess.run(['git', *args], cwd=root, check=True,
+                                      text=True, capture_output=True).stdout.strip()
+            git('init', '-q')
+            git('config', 'user.email', 'ci@example.invalid')
+            git('config', 'user.name', 'CI')
+            source = root / 'addons/core/handler.py'
+            source.parent.mkdir(parents=True)
+            source.write_text('before')
+            git('add', '.'); git('commit', '-qm', 'base')
+            base = git('rev-parse', 'HEAD')
+            source.write_text('reviewed generation cleanup')
+            git('add', '.'); git('commit', '-qm', 'reviewed')
+            anchor = git('rev-parse', 'HEAD')
+            policy = root / 'config/ci/contract_generation_mechanisms_v1.json'
+            policy.parent.mkdir(parents=True)
+            policy.write_text(json.dumps({'reviewed_baselines': [{
+                'id': 'test', 'base': base, 'reviewed_input_head': anchor}]}))
+            git('add', '.'); git('commit', '-qm', 'register obligation')
+            candidate = git('rev-parse', 'HEAD')
+            scope = impact.reviewed_generation_baseline(root=root, base=base, head=candidate)
+            self.assertEqual(len(scope['selectors']), 3)
+            self.assertIsNotNone(impact.reviewed_generation_baseline(root=root, base=base, head='WORKTREE'))
+            source.write_text('dirty unreviewed mechanism')
+            self.assertIsNone(impact.reviewed_generation_baseline(root=root, base=base, head='WORKTREE'))
+            source.write_text('reviewed generation cleanup')
+            added = root / 'addons/core/untracked.py'
+            added.write_text('new dependency')
+            self.assertIsNone(impact.reviewed_generation_baseline(root=root, base=base, head='WORKTREE'))
+            added.unlink()
+            self.assertIsNotNone(impact.reviewed_generation_baseline(root=root, base=base, head='WORKTREE'))
+
+            self.assertIsNone(impact.reviewed_generation_baseline(root=root, base=anchor, head=candidate))
+            for path in ('addons/core/handler.py', 'addons/core/new.py',
+                         'contracts/protocol.json', 'scripts/test/test.sh'):
+                file = root / path
+                file.parent.mkdir(parents=True, exist_ok=True)
+                old = file.read_text() if file.exists() else None
+                file.write_text('unreviewed input')
+                git('add', '.'); git('commit', '-qm', 'change input')
+                self.assertIsNone(impact.reviewed_generation_baseline(
+                    root=root, base=base, head=git('rev-parse', 'HEAD')), path)
+                if old is None:
+                    file.unlink()
+                else:
+                    file.write_text(old)
+                git('add', '.'); git('commit', '-qm', 'restore input')
+                self.assertIsNotNone(impact.reviewed_generation_baseline(
+                    root=root, base=base, head=git('rev-parse', 'HEAD')))
+
+    def test_acl_csv_maps_only_changed_permission_facts(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            def git(*args):
+                return subprocess.run(['git', *args], cwd=root, check=True,
+                                      text=True, capture_output=True).stdout.strip()
+            git('init', '-q')
+            git('config', 'user.email', 'ci@example.invalid')
+            git('config', 'user.name', 'CI')
+            path = 'addons/smart_construction_core/security/ir.model.access.csv'
+            file = root / path
+            file.parent.mkdir(parents=True)
+            header = 'id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink\n'
+            original = header + 'acl,Access,model_x,base.group_user,1,1,0,0\nother,Other,model_y,,1,0,0,0\n'
+            file.write_text(original)
+            carrier = root / impact.CONFIG_TEST_PATH
+            carrier.parent.mkdir(parents=True)
+            carrier.write_text('class TestConfigurationFactValidity: pass\n')
+            (file.parents[1] / '__manifest__.py').write_text(repr({'data': ['security/ir.model.access.csv']}))
+            git('add', '.')
+            git('commit', '-qm', 'baseline')
+            base = git('rev-parse', 'HEAD')
+            file.write_text(original.replace('base.group_user,1,1', ',1,0'))
+            scope = impact.native_configuration_scope([path], root=root, base=base)
+            self.assertNotIn('unresolved_fact_scope', scope)
+            self.assertEqual([['acl', 'ir.model.access']], scope['record_identities'][path])
+            self.assertEqual({'group_id', 'perm_write'}, set(scope['changed_values'][path]['acl']))
+            self.assertEqual([path], scope['authorization_paths'])
+            with patch.object(risk, 'ROOT', root):
+                result = risk.classify([path], event_name='pull_request', base=base, head='WORKTREE')
+            self.assertEqual('configuration', result.professional_mode)
+            self.assertEqual('skip', result.frontend_mode)
+            self.assertFalse(result.backend_runtime_changed)
+            with patch.object(risk, 'ROOT', root):
+                mixed = risk.classify([path, 'scripts/ci/backend_suite_plan.py'],
+                                      event_name='pull_request', base=base, head='WORKTREE')
+            self.assertEqual('configuration', mixed.professional_mode)
+            self.assertEqual([path], mixed.configuration_fact_scope['paths'])
+            self.assertFalse(mixed.managed_orm_required)
+            self.assertEqual('skip', mixed.frontend_mode)
+            for invalid in (original.replace('1,1,0,0', '1,maybe,0,0'),
+                            original + 'acl,Duplicate,model_x,,1,0,0,0\n'):
+                file.write_text(invalid)
+                self.assertIn('unresolved_fact_scope', impact.native_configuration_scope([path], root=root, base=base))
+
     def test_facts_are_inputs_not_mechanism_changes(self):
         paths = ['addons/smart_construction_core/views/core/project_views.xml',
                  'addons/smart_construction_core/data/business_categories.xml',
                  'addons/smart_construction_core/data/product_menu_source.json']
         result = impact.assess(paths)
         self.assertFalse(result['mechanism_changed'])
-        self.assertEqual(sorted(paths), result['configuration_facts'])
+        self.assertEqual(sorted(paths[:2]), result['configuration_facts'])
+        self.assertEqual([paths[2]], result['configuration_artifacts'])
         self.assertEqual('inherited_locked_mechanism', result['alignment'])
         self.assertFalse(result['tests_executed'])
         self.assertFalse(risk.classify(paths, event_name='pull_request').frontend_contract_release_required)
@@ -48,16 +157,28 @@ class ContractMechanismImpactTests(unittest.TestCase):
         self.assertFalse(result['mechanism_changed'])
         self.assertEqual(['scripts/ci/contract_mechanism_impact.py'], result['assessment_inputs'])
 
+    def test_dispatch_and_generation_have_independent_ci_responsibilities(self):
+        dispatch = 'addons/smart_core/core/native_operation_proxy.py'
+        generation = 'addons/smart_core/core/native_view_projection.py'
+        for paths, expected in (([dispatch], (False, True)), ([generation], (True, False)),
+                                ([dispatch, generation], (True, True))):
+            result = impact.assess(paths)
+            self.assertEqual(expected, (result['contract_generation_changed'], result['runtime_dispatch_changed']))
+        result = risk.classify([dispatch], event_name='pull_request')
+        self.assertFalse(result.frontend_contract_release_required)
+        self.assertTrue(result.orm_required)
+        self.assertEqual('true', result.outputs()['runtime_dispatch_changed'])
+
     def test_invalid_paths_do_not_inherit_alignment(self):
         for path in ('../x', '/absolute', 'a\\b', ''):
             self.assertTrue(impact.assess([path])['mechanism_changed'])
 
-    def test_policy_change_cannot_certify_its_own_runtime_change(self):
+    def test_verification_policy_does_not_turn_configuration_into_mechanism(self):
         result = impact.assess(['config/ci/contract_mechanism_impact_v1.json',
                                 'addons/example/views/form.xml'])
-        self.assertTrue(result['mechanism_changed'])
-        self.assertIn('assessment_and_runtime_changed_together',
-                      result['factor_hits']['addons/example/views/form.xml'])
+        self.assertFalse(result['mechanism_changed'])
+        self.assertEqual(['config/ci/contract_mechanism_impact_v1.json'], result['assessment_inputs'])
+        self.assertEqual(['addons/example/views/form.xml'], result['configuration_facts'])
 
     def test_local_plan_and_remote_consume_the_same_factor_decision(self):
         from scripts.verify.frontend_dev_incremental import remote_scope_projection
@@ -66,6 +187,22 @@ class ContractMechanismImpactTests(unittest.TestCase):
             local = remote_scope_projection(paths)['contractMechanismImpact']
             remote = risk.classify(paths, event_name='pull_request').mechanism_impact
             self.assertEqual(local, remote)
+
+    def test_permission_data_changes_neither_mechanism(self):
+        paths = ['addons/smart_construction_core/security/ir.model.access.csv',
+                 'addons/smart_construction_core/security/sc_record_rules.xml']
+        result = impact.assess(paths)
+        self.assertEqual(paths, result['configuration_facts'])
+        self.assertFalse(result['contract_generation_changed'])
+        self.assertFalse(result['runtime_dispatch_changed'])
+
+    def test_manifest_data_is_fact_but_depends_and_hooks_are_mechanisms(self):
+        old = repr({'depends': ['base'], 'data': ['views/a.xml']})
+        self.assertTrue(impact.manifest_data_only(old, repr({'depends': ['base'], 'data': ['views/b.xml']})))
+        for value in ({'depends': ['web'], 'data': ['views/b.xml']},
+                      {'depends': ['base'], 'post_init_hook': 'hook', 'data': ['views/b.xml']},
+                      {'depends': ['base'], 'data': ['code.py']}):
+            self.assertFalse(impact.manifest_data_only(old, repr(value)))
 
     def test_vue_style_proof_rejects_rules_and_bindings(self):
         old = '<template><div>{{ label }}</div></template>\n<script setup>const label = 1</script>\n<style scoped>div { color: red; }</style>\n'
@@ -125,7 +262,7 @@ class ContractMechanismImpactTests(unittest.TestCase):
             file.write_text(original.replace('col="2"', 'col="4"'))
             with patch.object(local, 'ROOT', root), patch.object(local, 'resolve_run', return_value=('run', {'baseline_sha': base})):
                 selected = local.select_iteration_targets([path])
-            self.assertIn(impact.CONFIG_TARGET, selected)
+            self.assertEqual([impact.CONFIG_TARGET], selected)
             self.assertFalse(any(p.endswith(('.module_baseline', '.orm')) and p != impact.CONFIG_TARGET for p in selected))
             git('add', '.'); git('commit', '-qm', 'layout'); head = git('rev-parse', 'HEAD')
             remote = impact.native_configuration_scope([path], root=root, base=base, head=head)
@@ -133,14 +270,42 @@ class ContractMechanismImpactTests(unittest.TestCase):
             self.assertEqual(impact.CONFIG_MODULE, remote['module'])
             self.assertEqual([path], remote['paths'])
             self.assertIsNone(impact.native_configuration_scope([path, 'addons/smart_core/core/native_view_projection.py'], root=root, base=base, head=head))
-            for invalid in (original.replace('col="2"', 'groups="base.group_system"'),
-                            original.replace('name="name"', 'name="name" domain="[]"'),
-                            original.replace('model="ir.ui.view"', 'model="ir.rule"'),
+            for permission in (original.replace('col="2"', 'groups="base.group_system"'),
+                               original.replace('name="name"', 'name="name" domain="[]"')):
+                file.write_text(permission)
+                permission_scope = impact.native_configuration_scope([path], root=root, base=base)
+                self.assertIsNotNone(permission_scope)
+                self.assertEqual([path], permission_scope['authorization_paths'])
+                self.assertEqual(['database_installation', 'installed_facts_to_generated_contract'], permission_scope['evidence_obligations'])
+                with patch.object(risk, 'ROOT', root):
+                    config_risk = risk.classify([path], event_name='pull_request', base=base, head='WORKTREE')
+                self.assertEqual(('module_suite',), config_risk.orm_scopes)
+                self.assertEqual('skip', config_risk.frontend_mode)
+                self.assertEqual('configuration', config_risk.professional_mode)
+                self.assertFalse(config_risk.backend_runtime_changed)
+                self.assertFalse(config_risk.managed_orm_required)
+                self.assertFalse(config_risk.frontend_contract_release_required)
+            file.write_text(original.replace('</odoo>', '<record id="added" model="ir.ui.view"><field name="name">Added view</field></record></odoo>'))
+            added_scope = impact.native_configuration_scope([path], root=root, base=base)
+            self.assertNotIn('unresolved_fact_scope', added_scope)
+            self.assertIn('name', added_scope['changed_values'][path]['added'])
+            for invalid in (original.replace('model="ir.ui.view"', 'model="unknown.configuration"'),
                             original.replace('id="view"', 'id="new_view"'),
                             '<odoo><function model="x" name="write"/></odoo>'):
                 file.write_text(invalid)
-                self.assertIsNone(impact.native_configuration_scope([path], root=root, base=base))
+                self.assertIn('unresolved_fact_scope', impact.native_configuration_scope([path], root=root, base=base))
             file.write_text(original.replace('col="2"', 'col="4"'))
+            json_path = 'addons/smart_construction_core/data/example.json'
+            (root / json_path).parent.mkdir(parents=True, exist_ok=True)
+            (root / json_path).write_text('{}')
+            (root / f'addons/{impact.CONFIG_MODULE}/__manifest__.py').write_text(repr({'data': ['views/core/contract_views.xml', 'data/example.json']}))
+            git('add', '.'); git('commit', '-qm', 'json fact baseline'); json_base = git('rev-parse', 'HEAD')
+            (root / json_path).write_text('{"value": 1}')
+            unresolved = impact.native_configuration_scope([json_path], root=root, base=json_base)
+            self.assertIn('unresolved_fact_scope', unresolved)
+            with patch.object(local, 'ROOT', root), patch.object(local, 'resolve_run', return_value=('run', {'baseline_sha': json_base})):
+                self.assertEqual([impact.CONFIG_TARGET], local.select_iteration_targets([json_path]))
+            (root / f'addons/{impact.CONFIG_MODULE}/__manifest__.py').write_text(repr({'data': ['views/core/contract_views.xml']}))
             carrier.write_text('changed carrier\n')
             self.assertIsNone(impact.native_configuration_scope([path], root=root, base=base))
 

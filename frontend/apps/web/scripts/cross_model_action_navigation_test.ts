@@ -13,12 +13,7 @@ const sourceQuery = {
   menu_id: '501',
   action_id: '502',
   view_id: '503',
-  current_business_category_code: 'source.category',
-  default_business_category_code: 'source.category',
-  current_business_category_label: '来源业务',
-  default_business_category_label: '来源业务',
   entry_title: 'Create source document',
-  allowed_business_category_codes: 'source.category',
   search: 'source search',
   field_filter: JSON.stringify({
     identity: 'name@/search[1]/field[1]',
@@ -39,7 +34,7 @@ const sourceQuery = {
 
 const crossModelResult = {
   action_id: 626,
-  context_raw: "{'default_source_id': 7, 'current_business_category_code': 'target.category'}",
+  context_raw: "{'default_source_id': 7}",
   entry_target: {
     type: 'compatibility',
     route: '/f/x.target/new',
@@ -63,11 +58,6 @@ assert.equal(crossModelQuery.action_id, 626, 'backend target action replaces the
 assert.equal(crossModelQuery.menu_id, 627, 'backend target menu replaces the source menu');
 assert.equal(crossModelQuery.context_raw, crossModelResult.context_raw, 'backend target context stays authoritative and opaque');
 for (const key of [
-  'current_business_category_code',
-  'default_business_category_code',
-  'current_business_category_label',
-  'default_business_category_label',
-  'allowed_business_category_codes',
   'search',
   'field_filter',
   'group_by',
@@ -87,13 +77,10 @@ const sameModelQuery = actionResponseNavQuery(sourceQuery, {
     compatibility_refs: { model: 'x.source', action_id: 700 },
   },
 }, undefined, { currentModel: 'x.source' });
-assert.equal(sameModelQuery.current_business_category_code, 'source.category', 'same-model actions retain business context');
 assert.equal(sameModelQuery.search, 'source search', 'same-model actions retain collection context');
 assert.equal(sameModelQuery.field_filter, sourceQuery.field_filter, 'same-model actions retain field-query context');
 assert.equal(sameModelQuery.entry_context, sourceQuery.entry_context, 'same-model actions retain validated workspace context');
 assert.equal(sameModelQuery.entry_title, undefined, 'presentation titles never persist in the address bar');
-assert.equal(sameModelQuery.current_business_category_label, undefined, 'presentation category labels never persist');
-assert.equal(sameModelQuery.default_business_category_label, undefined, 'paired presentation category labels never persist');
 
 const sameModelActionViewTarget = buildContractActionRouteTarget({
   nextActionId: 700,
@@ -114,18 +101,23 @@ assert.equal(sameModelActionViewTarget.query.menu_id, 701, 'an explicit backend 
 const unknownModelQuery = actionResponseNavQuery(sourceQuery, { action_id: 701 }, undefined, {
   currentModel: 'x.source',
 });
-assert.equal(unknownModelQuery.current_business_category_code, 'source.category', 'an unknown target model does not guess a boundary');
+assert.deepEqual(unknownModelQuery, {
+  action_id: 701,
+  hud: '1',
+  search: sourceQuery.search,
+  field_filter: sourceQuery.field_filter,
+  group_by: sourceQuery.group_by,
+  list_offset: sourceQuery.list_offset,
+  entry_context: sourceQuery.entry_context,
+}, 'an unknown target model does not guess a model boundary');
 
 const explicitRouteTarget = actionResponseRouteTarget(sourceQuery, {
   path: '/f/x.target/new',
   query: {
     context_raw: "{'target_query_wins': True}",
-    current_business_category_code: 'target.category',
   },
 }, crossModelResult, undefined, { currentModel: 'x.source' });
 assert.equal(explicitRouteTarget.query.context_raw, "{'target_query_wins': True}", 'explicit target query wins over response and carry state');
-assert.equal(explicitRouteTarget.query.current_business_category_code, 'target.category', 'target-declared business context is retained');
-assert.equal(explicitRouteTarget.query.default_business_category_code, undefined, 'stale paired defaults are not reconstructed');
 
 const actionViewTarget = buildContractActionRouteTarget({
   nextActionId: 626,
@@ -139,7 +131,6 @@ const actionViewTarget = buildContractActionRouteTarget({
 });
 assert.equal(actionViewTarget.query.menu_id, 627, 'collection actions use the backend target menu across models');
 assert.equal(actionViewTarget.query.action_id, 626, 'collection actions use the backend target action');
-assert.equal(actionViewTarget.query.current_business_category_code, undefined, 'collection actions do not leak source business context');
 assert.equal(actionViewTarget.query.search, undefined, 'collection actions do not leak source list state');
 assert.equal(actionViewTarget.query.context_raw, crossModelResult.context_raw, 'collection actions preserve response context');
 
@@ -162,14 +153,12 @@ assert.equal(pushed.path, '/f/x.target/new', 'the backend target route is preser
 const pushedQuery = pushed.query as Record<string, unknown>;
 assert.equal(pushedQuery.action_id, 626, 'the real navigation route uses the target action');
 assert.equal(pushedQuery.menu_id, 627, 'the real navigation route uses the target menu');
-assert.equal(pushedQuery.current_business_category_label, undefined, 'the real navigation route cannot inherit a source-model label');
 assert.equal(pushedQuery.context_raw, crossModelResult.context_raw, 'the real navigation route preserves backend context');
 assert.equal(pushedQuery.entry_title, undefined, 'the normalized target does not carry a presentation title');
 
 const targetPageIdentity = resolveProductPageIdentity(buildContractFormPageIdentity({
   action: { name: 'Persisted target action' },
   authoritativeActionName: 'Create target settlement',
-  businessCategoryLabel: 'Target business category',
   contract: { head: { title: 'Target product contract' } },
   formData: {},
   isCreate: true,
@@ -212,7 +201,6 @@ assert.equal(await rawOnlyNavigation.navigateActionResponseResult({
     entry_target: crossModelResult.entry_target,
   },
 }), true, 'a normalized raw action remains a backend navigation authority');
-assert.equal((rawOnlyTargets[0].query as Record<string, unknown>).current_business_category_code, undefined, 'raw-action targets receive the same cross-model reset');
 
 const windowActionTargets: Array<Record<string, unknown>> = [];
 const windowActionNavigation = useActionResponseNavigation({

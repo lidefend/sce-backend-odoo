@@ -489,13 +489,13 @@
     <record id="action_construction_contract_expense_execution" model="ir.actions.act_window">
         <field name="view_id" ref="smart_construction_core.view_construction_contract_expense_tree" />
         <field name="view_ids" eval="[(5, 0, 0),             (0, 0, {'view_mode': 'tree', 'view_id': ref('smart_construction_core.view_construction_contract_expense_tree')}),             (0, 0, {'view_mode': 'form', 'view_id': ref('smart_construction_core.view_construction_contract_expense_form')})         ]" />
-        <field name="domain">['&amp;', '&amp;', '&amp;', ('business_category_id.code', '=', 'contract.expense'), ('state', 'in', ['confirmed', 'running']), ('expense_execution_title', 'not ilike', '结算'), ('subject', 'not ilike', '结算')]</field>
-        <field name="context">{'default_type': 'in', 'default_business_category_code': 'contract.expense'}</field>
+        <field name="domain">['&amp;', '&amp;', ('type', '=', 'in'), ('state', 'in', ['confirmed', 'running']), ('expense_execution_title', 'not ilike', '结算'), ('subject', 'not ilike', '结算')]</field>
+        <field name="context">{'default_type': 'in'}</field>
     </record>
     <record id="action_construction_contract_income_construction" model="ir.actions.act_window">
         <field name="view_id" ref="smart_construction_core.view_construction_contract_income_construction_user_confirmed_tree" />
         <field name="view_ids" eval="[(5, 0, 0), (0, 0, {'view_mode': 'tree', 'view_id': ref('smart_construction_core.view_construction_contract_income_construction_user_confirmed_tree')}), (0, 0, {'view_mode': 'form', 'view_id': ref('smart_construction_core.view_construction_contract_income_form')})]" />
-        <field name="domain">[('business_category_id.code', '=', 'contract.income')]</field>
+        <field name="domain">[('type', '=', 'out')]</field>
         <field name="context">{'default_type': 'out', 'default_subject': '施工合同', 'search_default_visible_income': 1}</field>
     </record>
     <record id="action_sc_material_inbound" model="ir.actions.act_window">
@@ -528,34 +528,34 @@
         <field name="name">工程进度款收入登记</field>
         <field name="view_id" ref="smart_construction_core.view_sc_receipt_income_engineering_progress_formal_tree" />
         <field name="view_ids" eval="[(5, 0, 0),             (0, 0, {'view_mode': 'tree', 'view_id': ref('smart_construction_core.view_sc_receipt_income_engineering_progress_formal_tree')}),             (0, 0, {'view_mode': 'form', 'view_id': ref('smart_construction_core.view_sc_receipt_income_form')})         ]" />
-        <field name="domain">[('business_category_id.code', '=', 'finance.receipt.income.progress')]</field>
-        <field name="context">{'create': True, 'edit': True, 'default_source_kind': 'receipt_income', 'default_receipt_type': '正常类型收款', 'default_income_category': '工程进度款收入', 'default_business_category_code': 'finance.receipt.income.progress', 'search_default_group_project': 1}</field>
+        <field name="domain">[('income_category', '=', '工程进度款收入')]</field>
+        <field name="context">{'create': True, 'edit': True, 'default_source_kind': 'receipt_income', 'default_receipt_type': '正常类型收款', 'default_income_category': '工程进度款收入', 'search_default_group_project': 1}</field>
     </record>
     <record id="action_sc_invoice_input_report_user" model="ir.actions.act_window">
         <field name="name">进项税额上报</field>
         <field name="view_id" ref="smart_construction_core.view_sc_invoice_registration_input_tax_user_confirmed_tree" />
         <field name="view_ids" eval="[(5, 0, 0),             (0, 0, {'view_mode': 'tree', 'view_id': ref('smart_construction_core.view_sc_invoice_registration_input_tax_user_confirmed_tree')}),             (0, 0, {'view_mode': 'form', 'view_id': ref('smart_construction_core.view_sc_invoice_registration_form')})         ]" />
-        <field name="domain">[('business_category_id.code', '=', 'invoice.input.report')]</field>
-        <field name="context">{'create': True, 'edit': True, 'default_source_kind': 'input_invoice_tax', 'default_direction': 'input', 'default_invoice_content': '进项税额上报', 'default_business_category_code': 'invoice.input.report', 'search_default_group_project': 1}</field>
+        <field name="domain">[('invoice_content', '=', '进项税额上报')]</field>
+        <field name="context">{'create': True, 'edit': True, 'default_source_kind': 'input_invoice_tax', 'default_direction': 'input', 'default_invoice_content': '进项税额上报', 'search_default_group_project': 1}</field>
     </record>
     <record id="action_sc_invoice_registration_user" model="ir.actions.act_window">
         <field name="name">销项开票登记</field>
         <field name="view_id" ref="smart_construction_core.view_sc_invoice_registration_output_registration_formal_tree" />
         <field name="view_ids" eval="[(5, 0, 0),             (0, 0, {'view_mode': 'tree', 'view_id': ref('smart_construction_core.view_sc_invoice_registration_output_registration_formal_tree')}),             (0, 0, {'view_mode': 'form', 'view_id': ref('smart_construction_core.view_sc_invoice_registration_form')})         ]" />
-        <field name="domain">[('business_category_id.code', '=', 'invoice.output.registration')]</field>
-        <field name="context">{'create': True, 'edit': True, 'default_source_kind': 'output_invoice_tax', 'default_direction': 'output', 'default_invoice_content': '销项开票登记', 'default_business_category_code': 'invoice.output.registration', 'search_default_group_project': 1}</field>
+        <field name="domain">[('invoice_content', '=', '销项开票登记')]</field>
+        <field name="context">{'create': True, 'edit': True, 'default_source_kind': 'output_invoice_tax', 'default_direction': 'output', 'default_invoice_content': '销项开票登记', 'search_default_group_project': 1}</field>
     </record>
     <record id="action_sc_settlement_order_income" model="ir.actions.act_window">
         <field name="view_id" ref="smart_construction_core.view_sc_settlement_order_user_confirmed_tree" />
         <field name="view_ids" eval="[(5, 0, 0), (0, 0, {'view_mode': 'tree', 'view_id': ref('smart_construction_core.view_sc_settlement_order_user_confirmed_tree')}), (0, 0, {'view_mode': 'form', 'view_id': ref('smart_construction_core.view_sc_settlement_order_form')})]" />
-        <field name="domain">[('business_category_id.code', '=', 'settlement.income'), ('contract_source_kind', '!=', 'general_contract')]</field>
-        <field name="context">{'create': True, 'edit': True, 'default_settlement_type': 'in', 'default_business_category_code': 'settlement.income', 'search_default_group_project': 1}</field>
+        <field name="domain">[('settlement_type', '=', 'in'), ('contract_source_kind', '!=', 'general_contract')]</field>
+        <field name="context">{'create': True, 'edit': True, 'default_settlement_type': 'in', 'search_default_group_project': 1}</field>
     </record>
     <record id="action_sc_settlement_order_expense" model="ir.actions.act_window">
         <field name="view_id" ref="smart_construction_core.view_sc_settlement_order_user_confirmed_tree" />
         <field name="view_ids" eval="[(5, 0, 0), (0, 0, {'view_mode': 'tree', 'view_id': ref('smart_construction_core.view_sc_settlement_order_user_confirmed_tree')}), (0, 0, {'view_mode': 'form', 'view_id': ref('smart_construction_core.view_sc_settlement_order_form')})]" />
-        <field name="domain">[('business_category_id.code', '=', 'settlement.expense'), ('contract_source_kind', '!=', 'general_contract')]</field>
-        <field name="context">{'create': True, 'edit': True, 'default_settlement_type': 'out', 'default_business_category_code': 'settlement.expense', 'search_default_group_project': 1}</field>
+        <field name="domain">[('settlement_type', '=', 'out'), ('contract_source_kind', '!=', 'general_contract')]</field>
+        <field name="context">{'create': True, 'edit': True, 'default_settlement_type': 'out', 'search_default_group_project': 1}</field>
     </record>
     <record id="menu_sc_material_quote_acceptance" model="ir.ui.menu">
         <field name="action" eval="'ir.actions.act_window,%d' % ref('smart_construction_core.action_sc_material_quote_user_confirmed')" />

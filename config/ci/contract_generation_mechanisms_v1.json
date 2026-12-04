@@ -43,7 +43,8 @@
       "addons/smart_core/utils/native_field_descriptor.py",
       "addons/smart_core/core/native_widget_profile.py",
       "addons/smart_core/core/native_relation_domain.py",
-      "addons/smart_core/core/contract_runtime/native_widget_contract.py"
+      "addons/smart_core/core/contract_runtime/native_widget_contract.py",
+      "addons/smart_core/utils/contract_governance_field_semantics.py"
     ],
     "permission_and_state": [
       "addons/smart_core/core/native_action_permission.py",
@@ -92,5 +93,15 @@
     "P1 legacy projected/final contract mutators must become validated content declarations",
     "Per-entry effective configuration dependency fingerprints",
     "Role/state coverage and independent native fact oracle coverage"
+  ],
+  "reviewed_baselines": [
+    {
+      "id": "retired_category_generation_20261204",
+      "base": "7878808d0011bc13d439e504575e88693fe1a593",
+      "reviewed_input_head": "5b47c872b5c9a4cf806c0bb2bb0ff8fbed6c90af",
+      "approval_record": "docs/ops/iterations/retire_business_category_01_20261204.md",
+      "unit_target": "verify.contract.generation.baseline.unit",
+      "coverage": "Installed configuration and configured-administrator native projection after category overlay retirement; no execution/role-state/browser claim."
+    }
   ]
 }

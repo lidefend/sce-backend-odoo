@@ -23,7 +23,7 @@
                             'composition_mode': 'entry_semantic_surface',
                             'columns': 2,
                             'sections': [
-                                {'title': '办理主信息', 'sequence': 10, 'columns': 2, 'fields': ['state', 'validation_status', 'name', 'settlement_flow_label', 'settlement_type', 'business_category_id', 'document_date', 'date_settlement']},
+                                {'title': '办理主信息', 'sequence': 10, 'columns': 2, 'fields': ['state', 'validation_status', 'name', 'settlement_flow_label', 'settlement_type', 'document_date', 'date_settlement']},
                                 {'title': '项目与合同', 'sequence': 20, 'columns': 2, 'fields': ['project_id', 'operation_strategy', 'contract_id', 'partner_id', 'settlement_unit_id', 'company_id', 'currency_id']},
                                 {'title': '结算分类与周期', 'sequence': 30, 'columns': 2, 'fields': ['title', 'settlement_category_id', 'settlement_category_display', 'settlement_stage_id', 'planned_settlement_date', 'declared_date', 'final_approved_date', 'approved_date', 'settlement_period_start', 'settlement_period_end']},
                                 {'title': '结算金额与明细', 'sequence': 40, 'columns': 2, 'fields': ['settlement_amount', 'amount_total', 'submitted_amount', 'approved_amount', 'deduction_amount', 'adjustment_total', 'amount_after_adjustment', 'line_ids']},
@@ -39,7 +39,7 @@
                                 {'name': 'name', 'sequence': 30, 'group_title': '办理主信息'},
                                 {'name': 'settlement_flow_label', 'sequence': 40, 'group_title': '办理主信息', 'readonly': True},
                                 {'name': 'settlement_type', 'sequence': 50, 'group_title': '办理主信息'},
-                                {'name': 'business_category_id', 'sequence': 60, 'group_title': '办理主信息'},
+                                {'sequence': 60, 'group_title': '办理主信息'},
                                 {'name': 'document_date', 'sequence': 70, 'group_title': '办理主信息'},
                                 {'name': 'date_settlement', 'sequence': 80, 'group_title': '办理主信息'},
                                 {'name': 'project_id', 'sequence': 90, 'group_title': '项目与合同'},

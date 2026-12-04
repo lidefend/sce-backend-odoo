@@ -46,8 +46,8 @@ def digest(value):
 
 
 def select_modes(result, candidate):
-    professional = result.professional_mode
-    frontend = result.frontend_mode
+    professional = "full" if candidate else result.professional_mode
+    frontend = "full" if candidate else result.frontend_mode
     if not candidate:
         if frontend == "full":
             frontend = "standard"
@@ -108,7 +108,7 @@ def plan(*, head, base, source_branch, pr_number, paths, candidate=False, root=R
         "checks": [{"name": name, "mode": modes[name], "workflow": SOURCES[i],
                     "state": "not_run"} for i, name in enumerate(CHECKS)],
         "toolchain": {"node": "22.17.0", "pnpm": "9.12.3",
-                      "python310_compatibility_required": candidate and result.professional_mode == "full"},
+                      "python310_compatibility_required": candidate},
         "pr_identity_verified": False, "remote_refs_verified": False,
         "execution_ready": False, "integration_eligible": False,
         "blockers": blockers,

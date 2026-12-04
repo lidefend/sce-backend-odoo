@@ -651,8 +651,8 @@ def build_focused_plan(base: str, head: str, *, include_inputs: bool = False) ->
     """Select test-only changes exactly; runtime scope needs dependency proof.
 
     Editing a test in the same module does not prove coverage of changed runtime
-    facts or their consumers. Without a declared contract dependency scope,
-    runtime/helper/deletion changes retain the complete impact-safe plan.
+    facts or their consumers. Without an exact result/dependency mapping,
+    report the specific unresolved source scope; never schedule full modules.
     """
     if not base:
         raise ValueError('focused backend plan requires an integration base')
@@ -674,9 +674,30 @@ def build_focused_plan(base: str, head: str, *, include_inputs: bool = False) ->
             excluded=sorted((set(complete.get('excluded', [])) | set(complete['modules'])) - {module}),
             preparation_groups=[], module_segments={},
             shards=partition_tasks(tasks), focused_modules=[module],
-            focused_selectors={module: [configuration['selector']]},
+            focused_selectors={module: configuration.get('selectors', [configuration['selector']])},
             focused_orm_files={module: [configuration['test_path']]}, focused_python_files={},
             focused_reason=configuration['reason'], configuration_fact_scope=configuration,
+        )
+        return complete
+    baseline = mechanism_impact.reviewed_generation_baseline(root=impact.ROOT, base=base, head=head)
+    if baseline:
+        module = baseline['module']
+        selected_rows = []
+        for path, methods in baseline['tests'].items():
+            rows = changed_coverage.inventory(impact.git('show', head + ':' + path), path)
+            selected_rows.extend(row for row in rows if row['class'] + '.' + row['method'] in methods)
+        if len(selected_rows) != len(baseline['selectors']):
+            raise ValueError('reviewed generation baseline assertion missing')
+        tasks, _ = execution_tasks(head, [module], {}, segment_limits={})
+        complete.update(
+            scope_mode='focused', modules=[module],
+            excluded=sorted((set(complete.get('excluded', [])) | set(complete['modules'])) - {module}),
+            preparation_groups=[], module_segments={}, shards=partition_tasks(tasks),
+            focused_modules=[module], focused_selectors={module: baseline['selectors']},
+            focused_orm_files={module: sorted(baseline['tests'])}, focused_python_files={},
+            focused_reason='reviewed_generation_baseline', generation_baseline_scope=baseline,
+            nonselected_changed_tests=complete.get('changed_test_coverage', []),
+            changed_test_coverage=selected_rows,
         )
         return complete
     deleted_paths = set(complete.get('changed_deletions') or [])
@@ -745,6 +766,18 @@ def build_focused_plan(base: str, head: str, *, include_inputs: bool = False) ->
             },
             focused_reason='test_only_changed_tests',
         )
+    if complete.get('scope_mode') != 'focused' and complete.get('modules'):
+        scope = mechanism_impact.assess(changed_paths, root=impact.ROOT, base=base, head=head)
+        gaps = {'reason': 'precise_validation_mapping_required',
+                'base': base, 'head': head,
+                'contract_generation': [p for p, factors in scope['factor_hits'].items()
+                                        if set(factors) & {'generation_and_resolution', 'registered_mechanisms', 'protocol_schema', 'extension_wiring', 'runtime_dependencies', 'shared_mechanism_dependencies'}],
+                'runtime_dispatch': [p for p, factors in scope['factor_hits'].items()
+                                     if set(factors) & {'runtime_dispatch', 'runtime_dependencies', 'shared_mechanism_dependencies'}],
+                'configuration_facts': scope['configuration_facts'],
+                'unmapped_runtime_inputs': [p for p in changed_paths if p.startswith(('addons/', 'demo_addons/')) and '/tests/' not in p and p not in scope['configuration_facts'] and p not in scope['factor_hits']],
+                'unresolved_inputs': complete.get('reasons', [])}
+        raise ValueError(json.dumps(gaps, sort_keys=True))
     return complete
 
 
@@ -1045,7 +1078,7 @@ def apply_reuse_decision(plan: dict, decisions: list[dict]) -> dict:
 def validate_execution_plan(plan: dict, required: dict) -> dict:
     """Consume the frozen partition, proving identity and disjoint coverage."""
     for key in ('base', 'head', 'modules', 'changed_test_coverage', 'preparation_groups',
-                'independent_audits', 'scope_mode', 'focused_selectors', 'focused_orm_files', 'focused_python_files', 'configuration_fact_scope'):
+                'independent_audits', 'scope_mode', 'focused_selectors', 'focused_orm_files', 'focused_python_files', 'configuration_fact_scope', 'generation_baseline_scope', 'nonselected_changed_tests'):
         if plan.get(key) != required.get(key):
             raise ValueError('frozen plan differs from required ' + key)
     if plan.get('suite', 'product') != required.get('suite', 'product'):

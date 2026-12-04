@@ -94,18 +94,6 @@ def main() -> int:
         )
         if not isinstance(contract, dict) or contract.get("domain") != [["type", "=", "in"]]:
             errors.append(f"contract supplement relation must stay direction-scoped: {contract}")
-        supplement = policy.smart_core_relation_entry_policy(
-            None,
-            {
-                "model": "construction.contract",
-                "relation": "construction.contract",
-                "field_name": "original_contract_id",
-                "context": {"current_business_category_code": "contract.expense.supplement"},
-            },
-        )
-        if not isinstance(supplement, dict) or supplement.get("domain") != [["type", "=", "in"]]:
-            errors.append(f"expense supplement relation must stay direction-scoped: {supplement}")
-
     if errors:
         print("[construction_core_extension_relation_entry_policy_split_guard] FAIL")
         for error in errors:

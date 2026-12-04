@@ -53,11 +53,12 @@ class TestConstructionFactConsumption(unittest.TestCase):
             with self.subTest(context=context):
                 ns = {name: Mock(return_value=[{"id": 1}]) for name in collection_builders + retained_builders}
                 ns.update(_hook_facts=types.SimpleNamespace(role_surface_override_provider=lambda value: value),
-                          _contract_role_surface_overrides=lambda: {"role": "retained"}, _logger=Mock())
+                          _contract_role_surface_overrides=Mock(return_value={"role": "retained"}), _logger=Mock())
                 exec(compile(ast.Module(body=[function], type_ignores=[]), str(path), "exec"), ns)
                 env, user = object(), object()
                 result = ns[function.name](env, user, context=context)
                 self.assertIsNotNone(result)
+                ns["_contract_role_surface_overrides"].assert_called_once_with(env)
                 ns["_logger"].warning.assert_not_called()
                 for name in collection_builders:
                     self.assertEqual(ns[name].call_count, expected, name)

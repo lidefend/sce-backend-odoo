@@ -4,7 +4,7 @@ import hashlib
 import json
 from copy import deepcopy
 
-from odoo import api, models
+from odoo import api, fields, models
 from odoo.exceptions import ValidationError
 from odoo.addons.smart_core.utils.backend_contract_boundaries import (
     MENU_CONFIG_NAV_ENABLED_PARAM,
@@ -31,6 +31,32 @@ def _text(value):
 
 class ScProductPolicy(models.Model):
     _inherit = "sc.product.policy"
+
+    role_catalog = fields.Json(default=dict)
+    role_surface = fields.Json(default=dict)
+
+    def to_runtime_dict(self):
+        payload = super().to_runtime_dict()
+        payload.update(role_catalog=self.role_catalog or {}, role_surface=self.role_surface or {})
+        return payload
+
+    @api.model
+    def initialize_identity_declarations(self, declarations):
+        params = self.env['ir.config_parameter'].sudo()
+        marker = 'smart_construction_core.identity_declarations.v1'
+        if params.get_param(marker):
+            return
+        module = self.env['ir.module.module'].sudo().search([('name', '=', 'smart_construction_core')], limit=1)
+        if module.state not in ('to install', 'installing'):
+            raise ValidationError('Existing installations require explicit identity fact migration.')
+        for key, values in declarations.items():
+            record = self.sudo().search([('product_key', '=', key)])
+            if len(record) != 1:
+                raise ValidationError('Missing product policy for identity declarations: ' + key)
+            record.write(values)
+        params.set_param(marker, '1')
+        self.env.registry.clear_cache()
+
 
     def _normalize_locked_menu_row(self, product_key, menu):
         row = dict(menu)
@@ -544,6 +570,7 @@ class ScProductPolicy(models.Model):
         *,
         baseline_path=None,
         checksum_path=None,
+        installation_contract=None,
     ):
         """Converge one formal construction policy without catalog fallback."""
         product_key = _text(product_key)
@@ -552,10 +579,12 @@ class ScProductPolicy(models.Model):
             # An existing record, including an archived/empty one, is maintained
             # authority. Seed files are not a prerequisite for using it.
             return {"policy": rec, "contract": None, "changed": False, "match": None}
-        contract = load_locked_menu_policy_contract(
-            baseline_path=baseline_path,
-            checksum_path=checksum_path,
-        )
+        if installation_contract is not None:
+            contract = installation_contract
+        elif baseline_path is not None:
+            contract = load_locked_menu_policy_contract(baseline_path=baseline_path, checksum_path=checksum_path)
+        else:
+            raise ValidationError('New product installation requires explicit XML declarations.')
         product = contract["products"].get(product_key)
         if not isinstance(product, dict):
             raise LockedMenuPolicyContractError("LOCKED_MENU_BASELINE_PRODUCT_MISMATCH", product_key)
@@ -608,10 +637,10 @@ class ScProductPolicy(models.Model):
         }
 
     @api.model
-    def sync_construction_menu_product_policies(self):
+    def sync_construction_menu_product_policies(self, contract=None):
         self._ensure_formal_product_navigation_runtime_params()
         for product_key in ("construction.standard", "construction.preview"):
-            self.synchronize_locked_formal_menu_policy(product_key)
+            self.synchronize_locked_formal_menu_policy(product_key, installation_contract=contract)
         return True
 
     @api.model
@@ -1196,8 +1225,6 @@ class ScProductPolicy(models.Model):
                         "entry_intent": _text(menu.get("entry_intent")),
                         "disposition_policy": _text(menu.get("disposition_policy")),
                         "integration_target": _text(menu.get("integration_target")),
-                        "default_business_category_code": _text(menu.get("default_business_category_code")),
-                        "allowed_business_category_codes": menu.get("allowed_business_category_codes") if isinstance(menu.get("allowed_business_category_codes"), list) else [],
                         "entry_target_policy": _text(menu.get("entry_target_policy")),
                     }
                 )

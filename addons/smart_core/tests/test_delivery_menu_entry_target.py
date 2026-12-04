@@ -1724,7 +1724,7 @@ class TestDeliveryMenuEntryTarget(unittest.TestCase):
         self.assertEqual(subgroup_labels, ["基础资料", "发票税务"])
         self.assertEqual(leaf_labels, ["供应商/合作单位", "预缴税款"])
 
-    def test_merge_by_category_preserves_distinct_business_entry_targets(self):
+    def test_native_handling_entries_remain_distinct_without_category_merge(self):
         common = {
             "res_model": "sc.expense.claim",
             "integration_model": "sc.expense.claim",
@@ -1758,8 +1758,6 @@ class TestDeliveryMenuEntryTarget(unittest.TestCase):
                                 "action_id": 626,
                                 "menu_xmlid": "smart_construction_core.menu_sc_expense_claim",
                                 "integration_target": "sc.expense.claim 费用/保证金申请",
-                                "default_business_category_code": "finance.expense.reimbursement",
-                                "allowed_business_category_codes": ["finance.expense.reimbursement"],
                             },
                             {
                                 **common,
@@ -1770,8 +1768,6 @@ class TestDeliveryMenuEntryTarget(unittest.TestCase):
                                 "action_id": 813,
                                 "menu_xmlid": "smart_construction_core.menu_sc_deposit_refund",
                                 "integration_target": "sc.expense.claim 保证金退回",
-                                "default_business_category_code": "finance.deposit.bid.return",
-                                "allowed_business_category_codes": ["finance.deposit.bid.return"],
                             },
                         ],
                     }
@@ -1816,7 +1812,7 @@ class TestDeliveryMenuEntryTarget(unittest.TestCase):
             for child in (group.get("children") or [])
             if child.get("label") == "费用/保证金申请"
         )
-        self.assertEqual(expense_node.get("route"), "/a/626")
+        self.assertEqual(expense_node.get("route"), "/a/626?menu_id=700")
         self.assertEqual(expense_node.get("action_id"), 626)
         self.assertEqual(expense_node.get("model"), "sc.expense.claim")
         self.assertEqual((expense_node.get("meta") or {}).get("record_scope_policy"), "current_record")
@@ -1862,8 +1858,6 @@ class TestDeliveryMenuEntryTarget(unittest.TestCase):
                                 "action_id": 778,
                                 "menu_xmlid": "smart_construction_core.menu_sc_user_income",
                                 "visible_menu_path": "智慧施工管理平台 / 财务中心 / 收款管理 / 收入",
-                                "default_business_category_code": "finance.receipt.income.project",
-                                "allowed_business_category_codes": ["finance.receipt.income.project"],
                             }
                         ],
                     }
@@ -1885,7 +1879,7 @@ class TestDeliveryMenuEntryTarget(unittest.TestCase):
         self.assertNotIn("entry_target", receipt_meta)
         self.assertNotIn("business_entry_group", receipt_meta)
         leaf = receipt_group["children"][0]
-        self.assertEqual(leaf.get("label"), "收款登记")
+        self.assertEqual(leaf.get("label"), "收入")
         self.assertEqual((leaf.get("meta") or {}).get("entry_intent"), "handling")
 
     def test_explicit_menu_path_group_uses_native_group_config_menu_id(self):

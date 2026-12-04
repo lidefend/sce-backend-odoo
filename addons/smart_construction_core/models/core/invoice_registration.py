@@ -33,13 +33,6 @@ class ScInvoiceRegistration(models.Model):
         required=True,
         index=True,
     )
-    business_category_id = fields.Many2one(
-        "sc.business.category",
-        string="业务分类",
-        index=True,
-        ondelete="restrict",
-        domain="[('target_model', '=', 'sc.invoice.registration')]",
-    )
     direction = fields.Selection(
         [
             ("input", "进项"),
@@ -413,34 +406,10 @@ class ScInvoiceRegistration(models.Model):
                 vals.setdefault("project_id", project_id)
             self._require_visible_company_project(vals.get("project_id"))
             vals = self._normalize_invoice_relation_values(vals)
-            vals.setdefault("business_category_id", self._resolve_business_category_id(vals))
             if vals.get("name", "新建") == "新建":
                 vals["name"] = seq.next_by_code("sc.invoice.registration") or _("Invoice Registration")
             normalized_values.append(vals)
         return super().create(normalized_values)
-
-    def _resolve_business_category_id(self, vals):
-        Category = self.env["sc.business.category"].sudo()
-        code = self.env.context.get("default_business_category_code") or self.env.context.get(
-            "current_business_category_code"
-        )
-        source_kind = vals.get("source_kind") or self.env.context.get("default_source_kind") or "invoice_registration"
-        direction = vals.get("direction") or self.env.context.get("default_direction") or "input"
-        invoice_content = vals.get("invoice_content") or self.env.context.get("default_invoice_content") or ""
-        if not code:
-            if source_kind == "prepaid_tax" or direction == "prepaid":
-                code = "invoice.prepaid_tax"
-            elif source_kind == "input_invoice_tax" or direction == "input":
-                code = "invoice.input.report"
-            elif invoice_content == "销项开票申请":
-                code = "invoice.output.application"
-            elif source_kind == "output_invoice_tax" or direction == "output":
-                code = "invoice.output.registration"
-        category = Category.search(
-            [("code", "=", code), ("target_model", "=", "sc.invoice.registration")],
-            limit=1,
-        )
-        return category.id if category else False
 
     @api.depends("source_kind", "direction", "invoice_content", "tax_type")
     def _compute_invoice_flow_label(self):
@@ -519,7 +488,7 @@ class ScInvoiceRegistration(models.Model):
         authoritative = self.env.context.get("sc_invoice_state_token") is _INVOICE_STATE_TOKEN
         if not authoritative and {"state", "source_origin", "red_flush_adjustment_id", "red_flush_origin_source_model", "red_flush_origin_source_record_id", "red_flush_origin_invoice_no"}.intersection(vals):
             raise UserError(_("发票状态和红冲归属只能通过正式业务动作写入。"))
-        reviewed = {"project_id", "partner_id", "contract_id", "settlement_id", "currency_id", "source_kind", "direction", "invoice_no", "invoice_date", "invoice_issue_company", "amount_total", "amount_no_tax", "tax_amount", "surcharge_amount", "document_date", "business_category_id"}
+        reviewed = {"project_id", "partner_id", "contract_id", "settlement_id", "currency_id", "source_kind", "direction", "invoice_no", "invoice_date", "invoice_issue_company", "amount_total", "amount_no_tax", "tax_amount", "surcharge_amount", "document_date"}
         if not authoritative and reviewed.intersection(vals) and any(
             rec.source_origin != "legacy" and (rec.state != "draft" or rec.validation_status in ("waiting", "pending", "validated")) for rec in self
         ):
@@ -625,7 +594,6 @@ class ScInvoiceRegistration(models.Model):
             "state": self.state,
             "validation_status": self.validation_status,
             "source_kind": self.source_kind,
-            "business_category_code": self.business_category_id.code,
             "direction": self.direction,
             "invoice_content": self.invoice_content,
             "project_id": self.project_id.id,

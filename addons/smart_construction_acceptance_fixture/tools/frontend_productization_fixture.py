@@ -991,7 +991,6 @@ def _freeze_payment_request_state(env, record, state, validation_status=None):
 def _request(env, suffix, sequence, project, contract, settlement, partner, state, amount):
     name = "FE-%s-PR-%03d" % (suffix, sequence)
     xmlid_name = "fe_request_%s_%03d" % (suffix.lower(), sequence)
-    category = _ref(env, "smart_construction_core.business_category_finance_payment_apply_pay")
     existing = env.ref(
         "%s.%s" % (MODULE, xmlid_name), raise_if_not_found=False
     )
@@ -1021,7 +1020,6 @@ def _request(env, suffix, sequence, project, contract, settlement, partner, stat
         {
             "name": name,
             "type": "pay",
-            "business_category_id": category.id,
             "project_id": project.id,
             "contract_id": contract.id,
             "settlement_id": settlement.id,
@@ -1351,7 +1349,6 @@ def _payment_journey(env, project, contract, partner, finance, finance_reviewer)
         )
         transient_requests.invalidate_recordset(["state", "validation_status"])
         transient_requests.sudo().unlink()
-    category = _ref(env, "smart_construction_core.business_category_finance_payment_apply_pay")
     existing_j06_request = env.ref(
         "%s.fe_j06_payment_request_a" % MODULE,
         raise_if_not_found=False,
@@ -1376,7 +1373,6 @@ def _payment_journey(env, project, contract, partner, finance, finance_reviewer)
         {
             "name": "FE-J06-PAYMENT-001",
             "type": "pay",
-            "business_category_id": category.id,
             "project_id": project.id,
             "contract_id": contract.id,
             "settlement_id": j06_settlement.id,
@@ -1420,7 +1416,6 @@ def _payment_journey(env, project, contract, partner, finance, finance_reviewer)
         {
             "name": "FE-JOURNEY-PAYMENT-001",
             "type": "pay",
-            "business_category_id": category.id,
             "project_id": project.id,
             "contract_id": contract.id,
             "settlement_id": settlement.id,
@@ -1485,7 +1480,6 @@ def _payment_journey(env, project, contract, partner, finance, finance_reviewer)
             {
                 "name": name,
                 "type": "pay",
-                "business_category_id": category.id,
                 "project_id": project.id,
                 "contract_id": contract.id,
                 "settlement_id": work_settlement.id,
@@ -1939,10 +1933,8 @@ def ensure_fixture(env) -> Dict[str, Any]:
     request_c.invalidate_recordset(["validation_status", "create_uid"])
     _execution(env, "A", project_a, contract_a, request_a, partner_a, finance, "paid", 1000.0)
     _execution(env, "C", project_c, contract_c, request_c, partner_c, finance, "confirmed", 1000.0)
-    # 公司财务支出（company）场景：公司支出入口（action 774，domain 要求
-    # source_kind=actual_outflow + business_category=finance.payment.execution.company）
-    # 需有可渲染数据。此前 fixture 未传 payment_family，create() 兜底默认落
-    # 往来单位付款（partner），导致公司支出列表空态。这里显式传 company 类别。
+    # 公司财务支出（company）场景要求实际流出与公司财务支出口径，
+    # 通过原生 payment_family 事实提供可渲染数据。
     request_a_company = _request(
         env, "A", 3, project_a, contract_a, settlement_a, partner_a, "approved", 2000.0
     )
@@ -1987,9 +1979,6 @@ def ensure_fixture(env) -> Dict[str, Any]:
         {
             "name": "FE-PFL035-RECEIVE-001",
             "type": "receive",
-            "business_category_id": _ref(
-                env, "smart_construction_core.business_category_finance_payment_apply_receive"
-            ).id,
             "project_id": project_a.id,
             "contract_id": income_contract.id,
             "partner_id": partner_a.id,
@@ -2037,9 +2026,6 @@ def ensure_fixture(env) -> Dict[str, Any]:
         {
             "name": "FE-PFL035-INCOMPLETE-001",
             "type": "pay",
-            "business_category_id": _ref(
-                env, "smart_construction_core.business_category_finance_payment_apply_pay"
-            ).id,
             "project_id": project_a.id,
             "contract_id": incomplete_contract.id,
             "partner_id": incomplete_partner.id,

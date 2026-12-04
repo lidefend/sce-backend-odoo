@@ -4,7 +4,12 @@ from __future__ import annotations
 
 import argparse
 import ast
+import csv
+import io
 import fnmatch
+import hashlib
+import os
+from functools import lru_cache
 import json
 from pathlib import Path, PurePosixPath
 import re
@@ -14,26 +19,139 @@ from xml.etree import ElementTree
 ROOT = Path(__file__).resolve().parents[2]
 POLICY = 'config/ci/contract_mechanism_impact_v1.json'
 SHA = re.compile(r'^[0-9a-f]{40}$')
-NATIVE_MODELS = {'ir.ui.view', 'ir.ui.menu', 'ir.actions.act_window', 'ir.actions.act_window.view'}
+NATIVE_MODELS = {'ir.ui.view', 'ir.ui.menu', 'ir.actions.act_window', 'ir.actions.act_window.view',
+                 'ui.business.config.contract', 'ir.model.access', 'ir.rule'}
 CONFIG_MODULE = 'smart_construction_core'
 CONFIG_TEST_PATH = f'addons/{CONFIG_MODULE}/tests/test_configuration_fact_validity.py'
 CONFIG_TEST_CLASS = 'TestConfigurationFactValidity'
 CONFIG_TARGET = 'verify.configuration.fact_validity.orm'
 
 
+
+def reviewed_generation_baseline(*, root=ROOT, base='', head=''):
+    """Select approved assertions for exact reviewed product inputs, not a branch.
+
+    This is execution selection, never evidence reuse or a passing receipt.
+    New product inputs invalidate the mapping; ordinary configuration diffs use
+    native_configuration_scope instead. P4 tools retain their independent checks.
+    """
+    if not SHA.fullmatch(base) or not (SHA.fullmatch(head) or head == 'WORKTREE'):
+        return None
+    def git(*args):
+        return subprocess.run(['git', *args], cwd=root, check=True,
+                              capture_output=True, text=True, timeout=20).stdout.strip()
+    try:
+        revision = git('rev-parse', 'HEAD') if head == 'WORKTREE' else head
+        inventory = json.loads((root / 'config/ci/contract_generation_mechanisms_v1.json').read_text())
+        for row in inventory.get('reviewed_baselines', []):
+            anchor = row['reviewed_input_head']
+            if row['base'] != base or not SHA.fullmatch(anchor):
+                continue
+            if git('merge-base', base, revision) != base or git('merge-base', anchor, revision) != anchor:
+                continue
+            # Bind every backend product input, including additions/deletions,
+            # plus shared protocol and runtime dependencies. Test carriers are
+            # assertions, selected below; they are not product fact authority.
+            inputs = ('addons', 'demo_addons', 'customer_addons', 'contracts',
+                      'docs/architecture/unified_page_contract_v2', 'requirements.txt',
+                      'requirements-dev.txt', 'Dockerfile', 'docker', 'config/tenant',
+                      'docker-compose*.yml', 'compose*.yml', 'scripts/test',
+                      'scripts/dev/local_test_runner.py')
+            revisions = (anchor,) if head == 'WORKTREE' else (anchor, head)
+            paths = git('diff', '--name-only', '--no-renames', *revisions, '--', *inputs).splitlines()
+            if head == 'WORKTREE':
+                paths += git('ls-files', '--others', '--exclude-standard', '--', *inputs).splitlines()
+            if any('/tests/' not in path for path in paths):
+                continue
+            module = 'smart_construction_core'
+            tests = {
+                f'addons/{module}/tests/test_product_capability_contract_matrix.py': [
+                    'TestProductCapabilityContractMatrix.test_all_product_handling_capabilities_align_with_contract_facts',
+                    'TestProductCapabilityContractMatrix.test_all_product_action_controls_align_with_native_contract_facts'],
+                f'addons/{module}/tests/test_scenario_direct_entry_initialization.py': [
+                    'TestScenarioDirectInitialization.test_installed_database_facts_match_contract'],
+            }
+            return {**row, 'module': module, 'tests': tests,
+                    'selectors': [f'/{module}:{test}' for values in tests.values() for test in values]}
+    except (OSError, KeyError, ValueError, subprocess.SubprocessError):
+        return None
+    return None
+
+def native_configuration_xml(path, text):
+    """Normalize Odoo ACL CSV declarations into the existing fact vocabulary."""
+    if not path.endswith('.csv'):
+        return text
+    if Path(path).name != 'ir.model.access.csv':
+        raise ValueError('CSV model requires explicit installed-result mapping: ' + path)
+    reader = csv.DictReader(io.StringIO(text))
+    required = {'id', 'name', 'model_id:id', 'group_id:id',
+                'perm_read', 'perm_write', 'perm_create', 'perm_unlink'}
+    if not reader.fieldnames or set(reader.fieldnames) != required or len(reader.fieldnames) != len(required):
+        raise ValueError('unsupported ACL CSV columns')
+    tree = ElementTree.Element('odoo')
+    for row in reader:
+        if None in row or any(value is None for value in row.values()) or not row['id']:
+            raise ValueError('malformed ACL CSV row')
+        record = ElementTree.SubElement(tree, 'record', id=row['id'], model='ir.model.access')
+        for column, value in row.items():
+            if column == 'id':
+                continue
+            field = ElementTree.SubElement(record, 'field', name=column.split(':')[0])
+            if column.endswith(':id'):
+                field.set('ref', value) if value else field.set('eval', 'False')
+            elif column.startswith('perm_'):
+                if value not in ('0', '1'):
+                    raise ValueError('invalid ACL boolean: ' + column)
+                field.set('eval', 'True' if value == '1' else 'False')
+            else:
+                field.text = value
+    return ElementTree.tostring(tree, encoding='unicode')
+
+
 def native_configuration_scope(paths, *, root=ROOT, base='', head='WORKTREE'):
     """Narrow only native configuration with an installed-fact test carrier.
 
-    Business seeds, ACL/rules, commands and policy changes keep their separate
-    existing validation. A configuration filename alone never grants this lane.
+    Configuration values, including permission data, are facts. This proof
+    binds their installed result carrier; it never schedules mechanism regressions.
     """
     paths = sorted(set(paths))
     bookkeeping = ('.agent/goals/', '.agent/runs/', 'docs/ops/iterations/')
-    product = [p for p in paths if p != '.agent/active-runs.json' and not p.startswith(bookkeeping)]
-    if not product or assess(product)['mechanism_changed'] or not SHA.fullmatch(base or ''):
+    # Tool changes retain their own checks, without contaminating the database
+    # fact scope. Only registered P4 owners with executable checks qualify.
+    try:
+        from scripts.ci import ci_path_ownership
+    except ImportError:
+        import ci_path_ownership
+    ownership = ci_path_ownership.classify_paths(paths)
+    def tooling_only(path):
+        category = ownership.category_for(path)
+        return bool(category and category.control_plane and category.tool_checks
+                    and not category.backend_runtime and not category.frontend_runtime
+                    and not path.startswith(('addons/', 'demo_addons/', 'customer_addons/')))
+    product = [p for p in paths if p != '.agent/active-runs.json'
+               and not p.startswith(bookkeeping) and not tooling_only(p)]
+    if not product or assess(product, root=root, base=base, head=head)['mechanism_changed'] or not SHA.fullmatch(base or ''):
         return None
-    if not all(re.fullmatch(r'addons/smart_construction_core/(views|data)/.+\.xml', p) for p in product):
+    manifest_path = f'addons/{CONFIG_MODULE}/__manifest__.py'
+    manifest_changed = manifest_path in product
+    product = [p for p in product if p != manifest_path]
+    if not all(re.fullmatch(r'addons/smart_construction_core/(views|data|security)/.+\.(?:xml|json|csv)', p) for p in product):
         return None
+
+    def unresolved(reason):
+        # Missing result mapping is a bounded fact-evidence gap, not evidence
+        # that the generation or execution mechanism changed.
+        return {'module': CONFIG_MODULE, 'target': CONFIG_TARGET, 'test_path': CONFIG_TEST_PATH,
+                'selector': f'*/{CONFIG_MODULE}:{CONFIG_TEST_CLASS}',
+                'selectors': [f'*/{CONFIG_MODULE}:{CONFIG_TEST_CLASS}.{method}' for method in
+                              ('test_installed_native_configuration_facts', 'test_scoped_configuration_contract_projection')],
+                'paths': product,
+                'base': base, 'head': head, 'unresolved_fact_scope': reason,
+                'evidence_obligations': ['database_installation', 'installed_facts_to_generated_contract'],
+                'reason': 'configuration_result_mapping_required'}
+
+    if any(path.endswith('.json') for path in product):
+        return unresolved('disk JSON is not effective fact authority; bind installed database facts')
 
     def source(path, revision):
         if revision == 'WORKTREE':
@@ -76,29 +194,99 @@ def native_configuration_scope(paths, *, root=ROOT, base='', head='WORKTREE'):
 
     try:
         records = {}
+        changed_values = {}
+        authorization_paths = []
+        def values(text):
+            result = {}
+            for node in ElementTree.fromstring(text).iter():
+                if node.tag not in ('record', 'menuitem'):
+                    continue
+                identity = node.get('id')
+                if identity in result:
+                    raise ValueError('repeated declaration requires separate reconciliation')
+                if node.tag == 'menuitem':
+                    result[identity] = {key: value for key, value in node.attrib.items() if key != 'id'}
+                else:
+                    result[identity] = {field.get('name'): ElementTree.tostring(field, encoding='unicode') for field in node}
+            return result
         manifest_path = f'addons/{CONFIG_MODULE}/__manifest__.py'
         manifest_source = source(manifest_path, head)
-        if source(manifest_path, base) != manifest_source:
+        if source(manifest_path, base) != manifest_source and not manifest_data_only(source(manifest_path, base), manifest_source):
             return None
+        if manifest_changed and not product:
+            return unresolved('manifest data load order requires installed-result mapping')
         declared = ast.literal_eval(manifest_source).get('data', [])
         if not all(p.split(f'addons/{CONFIG_MODULE}/', 1)[1] in declared for p in product):
-            return None
+            return unresolved('configuration loader is not registered in manifest data')
+        installation_paths = {
+            f'addons/{CONFIG_MODULE}/data/product_scenario_seed.xml',
+            f'addons/{CONFIG_MODULE}/data/product_policy_menu_sync.xml',
+        }
+        if product and set(product).issubset(installation_paths):
+            carrier = f'addons/{CONFIG_MODULE}/tests/test_scenario_direct_entry_initialization.py'
+            if source(carrier, base) != source(carrier, head):
+                return None
+            allowed = {
+                'sc.product.scenario': {'initialize_navigation_entry_exemptions', 'import_scenario_product_surface', 'initialize_external_navigation_centers'},
+                'sc.product.policy': {'sync_construction_menu_product_policies', 'protect_product_menu_records', 'initialize_identity_declarations'},
+            }
+            for path in product:
+                tree = ElementTree.fromstring(source(path, head))
+                for node in tree.iter():
+                    if node.tag in ('odoo', 'data'):
+                        continue
+                    if node.tag == 'function' and node.get('name') in allowed.get(node.get('model'), set()):
+                        if set(node.attrib) != {'model', 'name'} or any(child.tag != 'value' for child in node):
+                            raise ValueError('installation function requires literal fact arguments')
+                    elif node.tag == 'value' and set(node.attrib) == {'eval'}:
+                        ast.literal_eval(node.get('eval'))
+                    else:
+                        raise ValueError('installation declaration outside registered fact loaders')
+            selector = f'*/{CONFIG_MODULE}:TestScenarioDirectInitialization.test_installed_database_facts_match_contract'
+            return {'module': CONFIG_MODULE, 'target': 'verify.configuration.database_facts', 'test_path': carrier,
+                    'selector': selector, 'selectors': [selector], 'paths': product,
+                    'base': base, 'head': head,
+                    'source_sha256': {p: hashlib.sha256(source(p, head).encode()).hexdigest() for p in product},
+                    'evidence_obligations': ['database_installation', 'installed_facts_to_generated_contract'],
+                    'reason': 'installed_database_facts_to_contract_only'}
         # The carrier itself must exist at the candidate and remain unchanged.
         if source(CONFIG_TEST_PATH, base) != source(CONFIG_TEST_PATH, head):
             return None
         for path in product:
-            old_records, old_security = configuration(source(path, base))
-            new_records, new_security = configuration(source(path, head))
-            # Creation/removal and security/query policy evolution have distinct
-            # validation duties, rather than borrowing an existing-view proof.
-            if sorted(old_records) != sorted(new_records) or old_security != new_security:
-                return None
+            old_text = native_configuration_xml(path, source(path, base))
+            new_text = native_configuration_xml(path, source(path, head))
+            old_records, old_security = configuration(old_text)
+            new_records, new_security = configuration(new_text)
+            # Existing declarations have an exact persisted-record identity.
+            if not set(old_records).issubset(set(new_records)):
+                return unresolved('record lifecycle requires explicit presence/absence mapping: ' + path)
+            if old_security != new_security or (path.endswith('.csv') and old_text != new_text):
+                authorization_paths.append(path)
             records[path] = [list(record) for record in new_records]
-    except (ValueError, OSError, subprocess.CalledProcessError, ElementTree.ParseError, SyntaxError):
-        return None
+            before, after = values(old_text), values(new_text)
+            changed_values[path] = {}
+            for identity, fields in after.items():
+                if set(before.get(identity, {})) - set(fields):
+                    return unresolved('removed field declaration requires installed-value mapping: ' + path)
+                changed_values[path][identity] = {
+                    name: value for name, value in fields.items() if before.get(identity, {}).get(name) != value}
+            if path.endswith('.csv') and old_text != new_text:
+                records[path] = [record for record in records[path] if changed_values[path][record[0]]]
+
+    except (ValueError, OSError, subprocess.CalledProcessError, ElementTree.ParseError, SyntaxError) as exc:
+        return unresolved(type(exc).__name__ + ': ' + str(exc))
     return {'module': CONFIG_MODULE, 'target': CONFIG_TARGET, 'test_path': CONFIG_TEST_PATH,
-            'selector': f'*/{CONFIG_MODULE}:{CONFIG_TEST_CLASS}', 'paths': product,
+            'selector': f'*/{CONFIG_MODULE}:{CONFIG_TEST_CLASS}',
+                'selectors': [f'*/{CONFIG_MODULE}:{CONFIG_TEST_CLASS}.{method}' for method in
+                              ('test_installed_native_configuration_facts', 'test_scoped_configuration_contract_projection')],
+                'paths': product,
+            'selectors': [f'*/{CONFIG_MODULE}:{CONFIG_TEST_CLASS}.{method}' for method in
+                          ('test_installed_native_configuration_facts', 'test_scoped_configuration_contract_projection')],
             'record_identities': records, 'base': base, 'head': head,
+            'changed_values': changed_values,
+            'source_sha256': {p: hashlib.sha256(source(p, head).encode()).hexdigest() for p in product},
+            'authorization_paths': authorization_paths,
+            'evidence_obligations': ['database_installation', 'installed_facts_to_generated_contract'],
             'reason': 'native_configuration_facts_with_locked_mechanism'}
 
 
@@ -109,6 +297,20 @@ def _matches(path, patterns):
 def _git(root, *args):
     return subprocess.run(['git', *args], cwd=root, check=True,
                           capture_output=True, text=True).stdout
+
+
+def manifest_data_only(old, new):
+    try:
+        before, after = ast.literal_eval(old), ast.literal_eval(new)
+        if not isinstance(before, dict) or not isinstance(after, dict):
+            return False
+        for value in (before.get('data', []), after.get('data', [])):
+            if not isinstance(value, list) or any(not isinstance(p, str) or not p.endswith(('.xml', '.csv', '.json')) for p in value):
+                return False
+        return (before != after and {k: v for k, v in before.items() if k != 'data'}
+                == {k: v for k, v in after.items() if k != 'data'})
+    except (SyntaxError, ValueError):
+        return False
 
 
 def style_only(old: str, new: str) -> bool:
@@ -134,6 +336,47 @@ def style_only(old: str, new: str) -> bool:
     return old != new and before is not None and before == after
 
 
+@lru_cache(maxsize=8)
+def mechanism_source_scopes(root=ROOT):
+    """Resolve declared mechanism ownership to concrete source paths.
+
+    An import does not transfer the whole imported module's responsibilities:
+    generation may import a read helper from a module that also offers writes.
+    Keep generation and dispatch ownership explicit, with shared dependencies
+    declared separately. Configuration files never enter either source scope.
+    """
+    policy = json.loads((ROOT / POLICY).read_text())
+    inventory = json.loads((ROOT / policy['inventory']).read_text())
+    generation = {p for name, group in inventory['groups'].items()
+                  if name != 'request_and_identity' for p in group}
+    dispatch = set(inventory['groups'].get('request_and_identity', []))
+    # Reuse the existing assembly cache's explicit input registry, rather than
+    # duplicating a broad smart_core directory guess in CI.
+    assignments = {}
+    def literal(node):
+        if isinstance(node, ast.Name):
+            return assignments[node.id]
+        if isinstance(node, (ast.Tuple, ast.List)):
+            return [literal(item) for item in node.elts]
+        return ast.literal_eval(node)
+    for node in ast.parse((ROOT / policy['generation_input_manifest']).read_text()).body:
+        if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
+            try:
+                assignments[node.targets[0].id] = literal(node.value)
+            except (ValueError, KeyError, TypeError):
+                pass
+    generation.update(assignments['ASSEMBLED_CACHE_INPUTS'])
+    shared = policy['factors'].get('shared_mechanism_dependencies', [])
+    generation.update(shared)
+    dispatch.update(shared)
+    for owner, paths in (('generation_and_resolution', generation), ('runtime_dispatch', dispatch)):
+        for pattern in policy['factors'].get(owner, []):
+            paths.update(str(p.relative_to(root)) for p in root.glob(pattern) if p.is_file())
+            if not any(token in pattern for token in ('*', '?', '[')):
+                paths.add(pattern)
+    return {'contract_generation': generation, 'runtime_dispatch': dispatch}
+
+
 def assess(paths, *, root=ROOT, base='', head='', policy=None):
     paths = tuple(paths)
     policy = policy or json.loads((ROOT / POLICY).read_text())
@@ -141,8 +384,11 @@ def assess(paths, *, root=ROOT, base='', head='', policy=None):
         raise ValueError('invalid contract mechanism impact policy')
     factors = {key: list(value) for key, value in policy['factors'].items()}
     inventory = json.loads((ROOT / policy['inventory']).read_text())
-    factors['registered_mechanisms'] = [p for group in inventory['groups'].values() for p in group]
+    source_scopes = mechanism_source_scopes()
+    factors['registered_mechanisms'] = sorted(source_scopes['contract_generation'])
+    factors['runtime_dispatch'] = sorted(source_scopes['runtime_dispatch'])
     hits, facts, presentation, other, unknown, assessment_inputs = {}, [], [], [], [], []
+    artifacts = []
     proof = []
     for path in sorted(set(paths)):
         parsed = PurePosixPath(path)
@@ -156,6 +402,19 @@ def assess(paths, *, root=ROOT, base='', head='', policy=None):
         # Test changes affect validation, not production contractualization.
         if '/tests/' in path or Path(path).name.startswith('test_'):
             matched = []
+        manifest_fact = False
+        if path.endswith('/__manifest__.py') and SHA.fullmatch(base or '') and (SHA.fullmatch(head or '') or head == 'WORKTREE'):
+            try:
+                old = _git(root, 'show', f'{base}:{path}')
+                if head == 'WORKTREE' and (root / path).is_symlink():
+                    raise ValueError('symlink manifest')
+                new = (root / path).read_text() if head == 'WORKTREE' else _git(root, 'show', f'{head}:{path}')
+                manifest_fact = manifest_data_only(old, new)
+            except (OSError, ValueError, subprocess.CalledProcessError):
+                pass
+            if manifest_fact:
+                matched = []
+                proof.append({'path': path, 'reason': 'manifest_data_list_only'})
         if matched and path.endswith('.vue') and SHA.fullmatch(base or '') and (SHA.fullmatch(head or '') or head == 'WORKTREE'):
             try:
                 old = _git(root, 'show', f'{base}:{path}')
@@ -169,28 +428,35 @@ def assess(paths, *, root=ROOT, base='', head='', policy=None):
                 if style_only(old, new):
                     proof.append({'path': path, 'reason': 'identical_script_template_and_style_attributes'})
                     matched = []
+        if 'runtime_dispatch' in matched:
+            # Broad smart_core fallback patterns must not turn a dispatch-only
+            # edit into a contract generation edit. Explicit generation inventory
+            # membership still represents a genuine shared dependency.
+            matched = [factor for factor in matched if factor != 'generation_and_resolution']
         if matched:
             hits[path] = matched
-        elif _matches(path, policy['configuration_patterns']):
-            facts.append(path)
+        elif manifest_fact or _matches(path, policy['configuration_patterns']):
+            (artifacts if path.endswith('.json') else facts).append(path)
         elif _matches(path, policy['presentation_patterns']):
             presentation.append(path)
         else:
             other.append(path)
-    # A change to the assessor itself is not a product mechanism change. But it
-    # cannot certify simultaneous runtime edits using its newly edited rules.
-    if assessment_inputs:
-        mixed = [p for p in paths if p not in assessment_inputs
-                 and p.startswith(('addons/', 'frontend/', 'customer_addons/'))
-                 and '/tests/' not in p and not Path(p).name.startswith('test_')]
-        for path in mixed:
-            hits.setdefault(path, []).append('assessment_and_runtime_changed_together')
-            facts = [p for p in facts if p != path]
-            presentation = [p for p in presentation if p != path]
+    # Verification-tool evolution owns its own tests. It does not turn
+    # simultaneously edited configuration records into mechanism source code.
     changed = bool(hits or unknown)
+    shared = {'runtime_dependencies', 'extension_wiring', 'shared_mechanism_dependencies'}
+    generation = {'generation_and_resolution', 'registered_mechanisms', 'protocol_schema'}
+    def influenced(factors):
+        return bool(unknown or any(set(names) & factors for names in hits.values()))
     return {'schema': 'contract-mechanism-impact/v1', 'mechanism_changed': changed,
+            'contract_generation_changed': influenced(generation | shared),
+            'runtime_dispatch_changed': influenced({'runtime_dispatch', 'runtime_dependencies', 'shared_mechanism_dependencies'}),
+            'frontend_interpretation_changed': influenced({'frontend_interpretation', 'protocol_schema', 'runtime_dependencies'}),
+            'mechanism_evidence_status': 'affected_mechanism_only' if changed else 'reuse_confirmed_mechanism_baseline',
             'alignment': 'revalidation_required' if changed else 'inherited_locked_mechanism',
-            'factor_hits': hits, 'configuration_facts': facts,
+            'factor_hits': hits,
+            'mechanism_source_scope': {key: sorted(value) for key, value in source_scopes.items()},
+            'configuration_facts': facts, 'configuration_artifacts': artifacts,
             'frontend_presentation': presentation, 'other_changes': other,
             'unknown_paths': unknown, 'assessment_inputs': assessment_inputs,
             'semantic_proofs': proof, 'base': base, 'head': head,
@@ -199,11 +465,36 @@ def assess(paths, *, root=ROOT, base='', head='', policy=None):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--base', required=True)
+    parser.add_argument('--base')
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument('--configuration-test', action='store_true')
+    modes.add_argument('--generation-baseline', action='store_true',
+                       help='Explicitly rebuild the generation baseline and installed-fact proof')
     parser.add_argument('--head', default='HEAD')
     parser.add_argument('--output')
     parser.add_argument('--worktree', action='store_true')
     args = parser.parse_args()
+    if args.generation_baseline:
+        raise SystemExit(subprocess.run(
+            ['make', '--no-print-directory', 'verify.contract.generation.baseline'], cwd=ROOT).returncode)
+    if args.configuration_test:
+        branch = _git(ROOT, 'branch', '--show-current').strip()
+        bindings = json.loads((ROOT / '.agent/active-runs.json').read_text())
+        run_path = bindings['branches'][branch]
+        run = json.loads((ROOT / run_path).read_text())
+        base = run['baseline_sha']
+        paths = _git(ROOT, 'diff', '--name-only', '--no-renames', base).splitlines()
+        paths += _git(ROOT, 'ls-files', '--others', '--exclude-standard').splitlines()
+        scope = native_configuration_scope(paths, base=base, head='WORKTREE')
+        if scope is None:
+            raise SystemExit('configuration lane requires proven configuration-only scope; use owning targeted checks')
+        env = dict(os.environ, SC_CONFIGURATION_FACT_SCOPE=json.dumps(scope))
+        raise SystemExit(subprocess.run(['make', '--no-print-directory', 'local.test.test',
+            'MODULE=' + CONFIG_MODULE, 'TEST_TAGS=' + ','.join(
+                '/' + selector.removeprefix('*/') for selector in scope.get('selectors', [scope['selector']]))],
+            cwd=ROOT, env=env).returncode)
+    if not args.base:
+        parser.error('--base is required unless --configuration-test is used')
     base, head = (_git(ROOT, 'rev-parse', ref).strip() for ref in (args.base, args.head))
     # No rename suppression: both removed and introduced dependency identities matter.
     paths = _git(ROOT, 'diff', '--name-only', '--no-renames', base, *([] if args.worktree else [head])).splitlines()

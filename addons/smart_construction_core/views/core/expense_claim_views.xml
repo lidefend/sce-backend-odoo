@@ -8,7 +8,6 @@
                 <tree string="费用、保证金与还款办理" decoration-muted="state == 'cancel'">
                     <field name="date_claim"/>
                     <field name="name"/>
-                    <field name="business_category_id" optional="show"/>
                     <field name="business_axis" optional="show"/>
                     <field name="handling_kind" optional="show"/>
                     <field name="financial_flow" optional="show"/>
@@ -55,7 +54,6 @@
                 <tree string="费用/保证金申请" decoration-muted="state == 'cancel'">
                     <field name="date_claim" string="单据日期"/>
                     <field name="name" string="单据号"/>
-                    <field name="business_category_id" string="业务类型"/>
                     <field name="project_id"/>
                     <field name="operation_strategy"/>
                     <field name="partner_id" string="往来单位"/>
@@ -109,7 +107,6 @@
                 <tree string="扣款实缴办理" decoration-muted="state == 'cancel'">
                     <field name="date_claim" string="单据日期"/>
                     <field name="name" string="单据号"/>
-                    <field name="business_category_id" string="业务分类"/>
                     <field name="project_id"/>
                     <field name="operation_strategy"/>
                     <field name="partner_id" string="责任方"/>
@@ -132,7 +129,6 @@
                 <tree string="还款/资金往来办理" decoration-muted="state == 'cancel'">
                     <field name="date_claim" string="单据日期"/>
                     <field name="name" string="单据号"/>
-                    <field name="business_category_id" string="业务分类"/>
                     <field name="project_id"/>
                     <field name="operation_strategy"/>
                     <field name="partner_id" string="往来单位"/>
@@ -174,7 +170,6 @@
                     </header>
                     <sheet>
                         <field name="source_origin" invisible="1"/>
-                        <field name="business_category_id" invisible="1"/>
                         <field name="business_axis" invisible="1"/>
                         <field name="handling_kind" invisible="1"/>
                         <field name="financial_flow" invisible="1"/>
@@ -307,7 +302,6 @@
                             <group name="claim_business_direction" data-sc-anchor="claim_business_direction" string="业务方向">
                                 <field name="name" readonly="1"/>
                                 <field name="source_origin" invisible="1"/>
-                                <field name="business_category_id" readonly="state in ['legacy_confirmed']"/>
                                 <field name="business_axis" readonly="1"/>
                                 <field name="handling_kind" readonly="1"/>
                                 <field name="financial_flow" readonly="1"/>
@@ -417,7 +411,6 @@
                     <field name="project_id"/>
                     <field name="operation_strategy"/>
                     <field name="partner_id"/>
-                    <field name="business_category_id"/>
                     <field name="business_axis"/>
                     <field name="handling_kind"/>
                     <field name="financial_flow"/>
@@ -440,7 +433,6 @@
                     <filter name="legacy_optional_anchor" string="历史事实" domain="[('payment_anchor_policy', '=', 'legacy_optional')]"/>
                     <group expand="0" string="分组">
                         <filter name="group_project" string="项目" context="{'group_by': 'project_id'}"/>
-                        <filter name="group_business_category" string="业务分类" context="{'group_by': 'business_category_id'}"/>
                         <filter name="group_business_axis" string="业务域" context="{'group_by': 'business_axis'}"/>
                         <filter name="group_handling_kind" string="办理口径" context="{'group_by': 'handling_kind'}"/>
                         <filter name="group_financial_flow" string="财务影响" context="{'group_by': 'financial_flow'}"/>
@@ -467,23 +459,22 @@
                     <field name="name" string="单据号"/>
                     <field name="project_id"/>
                     <field name="partner_id"/>
-                    <field name="business_category_id"/>
                     <field name="applicant_name"/>
                     <field name="payee"/>
                     <field name="expense_type"/>
                     <field name="summary"/>
                     <filter name="active_rows" string="有效" domain="[('active', '=', True)]"/>
                     <separator/>
-                    <filter name="expense_reimbursement" string="报销申请" domain="[('business_category_id.code', '=', 'finance.expense.reimbursement')]"/>
-                    <filter name="expense_project" string="项目费用报销" domain="[('business_category_id.code', '=', 'finance.expense.project')]"/>
-                    <filter name="deposit_bid_pay" string="投标保证金支付" domain="[('business_category_id.code', '=', 'finance.deposit.bid.pay')]"/>
-                    <filter name="deposit_bid_return" string="投标保证金退回" domain="[('business_category_id.code', '=', 'finance.deposit.bid.return')]"/>
-                    <filter name="deposit_contract_pay" string="合同保证金登记" domain="[('business_category_id.code', '=', 'finance.deposit.contract.pay')]"/>
-                    <filter name="deposit_contract_return" string="合同保证金退回" domain="[('business_category_id.code', '=', 'finance.deposit.contract.return')]"/>
+                    <filter name="expense_reimbursement" string="报销申请" domain="[('handling_kind', '=', 'expense_reimbursement')]"/>
+                    <filter name="expense_project" string="项目费用报销" domain="[('handling_kind', '=', 'project_expense')]"/>
+                    <filter name="deposit_bid_pay" string="投标保证金支付" domain="[('handling_kind', '=', 'bid_deposit_pay')]"/>
+                    <filter name="deposit_bid_return" string="投标保证金退回" domain="[('handling_kind', '=', 'bid_deposit_return')]"/>
+                    <filter name="deposit_contract_pay" string="合同保证金登记" domain="[('handling_kind', '=', 'contract_deposit_pay')]"/>
+                    <filter name="deposit_contract_return" string="合同保证金退回" domain="[('handling_kind', '=', 'contract_deposit_return')]"/>
                     <separator/>
-                    <filter name="expense_business" string="费用报销" domain="[('business_category_id.code', 'in', ['finance.expense.reimbursement', 'finance.expense.project'])]"/>
-                    <filter name="deposit_pay" string="保证金支付/登记" domain="[('business_category_id.code', 'in', ['finance.deposit.bid.pay', 'finance.deposit.contract.pay'])]"/>
-                    <filter name="deposit_return" string="保证金退回" domain="[('business_category_id.code', 'in', ['finance.deposit.bid.return', 'finance.deposit.contract.return'])]"/>
+                    <filter name="expense_business" string="费用报销" domain="[('handling_kind', 'in', ['expense_reimbursement', 'project_expense'])]"/>
+                    <filter name="deposit_pay" string="保证金支付/登记" domain="[('handling_kind', 'in', ['bid_deposit_pay', 'contract_deposit_pay'])]"/>
+                    <filter name="deposit_return" string="保证金退回" domain="[('handling_kind', 'in', ['bid_deposit_return', 'contract_deposit_return'])]"/>
                     <separator/>
                     <filter name="draft" string="草稿" domain="[('state', '=', 'draft')]"/>
                     <filter name="submitted" string="已提交" domain="[('state', '=', 'submit')]"/>
@@ -494,9 +485,9 @@
                     <filter name="request_linked" string="已关联申请" domain="[('payment_request_id', '!=', False)]"/>
                     <filter name="request_missing" string="未关联申请" domain="[('payment_request_id', '=', False)]"/>
                     <group expand="0" string="分组">
-                        <filter name="group_business_category" string="业务类型" context="{'group_by': 'business_category_id'}"/>
                         <filter name="group_project" string="项目" context="{'group_by': 'project_id'}"/>
                         <filter name="group_partner" string="往来单位" context="{'group_by': 'partner_id'}"/>
+                        <filter name="group_handling_kind" string="办理口径" context="{'group_by': 'handling_kind'}"/>
                         <filter name="group_state" string="办理状态" context="{'group_by': 'state'}"/>
                         <filter name="group_operation_strategy" string="经营方式" context="{'group_by': 'operation_strategy'}"/>
                         <filter name="group_month" string="月份" context="{'group_by': 'date_claim:month'}"/>
@@ -514,14 +505,13 @@
                     <field name="name" string="单据号"/>
                     <field name="project_id"/>
                     <field name="partner_id" string="责任方"/>
-                    <field name="business_category_id"/>
                     <field name="expense_type"/>
                     <field name="summary"/>
                     <filter name="active_rows" string="有效" domain="[('active', '=', True)]"/>
                     <separator/>
-                    <filter name="deduction_bill" string="扣款登记" domain="[('business_category_id.code', '=', 'finance.deduction.bill')]"/>
-                    <filter name="deduction_paid" string="扣款实缴登记" domain="[('business_category_id.code', '=', 'finance.deduction.paid')]"/>
-                    <filter name="deduction_refund" string="扣款实缴退回" domain="[('business_category_id.code', '=', 'finance.deduction.refund')]"/>
+                    <filter name="deduction_bill" string="扣款登记" domain="[('handling_kind', '=', 'deduction_bill')]"/>
+                    <filter name="deduction_paid" string="扣款实缴登记" domain="[('handling_kind', '=', 'deduction_paid')]"/>
+                    <filter name="deduction_refund" string="扣款实缴退回" domain="[('handling_kind', '=', 'deduction_refund')]"/>
                     <separator/>
                     <filter name="draft" string="草稿" domain="[('state', '=', 'draft')]"/>
                     <filter name="submitted" string="已提交" domain="[('state', '=', 'submit')]"/>
@@ -531,7 +521,6 @@
                     <group expand="0" string="分组">
                         <filter name="group_project" string="项目" context="{'group_by': 'project_id'}"/>
                         <filter name="group_partner" string="责任方" context="{'group_by': 'partner_id'}"/>
-                        <filter name="group_business_category" string="业务类型" context="{'group_by': 'business_category_id'}"/>
                         <filter name="group_operation_strategy" string="经营方式" context="{'group_by': 'operation_strategy'}"/>
                         <filter name="group_state" string="办理状态" context="{'group_by': 'state'}"/>
                         <filter name="group_month" string="月份" context="{'group_by': 'date_claim:month'}"/>
@@ -548,15 +537,14 @@
                     <field name="name" string="单据号"/>
                     <field name="project_id"/>
                     <field name="partner_id"/>
-                    <field name="business_category_id"/>
                     <field name="applicant_name"/>
                     <field name="expense_type"/>
                     <field name="summary"/>
                     <filter name="active_rows" string="有效" domain="[('active', '=', True)]"/>
                     <separator/>
-                    <filter name="repayment_registration" string="还款登记" domain="[('business_category_id.code', '=', 'finance.repayment.registration')]"/>
-                    <filter name="repayment_contractor_project" string="承包人还项目款" domain="[('business_category_id.code', '=', 'finance.repayment.contractor_project')]"/>
-                    <filter name="repayment_project_company" string="项目还公司款登记" domain="[('business_category_id.code', '=', 'finance.repayment.project_company')]"/>
+                    <filter name="repayment_registration" string="还款登记" domain="[('handling_kind', '=', 'repayment_registration')]"/>
+                    <filter name="repayment_contractor_project" string="承包人还项目款" domain="[('handling_kind', '=', 'repayment_contractor_project')]"/>
+                    <filter name="repayment_project_company" string="项目还公司款登记" domain="[('handling_kind', '=', 'repayment_project_company')]"/>
                     <separator/>
                     <filter name="draft" string="草稿" domain="[('state', '=', 'draft')]"/>
                     <filter name="submitted" string="已提交" domain="[('state', '=', 'submit')]"/>
@@ -566,7 +554,6 @@
                     <group expand="0" string="分组">
                         <filter name="group_project" string="项目" context="{'group_by': 'project_id'}"/>
                         <filter name="group_partner" string="往来单位" context="{'group_by': 'partner_id'}"/>
-                        <filter name="group_business_category" string="业务类型" context="{'group_by': 'business_category_id'}"/>
                         <filter name="group_operation_strategy" string="经营方式" context="{'group_by': 'operation_strategy'}"/>
                         <filter name="group_state" string="办理状态" context="{'group_by': 'state'}"/>
                         <filter name="group_month" string="月份" context="{'group_by': 'date_claim:month'}"/>
@@ -583,14 +570,13 @@
                     <field name="name" string="单据号"/>
                     <field name="project_id"/>
                     <field name="partner_id"/>
-                    <field name="business_category_id"/>
                     <field name="payee"/>
                     <field name="expense_type"/>
                     <field name="summary"/>
                     <filter name="active_rows" string="有效" domain="[('active', '=', True)]"/>
                     <separator/>
                     <filter name="deposit_payment" string="保证金支付" domain="[('claim_type', '=', 'deposit_pay')]"/>
-                    <filter name="deposit_refund" string="保证金退回" domain="[('claim_type', '=', 'deposit_refund'), ('business_category_id.code', '!=', 'finance.deposit.self_funding.return')]"/>
+                    <filter name="deposit_refund" string="保证金退回" domain="[('claim_type', '=', 'deposit_refund'), ('handling_kind', '!=', 'self_funding_deposit_return')]"/>
                     <filter name="deposit_receive" string="保证金收取" domain="[('claim_type', '=', 'deposit_receive')]"/>
                     <separator/>
                     <filter name="draft" string="草稿" domain="[('state', '=', 'draft')]"/>
@@ -601,7 +587,6 @@
                     <group expand="0" string="分组">
                         <filter name="group_project" string="项目" context="{'group_by': 'project_id'}"/>
                         <filter name="group_partner" string="往来单位" context="{'group_by': 'partner_id'}"/>
-                        <filter name="group_business_category" string="业务类型" context="{'group_by': 'business_category_id'}"/>
                         <filter name="group_expense_type" string="办理事项" context="{'group_by': 'expense_type'}"/>
                         <filter name="group_state" string="办理状态" context="{'group_by': 'state'}"/>
                         <filter name="group_month" string="月份" context="{'group_by': 'date_claim:month'}"/>
@@ -617,8 +602,8 @@
             <field name="view_id" ref="view_sc_expense_claim_application_tree"/>
             <field name="views" eval="[(ref('view_sc_expense_claim_application_tree'), 'tree'), (ref('view_sc_expense_claim_form'), 'form')]"/>
             <field name="search_view_id" ref="view_sc_expense_claim_application_search"/>
-            <field name="domain">[('business_category_id.code', 'in', ['finance.expense.reimbursement', 'finance.expense.project', 'finance.deposit.bid.pay', 'finance.deposit.bid.return', 'finance.deposit.contract.pay', 'finance.deposit.contract.return'])]</field>
-            <field name="context">{'search_default_active_rows': 1, 'search_default_group_business_category': 1}</field>
+            <field name="domain">[('handling_kind', 'in', ['expense_reimbursement', 'project_expense', 'bid_deposit_pay', 'bid_deposit_return', 'contract_deposit_pay', 'contract_deposit_return'])]</field>
+            <field name="context">{'search_default_active_rows': 1, 'search_default_group_handling_kind': 1}</field>
             <field name="groups_id" eval="[
                 (4, ref('smart_construction_core.group_sc_cap_business_initiator')),
                 (4, ref('smart_construction_core.group_sc_cap_finance_read')),

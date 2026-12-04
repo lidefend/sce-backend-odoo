@@ -1155,11 +1155,6 @@
       "reason": "Entry-bound browser authentication or real UI journey",
       "replacement": "verify.frontend.release.audit for release coverage; verify.frontend.list_surface_structure.browser for governed daily observation. These do not replace every historical business assertion."
     },
-    "frontend/apps/web/scripts/handling_entry_catalog_smoke.mjs": {
-      "status": "blocked_legacy",
-      "reason": "Legacy positive probe uses database hints or guessed storage identity. Must adapt before runtime or coverage use.",
-      "replacement": "Use supported release/daily entrypoints only for their declared scope; historical assertions are not claimed."
-    },
     "frontend/apps/web/scripts/user_template_coverage_acceptance.mjs": {
       "status": "blocked_legacy",
       "reason": "Legacy positive probe uses database hints or guessed storage identity. Must adapt before runtime or coverage use.",

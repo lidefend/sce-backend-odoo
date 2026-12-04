@@ -59,7 +59,6 @@ LOCKED_FORMAL_MODELS = [
         "forbidden_candidates": ["state", "document_no", "name"],
         "allowed_continuity_fields": [
             "partner_id",
-            "business_category_id",
             "amount",
             "purpose",
             "due_date",

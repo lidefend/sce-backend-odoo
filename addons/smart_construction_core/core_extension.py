@@ -750,7 +750,7 @@ def smart_core_workflow_approval_required(env, record):
 
 ROLE_SURFACE_OVERRIDES = _policy_maps.ROLE_SURFACE_OVERRIDES
 
-def _contract_role_surface_overrides() -> dict:
+def _contract_role_surface_overrides(env=None) -> dict:
     """Role landing surface projected from the versioned product contract.
 
     The released role landing policy is contract data; the code map above keeps
@@ -758,7 +758,7 @@ def _contract_role_surface_overrides() -> dict:
     contract must cover.  Landing candidates are always taken from the contract
     so adjusting the first hop stays a metadata change with zero code drift.
     """
-    overrides, _receipt = _role_surface_contract.apply_contract_role_landing(ROLE_SURFACE_OVERRIDES)
+    overrides, _receipt = _role_surface_contract.apply_contract_role_landing(ROLE_SURFACE_OVERRIDES, env=env)
     return overrides
 
 ROLE_GROUPS_EXPLICIT = _policy_maps.ROLE_GROUPS_EXPLICIT
@@ -912,7 +912,7 @@ def _build_home_object_rows(env) -> List[Dict[str, Any]]:
     return _system_init_rows.build_home_object_rows(env)
 
 
-def _contract_role_catalog_maps() -> tuple[dict, dict]:
+def _contract_role_catalog_maps(env=None) -> tuple[dict, dict]:
     """Project the versioned role catalog over the code-declared role maps.
 
     The shipped default role set and every role's group binding are contract
@@ -938,14 +938,13 @@ def _contract_role_catalog_maps() -> tuple[dict, dict]:
         "capability_fallback_order": (),
         "synthetic_role_codes": (),
     }
-    return _role_catalog_contract.apply_contract_role_catalog(base)
+    return _role_catalog_contract.apply_contract_role_catalog(base, env=env)
 
 
 def smart_core_identity_profile(env):
-    del env
-    role_catalog_maps, _receipt = _contract_role_catalog_maps()
+    role_catalog_maps, _receipt = _contract_role_catalog_maps(env)
     return {
-        "role_surface_map": _contract_role_surface_overrides(),
+        "role_surface_map": _contract_role_surface_overrides(env),
         "role_groups_explicit": role_catalog_maps.get("role_groups_explicit") or ROLE_GROUPS_EXPLICIT,
         "role_groups_capability_fallback": role_catalog_maps.get("role_groups_capability_fallback")
         or ROLE_GROUPS_CAPABILITY_FALLBACK,
@@ -1319,7 +1318,7 @@ def get_system_init_fact_contributions(env, user, context=None):
     try:
         module_facts = {
             "role_surface_override_provider": _hook_facts.role_surface_override_provider(
-                _contract_role_surface_overrides()
+                _contract_role_surface_overrides(env)
             ),
         }
 
@@ -1739,24 +1738,6 @@ def smart_core_relation_entry_policy(env, payload):
 def smart_core_model_specific_form_contract_policy(env, payload):
     del env
     return _contract_normalizers.model_specific_form_contract_policy(payload)
-
-
-def smart_core_business_category_policy_bindings(env, payload):
-    del env, payload
-    return {
-        "bindings": [
-            {
-                "entry_model": "construction.contract.income",
-                "category_code": "contract.income",
-                "policy_target_model": "construction.contract",
-            },
-            {
-                "entry_model": "construction.contract.expense",
-                "category_code": "contract.expense",
-                "policy_target_model": "construction.contract",
-            },
-        ]
-    }
 
 
 def smart_core_form_field_aliases(env, payload):

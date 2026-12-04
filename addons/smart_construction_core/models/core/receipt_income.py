@@ -36,13 +36,6 @@ class ScReceiptIncome(models.Model):
         index=True,
     )
     source_family = fields.Char(string="来源类别", index=True, readonly=True)
-    business_category_id = fields.Many2one(
-        "sc.business.category",
-        string="业务分类",
-        index=True,
-        ondelete="restrict",
-        domain="[('target_model', '=', 'sc.receipt.income')]",
-    )
     state = fields.Selection(
         [
             ("draft", "草稿"),
@@ -318,7 +311,6 @@ class ScReceiptIncome(models.Model):
                 raise UserError(_("收款登记公司必须与项目公司一致。"))
             vals["company_id"] = project.company_id.id
             vals["finance_identity_state"] = vals.get("finance_identity_state") if legacy_authority else "normalized"
-            vals.setdefault("business_category_id", self._resolve_business_category_id(vals))
             if vals.get("name", "新建") == "新建":
                 vals["name"] = seq.next_by_code("sc.receipt.income") or _("Receipt Income")
             normalized_vals_list.append(vals)
@@ -365,39 +357,6 @@ class ScReceiptIncome(models.Model):
             raise UserError(_("终态或已被申请认领的收款事实不可删除；更正必须形成独立冲销事实。"))
         return super().unlink()
 
-    @api.model
-    def _resolve_business_category_code(self, vals):
-        code = self.env.context.get("default_business_category_code") or self.env.context.get(
-            "current_business_category_code"
-        )
-        if code:
-            return code
-        source_kind = vals.get("source_kind") or self.env.context.get("default_source_kind") or "receipt_income"
-        source_family = vals.get("source_family") or self.env.context.get("default_source_family") or ""
-        income_category = vals.get("income_category") or self.env.context.get("default_income_category") or ""
-        receipt_type = vals.get("receipt_type") or self.env.context.get("default_receipt_type") or ""
-        receipt_flow_label = vals.get("receipt_flow_label") or self.env.context.get("default_receipt_flow_label") or ""
-        if source_kind == "residual_receipt" or receipt_type == "其他类型收款" or receipt_flow_label == "残余收款":
-            return "finance.receipt.income.residual"
-        if source_kind == "receipt_income" and (
-            source_family == "engineering_progress_receipt_visible" or income_category == "工程进度款收入"
-        ):
-            return "finance.receipt.income.progress"
-        if source_kind == "receipt_income":
-            return "finance.receipt.income.project"
-        return False
-
-    @api.model
-    def _resolve_business_category_id(self, vals):
-        code = self._resolve_business_category_code(vals)
-        if not code:
-            return False
-        category = self.env["sc.business.category"].sudo().search(
-            [("code", "=", code), ("target_model", "=", self._name)],
-            limit=1,
-        )
-        return category.id if category else False
-
     @api.depends(
         "source_kind",
         "source_family",
@@ -438,7 +397,7 @@ class ScReceiptIncome(models.Model):
         reviewed_fields = {
             "project_id", "company_id", "currency_id", "partner_id", "contract_id",
             "payment_request_id", "date_receipt", "amount", "document_no", "source_kind",
-            "business_category_id", "receipt_type", "income_category", "payment_method",
+            "receipt_type", "income_category", "payment_method",
             "receiving_account", "receiving_account_name", "receiving_account_no",
             "receiving_bank_name", "bill_no", "invoice_ref", "deducted_invoice_amount",
             "deducted_tax_amount", "settlement_amount", "attachment_ids", "active",
@@ -728,8 +687,6 @@ class ScReceiptIncome(models.Model):
             "source_origin": self.source_origin,
             "source_kind": self.source_kind,
             "source_family": self.source_family,
-            "business_category_id": self.business_category_id.id,
-            "business_category_code": self.business_category_id.code,
             "project_id": self.project_id.id,
             "company_id": self.company_id.id,
             "partner_id": self.partner_id.id,

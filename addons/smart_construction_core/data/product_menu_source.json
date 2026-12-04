@@ -951,12 +951,6 @@
       "release_state": "released"
     },
     {
-      "menu_xmlid": "smart_construction_core.menu_sc_business_category",
-      "delivery": "RELEASED_FOUNDATION",
-      "source_kind": "p1_locked_menu_surface_projection",
-      "release_state": "released"
-    },
-    {
       "menu_xmlid": "smart_construction_core.menu_sc_dictionary",
       "delivery": "RELEASED_FOUNDATION",
       "source_kind": "p1_locked_menu_surface_projection",
@@ -1573,20 +1567,12 @@
         "配置管理员权限"
       ],
       "result_objects": [
-        "sc.business.category",
         "sc.dictionary",
         "project.cost.code",
         "sc.project.stage.requirement.item"
       ],
       "result": "配置已保存并可回读。",
       "pages": [
-        {
-          "menu_xmlid": "smart_construction_core.menu_sc_business_category",
-          "purpose": "维护企业业务分类。",
-          "mode": "办理",
-          "declared_intent": "master_data",
-          "direct_kind": "configuration"
-        },
         {
           "menu_xmlid": "smart_construction_core.menu_sc_dictionary",
           "purpose": "查阅与维护现有授权范围内的业务字典。",

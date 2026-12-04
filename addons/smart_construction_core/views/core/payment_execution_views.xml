@@ -51,7 +51,6 @@
                 <tree string="付款登记办理" js_class="smart_hierarchical_worksheet">
                     <field name="name"/>
                     <field name="execution_flow_label"/>
-                    <field name="business_category_id" optional="show"/>
                     <field name="date_payment"/>
                     <field name="project_id"/>
                     <field name="operation_strategy"/>
@@ -115,7 +114,6 @@
                     <sheet>
                         <group>
                             <group name="payment_main" data-sc-anchor="payment_main" string="办理类型">
-                                <field name="business_category_id" options="{'no_create': True}" readonly="state != 'draft'"/>
                                 <field name="execution_flow_label" readonly="1"/>
                                 <field name="name" readonly="1"/>
                             </group>

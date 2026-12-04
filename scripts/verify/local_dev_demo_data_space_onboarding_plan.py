@@ -20,8 +20,7 @@ def reject_commit(*args, **kwargs):
 
 env.cr.commit = reject_commit
 
-BUSINESS_PROBES = ('payment.request', 'sc.general.contract', 'project.project',
-                   'sc.business.category')
+BUSINESS_PROBES = ('payment.request', 'sc.general.contract', 'project.project')
 
 try:
     companies = env['res.company'].sudo().search([], order='id')

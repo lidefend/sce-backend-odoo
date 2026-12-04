@@ -276,7 +276,6 @@ def _policy_rows(env_obj) -> list[dict]:
                 "path": path,
                 "model": _text(menu.get("integration_model") or menu.get("fact_model") or menu.get("res_model")),
                 "menu_xmlid": _text(menu.get("menu_xmlid") or menu.get("page_key") or menu.get("menu_key")),
-                "default_business_category_code": _text(menu.get("default_business_category_code")),
                 "integration_target": _text(menu.get("integration_target")),
             })
     return sorted(rows, key=_sort_key)

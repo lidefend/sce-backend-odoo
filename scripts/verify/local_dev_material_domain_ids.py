@@ -185,16 +185,6 @@ locked_menus = {
 return_menu = env.ref("smart_construction_core.menu_sc_material_return")
 return_menu_xmlid = xmlid(return_menu)
 outbound_menu_xmlid = "smart_construction_core.menu_sc_material_outbound"
-outbound_allowed_codes = sorted(
-    {
-        str(code)
-        for product in locked_menu_contract["products"].values()
-        for group in product.get("menu_groups") or []
-        for menu in group.get("menus") or []
-        if menu.get("menu_xmlid") == outbound_menu_xmlid
-        for code in menu.get("allowed_business_category_codes") or []
-    }
-)
 return_route_roles = sorted(
     role
     for role, policy in ROLE_SURFACE_OVERRIDES.items()
@@ -236,7 +226,6 @@ payload = {
         "return_menu_parent_xmlid": xmlid(return_menu.parent_id),
         "return_menu_parent_active": bool(return_menu.parent_id.active),
         "route_authority_roles": return_route_roles,
-        "outbound_allowed_business_category_codes": outbound_allowed_codes,
         "supplier_return_model": "sc.material.supplier.return",
         "reason": "no_formal_menu_or_authorized_category_path",
     },

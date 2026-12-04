@@ -226,7 +226,7 @@ class TestPaymentExecutionNativeLowcode(TransactionCase):
                 "[('source_kind', '=', 'actual_outflow')]",
                 {"tree": self.ref("view_sc_payment_execution_tree").id, "form": form_id}),
             "action_sc_payment_execution_partner_payment": (
-                "[('source_kind', '=', 'actual_outflow'), ('business_category_id.code', '=', 'finance.payment.execution.partner')]",
+                "[('source_kind', '=', 'actual_outflow'), ('payment_family', '=', '往来单位付款')]",
                 {"tree": self.ref("view_sc_payment_execution_partner_formal_tree").id, "form": form_id}),
         }
         for action_key, (domain, views) in expectations.items():
@@ -238,7 +238,7 @@ class TestPaymentExecutionNativeLowcode(TransactionCase):
                              action_key + " must keep the same permission surface")
         expense = self.ref("action_sc_payment_execution_company_finance_expense")
         self.assertEqual(expense.res_model, "sc.payment.execution")
-        self.assertIn("business_category_id.code", expense.domain)
+        self.assertIn("payment_family", expense.domain)
         self.assertEqual(expense.view_id.id, self.ref("view_sc_payment_execution_formal_company_finance_expense_tree").id)
         self.assertEqual(expense.view_id.type, "tree")
 

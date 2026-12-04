@@ -157,10 +157,6 @@ def _simple_value(env_obj, model_name: str, field_name: str, field, token: str):
     if field_name == "currency_id" and "res.currency" in env_obj:
         currency = env_obj.company.currency_id
         return currency.id if currency else _many2one_value(env_obj, field)
-    if field_name == "business_category_id" and "sc.business.category" in env_obj:
-        category = env_obj["sc.business.category"].sudo().with_context(active_test=False).search([], limit=1)
-        if category:
-            return category.id
     if field_type in {"char", "text", "html"}:
         return "SMOKE-%s-%s" % (model_name.replace(".", "-"), token)
     if field_type == "date":

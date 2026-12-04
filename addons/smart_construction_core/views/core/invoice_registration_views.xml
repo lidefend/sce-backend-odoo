@@ -8,7 +8,6 @@
                 <search string="发票税务办理">
                     <field name="name"/>
                     <field name="source_kind"/>
-                    <field name="business_category_id"/>
                     <field name="direction"/>
                     <field name="document_no"/>
                     <field name="application_date"/>
@@ -58,7 +57,6 @@
                 <tree string="发票税务办理">
                     <field name="name"/>
                     <field name="invoice_flow_label"/>
-                    <field name="business_category_id" optional="show"/>
                     <field name="source_kind"/>
                     <field name="direction"/>
                     <field name="state"/>
@@ -111,7 +109,6 @@
             <field name="arch" type="xml">
                 <tree string="销项开票申请">
                     <field name="name" string="单据号"/>
-                    <field name="business_category_id" optional="show"/>
                     <field name="state"/>
                     <field name="invoice_date"/>
                     <field name="invoice_no"/>
@@ -167,7 +164,6 @@
                                 <field name="name" readonly="1"/>
                                 <field name="source_origin" invisible="1"/>
                                 <field name="invoice_flow_label" readonly="1"/>
-                                <field name="business_category_id" readonly="state == 'legacy_confirmed'"/>
                                 <field name="source_kind" readonly="state == 'legacy_confirmed'"/>
                                 <field name="direction" readonly="state == 'legacy_confirmed'"/>
                                 <field name="document_no" readonly="state == 'legacy_confirmed'"/>

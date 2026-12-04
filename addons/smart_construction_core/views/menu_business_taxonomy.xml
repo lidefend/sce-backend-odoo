@@ -132,8 +132,8 @@
         <field name="views" eval="[(ref('smart_construction_core.view_construction_contract_income_tree'), 'tree'), (ref('smart_construction_core.view_construction_contract_income_form'), 'form')]" />
         <field name="view_ids" eval="[(5, 0, 0),             (0, 0, {'view_mode': 'tree', 'view_id': ref('smart_construction_core.view_construction_contract_income_tree')}),             (0, 0, {'view_mode': 'form', 'view_id': ref('smart_construction_core.view_construction_contract_income_form')})         ]" />
         <field name="search_view_id" ref="smart_construction_core.view_construction_contract_income_search" />
-        <field name="domain">['&amp;', '&amp;', '&amp;', '&amp;', ('business_category_id.code', '=', 'contract.income'), ('state', 'in', ['confirmed', 'running']), ('subject', 'not ilike', '结算'), ('subject', 'not ilike', '报告'), ('subject', 'not ilike', '审核')]</field>
-        <field name="context">{'default_type': 'out', 'default_business_category_code': 'contract.income', 'search_default_visible_income': 1}</field>
+        <field name="domain">['&amp;', '&amp;', '&amp;', ('type', '=', 'out'), ('state', 'in', ['confirmed', 'running']), ('subject', 'not ilike', '结算'), ('subject', 'not ilike', '报告'), ('subject', 'not ilike', '审核')]</field>
+        <field name="context">{'default_type': 'out', 'search_default_visible_income': 1}</field>
         <field name="groups_id" eval="[(4, ref('smart_construction_core.group_sc_cap_contract_read'))]" />
     </record>
     <record id="action_construction_contract_expense_execution" model="ir.actions.act_window">
@@ -144,8 +144,8 @@
         <field name="views" eval="[(ref('smart_construction_core.view_construction_contract_expense_tree'), 'tree'), (ref('smart_construction_core.view_construction_contract_expense_form'), 'form')]" />
         <field name="view_ids" eval="[(5, 0, 0),             (0, 0, {'view_mode': 'tree', 'view_id': ref('smart_construction_core.view_construction_contract_expense_tree')}),             (0, 0, {'view_mode': 'form', 'view_id': ref('smart_construction_core.view_construction_contract_expense_form')})         ]" />
         <field name="search_view_id" ref="smart_construction_core.view_construction_contract_expense_search" />
-        <field name="domain">['&amp;', '&amp;', ('business_category_id.code', '=', 'contract.expense'), ('state', 'in', ['confirmed', 'running']), ('subject', 'not ilike', '结算')]</field>
-        <field name="context">{'default_type': 'in', 'default_business_category_code': 'contract.expense'}</field>
+        <field name="domain">['&amp;', '&amp;', ('type', '=', 'in'), ('state', 'in', ['confirmed', 'running']), ('subject', 'not ilike', '结算')]</field>
+        <field name="context">{'default_type': 'in'}</field>
         <field name="groups_id" eval="[(4, ref('smart_construction_core.group_sc_cap_contract_read'))]" />
     </record>
     <record id="action_sc_settlement_order_income" model="ir.actions.act_window">
@@ -153,8 +153,8 @@
         <field name="res_model">sc.settlement.order</field>
         <field name="view_mode">tree,form</field>
         <field name="search_view_id" ref="smart_construction_core.view_sc_settlement_order_search" />
-        <field name="domain">[('business_category_id.code', '=', 'settlement.income'), ('contract_source_kind', '!=', 'general_contract')]</field>
-        <field name="context">{'default_settlement_type': 'in', 'default_business_category_code': 'settlement.income', 'search_default_group_project': 1}</field>
+        <field name="domain">[('settlement_type', '=', 'in'), ('contract_source_kind', '!=', 'general_contract')]</field>
+        <field name="context">{'default_settlement_type': 'in', 'search_default_group_project': 1}</field>
         <field name="groups_id" eval="[(4, ref('smart_construction_core.group_sc_cap_settlement_read'))]" />
     </record>
     <record id="action_sc_settlement_order_expense" model="ir.actions.act_window">
@@ -162,8 +162,8 @@
         <field name="res_model">sc.settlement.order</field>
         <field name="view_mode">tree,form</field>
         <field name="search_view_id" ref="smart_construction_core.view_sc_settlement_order_search" />
-        <field name="domain">[('business_category_id.code', '=', 'settlement.expense'), ('contract_source_kind', '!=', 'general_contract')]</field>
-        <field name="context">{'default_settlement_type': 'out', 'default_business_category_code': 'settlement.expense', 'search_default_group_project': 1}</field>
+        <field name="domain">[('settlement_type', '=', 'out'), ('contract_source_kind', '!=', 'general_contract')]</field>
+        <field name="context">{'default_settlement_type': 'out', 'search_default_group_project': 1}</field>
         <field name="groups_id" eval="[(4, ref('smart_construction_core.group_sc_cap_settlement_read'))]" />
     </record>
     <record id="action_sc_invoice_output" model="ir.actions.act_window">
@@ -201,8 +201,8 @@
         <field name="views" eval="[(ref('smart_construction_core.view_sc_invoice_application_user_tree'), 'tree'), (ref('smart_construction_core.view_sc_invoice_registration_form'), 'form')]" />
         <field name="view_ids" eval="[(5, 0, 0),             (0, 0, {'view_mode': 'tree', 'view_id': ref('smart_construction_core.view_sc_invoice_application_user_tree')}),             (0, 0, {'view_mode': 'form', 'view_id': ref('smart_construction_core.view_sc_invoice_registration_form')})         ]" />
         <field name="search_view_id" ref="smart_construction_core.view_sc_invoice_registration_search" />
-        <field name="domain">[('business_category_id.code', '=', 'invoice.output.application')]</field>
-        <field name="context">{'default_source_kind': 'output_invoice_tax', 'default_direction': 'output', 'default_invoice_content': '销项开票申请', 'default_business_category_code': 'invoice.output.application', 'search_default_group_project': 1}</field>
+        <field name="domain">[('invoice_content', '=', '销项开票申请')]</field>
+        <field name="context">{'default_source_kind': 'output_invoice_tax', 'default_direction': 'output', 'default_invoice_content': '销项开票申请', 'search_default_group_project': 1}</field>
         <field name="groups_id" eval="[(6, 0, [             ref('smart_construction_core.group_sc_cap_business_initiator'),             ref('smart_construction_core.group_sc_cap_finance_read'),             ref('smart_construction_core.group_sc_cap_finance_user'),             ref('smart_construction_core.group_sc_cap_finance_manager')         ])]" />
     </record>
     <record id="action_sc_invoice_registration_user" model="ir.actions.act_window">
@@ -213,8 +213,8 @@
         <field name="views" eval="[(ref('smart_construction_core.view_sc_invoice_registration_tree'), 'tree'), (ref('smart_construction_core.view_sc_invoice_registration_form'), 'form')]" />
         <field name="view_ids" eval="[(5, 0, 0),             (0, 0, {'view_mode': 'tree', 'view_id': ref('smart_construction_core.view_sc_invoice_registration_tree')}),             (0, 0, {'view_mode': 'form', 'view_id': ref('smart_construction_core.view_sc_invoice_registration_form')})         ]" />
         <field name="search_view_id" ref="smart_construction_core.view_sc_invoice_registration_search" />
-        <field name="domain">[('business_category_id.code', '=', 'invoice.output.registration')]</field>
-        <field name="context">{'default_source_kind': 'output_invoice_tax', 'default_direction': 'output', 'default_invoice_content': '销项开票登记', 'default_business_category_code': 'invoice.output.registration', 'search_default_group_project': 1}</field>
+        <field name="domain">[('invoice_content', '=', '销项开票登记')]</field>
+        <field name="context">{'default_source_kind': 'output_invoice_tax', 'default_direction': 'output', 'default_invoice_content': '销项开票登记', 'search_default_group_project': 1}</field>
         <field name="groups_id" eval="[(6, 0, [             ref('smart_construction_core.group_sc_cap_finance_user'),             ref('smart_construction_core.group_sc_cap_finance_manager')         ])]" />
     </record>
     <record id="action_sc_invoice_prepaid_tax_user" model="ir.actions.act_window">
@@ -225,8 +225,8 @@
         <field name="views" eval="[(ref('smart_construction_core.view_sc_invoice_registration_tree'), 'tree'), (ref('smart_construction_core.view_sc_invoice_registration_form'), 'form')]" />
         <field name="view_ids" eval="[(5, 0, 0),             (0, 0, {'view_mode': 'tree', 'view_id': ref('smart_construction_core.view_sc_invoice_registration_tree')}),             (0, 0, {'view_mode': 'form', 'view_id': ref('smart_construction_core.view_sc_invoice_registration_form')})         ]" />
         <field name="search_view_id" ref="smart_construction_core.view_sc_invoice_registration_search" />
-        <field name="domain">[('business_category_id.code', '=', 'invoice.prepaid_tax')]</field>
-        <field name="context">{'default_source_kind': 'prepaid_tax', 'default_direction': 'prepaid', 'default_invoice_content': '预缴税款', 'default_business_category_code': 'invoice.prepaid_tax'}</field>
+        <field name="domain">[('source_kind', '=', 'prepaid_tax')]</field>
+        <field name="context">{'default_source_kind': 'prepaid_tax', 'default_direction': 'prepaid', 'default_invoice_content': '预缴税款'}</field>
         <field name="groups_id" eval="[(6, 0, [             ref('smart_construction_core.group_sc_cap_business_initiator'),             ref('smart_construction_core.group_sc_cap_finance_read'),             ref('smart_construction_core.group_sc_cap_finance_user'),             ref('smart_construction_core.group_sc_cap_finance_manager')         ])]" />
     </record>
     <record id="action_sc_invoice_input_report_user" model="ir.actions.act_window">
@@ -237,8 +237,8 @@
         <field name="views" eval="[(ref('smart_construction_core.view_sc_invoice_registration_tree'), 'tree'), (ref('smart_construction_core.view_sc_invoice_registration_form'), 'form')]" />
         <field name="view_ids" eval="[(5, 0, 0),             (0, 0, {'view_mode': 'tree', 'view_id': ref('smart_construction_core.view_sc_invoice_registration_tree')}),             (0, 0, {'view_mode': 'form', 'view_id': ref('smart_construction_core.view_sc_invoice_registration_form')})         ]" />
         <field name="search_view_id" ref="smart_construction_core.view_sc_invoice_registration_search" />
-        <field name="domain">[('business_category_id.code', '=', 'invoice.input.report')]</field>
-        <field name="context">{'default_source_kind': 'input_invoice_tax', 'default_direction': 'input', 'default_invoice_content': '进项税额上报', 'default_business_category_code': 'invoice.input.report', 'search_default_group_project': 1}</field>
+        <field name="domain">[('invoice_content', '=', '进项税额上报')]</field>
+        <field name="context">{'default_source_kind': 'input_invoice_tax', 'default_direction': 'input', 'default_invoice_content': '进项税额上报', 'search_default_group_project': 1}</field>
         <field name="groups_id" eval="[(6, 0, [             ref('smart_construction_core.group_sc_cap_business_initiator'),             ref('smart_construction_core.group_sc_cap_finance_read'),             ref('smart_construction_core.group_sc_cap_finance_user'),             ref('smart_construction_core.group_sc_cap_finance_manager')         ])]" />
     </record>
     <record id="action_sc_tax_deduction_registration_user" model="ir.actions.act_window">
@@ -246,8 +246,8 @@
         <field name="res_model">sc.tax.deduction.registration</field>
         <field name="view_mode">tree,form</field>
         <field name="search_view_id" ref="smart_construction_core.view_sc_tax_deduction_registration_search" />
-        <field name="domain">[('deduction_scope', '=', 'general'), ('business_category_id.code', '=', 'tax.deduction.registration')]</field>
-        <field name="context">{'default_deduction_scope': 'general', 'default_is_transfer_out': False, 'default_deduction_reason': '抵扣登记', 'default_business_category_code': 'tax.deduction.registration', 'search_default_group_project': 1}</field>
+        <field name="domain">[('deduction_scope', '=', 'general')]</field>
+        <field name="context">{'default_deduction_scope': 'general', 'default_is_transfer_out': False, 'default_deduction_reason': '抵扣登记', 'search_default_group_project': 1}</field>
         <field name="groups_id" eval="[(6, 0, [             ref('smart_construction_core.group_sc_cap_business_initiator'),             ref('smart_construction_core.group_sc_cap_finance_read'),             ref('smart_construction_core.group_sc_cap_finance_user'),             ref('smart_construction_core.group_sc_cap_finance_manager')         ])]" />
     </record>
     <record id="action_sc_expense_claim_expense" model="ir.actions.act_window">
@@ -258,7 +258,7 @@
         <field name="views" eval="[(ref('smart_construction_core.view_sc_expense_claim_application_tree'), 'tree'), (ref('smart_construction_core.view_sc_expense_claim_form'), 'form')]" />
         <field name="view_ids" eval="[(5, 0, 0),             (0, 0, {'view_mode': 'tree', 'view_id': ref('smart_construction_core.view_sc_expense_claim_application_tree')}),             (0, 0, {'view_mode': 'form', 'view_id': ref('smart_construction_core.view_sc_expense_claim_form')})         ]" />
         <field name="search_view_id" ref="smart_construction_core.view_sc_expense_claim_application_search" />
-        <field name="domain">[('business_category_id.code', 'in', ['finance.expense.reimbursement', 'finance.expense.project'])]</field>
+        <field name="domain">[('handling_kind', 'in', ['expense_reimbursement', 'project_expense'])]</field>
         <field name="context">{'default_claim_type': 'expense', 'search_default_active_rows': 1, 'search_default_expense_business': 1, 'search_default_group_project': 1}</field>
         <field name="groups_id" eval="[(4, ref('smart_construction_core.group_sc_cap_finance_read'))]" />
     </record>
@@ -270,8 +270,8 @@
         <field name="views" eval="[(ref('smart_construction_core.view_sc_expense_claim_application_tree'), 'tree'), (ref('smart_construction_core.view_sc_expense_claim_form'), 'form')]" />
         <field name="view_ids" eval="[(5, 0, 0),             (0, 0, {'view_mode': 'tree', 'view_id': ref('smart_construction_core.view_sc_expense_claim_application_tree')}),             (0, 0, {'view_mode': 'form', 'view_id': ref('smart_construction_core.view_sc_expense_claim_form')})         ]" />
         <field name="search_view_id" ref="smart_construction_core.view_sc_expense_claim_application_search" />
-        <field name="domain">[('business_category_id.code', '=', 'finance.expense.reimbursement')]</field>
-        <field name="context">{'default_claim_type': 'expense', 'default_expense_type': '报销申请', 'default_summary': '报销申请', 'default_business_category_code': 'finance.expense.reimbursement', 'search_default_active_rows': 1, 'search_default_expense_reimbursement': 1, 'search_default_group_project': 1}</field>
+        <field name="domain">[('handling_kind', '=', 'expense_reimbursement')]</field>
+        <field name="context">{'default_claim_type': 'expense', 'default_expense_type': '报销申请', 'default_summary': '报销申请', 'search_default_active_rows': 1, 'search_default_expense_reimbursement': 1, 'search_default_group_project': 1}</field>
         <field name="groups_id" eval="[(6, 0, [             ref('smart_construction_core.group_sc_cap_business_initiator'),             ref('smart_construction_core.group_sc_cap_finance_read'),             ref('smart_construction_core.group_sc_cap_finance_user'),             ref('smart_construction_core.group_sc_cap_finance_manager')         ])]" />
     </record>
     <record id="action_sc_expense_claim_advance_fund" model="ir.actions.act_window">
@@ -300,8 +300,8 @@
         <field name="views" eval="[(ref('smart_construction_core.view_sc_expense_claim_repayment_tree'), 'tree'), (ref('smart_construction_core.view_sc_expense_claim_form'), 'form')]" />
         <field name="view_ids" eval="[(5, 0, 0),             (0, 0, {'view_mode': 'tree', 'view_id': ref('smart_construction_core.view_sc_expense_claim_repayment_tree')}),             (0, 0, {'view_mode': 'form', 'view_id': ref('smart_construction_core.view_sc_expense_claim_form')})         ]" />
         <field name="search_view_id" ref="smart_construction_core.view_sc_expense_claim_repayment_search" />
-        <field name="domain">[('business_category_id.code', '=', 'finance.repayment.registration')]</field>
-        <field name="context">{'default_claim_type': 'project_company_repay', 'default_expense_type': '还款登记', 'default_summary': '还款登记', 'default_business_category_code': 'finance.repayment.registration', 'search_default_active_rows': 1, 'search_default_repayment_registration': 1, 'search_default_group_project': 1}</field>
+        <field name="domain">[('handling_kind', '=', 'repayment_registration')]</field>
+        <field name="context">{'default_claim_type': 'project_company_repay', 'default_expense_type': '还款登记', 'default_summary': '还款登记', 'search_default_active_rows': 1, 'search_default_repayment_registration': 1, 'search_default_group_project': 1}</field>
         <field name="groups_id" eval="[(6, 0, [             ref('smart_construction_core.group_sc_cap_business_initiator'),             ref('smart_construction_core.group_sc_cap_finance_read'),             ref('smart_construction_core.group_sc_cap_finance_user'),             ref('smart_construction_core.group_sc_cap_finance_manager')         ])]" />
     </record>
     <record id="action_sc_expense_claim_contractor_project_repay" model="ir.actions.act_window">
@@ -312,8 +312,8 @@
         <field name="views" eval="[(ref('smart_construction_core.view_sc_expense_claim_repayment_tree'), 'tree'), (ref('smart_construction_core.view_sc_expense_claim_form'), 'form')]" />
         <field name="view_ids" eval="[(5, 0, 0),             (0, 0, {'view_mode': 'tree', 'view_id': ref('smart_construction_core.view_sc_expense_claim_repayment_tree')}),             (0, 0, {'view_mode': 'form', 'view_id': ref('smart_construction_core.view_sc_expense_claim_form')})         ]" />
         <field name="search_view_id" ref="smart_construction_core.view_sc_expense_claim_repayment_search" />
-        <field name="domain">[('business_category_id.code', '=', 'finance.repayment.contractor_project')]</field>
-        <field name="context">{'default_claim_type': 'deposit_receive', 'default_expense_type': '承包人还项目款', 'default_summary': '承包人还项目款', 'default_business_category_code': 'finance.repayment.contractor_project', 'search_default_active_rows': 1, 'search_default_repayment_contractor_project': 1, 'search_default_group_project': 1}</field>
+        <field name="domain">[('handling_kind', '=', 'repayment_contractor_project')]</field>
+        <field name="context">{'default_claim_type': 'deposit_receive', 'default_expense_type': '承包人还项目款', 'default_summary': '承包人还项目款', 'search_default_active_rows': 1, 'search_default_repayment_contractor_project': 1, 'search_default_group_project': 1}</field>
         <field name="groups_id" eval="[(6, 0, [             ref('smart_construction_core.group_sc_cap_business_initiator'),             ref('smart_construction_core.group_sc_cap_finance_read'),             ref('smart_construction_core.group_sc_cap_finance_user'),             ref('smart_construction_core.group_sc_cap_finance_manager')         ])]" />
     </record>
     <record id="action_sc_expense_claim_project_repay_company" model="ir.actions.act_window">
@@ -324,8 +324,8 @@
         <field name="views" eval="[(ref('smart_construction_core.view_sc_expense_claim_repayment_tree'), 'tree'), (ref('smart_construction_core.view_sc_expense_claim_form'), 'form')]" />
         <field name="view_ids" eval="[(5, 0, 0),             (0, 0, {'view_mode': 'tree', 'view_id': ref('smart_construction_core.view_sc_expense_claim_repayment_tree')}),             (0, 0, {'view_mode': 'form', 'view_id': ref('smart_construction_core.view_sc_expense_claim_form')})         ]" />
         <field name="search_view_id" ref="smart_construction_core.view_sc_expense_claim_repayment_search" />
-        <field name="domain">[('business_category_id.code', '=', 'finance.repayment.project_company')]</field>
-        <field name="context">{'default_claim_type': 'project_company_repay', 'default_expense_type': '项目还公司款登记', 'default_summary': '项目还公司款登记', 'default_business_category_code': 'finance.repayment.project_company', 'search_default_active_rows': 1, 'search_default_repayment_project_company': 1, 'search_default_group_project': 1}</field>
+        <field name="domain">[('handling_kind', '=', 'repayment_project_company')]</field>
+        <field name="context">{'default_claim_type': 'project_company_repay', 'default_expense_type': '项目还公司款登记', 'default_summary': '项目还公司款登记', 'search_default_active_rows': 1, 'search_default_repayment_project_company': 1, 'search_default_group_project': 1}</field>
         <field name="groups_id" eval="[(6, 0, [             ref('smart_construction_core.group_sc_cap_business_initiator'),             ref('smart_construction_core.group_sc_cap_finance_read'),             ref('smart_construction_core.group_sc_cap_finance_user'),             ref('smart_construction_core.group_sc_cap_finance_manager')         ])]" />
     </record>
     <record id="action_sc_expense_claim_deduction_bill" model="ir.actions.act_window">
@@ -336,8 +336,8 @@
         <field name="views" eval="[(ref('smart_construction_core.view_sc_expense_claim_deduction_registration_tree'), 'tree'), (ref('smart_construction_core.view_sc_expense_claim_deduction_registration_form'), 'form')]" />
         <field name="view_ids" eval="[(5, 0, 0),             (0, 0, {'view_mode': 'tree', 'view_id': ref('smart_construction_core.view_sc_expense_claim_deduction_registration_tree')}),             (0, 0, {'view_mode': 'form', 'view_id': ref('smart_construction_core.view_sc_expense_claim_deduction_registration_form')})         ]" />
         <field name="search_view_id" ref="smart_construction_core.view_sc_expense_claim_deduction_search" />
-        <field name="domain">[('business_category_id.code', '=', 'finance.deduction.bill')]</field>
-        <field name="context">{'default_claim_type': 'expense', 'default_expense_type': '扣款登记', 'default_summary': '扣款登记', 'default_business_category_code': 'finance.deduction.bill', 'search_default_active_rows': 1, 'search_default_deduction_bill': 1, 'search_default_group_project': 1}</field>
+        <field name="domain">[('handling_kind', '=', 'deduction_bill')]</field>
+        <field name="context">{'default_claim_type': 'expense', 'default_expense_type': '扣款登记', 'default_summary': '扣款登记', 'search_default_active_rows': 1, 'search_default_deduction_bill': 1, 'search_default_group_project': 1}</field>
         <field name="groups_id" eval="[(6, 0, [             ref('smart_construction_core.group_sc_cap_business_initiator'),             ref('smart_construction_core.group_sc_cap_finance_read'),             ref('smart_construction_core.group_sc_cap_finance_user'),             ref('smart_construction_core.group_sc_cap_finance_manager'),             ref('smart_construction_core.group_sc_cap_project_user'),             ref('smart_construction_core.group_sc_cap_project_manager')         ])]" />
     </record>
     <record id="action_sc_expense_claim_deduction_paid" model="ir.actions.act_window">
@@ -348,8 +348,8 @@
         <field name="views" eval="[(ref('smart_construction_core.view_sc_expense_claim_deduction_cash_tree'), 'tree'), (ref('smart_construction_core.view_sc_expense_claim_form'), 'form')]" />
         <field name="view_ids" eval="[(5, 0, 0),             (0, 0, {'view_mode': 'tree', 'view_id': ref('smart_construction_core.view_sc_expense_claim_deduction_cash_tree')}),             (0, 0, {'view_mode': 'form', 'view_id': ref('smart_construction_core.view_sc_expense_claim_form')})         ]" />
         <field name="search_view_id" ref="smart_construction_core.view_sc_expense_claim_deduction_search" />
-        <field name="domain">[('business_category_id.code', '=', 'finance.deduction.paid')]</field>
-        <field name="context">{'default_claim_type': 'expense', 'default_expense_type': '扣款实缴登记', 'default_summary': '扣款实缴登记', 'default_business_category_code': 'finance.deduction.paid', 'search_default_active_rows': 1, 'search_default_deduction_paid': 1, 'search_default_group_project': 1}</field>
+        <field name="domain">[('handling_kind', '=', 'deduction_paid')]</field>
+        <field name="context">{'default_claim_type': 'expense', 'default_expense_type': '扣款实缴登记', 'default_summary': '扣款实缴登记', 'search_default_active_rows': 1, 'search_default_deduction_paid': 1, 'search_default_group_project': 1}</field>
         <field name="groups_id" eval="[(6, 0, [             ref('smart_construction_core.group_sc_cap_business_initiator'),             ref('smart_construction_core.group_sc_cap_finance_read'),             ref('smart_construction_core.group_sc_cap_finance_user'),             ref('smart_construction_core.group_sc_cap_finance_manager')         ])]" />
     </record>
     <record id="action_sc_expense_claim_deduction_paid_refund" model="ir.actions.act_window">
@@ -360,8 +360,8 @@
         <field name="views" eval="[(ref('smart_construction_core.view_sc_expense_claim_deduction_cash_tree'), 'tree'), (ref('smart_construction_core.view_sc_expense_claim_form'), 'form')]" />
         <field name="view_ids" eval="[(5, 0, 0),             (0, 0, {'view_mode': 'tree', 'view_id': ref('smart_construction_core.view_sc_expense_claim_deduction_cash_tree')}),             (0, 0, {'view_mode': 'form', 'view_id': ref('smart_construction_core.view_sc_expense_claim_form')})         ]" />
         <field name="search_view_id" ref="smart_construction_core.view_sc_expense_claim_deduction_search" />
-        <field name="domain">[('business_category_id.code', '=', 'finance.deduction.refund')]</field>
-        <field name="context">{'default_claim_type': 'deduction_refund', 'default_expense_type': '扣款实缴退回', 'default_summary': '扣款实缴退回', 'default_business_category_code': 'finance.deduction.refund', 'search_default_active_rows': 1, 'search_default_deduction_refund': 1, 'search_default_group_project': 1}</field>
+        <field name="domain">[('handling_kind', '=', 'deduction_refund')]</field>
+        <field name="context">{'default_claim_type': 'deduction_refund', 'default_expense_type': '扣款实缴退回', 'default_summary': '扣款实缴退回', 'search_default_active_rows': 1, 'search_default_deduction_refund': 1, 'search_default_group_project': 1}</field>
         <field name="groups_id" eval="[(6, 0, [             ref('smart_construction_core.group_sc_cap_business_initiator'),             ref('smart_construction_core.group_sc_cap_finance_read'),             ref('smart_construction_core.group_sc_cap_finance_user'),             ref('smart_construction_core.group_sc_cap_finance_manager')         ])]" />
     </record>
     <record id="action_sc_expense_claim_project" model="ir.actions.act_window">
@@ -372,8 +372,8 @@
         <field name="views" eval="[(ref('smart_construction_core.view_sc_expense_claim_application_tree'), 'tree'), (ref('smart_construction_core.view_sc_expense_claim_form'), 'form')]" />
         <field name="view_ids" eval="[(5, 0, 0),             (0, 0, {'view_mode': 'tree', 'view_id': ref('smart_construction_core.view_sc_expense_claim_application_tree')}),             (0, 0, {'view_mode': 'form', 'view_id': ref('smart_construction_core.view_sc_expense_claim_form')})         ]" />
         <field name="search_view_id" ref="smart_construction_core.view_sc_expense_claim_application_search" />
-        <field name="domain">[('business_category_id.code', '=', 'finance.expense.project')]</field>
-        <field name="context">{'default_claim_type': 'expense', 'default_expense_type': '项目费用报销单', 'default_summary': '项目费用报销单', 'default_business_category_code': 'finance.expense.project', 'search_default_active_rows': 1, 'search_default_expense_project': 1, 'search_default_group_project': 1}</field>
+        <field name="domain">[('handling_kind', '=', 'project_expense')]</field>
+        <field name="context">{'default_claim_type': 'expense', 'default_expense_type': '项目费用报销单', 'default_summary': '项目费用报销单', 'search_default_active_rows': 1, 'search_default_expense_project': 1, 'search_default_group_project': 1}</field>
         <field name="groups_id" eval="[(4, ref('smart_construction_core.group_sc_cap_finance_read'))]" />
     </record>
     <record id="action_sc_financing_loan_borrowing" model="ir.actions.act_window">
@@ -381,8 +381,8 @@
         <field name="res_model">sc.financing.loan</field>
         <field name="view_mode">tree,form</field>
         <field name="search_view_id" ref="smart_construction_core.view_sc_financing_loan_search" />
-        <field name="domain">[('loan_type', '=', 'borrowing_request'), ('business_category_id.code', '=', 'finance.loan.borrowing')]</field>
-        <field name="context">{'default_loan_type': 'borrowing_request', 'default_direction': 'borrowed_fund', 'default_business_category_code': 'finance.loan.borrowing', 'search_default_group_project': 1}</field>
+        <field name="domain">[('loan_type', '=', 'borrowing_request')]</field>
+        <field name="context">{'default_loan_type': 'borrowing_request', 'default_direction': 'borrowed_fund', 'search_default_group_project': 1}</field>
         <field name="groups_id" eval="[(4, ref('smart_construction_core.group_sc_cap_finance_read'))]" />
     </record>
     <record id="action_sc_financing_loan_borrowing_request" model="ir.actions.act_window">
@@ -390,8 +390,8 @@
         <field name="res_model">sc.financing.loan</field>
         <field name="view_mode">tree,form</field>
         <field name="search_view_id" ref="smart_construction_core.view_sc_financing_loan_search" />
-        <field name="domain">[('loan_type', '=', 'borrowing_request'), ('business_category_id.code', '=', 'finance.loan.borrowing')]</field>
-        <field name="context">{'default_loan_type': 'borrowing_request', 'default_direction': 'borrowed_fund', 'default_business_category_code': 'finance.loan.borrowing', 'search_default_group_project': 1}</field>
+        <field name="domain">[('loan_type', '=', 'borrowing_request')]</field>
+        <field name="context">{'default_loan_type': 'borrowing_request', 'default_direction': 'borrowed_fund', 'search_default_group_project': 1}</field>
         <field name="groups_id" eval="[(6, 0, [             ref('smart_construction_core.group_sc_cap_business_initiator'),             ref('smart_construction_core.group_sc_cap_finance_read'),             ref('smart_construction_core.group_sc_cap_finance_user'),             ref('smart_construction_core.group_sc_cap_finance_manager')         ])]" />
     </record>
     <record id="action_sc_financing_loan_contractor_project_borrow" model="ir.actions.act_window">
@@ -399,8 +399,8 @@
         <field name="res_model">sc.financing.loan</field>
         <field name="view_mode">tree,form</field>
         <field name="search_view_id" ref="smart_construction_core.view_sc_financing_loan_search" />
-        <field name="domain">[('loan_type', '=', 'borrowing_request'), ('direction', '=', 'borrowed_fund'), ('business_category_id.code', '=', 'finance.loan.contractor_project_borrow')]</field>
-        <field name="context">{'default_loan_type': 'borrowing_request', 'default_direction': 'borrowed_fund', 'default_business_category_code': 'finance.loan.contractor_project_borrow', 'default_purpose': '承包人借项目款', 'search_default_group_project': 1}</field>
+        <field name="domain">[('loan_type', '=', 'borrowing_request'), ('direction', '=', 'borrowed_fund'), ('purpose', 'ilike', '承包人借项目款')]</field>
+        <field name="context">{'default_loan_type': 'borrowing_request', 'default_direction': 'borrowed_fund', 'default_purpose': '承包人借项目款', 'search_default_group_project': 1}</field>
         <field name="groups_id" eval="[(6, 0, [             ref('smart_construction_core.group_sc_cap_business_initiator'),             ref('smart_construction_core.group_sc_cap_finance_read'),             ref('smart_construction_core.group_sc_cap_finance_user'),             ref('smart_construction_core.group_sc_cap_finance_manager'),             ref('smart_construction_core.group_sc_cap_project_user'),             ref('smart_construction_core.group_sc_cap_project_manager')         ])]" />
     </record>
     <record id="action_sc_financing_loan_project_borrow_company" model="ir.actions.act_window">
@@ -408,8 +408,8 @@
         <field name="res_model">sc.financing.loan</field>
         <field name="view_mode">tree,form</field>
         <field name="search_view_id" ref="smart_construction_core.view_sc_financing_loan_search" />
-        <field name="domain">[('loan_type', '=', 'borrowing_request'), ('direction', '=', 'borrowed_fund'), ('business_category_id.code', '=', 'finance.loan.project_borrow_company')]</field>
-        <field name="context">{'default_loan_type': 'borrowing_request', 'default_direction': 'borrowed_fund', 'default_business_category_code': 'finance.loan.project_borrow_company', 'default_purpose': '项目借公司款登记', 'search_default_group_project': 1}</field>
+        <field name="domain">[('loan_type', '=', 'borrowing_request'), ('direction', '=', 'borrowed_fund'), ('purpose', 'ilike', '项目借公司款')]</field>
+        <field name="context">{'default_loan_type': 'borrowing_request', 'default_direction': 'borrowed_fund', 'default_purpose': '项目借公司款登记', 'search_default_group_project': 1}</field>
         <field name="groups_id" eval="[(6, 0, [             ref('smart_construction_core.group_sc_cap_business_initiator'),             ref('smart_construction_core.group_sc_cap_finance_read'),             ref('smart_construction_core.group_sc_cap_finance_user'),             ref('smart_construction_core.group_sc_cap_finance_manager')         ])]" />
     </record>
     <record id="action_sc_receipt_income_user_income" model="ir.actions.act_window">
@@ -417,8 +417,8 @@
         <field name="res_model">sc.receipt.income</field>
         <field name="view_mode">tree,form</field>
         <field name="search_view_id" ref="smart_construction_core.view_sc_receipt_income_search" />
-        <field name="domain">[('business_category_id.code', '=', 'finance.receipt.income.project')]</field>
-        <field name="context">{'default_source_kind': 'receipt_income', 'default_income_category': '收入', 'default_business_category_code': 'finance.receipt.income.project', 'search_default_group_project': 1}</field>
+        <field name="domain">[('income_category', '=', '收入')]</field>
+        <field name="context">{'default_source_kind': 'receipt_income', 'default_income_category': '收入', 'search_default_group_project': 1}</field>
         <field name="groups_id" eval="[(6, 0, [             ref('smart_construction_core.group_sc_cap_business_initiator'),             ref('smart_construction_core.group_sc_cap_finance_read'),             ref('smart_construction_core.group_sc_cap_finance_user'),             ref('smart_construction_core.group_sc_cap_finance_manager')         ])]" />
     </record>
     <record id="action_sc_receipt_income_engineering_progress" model="ir.actions.act_window">
@@ -426,8 +426,8 @@
         <field name="res_model">sc.receipt.income</field>
         <field name="view_mode">tree,form</field>
         <field name="search_view_id" ref="smart_construction_core.view_sc_receipt_income_search" />
-        <field name="domain">[('business_category_id.code', '=', 'finance.receipt.income.progress')]</field>
-        <field name="context">{'default_source_kind': 'receipt_income', 'default_receipt_type': '正常类型收款', 'default_income_category': '工程进度款收入', 'default_business_category_code': 'finance.receipt.income.progress', 'search_default_group_project': 1}</field>
+        <field name="domain">[('income_category', '=', '工程进度款收入')]</field>
+        <field name="context">{'default_source_kind': 'receipt_income', 'default_receipt_type': '正常类型收款', 'default_income_category': '工程进度款收入', 'search_default_group_project': 1}</field>
         <field name="groups_id" eval="[(6, 0, [             ref('smart_construction_core.group_sc_cap_finance_user'),             ref('smart_construction_core.group_sc_cap_finance_manager')         ])]" />
     </record>
     <record id="action_sc_payment_execution_company_finance_expense" model="ir.actions.act_window">
@@ -435,8 +435,8 @@
         <field name="res_model">sc.payment.execution</field>
         <field name="view_mode">tree,form</field>
         <field name="search_view_id" ref="smart_construction_core.view_sc_payment_execution_search" />
-        <field name="domain">[('source_kind', '=', 'actual_outflow'), ('business_category_id.code', '=', 'finance.payment.execution.company')]</field>
-        <field name="context">{'default_source_kind': 'actual_outflow', 'default_payment_family': '公司财务支出', 'default_business_category_code': 'finance.payment.execution.company', 'search_default_group_project': 1}</field>
+        <field name="domain">[('source_kind', '=', 'actual_outflow'), ('payment_family', '=', '公司财务支出')]</field>
+        <field name="context">{'default_source_kind': 'actual_outflow', 'default_payment_family': '公司财务支出', 'search_default_group_project': 1}</field>
         <field name="groups_id" eval="[(6, 0, [             ref('smart_construction_core.group_sc_cap_business_initiator'),             ref('smart_construction_core.group_sc_cap_finance_read'),             ref('smart_construction_core.group_sc_cap_finance_user'),             ref('smart_construction_core.group_sc_cap_finance_manager')         ])]" />
     </record>
     <record id="action_payment_request_user_payment_apply" model="ir.actions.act_window">
@@ -447,8 +447,8 @@
         <field name="views" eval="[(ref('smart_construction_core.view_payment_request_tree'), 'tree'), (ref('smart_construction_core.view_payment_request_pay_form'), 'form')]" />
         <field name="view_ids" eval="[(5, 0, 0),             (0, 0, {'view_mode': 'tree', 'view_id': ref('smart_construction_core.view_payment_request_tree')}),             (0, 0, {'view_mode': 'form', 'view_id': ref('smart_construction_core.view_payment_request_pay_form')})         ]" />
         <field name="search_view_id" ref="smart_construction_core.view_payment_request_search" />
-        <field name="domain">[('business_category_id.code', '=', 'finance.payment.apply.pay')]</field>
-        <field name="context">{'default_type': 'pay', 'default_business_category_code': 'finance.payment.apply.pay', 'search_default_type_pay': 1, 'search_default_group_by_project_id': 1}</field>
+        <field name="domain">[('type', '=', 'pay')]</field>
+        <field name="context">{'default_type': 'pay', 'search_default_type_pay': 1, 'search_default_group_by_project_id': 1}</field>
         <field name="groups_id" eval="[(6, 0, [             ref('smart_construction_core.group_sc_cap_business_initiator'),             ref('smart_construction_core.group_sc_cap_finance_read'),             ref('smart_construction_core.group_sc_cap_finance_user'),             ref('smart_construction_core.group_sc_cap_finance_manager')         ])]" />
     </record>
     <record id="action_payment_request_counterparty_payment" model="ir.actions.act_window">
@@ -456,8 +456,8 @@
         <field name="res_model">payment.request</field>
         <field name="view_mode">tree,form</field>
         <field name="search_view_id" ref="smart_construction_core.view_payment_request_search" />
-        <field name="domain">[('business_category_id.code', '=', 'finance.payment.apply.pay')]</field>
-        <field name="context">{'default_type': 'pay', 'default_business_category_code': 'finance.payment.apply.pay', 'search_default_type_pay': 1, 'search_default_group_by_project_id': 1}</field>
+        <field name="domain">[('type', '=', 'pay')]</field>
+        <field name="context">{'default_type': 'pay', 'search_default_type_pay': 1, 'search_default_group_by_project_id': 1}</field>
         <field name="groups_id" eval="[(6, 0, [             ref('smart_construction_core.group_sc_cap_business_initiator'),             ref('smart_construction_core.group_sc_cap_finance_read'),             ref('smart_construction_core.group_sc_cap_finance_user'),             ref('smart_construction_core.group_sc_cap_finance_manager')         ])]" />
     </record>
     <record id="action_sc_payment_execution_partner_payment" model="ir.actions.act_window">
@@ -465,8 +465,8 @@
         <field name="res_model">sc.payment.execution</field>
         <field name="view_mode">tree,form</field>
         <field name="search_view_id" ref="smart_construction_core.view_sc_payment_execution_search" />
-        <field name="domain">[('source_kind', '=', 'actual_outflow'), ('business_category_id.code', '=', 'finance.payment.execution.partner')]</field>
-        <field name="context">{'default_source_kind': 'actual_outflow', 'default_payment_family': '往来单位付款', 'default_business_category_code': 'finance.payment.execution.partner', 'search_default_group_project': 1}</field>
+        <field name="domain">[('source_kind', '=', 'actual_outflow'), ('payment_family', '=', '往来单位付款')]</field>
+        <field name="context">{'default_source_kind': 'actual_outflow', 'default_payment_family': '往来单位付款', 'search_default_group_project': 1}</field>
         <field name="groups_id" eval="[(6, 0, [             ref('smart_construction_core.group_sc_cap_business_initiator'),             ref('smart_construction_core.group_sc_cap_finance_read'),             ref('smart_construction_core.group_sc_cap_finance_user'),             ref('smart_construction_core.group_sc_cap_finance_manager')         ])]" />
     </record>
     <record id="action_sc_fund_account_between_user" model="ir.actions.act_window">
@@ -477,8 +477,8 @@
         <field name="views" eval="[(ref('smart_construction_core.view_sc_fund_account_operation_user_tree'), 'tree'), (ref('smart_construction_core.view_sc_fund_account_operation_form'), 'form')]" />
         <field name="view_ids" eval="[(5, 0, 0),             (0, 0, {'view_mode': 'tree', 'view_id': ref('smart_construction_core.view_sc_fund_account_operation_user_tree')}),             (0, 0, {'view_mode': 'form', 'view_id': ref('smart_construction_core.view_sc_fund_account_operation_form')})         ]" />
         <field name="search_view_id" ref="smart_construction_core.view_sc_fund_account_operation_search" />
-        <field name="domain">[('operation_type', '=', 'transfer_between'), ('business_category_id.code', '=', 'finance.fund.transfer')]</field>
-        <field name="context">{'default_operation_type': 'transfer_between', 'default_operation_reason': '账户间资金往来', 'default_business_category_code': 'finance.fund.transfer', 'search_default_type_transfer_between': 1}</field>
+        <field name="domain">[('operation_type', '=', 'transfer_between')]</field>
+        <field name="context">{'default_operation_type': 'transfer_between', 'default_operation_reason': '账户间资金往来', 'search_default_type_transfer_between': 1}</field>
         <field name="groups_id" eval="[(6, 0, [             ref('smart_construction_core.group_sc_cap_business_initiator'),             ref('smart_construction_core.group_sc_cap_finance_read'),             ref('smart_construction_core.group_sc_cap_finance_user'),             ref('smart_construction_core.group_sc_cap_finance_manager')         ])]" />
     </record>
     <record id="action_sc_receipt_income_arrival_confirmation" model="ir.actions.act_window">
@@ -498,8 +498,8 @@
         <field name="views" eval="[(ref('smart_construction_core.view_sc_fund_account_operation_user_tree'), 'tree'), (ref('smart_construction_core.view_sc_fund_account_operation_form'), 'form')]" />
         <field name="view_ids" eval="[(5, 0, 0),             (0, 0, {'view_mode': 'tree', 'view_id': ref('smart_construction_core.view_sc_fund_account_operation_user_tree')}),             (0, 0, {'view_mode': 'form', 'view_id': ref('smart_construction_core.view_sc_fund_account_operation_form')})         ]" />
         <field name="search_view_id" ref="smart_construction_core.view_sc_fund_account_operation_search" />
-        <field name="domain">[('business_category_id.code', '=', 'finance.fund.daily_report')]</field>
-        <field name="context">{'default_operation_type': 'fund_daily_report', 'default_operation_reason': '资金日报表', 'default_business_category_code': 'finance.fund.daily_report', 'search_default_type_fund_daily_report': 1, 'search_default_group_operation_date': 1}</field>
+        <field name="domain">[('operation_type', '=', 'fund_daily_report')]</field>
+        <field name="context">{'default_operation_type': 'fund_daily_report', 'default_operation_reason': '资金日报表', 'search_default_type_fund_daily_report': 1, 'search_default_group_operation_date': 1}</field>
         <field name="groups_id" eval="[(6, 0, [             ref('smart_construction_core.group_sc_cap_business_initiator'),             ref('smart_construction_core.group_sc_cap_finance_read'),             ref('smart_construction_core.group_sc_cap_finance_user'),             ref('smart_construction_core.group_sc_cap_finance_manager')         ])]" />
     </record>
     <record id="action_sc_expense_claim_deposit" model="ir.actions.act_window">
@@ -519,8 +519,8 @@
         <field name="views" eval="[(ref('smart_construction_core.view_sc_expense_claim_application_tree'), 'tree'), (ref('smart_construction_core.view_sc_expense_claim_form'), 'form')]" />
         <field name="view_ids" eval="[(5, 0, 0),             (0, 0, {'view_mode': 'tree', 'view_id': ref('smart_construction_core.view_sc_expense_claim_application_tree')}),             (0, 0, {'view_mode': 'form', 'view_id': ref('smart_construction_core.view_sc_expense_claim_form')})         ]" />
         <field name="search_view_id" ref="smart_construction_core.view_sc_expense_claim_application_search" />
-        <field name="domain">[('business_category_id.code', '=', 'finance.deposit.bid.pay')]</field>
-        <field name="context">{'default_claim_type': 'deposit_pay', 'default_guarantee_type': 'bid', 'default_expense_type': '投标保证金缴纳', 'default_summary': '投标保证金缴纳', 'default_business_category_code': 'finance.deposit.bid.pay', 'search_default_active_rows': 1, 'search_default_deposit_bid_pay': 1, 'search_default_group_project': 1}</field>
+        <field name="domain">[('handling_kind', '=', 'bid_deposit_pay')]</field>
+        <field name="context">{'default_claim_type': 'deposit_pay', 'default_guarantee_type': 'bid', 'default_expense_type': '投标保证金缴纳', 'default_summary': '投标保证金缴纳', 'search_default_active_rows': 1, 'search_default_deposit_bid_pay': 1, 'search_default_group_project': 1}</field>
         <field name="groups_id" eval="[(6, 0, [             ref('smart_construction_core.group_sc_cap_business_initiator'),             ref('smart_construction_core.group_sc_cap_finance_read'),             ref('smart_construction_core.group_sc_cap_finance_user'),             ref('smart_construction_core.group_sc_cap_finance_manager')         ])]" />
     </record>
     <record id="action_sc_bid_deposit_return" model="ir.actions.act_window">
@@ -531,8 +531,8 @@
         <field name="views" eval="[(ref('smart_construction_core.view_sc_expense_claim_application_tree'), 'tree'), (ref('smart_construction_core.view_sc_expense_claim_form'), 'form')]" />
         <field name="view_ids" eval="[(5, 0, 0),             (0, 0, {'view_mode': 'tree', 'view_id': ref('smart_construction_core.view_sc_expense_claim_application_tree')}),             (0, 0, {'view_mode': 'form', 'view_id': ref('smart_construction_core.view_sc_expense_claim_form')})         ]" />
         <field name="search_view_id" ref="smart_construction_core.view_sc_expense_claim_application_search" />
-        <field name="domain">[('business_category_id.code', '=', 'finance.deposit.bid.return')]</field>
-        <field name="context">{'default_claim_type': 'deposit_refund', 'default_guarantee_type': 'bid', 'default_expense_type': '投标保证金退回', 'default_summary': '投标保证金退回', 'default_business_category_code': 'finance.deposit.bid.return', 'search_default_active_rows': 1, 'search_default_deposit_bid_return': 1, 'search_default_group_project': 1}</field>
+        <field name="domain">[('handling_kind', '=', 'bid_deposit_return')]</field>
+        <field name="context">{'default_claim_type': 'deposit_refund', 'default_guarantee_type': 'bid', 'default_expense_type': '投标保证金退回', 'default_summary': '投标保证金退回', 'search_default_active_rows': 1, 'search_default_deposit_bid_return': 1, 'search_default_group_project': 1}</field>
         <field name="groups_id" eval="[(6, 0, [             ref('smart_construction_core.group_sc_cap_business_initiator'),             ref('smart_construction_core.group_sc_cap_finance_read'),             ref('smart_construction_core.group_sc_cap_finance_user'),             ref('smart_construction_core.group_sc_cap_finance_manager')         ])]" />
     </record>
     <record id="action_sc_contract_deposit_pay" model="ir.actions.act_window">
@@ -543,8 +543,8 @@
         <field name="views" eval="[(ref('smart_construction_core.view_sc_expense_claim_application_tree'), 'tree'), (ref('smart_construction_core.view_sc_expense_claim_form'), 'form')]" />
         <field name="view_ids" eval="[(5, 0, 0),             (0, 0, {'view_mode': 'tree', 'view_id': ref('smart_construction_core.view_sc_expense_claim_application_tree')}),             (0, 0, {'view_mode': 'form', 'view_id': ref('smart_construction_core.view_sc_expense_claim_form')})         ]" />
         <field name="search_view_id" ref="smart_construction_core.view_sc_expense_claim_application_search" />
-        <field name="domain">[('business_category_id.code', '=', 'finance.deposit.contract.pay')]</field>
-        <field name="context">{'default_claim_type': 'deposit_pay', 'default_guarantee_type': 'contract', 'default_expense_type': '合同保证金登记', 'default_summary': '合同保证金登记', 'default_business_category_code': 'finance.deposit.contract.pay', 'search_default_active_rows': 1, 'search_default_deposit_contract_pay': 1, 'search_default_group_project': 1}</field>
+        <field name="domain">[('handling_kind', '=', 'contract_deposit_pay')]</field>
+        <field name="context">{'default_claim_type': 'deposit_pay', 'default_guarantee_type': 'contract', 'default_expense_type': '合同保证金登记', 'default_summary': '合同保证金登记', 'search_default_active_rows': 1, 'search_default_deposit_contract_pay': 1, 'search_default_group_project': 1}</field>
         <field name="groups_id" eval="[(6, 0, [             ref('smart_construction_core.group_sc_cap_business_initiator'),             ref('smart_construction_core.group_sc_cap_finance_read'),             ref('smart_construction_core.group_sc_cap_finance_user'),             ref('smart_construction_core.group_sc_cap_finance_manager')         ])]" />
     </record>
     <record id="action_sc_contract_deposit_return" model="ir.actions.act_window">
@@ -555,8 +555,8 @@
         <field name="views" eval="[(ref('smart_construction_core.view_sc_expense_claim_application_tree'), 'tree'), (ref('smart_construction_core.view_sc_expense_claim_form'), 'form')]" />
         <field name="view_ids" eval="[(5, 0, 0),             (0, 0, {'view_mode': 'tree', 'view_id': ref('smart_construction_core.view_sc_expense_claim_application_tree')}),             (0, 0, {'view_mode': 'form', 'view_id': ref('smart_construction_core.view_sc_expense_claim_form')})         ]" />
         <field name="search_view_id" ref="smart_construction_core.view_sc_expense_claim_application_search" />
-        <field name="domain">[('business_category_id.code', '=', 'finance.deposit.contract.return')]</field>
-        <field name="context">{'default_claim_type': 'deposit_refund', 'default_guarantee_type': 'contract', 'default_expense_type': '合同保证金退回', 'default_summary': '合同保证金退回', 'default_business_category_code': 'finance.deposit.contract.return', 'search_default_active_rows': 1, 'search_default_deposit_contract_return': 1, 'search_default_group_project': 1}</field>
+        <field name="domain">[('handling_kind', '=', 'contract_deposit_return')]</field>
+        <field name="context">{'default_claim_type': 'deposit_refund', 'default_guarantee_type': 'contract', 'default_expense_type': '合同保证金退回', 'default_summary': '合同保证金退回', 'search_default_active_rows': 1, 'search_default_deposit_contract_return': 1, 'search_default_group_project': 1}</field>
         <field name="groups_id" eval="[(6, 0, [             ref('smart_construction_core.group_sc_cap_business_initiator'),             ref('smart_construction_core.group_sc_cap_finance_read'),             ref('smart_construction_core.group_sc_cap_finance_user'),             ref('smart_construction_core.group_sc_cap_finance_manager')         ])]" />
     </record>
     <record id="action_sc_customer_partner" model="ir.actions.act_window">
@@ -730,7 +730,7 @@
         <field name="view_mode">tree,form</field>
         <field name="views" eval="[(ref('smart_construction_core.view_construction_contract_income_tree'), 'tree'), (ref('smart_construction_core.view_construction_contract_income_form'), 'form')]" />
         <field name="search_view_id" ref="smart_construction_core.view_construction_contract_income_search" />
-        <field name="domain">[('business_category_id.code', '=', 'contract.income')]</field>
+        <field name="domain">[('type', '=', 'out')]</field>
         <field name="context">{'default_type': 'out', 'default_subject': '施工合同', 'search_default_visible_income': 1}</field>
         <field name="groups_id" eval="[(4, ref('smart_construction_core.group_sc_cap_contract_read'))]" />
     </record>

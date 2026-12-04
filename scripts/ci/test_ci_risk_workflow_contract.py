@@ -153,7 +153,7 @@ class CIRiskWorkflowContractTests(unittest.TestCase):
         )
         cases = (
             ("schedule", "skip", "false", "false", "false", "full", "false"),
-            ("pull_request", "full", "true", "false", "false", "full", "false"),
+            ("pull_request", "full", "true", "false", "false", "standard", "false"),
             ("pull_request", "full", "false", "true", "false", "full", "false"),
             ("pull_request", "standard", "false", "false", "false", "standard", "false"),
             ("pull_request", "full", "false", "false", "false", "standard", "false"),
@@ -200,6 +200,27 @@ class CIRiskWorkflowContractTests(unittest.TestCase):
                         f"run_contract_diagnostic={expected_diagnostic}\n",
                         output.read_text(),
                     )
+
+    def test_explicit_payment_diagnostic_prepares_only_its_isolated_lane(self):
+        workflow = yaml.safe_load(self.text('frontend_release_gate.yml'))
+        steps = workflow['jobs']['frontend_release_gate']['steps']
+        step = next(s for s in steps if s.get('id') == 'effective_lane')
+        with tempfile.TemporaryDirectory() as tmp:
+            output = Path(tmp) / 'github-output'
+            for mode in ('skip', 'standard', 'full'):
+                script = (step['run']
+                    .replace("${{ steps.risk.outputs.frontend_mode }}", mode)
+                    .replace("${{ steps.risk.outputs.contract_mechanism_changed }}", 'false')
+                    .replace("${{ steps.risk.outputs.frontend_contract_diagnostic_required }}", 'false'))
+                output.write_text('')
+                result = subprocess.run(['bash', '-c', script], capture_output=True, text=True,
+                    env={**os.environ, 'GITHUB_EVENT_NAME': 'workflow_dispatch',
+                         'CANDIDATE_REQUESTED': 'false', 'PAYMENT_REQUEST_DIAGNOSTIC': '1',
+                         'GITHUB_OUTPUT': str(output)})
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(output.read_text(), 'frontend_mode=skip\nrun_contract_diagnostic=true\n')
+        setup = next(s for s in steps if s.get('name') == 'Generate isolated acceptance environment')
+        self.assertIn("run_contract_diagnostic == 'true'", setup['if'])
 
     def test_frontend_performance_retry_is_isolated_before_release(self) -> None:
         workflow = yaml.safe_load(self.text("frontend_release_gate.yml"))
@@ -724,12 +745,11 @@ class CIRiskWorkflowContractTests(unittest.TestCase):
             )
         self.assertNotIn("github.event_name != 'pull_request' || github.event.action", frontend)
         professional = self.text("professional_quality_gate.yml")
-        self.assertEqual(
-            professional.count(
-                "if: github.event_name == 'schedule' || steps.risk.outputs.professional_mode == 'full'"
-            ),
-            2,
+        self.assertNotIn(
+            "if: github.event_name == 'schedule' || steps.risk.outputs.professional_mode == 'full'",
+            professional,
         )
+        self.assertIn("outputs.python310_tools != ''", professional)
         release = self.text("release_candidate_gate.yml")
         self.assertNotIn("  push:\n    branches: [main]", release)
 
@@ -798,7 +818,7 @@ class CIRiskWorkflowContractTests(unittest.TestCase):
             'contract_release=\'${{ steps.risk.outputs.contract_mechanism_changed }}\'',
             effective["run"],
         )
-        self.assertIn('[ "${contract_release}" = "true" ]', effective["run"])
+        self.assertNotIn('[ "${contract_release}" = "true" ]', effective["run"])
         self.assertIn('contract_diagnostic=\'false\'', effective["run"])
         self.assertIn("mode='full'", effective["run"])
 
@@ -1327,6 +1347,48 @@ class ParallelQualityExecutionTest(unittest.TestCase):
             positions['Report ORM verification selection'],
         )
 
+    def test_configuration_verdict_requires_installed_fact_contract_success(self):
+        jobs = self.jobs()
+        self.assertIn("configuration_fact_only != 'true'", jobs['professional_quality_checks']['if'])
+        self.assertIn("python310_tools != ''", jobs['python310_runtime_compatibility']['if'])
+        step = next(step for step in jobs['professional_quality_gate']['steps']
+                    if step['name'] == 'Enforce quality and compatibility execution')
+        for fact in ('success', 'failure', 'cancelled', 'skipped', ''):
+            for quality in ('success', 'skipped'):
+                result = subprocess.run(['bash', '-c', step['run']], env={**os.environ,
+                    'EVENT_NAME': 'pull_request', 'CONFIGURATION_ONLY': 'true', 'TOOL_CHECKS': '',
+                    'CONFIGURATION_RESULT': fact, 'QUALITY_RESULT': quality, 'PYTHON_RESULT': 'skipped', 'PYTHON_REQUIRED': 'false'},
+                    capture_output=True, text=True)
+                self.assertEqual(result.returncode == 0, fact == 'success' and quality == 'skipped')
+
+    def test_mixed_fact_and_tool_checks_must_both_succeed(self):
+        step = next(s for s in self.jobs()['professional_quality_gate']['steps']
+                    if s['name'] == 'Enforce quality and compatibility execution')
+        for facts in ('success', 'failure', 'skipped'):
+            for tools in ('success', 'failure', 'skipped'):
+                result = subprocess.run(['bash', '-c', step['run']], env={**os.environ,
+                    'EVENT_NAME': 'pull_request', 'CONFIGURATION_ONLY': 'true',
+                    'TOOL_CHECKS': 'verify.ci.precise_selection.unit',
+                    'CONFIGURATION_RESULT': facts, 'QUALITY_RESULT': tools, 'PYTHON_RESULT': 'skipped', 'PYTHON_REQUIRED': 'false'},
+                    capture_output=True, text=True)
+                self.assertEqual(result.returncode == 0, facts == tools == 'success')
+
+    def test_unselected_python_compatibility_must_be_skipped(self):
+        jobs = self.jobs()
+        job = jobs['python310_runtime_compatibility']
+        self.assertNotIn('professional_mode', str(job))
+        self.assertIn("python310_tools != ''", job['if'])
+        step = next(s for s in jobs['professional_quality_gate']['steps']
+                    if s['name'] == 'Enforce quality and compatibility execution')
+        for required in ('true', 'false'):
+            for result in ('success', 'skipped', 'failure', 'cancelled', ''):
+                outcome = subprocess.run(['bash', '-c', step['run']], env={**os.environ,
+                    'EVENT_NAME': 'pull_request', 'CONFIGURATION_ONLY': 'false',
+                    'QUALITY_RESULT': 'success', 'PYTHON_REQUIRED': required,
+                    'PYTHON_RESULT': result}, capture_output=True, text=True)
+                self.assertEqual(outcome.returncode == 0,
+                                 result == ('success' if required == 'true' else 'skipped'))
+
     def test_actual_aggregate_script_rejects_missing_failed_cancelled_and_skipped(self):
         steps = self.jobs()['professional_quality_gate']['steps']
         step = next(s for s in steps if s['name'] == 'Enforce quality and compatibility execution')
@@ -1338,7 +1400,7 @@ class ParallelQualityExecutionTest(unittest.TestCase):
                     with self.subTest(event=event, quality=quality, python=python):
                         expected = quality == 'success' and python == ('skipped' if event == 'push' else 'success')
                         result = subprocess.run(['bash', '-c', step['run']],
-                            env={**os.environ, 'EVENT_NAME': event, 'QUALITY_RESULT': quality, 'PYTHON_RESULT': python},
+                            env={**os.environ, 'EVENT_NAME': event, 'QUALITY_RESULT': quality, 'PYTHON_RESULT': python, 'CONFIGURATION_ONLY': 'false', 'PYTHON_REQUIRED': str(event != 'push').lower()},
                             capture_output=True, text=True)
                         self.assertEqual(result.returncode == 0, expected)
 

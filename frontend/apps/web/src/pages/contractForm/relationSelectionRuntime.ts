@@ -77,10 +77,7 @@ export async function switchRelationOptionContext(params: {
   if (!switchContext?.enabled || !nextCode || params.currentContextCode() === nextCode) return false;
   const query = params.normalizeQuery(params.routeQuery);
   for (const key of switchContext.defaultClearFields || []) delete query[`default_${key}`];
-  query.current_business_category_code = nextCode;
-  query.default_business_category_code = nextCode;
-  query.default_business_category_id = String(params.option.id);
-  query.ctx_source = 'business_category_relation_switch';
+  query.ctx_source = 'relation_option_switch';
   Object.entries(params.option.switchContext?.defaultValues || {}).forEach(([key, value]) => {
     const normalizedKey = String(key || '').trim();
     if (!normalizedKey || value === undefined || value === null) return;

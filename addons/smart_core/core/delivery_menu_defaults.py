@@ -136,8 +136,6 @@ def build_delivery_menu_child(menu: Dict[str, Any]) -> Dict[str, Any] | None:
         "fact_model",
         "disposition_policy",
         "integration_target",
-        "default_business_category_code",
-        "allowed_business_category_codes",
         "required_relationships",
         "locked_data_policy",
         "productization_source",
