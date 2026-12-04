@@ -1,0 +1,63 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "185c70ca146dd138df8a23e83849b7b4427913c0",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/DAILY-RUNTIME-NAMESPACE-CONTROL-01-20261205.yaml",
+    ".agent/runs/DAILY-RUNTIME-NAMESPACE-CONTROL-01-20261205/run.json",
+    "config/ci/path_ownership_v1.json",
+    "docs/ops/iterations/daily_runtime_namespace_control_01_20261205.md",
+    "make/codex.mk",
+    "scripts/ops/daily_runtime_namespace_control.py",
+    "scripts/ops/test_daily_runtime_namespace_control.py",
+    "scripts/verify/frontend_dev_incremental.py",
+    "scripts/verify/test_frontend_dev_incremental.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "repository unit tests; no platform Odoo or database write during local validation"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Validate source embedding, confirmation, command identity, receipt parsing and selector routing."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Validate the exact candidate against current main."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI",
+      "reason": "This transport is validated by focused checks; platform mutation happens only after merge."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "No frontend contract surface is changed."
+    }
+  },
+  "checks": {
+    "namespace_control_transport": {
+      "target": "verify.daily.runtime.namespace.control.unit",
+      "inputs": [
+        "scripts/ops/daily_runtime_namespace_control.py",
+        "scripts/ops/test_daily_runtime_namespace_control.py",
+        "scripts/ops/platform_namespace_register.py",
+        "scripts/ops/daily_runtime_duty_identity.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Run delivery freeze preparation, commit the clean candidate, publish it, and bind exact-head CI before merge.",
+  "id": "DAILY-RUNTIME-NAMESPACE-CONTROL-01-20261205",
+  "branch": "feature/daily-runtime-namespace-control-20261205",
+  "status": "verification_pending",
+  "goal": ".agent/goals/DAILY-RUNTIME-NAMESPACE-CONTROL-01-20261205.yaml",
+  "record": "docs/ops/iterations/daily_runtime_namespace_control_01_20261205.md"
+}

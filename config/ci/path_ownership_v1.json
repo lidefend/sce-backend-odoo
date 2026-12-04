@@ -922,7 +922,9 @@
       "id": "daily_runtime_namespace_routes",
       "patterns": [
         "scripts/ops/daily_runtime_namespace_route_entry.py",
-        "scripts/ops/test_daily_runtime_namespace_route_entry.py"
+        "scripts/ops/test_daily_runtime_namespace_route_entry.py",
+        "scripts/ops/daily_runtime_namespace_control.py",
+        "scripts/ops/test_daily_runtime_namespace_control.py"
       ],
       "risk": "high",
       "frontend": false,
@@ -931,6 +933,7 @@
       "control_plane": true,
       "tool_checks": [
         "verify.daily.runtime.namespace.route_entry.unit",
+        "verify.daily.runtime.namespace.control.unit",
         "verify.production.route_manifest"
       ],
       "local_targeted": true
