@@ -81,8 +81,10 @@
       "kind": "offline"
     }
   },
-  "blockers": [],
-  "next_exact_step": "Commit the clean verification bookkeeping, then publish the exact source candidate through the governed PR entrypoint and require current-head required CI.",
+  "blockers": [
+    "Required remote CI on the corrected final HEAD is pending; old HEAD failures are not waived."
+  ],
+  "next_exact_step": "Publish the clean corrected candidate to PR1120, bind independent review to its exact SHA, wait for all required remote checks, then protected merge and main readback.",
   "id": "CONFIG-AUTHORITY-CLOSURE-01-20261204",
   "branch": "refactor/business-config-authority-20261204",
   "status": "verification_pending",

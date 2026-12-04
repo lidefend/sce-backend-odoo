@@ -148,3 +148,60 @@ Recovery verification:
 Revert the batch commit to restore tenant CRUD on the capability catalog, remove the
 product-definition model exclusion from generic configuration walks, and restore the
 previous business-configuration cache version and routing map.
+
+## Integration Continuation - Native Advisory Visibility
+
+- Source: `57e2974e648e6efb8f77d6359547e77fa9e6c7d5`, base
+  `ecd1860508c74dd047b500e8fdced752f87349a8`; clean at takeover.
+- Remote run `47231659780`, job `144701000225`: 472 ORM tests, one failure
+  in `TestProductCapabilityContractMatrix.test_all_product_action_controls_align_with_native_contract_facts`.
+  The business category native advisory had no declared visibility condition.
+- Classification: P1 configuration defect, `PIT-096`. The existing P0 feedback
+  compiler requires a nonconstant business condition for advisory feedback.
+  The initial `invisible="False"` attempt still failed with FEEDBACK_CONDITION_INVALID.
+  The final declaration uses a native static `text-muted` explanation, preserving
+  its content and intended always-visible behavior.
+- Owned runtime change: `smart_construction_core/views/support/business_category_views.xml`.
+  Standard industry declaration; no P0 mechanism or frontend inference is needed.
+  Excludes other worktrees, persistent databases, deployment and customer migration.
+- Local responsibility: identity/diff, existing category entry tests (9 passed),
+  affected real contract projection through governed isolated `local.test.test`,
+  then `ci.local.iteration`. Module baseline and all required integration gates
+  remain remote obligations on the new HEAD. Scheduled release is excluded.
+- Governed test identity: worktree `6cd0bc37715f`, project
+  `sc-local-test-6cd0bc37715f`, disposable synthetic test database
+  `sc_test_6cd0bc37715f_7c9d2462ad16`; no customer business data. Template
+  preparation and per-attempt storage/filter are owned by `local.test.test`.
+- Original failure log: `.runtime/agent-runs/CONFIG-AUTHORITY-CLOSURE-01-20261204/shard1-raw.log`.
+- Targeted ORM log: `.runtime/agent-runs/CONFIG-AUTHORITY-CLOSURE-01-20261204/category-alert-contract-orm.log`.
+- Status: verification_pending. Rollback: revert this XML visibility declaration
+  together with its candidate commit; no persistent database rollback is needed.
+
+Independent review found an S1 native-ACL bypass: enterprise configuration users
+still had CRUD on scenario definitions through native form/batch/unlink paths.
+The two scenario ACLs now grant enterprise configuration read access only; the
+existing industry product-maintainer capability has explicit CRUD, matching the
+business-category ownership split. No frontend/P0 authorization substitute was added.
+Real ORM regression covers both models: read allowed; create/write/unlink denied
+for enterprise configuration; product-maintainer create/write/readback/unlink allowed.
+The first eight-test attempt passed the ACL case but the new explanation test used
+an invalid Environment.sudo API. Corrected it to the existing sudo-recordset.env
+pattern; the original failed log is retained as validation_tool_defect.
+New focused tests exercise the exact catalog contract rather than repeating the
+142-entry diagnostic matrix locally; full module/matrix coverage remains remote.
+
+Final focused core verification: PASS, 8 tests in TestContractHandlingPagePolicy,
+including static explanation preservation and native scenario ACL positive/negative cases.
+Receipt: `.runtime/test-baseline/1796343809135574333/receipt.json`;
+log: `.runtime/agent-runs/CONFIG-AUTHORITY-CLOSURE-01-20261204/category-authority-orm-v3.log`.
+The corrected attempt reused the unchanged schema template; test and environment
+identities were stable, cleanup recorded by the governed runner.
+
+Enterprise enablement regression: PASS, 1 real ORM test
+`TestEnterpriseInitializationJourney.test_enterprise_scenario_enablement_is_a_native_configuration_fact`,
+covering enable/disable/readback, unpublished rejection and unauthorized actor rejection.
+Receipt: `.runtime/test-baseline/1796343866819934128/receipt.json`.
+`ci.local.iteration`: PASS, 6 executed affected targets; receipt
+`.runtime/frontend-dev-validation/executions/20261204T002442Z-1848384-699778189/receipt.json`.
+Independent read-only review found no remaining S0-S2 code findings after the ACL
+fix; final clean SHA and its remote checks remain required before merge.

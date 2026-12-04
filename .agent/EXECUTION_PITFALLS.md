@@ -780,3 +780,19 @@
 - 必须：For a non-empty mixed-python execution, receipt membership must match the exact basename in focused_python_files for the same module. Unmatched executions fail closed and must not fall back to module-only membership.
 - 验证：PYTHONPATH=scripts/ci python3 -m unittest scripts.ci.test_backend_test_receipt: 83 tests passed; make verify.ci.workflow.contract: PASS, including backend suite plan, dispatch and receipt contracts.
 - 来源：https://github.com/lidefend/sce-backend-odoo/actions/runs/47229560715/job/144693408888; scripts/ci/backend_test_receipt.py; scripts/ci/test_backend_test_receipt.py; candidate bdca81e0f8319328296bb0c71b99bc8d82d89078
+
+### PIT-096 — 常驻说明不能冒充动态业务反馈
+
+- 现象：PR1120 全入口契约对账在业务能力目录失败：legacy native alert has no declared visibility condition。
+- 根因：新增常驻 alert 被投影为 advisory；缺少 invisible 会被拒绝，常量 False 也不满足动态反馈的事实依赖要求。
+- 必须：常驻说明使用原生静态文本载体并验证真实契约保留全文；动态 advisory 必须声明真实条件，不得伪造条件或弱化守卫。
+- 验证：业务目录离线9项通过；TestContractHandlingPagePolicy真实ORM8项通过，包含静态说明契约与权限正反例；企业启停真实ORM1项通过。
+- 来源：PR1120 HEAD57e2974e648e6efb8f77d6359547e77fa9e6c7d5 run47231659780 job144701000225
+
+### PIT-097 — 产品定义写权限必须在原生ACL闭合
+
+- 现象：PR1120独立审查发现企业配置管理员仍可经api.data原生表单及batch/unlink修改场景定义。
+- 根因：仅封锁api.data.create/write单一路由，遗漏实际表单和批量入口共同依赖的原生CRUD权限。
+- 必须：在所属P1模块原生ACL收回租户定义写权限，保留独立产品维护身份；真实验证读取、拒绝CRUD、产品维护CRUD及企业启停。
+- 验证：TestContractHandlingPagePolicy八项ORM及EnterpriseInitializationJourney企业启停一项ORM通过；独立增量审查无剩余S0-S2。
+- 来源：PR1120 independent review; receipts 1796343809135574333 and 1796343866819934128
