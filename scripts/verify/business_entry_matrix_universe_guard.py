@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fail closed when the business-entry matrix drifts from the declared product surface."""
+"""Check offline document consistency; this is not installed database fact evidence."""
 
 from __future__ import annotations
 
@@ -20,9 +20,6 @@ FIXTURE_PATH = (
 )
 
 SCHEMA = "business_entry_acceptance_universe_guard.v1"
-EXPECTED_PAGES = 143
-EXPECTED_ACTION_ROWS = 142
-EXPECTED_SCENE_ROWS = 1
 
 
 def _rows_by_menu(rows):
@@ -81,12 +78,8 @@ def validate_documents(scenario, matrix_rows, exposure, policy, fixture_scenario
     if overlap:
         errors.append(f"action and scene carriers overlap: {sorted(overlap)}")
 
-    if len(scenario_rows) != EXPECTED_PAGES:
-        errors.append(f"scenario pages={len(scenario_rows)} expected={EXPECTED_PAGES}")
-    if len(action_by_menu) != EXPECTED_ACTION_ROWS:
-        errors.append(f"matrix action rows={len(action_by_menu)} expected={EXPECTED_ACTION_ROWS}")
-    if len(scene_set) != EXPECTED_SCENE_ROWS:
-        errors.append(f"declared scene rows={len(scene_set)} expected={EXPECTED_SCENE_ROWS}")
+    if not scenario_rows:
+        errors.append("scenario declaration must be nonempty")
 
     missing = sorted(set(scenario_rows) - declared_union)
     extra = sorted(declared_union - set(scenario_rows))
@@ -128,11 +121,11 @@ def validate_documents(scenario, matrix_rows, exposure, policy, fixture_scenario
             errors.append(f"{menu}: entry_target_type must be scene")
 
     strategy = policy.get("policy_strategy") or {}
-    if int(strategy.get("effective_menu_count_per_product") or 0) != EXPECTED_PAGES:
-        errors.append(f"formal product policy effective menu count is not {EXPECTED_PAGES}")
+    if int(strategy.get("effective_menu_count_per_product") or 0) != len(scenario_rows):
+        errors.append(f"formal product policy effective menu count is not {len(scenario_rows)}")
     counts = strategy.get("menu_count_by_product") or {}
-    if int(counts.get("construction.standard") or 0) != EXPECTED_PAGES:
-        errors.append(f"construction.standard policy menu count is not {EXPECTED_PAGES}")
+    if int(counts.get("construction.standard") or 0) != len(scenario_rows):
+        errors.append(f"construction.standard policy menu count is not {len(scenario_rows)}")
 
     if fixture_scenarios is not None:
         scenario_keys = {

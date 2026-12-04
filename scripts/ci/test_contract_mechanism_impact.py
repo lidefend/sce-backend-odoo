@@ -48,6 +48,16 @@ class ContractMechanismImpactTests(unittest.TestCase):
             candidate = git('rev-parse', 'HEAD')
             scope = impact.reviewed_generation_baseline(root=root, base=base, head=candidate)
             self.assertEqual(len(scope['selectors']), 3)
+            self.assertIsNotNone(impact.reviewed_generation_baseline(root=root, base=base, head='WORKTREE'))
+            source.write_text('dirty unreviewed mechanism')
+            self.assertIsNone(impact.reviewed_generation_baseline(root=root, base=base, head='WORKTREE'))
+            source.write_text('reviewed generation cleanup')
+            added = root / 'addons/core/untracked.py'
+            added.write_text('new dependency')
+            self.assertIsNone(impact.reviewed_generation_baseline(root=root, base=base, head='WORKTREE'))
+            added.unlink()
+            self.assertIsNotNone(impact.reviewed_generation_baseline(root=root, base=base, head='WORKTREE'))
+
             self.assertIsNone(impact.reviewed_generation_baseline(root=root, base=anchor, head=candidate))
             for path in ('addons/core/handler.py', 'addons/core/new.py',
                          'contracts/protocol.json', 'scripts/test/test.sh'):

@@ -231,7 +231,11 @@ class LockedMenuPolicyContractTests(unittest.TestCase):
             namespace["_normalize_locked_menu_row"], policy
         )
         with self.assertRaisesRegex(CONTRACT.LockedMenuPolicyContractError, "unresolved action"):
-            namespace[method.name](policy, "test")
+            namespace[method.name](policy, "test", installation_contract={
+                "products": {"test": {"menu_groups": [{"menus": [{
+                    "menu_xmlid": "test.menu", "action_xmlid": "test.action",
+                }]}]}},
+            })
         self.assertEqual(reads, ["test.menu", "test.action"])
 
     def test_fund_archives_are_installed_xml_contracts_not_dynamic_fallbacks(self):

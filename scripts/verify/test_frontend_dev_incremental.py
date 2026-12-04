@@ -52,6 +52,49 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class FrontendDevelopmentIncrementalTest(unittest.TestCase):
+    def test_reviewed_generation_selects_only_approved_backend_and_independent_tools(self):
+        paths = ['addons/smart_core/handlers/system_init.py',
+                 'addons/smart_construction_core/tests/test_workflow_contract_backend.py',
+                 'scripts/ci/backend_suite_plan.py']
+        selected = incremental.select_iteration_targets(paths, generation_scope={'id': 'reviewed'})
+        self.assertIn('verify.contract.generation.baseline.unit', selected)
+        self.assertEqual(incremental.remote_integration_targets(selected),
+                         {'verify.contract.generation.baseline.installed'})
+        self.assertIn('verify.backend_iteration_lanes.unit', selected)
+        self.assertFalse(any(t.endswith('.orm') or 'module_baseline' in t for t in selected))
+        without_proof = incremental.select_iteration_targets(paths, generation_scope=None)
+        self.assertNotIn('verify.contract.generation.baseline.unit', without_proof)
+
+    def test_changed_reviewed_inputs_report_gap_instead_of_old_module_fallback(self):
+        with self.assertRaisesRegex(incremental.RunError, 'precise_validation_mapping_required'):
+            incremental.select_iteration_targets(['addons/smart_core/handlers/system_init.py'],
+                generation_scope={'unresolved_generation_scope': 'new dispatcher input'})
+
+    def test_retirement_tool_changes_do_not_expand_to_business_modules(self):
+        selected = select_targets(['scripts/ops/finance_legacy_cash_ledger_backfill.py',
+                                   'scripts/verify/data_scope_declarations.json',
+                                   'scripts/verify/test_payment_approval_state_machine.py'])
+        self.assertIn('verify.payment.approval_state_machine.unit', selected)
+        self.assertIn('verify.sc_data_scope.rule_coverage', selected)
+        self.assertFalse(any(t.endswith('.orm') or 'module_baseline' in t for t in selected))
+
+    def test_configuration_with_tool_changes_preserves_independent_tool_check(self):
+        selected = incremental.select_iteration_targets(
+            ['addons/smart_construction_core/views/a.xml', 'scripts/ci/backend_suite_plan.py'],
+            configuration_scope={'target': 'verify.configuration.fact_validity.orm'},
+            generation_scope=None)
+        self.assertIn('verify.configuration.fact_validity.orm', selected)
+        self.assertIn('verify.backend_iteration_lanes.unit', selected)
+
+    def test_generation_decision_is_shared_by_all_per_path_obligations(self):
+        paths = ['addons/smart_core/handlers/system_init.py', 'scripts/ci/backend_suite_plan.py']
+        with mock.patch.object(incremental, 'generation_scope_for_iteration', return_value={'id': 'reviewed'}) as proof:
+            selected = incremental.iteration_path_targets(paths)
+        proof.assert_called_once_with(paths, source_head='WORKTREE')
+        self.assertEqual(selected[paths[0]], {'verify.contract.generation.baseline.unit',
+                                           'verify.contract.generation.baseline.installed'})
+        self.assertIn('verify.backend_iteration_lanes.unit', selected[paths[1]])
+
     def test_configuration_scope_is_frozen_once_for_per_path_selection(self):
         paths = ['addons/smart_construction_core/views/a.xml',
                  'addons/smart_construction_core/views/b.xml']
@@ -244,7 +287,10 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             with self.subTest(path=path):
                 targets = select_targets([path])
                 self.assertIn(guard, targets)
-                self.assertIn('verify.smart_construction_core.module_baseline', targets)
+                if path.startswith('addons/'):
+                    self.assertIn('verify.smart_construction_core.module_baseline', targets)
+                else:
+                    self.assertNotIn('verify.smart_construction_core.module_baseline', targets)
 
     def test_authority_sources_and_native_isolation_have_targeted_regressions(self):
         for path, target in (
@@ -2494,7 +2540,6 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
         )
         for path in (
             "addons/smart_core/utils/contract_governance.py",
-            "scripts/verify/ui_contract_v2_responsibility_map_guard.py",
             "docs/engineering_convergence/ui_contract_v2_responsibility_map.md",
         ):
             with self.subTest(path=path):
@@ -2505,6 +2550,10 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
                         "verify.unified_page_contract.v2.assembler",
                     ],
                 )
+
+    def test_responsibility_guard_tool_has_its_own_static_target(self):
+        self.assertEqual(select_targets(['scripts/verify/ui_contract_v2_responsibility_map_guard.py']),
+                         ['verify.ui_contract_v2.responsibility.guard'])
 
     def test_native_action_search_view_paths_select_their_runtime_and_contract_l2(self) -> None:
         expected = {

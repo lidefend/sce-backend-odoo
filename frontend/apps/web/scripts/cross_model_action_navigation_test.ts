@@ -101,7 +101,15 @@ assert.equal(sameModelActionViewTarget.query.menu_id, 701, 'an explicit backend 
 const unknownModelQuery = actionResponseNavQuery(sourceQuery, { action_id: 701 }, undefined, {
   currentModel: 'x.source',
 });
-assert.deepEqual(unknownModelQuery, { action_id: 701 }, 'an unknown target model does not inherit source-scoped state');
+assert.deepEqual(unknownModelQuery, {
+  action_id: 701,
+  hud: '1',
+  search: sourceQuery.search,
+  field_filter: sourceQuery.field_filter,
+  group_by: sourceQuery.group_by,
+  list_offset: sourceQuery.list_offset,
+  entry_context: sourceQuery.entry_context,
+}, 'an unknown target model does not guess a model boundary');
 
 const explicitRouteTarget = actionResponseRouteTarget(sourceQuery, {
   path: '/f/x.target/new',

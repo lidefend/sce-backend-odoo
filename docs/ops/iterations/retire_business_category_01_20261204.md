@@ -319,3 +319,10 @@ Python 3.10 兼容性现在只选实际变化的四个独立生产工具及对�
 缓存输入守卫要求 schema 身份变化同步缓存版本及摘要：按守卫固定 v189，只有缓存身份声明变化，没有调整生成和调度算法。受影响缓存/生成单测及 assembler 守卫验证此变化；数据库基线已经完成，不因 P4 聚合器回跑重复启动数据库。`ci.local.iteration` 的 generation 模式显式区分本地 `.baseline.unit` 和 `deferred_remote` 的 `.baseline.installed`；精确 HEAD 远端仍须执行并对账 3 个方法，不能用本地延后状态冒充通过。普通 configuration 车道继续本地事实对账，不受此分工改变。
 
 所有者新增方向：后续数据库对账按变化事实及受影响契约增量执行，包含新增/修改/删除；本轮完整退役基线不得变成日常配置默认范围。
+
+
+最终实际 `make ci.local.iteration` 已退出 0：`.runtime/local-precise-aggregate-final.log`，回执 `.runtime/frontend-dev-validation/executions/20261204T101436Z-2485827-958289881/receipt.json` 为 passed / verificationPassed=true，67 个选中目标均成功、unmappedPaths=[]；testCount=2286 为执行器汇总观察数，不表示去重后的独立测试数。唯一 deferredRemoteTargets 是 `verify.contract.generation.baseline.installed`，没有整模块或业务 ORM 回归。该结果替代此前“本地聚合器尚未统一”的未完成状态；早期失败日志不改写。
+
+两次产品身份同步形成不可变输入锚点 `5b47c872b5c9a4cf806c0bb2bb0ff8fbed6c90af`：相对已证明事实只同步 schema 摘要、示例及缓存版本声明，生成/调度算法没有新增变化。缓存与 schema 断言、357 项本地选择器单测、全部当前选中离线调用链通过；最终候选精确 HEAD 的三方法数据库对账仍由 CI 强制执行。此轮未变成通用全量稳定性宣称，inventory 中未闭合依赖状态保留。
+
+前一发布候选 c275e8760 的 professional 47310295449、frontend 47310295440、public 47310295405 已成功。前端确实额外跑过由旧自动选择触发的付款诊断；最终补丁取消该自动关联，保留显式诊断请求及显式全发布。下一步发布最终补丁并回读新的精确 HEAD，不沿用前一候选绿灯。

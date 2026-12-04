@@ -629,3 +629,7 @@ verify.identity.architecture.audit.unit: guard.prod.forbid
 	@python3 -m py_compile scripts/verify/identity_architecture_audit_guard.py scripts/verify/test_identity_architecture_audit_guard.py
 	@python3 -m unittest scripts.verify.test_identity_architecture_audit_guard
 	@python3 scripts/verify/identity_architecture_audit_guard.py
+
+.PHONY: verify.ui_contract_v2.responsibility.guard
+verify.ui_contract_v2.responsibility.guard: guard.prod.forbid
+	@python3 scripts/verify/ui_contract_v2_responsibility_map_guard.py

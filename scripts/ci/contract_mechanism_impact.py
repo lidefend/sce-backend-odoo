@@ -35,28 +35,32 @@ def reviewed_generation_baseline(*, root=ROOT, base='', head=''):
     New product inputs invalidate the mapping; ordinary configuration diffs use
     native_configuration_scope instead. P4 tools retain their independent checks.
     """
-    if not SHA.fullmatch(base) or not SHA.fullmatch(head):
+    if not SHA.fullmatch(base) or not (SHA.fullmatch(head) or head == 'WORKTREE'):
         return None
     def git(*args):
         return subprocess.run(['git', *args], cwd=root, check=True,
                               capture_output=True, text=True, timeout=20).stdout.strip()
     try:
+        revision = git('rev-parse', 'HEAD') if head == 'WORKTREE' else head
         inventory = json.loads((root / 'config/ci/contract_generation_mechanisms_v1.json').read_text())
         for row in inventory.get('reviewed_baselines', []):
             anchor = row['reviewed_input_head']
             if row['base'] != base or not SHA.fullmatch(anchor):
                 continue
-            if git('merge-base', base, head) != base or git('merge-base', anchor, head) != anchor:
+            if git('merge-base', base, revision) != base or git('merge-base', anchor, revision) != anchor:
                 continue
             # Bind every backend product input, including additions/deletions,
             # plus shared protocol and runtime dependencies. Test carriers are
             # assertions, selected below; they are not product fact authority.
-            paths = git('diff', '--name-only', '--no-renames', anchor, head, '--',
-                        'addons', 'demo_addons', 'customer_addons', 'contracts',
-                        'docs/architecture/unified_page_contract_v2', 'requirements.txt',
-                        'requirements-dev.txt', 'Dockerfile', 'docker', 'config/tenant',
-                        'docker-compose*.yml', 'compose*.yml', 'scripts/test',
-                        'scripts/dev/local_test_runner.py').splitlines()
+            inputs = ('addons', 'demo_addons', 'customer_addons', 'contracts',
+                      'docs/architecture/unified_page_contract_v2', 'requirements.txt',
+                      'requirements-dev.txt', 'Dockerfile', 'docker', 'config/tenant',
+                      'docker-compose*.yml', 'compose*.yml', 'scripts/test',
+                      'scripts/dev/local_test_runner.py')
+            revisions = (anchor,) if head == 'WORKTREE' else (anchor, head)
+            paths = git('diff', '--name-only', '--no-renames', *revisions, '--', *inputs).splitlines()
+            if head == 'WORKTREE':
+                paths += git('ls-files', '--others', '--exclude-standard', '--', *inputs).splitlines()
             if any('/tests/' not in path for path in paths):
                 continue
             module = 'smart_construction_core'

@@ -919,11 +919,13 @@ RULES = (
     )),
     Rule((
         "addons/smart_core/utils/contract_governance.py",
-        "scripts/verify/ui_contract_v2_responsibility_map_guard.py",
         "docs/engineering_convergence/ui_contract_v2_responsibility_map.md",
     ), (
         "verify.contract.architecture.suite",
         "verify.unified_page_contract.v2.assembler",
+    )),
+    Rule(("scripts/verify/ui_contract_v2_responsibility_map_guard.py",), (
+        "verify.ui_contract_v2.responsibility.guard",
     )),
     Rule((
         "contracts/generated/contract_structure_fingerprint.json",
@@ -3249,10 +3251,12 @@ RULES = (
         "addons/smart_construction_core/models/core/payment_request.py",
         "addons/smart_construction_core/models/core/project_core.py",
         "addons/smart_construction_core/tests/test_workflow_contract_backend.py",
-        "scripts/verify/test_payment_approval_state_machine.py",
     ), (
         "verify.workflow_contract.be_close_01.unit",
         "verify.workflow_contract.be_close_01.orm",
+        "verify.payment.approval_state_machine.unit",
+    )),
+    Rule(("scripts/verify/test_payment_approval_state_machine.py",), (
         "verify.payment.approval_state_machine.unit",
     )),
     Rule((
@@ -3644,6 +3648,9 @@ RULES = (
         "addons/smart_construction_core/security/contract_settlement_capability_bridge.xml",
         "addons/smart_construction_core/security/ir.model.access.csv",
     ), ("verify.role_capability_group_authority.unit", "verify.smart_construction_core.module_baseline")),
+    Rule(("scripts/verify/data_scope_declarations.json",), (
+        "verify.sc_data_scope.rule_coverage",
+    )),
     Rule((
         "addons/smart_core/models/res_users_group_authority.py",
         "addons/smart_core/models/group_authority_reconciliation.py",
@@ -3659,7 +3666,6 @@ RULES = (
     ), ("verify.backend.model_declaration.guard", "verify.smart_construction_core.module_baseline")),
     Rule((
         "addons/smart_construction_core/data/tenant/scoped_business_models.v1.json",
-        "scripts/verify/data_scope_declarations.json",
     ), ("verify.sc_data_scope.rule_coverage", "verify.smart_construction_core.module_baseline")),
     Rule((
         "addons/smart_core/models/res_users_group_authority.py",
@@ -4102,12 +4108,7 @@ RULES = (
     Rule(RETIRED_BUSINESS_CATEGORY_IMPACT_PATHS, (
         "ci.generated_reports.guard",
         "verify.business_config.unit",
-        "verify.changed_tests.orm",
-        "verify.contract.architecture.suite",
         "verify.guard.registry",
-        "verify.smart_construction_core.module_baseline",
-        "verify.smart_construction_scene.module_baseline",
-        "verify.smart_core.close_02.module_baseline",
         "verify.test.coverage.registry",
         "verify.verification.lane_coverage",
     ), exact_paths=True),
@@ -4289,6 +4290,7 @@ def remote_integration_targets(targets: set[str] | list[str]) -> set[str]:
         target
         for target in targets
         if target.endswith(".module_baseline")
+        or target == "verify.contract.generation.baseline.installed"
     }
 
 
@@ -4438,24 +4440,86 @@ def configuration_scope_for_iteration(paths, *, root=None, source_head="WORKTREE
         return None
 
 
+def generation_scope_for_iteration(paths, *, root=None, source_head="WORKTREE"):
+    root = ROOT if root is None else root
+    try:
+        selected = resolve_run(root)
+        if selected is None:
+            return None
+        base = selected[1]["baseline_sha"]
+        complete = (_paths_since(root, base) if source_head == "WORKTREE" else
+                    _git_paths(root, "diff", "--name-only", "--no-renames", "-z", base, source_head))
+        # Only a complete managed iteration can claim the reviewed input scope.
+        if set(paths) != set(complete):
+            return None
+        scope = contract_mechanism_impact.reviewed_generation_baseline(
+            root=root, base=base, head=source_head)
+        inventory = json.loads((root / 'config/ci/contract_generation_mechanisms_v1.json').read_text())
+        if scope is None and any(row.get('base') == base for row in inventory.get('reviewed_baselines', [])):
+            if contract_mechanism_impact.native_configuration_scope(
+                    complete, root=root, base=base, head=source_head) is None:
+                return {'unresolved_generation_scope': 'reviewed product inputs changed; map affected generation/execution assertions'}
+        return scope
+    except (RunError, ValueError, OSError, subprocess.CalledProcessError):
+        return None
+
+
+def generation_iteration_targets(paths):
+    """Use the reviewed backend obligation and independent CI tool owners.
+
+    Historical retirement path hits are structural cleanup checks, not evidence
+    that an unchanged business dispatcher needs to run again.
+    """
+    targets = set()
+    ownership = ci_path_ownership.classify_paths(paths)
+    for path in paths:
+        if path.startswith(("addons/", "demo_addons/", "customer_addons/", "contracts/")):
+            targets.update(("verify.contract.generation.baseline.unit",
+                            "verify.contract.generation.baseline.installed"))
+        elif path.startswith(("frontend/apps/web/", "frontend/packages/")):
+            targets.update(FRONTEND_SOURCE_TARGETS)
+            targets.update(("verify.frontend.pr.unit", "verify.frontend.lint.scripts"))
+        else:
+            category = ownership.category_for(path)
+            if category and category.tool_checks:
+                targets.update(category.tool_checks)
+            elif path in RETIRED_BUSINESS_CATEGORY_IMPACT_PATHS:
+                targets.update(("verify.business_config.unit", "verify.verification.lane_coverage"))
+            else:
+                targets.update(select_targets([path]))
+    if any(is_registry_audit_input(p) for p in paths):
+        targets.add(REGISTRY_AUDIT_TARGET)
+    if any(p.startswith(VERIFICATION_SURFACE_PREFIXES) for p in paths):
+        targets.add(LANE_COVERAGE_TARGET)
+    return sorted(targets)
+
+
 _CONFIGURATION_SCOPE_UNSET = object()
 
 
 def iteration_path_targets(paths, *, source_head="WORKTREE"):
     # One frozen configuration decision per plan, not one Git/XML scan per path.
     scope = configuration_scope_for_iteration(paths, source_head=source_head)
+    generation = generation_scope_for_iteration(paths, source_head=source_head)
     return {path: set(select_iteration_targets([path], source_head=source_head,
-                                              configuration_scope=scope)) for path in paths}
+                                              configuration_scope=scope, generation_scope=generation)) for path in paths}
 
 
 def select_iteration_targets(paths: list[str], *, source_head: str = "WORKTREE",
-                             configuration_scope=_CONFIGURATION_SCOPE_UNSET) -> list[str]:
+                             configuration_scope=_CONFIGURATION_SCOPE_UNSET,
+                             generation_scope=_CONFIGURATION_SCOPE_UNSET) -> list[str]:
     """Select affected checks for a local iteration.
 
     Tests with a focused ORM owner keep that owner. Bare test files otherwise
     run only their changed classes. A production change in the same module
     retains the owning-module baseline.
     """
+    generation = (generation_scope_for_iteration(paths, source_head=source_head)
+                  if generation_scope is _CONFIGURATION_SCOPE_UNSET else generation_scope)
+    if generation:
+        if generation.get('unresolved_generation_scope'):
+            raise RunError('precise_validation_mapping_required: ' + generation['unresolved_generation_scope'])
+        return generation_iteration_targets(paths)
     selected = set(select_targets(paths))
     if any(is_registry_audit_input(path) for path in paths):
         selected.add(REGISTRY_AUDIT_TARGET)
@@ -4511,7 +4575,12 @@ def select_iteration_targets(paths: list[str], *, source_head: str = "WORKTREE",
     configuration = (configuration_scope_for_iteration(paths, source_head=source_head)
                      if configuration_scope is _CONFIGURATION_SCOPE_UNSET else configuration_scope)
     if configuration:
-        selected = {configuration["target"]}
+        ownership = ci_path_ownership.classify_paths(paths)
+        tool_checks = {target for path in paths
+                       if (category := ownership.category_for(path)) and category.control_plane
+                       and not category.backend_runtime and not category.frontend_runtime
+                       for target in category.tool_checks}
+        selected = {configuration["target"]} | tool_checks
     return sorted(selected)
 
 
@@ -5277,6 +5346,7 @@ def print_plan(
         "deferredRemoteTargets": sorted(deferred_remote),
         "remoteIntegrationScope": remote_scope_projection(paths, base=iteration_baseline_sha, head="WORKTREE"),
         "configurationFactScope": configuration_scope_for_iteration(paths),
+        "generationBaselineScope": generation_scope_for_iteration(paths),
         "completeAffectedTargets": sorted(full_affected),
         "channelAffectedTargets": sorted(channel_affected),
         "sharedTargets": sorted(shared_targets),
@@ -6039,6 +6109,7 @@ def execute_targets(
         "deferredRemoteTargets": sorted(deferred_remote),
         "remoteIntegrationScope": remote_scope_projection(paths, base=iteration_checkpoint_sha, head="WORKTREE"),
         "configurationFactScope": configuration_scope_for_iteration(paths, root=root),
+        "generationBaselineScope": generation_scope_for_iteration(paths, root=root),
         "completeAffectedTargets": sorted(full_affected),
         "channelAffectedTargets": channel_affected,
         "sharedTargets": shared_targets,

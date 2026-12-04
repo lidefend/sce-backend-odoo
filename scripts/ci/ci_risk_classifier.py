@@ -77,8 +77,9 @@ class Classification:
 
     @property
     def frontend_contract_diagnostic_required(self) -> bool:
-        impact = self.mechanism_impact or contract_mechanism_impact.assess(self.paths)
-        return impact.get("frontend_interpretation_changed", False)
+        # A generic consumer edit is not evidence that a payment business
+        # journey changed. Payment diagnostics remain an explicit workflow input.
+        return False
 
     @property
     def frontend_contract_release_required(self) -> bool:

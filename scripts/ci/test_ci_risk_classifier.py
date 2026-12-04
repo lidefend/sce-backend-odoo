@@ -207,10 +207,7 @@ class CIRiskClassifierTests(unittest.TestCase):
                 result = classify([path], event_name="pull_request")
                 self.assertFalse(result.frontend_contract_release_required)
                 self.assertNotEqual('full', result.frontend_mode)
-                if path.startswith('frontend/'):
-                    self.assertTrue(result.frontend_contract_diagnostic_required)
-                else:
-                    self.assertFalse(result.frontend_contract_diagnostic_required)
+                self.assertFalse(result.frontend_contract_diagnostic_required)
         self.assertFalse(
             classify(
                 ["frontend/apps/web/src/pages/ProjectListPage.vue"],
