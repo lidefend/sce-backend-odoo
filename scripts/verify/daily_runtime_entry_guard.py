@@ -51,11 +51,9 @@ def probe() -> list[str]:
 
     if template:
         for token in (
+            "include /etc/nginx/sc-routes/routes.map.conf;",
             "map $uri $sc_path_ns {",
             "~^/t/([a-z0-9][a-z0-9-]*)(/|$)  $1;",
-            "map $sc_path_ns $sc_declared_ns {",
-            "~^(${SC_DECLARED_NAMESPACE_ALIASES})$",
-            "map $sc_path_ns $sc_proxy_upstream {",
             "SC_ENTRY_PLATFORM_STRIP",
             "absolute_redirect off;",
             "default_type application/json;",
@@ -86,6 +84,8 @@ def probe() -> list[str]:
             "SC_PROXY_DEFAULT_UPSTREAM: ${SC_PROXY_DEFAULT_UPSTREAM}",
             "SC_PROXY_PLATFORM_UPSTREAM: ${SC_PROXY_PLATFORM_UPSTREAM}",
             "SC_DECLARED_NAMESPACE_ALIASES: ${SC_DECLARED_NAMESPACE_ALIASES}",
+            "ROUTE_MAP_FILE: ${ROUTE_MAP_FILE}",
+            "${ROUTE_MAP_FILE}:/etc/nginx/sc-routes/routes.map.conf:ro",
             "SC_ENTRY_SHARED_SECRET: ${SC_ENTRY_SHARED_SECRET}",
             "SC_ENTRY_ROUTE_VERSION: ${SC_ENTRY_ROUTE_VERSION}",
             "SC_ENTRY_PLATFORM_STRIP: ${SC_ENTRY_PLATFORM_STRIP}",
@@ -109,6 +109,7 @@ def probe() -> list[str]:
             "SC_PROXY_DEFAULT_UPSTREAM=@SC_PROXY_DEFAULT_UPSTREAM@",
             "SC_PROXY_PLATFORM_UPSTREAM=@SC_PROXY_PLATFORM_UPSTREAM@",
             "SC_DECLARED_NAMESPACE_ALIASES=\"@SC_DECLARED_NAMESPACE_ALIASES@\"",
+            "ROUTE_MAP_FILE=@ROUTE_MAP_FILE@",
             "SC_ENTRY_SHARED_SECRET=@SC_ENTRY_SHARED_SECRET@",
             "SC_ENTRY_ROUTE_VERSION=@SC_ENTRY_ROUTE_VERSION@",
             "SC_ENTRY_PLATFORM_STRIP=@SC_ENTRY_PLATFORM_STRIP@",

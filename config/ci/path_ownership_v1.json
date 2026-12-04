@@ -599,9 +599,6 @@
         "verify.platform.database.rehearsal.unit",
         "verify.platform.namespace.enrollment.evidence.unit"
       ],
-      "local_runtime_checks": [
-        "verify.platform.namespace.enrollment.evidence"
-      ],
       "local_targeted": true
     },
     {
@@ -903,8 +900,12 @@
       "id": "daily_runtime_deployment",
       "patterns": [
         "config/ops/daily_runtime_duty_stack.yml",
+        "config/ops/daily_runtime_duty_stack.env",
+        "config/nginx/templates/default.conf.template",
         "scripts/ops/daily_runtime_database_duty.py",
-        "scripts/ops/test_daily_runtime_database_duty.py"
+        "scripts/ops/test_daily_runtime_database_duty.py",
+        "scripts/ops/test_daily_runtime_entry.py",
+        "scripts/verify/daily_runtime_entry_guard.py"
       ],
       "risk": "high",
       "frontend": false,
@@ -912,7 +913,25 @@
       "backend_runtime": false,
       "control_plane": true,
       "tool_checks": [
-        "verify.daily.runtime.database.duty"
+        "verify.daily.runtime.database.duty",
+        "verify.daily.runtime.namespace.route_entry.unit"
+      ],
+      "local_targeted": true
+    },
+    {
+      "id": "daily_runtime_namespace_routes",
+      "patterns": [
+        "scripts/ops/daily_runtime_namespace_route_entry.py",
+        "scripts/ops/test_daily_runtime_namespace_route_entry.py"
+      ],
+      "risk": "high",
+      "frontend": false,
+      "backend": false,
+      "backend_runtime": false,
+      "control_plane": true,
+      "tool_checks": [
+        "verify.daily.runtime.namespace.route_entry.unit",
+        "verify.production.route_manifest"
       ],
       "local_targeted": true
     },

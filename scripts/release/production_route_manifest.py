@@ -14,7 +14,12 @@ SCHEMA_VERSION = "production_route_manifest.v1"
 NAMESPACE_SCHEMA_VERSION = "platform_namespace_projection.v1"
 BINDING_SCHEMA_VERSION = "production_route_upstream_bindings.v1"
 NAMESPACE_ID = re.compile(r"^ns_[0-9a-f]{12}$")
-TENANT_ID = re.compile(r"^ten_[a-z0-9][a-z0-9_-]{2,62}$")
+# Tenant keys are the platform-registration and duty-registration identity.
+# They predate the route projection and are not required to carry a synthetic
+# ``ten_`` prefix (the seeded demo identity is ``sc-demo-main``). Keep the
+# character and length boundary shared by those registries instead of inventing
+# a second tenant identity for routing.
+TENANT_ID = re.compile(r"^[a-z0-9][a-z0-9_-]{2,62}$")
 ALIAS = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}$")
 ENVIRONMENT = re.compile(r"^[a-z][a-z0-9_-]{1,62}$")
 ROUTE_VERSION = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{7,127}$")

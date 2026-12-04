@@ -51,8 +51,10 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import daily_runtime_duty_identity as duty_identity  # noqa: E402
+from scripts.release import production_route_manifest as route_manifest  # noqa: E402
 
 REMOTE_TMP = "/tmp/sc-daily-database-duty.py"
 MARKER = "DAILY_RUNTIME_DATABASE_DUTY="
@@ -1249,6 +1251,130 @@ def entry_namespace_alias_pattern(entry):
     return "|".join(sorted(set(aliases)))
 
 
+def local_route_map(alias, audience):
+    """Render one private duty's fail-closed map.
+
+    A customer duty must never forward a tenant prefix back to the serving
+    entry. It knows exactly its own active alias and sends that alias to its
+    own Odoo process. The serving duty consumes the complete generated map
+    instead.
+    """
+
+    rendered_alias = json.dumps(alias, ensure_ascii=True)
+    lines = [
+        "# Generated private duty route map; do not edit.",
+        "map $sc_path_ns $sc_declared_ns {",
+        '  default "";',
+        f"  {rendered_alias} {rendered_alias};",
+        "}",
+        "",
+        "map $sc_path_ns $sc_proxy_upstream {",
+        '  default "";',
+        f'  {rendered_alias} "odoo:8069";',
+        "}",
+        "",
+        "map $sc_path_ns $sc_ns_audience {",
+        "  default tenant;",
+        f"  {rendered_alias} {json.dumps(audience)};",
+        "}",
+        "",
+    ]
+    return "\n".join(lines)
+
+
+def runtime_route_maps(entry, declaration):
+    """Build one public map and one private map per duty from the entry routes."""
+
+    duties = {
+        str(duty.get("duty") or ""): duty
+        for duty in declaration.get("duties") or []
+        if isinstance(duty, dict)
+    }
+    route_by_database = {
+        str(route.get("database") or ""): route
+        for route in entry.get("routes") or []
+        if isinstance(route, dict)
+    }
+    serving = str((entry.get("public_entry") or {}).get("serving_duty") or "")
+    control_namespaces = []
+    bindings = []
+    namespace_by_duty = {}
+    for row in (entry.get("namespace_routes") or {}).get("namespaces") or []:
+        duty_name = str(row.get("duty") or "")
+        duty = duties.get(duty_name)
+        if duty is None:
+            raise RuntimeError("DAILY_ROUTE_NAMESPACE_UNDECLARED_DUTY:%s" % duty_name)
+        database = str(row.get("database") or duty.get("database") or "")
+        route = route_by_database.get(database)
+        if route is None:
+            raise RuntimeError("DAILY_ROUTE_NAMESPACE_WITHOUT_ROUTE:%s" % duty_name)
+        audience = str(
+            row.get("audience")
+            or ("platform-admin" if duty.get("data_purpose") == PLATFORM_CONTROL_PURPOSE else "tenant")
+        )
+        tenant_key = str(row.get("tenant_key") or duty.get("tenant_key") or "")
+        namespace = {
+            "namespace_id": str(row.get("namespace_id") or ""),
+            "alias": str(row.get("alias") or ""),
+            "alias_kind": str(row.get("alias_kind") or "path"),
+            "audience": audience,
+            "lifecycle_state": str(row.get("lifecycle_state") or "active"),
+            "duty_key": duty_name,
+            "tenant_key": tenant_key,
+        }
+        control_namespaces.append(namespace)
+        bindings.append({
+            "duty_key": duty_name,
+            "upstream": str(route.get("upstream") or ""),
+            "tenant_id": tenant_key,
+        })
+        namespace_by_duty[duty_name] = namespace
+    environment_id = "daily"
+    route_version = "daily-" + hashlib.sha256(
+        json.dumps(entry, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    ).hexdigest()[:16]
+    manifest = route_manifest.compose_manifest(
+        {
+            "schema_version": route_manifest.NAMESPACE_SCHEMA_VERSION,
+            "environment_id": environment_id,
+            "namespaces": control_namespaces,
+        },
+        {
+            "schema_version": route_manifest.BINDING_SCHEMA_VERSION,
+            "environment_id": environment_id,
+            "bindings": bindings,
+        },
+        environment_id=environment_id,
+        route_version=route_version,
+    )
+    public_map = route_manifest.render_nginx_maps(manifest)
+    maps = {}
+    for duty_name, duty in duties.items():
+        if duty_name == serving:
+            maps[duty_name] = public_map
+            continue
+        namespace = namespace_by_duty.get(duty_name)
+        if namespace is None:
+            maps[duty_name] = (
+                "# Generated private duty route map; no active namespace.\n"
+                "map $sc_path_ns $sc_declared_ns { default \"\"; }\n"
+                "map $sc_path_ns $sc_proxy_upstream { default \"\"; }\n"
+                "map $sc_path_ns $sc_ns_audience { default tenant; }\n"
+            )
+        else:
+            maps[duty_name] = local_route_map(
+                namespace["alias"],
+                namespace["audience"],
+            )
+    return {
+        "environment_id": environment_id,
+        "route_version": route_version,
+        "route_checksum": route_manifest.checksum(manifest),
+        "public_aliases": sorted(entry["alias"] for entry in manifest["entries"]),
+        "maps": maps,
+    }
+
+
 def declared_bind_host(duty, service, serving_duty):
     """Resolve one bind host and fail closed on a non-loopback internal face."""
 
@@ -1911,6 +2037,9 @@ def render_env(duty, credentials):
         "SC_PROXY_DEFAULT_UPSTREAM": "odoo:8069",
         "SC_PROXY_PLATFORM_UPSTREAM": platform_upstream,
         "SC_DECLARED_NAMESPACE_ALIASES": entry_namespace_alias_pattern(entry),
+        "ROUTE_MAP_FILE": os.path.join(
+            PAYLOAD["ops_root"], "route-maps", duty["duty"], "routes.map.conf"
+        ),
         "SC_ENTRY_SHARED_SECRET": entry_shared_secret(),
         "SC_ENTRY_ROUTE_VERSION": route_version,
         "SC_ENTRY_PLATFORM_STRIP": platform_strip,
@@ -1966,9 +2095,43 @@ def ensure_entry_network():
     return {"name": name, "present": True, "created": True}
 
 
+def materialise_route_maps():
+    """Write one generated Nginx map per selected duty and read it back."""
+    ensure_ops_root()
+    maps = PAYLOAD.get("route_maps") or {}
+    root = os.path.join(OPS_ROOT, "route-maps")
+    reports = []
+    for duty in PAYLOAD["duties"]:
+        name = str(duty.get("duty") or "")
+        if not re.fullmatch(r"[a-z][a-z0-9_]*", name):
+            raise RuntimeError("DAILY_ROUTE_MAP_DUTY_INVALID:%s" % (name or "<empty>",))
+        text = maps.get(name)
+        if not isinstance(text, str) or not text.strip():
+            raise RuntimeError("DAILY_ROUTE_MAP_MISSING:%s" % name)
+        directory = os.path.join(root, name)
+        os.makedirs(directory, mode=0o700, exist_ok=True)
+        os.chmod(directory, 0o700)
+        path = os.path.join(directory, "routes.map.conf")
+        changed = read_text(path) != text
+        if changed:
+            write_file(path + ".incomplete", text, 0o644)
+            os.replace(path + ".incomplete", path)
+        os.chmod(path, 0o644)
+        observed = read_text(path)
+        reports.append({
+            "duty": name,
+            "path": path,
+            "changed": changed,
+            "sha256": hashlib.sha256(observed.encode("utf-8")).hexdigest(),
+            "matches": observed == text,
+        })
+    return reports
+
+
 def materialise_stack_files(duty):
     """Write the reviewed definition and its environment, then read them back."""
     ensure_ops_root()
+    route_maps = materialise_route_maps()
     compose_text = STACK["compose_text"]
     digest = hashlib.sha256(compose_text.encode("utf-8")).hexdigest()
     if digest != PAYLOAD["compose_sha256"]:
@@ -1992,6 +2155,7 @@ def materialise_stack_files(duty):
         "compose_sha256": digest,
         "entry_network": ensure_entry_network(),
         "superseded_stacks_removed": superseded,
+        "route_maps": route_maps,
         "env_path": env_path,
         "env_sha256": hashlib.sha256(read_text(env_path).encode("utf-8")).hexdigest(),
         "credentials_path": credential_path,
@@ -3601,6 +3765,10 @@ def main(argv=None):
         if entry_failures:
             raise DutyError("DAILY_ENTRY_DECLARATION_INVALID:%s" % ("; ".join(entry_failures),))
         reviewed_entry_digest = entry_digest(entry)
+        try:
+            route_facts = runtime_route_maps(entry, declaration)
+        except route_manifest.RouteManifestError as error:
+            raise DutyError("DAILY_RUNTIME_ROUTE_MAP_INVALID:%s" % (error,)) from error
         managed = managed_instances_readback(document)
         selected = declared_duties(declaration, options.duty)
         if options.apply:
@@ -3655,6 +3823,7 @@ def main(argv=None):
             "frontend_build_env_file": declaration["frontend_build_env_file"],
             "entry": entry,
             "entry_sha256": reviewed_entry_digest,
+            "route_maps": route_facts["maps"],
             "product_version": (
                 os.environ.get("SC_PRODUCT_VERSION", "").strip()
                 or (ROOT / "VERSION").read_text(encoding="utf-8").strip()
@@ -3718,6 +3887,12 @@ def main(argv=None):
         "frontend_build_env_file": payload["frontend_build_env_file"],
         "entry": options.entry,
         "entry_digest": reviewed_entry_digest,
+        "routes": {
+            "environment_id": route_facts["environment_id"],
+            "route_version": route_facts["route_version"],
+            "route_checksum": route_facts["route_checksum"],
+            "public_aliases": route_facts["public_aliases"],
+        },
         "frontend_build": result.get("frontend_build") or {},
         "managed_instances": dict(managed, observed=materialised),
         "deployment_binding": binding,
@@ -3755,6 +3930,7 @@ def main(argv=None):
         "compose_sha256": payload["compose_sha256"],
         "platform_admin_database": payload["platform_admin_database"],
         "entry_digest": reviewed_entry_digest,
+        "route_checksum": route_facts["route_checksum"],
         "deployment_binding": binding,
         "report": str(report_path),
         "duties": [

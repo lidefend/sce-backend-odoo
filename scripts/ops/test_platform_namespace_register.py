@@ -84,6 +84,42 @@ class PlatformNamespaceRegisterTests(unittest.TestCase):
             with self.subTest(key=key):
                 self.assertFalse(entry.identity_matches(changed, request))
 
+    def test_bind_tenant_key_requires_a_legacy_tenant_identity(self):
+        request = entry.resolve_request(environ(**{
+            entry.OPERATION_ENV: "bind_tenant_key",
+        }))
+        record = {
+            "namespace_id": request["namespace_id"],
+            "database_name": request["database"],
+            "duty_key": request["duty_key"],
+            "audience": request["audience"],
+            "tenant_key": "",
+            "alias_ids": [{
+                "alias": request["alias"],
+                "alias_kind": "path",
+                "is_primary": True,
+                "retired_at": False,
+            }],
+        }
+        self.assertTrue(entry.legacy_tenant_identity_matches(record, request))
+        self.assertFalse(entry.identity_matches(record, request))
+        self.assertFalse(entry.legacy_tenant_identity_matches(
+            dict(record, tenant_key=request["tenant_key"]),
+            request,
+        ))
+        self.assertFalse(entry.legacy_tenant_identity_matches(
+            dict(record, tenant_key="another-tenant"),
+            request,
+        ))
+        platform = entry.resolve_request(environ(
+            **{entry.OPERATION_ENV: "bind_tenant_key"},
+            **{
+                entry.AUDIENCE_ENV: "platform-admin",
+                entry.TENANT_KEY_ENV: "",
+            },
+        ))
+        self.assertFalse(entry.legacy_tenant_identity_matches(record, platform))
+
 
 if __name__ == "__main__":
     unittest.main()
