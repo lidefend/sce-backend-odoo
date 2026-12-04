@@ -1878,7 +1878,7 @@ class ProductCapabilityContractFacts(TransactionCase):
         )
 
 
-@tagged("post_install", "-at_install", "product_capability_contract")
+@tagged("post_install", "-at_install", "sc_gate", "product_capability_contract")
 class TestProductCapabilityContractMatrix(ProductCapabilityContractFacts):
     def test_all_product_handling_capabilities_align_with_contract_facts(self):
         self._audit_all_product_handling_capabilities_align_with_contract_facts()
