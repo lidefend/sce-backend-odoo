@@ -30,7 +30,20 @@
 
 ## State boundaries
 
-- Batch: implementing
+- Batch: targeted and host readback validation passed; freeze and independent review pending
 - Mainline: not integrated
 - Deployment: not changed by local validation
 - User acceptance: not started
+
+## Evidence
+
+- `verify.daily.duty.database_lifecycle`: 12 tests.
+- `make ci.local.iteration`: 10 required targets passed, 699 test observations.
+- Receipt:
+  `.runtime/frontend-dev-validation/executions/20261204T164253Z-1078335-682827285/receipt.json`
+- Exact clean HEAD `aae713df13a752c2f5fd892a6a45cfa41e4897c0`
+  installed the immutable tool on `sc-root`; the read-only lifecycle
+  transport returned `PASS` with two identical reads, `writes=0`, and practice
+  registration state `declared`, operation 17.
+- Evidence on the deployment host:
+  `/tmp/practice-lifecycle-readback.json`.

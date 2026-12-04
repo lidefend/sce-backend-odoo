@@ -42,4 +42,4 @@ goal:
   rollback:
     action: stop using the transport; committed operations remain audited in the platform registry
     production_effect: platform lifecycle changes only when an explicit operation is invoked
-  next_exact_step: implement and validate the governed lifecycle transport before activating practice
+  next_exact_step: freeze and publish the reviewed lifecycle transport, pass exact-head CI and independent review, then activate practice after merge

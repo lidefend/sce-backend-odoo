@@ -58,10 +58,10 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Implement and validate the governed database lifecycle transport.",
+  "next_exact_step": "Freeze and publish the reviewed lifecycle transport, pass exact-head CI and independent review, then apply practice activation after merge.",
   "id": "DAILY-DUTY-DATABASE-LIFECYCLE-01-20261205",
   "branch": "feature/daily-duty-database-lifecycle-20261205",
-  "status": "active",
+  "status": "verification_pending",
   "goal": ".agent/goals/DAILY-DUTY-DATABASE-LIFECYCLE-01-20261205.yaml",
   "record": "docs/ops/iterations/daily_duty_database_lifecycle_01_20261205.md"
 }
