@@ -2,7 +2,7 @@ schema_version: 1
 goal:
   id: DAILY-TENANT-CUSTOMER-BOOTSTRAP-REGISTRATION-READBACK-01-20261205
   title: Rebind signed customer registration before privileged post-provisioning readback
-  status: verification_pending
+  status: completed
   kind: governed_delivery
   baseline_sha: 9d7ae51823ef13e30d8a82319d75c78b7303021e
   formal_product_layer: P4
@@ -38,4 +38,4 @@ goal:
   rollback:
     action: revert the registration rebinding correction
     production_effect: signed practice bootstrap fails closed before commit and leaves no customer registration
-  next_exact_step: commit the verified candidate, publish it, and close the exact-head required checks
+  next_exact_step: completed; scoped registration readback merged in PR #1140 and full runtime acceptance passed

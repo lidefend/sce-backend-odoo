@@ -57,10 +57,10 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Publish the clean exact candidate, merge it, apply the signed practice manifest, and complete password login acceptance.",
+  "next_exact_step": "Completed on main c8dc020bfe85d95eccb67903da417f2bf1fb2355: practice apply, readback and password login acceptance passed.",
   "id": "DAILY-TENANT-CUSTOMER-BOOTSTRAP-01-20261205",
   "branch": "fix/tenant-customer-bootstrap-20261205",
-  "status": "active",
+  "status": "completed",
   "goal": ".agent/goals/DAILY-TENANT-CUSTOMER-BOOTSTRAP-01-20261205.yaml",
   "record": "docs/ops/iterations/daily_tenant_customer_bootstrap_01_20261205.md"
 }

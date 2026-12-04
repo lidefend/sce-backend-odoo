@@ -53,10 +53,10 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Commit the verified candidate, publish it, and close the exact-head required checks.",
+  "next_exact_step": "Completed: PR #1140 merged as c8dc020bfe85d95eccb67903da417f2bf1fb2355 and full runtime acceptance passed.",
   "id": "DAILY-TENANT-CUSTOMER-BOOTSTRAP-REGISTRATION-READBACK-01-20261205",
   "branch": "fix/tenant-customer-bootstrap-registration-readback-20261205",
-  "status": "verification_pending",
+  "status": "completed",
   "goal": ".agent/goals/DAILY-TENANT-CUSTOMER-BOOTSTRAP-REGISTRATION-READBACK-01-20261205.yaml",
   "record": "docs/ops/iterations/daily_tenant_customer_bootstrap_registration_readback_01_20261205.md"
 }

@@ -2,7 +2,7 @@ schema_version: 1
 goal:
   id: DAILY-TENANT-CUSTOMER-BOOTSTRAP-CAPABILITY-01-20261205
   title: Supply the signed tenant import with its required maintenance capability
-  status: verification_pending
+  status: completed
   kind: governed_delivery
   baseline_sha: 3066c15b12c091bd5d5d6aa549820a8cba10b795
   formal_product_layer: P4
@@ -39,4 +39,4 @@ goal:
   rollback:
     action: revert the transport correction and do not replay an unapproved manifest
     production_effect: the practice tenant remains without a committed customer company registration
-  next_exact_step: commit the verified candidate, publish it, and close the exact-head required checks
+  next_exact_step: completed; capability repair merged in PR #1138 and the signed practice apply passed

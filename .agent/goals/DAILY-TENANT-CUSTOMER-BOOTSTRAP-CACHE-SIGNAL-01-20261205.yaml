@@ -1,0 +1,49 @@
+schema_version: 1
+goal:
+  id: DAILY-TENANT-CUSTOMER-BOOTSTRAP-CACHE-SIGNAL-01-20261205
+  title: Signal cross-process Odoo cache invalidation after tenant bootstrap commit
+  status: verification_pending
+  kind: governed_delivery
+  baseline_sha: c8dc020bfe85d95eccb67903da417f2bf1fb2355
+  formal_product_layer: P4
+  layer_target: signed customer development bootstrap cross-process cache lifecycle
+  module: daily_runtime_ops
+  standard_vs_user_specific: platform delivery transport for a signed customer-specific manifest
+  why_here: the P4 shell transport owns the commit boundary and must use Odoo's cross-process signaling after changing identity relations
+  why_not_elsewhere: Odoo worker caches must not be bypassed or patched in product/frontend code, and a service restart is unnecessary once the standard signal is emitted
+  blast_radius:
+    - one post-commit registry signal
+    - one focused source-contract regression
+    - one recorded execution pitfall
+    - completion bookkeeping for the already-accepted tenant bootstrap chain
+  scope:
+    - .agent/EXECUTION_PITFALLS.md
+    - .agent/active-runs.json
+    - .agent/goals/DAILY-TENANT-CUSTOMER-BOOTSTRAP-01-20261205.yaml
+    - .agent/goals/DAILY-TENANT-CUSTOMER-BOOTSTRAP-CAPABILITY-01-20261205.yaml
+    - .agent/goals/DAILY-TENANT-CUSTOMER-BOOTSTRAP-PASSWORD-READBACK-01-20261205.yaml
+    - .agent/goals/DAILY-TENANT-CUSTOMER-BOOTSTRAP-REGISTRATION-READBACK-01-20261205.yaml
+    - .agent/goals/DAILY-TENANT-CUSTOMER-BOOTSTRAP-CACHE-SIGNAL-01-20261205.yaml
+    - .agent/runs/DAILY-TENANT-CUSTOMER-BOOTSTRAP-01-20261205/run.json
+    - .agent/runs/DAILY-TENANT-CUSTOMER-BOOTSTRAP-CAPABILITY-01-20261205/run.json
+    - .agent/runs/DAILY-TENANT-CUSTOMER-BOOTSTRAP-PASSWORD-READBACK-01-20261205/run.json
+    - .agent/runs/DAILY-TENANT-CUSTOMER-BOOTSTRAP-REGISTRATION-READBACK-01-20261205/run.json
+    - .agent/runs/DAILY-TENANT-CUSTOMER-BOOTSTRAP-CACHE-SIGNAL-01-20261205/run.json
+    - docs/ops/iterations/daily_tenant_customer_bootstrap_cache_signal_01_20261205.md
+    - scripts/ops/daily_runtime_tenant_customer_bootstrap.py
+    - scripts/ops/test_daily_runtime_tenant_customer_bootstrap.py
+  acceptance:
+    - successful apply commits and then invokes registry.signal_changes
+    - regression requires the commit-to-signal sequence
+    - the focused bootstrap unit target passes with a non-zero test count
+    - the exact candidate passes required PR CI and merges through the protected PR path
+    - practice remains registered, empty and usable through ordinary password login and system.init
+  exclusions:
+    - no change to Odoo core cache mechanics
+    - no tenant business data writes
+    - no repetition of the already-accepted bootstrap apply
+    - no frontend or product contract change
+  rollback:
+    action: revert the explicit registry signal
+    production_effect: bootstrap identity changes remain committed but long-running workers can retain stale caches until a governed restart
+  next_exact_step: commit the verified candidate, publish it, and close the exact-head required checks

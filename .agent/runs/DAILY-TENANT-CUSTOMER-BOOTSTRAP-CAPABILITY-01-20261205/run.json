@@ -54,10 +54,10 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Commit the verified candidate, publish it, and close the exact-head required checks.",
+  "next_exact_step": "Completed: PR #1138 merged as 84cf67df67b03ab29a7e286169d22942a336b494 and the signed practice apply passed.",
   "id": "DAILY-TENANT-CUSTOMER-BOOTSTRAP-CAPABILITY-01-20261205",
   "branch": "fix/tenant-customer-bootstrap-capability-20261205",
-  "status": "verification_pending",
+  "status": "completed",
   "goal": ".agent/goals/DAILY-TENANT-CUSTOMER-BOOTSTRAP-CAPABILITY-01-20261205.yaml",
   "record": "docs/ops/iterations/daily_tenant_customer_bootstrap_capability_01_20261205.md"
 }
