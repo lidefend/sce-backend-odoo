@@ -169,6 +169,9 @@ def validate_receipt(
 ) -> None:
     if payload.get("ok") is not True or payload.get("status") != "passed":
         raise NamespaceControlError("operation receipt is not a committed success")
+    effects = payload.get("effects")
+    if not isinstance(effects, dict) or effects.get("commit_state") != "committed":
+        raise NamespaceControlError("operation receipt does not confirm the commit")
     if payload.get("execution_id") != execution_id:
         raise NamespaceControlError("operation receipt names another execution")
     if payload.get("request") != request_identity:

@@ -53,6 +53,7 @@ def success_receipt(
         "status": "passed",
         "execution_id": execution_id,
         "request": control.receipt_request(request),
+        "effects": {"commit_state": "committed"},
         "entry": namespace_entry.ENTRY,
         "operation": operation,
         "namespace_id": request[namespace_entry.NAMESPACE_ID_ENV],
@@ -176,6 +177,7 @@ class DailyRuntimeNamespaceControlTests(unittest.TestCase):
     def test_readback_identity_or_lifecycle_mismatch_fails_closed(self):
         request = request_for()
         for mutate, pattern in (
+            (lambda value: value["effects"].update(commit_state="unknown"), "commit"),
             (lambda value: value.update(execution_id="c" * 32), "execution"),
             (lambda value: value["request"].update(alias="other"), "request"),
             (lambda value: value["readback"].update(duty_key="other"), "duty_key"),
