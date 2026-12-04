@@ -254,7 +254,45 @@ def synthetic_route_authority(menu_xmlids):
     }
 
 
+class _PolicyEnv(dict):
+    """Native policy boundary fixture, independent of file-catalog fallback."""
+    def __init__(self, workbench_name="工作台"):
+        policy = Mock()
+        policy.sudo.return_value = policy
+        policy.search.return_value = policy
+        policy.menu_groups = [
+            {'center_key': 'workspace.home.workbench', 'group_label': '工作台',
+             'native_menu_xmlid': HORIZONTAL_ROOT, 'navigation_placement': 'scenario'},
+            {'center_key': 'construction.center.product_configuration', 'group_label': '产品配置',
+             'native_menu_xmlid': PLATFORM_ROOT, 'navigation_placement': 'root'},
+        ]
+        super().__init__({'sc.product.policy': policy})
+        self.workbench_name = workbench_name
+
+    def ref(self, xmlid, raise_if_not_found=False):
+        if xmlid == HORIZONTAL_ROOT:
+            return types.SimpleNamespace(id=456, name=self.workbench_name, sequence=10)
+        return None
+
+
+class _PublishedPolicyService:
+    def __init__(self, env):
+        self.env = env
+
+    def get_published_policy(self, *, product_key):
+        assert product_key == 'construction.standard'
+        return {'menu_groups': self.env['sc.product.policy'].menu_groups}
+
+
 class ScenarioSurfaceProjectionGuard(unittest.TestCase):
+    def setUp(self):
+        name = 'odoo.addons.smart_core.delivery.product_policy_service'
+        module = types.ModuleType(name)
+        module.ProductPolicyService = _PublishedPolicyService
+        patcher = patch.dict(sys.modules, {name: module})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
     def test_role_home_uses_first_workbench_group(self):
         builder = load_scene_nav_builder()
         payload = builder.build_scene_nav_contract({
@@ -506,7 +544,7 @@ class ScenarioSurfaceProjectionGuard(unittest.TestCase):
             sys.modules["odoo.addons.smart_core.delivery.menu_service"] = types.SimpleNamespace(
                 MenuService=lambda env: service)
             centers = [{**workspace, "entries": leaves, "scenarios": []}]
-            result = PROJ._scenarioized_navigation(None, centers, authority)
+            result = PROJ._scenarioized_navigation(_PolicyEnv(), centers, authority)
             center = result[0]["children"][0]
             self.assertEqual(center["canonical_navigation"]["menu_id"], 2)
             self.assertEqual([row["canonical_navigation"]["menu_id"] for row in center["children"]], [3])
@@ -523,17 +561,17 @@ class ScenarioSurfaceProjectionGuard(unittest.TestCase):
                     {"menu_id": 5, "action_id": 50, "route": "/a/50?menu_id=5", "route_kind": "PRIMARY_NAV"}],
                 "menu_containers": authority["menu_containers"] + [{"menu_id": 4, "route": "/m/4"}],
             }
-            roots = PROJ._scenarioized_navigation(None, centers + [config], config_authority)
+            roots = PROJ._scenarioized_navigation(_PolicyEnv(), centers + [config], config_authority)
             self.assertEqual([row["label"] for row in roots], ["业务场景", "产品配置"])
             self.assertEqual(len(roots[0]["children"]), 1)
             self.assertEqual(roots[1]["canonical_navigation"]["menu_id"], 4)
             self.assertEqual(roots[1]["children"][0]["canonical_navigation"]["route"], "/a/50?menu_id=5")
-            config_only = PROJ._scenarioized_navigation(None, [config], config_authority)
+            config_only = PROJ._scenarioized_navigation(_PolicyEnv(), [config], config_authority)
             self.assertEqual([row["label"] for row in config_only], ["产品配置"])
-            no_config_access = PROJ._scenarioized_navigation(None, centers + [{**config, "entries": []}], authority)
+            no_config_access = PROJ._scenarioized_navigation(_PolicyEnv(), centers + [{**config, "entries": []}], authority)
             self.assertEqual([row["label"] for row in no_config_access], ["业务场景"])
             with self.assertRaisesRegex(ValueError, "identity is duplicated"):
-                PROJ._scenarioized_navigation(None,
+                PROJ._scenarioized_navigation(_PolicyEnv(),
                     [{**workspace, "entries": leaves + leaves, "scenarios": []}], authority)
 
     def test_flatten_actionless_sibling_does_not_inherit_previous_identity(self):
@@ -568,7 +606,14 @@ class ScenarioSurfaceProjectionGuard(unittest.TestCase):
             },
         )
         self.assertEqual(len(result["tree"]["platform"]), 0)
-        self.assertEqual(result["tree"]["platform_label"], "产品配置")
+        # A seed without installed center facts cannot supply a runtime label.
+        self.assertEqual(result["tree"]["platform_label"], "")
+        declared = dict(self.surface, centers=[{
+            'key': 'construction.center.product_configuration', 'name': 'Configured label'}])
+        labeled = PROJ.project_authorized_nav(
+            nav=synthetic_nav(subset, native_parent_by_menu()),
+            route_authority=synthetic_route_authority(subset), surface=declared)
+        self.assertEqual(labeled['tree']['platform_label'], 'Configured label')
         authority = synthetic_route_authority(subset)
         authority["primary_actions"] = authority["primary_actions"][:5]
         revoked = PROJ.project_authorized_nav(nav=synthetic_nav(subset[:5], native_parent_by_menu()), route_authority=authority, surface=self.surface)
@@ -613,12 +658,7 @@ class ScenarioSurfaceProjectionGuard(unittest.TestCase):
         self.assertEqual(leaves[0]["route"], "/s/workspace.home")
 
     def test_workspace_home_uses_declared_workbench_center(self):
-        root = types.SimpleNamespace(id=456, name="工作台", sequence=10)
-        env = types.SimpleNamespace(
-            ref=lambda xmlid, raise_if_not_found=False: root
-            if xmlid == HORIZONTAL_ROOT
-            else None,
-        )
+        env = _PolicyEnv()
         center = PROJ.resolve_horizontal_work_center(env, self.surface)
         self.assertEqual(center, {
             "key": "workspace.home.workbench",
@@ -630,13 +670,7 @@ class ScenarioSurfaceProjectionGuard(unittest.TestCase):
         })
         self.assertEqual(center["key"], NAV_IDENTITY.WORKBENCH_GROUP_KEY)
         translated = PROJ.resolve_horizontal_work_center(
-            types.SimpleNamespace(
-                ref=lambda xmlid, raise_if_not_found=False: types.SimpleNamespace(
-                    id=456,
-                    name="Workbench",
-                    sequence=10,
-                ),
-            ),
+            _PolicyEnv("Workbench"),
             self.surface,
         )
         self.assertEqual(translated["key"], center["key"])
@@ -692,12 +726,14 @@ class RuntimeMenuMetadataBatchTest(unittest.TestCase):
         entries = [types.SimpleNamespace(id=i+1, menu_id=menus[i], intent='view', sequence=20-i)
                    for i in [0, 1]]
         scenarios = Scenarios([types.SimpleNamespace(code='archived', name='Archived', active=False,
-                                                     sequence=7, entry_ids=entries)])
+                                                     sequence=7, entry_ids=entries, owner_center='', enablement_scope='')])
         scenario_model, menu_model = Mock(), Mock()
         for model, records in [(scenario_model, scenarios), (menu_model, Menus(menus))]:
             model.sudo.return_value = model
             model.with_context.return_value = model
             model.search.return_value = records
+        menu_model.search.side_effect = lambda domain: (
+            Menus([]) if domain == [('sc_direct_platform_kind', '!=', False)] else Menus(menus))
         data_model = Mock()
         native_ids = {'native.first': 9, 'alias.second': 9, 'native.seven': 7}
         data_model._xmlid_to_res_model_res_id.side_effect = (

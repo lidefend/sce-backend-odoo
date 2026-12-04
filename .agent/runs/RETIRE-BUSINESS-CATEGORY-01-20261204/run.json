@@ -261,7 +261,8 @@
     "scripts/verify/user_menu_preference_runtime_audit.py",
     "scripts/verify/workflow_create_statusbar_browser_acceptance.js",
     ".github/workflows/backend_test_suite.yml",
-    ".github/workflows/professional_quality_gate.yml"
+    ".github/workflows/professional_quality_gate.yml",
+    ".github/workflows/frontend_release_gate.yml"
   ],
   "environment": {
     "kind": "runtime",
@@ -270,7 +271,7 @@
   "verification_responsibility": {
     "local_targeted": {
       "status": "required",
-      "entrypoint": "make verify.ci.precise_selection.unit verify.contract.generation.baseline",
+      "entrypoint": "make verify.ci.precise_selection.unit verify.acceptance.evolution.binding.unit verify.navigation.publication_consumers.unit verify.frontend.pr.unit verify.frontend.systemic.convergence.static verify.frontend.lint.scripts; selected control-plane checks; frontend lint/typecheck/build",
       "reason": "Owner explicitly approved rebuilding the affected generation baseline after identifying retired business-category overlays inside generation code. Exact custom generation assertions plus installed database facts/contract reconciliation; execution dispatcher, business workflows, browser release and full module suites excluded. Future unchanged-mechanism configuration edits retain the separate database-fact lane."
     },
     "remote_integration": {
@@ -306,7 +307,7 @@
     "Exact-head remote CI has not run for the current uncommitted changes.",
     "Persistent installations require explicit backfill of the newly persisted metadata before rollout; no persistent migration or snapshot refresh was performed."
   ],
-  "next_exact_step": "Finish precise CI integration checks, commit and publish the reviewed baseline mapping; follow the new exact-head CI to closure. Preserve the old release-performance failure as unproven release qualification; no deployment.",
+  "next_exact_step": "Commit the locally verified P4/test-carrier repairs and publish once; read required CI at the new exact HEAD. Preserve release-performance and persistent-migration limitations; no deployment.",
   "id": "RETIRE-BUSINESS-CATEGORY-01-20261204",
   "branch": "refactor/retire-business-category-20261204",
   "status": "verification_pending",

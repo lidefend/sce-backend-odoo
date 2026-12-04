@@ -280,3 +280,26 @@ Python 3.10 兼容性现在只选实际变化的四个独立生产工具及对�
 前端旧 run 47301276223 的独立性能失败真实保留：my_work median=12562ms/p95=12646ms，登录 median=8608ms/p95=8927ms，system.init 样本 build_nav 约 5.8–5.9 秒。证据 `.runtime/remote-9007-frontend-evidence/frontend-delivery-hardening/performance.json`。本轮不宣称该发布性能预算已修复；PR 采用前端 standard 集成，完整发布性能资格仍未成立，不部署。
 
 最终本地集成：`.runtime/fast-ci-integration-final.log` 的 212 项精准选测和 18 项 Actions 安全检查通过；归属测试同步“工具变化不触发 managed/full”预期。完整工作流工具检查发现 Gitee 显式 candidate 丢失 full 选择，已修复调度而非降低断言；失败组与后续 dispatch 检查分别 112、34 项通过（`.runtime/fast-ci-workflow-remaining.log`），其余工作流检查通过记录保留在 `.runtime/fast-ci-workflow-final.log`。4 个旧测试载体语法检查通过，未声称已运行生命周期回归。
+
+
+### 本地核对实际 CI 调用链并修复验证载体（2026-12-04）
+
+候选 `698a95958a6cbe7a714bcc45ea1e14e91de19f30` 的 professional 47308107054：backend 精确三个方法执行成功，verify_coverage 144960832300 成功；quality 144956383749 因旧测试要求 acceptance binding 无条件执行而失败。frontend 47308107019 的 standard 因 system-init 测试 mock 未接收 env 参数失败。均为 PIT-083 验证载体未同步，不能把 backend 成功表述为整条 PR 通过。public_guard 47308107003 成功；merge_policy 仍失败。
+
+所有者要求在本地排查完整实际调用链后再推送。本轮仅 P4 工具和测试载体变化，产品运行源码不变：
+- 将 `verify.acceptance.evolution.binding.unit` 从整 PR acceptance plan 分离，工具归属及本地增量选择均指向 unit。完整 binding 仍保留计划职责；配置/受审查生成基线车道不触发无关运行验收。同步工作流条件断言，不删除绑定门禁。
+- system-init mock 接收并核对 env；中心/场景夹具显式提供数据库策略、发布服务边界及新增字段。实际投影函数、身份与重复校验仍执行，任意配置中心身份原样保留；无中心事实不虚构标签，显式事实按值投影。
+- 企业初始化静态检查从原生 XML 声明取得配置菜单集合，取消磁盘 JSON 预期。保持完整集合相等、非空、动作引用及唯一性，移除退役前的固定数量。
+
+本地结果及原始日志：
+- `.runtime/architecture-frontend-selected-final.log`：`verify.frontend.pr.unit`、`verify.frontend.systemic.convergence.static`、`verify.frontend.lint.scripts` 整条调用链退出 0。
+- `.runtime/architecture-navigation-parent-v3.log`：`verify.navigation.publication_consumers.unit` 退出 0，9 组共 298 项。
+- `.runtime/architecture-fact-carrier-repair-v3.log`：中心投影 12、binding unit 81、路径归属 31 项通过。
+- `.runtime/architecture-precise-selection-final.log`：精准选路 213 项通过。
+- `.runtime/architecture-selected-tools-local.log`：按 CI 选中工具逐项执行，唯一失败是增量选择测试仍预期旧 binding 名称；修复后 `.runtime/architecture-affected-parents.log` 中该 351 项组通过。该日志整体仍因当时导航夹具失败而为 failed，不能记整份通过；导航已单独重跑通过。其余已通过工具输入未变，不重复执行。
+- `.runtime/architecture-frontend-lint.log`、`architecture-frontend-typecheck.log`、`architecture-frontend-build.log`：前端 lint、严格类型检查、构建分别退出 0。
+- 早期失败日志均保留；没有补跑通用 ORM、业务生命周期、demo/acceptance 或浏览器全发布回归。
+
+上述证据证明所选本地调用链与修复，不替代下一候选远端精确 HEAD CI。已知完整发布性能预算及持久库迁移边界仍按前文保留。
+
+本地通用 `ci.local.iteration` 另行探查未通过：首轮 run scope 漏登已提交的 frontend workflow，已补登记；v2 在选路阶段报告 4 个 unmapped paths 并停止，实际运行测试为 0（`.runtime/architecture-local-iteration-v2.log`）。该历史本地聚合器仍按全分支路径展开旧 ORM 目标，不作为本轮已通过证据，也没有执行它建议的无关 ORM。当前验收采用上列已登记精准入口及实际 CI 调用链；本地通用聚合器尚未与精准车道完全统一，明确保留此工具限制。

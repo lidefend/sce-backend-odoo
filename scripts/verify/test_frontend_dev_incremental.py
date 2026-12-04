@@ -1328,7 +1328,7 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertEqual(
                     select_targets([path]),
-                    ["verify.acceptance.evolution.binding"],
+                    ["verify.acceptance.evolution.binding.unit"],
                 )
 
     def test_presentation_targets_select_the_acceptance_semantics_lock(self) -> None:
@@ -3659,7 +3659,7 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
                 "verify.nav01.native_authority.unit",
             ],
             "config/product_scenario_organization_v1.json": [
-                "verify.acceptance.evolution.binding",
+                "verify.acceptance.evolution.binding.unit",
                 "verify.native_business.declarations.guard",
                 "verify.product.scenario.organization.unit",
                 "verify.semantic.registry.lint",

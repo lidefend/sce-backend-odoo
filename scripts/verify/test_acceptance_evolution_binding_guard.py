@@ -878,7 +878,7 @@ class TestGlobAndPlan(unittest.TestCase):
                     f"{suite_id} evidence contract has no non-empty assertion",
                 )
 
-    def test_remote_quality_lane_runs_the_binding_gate_unconditionally(self):
+    def test_remote_quality_lane_keeps_binding_separate_from_fact_and_generation_baselines(self):
         workflow = (
             ROOT / ".github" / "workflows" / "professional_quality_gate.yml"
         ).read_text(encoding="utf-8")
@@ -888,7 +888,7 @@ class TestGlobAndPlan(unittest.TestCase):
         start = workflow.rfind("      - name:", 0, index)
         self.assertNotEqual(start, -1)
         block = workflow[start:index]
-        self.assertNotIn("if:", block)
+        self.assertIn("if: env.PROFESSIONAL_MODE != 'configuration' && env.PROFESSIONAL_MODE != 'generation_baseline'", block)
         self.assertLess(index, workflow.index("Run full professional quality gate"))
 
     def test_zero_base_sha_is_treated_as_absent(self):

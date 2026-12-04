@@ -426,7 +426,10 @@ ACCEPTANCE_EVOLUTION_SUITES ?=
 ACCEPTANCE_EVOLUTION_CARRY_FORWARD ?=
 
 .PHONY: verify.acceptance.evolution.binding acceptance.evolution.plan acceptance.evolution.record acceptance.evolution.verify
-verify.acceptance.evolution.binding: guard.prod.forbid acceptance.evolution.plan
+verify.acceptance.evolution.binding: guard.prod.forbid acceptance.evolution.plan verify.acceptance.evolution.binding.unit
+
+.PHONY: verify.acceptance.evolution.binding.unit
+verify.acceptance.evolution.binding.unit: guard.prod.forbid
 	@python3 -m py_compile scripts/verify/acceptance_evolution_binding_guard.py scripts/verify/test_acceptance_evolution_binding_guard.py scripts/verify/test_acceptance_evolution_integration.py scripts/ops/acceptance_evolution_record.py scripts/ops/acceptance_evolution_integration.py
 	@python3 -m unittest scripts.verify.test_acceptance_evolution_binding_guard scripts.verify.test_acceptance_evolution_integration
 

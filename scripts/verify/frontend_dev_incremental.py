@@ -991,7 +991,7 @@ RULES = (
         "scripts/verify/test_acceptance_evolution_binding_guard.py",
         "scripts/verify/test_acceptance_evolution_integration.py",
     ), (
-        "verify.acceptance.evolution.binding",
+        "verify.acceptance.evolution.binding.unit",
     )),
     Rule((
         "config/acceptance/frontend_presentation_targets.v1.json",
@@ -4092,7 +4092,7 @@ RULES = (
     )),
     Rule(('config/frontend/acceptance_environments_v1.json', 'scripts/dev/frontend_acceptance_carrier_common.sh', 'scripts/dev/frontend_acceptance_runtime_profile.py', 'scripts/dev/frontend_release_disposable.py', 'scripts/verify/g1_acceptance_baseline_guard.py', 'scripts/verify/test_frontend_release_disposable.py', 'scripts/verify/test_g1_acceptance_baseline_guard.py'), ("verify.acceptance.disposable.unit",)),
     Rule(("config/frontend/candidate_contract_receipt_v1.schema.json",), (
-        "verify.acceptance.evolution.binding",
+        "verify.acceptance.evolution.binding.unit",
     )),
     Rule(("scripts/verify/business_category_retirement_guard.py",), (
         "verify.business_config.unit",

@@ -341,7 +341,7 @@ class PathOwnershipRegistryTest(unittest.TestCase):
         self.assertEqual(
             set(result.tool_checks),
             {
-                "verify.acceptance.evolution.binding",
+                "verify.acceptance.evolution.binding.unit",
                 "verify.native_business.declarations.guard",
                 "verify.product.scenario.organization.unit",
                 "verify.semantic.registry.lint",
