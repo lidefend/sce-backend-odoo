@@ -1,0 +1,35 @@
+schema_version: 1
+goal:
+  id: DAILY-DUTY-DATABASE-LIFECYCLE-TARGET-ENV-01-20261205
+  title: 日常 duty 生命周期目标维护环境变量修复
+  status: active
+  kind: governed_delivery
+  baseline_sha: a5cdedbca480fe572905506df8b1139f4e7245bf
+  formal_product_layer: P4
+  layer_target: daily runtime duty database lifecycle target maintenance environment
+  module: daily_runtime_ops
+  standard_vs_user_specific: platform mechanism
+  why_here: the lifecycle entry must receive the target configuration environment variable name, not its resolved file path
+  why_not_elsewhere: changing the lifecycle state machine or bypassing the maintenance config would hide a connection-identity error
+  blast_radius:
+    - one target connection selector
+    - one regression
+    - no lifecycle state or database write
+  scope:
+    - .agent/active-runs.json
+    - .agent/goals/DAILY-DUTY-DATABASE-LIFECYCLE-TARGET-ENV-01-20261205.yaml
+    - .agent/runs/DAILY-DUTY-DATABASE-LIFECYCLE-TARGET-ENV-01-20261205/run.json
+    - docs/ops/iterations/daily_duty_database_lifecycle_01_20261205.md
+    - scripts/ops/platform_database_lifecycle_apply.py
+    - scripts/verify/test_platform_database_lifecycle_entry.py
+  acceptance:
+    - the target config environment name is selected for target database work
+    - the resolved path remains inside the target container environment
+    - existing control audit behavior is unchanged
+    - local validation writes no database
+  exclusions:
+    - no state-machine, duty declaration or business data change
+  rollback:
+    action: revert the selector assignment
+    production_effect: separate-cluster lifecycle stops with maintenance identity required
+  next_exact_step: publish the target environment selector fix and retry practice provision
