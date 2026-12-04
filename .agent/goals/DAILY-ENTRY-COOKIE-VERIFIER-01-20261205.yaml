@@ -1,0 +1,39 @@
+schema_version: 1
+goal:
+  id: DAILY-ENTRY-COOKIE-VERIFIER-01-20261205
+  title: Align the daily entry cookie verifier with the declared outer-face map
+  status: active
+  kind: governed_delivery
+  baseline_sha: 91a050c400593eaeb3180c899c9f39adecd5b514
+  formal_product_layer: P4
+  layer_target: daily public entry nginx rendered-config verification
+  module: daily_runtime_ops
+  standard_vs_user_specific: platform delivery verification mechanism
+  why_here: the verifier must inspect the rendered cookie map that the shipped nginx template actually declares
+  why_not_elsewhere: nginx configuration and its verifier are P4 deployment tooling and do not change frontend or contract semantics
+  blast_radius:
+    - one rendered-config predicate
+    - focused positive and negative tests
+    - affected-check routing for the verifier source
+  scope:
+    - .agent/active-runs.json
+    - .agent/goals/DAILY-ENTRY-COOKIE-VERIFIER-01-20261205.yaml
+    - .agent/runs/DAILY-ENTRY-COOKIE-VERIFIER-01-20261205/run.json
+    - docs/ops/iterations/daily_entry_cookie_verifier_01_20261205.md
+    - scripts/ops/daily_runtime_entry_verify.py
+    - scripts/ops/test_daily_runtime_entry.py
+    - scripts/verify/frontend_dev_incremental.py
+    - scripts/verify/test_frontend_dev_incremental.py
+  acceptance:
+    - the verifier accepts the shipped outer-face cookie map
+    - the obsolete platform-strip map key is rejected
+    - a double proxy_cookie_path rewrite is rejected
+    - the verifier source change selects its owning entry test
+  exclusions:
+    - no nginx template behavior change
+    - no frontend or product contract change
+    - no runtime write by local validation
+  rollback:
+    action: revert the verifier predicate and tests
+    production_effect: the stale verifier can continue to reject a healthy rendered face
+  next_exact_step: run the affected checks, publish the exact candidate, and resume the blocked daily release verification after merge
