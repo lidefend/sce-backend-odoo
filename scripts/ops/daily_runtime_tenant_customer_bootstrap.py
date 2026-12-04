@@ -382,6 +382,7 @@ if operation == "apply":
             "source_external_key": contract["source_external_key"],
             "active": True,
         })
+        registration = Registration.browse(registration.id)
         changed = True
     admin.sudo().write({
         "name": contract["admin_name"],

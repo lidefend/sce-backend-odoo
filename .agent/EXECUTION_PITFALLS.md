@@ -844,3 +844,11 @@
 - 必须：Credential readback must use the target user environment native _check_credentials path or read the stored hash explicitly from res_users; never validate login with res.users.password field access.
 - 验证：Extend verify.daily.runtime.tenant.customer_bootstrap.unit to require target-user _check_credentials in the embedded apply program and reject direct verification against admin.password; then rerun the signed practice apply, readback and ordinary password login.
 - 来源：PR #1138 merge 84cf67df67b03ab29a7e286169d22942a336b494; signed practice apply TCB_ADMIN_PASSWORD_READBACK_FAILED
+
+### PIT-104 — Signed import recordsets must be rebound before post-provisioning readback
+
+- 现象：Signed practice bootstrap passed capability and native password checks, then failed with AccessError when reading sc.tenant.company.registration after the temporary importer group was removed; the transaction rolled back and readback reported TCB_REGISTRATION_NOT_PROVISIONED.
+- 根因：The registration was created through a temporary imported_env whose user held the importer group for signed create only. That same recordset retained the restricted environment after its groups were replaced, so later readback correctly failed the registration model ACL.
+- 必须：After a scoped signed-import create, rebind the created record through the privileged transport readback environment before removing the temporary importer membership; never use the temporary import recordset for post-provisioning assertions.
+- 验证：Require the generated apply program to rebind the created registration through Registration.browse(registration.id), then rerun the signed practice apply and full readback.
+- 来源：PR #1139 merge 9d7ae51823ef13e30d8a82319d75c78b7303021e; signed practice apply AccessError on Tenant Company Registration after importer removal
