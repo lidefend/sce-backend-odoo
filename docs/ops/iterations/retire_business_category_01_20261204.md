@@ -326,3 +326,6 @@ Python 3.10 兼容性现在只选实际变化的四个独立生产工具及对�
 两次产品身份同步形成不可变输入锚点 `5b47c872b5c9a4cf806c0bb2bb0ff8fbed6c90af`：相对已证明事实只同步 schema 摘要、示例及缓存版本声明，生成/调度算法没有新增变化。缓存与 schema 断言、357 项本地选择器单测、全部当前选中离线调用链通过；最终候选精确 HEAD 的三方法数据库对账仍由 CI 强制执行。此轮未变成通用全量稳定性宣称，inventory 中未闭合依赖状态保留。
 
 前一发布候选 c275e8760 的 professional 47310295449、frontend 47310295440、public 47310295405 已成功。前端确实额外跑过由旧自动选择触发的付款诊断；最终补丁取消该自动关联，保留显式诊断请求及显式全发布。下一步发布最终补丁并回读新的精确 HEAD，不沿用前一候选绿灯。
+
+
+发布 1749db015 后，复查显式诊断分支补齐一个工作流边界：`payment_request_diagnostic=1` 明确选择 `frontend_mode=skip` 和 `run_contract_diagnostic=true`，由现有条件准备隔离诊断环境；普通 PR 不自动诊断，显式请求也不顺带跑 standard/full。实际执行 effective-lane shell 的正反例及 Actions 安全检查通过：`.runtime/explicit-diagnostic-selection.log`（214 + 18 项）。这是工作流选路补丁，产品输入及已通过本地聚合主体未变；未重复数据库或完整聚合验证。前端 standard 的 Chromium 依赖保留，因为其确有组件浏览器单测消费者，不因名称叫 unit 就删掉真实依赖。

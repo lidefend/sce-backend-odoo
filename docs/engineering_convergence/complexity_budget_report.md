@@ -101,7 +101,7 @@ Generated from repository source files. This report is informational during the 
 | 1107 | Shell script | `scripts/dev/frontend_acceptance_runtime.sh` |
 | 922 | YAML workflow | `.github/workflows/backend_test_suite.yml` |
 | 699 | YAML workflow | `.github/workflows/professional_quality_gate.yml` |
-| 600 | YAML workflow | `.github/workflows/frontend_release_gate.yml` |
+| 604 | YAML workflow | `.github/workflows/frontend_release_gate.yml` |
 | 599 | Shell script | `scripts/audit/smoke_role_matrix.sh` |
 | 551 | Shell script | `scripts/ops/audit_project_actions.sh` |
 
@@ -117,9 +117,9 @@ Generated from repository source files. This report is informational during the 
 | 1435 | Python source | `addons/smart_construction_core/tests/test_business_role.py` |
 | 1432 | Python source | `scripts/product/build_capability_productization_v1.py` |
 | 1424 | Python source | `addons/smart_construction_core/tests/test_usage_performance_native_lowcode.py` |
+| 1409 | Python source | `scripts/ci/test_ci_risk_workflow_contract.py` |
 | 1397 | Python source | `addons/smart_core/model/ui_menu_config_policy.py` |
 | 1392 | Python source | `scripts/ops/change_impact_planner.py` |
-| 1388 | Python source | `scripts/ci/test_ci_risk_workflow_contract.py` |
 | 1378 | Python source | `scripts/ci/backend_suite_plan.py` |
 | 1374 | Python source | `addons/smart_construction_core/models/support/contract_center.py` |
 | 1368 | JavaScript source | `addons/smart_construction_core/static/src/js/sc_sidebar.js` |

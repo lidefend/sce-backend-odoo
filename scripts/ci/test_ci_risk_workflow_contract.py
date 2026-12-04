@@ -201,6 +201,27 @@ class CIRiskWorkflowContractTests(unittest.TestCase):
                         output.read_text(),
                     )
 
+    def test_explicit_payment_diagnostic_prepares_only_its_isolated_lane(self):
+        workflow = yaml.safe_load(self.text('frontend_release_gate.yml'))
+        steps = workflow['jobs']['frontend_release_gate']['steps']
+        step = next(s for s in steps if s.get('id') == 'effective_lane')
+        with tempfile.TemporaryDirectory() as tmp:
+            output = Path(tmp) / 'github-output'
+            for mode in ('skip', 'standard', 'full'):
+                script = (step['run']
+                    .replace("${{ steps.risk.outputs.frontend_mode }}", mode)
+                    .replace("${{ steps.risk.outputs.contract_mechanism_changed }}", 'false')
+                    .replace("${{ steps.risk.outputs.frontend_contract_diagnostic_required }}", 'false'))
+                output.write_text('')
+                result = subprocess.run(['bash', '-c', script], capture_output=True, text=True,
+                    env={**os.environ, 'GITHUB_EVENT_NAME': 'workflow_dispatch',
+                         'CANDIDATE_REQUESTED': 'false', 'PAYMENT_REQUEST_DIAGNOSTIC': '1',
+                         'GITHUB_OUTPUT': str(output)})
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(output.read_text(), 'frontend_mode=skip\nrun_contract_diagnostic=true\n')
+        setup = next(s for s in steps if s.get('name') == 'Generate isolated acceptance environment')
+        self.assertIn("run_contract_diagnostic == 'true'", setup['if'])
+
     def test_frontend_performance_retry_is_isolated_before_release(self) -> None:
         workflow = yaml.safe_load(self.text("frontend_release_gate.yml"))
         steps = workflow["jobs"]["frontend_release_gate"]["steps"]
