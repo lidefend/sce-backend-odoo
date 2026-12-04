@@ -402,6 +402,31 @@ class TestBusinessRole(BusinessTransactionCase):
                 self.assertEqual(result['error']['reason_code'], 'PERMISSION_DENIED')
                 self.assertFalse(self.Roles.search([('code', '=', code)]))
 
+    def test_api_role_assignment_does_not_write_related_company_scope(self):
+        self.env['sc.business.role'].import_product_default_roles(
+            company_ids=[self.company.id],
+        )
+        role = self.env['sc.business.role'].search([
+            ('company_id', '=', self.company.id),
+            ('code', '=', 'pm'),
+        ], limit=1)
+        self.assertTrue(role)
+        handler = ApiDataHandler(self.Roles.env)
+        result = handler._op_create('sc.user.role.assignment', {'vals': {
+            'role_id': role.id,
+            'user_id': self.admin.id,
+        }}, dict(self.Roles.env.context), False)
+        self.assertIsInstance(result, tuple, result)
+        data, meta = result
+        self.assertEqual(meta['op'], 'create')
+        assignment = self.env['sc.user.role.assignment'].browse(
+            data['id']
+        )
+        self.assertEqual(assignment.company_id, self.company)
+        self.assertEqual(assignment.user_id, self.admin)
+        self.assertEqual(assignment.role_id, role)
+        self.assertEqual(assignment.state, 'draft')
+
     def test_product_default_roles_are_materialized_as_tenant_copies(self):
         catalog = load_product_default_roles(self.env)
         result = self.env['sc.business.role'].import_product_default_roles(

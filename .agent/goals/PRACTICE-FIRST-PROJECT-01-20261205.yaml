@@ -1,0 +1,49 @@
+schema_version: 1
+goal:
+  id: PRACTICE-FIRST-PROJECT-01-20261205
+  title: Initialize Practice enterprise and deliver its first started project
+  status: verification_pending
+  kind: governed_delivery
+  baseline_sha: 01350451cc0f07f011d611690f1628d4d9e7f100
+  formal_product_layer: P1
+  layer_target: construction enterprise initialization, related-company create scope and project initiation
+  module: smart_core, smart_construction_core and smart_construction_scene
+  standard_vs_user_specific: standard product path with Practice runtime choices
+  why_here: the enterprise interface owns organization, personnel, role assignment, center enablement and project initiation facts
+  why_not_elsewhere: frontend automation must follow the declared product flow and cannot create product facts through alternate shortcuts
+  blast_radius:
+    - only company_id 10 in sc_tenant_practice_dev
+    - one engineering department, one project-manager position and one real operator account
+    - one tenant-owned product role catalog containing 12 default roles
+    - one generic api.data create-scope correction for readonly related company fields
+    - enabled published business centers for the same company
+    - one project.project record and its initiation lifecycle
+  scope:
+    - .agent/EXECUTION_PITFALLS.md
+    - .agent/active-runs.json
+    - .agent/goals/PRACTICE-FIRST-PROJECT-01-20261205.yaml
+    - .agent/runs/PRACTICE-FIRST-PROJECT-01-20261205/run.json
+    - addons/smart_core/handlers/api_data.py
+    - addons/smart_core/tests/test_api_data_sudo_scope_order_boundaries.py
+    - addons/smart_construction_core/tests/test_business_role.py
+    - docs/ops/iterations/practice_first_project_01_20261205.md
+    - scripts/ops/daily_runtime_tenant_customer_bootstrap.py
+    - scripts/ops/test_daily_runtime_tenant_customer_bootstrap.py
+  acceptance:
+    - the Practice configuration administrator creates a department, project-manager position and real password account
+    - project-manager enterprise role assignment is active and effective
+    - all published and enableable business centers are saved and read back
+    - the project manager can log in to company 10 and see project navigation
+    - the project manager creates one project through 新项目立项
+    - the same project can be reopened from 项目台账 and the ledger 新建 resolves to the same initiation entry
+    - project approval and start actions reach lifecycle_state in_progress
+    - protected pre-existing business data outside this project remains unchanged
+  exclusions:
+    - no production database or unrelated tenant changes
+    - no production tenant onboarding
+    - no contract/finance business records in this batch
+    - no full product browser matrix
+  rollback:
+    action: disable the project-manager account and role, and remove only the explicitly created Practice organization, role and project records after owner review
+    production_effect: company 10 returns to the empty initialized-tenant state
+  next_exact_step: commit, merge and deploy the related-company scope and tenant-role bootstrap fixes, then resume enterprise initialization

@@ -270,6 +270,7 @@
     "fix/tenant-namespace-projection-20261205": ".agent/runs/DAILY-TENANT-NAMESPACE-PROJECTION-01-20261205/run.json",
     "fix/daily-entry-cookie-verifier-20261205": ".agent/runs/DAILY-ENTRY-COOKIE-VERIFIER-01-20261205/run.json",
     "fix/layered-tenant-prefix-routing-20261205": ".agent/runs/DAILY-TENANT-LAYERED-PREFIX-ROUTING-01-20261205/run.json",
-    "fix/tenant-customer-bootstrap-cache-signal-20261205": ".agent/runs/DAILY-TENANT-CUSTOMER-BOOTSTRAP-CACHE-SIGNAL-01-20261205/run.json"
+    "fix/tenant-customer-bootstrap-cache-signal-20261205": ".agent/runs/DAILY-TENANT-CUSTOMER-BOOTSTRAP-CACHE-SIGNAL-01-20261205/run.json",
+    "feature/practice-first-project-20261205": ".agent/runs/PRACTICE-FIRST-PROJECT-01-20261205/run.json"
   }
 }

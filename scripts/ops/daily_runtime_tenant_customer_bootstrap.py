@@ -281,6 +281,9 @@ def remote_script(operation: str, contract: dict) -> str:
 import json
 from odoo.exceptions import AccessDenied
 from odoo.addons.smart_core.security import data_space_provisioning as provisioning
+from odoo.addons.smart_construction_core.services.product_default_roles import (
+    load_product_default_roles,
+)
 
 contract = json.loads(__CONTRACT__)
 operation = __OPERATION__
@@ -297,6 +300,7 @@ if env["ir.config_parameter"].sudo().get_param("sc.tenant.bound_tenant_key", "")
 Company = env["res.company"].sudo().with_context(active_test=False)
 Users = env["res.users"].sudo().with_context(active_test=False)
 Registration = env["sc.tenant.company.registration"].sudo().with_context(active_test=False)
+BusinessRole = env["sc.business.role"].sudo().with_context(active_test=False)
 importer = env.ref("smart_core.group_smart_core_tenant_payload_importer", raise_if_not_found=False)
 if not importer:
     raise RuntimeError("TCB_IMPORTER_GROUP_MISSING")
@@ -357,6 +361,20 @@ before_counts = {
 }
 if any(value not in (0, None) for value in before_counts.values()):
     raise RuntimeError("TCB_BUSINESS_DATA_NOT_EMPTY")
+
+role_import = None
+if operation == "apply":
+    role_import = BusinessRole.import_product_default_roles(company_ids=[company.id])
+expected_role_codes = sorted(
+    str(row["role_code"]) for row in load_product_default_roles(env)["roles"]
+)
+role_rows = BusinessRole.search([
+    ("company_id", "=", company.id),
+    ("source_kind", "=", "product_default"),
+])
+role_codes = sorted(role_rows.mapped("code"))
+if role_codes != expected_role_codes:
+    raise RuntimeError("TCB_DEFAULT_ROLE_CATALOG_MISMATCH")
 
 changed = False
 if operation == "apply":
@@ -469,6 +487,11 @@ print(__MARKER__ + json.dumps({
         "password_verified": True,
         "effective_group_xmlids": effective_xmlids,
     },
+    "default_roles": {
+        "count": len(role_codes),
+        "codes": role_codes,
+        "import_result": role_import,
+    },
     "before_counts": before_counts,
     "after_counts": after_counts,
 }, ensure_ascii=False, sort_keys=True))
@@ -537,6 +560,17 @@ def validate_receipt(payload: dict, contract: dict, operation: str, duty: dict) 
         or set(contract["forbidden_group_xmlids"]).intersection(set(admin.get("effective_group_xmlids") or []))
     ):
         raise BootstrapError("administrator readback is invalid")
+    roles = payload.get("default_roles")
+    if (
+        not isinstance(roles, dict)
+        or not isinstance(roles.get("count"), int)
+        or roles["count"] <= 0
+        or not isinstance(roles.get("codes"), list)
+        or "pm" not in roles["codes"]
+        or "project_member" not in roles["codes"]
+        or len(roles["codes"]) != len(set(roles["codes"]))
+    ):
+        raise BootstrapError("default role readback is invalid")
     if payload.get("before_counts") != payload.get("after_counts"):
         raise BootstrapError("protected business counts changed")
 

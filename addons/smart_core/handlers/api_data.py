@@ -2480,10 +2480,16 @@ class ApiDataHandler(BaseIntentHandler):
         if project_scope_meta.get("project_operation_strategy_mismatch"):
             return self._record_scope_denied("当前记录上下文与经营方式不一致，禁止创建业务数据", project_scope_meta)
         scope_company_id = int(project_scope_meta.get("company_id") or 0)
-        if scope_company_id and "company_id" in env_model._fields:
+        company_field = env_model._fields.get("company_id")
+        if scope_company_id and company_field:
             incoming_company_id = safe_vals.get("company_id")
             if incoming_company_id in (None, False, ""):
-                safe_vals["company_id"] = scope_company_id
+                # Related/computed company fields derive their value from the
+                # owning record and are deliberately skipped as create
+                # defaults. Scope enforcement must not convert that model-owned
+                # relation into an explicit client write.
+                if not getattr(company_field, "readonly", False):
+                    safe_vals["company_id"] = scope_company_id
             else:
                 try:
                     incoming_company_id = int(incoming_company_id or 0)
