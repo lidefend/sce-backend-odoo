@@ -836,3 +836,11 @@
 - 必须：When an ops entry targets Odoo rather than the cluster, derive the application container from the declared compose project and add a regression proving the database container is not used.
 - 验证：verify.daily.runtime.namespace.route_entry.unit: 9 tests, including exact platform Odoo container command construction.
 - 来源：daily.runtime.main.release plan on main 0df11babbd9cd4206d507bc9efb859d98537f41d
+
+### PIT-103 — Odoo computed password fields cannot prove stored login credentials
+
+- 现象：Signed practice bootstrap failed with TCB_ADMIN_PASSWORD_READBACK_FAILED after writing the admin password; the transaction rolled back, and readback then failed earlier at TCB_REGISTRATION_NOT_PROVISIONED.
+- 根因：Odoo 17 res.users.password is a non-stored compute field whose getter returns an empty string. Verifying the password against admin.password therefore compares against a computed empty value rather than the stored res_users.password hash.
+- 必须：Credential readback must use the target user environment native _check_credentials path or read the stored hash explicitly from res_users; never validate login with res.users.password field access.
+- 验证：Extend verify.daily.runtime.tenant.customer_bootstrap.unit to require target-user _check_credentials in the embedded apply program and reject direct verification against admin.password; then rerun the signed practice apply, readback and ordinary password login.
+- 来源：PR #1138 merge 84cf67df67b03ab29a7e286169d22942a336b494; signed practice apply TCB_ADMIN_PASSWORD_READBACK_FAILED
