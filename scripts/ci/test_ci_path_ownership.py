@@ -325,6 +325,7 @@ class PathOwnershipRegistryTest(unittest.TestCase):
         paths = {
             "config/frontend/candidate_contract_receipt_v1.schema.json",
             "config/p1_payment_request_capability_contract_v1.json",
+            "config/product_menu_contract_v1.json",
             "config/product_scenario_organization_v1.json",
             "scripts/contract/generate_semantic_registry.py",
         }
