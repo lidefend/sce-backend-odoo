@@ -275,6 +275,24 @@ class SceneShellCompilerTests(unittest.TestCase):
             MODULE.scene_composition_fingerprint(atomic),
             MODULE.scene_composition_fingerprint(composite),
         )
+        self.assertEqual(
+            MODULE.scene_declaration_organization({
+                **atomic,
+                "scene_type": "atomic",
+                "related_scenes": ["projects.list"],
+                "tiles": [{"key": "projects"}],
+            }),
+            "atomic",
+            "navigation relations and tiles do not turn a native Scene into a page composition",
+        )
+        self.assertEqual(
+            MODULE.scene_declaration_organization({
+                "code": "legacy.page",
+                "page": {"key": "legacy.page"},
+            }),
+            "composite",
+            "an untyped legacy page declaration remains a page producer",
+        )
 
     def test_native_delegate_scene_key_is_shared_with_the_compiler(self):
         key = MODULE.native_delegate_scene_key(

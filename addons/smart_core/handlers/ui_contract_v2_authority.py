@@ -252,10 +252,15 @@ def resolve_scene_native_request(
                 f"{REASON_SCENE_TARGET_INVALID}: scene={scene_key} action target is missing",
             )
 
+    declared_view_id = 0
     view_xmlid = str(target.get("view_xmlid") or target.get("viewXmlId") or "").strip()
     if view_xmlid:
-        view = _xmlid_record_id(env, view_xmlid)
-        view_record = env["ir.ui.view"].sudo().browse(view).exists() if view > 0 else None
+        declared_view_id = _xmlid_record_id(env, view_xmlid)
+        view_record = (
+            env["ir.ui.view"].sudo().browse(declared_view_id).exists()
+            if declared_view_id > 0
+            else None
+        )
         if not view_record:
             return None, error_factory(
                 409,
@@ -272,6 +277,21 @@ def resolve_scene_native_request(
                 409,
                 f"{REASON_SCENE_TARGET_INVALID}: scene={scene_key} view type mismatch",
             )
+        if action:
+            action_view_ids = {
+                _positive_int(getattr(row, "view_id", False)) for row in action.view_ids
+            }
+            action_view_ids.update({
+                _positive_int(getattr(action, "view_id", False)),
+                _positive_int(getattr(action, "search_view_id", False)),
+            })
+            action_view_ids.discard(0)
+            if declared_view_id not in action_view_ids:
+                return None, error_factory(
+                    409,
+                    f"{REASON_SCENE_TARGET_INVALID}: scene={scene_key} "
+                    f"view={view_xmlid} is not bound to action={action_id}",
+                )
 
     native_params = dict(params)
     native_params.update({
@@ -289,6 +309,8 @@ def resolve_scene_native_request(
         native_params["model"] = model
     if view_type:
         native_params["view_type"] = view_type
+    if declared_view_id > 0:
+        native_params["view_id"] = declared_view_id
 
     record_id_from = str(
         target.get("record_id_from") or target.get("recordIdFrom") or ""

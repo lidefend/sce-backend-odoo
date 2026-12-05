@@ -34,6 +34,9 @@ class ContractProjectionAuthorityGuardTests(unittest.TestCase):
             "container.styleToken",
             "snapshot.pageInfo.viewType",
             "snapshot.pageInfo.layoutType",
+            "rule.sourceWidgetId",
+            "rule.actionKey",
+            "global_actions",
         ))
 
     def test_valid_projection_uses_only_declared_facts(self):
@@ -82,6 +85,16 @@ class ContractProjectionAuthorityGuardTests(unittest.TestCase):
                 composite="model: 'project.project'",
             )
             self.assertTrue(any("hardcodes product fact literal" in item for item in validate(root)))
+
+    def test_product_context_key_fails(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            self._write_fixture(
+                root,
+                projection=self._valid_projection(),
+                composite="const project_id = route.query.project_id;",
+            )
+            self.assertTrue(any("hardcodes product context key" in item for item in validate(root)))
 
     def test_frontend_runtime_fetch_or_synthesis_fails(self):
         with tempfile.TemporaryDirectory() as temporary:

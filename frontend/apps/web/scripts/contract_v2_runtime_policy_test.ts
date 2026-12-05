@@ -345,10 +345,48 @@ const compositeContractSnapshot = {
       summary: { declared_value: 4 },
     },
   },
+  actionContract: {
+    actionRuleList: [{
+      actionId: 'action.open',
+      actionKey: 'open',
+      label: 'Open',
+      intent: 'ui.contract',
+      sourceWidgetId: 'block.summary',
+      target: { kind: 'route.path', path: '/a/41' },
+      triggerType: 'click',
+      targetIds: [],
+      dispatchMode: 'server',
+      targetScope: 'widget',
+      refreshMode: 'partial',
+    }, {
+      actionId: 'action.refresh',
+      actionKey: 'refresh',
+      label: 'Refresh',
+      intent: 'refresh',
+      sourceWidgetId: 'page.root',
+      target: { kind: 'page.refresh' },
+      triggerType: 'click',
+      targetIds: [],
+      dispatchMode: 'server',
+      targetScope: 'page',
+      refreshMode: 'partial',
+    }],
+    dependencyGraph: {},
+  },
 } as never;
 const projectedComposite = projectContractV2PageRendererView(compositeContractSnapshot);
 assert.equal(projectedComposite.contract.zones?.[0]?.blocks?.[0]?.block_type, 'progress_summary');
 assert.deepEqual(projectedComposite.datasets.summary, { declared_value: 4 });
+assert.deepEqual(
+  projectedComposite.contract.zones?.[0]?.blocks?.[0]?.actions,
+  [{ key: 'open', label: 'Open', intent: 'ui.contract', target: { kind: 'route.path', path: '/a/41' } }],
+  'widget actions retain their declared identity, intent, and target',
+);
+assert.deepEqual(
+  projectedComposite.contract.page?.global_actions,
+  [{ key: 'refresh', label: 'Refresh', intent: 'refresh', target: { kind: 'page.refresh' } }],
+  'page actions retain their declared identity, intent, and target',
+);
 assert.throws(
   () => projectContractV2PageRendererView({
     ...compositeContractSnapshot as Record<string, unknown>,
@@ -368,6 +406,7 @@ assert.throws(
         }],
       }],
     },
+    actionContract: { actionRuleList: [], dependencyGraph: {} },
   } as never),
   /componentConfig\.blockType/,
 );
@@ -390,11 +429,19 @@ assert.throws(
 );
 const undecorated = JSON.parse(JSON.stringify(compositeContractSnapshot));
 undecorated.layoutContract.containerTree[0].widgetList[0].fieldCode = '';
+undecorated.actionContract.actionRuleList = [];
 assert.throws(
   () => projectContractV2PageRendererView(undecorated as never),
   /fieldCode/,
 );
-console.log('[contract_v2_runtime_policy_test] composite page renderer projection cases=6 passed');
+const unknownActionWidget = JSON.parse(JSON.stringify(compositeContractSnapshot));
+unknownActionWidget.actionContract.actionRuleList[0].sourceWidgetId = 'block.missing';
+assert.throws(
+  () => projectContractV2PageRendererView(unknownActionWidget as never),
+  /undeclared widget/,
+  'an action cannot be silently detached from its declared widget',
+);
+console.log('[contract_v2_runtime_policy_test] composite page renderer projection cases=8 passed');
 
 const collaborationSnapshot = (collaboration: unknown) => ({
   ...previewSnapshot,

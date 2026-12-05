@@ -471,7 +471,22 @@ async function runMounted({ useRecordFormLayout, createContractV2Store, Componen
           widgetId: 'block.summary', visible: true, readonly: true, required: false, disabled: false, auth: 'read',
         }], buttonStatus: [], selectorStatus: [],
       },
-      actionContract: { actionRuleList: [], dependencyGraph: {} },
+      actionContract: {
+        actionRuleList: [{
+          actionId: 'action.open',
+          actionKey: 'open',
+          label: 'Open',
+          intent: 'ui.contract',
+          sourceWidgetId: 'block.summary',
+          target: { kind: 'route.path', path: '/a/41' },
+          triggerType: 'click',
+          targetIds: [],
+          dispatchMode: 'server',
+          targetScope: 'widget',
+          refreshMode: 'partial',
+        }],
+        dependencyGraph: {},
+      },
       dataContract: {
         mainData: {}, tableRows: {}, relationRows: {}, dictData: {}, pagination: {},
         dataSource: { summary: { declared_value: 4 } }, dataMeta: {},
@@ -513,7 +528,8 @@ async function runMounted({ useRecordFormLayout, createContractV2Store, Componen
     equal(calls[0].request.intent, 'ui.contract.v2', 'Composite scene uses the Contract V2 entry');
     equal(calls[0].request.params.source_type, 'scene_contract');
     equal(calls[0].request.params.scene_key, 'scene.a');
-    equal([calls[0].request.params.project_id, calls[0].request.params.record_id], [99, 5], 'route context is explicit');
+    equal(calls[0].request.params.project_id, undefined, 'the shared runtime never invents project context');
+    equal(calls[0].request.params.context.contract_id, '77', 'the declared contextual key supplies record identity');
     await setProps({ sceneKey: 'scene.b' }); await waitCalls(2);
     calls[1].resolve(transportResponse('new contract')); await tick();
     equal(
@@ -522,6 +538,7 @@ async function runMounted({ useRecordFormLayout, createContractV2Store, Componen
       `Contract V2 snapshot mounts: ${find('test-status')?.props.message || ''}`,
     );
     equal(find('test-page').props.contract.zones[0].blocks[0].block_type, 'metric_card');
+    equal(find('test-page').props.contract.zones[0].blocks[0].actions[0].key, 'open', 'declared widget action survives projection');
     equal(find('test-page').props.datasets.summary, { declared_value: 4 }, 'contract dataSource is the only dataset authority');
     calls[0].resolve(transportResponse('stale contract')); await tick();
     equal([calls.length, displayed()], [2, 'new contract'], 'stale Contract V2 response never publishes');
@@ -536,9 +553,13 @@ async function runMounted({ useRecordFormLayout, createContractV2Store, Componen
   return checks;
 }
 
+const boundaryRouteQuery = kind === 'grid' ? { contract_id: '77' } : { project_id: '99', record_id: '5' };
+const boundaryRoutePath = kind === 'grid'
+  ? `/s/test?contract_id=${boundaryRouteQuery.contract_id}`
+  : `/s/test?project_id=${boundaryRouteQuery.project_id}&record_id=${boundaryRouteQuery.record_id}`;
 const boundary = `import { reactive } from 'vue';
 export const calls = [];
-export const route = reactive({query:{project_id:'99',record_id:'5'},fullPath:'/s/test?project_id=99&record_id=5'});
+export const route = reactive({query:${JSON.stringify(boundaryRouteQuery)},fullPath:${JSON.stringify(boundaryRoutePath)}});
 export const intentRequestRaw = (...args) => intentRequest(...args);
 export function intentRequest(request) { return new Promise((resolve,reject)=>calls.push({request:JSON.parse(JSON.stringify(request)),resolve,reject})); }
 `;
@@ -561,7 +582,7 @@ try {
       builder.onLoad({ filter: /.*/, namespace: 'context' }, args => ({ contents:
         args.path === 'vue-router' ? "import {route} from 'test-boundary'; export const useRoute=()=>route; export const useRouter=()=>({push:async()=>{}});"
           : args.path.endsWith('/session') ? 'export const useSessionStore=()=>({menuTree:[]});'
-            : args.path.endsWith('/sceneRegistry') ? 'export const getSceneByKey=()=>null;'
+            : args.path.endsWith('/sceneRegistry') ? "export const getSceneByKey=()=>({target:{record_id_from:'contract_id'}});"
               : "export const usePageContract=()=>({sectionEnabled:()=>true,sectionStyle:()=>({}),sectionTagIs:()=>true});",
         loader: 'js', resolveDir: `${root}/frontend/apps/web` }));
       if (kind === 'native-layout') {

@@ -2,6 +2,7 @@
 """Scene-owned ORM proof for Atomic delivery through the native Contract V2 path."""
 
 import types
+from copy import deepcopy
 
 from odoo.exceptions import AccessError
 from odoo.tests.common import TransactionCase, tagged
@@ -151,6 +152,10 @@ class TestAtomicSceneNativeDeliveryOrm(TransactionCase):
         self.assertEqual(envelope["nativeTarget"]["viewType"], "form")
         self.assertEqual(contract["pageInfo"]["viewType"], "form")
         self.assertEqual(contract["dataContract"]["mainData"]["id"], project.id)
+        self.assertEqual(
+            contract["dataContract"]["dataMeta"]["sourceContext"]["formViewId"],
+            view.id,
+        )
         self.assertEqual(view.model, "project.project")
         self.assertEqual(result["meta"]["source_type"], "native_form_projection")
         self.assertNotIn("page_orchestration", contract)
@@ -158,6 +163,21 @@ class TestAtomicSceneNativeDeliveryOrm(TransactionCase):
             contract["layoutContract"]["containerTree"],
             "the native form projection must retain the selected native view",
         )
+
+    def test_declared_view_must_belong_to_the_native_action(self):
+        handler = self._handler(self._caller())
+        declaration = deepcopy(handler._scene_declaration("project.management"))
+        declaration["target"]["view_xmlid"] = (
+            "smart_construction_core.view_project_form_sc_core"
+        )
+        native_params, error = handler._resolve_scene_native_request(
+            declaration,
+            {"scene_key": "project.management"},
+        )
+        self.assertIsNone(native_params)
+        self.assertIsNotNone(error)
+        self.assertEqual(error.code, 409)
+        self.assertIn("is not bound to action", error.error["message"])
 
     def test_missing_declared_record_context_fails_closed(self):
         result = self._envelope(self._handler(self._caller()).handle(self._request()))

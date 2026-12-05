@@ -40,6 +40,7 @@ import { loadSceneContractV2 } from '../app/contracts/v2/client';
 import { projectContractV2PageRendererView } from '../app/contracts/v2/pageRendererProjection';
 import type { ContractV2NormalizedStore } from '../app/contracts/v2/types';
 import { contractDefectFromError, type ContractDefectRef } from '../app/contract/contractGap';
+import { resolveDeclaredSceneRecordId } from '../app/sceneEntryContract';
 
 const props = defineProps<{
   sceneKey: string;
@@ -173,16 +174,25 @@ async function loadContract() {
   errorDefect.value = null;
   contractStore.value = null;
   projectedView.value = null;
-  const projectId = positiveRouteInt('project_id');
+  const sceneTarget = getSceneByKey(props.sceneKey)?.target || {};
+  const recordIdFrom = asText(sceneTarget.record_id_from);
   const recordId = positiveRouteInt('record_id');
+  const declaredRecordId = recordIdFrom
+    ? resolveDeclaredSceneRecordId({
+        recordIdFrom,
+        query: route.query as Record<string, unknown>,
+        explicitRecordId: recordId || undefined,
+      })
+    : undefined;
   try {
     const result = await loadSceneContractV2(props.sceneKey, {
-      projectId: projectId || undefined,
       recordId: recordId || undefined,
       context: {
         scene_key: props.sceneKey,
-        project_id: projectId || undefined,
         record_id: recordId || undefined,
+        ...(recordIdFrom && declaredRecordId !== undefined && declaredRecordId !== null
+          ? { [recordIdFrom]: declaredRecordId }
+          : {}),
       },
     });
     if (token !== loadToken) return;

@@ -2,8 +2,8 @@
 
 ## Objective
 
-Unify Scene admission, native Menu/Action/Model/View resolution, and Contract V2
-delivery. A Scene identifies and organizes native capability; it does not
+Close the Atomic Scene delivery path over native Menu/Action/Model/View and
+Contract V2. A Scene identifies and organizes native capability; it does not
 produce a second business page.
 
 ## Boundary
@@ -279,3 +279,80 @@ R5 validation:
 | `verify.node_component_validation.unit` | 182 + 52 tests PASS |
 | `scripts.ci.test_backend_suite_plan` | 90 tests PASS |
 | `verify.test.coverage.registry` | 21 tests PASS |
+
+## R6: Independent Review Corrections
+
+The independent review of `cb9f29b8` found four issues in the current delivery
+path. R6 fixes them without expanding into the separately excluded legacy Scene
+fact-ownership cleanup.
+
+### Canonical Scene identity on embedded native pages
+
+Canonical `/s/<scene>` routes keep their identity in route params while removing
+duplicate Scene query keys. `ContractFormPage` previously read only query
+identity, so an embedded native action could lose the Scene before Contract V2
+admission.
+
+`resolveSceneRouteKey()` now resolves the identity from route params, route meta,
+or query in that order. The form contract loader uses the same helper.
+
+### Declared native View selection
+
+When an Atomic Scene declares `view_xmlid`, the backend now:
+
+- resolves the XMLID to its real `ir.ui.view`;
+- verifies Model and View type;
+- verifies that the View belongs to the declared Action view set;
+- passes the resolved `view_id` into the native Contract V2 request.
+
+The real ORM test now asserts the final
+`dataContract.dataMeta.sourceContext.formViewId` equals the declared View. A
+counterexample declaration that points to an unbound project Form View returns
+`SCENE_NATIVE_TARGET_INVALID`.
+
+### Declared block and page actions
+
+The shared V2 projection now maps `actionContract.actionRuleList` back to the
+declared `sourceWidgetId`:
+
+- widget actions become `block.actions`;
+- `page.root` actions become page global actions;
+- an action referencing an undeclared widget fails closed.
+
+This keeps backend action identity, intent, and target available to the existing
+PageRenderer instead of dropping them during presentation adaptation.
+
+### Generic record context
+
+`SceneContractBlockGridView` no longer hardcodes `project_id`. It reads the
+selected Scene's declared `record_id_from` key and sends that declared context to
+the backend. The shared guard now rejects product context keys in generic
+runtime sources.
+
+### Scene organization classification
+
+Navigation relations no longer imply a Composite page. Explicit `scene_type`
+wins; otherwise only page/composition facts classify an untyped legacy Scene as
+Composite. `related_scenes` and `tiles` remain navigation metadata.
+
+### R6 validation
+
+| Check | Result |
+| --- | --- |
+| `verify.frontend.scene_entry_contract.unit` | 77 + 89 + 12 + 110 assertions/cases PASS |
+| `verify.frontend.contract_v2_runtime_policy.unit` | 8 composite projection cases PASS |
+| `verify.frontend.contract_projection_authority.unit` | 7 tests plus guard PASS |
+| `verify.scene.shell_compiler.unit` | 17 tests PASS |
+| `verify.scene_contract.v2.atomic_native.orm` | 4 real ORM tests PASS |
+| `verify.frontend.lint.src` | PASS |
+| `verify.frontend.lint.scripts` | PASS |
+| `verify.frontend.typecheck.strict` | PASS |
+| `verify.frontend.contract_basis.unit` | 15 tests plus guard PASS |
+| `verify.frontend.standard_preview.unit` | 145 tests PASS |
+
+### Explicit remaining boundary
+
+R6 does not migrate the other active legacy page-producing Scene declarations.
+The PR claim is therefore limited to the Atomic Scene native delivery closure.
+Migrating or retiring those Composite Scene facts remains a separate product
+iteration.

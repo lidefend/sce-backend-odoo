@@ -1267,6 +1267,11 @@ try {
         } else {
           await page.waitForFunction(() => document.querySelector('[data-semantic-component="SceneContractBlockGridView"]')?.getAttribute('data-state') === 'idle', undefined, { timeout: 60000 });
           check(`${scene}: declared entry succeeded`, (report.sceneEntryCalls || []).slice(before).some(row => row.role === role && row.intent === intent && row.success));
+          if (scene === 'project.management') {
+            const requestParams = entryResult.response.request().postDataJSON()?.params || {};
+            check(`${scene}: Contract V2 request carries the canonical Scene identity`, requestParams.scene_key === scene,
+              { scene_key: requestParams.scene_key });
+          }
         }
         check(`${scene}: one shared contract block renderer`, await surface.count() === 1);
         for (const width of [1440, 390]) {

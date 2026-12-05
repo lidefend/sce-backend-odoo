@@ -198,13 +198,23 @@ def scene_declaration_organization(declaration: dict) -> str:
     scene_type = _text(row.get("scene_type") or row.get("type")).lower()
     if scene_type in {"workspace", "dashboard", "composite", "composition"}:
         return SCENE_ORGANIZATION_COMPOSITE
+    if scene_type == SCENE_ORGANIZATION_ATOMIC:
+        return SCENE_ORGANIZATION_ATOMIC
     if any(
         row.get(key)
-        for key in ("tiles", "providers", "provider_refs", "related_scenes", "blocks")
+        for key in (
+            "action_specs",
+            "blocks",
+            "data_sources",
+            "layout",
+            "page",
+            "product_policy",
+            "provider_refs",
+            "providers",
+            "role_variants",
+            "zone_blocks",
+        )
     ):
-        return SCENE_ORGANIZATION_COMPOSITE
-    page = row.get("page") if isinstance(row.get("page"), dict) else {}
-    if page.get("zones") or page.get("blocks"):
         return SCENE_ORGANIZATION_COMPOSITE
     return SCENE_ORGANIZATION_ATOMIC
 

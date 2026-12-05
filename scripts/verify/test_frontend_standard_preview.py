@@ -1448,6 +1448,7 @@ assert.equal(sceneRequestOwner({intent:'api.data'},'http://example/s/workspace.h
         scope = source.split("if (process.env.TPL07_SCOPE === 'scene-entry') {", 1)[1].split("process.env.TPL07_SCOPE === 'expense-policy'", 1)[0]
         self.assertIn("process.env.TPL07_SCENE_SELECTION || 'all'", scope)
         self.assertIn("sceneSelection === 'home' ? sceneTargets.slice(0, 1)", scope)
+        self.assertIn("Contract V2 request carries the canonical Scene identity", scope)
         self.assertIn('data-role-home', scope)
         self.assertIn('data-workspace-composition="official-dashboard-workspace"', scope)
 

@@ -4,6 +4,7 @@ import {
   ownsSceneActivity,
   shouldHydrateSceneContent,
   resolveDeclaredSceneRecordId,
+  resolveSceneRouteKey,
   resolveSceneRuntimeDiagnostic,
   resolveSceneContractEntryIntent,
 } from '../src/app/sceneEntryContract';
@@ -110,6 +111,24 @@ equal(
   }),
   undefined,
   'an undeclared contextual key is never inferred from its name',
+);
+equal(
+  resolveSceneRouteKey({
+    params: { sceneKey: 'fixture.scene' },
+    meta: {},
+    query: { project_id: '130' },
+  }),
+  'fixture.scene',
+  'the canonical Scene route keeps its identity in route params after query identity is stripped',
+);
+equal(
+  resolveSceneRouteKey({
+    params: {},
+    meta: { sceneKey: 'configured.scene' },
+    query: {},
+  }),
+  'configured.scene',
+  'route meta is a valid Scene identity carrier',
 );
 
 // Unknown/new scenes work without a frontend model or scene allowlist.

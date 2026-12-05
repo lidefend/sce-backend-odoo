@@ -27,6 +27,10 @@ PRODUCT_FACT_TOKENS = (
     "construction.contract",
     "smart_construction_core.",
 )
+PRODUCT_CONTEXT_TOKENS = (
+    "project_id",
+    "projectId",
+)
 REQUIRED_PROJECTION_TOKENS = (
     "widget.componentConfig?.blockType",
     "widget.componentConfig?.dataSource",
@@ -34,6 +38,9 @@ REQUIRED_PROJECTION_TOKENS = (
     "container.styleToken",
     "snapshot.pageInfo.viewType",
     "snapshot.pageInfo.layoutType",
+    "rule.sourceWidgetId",
+    "rule.actionKey",
+    "global_actions",
 )
 LITERAL_PAGE_SEMANTICS = (
     re.compile(r"\bpage_type\s*:\s*['\"][^'\"]+['\"]"),
@@ -82,6 +89,9 @@ def validate(root: Path = ROOT) -> list[str]:
         for token in PRODUCT_FACT_TOKENS:
             if token in source:
                 errors.append(f"{path.relative_to(ROOT)} hardcodes product fact literal: {token}")
+        for token in PRODUCT_CONTEXT_TOKENS:
+            if token in source:
+                errors.append(f"{path.relative_to(ROOT)} hardcodes product context key: {token}")
     for path in SHARED_RUNTIME_TESTS:
         text = read(root / path.relative_to(ROOT))
         if not text:
