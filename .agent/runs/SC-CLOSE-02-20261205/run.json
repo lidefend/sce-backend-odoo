@@ -39,7 +39,8 @@
     "scripts/verify/test_frontend_contract_projection_authority_guard.py",
     "scripts/verify/frontend_dev_incremental.py",
     "scripts/verify/test_frontend_dev_incremental.py",
-    "scripts/verify/unified_page_contract_v2_assembler_guard.py"
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+    "scripts/ci/test_backend_suite_plan.py"
   ],
   "environment": {
     "kind": "offline",

@@ -60,6 +60,7 @@ goal:
     - scripts/verify/frontend_dev_incremental.py
     - scripts/verify/test_frontend_dev_incremental.py
     - scripts/verify/unified_page_contract_v2_assembler_guard.py
+    - scripts/ci/test_backend_suite_plan.py
   acceptance:
     - Composite scene entry providers return a declared page orchestration source or fail closed
     - backend compiles the scene entry into final Contract V2 with the Scene envelope

@@ -321,6 +321,45 @@ class ShardPlanTest(unittest.TestCase):
         gaps = json.loads(str(error.exception))
         self.assertEqual([path], gaps['unmapped_runtime_inputs'])
 
+    def test_scene_contract_runtime_inputs_have_exact_audit_coverage(self):
+        runtime_paths = [
+            'addons/smart_core/core/contract_lifecycle.py',
+            'addons/smart_core/delivery/scene_shell_compiler.py',
+            'addons/smart_core/handlers/ui_contract_v2_authority.py',
+        ]
+        policy = planner.independent_audit_policy('base', runtime_paths, ['smart_core'])
+        covered = {
+            path
+            for audit in policy['audits']
+            if audit['included']
+            for path in audit['covered_runtime_inputs']
+        }
+        self.assertEqual(set(runtime_paths), covered)
+        audits_by_class = {
+            audit['class']: audit
+            for audit in policy['audits']
+            if audit['included']
+        }
+        self.assertEqual(
+            {
+                'addons/smart_core/core/contract_lifecycle.py',
+                'addons/smart_core/handlers/ui_contract_v2_authority.py',
+            },
+            set(
+                audits_by_class['TestUiContractV2RevalidationOrm'][
+                    'covered_runtime_inputs'
+                ]
+            ) - {
+                'addons/smart_core/core/scene_entry_contract_compiler.py',
+                'addons/smart_core/core/unified_page_contract_v2_assembler.py',
+                'addons/smart_core/handlers/ui_contract_v2.py',
+            },
+        )
+        self.assertEqual(
+            ['addons/smart_core/delivery/scene_shell_compiler.py'],
+            audits_by_class['SceneShellCompilerTests']['covered_runtime_inputs'],
+        )
+
     def test_runtime_weight_baseline_is_bounded_and_nonempty(self):
         weights = planner.module_runtime_weights()
         self.assertIn('smart_construction_core', weights)

@@ -94,3 +94,27 @@ then generates the final Contract V2 through the real handler/assembler chain.
 - Deployment and user acceptance: not run.
 - No budget, persistent database, product business source or deployment state
   changed.
+
+## Remote Integration Correction
+
+The first PR #1144 run failed closed in `backend_impact_suite / plan` because
+three runtime inputs in the PR's complete Contract V2 closure were not mapped to
+an independent focused audit:
+
+- `addons/smart_core/core/contract_lifecycle.py`
+- `addons/smart_core/delivery/scene_shell_compiler.py`
+- `addons/smart_core/handlers/ui_contract_v2_authority.py`
+
+`backend_impact_suite / verify_coverage` failed because the plan artifact was
+never produced; `backend_suite` was skipped as a downstream consequence. No
+product test ran and failed.
+
+The planner declarations now map the first two handler/lifecycle inputs to
+`TestUiContractV2RevalidationOrm` and the Scene shell compiler to
+`SceneShellCompilerTests`. The focused-plan regression asserts exact coverage.
+
+Validation for the correction:
+
+- `python3 scripts/ci/test_backend_suite_plan.py`: 88 tests PASS.
+- `make verify.ci.precise_selection.unit`: 218 tests PASS.
+- `make verify.ci.workflow.contract`: PASS.
