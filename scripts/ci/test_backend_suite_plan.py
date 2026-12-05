@@ -1367,6 +1367,40 @@ class ShardPlanTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'precise_validation_mapping_required'):
                 planner.build_focused_plan('b' * 40, 'a' * 40)
 
+    def test_control_plane_deletion_does_not_expand_backend_runtime_scope(self):
+        runtime_path = 'addons/core/models/record.py'
+        test_path = 'addons/core/tests/test_flow.py'
+        retired_tool = 'scripts/verify/retired_guard.py'
+        complete = {
+            'base': 'b' * 40,
+            'head': 'a' * 40,
+            'mode': 'incremental',
+            'scope_mode': 'full',
+            'reasons': [],
+            'modules': ['core'],
+            'changed_paths': [runtime_path, test_path, retired_tool],
+            'changed_deletions': [retired_tool],
+            'preparation_groups': [],
+            'independent_audits': {'audits': [{
+                'module': 'core',
+                'class': 'TestAudit',
+                'path': test_path,
+                'included': True,
+                'covered_runtime_inputs': [runtime_path],
+            }]},
+            'changed_test_coverage': [{
+                'path': test_path,
+                'module': 'core',
+                'owner': 'backend_suite',
+                'kind': 'orm',
+                'execution_selector': '*/core:TestFlow.test_one',
+            }],
+        }
+        with patch.object(planner, 'build_plan', return_value=complete):
+            planned = planner.build_focused_plan('b' * 40, 'a' * 40)
+        self.assertEqual('focused', planned['scope_mode'])
+        self.assertEqual(['core'], planned['modules'])
+
     def test_focused_plan_retains_full_scope_for_production_or_helper_changes(self):
         rows = [{
             'module': 'core',
