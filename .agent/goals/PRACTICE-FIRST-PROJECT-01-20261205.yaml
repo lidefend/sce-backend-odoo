@@ -4,7 +4,7 @@ goal:
   title: Initialize Practice enterprise and deliver its first started project
   status: verification_pending
   kind: governed_delivery
-  baseline_sha: 01350451cc0f07f011d611690f1628d4d9e7f100
+  baseline_sha: 1439f8dfbd42afc84afb5e81609a2571168cad4c
   formal_product_layer: P1
   layer_target: construction enterprise initialization, related-company create scope and project initiation
   module: smart_core, smart_construction_core and smart_construction_scene
@@ -25,6 +25,14 @@ goal:
     - .agent/runs/PRACTICE-FIRST-PROJECT-01-20261205/run.json
     - addons/smart_core/handlers/api_data.py
     - addons/smart_core/tests/test_api_data_sudo_scope_order_boundaries.py
+    - addons/smart_core/governance/scene_normalizer.py
+    - addons/smart_core/tests/test_scene_normalizer_entry_target.py
+    - addons/smart_construction_scene/data/sc_scene_layout.xml
+    - addons/smart_construction_scene/profiles/scene_registry_content.py
+    - addons/smart_construction_scene/tests/test_action_only_scene_semantic_supply.py
+    - addons/smart_construction_core/models/support/business_role.py
+    - addons/smart_construction_core/models/support/business_role_change.py
+    - addons/smart_construction_core/services/product_default_roles.py
     - addons/smart_construction_core/tests/test_business_role.py
     - config/ci/backend_module_runtime_weights_v1.json
     - docs/ops/iterations/practice_first_project_01_20261205.md
@@ -35,6 +43,10 @@ goal:
   acceptance:
     - the Practice configuration administrator creates a department, project-manager position and real password account
     - project-manager enterprise role assignment is active and effective
+    - product-default role authority returns native group IDs and previews role
+      changes without requiring optional capability facts
+    - a resolved native action repairs a stale missing scene route without
+      removing the enterprise-start scene carrier
     - all published and enableable business centers are saved and read back
     - the project manager can log in to company 10 and see project navigation
     - the project manager creates one project through 新项目立项
@@ -49,4 +61,4 @@ goal:
   rollback:
     action: disable the project-manager account and role, and remove only the explicitly created Practice organization, role and project records after owner review
     production_effect: company 10 returns to the empty initialized-tenant state
-  next_exact_step: commit, merge and deploy the related-company scope and tenant-role bootstrap fixes, then resume enterprise initialization
+  next_exact_step: run ci.local.iteration on the completed Practice first-project batch, then commit and open one protected PR

@@ -494,7 +494,7 @@ class BusinessRoleVersion(models.Model):
                 groups |= group
             if sorted(groups.ids) != sorted(source.get("roots") or []):
                 raise UserError(_('产品默认角色版本的原生权限来源发生漂移，禁止静默改变授权。'))
-            return groups
+            return groups.ids
         current = self._resolve_authority()
         snapshot = self.sudo().authority_snapshot
         if {k: v for k, v in current.items() if k != 'capability_facts'} != {k: v for k, v in snapshot.items() if k != 'capability_facts'}:

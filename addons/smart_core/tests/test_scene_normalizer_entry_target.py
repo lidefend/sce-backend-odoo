@@ -106,6 +106,33 @@ class TestSceneNormalizerEntryTarget(unittest.TestCase):
         self.assertEqual((((target_payload.get("entry_target") or {}).get("record_entry") or {}).get("action_id")), 502)
         self.assertEqual((((target_payload.get("entry_target") or {}).get("record_entry") or {}).get("menu_id")), 202)
 
+    def test_missing_route_is_repaired_when_native_action_resolves(self):
+        normalizer = target.SceneNormalizer()
+        scenes = [{
+            "code": "projects.intake",
+            "target": {
+                "route": "/workbench?scene=projects.intake&reason=TARGET_MISSING",
+                "action_xmlid": "smart_construction_core.action_project_initiation",
+                "menu_xmlid": "smart_construction_core.menu_sc_project_initiation",
+                "model": "project.project",
+            },
+        }]
+        env = _StubEnv({
+            "smart_construction_core.action_project_initiation": 796,
+            "smart_construction_core.menu_sc_project_initiation": 379,
+        })
+
+        normalizer.resolve_targets(env, scenes, [], {"normalize_warnings": [], "resolve_errors": []})
+
+        target_payload = scenes[0]["target"]
+        self.assertEqual(target_payload["route"], "/s/projects.intake")
+        self.assertEqual(target_payload["action_id"], 796)
+        self.assertEqual(target_payload["menu_id"], 379)
+        self.assertEqual(
+            ((target_payload.get("entry_target") or {}).get("route")),
+            "/s/projects.intake",
+        )
+
 
 class TestSceneReferenceBatch(unittest.TestCase):
     def make_env(self, fail=False):

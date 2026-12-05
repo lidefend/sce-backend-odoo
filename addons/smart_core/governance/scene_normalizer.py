@@ -322,6 +322,8 @@ def _normalize_scene_targets(env, scenes, nav_targets, resolve_errors):
             target.pop("menu_xmlid", None)
         if "menuXmlid" in target:
             target.pop("menuXmlid", None)
+        if route_is_missing_fallback and (target.get("action_id") or target.get("model")):
+            target["route"] = f"/s/{scene_key}"
         if target.get("action_id") or target.get("model") or (target.get("route") and not route_is_missing_fallback):
             scene["target"] = target
         else:

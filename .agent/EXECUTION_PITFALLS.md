@@ -876,3 +876,35 @@
 - 必须：After the customer company exists and before declaring the first administrator ready, the tenant bootstrap must materialize every product-default role as a company-owned copy with its published current version; readback must compare the tenant role code set with the product catalog.
 - 验证：verify.daily.runtime.tenant.customer_bootstrap.unit requires import_product_default_roles and catalog equality; the practice apply receipt reports 12 created roles and 12 published versions for company 10.
 - 来源：Practice company 10 after PR #1140; 0 sc.business.role rows before bootstrap role materialization; product-default roles existed only for company 1
+
+### PIT-108 — Product role authority roots must return native group IDs
+
+- 现象：Activating a Practice role assignment first failed with GROUP_AUTHORITY_INVALID_GROUP_ID even though the product-default role version had valid root groups.
+- 根因：BusinessRoleVersion._grant_roots returned a res.groups recordset, while the downstream group-authority path requires a list/set of integer res.groups IDs.
+- 必须：Product-default role authority resolution must return native group IDs (groups.ids), not ORM recordsets, and the focused role test must assert the exact ID set.
+- 验证：make verify.business_role.orm plus real Practice role-assignment activation through execute_button.
+- 来源：Practice role assignment ID 4 on main 1439f8df: GroupAuthorityGap GROUP_AUTHORITY_INVALID_GROUP_ID before role roots hotfix.
+
+### PIT-109 — Product role preview must tolerate optional capability facts
+
+- 现象：After fixing role roots, the same Practice role activation failed with KeyError: capability_facts during business-role assignment preview.
+- 根因：Product-default roles materialize a native group graph and intentionally have no capability_facts or keys, while BusinessRoleChange preview indexed both optional fields as mandatory snapshot keys.
+- 必须：Authority snapshots may omit optional capability_facts/keys; preview must read them with empty defaults, while new product-default snapshots should declare capability_facts as an empty mapping.
+- 验证：make verify.business_role.orm covering product-default roots, empty capability facts and role-change preview; real Practice role-assignment activation through the frontend intent API.
+- 来源：Practice role assignment ID 4 on main 1439f8df after roots hotfix: KeyError capability_facts in business_role_change._plan.
+
+### PIT-110 — Resolved scene actions must replace stale TARGET_MISSING routes
+
+- 现象：The project manager could see 新项目立项 but /s/project.initiation rendered 操作未完成 because the full scene contract retained /workbench?scene=projects.intake&reason=TARGET_MISSING.
+- 根因：The scene normalizer preserved a stale TARGET_MISSING route after resolving action 796/menu 379, even though it then retained the valid native action identity.
+- 必须：When XMLID resolution obtains a native action or model for a scene whose route is a TARGET_MISSING fallback, replace that route with the canonical /s/<scene_key> route before publishing the target. Do not remove the enterprise-start carrier as a workaround.
+- 验证：test_scene_normalizer_entry_target (6 tests), test_action_only_scene_semantic_supply (66 tests), and the Practice PM page opens the new-project form from the corrected scene target.
+- 来源：Practice main 1439f8df: the project-initiation page showed 操作未完成 while the full scene target had resolved action 796/menu 379 but retained reason=TARGET_MISSING.
+
+### PIT-111 — Browser acceptance must execute declared Contract V2 action facts
+
+- 现象：The Practice submit button was clicked by label while the script assumed an immediate execute_button request; the contract actually declared requires_confirm and the frontend correctly waited in IntentConfirmationDialog.
+- 根因：The acceptance harness guessed intent and lifecycle copy instead of consuming the page actionRef, action_safety, executor, backend identity and runtime status labels published by Contract V2.
+- 必须：Frontend journeys must bind to declared data-action-ref/backend identity/action safety and execute the same confirmation path as the UI; status assertions must use the current contract label and ORM value, never guessed synonyms.
+- 验证：Contract V2 action rule action.action_sc_submit declares object/contract.action/requires_confirm; the browser journey confirms 提交立项, receives execute_button 200, executes 启动项目 200, and verifies UI 在建 plus ORM in_progress.
+- 来源：Practice first-project journey on main 1439f8df: submit appeared to hang because the required IntentConfirmationDialog was not confirmed; UI status label is 在建, lifecycle value is in_progress.

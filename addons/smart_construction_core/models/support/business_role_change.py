@@ -162,6 +162,14 @@ class BusinessRoleChange(models.Model):
             if target:
                 new_key = 'business_role_assignment:%s:version:%s' % (assignment.id, target.id)
                 new_sources = replace_source(new_sources, new_key, target_roots)
+            target_snapshot = deepcopy(target.sudo().authority_snapshot) if target else {}
+            target_capability_facts = target_snapshot.get('capability_facts') or {}
+            target_capability_keys = target_snapshot.get('keys') or []
+            before_version_snapshot = deepcopy(
+                assignment.version_id.sudo().authority_snapshot
+            ) if assignment.version_id else {}
+            before_capability_facts = before_version_snapshot.get('capability_facts') or {}
+            before_capability_keys = before_version_snapshot.get('keys') or []
             before = self._model_permissions(self._closure(roots))
             after = self._model_permissions(self._closure(source_union(new_sources)))
             delta = []
@@ -178,10 +186,19 @@ class BusinessRoleChange(models.Model):
                 'target_mapping': deepcopy(target.sudo().authority_snapshot) if target else None,
                 'before_model_permissions': before, 'after_model_permissions': after,
                 'model_permission_delta': delta,
-                'before_business_facts': {} if self.operation == 'grant' else deepcopy(assignment.version_id.sudo().authority_snapshot['capability_facts']),
-                'after_business_facts': deepcopy(target.sudo().authority_snapshot['capability_facts']) if target else {},
-                'removed_capabilities': sorted(set([] if self.operation == 'grant' else assignment.version_id.sudo().authority_snapshot['keys']) - set(target.sudo().authority_snapshot['keys'] if target else [])),
-                'added_capabilities': sorted(set(target.sudo().authority_snapshot['keys'] if target else []) - set([] if self.operation == 'grant' else assignment.version_id.sudo().authority_snapshot['keys'])),
+                'before_business_facts': (
+                    {} if self.operation == 'grant'
+                    else before_capability_facts
+                ),
+                'after_business_facts': target_capability_facts,
+                'removed_capabilities': sorted(
+                    set([] if self.operation == 'grant' else before_capability_keys)
+                    - set(target_capability_keys)
+                ),
+                'added_capabilities': sorted(
+                    set(target_capability_keys)
+                    - set([] if self.operation == 'grant' else before_capability_keys)
+                ),
             })
         return {'role_id': self.role_id.id, 'operation': self.operation, 'target': target.id or False,
                 'mapping': deepcopy(target.sudo().authority_snapshot) if target else None,
