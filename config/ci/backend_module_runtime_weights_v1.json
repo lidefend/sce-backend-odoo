@@ -28,6 +28,14 @@
         "target": "verify.product_capability_contract.orm"
       },
       {
+        "class": "TestCoreExtensionV2Finalize",
+        "path": "addons/smart_construction_core/tests/test_core_extension_v2_finalize.py",
+        "target": "verify.contract.project_ledger_entry_carrier.orm",
+        "runtime_inputs": [
+          "addons/smart_construction_core/core_extension.py"
+        ]
+      },
+      {
         "class": "TestBusinessRole",
         "path": "addons/smart_construction_core/tests/test_business_role.py",
         "target": "verify.business_role.orm",
@@ -55,6 +63,7 @@
         "path": "addons/smart_construction_core/tests/test_capability_registry_service.py",
         "target": "verify.business_capability.authorization.orm",
         "runtime_inputs": [
+          "addons/smart_construction_core/core_extension_policy_maps.py",
           "addons/smart_construction_core/services/capability_registry.py",
           "addons/smart_construction_scene/services/capability_scene_targets.py"
         ]

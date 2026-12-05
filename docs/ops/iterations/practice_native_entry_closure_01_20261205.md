@@ -63,6 +63,32 @@ Evidence:
   passed with `executedTargetCount=0` and `reusedTargetCount=38`.
 - Historical pitfall: `PIT-112`.
 
+## Remote focused-plan mapping
+
+The first PR 1143 backend plan stopped before sharding because the remote
+focused planner did not yet declare the changed runtime inputs and product menu
+configuration artifact. The business tests had not started.
+
+The repair binds the changed runtime facts to their existing full test classes
+through `backend_module_runtime_weights_v1.json`, allows deleted runtime inputs
+only when the same independent audit covers them, and classifies
+`config/product_menu_contract_v1.json` as a configuration artifact.
+
+Evidence:
+
+- `verify.ci.precise_selection.unit`: 217 tests passed.
+- `verify.ci.path_ownership.unit`: 31 tests passed.
+- Direct `backend_suite_plan.py --focused` replay for
+  `1439f8df..d13c66d8` produced a three-module focused plan with three
+  shards, seven included independent audits, and no unresolved runtime input.
+- `core_extension.py` is executed through
+  `TestCoreExtensionV2Finalize`; `core_extension_policy_maps.py` is executed
+  through `TestQueryCapabilityNativeAcl`.
+- Planner failures now report every runtime input that lacks independent-audit
+  coverage, rather than hiding covered mechanism factors behind an empty
+  diagnostic list.
+- Historical pitfall: `PIT-113`.
+
 ## Non-goals
 
 - No `workspace.home` redesign.

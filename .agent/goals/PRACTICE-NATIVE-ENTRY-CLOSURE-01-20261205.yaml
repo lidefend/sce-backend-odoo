@@ -65,6 +65,8 @@ goal:
     - addons/smart_construction_core/tests
     - addons/smart_core/tests
     - config/ci/backend_module_runtime_weights_v1.json
+    - config/ci/contract_mechanism_impact_v1.json
+    - config/ci/path_ownership_v1.json
     - config/product_menu_contract_v1.json
     - docs/engineering_convergence/complexity_budget_report.md
     - docs/ops/iterations/practice_first_project_01_20261205.md
@@ -78,6 +80,10 @@ goal:
     - scripts/verify/scenario_center_projection_guard.py
     - scripts/verify/scenario_surface_projection_guard.py
     - scripts/verify/test_frontend_dev_incremental.py
+    - scripts/ci/backend_suite_plan.py
+    - scripts/ci/test_backend_suite_plan.py
+    - scripts/ci/test_contract_mechanism_impact.py
+    - scripts/ci/test_ci_path_ownership.py
     - scripts/release/test_locked_menu_policy_contract.py
   acceptance:
     - projects.intake and project.initiation are absent from project scene registration and providers
@@ -94,4 +100,4 @@ goal:
   rollback:
     action: restore project-specific scene declarations and mapping only if native action entry cannot be completed
     production_effect: Practice company 10 remains on the current development data
-  next_exact_step: complete Practice runtime revalidation on the current candidate, then freeze one clean exact HEAD and publish a single governed PR
+  next_exact_step: commit the focused-planner mapping repair and records, run ci.local.iteration on the clean candidate, then update PR 1143 and require every required check on the new exact HEAD
