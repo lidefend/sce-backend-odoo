@@ -10,7 +10,7 @@ from odoo.addons.smart_construction_core.services import role_catalog_contract a
 ROLE_SURFACE_OVERRIDES = {
     "business_config_admin": {
         "label": "业务配置管理员",
-        "landing_scene_candidates": ["workspace.home", "projects.list", "projects.ledger", "projects.intake"],
+        "landing_scene_candidates": ["workspace.home", "projects.list", "projects.ledger"],
         "menu_xmlids": [
             "smart_construction_core.menu_sc_root",
             "smart_construction_core.menu_sc_business_config_center",
@@ -22,7 +22,7 @@ ROLE_SURFACE_OVERRIDES = {
     },
     "owner": {
         "label": "企业负责人",
-        "landing_scene_candidates": ["workspace.home", "projects.list", "projects.intake", "project.initiation"],
+        "landing_scene_candidates": ["workspace.home", "projects.list"],
         "menu_xmlids": [
             "smart_construction_core.menu_sc_project_center",
             "smart_construction_core.menu_sc_contract_center",
@@ -35,7 +35,6 @@ ROLE_SURFACE_OVERRIDES = {
             "portal.dashboard",
             "projects.ledger",
             "projects.list",
-            "projects.intake",
             "project.management",
             "project.dashboard",
             "my_work.workspace",
@@ -68,8 +67,6 @@ ROLE_SURFACE_OVERRIDES = {
             "project.management",
             "projects.list",
             "projects.ledger",
-            "projects.intake",
-            "project.initiation",
         ],
         "menu_xmlids": [
             "smart_construction_core.menu_sc_root",
@@ -113,11 +110,9 @@ ROLE_PRECEDENCE = ("business_config_admin", "executive", "owner", "pm", "finance
 
 NAV_MENU_SCENE_MAP = {
     "smart_construction_core.menu_sc_workspace_home": "workspace.home",
-    "smart_construction_core.menu_sc_project_initiation": "projects.intake",
     "smart_construction_core.menu_sc_project_manage": "project.management",
     "smart_construction_core.menu_sc_project_project": "projects.list",
     "smart_construction_core.menu_sc_project_management_scene": "project.management",
-    "smart_construction_core.menu_sc_project_quick_create": "projects.intake",
     "smart_construction_core.menu_sc_project_cost_code": "config.project_cost_code",
     "smart_construction_core.menu_sc_project_dashboard": "project.dashboard",
     "smart_construction_core.menu_sc_dictionary": "data.dictionary",
@@ -160,8 +155,6 @@ NAV_MENU_SCENE_MAP = {
 }
 
 NAV_ACTION_SCENE_MAP = {
-    "smart_construction_core.action_project_initiation": "projects.intake",
-    "smart_construction_core.action_project_initiation_quick": "projects.intake",
     "smart_construction_core.action_sc_project_list": "projects.list",
     "smart_construction_core.action_sc_project_manage": "project.management",
     "smart_construction_core.action_sc_project_my_list": "projects.list",
@@ -207,7 +200,6 @@ NAV_ACTION_SCENE_MAP = {
 
 NAV_MODEL_VIEW_SCENE_MAP = {
     ("project.project", "list"): "projects.list",
-    ("project.project", "form"): "projects.intake",
     ("payment.request", "list"): "finance.payment_requests",
     ("payment.request", "form"): "finance.payment_requests",
     ("sc.material.catalog", "list"): "material.catalog",
@@ -250,8 +242,6 @@ SURFACE_NAV_ALLOWLIST = {
         "project.dashboard",
         "projects.dashboard",
         "projects.ledger",
-        "project.initiation",
-        "projects.intake",
         "my_work.workspace",
     ]
 }
@@ -326,7 +316,6 @@ CRITICAL_SCENE_TARGET_OVERRIDES = {
     "contract.center",
     "projects.list",
     "projects.detail",
-    "projects.intake",
     "projects.ledger",
     "projects.execution",
     "projects.dashboard",
@@ -719,7 +708,7 @@ def smart_core_extend_system_init(data, env, user):
             "priority": 100,
             "domain_key": "construction",
             "root_xmlids": ["smart_construction_core.menu_sc_root"],
-            "scene_codes": ["projects.intake", "projects.list", "projects.ledger", "my_work.workspace", "project.management"],
+            "scene_codes": ["projects.list", "projects.ledger", "my_work.workspace", "project.management"],
             "role_surface_overrides": _contract_role_surface_overrides(),
         }
 

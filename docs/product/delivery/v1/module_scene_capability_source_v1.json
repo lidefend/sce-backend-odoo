@@ -11,7 +11,6 @@
       "project.management",
       "projects.dashboard",
       "projects.execution",
-      "projects.intake",
       "projects.ledger",
       "projects.list",
       "task.center",
@@ -76,8 +75,8 @@
       "module_name": "项目立项与台账",
       "target_roles": ["pm", "purchase_manager"],
       "core_value": "完成项目立项、台账建立与基础资料归档。",
-      "entry_scenes": ["projects.intake", "projects.list", "projects.ledger"],
-      "menu_hints": ["projects.intake", "projects.list", "projects.ledger"],
+      "entry_scenes": ["projects.list", "projects.ledger"],
+      "menu_hints": ["projects.list", "projects.ledger"],
       "models": ["project.project"],
       "capabilities": [
         "project.initiation.enter",

@@ -188,20 +188,6 @@ def list_scene_entries() -> List[Dict[str, Any]]:
             },
         },
         {
-            "code": "projects.intake",
-            "name": "项目立项",
-            "target": {
-                "menu_xmlid": "smart_construction_core.menu_sc_project_initiation",
-                "action_xmlid": "smart_construction_core.action_project_initiation",
-            },
-        },
-        {
-            "code": "project.initiation",
-            "name": "项目立项（产品场景）",
-            "target": {
-            },
-        },
-        {
             "code": "projects.list",
             "name": "项目台账",
             "identity_owner": True,

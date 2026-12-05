@@ -166,7 +166,7 @@ class TestEnterpriseInitializationJourney(BusinessTransactionCase):
         self.assertTrue(authorize_intent(actor, 'scenario.activation.set', {})['allowed'])
         with self.assertRaises(AccessError):
             authorize_intent(actor(user=user.id), 'scenario.activation.set', {})
-        params = {'company_id': company.id, 'scene_key': 'project.initiation', 'enablement_scope': 'business.v1'}
+        params = {'company_id': company.id, 'scene_key': 'project.planning', 'enablement_scope': 'business.v1'}
         self.assertTrue(activation.run(payload={'intent': 'scenario.activation.set', 'params': {**params, 'enabled': True}})['ok'])
         enabled = rules()
         self.assertEqual(enabled['enterprise.scenario_enablement']['evidence']['enabled_scene_count'], 1)

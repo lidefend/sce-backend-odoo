@@ -1078,7 +1078,17 @@ class MenuService:
                     "disabled canonical navigation node requires a server reason: %s/%s (%s)"
                     % (menu_id, action_id, key)
                 )
-            if action_id <= 0 and not children and not container_entry and not declared_entry:
+            allow_empty_container = (
+                meta.get("allow_empty_container") is True
+                and text(meta.get("node_kind")) == "navigation_root"
+            )
+            if (
+                action_id <= 0
+                and not children
+                and not container_entry
+                and not declared_entry
+                and not allow_empty_container
+            ):
                 raise ValueError("canonical navigation node has neither target nor children")
 
             state = (

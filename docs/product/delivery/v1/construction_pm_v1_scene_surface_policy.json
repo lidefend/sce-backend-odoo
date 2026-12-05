@@ -7,7 +7,6 @@
         "workspace.home",
         "my_work.workspace",
         "projects.list",
-        "projects.intake",
         "projects.ledger",
         "project.management",
         "contracts.workspace",
@@ -18,7 +17,6 @@
       "deep_link_allowlist": [
         "projects.dashboard",
         "projects.execution",
-        "projects.intake",
         "portal.capability_matrix",
         "portal.dashboard",
         "portal.lifecycle",
@@ -80,7 +78,6 @@
       "nav_allowlist": [
         "workspace.home",
         "projects.list",
-        "projects.intake",
         "projects.dashboard",
         "finance.operating_metrics",
         "risk.monitor",
@@ -89,7 +86,6 @@
       "deep_link_allowlist": [
         "project.management",
         "projects.ledger",
-        "projects.intake",
         "my_work.workspace",
         "cost.budget_alloc",
         "cost.cost_compare",

@@ -221,8 +221,7 @@
               "workspace.home",
               "enterprise.setup",
               "projects.list",
-              "projects.ledger",
-              "projects.intake"
+              "projects.ledger"
             ]
           },
           "system_admin": {
@@ -233,9 +232,7 @@
           "owner": {
             "landing_scene_candidates": [
               "workspace.home",
-              "projects.list",
-              "projects.intake",
-              "project.initiation"
+              "projects.list"
             ]
           },
           "pm": {
@@ -244,7 +241,6 @@
               "portal.dashboard",
               "projects.ledger",
               "projects.list",
-              "projects.intake",
               "project.management",
               "project.dashboard",
               "my_work.workspace"
@@ -271,9 +267,7 @@
               "portal.dashboard",
               "project.management",
               "projects.list",
-              "projects.ledger",
-              "projects.intake",
-              "project.initiation"
+              "projects.ledger"
             ]
           },
           "cost": {
@@ -12124,8 +12118,7 @@
               "workspace.home",
               "enterprise.setup",
               "projects.list",
-              "projects.ledger",
-              "projects.intake"
+              "projects.ledger"
             ]
           },
           "system_admin": {
@@ -12136,9 +12129,7 @@
           "owner": {
             "landing_scene_candidates": [
               "workspace.home",
-              "projects.list",
-              "projects.intake",
-              "project.initiation"
+              "projects.list"
             ]
           },
           "pm": {
@@ -12147,7 +12138,6 @@
               "portal.dashboard",
               "projects.ledger",
               "projects.list",
-              "projects.intake",
               "project.management",
               "project.dashboard",
               "my_work.workspace"
@@ -12174,9 +12164,7 @@
               "portal.dashboard",
               "project.management",
               "projects.list",
-              "projects.ledger",
-              "projects.intake",
-              "project.initiation"
+              "projects.ledger"
             ]
           },
           "cost": {

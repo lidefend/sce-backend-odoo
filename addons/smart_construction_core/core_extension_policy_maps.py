@@ -247,7 +247,7 @@ ROLE_SURFACE_OVERRIDES = {
     "business_config_admin": {
         "label": "业务配置管理员（全功能）",
         "exclusive_surface": True,
-        "landing_scene_candidates": ["workspace.home", "enterprise.setup", "projects.list", "projects.ledger", "projects.intake"],
+        "landing_scene_candidates": ["workspace.home", "enterprise.setup", "projects.list", "projects.ledger"],
         # The primary role owns the landing surface, while the released
         # construction catalogue is still intersected with the user's native
         # Odoo ACL-visible menu facts.  This composes existing business
@@ -341,7 +341,7 @@ ROLE_SURFACE_OVERRIDES = {
     },
     "owner": {
         "label": "企业负责人",
-        "landing_scene_candidates": ["workspace.home", "projects.list", "projects.intake", "project.initiation"],
+        "landing_scene_candidates": ["workspace.home", "projects.list"],
         "menu_xmlids": [
             "smart_construction_core.menu_sc_project_center",
             "smart_construction_core.menu_sc_contract_center",
@@ -382,7 +382,6 @@ ROLE_SURFACE_OVERRIDES = {
             "portal.dashboard",
             "projects.ledger",
             "projects.list",
-            "projects.intake",
             "project.management",
             "project.dashboard",
             "my_work.workspace",
@@ -623,8 +622,6 @@ ROLE_SURFACE_OVERRIDES = {
             "project.management",
             "projects.list",
             "projects.ledger",
-            "projects.intake",
-            "project.initiation",
         ],
         "menu_xmlids": [
             "smart_construction_core.menu_sc_root",
@@ -784,7 +781,6 @@ ROLE_GROUPS_CAPABILITY_FALLBACK = {
 ROLE_PRECEDENCE = ("system_admin", "experience", "business_config_admin", "business_full", "executive", "owner", "pm", "operation_user", "finance", "cost", "accounting", "project_member")
 
 NAV_MENU_SCENE_MAP = {
-    "smart_construction_core.menu_sc_project_initiation": "projects.intake",
     "smart_construction_core.menu_sc_project_project": "projects.list",
     "smart_construction_core.menu_sc_project_management_scene": "project.management",
     "smart_construction_core.menu_sc_project_cost_code": "config.project_cost_code",
@@ -797,7 +793,6 @@ NAV_MENU_SCENE_MAP = {
 }
 
 NAV_ACTION_SCENE_MAP = {
-    "smart_construction_core.action_project_initiation": "projects.intake",
     "smart_construction_core.action_sc_project_list": "projects.list",
     "smart_construction_core.action_project_dashboard": "projects.dashboard",
     "smart_construction_core.action_project_dictionary": "data.dictionary",
@@ -809,7 +804,6 @@ NAV_ACTION_SCENE_MAP = {
 
 NAV_MODEL_VIEW_SCENE_MAP = {
     ("project.project", "list"): "projects.list",
-    ("project.project", "form"): "projects.intake",
     ("payment.request", "list"): "finance.payment_requests",
     ("payment.request", "form"): "finance.payment_requests",
 }
@@ -1297,7 +1291,6 @@ MODEL_CODE_MAPPING = {
 CRITICAL_SCENE_TARGET_OVERRIDES = {
     "projects.list",
     "projects.detail",
-    "projects.intake",
     "projects.ledger",
     "projects.execution",
     "projects.dashboard",

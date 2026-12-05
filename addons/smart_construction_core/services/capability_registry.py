@@ -180,6 +180,7 @@ def _cap(
     required_groups: list[str] | None = None,
     status: str = "ga",
     access_action: str = "",
+    entry_target: dict[str, Any] | None = None,
     visible: bool = True,
     replacement_capabilities: list[str] | None = None,
 ) -> dict[str, Any]:
@@ -199,13 +200,26 @@ def _cap(
         "status": status,
         "intent": "ui.contract",
         "access_action": access_action,
+        "entry_target": dict(entry_target or {}),
         "visible": bool(visible),
         "replacement_capabilities": list(replacement_capabilities or []),
     }
 
 
 _CAPABILITIES: list[dict[str, Any]] = [
-    _cap("project.initiation.enter", "项目立项", "创建并发起项目立项流程", "project_management", required_roles=["pm", "executive"]),
+    _cap(
+        "project.initiation.enter",
+        "项目立项",
+        "创建并发起项目立项流程",
+        "project_management",
+        entry_target={
+            "action_xmlid": "smart_construction_core.action_project_initiation",
+            "menu_xmlid": "smart_construction_core.menu_sc_project_initiation",
+            "model": "project.project",
+            "view_type": "form",
+        },
+        required_roles=["pm", "executive"],
+    ),
     _cap("project.list.open", "项目列表", "查看项目列表与筛选", "project_management", access_action="smart_construction_core.action_sc_project_list"),
     _cap("project.board.open", "项目看板", "查看项目看板与状态分布", "project_management", required_roles=["owner", "pm", "executive"]),
     _cap("project.dashboard.enter", "项目驾驶舱", "进入项目驾驶舱最小入口", "project_management", required_roles=["pm", "executive"]),
@@ -680,7 +694,7 @@ def lint_registry(env=None) -> list[dict[str, Any]]:
                 action = env.ref(item["access_action"], raise_if_not_found=False)
                 if not action or action._name != "ir.actions.act_window" or not action.res_model:
                     issues.append({"code": "QUERY_ACTION_INVALID", "capability_key": key})
-        elif not scene_key:
+        elif not scene_key and not item.get("entry_target"):
             issues.append({"code": "ENTRY_TARGET_SCENE_REQUIRED", "capability_key": key})
 
     for package in CAPABILITY_PACKAGES:

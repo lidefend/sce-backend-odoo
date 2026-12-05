@@ -1129,14 +1129,15 @@ class TestContextWorkspaceNativeLowcode(BusinessTransactionCase):
             for action_key, _view, model_name, _title, _ctx, _note in self.ENTRIES
         ]
         cases.append((
-            "projects.intake",
+            "project_initiation_entry",
             {
                 "head": {
                     "model": "project.project", "view_type": "form",
-                    "render_profile": "create", "scene_key": "projects.intake",
+                    "render_profile": "create",
+                    "menu_xmlid": "smart_construction_core.menu_sc_project_initiation",
                 },
                 "model": "project.project", "render_profile": "create",
-                "scene_key": "projects.intake",
+                "menu_xmlid": "smart_construction_core.menu_sc_project_initiation",
                 "views": {"form": {"layout": [{"type": "sheet", "children": []}]}},
                 "fields": {"name": {"type": "char", "required": True}},
             },
@@ -1159,7 +1160,7 @@ class TestContextWorkspaceNativeLowcode(BusinessTransactionCase):
                 self.assertEqual(data.get(key), before.get(key), (case_key, key))
             # The declaration may not weaken a constraint the native form owns.
             self.assertEqual(data["fields"], before["fields"], case_key)
-            if case_key == "projects.intake":
+            if case_key == "project_initiation_entry":
                 # Intake additionally declares autosave semantics, never a new layout.
                 self.assertEqual(set(data["views"]["form"]) - set(before["views"]["form"]), {"autosave"})
                 self.assertEqual(data["views"]["form"]["layout"], before["views"]["form"]["layout"])
