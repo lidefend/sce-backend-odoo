@@ -396,7 +396,7 @@
       ],
       "owner": "construction-product",
       "evidence": [
-        "make:verify.scene_contract.v2.composite.orm :: /TestCompositeSceneContractV2Orm (class selection)"
+        "make:verify.scene_contract.v2.atomic_native.orm :: /TestAtomicSceneNativeDeliveryOrm (class selection)"
       ],
       "disposition": "wire-pending"
     },
@@ -2856,7 +2856,7 @@
       "disposition": "class-selected"
     },
     {
-      "group": "scene_contract_v2_composite_orm",
+      "group": "scene_contract_v2_atomic_native_orm",
       "status": "on-demand",
       "kind": "odoo_tag",
       "declarations": 1,
@@ -2865,7 +2865,7 @@
       ],
       "owner": "construction-product",
       "evidence": [
-        "make:verify.scene_contract.v2.composite.orm :: /TestCompositeSceneContractV2Orm (class selection)"
+        "make:verify.scene_contract.v2.atomic_native.orm :: /TestAtomicSceneNativeDeliveryOrm (class selection)"
       ],
       "disposition": "class-selected"
     },

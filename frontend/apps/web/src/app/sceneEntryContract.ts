@@ -45,6 +45,20 @@ export function resolveSceneContractEntryIntent(options: {
   return String(options.declaredTarget?.entry_intent || options.declaredTarget?.intent || '').trim();
 }
 
+/** Resolve a declared contextual record identity without inferring model facts. */
+export function resolveDeclaredSceneRecordId(options: {
+  recordIdFrom: unknown;
+  query: Record<string, unknown>;
+  explicitRecordId?: unknown;
+}): unknown {
+  if (options.explicitRecordId !== undefined && options.explicitRecordId !== null
+      && options.explicitRecordId !== '') {
+    return options.explicitRecordId;
+  }
+  const key = String(options.recordIdFrom || '').trim();
+  return key ? options.query[key] : undefined;
+}
+
 /** Present only diagnostics explicitly carried by the selected scene runtime. */
 export function resolveSceneRuntimeDiagnostic(
   runtime: Record<string, unknown>,

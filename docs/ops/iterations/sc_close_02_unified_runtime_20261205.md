@@ -2,34 +2,38 @@
 
 ## Objective
 
-Compile Composite Scene entry content into final Contract V2 in the backend and
-make the frontend consume only that contract through the existing decoder,
-store and renderer inputs.
+Unify Scene admission, native Menu/Action/Model/View resolution, and Contract V2
+delivery. A Scene identifies and organizes native capability; it does not
+produce a second business page.
 
 ## Boundary
 
-- Formal Product Layer: P0 with a bounded P1 Scene content adapter
-- Modules: `smart_core`, `smart_construction_core`, shared frontend runtime
-- No My Work projection unification, Scene fact cleanup, budget changes,
-  deployment or persistent data changes.
+- Formal Product Layer: P0 mechanism with bounded P1 native scene declarations
+- Modules: `smart_core`, `smart_construction_core`,
+  `smart_construction_scene`, shared frontend runtime
+- No deferred Composite compiler, My Work projection unification, budget change,
+  deployment or persistent data change.
 
 ## Acceptance
 
-- `project.management` entry produces final Contract V2 with declared block
-  widgets and data sources.
-- `SceneContractBlockGridView` no longer synthesizes a page contract or fetches
-  runtime blocks.
-- Native and Composite delivery share the Contract V2 decoder/store.
-- Existing `PageRenderer` remains a presentation consumer of a declared view
-  projection.
+- Every user-delivered Scene resolves to a real native target or fails closed.
+- `project.management` resolves its declared Menu, Action, Model and Form View,
+  maps `project_id` to a permission-checked `record_id`, and emits Contract V2.
+- The frontend consumes only Contract V2 and contains no project-specific page
+  synthesis.
+- Duplicate `project.dashboard` identity, providers and dormant Composite block
+  production are removed.
 
 ## Current State
 
-Implementation and affected local validation are complete. The candidate is
-`verification_pending` because exact-head remote integration and publication
-have not been requested or performed.
+The R3 implementation and affected local validation are complete. The candidate
+remains `verification_pending` until the new exact HEAD passes required remote
+integration checks.
 
-## Delivered Chain
+## Historical R1/R2 Chain (Superseded)
+
+The following chain records the earlier Composite implementation. It is retained
+as history and is no longer the active delivery design.
 
 1. `UiContractV2Handler` resolves the effective Scene declaration and executes
    only the declared `entry_intent`.
@@ -152,3 +156,46 @@ R2 validation:
 | `scripts/ci/test_backend_suite_plan.py` | 89 tests PASS |
 | `verify.ci.precise_selection.unit` | 219 tests PASS |
 | `verify.test.coverage.registry` | 21 tests PASS |
+
+## R3: Atomic Native Delivery and Validation Closure
+
+R3 supersedes the bounded Composite compiler direction:
+
+- deleted `scene_entry_contract_compiler.py`;
+- removed `entry_intent`, runtime block hydration and page orchestration from
+  `project.management` delivery;
+- converted `project.management` to a minimal Atomic declaration over Menu
+  `smart_construction_core.menu_sc_project_management_scene`, Action
+  `smart_construction_core.action_project_dashboard`, Model `project.project`
+  and Form View
+  `smart_construction_core.view_project_dashboard_readonly_form`;
+- mapped `project_id` to `record_id` through the backend authority boundary;
+- removed the duplicate `project.dashboard` scene identity and its provider
+  registrations;
+- removed `project.dashboard` from the product role-landing source of truth and
+  regenerated the shipped and verifier menu projections;
+- added the Scene declaration ownership guard.
+
+The validation selector was corrected so registered checks are not automatically
+included. Only targets selected by changed paths are executed. On the final
+affected run, 19 unchanged passed targets were reused and 17 affected targets
+executed; `coveredOrmTargets` was empty.
+
+Latest local evidence:
+
+| Check | Result |
+| --- | --- |
+| `make verify.frontend.dev.incremental.plan` | 39 affected targets, zero unmapped paths, zero ORM |
+| `make ci.local.iteration` | PASS, 17 executed, 19 resumed |
+| `verify.role_surface.landing.contract.unit` | 35 tests PASS |
+| `verify.scene.declaration.ownership.unit` | 5 tests PASS |
+| `verify.scene.provider.registry.guard` | PASS |
+| `verify.test.coverage.registry` | 21 tests PASS |
+| `verify.unified_page_contract.v2.assembler` | PASS |
+| Frontend lint, typecheck, navigation and Contract V2 consumption targets | PASS |
+
+Receipt:
+`.runtime/frontend-dev-validation/executions/20261205T104744Z-1034408-289665265/receipt.json`
+
+All remaining state is unchanged: remote integration is not yet run on this
+candidate, and no merge, deployment or user acceptance is claimed.

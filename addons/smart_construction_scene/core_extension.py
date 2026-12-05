@@ -36,7 +36,6 @@ ROLE_SURFACE_OVERRIDES = {
             "projects.ledger",
             "projects.list",
             "project.management",
-            "project.dashboard",
             "my_work.workspace",
         ],
         "menu_xmlids": [
@@ -114,7 +113,6 @@ NAV_MENU_SCENE_MAP = {
     "smart_construction_core.menu_sc_project_project": "projects.list",
     "smart_construction_core.menu_sc_project_management_scene": "project.management",
     "smart_construction_core.menu_sc_project_cost_code": "config.project_cost_code",
-    "smart_construction_core.menu_sc_project_dashboard": "project.dashboard",
     "smart_construction_core.menu_sc_dictionary": "data.dictionary",
     "smart_construction_core.menu_payment_request": "finance.payment_requests",
     "smart_construction_core.menu_sc_tier_review_my_payment_request": "payments.approval",
@@ -159,7 +157,7 @@ NAV_ACTION_SCENE_MAP = {
     "smart_construction_core.action_sc_project_manage": "project.management",
     "smart_construction_core.action_sc_project_my_list": "projects.list",
     "smart_construction_core.action_sc_project_overview": "projects.list",
-    "smart_construction_core.action_project_dashboard": "project.dashboard",
+    "smart_construction_core.action_project_dashboard": "project.management",
     "smart_construction_core.action_project_dictionary": "data.dictionary",
     "smart_construction_core.action_project_cost_code": "config.project_cost_code",
     "smart_construction_core.action_payment_request": "finance.payment_requests",
@@ -239,7 +237,6 @@ NAV_MODEL_VIEW_SCENE_MAP = {
 SURFACE_NAV_ALLOWLIST = {
     "construction_pm_v1": [
         "project.management",
-        "project.dashboard",
         "projects.dashboard",
         "projects.ledger",
         "my_work.workspace",

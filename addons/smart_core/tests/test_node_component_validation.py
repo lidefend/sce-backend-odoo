@@ -470,22 +470,26 @@ class NodeValidationTests(unittest.TestCase):
     def test_handler_scene_rejects_before_trim(self):
         module, handler = self.handler()
         self.host['componentConfig']['extra'] = True
-        handler._scene_contract_source = lambda key, declaration=None: {}
         self.admit_scene_fixture(handler)
         with patch.object(module, 'trim_unified_page_contract_v2', side_effect=AssertionError('trim before validation')):
-            result = handler.handle(payload={'params': {'source_type': 'scene_contract', 'scene_key': 'fixture'}})
-        self.assertFalse(result.ok)
-        self.assertEqual(result.error['reason_code'], 'FEEDBACK_CONFIG_INVALID')
+            with self.assertRaises(module.FormConfigurationError) as error:
+                handler._handle_contract(
+                    {'source_type': 'ui.contract', 'scene_key': 'fixture', 'model': 'res.partner'},
+                    scene_native_request=True,
+                )
+        self.assertEqual(error.exception.code, 'FEEDBACK_CONFIG_INVALID')
 
     def test_handler_normal_and_scene_success(self):
         for scene in (False, True):
             module, handler = self.handler()
-            handler._scene_contract_source = lambda key, declaration=None: {}
             if scene:
                 self.admit_scene_fixture(handler)
-            params = {'source_type': 'scene_contract', 'scene_key': 'fixture'} if scene else {'model': 'res.partner'}
+            params = {'source_type': 'ui.contract', 'scene_key': 'fixture', 'model': 'res.partner'} if scene else {'model': 'res.partner'}
             with patch.object(module, 'trim_unified_page_contract_v2', side_effect=lambda c, **kw: c) as trim:
-                result = handler.handle(payload={'params': params})
+                result = (
+                    handler._handle_contract(params, scene_native_request=True)
+                    if scene else handler.handle(payload={'params': params})
+                )
             self.assertTrue(result.ok, result)
             self.assertEqual(trim.call_count, 1)
 

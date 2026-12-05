@@ -661,14 +661,15 @@ entries:
   dispose: class-selected
   gate: 'make:verify.ui_contract.v2.revalidation.orm :: /smart_core:TestUiContractV2RevalidationOrm'
   reason: Selects the real ORM cache-hit, favorite mutation, runtime refresh, seal and final ETag chain.
-- group: scene_contract_v2_composite_orm
+- group: scene_contract_v2_atomic_native_orm
   kind: odoo_tag
   status: on-demand
   owner: construction-product
   dispose: class-selected
-  gate: 'make:verify.scene_contract.v2.composite.orm :: /smart_construction_core:TestCompositeSceneContractV2Orm'
-  reason: Selects the real ORM Composite Scene delivery chain in the industry module environment,
-    including project authorization, Scene entry execution, final Contract V2 assembly and block data projection.
+  gate: 'make:verify.scene_contract.v2.atomic_native.orm :: /smart_construction_core:TestAtomicSceneNativeDeliveryOrm'
+  reason: Selects the real ORM Atomic Scene chain in the industry module environment,
+    including declared record-context mapping, record-rule revalidation, native Action/View
+    projection and final Contract V2 envelope preservation.
 - group: feedback_evaluation_rt_http
   kind: odoo_tag
   status: on-demand

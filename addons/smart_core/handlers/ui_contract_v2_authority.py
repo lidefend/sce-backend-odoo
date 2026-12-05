@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+import re
 from typing import Any, Callable
 
 from ..core.contract_lifecycle import seal_unified_page_contract, verify_unified_page_contract_integrity
@@ -30,6 +31,8 @@ REASON_SCENE_ACTION_BINDING_INVALID = "SCENE_ACTION_BINDING_INVALID"
 REASON_SCENE_ADMISSION_REQUIRED = "SCENE_ADMISSION_REQUIRED"
 REASON_SCENE_ADMISSION_INVALID = "SCENE_ADMISSION_INVALID"
 REASON_SCENE_ENVELOPE_EXEMPT = "TECHNICAL_MODEL_PROJECTION_EXEMPT"
+REASON_SCENE_TARGET_INVALID = "SCENE_NATIVE_TARGET_INVALID"
+REASON_SCENE_RECORD_CONTEXT_INVALID = "SCENE_RECORD_CONTEXT_INVALID"
 
 
 def project_action_group_entitlements(env, source_contract: dict[str, Any], logger) -> None:
@@ -110,6 +113,17 @@ def _scene_target_action_id(scene: dict[str, Any], env=None) -> int:
     return 0
 
 
+def _scene_target_menu_id(scene: dict[str, Any], env=None) -> int:
+    target = scene.get("target") if isinstance(scene.get("target"), dict) else {}
+    menu_id = _positive_int(target.get("menu_id") or target.get("menuId"))
+    if menu_id:
+        return menu_id
+    return _xmlid_record_id(
+        env,
+        str(target.get("menu_xmlid") or target.get("menuXmlId") or ""),
+    )
+
+
 def _positive_int(value: Any) -> int:
     try:
         parsed = int(value or 0)
@@ -144,6 +158,174 @@ def _scene_context(env) -> dict[str, Any]:
         "companyId": company_id,
         "allowedCompanyIds": allowed_company_ids,
     }
+
+
+def resolve_scene_native_request(
+    env,
+    declaration: dict[str, Any],
+    params: dict[str, Any],
+    error_factory: Callable[[int, str], Any],
+):
+    """Translate one declared Scene target into the native Contract V2 request.
+
+    A Scene is an identity and admission envelope. It does not produce a page,
+    fields, actions or data. The native Action/View/Model path remains the only
+    page producer, and record context is mapped and revalidated here.
+    """
+    scene = declaration if isinstance(declaration, dict) else {}
+    scene_key = scene_declaration_key(scene)
+    target = scene.get("target") if isinstance(scene.get("target"), dict) else {}
+    if not scene_key or not target:
+        return None, error_factory(
+            409,
+            f"{REASON_SCENE_TARGET_INVALID}: scene declaration or target is missing",
+        )
+
+    action_id = _scene_target_action_id(scene, env)
+    menu_id = _scene_target_menu_id(scene, env)
+    if action_id <= 0 and menu_id <= 0:
+        return None, error_factory(
+            409,
+            f"{REASON_SCENE_TARGET_INVALID}: scene={scene_key} has no Action or Menu",
+        )
+
+    action = None
+    model = str(target.get("model") or "").strip()
+    view_type = str(
+        target.get("view_type") or target.get("viewType") or ""
+    ).strip().lower()
+    if view_type == "list":
+        view_type = "tree"
+    if action_id > 0:
+        try:
+            action = env["ir.actions.act_window"].sudo().browse(action_id).exists()
+        except Exception:
+            action = None
+        if not action:
+            return None, error_factory(
+                409,
+                f"{REASON_SCENE_TARGET_INVALID}: scene={scene_key} action={action_id} is missing",
+            )
+        action_model = str(action.res_model or "").strip()
+        if model and action_model != model:
+            return None, error_factory(
+                409,
+                f"{REASON_SCENE_TARGET_INVALID}: scene={scene_key} action model={action_model}",
+            )
+        model = model or action_model
+        action_view_modes = {
+            str(row.view_mode or "").strip().lower()
+            for row in action.view_ids
+            if str(row.view_mode or "").strip()
+        }
+        if not action_view_modes:
+            action_view_modes = {
+                value.strip().lower()
+                for value in str(action.view_mode or "").split(",")
+                if value.strip()
+            }
+        if view_type and action_view_modes and view_type not in action_view_modes:
+            return None, error_factory(
+                409,
+                f"{REASON_SCENE_TARGET_INVALID}: scene={scene_key} view_type={view_type}",
+            )
+
+    if menu_id > 0:
+        try:
+            menu = env["ir.ui.menu"].sudo().browse(menu_id).exists()
+        except Exception:
+            menu = None
+        if not menu:
+            return None, error_factory(
+                409,
+                f"{REASON_SCENE_TARGET_INVALID}: scene={scene_key} menu={menu_id} is missing",
+            )
+        menu_action_id = _positive_int(getattr(menu, "action", False))
+        if menu_action_id and action_id > 0 and menu_action_id != action_id:
+            return None, error_factory(
+                409,
+                f"{REASON_SCENE_TARGET_INVALID}: scene={scene_key} menu/action mismatch",
+            )
+        if menu_action_id and action_id <= 0:
+            return None, error_factory(
+                409,
+                f"{REASON_SCENE_TARGET_INVALID}: scene={scene_key} action target is missing",
+            )
+
+    view_xmlid = str(target.get("view_xmlid") or target.get("viewXmlId") or "").strip()
+    if view_xmlid:
+        view = _xmlid_record_id(env, view_xmlid)
+        view_record = env["ir.ui.view"].sudo().browse(view).exists() if view > 0 else None
+        if not view_record:
+            return None, error_factory(
+                409,
+                f"{REASON_SCENE_TARGET_INVALID}: scene={scene_key} view={view_xmlid} is missing",
+            )
+        view_model = str(view_record.model or "").strip()
+        if model and view_model != model:
+            return None, error_factory(
+                409,
+                f"{REASON_SCENE_TARGET_INVALID}: scene={scene_key} view model={view_model}",
+            )
+        if view_type and str(view_record.type or "").strip().lower() != view_type:
+            return None, error_factory(
+                409,
+                f"{REASON_SCENE_TARGET_INVALID}: scene={scene_key} view type mismatch",
+            )
+
+    native_params = dict(params)
+    native_params.update({
+        "source_type": "ui.contract",
+        "scene_key": scene_key,
+    })
+    native_params.pop("sourceType", None)
+    native_params.pop("entry_intent", None)
+    native_params.pop("intent", None)
+    if action_id > 0:
+        native_params["action_id"] = action_id
+    if menu_id > 0:
+        native_params["menu_id"] = menu_id
+    if model:
+        native_params["model"] = model
+    if view_type:
+        native_params["view_type"] = view_type
+
+    record_id_from = str(
+        target.get("record_id_from") or target.get("recordIdFrom") or ""
+    ).strip()
+    if record_id_from:
+        if not re.fullmatch(r"[a-z][a-z0-9_]*", record_id_from):
+            return None, error_factory(
+                409,
+                f"{REASON_SCENE_TARGET_INVALID}: scene={scene_key} invalid record_id_from",
+            )
+        context = params.get("context") if isinstance(params.get("context"), dict) else {}
+        raw_record_id = (
+            params.get(record_id_from)
+            or params.get("record_id")
+            or params.get("recordId")
+            or context.get(record_id_from)
+        )
+        record_id = _positive_int(raw_record_id)
+        if record_id <= 0:
+            return None, error_factory(
+                409,
+                f"{REASON_SCENE_RECORD_CONTEXT_INVALID}: scene={scene_key} "
+                f"requires context key {record_id_from}",
+            )
+        native_params["record_id"] = record_id
+        native_context = (
+            dict(native_params.get("context"))
+            if isinstance(native_params.get("context"), dict)
+            else {}
+        )
+        native_context.update({
+            "active_id": record_id,
+            "active_ids": [record_id],
+            "active_model": model,
+        })
+        native_params["context"] = native_context
+    return native_params, None
 
 
 def _find_scene_declaration(declarations: Any, scene_key: str) -> dict[str, Any]:

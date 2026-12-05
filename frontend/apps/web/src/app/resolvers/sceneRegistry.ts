@@ -11,7 +11,9 @@ export interface SceneTarget {
   action_xmlid?: string;
   model?: string;
   view_mode?: string;
+  view_xmlid?: string;
   record_id?: number | string;
+  record_id_from?: string;
   record_entry?: unknown;
   route?: string;
 }
@@ -351,6 +353,8 @@ function toSceneFromSceneReadyEntry(entry: unknown): Scene | null {
     menu_id: menuId > 0 ? menuId : undefined,
     model: asText(targetRow.model) || undefined,
     view_mode: asText(targetRow.view_mode) || undefined,
+    view_xmlid: asText(targetRow.view_xmlid) || undefined,
+    record_id_from: asText(targetRow.record_id_from) || undefined,
   };
   for (const key of ['record_entry'] as const) {
     if (Object.prototype.hasOwnProperty.call(targetRow, key)) {

@@ -921,7 +921,6 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
     def test_polymorphic_contract_selects_real_producer_decoder_chain(self):
         for path in (
             "addons/smart_core/core/unified_page_contract_v2_assembler.py",
-            "addons/smart_core/handlers/ui_contract_v2.py",
             "frontend/apps/web/src/app/contracts/v2/fieldDescriptor.ts",
             "frontend/apps/web/src/app/contracts/v2/types.ts",
             "docs/architecture/p0_contract_producer_01/contract_v2_field_descriptor.schema.json",
@@ -933,6 +932,10 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertIn("verify.contract.polymorphic_reference.integration", select_targets([path]))
                 self.assertIn("verify.contract.relation_active_actions.integration", select_targets([path]))
+        handler_targets = select_targets(["addons/smart_core/handlers/ui_contract_v2.py"])
+        self.assertIn("verify.unified_page_contract.v2.assembler", handler_targets)
+        self.assertNotIn("verify.contract.polymorphic_reference.integration", handler_targets)
+        self.assertNotIn("verify.contract.relation_active_actions.integration", handler_targets)
         self.assertNotIn("verify.contract.polymorphic_reference.integration", select_targets([
             "addons/smart_construction_core/models/core/payment_request.py",
         ]))
@@ -2319,7 +2322,17 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             "addons/smart_construction_scene/scenes/projects/projects.intake.scene.yaml",
         ):
             with self.subTest(path=path):
-                self.assertEqual(select_targets([path]), expected)
+                if path.endswith("register_scene_providers.py"):
+                    self.assertEqual(
+                        select_targets([path]),
+                        [
+                            "verify.frontend.scene_entry_contract.unit",
+                            "verify.navigation.publication_consumers.unit",
+                            "verify.scene.provider.registry.guard",
+                        ],
+                    )
+                else:
+                    self.assertEqual(select_targets([path]), expected)
 
     def test_moved_industry_orm_selects_both_owning_module_baselines(self):
         self.assertEqual(select_targets([
@@ -2835,10 +2848,9 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
         self.assertEqual(
             select_targets(["addons/smart_construction_core/core_extension.py"]),
             [
-                "verify.daily.permission_truth.capability.orm",
+                "verify.frontend.collection_row_action_identity.unit",
                 "verify.native_view.workflow_action_coverage",
-                "verify.page.finalize.authority.orm",
-                "verify.page.project_finalize.authority.orm",
+                "verify.navigation.publication_consumers.unit",
                 "verify.unified_page_contract.v2.assembler",
             ],
         )
@@ -2854,7 +2866,6 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
         )
         for path in (
             "addons/smart_construction_scene/models/product_policy.py",
-            "addons/smart_construction_scene/tests/test_tenant_scene_activation.py",
         ):
             with self.subTest(path=path):
                 self.assertEqual(
@@ -2864,6 +2875,16 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
                         "verify.navigation.publication_consumers.unit",
                     ],
                 )
+        self.assertEqual(
+            select_targets([
+                "addons/smart_construction_scene/tests/test_tenant_scene_activation.py",
+            ]),
+            [
+                "verify.navigation.publication_consumers.unit",
+                "verify.scenario.center_projection.guard",
+                "verify.test.coverage.registry",
+            ],
+        )
         self.assertEqual(
             select_targets(["addons/smart_construction_core/models/support/product_scenario.py"]),
             [
@@ -3102,6 +3123,7 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
                 "verify.product_center.policy.unit",
                 "verify.role_capability_group_authority.unit",
                 "verify.role_surface.landing.contract.unit",
+                "verify.unified_page_contract.v2.stable_projection",
                 "verify.workflow_action_semantics.guard",
             ],
         )
@@ -3168,10 +3190,9 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
         self.assertEqual(
             select_targets(["addons/smart_construction_core/core_extension.py"]),
             [
-                "verify.daily.permission_truth.capability.orm",
+                "verify.frontend.collection_row_action_identity.unit",
                 "verify.native_view.workflow_action_coverage",
-                "verify.page.finalize.authority.orm",
-                "verify.page.project_finalize.authority.orm",
+                "verify.navigation.publication_consumers.unit",
                 "verify.unified_page_contract.v2.assembler",
             ],
         )
@@ -3291,13 +3312,11 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             expected = [
                 "verify.frontend.lint.src",
                 "verify.frontend.navigation_shell.unit",
+                "verify.frontend.route_query.unit",
                 "verify.frontend.scene_entry_contract.unit",
                 "verify.frontend.systemic.convergence.static",
                 "verify.frontend.typecheck.strict",
             ]
-            if path.endswith("/SceneView.vue"):
-                expected.insert(2, "verify.frontend.product_page_header.unit")
-                expected.insert(3, "verify.frontend.route_query.unit")
             self.assertEqual(
                 select_targets([path]),
                 expected,
@@ -3405,6 +3424,18 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
         ):
             with self.subTest(path=path):
                 targets = select_targets([path])
+                if path.endswith("/ui_contract_v2.py"):
+                    self.assertEqual(
+                        targets,
+                        [
+                            "verify.frontend.product_language.guard",
+                            "verify.node_component_validation.unit",
+                            "verify.scene.declaration.ownership.unit",
+                            "verify.unified_page_contract.v2.assembler",
+                            "verify.unified_page_contract.v2.stable_projection",
+                        ],
+                    )
+                    continue
                 self.assertIn("verify.business_config.formal_list.unit", targets)
                 self.assertIn("verify.unified_page_contract.v2.assembler", targets)
                 self.assertIn("verify.contract.entry_equivalence.guard", targets)
@@ -3569,7 +3600,6 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             "addons/smart_core/core/draft_feedback.py",
             "addons/smart_core/core/node_component_validation.py",
             "addons/smart_core/tests/test_native_advisory.py",
-            "addons/smart_core/tests/test_node_component_validation.py",
             "addons/smart_construction_core/tests/test_conditioned_processing_feedback.py",
             "addons/smart_construction_core/tests/test_company_project_refund_feedback.py",
         ):
@@ -3581,6 +3611,15 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
                     "verify.local.dev.conditioned.feedback.orm",
                     targets,
                 )
+        self.assertEqual(
+            select_targets([
+                "addons/smart_core/tests/test_node_component_validation.py",
+            ]),
+            [
+                "verify.node_component_validation.unit",
+                "verify.test.coverage.registry",
+            ],
+        )
 
     def test_presentation_vocabulary_change_routes_to_the_parity_guard(self) -> None:
         # The projection publishes declared presentation tokens and the renderer
@@ -6892,6 +6931,20 @@ def remote_integration_targets(targets):
         self.assertEqual(payload['recordedChecks']['second']['status'], 'blocked')
         self.assertIn('verify.test', payload['blockedTargets'])
         self.assertNotIn('verify.test', payload['targets'])
+
+    def test_recorded_checks_do_not_execute_without_a_current_path_owner(self):
+        self.fixture.run["checks"]["unrelated"] = {
+            "target": "verify.other",
+            "inputs": ["source/a.py"],
+            "kind": "offline",
+        }
+        self.fixture.save()
+        output = io.StringIO()
+        with redirect_stdout(output):
+            iteration_plan(self.fixture.root)
+        payload = json.loads(output.getvalue().split('] ', 1)[1])
+        self.assertIn("unrelated", payload["recordedChecks"])
+        self.assertNotIn("verify.other", payload["targets"])
 
     def test_missing_registration_cannot_trigger_full_branch_inventory(self):
         from scripts.ops.agent_run_context import RunError

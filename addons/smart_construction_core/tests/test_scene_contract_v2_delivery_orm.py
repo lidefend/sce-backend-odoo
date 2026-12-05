@@ -1,32 +1,51 @@
 # -*- coding: utf-8 -*-
-"""Real ORM proof for Composite Scene delivery through final Contract V2."""
+"""Real ORM proof for Atomic Scene delivery through the native Contract V2 path."""
 
 import types
 
+from odoo.exceptions import AccessError
 from odoo.tests.common import TransactionCase, tagged
 
-from odoo.addons.smart_core.handlers.ui_contract_v2 import UiContractV2Handler
-from odoo.addons.smart_construction_core.services.project_authorization_service import (
-    ProjectAuthorizationService,
+from odoo.addons.smart_core.core.contract_version_negotiation import (
+    WEB_CLIENT_CONTRACT_CAPABILITIES,
 )
+from odoo.addons.smart_core.handlers.ui_contract_v2 import UiContractV2Handler
 
 
 @tagged(
     "post_install",
     "-at_install",
     "smart_construction_core",
-    "scene_contract_v2_composite_orm",
+    "scene_contract_v2_atomic_native_orm",
 )
-class TestCompositeSceneContractV2Orm(TransactionCase):
+class TestAtomicSceneNativeDeliveryOrm(TransactionCase):
     def _envelope(self, result):
-        envelope = result.to_legacy_dict() if hasattr(result, "to_legacy_dict") else result
-        self.assertTrue(envelope.get("ok", True), envelope)
-        return envelope
+        return result.to_legacy_dict() if hasattr(result, "to_legacy_dict") else result
 
-    def test_composite_scene_uses_the_same_contract_v2_envelope(self):
-        caller = self.env["res.users"].with_context(no_reset_password=True).create({
-            "name": "Composite Contract V2 caller",
-            "login": "composite_contract_v2_caller",
+    def _handler(self, user):
+        return UiContractV2Handler(
+            self.env(user=user),
+            su_env=self.env["ir.model"].sudo().env,
+            request=types.SimpleNamespace(
+                httprequest=types.SimpleNamespace(headers={}),
+            ),
+        )
+
+    def _request(self, **params):
+        return {
+            "source_type": "scene_contract",
+            "scene_key": "project.management",
+            "client_type": "web_pc",
+            "accepted_contract_versions": ["2.7.x"],
+            "client_contract_capabilities": list(WEB_CLIENT_CONTRACT_CAPABILITIES),
+            "delivery_profile": "full",
+            **params,
+        }
+
+    def _caller(self):
+        return self.env["res.users"].with_context(no_reset_password=True).create({
+            "name": "Atomic Contract V2 caller",
+            "login": "atomic_contract_v2_caller",
             "company_id": self.env.company.id,
             "company_ids": [(6, 0, self.env.company.ids)],
             "groups_id": [(6, 0, [
@@ -34,51 +53,73 @@ class TestCompositeSceneContractV2Orm(TransactionCase):
                 self.env.ref("smart_construction_core.group_sc_cap_project_manager").id,
             ])],
         })
+
+    def test_project_management_uses_declared_native_action_and_view(self):
+        caller = self._caller()
+        scene = self.env["sc.scene"].sudo().search([
+            ("code", "=", "project.management"),
+        ], limit=1)
+        self.assertTrue(scene)
+        self.assertEqual(scene.active_version_id.payload_json.get("scene_type"), "atomic")
+        self.assertEqual(
+            scene.active_version_id.payload_json["target"]["record_id_from"],
+            "project_id",
+        )
         project = self.env["project.project"].create({
-            "name": "Composite Contract V2 project",
+            "name": "Atomic Contract V2 project",
             "company_id": self.env.company.id,
             "manager_id": caller.id,
             "user_id": caller.id,
         })
-        caller_env = self.env(user=caller)
-        self.assertFalse(caller_env.su)
-        self.assertTrue(caller_env["project.project"].search([("id", "=", project.id)]))
-        resolution = ProjectAuthorizationService(caller_env).resolve(project_id=project.id)
-        self.assertTrue(resolution.available, resolution.diagnostics)
+        result = self._envelope(self._handler(caller).handle(
+            self._request(project_id=project.id)
+        ))
+        self.assertTrue(result.get("ok"), result)
 
-        handler = UiContractV2Handler(
-            caller_env,
-            su_env=self.env["ir.model"].sudo().env,
-            request=types.SimpleNamespace(
-                httprequest=types.SimpleNamespace(headers={}),
-            ),
-        )
-        result = self._envelope(handler.handle({
-            "source_type": "scene_contract",
-            "scene_key": "project.management",
-            "project_id": project.id,
-            "client_type": "web_pc",
-            "accepted_contract_versions": ["2.7.x"],
-            "client_contract_capabilities": [
-                "container_tree.v2",
-                "data_source.v2",
-                "action_rule.v2",
-            ],
-            "delivery_profile": "full",
-        }))
         contract = result["data"]
         envelope = contract["sceneEnvelope"]
+        action = self.env.ref("smart_construction_core.action_project_dashboard")
+        menu = self.env.ref("smart_construction_core.menu_sc_project_management_scene")
+        view = self.env.ref(
+            "smart_construction_core.view_project_dashboard_readonly_form"
+        )
+
         self.assertEqual(envelope["schemaVersion"], "1.0.0")
         self.assertEqual(envelope["identity"]["key"], "project.management")
-        self.assertEqual(envelope["identity"]["organization"], "composite")
+        self.assertEqual(envelope["identity"]["organization"], "atomic")
         self.assertEqual(envelope["admission"]["mode"], "scene")
-        self.assertEqual(result["meta"]["source_type"], "page_orchestration")
+        self.assertEqual(envelope["nativeTarget"]["actionId"], action.id)
+        self.assertEqual(envelope["nativeTarget"]["menuId"], menu.id)
+        self.assertEqual(envelope["nativeTarget"]["model"], "project.project")
+        self.assertEqual(envelope["nativeTarget"]["viewType"], "form")
+        self.assertEqual(contract["pageInfo"]["viewType"], "form")
+        self.assertEqual(contract["dataContract"]["mainData"]["id"], project.id)
+        self.assertEqual(view.model, "project.project")
+        self.assertEqual(result["meta"]["source_type"], "native_form_projection")
         self.assertNotIn("page_orchestration", contract)
-        blocks = [
-            widget
-            for container in contract["layoutContract"]["containerTree"]
-            for widget in container.get("widgetList") or []
-        ]
-        self.assertTrue(blocks)
-        self.assertTrue(all(widget["componentConfig"].get("blockType") for widget in blocks))
-        self.assertIn("progress", contract["dataContract"]["dataSource"])
+        self.assertTrue(
+            contract["layoutContract"]["containerTree"],
+            "the native form projection must retain the selected native view",
+        )
+
+    def test_missing_declared_record_context_fails_closed(self):
+        result = self._envelope(self._handler(self._caller()).handle(self._request()))
+        self.assertFalse(result.get("ok", True))
+        self.assertEqual(result["error"]["code"], 409)
+        self.assertIn("SCENE_RECORD_CONTEXT_INVALID", result["error"]["message"])
+
+    def test_declared_record_context_is_revalidated_by_record_rules(self):
+        caller = self._caller()
+        other_company = self.env["res.company"].create({
+            "name": "Atomic Contract V2 other company",
+        })
+        other_project = self.env["project.project"].create({
+            "name": "Atomic Contract V2 denied project",
+            "company_id": other_company.id,
+            "manager_id": caller.id,
+            "user_id": caller.id,
+        })
+        with self.assertRaises(AccessError):
+            self._handler(caller).handle(
+                self._request(project_id=other_project.id)
+            )

@@ -219,7 +219,6 @@ for (const viewType of ['calendar', 'hierarchy', 'activity']) {
     target: {
       route: '/s/project.management',
       scene_key: 'project.management',
-      entry_intent: 'project.dashboard.enter',
       query: { project_id: '${id}' },
     },
   });

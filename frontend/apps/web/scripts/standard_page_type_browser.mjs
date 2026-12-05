@@ -1205,16 +1205,22 @@ try {
     assert.ok(['all', 'home'].includes(sceneSelection), 'known scene selection');
     const sceneTargets = [
       ['fixture_role_finance', [['workspace.home', 'workspace.home.enter']]],
-      ['fixture_role_executive', [['dashboard.company', 'dashboard.company.enter'], ['project.management', 'project.dashboard.enter']]],
+      ['fixture_role_executive', [['dashboard.company', 'dashboard.company.enter'], ['project.management', 'ui.contract.v2']]],
     ];
     for (const [role, entries] of (sceneSelection === 'home' ? sceneTargets.slice(0, 1) : sceneTargets)) {
       const { page, ctx } = await login(role);
       for (const [scene, intent] of entries) {
         const before = report.sceneEntryCalls?.length || 0;
-        const entryResponse = page.waitForResponse(response => response.request().postDataJSON()?.intent === (scene === 'workspace.home' ? 'my.work.summary' : intent), { timeout: 60000 }).then(response => ({ response }), error => ({ error }));
+        const expectedIntent = scene === 'workspace.home' ? 'my.work.summary' : intent;
+        const entryResponse = page.waitForResponse(response => response.request().postDataJSON()?.intent === expectedIntent, { timeout: 60000 }).then(response => ({ response }), error => ({ error }));
         await page.goto(`${base}/s/${scene}${scene === 'project.management' ? '?project_id=10' : ''}`);
         const home = scene === 'workspace.home';
-        const surface = page.locator(`[data-semantic-component="${home ? 'HomeView' : 'SceneContractBlockGridView'}"]`);
+        const surfaceComponent = home
+          ? 'HomeView'
+          : scene === 'project.management'
+            ? 'ContractFormPage'
+            : 'SceneContractBlockGridView';
+        const surface = page.locator(`[data-semantic-component="${surfaceComponent}"]`);
         const entryResult = await entryResponse;
         if (entryResult.error) throw entryResult.error;
         await surface.waitFor({ timeout: 60000 });

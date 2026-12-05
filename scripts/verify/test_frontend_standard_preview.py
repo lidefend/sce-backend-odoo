@@ -647,10 +647,18 @@ class SceneEntryRuntimeProbeTest(unittest.TestCase):
         handler.return_value.handle.side_effect = [SimpleNamespace(ok=True, data={
             'navigation': {'route_authority': {'primary_actions': [{'scene_key': key, 'action_id': 51}]}},
             'scene_ready_contract': {'scenes': [] if missing else [{'scene': {'key': key, 'title': 'Declared'},
-                'meta': {'target': {'intent': intent}}}]}})
-            for key, intent in [('workspace.home', 'workspace.home.enter'),
-                                ('dashboard.company', 'dashboard.company.enter'),
-                                ('project.management', 'project.dashboard.enter')]]
+                'meta': {'target': target}}]}})
+            for key, target in [
+                ('workspace.home', {'intent': 'workspace.home.enter'}),
+                ('dashboard.company', {'intent': 'dashboard.company.enter'}),
+                ('project.management', {
+                    'action_id': 676,
+                    'menu_id': 380,
+                    'model': 'project.project',
+                    'view_mode': 'form',
+                    'record_id_from': 'project_id',
+                }),
+            ]]
         namespace = {'_env': lambda: base, 'SystemInitHandler': handler, 'json': json, 'load_scene_configs': lambda actor: []}
         exec(compile(ast.Module(body=[method], type_ignores=[]), str(path), 'exec'), namespace)
         self.base, self.handler = base, handler

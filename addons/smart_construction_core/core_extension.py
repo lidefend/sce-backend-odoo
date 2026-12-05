@@ -183,7 +183,6 @@ _PROJECT_DASHBOARD_ROW_ACTION = {
     "target": {
         "route": "/s/project.management",
         "scene_key": "project.management",
-        "entry_intent": "project.dashboard.enter",
         "query": {"project_id": "${id}"},
     },
     "trigger": "row_click",

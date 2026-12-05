@@ -87,22 +87,6 @@ def _load_module(path: Path, module_name: str):
 
 
 def _register_fallback_providers(registry: SceneProviderRegistry, addons_root: Path) -> None:
-    project_dashboard_candidates = [
-        addons_root / "smart_construction_scene" / "profiles" / "project_dashboard_scene_content.py",
-        addons_root / "smart_construction_scene" / "services" / "project_dashboard_scene_content.py",
-    ]
-    for index, path in enumerate(project_dashboard_candidates):
-        registry.register(
-            SceneContentProvider(
-                scene_key="project.dashboard",
-                provider_key=f"construction.project_dashboard.fallback.{index + 1}",
-                module_name="smart_construction_scene",
-                provider_path=path,
-                priority=200 - index,
-                source="fallback_candidates",
-            )
-        )
-
     scene_registry_candidates = [
         addons_root / "smart_construction_scene" / "profiles" / "scene_registry_content.py",
         addons_root / "smart_construction_scene" / "services" / "scene_registry_content.py",

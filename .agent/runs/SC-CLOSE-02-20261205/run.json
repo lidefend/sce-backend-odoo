@@ -5,14 +5,22 @@
     ".agent/active-runs.json",
     ".agent/goals/SC-CLOSE-02-20261205.yaml",
     ".agent/runs/SC-CLOSE-02-20261205/run.json",
-    "addons/smart_core/core/scene_entry_contract_compiler.py",
     "addons/smart_core/core/scene_contract_builder.py",
+    "addons/smart_core/core/scene_entry_contract_compiler.py",
+    "addons/smart_core/core/scene_ready_contract_builder.py",
     "addons/smart_core/core/unified_page_contract_v2_assembler.py",
     "addons/smart_core/handlers/ui_contract_v2.py",
+    "addons/smart_core/handlers/ui_contract_v2_authority.py",
     "addons/smart_core/tests/test_ui_contract_v2_boundaries.py",
     "addons/smart_core/tests/test_ui_contract_v2_revalidation_orm.py",
     "addons/smart_core/tests/test_node_component_validation.py",
+    "addons/smart_core/tests/test_scene_ready_contract_builder_semantic_consumption.py",
     "addons/smart_construction_core/handlers/project_dashboard_enter.py",
+    "addons/smart_construction_core/core_extension.py",
+    "addons/smart_construction_core/core_extension_policy_maps.py",
+    "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json",
+    "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json.sha256",
+    "addons/smart_construction_core/data/product_menu_source.json",
     "addons/smart_construction_core/tests/test_project_dashboard_entry_backend.py",
     "addons/smart_construction_core/tests/test_scene_contract_v2_delivery_orm.py",
     "addons/smart_construction_core/tests/__init__.py",
@@ -27,23 +35,46 @@
     "docs/engineering_convergence/test_inventory_summary.md",
     "docs/frontend_productization/decision-authority-inventory-v1.json",
     "docs/frontend_productization/rendering-detail/component-driver-takeover-inventory-v1.json",
+    "frontend/apps/web/scripts/collection_row_action_identity_test.ts",
     "frontend/apps/web/scripts/contract_v2_runtime_policy_test.ts",
     "frontend/apps/web/scripts/readonly_block_component_test.mjs",
     "frontend/apps/web/scripts/scene_entry_contract_test.ts",
+    "frontend/apps/web/scripts/standard_page_type_browser.mjs",
+    "frontend/apps/web/src/app/resolvers/sceneRegistry.ts",
+    "frontend/apps/web/src/app/sceneEntryContract.ts",
     "frontend/apps/web/src/app/contracts/v2/client.ts",
     "frontend/apps/web/src/app/contracts/v2/pageRendererProjection.ts",
     "frontend/apps/web/src/views/SceneContractBlockGridView.vue",
     "frontend/apps/web/src/views/SceneView.vue",
     "make/frontend.mk",
     "make/ci.mk",
+    "make/guards.mk",
     "config/ci/backend_module_runtime_weights_v1.json",
     "config/ci/contract_generation_mechanisms_v1.json",
+    "scripts/verify/baselines/formal_business_product_menu_policy_v1.json",
+    "scripts/verify/baselines/formal_business_product_menu_policy_v1.json.sha256",
+    "scripts/verify/business_config_approval_runtime_smoke.py",
+    "scripts/verify/business_entry_matrix_runtime_route.test.mjs",
     "scripts/verify/frontend_contract_projection_authority_guard.py",
     "scripts/verify/frontend_localized_display_contract_test.ts",
     "scripts/verify/test_frontend_contract_projection_authority_guard.py",
     "scripts/verify/frontend_dev_incremental.py",
     "scripts/verify/test_frontend_dev_incremental.py",
     "scripts/verify/test_coverage_registry.yaml",
+    "scripts/verify/registry.yaml",
+    "scripts/verify/scene_declaration_ownership_guard.py",
+    "scripts/verify/test_scene_declaration_ownership_guard.py",
+    "scripts/verify/scene_provider_registry_guard.py",
+    "scripts/verify/test_frontend_standard_preview.py",
+    "addons/smart_scene/core/scene_provider_registry.py",
+    "addons/smart_construction_scene/bootstrap/register_scene_providers.py",
+    "addons/smart_construction_scene/core_extension.py",
+    "addons/smart_construction_scene/data/project_management_scene.xml",
+    "addons/smart_construction_scene/data/sc_scene_layout.xml",
+    "addons/smart_construction_scene/profiles/scene_registry_content.py",
+    "addons/smart_construction_scene/services/scenario_dependency_diagnosis.py",
+    "addons/smart_construction_scene/tests/test_action_only_scene_semantic_supply.py",
+    "addons/smart_construction_scene/tests/test_tenant_scene_activation.py",
     "scripts/verify/unified_page_contract_v2_assembler_guard.py",
     "scripts/ci/test_backend_suite_plan.py"
   ],
@@ -55,7 +86,7 @@
     "local_targeted": {
       "status": "required",
       "entrypoint": "make ci.local.iteration",
-      "reason": "Validate Contract V2 boundary/assembler, frontend decoder/runtime, generated inventories and one focused real-ORM Composite scene."
+      "reason": "Validate precise Scene/native target admission, Contract V2 assembly, frontend record-context projection, generated inventories and affected CI selector tooling."
     },
     "remote_integration": {
       "status": "required",
@@ -79,20 +110,20 @@
     "smart_core": {
       "target": "verify.smart_core.close_02.module_baseline",
       "status": "deferred_remote",
-      "reason": "P0 handler/compiler behavior changes; exact-head remote integration owns exhaustive coverage while local runs focused non-zero contract and Composite ORM tests."
+      "reason": "P0 Scene-to-native-target admission and Contract V2 behavior changes; exact-head remote owns exhaustive coverage while local runs focused non-zero contract tests."
     },
     "smart_construction_core": {
       "target": "verify.smart_construction_core.module_baseline",
       "status": "deferred_remote",
-      "reason": "Project dashboard entry output changes; local runs focused contract evidence and exact-head remote owns full module coverage."
+      "reason": "The project dashboard row now enters the declared Atomic native target; exact-head remote owns full module coverage."
     }
   },
   "checks": {
     "ui_contract_v2_boundaries": {
       "target": "verify.node_component_validation.unit",
       "inputs": [
-        "addons/smart_core/core/scene_entry_contract_compiler.py",
         "addons/smart_core/handlers/ui_contract_v2.py",
+        "addons/smart_core/handlers/ui_contract_v2_authority.py",
         "addons/smart_core/tests/test_node_component_validation.py",
         "addons/smart_core/tests/test_ui_contract_v2_boundaries.py",
         "addons/smart_core/core/unified_page_contract_v2_assembler.py"
@@ -102,8 +133,8 @@
     "contract_assembler": {
       "target": "verify.unified_page_contract.v2.assembler",
       "inputs": [
-        "addons/smart_core/core/scene_entry_contract_compiler.py",
         "addons/smart_core/handlers/ui_contract_v2.py",
+        "addons/smart_core/handlers/ui_contract_v2_authority.py",
         "addons/smart_core/core/unified_page_contract_v2_assembler.py",
         "addons/smart_core/tests/test_node_component_validation.py",
         "addons/smart_core/tests/test_ui_contract_v2_boundaries.py",
@@ -142,6 +173,8 @@
         "frontend/apps/web/scripts/readonly_block_component_test.mjs",
         "frontend/apps/web/scripts/contract_v2_runtime_policy_test.ts",
         "frontend/apps/web/scripts/scene_entry_contract_test.ts",
+        "frontend/apps/web/scripts/collection_row_action_identity_test.ts",
+        "frontend/apps/web/scripts/standard_page_type_browser.mjs",
         "scripts/verify/frontend_contract_projection_authority_guard.py",
         "scripts/verify/test_frontend_contract_projection_authority_guard.py"
       ],
@@ -158,18 +191,151 @@
       ],
       "kind": "offline"
     },
-    "composite_scene_orm": {
-      "target": "verify.scene_contract.v2.composite.orm",
+    "scene_declaration_ownership": {
+      "target": "verify.scene.declaration.ownership.unit",
       "inputs": [
-        "addons/smart_core/core/scene_entry_contract_compiler.py",
+        "scripts/verify/scene_declaration_ownership_guard.py",
+        "scripts/verify/test_scene_declaration_ownership_guard.py",
+        "addons/smart_core/handlers/ui_contract_v2_authority.py",
+        "addons/smart_construction_scene/data/project_management_scene.xml"
+      ],
+      "kind": "offline"
+    },
+    "scene_provider_registry": {
+      "target": "verify.scene.provider.registry.guard",
+      "inputs": [
+        "scripts/verify/scene_provider_registry_guard.py",
+        "addons/smart_scene/core/scene_provider_registry.py",
+        "addons/smart_construction_scene/bootstrap/register_scene_providers.py"
+      ],
+      "kind": "offline"
+    },
+    "frontend_standard_preview": {
+      "target": "verify.frontend.standard_preview.unit",
+      "inputs": [
+        "scripts/verify/business_config_approval_runtime_smoke.py",
+        "scripts/verify/test_frontend_standard_preview.py",
+        "frontend/apps/web/scripts/standard_page_type_browser.mjs"
+      ],
+      "kind": "offline"
+    },
+    "navigation_publication_consumers": {
+      "target": "verify.navigation.publication_consumers.unit",
+      "inputs": [
+        "addons/smart_construction_scene/core_extension.py",
+        "addons/smart_construction_scene/profiles/scene_registry_content.py",
+        "addons/smart_construction_scene/services/scenario_dependency_diagnosis.py",
+        "addons/smart_construction_scene/tests/test_action_only_scene_semantic_supply.py",
+        "addons/smart_construction_scene/tests/test_tenant_scene_activation.py"
+      ],
+      "kind": "offline"
+    },
+    "ci_workflow_contract": {
+      "target": "verify.ci.workflow.contract",
+      "inputs": [
+        "make/ci.mk",
+        "make/guards.mk",
+        "config/ci/backend_module_runtime_weights_v1.json",
+        "config/ci/contract_generation_mechanisms_v1.json",
+        "scripts/ci/test_backend_suite_plan.py"
+      ],
+      "kind": "offline"
+    },
+    "guard_registry": {
+      "target": "verify.guard.registry",
+      "inputs": [
+        "scripts/verify/registry.yaml",
+        "make/guards.mk"
+      ],
+      "kind": "offline"
+    },
+    "test_coverage_registry": {
+      "target": "verify.test.coverage.registry",
+      "inputs": [
+        "scripts/verify/test_coverage_registry.yaml",
+        "scripts/verify/registry.yaml",
+        "scripts/verify/business_config_approval_runtime_smoke.py",
+        "scripts/verify/business_entry_matrix_runtime_route.test.mjs",
+        "scripts/verify/test_frontend_standard_preview.py",
+        "docs/audit/test_coverage_registry/test_coverage_registry.json"
+      ],
+      "kind": "offline"
+    },
+    "lane_coverage": {
+      "target": "verify.verification.lane_coverage",
+      "inputs": [
+        "make/ci.mk",
+        "make/guards.mk",
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/registry.yaml"
+      ],
+      "kind": "offline"
+    },
+    "frontend_lint_scripts": {
+      "target": "verify.frontend.lint.scripts",
+      "inputs": [
+        "frontend/apps/web/scripts/collection_row_action_identity_test.ts",
+        "frontend/apps/web/scripts/scene_entry_contract_test.ts",
+        "frontend/apps/web/scripts/standard_page_type_browser.mjs"
+      ],
+      "kind": "offline"
+    },
+    "frontend_lint_src": {
+      "target": "verify.frontend.lint.src",
+      "inputs": [
+        "frontend/apps/web/src/app/resolvers/sceneRegistry.ts",
+        "frontend/apps/web/src/app/sceneEntryContract.ts",
+        "frontend/apps/web/src/views/SceneView.vue"
+      ],
+      "kind": "offline"
+    },
+    "frontend_typecheck": {
+      "target": "verify.frontend.typecheck.strict",
+      "inputs": [
+        "frontend/apps/web/src/app/resolvers/sceneRegistry.ts",
+        "frontend/apps/web/src/app/sceneEntryContract.ts",
+        "frontend/apps/web/src/views/SceneView.vue"
+      ],
+      "kind": "offline"
+    },
+    "frontend_systemic_convergence": {
+      "target": "verify.frontend.systemic.convergence.static",
+      "inputs": [
+        "frontend/apps/web/src/app/resolvers/sceneRegistry.ts",
+        "frontend/apps/web/src/app/sceneEntryContract.ts",
+        "frontend/apps/web/src/views/SceneView.vue"
+      ],
+      "kind": "offline"
+    },
+    "native_view_workflow_action_coverage": {
+      "target": "verify.native_view.workflow_action_coverage",
+      "inputs": [
+        "addons/smart_construction_core/core_extension.py"
+      ],
+      "kind": "offline"
+    },
+    "stable_projection": {
+      "target": "verify.unified_page_contract.v2.stable_projection",
+      "inputs": [
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "addons/smart_construction_core/core_extension_policy_maps.py"
+      ],
+      "kind": "offline"
+    },
+    "atomic_native_scene_orm": {
+      "target": "verify.scene_contract.v2.atomic_native.orm",
+      "inputs": [
         "addons/smart_core/core/unified_page_contract_v2_assembler.py",
         "addons/smart_core/handlers/ui_contract_v2.py",
         "addons/smart_core/handlers/ui_contract_v2_authority.py",
         "addons/smart_core/core/contract_lifecycle.py",
+        "addons/smart_construction_core/actions/project_native_action_overrides.xml",
+        "addons/smart_construction_core/views/core/project_views.xml",
+        "addons/smart_construction_scene/data/project_management_scene.xml",
         "addons/smart_construction_core/tests/test_scene_contract_v2_delivery_orm.py"
       ],
       "readback": {
-        "artifact": ".runtime/agent-runs/SC-CLOSE-02-20261205/composite_scene_orm.readback.json"
+        "artifact": ".runtime/agent-runs/SC-CLOSE-02-20261205/atomic_native_scene_orm.readback.json"
       },
       "kind": "runtime"
     },
@@ -188,7 +354,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Owner-authorized exact-head publication and remote CI, or proceed to the next approved SC-CLOSE stage; no PR, merge or deployment was performed in this batch.",
+  "next_exact_step": "Commit the verified candidate, publish it to PR #1144, and inspect required checks bound to the resulting exact HEAD.",
   "id": "SC-CLOSE-02-20261205",
   "branch": "feature/sc-close-02-unified-runtime-20261205",
   "status": "verification_pending",

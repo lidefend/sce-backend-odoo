@@ -383,7 +383,6 @@ ROLE_SURFACE_OVERRIDES = {
             "projects.ledger",
             "projects.list",
             "project.management",
-            "project.dashboard",
             "my_work.workspace",
         ],
         "menu_xmlids": [
@@ -794,7 +793,7 @@ NAV_MENU_SCENE_MAP = {
 
 NAV_ACTION_SCENE_MAP = {
     "smart_construction_core.action_sc_project_list": "projects.list",
-    "smart_construction_core.action_project_dashboard": "projects.dashboard",
+    "smart_construction_core.action_project_dashboard": "project.management",
     "smart_construction_core.action_project_dictionary": "data.dictionary",
     "smart_construction_core.action_project_cost_code": "config.project_cost_code",
     "smart_construction_core.action_sc_dashboard_cost_cockpit_fact": "cost.control",

@@ -1370,6 +1370,11 @@ entries:
   date: '2026-08-27'
   wire_or_retire: file-consumed
   reason: consumed only by scripts/tests; no governed make/workflow entry
+- script: scene_declaration_ownership_guard.py
+  status: active
+  owner: platform-team
+  date: '2026-12-05'
+  reason: governed by verify.scene.declaration.ownership.unit
 - script: scene_governance_payment_entry_branch_closure_export.py
   status: orphan
   owner: platform-team
@@ -1991,6 +1996,11 @@ entries:
   owner: platform-team
   date: '2026-09-08'
   reason: 'Governed unittest module invocation in: verify.scene.company_snapshot.collect'
+- script: test_scene_declaration_ownership_guard.py
+  status: active
+  owner: platform-team
+  date: '2026-12-05'
+  reason: 'Governed unittest module invocation in: verify.scene.declaration.ownership.unit'
 - script: test_static_suite_frontend_toolchain_guard.py
   status: active
   owner: platform-team

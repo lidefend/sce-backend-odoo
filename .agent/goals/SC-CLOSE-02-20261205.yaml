@@ -1,26 +1,26 @@
 schema_version: 1
 goal:
   id: SC-CLOSE-02-20261205
-  title: Unify Composite Scene delivery through final Contract V2 and one frontend runtime
+  title: Unify Scene admission, native capability delivery, and Contract V2 consumption
   status: verification_pending
   kind: governed_delivery
   baseline_sha: 0abc619afffabae54137c091fa4964d7c68d56b4
-  formal_product_layer: P0 with a bounded P1 scene-content adapter
-  layer_target: Composite Scene entry compilation and Contract V2 frontend consumption
-  module: smart_core, smart_construction_core, and frontend Contract V2 runtime
-  standard_vs_user_specific: platform-neutral delivery mechanism
+  formal_product_layer: P0 mechanism with bounded P1 native scene declarations
+  layer_target: Scene-to-native-target admission and Contract V2 frontend consumption
+  module: smart_core, smart_construction_core, smart_construction_scene, and frontend Contract V2 runtime
+  standard_vs_user_specific: platform-neutral delivery mechanism with construction-native entry declarations
   why_here: >
-    Final Contract V2 production, Scene envelope preservation and the single
-    decoder/store/runtime are platform protocol responsibilities. Project
-    dashboard content remains a P1 provider reference.
+    Contract V2 production, Scene admission and the single decoder/store/runtime
+    are platform protocol responsibilities. Native menu/action/view/model facts
+    remain owned by the construction product module and its scene declaration.
   why_not_elsewhere: >
-    The frontend must not synthesize PageOrchestrationContract or fetch block
-    semantics on its own; Scene must not become a second page protocol.
+    The frontend must not synthesize page contracts or business facts. Scene must
+    not become a second page producer, and P0 must not absorb P1 page content.
   blast_radius:
-    - project.management and all entry intents using BaseSceneEntryOrchestrator
-    - Composite scene routes that currently use SceneContractBlockGridView
+    - project.management declared as an Atomic native scene
+    - duplicate project.dashboard scene identity and provider registration
     - native pages that already consume Contract V2
-    - assembled-contract cache identity and frontend generated inventories
+    - Scene admission, assembled-contract cache identity and validation selection
   scope:
     - .agent/active-runs.json
     - .agent/goals/SC-CLOSE-02-20261205.yaml
@@ -67,17 +67,18 @@ goal:
     - scripts/verify/unified_page_contract_v2_assembler_guard.py
     - scripts/ci/test_backend_suite_plan.py
   acceptance:
-    - Composite scene entry providers return a declared page orchestration source or fail closed
-    - backend compiles the scene entry into final Contract V2 with the Scene envelope
-    - project.management Contract V2 contains declared block widgets and data sources
-    - frontend no longer synthesizes PageOrchestrationContract or fetches undeclared runtime blocks
-    - native and Composite pages use the same Contract V2 decoder/store
-    - existing PageRenderer remains the presentation consumer and receives only a declared view projection
+    - every user-delivered Scene resolves to a real Menu, Action, Model and View, or fails closed
+    - project.management uses its native Action/View through the common Contract V2 path
+    - project_id is converted to a permission-checked native record_id before delivery
+    - the frontend consumes only backend Contract V2 and never synthesizes business page facts
+    - duplicate project.dashboard identity, providers and Composite block production are removed
+    - local affected validation selects frontend/contract/governance targets without implicitly starting ORM
+    - unchanged passed targets are reused after a targeted repair
   exclusions:
+    - no deferred Composite block compiler
     - no My Work data unification
-    - no Scene fact-ownership cleanup
     - no business metric calculation changes
     - no budget, deployment, database or persistent data changes
-    - no PR, merge or deployment in this batch
-  rollback: Revert the Composite Scene compiler, handler wiring, frontend consumer and focused tests together.
-  next_exact_step: Owner-authorized exact-head publication and remote CI, or proceed to the next approved SC-CLOSE stage.
+    - local ORM is deferred to exact-head remote integration for this batch
+  rollback: Revert the Scene native-target admission, project.management declaration, frontend projection and focused guards together.
+  next_exact_step: Commit the clean candidate, push PR #1144, and inspect required checks bound to the new exact HEAD.

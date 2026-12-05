@@ -117,8 +117,8 @@ class ShardPlanTest(unittest.TestCase):
             excluded[module],
             [
                 'ProjectIntakeContractGovernanceCase',
+                'TestAtomicSceneNativeDeliveryOrm',
                 'TestBusinessRole',
-                'TestCompositeSceneContractV2Orm',
                 'TestCoreExtensionV2Finalize',
                 'TestProductCapabilityContractMatrix',
                 'TestQueryCapabilityNativeAcl',
@@ -146,8 +146,8 @@ class ShardPlanTest(unittest.TestCase):
             tasks[0]['test_tags'],
             '/smart_construction_core,'
             '-*/smart_construction_core:ProjectIntakeContractGovernanceCase,'
+            '-*/smart_construction_core:TestAtomicSceneNativeDeliveryOrm,'
             '-*/smart_construction_core:TestBusinessRole,'
-            '-*/smart_construction_core:TestCompositeSceneContractV2Orm,'
             '-*/smart_construction_core:TestCoreExtensionV2Finalize,'
             '-*/smart_construction_core:TestProductCapabilityContractMatrix,'
             '-*/smart_construction_core:TestQueryCapabilityNativeAcl,'
@@ -351,19 +351,15 @@ class ShardPlanTest(unittest.TestCase):
                 audits_by_class['TestUiContractV2RevalidationOrm'][
                     'covered_runtime_inputs'
                 ]
-            ) - {
-                'addons/smart_core/core/scene_entry_contract_compiler.py',
-                'addons/smart_core/core/unified_page_contract_v2_assembler.py',
-                'addons/smart_core/handlers/ui_contract_v2.py',
-            },
+            ),
         )
         self.assertEqual(
             ['addons/smart_core/delivery/scene_shell_compiler.py'],
             audits_by_class['SceneShellCompilerTests']['covered_runtime_inputs'],
         )
 
-    def test_composite_scene_audit_owns_scene_entry_runtime_inputs(self):
-        runtime_path = 'addons/smart_core/core/scene_entry_contract_compiler.py'
+    def test_atomic_scene_audit_owns_native_delivery_runtime_inputs(self):
+        runtime_path = 'addons/smart_construction_scene/data/project_management_scene.xml'
         policy = planner.independent_audit_policy(
             'base',
             [runtime_path],
@@ -376,7 +372,7 @@ class ShardPlanTest(unittest.TestCase):
         }
         self.assertEqual(
             [runtime_path],
-            included['TestCompositeSceneContractV2Orm']['covered_runtime_inputs'],
+            included['TestAtomicSceneNativeDeliveryOrm']['covered_runtime_inputs'],
         )
         self.assertNotIn('TestUiContractV2RevalidationOrm', included)
 
