@@ -101,7 +101,7 @@ equal(projected?.label, 'Configured title');
 equal(projected?.target.intent, 'custom.entry');
 equal(projected?.target.entry_intent, 'custom.override');
 equal(resolveSceneContractEntryIntent({ ...base, routeName: 'scene', declaredTarget: projected?.target }), 'custom.override');
-equal(getSceneByKey('project.management'), null, 'no synthetic scene when absent from effective contract');
+equal(getSceneByKey('fixture.missing'), null, 'no synthetic scene when absent from effective contract');
 
 setSceneRegistry([{
   key: 'enterprise.department',

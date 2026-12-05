@@ -2155,7 +2155,10 @@ def _block_widget(block: dict[str, Any]) -> dict[str, Any]:
         "span": 12,
         "semanticType": _DISPLAY_SEMANTIC,
         "capabilities": [],
-        "componentConfig": {"blockType": _text(block.get("block_type"), "runtime_block")},
+        "componentConfig": {
+            "blockType": _text(block.get("block_type"), "runtime_block"),
+            "dataSource": _text(block.get("data_source")),
+        },
     }
 
 

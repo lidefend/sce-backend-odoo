@@ -11,6 +11,9 @@ from odoo.addons.smart_core.core.contract_lifecycle import (
     verify_unified_page_contract_integrity,
 )
 from odoo.addons.smart_core.handlers.ui_contract_v2 import UiContractV2Handler
+from odoo.addons.smart_construction_core.services.project_authorization_service import (
+    ProjectAuthorizationService,
+)
 
 
 @tagged("post_install", "-at_install", "smart_core", "ui_contract_v2_revalidation")
@@ -50,10 +53,11 @@ class TestUiContractV2RevalidationOrm(TransactionCase):
             ],
         }
 
-    def _handler(self, if_none_match=""):
+    def _handler(self, if_none_match="", env=None):
         headers = {"If-None-Match": if_none_match} if if_none_match else {}
+        handler_env = env or self.env
         return UiContractV2Handler(
-            self.env,
+            handler_env,
             su_env=self.env["ir.model"].sudo().env,
             request=types.SimpleNamespace(
                 httprequest=types.SimpleNamespace(headers=headers),
@@ -179,9 +183,31 @@ class TestUiContractV2RevalidationOrm(TransactionCase):
         )
 
     def test_composite_scene_uses_the_same_contract_v2_envelope(self):
-        result = self._envelope(self._handler().handle({
+        caller = self.env["res.users"].with_context(no_reset_password=True).create({
+            "name": "Composite Contract V2 caller",
+            "login": "composite_contract_v2_caller",
+            "company_id": self.env.company.id,
+            "company_ids": [(6, 0, self.env.company.ids)],
+            "groups_id": [(6, 0, [
+                self.env.ref("base.group_user").id,
+                self.env.ref("smart_construction_core.group_sc_cap_project_manager").id,
+            ])],
+        })
+        project = self.env["project.project"].create({
+            "name": "Composite Contract V2 project",
+            "company_id": self.env.company.id,
+            "manager_id": caller.id,
+            "user_id": caller.id,
+        })
+        caller_env = self.env(user=caller)
+        self.assertFalse(caller_env.su)
+        self.assertTrue(caller_env["project.project"].search([("id", "=", project.id)]))
+        resolution = ProjectAuthorizationService(caller_env).resolve(project_id=project.id)
+        self.assertTrue(resolution.available, resolution.diagnostics)
+        result = self._envelope(self._handler(env=caller_env).handle({
             "source_type": "scene_contract",
             "scene_key": "project.management",
+            "project_id": project.id,
             "client_type": "web_pc",
             "accepted_contract_versions": ["2.7.x"],
             "client_contract_capabilities": [
@@ -197,3 +223,13 @@ class TestUiContractV2RevalidationOrm(TransactionCase):
         self.assertEqual(envelope["identity"]["key"], "project.management")
         self.assertEqual(envelope["identity"]["organization"], "composite")
         self.assertEqual(envelope["admission"]["mode"], "scene")
+        self.assertEqual(result["meta"]["source_type"], "page_orchestration")
+        self.assertNotIn("page_orchestration", contract)
+        blocks = [
+            widget
+            for container in contract["layoutContract"]["containerTree"]
+            for widget in container.get("widgetList") or []
+        ]
+        self.assertTrue(blocks)
+        self.assertTrue(all(widget["componentConfig"].get("blockType") for widget in blocks))
+        self.assertIn("progress", contract["dataContract"]["dataSource"])

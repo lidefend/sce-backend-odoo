@@ -470,7 +470,7 @@ class NodeValidationTests(unittest.TestCase):
     def test_handler_scene_rejects_before_trim(self):
         module, handler = self.handler()
         self.host['componentConfig']['extra'] = True
-        handler._scene_contract_source = lambda key: {}
+        handler._scene_contract_source = lambda key, declaration=None: {}
         self.admit_scene_fixture(handler)
         with patch.object(module, 'trim_unified_page_contract_v2', side_effect=AssertionError('trim before validation')):
             result = handler.handle(payload={'params': {'source_type': 'scene_contract', 'scene_key': 'fixture'}})
@@ -480,7 +480,7 @@ class NodeValidationTests(unittest.TestCase):
     def test_handler_normal_and_scene_success(self):
         for scene in (False, True):
             module, handler = self.handler()
-            handler._scene_contract_source = lambda key: {}
+            handler._scene_contract_source = lambda key, declaration=None: {}
             if scene:
                 self.admit_scene_fixture(handler)
             params = {'source_type': 'scene_contract', 'scene_key': 'fixture'} if scene else {'model': 'res.partner'}

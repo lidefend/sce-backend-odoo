@@ -86,7 +86,6 @@
     />
     <SceneContractBlockGridView
       v-if="status === 'idle' && sceneContractEntryIntent"
-      :intent="sceneContractEntryIntent"
       :scene-key="currentSceneKey"
       :semantic-title="scenePageHeading"
     />

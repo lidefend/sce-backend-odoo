@@ -8,6 +8,7 @@ import {
   supportsContractV2CollectionEtagRevalidation,
 } from '../src/app/contracts/v2/runtime';
 import { createContractV2Store, resolveContractV2RuntimePolicy } from '../src/app/contracts/v2/store';
+import { projectContractV2PageRendererView } from '../src/app/contracts/v2/pageRendererProjection';
 import type { ContractV2RuntimeContract } from '../src/app/contracts/v2/types';
 import { resolveContractFormReadContext } from '../src/pages/contractForm/contractRuntimeVm';
 
@@ -304,6 +305,96 @@ assert.equal(
   'the decoder must not infer a Scene envelope when the backend omits it',
 );
 console.log('[contract_v2_runtime_policy_test] scene envelope cases=4 passed');
+
+const compositeContractSnapshot = {
+  ...previewSnapshot,
+  pageInfo: {
+    ...previewSnapshot.pageInfo,
+    pageId: 'fixture.composite',
+    sceneKey: 'fixture.composite',
+    pageName: 'Fixture composite',
+    viewType: 'dashboard',
+    layoutType: 'dashboard',
+  },
+  layoutContract: {
+    ...previewSnapshot.layoutContract,
+    layoutType: 'dashboard',
+    containerTree: [{
+      containerId: 'zone.primary',
+      containerType: 'section',
+      title: '',
+      zone: 'primary',
+      styleToken: 'stack',
+      span: 24,
+      children: [],
+      widgetList: [{
+        widgetId: 'block.summary',
+        widgetType: 'display',
+        fieldCode: 'summary',
+        label: 'Fixture block',
+        span: 12,
+        semanticType: 'display',
+        capabilities: [],
+        componentConfig: { blockType: 'progress_summary', dataSource: 'summary' },
+      }],
+    }],
+  },
+  dataContract: {
+    ...previewSnapshot.dataContract,
+    dataSource: {
+      summary: { declared_value: 4 },
+    },
+  },
+} as never;
+const projectedComposite = projectContractV2PageRendererView(compositeContractSnapshot);
+assert.equal(projectedComposite.contract.zones?.[0]?.blocks?.[0]?.block_type, 'progress_summary');
+assert.deepEqual(projectedComposite.datasets.summary, { declared_value: 4 });
+assert.throws(
+  () => projectContractV2PageRendererView({
+    ...compositeContractSnapshot as Record<string, unknown>,
+    layoutContract: {
+      ...((compositeContractSnapshot as Record<string, unknown>).layoutContract as Record<string, unknown>),
+      containerTree: [{
+        ...(((compositeContractSnapshot as Record<string, unknown>).layoutContract as Record<string, unknown>).containerTree as Array<Record<string, unknown>>)[0],
+        widgetList: [{
+          widgetId: 'block.invalid',
+          widgetType: 'display',
+          fieldCode: 'invalid',
+          label: 'Invalid',
+          span: 12,
+          semanticType: 'display',
+          capabilities: [],
+          componentConfig: { dataSource: 'summary' },
+        }],
+      }],
+    },
+  } as never),
+  /componentConfig\.blockType/,
+);
+assert.throws(
+  () => projectContractV2PageRendererView({
+    ...compositeContractSnapshot as Record<string, unknown>,
+    sceneEnvelope: undefined,
+  } as never),
+  /sceneEnvelope\.identity\.key/,
+);
+assert.throws(
+  () => projectContractV2PageRendererView({
+    ...compositeContractSnapshot as Record<string, unknown>,
+    dataContract: {
+      ...((compositeContractSnapshot as Record<string, unknown>).dataContract as Record<string, unknown>),
+      dataSource: undefined,
+    },
+  } as never),
+  /dataContract\.dataSource/,
+);
+const undecorated = JSON.parse(JSON.stringify(compositeContractSnapshot));
+undecorated.layoutContract.containerTree[0].widgetList[0].fieldCode = '';
+assert.throws(
+  () => projectContractV2PageRendererView(undecorated as never),
+  /fieldCode/,
+);
+console.log('[contract_v2_runtime_policy_test] composite page renderer projection cases=6 passed');
 
 const collaborationSnapshot = (collaboration: unknown) => ({
   ...previewSnapshot,

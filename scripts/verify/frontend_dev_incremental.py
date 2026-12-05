@@ -408,6 +408,13 @@ RULES = (
           "addons/smart_construction_scene/handlers/", "addons/smart_owner_core/handlers/"),
          ("verify.intent.execution_boundary.guard", "verify.extension.runtime_context.orm")),
     Rule((
+        "addons/smart_core/core/scene_entry_contract_compiler.py",
+    ), (
+        "verify.node_component_validation.unit",
+        "verify.ui_contract.v2.revalidation.orm",
+        "verify.unified_page_contract.v2.assembler",
+    )),
+    Rule((
         "addons/smart_core/handlers/ui_contract_v2.py",
     ), ("verify.frontend.product_language.guard",)),
     Rule((
@@ -3544,6 +3551,21 @@ RULES = (
         "verify.frontend.contract_v2_collection_revalidation.unit",
         "verify.frontend.contract_v2_runtime_policy.unit",
         "verify.unified_page_contract.v2.assembler",
+    )),
+    Rule((
+        "frontend/apps/web/src/app/contracts/v2/client.ts",
+        "frontend/apps/web/src/app/contracts/v2/pageRendererProjection.ts",
+        "frontend/apps/web/src/views/SceneContractBlockGridView.vue",
+        "frontend/apps/web/scripts/readonly_block_component_test.mjs",
+        "frontend/apps/web/scripts/contract_v2_runtime_policy_test.ts",
+        "frontend/apps/web/scripts/scene_entry_contract_test.ts",
+        "scripts/verify/frontend_contract_projection_authority_guard.py",
+        "scripts/verify/test_frontend_contract_projection_authority_guard.py",
+    ), (
+        "verify.frontend.contract_basis.unit",
+        "verify.frontend.contract_projection_authority.unit",
+        "verify.frontend.contract_v2_runtime_policy.unit",
+        "verify.frontend.scene_entry_contract.unit",
     )),
     Rule((
         "addons/smart_core/tests/test_saved_search_capability_projection.py",

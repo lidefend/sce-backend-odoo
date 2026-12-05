@@ -261,11 +261,11 @@ async function runMounted({ useRecordFormLayout, createContractV2Store, Componen
   const relationWrites = [];
   const attachmentProps = { field: { name: 'attachment_ids', type: 'many2many', readonly: true, descriptor: { relation: 'ir.attachment' } }, adapter: {
     selectedRelationOptions: () => selected.value, prepareOne2manyColumns: name => { preparedFields.push(name); return []; }, visibleOne2manyRows: () => [], one2manyColumns: () => [],
-    currentModel: 'project.project', currentRecordId: 91,
+    currentModel: 'fixture.item', currentRecordId: 91,
     relationRuntimeGeneration: () => runtimeGeneration.value,
     relationIds: () => [], setRelationIds: (name, ids) => relationWrites.push({ name, ids }),
   } };
-  const props = ref(kind === 'attachment' ? attachmentProps : kind === 'grid' ? { intent: 'example.entry', sceneKey: 'scene.a' } : { block: { key: 'test', title: 'Test' }, zoneKey: 'main', dataset: {} });
+  const props = ref(kind === 'attachment' ? attachmentProps : kind === 'grid' ? { sceneKey: 'scene.a' } : { block: { key: 'test', title: 'Test' }, zoneKey: 'main', dataset: {} });
   const app = renderer.createApp({ setup: () => () => h(Component, props.value) });
   app.mount(rootNode); await tick();
   if (kind === 'attachment') {
@@ -447,52 +447,91 @@ async function runMounted({ useRecordFormLayout, createContractV2Store, Componen
     calls[offset + 3].resolve(response('unmounted success')); calls[offset + 4].reject(new Error('unmounted failure')); await tick();
     equal([rootNode.children.length, calls.length], [0, offset + 5], 'unmount suppresses both response paths');
   } else {
-    const contract = (label, blocks = ['first', 'second']) => ({ title: label, blocks: blocks.map(key => ({ key, title: key, state: 'deferred' })),
-      runtime_fetch_hints: { blocks: Object.fromEntries(blocks.map(key => [key, { intent: `custom.${key}.fetch`, params: { block_key: key, nested: { flags: [label] } }, context: { declared: label } }])) } });
+    const contract = (label, blockType = 'metric_card') => ({
+      pageInfo: {
+        pageId: 'fixture.composite', sceneKey: 'fixture.composite', pageName: label,
+        model: 'fixture.item', viewType: 'combine', layoutType: 'combine', renderMode: 'governed',
+        contractVersion: '2.7.0', clientType: 'web_pc',
+      },
+      layoutContract: {
+        pageId: 'fixture.composite', layoutType: 'combine', adaptMode: 'pc',
+        containerTree: [{
+          containerId: 'zone.primary', containerType: 'section', title: '', zone: 'detail_zone',
+          styleToken: 'stack', span: 24, children: [], widgetList: [{
+            widgetId: 'block.summary', widgetType: 'display', fieldCode: 'summary',
+            label: 'Fixture block', span: 12, semanticType: 'readable_value', capabilities: [],
+            ownerContainerId: 'zone.primary',
+            componentConfig: { blockType, dataSource: 'summary' },
+          }],
+        }],
+        layoutHints: {},
+      },
+      statusContract: {
+        globalStatus: { pageVisible: true, pageAuth: 'read' }, containerStatus: [], widgetStatus: [{
+          widgetId: 'block.summary', visible: true, readonly: true, required: false, disabled: false, auth: 'read',
+        }], buttonStatus: [], selectorStatus: [],
+      },
+      actionContract: { actionRuleList: [], dependencyGraph: {} },
+      dataContract: {
+        mainData: {}, tableRows: {}, relationRows: {}, dictData: {}, pagination: {},
+        dataSource: { summary: { declared_value: 4 } }, dataMeta: {},
+      },
+      runtimeContract: {
+        patchStrategy: 'incremental', cachePolicy: 'none', optimistic: false,
+        lazyContainer: [], virtualization: {}, retryPolicy: { maxRetries: 1 },
+      },
+      sceneEnvelope: {
+        schemaVersion: '1.0.0',
+        admission: { mode: 'scene', reasonCode: 'SCENE_DECLARATION_VALID' },
+        identity: {
+          key: 'fixture.composite', organization: 'composite',
+          definitionSha256: 'a'.repeat(64), sourceAuthority: 'effective_scene_declaration',
+        },
+        nativeTarget: {
+          actionId: 11, menuId: 12, model: 'fixture.item', viewType: 'combine', route: '/s/fixture.composite',
+        },
+        context: { companyId: 1, allowedCompanyIds: [1] },
+        composition: { fingerprint: 'b'.repeat(64), providerRefs: [] },
+      },
+      meta: {
+        etag: `etag-${label}`, snapshotId: 'snapshot', traceId: 'trace', requestId: 'request', sourceType: 'page_orchestration',
+        lifecycle: {
+          lifecycleVersion: '1.0.0', stage: 'runtime_delivery',
+          definition: {
+            schemaId: 'smart_core.unified_page_contract_v2', schemaVersion: '2.7.0',
+            schemaSha256: 'c'.repeat(64), contractVersion: '2.7.0', normativeStatus: 'stable',
+          },
+          generation: { generator: 'test', generatorVersion: '2.7.0', sourceType: 'page_orchestration', sourceSha256: 'd'.repeat(64) },
+          runtime: { requestId: 'request', traceId: 'trace', clientType: 'web_pc', traceSource: 'request' },
+          integrity: { algorithm: 'sha256', contractSha256: 'e'.repeat(64) }, authority: {},
+        },
+      },
+    });
+    const transportResponse = (label, blockType) => ({ data: contract(label, blockType), meta: {}, traceId: `trace-${label}`, rawBody: {} });
     const displayed = () => find('test-page')?.props.contract?.page?.title;
     await waitCalls(1);
-    equal(calls[0].request, { intent: 'example.entry', params: { project_id: 99, record_id: 5 }, context: { scene_key: 'scene.a', project_id: 99, record_id: 5 } }, 'entry keeps existing route input');
+    equal(calls[0].request.intent, 'ui.contract.v2', 'Composite scene uses the Contract V2 entry');
+    equal(calls[0].request.params.source_type, 'scene_contract');
+    equal(calls[0].request.params.scene_key, 'scene.a');
+    equal([calls[0].request.params.project_id, calls[0].request.params.record_id], [99, 5], 'route context is explicit');
     await setProps({ sceneKey: 'scene.b' }); await waitCalls(2);
-    calls[1].resolve(contract('new entry', [])); await tick(); equal([state(), displayed()], ['idle', 'new entry']);
-    calls[0].resolve(contract('old entry')); await tick(); equal([calls.length, displayed()], [2, 'new entry'], 'stale entry never starts hydration');
-    await setProps({ sceneKey: 'scene.c' }); await waitCalls(3);
-    const oldHydration = contract('old hydration'); delete oldHydration.runtime_fetch_hints.blocks.first.context;
-    calls[2].resolve(oldHydration); await waitCalls(4);
-    equal(calls[3].request, { intent: 'custom.first.fetch', params: { block_key: 'first', nested: { flags: ['old hydration'] } }, context: { scene_key: 'scene.c' } }, 'deferred nested params retain captured generic scene without route project synthesis');
-    await setProps({ intent: 'other.entry', sceneKey: 'scene.d' }); await waitCalls(5);
-    calls[3].reject(new Error('old hydration failure')); await tick();
-    equal([state(), calls.length], ['loading', 5], 'stale hydrate catch stops old loop without ending new load');
-    const currentContract = contract('current', ['first']);
-    currentContract.runtime_fetch_hints.blocks.first.context.scene_key = 'declared.override';
-    calls[4].resolve(currentContract); await waitCalls(6);
-    equal(calls[5].request.context, { scene_key: 'declared.override', declared: 'current' }, 'explicit context overrides captured scene');
-    calls[5].resolve({ block: { block_type: 'metric_card', title: 'Materialized', data: { value: 42 } } }); await tick();
-    equal([state(), displayed()], ['idle', 'current']);
-    equal(find('test-page').props.datasets, { first: { value: 42 } }, 'current hydrated dataset published');
-    const staleSuccessStart = calls.length;
-    await setProps({ sceneKey: 'scene.old-success' }); await waitCalls(staleSuccessStart + 1);
-    calls[staleSuccessStart].resolve(contract('old hydration success')); await waitCalls(staleSuccessStart + 2);
-    await setProps({ sceneKey: 'scene.new-success' }); await waitCalls(staleSuccessStart + 3);
-    calls[staleSuccessStart + 2].resolve(contract('new retained', [])); await tick();
-    calls[staleSuccessStart + 1].resolve({ block: { data: { stale: true } } }); await tick();
-    equal([state(), displayed(), calls.length], ['idle', 'new retained', staleSuccessStart + 3], 'old hydration success cannot publish or dispatch its next block');
-    const failSoftStart = calls.length;
-    await setProps({ sceneKey: 'scene.fail-soft' }); await waitCalls(failSoftStart + 1);
-    calls[failSoftStart].resolve(contract('fail soft')); await waitCalls(failSoftStart + 2);
-    calls[failSoftStart + 1].reject(new Error('current block failure')); await waitCalls(failSoftStart + 3);
-    calls[failSoftStart + 2].resolve({ block: { block_type: 'metric_card', data: { value: 84 } } }); await tick();
-    equal([state(), displayed()], ['idle', 'fail soft'], 'current block failure does not fail entire scene');
-    equal(find('test-page').props.contract.zones[0].blocks[0].state, 'error', 'failed stub retains error state');
-    equal(find('test-page').props.datasets, { second: { value: 84 } }, 'remaining block succeeds after fail-soft error');
-    const closingStart = calls.length;
-    await setProps({ sceneKey: 'scene.e' }); await waitCalls(closingStart + 1);
-    await setProps({ sceneKey: 'scene.f' }); await waitCalls(closingStart + 2);
-    calls[closingStart].reject(new Error('old entry failure')); await tick();
-    equal([state(), Boolean(find('test-page'))], ['loading', false], 'old entry catch/finally ignored');
-    calls[closingStart + 1].resolve(contract('unmount hydration')); await waitCalls(closingStart + 3);
+    calls[1].resolve(transportResponse('new contract')); await tick();
+    equal(
+      [state(), displayed()],
+      ['idle', 'new contract'],
+      `Contract V2 snapshot mounts: ${find('test-status')?.props.message || ''}`,
+    );
+    equal(find('test-page').props.contract.zones[0].blocks[0].block_type, 'metric_card');
+    equal(find('test-page').props.datasets.summary, { declared_value: 4 }, 'contract dataSource is the only dataset authority');
+    calls[0].resolve(transportResponse('stale contract')); await tick();
+    equal([calls.length, displayed()], [2, 'new contract'], 'stale Contract V2 response never publishes');
+    const invalidStart = calls.length;
+    await setProps({ sceneKey: 'scene.invalid' }); await waitCalls(invalidStart + 1);
+    calls[invalidStart].resolve(transportResponse('invalid', '')); await tick();
+    equal([state(), Boolean(find('test-page'))], ['error', false], 'missing declared block type stops the page');
+    equal(find('test-status')?.props.contractDefect?.kind, 'contract_defect', 'missing block type is reported as a contract defect');
     app.unmount(); await tick();
-    calls[closingStart + 2].resolve({ block: { data: { stale: true } } }); await tick();
-    equal([rootNode.children.length, calls.length], [0, closingStart + 3], 'dispose prevents next deferred request');
+    equal(calls.length, invalidStart + 1, 'no frontend runtime-block hydration requests were issued');
   }
   return checks;
 }
@@ -550,7 +589,7 @@ try {
           if (args.path.endsWith('/ScCard.vue')) return { contents: `import {h,defineComponent} from 'vue';export default defineComponent({setup:(_, {slots})=>()=>h('test-card',{},[slots.actions?.(),slots.default?.()])});`, loader: 'js', resolveDir: path.dirname(args.path) };
           assert.ok(/\/(ChartDatasetPanel|BoqImportPreviewPanel|PageRenderer|StatusPanel)\.vue$/.test(args.path), `unexpected stub ${args.path}`);
           const name = args.path.endsWith('/PageRenderer.vue') ? 'test-page' : args.path.endsWith('/StatusPanel.vue') ? 'test-status' : 'test-panel';
-          return { contents: `import {h,defineComponent} from 'vue';export default defineComponent({props:['model','contract','datasets','message','title','variant'],setup:props=>()=>h('${name}',{...props})});`, loader: 'js', resolveDir: path.dirname(args.path) };
+          return { contents: `import {h,defineComponent} from 'vue';export default defineComponent({props:['model','contract','datasets','message','title','variant','contractDefect'],setup:props=>()=>h('${name}',{...props})});`, loader: 'js', resolveDir: path.dirname(args.path) };
         }
         const { descriptor } = parse(fs.readFileSync(args.path, 'utf8'), { filename: args.path });
         const compiled = compileScript(descriptor, { id: args.path, inlineTemplate: true });

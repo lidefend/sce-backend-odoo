@@ -12,7 +12,8 @@
     "contract_entry": [
       "addons/smart_core/handlers/ui_contract_v2.py",
       "addons/smart_core/handlers/ui_contract_v2_adapters.py",
-      "addons/smart_core/handlers/ui_contract_preview.py"
+      "addons/smart_core/handlers/ui_contract_preview.py",
+      "addons/smart_core/core/scene_entry_contract_compiler.py"
     ],
     "native_fact_resolution": [
       "addons/smart_core/app_config_engine/services/dispatchers/action_dispatcher.py",

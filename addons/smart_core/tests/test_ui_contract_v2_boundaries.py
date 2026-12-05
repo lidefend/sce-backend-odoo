@@ -115,6 +115,13 @@ def _load_handler():
     dispatchers_mod.__path__ = [str(root / "app_config_engine" / "services" / "dispatchers")]
 
     _install_module("odoo.addons.smart_core.core.base_handler", BaseIntentHandler=_BaseIntentHandler)
+    _install_module(
+        "odoo.addons.smart_core.core.intent_router",
+        execute_nested_intent=lambda *args, **kwargs: {
+            "ok": False,
+            "error": {"code": 501, "message": "nested intent not configured in standalone boundary test"},
+        },
+    )
     _install_module("odoo.addons.smart_core.utils.extension_hooks", call_extension_hook_first=lambda *args, **kwargs: None)
     _install_module(
         "odoo.addons.smart_core.core.scene_provider",

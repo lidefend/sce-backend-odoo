@@ -23,6 +23,7 @@ export interface ContractV2LoadOptions {
   menuId?: number | null;
   viewId?: number | null;
   recordId?: number;
+  projectId?: number;
   viewType?: string;
   renderProfile?: 'create' | 'edit' | 'readonly';
   surface?: 'user' | 'native' | 'hud';
@@ -98,6 +99,8 @@ function normalizedRecordId(value: unknown): number {
 function applyCommonOptions(params: ContractV2Dictionary, options: ContractV2LoadOptions = {}): ContractV2Dictionary {
   const recordId = normalizedRecordId(options.recordId);
   if (recordId) params.record_id = recordId;
+  const projectId = normalizedRecordId(options.projectId);
+  if (projectId) params.project_id = projectId;
   if (options.viewType) params.view_type = options.viewType;
   if (options.renderProfile) params.render_profile = options.renderProfile;
   if (options.surface) params.contract_surface = options.surface;
@@ -254,6 +257,21 @@ export function loadActionContractV2(actionId: number, options: ContractV2LoadOp
     contractCache.delete(key);
     throw error;
   });
+}
+
+export function loadSceneContractV2(
+  sceneKey: string,
+  options: ContractV2LoadOptions = {},
+): Promise<ContractV2LoadResult> {
+  const key = String(sceneKey || '').trim();
+  if (!key) {
+    return Promise.reject(new Error('loadSceneContractV2 requires sceneKey'));
+  }
+  const params = applyCommonOptions({
+    source_type: 'scene_contract',
+    scene_key: key,
+  }, options);
+  return requireContractV2Load(params);
 }
 
 export function loadModelContractV2(model: string, options: ContractV2LoadOptions = {}): Promise<ContractV2LoadResult> {

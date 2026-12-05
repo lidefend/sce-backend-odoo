@@ -4,20 +4,20 @@ Generated from `test_inventory.csv`.
 
 ## Totals
 
-- Total assets: `1772`
+- Total assets: `1774`
 - Review queue: `4`
 - Unknown runtime: `3`
 - Long-running assets: `253`
 - Manual gate review: `4`
 - Aggregate-covered assets: `225`
-- PR dedupe candidates: `1294`
+- PR dedupe candidates: `1296`
 
 ## By Layer
 
 | Layer | Count |
 | --- | ---: |
 | governance | 630 |
-| contract | 438 |
+| contract | 440 |
 | unit | 369 |
 | odoo_integration | 167 |
 | e2e | 58 |
@@ -30,7 +30,7 @@ Generated from `test_inventory.csv`.
 
 | Decision Gate | Count |
 | --- | ---: |
-| pr_candidate | 1513 |
+| pr_candidate | 1515 |
 | integration_candidate | 194 |
 | release_candidate | 56 |
 | manual_review | 4 |
@@ -43,7 +43,7 @@ Generated from `test_inventory.csv`.
 
 | Disposition | Count |
 | --- | ---: |
-| deduplicate_before_required | 1294 |
+| deduplicate_before_required | 1296 |
 | covered_by_aggregate | 220 |
 | keep_integration_or_release_only | 193 |
 | keep_release_only | 56 |
@@ -142,7 +142,7 @@ Generated from `test_inventory.csv`.
 
 | Runtime | Count |
 | --- | ---: |
-| <5m | 1515 |
+| <5m | 1517 |
 | 10-30m | 195 |
 | 30-60m | 58 |
 | unknown | 3 |
@@ -153,7 +153,7 @@ Generated from `test_inventory.csv`.
 | Owner | Count |
 | --- | ---: |
 | architecture owner | 630 |
-| platform owner | 438 |
+| platform owner | 440 |
 | test owner | 370 |
 | backend owner | 167 |
 | qa owner | 58 |
@@ -165,7 +165,7 @@ Generated from `test_inventory.csv`.
 
 | Directory | Count |
 | --- | ---: |
-| scripts/verify | 1503 |
+| scripts/verify | 1505 |
 | scripts/ops | 130 |
 | frontend/apps/web/scripts | 62 |
 | scripts/ci | 48 |
@@ -276,7 +276,7 @@ Generated from `test_inventory.csv`.
 | T-ASSET-33ece664 | unit | `scripts/ci/test_backend_test_receipt.py` | test owner |
 | T-ASSET-0a7689dc | contract | `scripts/ci/test_backend_test_suite_dispatch_contract.py` | platform owner |
 | T-ASSET-a09b0856 | unit | `scripts/ci/test_ci_path_ownership.py` | test owner |
-| ... | ... | 1214 more | ... |
+| ... | ... | 1216 more | ... |
 
 ## Dedupe Hotspots
 
@@ -295,6 +295,7 @@ Generated from `test_inventory.csv`.
 | `scripts/verify/daily_demo_contract` | 4 |
 | `scripts/verify/local_dev_project` | 4 |
 | `scripts/verify/test_daily_demo` | 4 |
+| `scripts/verify/test_frontend_contract` | 4 |
 | `scripts/verify/test_gitee_formal` | 4 |
 | `scripts/verify/test_native_action` | 4 |
 | `scripts/verify/test_native_view` | 4 |
@@ -306,7 +307,6 @@ Generated from `test_inventory.csv`.
 | `scripts/verify/test_business_entry` | 3 |
 | `scripts/verify/test_capability_asset` | 3 |
 | `scripts/verify/test_contract_slo` | 3 |
-| `scripts/verify/test_frontend_contract` | 3 |
 | `scripts/verify/test_gitee_ci` | 3 |
 | `scripts/verify/test_gitee_frontend` | 3 |
 | `scripts/verify/test_page_composition` | 3 |
@@ -330,6 +330,7 @@ Generated from `test_inventory.csv`.
 | `scripts/verify/daily_demo_contract` | 4 | test owner | requires owner review | Requires owner review before mapping to an aggregate gate. |
 | `scripts/verify/local_dev_project` | 4 | test owner | requires owner review | Requires owner review before mapping to an aggregate gate. |
 | `scripts/verify/test_daily_demo` | 4 | test owner | requires owner review | Requires owner review before mapping to an aggregate gate. |
+| `scripts/verify/test_frontend_contract` | 4 | test owner | requires owner review | Requires owner review before mapping to an aggregate gate. |
 | `scripts/verify/test_gitee_formal` | 4 | test owner | requires owner review | Requires owner review before mapping to an aggregate gate. |
 | `scripts/verify/test_native_action` | 4 | test owner | requires owner review | Requires owner review before mapping to an aggregate gate. |
 | `scripts/verify/test_native_view` | 4 | test owner | requires owner review | Requires owner review before mapping to an aggregate gate. |
@@ -341,7 +342,6 @@ Generated from `test_inventory.csv`.
 | `scripts/verify/test_business_entry` | 3 | test owner | requires owner review | Requires owner review before mapping to an aggregate gate. |
 | `scripts/verify/test_capability_asset` | 3 | test owner | requires owner review | Requires owner review before mapping to an aggregate gate. |
 | `scripts/verify/test_contract_slo` | 3 | test owner | requires owner review | Requires owner review before mapping to an aggregate gate. |
-| `scripts/verify/test_frontend_contract` | 3 | test owner | requires owner review | Requires owner review before mapping to an aggregate gate. |
 | `scripts/verify/test_gitee_ci` | 3 | test owner | requires owner review | Requires owner review before mapping to an aggregate gate. |
 | `scripts/verify/test_gitee_frontend` | 3 | test owner | requires owner review | Requires owner review before mapping to an aggregate gate. |
 | `scripts/verify/test_page_composition` | 3 | test owner | requires owner review | Requires owner review before mapping to an aggregate gate. |

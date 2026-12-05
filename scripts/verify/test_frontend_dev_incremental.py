@@ -1606,8 +1606,12 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
         self.assertEqual(
             set(select_targets(["frontend/apps/web/src/views/SceneContractBlockGridView.vue"])),
             {
+                "verify.frontend.contract_basis.unit",
+                "verify.frontend.contract_projection_authority.unit",
+                "verify.frontend.contract_v2_runtime_policy.unit",
                 "verify.frontend.lint.src",
                 "verify.frontend.product_page_header.unit",
+                "verify.frontend.scene_entry_contract.unit",
                 "verify.frontend.systemic.convergence.static",
                 "verify.frontend.typecheck.strict",
             },
