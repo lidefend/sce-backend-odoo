@@ -2,8 +2,8 @@
 
 ## 1. 身份与口径
 
-- 源码 HEAD：`855942e1c44c858581c335a96d508ce0aeed811c`
-- 源码 tree：`bbff2db3b4818689032b0b765ae880543242e591`
+- 源码 HEAD：`89be717d2de62729ef4333e3988cc9089592acf3`
+- 源码 tree：`ad64a0006d393bfbea6ff4ffd39edefd9f028063`
 - 类型：P4 只读审计，不执行产品门禁、不写数据库、不改变断言。
 - 验证项：workflow job、四个 gate anchor 可达的 Make target、其实际执行的脚本、
   acceptance suite，以及 guard registry 中的完整脚本生命周期。
@@ -22,17 +22,17 @@
 
 | 指标 | 值 |
 | --- | ---: |
-| 盘点条目总数 | 2631 |
+| 盘点条目总数 | 2642 |
 | 已关联 obligation 的条目 | 0 |
 | 已关联具体 assertion 的条目 | 0 |
 | 已人工审阅语义的条目 | 23 |
-| 重复覆盖分析为 UNKNOWN 的条目 | 2631 |
+| 重复覆盖分析为 UNKNOWN 的条目 | 2642 |
 
 `responsibility_status_counts`：
 
 - `manually_characterized_not_assertion_verified`：23
-- `partially_characterized_not_assertion_verified`：1104
-- `unknown`：1504
+- `partially_characterized_not_assertion_verified`：1092
+- `unknown`：1527
 
 重要限制：P4-00 是调用面和责任边界盘点，不是完整 assertion-level 审计。除 workflow job 的人工
 归纳外，脚本的“验证什么”主要来自文件自身声明；传递调用、真实服务依赖、具体断言和重复覆盖
@@ -42,26 +42,26 @@
 
 | 指标 | 数量 |
 | --- | ---: |
-| 原 Make 解析器定义计数 | 2630 |
-| 归一化后的真实 Make target | 2630 |
+| 原 Make 解析器定义计数 | 2659 |
+| 归一化后的真实 Make target | 2659 |
 | 原解析器非 target 变量形状节点 | 0 |
-| `.PHONY` target | 2502 |
+| `.PHONY` target | 2532 |
 | gate anchor | 4 |
-| 原仪器 anchor 可达节点并集 | 281 |
-| 归一化后的真实 target | 273 |
-| 原仪器非 target 变量形状节点 | 8 |
-| 非 anchor 可达 target | 2357 |
-| 零引用 target | 647 |
-| `scripts/**` 在盘脚本 | 2588 |
+| 原仪器 anchor 可达节点并集 | 283 |
+| 归一化后的真实 target | 276 |
+| 原仪器非 target 变量形状节点 | 7 |
+| 非 anchor 可达 target | 2383 |
+| 零引用 target | 640 |
+| `scripts/**` 在盘脚本 | 2569 |
 | guard registry 脚本 | 1684 |
-| anchor 可达实际脚本项 | 646 |
-| 全仓零引用脚本 | 103 |
+| anchor 可达实际脚本项 | 654 |
+| 全仓零引用脚本 | 92 |
 | recipe 引用不存在资产的 target | 0 |
 
 四个 gate anchor：
 
-- `ci.local.quick.run`：164 个可达 target
-- `ci.professional.backend.shard-verify`：112 个可达 target
+- `ci.local.quick.run`：168 个可达 target
+- `ci.professional.backend.shard-verify`：114 个可达 target
 - `verify.frontend.pr.unit`：70 个可达 target
 - `verify.frontend.release.audit`：132 个可达 target
 
@@ -70,13 +70,13 @@
 | lane | 可达 target | 脚本 | 静态成本等级 |
 | --- | ---: | ---: | --- |
 | `local.iteration` | 5 | 10 | bounded |
-| `local.quick` | 165 | 290 | very_high |
-| `remote.professional.backend.verify` | 112 | 228 | very_high |
+| `local.quick` | 169 | 295 | very_high |
+| `remote.professional.backend.verify` | 114 | 229 | very_high |
 | `remote.professional.backend.tests` | 6 | 9 | high |
 | `remote.professional.backend.reports` | 4 | 9 | high |
 | `remote.standard_backend` | 5 | 9 | high |
-| `remote.frontend.standard` | 70 | 45 | high |
-| `remote.frontend.full` | 132 | 120 | very_high |
+| `remote.frontend.standard` | 70 | 46 | high |
+| `remote.frontend.full` | 132 | 126 | very_high |
 | `runtime.acceptance.business_scenes` | 2 | 1 | bounded |
 | `runtime.feedback.acceptance` | 8 | 2 | bounded |
 | `deployment.postverify` | 4 | 0 | bounded |
@@ -221,11 +221,11 @@ entrypoint 执行。`validation_delivery_plan` 是只读计划/证据诊断，�
 | 资源类 | anchor target 数 |
 | --- | ---: |
 | `browser` | 25 |
-| `container` | 33 |
-| `database_or_orm` | 59 |
-| `frontend_toolchain` | 59 |
-| `network` | 2 |
-| `static_or_unknown` | 95 |
+| `container` | 32 |
+| `database_or_orm` | 61 |
+| `frontend_toolchain` | 61 |
+| `network` | 4 |
+| `static_or_unknown` | 93 |
 
 仓库当前 lane telemetry 没有实际运行记录，所以本基线不编造 target 耗时。可引用的实测历史区间
 仅限 `docs/ops/ci_feedback_latency_v1.md`：
@@ -291,15 +291,15 @@ guard registry 生命周期统计：
 | `scripts/verify/construction_core_extension_contract_helpers_split_guard.py` | gate_enforced | L1, L2, L3, L4 | no docstring |
 | `scripts/verify/construction_core_extension_contract_normalizers_split_guard.py` | gate_enforced | L1, L2, L3, L4 | no docstring |
 | `scripts/verify/construction_core_extension_hook_facts_split_guard.py` | gate_enforced | L3, L4 | no docstring |
-| `scripts/verify/construction_core_extension_intent_handlers_split_guard.py` | gate_enforced | L3, L4 | no docstring |
+| `scripts/verify/construction_core_extension_intent_handlers_split_guard.py` | gate_enforced | L1, L3, L4 | no docstring |
 | `scripts/verify/construction_core_extension_policy_accessors_split_guard.py` | gate_enforced | L1, L3, L4 | no docstring |
 | `scripts/verify/construction_core_extension_policy_maps_split_guard.py` | gate_enforced | L1, L3, L4 | no docstring |
 | `scripts/verify/construction_core_extension_project_layout_split_guard.py` | gate_enforced | L1, L2, L3, L4 | no docstring |
 | `scripts/verify/construction_core_extension_relation_entry_policy_split_guard.py` | gate_enforced | L1, L3, L4 | no docstring |
 | `scripts/verify/construction_core_extension_responsibility_map_guard.py` | gate_enforced | L1, L2, L3, L4 | no docstring |
-| `scripts/verify/construction_core_extension_service_builders_split_guard.py` | gate_enforced | L1, L3, L4 | no docstring |
+| `scripts/verify/construction_core_extension_service_builders_split_guard.py` | gate_enforced | L3, L4 | no docstring |
 | `scripts/verify/construction_core_extension_system_init_rows_split_guard.py` | gate_enforced | L1, L3, L4 | no docstring |
-| `scripts/verify/contract_fidelity_plan_guard.py` | gate_enforced | L1, L3, L4 | Fail-closed consistency guard for the FE-CONTRACT-FIDELITY-02 plan. This guard validates planning artifacts only. It does not implement or claim the future Contract Fidelity Guard, |
+| `scripts/verify/contract_fidelity_plan_guard.py` | gate_enforced | L1, L2, L3, L4 | Fail-closed consistency guard for the FE-CONTRACT-FIDELITY-02 plan. This guard validates planning artifacts only. It does not implement or claim the future Contract Fidelity Guard, |
 | `scripts/verify/contract_form_action_plan_builder_guard.py` | gate_enforced | unknown | no docstring |
 | `scripts/verify/contract_form_behavior_regression_runbook_guard.py` | gate_enforced | L1, L2, L4 | no docstring |
 | `scripts/verify/contract_form_onchange_normalization_guard.py` | gate_enforced | L1, L4 | no docstring |
@@ -460,7 +460,7 @@ guard registry 生命周期统计：
 | `scripts/verify/test_frontend_navigation_shell_guard.py` | gate_enforced | L1, L2, L3 | no docstring |
 | `scripts/verify/test_frontend_product_page_header_guard.py` | gate_enforced | L1, L2, L3, L4 | no docstring |
 | `scripts/verify/test_frontend_product_page_pattern_guard.py` | gate_enforced | L2, L3 | no docstring |
-| `scripts/verify/test_frontend_professional_audit_guard.py` | gate_enforced | L3 | no docstring |
+| `scripts/verify/test_frontend_professional_audit_guard.py` | gate_enforced | L1, L3 | no docstring |
 | `scripts/verify/test_frontend_professional_base_field_guard.py` | gate_enforced | L2, L3 | no docstring |
 | `scripts/verify/test_frontend_professional_business_value_guard.py` | gate_enforced | L1, L2, L3 | no docstring |
 | `scripts/verify/test_frontend_professional_collaboration_guard.py` | gate_enforced | L1, L2, L3, L4 | no docstring |
@@ -501,7 +501,7 @@ guard registry 生命周期统计：
 | `scripts/verify/test_onchange_feedback_evaluation_schema.py` | gate_enforced | L1 | Validate the controlled draft-feedback schema with positive and negative cases. |
 | `scripts/verify/test_path_ns_c_s4_browser_probe_credentials.py` | gate_enforced | L1, L2 | Guard the S4 browser probe's per-entry credential contract. The probe signs the same-name ``admin`` into two namespaces. It must never carry a literal password: each entry's secret |
 | `scripts/verify/test_platform_database_governance.py` | gate_enforced | L3, L4 | Pure decision tests for the platform database governance vocabulary. The module under test imports nothing from odoo, so these tests drive it with plain values. Real ORM enforcemen |
-| `scripts/verify/test_pr_publish_preflight.py` | gate_enforced | L3, L4 | no docstring |
+| `scripts/verify/test_pr_publish_preflight.py` | gate_enforced | L1, L3, L4 | no docstring |
 | `scripts/verify/test_product_release_version_guard.py` | gate_enforced | unknown | no docstring |
 | `scripts/verify/test_repository_clean_history_guard.py` | gate_enforced | L1, L3, L4 | no docstring |
 | `scripts/verify/test_role_surface_exposure_declaration_guard.py` | gate_enforced | L1, L3 | no docstring |
@@ -544,7 +544,7 @@ guard registry 生命周期统计：
 
 `verification_execution_graph.json` 包含 workflow → job → step → make target → script →
 resource/evidence 的有向边，并保留 Make prerequisite、recursive make、acceptance suite entrypoint
-和证据权威节点。共 1256 个节点、2616 条边。
+和证据权威节点。共 1275 个节点、2654 条边。
 
 ## 14. 结论边界
 

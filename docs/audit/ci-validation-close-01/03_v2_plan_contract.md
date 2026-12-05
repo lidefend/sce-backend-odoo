@@ -1,0 +1,98 @@
+# V2 Unified Validation Plan Contract
+
+## 1. Single plan object
+
+```json
+{
+  "schema": "sce.validation.plan.v1",
+  "identity": {
+    "base_sha": "...",
+    "head_sha": "...",
+    "tree_sha": "...",
+    "stage": "local | pr | release",
+    "plan_sha256": "..."
+  },
+  "change_facts": [],
+  "obligations": [],
+  "decisions": [
+    {
+      "obligation_id": "...",
+      "status": "RUN | REUSE | SKIP | BLOCK",
+      "check_id": "...",
+      "reason": "...",
+      "input_fingerprint": "...",
+      "evidence_fingerprint": "...",
+      "environment_fingerprint": "..."
+    }
+  ],
+  "coverage": {
+    "required": 0,
+    "passed": 0,
+    "reused": 0,
+    "skipped": 0,
+    "blocked": 0,
+    "unknown": 0
+  }
+}
+```
+
+`RUN`, `REUSE`, `SKIP` and `BLOCK` are mutually exclusive.
+
+## 2. Ownership
+
+| Component | Owns | Must not own |
+| --- | --- | --- |
+| semantic impact planner | change facts, obligations, graph | Make recipes or CI scheduling |
+| path/module/test registries | declared facts and ownership | execution decisions |
+| backend suite planner | sharding and backend task packing | product impact reinterpretation |
+| local runner | executing local plan decisions | private scope selection |
+| GitHub Actions | exact-head execution and evidence upload | a second impact analysis |
+| evidence verifier | input/assertion/environment validity | guessing missing dependencies |
+| required merge gate | exact-head gate completion | product PASS beyond child assertions |
+
+## 3. Decision rules
+
+- No obligation touched and intact evidence: `REUSE`.
+- Touched obligation with sufficient mapped checks: `RUN`.
+- Deterministic non-applicability with reverse trigger: `SKIP`.
+- Missing map, unknown semantic, stale identity or incomplete evidence: `BLOCK`.
+- A registry entry alone is never `PASS`.
+- A historical green check never satisfies current exact-head integration.
+
+## 4. Migration stages
+
+1. V1: current-main audit and call graph.
+2. V2: produce the unified plan in shadow mode from the existing semantic planner.
+3. V3: add evidence decision adapter and invalidation tests.
+4. V4: make local, PR and release adapters consume the same plan ID.
+5. V5: dual-run four representative changes and compare coverage/cost.
+
+## 5. V5 comparison set
+
+| Case | Required proof |
+| --- | --- |
+| single frontend component | same affected UI assertions, no backend ORM |
+| single backend business module | owning module coverage, no unrelated modules |
+| shared Contract V2 producer | L1 obligations plus affected L2/L3 consumers |
+| CI tooling-only | governance owners only, no product runtime |
+
+The comparison must report:
+
+- false negatives;
+- evidence reuse errors;
+- unknown obligations;
+- target/script execution counts;
+- actual lane duration;
+- unrelated checks executed.
+
+## 6. Cutover conditions
+
+Cutover is permitted only when:
+
+- shadow and old planners have been dual-run on exact candidates;
+- no affected assertion is lost;
+- all unknown mappings are explicit;
+- stale evidence is rejected;
+- evidence reuse is independently verified;
+- exact-head required CI remains authoritative;
+- independent review approves the migration and rollback.

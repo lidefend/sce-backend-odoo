@@ -1457,7 +1457,7 @@
           },
           "layer_hints": {
             "is_obligation": false,
-            "level": "static_inference"
+            "level": "unknown"
           },
           "resource_dependencies": {
             "level": "unknown",
@@ -1483,6 +1483,7 @@
           "it does not execute a contract/schema/decoder assertion for this surface",
           "it does not prove real browser rendering or interaction for this surface",
           "it does not prove ORM persistence, permissions or business-state outcome",
+          "it does not by itself establish delivery governance",
           "it does not prove behavior outside the assertions encoded by the executed files",
           "it does not make historical PASS evidence current when declared inputs, identity or environment changed"
         ],
@@ -1494,9 +1495,7 @@
         }
       },
       "execution_role": "guard_or_probe",
-      "layer_hints": [
-        "L4"
-      ],
+      "layer_hints": [],
       "lifecycle": "file_reference_only",
       "path": "scripts/verify/controller_allowlist_policy.py",
       "referenced_by_files": [
@@ -8031,7 +8030,7 @@
           },
           "layer_hints": {
             "is_obligation": false,
-            "level": "static_inference"
+            "level": "unknown"
           },
           "resource_dependencies": {
             "level": "unknown",
@@ -8054,6 +8053,7 @@
         "what_it_actually_executes": [],
         "what_it_can_prove": "Only an explicit manual invocation can prove its encoded assertions; it is not dispatched by the automated gate graph.",
         "what_it_cannot_prove": [
+          "it does not execute a contract/schema/decoder assertion for this surface",
           "it does not prove real browser rendering or interaction for this surface",
           "it does not prove ORM persistence, permissions or business-state outcome",
           "it does not by itself establish delivery governance",
@@ -8068,10 +8068,7 @@
         }
       },
       "execution_role": "guard_or_probe",
-      "layer_hints": [
-        "L1",
-        "L3"
-      ],
+      "layer_hints": [],
       "lifecycle": "file_reference_only",
       "path": "scripts/verify/finance_business_category_action_audit.py",
       "referenced_by_files": [
@@ -8113,7 +8110,7 @@
           },
           "layer_hints": {
             "is_obligation": false,
-            "level": "static_inference"
+            "level": "unknown"
           },
           "resource_dependencies": {
             "level": "unknown",
@@ -8136,6 +8133,7 @@
         "what_it_actually_executes": [],
         "what_it_can_prove": "Only an explicit manual invocation can prove its encoded assertions; it is not dispatched by the automated gate graph.",
         "what_it_cannot_prove": [
+          "it does not execute a contract/schema/decoder assertion for this surface",
           "it does not prove real browser rendering or interaction for this surface",
           "it does not prove ORM persistence, permissions or business-state outcome",
           "it does not by itself establish delivery governance",
@@ -8150,10 +8148,7 @@
         }
       },
       "execution_role": "guard_or_probe",
-      "layer_hints": [
-        "L1",
-        "L3"
-      ],
+      "layer_hints": [],
       "lifecycle": "file_reference_only",
       "path": "scripts/verify/finance_business_category_runtime_audit.py",
       "referenced_by_files": [
@@ -8821,6 +8816,7 @@
         "what_it_actually_executes": [],
         "what_it_can_prove": "Only an explicit manual invocation can prove its encoded assertions; it is not dispatched by the automated gate graph.",
         "what_it_cannot_prove": [
+          "it does not execute a contract/schema/decoder assertion for this surface",
           "it does not prove real browser rendering or interaction for this surface",
           "it does not prove ORM persistence, permissions or business-state outcome",
           "it does not prove behavior outside the assertions encoded by the executed files",
@@ -8835,7 +8831,6 @@
       },
       "execution_role": "guard_or_probe",
       "layer_hints": [
-        "L1",
         "L3",
         "L4"
       ],
@@ -8859,7 +8854,7 @@
           "what_it_actually_executes": "unknown",
           "what_it_can_prove": "conservative_boundary",
           "what_it_cannot_prove": "conservative_boundary",
-          "what_it_verifies": "declared_metadata",
+          "what_it_verifies": "unknown",
           "what_triggers_it": "observed_declaration"
         },
         "call_chain_status": "unknown",
@@ -8880,7 +8875,7 @@
           },
           "layer_hints": {
             "is_obligation": false,
-            "level": "static_inference"
+            "level": "unknown"
           },
           "resource_dependencies": {
             "level": "unknown",
@@ -8888,12 +8883,12 @@
             "source": "not_statically_detected"
           },
           "semantic_responsibility": {
-            "level": "declared_metadata",
+            "level": "unknown",
             "manual_reviewed": false,
-            "source": "module docstring/header comment"
+            "source": "not_declared"
           }
         },
-        "responsibility_status": "partially_characterized_not_assertion_verified",
+        "responsibility_status": "unknown",
         "services_and_database_dependencies": [
           {
             "evidence_tokens": [],
@@ -8903,13 +8898,14 @@
         "what_it_actually_executes": [],
         "what_it_can_prove": "Only an explicit manual invocation can prove its encoded assertions; it is not dispatched by the automated gate graph.",
         "what_it_cannot_prove": [
+          "it does not execute a contract/schema/decoder assertion for this surface",
           "it does not prove real browser rendering or interaction for this surface",
           "it does not prove ORM persistence, permissions or business-state outcome",
           "it does not by itself establish delivery governance",
           "it does not prove behavior outside the assertions encoded by the executed files",
           "it does not make historical PASS evidence current when declared inputs, identity or environment changed"
         ],
-        "what_it_verifies": "Audit sc.expense.claim category handling policies. This gate keeps expense/deposit/deduction/interfund-repayment entry categories aligned with the current handling model: * operating cash categories require a payment/receipt request and account fields; * interfund repayment categories explicitly do not use payment.request; * all categories keep user-facing action bindings, attachment policy, and downstream fact policy.",
+        "what_it_verifies": "scripts/verify/finance_expense_category_handling_policy_audit.py: no stable semantic summary is declared; assertion scope requires source tracing",
         "what_triggers_it": {
           "gate_enforced": false,
           "make_targets": [],
@@ -8917,10 +8913,7 @@
         }
       },
       "execution_role": "guard_or_probe",
-      "layer_hints": [
-        "L1",
-        "L3"
-      ],
+      "layer_hints": [],
       "lifecycle": "file_reference_only",
       "path": "scripts/verify/finance_expense_category_handling_policy_audit.py",
       "referenced_by_files": [
@@ -8930,7 +8923,7 @@
       "referenced_by_workflows": [],
       "resources": [],
       "status": "active",
-      "summary": "Audit sc.expense.claim category handling policies. This gate keeps expense/deposit/deduction/interfund-repayment entry categories aligned with the current handling model: * operating cash categories require a payment/receipt request and account fields; * interfund repayment categories explicitly do not use payment.request; * all categories keep user-facing action bindings, attachment policy, and downstream fact policy."
+      "summary": ""
     },
     {
       "boundary_answers": {
@@ -9145,7 +9138,7 @@
           },
           "layer_hints": {
             "is_obligation": false,
-            "level": "static_inference"
+            "level": "unknown"
           },
           "resource_dependencies": {
             "level": "unknown",
@@ -9183,9 +9176,7 @@
         }
       },
       "execution_role": "guard_or_probe",
-      "layer_hints": [
-        "L3"
-      ],
+      "layer_hints": [],
       "lifecycle": "orphan",
       "path": "scripts/verify/finance_handling_entry_catalog_audit.py",
       "referenced_by_files": [],
@@ -9498,7 +9489,7 @@
           "what_it_actually_executes": "unknown",
           "what_it_can_prove": "conservative_boundary",
           "what_it_cannot_prove": "conservative_boundary",
-          "what_it_verifies": "declared_metadata",
+          "what_it_verifies": "unknown",
           "what_triggers_it": "observed_declaration"
         },
         "call_chain_status": "unknown",
@@ -9519,7 +9510,7 @@
           },
           "layer_hints": {
             "is_obligation": false,
-            "level": "static_inference"
+            "level": "unknown"
           },
           "resource_dependencies": {
             "level": "unknown",
@@ -9527,12 +9518,12 @@
             "source": "not_statically_detected"
           },
           "semantic_responsibility": {
-            "level": "declared_metadata",
+            "level": "unknown",
             "manual_reviewed": false,
-            "source": "module docstring/header comment"
+            "source": "not_declared"
           }
         },
-        "responsibility_status": "partially_characterized_not_assertion_verified",
+        "responsibility_status": "unknown",
         "services_and_database_dependencies": [
           {
             "evidence_tokens": [],
@@ -9549,7 +9540,7 @@
           "it does not prove behavior outside the assertions encoded by the executed files",
           "it does not make historical PASS evidence current when declared inputs, identity or environment changed"
         ],
-        "what_it_verifies": "Audit interfund handling category policies. Internal fund movement categories must stay separate from operating payment/receipt requests. This gate checks the dictionary policies, entry bindings, source facts, and high-confidence classification coverage for the company/project/contractor fund responsibility flow.",
+        "what_it_verifies": "scripts/verify/finance_interfund_category_handling_policy_audit.py: no stable semantic summary is declared; assertion scope requires source tracing",
         "what_triggers_it": {
           "gate_enforced": false,
           "make_targets": [],
@@ -9557,9 +9548,7 @@
         }
       },
       "execution_role": "guard_or_probe",
-      "layer_hints": [
-        "L3"
-      ],
+      "layer_hints": [],
       "lifecycle": "file_reference_only",
       "path": "scripts/verify/finance_interfund_category_handling_policy_audit.py",
       "referenced_by_files": [
@@ -9569,7 +9558,7 @@
       "referenced_by_workflows": [],
       "resources": [],
       "status": "active",
-      "summary": "Audit interfund handling category policies. Internal fund movement categories must stay separate from operating payment/receipt requests. This gate checks the dictionary policies, entry bindings, source facts, and high-confidence classification coverage for the company/project/contractor fund responsibility flow."
+      "summary": ""
     },
     {
       "boundary_answers": {
@@ -14948,7 +14937,7 @@
           },
           "layer_hints": {
             "is_obligation": false,
-            "level": "unknown"
+            "level": "static_inference"
           },
           "resource_dependencies": {
             "level": "static_inference",
@@ -14983,7 +14972,6 @@
         "what_it_cannot_prove": [
           "it does not execute a contract/schema/decoder assertion for this surface",
           "it does not prove real browser rendering or interaction for this surface",
-          "it does not prove ORM persistence, permissions or business-state outcome",
           "it does not by itself establish delivery governance",
           "it does not prove behavior outside the assertions encoded by the executed files",
           "it does not make historical PASS evidence current when declared inputs, identity or environment changed"
@@ -14998,7 +14986,9 @@
         }
       },
       "execution_role": "guard_or_probe",
-      "layer_hints": [],
+      "layer_hints": [
+        "L3"
+      ],
       "lifecycle": "manual_or_non_gate_dispatch",
       "path": "scripts/verify/frontend_api_smoke.py",
       "referenced_by_files": [
@@ -18811,6 +18801,12 @@
               "playwright"
             ],
             "kind": "browser"
+          },
+          {
+            "evidence_tokens": [
+              "artifacts/"
+            ],
+            "kind": "filesystem_evidence"
           }
         ],
         "what_it_actually_executes": [
@@ -18865,6 +18861,12 @@
             "playwright"
           ],
           "kind": "browser"
+        },
+        {
+          "evidence_tokens": [
+            "artifacts/"
+          ],
+          "kind": "filesystem_evidence"
         }
       ],
       "status": "active",
@@ -18873,5 +18875,5 @@
   ],
   "part": "script_lifecycle",
   "schema": "change_impact_verification.mapping_part.v1",
-  "source_head": "855942e1c44c858581c335a96d508ce0aeed811c"
+  "source_head": "89be717d2de62729ef4333e3988cc9089592acf3"
 }
