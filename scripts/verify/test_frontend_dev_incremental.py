@@ -3815,8 +3815,12 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
                 "verify.navigation.publication_consumers.unit",
             ],
             "config/product_menu_contract_v1.json": [
+                "verify.acceptance.evolution.binding.unit",
+                "verify.native_business.declarations.guard",
                 "verify.product.menu.contract_v1.guard",
+                "verify.product.scenario.organization.unit",
                 "verify.product_center.policy.unit",
+                "verify.semantic.registry.lint",
             ],
             "scripts/verify/scene_fact_data_boundary_guard.py": [
                 "verify.navigation.publication_consumers.unit",
