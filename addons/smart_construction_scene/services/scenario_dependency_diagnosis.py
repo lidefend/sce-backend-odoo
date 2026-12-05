@@ -61,6 +61,13 @@ def _declares_native_delivery(entry, effective, provider):
     if any(effective_target.get(key) and effective_target[key] != target.get(key)
            for key in ("action_xmlid", "menu_xmlid")):
         return False
+    if entry.get("scene_type") == "atomic" and effective.get("scene_type") == "atomic":
+        return (
+            effective_target.get("action_xmlid") == target["action_xmlid"]
+            and effective_target.get("menu_xmlid") == target.get("menu_xmlid")
+            and effective_target.get("model") == target.get("model")
+            and effective_target.get("view_type") == target.get("view_type")
+        )
     if effective.get("source") == "native_fact_projection":
         return (effective_target.get("action_xmlid") == target["action_xmlid"]
                 and effective_target.get("menu_xmlid") == target.get("menu_xmlid"))
@@ -119,9 +126,18 @@ def diagnose_scenario_dependencies(env, *, scene_key: str, company_id: int) -> d
         source = "product_menu_source + ir.actions.act_window + ir.ui.menu"
         action = env.ref(target["action_xmlid"], raise_if_not_found=False)
         menu = env.ref(target.get("menu_xmlid"), raise_if_not_found=False) if target.get("menu_xmlid") else False
-        structure_ready = bool(action and action._name == "ir.actions.act_window"
-                               and menu and menu._name == "ir.ui.menu"
-                               and menu.action == action)
+        menu_action = getattr(menu, "action", False) if menu else False
+        atomic_target = entry.get("scene_type") == "atomic"
+        structure_ready = bool(
+            action
+            and action._name == "ir.actions.act_window"
+            and menu
+            and menu._name == "ir.ui.menu"
+            and (
+                menu_action == action
+                or (atomic_target and not menu_action)
+            )
+        )
     else:
         readiness_kind = "orchestration"
         source = "product_menu_source + sc.scene + sc.scene.version"

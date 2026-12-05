@@ -16,6 +16,7 @@ import {
   resolveCreateRouteRelationLabels,
   shouldHydrateCreateDefaults,
 } from './createDefaults';
+import { resolveSceneRouteKey } from '../../app/sceneEntryContract';
 
 type LifecycleDependencies = Record<string, any>;
 
@@ -227,7 +228,11 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
     const currentModel = String(model.value || '').trim();
     const contractContext = buildRouteContractContext(route.query as Record<string, unknown>);
     const contextRaw = String(route.query.context_raw || '').trim();
-    const sceneKey = String(route.query.scene_key || route.query.scene || '').trim();
+    const sceneKey = resolveSceneRouteKey({
+      params: route.params as Record<string, unknown>,
+      meta: route.meta as Record<string, unknown>,
+      query: route.query as Record<string, unknown>,
+    });
     const requestedViewId =
       toPositiveInt(route.query.view_id) || toPositiveInt(route.query.viewId) || 0;
     let response: Awaited<ReturnType<typeof loadActionContractV2>> | null = null;

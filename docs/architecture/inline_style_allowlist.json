@@ -107,9 +107,6 @@
     "frontend/apps/web/src/views/ReleaseOperatorView.vue": [
       "contract_section_order"
     ],
-    "frontend/apps/web/src/views/SceneContractBlockGridView.vue": [
-      "contract_section_order"
-    ],
     "frontend/apps/web/src/views/SceneHealthView.vue": [
       "contract_section_order"
     ],

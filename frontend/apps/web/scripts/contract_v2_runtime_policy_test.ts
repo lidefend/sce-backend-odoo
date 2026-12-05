@@ -8,6 +8,7 @@ import {
   supportsContractV2CollectionEtagRevalidation,
 } from '../src/app/contracts/v2/runtime';
 import { createContractV2Store, resolveContractV2RuntimePolicy } from '../src/app/contracts/v2/store';
+import { projectContractV2PageRendererView } from '../src/app/contracts/v2/pageRendererProjection';
 import type { ContractV2RuntimeContract } from '../src/app/contracts/v2/types';
 import { resolveContractFormReadContext } from '../src/pages/contractForm/contractRuntimeVm';
 
@@ -235,6 +236,25 @@ console.log('[contract_v2_runtime_policy_test] native action view capabilities c
 const previewSnapshot = {
   pageInfo: { pageId: 'preview.form', sceneKey: 'preview.form', pageName: 'Preview', model: 'x.preview',
     viewType: 'form', layoutType: 'form', renderMode: 'governed', contractVersion: '2.7.0', clientType: 'web_pc' },
+  sceneEnvelope: {
+    schemaVersion: '1.0.0',
+    admission: { mode: 'scene', reasonCode: 'SCENE_DECLARATION_VALID' },
+    identity: {
+      key: 'entry.test.preview',
+      organization: 'atomic',
+      definitionSha256: 'a'.repeat(64),
+      sourceAuthority: 'effective_scene_declaration',
+    },
+    nativeTarget: {
+      actionId: 796,
+      menuId: 379,
+      model: 'x.preview',
+      viewType: 'form',
+      route: '/s/entry.test.preview',
+    },
+    context: { companyId: 10, allowedCompanyIds: [10] },
+    composition: { fingerprint: 'b'.repeat(64), providerRefs: [] },
+  },
   layoutContract: { pageId: 'preview.form', layoutType: 'form', adaptMode: 'pc', containerTree: [], layoutHints: {} },
   statusContract: { globalStatus: { pageVisible: true, pageAuth: 'read' }, containerStatus: [], widgetStatus: [], buttonStatus: [], selectorStatus: [] },
   actionContract: { actionRuleList: [], dependencyGraph: {} },
@@ -260,6 +280,168 @@ const previewSnapshot = {
         businessConfigContracts: [{ id: 0, name: 'preview:test', source_kind: 'change_set_preview' }] } },
   },
 };
+
+const decodedSceneEnvelope = decodeContractV2Snapshot(previewSnapshot).sceneEnvelope;
+assert.deepEqual(
+  decodedSceneEnvelope?.identity,
+  previewSnapshot.sceneEnvelope.identity,
+  'the Scene envelope identity must survive the Contract V2 decoder',
+);
+assert.deepEqual(
+  decodedSceneEnvelope?.nativeTarget,
+  previewSnapshot.sceneEnvelope.nativeTarget,
+  'the Scene native target must remain distinct from pageInfo identity',
+);
+assert.equal(
+  decodedSceneEnvelope?.admission.mode,
+  'scene',
+  'the decoder must preserve backend Scene admission',
+);
+const previewWithoutSceneEnvelope = { ...previewSnapshot };
+delete previewWithoutSceneEnvelope.sceneEnvelope;
+assert.equal(
+  decodeContractV2Snapshot(previewWithoutSceneEnvelope).sceneEnvelope,
+  undefined,
+  'the decoder must not infer a Scene envelope when the backend omits it',
+);
+console.log('[contract_v2_runtime_policy_test] scene envelope cases=4 passed');
+
+const compositeContractSnapshot = {
+  ...previewSnapshot,
+  pageInfo: {
+    ...previewSnapshot.pageInfo,
+    pageId: 'fixture.composite',
+    sceneKey: 'fixture.composite',
+    pageName: 'Fixture composite',
+    viewType: 'dashboard',
+    layoutType: 'dashboard',
+  },
+  layoutContract: {
+    ...previewSnapshot.layoutContract,
+    layoutType: 'dashboard',
+    containerTree: [{
+      containerId: 'zone.primary',
+      containerType: 'section',
+      title: '',
+      zone: 'primary',
+      styleToken: 'stack',
+      span: 24,
+      children: [],
+      widgetList: [{
+        widgetId: 'block.summary',
+        widgetType: 'display',
+        fieldCode: 'summary',
+        label: 'Fixture block',
+        span: 12,
+        semanticType: 'display',
+        capabilities: [],
+        componentConfig: { blockType: 'progress_summary', dataSource: 'summary' },
+      }],
+    }],
+  },
+  dataContract: {
+    ...previewSnapshot.dataContract,
+    dataSource: {
+      summary: { declared_value: 4 },
+    },
+  },
+  actionContract: {
+    actionRuleList: [{
+      actionId: 'action.open',
+      actionKey: 'open',
+      label: 'Open',
+      intent: 'ui.contract',
+      sourceWidgetId: 'block.summary',
+      target: { kind: 'route.path', path: '/a/41' },
+      triggerType: 'click',
+      targetIds: [],
+      dispatchMode: 'server',
+      targetScope: 'widget',
+      refreshMode: 'partial',
+    }, {
+      actionId: 'action.refresh',
+      actionKey: 'refresh',
+      label: 'Refresh',
+      intent: 'refresh',
+      sourceWidgetId: 'page.root',
+      target: { kind: 'page.refresh' },
+      triggerType: 'click',
+      targetIds: [],
+      dispatchMode: 'server',
+      targetScope: 'page',
+      refreshMode: 'partial',
+    }],
+    dependencyGraph: {},
+  },
+} as never;
+const projectedComposite = projectContractV2PageRendererView(compositeContractSnapshot);
+assert.equal(projectedComposite.contract.zones?.[0]?.blocks?.[0]?.block_type, 'progress_summary');
+assert.deepEqual(projectedComposite.datasets.summary, { declared_value: 4 });
+assert.deepEqual(
+  projectedComposite.contract.zones?.[0]?.blocks?.[0]?.actions,
+  [{ key: 'open', label: 'Open', intent: 'ui.contract', target: { kind: 'route.path', path: '/a/41' } }],
+  'widget actions retain their declared identity, intent, and target',
+);
+assert.deepEqual(
+  projectedComposite.contract.page?.global_actions,
+  [{ key: 'refresh', label: 'Refresh', intent: 'refresh', target: { kind: 'page.refresh' } }],
+  'page actions retain their declared identity, intent, and target',
+);
+assert.throws(
+  () => projectContractV2PageRendererView({
+    ...compositeContractSnapshot as Record<string, unknown>,
+    layoutContract: {
+      ...((compositeContractSnapshot as Record<string, unknown>).layoutContract as Record<string, unknown>),
+      containerTree: [{
+        ...(((compositeContractSnapshot as Record<string, unknown>).layoutContract as Record<string, unknown>).containerTree as Array<Record<string, unknown>>)[0],
+        widgetList: [{
+          widgetId: 'block.invalid',
+          widgetType: 'display',
+          fieldCode: 'invalid',
+          label: 'Invalid',
+          span: 12,
+          semanticType: 'display',
+          capabilities: [],
+          componentConfig: { dataSource: 'summary' },
+        }],
+      }],
+    },
+    actionContract: { actionRuleList: [], dependencyGraph: {} },
+  } as never),
+  /componentConfig\.blockType/,
+);
+assert.throws(
+  () => projectContractV2PageRendererView({
+    ...compositeContractSnapshot as Record<string, unknown>,
+    sceneEnvelope: undefined,
+  } as never),
+  /sceneEnvelope\.identity\.key/,
+);
+assert.throws(
+  () => projectContractV2PageRendererView({
+    ...compositeContractSnapshot as Record<string, unknown>,
+    dataContract: {
+      ...((compositeContractSnapshot as Record<string, unknown>).dataContract as Record<string, unknown>),
+      dataSource: undefined,
+    },
+  } as never),
+  /dataContract\.dataSource/,
+);
+const undecorated = JSON.parse(JSON.stringify(compositeContractSnapshot));
+undecorated.layoutContract.containerTree[0].widgetList[0].fieldCode = '';
+undecorated.actionContract.actionRuleList = [];
+assert.throws(
+  () => projectContractV2PageRendererView(undecorated as never),
+  /fieldCode/,
+);
+const unknownActionWidget = JSON.parse(JSON.stringify(compositeContractSnapshot));
+unknownActionWidget.actionContract.actionRuleList[0].sourceWidgetId = 'block.missing';
+assert.throws(
+  () => projectContractV2PageRendererView(unknownActionWidget as never),
+  /undeclared widget/,
+  'an action cannot be silently detached from its declared widget',
+);
+console.log('[contract_v2_runtime_policy_test] composite page renderer projection cases=8 passed');
 
 const collaborationSnapshot = (collaboration: unknown) => ({
   ...previewSnapshot,

@@ -1219,7 +1219,6 @@
                 "projects.ledger",
                 "projects.list",
                 "project.management",
-                "project.dashboard",
                 "my_work.workspace"
               ]
             },
@@ -1342,7 +1341,6 @@
                 "projects.ledger",
                 "projects.list",
                 "project.management",
-                "project.dashboard",
                 "my_work.workspace"
               ]
             },

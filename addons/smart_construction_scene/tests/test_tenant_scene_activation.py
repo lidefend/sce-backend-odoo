@@ -846,14 +846,13 @@ class TestActualPublicationConsumers(unittest.TestCase):
             self.assertTrue(result["publication"]["native_capability"]["entry_qualified"])
             self.assertEqual(result["publication"]["scene_composition"]["standard_released"], version_state == "STANDARD_RELEASE")
 
-    def test_real_dashboard_declarations_cannot_be_classified_as_native(self):
+    def test_real_dashboard_declaration_classifies_atomic_and_composite_entries(self):
         import ast
         from xml.etree import ElementTree
         diagnosis = _load("nav01_dependency_diagnosis", SCENE_DIR / "services/scenario_dependency_diagnosis.py")
         entries = {entry["code"]: entry for entry in self.entries}
-        dashboard = _load("diagnosis_dashboard_provider", SCENE_DIR / "profiles/project_dashboard_scene_content.py")
-        self.assertFalse(diagnosis._declares_native_delivery(
-            entries["project.dashboard"], entries["project.dashboard"], dashboard.build()))
+        self.assertTrue(diagnosis._declares_native_delivery(
+            entries["project.management"], entries["project.management"], {}))
         tree = ElementTree.parse(SCENE_DIR / "data/sc_scene_layout.xml")
         payloads = [ast.literal_eval(field.attrib["eval"]) for field in tree.findall(".//field[@name='payload_json']")]
         focus = next(row for row in payloads if row.get("code") == "projects.dashboard_focus")

@@ -326,7 +326,6 @@ const AUTHORITY_CONSUMERS = [
   'components/page/blocks/BlockRecordSummary.vue',
   'components/page/blocks/BlockAccordionGroup.vue',
   'components/scene/SceneBlocksRenderer.vue',
-  'views/SceneContractBlockGridView.vue',
   'components/template/X2ManyRelationRenderer.vue',
 ];
 const LOCAL_FORMATTER_PATTERNS = [/toISOString\(/, /Intl\.DateTimeFormat\(/, /toLocaleString\(/, /new Date\(/];
@@ -343,6 +342,16 @@ for (const relativePath of AUTHORITY_CONSUMERS) {
     }
     assert.doesNotMatch(text, pattern, `${relativePath} 不得自行重写数值／时间格式化（应走权威或登记例外）`);
   }
+}
+
+const compositeSceneSource = sourceText('views/SceneContractBlockGridView.vue');
+assert.match(compositeSceneSource, /projectContractV2PageRendererView\(contractStore\.value\.snapshot\)/);
+for (const pattern of LOCAL_FORMATTER_PATTERNS) {
+  assert.doesNotMatch(
+    compositeSceneSource,
+    pattern,
+    'Composite Scene must forward contract data to PageRenderer without locally formatting field values',
+  );
 }
 
 // 表单只读事实的空值文案由契约字段声明（`readonly_empty_text`）决定，未声明的既有页面保持既有回退
@@ -367,7 +376,7 @@ assert.equal(resolveReadonlyEmptyText({}), FIELD_VALUE_EMPTY_TEXT);
 assert.equal(resolveReadonlyEmptyText({ readonlyEmptyText: '   ' }, '-'), '-');
 
 // 权威消费方与例外规模必须可被读取者核对，避免「登记」退化为隐藏白名单。
-assert.equal(AUTHORITY_CONSUMERS.length, 18);
+assert.equal(AUTHORITY_CONSUMERS.length, 17, 'Composite Scene forwards contract data and no longer owns field-value formatting');
 assert.equal(registeredFormatterAllowances, 0, 'One2many display now consumes shared formatters; stale allowances must be removed');
 
 console.log(`FRONTEND_FIELD_SEMANTICS_AUTHORITY=PASS sources=${presentationSources.length} consumers=${AUTHORITY_CONSUMERS.length} registered_formatter_allowances=${registeredFormatterAllowances}`);

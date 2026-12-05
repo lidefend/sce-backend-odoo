@@ -297,7 +297,8 @@ class CIRiskClassifierTests(unittest.TestCase):
         result = classify([
             '.agent/context.yaml', '.agent/runs/P4-INCREMENTAL-RESUME/run.json',
             '.codex/skills/project-governance-codex/SKILL.md', 'AGENTS.md',
-            'make/ci.mk', 'make/codex.mk', 'scripts/ops/agent_run_context.py',
+            'make/ci.mk', 'make/codex.mk', 'make/dev_test.mk',
+            'scripts/ops/agent_run_context.py',
             'scripts/verify/test_agent_run_context.py', 'scripts/verify/frontend_dev_incremental.py',
             'scripts/ci/trusted_scan_scope.py', 'config/ci/risk_tiering_v1.json',
             '.github/workflows/professional_quality_gate.yml',
@@ -316,7 +317,7 @@ class CIRiskClassifierTests(unittest.TestCase):
                      'demo_addons/demo/security/ir.model.access.csv',
                      'addons/smart_construction_core/tests/test_payment_settlement_component_profile.py',
                      'scripts/test/admin_vis_p3_project_record_rule_orm.sh', 'scripts/ci/orm_result_guard.sh',
-                     'make/dev_test.mk', 'requirements-odoo.txt', 'Dockerfile', 'docker-compose.yml',
+                     'requirements-odoo.txt', 'Dockerfile', 'docker-compose.yml',
                      'migrations/upgrade.py', 'tests/runtime/test_model.py'):
             with self.subTest(path=path):
                 self.assertTrue(classify([path], event_name='pull_request').orm_required)

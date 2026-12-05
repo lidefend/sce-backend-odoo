@@ -727,6 +727,11 @@ def build_focused_plan(base: str, head: str, *, include_inputs: bool = False) ->
     deleted_paths = set(complete.get('changed_deletions') or [])
     direct_test_modules = changed_test_modules(changed_paths, deleted_paths, base=base, head=head)
     runtime_modules = changed_runtime_modules(changed_paths, deleted_paths)
+    backend_deleted_paths = {
+        path
+        for path in deleted_paths
+        if path.startswith(('addons/', 'demo_addons/', 'customer_addons/'))
+    }
     runtime_inputs = {
         path
         for path in changed_paths
@@ -748,7 +753,7 @@ def build_focused_plan(base: str, head: str, *, include_inputs: bool = False) ->
         focused_coverage = (
             runtime_inputs.issubset(covered_runtime_inputs)
             and changed_test_modules_with_coverage == set(modules)
-            and deleted_paths.issubset(covered_runtime_inputs)
+            and backend_deleted_paths.issubset(covered_runtime_inputs)
         )
     else:
         focused_coverage = (

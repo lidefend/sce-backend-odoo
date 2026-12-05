@@ -38,6 +38,7 @@ class TestUiContractV2RevalidationOrm(TransactionCase):
             "model": "res.partner",
             "view_type": "tree",
             "action_id": action.id,
+            "scene_key": f"entry.runtime.menu_0_action_{action.id}",
             "client_type": "web_pc",
             "accepted_contract_versions": ["2.7.x"],
             "client_contract_capabilities": [
@@ -49,10 +50,11 @@ class TestUiContractV2RevalidationOrm(TransactionCase):
             ],
         }
 
-    def _handler(self, if_none_match=""):
+    def _handler(self, if_none_match="", env=None):
         headers = {"If-None-Match": if_none_match} if if_none_match else {}
+        handler_env = env or self.env
         return UiContractV2Handler(
-            self.env,
+            handler_env,
             su_env=self.env["ir.model"].sudo().env,
             request=types.SimpleNamespace(
                 httprequest=types.SimpleNamespace(headers=headers),
@@ -79,6 +81,14 @@ class TestUiContractV2RevalidationOrm(TransactionCase):
         first = self._envelope(self._handler().handle(self._payload(action)))
         first_elapsed_ms = (time.perf_counter() - first_started) * 1000
         first_contract = first["data"]
+        self.assertEqual(
+            first_contract["sceneEnvelope"]["nativeTarget"]["actionId"],
+            action.id,
+        )
+        self.assertEqual(
+            first_contract["sceneEnvelope"]["identity"]["key"],
+            f"entry.runtime.menu_0_action_{action.id}",
+        )
         first_bytes = len(json.dumps(first_contract, ensure_ascii=False, default=str).encode("utf-8"))
         first_etag = first_contract["meta"]["etag"]
         self.assertEqual(self._favorite_ids(first_contract), {older.id, newer.id})

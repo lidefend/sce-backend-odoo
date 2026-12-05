@@ -1,0 +1,164 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "89be717d2de62729ef4333e3988cc9089592acf3",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/SC-CLOSE-01-20261205.yaml",
+    ".agent/decisions/scene-contract-delivery-closure-v1.yaml",
+    ".agent/runs/SC-CLOSE-01-20261205/run.json",
+    "addons/smart_core/core/contract_lifecycle.py",
+    "addons/smart_core/core/unified_page_contract_v2_assembler.py",
+    "addons/smart_core/delivery/scene_shell_compiler.py",
+    "addons/smart_core/handlers/ui_contract_v2.py",
+    "addons/smart_core/handlers/ui_contract_v2_authority.py",
+    "addons/smart_core/tests/test_contract_lifecycle.py",
+    "addons/smart_core/tests/test_node_component_validation.py",
+    "addons/smart_core/tests/test_scene_shell_compiler.py",
+    "addons/smart_core/tests/test_ui_contract_v2_boundaries.py",
+    "addons/smart_core/tests/test_ui_contract_v2_revalidation_orm.py",
+    "addons/smart_construction_core/tests/test_p0_contract_producer_p0a.py",
+    "addons/smart_construction_core/tests/test_company_project_refund_feedback.py",
+    "docs/architecture/unified_page_contract_v2/examples/form_project.json",
+    "docs/architecture/unified_page_contract_v2/examples/list_project.json",
+    "docs/architecture/unified_page_contract_v2/examples/nested_form_relation.json",
+    "docs/architecture/unified_page_contract_v2/examples/tree_project.json",
+    "docs/architecture/unified_page_contract_v2/unified_page_contract_v2.schema.json",
+    "docs/ops/iterations/sc_close_01_scene_envelope_20261205.md",
+    "docs/frontend_productization/rendering-detail/component-driver-takeover-inventory-v1.json",
+    "docs/frontend_productization/decision-authority-inventory-v1.json",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md",
+    "frontend/apps/web/scripts/contract_v2_runtime_policy_test.ts",
+    "frontend/apps/web/src/app/contracts/v2/schema.ts",
+    "frontend/apps/web/src/app/contracts/v2/types.ts",
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+    "scripts/verify/unified_page_contract_v2_schema_guard.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "existing repository Make targets; no database, service, browser or external writes"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Run Scene shell, Contract V2 schema/assembler/consumer and frontend static checks for the exact changed surface."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "A later authorized publication must validate the P0 protocol change against the then-current target main."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI",
+      "reason": "This batch establishes the envelope architecture proof and does not claim release qualification or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "The frontend decoder consumes the envelope shape produced by Smart Core for this same source identity."
+    }
+  },
+  "owning_module_baselines": {
+    "smart_core": {
+      "target": "verify.smart_core.close_02.module_baseline",
+      "status": "deferred_remote",
+      "reason": "The P0 handler behavior changed; exhaustive owning-module coverage is owned by exact-head remote integration. Local execution keeps focused non-zero boundary, schema, assembler, lifecycle and frontend checks."
+    }
+  },
+  "checks": {
+    "scene_shell_compiler": {
+      "target": "verify.scene.shell_compiler.unit",
+      "inputs": [
+        "addons/smart_core/delivery/scene_shell_compiler.py",
+        "addons/smart_core/tests/test_scene_shell_compiler.py"
+      ],
+      "kind": "offline"
+    },
+    "ui_contract_v2_boundaries": {
+      "target": "verify.node_component_validation.unit",
+      "inputs": [
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "addons/smart_core/handlers/ui_contract_v2_authority.py",
+        "addons/smart_core/delivery/scene_shell_compiler.py",
+        "addons/smart_core/tests/test_ui_contract_v2_boundaries.py",
+        "addons/smart_core/core/unified_page_contract_v2_assembler.py"
+      ],
+      "kind": "offline"
+    },
+    "contract_schema": {
+      "target": "verify.unified_page_contract.v2.schema",
+      "inputs": [
+        "docs/architecture/unified_page_contract_v2/unified_page_contract_v2.schema.json",
+        "docs/architecture/unified_page_contract_v2/examples/form_project.json",
+        "docs/architecture/unified_page_contract_v2/examples/list_project.json",
+        "docs/architecture/unified_page_contract_v2/examples/nested_form_relation.json",
+        "docs/architecture/unified_page_contract_v2/examples/tree_project.json",
+        "addons/smart_core/core/contract_lifecycle.py"
+      ],
+      "kind": "offline"
+    },
+    "contract_assembler": {
+      "target": "verify.unified_page_contract.v2.assembler",
+      "inputs": [
+        "addons/smart_core/core/unified_page_contract_v2_assembler.py",
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "addons/smart_core/handlers/ui_contract_v2_authority.py",
+        "addons/smart_core/delivery/scene_shell_compiler.py",
+        "addons/smart_core/core/contract_lifecycle.py",
+        "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+        "docs/architecture/unified_page_contract_v2/unified_page_contract_v2.schema.json",
+        "docs/architecture/unified_page_contract_v2/examples/form_project.json",
+        "docs/architecture/unified_page_contract_v2/examples/list_project.json",
+        "docs/architecture/unified_page_contract_v2/examples/nested_form_relation.json",
+        "docs/architecture/unified_page_contract_v2/examples/tree_project.json"
+      ],
+      "kind": "offline"
+    },
+    "backend_contract_lifecycle": {
+      "target": "verify.backend.contract_lifecycle.authority",
+      "inputs": [
+        "addons/smart_core/core/contract_lifecycle.py",
+        "addons/smart_core/core/unified_page_contract_v2_assembler.py",
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "addons/smart_core/handlers/ui_contract_v2_authority.py",
+        "addons/smart_core/delivery/scene_shell_compiler.py",
+        "addons/smart_core/tests/test_contract_lifecycle.py",
+        "docs/architecture/unified_page_contract_v2/unified_page_contract_v2.schema.json",
+        "docs/architecture/unified_page_contract_v2/examples/form_project.json",
+        "docs/architecture/unified_page_contract_v2/examples/list_project.json",
+        "docs/architecture/unified_page_contract_v2/examples/nested_form_relation.json",
+        "docs/architecture/unified_page_contract_v2/examples/tree_project.json"
+      ],
+      "kind": "offline"
+    },
+    "frontend_contract_consumer": {
+      "target": "verify.frontend.contract_v2_runtime_policy.unit",
+      "inputs": [
+        "frontend/apps/web/src/app/contracts/v2/schema.ts",
+        "frontend/apps/web/src/app/contracts/v2/types.ts",
+        "frontend/apps/web/scripts/contract_v2_runtime_policy_test.ts"
+      ],
+      "kind": "offline"
+    },
+    "frontend_pr_surface": {
+      "target": "verify.frontend.pr.unit",
+      "inputs": [
+        "frontend/apps/web/src/app/contracts/v2/schema.ts",
+        "frontend/apps/web/src/app/contracts/v2/types.ts",
+        "frontend/apps/web/scripts/contract_v2_runtime_policy_test.ts"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Owner-authorized exact-head publication and remote CI, or proceed to SC-CLOSE-02 after reviewing the local architecture proof.",
+  "id": "SC-CLOSE-01-20261205",
+  "branch": "feature/sc-close-01-scene-envelope-20261205",
+  "status": "verification_pending",
+  "goal": ".agent/goals/SC-CLOSE-01-20261205.yaml",
+  "record": "docs/ops/iterations/sc_close_01_scene_envelope_20261205.md"
+}

@@ -118,7 +118,6 @@ const contextualScene = declaredRowSceneNavigation([{
     target: {
       route: '/s/project.management',
       scene_key: 'project.management',
-      entry_intent: 'project.dashboard.enter',
       query: { project_id: '${id}' },
     },
   }],
@@ -128,7 +127,7 @@ check(contextualScene?.query.project_id, '130', 'the row identity materializes i
 check(
   sceneNavigationMatchesUrl(
     contextualScene,
-    'http://fixture.invalid/s/project.management?scene_key=project.management&project_id=130&entry_intent=project.dashboard.enter',
+    'http://fixture.invalid/s/project.management?scene_key=project.management&project_id=130',
   ),
   true,
   'the resulting scene route carries every declared query identity',
@@ -136,7 +135,7 @@ check(
 check(
   sceneNavigationMatchesUrl(
     contextualScene,
-    'http://fixture.invalid/s/project.management?project_id=130&entry_intent=project.dashboard.enter',
+    'http://fixture.invalid/s/project.management?project_id=130',
   ),
   true,
   'a declared tenant route is sufficient when the product route does not duplicate scene_key in the query',
@@ -144,7 +143,7 @@ check(
 check(
   sceneNavigationMatchesUrl(
     contextualScene,
-    'http://fixture.invalid/t/demo/s/project.management?scene_key=project.management&project_id=130&entry_intent=project.dashboard.enter',
+    'http://fixture.invalid/t/demo/s/project.management?scene_key=project.management&project_id=130',
     'http://fixture.invalid/t/demo',
   ),
   true,
@@ -153,7 +152,7 @@ check(
 check(
   sceneNavigationMatchesUrl(
     contextualScene,
-    'http://fixture.invalid/other/s/project.management?scene_key=project.management&project_id=130&entry_intent=project.dashboard.enter',
+    'http://fixture.invalid/other/s/project.management?scene_key=project.management&project_id=130',
     'http://fixture.invalid/t/demo',
   ),
   false,
@@ -162,7 +161,7 @@ check(
 check(
   sceneNavigationMatchesUrl(
     contextualScene,
-    'http://fixture.invalid/s/project.management?scene_key=project.management&entry_intent=project.dashboard.enter',
+    'http://fixture.invalid/s/project.management?scene_key=project.management',
   ),
   false,
   'a scene route without the selected project is not accepted',

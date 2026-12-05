@@ -1,0 +1,56 @@
+decision:
+  id: ARCH-DECISION-SCENE-CONTRACT-DELIVERY-CLOSURE
+  topic: scene_contract_delivery_closure
+  status: active
+  recorded_on: "2026-12-05"
+  scope: owner_confirmed_architecture_direction
+
+  delivery_chain:
+    - modules_own_native_capabilities_and_facts
+    - native_fact_projection_standardizes_authorized_facts
+    - scene_wraps_every_formal_business_delivery
+    - contract_v2_is_the_single_final_page_protocol
+    - frontend_consumes_one_decoder_store_and_page_runtime
+
+  scene_model:
+    atomic: one_native_capability_plus_scene_envelope
+    composite: multiple_capabilities_plus_scene_composition
+    shared_envelope: true
+    shared_contract: unified_page_contract_v2
+
+  mandatory_rules:
+    - formal_business_page_delivery_requires_a_valid_scene_envelope
+    - technical_interfaces_and_parsers_use_explicit_non_business_exemptions
+    - page_identity_scene_identity_native_target_and_scene_context_are_distinct
+    - scene_may_reference_module_facts_but_must_not_redefine_them
+    - frontend_must_not_synthesize_missing_page_contracts_or_scene_identity
+    - system_init_discovers_identity_navigation_scenes_and_capabilities_but_does_not_produce_final_page_contracts
+    - native_and_scene_runtime_must_preserve_one_contract_v2_consumer_path
+
+  phases:
+    - id: SC-CLOSE-01
+      outcome: mandatory_scene_envelope_and_backend_admission
+    - id: SC-CLOSE-02
+      outcome: single_contract_v2_production_and_frontend_runtime
+    - id: SC-CLOSE-03
+      outcome: scene_fact_ownership_cleanup
+    - id: SC-CLOSE-04
+      outcome: my_work_projection_unification
+    - id: SC-CLOSE-05
+      outcome: versioning_invalidation_and_independent_evolution
+    - id: SC-CLOSE-06
+      outcome: practice_user_acceptance_exact_head_integration_and_release
+
+  samples:
+    atomic:
+      scene_target: smart_construction_core.menu_sc_project_initiation
+      native_action: smart_construction_core.action_project_initiation
+      model: project.project
+    composite:
+      scene_key: project.management
+      native_action: smart_construction_core.action_project_dashboard
+
+  related:
+    - docs/audit/scene-contract-closure-01/10_final_architecture_decision.md
+    - docs/ops/iterations/sc_close_01_scene_envelope_20261205.md
+    - .agent/goals/SC-CLOSE-01-20261205.yaml

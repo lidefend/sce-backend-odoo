@@ -588,8 +588,8 @@ entries:
   dispose: class-selected
   gate: 'make:verify.enterprise.initialization.journey.orm :: /TestEnterpriseInitializationJourney (class
     selection)'
-  reason: Reachable only through a hand-invoked make/test entry; no recurring workflow selects this group.
-    Keep as an on-demand disposition until a scheduled or PR gate selects it.
+  reason: Selected by the remote backend planner when the scenario dependency diagnosis service changes;
+    also runnable through the named make target.
 - group: equipment_usage_product
   kind: odoo_tag
   status: unwired
@@ -661,6 +661,15 @@ entries:
   dispose: class-selected
   gate: 'make:verify.ui_contract.v2.revalidation.orm :: /smart_core:TestUiContractV2RevalidationOrm'
   reason: Selects the real ORM cache-hit, favorite mutation, runtime refresh, seal and final ETag chain.
+- group: scene_contract_v2_atomic_native_orm
+  kind: odoo_tag
+  status: on-demand
+  owner: construction-product
+  dispose: class-selected
+  gate: 'make:verify.scene_contract.v2.atomic_native.orm :: /smart_construction_scene:TestAtomicSceneNativeDeliveryOrm'
+  reason: Selects the real ORM Atomic Scene chain in the industry module environment,
+    including declared record-context mapping, record-rule revalidation, native Action/View
+    projection and final Contract V2 envelope preservation.
 - group: feedback_evaluation_rt_http
   kind: odoo_tag
   status: on-demand
@@ -1602,12 +1611,20 @@ entries:
   review_by: '2026-12-31'
 - group: scene_runtime_chain
   kind: odoo_tag
-  status: unwired
+  status: on-demand
   owner: platform-team
-  dispose: wire-pending
-  reason: Declared test group with no governed selection entry. Recorded as known coverage debt; wire
-    it to a gate or retire the group.
-  review_by: '2026-12-31'
+  dispose: class-selected
+  gate: 'make:verify.scene.runtime.contract_chain.orm :: /TestSceneRuntimeContractChain (class selection)'
+  reason: Selected by the remote backend planner when scene_ready_contract_builder changes; also
+    runnable through the named make target.
+- group: scene_provider_registry
+  kind: odoo_tag
+  status: on-demand
+  owner: platform-team
+  dispose: class-selected
+  gate: 'make:verify.scene.provider.registry.orm :: /TestSceneProviderRegistry (class selection)'
+  reason: Selected by the remote backend planner when the smart_scene provider registry changes;
+    also runnable through the named make target.
 - group: scene_target
   kind: odoo_tag
   status: unwired

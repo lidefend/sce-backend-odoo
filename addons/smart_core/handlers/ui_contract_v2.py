@@ -106,7 +106,7 @@ REASON_SCENE_ACTION_BINDING_INVALID = _authority.REASON_SCENE_ACTION_BINDING_INV
 # contract on the delivery face.  Every change to the assembly inputs must
 # re-pin this literal, and scripts/verify/unified_page_contract_v2_assembler_guard.py
 # fails closed on a drift instead of letting the cache hide the change.
-ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v190"
+ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v201"
 
 
 def _create_defaults_fingerprint(env, model_name, params, ui_params):
@@ -388,25 +388,92 @@ class UiContractV2Handler(BaseIntentHandler):
     def _project_action_group_entitlements(self, source_contract: dict[str, Any]) -> None:
         _authority.project_action_group_entitlements(self.env, source_contract, _logger)
 
-    def _validate_scene_action_binding(self, params: dict[str, Any]):
-        # The authority adapter is a no-op unless the request carries a scene
-        # key (that is its own precondition, read with the same two keys), so a
-        # scene-less request must not pay the full scene-registry rebuild: the
-        # loaded payload would never be read, only discarded by the adapter.
-        if not str(params.get("scene_key") or params.get("sceneKey") or "").strip():
-            return None
-        # Binding consumes only the effective declaration's target identity.
-        # Reuse the delivery declaration authority instead of projecting every
-        # scene tile's access result, which this validator never consumes.
+    def _scene_declarations(self) -> list[dict[str, Any]]:
+        """Load the effective Scene declarations once for admission."""
+        declaration_env = getattr(self, "su_env", None) or self.env
         declarations = call_extension_hook_first(
-            self.env, "smart_core_delivery_scene_declarations", self.env,
+            declaration_env,
+            "smart_core_delivery_scene_declarations",
+            declaration_env,
         )
-        payload = (
-            {"scenes": declarations}
-            if isinstance(declarations, list)
-            else load_scenes_from_db_or_fallback(self.env, drift=None, logger=None) or {}
+        if isinstance(declarations, list) and declarations:
+            return declarations
+        return list(
+            (
+                load_scenes_from_db_or_fallback(
+                    declaration_env,
+                    drift=None,
+                    logger=None,
+                )
+                or {}
+            ).get(
+                "scenes"
+            )
+            or []
         )
-        return _authority.validate_scene_action_binding(payload, params, self._err)
+
+    def _scene_declaration(self, scene_key: str) -> dict[str, Any]:
+        key = str(scene_key or "").strip()
+        if not key:
+            return {}
+        return next(
+            (
+                row
+                for row in self._scene_declarations()
+                if isinstance(row, dict)
+                and str(row.get("code") or row.get("key") or row.get("scene_key") or "").strip()
+                == key
+            ),
+            {},
+        )
+
+    def _resolve_scene_delivery_envelope(
+        self,
+        params: dict[str, Any],
+        *,
+        declarations: list[dict[str, Any]] | None = None,
+        action_id: int = 0,
+        menu_id: int = 0,
+        model: str = "",
+        view_type: str = "",
+        allow_declared_native_target: bool = False,
+    ):
+        scene_key = str(params.get("scene_key") or params.get("sceneKey") or "").strip()
+        declarations = (
+            declarations
+            if declarations is not None
+            else self._scene_declarations() if scene_key else []
+        )
+        return _authority.resolve_scene_delivery_envelope(
+            self.env,
+            declarations,
+            params,
+            self._err,
+            action_id=action_id,
+            menu_id=menu_id,
+            model=model,
+            view_type=view_type,
+            allow_declared_native_target=allow_declared_native_target,
+        )
+
+    def _validate_scene_action_binding(self, params: dict[str, Any]):
+        """Compatibility entry for diagnostics; page delivery uses the envelope."""
+        try:
+            action_id = int(params.get("action_id") or params.get("actionId") or 0)
+        except (TypeError, ValueError):
+            action_id = 0
+        try:
+            menu_id = int(params.get("menu_id") or params.get("menuId") or 0)
+        except (TypeError, ValueError):
+            menu_id = 0
+        _envelope, error = self._resolve_scene_delivery_envelope(
+            params,
+            action_id=action_id,
+            menu_id=menu_id,
+            model=str(params.get("model") or "").strip(),
+            view_type=str(params.get("view_type") or params.get("viewType") or "").strip(),
+        )
+        return error
 
     def _set_v2_container_tree(self, contract: dict[str, Any], container_tree: list[Any]) -> None:
         _projection.set_v2_container_tree(contract, container_tree)
@@ -671,7 +738,13 @@ class UiContractV2Handler(BaseIntentHandler):
         record.check_access_rule("read")
         return None
 
-    def _handle_contract(self, payload: Optional[Dict[str, Any]] = None, ctx: Optional[Dict[str, Any]] = None):
+    def _handle_contract(
+        self,
+        payload: Optional[Dict[str, Any]] = None,
+        ctx: Optional[Dict[str, Any]] = None,
+        *,
+        scene_native_request: bool = False,
+    ):
         started_at = time.monotonic()
         assembler_stages: dict[str, int] = {}
         params = self._params(payload)
@@ -700,7 +773,7 @@ class UiContractV2Handler(BaseIntentHandler):
             result.error.update(reason_code=exc.reason_code)
             return result
         source_type = str(params.get("source_type") or params.get("sourceType") or "ui.contract").strip()
-        if source_type == "scene_contract":
+        if source_type == "scene_contract" and not scene_native_request:
             return self._handle_scene_contract(
                 params,
                 client_type=client_type,
@@ -739,9 +812,6 @@ class UiContractV2Handler(BaseIntentHandler):
         self.env = projection_env
         self.su_env = projection_su_env
         self._request_carrier = RequestScopedCarrier(self.env)
-        scene_binding_error = self._validate_scene_action_binding(params)
-        if scene_binding_error is not None:
-            return scene_binding_error
         cache_model = str(params.get("model") or ui_params.get("model") or "").strip()
         action_id, _action_error = parse_positive_int(
             params.get("action_id") or params.get("actionId") or ui_params.get("action_id"),
@@ -755,6 +825,21 @@ class UiContractV2Handler(BaseIntentHandler):
             action_record = self.env["ir.actions.act_window"].sudo().browse(action_id)
             if action_record.exists():
                 cache_model = str(action_record.res_model or "").strip()
+        scene_envelope, scene_binding_error = self._resolve_scene_delivery_envelope(
+            params,
+            action_id=action_id,
+            menu_id=menu_id,
+            model=cache_model,
+            view_type=str(
+                params.get("view_type")
+                or params.get("viewType")
+                or ui_params.get("view_type")
+                or ui_params.get("viewType")
+                or ""
+            ).strip(),
+        )
+        if scene_binding_error is not None:
+            return scene_binding_error
         # Record identity is checked before source caching/projection. Missing
         # records must not reach action guidance as an empty configuration.
         record_error = self._validate_form_record(cache_model, ui_params)
@@ -1088,6 +1173,8 @@ class UiContractV2Handler(BaseIntentHandler):
                 is_create_request
                 or not _node_snapshot_requires_assembly(cached_source)
             )
+            and isinstance(assembled_cached.get("contract"), dict)
+            and assembled_cached["contract"].get("sceneEnvelope") == scene_envelope
             and assembled_snapshot_gate_matches(
                 cached_source,
                 cache_version=ASSEMBLED_CONTRACT_CACHE_VERSION,
@@ -1175,6 +1262,7 @@ class UiContractV2Handler(BaseIntentHandler):
         nested_ui_contract = source_contract.pop("ui_contract", {})
         if isinstance(nested_ui_contract, dict):
             source_contract.update(nested_ui_contract)
+        source_contract["scene_envelope"] = deepcopy(scene_envelope)
         nested_data = ui_data.get("data") if isinstance(ui_data.get("data"), dict) else {}
         source_record = (
             ui_data.get("record")
@@ -1345,6 +1433,7 @@ class UiContractV2Handler(BaseIntentHandler):
             draft_feedback=draft_feedback_proof,
             carrier=getattr(self, "_request_carrier", None),
             node_validation_proof=node_validation_proof,
+            scene_envelope=scene_envelope,
             source_type=runtime_source_type,
             client_type=client_type,
             request_id=str(request_id),
@@ -3820,104 +3909,33 @@ class UiContractV2Handler(BaseIntentHandler):
         scene_key = str(params.get("scene_key") or params.get("sceneKey") or "").strip()
         if not scene_key:
             return self._err(400, "missing scene_key for scene_contract")
-        limit_params, limit_error = self._trim_limit_params(params)
+        _limit_params, limit_error = self._trim_limit_params(params)
         if limit_error:
             return self._err(400, f"{limit_error} 无效")
-        source_contract = self._scene_contract_source(scene_key)
-        trace_id = _authority.resolve_trace_id(self.context)
-        request_id = str(params.get("request_id") or params.get("requestId") or trace_id or f"ui.contract.v2.scene.{scene_key}")
-        contract_v2 = assemble_unified_page_contract_v2(
-            {"scene_contract": source_contract},
-            node_actor_env=self.env,
-            source_type="scene_contract",
-            client_type=client_type,
-            request_id=request_id,
-            trace_id=trace_id,
+        declaration = self._scene_declaration(scene_key)
+        native_params, target_error = self._resolve_scene_native_request(
+            declaration,
+            params,
         )
-        from odoo.addons.smart_core.core.node_component_validation import validate_final_nodes, validate_delivered_references
-        validate_final_nodes(self.env, contract_v2, deepcopy(contract_v2.get("layoutContract", {}).get("containerTree", [])))
-        from ..core.node_component_capabilities import validate_component_capabilities
-        validate_component_capabilities(contract_v2, params)
-        contract_v2 = trim_unified_page_contract_v2(
-            contract_v2,
-            client_type=client_type,
-            delivery_profile=delivery_profile,
-            **limit_params,
-        )
-        validate_delivered_references(contract_v2)
-        contract_v2 = _authority.seal_runtime_contract(
-            self, contract_v2, source_contract, "scene_contract", request_id, trace_id, client_type
-        )
-        return IntentExecutionResult(
-            ok=True,
-            data=contract_v2,
-            meta={
-                "intent": self.INTENT_TYPE,
-                "version": self.VERSION,
-                "contract_version": CONTRACT_VERSION,
-                "client_type": client_type,
-                "delivery_profile": delivery_profile,
-                "source_type": "scene_contract",
-                "source_kind": self.SOURCE_KIND,
-                "source_authorities": list(self.SOURCE_AUTHORITIES),
-                "source_authority": self.source_authority_contract(),
-            },
-        )
+        if target_error is not None:
+            return target_error
+        native_params["client_type"] = client_type
+        native_params["delivery_profile"] = delivery_profile
+        native_params["source_type"] = "ui.contract"
+        native_params.pop("sourceType", None)
+        return self._handle_contract(native_params, scene_native_request=True)
 
-    def _scene_contract_source(self, scene_key: str) -> dict[str, Any]:
-        scene = {}
-        try:
-            payload = load_scenes_from_db_or_fallback(self.env, drift=None, logger=None) or {}
-            for row in payload.get("scenes") or []:
-                if not isinstance(row, dict):
-                    continue
-                key = str(row.get("code") or row.get("key") or "").strip()
-                if key == scene_key:
-                    scene = row
-                    break
-        except Exception:
-            scene = {}
-        target = scene.get("target") if isinstance(scene.get("target"), dict) else {}
-        title = str(scene.get("title") or scene.get("label") or scene.get("name") or scene_key).strip()
-        blocks = scene.get("blocks") if isinstance(scene.get("blocks"), list) else []
-        if not blocks:
-            blocks = [{"key": scene_key, "title": title, "block_type": "scene_summary"}]
-        actions = scene.get("actions") if isinstance(scene.get("actions"), dict) else {}
-        if not actions:
-            actions = {
-                "primary_actions": [
-                    {
-                        "key": "open_scene",
-                        "label": title,
-                        "intent": "ui.contract",
-                        "target": {"scene_key": scene_key},
-                    }
-                ]
-            }
-        return {
-            "contract_version": "2.0.0",
-            "schema_version": "2.0.0",
-            "identity": {
-                "scene_key": scene_key,
-                "title": title,
-                "product_key": str(scene.get("product_key") or "").strip(),
-                "capability": str(scene.get("capability") or scene.get("capability_key") or "").strip(),
-            },
-            "target": {
-                "route": str(target.get("route") or f"/s/{scene_key}").strip(),
-                "openable": True,
-            },
-            "state": {
-                "status": "ready",
-                "state_tone": "stable",
-                "reason_code": REASON_SCENE_CONTRACT_READY,
-            },
-            "page": {
-                "layout": str(scene.get("layout") or scene.get("page_type") or "entry_shell").strip(),
-                "blocks": blocks,
-            },
-            "actions": actions,
-        }
+    def _resolve_scene_native_request(
+        self,
+        declaration: dict[str, Any],
+        params: dict[str, Any],
+    ):
+        return _authority.resolve_scene_native_request(
+            self.env,
+            declaration,
+            params,
+            self._err,
+        )
 
     def _params(self, payload: Optional[Dict[str, Any]]) -> dict[str, Any]:
         return _adapters.params_from_payload(payload, self.params)

@@ -86,7 +86,6 @@
     />
     <SceneContractBlockGridView
       v-if="status === 'idle' && sceneContractEntryIntent"
-      :intent="sceneContractEntryIntent"
       :scene-key="currentSceneKey"
       :semantic-title="scenePageHeading"
     />
@@ -217,7 +216,12 @@ import {
   stripCanonicalSceneIdentityQuery,
 } from '../app/routeQuery';
 import { withEnterpriseSetupReturnTarget } from '../app/enterpriseSetupNavigation';
-import { ownsSceneActivity, resolveSceneContractEntryIntent, resolveSceneRuntimeDiagnostic } from '../app/sceneEntryContract';
+import {
+  ownsSceneActivity,
+  resolveDeclaredSceneRecordId,
+  resolveSceneContractEntryIntent,
+  resolveSceneRuntimeDiagnostic,
+} from '../app/sceneEntryContract';
 import {
   resolveSceneActionTarget,
   resolveSceneHandlingEntryTarget,
@@ -485,7 +489,11 @@ function resolveTargetRecordEntry(target: SceneTarget) {
       }
     : undefined;
   const model = String(recordEntry?.model || target.model || route.query.model || '').trim();
-  const rawRecordId = recordEntry?.record_id ?? target.record_id ?? route.query.record_id;
+  const rawRecordId = resolveDeclaredSceneRecordId({
+    recordIdFrom: target.record_id_from,
+    query: route.query as Record<string, unknown>,
+    explicitRecordId: recordEntry?.record_id ?? target.record_id ?? route.query.record_id,
+  });
   const recordId = resolveRecordId(rawRecordId);
   const actionId = Number(recordEntry?.action_id || target.action_id || route.query.action_id || 0);
   const menuId = Number(recordEntry?.menu_id || target.menu_id || route.query.menu_id || 0);
@@ -927,6 +935,9 @@ function fallbackSceneFromSceneReady(sceneKey: string): Scene | null {
         route: routePath,
         action_id: actionId > 0 ? actionId : undefined,
         menu_id: menuId > 0 ? menuId : undefined,
+        model: String(target.model || '').trim() || undefined,
+        view_xmlid: String(target.view_xmlid || '').trim() || undefined,
+        record_id_from: String(target.record_id_from || '').trim() || undefined,
       },
       validation_surface: validationSurface,
       layout: resolveSceneLayout(null),

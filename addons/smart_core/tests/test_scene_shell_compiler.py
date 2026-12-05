@@ -246,6 +246,83 @@ class SceneShellCompilerTests(unittest.TestCase):
         second = self.compiler.compile(nav, designed_scene_keys=set())
         self.assertEqual(first.nav[0]["scene_key"], second.nav[0]["scene_key"])
 
+    def test_scene_envelope_metadata_is_generic_and_deterministic(self):
+        atomic = {
+            "code": "entry.smart_construction_core.menu_sc_project_initiation",
+            "target": {
+                "menu_xmlid": "smart_construction_core.menu_sc_project_initiation",
+                "action_xmlid": "smart_construction_core.action_sc_project_initiation",
+            },
+        }
+        composite = {
+            "code": "project.management",
+            "scene_type": "workspace",
+            "target": {
+                "menu_xmlid": "smart_construction_core.menu_sc_project_dashboard",
+                "action_xmlid": "smart_construction_core.action_project_dashboard",
+            },
+            "page": {"zones": [{"name": "main", "blocks": ["scene.workspace"]}]},
+            "providers": [{"key": "project.dashboard"}],
+        }
+        self.assertEqual(MODULE.scene_declaration_organization(atomic), "atomic")
+        self.assertEqual(MODULE.scene_declaration_organization(composite), "composite")
+        self.assertEqual(MODULE.scene_provider_refs(composite), ["project.dashboard"])
+        self.assertEqual(
+            MODULE.scene_definition_fingerprint(atomic),
+            MODULE.scene_definition_fingerprint(dict(atomic)),
+        )
+        self.assertNotEqual(
+            MODULE.scene_composition_fingerprint(atomic),
+            MODULE.scene_composition_fingerprint(composite),
+        )
+        self.assertEqual(
+            MODULE.scene_declaration_organization({
+                **atomic,
+                "scene_type": "atomic",
+                "related_scenes": ["projects.list"],
+                "tiles": [{"key": "projects"}],
+            }),
+            "atomic",
+            "navigation relations and tiles do not turn a native Scene into a page composition",
+        )
+        self.assertEqual(
+            MODULE.scene_declaration_organization({
+                "code": "legacy.page",
+                "page": {"key": "legacy.page"},
+            }),
+            "composite",
+            "an untyped legacy page declaration remains a page producer",
+        )
+
+    def test_native_delegate_scene_key_is_shared_with_the_compiler(self):
+        key = MODULE.native_delegate_scene_key(
+            menu_id=379,
+            action_id=796,
+            menu_xmlid="smart_construction_core.menu_sc_project_initiation",
+            action_xmlid="smart_construction_core.action_sc_project_initiation",
+        )
+        result = self.compiler.compile([
+            _leaf(
+                379,
+                796,
+                label="新项目立项",
+                menu_xmlid="smart_construction_core.menu_sc_project_initiation",
+                action_xmlid="smart_construction_core.action_sc_project_initiation",
+                route="/a/796?menu_id=379",
+            )
+        ], designed_scene_keys=set())
+        self.assertEqual(result.nav[0]["scene_key"], key)
+        target = MODULE.native_delegate_target(
+            scene_key=key,
+            menu_id=379,
+            action_id=796,
+            model="project.project",
+            view_type="form",
+        )
+        self.assertEqual(target["action_id"], 796)
+        self.assertEqual(target["menu_id"], 379)
+        self.assertEqual(target["route"], f"/s/{key}")
+
     def native_leaf(self, xmlid="module.menu", action_id=20):
         return _leaf(10, action_id, label="Same label", menu_xmlid=xmlid,
                      action_xmlid="module.action", route=f"/a/{action_id}")

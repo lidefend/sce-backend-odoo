@@ -273,6 +273,51 @@ class ContractLifecycleTests(unittest.TestCase):
         )
         self.assertEqual(verify_unified_page_contract_integrity(attributed), (True, "ok"))
 
+    def test_scene_envelope_changes_source_and_contract_identity(self):
+        def sealed(scene_key):
+            envelope = {
+                "schemaVersion": "1.0.0",
+                "admission": {"mode": "scene", "reasonCode": "SCENE_DECLARATION_VALID"},
+                "identity": {
+                    "key": scene_key,
+                    "organization": "atomic",
+                    "definitionSha256": "a" * 64,
+                    "sourceAuthority": "effective_scene_declaration",
+                },
+                "nativeTarget": {
+                    "actionId": 796,
+                    "menuId": 379,
+                    "model": "project.project",
+                    "viewType": "form",
+                    "route": f"/s/{scene_key}",
+                },
+                "context": {"companyId": 10, "allowedCompanyIds": [10]},
+                "composition": {"fingerprint": "b" * 64, "providerRefs": []},
+            }
+            return seal_unified_page_contract(
+                {
+                    "pageInfo": {
+                        "pageId": "project.project.form",
+                        "sceneKey": "project.project.form",
+                    },
+                    "sceneEnvelope": envelope,
+                },
+                source_payload={
+                    "model": "project.project",
+                    "scene_envelope": envelope,
+                },
+                source_type="ui.contract",
+                request_id="request.one",
+            )
+
+        first = sealed("entry.smart_construction_core.menu_sc_project_initiation")
+        second = sealed("entry.smart_construction_core.menu_sc_project_project")
+        self.assertNotEqual(first["meta"]["etag"], second["meta"]["etag"])
+        self.assertNotEqual(
+            first["meta"]["lifecycle"]["generation"]["sourceSha256"],
+            second["meta"]["lifecycle"]["generation"]["sourceSha256"],
+        )
+
 
 class SourceMetaIdentityTests(unittest.TestCase):
     """``source_meta`` is inside the hashed source payload.

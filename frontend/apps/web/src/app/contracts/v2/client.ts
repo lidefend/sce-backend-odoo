@@ -256,6 +256,21 @@ export function loadActionContractV2(actionId: number, options: ContractV2LoadOp
   });
 }
 
+export function loadSceneContractV2(
+  sceneKey: string,
+  options: ContractV2LoadOptions = {},
+): Promise<ContractV2LoadResult> {
+  const key = String(sceneKey || '').trim();
+  if (!key) {
+    return Promise.reject(new Error('loadSceneContractV2 requires sceneKey'));
+  }
+  const params = applyCommonOptions({
+    source_type: 'scene_contract',
+    scene_key: key,
+  }, options);
+  return requireContractV2Load(params);
+}
+
 export function loadModelContractV2(model: string, options: ContractV2LoadOptions = {}): Promise<ContractV2LoadResult> {
   const renderProfile = resolveModelContractRenderProfile({
     viewType: options.viewType,

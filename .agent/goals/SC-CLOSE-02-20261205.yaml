@@ -1,0 +1,85 @@
+schema_version: 1
+goal:
+  id: SC-CLOSE-02-20261205
+  title: Unify Scene admission, native capability delivery, and Contract V2 consumption
+  status: verification_pending
+  kind: governed_delivery
+  baseline_sha: 0abc619afffabae54137c091fa4964d7c68d56b4
+  formal_product_layer: P0 mechanism with bounded P1 native scene declarations
+  layer_target: Scene-to-native-target admission and Contract V2 frontend consumption
+  module: smart_core, smart_construction_core, smart_construction_scene, and frontend Contract V2 runtime
+  standard_vs_user_specific: platform-neutral delivery mechanism with construction-native entry declarations
+  why_here: >
+    Contract V2 production, Scene admission and the single decoder/store/runtime
+    are platform protocol responsibilities. Native menu/action/view/model facts
+    remain owned by the construction product module and its scene declaration.
+  why_not_elsewhere: >
+    The frontend must not synthesize page contracts or business facts. Scene must
+    not become a second page producer, and P0 must not absorb P1 page content.
+  blast_radius:
+    - project.management declared as an Atomic native scene
+    - duplicate project.dashboard scene identity and provider registration
+    - native pages that already consume Contract V2
+    - Scene admission, assembled-contract cache identity and validation selection
+  scope:
+    - .agent/active-runs.json
+    - .agent/goals/SC-CLOSE-02-20261205.yaml
+    - .agent/runs/SC-CLOSE-02-20261205/run.json
+    - addons/smart_core/core/scene_entry_contract_compiler.py
+    - addons/smart_core/core/scene_contract_builder.py
+    - addons/smart_core/core/unified_page_contract_v2_assembler.py
+    - addons/smart_core/handlers/ui_contract_v2.py
+    - addons/smart_core/tests/test_ui_contract_v2_boundaries.py
+    - addons/smart_core/tests/test_ui_contract_v2_revalidation_orm.py
+    - addons/smart_core/tests/test_node_component_validation.py
+    - addons/smart_construction_core/handlers/project_dashboard_enter.py
+    - addons/smart_construction_core/tests/test_project_dashboard_entry_backend.py
+    - addons/smart_construction_scene/tests/test_scene_contract_v2_delivery_orm.py
+    - addons/smart_construction_core/tests/__init__.py
+    - addons/smart_construction_core/tests/test_p0_contract_producer_p0a.py
+    - docs/ops/iterations/sc_close_02_unified_runtime_20261205.md
+    - docs/architecture/frontend_contract_basis_ledger.json
+    - docs/architecture/inline_style_allowlist.json
+    - docs/audit/test_coverage_registry/test_coverage_registry.json
+    - docs/engineering_convergence/complexity_budget_report.md
+    - docs/engineering_convergence/split_plan_queue.md
+    - docs/engineering_convergence/test_inventory.csv
+    - docs/engineering_convergence/test_inventory_summary.md
+    - docs/frontend_productization/decision-authority-inventory-v1.json
+    - docs/frontend_productization/rendering-detail/component-driver-takeover-inventory-v1.json
+    - frontend/apps/web/scripts/contract_v2_runtime_policy_test.ts
+    - frontend/apps/web/scripts/readonly_block_component_test.mjs
+    - frontend/apps/web/scripts/scene_entry_contract_test.ts
+    - frontend/apps/web/src/app/contracts/v2/client.ts
+    - frontend/apps/web/src/app/contracts/v2/pageRendererProjection.ts
+    - frontend/apps/web/src/views/SceneContractBlockGridView.vue
+    - frontend/apps/web/src/views/SceneView.vue
+    - make/frontend.mk
+    - make/ci.mk
+    - config/ci/backend_module_runtime_weights_v1.json
+    - config/ci/contract_generation_mechanisms_v1.json
+    - scripts/verify/frontend_contract_projection_authority_guard.py
+    - scripts/verify/frontend_localized_display_contract_test.ts
+    - scripts/verify/test_frontend_contract_projection_authority_guard.py
+    - scripts/verify/frontend_dev_incremental.py
+    - scripts/verify/test_frontend_dev_incremental.py
+    - scripts/verify/test_coverage_registry.yaml
+    - scripts/verify/unified_page_contract_v2_assembler_guard.py
+    - scripts/ci/test_backend_suite_plan.py
+  acceptance:
+    - every user-delivered Scene resolves to a real Menu, Action, Model and View, or fails closed
+    - project.management uses its native Action/View through the common Contract V2 path
+    - project_id is converted to a permission-checked native record_id before delivery
+    - the frontend consumes only backend Contract V2 and never synthesizes business page facts
+    - duplicate project.dashboard identity, providers and Composite block production are removed
+    - local affected validation selects frontend/contract/governance targets without implicitly starting ORM
+    - unchanged passed targets are reused after a targeted repair
+    - remote focused planning maps every changed runtime input to an exact owning verification
+  exclusions:
+    - no deferred Composite block compiler
+    - no My Work data unification
+    - no business metric calculation changes
+    - no budget, deployment, database or persistent data changes
+    - local ORM is deferred to exact-head remote integration for this batch
+  rollback: Revert the Scene native-target admission, project.management declaration, frontend projection and focused guards together.
+  next_exact_step: Commit the remote-planner alignment, push PR #1144, and verify the resulting exact HEAD's backend plan selects only the declared owning tests.
