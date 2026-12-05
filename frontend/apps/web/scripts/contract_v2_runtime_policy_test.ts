@@ -235,6 +235,25 @@ console.log('[contract_v2_runtime_policy_test] native action view capabilities c
 const previewSnapshot = {
   pageInfo: { pageId: 'preview.form', sceneKey: 'preview.form', pageName: 'Preview', model: 'x.preview',
     viewType: 'form', layoutType: 'form', renderMode: 'governed', contractVersion: '2.7.0', clientType: 'web_pc' },
+  sceneEnvelope: {
+    schemaVersion: '1.0.0',
+    admission: { mode: 'scene', reasonCode: 'SCENE_DECLARATION_VALID' },
+    identity: {
+      key: 'entry.test.preview',
+      organization: 'atomic',
+      definitionSha256: 'a'.repeat(64),
+      sourceAuthority: 'effective_scene_declaration',
+    },
+    nativeTarget: {
+      actionId: 796,
+      menuId: 379,
+      model: 'x.preview',
+      viewType: 'form',
+      route: '/s/entry.test.preview',
+    },
+    context: { companyId: 10, allowedCompanyIds: [10] },
+    composition: { fingerprint: 'b'.repeat(64), providerRefs: [] },
+  },
   layoutContract: { pageId: 'preview.form', layoutType: 'form', adaptMode: 'pc', containerTree: [], layoutHints: {} },
   statusContract: { globalStatus: { pageVisible: true, pageAuth: 'read' }, containerStatus: [], widgetStatus: [], buttonStatus: [], selectorStatus: [] },
   actionContract: { actionRuleList: [], dependencyGraph: {} },
@@ -260,6 +279,31 @@ const previewSnapshot = {
         businessConfigContracts: [{ id: 0, name: 'preview:test', source_kind: 'change_set_preview' }] } },
   },
 };
+
+const decodedSceneEnvelope = decodeContractV2Snapshot(previewSnapshot).sceneEnvelope;
+assert.deepEqual(
+  decodedSceneEnvelope?.identity,
+  previewSnapshot.sceneEnvelope.identity,
+  'the Scene envelope identity must survive the Contract V2 decoder',
+);
+assert.deepEqual(
+  decodedSceneEnvelope?.nativeTarget,
+  previewSnapshot.sceneEnvelope.nativeTarget,
+  'the Scene native target must remain distinct from pageInfo identity',
+);
+assert.equal(
+  decodedSceneEnvelope?.admission.mode,
+  'scene',
+  'the decoder must preserve backend Scene admission',
+);
+const previewWithoutSceneEnvelope = { ...previewSnapshot };
+delete previewWithoutSceneEnvelope.sceneEnvelope;
+assert.equal(
+  decodeContractV2Snapshot(previewWithoutSceneEnvelope).sceneEnvelope,
+  undefined,
+  'the decoder must not infer a Scene envelope when the backend omits it',
+);
+console.log('[contract_v2_runtime_policy_test] scene envelope cases=4 passed');
 
 const collaborationSnapshot = (collaboration: unknown) => ({
   ...previewSnapshot,

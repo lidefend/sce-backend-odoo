@@ -313,8 +313,13 @@ class TestCompanyProjectRefundFeedback(CompanyRefundFeedbackAssertions, Transact
 
     def test_create_ui_contract_uses_request_local_feedback_proof(self):
         from odoo.addons.smart_core.handlers.ui_contract_v2 import UiContractV2Handler
+        from odoo.addons.smart_core.delivery.scene_shell_compiler import native_delegate_scene_key
 
         action = self.env.ref("smart_construction_core.action_sc_product_company_project_refund_v1")
+        scene_key = native_delegate_scene_key(
+            action_id=action.id,
+            action_xmlid="smart_construction_core.action_sc_product_company_project_refund_v1",
+        )
         result = UiContractV2Handler(
             self.model().env,
             su_env=self.env["ir.model"].sudo().env,
@@ -322,6 +327,7 @@ class TestCompanyProjectRefundFeedback(CompanyRefundFeedbackAssertions, Transact
             "op": "model",
             "model": MODEL,
             "action_id": action.id,
+            "scene_key": scene_key,
             "view_id": self.view.id,
             "view_type": "form",
             "render_profile": "create",

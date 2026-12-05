@@ -2,6 +2,8 @@
 """Compile executable final-navigation leaves through scene routes."""
 from __future__ import annotations
 
+import hashlib
+import json
 import re
 from copy import deepcopy
 from dataclasses import dataclass, field
@@ -11,6 +13,9 @@ from typing import Any
 CONTENT_DESIGNED_SCENE = "designed_scene"
 CONTENT_NATIVE_DELEGATE = "native_delegate"
 CONTENT_CONTAINER = "container"
+SCENE_ENVELOPE_SCHEMA_VERSION = "1.0.0"
+SCENE_ORGANIZATION_ATOMIC = "atomic"
+SCENE_ORGANIZATION_COMPOSITE = "composite"
 
 
 def _text(value: Any) -> str:
@@ -112,6 +117,44 @@ def _native_scene_key(target: dict) -> str:
     )
 
 
+def native_delegate_scene_key(
+    *,
+    menu_id: int = 0,
+    action_id: int = 0,
+    menu_xmlid: str = "",
+    action_xmlid: str = "",
+) -> str:
+    """Return the stable Scene key for one native action/menu entry."""
+    return _native_scene_key({
+        "menu_id": _to_int(menu_id),
+        "action_id": _to_int(action_id),
+        "menu_xmlid": _text(menu_xmlid),
+        "action_xmlid": _text(action_xmlid),
+    })
+
+
+def native_delegate_target(
+    *,
+    scene_key: str,
+    menu_id: int = 0,
+    action_id: int = 0,
+    model: str = "",
+    view_type: str = "",
+) -> dict:
+    view_modes = [_text(view_type)] if _text(view_type) else []
+    return _native_target(
+        {
+            "menu_id": _to_int(menu_id),
+            "action_id": _to_int(action_id),
+            "model": _text(model),
+            "view_modes": view_modes,
+            "entry_target": {},
+            "meta": {},
+        },
+        scene_key,
+    )
+
+
 def _native_target(node: dict, scene_key: str) -> dict:
     target = _target(node)
     native_target = {
@@ -131,6 +174,69 @@ def _native_target(node: dict, scene_key: str) -> dict:
     if isinstance(record_entry, dict) and record_entry:
         native_target["record_entry"] = deepcopy(record_entry)
     return native_target
+
+
+def _canonical_sha256(value: Any) -> str:
+    raw = json.dumps(
+        value,
+        ensure_ascii=False,
+        sort_keys=True,
+        separators=(",", ":"),
+        default=str,
+    )
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+
+def scene_declaration_key(declaration: dict) -> str:
+    row = declaration if isinstance(declaration, dict) else {}
+    return _text(row.get("code") or row.get("key") or row.get("scene_key"))
+
+
+def scene_declaration_organization(declaration: dict) -> str:
+    """Classify only the generic composition shape, never business semantics."""
+    row = declaration if isinstance(declaration, dict) else {}
+    scene_type = _text(row.get("scene_type") or row.get("type")).lower()
+    if scene_type in {"workspace", "dashboard", "composite", "composition"}:
+        return SCENE_ORGANIZATION_COMPOSITE
+    if any(
+        row.get(key)
+        for key in ("tiles", "providers", "provider_refs", "related_scenes", "blocks")
+    ):
+        return SCENE_ORGANIZATION_COMPOSITE
+    page = row.get("page") if isinstance(row.get("page"), dict) else {}
+    if page.get("zones") or page.get("blocks"):
+        return SCENE_ORGANIZATION_COMPOSITE
+    return SCENE_ORGANIZATION_ATOMIC
+
+
+def scene_definition_fingerprint(declaration: dict) -> str:
+    return _canonical_sha256(declaration if isinstance(declaration, dict) else {})
+
+
+def scene_composition_fingerprint(declaration: dict) -> str:
+    row = declaration if isinstance(declaration, dict) else {}
+    page = row.get("page") if isinstance(row.get("page"), dict) else {}
+    composition = {
+        "blocks": row.get("blocks") or page.get("blocks") or [],
+        "providers": row.get("providers") or row.get("provider_refs") or [],
+        "related_scenes": row.get("related_scenes") or [],
+        "tiles": row.get("tiles") or [],
+        "zones": page.get("zones") or [],
+    }
+    return _canonical_sha256(composition)
+
+
+def scene_provider_refs(declaration: dict) -> list[str]:
+    row = declaration if isinstance(declaration, dict) else {}
+    refs: list[str] = []
+    for item in row.get("providers") or row.get("provider_refs") or []:
+        if isinstance(item, dict):
+            value = _text(item.get("key") or item.get("name") or item.get("ref"))
+        else:
+            value = _text(item)
+        if value and value not in refs:
+            refs.append(value)
+    return refs
 
 
 @dataclass(frozen=True)

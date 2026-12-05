@@ -569,7 +569,7 @@ class TestP0ContractDescriptorConformanceEvidence(TransactionCase):
             "client_contract_capabilities": list(WEB_CLIENT_CONTRACT_CAPABILITIES),
             "action_id": action.id,
             "menu_id": menu.id,
-            "scene_key": "projects.ledger",
+            "scene_key": "projects.list",
             "delivery_profile": "full",
         }
         handler = UiContractV2Handler(
@@ -638,12 +638,53 @@ class TestP0ContractDescriptorConformanceEvidence(TransactionCase):
         ).decode("ascii")
         print(f"P0_CONTRACT_DESCRIPTOR_EVIDENCE_B64={encoded}", flush=True)
 
+    def test_project_initiation_native_delegate_preserves_scene_envelope(self):
+        from odoo.addons.smart_core.delivery.scene_shell_compiler import native_delegate_scene_key
+        from odoo.addons.smart_core.handlers.ui_contract_v2 import UiContractV2Handler
+
+        action = self.env.ref("smart_construction_core.action_project_initiation")
+        menu = self.env.ref("smart_construction_core.menu_sc_project_initiation")
+        scene_key = native_delegate_scene_key(
+            menu_id=menu.id,
+            action_id=action.id,
+            menu_xmlid="smart_construction_core.menu_sc_project_initiation",
+            action_xmlid="smart_construction_core.action_project_initiation",
+        )
+        result = UiContractV2Handler(
+            self.env,
+            su_env=self.env["ir.model"].sudo().env,
+        ).handle({
+            "op": "action_open",
+            "model": "project.project",
+            "action_id": action.id,
+            "menu_id": menu.id,
+            "scene_key": scene_key,
+            "view_type": "form",
+            "render_profile": "create",
+            "client_type": "web_pc",
+            "accepted_contract_versions": ["2.7.x"],
+            "client_contract_capabilities": list(WEB_CLIENT_CONTRACT_CAPABILITIES),
+            "delivery_profile": "full",
+        })
+        result = result.to_legacy_dict() if hasattr(result, "to_legacy_dict") else result
+        self.assertTrue(result.get("ok", True), result.get("error"))
+        contract = result["data"]
+        envelope = contract["sceneEnvelope"]
+        self.assertEqual(envelope["identity"]["key"], scene_key)
+        self.assertEqual(envelope["identity"]["organization"], "atomic")
+        self.assertEqual(envelope["nativeTarget"]["actionId"], action.id)
+        self.assertEqual(envelope["nativeTarget"]["menuId"], menu.id)
+        self.assertEqual(envelope["nativeTarget"]["model"], "project.project")
+        self.assertEqual(contract["pageInfo"]["model"], "project.project")
+        self.assertNotEqual(contract["pageInfo"]["sceneKey"], scene_key)
+
 
 @tagged('post_install', '-at_install', 'p0_polymorphic_reference_evidence')
 class TestPolymorphicReferenceContractEvidence(TransactionCase):
     def test_real_notification_contract_preserves_polymorphic_identity(self):
         from odoo.tools import date_utils
         from odoo.addons.smart_core.handlers.ui_contract_v2 import UiContractV2Handler
+        from odoo.addons.smart_core.delivery.scene_shell_compiler import native_delegate_scene_key
         from odoo.addons.smart_core.core.unified_page_contract_v2_assembler import _field_widget, _strict_field_descriptor
         from odoo.addons.smart_core.utils.native_field_descriptor import project_native_field_descriptor
 
@@ -660,13 +701,20 @@ class TestPolymorphicReferenceContractEvidence(TransactionCase):
         })
         action = self.env.ref('smart_construction_core.action_sc_product_message_notification_v1')
         menu = self.env.ref('smart_construction_core.menu_sc_product_message_notification_v1')
+        scene_key = native_delegate_scene_key(
+            menu_id=menu.id,
+            action_id=action.id,
+            menu_xmlid="smart_construction_core.menu_sc_product_message_notification_v1",
+            action_xmlid="smart_construction_core.action_sc_product_message_notification_v1",
+        )
         result = UiContractV2Handler(self.env, su_env=self.env["ir.model"].sudo().env).handle({
             'op': 'action_open', 'model': 'mail.notification', 'view_type': 'form',
             'record_id': notification.id, 'render_profile': 'readonly',
             'contract_surface': 'user', 'source_mode': 'governance_pipeline',
             'client_type': 'web_pc', 'accepted_contract_versions': ['2.7.x'],
             'client_contract_capabilities': list(WEB_CLIENT_CONTRACT_CAPABILITIES),
-            'action_id': action.id, 'menu_id': menu.id, 'delivery_profile': 'full',
+            'action_id': action.id, 'menu_id': menu.id, 'scene_key': scene_key,
+            'delivery_profile': 'full',
         })
         result = result.to_legacy_dict() if hasattr(result, 'to_legacy_dict') else result
         self.assertTrue(result.get('ok', True), result.get('error'))

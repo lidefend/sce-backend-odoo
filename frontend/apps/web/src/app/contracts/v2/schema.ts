@@ -88,6 +88,7 @@ import type {
   ContractV2RefreshMode,
   ContractV2RenderStrategy,
   ContractV2RuntimeContract,
+  ContractV2SceneEnvelope,
   ContractV2TargetScope,
   ContractV2TriggerType,
   ContractV2VisibleFields,
@@ -4321,15 +4322,136 @@ function rejectFrontendImplementationIdentity(
   });
 }
 
+function decodeSceneEnvelope(
+  value: unknown,
+  pageInfo: ContractV2PageInfo,
+  issues: DecodeIssue[],
+): ContractV2SceneEnvelope | undefined {
+  if (value === undefined) return undefined;
+  const source = requiredRecordValue(value, '$.sceneEnvelope', issues);
+  rejectUnknownKeys(source, [
+    'schemaVersion', 'admission', 'identity', 'nativeTarget', 'context', 'composition',
+  ], 'sceneEnvelope', issues);
+  const admission = requiredRecord(source, 'admission', 'sceneEnvelope', issues);
+  const identity = requiredRecord(source, 'identity', 'sceneEnvelope', issues);
+  const nativeTarget = requiredRecord(source, 'nativeTarget', 'sceneEnvelope', issues);
+  const context = requiredRecord(source, 'context', 'sceneEnvelope', issues);
+  const composition = requiredRecord(source, 'composition', 'sceneEnvelope', issues);
+  rejectUnknownKeys(admission, ['mode', 'reasonCode'], 'sceneEnvelope.admission', issues);
+  rejectUnknownKeys(identity, [
+    'key', 'organization', 'definitionSha256', 'sourceAuthority',
+  ], 'sceneEnvelope.identity', issues);
+  rejectUnknownKeys(nativeTarget, [
+    'actionId', 'menuId', 'model', 'viewType', 'route',
+  ], 'sceneEnvelope.nativeTarget', issues);
+  rejectUnknownKeys(context, ['companyId', 'allowedCompanyIds'], 'sceneEnvelope.context', issues);
+  rejectUnknownKeys(composition, ['fingerprint', 'providerRefs'], 'sceneEnvelope.composition', issues);
+
+  const schemaVersion = requiredString(source, 'schemaVersion', 'sceneEnvelope', issues);
+  if (schemaVersion && schemaVersion !== '1.0.0') {
+    issues.push({ path: 'sceneEnvelope.schemaVersion', message: 'must be 1.0.0' });
+  }
+  const mode = requiredEnumString(
+    admission, 'mode', ['scene', 'exempt'] as const, 'sceneEnvelope.admission', issues,
+  );
+  const organization = requiredEnumString(
+    identity, 'organization', ['atomic', 'composite', 'exempt'] as const,
+    'sceneEnvelope.identity', issues,
+  );
+  const definitionSha256 = requiredString(
+    identity, 'definitionSha256', 'sceneEnvelope.identity', issues,
+  );
+  const fingerprint = requiredString(
+    composition, 'fingerprint', 'sceneEnvelope.composition', issues,
+  );
+  for (const [path, digest] of [
+    ['sceneEnvelope.identity.definitionSha256', definitionSha256],
+    ['sceneEnvelope.composition.fingerprint', fingerprint],
+  ] as const) {
+    if (digest && !/^[0-9a-f]{64}$/.test(digest)) {
+      issues.push({ path, message: 'must be a lowercase sha256 digest' });
+    }
+  }
+  if (mode === 'scene' && organization === 'exempt') {
+    issues.push({ path: 'sceneEnvelope.identity.organization', message: 'scene admission cannot be exempt' });
+  }
+  if (mode === 'exempt' && organization !== 'exempt') {
+    issues.push({ path: 'sceneEnvelope.identity.organization', message: 'exempt admission must use exempt organization' });
+  }
+
+  const allowedCompanyIds = requiredArray(
+    context, 'allowedCompanyIds', 'sceneEnvelope.context', issues,
+  ).map((item, index) => {
+    if (typeof item === 'number' && Number.isInteger(item) && item > 0) return item;
+    issues.push({
+      path: `sceneEnvelope.context.allowedCompanyIds[${index}]`,
+      message: 'must be an integer >= 1',
+    });
+    return 0;
+  });
+  const providerRefs = requiredArray(
+    composition, 'providerRefs', 'sceneEnvelope.composition', issues,
+  ).map((item, index) => {
+    const ref = asString(item);
+    if (!ref) {
+      issues.push({
+        path: `sceneEnvelope.composition.providerRefs[${index}]`,
+        message: 'must be a non-empty string',
+      });
+    }
+    return ref;
+  });
+  const targetModel = requiredDisplayString(nativeTarget, 'model', 'sceneEnvelope.nativeTarget', issues);
+  const targetViewType = requiredDisplayString(nativeTarget, 'viewType', 'sceneEnvelope.nativeTarget', issues);
+  if (targetModel && pageInfo.model && targetModel !== pageInfo.model) {
+    issues.push({ path: 'sceneEnvelope.nativeTarget.model', message: 'must match pageInfo.model' });
+  }
+  const pageViewType = pageInfo.viewType === 'list' ? 'tree' : pageInfo.viewType;
+  if (targetViewType && targetViewType !== pageViewType) {
+    issues.push({ path: 'sceneEnvelope.nativeTarget.viewType', message: 'must match pageInfo.viewType' });
+  }
+  return {
+    schemaVersion: '1.0.0',
+    admission: {
+      mode,
+      reasonCode: requiredString(admission, 'reasonCode', 'sceneEnvelope.admission', issues),
+    },
+    identity: {
+      key: requiredString(identity, 'key', 'sceneEnvelope.identity', issues),
+      organization,
+      definitionSha256,
+      sourceAuthority: requiredString(
+        identity, 'sourceAuthority', 'sceneEnvelope.identity', issues,
+      ),
+    },
+    nativeTarget: {
+      actionId: requiredIntegerMin(nativeTarget, 'actionId', 'sceneEnvelope.nativeTarget', issues, 0),
+      menuId: requiredIntegerMin(nativeTarget, 'menuId', 'sceneEnvelope.nativeTarget', issues, 0),
+      model: targetModel,
+      viewType: targetViewType,
+      route: requiredDisplayString(nativeTarget, 'route', 'sceneEnvelope.nativeTarget', issues),
+    },
+    context: {
+      companyId: requiredIntegerMin(context, 'companyId', 'sceneEnvelope.context', issues, 0),
+      allowedCompanyIds,
+    },
+    composition: {
+      fingerprint,
+      providerRefs,
+    },
+  };
+}
+
 export function decodeContractV2Snapshot(value: unknown): ContractV2Snapshot {
   const root = asRecord(value);
   const issues: DecodeIssue[] = [];
   rejectUnknownKeys(root, [
-    'pageInfo', 'layoutContract', 'statusContract', 'actionContract', 'dataContract', 'runtimeContract',
+    'pageInfo', 'sceneEnvelope', 'layoutContract', 'statusContract', 'actionContract', 'dataContract', 'runtimeContract',
     'formStructureContract', 'searchContract', 'nativeActionContract', 'workflowContract', 'fieldOwnership', 'pageComposition', 'meta',
     'noticeContract',
   ], '$', issues);
   const pageInfo = decodePageInfo(requiredRecord(root, 'pageInfo', '$', issues), issues);
+  const sceneEnvelope = decodeSceneEnvelope(root.sceneEnvelope, pageInfo, issues);
   const layoutContract = decodeLayoutContract(requiredRecord(root, 'layoutContract', '$', issues), issues);
   const statusContract = decodeStatusContract(requiredRecord(root, 'statusContract', '$', issues), issues);
   const actionContract = decodeActionContract(
@@ -4370,6 +4492,7 @@ export function decodeContractV2Snapshot(value: unknown): ContractV2Snapshot {
   }
   return {
     pageInfo,
+    ...(sceneEnvelope ? { sceneEnvelope } : {}),
     layoutContract,
     statusContract,
     actionContract,

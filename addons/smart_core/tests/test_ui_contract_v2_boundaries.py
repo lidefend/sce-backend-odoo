@@ -126,6 +126,7 @@ def _load_handler():
 
     def _assemble_unified_page_contract_v2(source, *args, **kwargs):
         captured["assembler_source"] = dict(source or {})
+        captured["scene_envelope"] = deepcopy(kwargs.get("scene_envelope"))
         return {"pageInfo": {}, "meta": {}}
 
     def _project_runtime_business_actions(contract):
@@ -2248,7 +2249,7 @@ class TestUiContractV2Boundaries(unittest.TestCase):
 
         self.assertIsNone(result)
 
-    def test_scene_action_binding_accepts_semantic_hint_without_registry_authority(self):
+    def test_scene_action_binding_rejects_unregistered_scene_hint(self):
         self.module.load_scenes_from_db_or_fallback = lambda *args, **kwargs: {
             "scenes": [{"key": "workspace.home", "target": {"action_id": 1}}]
         }
@@ -2258,9 +2259,11 @@ class TestUiContractV2Boundaries(unittest.TestCase):
             {"scene_key": "projects.list", "action_id": 519}
         )
 
-        self.assertIsNone(result)
+        self.assertFalse(result.ok)
+        self.assertEqual(result.code, 409)
+        self.assertIn("SCENE_ADMISSION_INVALID", result.error["message"])
 
-    def test_scene_action_binding_accepts_route_only_scene(self):
+    def test_scene_action_binding_rejects_actionless_native_page_scene(self):
         self.module.load_scenes_from_db_or_fallback = lambda *args, **kwargs: {
             "scenes": [{"key": "projects.list", "target": {"route": "/s/projects.list"}}]
         }
@@ -2270,7 +2273,9 @@ class TestUiContractV2Boundaries(unittest.TestCase):
             {"scene_key": "projects.list", "action_id": 519}
         )
 
-        self.assertIsNone(result)
+        self.assertFalse(result.ok)
+        self.assertEqual(result.code, 409)
+        self.assertIn("lacks native action target", result.error["message"])
 
     def test_scene_action_binding_rejects_missing_action_for_authoritative_target(self):
         self.module.load_scenes_from_db_or_fallback = lambda *args, **kwargs: {
@@ -2282,7 +2287,7 @@ class TestUiContractV2Boundaries(unittest.TestCase):
 
         self.assertFalse(result.ok)
         self.assertEqual(result.code, 409)
-        self.assertIn("SCENE_ACTION_BINDING_INVALID", result.error["message"])
+        self.assertIn("SCENE_ADMISSION_INVALID", result.error["message"])
 
     def test_scene_action_binding_rejects_parallel_action(self):
         self.module.load_scenes_from_db_or_fallback = lambda *args, **kwargs: {
@@ -2296,9 +2301,9 @@ class TestUiContractV2Boundaries(unittest.TestCase):
 
         self.assertFalse(result.ok)
         self.assertEqual(result.code, 409)
-        self.assertIn("SCENE_ACTION_BINDING_INVALID", result.error["message"])
+        self.assertIn("SCENE_ADMISSION_INVALID", result.error["message"])
 
-    def test_scene_action_binding_skips_registry_load_without_scene_key(self):
+    def test_scene_action_binding_fails_before_registry_load_without_scene_key(self):
         loads = []
 
         def _must_not_load(*args, **kwargs):
@@ -2310,10 +2315,12 @@ class TestUiContractV2Boundaries(unittest.TestCase):
 
         result = handler._validate_scene_action_binding({"action_id": 878, "menu_id": 559})
 
-        self.assertIsNone(result)
+        self.assertFalse(result.ok)
+        self.assertEqual(result.code, 409)
+        self.assertIn("SCENE_ADMISSION_REQUIRED", result.error["message"])
         self.assertEqual(loads, [])
 
-    def test_scene_action_binding_skips_registry_load_for_blank_scene_key(self):
+    def test_scene_action_binding_fails_before_registry_load_for_blank_scene_key(self):
         loads = []
 
         def _must_not_load(*args, **kwargs):
@@ -2323,8 +2330,14 @@ class TestUiContractV2Boundaries(unittest.TestCase):
         self.module.load_scenes_from_db_or_fallback = _must_not_load
         handler = self.module.UiContractV2Handler(env=object())
 
-        self.assertIsNone(handler._validate_scene_action_binding({"scene_key": "   ", "action_id": 878}))
-        self.assertIsNone(handler._validate_scene_action_binding({"sceneKey": "", "action_id": 878}))
+        for params in (
+            {"scene_key": "   ", "action_id": 878},
+            {"sceneKey": "", "action_id": 878},
+        ):
+            result = handler._validate_scene_action_binding(params)
+            self.assertFalse(result.ok)
+            self.assertEqual(result.code, 409)
+            self.assertIn("SCENE_ADMISSION_REQUIRED", result.error["message"])
         self.assertEqual(loads, [])
 
     def test_scene_action_binding_still_loads_and_rejects_for_scene_key(self):
@@ -2347,9 +2360,8 @@ class TestUiContractV2Boundaries(unittest.TestCase):
         )
         self.assertFalse(rejected.ok)
         self.assertEqual(rejected.code, 409)
-        self.assertIn("SCENE_ACTION_BINDING_INVALID", rejected.error["message"])
+        self.assertIn("SCENE_ADMISSION_INVALID", rejected.error["message"])
 
-        # The camelCase key the adapter reads must reach the same guarded load.
         camel = handler._validate_scene_action_binding(
             {"sceneKey": "contract.income", "actionId": 999}
         )
@@ -2371,19 +2383,20 @@ class TestUiContractV2Boundaries(unittest.TestCase):
                 result = handler._validate_scene_action_binding(params)
                 self.assertFalse(result.ok)
                 self.assertEqual(result.code, 409)
-                self.assertIn("SCENE_ACTION_BINDING_INVALID", result.error["message"])
+                self.assertIn("SCENE_ADMISSION_INVALID", result.error["message"])
             hook.assert_called_with(handler.env, "smart_core_delivery_scene_declarations", handler.env)
         self.assertEqual(declarations, [{"code": "contract.income", "target": {"action_id": 786}}])
 
-    def test_scene_binding_empty_declaration_does_not_resurrect_projected_target(self):
+    def test_scene_binding_empty_declaration_fails_closed(self):
         from unittest.mock import patch
         handler = self.module.UiContractV2Handler(env=object())
         with patch.object(self.module, "call_extension_hook_first", return_value=[]), \
              patch.object(self.module, "load_scenes_from_db_or_fallback", side_effect=AssertionError("empty is authoritative")):
-            # A semantic scene hint without a concrete binding stays a no-op;
-            # publication and record access are still checked by their owners.
-            self.assertIsNone(handler._validate_scene_action_binding(
-                {"scene_key": "contract.income", "action_id": 786}))
+            result = handler._validate_scene_action_binding(
+                {"scene_key": "contract.income", "action_id": 786})
+            self.assertFalse(result.ok)
+            self.assertEqual(result.code, 409)
+            self.assertIn("SCENE_ADMISSION_INVALID", result.error["message"])
 
     def test_scene_binding_legacy_provider_retains_rejection(self):
         from unittest.mock import patch
@@ -2398,7 +2411,59 @@ class TestUiContractV2Boundaries(unittest.TestCase):
                     {"scene_key": "contract.income", "action_id": 999})
                 self.assertFalse(result.ok)
                 self.assertEqual(result.code, 409)
+                self.assertIn("SCENE_ADMISSION_INVALID", result.error["message"])
                 legacy.assert_called_once()
+
+    def test_scene_envelope_distinguishes_atomic_composite_and_technical_exemption(self):
+        atomic = self.module._authority.resolve_scene_delivery_envelope(
+            types.SimpleNamespace(company=types.SimpleNamespace(id=10), context={}),
+            [{
+                "code": "entry.smart_construction_core.menu_sc_project_initiation",
+                "target": {"action_id": 796, "menu_id": 379, "model": "project.project"},
+            }],
+            {"scene_key": "entry.smart_construction_core.menu_sc_project_initiation"},
+            lambda code, message: types.SimpleNamespace(ok=False, code=code, message=message),
+            action_id=796,
+            menu_id=379,
+            model="project.project",
+            view_type="form",
+        )[0]
+        composite = self.module._authority.resolve_scene_delivery_envelope(
+            types.SimpleNamespace(company=types.SimpleNamespace(id=10), context={}),
+            [{
+                "code": "project.management",
+                "scene_type": "workspace",
+                "target": {"action_id": 797, "menu_id": 380, "model": "project.project"},
+                "page": {"zones": [{"name": "main"}]},
+                "providers": [{"key": "project.dashboard"}],
+            }],
+            {"scene_key": "project.management"},
+            lambda code, message: types.SimpleNamespace(ok=False, code=code, message=message),
+            action_id=797,
+            menu_id=380,
+            model="project.project",
+            view_type="form",
+        )[0]
+        exempt = self.module._authority.resolve_scene_delivery_envelope(
+            types.SimpleNamespace(company=types.SimpleNamespace(id=10), context={}),
+            [],
+            {},
+            lambda code, message: types.SimpleNamespace(ok=False, code=code, message=message),
+            model="project.project",
+            view_type="tree",
+        )[0]
+
+        self.assertEqual(atomic["identity"]["organization"], "atomic")
+        self.assertEqual(composite["identity"]["organization"], "composite")
+        self.assertEqual(
+            composite["composition"]["providerRefs"],
+            ["project.dashboard"],
+        )
+        self.assertEqual(exempt["admission"]["mode"], "exempt")
+        self.assertEqual(
+            exempt["admission"]["reasonCode"],
+            "TECHNICAL_MODEL_PROJECTION_EXEMPT",
+        )
 
     def test_rejects_invalid_max_widgets(self):
         handler = self.module.UiContractV2Handler(env=object())
@@ -3081,7 +3146,11 @@ class TestUiContractV2Boundaries(unittest.TestCase):
 
         handler = self.module.UiContractV2Handler(env=_Env())
 
-        result = handler.handle(payload={"params": {"op": "action_open", "action_id": 949}})
+        result = handler.handle(payload={"params": {
+            "op": "action_open",
+            "action_id": 949,
+            "scene_key": "entry.runtime.menu_0_action_949",
+        }})
 
         self.assertTrue(result.ok)
         source = self.module._captured["assembler_source"]
@@ -3095,6 +3164,14 @@ class TestUiContractV2Boundaries(unittest.TestCase):
         )
         self.assertEqual(source["context"]["default_receipt_type"], "工程进度收款")
         self.assertEqual(source["domain_raw"], _Action.domain)
+        self.assertEqual(
+            self.module._captured["scene_envelope"]["identity"]["key"],
+            "entry.runtime.menu_0_action_949",
+        )
+        self.assertEqual(
+            source["scene_envelope"],
+            self.module._captured["scene_envelope"],
+        )
 
     def test_business_list_profile_keeps_contract_ledger_fields_visible(self):
         handler = self.module.UiContractV2Handler(env=object())

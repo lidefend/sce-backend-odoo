@@ -26,6 +26,7 @@ TOP_LEVEL_KEYS = {
     "meta",
 }
 OPTIONAL_TOP_LEVEL_KEYS = {
+    "sceneEnvelope",
     "formStructureContract",
     "searchContract",
     "nativeActionContract",
@@ -37,6 +38,7 @@ OPTIONAL_TOP_LEVEL_KEYS = {
 TOP_LEVEL_PROPERTIES = TOP_LEVEL_KEYS | OPTIONAL_TOP_LEVEL_KEYS
 
 REQUIRED_DEFS = {
+    "sceneEnvelope",
     "pageInfo",
     "fieldOwnership",
     "pageComposition",

@@ -38,6 +38,7 @@ class TestUiContractV2RevalidationOrm(TransactionCase):
             "model": "res.partner",
             "view_type": "tree",
             "action_id": action.id,
+            "scene_key": f"entry.runtime.menu_0_action_{action.id}",
             "client_type": "web_pc",
             "accepted_contract_versions": ["2.7.x"],
             "client_contract_capabilities": [
@@ -79,6 +80,14 @@ class TestUiContractV2RevalidationOrm(TransactionCase):
         first = self._envelope(self._handler().handle(self._payload(action)))
         first_elapsed_ms = (time.perf_counter() - first_started) * 1000
         first_contract = first["data"]
+        self.assertEqual(
+            first_contract["sceneEnvelope"]["nativeTarget"]["actionId"],
+            action.id,
+        )
+        self.assertEqual(
+            first_contract["sceneEnvelope"]["identity"]["key"],
+            f"entry.runtime.menu_0_action_{action.id}",
+        )
         first_bytes = len(json.dumps(first_contract, ensure_ascii=False, default=str).encode("utf-8"))
         first_etag = first_contract["meta"]["etag"]
         self.assertEqual(self._favorite_ids(first_contract), {older.id, newer.id})
@@ -168,3 +177,23 @@ class TestUiContractV2RevalidationOrm(TransactionCase):
             self._envelope(self._handler(refreshed_etag).handle(self._payload(action))).get("code"),
             304,
         )
+
+    def test_composite_scene_uses_the_same_contract_v2_envelope(self):
+        result = self._envelope(self._handler().handle({
+            "source_type": "scene_contract",
+            "scene_key": "project.management",
+            "client_type": "web_pc",
+            "accepted_contract_versions": ["2.7.x"],
+            "client_contract_capabilities": [
+                "container_tree.v2",
+                "data_source.v2",
+                "action_rule.v2",
+            ],
+            "delivery_profile": "full",
+        }))
+        contract = result["data"]
+        envelope = contract["sceneEnvelope"]
+        self.assertEqual(envelope["schemaVersion"], "1.0.0")
+        self.assertEqual(envelope["identity"]["key"], "project.management")
+        self.assertEqual(envelope["identity"]["organization"], "composite")
+        self.assertEqual(envelope["admission"]["mode"], "scene")

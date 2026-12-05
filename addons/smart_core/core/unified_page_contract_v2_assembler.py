@@ -1738,6 +1738,7 @@ def _assemble_unified_page_contract_v2(
     stage_timings: dict[str, int] | None = None,
     node_actor_env=None,
     contract_version: str = CONTRACT_VERSION,
+    scene_envelope: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     started_at = time.monotonic()
     source = _dict(source_contract)
@@ -1806,6 +1807,8 @@ def _assemble_unified_page_contract_v2(
             },
         }
     )
+    if isinstance(scene_envelope, dict) and scene_envelope:
+        projected_contract["sceneEnvelope"] = deepcopy(scene_envelope)
     _assert_no_frontend_implementation_identity(projected_contract)
     sealed = seal_unified_page_contract(
         projected_contract,

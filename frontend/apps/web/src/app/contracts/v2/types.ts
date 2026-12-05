@@ -191,6 +191,37 @@ export interface ContractV2PageInfo {
   deliveryProfile?: ContractV2DeliveryProfile;
 }
 
+export type ContractV2SceneOrganization = 'atomic' | 'composite' | 'exempt';
+
+export interface ContractV2SceneEnvelope {
+  schemaVersion: '1.0.0';
+  admission: {
+    mode: 'scene' | 'exempt';
+    reasonCode: string;
+  };
+  identity: {
+    key: string;
+    organization: ContractV2SceneOrganization;
+    definitionSha256: string;
+    sourceAuthority: string;
+  };
+  nativeTarget: {
+    actionId: number;
+    menuId: number;
+    model: string;
+    viewType: string;
+    route: string;
+  };
+  context: {
+    companyId: number;
+    allowedCompanyIds: number[];
+  };
+  composition: {
+    fingerprint: string;
+    providerRefs: string[];
+  };
+}
+
 export type ContractV2NativeActionViewType =
   | 'tree'
   | 'kanban'
@@ -1186,6 +1217,7 @@ export interface ContractV2Meta {
 
 export interface ContractV2Snapshot {
   pageInfo: ContractV2PageInfo;
+  sceneEnvelope?: ContractV2SceneEnvelope;
   layoutContract: ContractV2LayoutContract;
   statusContract: ContractV2StatusContract;
   actionContract: ContractV2ActionContract;

@@ -438,6 +438,27 @@ class NodeValidationTests(unittest.TestCase):
         handler._ensure_native_layout_widget_status_visible = lambda contract: None
         return module, handler
 
+    def admit_scene_fixture(self, handler):
+        handler._resolve_scene_delivery_envelope = lambda *args, **kwargs: ({
+            "schemaVersion": "1.0.0",
+            "admission": {"mode": "scene", "reasonCode": "SCENE_DECLARATION_VALID"},
+            "identity": {
+                "key": "fixture",
+                "organization": "composite",
+                "definitionSha256": "a" * 64,
+                "sourceAuthority": "test_fixture",
+            },
+            "nativeTarget": {
+                "actionId": 0,
+                "menuId": 0,
+                "model": self.record._name,
+                "viewType": "form",
+                "route": "/s/fixture",
+            },
+            "context": {"companyId": 1, "allowedCompanyIds": [1]},
+            "composition": {"fingerprint": "b" * 64, "providerRefs": []},
+        }, None)
+
     def test_handler_normal_rejects_before_trim(self):
         module, handler = self.handler()
         self.host['componentConfig']['extra'] = True
@@ -450,6 +471,7 @@ class NodeValidationTests(unittest.TestCase):
         module, handler = self.handler()
         self.host['componentConfig']['extra'] = True
         handler._scene_contract_source = lambda key: {}
+        self.admit_scene_fixture(handler)
         with patch.object(module, 'trim_unified_page_contract_v2', side_effect=AssertionError('trim before validation')):
             result = handler.handle(payload={'params': {'source_type': 'scene_contract', 'scene_key': 'fixture'}})
         self.assertFalse(result.ok)
@@ -459,6 +481,8 @@ class NodeValidationTests(unittest.TestCase):
         for scene in (False, True):
             module, handler = self.handler()
             handler._scene_contract_source = lambda key: {}
+            if scene:
+                self.admit_scene_fixture(handler)
             params = {'source_type': 'scene_contract', 'scene_key': 'fixture'} if scene else {'model': 'res.partner'}
             with patch.object(module, 'trim_unified_page_contract_v2', side_effect=lambda c, **kw: c) as trim:
                 result = handler.handle(payload={'params': params})

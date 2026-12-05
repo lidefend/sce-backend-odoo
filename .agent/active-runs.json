@@ -272,6 +272,7 @@
     "fix/layered-tenant-prefix-routing-20261205": ".agent/runs/DAILY-TENANT-LAYERED-PREFIX-ROUTING-01-20261205/run.json",
     "fix/tenant-customer-bootstrap-cache-signal-20261205": ".agent/runs/DAILY-TENANT-CUSTOMER-BOOTSTRAP-CACHE-SIGNAL-01-20261205/run.json",
     "fix/practice-role-authority-hotfix-20261205": ".agent/runs/PRACTICE-FIRST-PROJECT-01-20261205/run.json",
-    "fix/practice-native-entry-closure-20261205": ".agent/runs/PRACTICE-NATIVE-ENTRY-CLOSURE-01-20261205/run.json"
+    "fix/practice-native-entry-closure-20261205": ".agent/runs/PRACTICE-NATIVE-ENTRY-CLOSURE-01-20261205/run.json",
+    "feature/sc-close-01-scene-envelope-20261205": ".agent/runs/SC-CLOSE-01-20261205/run.json"
   }
 }

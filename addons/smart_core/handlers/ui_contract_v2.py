@@ -106,7 +106,7 @@ REASON_SCENE_ACTION_BINDING_INVALID = _authority.REASON_SCENE_ACTION_BINDING_INV
 # contract on the delivery face.  Every change to the assembly inputs must
 # re-pin this literal, and scripts/verify/unified_page_contract_v2_assembler_guard.py
 # fails closed on a drift instead of letting the cache hide the change.
-ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v190"
+ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v193"
 
 
 def _create_defaults_fingerprint(env, model_name, params, ui_params):
@@ -388,25 +388,62 @@ class UiContractV2Handler(BaseIntentHandler):
     def _project_action_group_entitlements(self, source_contract: dict[str, Any]) -> None:
         _authority.project_action_group_entitlements(self.env, source_contract, _logger)
 
-    def _validate_scene_action_binding(self, params: dict[str, Any]):
-        # The authority adapter is a no-op unless the request carries a scene
-        # key (that is its own precondition, read with the same two keys), so a
-        # scene-less request must not pay the full scene-registry rebuild: the
-        # loaded payload would never be read, only discarded by the adapter.
-        if not str(params.get("scene_key") or params.get("sceneKey") or "").strip():
-            return None
-        # Binding consumes only the effective declaration's target identity.
-        # Reuse the delivery declaration authority instead of projecting every
-        # scene tile's access result, which this validator never consumes.
+    def _scene_declarations(self) -> list[dict[str, Any]]:
+        """Load the effective Scene declarations once for admission."""
         declarations = call_extension_hook_first(
             self.env, "smart_core_delivery_scene_declarations", self.env,
         )
-        payload = (
-            {"scenes": declarations}
-            if isinstance(declarations, list)
-            else load_scenes_from_db_or_fallback(self.env, drift=None, logger=None) or {}
+        if isinstance(declarations, list):
+            return declarations
+        return list(
+            (load_scenes_from_db_or_fallback(self.env, drift=None, logger=None) or {}).get(
+                "scenes"
+            )
+            or []
         )
-        return _authority.validate_scene_action_binding(payload, params, self._err)
+
+    def _resolve_scene_delivery_envelope(
+        self,
+        params: dict[str, Any],
+        *,
+        action_id: int = 0,
+        menu_id: int = 0,
+        model: str = "",
+        view_type: str = "",
+        allow_declared_native_target: bool = False,
+    ):
+        scene_key = str(params.get("scene_key") or params.get("sceneKey") or "").strip()
+        declarations = self._scene_declarations() if scene_key else []
+        return _authority.resolve_scene_delivery_envelope(
+            self.env,
+            declarations,
+            params,
+            self._err,
+            action_id=action_id,
+            menu_id=menu_id,
+            model=model,
+            view_type=view_type,
+            allow_declared_native_target=allow_declared_native_target,
+        )
+
+    def _validate_scene_action_binding(self, params: dict[str, Any]):
+        """Compatibility entry for diagnostics; page delivery uses the envelope."""
+        try:
+            action_id = int(params.get("action_id") or params.get("actionId") or 0)
+        except (TypeError, ValueError):
+            action_id = 0
+        try:
+            menu_id = int(params.get("menu_id") or params.get("menuId") or 0)
+        except (TypeError, ValueError):
+            menu_id = 0
+        _envelope, error = self._resolve_scene_delivery_envelope(
+            params,
+            action_id=action_id,
+            menu_id=menu_id,
+            model=str(params.get("model") or "").strip(),
+            view_type=str(params.get("view_type") or params.get("viewType") or "").strip(),
+        )
+        return error
 
     def _set_v2_container_tree(self, contract: dict[str, Any], container_tree: list[Any]) -> None:
         _projection.set_v2_container_tree(contract, container_tree)
@@ -739,9 +776,6 @@ class UiContractV2Handler(BaseIntentHandler):
         self.env = projection_env
         self.su_env = projection_su_env
         self._request_carrier = RequestScopedCarrier(self.env)
-        scene_binding_error = self._validate_scene_action_binding(params)
-        if scene_binding_error is not None:
-            return scene_binding_error
         cache_model = str(params.get("model") or ui_params.get("model") or "").strip()
         action_id, _action_error = parse_positive_int(
             params.get("action_id") or params.get("actionId") or ui_params.get("action_id"),
@@ -755,6 +789,21 @@ class UiContractV2Handler(BaseIntentHandler):
             action_record = self.env["ir.actions.act_window"].sudo().browse(action_id)
             if action_record.exists():
                 cache_model = str(action_record.res_model or "").strip()
+        scene_envelope, scene_binding_error = self._resolve_scene_delivery_envelope(
+            params,
+            action_id=action_id,
+            menu_id=menu_id,
+            model=cache_model,
+            view_type=str(
+                params.get("view_type")
+                or params.get("viewType")
+                or ui_params.get("view_type")
+                or ui_params.get("viewType")
+                or ""
+            ).strip(),
+        )
+        if scene_binding_error is not None:
+            return scene_binding_error
         # Record identity is checked before source caching/projection. Missing
         # records must not reach action guidance as an empty configuration.
         record_error = self._validate_form_record(cache_model, ui_params)
@@ -1088,6 +1137,8 @@ class UiContractV2Handler(BaseIntentHandler):
                 is_create_request
                 or not _node_snapshot_requires_assembly(cached_source)
             )
+            and isinstance(assembled_cached.get("contract"), dict)
+            and assembled_cached["contract"].get("sceneEnvelope") == scene_envelope
             and assembled_snapshot_gate_matches(
                 cached_source,
                 cache_version=ASSEMBLED_CONTRACT_CACHE_VERSION,
@@ -1175,6 +1226,7 @@ class UiContractV2Handler(BaseIntentHandler):
         nested_ui_contract = source_contract.pop("ui_contract", {})
         if isinstance(nested_ui_contract, dict):
             source_contract.update(nested_ui_contract)
+        source_contract["scene_envelope"] = deepcopy(scene_envelope)
         nested_data = ui_data.get("data") if isinstance(ui_data.get("data"), dict) else {}
         source_record = (
             ui_data.get("record")
@@ -1345,6 +1397,7 @@ class UiContractV2Handler(BaseIntentHandler):
             draft_feedback=draft_feedback_proof,
             carrier=getattr(self, "_request_carrier", None),
             node_validation_proof=node_validation_proof,
+            scene_envelope=scene_envelope,
             source_type=runtime_source_type,
             client_type=client_type,
             request_id=str(request_id),
@@ -3824,6 +3877,15 @@ class UiContractV2Handler(BaseIntentHandler):
         if limit_error:
             return self._err(400, f"{limit_error} 无效")
         source_contract = self._scene_contract_source(scene_key)
+        scene_envelope, scene_binding_error = self._resolve_scene_delivery_envelope(
+            params,
+            model=str(source_contract.get("target", {}).get("model") or ""),
+            view_type="",
+            allow_declared_native_target=True,
+        )
+        if scene_binding_error is not None:
+            return scene_binding_error
+        source_contract["scene_envelope"] = deepcopy(scene_envelope)
         trace_id = _authority.resolve_trace_id(self.context)
         request_id = str(params.get("request_id") or params.get("requestId") or trace_id or f"ui.contract.v2.scene.{scene_key}")
         contract_v2 = assemble_unified_page_contract_v2(
@@ -3833,6 +3895,7 @@ class UiContractV2Handler(BaseIntentHandler):
             client_type=client_type,
             request_id=request_id,
             trace_id=trace_id,
+            scene_envelope=scene_envelope,
         )
         from odoo.addons.smart_core.core.node_component_validation import validate_final_nodes, validate_delivered_references
         validate_final_nodes(self.env, contract_v2, deepcopy(contract_v2.get("layoutContract", {}).get("containerTree", [])))

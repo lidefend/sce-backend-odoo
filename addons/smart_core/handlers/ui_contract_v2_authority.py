@@ -11,11 +11,25 @@ from ..core.unified_page_contract_v2_delivery_requirements import (
     validate_contract_v2_delivery_requirements,
 )
 from ..core.view_orchestration_contract import resolve_published_version_ref
+from ..delivery.scene_shell_compiler import (
+    SCENE_ENVELOPE_SCHEMA_VERSION,
+    SCENE_ORGANIZATION_ATOMIC,
+    SCENE_ORGANIZATION_COMPOSITE,
+    native_delegate_scene_key,
+    scene_composition_fingerprint,
+    scene_declaration_key,
+    scene_declaration_organization,
+    scene_definition_fingerprint,
+    scene_provider_refs,
+)
 
 _logger = logging.getLogger(__name__)
 
 REASON_ACTION_GROUP_ACCESS_DENIED = "ACTION_GROUP_ACCESS_DENIED"
 REASON_SCENE_ACTION_BINDING_INVALID = "SCENE_ACTION_BINDING_INVALID"
+REASON_SCENE_ADMISSION_REQUIRED = "SCENE_ADMISSION_REQUIRED"
+REASON_SCENE_ADMISSION_INVALID = "SCENE_ADMISSION_INVALID"
+REASON_SCENE_ENVELOPE_EXEMPT = "TECHNICAL_MODEL_PROJECTION_EXEMPT"
 
 
 def project_action_group_entitlements(env, source_contract: dict[str, Any], logger) -> None:
@@ -59,7 +73,17 @@ def project_action_group_entitlements(env, source_contract: dict[str, Any], logg
             )
 
 
-def _scene_target_action_id(scene: dict[str, Any]) -> int:
+def _xmlid_record_id(env, xmlid: str) -> int:
+    value = str(xmlid or "").strip()
+    if not value or env is None:
+        return 0
+    try:
+        return _positive_int(getattr(env.ref(value), "id", 0))
+    except Exception:
+        return 0
+
+
+def _scene_target_action_id(scene: dict[str, Any], env=None) -> int:
     target = scene.get("target") if isinstance(scene.get("target"), dict) else {}
     candidates = [target]
     entry_target = target.get("entry_target") if isinstance(target.get("entry_target"), dict) else {}
@@ -80,7 +104,269 @@ def _scene_target_action_id(scene: dict[str, Any]) -> int:
             action_id = 0
         if action_id > 0:
             return action_id
+    action_xmlid = str(target.get("action_xmlid") or target.get("actionXmlId") or "").strip()
+    if action_xmlid:
+        return _xmlid_record_id(env, action_xmlid)
     return 0
+
+
+def _positive_int(value: Any) -> int:
+    try:
+        parsed = int(value or 0)
+    except (TypeError, ValueError):
+        return 0
+    return parsed if parsed > 0 else 0
+
+
+def _external_id(env, model_name: str, record_id: int) -> str:
+    if record_id <= 0:
+        return ""
+    try:
+        record = env[model_name].sudo().browse(record_id).exists()
+        if not record:
+            return ""
+        return str(record.get_external_id().get(record_id) or "").strip()
+    except Exception:
+        return ""
+
+
+def _scene_context(env) -> dict[str, Any]:
+    company = getattr(env, "company", None)
+    company_id = _positive_int(getattr(company, "id", 0))
+    context = getattr(env, "context", None)
+    context = context if isinstance(context, dict) else {}
+    raw_companies = context.get("allowed_company_ids") or ([company_id] if company_id else [])
+    allowed_company_ids = sorted({
+        value
+        for raw in raw_companies if (value := _positive_int(raw)) > 0
+    })
+    return {
+        "companyId": company_id,
+        "allowedCompanyIds": allowed_company_ids,
+    }
+
+
+def _find_scene_declaration(declarations: Any, scene_key: str) -> dict[str, Any]:
+    for row in declarations if isinstance(declarations, list) else []:
+        if not isinstance(row, dict):
+            continue
+        if scene_declaration_key(row) == scene_key:
+            return row
+    return {}
+
+
+def _native_target_payload(
+    *,
+    action_id: int,
+    menu_id: int,
+    model: str,
+    view_type: str,
+    route: str,
+) -> dict[str, Any]:
+    normalized_view_type = str(view_type or "").strip().lower()
+    if normalized_view_type == "list":
+        normalized_view_type = "tree"
+    return {
+        "actionId": action_id,
+        "menuId": menu_id,
+        "model": str(model or "").strip(),
+        "viewType": normalized_view_type,
+        "route": str(route or "").strip(),
+    }
+
+
+def _scene_envelope(
+    *,
+    scene_key: str,
+    organization: str,
+    definition_sha256: str,
+    native_target: dict[str, Any],
+    context: dict[str, Any],
+    composition_fingerprint: str,
+    provider_refs: list[str],
+    reason_code: str,
+    source_authority: str,
+) -> dict[str, Any]:
+    return {
+        "schemaVersion": SCENE_ENVELOPE_SCHEMA_VERSION,
+        "admission": {
+            "mode": "scene",
+            "reasonCode": reason_code,
+        },
+        "identity": {
+            "key": scene_key,
+            "organization": organization,
+            "definitionSha256": definition_sha256,
+            "sourceAuthority": source_authority,
+        },
+        "nativeTarget": native_target,
+        "context": context,
+        "composition": {
+            "fingerprint": composition_fingerprint,
+            "providerRefs": provider_refs,
+        },
+    }
+
+
+def resolve_scene_delivery_envelope(
+    env,
+    declarations: Any,
+    params: dict[str, Any],
+    error_factory: Callable[[int, str], Any],
+    *,
+    action_id: int = 0,
+    menu_id: int = 0,
+    model: str = "",
+    view_type: str = "",
+    allow_declared_native_target: bool = False,
+):
+    """Resolve one mandatory Scene envelope for a Contract V2 page delivery."""
+    scene_key = str(params.get("scene_key") or params.get("sceneKey") or "").strip()
+    native_target = _native_target_payload(
+        action_id=_positive_int(action_id),
+        menu_id=_positive_int(menu_id),
+        model=model,
+        view_type=view_type,
+        route=f"/s/{scene_key}" if scene_key else "",
+    )
+    context = _scene_context(env)
+    declaration = _find_scene_declaration(declarations, scene_key) if scene_key else {}
+    if scene_key and declaration:
+        expected_action_id = _scene_target_action_id(declaration, env)
+        target = declaration.get("target") if isinstance(declaration.get("target"), dict) else {}
+        expected_menu_id = _positive_int(target.get("menu_id") or target.get("menuId"))
+        if not expected_menu_id:
+            expected_menu_id = _xmlid_record_id(
+                env,
+                str(target.get("menu_xmlid") or target.get("menuXmlId") or ""),
+            )
+        if (
+            not allow_declared_native_target
+            and native_target["actionId"] > 0
+            and expected_action_id <= 0
+        ):
+            return None, error_factory(
+                409,
+                f"{REASON_SCENE_ADMISSION_INVALID}: scene={scene_key} lacks native action target",
+            )
+        if expected_action_id > 0:
+            if native_target["actionId"] <= 0 and allow_declared_native_target:
+                native_target["actionId"] = expected_action_id
+            elif native_target["actionId"] != expected_action_id:
+                return None, error_factory(
+                    409,
+                    f"{REASON_SCENE_ADMISSION_INVALID}: scene={scene_key} "
+                    f"action_id={native_target['actionId'] or 'missing'}",
+                )
+        if expected_menu_id > 0:
+            if native_target["menuId"] <= 0 and allow_declared_native_target:
+                native_target["menuId"] = expected_menu_id
+            elif native_target["menuId"] != expected_menu_id:
+                return None, error_factory(
+                    409,
+                    f"{REASON_SCENE_ADMISSION_INVALID}: scene={scene_key} "
+                    f"menu_id={native_target['menuId'] or 'missing'}",
+                )
+        route = str(target.get("route") or f"/s/{scene_key}").strip()
+        native_target["route"] = route
+        if not native_target["viewType"]:
+            native_target["viewType"] = str(
+                target.get("view_type") or target.get("viewType") or ""
+            ).strip().lower()
+        if not native_target["model"]:
+            native_target["model"] = str(target.get("model") or "").strip()
+        organization = scene_declaration_organization(declaration)
+        if organization not in {SCENE_ORGANIZATION_ATOMIC, SCENE_ORGANIZATION_COMPOSITE}:
+            organization = SCENE_ORGANIZATION_ATOMIC
+        return _scene_envelope(
+            scene_key=scene_key,
+            organization=organization,
+            definition_sha256=scene_definition_fingerprint(declaration),
+            native_target=native_target,
+            context=context,
+            composition_fingerprint=scene_composition_fingerprint(declaration),
+            provider_refs=scene_provider_refs(declaration),
+            reason_code="SCENE_DECLARATION_VALID",
+            source_authority="effective_scene_declaration",
+        ), None
+
+    if scene_key and (native_target["actionId"] > 0 or native_target["menuId"] > 0):
+        menu_xmlid = _external_id(env, "ir.ui.menu", native_target["menuId"])
+        action_xmlid = _external_id(env, "ir.actions.act_window", native_target["actionId"])
+        expected_scene_key = native_delegate_scene_key(
+            menu_id=native_target["menuId"],
+            action_id=native_target["actionId"],
+            menu_xmlid=menu_xmlid,
+            action_xmlid=action_xmlid,
+        )
+        if scene_key != expected_scene_key:
+            return None, error_factory(
+                409,
+                f"{REASON_SCENE_ADMISSION_INVALID}: native delegate scene_key={scene_key} "
+                f"expected={expected_scene_key}",
+            )
+        shell_declaration = {
+            "code": scene_key,
+            "scene_type": "atomic",
+            "target": {
+                "action_id": native_target["actionId"],
+                "menu_id": native_target["menuId"],
+                "model": native_target["model"],
+                "view_type": native_target["viewType"],
+                "route": native_target["route"],
+            },
+        }
+        return _scene_envelope(
+            scene_key=scene_key,
+            organization=SCENE_ORGANIZATION_ATOMIC,
+            definition_sha256=scene_definition_fingerprint(shell_declaration),
+            native_target=native_target,
+            context=context,
+            composition_fingerprint=scene_composition_fingerprint(shell_declaration),
+            provider_refs=[],
+            reason_code="NATIVE_DELEGATE_VALID",
+            source_authority="scene_shell_final_contract_projection",
+        ), None
+
+    if scene_key:
+        return None, error_factory(
+            409,
+            f"{REASON_SCENE_ADMISSION_INVALID}: scene={scene_key} has no native page target",
+        )
+    if native_target["actionId"] > 0 or native_target["menuId"] > 0:
+        return None, error_factory(
+            409,
+            f"{REASON_SCENE_ADMISSION_REQUIRED}: action/menu page delivery requires scene_key",
+        )
+    if not str(model or "").strip():
+        return None, error_factory(
+            409,
+            f"{REASON_SCENE_ADMISSION_INVALID}: page delivery lacks model or scene target",
+        )
+    exemption = {
+        "reasonCode": REASON_SCENE_ENVELOPE_EXEMPT,
+        "model": str(model or "").strip(),
+        "viewType": str(view_type or "").strip().lower(),
+    }
+    return {
+        "schemaVersion": SCENE_ENVELOPE_SCHEMA_VERSION,
+        "admission": {
+            "mode": "exempt",
+            "reasonCode": REASON_SCENE_ENVELOPE_EXEMPT,
+        },
+        "identity": {
+            "key": "scene.exempt.technical_model_projection",
+            "organization": "exempt",
+            "definitionSha256": scene_definition_fingerprint(exemption),
+            "sourceAuthority": "technical_model_projection",
+        },
+        "nativeTarget": native_target,
+        "context": context,
+        "composition": {
+            "fingerprint": scene_composition_fingerprint(exemption),
+            "providerRefs": [],
+        },
+    }, None
 
 
 def validate_scene_action_binding(payload: dict[str, Any], params: dict[str, Any], error_factory: Callable[[int, str], Any]):
