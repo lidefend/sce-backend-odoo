@@ -152,6 +152,10 @@ STATIC_PROOF_TARGETS = frozenset({
     # This target name is retained for compatibility, but its recipe emits a
     # static matrix assertion rather than a test-runner summary.
     "verify.frontend.contract_v2_render_authority.unit",
+    # The executable intake contract assertions run in
+    # verify.project_intake.contract_governance.unit. This compatibility target
+    # only compiles the Python producer and syntax-checks the Node probes.
+    "verify.intake_autosave.contract.unit",
 })
 HOST_STANDALONE_TEST_FILES = {
     "addons/smart_core/tests/test_native_view_parser_surfaces.py",
@@ -3139,6 +3143,7 @@ RULES = (
     Rule((
         "addons/smart_construction_core/models/support/product_scenario.py",
         "addons/smart_construction_core/data/product_scenario_seed.xml",
+        "addons/smart_construction_core/data/product_policy_menu_sync.xml",
         "addons/smart_construction_core/data/scenario_product_surface.json",
         "addons/smart_construction_core/services/scenario_product_declarations.py",
         "addons/smart_construction_core/migrations/17.0.0.180/pre-migrate.py",
@@ -3149,6 +3154,15 @@ RULES = (
         "verify.navigation.publication_consumers.unit",
         "verify.scenario.center_projection.guard",
     )),
+    Rule((
+        "addons/smart_construction_scene/bootstrap/register_scene_providers.py",
+        "addons/smart_construction_scene/providers/project_intake_provider.py",
+        "addons/smart_construction_scene/scenes/projects/projects.intake.scene.yaml",
+    ), (
+        "verify.daily.permission_truth.capability.orm",
+        "verify.navigation.publication_consumers.unit",
+        "verify.scenario.center_projection.guard",
+    ), exact_paths=True),
     Rule((
         "addons/smart_construction_core/migrations/17.0.0.180/pre-migrate.py",
         "addons/smart_construction_core/migrations/17.0.0.181/pre-migrate.py",
@@ -4745,19 +4759,11 @@ def _receipt_identity_resumable(
     current_identity: dict,
     receipt_head: str,
 ) -> bool:
-    """Require current verifier identity without treating cleanliness as validity."""
+    """Require stable execution authority; target inputs decide reuse."""
     if not isinstance(receipt_identity, dict) or not _full_sha(receipt_head):
         return False
-    receipt_runtime = receipt_identity.get("runtimeTreeSha256")
-    current_runtime = current_identity.get("runtimeTreeSha256")
     if (
-        not _full_digest(receipt_runtime)
-        or (
-            (receipt_head == current_identity.get("head")
-             or receipt_identity.get("worktreeClean") is not True)
-            and receipt_runtime != current_runtime
-        )
-        or receipt_identity.get("authoritySha256")
+        receipt_identity.get("authoritySha256")
         != current_identity.get("authoritySha256")
         or any(
             receipt_identity.get(field) != current_identity.get(field)
@@ -4768,8 +4774,61 @@ def _receipt_identity_resumable(
     return True
 
 
+def source_path_sha256(root: Path, path: str) -> str:
+    """Hash one candidate path, including an explicit missing-file state."""
+    target = root / path
+    if target.is_file():
+        return hashlib.sha256(target.read_bytes()).hexdigest()
+    if target.exists():
+        return "<non-file>"
+    return "<missing>"
+
+
+def source_path_manifest(root: Path, paths: list[str] | set[str]) -> dict[str, str]:
+    return {
+        path: source_path_sha256(root, path)
+        for path in sorted(set(paths))
+        if isinstance(path, str) and path
+    }
+
+
+def target_input_sha256(root: Path, trigger_paths: list[str] | set[str]) -> str:
+    """Digest only the selected target's mapped source inputs."""
+    payload = source_path_manifest(root, trigger_paths)
+    return hashlib.sha256(
+        json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    ).hexdigest()
+
+
+def changed_paths_since_receipt(
+    root: Path,
+    receipt: dict,
+    receipt_head: str,
+) -> list[str]:
+    """Compare the receipt's path manifest with the current candidate."""
+    recorded = receipt.get("changedPathSha256")
+    recorded = recorded if isinstance(recorded, dict) else {}
+    recorded = {
+        path: digest
+        for path, digest in recorded.items()
+        if isinstance(path, str) and path and isinstance(digest, str) and digest
+    }
+    try:
+        current_paths = set(_paths_since(root, receipt_head))
+    except (OSError, subprocess.CalledProcessError):
+        current_paths = set(recorded)
+    compared = current_paths | set(recorded)
+    current = source_path_manifest(root, compared)
+    return sorted(
+        path
+        for path in compared
+        if recorded.get(path) != current.get(path)
+    )
+
+
 def invalidated_targets_since_receipt(
     root: Path,
+    receipt: dict,
     receipt_head: str,
     receipt_identity: dict,
     current_identity: dict,
@@ -4780,19 +4839,11 @@ def invalidated_targets_since_receipt(
     no path since that source selects the requested target. Equivalent committed
     and dirty runtime bytes keep the same identity and require no path replay.
     """
-    same_runtime_identity = (
-        receipt_identity.get("runtimeTreeSha256")
-        == current_identity.get("runtimeTreeSha256")
-        and receipt_identity.get("authoritySha256")
-        == current_identity.get("authoritySha256")
-        and all(
-            receipt_identity.get(field) == current_identity.get(field)
-            for field in REUSE_ENVIRONMENT_IDENTITY_FIELDS
-        )
-    )
-    if receipt_head == current_identity.get("head") or same_runtime_identity:
-        return set()
-    return set(select_iteration_targets(_paths_since(root, receipt_head)))
+    return set(select_iteration_targets(changed_paths_since_receipt(
+        root,
+        receipt,
+        receipt_head,
+    )))
 
 
 def resumable_receipt_results(
@@ -4872,6 +4923,15 @@ def resumable_receipt_results(
                     continue
                 if row.get("status") != "passed" or row.get("returncode") != 0:
                     continue
+                trigger_paths = row.get("triggerPaths")
+                input_sha256 = row.get("targetInputSha256")
+                if (
+                    not isinstance(trigger_paths, list)
+                    or any(not isinstance(path, str) or not path for path in trigger_paths)
+                    or not _full_digest(input_sha256)
+                    or target_input_sha256(root, trigger_paths) != input_sha256
+                ):
+                    continue
                 log = Path(str(row.get("log", "")))
                 if not log.is_absolute():
                     log = root / log
@@ -4887,6 +4947,7 @@ def resumable_receipt_results(
                 results[target] = carried
             invalidated = invalidated_targets_since_receipt(
                 root,
+                receipt,
                 head,
                 receipt_identity,
                 current_identity,
@@ -5529,6 +5590,7 @@ def blocked_check_targets(checks: dict) -> set[str]:
 
 def write_state(
     *,
+    root: Path = ROOT,
     status: str,
     paths: list[str],
     targets: list[str],
@@ -5556,6 +5618,7 @@ def write_state(
         "runId": run_id,
         "status": status,
         "changedPaths": paths,
+        "changedPathSha256": source_path_manifest(root, paths),
         "targets": targets,
         "returncode": returncode,
         "reason": reason,
@@ -6139,6 +6202,7 @@ def execute_targets(
         "registrationMode": "planner_managed",
         "identity": identity,
         "changedPaths": paths,
+        "changedPathSha256": source_path_manifest(root, paths),
         "requiredTargets": required_targets,
         "coveredOrmTargets": covered_orm,
         "selectionGranularity": "registered_target",
@@ -6228,6 +6292,7 @@ def execute_targets(
         receipt_directory = _execution_directory(root, receipt_dir)
         receipt = _write_receipt(receipt_directory, payload)
         write_state(
+            root=root,
             status="blocked",
             paths=paths,
             targets=targets,
@@ -6280,6 +6345,7 @@ def execute_targets(
                 receipt,
             )
         write_state(
+            root=root,
             status=payload["status"],
             paths=paths,
             targets=[],
@@ -6343,6 +6409,7 @@ def execute_targets(
         )
         receipt = _write_receipt(receipt_directory, payload)
         write_state(
+            root=root,
             status="passed",
             paths=paths,
             targets=targets,
@@ -6371,6 +6438,7 @@ def execute_targets(
         flush=True,
     )
     write_state(
+        root=root,
         status="running",
         paths=paths,
         targets=targets,
@@ -6378,8 +6446,18 @@ def execute_targets(
         channel=channel,
         run_id=run_id,
     )
-    result_rows = dict(reusable_results)
-    result_rows.update(handoff_results)
+    result_rows = {
+        target: dict(row)
+        for target, row in {**reusable_results, **handoff_results}.items()
+    }
+    for row in result_rows.values():
+        trigger_paths = row.get("triggerPaths")
+        if not isinstance(trigger_paths, list):
+            trigger_paths = payload["targetSelection"].get(
+                row.get("target"), {}
+            ).get("triggerPaths", [])
+            row["triggerPaths"] = list(trigger_paths)
+        row["targetInputSha256"] = target_input_sha256(root, trigger_paths)
     executed_targets: set[str] = set()
     # Include governance/docs in the same-execution boundary. This fingerprint
     # is not a cross-candidate cache and never upgrades an old receipt.
@@ -6408,6 +6486,7 @@ def execute_targets(
             } for name in satisfied}
         result["log"] = _json_path(log_path, root)
         result["triggerPaths"] = payload["targetSelection"].get(target, {}).get("triggerPaths", [])
+        result["targetInputSha256"] = target_input_sha256(root, result["triggerPaths"])
         result_rows[target] = result
         executed_targets.add(target)
         if result["status"] == "interrupted":
@@ -6420,7 +6499,16 @@ def execute_targets(
             payload.update(status="failed", reason=f"{target} exited nonzero")
             break
     if payload["status"] == "not_run":
-        payload.update(status="passed", reason="all required targets exited zero")
+        if (
+            execution_source
+            and runtime_tree_sha256(root, excluded_prefixes=()) != execution_source
+        ):
+            payload.update(
+                status="blocked",
+                reason="source changed during execution; refreeze required",
+            )
+        else:
+            payload.update(status="passed", reason="all required targets exited zero")
     payload["targetResults"] = [
         result_rows[target] for target in required_targets if target in result_rows
     ]
@@ -6462,6 +6550,7 @@ def execute_targets(
         "interrupted": 130,
     }[payload["status"]]
     write_state(
+        root=root,
         status=payload["status"],
         paths=paths,
         targets=targets,
@@ -6540,7 +6629,7 @@ def execute_worktree(
         blocked_targets=blocked,
         reusable_targets=reusable,
         reusable_results=reusable_results,
-        non_reusable_targets=(required - registered) | {
+        non_reusable_targets={
             check["target"] for check_id, check in checks.items()
             if check["status"] == "stale"
             or (run["checks"].get(check_id, {}).get("kind", "runtime") != "offline"

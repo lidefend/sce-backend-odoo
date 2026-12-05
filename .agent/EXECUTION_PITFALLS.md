@@ -908,3 +908,11 @@
 - 必须：Frontend journeys must bind to declared data-action-ref/backend identity/action safety and execute the same confirmation path as the UI; status assertions must use the current contract label and ORM value, never guessed synonyms.
 - 验证：Contract V2 action rule action.action_sc_submit declares object/contract.action/requires_confirm; the browser journey confirms 提交立项, receives execute_button 200, executes 启动项目 200, and verifies UI 在建 plus ORM in_progress.
 - 来源：Practice first-project journey on main 1439f8df: submit appeared to hang because the required IntentConfirmationDialog was not confirmed; UI status label is 在建, lifecycle value is in_progress.
+
+### PIT-112 — Candidate-wide rerun caused by whole-tree invalidation
+
+- 现象：A correction to one target in the same dirty worktree caused ci.local.iteration to execute all 38 affected targets because the aggregate execution receipt was invalidated by runtimeTreeSha256/subsequent runner changes.
+- 根因：Receipt reuse compared whole-candidate identity before per-target invalidation, and target rows did not persist the changed-path content manifest or mapped-input digest needed to distinguish unaffected targets.
+- 必须：Local candidate reuse must bind a changed-path content manifest and per-target input digest; only targets selected by paths whose content changed since the receipt may be invalidated. Whole-tree identity remains an execution-integrity guard and final publication identity, not a same-candidate whole-batch invalidation key.
+- 验证：verify.frontend.dev.incremental.unit: 362 tests passed, including frontend/backend/governance layer-specific invalidation, unchanged path reuse, target input digest, environment change, SIGINT resume and unrelated-path reuse. Unchanged ci.local.iteration receipt: executedTargetCount=0, reusedTargetCount=38.
+- 来源：20261205 contract native entry closure candidate; receipts 20261205T040140Z-1884994-43240397 and 20261205T040500Z-1913249-476229455
