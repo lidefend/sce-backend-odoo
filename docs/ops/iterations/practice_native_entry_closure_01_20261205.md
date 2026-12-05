@@ -89,6 +89,24 @@ Evidence:
   diagnostic list.
 - Historical pitfall: `PIT-113`.
 
+The first final-HEAD remote run then exercised the general assembler cache
+input guard even though local target selection had mapped `core_extension.py`
+only to page-finalize checks. The changed extension is an assembled-contract
+cache input, so the repair:
+
+- re-pinned `ASSEMBLED_CACHE_INPUTS_SHA256` to
+  `c0be3e73a3c11c0ca4a66ba78b6ef5a59876963ddab27e6506aa8f8dbd5ac6d4`;
+- bumped `ASSEMBLED_CONTRACT_CACHE_VERSION` from `v189` to `v190`;
+- added `verify.unified_page_contract.v2.assembler` to the local selector for
+  `core_extension.py` and its focused test.
+
+Evidence:
+
+- `verify.unified_page_contract.v2.assembler`: 57 tests passed and the guard
+  accepted `sources=4`.
+- `verify.frontend.dev.incremental.unit`: 362 tests passed.
+- Historical pitfall: `PIT-009`.
+
 ## Non-goals
 
 - No `workspace.home` redesign.

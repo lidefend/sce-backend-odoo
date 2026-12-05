@@ -2630,6 +2630,7 @@ RULES = (
     ), (
         "verify.page.finalize.authority.orm",
         "verify.page.project_finalize.authority.orm",
+        "verify.unified_page_contract.v2.assembler",
     )),
     Rule((
         "addons/smart_construction_core/services/project_native_view_widget_payload_service.py",

@@ -2835,6 +2835,7 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
                 "verify.native_view.workflow_action_coverage",
                 "verify.page.finalize.authority.orm",
                 "verify.page.project_finalize.authority.orm",
+                "verify.unified_page_contract.v2.assembler",
             ],
         )
         self.assertEqual(
@@ -3167,6 +3168,7 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
                 "verify.native_view.workflow_action_coverage",
                 "verify.page.finalize.authority.orm",
                 "verify.page.project_finalize.authority.orm",
+                "verify.unified_page_contract.v2.assembler",
             ],
         )
         self.assertEqual(
@@ -3176,6 +3178,7 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             [
                 "verify.page.finalize.authority.orm",
                 "verify.page.project_finalize.authority.orm",
+                "verify.unified_page_contract.v2.assembler",
             ],
         )
 
