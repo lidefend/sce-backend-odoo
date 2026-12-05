@@ -26,6 +26,7 @@ goal:
     - .agent/runs/PRACTICE-NATIVE-ENTRY-CLOSURE-01-20261205/run.json
     - addons/smart_core/delivery/menu_service.py
     - addons/smart_core/governance/scene_normalizer.py
+    - addons/smart_core/handlers/ui_contract_v2.py
     - addons/smart_core/tests/test_app_shell_boundaries.py
     - addons/smart_core/tests/test_canonical_navigation_projection.py
     - addons/smart_core/tests/test_identity_resolver_entry_target.py
@@ -80,6 +81,7 @@ goal:
     - scripts/verify/scenario_center_projection_guard.py
     - scripts/verify/scenario_surface_projection_guard.py
     - scripts/verify/test_frontend_dev_incremental.py
+    - scripts/verify/unified_page_contract_v2_assembler_guard.py
     - scripts/ci/backend_suite_plan.py
     - scripts/ci/test_backend_suite_plan.py
     - scripts/ci/test_contract_mechanism_impact.py
