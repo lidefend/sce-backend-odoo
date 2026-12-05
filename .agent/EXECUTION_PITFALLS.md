@@ -860,3 +860,19 @@
 - 必须：After an Odoo shell operation mutates ORM/cache state and commits, explicitly call env.registry.signal_changes before reporting success, and cover the commit-to-signal sequence in the tool regression.
 - 验证：Require env.cr.commit() followed by env.registry.signal_changes() in the generated apply program; then rerun the focused bootstrap tests and runtime readback/login acceptance.
 - 来源：PR #1140 merge c8dc020bfe85d95eccb67903da417f2bf1fb2355; practice system.init 403 until governed duty restart; Odoo service/model.py signal_changes boundary
+
+### PIT-106 — Generic create scope must not materialize readonly related company fields
+
+- 现象：The Practice enterprise role-assignment form returned 403 无创建权限 even though the configuration administrator could create the same draft assignment through native ORM and the selected role belonged to company 10.
+- 根因：api.data.create filtered readonly company_id out of create defaults, then unconditionally injected the request company into safe_vals. sc.user.role.assignment derives company_id from role_id and rejects explicit company writes, so the generic scope injection changed a valid model-owned relation into a forbidden client write.
+- 必须：Create-scope enforcement may inject company_id only when the target field is writable; related/computed/readonly company fields remain model-owned. Explicit client values may still be validated, but omitted readonly fields must not be materialized.
+- 验证：test_api_data_sudo_scope_order_boundaries covers the readonly guard, and smart_construction_core TestBusinessRole.test_api_role_assignment_does_not_write_related_company_scope creates a real draft assignment through api.data with company scope present.
+- 来源：Practice role-assignment UI 403 at main 01350451; api.data safe_vals contained role_id,user_id,company_id while UserRoleAssignment.create allows only role/version/user/note
+
+### PIT-107 — Customer tenant bootstrap must materialize product-default enterprise roles
+
+- 现象：Practice had the customer company, registration and business configuration administrator, but sc.business.role contained only the 12 product-default roles for technical company 1 and zero roles for customer company 10; the enterprise role-assignment UI could not provide a usable project-manager role.
+- 根因：The signed first-admin bootstrap created the tenant company and registration but did not invoke the existing tenant-owned role materialization service import_product_default_roles for that company.
+- 必须：After the customer company exists and before declaring the first administrator ready, the tenant bootstrap must materialize every product-default role as a company-owned copy with its published current version; readback must compare the tenant role code set with the product catalog.
+- 验证：verify.daily.runtime.tenant.customer_bootstrap.unit requires import_product_default_roles and catalog equality; the practice apply receipt reports 12 created roles and 12 published versions for company 10.
+- 来源：Practice company 10 after PR #1140; 0 sc.business.role rows before bootstrap role materialization; product-default roles existed only for company 1

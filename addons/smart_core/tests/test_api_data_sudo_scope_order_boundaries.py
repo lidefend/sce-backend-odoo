@@ -109,6 +109,21 @@ class TestApiDataSudoScopeOrderBoundaries(unittest.TestCase):
         skip_source = ast.unparse(_function(self.tree, "_create_default_skip_fields"))
         self.assertIn("smart_core_create_default_skip_fields", skip_source)
 
+    def test_scope_does_not_write_readonly_company_fields(self):
+        source = ast.unparse(self.create)
+        self.assertIn(
+            "company_field = env_model._fields.get('company_id')",
+            source,
+        )
+        self.assertIn(
+            "if not getattr(company_field, 'readonly', False):",
+            source,
+        )
+        self.assertIn(
+            "safe_vals['company_id'] = scope_company_id",
+            source,
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

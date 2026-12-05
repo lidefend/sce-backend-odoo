@@ -174,6 +174,8 @@ class TenantCustomerBootstrapTests(unittest.TestCase):
         self.assertNotIn("verify(password, admin.password)", source)
         self.assertIn("registration = Registration.browse(registration.id)", source)
         self.assertIn("env.cr.commit()\n    env.registry.signal_changes()", source)
+        self.assertIn("import_product_default_roles(company_ids=[company.id])", source)
+        self.assertIn("TCB_DEFAULT_ROLE_CATALOG_MISMATCH", source)
 
     def test_receipt_requires_company_registration_password_and_clean_counts(self):
         duty = bootstrap.resolve_duty(declaration(), "customer_tenant_practice")
@@ -204,6 +206,11 @@ class TenantCustomerBootstrapTests(unittest.TestCase):
                 "effective_group_xmlids": [
                     "smart_construction_core.group_sc_cap_business_config_admin",
                 ],
+            },
+            "default_roles": {
+                "count": 2,
+                "codes": ["pm", "project_member"],
+                "import_result": {"created_roles": 2},
             },
             "before_counts": {"project.project": 0},
             "after_counts": {"project.project": 0},

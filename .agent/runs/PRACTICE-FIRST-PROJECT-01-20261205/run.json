@@ -1,0 +1,55 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "01350451cc0f07f011d611690f1628d4d9e7f100",
+  "scope": [
+    ".agent/EXECUTION_PITFALLS.md",
+    ".agent/active-runs.json",
+    ".agent/goals/PRACTICE-FIRST-PROJECT-01-20261205.yaml",
+    ".agent/runs/PRACTICE-FIRST-PROJECT-01-20261205/run.json",
+    "addons/smart_core/handlers/api_data.py",
+    "addons/smart_core/tests/test_api_data_sudo_scope_order_boundaries.py",
+    "addons/smart_construction_core/tests/test_business_role.py",
+    "config/ci/backend_module_runtime_weights_v1.json",
+    "docs/ops/iterations/practice_first_project_01_20261205.md",
+    "scripts/ci/backend_suite_plan.py",
+    "scripts/ci/test_backend_suite_plan.py",
+    "scripts/ops/daily_runtime_tenant_customer_bootstrap.py",
+    "scripts/ops/test_daily_runtime_tenant_customer_bootstrap.py"
+  ],
+  "environment": {
+    "kind": "runtime",
+    "authority": "daily development tenant sc_tenant_practice_dev, company_id 10, through the served /t/practice/ frontend and existing intent API"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "governed Practice browser journey plus exact intent/readback evidence",
+      "reason": "Validate the user-visible initialization, authorization and project lifecycle with both real accounts."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The real journey exposed a P0 create-scope defect and a missing tenant default-role materialization step; exact-head CI must cover the tracked fixes."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI",
+      "reason": "This batch validates real runtime configuration and business behavior on main 01350451; it is not a release qualification run."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "The project-manager login must consume the backend authorization result through the served frontend."
+    }
+  },
+  "checks": {},
+  "blockers": [],
+  "next_exact_step": "Commit, merge and deploy the related-company scope and tenant-role bootstrap fixes, then resume enterprise initialization.",
+  "id": "PRACTICE-FIRST-PROJECT-01-20261205",
+  "branch": "feature/practice-first-project-20261205",
+  "status": "verification_pending",
+  "goal": ".agent/goals/PRACTICE-FIRST-PROJECT-01-20261205.yaml",
+  "record": "docs/ops/iterations/practice_first_project_01_20261205.md"
+}
