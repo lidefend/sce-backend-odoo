@@ -386,10 +386,13 @@ class ShardPlanTest(unittest.TestCase):
         )
 
     def test_atomic_scene_audit_owns_native_delivery_runtime_inputs(self):
-        runtime_path = 'addons/smart_construction_scene/data/project_management_scene.xml'
+        runtime_paths = [
+            'addons/smart_construction_scene/data/project_management_scene.xml',
+            'addons/smart_construction_scene/scenes/projects/project.management.scene.yaml',
+        ]
         policy = planner.independent_audit_policy(
             'base',
-            [runtime_path],
+            runtime_paths,
             ['smart_construction_core', 'smart_construction_scene', 'smart_core'],
         )
         included = {
@@ -398,7 +401,7 @@ class ShardPlanTest(unittest.TestCase):
             if audit['included']
         }
         self.assertEqual(
-            [runtime_path],
+            runtime_paths,
             included['TestAtomicSceneNativeDeliveryOrm']['covered_runtime_inputs'],
         )
         self.assertEqual(

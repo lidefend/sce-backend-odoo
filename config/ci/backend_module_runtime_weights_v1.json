@@ -113,7 +113,8 @@
           "addons/smart_core/handlers/ui_contract_v2_authority.py",
           "addons/smart_construction_core/actions/project_native_action_overrides.xml",
           "addons/smart_construction_core/views/core/project_views.xml",
-          "addons/smart_construction_scene/data/project_management_scene.xml"
+          "addons/smart_construction_scene/data/project_management_scene.xml",
+          "addons/smart_construction_scene/scenes/projects/project.management.scene.yaml"
         ]
       }
     ],
