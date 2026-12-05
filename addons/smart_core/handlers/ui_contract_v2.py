@@ -390,13 +390,23 @@ class UiContractV2Handler(BaseIntentHandler):
 
     def _scene_declarations(self) -> list[dict[str, Any]]:
         """Load the effective Scene declarations once for admission."""
+        declaration_env = getattr(self, "su_env", None) or self.env
         declarations = call_extension_hook_first(
-            self.env, "smart_core_delivery_scene_declarations", self.env,
+            declaration_env,
+            "smart_core_delivery_scene_declarations",
+            declaration_env,
         )
-        if isinstance(declarations, list):
+        if isinstance(declarations, list) and declarations:
             return declarations
         return list(
-            (load_scenes_from_db_or_fallback(self.env, drift=None, logger=None) or {}).get(
+            (
+                load_scenes_from_db_or_fallback(
+                    declaration_env,
+                    drift=None,
+                    logger=None,
+                )
+                or {}
+            ).get(
                 "scenes"
             )
             or []

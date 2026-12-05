@@ -161,7 +161,7 @@ HOST_STANDALONE_TEST_FILES = {
     "addons/smart_core/tests/test_native_view_parser_surfaces.py",
 }
 REMOTE_OWNED_ORM_TEST_FILES = {
-    "addons/smart_construction_core/tests/test_scene_contract_v2_delivery_orm.py",
+    "addons/smart_construction_scene/tests/test_scene_contract_v2_delivery_orm.py",
 }
 REUSE_ENVIRONMENT_IDENTITY_FIELDS = ENVIRONMENT_FIELDS
 TARGET_LAYER_ORDER = ("frontend", "backend", "contract", "docs", "governance")
@@ -438,7 +438,7 @@ RULES = (
         "verify.scenario.center_projection.guard",
     )),
     Rule((
-        "addons/smart_construction_core/tests/test_scene_contract_v2_delivery_orm.py",
+        "addons/smart_construction_scene/tests/test_scene_contract_v2_delivery_orm.py",
     ), (
         "verify.scene_contract.v2.atomic_native.orm",
         "verify.test.coverage.registry",
@@ -4288,7 +4288,7 @@ RULES = (
         "verify.workflow_action_semantics.guard",
     ), exact_paths=True, override=True),
     Rule((
-        "addons/smart_construction_core/tests/test_scene_contract_v2_delivery_orm.py",
+        "addons/smart_construction_scene/tests/test_scene_contract_v2_delivery_orm.py",
     ), (
         "verify.test.coverage.registry",
     ), exact_paths=True, override=True),

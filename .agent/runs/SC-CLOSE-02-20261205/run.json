@@ -22,8 +22,9 @@
     "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json.sha256",
     "addons/smart_construction_core/data/product_menu_source.json",
     "addons/smart_construction_core/tests/test_project_dashboard_entry_backend.py",
-    "addons/smart_construction_core/tests/test_scene_contract_v2_delivery_orm.py",
+    "addons/smart_construction_scene/tests/test_scene_contract_v2_delivery_orm.py",
     "addons/smart_construction_core/tests/__init__.py",
+    "addons/smart_construction_core/tests/test_core_extension_v2_finalize.py",
     "addons/smart_construction_core/tests/test_p0_contract_producer_p0a.py",
     "docs/ops/iterations/sc_close_02_unified_runtime_20261205.md",
     "docs/architecture/frontend_contract_basis_ledger.json",
@@ -74,8 +75,11 @@
     "addons/smart_construction_scene/data/project_management_scene.xml",
     "addons/smart_construction_scene/data/sc_scene_layout.xml",
     "addons/smart_construction_scene/profiles/scene_registry_content.py",
+    "addons/smart_construction_scene/scenes/projects/project.management.scene.yaml",
     "addons/smart_construction_scene/services/scenario_dependency_diagnosis.py",
     "addons/smart_construction_scene/tests/test_action_only_scene_semantic_supply.py",
+    "addons/smart_construction_scene/tests/__init__.py",
+    "addons/smart_construction_core/tests/test_scene_contract_v2_delivery_orm.py",
     "addons/smart_construction_scene/tests/test_tenant_scene_activation.py",
     "scripts/verify/unified_page_contract_v2_assembler_guard.py",
     "scripts/ci/test_backend_suite_plan.py"
@@ -334,7 +338,7 @@
         "addons/smart_construction_core/actions/project_native_action_overrides.xml",
         "addons/smart_construction_core/views/core/project_views.xml",
         "addons/smart_construction_scene/data/project_management_scene.xml",
-        "addons/smart_construction_core/tests/test_scene_contract_v2_delivery_orm.py"
+        "addons/smart_construction_scene/tests/test_scene_contract_v2_delivery_orm.py"
       ],
       "readback": {
         "artifact": ".runtime/agent-runs/SC-CLOSE-02-20261205/atomic_native_scene_orm.readback.json"

@@ -34,7 +34,7 @@ goal:
     - addons/smart_core/tests/test_node_component_validation.py
     - addons/smart_construction_core/handlers/project_dashboard_enter.py
     - addons/smart_construction_core/tests/test_project_dashboard_entry_backend.py
-    - addons/smart_construction_core/tests/test_scene_contract_v2_delivery_orm.py
+    - addons/smart_construction_scene/tests/test_scene_contract_v2_delivery_orm.py
     - addons/smart_construction_core/tests/__init__.py
     - addons/smart_construction_core/tests/test_p0_contract_producer_p0a.py
     - docs/ops/iterations/sc_close_02_unified_runtime_20261205.md

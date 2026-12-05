@@ -666,7 +666,7 @@ entries:
   status: on-demand
   owner: construction-product
   dispose: class-selected
-  gate: 'make:verify.scene_contract.v2.atomic_native.orm :: /smart_construction_core:TestAtomicSceneNativeDeliveryOrm'
+  gate: 'make:verify.scene_contract.v2.atomic_native.orm :: /smart_construction_scene:TestAtomicSceneNativeDeliveryOrm'
   reason: Selects the real ORM Atomic Scene chain in the industry module environment,
     including declared record-context mapping, record-rule revalidation, native Action/View
     projection and final Contract V2 envelope preservation.

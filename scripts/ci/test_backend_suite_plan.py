@@ -117,7 +117,6 @@ class ShardPlanTest(unittest.TestCase):
             excluded[module],
             [
                 'ProjectIntakeContractGovernanceCase',
-                'TestAtomicSceneNativeDeliveryOrm',
                 'TestBusinessRole',
                 'TestCoreExtensionV2Finalize',
                 'TestProductCapabilityContractMatrix',
@@ -146,7 +145,6 @@ class ShardPlanTest(unittest.TestCase):
             tasks[0]['test_tags'],
             '/smart_construction_core,'
             '-*/smart_construction_core:ProjectIntakeContractGovernanceCase,'
-            '-*/smart_construction_core:TestAtomicSceneNativeDeliveryOrm,'
             '-*/smart_construction_core:TestBusinessRole,'
             '-*/smart_construction_core:TestCoreExtensionV2Finalize,'
             '-*/smart_construction_core:TestProductCapabilityContractMatrix,'
@@ -159,7 +157,7 @@ class ShardPlanTest(unittest.TestCase):
         policy = planner.independent_audit_policy(
             'base',
             [runtime_path],
-            ['smart_construction_core', 'smart_core'],
+            ['smart_construction_core', 'smart_construction_scene', 'smart_core'],
         )
         audit = next(
             row for row in policy['audits']
@@ -392,7 +390,7 @@ class ShardPlanTest(unittest.TestCase):
         policy = planner.independent_audit_policy(
             'base',
             [runtime_path],
-            ['smart_construction_core', 'smart_core'],
+            ['smart_construction_core', 'smart_construction_scene', 'smart_core'],
         )
         included = {
             audit['class']: audit
@@ -402,6 +400,10 @@ class ShardPlanTest(unittest.TestCase):
         self.assertEqual(
             [runtime_path],
             included['TestAtomicSceneNativeDeliveryOrm']['covered_runtime_inputs'],
+        )
+        self.assertEqual(
+            'smart_construction_scene',
+            included['TestAtomicSceneNativeDeliveryOrm']['module'],
         )
         self.assertNotIn('TestUiContractV2RevalidationOrm', included)
 

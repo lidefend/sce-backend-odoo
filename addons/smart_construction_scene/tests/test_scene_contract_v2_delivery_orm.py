@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Real ORM proof for Atomic Scene delivery through the native Contract V2 path."""
+"""Scene-owned ORM proof for Atomic delivery through the native Contract V2 path."""
 
 import types
 
@@ -9,7 +9,13 @@ from odoo.tests.common import TransactionCase, tagged
 from odoo.addons.smart_core.core.contract_version_negotiation import (
     WEB_CLIENT_CONTRACT_CAPABILITIES,
 )
+from odoo.addons.smart_core.delivery.scene_shell_compiler import (
+    scene_declaration_organization,
+)
 from odoo.addons.smart_core.handlers.ui_contract_v2 import UiContractV2Handler
+from odoo.addons.smart_construction_scene.scene_registry import (
+    load_effective_scene_declarations,
+)
 
 
 @tagged(
@@ -23,13 +29,24 @@ class TestAtomicSceneNativeDeliveryOrm(TransactionCase):
         return result.to_legacy_dict() if hasattr(result, "to_legacy_dict") else result
 
     def _handler(self, user):
-        return UiContractV2Handler(
-            self.env(user=user),
+        user_env = self.env(
+            user=user,
+            context={
+                **self.env.context,
+                "allowed_company_ids": user.company_ids.ids,
+            },
+        )
+        handler = UiContractV2Handler(
+            user_env,
             su_env=self.env["ir.model"].sudo().env,
             request=types.SimpleNamespace(
                 httprequest=types.SimpleNamespace(headers={}),
             ),
         )
+        handler._scene_declarations = lambda: load_effective_scene_declarations(
+            self.env
+        )
+        return handler
 
     def _request(self, **params):
         return {
@@ -60,10 +77,50 @@ class TestAtomicSceneNativeDeliveryOrm(TransactionCase):
             ("code", "=", "project.management"),
         ], limit=1)
         self.assertTrue(scene)
+        self.assertEqual(scene.state, "published")
+        self.assertTrue(scene.active_version_id)
         self.assertEqual(scene.active_version_id.payload_json.get("scene_type"), "atomic")
         self.assertEqual(
             scene.active_version_id.payload_json["target"]["record_id_from"],
             "project_id",
+        )
+        handler = self._handler(caller)
+        declaration_codes = {
+            str(row.get("code") or row.get("key") or "").strip()
+            for row in handler._scene_declarations()
+            if isinstance(row, dict)
+        }
+        self.assertIn("project.management", declaration_codes, sorted(declaration_codes))
+        declaration = handler._scene_declaration("project.management")
+        declared_target = declaration.get("target") or {}
+        for key in (
+            "action_xmlid",
+            "menu_xmlid",
+            "model",
+            "view_xmlid",
+            "view_type",
+            "record_id_from",
+        ):
+            self.assertEqual(
+                declared_target.get(key),
+                scene.active_version_id.payload_json["target"].get(key),
+                key,
+            )
+        self.assertEqual(
+            scene_declaration_organization(declaration),
+            "atomic",
+            {
+                key: declaration.get(key)
+                for key in (
+                    "scene_type",
+                    "tiles",
+                    "providers",
+                    "provider_refs",
+                    "related_scenes",
+                    "blocks",
+                    "page",
+                )
+            },
         )
         project = self.env["project.project"].create({
             "name": "Atomic Contract V2 project",
@@ -71,7 +128,7 @@ class TestAtomicSceneNativeDeliveryOrm(TransactionCase):
             "manager_id": caller.id,
             "user_id": caller.id,
         })
-        result = self._envelope(self._handler(caller).handle(
+        result = self._envelope(handler.handle(
             self._request(project_id=project.id)
         ))
         self.assertTrue(result.get("ok"), result)

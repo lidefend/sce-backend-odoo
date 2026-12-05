@@ -135,8 +135,9 @@ The first real backend run exposed two test-boundary defects:
 
 Corrections:
 
-- Moved the Composite Scene ORM proof to
-  `smart_construction_core/tests/test_scene_contract_v2_delivery_orm.py`.
+- Moved the initial Composite Scene ORM proof into the construction product
+  test boundary. R5 later relocated the renamed Atomic proof to its owning
+  `smart_construction_scene` module.
 - Added `verify.scene_contract.v2.composite.orm` and registered the tag in the
   coverage registry.
 - Kept the non-superuser project-manager authorization proof and the real
@@ -236,3 +237,37 @@ R4 validation:
 
 This keeps remote selection focused: the planner may choose exact owning classes,
 but it does not expand these changes into all-module suites or unrelated ORM.
+
+## R5: Exact-Head Shard Closure
+
+The first focused remote run reached the owning tests but shard 0 failed:
+
+- three existing `TestCoreExtensionV2Finalize` calls passed native Action/Menu
+  parameters without the now-required Scene identity;
+- `TestAtomicSceneNativeDeliveryOrm` ran from the wrong module and could not see
+  the Scene-owned declaration;
+- a dormant `project.management.scene.yaml` still injected Composite
+  `workspace` zones into the Atomic declaration.
+
+Corrections:
+
+- native page tests derive `scene_key` from their real Action/Menu XMLIDs;
+- the Atomic ORM proof now lives under `smart_construction_scene`, where its
+  declared data is installed;
+- the obsolete Composite YAML asset is removed;
+- the published Scene record explicitly declares its complete identity and
+  `v3` state;
+- Scene declaration discovery uses the handler's privileged declaration env,
+  while Action/View/record access remains evaluated under the caller;
+- an empty declaration hook falls back to the DB/provider source instead of
+  treating emptiness as authoritative success.
+
+R5 validation:
+
+| Check | Result |
+| --- | --- |
+| exact `smart_construction_core` owner classes | 98 tests PASS |
+| `verify.scene_contract.v2.atomic_native.orm` | 3 tests PASS |
+| `verify.node_component_validation.unit` | 182 + 52 tests PASS |
+| `scripts.ci.test_backend_suite_plan` | 90 tests PASS |
+| `verify.test.coverage.registry` | 21 tests PASS |

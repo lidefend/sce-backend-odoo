@@ -2379,7 +2379,11 @@ class TestUiContractV2Boundaries(unittest.TestCase):
 
     def test_scene_binding_uses_effective_declaration_without_tile_projection(self):
         from unittest.mock import patch
-        handler = self.module.UiContractV2Handler(env=object())
+        declaration_env = object()
+        handler = self.module.UiContractV2Handler(
+            env=object(),
+            su_env=declaration_env,
+        )
         declarations = [{"code": "contract.income", "target": {"action_id": 786}}]
         with patch.object(self.module, "call_extension_hook_first", return_value=declarations) as hook, \
              patch.object(self.module, "load_scenes_from_db_or_fallback", side_effect=AssertionError("unused tile projection")):
@@ -2391,19 +2395,28 @@ class TestUiContractV2Boundaries(unittest.TestCase):
                 self.assertFalse(result.ok)
                 self.assertEqual(result.code, 409)
                 self.assertIn("SCENE_ADMISSION_INVALID", result.error["message"])
-            hook.assert_called_with(handler.env, "smart_core_delivery_scene_declarations", handler.env)
+            hook.assert_called_with(
+                declaration_env,
+                "smart_core_delivery_scene_declarations",
+                declaration_env,
+            )
         self.assertEqual(declarations, [{"code": "contract.income", "target": {"action_id": 786}}])
 
     def test_scene_binding_empty_declaration_fails_closed(self):
         from unittest.mock import patch
         handler = self.module.UiContractV2Handler(env=object())
         with patch.object(self.module, "call_extension_hook_first", return_value=[]), \
-             patch.object(self.module, "load_scenes_from_db_or_fallback", side_effect=AssertionError("empty is authoritative")):
+             patch.object(
+                 self.module,
+                 "load_scenes_from_db_or_fallback",
+                 return_value={"scenes": []},
+             ) as fallback:
             result = handler._validate_scene_action_binding(
                 {"scene_key": "contract.income", "action_id": 786})
             self.assertFalse(result.ok)
             self.assertEqual(result.code, 409)
             self.assertIn("SCENE_ADMISSION_INVALID", result.error["message"])
+            fallback.assert_called_once()
 
     def test_scene_binding_legacy_provider_retains_rejection(self):
         from unittest.mock import patch

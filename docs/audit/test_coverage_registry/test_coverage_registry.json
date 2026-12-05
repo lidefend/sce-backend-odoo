@@ -393,7 +393,7 @@
       "files": [
         "addons/smart_construction_core/tests/test_auth_signup_policy_isolation.py",
         "addons/smart_construction_core/tests/test_native_view_frontend_closure.py",
-        "addons/smart_construction_core/tests/test_scene_contract_v2_delivery_orm.py"
+        "addons/smart_construction_scene/tests/test_scene_contract_v2_delivery_orm.py"
       ],
       "owner": "construction-product",
       "evidence": [
@@ -2877,7 +2877,7 @@
       "kind": "odoo_tag",
       "declarations": 1,
       "files": [
-        "addons/smart_construction_core/tests/test_scene_contract_v2_delivery_orm.py"
+        "addons/smart_construction_scene/tests/test_scene_contract_v2_delivery_orm.py"
       ],
       "owner": "construction-product",
       "evidence": [

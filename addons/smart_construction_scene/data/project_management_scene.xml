@@ -22,6 +22,12 @@
         </record>
 
         <record id="sc_scene_project_management" model="sc.scene" forcecreate="0">
+            <field name="sequence">72</field>
+            <field name="name">项目驾驶舱</field>
+            <field name="code">project.management</field>
+            <field name="layout">grid</field>
+            <field name="state">published</field>
+            <field name="version">v3</field>
             <field name="active_version_id" ref="sc_scene_version_project_management_v3"/>
         </record>
     </data>

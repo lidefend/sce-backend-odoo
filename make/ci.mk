@@ -474,9 +474,9 @@ verify.ui_contract.v2.revalidation.orm: guard.prod.forbid
 
 .PHONY: verify.scene_contract.v2.atomic_native.orm
 verify.scene_contract.v2.atomic_native.orm: guard.prod.forbid
-	@LOCAL_TEST_TEMPLATE_MODULE=smart_construction_bundle \
+	@LOCAL_TEST_TEMPLATE_MODULE=smart_construction_scene \
 	  $(MAKE) --no-print-directory local.test.test \
-	  MODULE=smart_construction_core TEST_TAGS=/smart_construction_core:TestAtomicSceneNativeDeliveryOrm
+	  MODULE=smart_construction_scene TEST_TAGS=/smart_construction_scene:TestAtomicSceneNativeDeliveryOrm
 
 verify.extension.native_alignment.orm: guard.prod.forbid
 	@LOCAL_TEST_TEMPLATE_MODULE=smart_construction_bundle \
