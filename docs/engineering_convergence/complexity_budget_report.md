@@ -80,12 +80,12 @@ Generated from repository source files. This report is informational during the 
 | 1730 | Python source | `scripts/verify/system_performance_baseline.py` |
 | 1693 | Vue source | `frontend/apps/web/src/components/template/NativeFormTreeRenderer.vue` |
 | 1692 | JavaScript source | `scripts/verify/frontend_delivery_hardening_browser.mjs` |
+| 1688 | Python source | `scripts/ci/test_backend_suite_plan.py` |
 | 1679 | Python source | `addons/smart_construction_core/services/scenario_surface_projection.py` |
 | 1676 | Python source | `addons/smart_core/core/scene_ready_contract_builder.py` |
 | 1665 | Python source | `addons/smart_core/tests/test_native_view_parser_surfaces.py` |
 | 1657 | Python source | `scripts/verify/test_frontend_standard_preview.py` |
 | 1652 | Python source | `scripts/release/release_publication.py` |
-| 1642 | Python source | `scripts/ci/test_backend_suite_plan.py` |
 | 1626 | Python source | `addons/smart_core/app_config_engine/models/app_view_config.py` |
 | 1621 | Vue source | `frontend/apps/web/src/views/SceneView.vue` |
 | 1618 | Python source | `scripts/ops/registry_audit_environment.py` |
@@ -355,12 +355,12 @@ Generated from repository source files. This report is informational during the 
 | 1730 | split_plan_required | Python source | `scripts/verify/system_performance_baseline.py` |
 | 1693 | split_plan_required | Vue source | `frontend/apps/web/src/components/template/NativeFormTreeRenderer.vue` |
 | 1692 | split_plan_required | JavaScript source | `scripts/verify/frontend_delivery_hardening_browser.mjs` |
+| 1688 | split_plan_required | Python source | `scripts/ci/test_backend_suite_plan.py` |
 | 1679 | split_plan_required | Python source | `addons/smart_construction_core/services/scenario_surface_projection.py` |
 | 1676 | split_plan_required | Python source | `addons/smart_core/core/scene_ready_contract_builder.py` |
 | 1665 | split_plan_required | Python source | `addons/smart_core/tests/test_native_view_parser_surfaces.py` |
 | 1657 | split_plan_required | Python source | `scripts/verify/test_frontend_standard_preview.py` |
 | 1652 | split_plan_required | Python source | `scripts/release/release_publication.py` |
-| 1642 | split_plan_required | Python source | `scripts/ci/test_backend_suite_plan.py` |
 | 1626 | split_plan_required | Python source | `addons/smart_core/app_config_engine/models/app_view_config.py` |
 | 1621 | split_plan_required | Vue source | `frontend/apps/web/src/views/SceneView.vue` |
 | 1618 | split_plan_required | Python source | `scripts/ops/registry_audit_environment.py` |

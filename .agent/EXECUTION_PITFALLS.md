@@ -916,3 +916,11 @@
 - 必须：Local candidate reuse must bind a changed-path content manifest and per-target input digest; only targets selected by paths whose content changed since the receipt may be invalidated. Whole-tree identity remains an execution-integrity guard and final publication identity, not a same-candidate whole-batch invalidation key.
 - 验证：verify.frontend.dev.incremental.unit: 362 tests passed, including frontend/backend/governance layer-specific invalidation, unchanged path reuse, target input digest, environment change, SIGINT resume and unrelated-path reuse. Unchanged ci.local.iteration receipt: executedTargetCount=0, reusedTargetCount=38.
 - 来源：20261205 contract native entry closure candidate; receipts 20261205T040140Z-1884994-43240397 and 20261205T040500Z-1913249-476229455
+
+### PIT-113 — Local selectors passed while remote backend planner lacked runtime mapping
+
+- 现象：PR 1143 local ci.local.iteration passed, but backend_impact_suite / plan failed with precise_validation_mapping_required for configuration facts, extension wiring and seventeen backend runtime inputs.
+- 根因：The local path selector and remote backend_suite_plan consume different declared inputs: the new runtime files were mapped locally, but backend independent audit runtime_inputs, deleted-path coverage and the product menu configuration artifact policy were not updated together.
+- 必须：When product runtime or configuration paths change, update both the local target selector and the remote focused backend planner declarations, including independent audit runtime_inputs and deleted paths, then replay the real backend_suite_plan before push.
+- 验证：verify.ci.precise_selection.unit: 216 tests passed; backend_suite_plan focused replay must produce an audited focused plan with no unmapped runtime inputs; ci.local.iteration must pass on the same candidate.
+- 来源：PR #1143 job 145540761135; candidate 62f3513f4a9861387a0fc6b0890ab3d40db32340

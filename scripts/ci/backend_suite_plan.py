@@ -748,7 +748,7 @@ def build_focused_plan(base: str, head: str, *, include_inputs: bool = False) ->
         focused_coverage = (
             runtime_inputs.issubset(covered_runtime_inputs)
             and changed_test_modules_with_coverage == set(modules)
-            and not deleted_paths
+            and deleted_paths.issubset(covered_runtime_inputs)
         )
     else:
         focused_coverage = (
