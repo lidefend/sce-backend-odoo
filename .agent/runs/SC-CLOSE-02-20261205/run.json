@@ -48,6 +48,7 @@
     "frontend/apps/web/src/views/SceneContractBlockGridView.vue",
     "frontend/apps/web/src/views/SceneView.vue",
     "make/frontend.mk",
+    "make/dev_test.mk",
     "make/ci.mk",
     "make/guards.mk",
     "config/ci/backend_module_runtime_weights_v1.json",

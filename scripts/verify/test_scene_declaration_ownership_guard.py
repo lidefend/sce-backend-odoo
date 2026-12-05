@@ -138,6 +138,40 @@ class SceneDeclarationOwnershipGuardTest(unittest.TestCase):
             ])
             self.assertEqual(guard.audit(root), [])
 
+    def test_active_atomic_scene_cannot_retain_a_page_producing_asset(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _write_declarations(root, [(
+                "version_project_management",
+                "scene_project_management",
+                """
+                {
+                    'code': 'project.management',
+                    'scene_type': 'atomic',
+                    'target': {
+                        'menu_xmlid': 'demo.menu_project_management',
+                        'action_xmlid': 'demo.action_project_dashboard',
+                        'model': 'project.project',
+                        'view_type': 'form',
+                        'record_id_from': 'project_id'
+                    }
+                }
+                """,
+            )])
+            asset = root / guard.SCENES_ROOT / "projects" / "project.management.scene.yaml"
+            asset.parent.mkdir(parents=True)
+            asset.write_text(
+                "scene_key: project.management\n"
+                "scene_type: workspace\n"
+                "page:\n"
+                "  zones: []\n",
+                encoding="utf-8",
+            )
+            errors = guard.audit(root)
+            self.assertTrue(
+                any("must not retain a page-producing Scene asset" in row for row in errors)
+            )
+
     def test_duplicate_native_target_and_dormant_compiler_fail(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

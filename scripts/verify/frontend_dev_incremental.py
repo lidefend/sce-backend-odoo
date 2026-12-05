@@ -415,6 +415,7 @@ RULES = (
         "scripts/verify/test_scene_declaration_ownership_guard.py",
         "addons/smart_core/handlers/ui_contract_v2_authority.py",
         "addons/smart_construction_scene/data/project_management_scene.xml",
+        "addons/smart_construction_scene/scenes/projects/project.management.scene.yaml",
         "addons/smart_core/core/scene_entry_contract_compiler.py",
     ), ("verify.scene.declaration.ownership.unit",)),
     Rule((
@@ -4306,6 +4307,7 @@ RULES = (
         "addons/smart_construction_scene/data/project_management_scene.xml",
         "addons/smart_construction_scene/data/sc_scene_layout.xml",
         "addons/smart_construction_scene/profiles/scene_registry_content.py",
+        "addons/smart_construction_scene/scenes/projects/project.management.scene.yaml",
         "addons/smart_construction_scene/services/scenario_dependency_diagnosis.py",
     ), (
         "verify.navigation.publication_consumers.unit",

@@ -261,6 +261,9 @@ Corrections:
   while Action/View/record access remains evaluated under the caller;
 - an empty declaration hook falls back to the DB/provider source instead of
   treating emptiness as authoritative success.
+- `verify.project.dashboard.contract` now validates the Atomic Scene ownership
+  and provider boundary instead of executing the retired Composite zones/blocks
+  guards.
 
 R5 validation:
 

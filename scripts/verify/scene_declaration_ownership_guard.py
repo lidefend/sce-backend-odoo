@@ -13,6 +13,7 @@ from xml.etree import ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[2]
 DATA_GLOB = "addons/smart_construction_scene/data/*.xml"
+SCENES_ROOT = "addons/smart_construction_scene/scenes"
 COMPILER_PATH = "addons/smart_core/core/scene_entry_contract_compiler.py"
 SCENE_PROVIDER_REGISTRY_PATH = "addons/smart_scene/core/scene_provider_registry.py"
 ATOMIC = "atomic"
@@ -127,6 +128,7 @@ def audit(root: Path = ROOT) -> list[str]:
 
     native_pair_owners: dict[tuple[str, str], list[str]] = {}
     atomic_owners: list[tuple[str, str, tuple[str, str]]] = []
+    atomic_codes: set[str] = set()
     for scene_id, payload in active:
         code = str(payload.get("code") or "").strip()
         target = payload.get("target") if isinstance(payload.get("target"), dict) else {}
@@ -138,6 +140,8 @@ def audit(root: Path = ROOT) -> list[str]:
             )
         if str(payload.get("scene_type") or "").strip().lower() != ATOMIC:
             continue
+        if code:
+            atomic_codes.add(code)
         if not code:
             errors.append(f"{scene_id}: Atomic Scene code is required")
         forbidden = sorted(FORBIDDEN_ATOMIC_KEYS & set(payload))
@@ -190,6 +194,27 @@ def audit(root: Path = ROOT) -> list[str]:
                 f"{scene_id}: Atomic Scene {code} shares native target with "
                 + ", ".join(sorted(owners))
             )
+
+    scene_asset_root = root / SCENES_ROOT
+    if scene_asset_root.is_dir():
+        for path in sorted(scene_asset_root.rglob("*.scene.yaml")):
+            try:
+                source = path.read_text(encoding="utf-8")
+            except OSError as exc:
+                errors.append(f"{path.relative_to(root)}: unreadable Scene asset: {exc}")
+                continue
+            declared_keys = {
+                match.group(1)
+                for match in re.finditer(
+                    r"(?m)^\s*(?:scene_key|code):\s*['\"]?([^'\"\s#]+)",
+                    source,
+                )
+            }
+            for code in sorted(atomic_codes & declared_keys):
+                errors.append(
+                    f"{path.relative_to(root)}: Atomic Scene {code} must not retain "
+                    "a page-producing Scene asset"
+                )
 
     return errors
 
