@@ -1318,6 +1318,52 @@ entries:
   date: '2026-07-20'
   wire_or_retire: file-consumed
   reason: consumed only by scripts/tests; no governed make/workflow entry
+- script: project_dashboard_assembly_guard.py
+  status: retired
+  owner: platform-team
+  date: '2026-12-05'
+  reason: Composite dashboard page assembly was superseded by the Atomic Scene
+    native Contract V2 path; zero governed consumers remain.
+- script: project_dashboard_block_payload_guard.py
+  status: retired
+  owner: platform-team
+  date: '2026-12-05'
+  reason: Composite block payloads are no longer produced by project.management;
+    the native Action/View contract owns page content.
+- script: project_dashboard_block_schema_guard.py
+  status: retired
+  owner: platform-team
+  date: '2026-12-05'
+  reason: Composite block schemas are superseded by Contract V2 native page
+    descriptors, and no governed consumer remains.
+- script: project_dashboard_intent_guard.py
+  status: retired
+  owner: platform-team
+  date: '2026-12-05'
+  reason: Composite entry intent production was removed from project.management.
+- script: project_dashboard_metric_semantics_guard.py
+  status: retired
+  owner: platform-team
+  date: '2026-12-05'
+  reason: Composite dashboard metric blocks are not a formal delivery surface
+    after Atomic Scene convergence.
+- script: project_dashboard_project_id_order_guard.py
+  status: retired
+  owner: platform-team
+  date: '2026-12-05'
+  reason: project_id to record_id mapping is now owned and tested at the backend
+    Scene authority boundary.
+- script: project_dashboard_runtime_chain_guard.py
+  status: retired
+  owner: platform-team
+  date: '2026-12-05'
+  reason: The Composite runtime chain has no active producer or consumer.
+- script: project_management_contract_guard.py
+  status: retired
+  owner: platform-team
+  date: '2026-12-05'
+  reason: The versioned Composite mapping contract was superseded by the Atomic
+    Scene declaration and native Contract V2 conformance guards.
 - script: project_master_business_fact_coverage_classifier.py
   status: orphan
   owner: platform-team

@@ -3884,10 +3884,6 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             "addons/smart_construction_core/services/project_evidence_summary_service.py",
             "addons/smart_construction_core/tests/__init__.py",
             "addons/smart_construction_core/tests/test_project_evidence_summary_service.py",
-            "scripts/verify/project_management_contract_guard.py",
-            "scripts/verify/project_dashboard_assembly_guard.py",
-            "scripts/verify/project_dashboard_block_schema_guard.py",
-            "scripts/verify/project_dashboard_metric_semantics_guard.py",
         ):
             with self.subTest(path=path):
                 self.assertEqual(

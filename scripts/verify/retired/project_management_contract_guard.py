@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Retired in favor of the Atomic Scene and Contract V2 ownership guards.
 # -*- coding: utf-8 -*-
 from __future__ import annotations
 

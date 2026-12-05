@@ -267,6 +267,8 @@ Corrections:
 - `make/dev_test.mk` is classified as P4 control-plane tooling rather than
   backend runtime, so validation wiring changes do not trigger a product-module
   ORM full fallback.
+- obsolete Composite dashboard guards are moved to `scripts/verify/retired/`
+  and marked retired in the guard registry.
 
 R5 validation:
 

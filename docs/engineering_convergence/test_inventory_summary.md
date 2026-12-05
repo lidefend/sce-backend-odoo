@@ -86,10 +86,10 @@ Generated from `test_inventory.csv`.
 | verify.e2e.ops_batch_smoke | 2 |
 | verify.portal.entry_registry_quality_guard | 2 |
 | verify.product.delivery.governance_truth | 2 |
-| verify.project.dashboard.contract | 2 |
 | verify.project.dashboard.snapshot | 2 |
 | verify.project.management.acceptance | 2 |
 | verify.release.capability.audit.schema.guard | 2 |
+| verify.project.dashboard.contract | 2 |
 | verify.e2e.scene_admin | 2 |
 | verify.e2e.subscription_smoke | 2 |
 | make ci.local.quick | 1 |
