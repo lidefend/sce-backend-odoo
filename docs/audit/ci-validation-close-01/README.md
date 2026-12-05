@@ -1,0 +1,117 @@
+# CI Validation Convergence · V1 Current-Main Audit
+
+## Status
+
+- Task: `CI-VALIDATION-CLOSE-01`
+- Phase: V1 read-only fact audit
+- Source HEAD: `89be717d2de62729ef4333e3988cc9089592acf3`
+- Product behavior changes: none
+- Runtime/database writes: none
+- Policy: unknown impact is BLOCK; no affected assertion may be skipped to improve latency.
+
+## Decision
+
+The repository already contains a substantial verification surface and a working
+shadow semantic planner. The immediate problem is not absence of tests. It is
+that local and remote paths still derive execution scope through separate
+decision exits:
+
+- local target selection;
+- backend impact planning;
+- backend suite sharding/reuse;
+- CI risk-lane classification;
+- acceptance-evolution selection;
+- evidence-authority reuse.
+
+They share some registry facts, but they do not share one versioned,
+machine-readable execution plan.
+
+## Current-main facts
+
+The refreshed inventory reports:
+
+| Metric | Count |
+| --- | ---: |
+| Inventory items | 2,642 |
+| Make targets | 2,659 |
+| Workflow jobs / steps | 28 / 181 |
+| Gate-anchor reachable targets | 283 |
+| Gate-enforced Make targets | 276 |
+| Gate-enforced scripts | 654 |
+| Script lifecycle entries | 1,684 |
+| Gate-enforced lifecycle entries | 267 |
+| Manual/non-gate lifecycle entries | 1,166 |
+| Zero-reference Make targets | 640 |
+| Repository scripts with zero references | 92 |
+
+Direct target-set overlap remains material:
+
+| Anchor pair | Shared target count |
+| --- | ---: |
+| `ci.local.quick.run` / `ci.professional.backend.shard-verify` | 107 |
+| `ci.local.quick.run` / `verify.frontend.pr.unit` | 21 |
+| `ci.local.quick.run` / `verify.frontend.release.audit` | 27 |
+| `verify.frontend.pr.unit` / `verify.frontend.release.audit` | 66 |
+
+Shared target IDs do not by themselves prove duplicate assertions, but they do
+prove duplicate execution/planning surface that cannot be resolved without a
+common obligation and evidence model.
+
+## Existing shadow planner
+
+`scripts/ops/change_impact_planner.py` already implements the right direction:
+
+- semantic change facts;
+- dependency graph;
+- obligations and assertions;
+- RUN/REUSE/BLOCK shadow decisions;
+- evidence invalidation fingerprints.
+
+Its acceptance replay passes 13/13 cases with zero false negatives, zero
+evidence-reuse errors and obligation coverage 1.0. It still reports:
+
+```text
+cutover_eligible=false
+```
+
+The blockers are the absence of an approved required-gate dual-run and
+independent cutover review. Therefore this PR must converge the existing
+mechanisms into that planner; it must not create a parallel planner.
+
+## V2 target architecture
+
+```text
+Exact base/head/tree
+        |
+        v
+One semantic impact analysis
+  path ownership + dependency graph + obligations
+        |
+        v
+One validation plan
+  RUN / REUSE / SKIP / BLOCK
+        |
+        +--> local executor
+        +--> PR sharding executor
+        +--> release executor
+        |
+        v
+Evidence verifier
+  plan digest + input digest + environment + assertion closure
+        |
+        v
+Exact-head required gates
+```
+
+The backend shard planner remains the backend shard allocator. The frontend
+incremental runner remains a local executor. GitHub Actions remain the remote
+executor. None may independently reinterpret product impact.
+
+## Deliverables in this phase
+
+- `01_entrypoint_and_call_graph.md`
+- `02_overlap_and_gap_inventory.md`
+- `03_v2_plan_contract.md`
+- `04_metrics_baseline.json`
+
+Implementation of V2 starts only after this current-main audit is reviewed.

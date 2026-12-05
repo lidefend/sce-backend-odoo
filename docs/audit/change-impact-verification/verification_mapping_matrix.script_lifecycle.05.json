@@ -576,7 +576,7 @@
         "answer_grades": {
           "defects_it_can_detect": "conservative_inference",
           "duplicate_or_overlap": "unknown",
-          "services_and_database_dependencies": "unknown",
+          "services_and_database_dependencies": "static_inference",
           "what_it_actually_executes": "observed_recipe_reference",
           "what_it_can_prove": "conservative_boundary",
           "what_it_cannot_prove": "conservative_boundary",
@@ -604,9 +604,9 @@
             "level": "static_inference"
           },
           "resource_dependencies": {
-            "level": "unknown",
+            "level": "static_inference",
             "runtime_verified": false,
-            "source": "not_statically_detected"
+            "source": "keyword/source scan"
           },
           "semantic_responsibility": {
             "level": "declared_metadata",
@@ -617,8 +617,10 @@
         "responsibility_status": "partially_characterized_not_assertion_verified",
         "services_and_database_dependencies": [
           {
-            "evidence_tokens": [],
-            "kind": "not_statically_detected"
+            "evidence_tokens": [
+              "self.env"
+            ],
+            "kind": "database"
           }
         ],
         "what_it_actually_executes": [
@@ -628,7 +630,6 @@
         "what_it_cannot_prove": [
           "it does not execute a contract/schema/decoder assertion for this surface",
           "it does not prove real browser rendering or interaction for this surface",
-          "it does not prove ORM persistence, permissions or business-state outcome",
           "it does not by itself establish delivery governance",
           "it does not prove behavior outside the assertions encoded by the executed files",
           "it does not make historical PASS evidence current when declared inputs, identity or environment changed"
@@ -657,7 +658,14 @@
         "verify.scenario.center_projection.guard"
       ],
       "referenced_by_workflows": [],
-      "resources": [],
+      "resources": [
+        {
+          "evidence_tokens": [
+            "self.env"
+          ],
+          "kind": "database"
+        }
+      ],
       "status": "active",
       "summary": "Pure guard for the scenario-center navigation projection. Exercises ``project_authorized_nav_with_env`` against a fake Odoo environment: centers come from scenario-entry composition metadata, with delivery-policy grouping as the fallback for unconfigured entries."
     },
@@ -756,7 +764,7 @@
         "answer_grades": {
           "defects_it_can_detect": "conservative_inference",
           "duplicate_or_overlap": "unknown",
-          "services_and_database_dependencies": "unknown",
+          "services_and_database_dependencies": "static_inference",
           "what_it_actually_executes": "observed_recipe_reference",
           "what_it_can_prove": "conservative_boundary",
           "what_it_cannot_prove": "conservative_boundary",
@@ -784,9 +792,9 @@
             "level": "static_inference"
           },
           "resource_dependencies": {
-            "level": "unknown",
+            "level": "static_inference",
             "runtime_verified": false,
-            "source": "not_statically_detected"
+            "source": "keyword/source scan"
           },
           "semantic_responsibility": {
             "level": "declared_metadata",
@@ -797,8 +805,10 @@
         "responsibility_status": "partially_characterized_not_assertion_verified",
         "services_and_database_dependencies": [
           {
-            "evidence_tokens": [],
-            "kind": "not_statically_detected"
+            "evidence_tokens": [
+              "self.env"
+            ],
+            "kind": "database"
           }
         ],
         "what_it_actually_executes": [
@@ -807,7 +817,6 @@
         "what_it_can_prove": "When the named entry exits successfully, the executed commands and their non-zero assertions passed under the declared trigger and prerequisites.",
         "what_it_cannot_prove": [
           "it does not prove real browser rendering or interaction for this surface",
-          "it does not prove ORM persistence, permissions or business-state outcome",
           "it does not by itself establish delivery governance",
           "it does not prove behavior outside the assertions encoded by the executed files",
           "it does not make historical PASS evidence current when declared inputs, identity or environment changed"
@@ -836,7 +845,14 @@
         "verify.nav01.native_authority.unit"
       ],
       "referenced_by_workflows": [],
-      "resources": [],
+      "resources": [
+        {
+          "evidence_tokens": [
+            "self.env"
+          ],
+          "kind": "database"
+        }
+      ],
       "status": "active",
       "summary": "Static guard for the scenario product surface projection. Pure Python (no Odoo). Loads the P1 scenario surface contract and every released standard menu identity from product_menu_source, then proves the projection regroups the complete surface into scenario/horizontal/direct-platform entries without re-authoring identity."
     },
@@ -6014,7 +6030,7 @@
         "answer_grades": {
           "defects_it_can_detect": "conservative_inference",
           "duplicate_or_overlap": "unknown",
-          "services_and_database_dependencies": "static_inference",
+          "services_and_database_dependencies": "unknown",
           "what_it_actually_executes": "observed_recipe_reference",
           "what_it_can_prove": "conservative_boundary",
           "what_it_cannot_prove": "conservative_boundary",
@@ -6042,9 +6058,9 @@
             "level": "unknown"
           },
           "resource_dependencies": {
-            "level": "static_inference",
+            "level": "unknown",
             "runtime_verified": false,
-            "source": "keyword/source scan"
+            "source": "not_statically_detected"
           },
           "semantic_responsibility": {
             "level": "unknown",
@@ -6055,11 +6071,8 @@
         "responsibility_status": "unknown",
         "services_and_database_dependencies": [
           {
-            "evidence_tokens": [
-              "DB_NAME",
-              "db_name"
-            ],
-            "kind": "database"
+            "evidence_tokens": [],
+            "kind": "not_statically_detected"
           }
         ],
         "what_it_actually_executes": [
@@ -6095,15 +6108,7 @@
         "verify.scene.legacy_deprecation.smoke"
       ],
       "referenced_by_workflows": [],
-      "resources": [
-        {
-          "evidence_tokens": [
-            "DB_NAME",
-            "db_name"
-          ],
-          "kind": "database"
-        }
-      ],
+      "resources": [],
       "status": "active",
       "summary": ""
     },
@@ -6137,7 +6142,7 @@
           },
           "layer_hints": {
             "is_obligation": false,
-            "level": "static_inference"
+            "level": "unknown"
           },
           "resource_dependencies": {
             "level": "unknown",
@@ -6162,6 +6167,7 @@
         ],
         "what_it_can_prove": "Only an explicit manual invocation can prove its encoded assertions; it is not dispatched by the automated gate graph.",
         "what_it_cannot_prove": [
+          "it does not execute a contract/schema/decoder assertion for this surface",
           "it does not prove real browser rendering or interaction for this surface",
           "it does not prove ORM persistence, permissions or business-state outcome",
           "it does not by itself establish delivery governance",
@@ -6178,9 +6184,7 @@
         }
       },
       "execution_role": "guard_or_probe",
-      "layer_hints": [
-        "L1"
-      ],
+      "layer_hints": [],
       "lifecycle": "manual_or_non_gate_dispatch",
       "path": "scripts/verify/scene_legacy_docs_guard.py",
       "referenced_by_files": [
@@ -10219,7 +10223,7 @@
           },
           "layer_hints": {
             "is_obligation": false,
-            "level": "static_inference"
+            "level": "unknown"
           },
           "resource_dependencies": {
             "level": "unknown",
@@ -10244,8 +10248,10 @@
         ],
         "what_it_can_prove": "Only an explicit manual invocation can prove its encoded assertions; it is not dispatched by the automated gate graph.",
         "what_it_cannot_prove": [
+          "it does not execute a contract/schema/decoder assertion for this surface",
           "it does not prove real browser rendering or interaction for this surface",
           "it does not prove ORM persistence, permissions or business-state outcome",
+          "it does not by itself establish delivery governance",
           "it does not prove behavior outside the assertions encoded by the executed files",
           "it does not make historical PASS evidence current when declared inputs, identity or environment changed"
         ],
@@ -10259,10 +10265,7 @@
         }
       },
       "execution_role": "guard_or_probe",
-      "layer_hints": [
-        "L1",
-        "L4"
-      ],
+      "layer_hints": [],
       "lifecycle": "manual_or_non_gate_dispatch",
       "path": "scripts/verify/semantic_behavior_guard_report.py",
       "referenced_by_files": [
@@ -11778,7 +11781,7 @@
           },
           "layer_hints": {
             "is_obligation": false,
-            "level": "static_inference"
+            "level": "unknown"
           },
           "resource_dependencies": {
             "level": "unknown",
@@ -11803,6 +11806,7 @@
         ],
         "what_it_can_prove": "Only an explicit manual invocation can prove its encoded assertions; it is not dispatched by the automated gate graph.",
         "what_it_cannot_prove": [
+          "it does not execute a contract/schema/decoder assertion for this surface",
           "it does not prove real browser rendering or interaction for this surface",
           "it does not prove ORM persistence, permissions or business-state outcome",
           "it does not by itself establish delivery governance",
@@ -11819,9 +11823,7 @@
         }
       },
       "execution_role": "guard_or_probe",
-      "layer_hints": [
-        "L1"
-      ],
+      "layer_hints": [],
       "lifecycle": "manual_or_non_gate_dispatch",
       "path": "scripts/verify/sprint_week2_final_report.py",
       "referenced_by_files": [
@@ -18279,5 +18281,5 @@
   ],
   "part": "script_lifecycle",
   "schema": "change_impact_verification.mapping_part.v1",
-  "source_head": "855942e1c44c858581c335a96d508ce0aeed811c"
+  "source_head": "89be717d2de62729ef4333e3988cc9089592acf3"
 }

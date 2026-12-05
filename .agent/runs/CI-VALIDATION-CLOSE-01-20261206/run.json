@@ -1,0 +1,74 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "89be717d2de62729ef4333e3988cc9089592acf3",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/CI-VALIDATION-CLOSE-01-20261206.yaml",
+    ".agent/runs/CI-VALIDATION-CLOSE-01-20261206/run.json",
+    "docs/audit/ci-validation-close-01/",
+    "docs/audit/change-impact-verification/"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "existing repository audit and verification tools; no product execution, database or service writes"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Validate the audit inventory, planner conformance and affected verification governance tools."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The validation governance PR must prove its final diff against current main before merge."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI",
+      "reason": "This V1 audit does not claim mainline release qualification."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "No shared product target is selected by V1, but the mandatory handoff invariant remains true for future validation-planning changes."
+    }
+  },
+  "checks": {
+    "ledger": {
+      "target": "verify.agent.ledger.unit",
+      "inputs": [
+        ".agent/active-runs.json",
+        ".agent/goals/CI-VALIDATION-CLOSE-01-20261206.yaml",
+        ".agent/runs/CI-VALIDATION-CLOSE-01-20261206/run.json"
+      ],
+      "kind": "offline"
+    },
+    "inventory": {
+      "target": "verify.change_impact.verification.unit",
+      "inputs": [
+        "scripts/audit/generate_change_impact_verification_inventory.py",
+        "scripts/audit/test_generate_change_impact_verification_inventory.py",
+        "docs/audit/change-impact-verification/"
+      ],
+      "kind": "offline"
+    },
+    "planner": {
+      "target": "verify.change_impact.plan.unit",
+      "inputs": [
+        "scripts/ops/change_impact_planner.py",
+        "scripts/verify/test_change_impact_planner.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Commit the V1 current-main audit and open the independent validation-governance PR before implementing V2.",
+  "id": "CI-VALIDATION-CLOSE-01-20261206",
+  "branch": "audit/ci-validation-close-01-20261206",
+  "status": "active",
+  "goal": ".agent/goals/CI-VALIDATION-CLOSE-01-20261206.yaml",
+  "record": "docs/audit/ci-validation-close-01/README.md"
+}
