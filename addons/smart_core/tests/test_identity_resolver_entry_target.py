@@ -93,7 +93,7 @@ class TestIdentityResolverEntryTarget(unittest.TestCase):
             surface["menu_blocklist_xmlids"],
         )
 
-    def test_multi_role_project_manager_keeps_project_intake_executable_surface(self):
+    def test_multi_role_project_manager_keeps_native_project_surface(self):
         resolver = self._construction_resolver()
         surface = resolver.build_role_surface(
             {
@@ -102,7 +102,7 @@ class TestIdentityResolverEntryTarget(unittest.TestCase):
                 "smart_construction_core.group_sc_role_project_user",
             },
             [],
-            {"workspace.home", "projects.intake", "projects.list"},
+            {"workspace.home", "projects.list"},
             construction_policy.ROLE_SURFACE_OVERRIDES,
         )
 
@@ -111,7 +111,8 @@ class TestIdentityResolverEntryTarget(unittest.TestCase):
             ["business_config_admin", "executive", "project_member"],
         )
         self.assertEqual(surface["surface_role_codes"], ["business_config_admin"])
-        self.assertIn("projects.intake", surface["scene_candidates"])
+        self.assertNotIn("projects.intake", surface["scene_candidates"])
+        self.assertIn("projects.list", surface["scene_candidates"])
 
     def test_additive_technical_surface_does_not_impersonate_business_role(self):
         resolver = self._construction_resolver()

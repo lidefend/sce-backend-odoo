@@ -842,7 +842,6 @@ class LockedMenuPolicyContractTests(unittest.TestCase):
 # 过渡台账：契约尚未声明 scene 身份、而由代码常量承载的入口身份。
 # 只允许随契约收敛而删除；新增即失败（新增一条 = 又出现一个声明点）。
 TRANSITIONAL_UNDECLARED_SCENE_MENU_KEYS = (
-    "smart_construction_core.menu_sc_project_initiation",
     "smart_construction_core.menu_sc_project_project",
     "smart_construction_core.menu_sc_project_management_scene",
     "smart_construction_core.menu_sc_project_cost_code",

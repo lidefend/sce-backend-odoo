@@ -23,8 +23,6 @@ from odoo.addons.smart_core.core.navigation_identity import (
 from odoo.addons.smart_core.delivery.product_center_policy import (
     stable_center_key as stable_published_center_key,
 )
-
-
 SURFACE_PATH = Path(__file__).resolve().parents[1] / "data" / "scenario_product_surface.json"
 SCHEMA = "construction.scenario_product_surface.v2"
 INTENT_ORDER = ("handle", "view", "approve", "report", "master_data")
@@ -590,6 +588,17 @@ def _menu_external_ids(menus) -> dict[int, str]:
 
 
 def _database_center_identity(env, value, *, published=False):
+    from odoo.addons.smart_construction_core.services.product_menu_source import (
+        center_identity,
+    )
+
+    declared = center_identity(value)
+    if declared:
+        return {
+            **declared,
+            "stable_key": _text(declared.get("stable_key") or declared.get("center_key")),
+            "name": _text(declared.get("name") or declared.get("group_label")),
+        }
     if published:
         from odoo.addons.smart_core.delivery.product_policy_service import ProductPolicyService
         policy = ProductPolicyService(env).get_published_policy(product_key='construction.standard') or {}
@@ -1351,7 +1360,11 @@ def _apply_scene_target_projection(
     leaf["route"] = ""
 
 
-def _scenarioized_navigation(env, centers, route_authority) -> list[dict[str, Any]]:
+def _scenarioized_navigation(
+    env,
+    centers,
+    route_authority,
+) -> list[dict[str, Any]]:
     """Project scenario centers into the final canonical navigation contract."""
     try:
         from odoo.addons.smart_core.core.delivery_menu_defaults import (
@@ -1418,12 +1431,15 @@ def _scenarioized_navigation(env, centers, route_authority) -> list[dict[str, An
             root_nodes.append(group_node)
         else:
             group_nodes.append(group_node)
-    if group_nodes:
-        root = build_delivery_menu_root(group_nodes, "")
-        root["key"] = "root:scenario_navigation"
-        root["label"] = "业务场景"
-        root["title"] = "业务场景"
-        root_nodes.insert(0, root)
+    if not group_nodes and not root_nodes:
+        return []
+    root = build_delivery_menu_root(group_nodes, "")
+    root["key"] = "root:scenario_navigation"
+    root["label"] = "业务场景"
+    root["title"] = "业务场景"
+    if not group_nodes:
+        root["meta"]["allow_empty_container"] = True
+    root_nodes.insert(0, root)
     return MenuService(env).project_canonical_navigation(root_nodes, route_authority)
 
 

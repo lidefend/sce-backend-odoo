@@ -913,11 +913,6 @@
           "release_state": "released"
         },
         {
-          "name": "业务分类字典",
-          "delivery": "RELEASED_FOUNDATION",
-          "release_state": "released"
-        },
-        {
           "name": "数据字典",
           "delivery": "RELEASED_FOUNDATION",
           "release_state": "released"

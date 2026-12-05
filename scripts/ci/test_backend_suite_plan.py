@@ -115,7 +115,14 @@ class ShardPlanTest(unittest.TestCase):
         excluded = daily['excluded_classes']
         self.assertEqual(
             excluded[module],
-            ['TestBusinessRole', 'TestProductCapabilityContractMatrix'],
+            [
+                'ProjectIntakeContractGovernanceCase',
+                'TestBusinessRole',
+                'TestCoreExtensionV2Finalize',
+                'TestProductCapabilityContractMatrix',
+                'TestQueryCapabilityNativeAcl',
+                'TestScenarioDirectInitialization',
+            ],
         )
         self.assertFalse(next(
             row for row in daily['audits']
@@ -137,8 +144,12 @@ class ShardPlanTest(unittest.TestCase):
         self.assertEqual(
             tasks[0]['test_tags'],
             '/smart_construction_core,'
+            '-*/smart_construction_core:ProjectIntakeContractGovernanceCase,'
             '-*/smart_construction_core:TestBusinessRole,'
-            '-*/smart_construction_core:TestProductCapabilityContractMatrix',
+            '-*/smart_construction_core:TestCoreExtensionV2Finalize,'
+            '-*/smart_construction_core:TestProductCapabilityContractMatrix,'
+            '-*/smart_construction_core:TestQueryCapabilityNativeAcl,'
+            '-*/smart_construction_core:TestScenarioDirectInitialization',
         )
 
     def test_runtime_input_audit_maps_api_data_to_business_role_class(self):
@@ -206,6 +217,109 @@ class ShardPlanTest(unittest.TestCase):
             '*/smart_construction_core:TestBusinessRole',
             planned['focused_selectors']['smart_construction_core'],
         )
+
+    def test_project_entry_runtime_inputs_and_deletions_have_audit_coverage(self):
+        runtime_paths = [
+            'addons/smart_construction_core/core_extension.py',
+            'addons/smart_construction_core/core_extension_policy_maps.py',
+            'addons/smart_construction_core/data/product_policy_menu_sync.xml',
+            'addons/smart_construction_core/services/capability_registry.py',
+            'addons/smart_construction_core/services/contract_governance_overrides.py',
+            'addons/smart_construction_core/services/scenario_surface_projection.py',
+            'addons/smart_construction_scene/bootstrap/register_scene_providers.py',
+            'addons/smart_construction_scene/providers/project_intake_provider.py',
+            'addons/smart_construction_scene/scenes/projects/projects.intake.scene.yaml',
+            'addons/smart_core/delivery/menu_service.py',
+            'addons/smart_core/handlers/ui_contract_v2.py',
+        ]
+        modules = ['smart_construction_core', 'smart_construction_scene', 'smart_core']
+        policy = planner.independent_audit_policy('base', runtime_paths, modules)
+        covered = {
+            path
+            for audit in policy['audits']
+            if audit['included']
+            for path in audit['covered_runtime_inputs']
+        }
+        self.assertTrue(set(runtime_paths).issubset(covered))
+        self.assertIn(
+            'ProjectIntakeContractGovernanceCase',
+            {
+                audit['class']
+                for audit in policy['audits']
+                if audit['included']
+            },
+        )
+        self.assertIn(
+            'TestActionOnlySceneSemanticSupply',
+            {
+                audit['class']
+                for audit in policy['audits']
+                if audit['included']
+            },
+        )
+        self.assertIn(
+            'TestCoreExtensionV2Finalize',
+            {
+                audit['class']
+                for audit in policy['audits']
+                if audit['included']
+            },
+        )
+        self.assertIn(
+            'TestQueryCapabilityNativeAcl',
+            {
+                audit['class']
+                for audit in policy['audits']
+                if audit['included']
+            },
+        )
+        self.assertIn(
+            'TestUiContractV2RevalidationOrm',
+            {
+                audit['class']
+                for audit in policy['audits']
+                if audit['included']
+            },
+        )
+
+    def test_focused_gap_reports_runtime_inputs_without_audit_coverage(self):
+        path = 'addons/core/models/uncovered.py'
+        complete = {
+            'base': 'b' * 40,
+            'head': 'a' * 40,
+            'modules': ['core'],
+            'scope_mode': 'full',
+            'reasons': [],
+            'changed_paths': [path],
+            'changed_deletions': [],
+            'changed_test_coverage': [],
+            'independent_audits': {'audits': []},
+        }
+        with (
+            patch.object(planner, 'build_plan', return_value=complete),
+            patch.object(
+                planner.mechanism_impact,
+                'native_configuration_scope',
+                return_value=None,
+            ),
+            patch.object(
+                planner.mechanism_impact,
+                'reviewed_generation_baseline',
+                return_value=None,
+            ),
+            patch.object(
+                planner.mechanism_impact,
+                'assess',
+                return_value={
+                    'configuration_facts': [],
+                    'factor_hits': {path: ['generation_and_resolution']},
+                },
+            ),
+        ):
+            with self.assertRaises(ValueError) as error:
+                planner.build_focused_plan('b' * 40, 'a' * 40)
+        gaps = json.loads(str(error.exception))
+        self.assertEqual([path], gaps['unmapped_runtime_inputs'])
 
     def test_runtime_weight_baseline_is_bounded_and_nonempty(self):
         weights = planner.module_runtime_weights()

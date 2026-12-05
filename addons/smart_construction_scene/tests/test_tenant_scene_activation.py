@@ -457,7 +457,7 @@ class TestActualPublicationConsumers(unittest.TestCase):
 
     def test_actual_catalog_disable_action_round_trips_saved_selection(self):
         handlers, base_env = self._handlers_and_env(can_manage=True)
-        scene_key = "project.initiation"
+        scene_key = "project.planning"
         stored_key = business_enablement.business_key(scene_key)
         storage_key = "sc.scene.tenant.enablement.1." + stored_key
         params = {storage_key: "1"}

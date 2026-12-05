@@ -28,7 +28,6 @@ from odoo.addons.smart_core.delivery.menu_service import (
 from odoo.addons.smart_core.model.ui_menu_config_policy import register_protected_node_excluded_fingerprint_token
 from odoo.addons.smart_core.core.scene_contract_builder import (
     register_legacy_product_title,
-    register_route_only_actions,
 )
 from odoo.addons.smart_core.core.unified_page_contract_v2_assembler import (
     declare_container_columns,
@@ -262,32 +261,11 @@ for _product_key, _product_title in (
     ("fr5", "FR-5 结算结果"),
 ):
     register_legacy_product_title(_product_key, _product_title)
-register_route_only_actions(
-    "projects.intake",
-    {
-        "layout": "entry_cards",
-        "primary_actions": [
-            {
-                "key": "quick_project_create",
-                "label": "快速创建（推荐）",
-                "target": {"type": "route", "route": "/s/projects.intake?intake_mode=quick", "scene_key": "projects.intake"},
-            }
-        ],
-        "secondary_actions": [
-            {
-                "key": "standard_project_intake",
-                "label": "标准立项",
-                "target": {"type": "route", "route": "/s/projects.intake", "scene_key": "projects.intake"},
-            }
-        ],
-    },
-)
 for _release_leaf in (
     {
         "key": "release.fr1.project_intake",
         "label": "FR-1 项目立项",
-        "route": "/s/projects.intake",
-        "scene_key": "projects.intake",
+        "route": "/a/796",
         "product_key": "fr1",
     },
     {

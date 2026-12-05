@@ -73,6 +73,28 @@ class TestCapabilityRegistryService(TransactionCase):
             ["project.initiation.enter", "project.list.open"],
         )
 
+    def test_project_initiation_targets_native_action_without_query_semantics(self):
+        definition = next(
+            row for row in capability_registry.capability_definitions()
+            if row["key"] == "project.initiation.enter"
+        )
+        self.assertFalse(definition.get("access_action"))
+        self.assertEqual(
+            definition["entry_target"]["action_xmlid"],
+            "smart_construction_core.action_project_initiation",
+        )
+        payload, _timings = capability_registry.resolve_capability_entry_target_payload_with_timings(
+            self.env,
+            "project.initiation.enter",
+            explicit_target=definition["entry_target"],
+        )
+        action = self.env.ref("smart_construction_core.action_project_initiation")
+        menu = self.env.ref("smart_construction_core.menu_sc_project_initiation")
+        self.assertEqual(payload["action_id"], action.id)
+        self.assertEqual(payload["menu_id"], menu.id)
+        self.assertEqual(payload["model"], "project.project")
+        self.assertEqual(payload["route"], f"/a/{action.id}?menu_id={menu.id}")
+
     def test_capability_packages_expand_to_verified_capabilities(self):
         packages = capability_registry.capability_packages()
         self.assertTrue(packages)

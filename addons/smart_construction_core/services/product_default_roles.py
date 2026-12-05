@@ -129,6 +129,7 @@ def product_default_authority_snapshot(env, role: dict[str, Any]) -> dict[str, A
         "contract_sha256": catalog["contract_sha256"],
         "group_xmlids": list(role["group_xmlids"]),
         "roots": sorted(roots.ids),
+        "capability_facts": {},
         "graph": [
             [group.id, sorted(group.implied_ids.ids)]
             for group in closure.sorted("id")

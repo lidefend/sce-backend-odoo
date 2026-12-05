@@ -82,11 +82,6 @@
                     'row_secondary': ''
                 },
                 'action_specs': {
-                    'open_intake': {
-                        'label': '新建立项',
-                        'intent': 'ui.contract',
-                        'target_scene': 'projects.intake'
-                    },
                     'open_dashboard': {
                         'label': '进入项目驾驶舱',
                         'intent': 'ui.contract'
@@ -94,7 +89,7 @@
                 },
                 'role_variants': {
                     'pm': {
-                        'default_actions': ['open_intake', 'open_dashboard'],
+                        'default_actions': ['open_dashboard'],
                         'focus_zones': ['list_main', 'insight']
                     },
                     'executive': {
@@ -108,11 +103,10 @@
                 },
                 'product_policy': {
                     'role_based': True,
-                    'primary_action': 'open_intake',
+                    'primary_action': 'open_dashboard',
                     'stage': 'wave2'
                 },
                 'related_scenes': [
-                    'projects.intake',
                     'project.management',
                     'projects.ledger'
                 ],
@@ -229,7 +223,6 @@
                     'stage': 'wave2'
                 },
                 'related_scenes': [
-                    'projects.intake',
                     'projects.list',
                     'project.management'
                 ],

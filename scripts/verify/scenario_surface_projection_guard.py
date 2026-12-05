@@ -44,10 +44,15 @@ for package_name in (
     "odoo.addons",
     "odoo.addons.smart_core",
     "odoo.addons.smart_core.delivery",
+    "odoo.addons.smart_construction_core",
+    "odoo.addons.smart_construction_core.services",
 ):
     package = sys.modules.get(package_name) or types.ModuleType(package_name)
     package.__path__ = []
     sys.modules[package_name] = package
+sys.modules[
+    "odoo.addons.smart_construction_core.services.product_menu_source"
+] = PMS
 PRODUCT_CENTER_POLICY = _load_module(
     "odoo.addons.smart_core.delivery.product_center_policy",
     ROOT / "addons/smart_core/delivery/product_center_policy.py",
@@ -567,7 +572,7 @@ class ScenarioSurfaceProjectionGuard(unittest.TestCase):
             self.assertEqual(roots[1]["canonical_navigation"]["menu_id"], 4)
             self.assertEqual(roots[1]["children"][0]["canonical_navigation"]["route"], "/a/50?menu_id=5")
             config_only = PROJ._scenarioized_navigation(_PolicyEnv(), [config], config_authority)
-            self.assertEqual([row["label"] for row in config_only], ["产品配置"])
+            self.assertEqual([row["label"] for row in config_only], ["业务场景", "产品配置"])
             no_config_access = PROJ._scenarioized_navigation(_PolicyEnv(), centers + [{**config, "entries": []}], authority)
             self.assertEqual([row["label"] for row in no_config_access], ["业务场景"])
             with self.assertRaisesRegex(ValueError, "identity is duplicated"):

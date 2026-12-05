@@ -1,0 +1,105 @@
+schema_version: 1
+goal:
+  id: PRACTICE-NATIVE-ENTRY-CLOSURE-01-20261205
+  title: Close Practice native action entry and remove project scene facts
+  status: active
+  kind: governed_delivery
+  baseline_sha: 1439f8dfbd42afc84afb5e81609a2571168cad4c
+  stage_base_sha: 2630e1b37
+  formal_product_layer: P0 and P1
+  layer_target: smart_core scene navigation boundary and smart_construction project initiation entry
+  module: smart_core, smart_construction_core and smart_construction_scene
+  standard_vs_user_specific: standard product architecture with Practice runtime acceptance
+  why_here: the platform owns scene projection boundaries and P1 owns construction business menu/action/view semantics
+  why_not_elsewhere: frontend and compatibility aliases must not preserve project business pages as scene facts
+  blast_radius:
+    - only the project-initiation native entry and its dependent navigation projection
+    - no workspace.home scene removal
+    - no unrelated business model or transaction changes
+    - Practice company 10 and project 1 remain the user journey carrier
+  scope:
+    - .agent/EXECUTION_PITFALLS.md
+    - .agent/active-runs.json
+    - .agent/goals/PRACTICE-FIRST-PROJECT-01-20261205.yaml
+    - .agent/runs/PRACTICE-FIRST-PROJECT-01-20261205/run.json
+    - .agent/goals/PRACTICE-NATIVE-ENTRY-CLOSURE-01-20261205.yaml
+    - .agent/runs/PRACTICE-NATIVE-ENTRY-CLOSURE-01-20261205/run.json
+    - addons/smart_core/delivery/menu_service.py
+    - addons/smart_core/governance/scene_normalizer.py
+    - addons/smart_core/handlers/ui_contract_v2.py
+    - addons/smart_core/tests/test_app_shell_boundaries.py
+    - addons/smart_core/tests/test_canonical_navigation_projection.py
+    - addons/smart_core/tests/test_identity_resolver_entry_target.py
+    - addons/smart_core/tests/test_scene_normalizer_entry_target.py
+    - addons/smart_construction_core/core_extension.py
+    - addons/smart_construction_core/core_extension_policy_maps.py
+    - addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json
+    - addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json.sha256
+    - addons/smart_construction_core/data/product_menu_source.json
+    - addons/smart_construction_core/data/product_policy_menu_sync.xml
+    - addons/smart_construction_core/models/support/business_role.py
+    - addons/smart_construction_core/models/support/business_role_change.py
+    - addons/smart_construction_core/services/capability_registry.py
+    - addons/smart_construction_core/services/contract_governance_overrides.py
+    - addons/smart_construction_core/services/product_default_roles.py
+    - addons/smart_construction_core/services/scenario_surface_projection.py
+    - addons/smart_construction_core/tests/test_business_role.py
+    - addons/smart_construction_core/tests/test_capability_registry_service.py
+    - addons/smart_construction_core/tests/test_context_workspace_native_lowcode.py
+    - addons/smart_construction_core/tests/test_project_intake_contract_governance.py
+    - addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py
+    - addons/smart_construction_scene/bootstrap/register_scene_providers.py
+    - addons/smart_construction_scene/core_extension.py
+    - addons/smart_construction_scene/data/sc_scene_layout.xml
+    - addons/smart_construction_scene/data/sc_scene_list_profile.xml
+    - addons/smart_construction_scene/data/sc_scene_orchestration.xml
+    - addons/smart_construction_scene/profiles/scene_registry_content.py
+    - addons/smart_construction_scene/providers/project_intake_provider.py
+    - addons/smart_construction_scene/scene_registry.py
+    - addons/smart_construction_scene/scenes/projects/projects.intake.scene.yaml
+    - addons/smart_construction_scene/services/capability_scene_targets.py
+    - addons/smart_construction_scene/tests/test_action_only_scene_semantic_supply.py
+    - addons/smart_construction_scene/tests/test_enterprise_initialization_journey.py
+    - addons/smart_construction_scene/tests/test_enterprise_readiness_contract.py
+    - addons/smart_construction_scene/tests/test_tenant_scene_activation.py
+    - addons/smart_construction_scene/tests
+    - addons/smart_construction_core/tests
+    - addons/smart_core/tests
+    - config/ci/backend_module_runtime_weights_v1.json
+    - config/ci/contract_mechanism_impact_v1.json
+    - config/ci/path_ownership_v1.json
+    - config/product_menu_contract_v1.json
+    - docs/engineering_convergence/complexity_budget_report.md
+    - docs/ops/iterations/practice_first_project_01_20261205.md
+    - docs/ops/iterations/practice_native_entry_closure_01_20261205.md
+    - docs/product/delivery/v1/construction_pm_v1_scene_surface_policy.json
+    - docs/product/delivery/v1/delivery_menu_tree_source_v1.json
+    - docs/product/delivery/v1/module_scene_capability_source_v1.json
+    - scripts/verify/baselines/formal_business_product_menu_policy_v1.json
+    - scripts/verify/baselines/formal_business_product_menu_policy_v1.json.sha256
+    - scripts/verify/frontend_dev_incremental.py
+    - scripts/verify/scenario_center_projection_guard.py
+    - scripts/verify/scenario_surface_projection_guard.py
+    - scripts/verify/test_frontend_dev_incremental.py
+    - scripts/verify/unified_page_contract_v2_assembler_guard.py
+    - scripts/ci/backend_suite_plan.py
+    - scripts/ci/test_backend_suite_plan.py
+    - scripts/ci/test_contract_mechanism_impact.py
+    - scripts/ci/test_ci_path_ownership.py
+    - scripts/release/test_locked_menu_policy_contract.py
+  acceptance:
+    - projects.intake and project.initiation are absent from project scene registration and providers
+    - menu 379 and action 796 resolve directly to the native project.project action/form without scene parsing
+    - business navigation roots are projected from native actions and remain present when project scene facts are absent
+    - action_sc_submit and action_sc_start preserve Contract V2 identity, confirmation and state labels
+    - the Practice project manager completes create, reopen, submit, confirm and start and reaches approved/in_progress
+    - exact-head required CI and a clean mainline release overwrite the Practice dirty hotfix
+  exclusions:
+    - no workspace.home redesign
+    - no unrelated business-scene retirement in this batch
+    - no contract, settlement or payment application writes
+    - no merge or deployment until the architecture gate and real-user gate pass
+  rollback:
+    action: restore project-specific scene declarations and mapping only if native action entry cannot be completed
+    production_effect: Practice company 10 remains on the current development data
+  next_exact_step: commit the focused-planner mapping repair and records, run ci.local.iteration on the clean candidate, then update PR 1143 and require every required check on the new exact HEAD

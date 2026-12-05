@@ -28,11 +28,88 @@
         "target": "verify.product_capability_contract.orm"
       },
       {
+        "class": "TestCoreExtensionV2Finalize",
+        "path": "addons/smart_construction_core/tests/test_core_extension_v2_finalize.py",
+        "target": "verify.contract.project_ledger_entry_carrier.orm",
+        "runtime_inputs": [
+          "addons/smart_construction_core/core_extension.py"
+        ]
+      },
+      {
         "class": "TestBusinessRole",
         "path": "addons/smart_construction_core/tests/test_business_role.py",
         "target": "verify.business_role.orm",
         "runtime_inputs": [
-          "addons/smart_core/handlers/api_data.py"
+          "addons/smart_core/handlers/api_data.py",
+          "addons/smart_construction_core/models/support/business_role.py",
+          "addons/smart_construction_core/models/support/business_role_change.py",
+          "addons/smart_construction_core/services/product_default_roles.py"
+        ]
+      },
+      {
+        "class": "TestScenarioDirectInitialization",
+        "path": "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+        "target": "verify.daily.permission_truth.capability.orm",
+        "runtime_inputs": [
+          "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json",
+          "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json.sha256",
+          "addons/smart_construction_core/data/product_menu_source.json",
+          "addons/smart_construction_core/data/product_policy_menu_sync.xml",
+          "addons/smart_construction_core/services/scenario_surface_projection.py"
+        ]
+      },
+      {
+        "class": "TestQueryCapabilityNativeAcl",
+        "path": "addons/smart_construction_core/tests/test_capability_registry_service.py",
+        "target": "verify.business_capability.authorization.orm",
+        "runtime_inputs": [
+          "addons/smart_construction_core/core_extension_policy_maps.py",
+          "addons/smart_construction_core/services/capability_registry.py",
+          "addons/smart_construction_scene/services/capability_scene_targets.py"
+        ]
+      },
+      {
+        "class": "ProjectIntakeContractGovernanceCase",
+        "path": "addons/smart_construction_core/tests/test_project_intake_contract_governance.py",
+        "target": "verify.project_intake.contract_governance.unit",
+        "runtime_inputs": [
+          "addons/smart_construction_core/services/contract_governance_overrides.py"
+        ]
+      }
+    ],
+    "smart_construction_scene": [
+      {
+        "class": "TestActionOnlySceneSemanticSupply",
+        "path": "addons/smart_construction_scene/tests/test_action_only_scene_semantic_supply.py",
+        "target": "verify.navigation.publication_consumers.unit",
+        "runtime_inputs": [
+          "addons/smart_construction_scene/bootstrap/register_scene_providers.py",
+          "addons/smart_construction_scene/core_extension.py",
+          "addons/smart_construction_scene/data/sc_scene_layout.xml",
+          "addons/smart_construction_scene/data/sc_scene_list_profile.xml",
+          "addons/smart_construction_scene/data/sc_scene_orchestration.xml",
+          "addons/smart_construction_scene/profiles/scene_registry_content.py",
+          "addons/smart_construction_scene/providers/project_intake_provider.py",
+          "addons/smart_construction_scene/scene_registry.py",
+          "addons/smart_construction_scene/scenes/projects/projects.intake.scene.yaml"
+        ]
+      }
+    ],
+    "smart_core": [
+      {
+        "class": "TestUiContractV2RevalidationOrm",
+        "path": "addons/smart_core/tests/test_ui_contract_v2_revalidation_orm.py",
+        "target": "verify.ui_contract.v2.revalidation.orm",
+        "runtime_inputs": [
+          "addons/smart_core/handlers/ui_contract_v2.py"
+        ]
+      },
+      {
+        "class": "TestCanonicalNavigationProjection",
+        "path": "addons/smart_core/tests/test_canonical_navigation_projection.py",
+        "target": "verify.backend.navigation_delivery.unit",
+        "runtime_inputs": [
+          "addons/smart_core/delivery/menu_service.py"
         ]
       }
     ]

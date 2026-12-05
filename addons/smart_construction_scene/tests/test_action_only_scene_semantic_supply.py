@@ -223,7 +223,12 @@ class TestActionOnlySceneSemanticSupply(unittest.TestCase):
         registered = {str(row.get("key") or "") for row in capability_registry.capability_definitions() if row.get("key")}
         mapped = set(target_capability.CAPABILITY_ENTRY_SCENE_MAP)
 
-        native = {row["key"] for row in capability_registry.capability_definitions() if row.get("access_action")}
+        native = {
+            row["key"]
+            for row in capability_registry.capability_definitions()
+            if row.get("access_action")
+            or (row.get("entry_target") or {}).get("action_xmlid")
+        }
         self.assertFalse(native & mapped, "native action entries must not retain a second scene target")
         self.assertFalse(sorted(registered - (mapped | native)))
 
@@ -279,29 +284,10 @@ class TestActionOnlySceneSemanticSupply(unittest.TestCase):
         self.assertEqual(target.get("action_xmlid"), "smart_construction_core.action_sc_dashboard_cost_cockpit_fact")
         self.assertEqual(target.get("route"), "/s/cost.control")
 
-    def test_project_intake_scene_is_canonical_registry_owner_for_project_initiation_menu(self):
+    def test_project_initiation_is_not_registered_as_a_scene(self):
         rows = scene_registry_content.list_scene_entries()
-        project_intake = next((row for row in rows if row.get("code") == "projects.intake"), {})
-        project_initiation = next((row for row in rows if row.get("code") == "project.initiation"), {})
-
-        self.assertEqual(((project_intake.get("target") or {}).get("route")), "/s/projects.intake")
-        self.assertEqual(
-            ((project_intake.get("target") or {}).get("menu_xmlid")),
-            "smart_construction_core.menu_sc_project_initiation",
-        )
-        self.assertEqual(
-            ((project_intake.get("target") or {}).get("action_xmlid")),
-            "smart_construction_core.action_project_initiation",
-        )
-        self.assertEqual(((project_initiation.get("target") or {}).get("route")), "/s/project.initiation")
-        self.assertFalse(bool(((project_initiation.get("target") or {}).get("menu_xmlid"))))
-        self.assertFalse(bool(((project_initiation.get("target") or {}).get("action_xmlid"))))
-
-    def test_project_initiation_entry_capability_converges_to_projects_intake_scene(self):
-        self.assertEqual(
-            target_capability.CAPABILITY_ENTRY_SCENE_MAP["project.initiation.enter"],
-            "projects.intake",
-        )
+        self.assertFalse(any(row.get("code") in {"projects.intake", "project.initiation"} for row in rows))
+        self.assertNotIn("project.initiation.enter", target_capability.CAPABILITY_ENTRY_SCENE_MAP)
 
     def test_projects_list_scene_supplies_canonical_route_with_native_menu_action_parity(self):
         rows = scene_registry_content.list_scene_entries()
@@ -1057,25 +1043,25 @@ class TestActionOnlySceneSemanticSupply(unittest.TestCase):
             maps["action_xmlid_scene_map"]["smart_construction_core.action_sc_project_manage"],
             "project.management",
         )
-        self.assertEqual(
-            maps["menu_scene_map"]["smart_construction_core.menu_sc_project_initiation"],
-            "projects.intake",
+        self.assertNotIn(
+            "smart_construction_core.menu_sc_project_initiation",
+            maps["menu_scene_map"],
         )
-        self.assertEqual(
-            maps["menu_scene_map"]["smart_construction_core.menu_sc_project_quick_create"],
-            "projects.intake",
+        self.assertNotIn(
+            "smart_construction_core.menu_sc_project_quick_create",
+            maps["menu_scene_map"],
         )
         self.assertEqual(
             maps["menu_scene_map"]["smart_construction_core.menu_sc_project_manage"],
             "project.management",
         )
-        self.assertEqual(
-            maps["action_xmlid_scene_map"]["smart_construction_core.action_project_initiation"],
-            "projects.intake",
+        self.assertNotIn(
+            "smart_construction_core.action_project_initiation",
+            maps["action_xmlid_scene_map"],
         )
-        self.assertEqual(
-            maps["action_xmlid_scene_map"]["smart_construction_core.action_project_initiation_quick"],
-            "projects.intake",
+        self.assertNotIn(
+            "smart_construction_core.action_project_initiation_quick",
+            maps["action_xmlid_scene_map"],
         )
         self.assertNotIn(
             "smart_construction_demo.menu_sc_project_list_showcase",

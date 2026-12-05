@@ -876,3 +876,51 @@
 - 必须：After the customer company exists and before declaring the first administrator ready, the tenant bootstrap must materialize every product-default role as a company-owned copy with its published current version; readback must compare the tenant role code set with the product catalog.
 - 验证：verify.daily.runtime.tenant.customer_bootstrap.unit requires import_product_default_roles and catalog equality; the practice apply receipt reports 12 created roles and 12 published versions for company 10.
 - 来源：Practice company 10 after PR #1140; 0 sc.business.role rows before bootstrap role materialization; product-default roles existed only for company 1
+
+### PIT-108 — Product role authority roots must return native group IDs
+
+- 现象：Activating a Practice role assignment first failed with GROUP_AUTHORITY_INVALID_GROUP_ID even though the product-default role version had valid root groups.
+- 根因：BusinessRoleVersion._grant_roots returned a res.groups recordset, while the downstream group-authority path requires a list/set of integer res.groups IDs.
+- 必须：Product-default role authority resolution must return native group IDs (groups.ids), not ORM recordsets, and the focused role test must assert the exact ID set.
+- 验证：make verify.business_role.orm plus real Practice role-assignment activation through execute_button.
+- 来源：Practice role assignment ID 4 on main 1439f8df: GroupAuthorityGap GROUP_AUTHORITY_INVALID_GROUP_ID before role roots hotfix.
+
+### PIT-109 — Product role preview must tolerate optional capability facts
+
+- 现象：After fixing role roots, the same Practice role activation failed with KeyError: capability_facts during business-role assignment preview.
+- 根因：Product-default roles materialize a native group graph and intentionally have no capability_facts or keys, while BusinessRoleChange preview indexed both optional fields as mandatory snapshot keys.
+- 必须：Authority snapshots may omit optional capability_facts/keys; preview must read them with empty defaults, while new product-default snapshots should declare capability_facts as an empty mapping.
+- 验证：make verify.business_role.orm covering product-default roots, empty capability facts and role-change preview; real Practice role-assignment activation through the frontend intent API.
+- 来源：Practice role assignment ID 4 on main 1439f8df after roots hotfix: KeyError capability_facts in business_role_change._plan.
+
+### PIT-110 — Resolved scene actions must replace stale TARGET_MISSING routes
+
+- 现象：The project manager could see 新项目立项 but /s/project.initiation rendered 操作未完成 because the full scene contract retained /workbench?scene=projects.intake&reason=TARGET_MISSING.
+- 根因：The scene normalizer preserved a stale TARGET_MISSING route after resolving action 796/menu 379, even though it then retained the valid native action identity.
+- 必须：When XMLID resolution obtains a native action or model for a scene whose route is a TARGET_MISSING fallback, replace that route with the canonical /s/<scene_key> route before publishing the target. Do not remove the enterprise-start carrier as a workaround.
+- 验证：test_scene_normalizer_entry_target (6 tests), test_action_only_scene_semantic_supply (66 tests), and the Practice PM page opens the new-project form from the corrected scene target.
+- 来源：Practice main 1439f8df: the project-initiation page showed 操作未完成 while the full scene target had resolved action 796/menu 379 but retained reason=TARGET_MISSING.
+
+### PIT-111 — Browser acceptance must execute declared Contract V2 action facts
+
+- 现象：The Practice submit button was clicked by label while the script assumed an immediate execute_button request; the contract actually declared requires_confirm and the frontend correctly waited in IntentConfirmationDialog.
+- 根因：The acceptance harness guessed intent and lifecycle copy instead of consuming the page actionRef, action_safety, executor, backend identity and runtime status labels published by Contract V2.
+- 必须：Frontend journeys must bind to declared data-action-ref/backend identity/action safety and execute the same confirmation path as the UI; status assertions must use the current contract label and ORM value, never guessed synonyms.
+- 验证：Contract V2 action rule action.action_sc_submit declares object/contract.action/requires_confirm; the browser journey confirms 提交立项, receives execute_button 200, executes 启动项目 200, and verifies UI 在建 plus ORM in_progress.
+- 来源：Practice first-project journey on main 1439f8df: submit appeared to hang because the required IntentConfirmationDialog was not confirmed; UI status label is 在建, lifecycle value is in_progress.
+
+### PIT-112 — Candidate-wide rerun caused by whole-tree invalidation
+
+- 现象：A correction to one target in the same dirty worktree caused ci.local.iteration to execute all 38 affected targets because the aggregate execution receipt was invalidated by runtimeTreeSha256/subsequent runner changes.
+- 根因：Receipt reuse compared whole-candidate identity before per-target invalidation, and target rows did not persist the changed-path content manifest or mapped-input digest needed to distinguish unaffected targets.
+- 必须：Local candidate reuse must bind a changed-path content manifest and per-target input digest; only targets selected by paths whose content changed since the receipt may be invalidated. Whole-tree identity remains an execution-integrity guard and final publication identity, not a same-candidate whole-batch invalidation key.
+- 验证：verify.frontend.dev.incremental.unit: 362 tests passed, including frontend/backend/governance layer-specific invalidation, unchanged path reuse, target input digest, environment change, SIGINT resume and unrelated-path reuse. Unchanged ci.local.iteration receipt: executedTargetCount=0, reusedTargetCount=38.
+- 来源：20261205 contract native entry closure candidate; receipts 20261205T040140Z-1884994-43240397 and 20261205T040500Z-1913249-476229455
+
+### PIT-113 — Local selectors passed while remote backend planner lacked runtime mapping
+
+- 现象：PR 1143 local ci.local.iteration passed, but backend_impact_suite / plan failed with precise_validation_mapping_required for configuration facts, extension wiring and seventeen backend runtime inputs.
+- 根因：The local path selector and remote backend_suite_plan consume different declared inputs: the new runtime files were mapped locally, but backend independent audit runtime_inputs, deleted-path coverage and the product menu configuration artifact policy were not updated together.
+- 必须：When product runtime or configuration paths change, update both the local target selector and the remote focused backend planner declarations, including independent audit runtime_inputs and deleted paths, then replay the real backend_suite_plan before push.
+- 验证：verify.ci.precise_selection.unit: 216 tests passed; backend_suite_plan focused replay must produce an audited focused plan with no unmapped runtime inputs; ci.local.iteration must pass on the same candidate.
+- 来源：PR #1143 job 145540761135; candidate 62f3513f4a9861387a0fc6b0890ab3d40db32340

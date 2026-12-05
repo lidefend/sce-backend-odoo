@@ -426,6 +426,32 @@ class TestBusinessRole(BusinessTransactionCase):
         self.assertEqual(assignment.user_id, self.admin)
         self.assertEqual(assignment.role_id, role)
         self.assertEqual(assignment.state, 'draft')
+        roots = role.current_version_id._grant_roots()
+        self.assertIsInstance(roots, list)
+        self.assertEqual(
+            set(roots),
+            set(role.current_version_id.authority_snapshot['roots']),
+        )
+
+    def test_product_default_role_assignment_activates_from_native_group_graph(self):
+        self.env['sc.business.role'].import_product_default_roles(
+            company_ids=[self.company.id],
+        )
+        role = self.env['sc.business.role'].search([
+            ('company_id', '=', self.company.id),
+            ('code', '=', 'pm'),
+        ], limit=1)
+        self.assertTrue(role)
+        user = self._subject('product_default_pm_subject')
+        assignment = self._assignment(role, user)
+
+        assignment.action_activate()
+
+        self.assertEqual(assignment.state, 'active')
+        self.assertIn(
+            assignment._source(),
+            assignment.user_id.sudo().sc_group_authority_state['sources'],
+        )
 
     def test_product_default_roles_are_materialized_as_tenant_copies(self):
         catalog = load_product_default_roles(self.env)
@@ -459,6 +485,10 @@ class TestBusinessRole(BusinessTransactionCase):
                     definition["source_digest"],
                 )
                 self.assertTrue(role.current_version_id.authority_snapshot["roots"])
+                self.assertEqual(
+                    role.current_version_id.authority_snapshot["capability_facts"],
+                    {},
+                )
 
     def test_tenant_edits_are_local_and_product_default_can_be_restored(self):
         self.env['sc.business.role'].import_product_default_roles(

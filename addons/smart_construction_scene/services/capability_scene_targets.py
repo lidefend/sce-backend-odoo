@@ -16,7 +16,6 @@ CAPABILITY_TARGET_SCENE_LOOKUP_FACT = "capability_scene_targets.target_scene_loo
 
 
 CAPABILITY_ENTRY_SCENE_MAP: dict[str, str] = {
-    "project.initiation.enter": "projects.intake",
     "project.board.open": "projects.ledger",
     "project.dashboard.enter": "project.management",
     "project.dashboard.open": "project.management",
@@ -411,6 +410,24 @@ def resolve_capability_entry_target_payload_with_timings(
     for key in ("route", "model", "view_type", "view_mode", "record_id", "action_id", "menu_id"):
         if target.get(key) not in (None, ""):
             payload[key] = target.get(key)
+    action_xmlid = str(target.get("action_xmlid") or "").strip()
+    menu_xmlid = str(target.get("menu_xmlid") or "").strip()
+    if action_xmlid and not payload.get("action_id"):
+        action_id = _resolve_ref_id(env, action_xmlid, ref_id_cache)
+        if action_id:
+            payload["action_id"] = int(action_id)
+            action = env.ref(action_xmlid, raise_if_not_found=False).with_user(env.user)
+            if action and action._name == "ir.actions.act_window" and action.res_model:
+                payload.setdefault("model", action.res_model)
+    if menu_xmlid and not payload.get("menu_id"):
+        menu_id = _resolve_ref_id(env, menu_xmlid, ref_id_cache)
+        if menu_id:
+            payload["menu_id"] = int(menu_id)
+    if payload.get("action_id") and not scene_key:
+        route = "/a/%s" % int(payload["action_id"])
+        if payload.get("menu_id"):
+            route += "?menu_id=%s" % int(payload["menu_id"])
+        payload["route"] = route
     _mark("overlay_explicit_target", stage_ts)
     return payload, timings_ms
 

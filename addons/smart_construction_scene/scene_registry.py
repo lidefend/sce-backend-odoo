@@ -431,54 +431,6 @@ def _apply_scene_defaults(scene, drift=None, source="registry"):
     target = dict(scene.get("target") or {}) if isinstance(scene.get("target"), dict) else {}
     target["route"] = _scene_route(code)
     scene["target"] = target
-    if code == "projects.intake":
-        required_caps = scene.get("required_capabilities")
-        if not isinstance(required_caps, list) or not [str(x).strip() for x in required_caps if str(x).strip()]:
-            scene["required_capabilities"] = ["project.board.open"]
-            if source == "db":
-                _append_drift(
-                    drift,
-                    scene_key=code,
-                    kind="fallback_override",
-                    fields=["required_capabilities"],
-                    severity="warn",
-                )
-        if not str(target.get("model") or "").strip():
-            target["model"] = "project.project"
-            if source == "db":
-                _append_drift(
-                    drift,
-                    scene_key=code,
-                    kind="fallback_override",
-                    fields=["target.model"],
-                    severity="warn",
-                )
-        if not str(target.get("view_type") or "").strip():
-            target["view_type"] = "form"
-            if source == "db":
-                _append_drift(
-                    drift,
-                    scene_key=code,
-                    kind="fallback_override",
-                    fields=["target.view_type"],
-                    severity="warn",
-                )
-        if not (
-            target.get("menu_xmlid")
-            or target.get("menu_id")
-            or target.get("action_xmlid")
-            or target.get("action_id")
-            or target.get("model")
-        ):
-            scene["target"] = target
-            if source == "db":
-                _append_drift(
-                    drift,
-                    scene_key=code,
-                    kind="fallback_override",
-                    fields=["target"],
-                    severity="warn",
-                )
     return scene
 
 

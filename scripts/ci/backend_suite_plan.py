@@ -748,7 +748,7 @@ def build_focused_plan(base: str, head: str, *, include_inputs: bool = False) ->
         focused_coverage = (
             runtime_inputs.issubset(covered_runtime_inputs)
             and changed_test_modules_with_coverage == set(modules)
-            and not deleted_paths
+            and deleted_paths.issubset(covered_runtime_inputs)
         )
     else:
         focused_coverage = (
@@ -819,6 +819,7 @@ def build_focused_plan(base: str, head: str, *, include_inputs: bool = False) ->
         )
     if complete.get('scope_mode') != 'focused' and complete.get('modules'):
         scope = mechanism_impact.assess(changed_paths, root=impact.ROOT, base=base, head=head)
+        uncovered_runtime_inputs = sorted(runtime_inputs - covered_runtime_inputs)
         gaps = {'reason': 'precise_validation_mapping_required',
                 'base': base, 'head': head,
                 'contract_generation': [p for p, factors in scope['factor_hits'].items()
@@ -826,7 +827,7 @@ def build_focused_plan(base: str, head: str, *, include_inputs: bool = False) ->
                 'runtime_dispatch': [p for p, factors in scope['factor_hits'].items()
                                      if set(factors) & {'runtime_dispatch', 'runtime_dependencies', 'shared_mechanism_dependencies'}],
                 'configuration_facts': scope['configuration_facts'],
-                'unmapped_runtime_inputs': [p for p in changed_paths if p.startswith(('addons/', 'demo_addons/')) and '/tests/' not in p and p not in scope['configuration_facts'] and p not in scope['factor_hits']],
+                'unmapped_runtime_inputs': uncovered_runtime_inputs,
                 'unresolved_inputs': complete.get('reasons', [])}
         raise ValueError(json.dumps(gaps, sort_keys=True))
     return complete

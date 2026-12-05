@@ -145,16 +145,6 @@
             <field name="version">v2</field>
         </record>
 
-        <!-- Projects intake scene -->
-        <record id="sc_scene_projects_intake" model="sc.scene">
-            <field name="sequence">40</field>
-            <field name="name">项目立项</field>
-            <field name="code">projects.intake</field>
-            <field name="layout">grid</field>
-            <field name="state">published</field>
-            <field name="version">v2</field>
-        </record>
-
         <!-- Projects ledger scene -->
         <record id="sc_scene_projects_ledger" model="sc.scene">
             <field name="sequence">50</field>

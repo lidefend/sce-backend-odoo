@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "baseline_sha": "01350451cc0f07f011d611690f1628d4d9e7f100",
+  "baseline_sha": "1439f8dfbd42afc84afb5e81609a2571168cad4c",
   "scope": [
     ".agent/EXECUTION_PITFALLS.md",
     ".agent/active-runs.json",
@@ -8,6 +8,14 @@
     ".agent/runs/PRACTICE-FIRST-PROJECT-01-20261205/run.json",
     "addons/smart_core/handlers/api_data.py",
     "addons/smart_core/tests/test_api_data_sudo_scope_order_boundaries.py",
+    "addons/smart_core/governance/scene_normalizer.py",
+    "addons/smart_core/tests/test_scene_normalizer_entry_target.py",
+    "addons/smart_construction_scene/data/sc_scene_layout.xml",
+    "addons/smart_construction_scene/profiles/scene_registry_content.py",
+    "addons/smart_construction_scene/tests/test_action_only_scene_semantic_supply.py",
+    "addons/smart_construction_core/models/support/business_role.py",
+    "addons/smart_construction_core/models/support/business_role_change.py",
+    "addons/smart_construction_core/services/product_default_roles.py",
     "addons/smart_construction_core/tests/test_business_role.py",
     "config/ci/backend_module_runtime_weights_v1.json",
     "docs/ops/iterations/practice_first_project_01_20261205.md",
@@ -34,7 +42,7 @@
     "scheduled_release": {
       "status": "excluded",
       "entrypoint": "scheduled mainline CI",
-      "reason": "This batch validates real runtime configuration and business behavior on main 01350451; it is not a release qualification run."
+      "reason": "This batch validates real runtime configuration and business behavior on main 1439f8df; it is not a release qualification run."
     }
   },
   "channel_handoff": {
@@ -46,9 +54,9 @@
   },
   "checks": {},
   "blockers": [],
-  "next_exact_step": "Commit, merge and deploy the related-company scope and tenant-role bootstrap fixes, then resume enterprise initialization.",
+  "next_exact_step": "Run ci.local.iteration on the completed Practice first-project batch, then commit and open one protected PR.",
   "id": "PRACTICE-FIRST-PROJECT-01-20261205",
-  "branch": "feature/practice-first-project-20261205",
+  "branch": "fix/practice-role-authority-hotfix-20261205",
   "status": "verification_pending",
   "goal": ".agent/goals/PRACTICE-FIRST-PROJECT-01-20261205.yaml",
   "record": "docs/ops/iterations/practice_first_project_01_20261205.md"

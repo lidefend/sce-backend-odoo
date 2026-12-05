@@ -5,7 +5,6 @@ from odoo.addons.smart_core.utils.contract_governance import (
 )
 
 
-_PROJECT_INTAKE_SCENE_KEY = "projects.intake"
 _PROJECT_INTAKE_STANDARD_ROUTE = "/s/project.management"
 _PROJECT_INTAKE_STANDARD_MENU_XMLID = "smart_construction_core.menu_sc_project_initiation"
 _PROJECT_INTAKE_QUICK_MENU_XMLID = "smart_construction_core.menu_sc_project_quick_create"
@@ -56,18 +55,14 @@ def _is_project_intake_create_contract(data: dict) -> bool:
     head = _as_dict(data.get("head"))
     model = _text(head.get("model") or data.get("model"))
     render_profile = _text(head.get("render_profile") or data.get("render_profile")).lower()
-    scene_key = _text(head.get("scene_key") or data.get("scene_key"))
     menu_xmlid = _text(head.get("menu_xmlid") or data.get("menu_xmlid"))
     return (
         model == "project.project"
         and render_profile == "create"
-        and (
-            scene_key == _PROJECT_INTAKE_SCENE_KEY
-            or menu_xmlid in {
-                _PROJECT_INTAKE_STANDARD_MENU_XMLID,
-                _PROJECT_INTAKE_QUICK_MENU_XMLID,
-            }
-        )
+        and menu_xmlid in {
+            _PROJECT_INTAKE_STANDARD_MENU_XMLID,
+            _PROJECT_INTAKE_QUICK_MENU_XMLID,
+        }
     )
 
 

@@ -106,7 +106,6 @@ class TestSceneNormalizerEntryTarget(unittest.TestCase):
         self.assertEqual((((target_payload.get("entry_target") or {}).get("record_entry") or {}).get("action_id")), 502)
         self.assertEqual((((target_payload.get("entry_target") or {}).get("record_entry") or {}).get("menu_id")), 202)
 
-
 class TestSceneReferenceBatch(unittest.TestCase):
     def make_env(self, fail=False):
         refs = {'sample.action': ('ir.actions.act_window', 1), 'sample.menu': ('ir.ui.menu', 1),

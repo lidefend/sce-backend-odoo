@@ -759,11 +759,14 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
                 "channel": CHANNEL_BACKEND,
                 "runId": "RUN",
                 "identity": identity,
+                "changedPathSha256": {},
                 "requiredTargets": ["verify.unified_page_contract.v2"],
                 "targetResults": [{
                     "target": "verify.unified_page_contract.v2",
                     "status": "passed",
                     "returncode": 0,
+                    "triggerPaths": [],
+                    "targetInputSha256": incremental.target_input_sha256(root, []),
                     "log": str(log.relative_to(root)),
                     "logSha256": hashlib.sha256(log.read_bytes()).hexdigest(),
                 }],
@@ -2299,6 +2302,21 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertEqual(select_targets([path]), expected)
 
+    def test_project_scene_removal_inputs_select_navigation_consumers(self) -> None:
+        expected = [
+            "verify.daily.permission_truth.capability.orm",
+            "verify.navigation.publication_consumers.unit",
+            "verify.scenario.center_projection.guard",
+        ]
+        for path in (
+            "addons/smart_construction_core/data/product_policy_menu_sync.xml",
+            "addons/smart_construction_scene/bootstrap/register_scene_providers.py",
+            "addons/smart_construction_scene/providers/project_intake_provider.py",
+            "addons/smart_construction_scene/scenes/projects/projects.intake.scene.yaml",
+        ):
+            with self.subTest(path=path):
+                self.assertEqual(select_targets([path]), expected)
+
     def test_moved_industry_orm_selects_both_owning_module_baselines(self):
         self.assertEqual(select_targets([
             "addons/smart_core/tests/test_um_p3_material_settlement_purchase_authority_orm.py",
@@ -2817,6 +2835,7 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
                 "verify.native_view.workflow_action_coverage",
                 "verify.page.finalize.authority.orm",
                 "verify.page.project_finalize.authority.orm",
+                "verify.unified_page_contract.v2.assembler",
             ],
         )
         self.assertEqual(
@@ -3149,6 +3168,7 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
                 "verify.native_view.workflow_action_coverage",
                 "verify.page.finalize.authority.orm",
                 "verify.page.project_finalize.authority.orm",
+                "verify.unified_page_contract.v2.assembler",
             ],
         )
         self.assertEqual(
@@ -3158,6 +3178,7 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             [
                 "verify.page.finalize.authority.orm",
                 "verify.page.project_finalize.authority.orm",
+                "verify.unified_page_contract.v2.assembler",
             ],
         )
 
@@ -3797,8 +3818,12 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
                 "verify.navigation.publication_consumers.unit",
             ],
             "config/product_menu_contract_v1.json": [
+                "verify.acceptance.evolution.binding.unit",
+                "verify.native_business.declarations.guard",
                 "verify.product.menu.contract_v1.guard",
+                "verify.product.scenario.organization.unit",
                 "verify.product_center.policy.unit",
+                "verify.semantic.registry.lint",
             ],
             "scripts/verify/scene_fact_data_boundary_guard.py": [
                 "verify.navigation.publication_consumers.unit",
@@ -5302,6 +5327,12 @@ class IncrementalExecutionTest(unittest.TestCase):
                 "verify.frontend.contract_v2_render_authority.unit"
             ),
         )
+        self.assertEqual(
+            "static",
+            incremental.target_execution_kind(
+                "verify.intake_autosave.contract.unit"
+            ),
+        )
 
     def test_reusable_check_targets_are_not_executed(self) -> None:
         code, receipt = self.execute(
@@ -5931,19 +5962,89 @@ class InterruptedExecutionResumeTest(unittest.TestCase):
             ".runtime/frontend-dev-validation/executions/first/receipt.json",
         )
 
-    def test_changed_runtime_tree_blocks_same_head_resume(self) -> None:
-        self._execute("first", interrupted=True)
+    def test_same_head_change_only_invalidates_selected_targets(self) -> None:
+        first = self._execute("first", interrupted=False)
+        self.assertEqual(first["_code"], 0)
         source = self.root / "frontend/apps/web/src/NewSurface.vue"
         source.write_text("<template><div /></template>\n", encoding="utf-8")
 
-        receipt, _, rows = incremental.resumable_receipt_results(
+        safe_receipt, _, safe_rows = incremental.resumable_receipt_results(
+            self.root,
+            self.paths,
+            ["verify.workspace.branch.sync-main"],
+        )
+        self.assertEqual(
+            safe_receipt,
+            self.root
+            / ".runtime/frontend-dev-validation/executions/first/receipt.json",
+        )
+        self.assertEqual(set(safe_rows), {"verify.workspace.branch.sync-main"})
+
+        changed_receipt, _, changed_rows = incremental.resumable_receipt_results(
             self.root,
             self.paths,
             ["verify.frontend.lint.src"],
         )
+        self.assertIsNone(changed_receipt)
+        self.assertEqual(changed_rows, {})
 
-        self.assertIsNone(receipt)
-        self.assertEqual(rows, {})
+    def test_target_input_digest_invalidates_a_changed_selected_file(self) -> None:
+        source = self.root / "frontend/apps/web/src/NewSurface.vue"
+        trigger_paths = ["frontend/apps/web/src/NewSurface.vue"]
+        before = incremental.target_input_sha256(self.root, trigger_paths)
+        source.write_text("<template><section /></template>\n", encoding="utf-8")
+        after = incremental.target_input_sha256(self.root, trigger_paths)
+        self.assertNotEqual(before, after)
+
+    def test_changed_path_invalidation_is_layer_agnostic(self) -> None:
+        cases = (
+            (
+                "frontend/apps/web/src/NewSurface.vue",
+                "verify.frontend.lint.src",
+            ),
+            (
+                "addons/smart_core/delivery/menu_service.py",
+                "verify.backend.navigation_delivery.unit",
+            ),
+            (
+                ".agent/EXECUTION_PITFALLS.md",
+                "verify.agent.pitfalls.unit",
+            ),
+        )
+        originals = {}
+        for path, _target in cases:
+            file = self.root / path
+            file.parent.mkdir(parents=True, exist_ok=True)
+            file.write_text("version = 1\n", encoding="utf-8")
+            originals[path] = file.read_text(encoding="utf-8")
+        receipt_identity = current_identity(self.root)
+        receipt_head = receipt_identity["head"]
+        receipt = {
+            "changedPathSha256": incremental.source_path_manifest(
+                self.root,
+                [path for path, _target in cases],
+            ),
+        }
+        for path, expected_target in cases:
+            with self.subTest(layer=path):
+                file = self.root / path
+                file.write_text("version = 2\n", encoding="utf-8")
+                with mock.patch.object(
+                    incremental,
+                    "select_iteration_targets",
+                    side_effect=lambda paths: (
+                        [expected_target] if path in paths else []
+                    ),
+                ):
+                    invalidated = incremental.invalidated_targets_since_receipt(
+                        self.root,
+                        receipt,
+                        receipt_head,
+                        receipt_identity,
+                        current_identity(self.root),
+                    )
+                self.assertEqual(invalidated, {expected_target})
+                file.write_text(originals[path], encoding="utf-8")
 
     def test_shared_contract_receipt_is_invalidated_by_contract_commit(self) -> None:
         contract = self.root / "frontend/apps/web/src/app/contracts/v2/schema.ts"
@@ -6744,10 +6845,10 @@ def remote_integration_targets(targets):
         )
         self.assertEqual(
             execute.call_args.kwargs["non_reusable_targets"],
-            {"verify.beta.orm"},
+            set(),
         )
 
-    def test_missing_runtime_receipt_cannot_borrow_aggregate_success(self):
+    def test_runtime_readback_requires_current_evidence_but_unregistered_targets_can_reuse(self):
         fixture = self.fixture
         for kind in ("runtime", None, "offline", "unregistered"):
             with self.subTest(kind=kind):
@@ -6767,7 +6868,7 @@ def remote_integration_targets(targets):
                 ):
                     self.assertEqual(incremental.execute_worktree(fixture.root), 0)
                 self.assertEqual(
-                    set() if kind == "offline" else {"verify.test"},
+                    {"verify.test"} if kind in ("runtime", None) else set(),
                     execute.call_args.kwargs["non_reusable_targets"],
                 )
 

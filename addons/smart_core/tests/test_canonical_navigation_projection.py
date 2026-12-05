@@ -163,6 +163,38 @@ class TestCanonicalNavigationProjection(TransactionCase):
             MenuService.project_canonical_navigation(nav, {"primary_actions": [], "menu_containers": []})
         self.assertIn("neither target nor children", str(caught.exception))
 
+    def test_explicit_empty_navigation_root_projects_as_a_container(self):
+        nav = [{
+            "key": "root:scenario_navigation",
+            "label": "业务场景",
+            "menu_id": 880000001,
+            "children": [],
+            "meta": {
+                "node_kind": "navigation_root",
+                "allow_empty_container": True,
+            },
+        }]
+        projected = MenuService.project_canonical_navigation(
+            nav,
+            {"primary_actions": [], "menu_containers": []},
+        )
+        self.assertEqual(projected[0]["canonical_navigation"]["state"], "container")
+
+    def test_empty_allowlist_on_a_non_root_node_stays_closed(self):
+        nav = [{
+            "key": "group:empty",
+            "label": "空分组",
+            "menu_id": 0,
+            "children": [],
+            "meta": {"allow_empty_container": True},
+        }]
+        with self.assertRaises(ValueError) as caught:
+            MenuService.project_canonical_navigation(
+                nav,
+                {"primary_actions": [], "menu_containers": []},
+            )
+        self.assertIn("neither target nor children", str(caught.exception))
+
     def test_directory_declaring_blocked_availability_still_requires_a_reason(self):
         nav = [{
             "key": "group:catalog.report.center",

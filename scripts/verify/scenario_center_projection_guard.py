@@ -32,6 +32,8 @@ for package_name in (
     "odoo.addons",
     "odoo.addons.smart_core",
     "odoo.addons.smart_core.delivery",
+    "odoo.addons.smart_construction_core",
+    "odoo.addons.smart_construction_core.services",
 ):
     package = sys.modules.get(package_name) or types.ModuleType(package_name)
     package.__path__ = []
@@ -44,6 +46,16 @@ PRODUCT_CENTER_POLICY_SPEC = importlib.util.spec_from_file_location(
 PRODUCT_CENTER_POLICY = importlib.util.module_from_spec(PRODUCT_CENTER_POLICY_SPEC)
 sys.modules[PRODUCT_CENTER_POLICY_NAME] = PRODUCT_CENTER_POLICY
 PRODUCT_CENTER_POLICY_SPEC.loader.exec_module(PRODUCT_CENTER_POLICY)
+PRODUCT_MENU_SOURCE_NAME = (
+    "odoo.addons.smart_construction_core.services.product_menu_source"
+)
+PRODUCT_MENU_SOURCE_SPEC = importlib.util.spec_from_file_location(
+    PRODUCT_MENU_SOURCE_NAME,
+    ROOT / "addons/smart_construction_core/services/product_menu_source.py",
+)
+PRODUCT_MENU_SOURCE = importlib.util.module_from_spec(PRODUCT_MENU_SOURCE_SPEC)
+sys.modules[PRODUCT_MENU_SOURCE_NAME] = PRODUCT_MENU_SOURCE
+PRODUCT_MENU_SOURCE_SPEC.loader.exec_module(PRODUCT_MENU_SOURCE)
 SPEC = importlib.util.spec_from_file_location(
     "smart_construction_core.services.scenario_surface_projection",
     ROOT / "addons/smart_construction_core/services/scenario_surface_projection.py",
@@ -336,11 +348,23 @@ class ScenarioCenterProjectionGuard(unittest.TestCase):
             )
         leaves = _canonical_leaves(result["nav"])
         self.assertEqual(
-            [row["canonical_navigation"]["menu_id"] for row in leaves],
-            [401],
+            [node["label"] for node in result["nav"]],
+            ["业务场景", "产品配置"],
         )
         self.assertEqual(
-            leaves[0]["canonical_navigation"]["route"],
+            [
+                row["canonical_navigation"]["menu_id"]
+                for row in leaves
+                if row["canonical_navigation"]["menu_id"]
+            ],
+            [401],
+        )
+        direct_leaf = next(
+            row for row in leaves
+            if row["canonical_navigation"]["menu_id"] == 401
+        )
+        self.assertEqual(
+            direct_leaf["canonical_navigation"]["route"],
             "/a/4011?menu_id=401",
         )
         self.assertEqual(authority, before)

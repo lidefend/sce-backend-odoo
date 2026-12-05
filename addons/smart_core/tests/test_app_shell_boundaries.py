@@ -53,7 +53,7 @@ def _load_handler():
         load_scenes_from_db_or_fallback=lambda *args, **kwargs: {
             "scenes": [
                 {"key": "workspace.home", "label": "Home", "target": {"route": "/s/workspace.home"}},
-                {"key": "project.initiation", "label": "Project Initiation", "target": {"route": "/s/project.initiation"}},
+                {"key": "project.planning", "label": "Project Planning", "target": {"route": "/s/project.planning"}},
                 {"key": "projects.list", "label": "Projects", "target": {"route": "/s/projects.list"}},
                 {"key": "contract.center", "label": "Contract", "target": {"route": "/s/contract.center"}},
                 {"key": "contracts.workspace", "label": "Contracts", "target": {"route": "/s/contracts.workspace"}},

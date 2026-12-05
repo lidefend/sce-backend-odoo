@@ -12,7 +12,11 @@ from odoo.addons.smart_core.utils.contract_governance import (
 from odoo.addons.smart_construction_core.services import contract_governance_overrides  # noqa: F401
 
 
-def _payload(scene_key="projects.intake", render_profile="create", menu_xmlid=None):
+def _payload(
+    scene_key="project.project.form",
+    render_profile="create",
+    menu_xmlid="smart_construction_core.menu_sc_project_initiation",
+):
     return {
         "head": {
             "model": "project.project",
@@ -226,7 +230,7 @@ class ProjectIntakeContractGovernanceCase(BaseCase):
 
     def test_native_authority_skip_does_not_leak_into_non_intake_forms(self):
         """Only semantic declarations survive the skip; the predicate still guards it."""
-        payload = _payload(scene_key="projects.list")
+        payload = _payload(scene_key="projects.list", menu_xmlid="")
         apply_native_authority_domain_overrides(payload, "user")
 
         governance = payload.get("form_governance") or {}
@@ -235,7 +239,10 @@ class ProjectIntakeContractGovernanceCase(BaseCase):
         self.assertNotIn("autosave", payload["views"]["form"])
 
     def test_non_intake_project_contract_is_not_overridden(self):
-        governed = apply_contract_governance(_payload(scene_key="projects.list"), "user")
+        governed = apply_contract_governance(
+            _payload(scene_key="projects.list", menu_xmlid=""),
+            "user",
+        )
 
         governance = governed.get("form_governance") or {}
         self.assertNotEqual(governance.get("surface"), "project_intake")
