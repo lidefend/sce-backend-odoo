@@ -3900,6 +3900,30 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
                     ["verify.project.dashboard.snapshot"],
                 )
 
+    def test_retired_composite_dashboard_guards_route_to_registry_checks(self) -> None:
+        names = (
+            "project_management_contract_guard.py",
+            "project_dashboard_assembly_guard.py",
+            "project_dashboard_block_payload_guard.py",
+            "project_dashboard_block_schema_guard.py",
+            "project_dashboard_intent_guard.py",
+            "project_dashboard_metric_semantics_guard.py",
+            "project_dashboard_project_id_order_guard.py",
+            "project_dashboard_runtime_chain_guard.py",
+        )
+        for path in (
+            *(f"scripts/verify/{name}" for name in names),
+            *(f"scripts/verify/retired/{name}" for name in names),
+        ):
+            with self.subTest(path=path):
+                self.assertEqual(
+                    select_targets([path]),
+                    [
+                        "verify.guard.registry",
+                        "verify.test.coverage.registry",
+                    ],
+                )
+
     def test_release_probe_change_selects_the_fixture_consumer(self) -> None:
         self.assertCountEqual(
             select_targets(["scripts/ops/dev_acceptance_release_probe.py"]),
