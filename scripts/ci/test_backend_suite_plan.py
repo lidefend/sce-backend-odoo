@@ -230,6 +230,7 @@ class ShardPlanTest(unittest.TestCase):
             'addons/smart_construction_scene/providers/project_intake_provider.py',
             'addons/smart_construction_scene/scenes/projects/projects.intake.scene.yaml',
             'addons/smart_core/delivery/menu_service.py',
+            'addons/smart_core/handlers/ui_contract_v2.py',
         ]
         modules = ['smart_construction_core', 'smart_construction_scene', 'smart_core']
         policy = planner.independent_audit_policy('base', runtime_paths, modules)
@@ -266,6 +267,14 @@ class ShardPlanTest(unittest.TestCase):
         )
         self.assertIn(
             'TestQueryCapabilityNativeAcl',
+            {
+                audit['class']
+                for audit in policy['audits']
+                if audit['included']
+            },
+        )
+        self.assertIn(
+            'TestUiContractV2RevalidationOrm',
             {
                 audit['class']
                 for audit in policy['audits']

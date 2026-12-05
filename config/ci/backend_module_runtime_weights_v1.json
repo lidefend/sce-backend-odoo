@@ -97,6 +97,14 @@
     ],
     "smart_core": [
       {
+        "class": "TestUiContractV2RevalidationOrm",
+        "path": "addons/smart_core/tests/test_ui_contract_v2_revalidation_orm.py",
+        "target": "verify.ui_contract.v2.revalidation.orm",
+        "runtime_inputs": [
+          "addons/smart_core/handlers/ui_contract_v2.py"
+        ]
+      },
+      {
         "class": "TestCanonicalNavigationProjection",
         "path": "addons/smart_core/tests/test_canonical_navigation_projection.py",
         "target": "verify.backend.navigation_delivery.unit",

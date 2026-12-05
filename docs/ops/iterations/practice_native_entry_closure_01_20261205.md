@@ -99,12 +99,17 @@ cache input, so the repair:
 - bumped `ASSEMBLED_CONTRACT_CACHE_VERSION` from `v189` to `v190`;
 - added `verify.unified_page_contract.v2.assembler` to the local selector for
   `core_extension.py` and its focused test.
+- bound `ui_contract_v2.py` to
+  `TestUiContractV2RevalidationOrm`, so the remote planner runs the existing
+  handler freshness proof before sharding.
 
 Evidence:
 
 - `verify.unified_page_contract.v2.assembler`: 57 tests passed and the guard
   accepted `sources=4`.
 - `verify.frontend.dev.incremental.unit`: 362 tests passed.
+- Final focused planner replay: three shards, eight included independent
+  audits, and no unresolved runtime input.
 - Historical pitfall: `PIT-009`.
 
 ## Non-goals
