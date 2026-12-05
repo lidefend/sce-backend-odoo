@@ -358,6 +358,35 @@ class ShardPlanTest(unittest.TestCase):
             audits_by_class['SceneShellCompilerTests']['covered_runtime_inputs'],
         )
 
+    def test_atomic_native_r3_runtime_inputs_have_exact_audit_coverage(self):
+        runtime_paths = [
+            'addons/smart_construction_scene/services/scenario_dependency_diagnosis.py',
+            'addons/smart_core/core/scene_ready_contract_builder.py',
+            'addons/smart_scene/core/scene_provider_registry.py',
+        ]
+        policy = planner.independent_audit_policy(
+            'base',
+            runtime_paths,
+            ['smart_construction_scene', 'smart_core', 'smart_scene'],
+        )
+        included = {
+            audit['class']: audit
+            for audit in policy['audits']
+            if audit['included']
+        }
+        self.assertEqual(
+            [runtime_paths[0]],
+            included['TestEnterpriseInitializationJourney']['covered_runtime_inputs'],
+        )
+        self.assertEqual(
+            [runtime_paths[1]],
+            included['TestSceneRuntimeContractChain']['covered_runtime_inputs'],
+        )
+        self.assertEqual(
+            [runtime_paths[2]],
+            included['TestSceneProviderRegistry']['covered_runtime_inputs'],
+        )
+
     def test_atomic_scene_audit_owns_native_delivery_runtime_inputs(self):
         runtime_path = 'addons/smart_construction_scene/data/project_management_scene.xml'
         policy = planner.independent_audit_policy(

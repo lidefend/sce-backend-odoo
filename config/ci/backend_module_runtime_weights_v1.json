@@ -107,6 +107,14 @@
           "addons/smart_construction_scene/scene_registry.py",
           "addons/smart_construction_scene/scenes/projects/projects.intake.scene.yaml"
         ]
+            },
+            {
+                "class": "TestEnterpriseInitializationJourney",
+                "path": "addons/smart_construction_scene/tests/test_enterprise_initialization_journey.py",
+                "target": "verify.enterprise.initialization.journey.orm",
+                "runtime_inputs": [
+                    "addons/smart_construction_scene/services/scenario_dependency_diagnosis.py"
+                ]
       }
     ],
     "smart_core": [
@@ -136,6 +144,24 @@
         "runtime_inputs": [
           "addons/smart_core/delivery/menu_service.py"
         ]
+            },
+            {
+                "class": "TestSceneRuntimeContractChain",
+                "path": "addons/smart_core/tests/test_scene_runtime_contract_chain.py",
+                "target": "verify.scene.runtime.contract_chain.orm",
+                "runtime_inputs": [
+                    "addons/smart_core/core/scene_ready_contract_builder.py"
+                ]
+            }
+        ],
+        "smart_scene": [
+            {
+                "class": "TestSceneProviderRegistry",
+                "path": "addons/smart_scene/tests/test_scene_provider_registry.py",
+                "target": "verify.scene.provider.registry.orm",
+                "runtime_inputs": [
+                    "addons/smart_scene/core/scene_provider_registry.py"
+                ]
       }
     ]
   }

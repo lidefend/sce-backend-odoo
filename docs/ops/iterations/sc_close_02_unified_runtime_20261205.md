@@ -199,3 +199,40 @@ Receipt:
 
 All remaining state is unchanged: remote integration is not yet run on this
 candidate, and no merge, deployment or user acceptance is claimed.
+
+## R4: Remote Focused-Planner Alignment
+
+The first exact-head remote backend plan rejected three runtime inputs that had
+no declared owning audit:
+
+- `addons/smart_construction_scene/services/scenario_dependency_diagnosis.py`
+- `addons/smart_core/core/scene_ready_contract_builder.py`
+- `addons/smart_scene/core/scene_provider_registry.py`
+
+The mappings now bind those inputs to exact owning tests:
+
+| Runtime input | Owning verification |
+| --- | --- |
+| scenario dependency diagnosis | `TestEnterpriseInitializationJourney` |
+| Scene-ready Contract builder | `TestSceneRuntimeContractChain` |
+| smart_scene provider registry | `TestSceneProviderRegistry` |
+
+The new Provider Registry ORM guard also proved that the container addons root
+cannot be discovered by directory name alone. `_resolve_addons_root()` now
+recognizes the root through `smart_scene/__manifest__.py`, so local and
+container layouts use the same authority.
+
+R4 validation:
+
+| Check | Result |
+| --- | --- |
+| `scripts.ci.test_backend_suite_plan` | 90 tests PASS |
+| `verify.ci.workflow.contract` | 34 tests PASS |
+| `verify.test.coverage.registry` | 21 tests PASS |
+| `verify.enterprise.initialization.journey.orm` | 3 tests PASS |
+| `verify.scene.runtime.contract_chain.orm` | 11 tests PASS |
+| `verify.scene.provider.registry.orm` | 1 test PASS |
+| `make ci.local.iteration` | PASS, 7 affected targets |
+
+This keeps remote selection focused: the planner may choose exact owning classes,
+but it does not expand these changes into all-module suites or unrelated ORM.

@@ -13,6 +13,8 @@ def _resolve_addons_root(base_dir: Path) -> Path:
     for parent in [current] + list(current.parents):
         if parent.name == "addons":
             return parent
+        if (parent / "smart_scene" / "__manifest__.py").is_file():
+            return parent
     return base_dir.resolve().parents[2]
 
 

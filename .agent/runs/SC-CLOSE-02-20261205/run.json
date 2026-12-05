@@ -67,6 +67,8 @@
     "scripts/verify/scene_provider_registry_guard.py",
     "scripts/verify/test_frontend_standard_preview.py",
     "addons/smart_scene/core/scene_provider_registry.py",
+    "addons/smart_scene/tests/__init__.py",
+    "addons/smart_scene/tests/test_scene_provider_registry.py",
     "addons/smart_construction_scene/bootstrap/register_scene_providers.py",
     "addons/smart_construction_scene/core_extension.py",
     "addons/smart_construction_scene/data/project_management_scene.xml",
@@ -354,7 +356,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Commit the verified candidate, publish it to PR #1144, and inspect required checks bound to the resulting exact HEAD.",
+  "next_exact_step": "Commit the remote-planner alignment, publish it to PR #1144, and verify the exact-HEAD backend plan selects only the declared owning tests.",
   "id": "SC-CLOSE-02-20261205",
   "branch": "feature/sc-close-02-unified-runtime-20261205",
   "status": "verification_pending",

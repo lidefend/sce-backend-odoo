@@ -74,6 +74,7 @@ goal:
     - duplicate project.dashboard identity, providers and Composite block production are removed
     - local affected validation selects frontend/contract/governance targets without implicitly starting ORM
     - unchanged passed targets are reused after a targeted repair
+    - remote focused planning maps every changed runtime input to an exact owning verification
   exclusions:
     - no deferred Composite block compiler
     - no My Work data unification
@@ -81,4 +82,4 @@ goal:
     - no budget, deployment, database or persistent data changes
     - local ORM is deferred to exact-head remote integration for this batch
   rollback: Revert the Scene native-target admission, project.management declaration, frontend projection and focused guards together.
-  next_exact_step: Commit the clean candidate, push PR #1144, and inspect required checks bound to the new exact HEAD.
+  next_exact_step: Commit the remote-planner alignment, push PR #1144, and verify the resulting exact HEAD's backend plan selects only the declared owning tests.
