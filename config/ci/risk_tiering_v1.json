@@ -99,7 +99,6 @@
     "scripts/test/**",
     "scripts/ci/orm_*",
     "scripts/ci/*_orm_*",
-    "make/dev_test.mk",
     "Makefile",
     "Dockerfile*",
     "**/Dockerfile*",

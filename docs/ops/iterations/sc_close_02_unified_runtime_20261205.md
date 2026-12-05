@@ -264,6 +264,9 @@ Corrections:
 - `verify.project.dashboard.contract` now validates the Atomic Scene ownership
   and provider boundary instead of executing the retired Composite zones/blocks
   guards.
+- `make/dev_test.mk` is classified as P4 control-plane tooling rather than
+  backend runtime, so validation wiring changes do not trigger a product-module
+  ORM full fallback.
 
 R5 validation:
 

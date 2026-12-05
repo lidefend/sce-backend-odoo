@@ -646,8 +646,7 @@
         "addons_external/**",
         "migrations/**",
         "tests/**",
-        "scripts/test/**",
-        "make/dev_test.mk"
+        "scripts/test/**"
       ],
       "risk": "standard",
       "frontend": false,
