@@ -1,0 +1,72 @@
+# Practice Native Entry Closure 01
+
+## Batch identity
+
+- Goal: `PRACTICE-NATIVE-ENTRY-CLOSURE-01-20261205`
+- Branch: `fix/practice-native-entry-closure-20261205`
+- Baseline: `1439f8dfbd42afc84afb5e81609a2571168cad4c`
+- Stage base: `2630e1b37`
+- Layers: P0 scene navigation boundary and P1 project-initiation entry
+- Standard: construction product standard
+
+## Product result
+
+Project initiation is an Odoo menu/action/view business entry, not a scene.
+`workspace.home` remains a scene. Menu 379 and action 796 open the native project
+form directly, and business navigation roots no longer depend on a project scene
+registration.
+
+## Required gates
+
+| Gate | Requirement | State |
+| --- | --- | --- |
+| Architecture | Project scenes removed; menu/action direct; navigation root independent | pending |
+| Contract | action refs, backend identities, confirmation and state labels preserved | pending |
+| Practice user journey | create, reopen, submit, confirm, start, consistency readback | pending |
+| Integration | clean exact HEAD, required CI, protected merge, clean release | pending |
+
+## Reproduction evidence
+
+- Preserved audit baseline: `2630e1b37`
+- Practice project: `project.project` ID 1, company 10, manager 6
+- Submit trace: `6a3258b6-6c15-4b38-92e4-5eecb3811847`
+- Start trace: `39ca56b1-591d-4ca0-b8e8-61eee9c4bf6c`
+- Final UI: 在建 / 立项已通过
+- Final ORM: `in_progress` / `approved`
+
+## Target-level incremental reuse
+
+The first candidate runs exposed a validation-cost defect: changing one file in
+the same dirty worktree invalidated the whole execution receipt, so testing one
+corrected target re-executed every affected target.
+
+The local executor now records:
+
+- a content manifest for the candidate's changed paths;
+- a mapped-input digest for each target;
+- only the targets selected by paths whose content changed since that receipt.
+
+Whole-candidate runtime identity and authority hashes remain execution-integrity
+guards, but they no longer force a full target replay on the same candidate.
+Changes during execution still block the receipt, and runtime readback or
+verifier-authority changes still invalidate the dependent evidence.
+
+Evidence:
+
+- `verify.frontend.dev.incremental.unit`: 362 tests passed, including separate
+  frontend, backend and governance invalidation cases.
+- Full affected execution:
+  `.runtime/frontend-dev-validation/executions/20261205T040140Z-1884994-43240397/receipt.json`
+  passed with 17 executed and 21 reused targets.
+- Unchanged rerun:
+  `.runtime/frontend-dev-validation/executions/20261205T040600Z-1920787-717208473/receipt.json`
+  passed with `executedTargetCount=0` and `reusedTargetCount=38`.
+- Historical pitfall: `PIT-112`.
+
+## Non-goals
+
+- No `workspace.home` redesign.
+- No compatibility alias for project initiation.
+- No normalizer workaround as the architecture fix.
+- No unrelated scene migration in this batch.
+- No merge or deployment before all four gates pass.
