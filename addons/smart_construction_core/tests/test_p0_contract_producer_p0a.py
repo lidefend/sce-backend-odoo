@@ -555,10 +555,17 @@ class TestP0ContractProducerMoneyEvidence(TransactionCase):
 class TestP0ContractDescriptorConformanceEvidence(TransactionCase):
     def test_emit_real_project_ledger_form_contract(self):
         from odoo.tools import date_utils
+        from odoo.addons.smart_core.delivery.scene_shell_compiler import native_delegate_scene_key
         from odoo.addons.smart_core.handlers.ui_contract_v2 import UiContractV2Handler
 
         action = self.env.ref("smart_construction_core.action_sc_project_list")
         menu = self.env.ref("smart_construction_core.menu_sc_project_project")
+        scene_key = native_delegate_scene_key(
+            menu_id=menu.id,
+            action_id=action.id,
+            menu_xmlid="smart_construction_core.menu_sc_project_project",
+            action_xmlid="smart_construction_core.action_sc_project_list",
+        )
         project = self.env["project.project"].create({
             "name": "P0 descriptor conformance",
             "company_id": self.env.company.id,
@@ -569,7 +576,7 @@ class TestP0ContractDescriptorConformanceEvidence(TransactionCase):
             "client_contract_capabilities": list(WEB_CLIENT_CONTRACT_CAPABILITIES),
             "action_id": action.id,
             "menu_id": menu.id,
-            "scene_key": "projects.list",
+            "scene_key": scene_key,
             "delivery_profile": "full",
         }
         handler = UiContractV2Handler(

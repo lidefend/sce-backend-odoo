@@ -118,6 +118,7 @@ class ShardPlanTest(unittest.TestCase):
             [
                 'ProjectIntakeContractGovernanceCase',
                 'TestBusinessRole',
+                'TestCompositeSceneContractV2Orm',
                 'TestCoreExtensionV2Finalize',
                 'TestProductCapabilityContractMatrix',
                 'TestQueryCapabilityNativeAcl',
@@ -146,6 +147,7 @@ class ShardPlanTest(unittest.TestCase):
             '/smart_construction_core,'
             '-*/smart_construction_core:ProjectIntakeContractGovernanceCase,'
             '-*/smart_construction_core:TestBusinessRole,'
+            '-*/smart_construction_core:TestCompositeSceneContractV2Orm,'
             '-*/smart_construction_core:TestCoreExtensionV2Finalize,'
             '-*/smart_construction_core:TestProductCapabilityContractMatrix,'
             '-*/smart_construction_core:TestQueryCapabilityNativeAcl,'
@@ -359,6 +361,24 @@ class ShardPlanTest(unittest.TestCase):
             ['addons/smart_core/delivery/scene_shell_compiler.py'],
             audits_by_class['SceneShellCompilerTests']['covered_runtime_inputs'],
         )
+
+    def test_composite_scene_audit_owns_scene_entry_runtime_inputs(self):
+        runtime_path = 'addons/smart_core/core/scene_entry_contract_compiler.py'
+        policy = planner.independent_audit_policy(
+            'base',
+            [runtime_path],
+            ['smart_construction_core', 'smart_core'],
+        )
+        included = {
+            audit['class']: audit
+            for audit in policy['audits']
+            if audit['included']
+        }
+        self.assertEqual(
+            [runtime_path],
+            included['TestCompositeSceneContractV2Orm']['covered_runtime_inputs'],
+        )
+        self.assertNotIn('TestUiContractV2RevalidationOrm', included)
 
     def test_runtime_weight_baseline_is_bounded_and_nonempty(self):
         weights = planner.module_runtime_weights()

@@ -4,7 +4,7 @@ Generated from repository source files. This report is informational during the 
 
 ## Summary
 
-- Scanned files: `5448`
+- Scanned files: `5449`
 - Files requiring split plan: `92`
 - Files above warning threshold: `173`
 
@@ -16,7 +16,7 @@ Generated from repository source files. This report is informational during the 
 | 7104 | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
 | 7092 | Python source | `scripts/verify/frontend_scene_component_bridge_guard.py` |
 | 6835 | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
-| 6805 | Python source | `scripts/verify/frontend_dev_incremental.py` |
+| 6811 | Python source | `scripts/verify/frontend_dev_incremental.py` |
 | 6606 | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
 | 5285 | Python source | `scripts/verify/business_config_approval_runtime_smoke.py` |
 | 5028 | JavaScript source | `scripts/verify/local_dev_candidate_visual_smoke.mjs` |
@@ -56,7 +56,7 @@ Generated from repository source files. This report is informational during the 
 | 2068 | Python source | `scripts/audit/generate_change_impact_verification_inventory.py` |
 | 2059 | Python source | `addons/smart_core/app_config_engine/services/view_Parser/parsers Tree Form.py` |
 | 2015 | Python source | `addons/smart_core/tests/test_delivery_menu_entry_target.py` |
-| 2007 | YAML workflow | `scripts/verify/test_coverage_registry.yaml` |
+| 2015 | YAML workflow | `scripts/verify/test_coverage_registry.yaml` |
 | 2004 | Python source | `addons/smart_construction_core/tests/test_project_authorization_foundation.py` |
 | 1980 | Python source | `addons/smart_construction_core/models/core/project_core.py` |
 | 1977 | TypeScript source | `frontend/apps/web/src/stores/session.ts` |
@@ -71,9 +71,9 @@ Generated from repository source files. This report is informational during the 
 | 1830 | Python source | `scripts/audit/verification_lane_coverage.py` |
 | 1823 | Python source | `addons/smart_construction_core/core_extension.py` |
 | 1817 | Python source | `addons/smart_construction_core/models/support/workflow_contract_service.py` |
+| 1815 | Python source | `scripts/ci/test_backend_suite_plan.py` |
 | 1811 | Vue source | `frontend/apps/web/src/components/template/X2ManyRelationRenderer.vue` |
 | 1796 | Vue source | `frontend/apps/web/src/components/template/FormSection.vue` |
-| 1795 | Python source | `scripts/ci/test_backend_suite_plan.py` |
 | 1770 | Python source | `scripts/verify/industry_module_product_boundary_guard.py` |
 | 1766 | JavaScript source | `scripts/verify/frontend_list_surface_structure_browser.mjs` |
 | 1731 | Python source | `addons/smart_construction_core/tests/test_context_workspace_native_lowcode.py` |
@@ -225,10 +225,10 @@ Generated from repository source files. This report is informational during the 
 | 897 | Python source | `addons/smart_core/utils/idempotency.py` |
 | 887 | Python source | `addons/smart_construction_scene/profiles/workspace_home_scene_content.py` |
 | 886 | Python source | `scripts/verify/release_capability_audit.py` |
+| 882 | Python source | `addons/smart_construction_core/tests/test_p0_contract_producer_p0a.py` |
 | 879 | Python source | `scripts/verify/business_oca_runtime_smoke.py` |
 | 878 | Python source | `scripts/ci/test_ci_risk_classifier.py` |
 | 878 | Python source | `scripts/release/test_production_release_contract.py` |
-| 875 | Python source | `addons/smart_construction_core/tests/test_p0_contract_producer_p0a.py` |
 | 875 | Python source | `addons/smart_core/core/node_component_validation.py` |
 | 870 | Python source | `addons/smart_construction_core/tests/test_company_project_refund_feedback.py` |
 | 869 | Python source | `addons/smart_core/handlers/ui_contract.py` |
@@ -291,7 +291,7 @@ Generated from repository source files. This report is informational during the 
 | 7104 | split_plan_required | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
 | 7092 | split_plan_required | Python source | `scripts/verify/frontend_scene_component_bridge_guard.py` |
 | 6835 | split_plan_required | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
-| 6805 | split_plan_required | Python source | `scripts/verify/frontend_dev_incremental.py` |
+| 6811 | split_plan_required | Python source | `scripts/verify/frontend_dev_incremental.py` |
 | 6606 | split_plan_required | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
 | 5285 | split_plan_required | Python source | `scripts/verify/business_config_approval_runtime_smoke.py` |
 | 5028 | split_plan_required | JavaScript source | `scripts/verify/local_dev_candidate_visual_smoke.mjs` |
@@ -331,7 +331,7 @@ Generated from repository source files. This report is informational during the 
 | 2068 | split_plan_required | Python source | `scripts/audit/generate_change_impact_verification_inventory.py` |
 | 2059 | split_plan_required | Python source | `addons/smart_core/app_config_engine/services/view_Parser/parsers Tree Form.py` |
 | 2015 | split_plan_required | Python source | `addons/smart_core/tests/test_delivery_menu_entry_target.py` |
-| 2007 | split_plan_required | YAML workflow | `scripts/verify/test_coverage_registry.yaml` |
+| 2015 | split_plan_required | YAML workflow | `scripts/verify/test_coverage_registry.yaml` |
 | 2004 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_project_authorization_foundation.py` |
 | 1980 | split_plan_required | Python source | `addons/smart_construction_core/models/core/project_core.py` |
 | 1977 | split_plan_required | TypeScript source | `frontend/apps/web/src/stores/session.ts` |
@@ -346,9 +346,9 @@ Generated from repository source files. This report is informational during the 
 | 1830 | split_plan_required | Python source | `scripts/audit/verification_lane_coverage.py` |
 | 1823 | split_plan_required | Python source | `addons/smart_construction_core/core_extension.py` |
 | 1817 | split_plan_required | Python source | `addons/smart_construction_core/models/support/workflow_contract_service.py` |
+| 1815 | split_plan_required | Python source | `scripts/ci/test_backend_suite_plan.py` |
 | 1811 | split_plan_required | Vue source | `frontend/apps/web/src/components/template/X2ManyRelationRenderer.vue` |
 | 1796 | split_plan_required | Vue source | `frontend/apps/web/src/components/template/FormSection.vue` |
-| 1795 | split_plan_required | Python source | `scripts/ci/test_backend_suite_plan.py` |
 | 1770 | split_plan_required | Python source | `scripts/verify/industry_module_product_boundary_guard.py` |
 | 1766 | split_plan_required | JavaScript source | `scripts/verify/frontend_list_surface_structure_browser.mjs` |
 | 1731 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_context_workspace_native_lowcode.py` |

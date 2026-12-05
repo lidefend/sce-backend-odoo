@@ -415,6 +415,12 @@ RULES = (
         "verify.unified_page_contract.v2.assembler",
     )),
     Rule((
+        "addons/smart_construction_core/tests/test_scene_contract_v2_delivery_orm.py",
+    ), (
+        "verify.scene_contract.v2.composite.orm",
+        "verify.test.coverage.registry",
+    )),
+    Rule((
         "addons/smart_core/handlers/ui_contract_v2.py",
     ), ("verify.frontend.product_language.guard",)),
     Rule((

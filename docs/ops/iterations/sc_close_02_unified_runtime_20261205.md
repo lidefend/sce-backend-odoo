@@ -118,3 +118,37 @@ Validation for the correction:
 - `python3 scripts/ci/test_backend_suite_plan.py`: 88 tests PASS.
 - `make verify.ci.precise_selection.unit`: 218 tests PASS.
 - `make verify.ci.workflow.contract`: PASS.
+
+## R2: Real ORM Ownership and Scene Identity
+
+The first real backend run exposed two test-boundary defects:
+
+1. The Composite Scene ORM test ran under `smart_core` but referenced the
+   `smart_construction_core.group_sc_cap_project_manager` XMLID. That XMLID is
+   not installed under the platform module's dependency boundary.
+2. The Atomic Scene descriptor test hardcoded `projects.list` instead of
+   deriving the native delegate key from the real Menu and Action XMLIDs.
+
+Corrections:
+
+- Moved the Composite Scene ORM proof to
+  `smart_construction_core/tests/test_scene_contract_v2_delivery_orm.py`.
+- Added `verify.scene_contract.v2.composite.orm` and registered the tag in the
+  coverage registry.
+- Kept the non-superuser project-manager authorization proof and the real
+  `ui.contract.v2` handler/assembler chain.
+- Removed the industry XMLID dependency from `smart_core` verification.
+- Updated the Atomic descriptor test to derive `scene_key` through
+  `native_delegate_scene_key()` from the declared Menu/Action identity.
+- Scene Admission behavior was not relaxed.
+
+R2 validation:
+
+| Check | Result |
+| --- | --- |
+| `verify.ui_contract.v2.revalidation.orm` | 2 tests PASS |
+| `verify.scene_contract.v2.composite.orm` | 1 test PASS |
+| `verify.p0_contract_producer.p0a.descriptor_conformance` | 2 ORM tests plus descriptor decode PASS |
+| `scripts/ci/test_backend_suite_plan.py` | 89 tests PASS |
+| `verify.ci.precise_selection.unit` | 219 tests PASS |
+| `verify.test.coverage.registry` | 21 tests PASS |
