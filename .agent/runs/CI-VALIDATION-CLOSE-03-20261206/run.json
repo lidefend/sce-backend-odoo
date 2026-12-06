@@ -1,0 +1,67 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "480a81e03d04cc776683c7ba4e905fee7ef4df7c",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/CI-VALIDATION-CLOSE-03-20261206.yaml",
+    ".agent/runs/CI-VALIDATION-CLOSE-03-20261206/run.json",
+    "docs/audit/ci-validation-close-03/"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Read-only source audit and P4 bookkeeping; no runtime/DB changes"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "V4 startup ownership/sequence audit and registered ledger consistency only; no consumer implementation yet."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "New V4 draft against merged V3 main; existing required gates remain independent."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "checks": {
+    "ledger": {
+      "target": "verify.agent.ledger.unit",
+      "inputs": [
+        ".agent/active-runs.json",
+        ".agent/goals/CI-VALIDATION-CLOSE-03-20261206.yaml",
+        ".agent/runs/CI-VALIDATION-CLOSE-03-20261206/run.json"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Local frontend first: bind current source scope to V2 plan/source outputs, prove closure and original receipt authority before allowing any V3 reuse; retain dual-track legacy execution.",
+  "id": "CI-VALIDATION-CLOSE-03-20261206",
+  "branch": "audit/ci-validation-close-03-20261206",
+  "status": "active",
+  "goal": ".agent/goals/CI-VALIDATION-CLOSE-03-20261206.yaml",
+  "record": "docs/audit/ci-validation-close-03/README.md",
+  "results": {
+    "v3_merge": "480a81e03d04cc776683c7ba4e905fee7ef4df7c",
+    "v4": "startup_audit",
+    "local_frontend": "not_implemented",
+    "local_backend": "not_implemented",
+    "pr_backend": "not_implemented",
+    "pr_frontend": "not_implemented",
+    "release": "not_implemented",
+    "v5": "not_started",
+    "independent_review": "pending"
+  }
+}
