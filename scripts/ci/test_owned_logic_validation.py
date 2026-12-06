@@ -54,11 +54,30 @@ class OwnedLogicValidationTests(unittest.TestCase):
                 self.assertTrue(category["impact_selector"])
                 self.assertTrue(category["ownership_flags"])
                 self.assertTrue(category["execution_entrypoints"])
+                self.assertTrue(category["routing_fixture"]["path"])
+                self.assertTrue(category["routing_fixture"]["ownership_flags"])
+                self.assertTrue(category["obligation_target"])
                 for relative in category["execution_entrypoints"]:
                     self.assertTrue((validation.ROOT / relative).is_file(), relative)
                 self.assertTrue(
                     category["owned_targets"] or category.get("additional_obligation")
                 )
+
+    def test_responsibility_routing_rejects_inconsistent_fixture_scope(self) -> None:
+        payload = json.loads(
+            validation.RESPONSIBILITY_PATH.read_text(encoding="utf-8")
+        )
+        payload["categories"]["industry_business_model"]["routing_fixture"][
+            "ownership_flags"
+        ] = ["frontend_runtime"]
+        with tempfile.TemporaryDirectory() as temp_dir:
+            path = Path(temp_dir) / "responsibility.json"
+            path.write_text(json.dumps(payload), encoding="utf-8")
+            with self.assertRaisesRegex(
+                validation.BaselineError,
+                "routing fixture flags are invalid",
+            ):
+                validation.load_responsibility_matrix(path)
 
     def test_duplicate_or_invalid_targets_fail_closed(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:

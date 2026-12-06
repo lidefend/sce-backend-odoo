@@ -151,6 +151,17 @@ class Fixture:
             "smart_construction_core.tests.test_um_p3_payment_ledger_request_permission_orm:"
             "TestUmP3PaymentLedgerRequestPermissionOrm.test_a_b_and_multi_company_search_and_count",
         ]
+        database = 'sc_test_0123456789ab_0123456789ab'
+        business_log = (
+            '\n'.join(
+                '2026-12-06 08:00:00,000 1 INFO '
+                f'{database} odoo.addons.{case.split(":", 1)[0]}: '
+                f'Starting {case.split(":", 1)[1]} ...'
+                for case in cases
+            )
+            + '\n2026-12-06 08:00:01,000 1 INFO '
+            f'{database} odoo.tests.result: 0 failed, 0 error(s) of {len(cases)} tests\n'
+        ).encode()
         business_receipt = {
             'schema': 'local-test-execution/v1',
             'status': 'passed',
@@ -165,12 +176,12 @@ class Fixture:
             'dirty': '',
             'count': len(cases),
             'cases': cases,
-            'attempt_database': 'sc_test_0123456789ab_0123456789ab',
+            'attempt_database': database,
+            'log_sha256': hashlib.sha256(business_log).hexdigest(),
         }
         business_receipt_bytes = (
             json.dumps(business_receipt, indent=2, sort_keys=True) + '\n'
         ).encode()
-        business_log = b'exact release business completion execution\n'
         self.artifact(
             'professional_quality_gate.yml',
             f"release-business-completion-{professional['id']}-1-{self.head}",

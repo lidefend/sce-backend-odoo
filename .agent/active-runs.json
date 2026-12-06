@@ -233,6 +233,7 @@
     "fix/verify-system-closeout-01-r2a-clean-20261127": ".agent/runs/VERIFY-SYSTEM-CLOSEOUT-01-R2A/run.json",
     "refactor/backend-execution-chain-governance-20261202": ".agent/runs/BACKEND-EXECUTION-CHAIN-GOVERNANCE-20261202/run.json",
     "refactor/owned-logic-validation-governance-20261206": ".agent/runs/OWNED-LOGIC-VALIDATION-GOVERNANCE-20261206/run.json",
+    "fix/validation-r3-final-20261206": ".agent/runs/VALIDATION-R3-FINAL-20261206/run.json",
     "refactor/frontend-runtime-execution-efficiency-20261203": ".agent/runs/FRONTEND-RUNTIME-EXECUTION-EFFICIENCY-20261203/run.json",
     "refactor/p4-execution-efficiency-20261203": ".agent/runs/P4-EXECUTION-EFFICIENCY-01-20261203/run.json",
     "refactor/be00-be01-fact-closure-20261105": ".agent/runs/BE00-BE01-FACT-CLOSURE-20261105/run.json",

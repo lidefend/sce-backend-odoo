@@ -9,11 +9,16 @@ import json
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
-
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+
+from scripts.dev import local_test_runner
+
+
 CONFIG = ROOT / "config/ci/release_business_completion_v1.json"
 SCHEMA = "release-business-completion-evidence/v1"
 CONFIG_SCHEMA = "release-business-completion/v1"
@@ -76,20 +81,26 @@ def load_contract(path: Path = CONFIG) -> dict:
             ),
             None,
         )
-        if class_node is None or not any(
-            isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
-            and node.name == row.get("method")
-            for node in class_node.body
-        ):
+        method_node = next(
+            (
+                node
+                for node in (class_node.body if class_node else [])
+                if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+                and node.name == row.get("method")
+            ),
+            None,
+        )
+        if method_node is None:
             raise BusinessCompletionError(f"selector test identity is missing: {selector}")
+        method_source = ast.get_source_segment(source, method_node) or ""
         tokens = row.get("assertion_tokens")
         if (
             not isinstance(tokens, list)
             or not tokens
             or any(not isinstance(token, str) or not token for token in tokens)
-            or any(token not in source for token in tokens)
+            or any(token not in method_source for token in tokens)
         ):
-            raise BusinessCompletionError(f"selector assertion contract is missing: {selector}")
+            raise BusinessCompletionError(f"selector method assertion contract is missing: {selector}")
     obligations = payload.get("obligations")
     if not isinstance(obligations, list) or not obligations:
         raise BusinessCompletionError("release business-completion obligations are missing")
@@ -117,7 +128,31 @@ def _git(*args: str) -> str:
     return subprocess.check_output(["git", *args], cwd=ROOT, text=True).strip()
 
 
-def _receipt(document: dict, module: str, selectors: list[str]) -> Path:
+def _log_cases(log_bytes: bytes, module: str, database: str) -> list[str]:
+    text = log_bytes.decode("utf-8")
+    if re.search(r"^(?:FAIL|ERROR):", text, re.M):
+        raise BusinessCompletionError("release business-completion execution log contains a failure")
+    summary_rows = re.findall(
+        r"odoo\.tests\.result:.*?\b(\d+) failed\b.*?\b(\d+) error\(s\)",
+        text,
+    )
+    if not summary_rows or any(int(failed) or int(errors) for failed, errors in summary_rows):
+        raise BusinessCompletionError("release business-completion execution log has no clean result")
+    try:
+        return local_test_runner.outcome(text, module, database)
+    except ValueError as exc:
+        raise BusinessCompletionError(
+            f"release business-completion execution log identity mismatch: {exc}"
+        ) from exc
+
+
+def _receipt(
+    document: dict,
+    module: str,
+    selectors: list[str],
+    *,
+    log_bytes: bytes | None = None,
+) -> Path:
     if (
         document.get("schema") != "local-test-execution/v1"
         or document.get("status") != "passed"
@@ -137,6 +172,15 @@ def _receipt(document: dict, module: str, selectors: list[str]) -> Path:
         or any(not isinstance(case, str) for case in cases)
     ):
         raise BusinessCompletionError("release business-completion test receipt count is invalid")
+    database = document.get("attempt_database")
+    if not isinstance(database, str) or not local_test_runner.ATTEMPT_DATABASE_RE.fullmatch(database):
+        raise BusinessCompletionError("release business-completion receipt database is invalid")
+    if log_bytes is not None:
+        if document.get("log_sha256") != _sha256(log_bytes):
+            raise BusinessCompletionError("release business-completion receipt log hash mismatch")
+        actual = _log_cases(log_bytes, module, database)
+        if sorted(cases) != actual:
+            raise BusinessCompletionError("release business-completion receipt cases differ from execution log")
     for selector in selectors:
         suffix = selector.split(":", 1)[1]
         class_name, method_name = suffix.split(".", 1)
@@ -181,6 +225,8 @@ def verify_artifacts(
         raise BusinessCompletionError("release business-completion summary identity mismatch")
     if receipt.get("head") != head or receipt.get("status") != "passed":
         raise BusinessCompletionError("release business-completion receipt head/result mismatch")
+    if receipt.get("log_sha256") != _sha256(execution_log):
+        raise BusinessCompletionError("release business-completion receipt log hash mismatch")
     if (
         receipt.get("schema") != "local-test-execution/v1"
         or receipt.get("module") != contract["module"]
@@ -193,6 +239,13 @@ def verify_artifacts(
         or receipt.get("dirty")
     ):
         raise BusinessCompletionError("release business-completion receipt is not a clean exact pass")
+    actual_cases = _log_cases(
+        execution_log,
+        contract["module"],
+        str(receipt.get("attempt_database") or ""),
+    )
+    if actual_cases != sorted(receipt.get("cases") or []):
+        raise BusinessCompletionError("release business-completion artifact log cases mismatch")
     if receipt.get("count") != summary.get("count") or receipt.get("cases") != summary.get("cases"):
         raise BusinessCompletionError("release business-completion receipt cases mismatch")
     return {
@@ -250,6 +303,7 @@ def run(output: Path) -> int:
         raise BusinessCompletionError("release business-completion test count is below the contract")
     receipt_bytes = json.dumps(receipt, indent=2, sort_keys=True).encode() + b"\n"
     log_bytes = log_path.read_bytes()
+    _receipt(receipt, module, selectors, log_bytes=log_bytes)
     (output / "local-test-receipt.json").write_bytes(receipt_bytes)
     shutil.copyfile(log_path, output / "execution.log")
     summary = {

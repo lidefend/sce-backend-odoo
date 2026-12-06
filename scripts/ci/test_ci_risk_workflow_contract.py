@@ -322,6 +322,36 @@ class CIRiskWorkflowContractTests(unittest.TestCase):
         self.assertNotIn("backend_demo_suite", step["run"])
         self.assertNotIn("backend_acceptance_suite", step["run"])
 
+    def test_backend_closure_verdict_is_explicit_for_pr_and_empty_for_main_events(self):
+        jobs = yaml.safe_load(self.text("professional_quality_gate.yml"))["jobs"]
+        step = next(
+            item
+            for item in jobs["professional_quality_gate"]["steps"]
+            if item.get("name") == "Enforce complete backend closure"
+        )
+        cases = (
+            ("pull_request", "true", True),
+            ("pull_request", "false", True),
+            ("pull_request", "", False),
+            ("push", "", True),
+            ("schedule", "", True),
+            ("workflow_dispatch", "", True),
+            ("push", "true", False),
+        )
+        for event, value, passed in cases:
+            with self.subTest(event=event, value=value):
+                result = subprocess.run(
+                    ["bash", "-c", step["run"]],
+                    capture_output=True,
+                    env={
+                        **os.environ,
+                        "EVENT_NAME": event,
+                        "BACKEND_CLOSURE_REQUIRED": value,
+                    },
+                    text=True,
+                )
+                self.assertEqual(result.returncode == 0, passed, result.stderr)
+
     def test_professional_owned_logic_executes_every_shared_pr_channel(self) -> None:
         workflow = yaml.safe_load(self.text("professional_quality_gate.yml"))
         authorization = workflow["jobs"]["professional_authorization"]
@@ -415,6 +445,36 @@ class CIRiskWorkflowContractTests(unittest.TestCase):
             "needs.professional_authorization.outputs.candidate_requested",
             owned["env"]["CANDIDATE_REQUESTED"],
         )
+
+    def test_configuration_and_field_evidence_upload_real_receipt_and_log(self):
+        owned = yaml.safe_load(self.text("professional_quality_gate.yml"))["jobs"][
+            "owned_logic_checks"
+        ]
+        steps = owned["steps"]
+        for execute_name, upload_name, directory, env_name in (
+            (
+                "Execute configuration fact projection",
+                "Upload configuration fact evidence",
+                "configuration-fact-validation",
+                "SC_CONFIGURATION_FACT_EVIDENCE_DIR",
+            ),
+            (
+                "Execute native field contract projection",
+                "Upload native field contract evidence",
+                "native-field-validation",
+                "SC_NATIVE_FIELD_EVIDENCE_DIR",
+            ),
+        ):
+            with self.subTest(directory=directory):
+                execute = next(
+                    item for item in steps if item.get("name") == execute_name
+                )
+                upload = next(
+                    item for item in steps if item.get("name") == upload_name
+                )
+                self.assertIn(directory, execute["env"][env_name])
+                self.assertIn(directory, upload["with"]["path"])
+                self.assertNotIn("tee ", execute["run"])
 
     def test_professional_tool_and_full_baseline_prepare_locked_decoder_dependencies(self) -> None:
         workflow = yaml.safe_load(self.text("professional_quality_gate.yml"))

@@ -3,6 +3,7 @@ import ast
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 from lxml import etree
 
@@ -110,6 +111,17 @@ class TestConfigurationFactValidity(ProductCapabilityContractFacts):
                     expected = self.env.ref(xmlid if '.' in xmlid else 'smart_construction_core.' + xmlid)
                 elif field.get('type') == 'xml':
                     expected = ''.join(etree.tostring(child, encoding='unicode') for child in field)
+                    expected = re.sub(
+                        r'%\(([^)]+)\)d',
+                        lambda match: str(
+                            self.env.ref(
+                                match.group(1)
+                                if '.' in match.group(1)
+                                else 'smart_construction_core.' + match.group(1)
+                            ).id
+                        ),
+                        expected,
+                    )
                     # arch is a computed facade over arch_db; compare parsed XML,
                     # ignoring indentation only, not attributes or child order.
                     parser = etree.XMLParser(remove_blank_text=True)

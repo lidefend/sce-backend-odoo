@@ -98,6 +98,9 @@ class ProductCapabilityContractFacts(TransactionCase):
         from odoo.addons.smart_core.core.contract_version_negotiation import (
             WEB_CLIENT_CONTRACT_CAPABILITIES,
         )
+        from odoo.addons.smart_core.delivery.scene_shell_compiler import (
+            native_delegate_scene_key,
+        )
 
         params = {
             "op": op,
@@ -108,6 +111,17 @@ class ProductCapabilityContractFacts(TransactionCase):
             "accepted_contract_versions": ["2.7.x"],
             "client_contract_capabilities": list(WEB_CLIENT_CONTRACT_CAPABILITIES),
         }
+        if action or menu:
+            action_xmlid = (
+                action.get_external_id().get(action.id, "") if action else ""
+            )
+            menu_xmlid = menu.get_external_id().get(menu.id, "") if menu else ""
+            params["scene_key"] = native_delegate_scene_key(
+                menu_id=menu.id if menu else 0,
+                action_id=action.id if action else 0,
+                menu_xmlid=menu_xmlid,
+                action_xmlid=action_xmlid,
+            )
         if action:
             params["action_id"] = action.id
         if menu:

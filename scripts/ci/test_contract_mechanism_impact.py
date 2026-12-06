@@ -36,14 +36,14 @@ class ContractMechanismImpactTests(unittest.TestCase):
                 json.dumps(scope),
             ],
         ), patch.object(
-            impact.subprocess,
-            'run',
-            return_value=SimpleNamespace(returncode=0),
+            impact,
+            '_run_local_test_with_evidence',
+            return_value=0,
         ) as run:
             with self.assertRaises(SystemExit) as raised:
                 impact.main()
         self.assertEqual(raised.exception.code, 0)
-        env = run.call_args.kwargs['env']
+        env = run.call_args.args[1]
         self.assertEqual(json.loads(env['SC_CONFIGURATION_FACT_SCOPE']), scope)
 
     def test_field_test_dispatches_installed_changed_module_projection(self):
@@ -55,11 +55,7 @@ class ContractMechanismImpactTests(unittest.TestCase):
             'head': 'b' * 40,
             'modules': [{
                 'module': 'smart_construction_core',
-                'test_selector': (
-                    '/smart_construction_core:'
-                    'TestP0ContractDescriptorConformanceEvidence.'
-                    'test_native_model_field_projection'
-                ),
+                'test_selector': '/smart_core:TestNativeModelFieldProjectionEvidence',
                 'fields': [{
                     'path': 'addons/smart_construction_core/models/demo.py',
                     'model': 'demo.record',
@@ -80,20 +76,18 @@ class ContractMechanismImpactTests(unittest.TestCase):
                 json.dumps(scope),
             ],
         ), patch.object(
-            impact.subprocess,
-            'run',
-            return_value=SimpleNamespace(returncode=0),
+            impact,
+            '_run_local_test_with_evidence',
+            return_value=0,
         ) as run:
             with self.assertRaises(SystemExit) as raised:
                 impact.main()
         self.assertEqual(raised.exception.code, 0)
         command = run.call_args.args[0]
-        env = run.call_args.kwargs['env']
-        self.assertIn('MODULE=smart_construction_core', command)
+        env = run.call_args.args[1]
+        self.assertIn('MODULE=smart_core', command)
         self.assertIn(
-            'TEST_TAGS=/smart_construction_core:'
-            'TestP0ContractDescriptorConformanceEvidence.'
-            'test_native_model_field_projection',
+            'TEST_TAGS=/smart_core:TestNativeModelFieldProjectionEvidence',
             command,
         )
         self.assertEqual(
@@ -227,9 +221,16 @@ class ContractMechanismImpactTests(unittest.TestCase):
             git('init', '-q')
             git('config', 'user.email', 'ci@example.invalid')
             git('config', 'user.name', 'CI')
+            (root / 'addons/smart_core').mkdir(parents=True)
+            (root / 'addons/smart_core/__manifest__.py').write_text(
+                repr({'depends': ['base', 'web']})
+            )
             path = 'addons/smart_construction_core/models/demo_record.py'
             file = root / path
             file.parent.mkdir(parents=True)
+            (file.parents[1] / '__manifest__.py').write_text(
+                repr({'depends': ['smart_core']})
+            )
             file.write_text(
                 'from odoo import fields, models\n'
                 'class Demo(models.Model):\n'
@@ -337,6 +338,153 @@ class ContractMechanismImpactTests(unittest.TestCase):
                     base=base,
                     head='WORKTREE',
                 )
+            )
+
+    def test_native_field_positional_semantics_and_unknowns_block_fail_closed(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+
+            def git(*args):
+                return subprocess.run(
+                    ['git', *args],
+                    cwd=root,
+                    check=True,
+                    text=True,
+                    capture_output=True,
+                ).stdout.strip()
+
+            git('init', '-q')
+            git('config', 'user.email', 'ci@example.invalid')
+            git('config', 'user.name', 'CI')
+            (root / 'addons/smart_core').mkdir(parents=True)
+            (root / 'addons/smart_core/__manifest__.py').write_text(
+                repr({'depends': ['base', 'web']})
+            )
+            module = root / 'addons/smart_construction_core'
+            module.mkdir()
+            (module / '__manifest__.py').write_text(
+                repr({'depends': ['smart_core']})
+            )
+            path = 'addons/smart_construction_core/models/demo_record.py'
+            file = root / path
+            file.parent.mkdir()
+            file.write_text(
+                'from odoo import fields, models\n'
+                'class Demo(models.Model):\n'
+                '    _name = "demo.record"\n'
+                '    name = fields.Char("Old Name")\n'
+                '    children = fields.One2many("demo.child", "parent_id")\n'
+                '    state = fields.Selection([("draft", "Draft")])\n'
+            )
+            git('add', '.')
+            git('commit', '-qm', 'base')
+            base = git('rev-parse', 'HEAD')
+            file.write_text(
+                'from odoo import fields, models\n'
+                'class Demo(models.Model):\n'
+                '    _name = "demo.record"\n'
+                '    name = fields.Char("New Name")\n'
+                '    children = fields.One2many("demo.child", "owner_id")\n'
+                '    state = fields.Selection([("draft", "Draft"), ("done", "Done")])\n'
+            )
+            scope = impact.native_model_field_scope(
+                [path], root=root, base=base, head='WORKTREE'
+            )
+            self.assertEqual('ready', scope['mapping_status'], scope)
+            fields = {
+                row['field']: row['properties']
+                for row in scope['modules'][0]['fields']
+            }
+            self.assertEqual({'string': 'New Name'}, fields['name'])
+            self.assertEqual({'inverse_name': 'owner_id'}, fields['children'])
+            self.assertEqual(
+                {'selection': [('draft', 'Draft'), ('done', 'Done')]},
+                fields['state'],
+            )
+
+            file.write_text(
+                file.read_text().replace(
+                    'fields.Char("New Name")',
+                    'fields.Char("New Name", "unexpected")',
+                )
+            )
+            unsupported = impact.native_model_field_scope(
+                [path], root=root, base=base, head='WORKTREE'
+            )
+            self.assertEqual('blocked', unsupported['mapping_status'])
+            self.assertTrue(
+                any(
+                    'unsupported positional field argument index: 1' in reason
+                    for reason in unsupported['blocked_reasons']
+                )
+            )
+
+            file.write_text(
+                file.read_text().replace(
+                    'fields.Char("New Name", "unexpected")',
+                    'fields.Char(runtime_label)',
+                )
+            )
+            dynamic = impact.native_model_field_scope(
+                [path], root=root, base=base, head='WORKTREE'
+            )
+            self.assertEqual('blocked', dynamic['mapping_status'])
+            self.assertTrue(
+                any(
+                    'dynamic positional field argument' in reason
+                    for reason in dynamic['blocked_reasons']
+                )
+            )
+
+            file.write_text(
+                file.read_text().replace(
+                    'fields.Char(runtime_label)',
+                    'fields.Char(string="New Name")',
+                )
+            )
+            refactored = impact.native_model_field_scope(
+                [path], root=root, base=base, head='WORKTREE'
+            )
+            self.assertEqual('ready', refactored['mapping_status'], refactored)
+            name_field = next(
+                row
+                for row in refactored['modules'][0]['fields']
+                if row['field'] == 'name'
+            )
+            self.assertEqual({'string': 'New Name'}, name_field['properties'])
+
+            customer_path = 'customer_addons/customer_a/models/demo_record.py'
+            customer_file = root / customer_path
+            customer_file.parent.mkdir(parents=True)
+            customer_file.write_text(
+                'from odoo import fields, models\n'
+                'class CustomerDemo(models.Model):\n'
+                '    _name = "customer.demo"\n'
+                '    name = fields.Char("Old Name")\n'
+            )
+            customer_manifest = root / 'customer_addons/customer_a/__manifest__.py'
+            customer_manifest.write_text(repr({'depends': ['smart_core']}))
+            git('add', '.')
+            git('commit', '-qm', 'customer field baseline')
+            customer_base = git('rev-parse', 'HEAD')
+            customer_file.write_text(
+                customer_file.read_text().replace('Old Name', 'New Name')
+            )
+            self.assertEqual(
+                {'smart_core', 'customer_a'},
+                impact.module_dependency_closure('customer_a', root=root),
+            )
+            customer_manifest.unlink()
+            missing_manifest = impact.native_model_field_scope(
+                [customer_path],
+                root=root,
+                base=customer_base,
+                head='WORKTREE',
+            )
+            self.assertEqual('blocked', missing_manifest['mapping_status'])
+            self.assertIn(
+                'customer_a: dependency closure is not statically resolvable',
+                missing_manifest['blocked_reasons'],
             )
 
     def test_facts_are_inputs_not_mechanism_changes(self):

@@ -13,7 +13,9 @@ from functools import lru_cache
 import json
 from pathlib import Path, PurePosixPath
 import re
+import shutil
 import subprocess
+import sys
 from xml.etree import ElementTree
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -47,12 +49,16 @@ FIELD_CONTRACT_TYPES = {
     "Text": "text",
 }
 FIELD_STATIC_KWARGS = {
+    "column1",
+    "column2",
     "comodel_name",
     "company_dependent",
     "compute",
     "help",
+    "inverse_name",
     "inverse",
     "readonly",
+    "relation",
     "related",
     "required",
     "selection",
@@ -62,6 +68,32 @@ FIELD_UNRESOLVED_KWARGS = {
     "default",
     "domain",
     "groups",
+}
+LOCAL_TEST_RECEIPT = re.compile(r'^\[local\.test\] receipt=(.+)$', re.M)
+FIELD_POSITIONAL_ARGS = {
+    "Binary": {0: "string"},
+    "Boolean": {0: "string"},
+    "Char": {0: "string"},
+    "Date": {0: "string"},
+    "Datetime": {0: "string"},
+    "Float": {0: "string"},
+    "Html": {0: "string"},
+    "Image": {0: "string"},
+    "Integer": {0: "string"},
+    "Json": {0: "string"},
+    "Many2many": {
+        0: "comodel_name",
+        1: "relation",
+        2: "column1",
+        3: "column2",
+        4: "string",
+    },
+    "Many2one": {0: "comodel_name", 1: "string"},
+    "Monetary": {0: "string"},
+    "One2many": {0: "comodel_name", 1: "inverse_name", 2: "string"},
+    "Reference": {0: "string"},
+    "Selection": {0: "selection", 1: "string"},
+    "Text": {0: "string"},
 }
 
 
@@ -185,7 +217,119 @@ def _declared_fields(text, path):
     return result
 
 
-def _field_change_properties(old_call, new_call):
+def module_manifest_path(module, *, root=ROOT):
+    for folder in ("addons", "demo_addons", "customer_addons"):
+        path = root / folder / module / "__manifest__.py"
+        if path.is_file():
+            return path
+    return None
+
+
+def module_dependency_closure(module, *, root=ROOT):
+    """Return the static repository dependency closure for one installed module."""
+    closure = set()
+    pending = [module]
+    while pending:
+        current = pending.pop()
+        if current in closure:
+            continue
+        manifest = module_manifest_path(current, root=root)
+        if manifest is None:
+            if current == module:
+                return None
+            # Dependencies supplied by Odoo itself are outside this repository.
+            # They remain platform prerequisites; only repository-owned module
+            # manifests are traversed.
+            continue
+        closure.add(current)
+        try:
+            payload = ast.literal_eval(manifest.read_text(encoding="utf-8"))
+        except (OSError, SyntaxError, ValueError):
+            return None
+        depends = payload.get("depends") if isinstance(payload, dict) else None
+        if (
+            not isinstance(depends, list)
+            or any(not isinstance(item, str) or not item for item in depends)
+        ):
+            return None
+        pending.extend(depends)
+    return closure
+
+
+def _expected_case_suffixes(selectors):
+    result = []
+    for selector in selectors:
+        normalized = str(selector).removeprefix('*/')
+        if ':' not in normalized:
+            raise ValueError('invalid local.test selector')
+        result.append(':' + normalized.split(':', 1)[1])
+    return result
+
+
+def _run_local_test_with_evidence(
+    command,
+    env,
+    *,
+    evidence_dir=None,
+    expected_head='',
+    expected_selectors=(),
+):
+    result = subprocess.run(
+        command,
+        cwd=ROOT,
+        env=env,
+        text=True,
+        capture_output=True,
+    )
+    print(result.stdout, end='')
+    print(result.stderr, end='')
+    if result.returncode:
+        return result.returncode
+    match = LOCAL_TEST_RECEIPT.search(result.stdout)
+    if not match:
+        raise ValueError('local.test receipt path is missing')
+    receipt_path = Path(match.group(1).strip())
+    if not receipt_path.is_absolute():
+        receipt_path = ROOT / receipt_path
+    receipt_bytes = receipt_path.read_bytes()
+    receipt = json.loads(receipt_bytes)
+    if (
+        receipt.get('schema') != 'local-test-execution/v1'
+        or receipt.get('status') != 'passed'
+        or receipt.get('source_unchanged') is not True
+        or receipt.get('test_surface_unchanged') is not True
+        or receipt.get('profile_unchanged') is not True
+        or receipt.get('image_unchanged') is not True
+        or receipt.get('cleanup') not in {'removed_exact_carrier', 'absent'}
+        or type(receipt.get('count')) is not int
+        or receipt['count'] <= 0
+    ):
+        raise ValueError('local.test receipt is not a clean non-zero pass')
+    if expected_head and receipt.get('head') != expected_head:
+        raise ValueError('local.test receipt head drifted')
+    if os.environ.get('GITHUB_ACTIONS') == 'true' and receipt.get('dirty'):
+        raise ValueError('CI local.test receipt must be from a clean candidate')
+    log_path = Path(str(receipt.get('log') or ''))
+    if not log_path.is_absolute():
+        log_path = ROOT / log_path
+    log_bytes = log_path.read_bytes()
+    if receipt.get('log_sha256') != hashlib.sha256(log_bytes).hexdigest():
+        raise ValueError('local.test receipt log hash mismatch')
+    cases = receipt.get('cases')
+    if not isinstance(cases, list) or len(cases) != receipt['count']:
+        raise ValueError('local.test receipt case count mismatch')
+    for suffix in _expected_case_suffixes(expected_selectors):
+        if not any(suffix in case for case in cases):
+            raise ValueError('local.test receipt is missing the expected selector')
+    if evidence_dir is not None:
+        evidence_dir = Path(evidence_dir)
+        evidence_dir.mkdir(parents=True, exist_ok=True)
+        (evidence_dir / 'local-test-receipt.json').write_bytes(receipt_bytes)
+        shutil.copyfile(log_path, evidence_dir / 'execution.log')
+    return 0
+
+
+def _field_change_properties(old_call, new_call, *, field_name):
     call = new_call or old_call
     field_type = call.func.attr
     reasons = []
@@ -194,13 +338,74 @@ def _field_change_properties(old_call, new_call):
     if new_call is None:
         reasons.append("field removal requires an explicit result-mapping obligation")
         return field_type, {}, reasons
+    positionals = FIELD_POSITIONAL_ARGS.get(field_type)
+    if new_call.args and positionals is None:
+        reasons.append(
+            f"unsupported positional arguments for field type: {field_type}"
+        )
     old_keywords = {
         item.arg: item.value
         for item in (old_call.keywords if old_call is not None else [])
         if item.arg
     }
     new_keywords = {item.arg: item.value for item in new_call.keywords if item.arg}
+    new_keyword_properties = {
+        "relation" if name == "comodel_name" else name
+        for name in new_keywords
+    }
     properties = {}
+    property_sources = {}
+
+    def assign_property(name, value, source):
+        mapped = "relation" if name == "comodel_name" else name
+        if mapped == "string" and value is None:
+            value = field_name
+        if mapped in properties and properties[mapped] != value:
+            reasons.append(f"conflicting field declaration values: {mapped}")
+            return
+        properties[mapped] = value
+        property_sources[mapped] = source
+
+    if positionals is not None:
+        for index in range(max(
+            len(old_call.args) if old_call is not None else 0,
+            len(new_call.args),
+        )):
+            before = (
+                ast.dump(old_call.args[index])
+                if old_call is not None and index < len(old_call.args)
+                else ""
+            )
+            after = (
+                ast.dump(new_call.args[index])
+                if index < len(new_call.args)
+                else ""
+            )
+            if before == after:
+                continue
+            name = positionals.get(index)
+            if name is None:
+                reasons.append(f"unsupported positional field argument index: {index}")
+                continue
+            mapped = "relation" if name == "comodel_name" else name
+            if index >= len(new_call.args) and mapped in new_keyword_properties:
+                # The same semantic value moved from a positional argument to
+                # an equivalent keyword. The keyword delta below owns it.
+                continue
+            value = (
+                _literal_ast_value(new_call.args[index])
+                if index < len(new_call.args)
+                else None
+            )
+            if value is _UNRESOLVED:
+                reasons.append(
+                    f"dynamic positional field argument requires explicit mapping: {index}"
+                )
+                continue
+            if name == "comodel_name" and not isinstance(value, str):
+                reasons.append("dynamic relation target requires explicit mapping")
+                continue
+            assign_property(name, value, f"positional:{index}")
     for name in sorted(set(old_keywords) | set(new_keywords)):
         before = ast.dump(old_keywords[name]) if name in old_keywords else ""
         after = ast.dump(new_keywords[name]) if name in new_keywords else ""
@@ -212,28 +417,18 @@ def _field_change_properties(old_call, new_call):
         if name not in FIELD_STATIC_KWARGS:
             reasons.append(f"unsupported field declaration keyword: {name}")
             continue
+        mapped = "relation" if name == "comodel_name" else name
+        if (
+            name not in new_keywords
+            and property_sources.get(mapped, "").startswith("positional:")
+        ):
+            # The same semantic value moved from a keyword to a positional.
+            continue
         value = _literal_ast_value(new_keywords[name]) if name in new_keywords else None
         if value is _UNRESOLVED:
             reasons.append(f"dynamic field declaration requires explicit mapping: {name}")
             continue
-        properties["relation" if name == "comodel_name" else name] = value
-    old_relation = (
-        _literal_ast_value(old_call.args[0])
-        if old_call is not None and old_call.args and old_call.func.attr in RELATIONAL_FIELDS
-        else None
-    )
-    new_relation = (
-        _literal_ast_value(new_call.args[0])
-        if new_call.args and new_call.func.attr in RELATIONAL_FIELDS
-        else None
-    )
-    if old_call is None or old_relation != new_relation:
-        if new_relation is _UNRESOLVED or (
-            new_call.args and not isinstance(new_relation, str)
-        ):
-            reasons.append("dynamic relation target requires explicit mapping")
-        elif new_relation:
-            properties["relation"] = new_relation
+        assign_property(name, value, f"keyword:{name}")
     return field_type, properties, reasons
 
 
@@ -274,6 +469,7 @@ def native_model_field_scope(paths, *, root=ROOT, base="", head="WORKTREE"):
             field_type, properties, reasons = _field_change_properties(
                 old_row["call"] if old_row else None,
                 new_row["call"] if new_row else None,
+                field_name=identity[1],
             )
             if reasons:
                 blocked.extend(
@@ -287,14 +483,18 @@ def native_model_field_scope(paths, *, root=ROOT, base="", head="WORKTREE"):
                 "field_type": FIELD_CONTRACT_TYPES.get(field_type, field_type),
                 "properties": properties,
             })
+    for module in modules:
+        closure = module_dependency_closure(module, root=root)
+        if closure is None:
+            blocked.append(f"{module}: dependency closure is not statically resolvable")
+        elif "smart_core" not in closure:
+            blocked.append(
+                f"{module}: installed dependency closure does not include smart_core"
+            )
     module_rows = [
         {
             "module": module,
-            "test_selector": (
-                "/smart_construction_core:"
-                "TestP0ContractDescriptorConformanceEvidence."
-                "test_native_model_field_projection"
-            ),
+            "test_selector": "/smart_core:TestNativeModelFieldProjectionEvidence",
             "fields": sorted(fields, key=lambda row: (row["model"], row["field"])),
         }
         for module, fields in sorted(modules.items())
@@ -780,10 +980,28 @@ def main():
         if scope is None:
             raise SystemExit('configuration lane requires proven configuration-only scope; use owning targeted checks')
         env = dict(os.environ, SC_CONFIGURATION_FACT_SCOPE=json.dumps(scope))
-        raise SystemExit(subprocess.run(['make', '--no-print-directory', 'local.test.test',
-            'MODULE=' + CONFIG_MODULE, 'TEST_TAGS=' + ','.join(
-                '/' + selector.removeprefix('*/') for selector in scope.get('selectors', [scope['selector']]))],
-            cwd=ROOT, env=env).returncode)
+        selectors = [
+            '/' + selector.removeprefix('*/')
+            for selector in scope.get('selectors', [scope['selector']])
+        ]
+        try:
+            status = _run_local_test_with_evidence(
+                [
+                    'make',
+                    '--no-print-directory',
+                    'local.test.test',
+                    'MODULE=' + CONFIG_MODULE,
+                    'TEST_TAGS=' + ','.join(selectors),
+                ],
+                env,
+                evidence_dir=os.environ.get('SC_CONFIGURATION_FACT_EVIDENCE_DIR'),
+                expected_head=_git(ROOT, 'rev-parse', 'HEAD').strip(),
+                expected_selectors=selectors,
+            )
+        except (OSError, ValueError) as exc:
+            print(f'[configuration.fact] BLOCKED {exc}', file=sys.stderr)
+            raise SystemExit(2) from exc
+        raise SystemExit(status)
     if args.field_test:
         if not args.scope_json:
             parser.error('--field-test requires --scope-json')
@@ -798,6 +1016,8 @@ def main():
         modules = scope.get('modules')
         if not isinstance(modules, list):
             raise SystemExit('invalid native field module scope')
+        summaries = []
+        expected_head = _git(ROOT, 'rev-parse', 'HEAD').strip()
         for module_scope in modules:
             module = str(module_scope.get('module') or '')
             selector = str(module_scope.get('test_selector') or '')
@@ -813,22 +1033,65 @@ def main():
                     },
                     separators=(',', ':'),
                 ),
-                LOCAL_TEST_TEMPLATE_MODULE="smart_construction_core",
+                LOCAL_TEST_TEMPLATE_MODULE=module,
                 LOCAL_TEST_REUSE_DATABASE="1",
             )
-            status = subprocess.run(
-                [
-                    'make',
-                    '--no-print-directory',
-                    'local.test.test',
-                    'MODULE=smart_construction_core',
-                    'TEST_TAGS=' + selector,
-                ],
-                cwd=ROOT,
-                env=env,
-            ).returncode
+            module_evidence = None
+            evidence_root = os.environ.get('SC_NATIVE_FIELD_EVIDENCE_DIR')
+            if evidence_root:
+                module_evidence = Path(evidence_root) / module
+            try:
+                status = _run_local_test_with_evidence(
+                    [
+                        'make',
+                        '--no-print-directory',
+                        'local.test.test',
+                        'MODULE=smart_core',
+                        'TEST_TAGS=' + selector,
+                    ],
+                    env,
+                    evidence_dir=module_evidence,
+                    expected_head=expected_head,
+                    expected_selectors=[selector],
+                )
+            except (OSError, ValueError) as exc:
+                print(f'[native.field] BLOCKED {module}: {exc}', file=sys.stderr)
+                raise SystemExit(2) from exc
             if status:
                 raise SystemExit(status)
+            if module_evidence is not None:
+                receipt = json.loads(
+                    (module_evidence / 'local-test-receipt.json').read_text(
+                        encoding='utf-8'
+                    )
+                )
+                summaries.append({
+                    'module': module,
+                    'test_module': 'smart_core',
+                    'head': receipt['head'],
+                    'attempt_database': receipt['attempt_database'],
+                    'cases': receipt['cases'],
+                    'count': receipt['count'],
+                    'receipt_sha256': hashlib.sha256(
+                        (module_evidence / 'local-test-receipt.json').read_bytes()
+                    ).hexdigest(),
+                    'execution_log_sha256': receipt['log_sha256'],
+                })
+        if os.environ.get('SC_NATIVE_FIELD_EVIDENCE_DIR'):
+            evidence_root = Path(os.environ['SC_NATIVE_FIELD_EVIDENCE_DIR'])
+            evidence_root.mkdir(parents=True, exist_ok=True)
+            (evidence_root / 'native-field-summary.json').write_text(
+                json.dumps(
+                    {
+                        'schema_version': 'native-model-field-execution/v1',
+                        'head': expected_head,
+                        'modules': summaries,
+                    },
+                    indent=2,
+                    sort_keys=True,
+                ) + '\n',
+                encoding='utf-8',
+            )
         raise SystemExit(0)
     if not args.base:
         parser.error('--base is required unless --configuration-test is used')

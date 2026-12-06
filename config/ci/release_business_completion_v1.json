@@ -23,9 +23,8 @@
       "class": "TestApprovalContractClosure",
       "method": "test_payment_request_control_uses_the_same_contract_and_execution_boundary",
       "assertion_tokens": [
-        "project.project",
-        "construction.contract",
-        "payment.request",
+        "authorize_review_origin(",
+        "\"action_approval_decision\"",
         "payment.validation_status",
         "payment.state",
         "\"approved\""
@@ -51,7 +50,7 @@
       "assertion_tokens": [
         "_visible_event_ids",
         "self.event_b",
-        "payment.request",
+        "payment.ledger",
         "search_count"
       ]
     }
