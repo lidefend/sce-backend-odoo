@@ -419,6 +419,20 @@ class ChangeImpactPlannerTests(unittest.TestCase):
             {"delivery.change_impact_planner"},
         )
 
+    def test_evidence_tools_require_dedicated_l4_check(self) -> None:
+        for path in sorted(planner.EVIDENCE_TOOL_PATHS):
+            with self.subTest(path=path):
+                plan = self.plan([item(path, "value = 1\n", "value = 2\n")])
+                self.assertEqual(plan["status"], "planned")
+                self.assertEqual({row["layer"] for row in plan["obligations"]}, {"L4"})
+                self.assertEqual({row["id"] for row in plan["checks"]}, {"delivery.evidence_identity"})
+                self.assertTrue(plan["coverage"]["assertion_closure"])
+                self.assertEqual({row["decision"] for row in plan["decisions"]}, {"RUN"})
+
+    def test_neighboring_unregistered_ops_tool_still_blocks(self) -> None:
+        plan = self.plan([item("scripts/ops/unknown_evidence_tool.py", "value = 1\n", "value = 2\n")])
+        self.assertEqual(plan["status"], "blocked")
+
 
 if __name__ == "__main__":
     unittest.main()

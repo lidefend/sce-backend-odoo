@@ -14,7 +14,9 @@
     "scripts/verify/test_frontend_dev_incremental.py",
     "make/ci.mk",
     "docs/engineering_convergence/",
-    ".agent/EXECUTION_PITFALLS.md"
+    ".agent/EXECUTION_PITFALLS.md",
+    "scripts/ops/change_impact_planner.py",
+    "scripts/ops/test_change_impact_planner.py"
   ],
   "environment": {
     "kind": "offline",
@@ -84,6 +86,14 @@
         "make/ci.mk"
       ],
       "kind": "offline"
+    },
+    "semantic": {
+      "target": "verify.change_impact.plan.unit",
+      "inputs": [
+        "scripts/ops/change_impact_planner.py",
+        "scripts/ops/test_change_impact_planner.py"
+      ],
+      "kind": "offline"
     }
   },
   "blockers": [],
@@ -111,6 +121,13 @@
       "pitfall": "PIT-114",
       "receipt": ".runtime/agent-runs/CI-VALIDATION-CLOSE-03-20261206/local-checks/plan.json",
       "reason": "Outer Make overrides leaked into nested dry-run fixture; source isolation repaired; failed record retained, not relabeled."
+    },
+    "mapping_failure": {
+      "candidate": "0e4ed5f32eb5b45efecbfab611ab9dfd2731a304",
+      "classification": "validation_tool_defect",
+      "pitfall": "PIT-088",
+      "receipt": ".runtime/agent-runs/CI-VALIDATION-CLOSE-03-20261206/local-final-checks/plan.json",
+      "reason": "V3 evidence paths lacked semantic obligation mapping; bounded registration and dedicated evidence Check added; unknown neighboring paths remain blocked."
     }
   }
 }

@@ -117,9 +117,9 @@ Generated from repository source files. This report is informational during the 
 | 1432 | Python source | `scripts/product/build_capability_productization_v1.py` |
 | 1430 | Python source | `scripts/ci/backend_suite_plan.py` |
 | 1424 | Python source | `addons/smart_construction_core/tests/test_usage_performance_native_lowcode.py` |
+| 1418 | Python source | `scripts/ops/change_impact_planner.py` |
 | 1409 | Python source | `scripts/ci/test_ci_risk_workflow_contract.py` |
 | 1397 | Python source | `addons/smart_core/model/ui_menu_config_policy.py` |
-| 1394 | Python source | `scripts/ops/change_impact_planner.py` |
 | 1376 | XML data/view | `addons/smart_construction_scene/data/sc_scene_layout.xml` |
 | 1374 | Python source | `addons/smart_construction_core/models/support/contract_center.py` |
 | 1368 | JavaScript source | `addons/smart_construction_core/static/src/js/sc_sidebar.js` |

@@ -34,7 +34,9 @@
         "scripts/verify/test_frontend_dev_incremental.py",
         "make/ci.mk",
         "docs/engineering_convergence/",
-        ".agent/EXECUTION_PITFALLS.md"
+        ".agent/EXECUTION_PITFALLS.md",
+        "scripts/ops/change_impact_planner.py",
+        "scripts/ops/test_change_impact_planner.py"
       ],
       "product_behavior": "No product behavior change; opt-in Local frontend dual-track tooling"
     },
