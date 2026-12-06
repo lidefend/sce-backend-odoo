@@ -15,6 +15,8 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
+import shutil
 from pathlib import Path
 from typing import Any
 
@@ -40,6 +42,11 @@ def _canonical_sha(value: Any) -> str:
 
 def _valid_id(value: Any) -> bool:
     return isinstance(value, str) and bool(value.strip()) and value == value.strip()
+
+
+def _id_list(value: Any, *, nonempty: bool = True) -> bool:
+    return (isinstance(value, list) and (bool(value) or not nonempty)
+            and all(_valid_id(item) for item in value) and len(value) == len(set(value)))
 
 
 def _decision(
@@ -91,7 +98,7 @@ def normalize_plan(
 
     if source.get("status") != "planned":
         block("validation.source_status", "semantic planner is blocked or has an invalid status")
-    if (source.get("coverage") or {}).get("assertion_closure") is not True:
+    if not isinstance(source.get("coverage"), dict) or source["coverage"].get("assertion_closure") is not True:
         block("validation.assertion_closure", "semantic planner has not proven assertion closure")
     checks = source["checks"]
     check_ids: set[str] = set()
@@ -142,10 +149,61 @@ def normalize_plan(
     for check_id in sorted(check_ids - seen):
         block(check_id, "selected check has no execution decision")
 
-    obligation_layers = {
-        row["layer"] for row in source["obligations"]
-        if isinstance(row, dict) and _valid_id(row.get("layer"))
-    }
+    # Validate the source's declared relationships, without selecting new checks.
+    facts = source.get("change_facts")
+    fact_sources: dict[str, set[str]] = {}
+    if not isinstance(facts, list):
+        block("validation.fact.invalid", "change facts must be a list")
+        facts = []
+    for fact in facts:
+        if (not isinstance(fact, dict) or not _valid_id(fact.get("path"))
+                or not _id_list(fact.get("obligation_ids"), nonempty=False)):
+            block("validation.fact.invalid", "change fact requires a path and obligation references")
+            continue
+        for obligation_id in fact["obligation_ids"]:
+            fact_sources.setdefault(obligation_id, set()).add(fact["path"])
+
+    blocked_check_ids = {row["check_id"] for row in decisions if row["decision"] == "BLOCK"}
+    covered: set[str] = set()
+    for check in checks:
+        if not isinstance(check, dict) or not _valid_id(check.get("id")):
+            continue
+        declared = change_impact_planner.CHECKS.get(check["id"], {})
+        if (not _valid_id(check.get("entrypoint"))
+                or not _id_list(check.get("covers"), nonempty=False)
+                or not _id_list(check.get("covered_assertions"), nonempty=False)
+                or not set(check["covered_assertions"]).issubset(check["covers"])
+                or check["entrypoint"] != declared.get("entrypoint")
+                or not set(check["covers"]).issubset(declared.get("covers", []))):
+            block(check["id"], "check has invalid entrypoint or inconsistent assertion coverage")
+        elif check["id"] not in blocked_check_ids:
+            covered.update(check["covered_assertions"])
+
+    obligation_layers: set[str] = set()
+    obligation_ids: set[str] = set()
+    for row in source["obligations"]:
+        if not isinstance(row, dict) or not _valid_id(row.get("id")):
+            block("validation.obligation.invalid", "obligation requires a nonempty string ID")
+            continue
+        identifier = row["id"]
+        if identifier in obligation_ids:
+            block("validation.obligation.invalid", f"duplicate obligation ID: {identifier}")
+            continue
+        obligation_ids.add(identifier)
+        if (not _valid_id(row.get("layer")) or row["layer"] not in change_impact_planner.LAYER_ORDER
+                or not _id_list(row.get("required_assertions")) or not _id_list(row.get("sources"))):
+            block("validation.obligation.invalid", f"malformed obligation: {identifier}")
+            continue
+        if set(row["sources"]) != fact_sources.get(identifier, set()):
+            block("validation.obligation.source", f"obligation sources do not match change facts: {identifier}")
+            continue
+        missing = set(row["required_assertions"]) - covered
+        if missing:
+            block("validation.obligation.coverage", f"uncovered obligation {identifier}: {', '.join(sorted(missing))}")
+            continue
+        obligation_layers.add(row["layer"])
+    for identifier in sorted(fact_sources.keys() - obligation_ids):
+        block("validation.obligation.missing", f"change fact references a missing obligation: {identifier}")
     dispositions = source.get("layer_disposition")
     if not isinstance(dispositions, list):
         block("validation.layer.invalid", "layer dispositions must be a list")
@@ -189,6 +247,9 @@ def normalize_plan(
             scope="layer",
             reverse_condition=str(row.get("reverse_condition") or "").strip(),
         ))
+    for layer in ("L1", "L2", "L3"):
+        if layer not in seen_layers:
+            block(f"validation.layer.{layer.lower()}", "missing required layer disposition")
 
     for unknown in source.get("unknowns") or []:
         decisions.append(_decision(
@@ -301,32 +362,96 @@ def build_plan(
     evidence: dict[str, Any] | None = None,
     graph_output: Path | None = None,
     source_output: Path | None = None,
+    output: Path | None = None,
 ) -> dict[str, Any]:
     resolved_base = _git("rev-parse", base)
     resolved_head = _git("rev-parse", "HEAD" if worktree else head)
     dirty_digest = _worktree_digest() if worktree else None
-    source = change_impact_planner.plan_from_git(
-        base=resolved_base,
-        head=resolved_head,
-        paths=paths,
-        worktree=worktree,
-        evidence=evidence,
-        graph_output=graph_output,
-    )
-    tree_sha = _git("rev-parse", f"{resolved_head}^{{tree}}")
-    if worktree and (dirty_digest != _worktree_digest() or resolved_head != _git("rev-parse", "HEAD")):
-        raise ValueError("worktree changed while planning")
-    if source.get("identity") != {"base": resolved_base, "head": resolved_head}:
-        raise ValueError("semantic planner returned a different candidate identity")
-    plan = normalize_plan(source, stage=stage, tree_sha=tree_sha, dirty_worktree_sha256=dirty_digest)
-    if source_output is not None:
-        _write_plan(source_output, source)
+    destinations = [p.resolve() for p in (output, source_output, graph_output) if p is not None]
+    if len(destinations) != len(set(destinations)):
+        raise ValueError("plan, source and graph outputs must use distinct paths")
+    # The legacy planner may write its graph before returning. Keep that write
+    # private until candidate identity and all adapter invariants are checked.
+    with tempfile.TemporaryDirectory(prefix="validation-plan-") as temporary:
+        staged_graph = Path(temporary) / "graph.json" if graph_output is not None else None
+        source = change_impact_planner.plan_from_git(
+            base=resolved_base,
+            head=resolved_head,
+            paths=paths,
+            worktree=worktree,
+            evidence=evidence,
+            graph_output=staged_graph,
+        )
+        tree_sha = _git("rev-parse", f"{resolved_head}^{{tree}}")
+        if worktree and (dirty_digest != _worktree_digest() or resolved_head != _git("rev-parse", "HEAD")):
+            raise ValueError("worktree changed while planning")
+        if source.get("identity") != {"base": resolved_base, "head": resolved_head}:
+            raise ValueError("semantic planner returned a different candidate identity")
+        plan = normalize_plan(source, stage=stage, tree_sha=tree_sha, dirty_worktree_sha256=dirty_digest)
+        if plan["status"] == "blocked":
+            return plan  # CLI reports failure; no formal output is published.
+        outputs = {}
+        for destination, value in ((source_output, source), (output, plan)):
+            if destination is not None:
+                outputs[destination] = (json.dumps(value, ensure_ascii=False, indent=2, sort_keys=True) + "\n").encode()
+        if graph_output is not None:
+            if staged_graph.is_file():
+                outputs[graph_output] = staged_graph.read_bytes()
+            elif source.get("semantic_graph") is None:
+                # Governance-only analysis intentionally does not build a graph.
+                # Replace any stale graph with the explicit JSON absence value.
+                outputs[graph_output] = b"null\n"
+            else:
+                raise ValueError("semantic planner did not produce the requested graph")
+        _publish_outputs(outputs)
     return plan
 
 
-def _write_plan(path: Path, plan: dict[str, Any]) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(plan, ensure_ascii=False, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+def _publish_outputs(outputs: dict[Path, bytes]) -> None:
+    """Stage all files first; replace each atomically and roll back on I/O errors.
+
+    Separate paths cannot form a crash-atomic filesystem transaction. The caller
+    must use the successful command result; this guarantees no publication before
+    validation and restores prior files for caught publication failures.
+    """
+    staged: dict[Path, Path] = {}
+    backups: dict[Path, Path | None] = {}
+    published: list[Path] = []
+    preserve_backups = False
+    try:
+        for destination, content in outputs.items():
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            if destination.is_symlink() or (destination.exists() and not destination.is_file()):
+                raise ValueError("plan output must be a regular file")
+            with tempfile.NamedTemporaryFile(dir=destination.parent, prefix=".validation-", delete=False) as handle:
+                staged[destination] = Path(handle.name)
+                handle.write(content)
+                handle.flush()
+                os.fsync(handle.fileno())
+            backups[destination] = None
+            if destination.exists():
+                with tempfile.NamedTemporaryFile(dir=destination.parent, prefix=".validation-backup-", delete=False) as handle:
+                    backups[destination] = Path(handle.name)
+                shutil.copy2(destination, backups[destination])
+        for destination, temporary in staged.items():
+            os.replace(temporary, destination)
+            published.append(destination)
+    except BaseException:
+        try:
+            for destination in reversed(published):
+                backup = backups[destination]
+                if backup is None:
+                    destination.unlink()
+                else:
+                    os.replace(backup, destination)
+        except BaseException:
+            preserve_backups = True  # Retain recoverable bytes if storage also refuses rollback.
+            raise
+        raise
+    finally:
+        for temporary in [*staged.values(), *([] if preserve_backups else backups.values())]:
+            if temporary is not None:
+                temporary.unlink(missing_ok=True)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -358,8 +483,8 @@ def main(argv: list[str] | None = None) -> int:
         evidence=evidence,
         graph_output=args.graph_output,
         source_output=args.source_output,
+        output=args.output,
     )
-    _write_plan(args.output, plan)
     print(json.dumps({
         "status": plan["status"],
         "stage": args.stage,

@@ -157,3 +157,19 @@ required checks. No approval from the reviewed HEAD carries forward. V3/V4/V5
 remain incomplete; this revision does not begin their implementation, switch
 executors or modify product source. Revert the R3 correction commit to return
 to the reviewed adapter; required CI gates remain in force either way.
+
+## R4 owner re-review remediation
+
+Review of `6eb980323f3994fb1f50bc820542c65b5aefde9a` identified missing
+Layer declarations, malformed/uncovered obligations, early Graph publication
+and incomplete dirty-to-commit evidence binding. R4 addresses only these P4
+adapter boundaries. The original semantic analysis engine and required CI
+remain unchanged. See `05_v2_shadow_plan_adapter.md` for failure behavior and
+output publication limits.
+
+All requested validation will be executed on the committed R4 candidate. The
+run's `results.r4.exact_candidate_receipt` is the authoritative post-commit
+identity/log index, also summarized in the PR. Pre-commit development checks
+and prior R3 results are not substituted for this evidence. Until that receipt
+is populated and new exact-head CI plus owner re-review pass, status remains
+verification_pending. No merge, deployment or V3 work is authorized here.

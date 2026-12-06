@@ -97,7 +97,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Update PR 1145 with the R3 commit, verify published identity, then wait for owner independent re-review and all required checks at that exact HEAD. Do not merge or start V3.",
+  "next_exact_step": "Commit R4 after generated evidence preparation; run all specified checks on that clean exact HEAD, populate the indexed immutable receipt with base/head/tree and per-log hashes, update PR 1145 and wait for owner re-review plus required CI. No merge or V3.",
   "id": "CI-VALIDATION-CLOSE-01-20261206",
   "branch": "audit/ci-validation-close-01-20261206",
   "status": "verification_pending",
@@ -189,6 +189,24 @@
         "status": "passed",
         "entrypoint": "make ci.delivery.freeze.prepare",
         "log": ".runtime/ci-validation-close-01-r3-freeze.log"
+      },
+      "remote_integration": "pending_new_head",
+      "independent_review": "pending_owner_rereview",
+      "scope": "Historical dirty-worktree results only; not accepted as R4 or exact-candidate evidence."
+    },
+    "r4": {
+      "status": "verification_pending",
+      "base_sha": "89be717d2de62729ef4333e3988cc9089592acf3",
+      "reviewed_head": "6eb980323f3994fb1f50bc820542c65b5aefde9a",
+      "exact_candidate_receipt": ".runtime/agent-runs/CI-VALIDATION-CLOSE-01-20261206/r4-exact-head.json",
+      "identity_policy": "Execute every requested check after committing the fix. The immutable post-commit receipt contains full base/head/tree, per-command before/after identity, exit status, original log and SHA256. Publish these identities and hashes in PR 1145. This tracked index does not claim its own future commit SHA.",
+      "development_failure": {
+        "status": "failed_then_corrected",
+        "classification": "validation_tool_defect",
+        "pitfall_id": "PIT-017",
+        "log": ".runtime/ci-validation-close-01-r4-development-entry.log",
+        "cause": "Governance-only semantic analysis deliberately has no graph; adapter incorrectly required a graph file.",
+        "correction": "Publish explicit JSON null when source semantic_graph is absent; preserve graphless planner behavior."
       },
       "remote_integration": "pending_new_head",
       "independent_review": "pending_owner_rereview"

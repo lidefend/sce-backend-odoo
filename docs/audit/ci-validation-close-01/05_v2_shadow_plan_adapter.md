@@ -88,3 +88,36 @@ replays, 362 selector tests, and the CI workflow contract suite passed. The real
 combined Make invocation emitted matching unified/source plans (3 RUN, 3 layer
 SKIP, 0 BLOCK). Logs and subsequent iteration/remote state are indexed in the
 same run; these results do not establish a measured system-wide speedup.
+
+## R4 integrity and publication boundary
+
+The adapter now requires L1, L2 and L3 dispositions exactly once. L4 remains a
+delivery-governance obligation and is not required in this disposition set.
+Every obligation is structurally validated (unique nonempty ID, legal layer,
+nonempty unique assertion/source lists). Its sources must match change facts
+that reference its ID. Every assertion must be covered by a valid selected
+check/decision, and the check target and claimed coverage must agree with the
+existing planner registry. Invalid rows are diagnosed, never silently filtered
+into a successful plan. Upstream assertion_closure alone is insufficient.
+
+The existing planner writes a graph only to a private temporary path. After
+source identity, worktree identity and adapter validation pass, all requested
+outputs are staged, then individually atomically replaced. Caught publication
+errors restore prior outputs; failed identity or blocked plans leave all formal
+outputs unchanged. Governance-only analysis intentionally has no graph and
+publishes JSON null to replace a stale graph. No second analysis is introduced.
+Separate output paths cannot provide crash-atomic multi-file transactions;
+consumers must require a successful command result. If storage also refuses
+rollback, recovery backups are retained and the command fails.
+
+R4 evidence is collected after the implementation commit on a clean exact HEAD.
+The tracked run indexes `.runtime/agent-runs/CI-VALIDATION-CLOSE-01-20261206/`
+`r4-exact-head.json`; that immutable receipt records full Base/HEAD/Tree, each
+command's start/end identity, exit result, log path and SHA256. PR 1145 reproduces
+the complete candidate identity and command/hash table for independent review.
+A Git commit cannot embed its own SHA without changing that SHA, so post-commit
+identity is retained in this indexed receipt and the PR, not falsely attached
+to a dirty pre-commit PASS. R3 dirty results remain historical only.
+
+V2 remains shadow-only. V3 evidence architecture, V4 stage-specific execution
+and V5 measured dual-run are not implemented by this correction.

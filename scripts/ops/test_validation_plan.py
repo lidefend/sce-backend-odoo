@@ -22,7 +22,7 @@ def source_plan(**overrides):
         "schema": "change_impact_plan.v2",
         "identity": {"base": BASE, "head": HEAD},
         "status": "planned",
-        "change_facts": [{"id": "cf:1", "path": "docs/example.md"}],
+        "change_facts": [{"id": "cf:1", "path": "docs/example.md", "obligation_ids": ["L4.docs"]}],
         "obligations": [{
             "id": "L4.docs",
             "layer": "L4",
@@ -31,7 +31,8 @@ def source_plan(**overrides):
         }],
         "checks": [{
             "id": "delivery.docs_links",
-            "entrypoint": "make verify.docs.links",
+            "entrypoint": "ENV=dev make verify.docs.links",
+            "covers": ["docs.links_and_governance"],
             "covered_assertions": ["docs.links_and_governance"],
         }],
         "decisions": [{
@@ -119,7 +120,7 @@ class ValidationPlanTests(unittest.TestCase):
         self.assertEqual(plan["status"], "blocked")
         self.assertEqual(
             [row["check_id"] for row in plan["decisions"] if row["decision"] == "BLOCK"],
-            ["delivery.docs_links", "validation.execution_decision"],
+            ["delivery.docs_links", "validation.execution_decision", "validation.obligation.coverage"],
         )
 
     def test_blocked_source_cannot_become_planned(self):
@@ -268,6 +269,7 @@ class ValidationPlanTests(unittest.TestCase):
                 git("-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-qm", "initial")
                 base = git("rev-parse", "HEAD")
                 def analyze(**kwargs):
+                    kwargs["graph_output"].write_text('{"new_graph": true}')
                     if mutation == "head":
                         git("-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "--allow-empty", "-qm", "new head")
                     else:
@@ -276,16 +278,148 @@ class ValidationPlanTests(unittest.TestCase):
                             git("add", "tracked.md")
                     return source_plan(identity={"base": base, "head": base})
                 with patch.object(validation_plan, "ROOT", root), patch.object(validation_plan.change_impact_planner, "plan_from_git", side_effect=analyze):
-                    raw = root / "raw.json"
+                    output_root = root / ".git" / "outputs"
+                    output_root.mkdir()
+                    raw, plan, graph = [output_root / name for name in ("raw.json", "plan.json", "graph.json")]
+                    for destination in (raw, plan, graph):
+                        destination.write_text("previous valid output")
                     with self.assertRaisesRegex(ValueError, "worktree changed while planning"):
-                        validation_plan.build_plan(base=base, head=base, stage="local", worktree=True, source_output=raw)
-                    self.assertFalse(raw.exists())
+                        validation_plan.build_plan(base=base, head=base, stage="local", worktree=True,
+                                                   source_output=raw, output=plan, graph_output=graph)
+                    for destination in (raw, plan, graph):
+                        self.assertEqual(destination.read_text(), "previous valid output")
+                    self.assertEqual(sorted(p.name for p in output_root.iterdir()), ["graph.json", "plan.json", "raw.json"])
 
     def test_skip_requires_reverse_condition(self):
         source = source_plan()
         source["layer_disposition"][0].pop("reverse_condition")
         plan = validation_plan.normalize_plan(source, stage="local", tree_sha=TREE)
         self.assertEqual(plan["status"], "blocked")
+
+    def assert_missing_layer_blocks(self, layer):
+        source = source_plan()
+        source["layer_disposition"] = [r for r in source["layer_disposition"] if r["layer"] != layer]
+        plan = validation_plan.normalize_plan(source, stage="local", tree_sha=TREE)
+        self.assertEqual(plan["status"], "blocked")
+        self.assertTrue(any(r["check_id"] == f"validation.layer.{layer.lower()}" and r["decision"] == "BLOCK" for r in plan["decisions"]))
+
+    def test_missing_l1_blocks(self):
+        self.assert_missing_layer_blocks("L1")
+
+    def test_missing_l2_blocks(self):
+        self.assert_missing_layer_blocks("L2")
+
+    def test_missing_l3_blocks(self):
+        self.assert_missing_layer_blocks("L3")
+
+    def test_l4_obligation_does_not_require_l4_disposition(self):
+        self.assertEqual(validation_plan.normalize_plan(source_plan(), stage="local", tree_sha=TREE)["status"], "planned")
+
+    def test_malformed_obligations_block_even_with_claimed_closure(self):
+        for row in ({}, None, "obligation", 42):
+            with self.subTest(row=row):
+                source = source_plan()
+                source["obligations"].append(row)
+                self.assertEqual(validation_plan.normalize_plan(source, stage="local", tree_sha=TREE)["status"], "blocked")
+
+    def test_obligation_structure_and_assertion_sets_are_required(self):
+        for key, values in {
+            "id": (None, "", 1), "layer": (None, "L99", []),
+            "required_assertions": (None, [], "assertion", [""], [1], ["same", "same"]),
+            "sources": (None, [], ["unknown.py"], [1]),
+        }.items():
+            for value in values:
+                with self.subTest(key=key, value=value):
+                    source = source_plan()
+                    source["obligations"][0][key] = value
+                    self.assertEqual(validation_plan.normalize_plan(source, stage="local", tree_sha=TREE)["status"], "blocked")
+
+    def test_duplicate_obligation_ids_block_including_conflicting_assertions(self):
+        for assertions in (["docs.links_and_governance"], ["different.assertion"]):
+            source = source_plan()
+            source["obligations"].append({**source["obligations"][0], "required_assertions": assertions})
+            plan = validation_plan.normalize_plan(source, stage="local", tree_sha=TREE)
+            self.assertEqual(plan["status"], "blocked")
+            self.assertTrue(any("duplicate obligation" in r["reason"] for r in plan["decisions"]))
+
+    def test_missing_obligation_for_change_fact_blocks(self):
+        plan = validation_plan.normalize_plan(source_plan(obligations=[]), stage="local", tree_sha=TREE)
+        self.assertEqual(plan["status"], "blocked")
+
+    def test_obligation_source_requires_actual_fact_reference(self):
+        source = source_plan()
+        source["change_facts"][0]["obligation_ids"] = []
+        self.assertEqual(validation_plan.normalize_plan(source, stage="local", tree_sha=TREE)["status"], "blocked")
+
+    def test_uncovered_obligation_blocks_even_when_source_claims_closure(self):
+        source = source_plan()
+        source["obligations"][0]["required_assertions"].append("not.covered")
+        self.assertEqual(validation_plan.normalize_plan(source, stage="local", tree_sha=TREE)["status"], "blocked")
+
+    def test_check_coverage_must_match_its_declared_assertions_and_target(self):
+        for changes in ({"covers": []}, {"covered_assertions": []}, {"entrypoint": ""}, {"entrypoint": "make unknown.target"}, {"covers": ["unrelated"]}, {"covered_assertions": [1]}):
+            with self.subTest(changes=changes):
+                source = source_plan()
+                source["checks"][0].update(changes)
+                self.assertEqual(validation_plan.normalize_plan(source, stage="local", tree_sha=TREE)["status"], "blocked")
+
+    def test_three_outputs_publish_only_after_successful_validation(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            raw, plan, graph = [root / name for name in ("raw.json", "plan.json", "graph.json")]
+            def analyze(**kwargs):
+                self.assertNotEqual(kwargs["graph_output"], graph)
+                self.assertFalse(any(p.exists() for p in (raw, plan, graph)))
+                kwargs["graph_output"].write_text('{"graph": "valid"}')
+                return source_plan()
+            with patch.object(validation_plan, "_git", side_effect=[BASE, HEAD, TREE]), patch.object(validation_plan.change_impact_planner, "plan_from_git", side_effect=analyze) as planner:
+                validation_plan.build_plan(base=BASE, head=HEAD, stage="local", source_output=raw, output=plan, graph_output=graph)
+                planner.assert_called_once()
+            self.assertEqual(json.loads(graph.read_text()), {"graph": "valid"})
+            self.assertEqual(json.loads(raw.read_text()), source_plan())
+            self.assertEqual(json.loads(plan.read_text())["status"], "planned")
+            self.assertEqual(len(list(root.iterdir())), 3)
+
+    def test_blocked_plan_leaves_all_outputs_unchanged(self):
+        with tempfile.TemporaryDirectory() as directory:
+            outputs = [Path(directory) / name for name in ("raw.json", "plan.json", "graph.json")]
+            for path in outputs:
+                path.write_text("old")
+            def analyze(**kwargs):
+                kwargs["graph_output"].write_text('{}')
+                return source_plan(obligations=[{}])
+            with patch.object(validation_plan, "_git", side_effect=[BASE, HEAD, TREE]), patch.object(validation_plan.change_impact_planner, "plan_from_git", side_effect=analyze):
+                result = validation_plan.build_plan(base=BASE, head=HEAD, stage="local", source_output=outputs[0], output=outputs[1], graph_output=outputs[2])
+            self.assertEqual(result["status"], "blocked")
+            self.assertEqual([p.read_text() for p in outputs], ["old"] * 3)
+
+    def test_graphless_analysis_replaces_stale_graph_with_explicit_null(self):
+        with tempfile.TemporaryDirectory() as directory:
+            graph = Path(directory) / "graph.json"
+            graph.write_text('{"old": true}')
+            with patch.object(validation_plan, "_git", side_effect=[BASE, HEAD, TREE]), patch.object(validation_plan.change_impact_planner, "plan_from_git", return_value=source_plan(semantic_graph=None)):
+                validation_plan.build_plan(base=BASE, head=HEAD, stage="local", graph_output=graph)
+            self.assertIsNone(json.loads(graph.read_text()))
+
+    def test_publication_error_restores_prior_outputs_and_removes_new_files(self):
+        for existing in (True, False):
+            with self.subTest(existing=existing), tempfile.TemporaryDirectory() as directory:
+                outputs = {Path(directory) / name: b"new" for name in ("raw.json", "plan.json", "graph.json")}
+                if existing:
+                    for path in outputs:
+                        path.write_bytes(b"old")
+                replace = validation_plan.os.replace
+                def failing_replace(source, destination):
+                    if destination.name == "graph.json":
+                        raise OSError("injected publication failure")
+                    return replace(source, destination)
+                with patch.object(validation_plan.os, "replace", side_effect=failing_replace), self.assertRaises(OSError):
+                    validation_plan._publish_outputs(outputs)
+                if existing:
+                    self.assertEqual([p.read_bytes() for p in outputs], [b"old"] * 3)
+                else:
+                    self.assertEqual(list(Path(directory).iterdir()), [])
+                self.assertFalse(list(Path(directory).glob('.validation-*')))
 
     def test_worktree_identity_tracks_bytes_not_only_semantics(self):
         with tempfile.TemporaryDirectory() as directory:

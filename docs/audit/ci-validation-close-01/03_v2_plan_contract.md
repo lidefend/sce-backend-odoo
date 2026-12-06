@@ -121,3 +121,10 @@ Local, PR and Release currently differ in identity, not semantic scope. V4 must
 define stage-required checks and permitted cross-stage reuse; V2 does not claim
 three executor channels have converged. V3 evidence identity and V5 measured
 dual-run/independent acceptance remain pending.
+
+R4 additionally requires the complete L1/L2/L3 disposition set and independently
+reconciles obligation IDs, sources and assertion coverage against change facts
+and the existing selected-check registry. L4 is not a mandatory disposition.
+Graph/Source/Unified outputs are staged until all adapter and candidate identity
+checks pass; failure preserves prior formal outputs. The command exit status
+remains mandatory because separate files are not a crash-atomic transaction.
