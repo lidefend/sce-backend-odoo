@@ -5,6 +5,7 @@ import subprocess
 import tempfile
 import json
 import io
+import os
 from contextlib import redirect_stdout, contextmanager
 from pathlib import Path
 from unittest.mock import patch
@@ -341,11 +342,16 @@ class ValidationPlanTests(unittest.TestCase):
             self.assertEqual(plan["source_plan"]["shape"], validation_plan._canonical_sha(source))
 
     def test_both_make_entrypoints_share_one_adapter_command(self):
+        # This is an isolated Make contract, not a recursive continuation of the
+        # caller's plan. GNU Make exports both MAKEFLAGS and command-line vars.
+        env = {key: value for key, value in os.environ.items()
+               if key not in {"MAKEFLAGS", "MFLAGS", "MAKEOVERRIDES"}
+               and not key.startswith(("VALIDATION_", "CHANGE_IMPACT_"))}
         result = subprocess.run([
             "make", "--no-print-directory", "-n", "verification.change-impact.plan", "verification.validation.plan",
             "CHANGE_IMPACT_BASE=" + BASE, "CHANGE_IMPACT_OUTPUT=.runtime/raw.json",
             "CHANGE_IMPACT_GRAPH_OUTPUT=.runtime/graph.json",
-        ], cwd=validation_plan.ROOT, capture_output=True, text=True)
+        ], cwd=validation_plan.ROOT, capture_output=True, text=True, env=env)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout.count("python3 scripts/ops/validation_plan.py"), 1)
         self.assertNotIn("python3 scripts/ops/change_impact_planner.py", result.stdout)

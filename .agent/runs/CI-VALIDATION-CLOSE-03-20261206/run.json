@@ -13,7 +13,8 @@
     "scripts/verify/frontend_dev_incremental.py",
     "scripts/verify/test_frontend_dev_incremental.py",
     "make/ci.mk",
-    "docs/engineering_convergence/"
+    "docs/engineering_convergence/",
+    ".agent/EXECUTION_PITFALLS.md"
   ],
   "environment": {
     "kind": "offline",
@@ -102,6 +103,14 @@
     "release": "not_implemented",
     "v5": "not_started",
     "independent_review": "pending",
-    "local_exact_head_receipt": ".runtime/agent-runs/CI-VALIDATION-CLOSE-03-20261206/local-exact-head.json"
+    "local_exact_head_receipt": ".runtime/agent-runs/CI-VALIDATION-CLOSE-03-20261206/local-exact-head.json",
+    "historical_failure": {
+      "candidate": "20f5c33a784f82b5a51e4d19019f7036eb0e76f7",
+      "check": "actual plan Make entry",
+      "classification": "validation_tool_defect",
+      "pitfall": "PIT-114",
+      "receipt": ".runtime/agent-runs/CI-VALIDATION-CLOSE-03-20261206/local-checks/plan.json",
+      "reason": "Outer Make overrides leaked into nested dry-run fixture; source isolation repaired; failed record retained, not relabeled."
+    }
   }
 }

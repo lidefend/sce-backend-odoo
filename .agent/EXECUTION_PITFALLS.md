@@ -924,3 +924,11 @@
 - 必须：When product runtime or configuration paths change, update both the local target selector and the remote focused backend planner declarations, including independent audit runtime_inputs and deleted paths, then replay the real backend_suite_plan before push.
 - 验证：verify.ci.precise_selection.unit: 216 tests passed; backend_suite_plan focused replay must produce an audited focused plan with no unmapped runtime inputs; ci.local.iteration must pass on the same candidate.
 - 来源：PR #1143 job 145540761135; candidate 62f3513f4a9861387a0fc6b0890ab3d40db32340
+
+### PIT-114 — Nested Make fixture inherited outer plan output overrides
+
+- 现象：verification.validation.plan failed its dry-run contract unit when VALIDATION_SOURCE_OUTPUT was supplied by the outer Make invocation.
+- 根因：GNU Make exported command-line variables through both MAKEFLAGS and environment; the nested fixture inherited an unrelated source-output path.
+- 必须：Isolated Make contract fixtures must clear MAKEFLAGS MFLAGS MAKEOVERRIDES and their tested variable namespace before applying fixture arguments. Do not weaken real entry assertions.
+- 验证：Run verify.validation.plan.unit under explicit VALIDATION_SOURCE_OUTPUT and the real verification.validation.plan entry with paired output paths.
+- 来源：PR 1147 candidate 20f5c33a784f82b5a51e4d19019f7036eb0e76f7 local-checks/plan.log
