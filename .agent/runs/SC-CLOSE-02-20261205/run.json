@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "baseline_sha": "d53c7bfa1b75c924342d751b6c6422f9992a8c6a",
+  "baseline_sha": "daa56735c11c01e77a9d3900e36828a43b5d54fa",
   "scope": [
     ".agent/active-runs.json",
     ".agent/decisions/scene-contract-delivery-closure-v1.yaml",
