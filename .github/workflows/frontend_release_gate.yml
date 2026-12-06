@@ -188,17 +188,11 @@ jobs:
           bash scripts/common/frontend_release_ci_identity.sh freeze "${GITHUB_WORKSPACE}"
 
       - name: Pin frontend Node toolchain
-        if: >-
-          steps.effective_lane.outputs.frontend_mode != 'skip' ||
-          steps.effective_lane.outputs.run_contract_diagnostic == 'true'
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: 22.17.0
 
       - name: Restore content-addressed pnpm store
-        if: >-
-          steps.effective_lane.outputs.frontend_mode != 'skip' ||
-          steps.effective_lane.outputs.run_contract_diagnostic == 'true'
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
         with:
           path: ~/.local/share/pnpm/store
@@ -220,9 +214,6 @@ jobs:
           key: playwright-chromium-${{ runner.os }}-${{ hashFiles('frontend/pnpm-lock.yaml') }}
 
       - name: Install locked frontend toolchain
-        if: >-
-          steps.effective_lane.outputs.frontend_mode != 'skip' ||
-          steps.effective_lane.outputs.run_contract_diagnostic == 'true'
         run: |
           set -euo pipefail
           python3 scripts/ci/frontend_professional_extension_guard.py
