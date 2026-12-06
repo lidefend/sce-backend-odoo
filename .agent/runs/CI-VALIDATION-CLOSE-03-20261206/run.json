@@ -1,0 +1,133 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "480a81e03d04cc776683c7ba4e905fee7ef4df7c",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/CI-VALIDATION-CLOSE-03-20261206.yaml",
+    ".agent/runs/CI-VALIDATION-CLOSE-03-20261206/run.json",
+    "docs/audit/ci-validation-close-03/",
+    "scripts/ops/validation_plan.py",
+    "scripts/ops/test_validation_plan.py",
+    "scripts/ops/evidence_scope.py",
+    "scripts/ops/test_unified_evidence_identity.py",
+    "scripts/verify/frontend_dev_incremental.py",
+    "scripts/verify/test_frontend_dev_incremental.py",
+    "make/ci.mk",
+    "docs/engineering_convergence/",
+    ".agent/EXECUTION_PITFALLS.md",
+    "scripts/ops/change_impact_planner.py",
+    "scripts/ops/test_change_impact_planner.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "P4 local consumer and offline tests only; no database or browser writes"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Local frontend dual-track plan consumption, exact identity and fail-closed evidence boundaries; affected adapter/selector/workflow regressions."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "New V4 draft against merged V3 main; existing required gates remain independent."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "checks": {
+    "ledger": {
+      "target": "verify.agent.ledger.unit",
+      "inputs": [
+        ".agent/active-runs.json",
+        ".agent/goals/CI-VALIDATION-CLOSE-03-20261206.yaml",
+        ".agent/runs/CI-VALIDATION-CLOSE-03-20261206/run.json"
+      ],
+      "kind": "offline"
+    },
+    "adapter": {
+      "target": "verify.validation.plan.unit",
+      "inputs": [
+        "scripts/ops/validation_plan.py",
+        "scripts/ops/test_validation_plan.py"
+      ],
+      "kind": "offline"
+    },
+    "evidence": {
+      "target": "verify.evidence.identity.unit",
+      "inputs": [
+        "scripts/ops/evidence_scope.py",
+        "scripts/ops/test_unified_evidence_identity.py"
+      ],
+      "kind": "offline"
+    },
+    "selector": {
+      "target": "verify.frontend.dev.incremental.unit",
+      "inputs": [
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py"
+      ],
+      "kind": "offline"
+    },
+    "workflow": {
+      "target": "verify.ci.workflow.contract",
+      "inputs": [
+        "make/ci.mk"
+      ],
+      "kind": "offline"
+    },
+    "semantic": {
+      "target": "verify.change_impact.plan.unit",
+      "inputs": [
+        "scripts/ops/change_impact_planner.py",
+        "scripts/ops/test_change_impact_planner.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Validate and publish Local dual-track implementation; then implement certified original Local receipt/closure mapping and backend shared handoff before claiming Local V4 acceptance.",
+  "id": "CI-VALIDATION-CLOSE-03-20261206",
+  "branch": "audit/ci-validation-close-03-20261206",
+  "status": "verification_pending",
+  "goal": ".agent/goals/CI-VALIDATION-CLOSE-03-20261206.yaml",
+  "record": "docs/audit/ci-validation-close-03/README.md",
+  "results": {
+    "v3_merge": "480a81e03d04cc776683c7ba4e905fee7ef4df7c",
+    "v4": "local_frontend_dual_track_implementation",
+    "local_frontend": "V2 clean committed offline profile implemented; certified V3 source adapter/closure pending",
+    "local_backend": "not_implemented",
+    "pr_backend": "not_implemented",
+    "pr_frontend": "not_implemented",
+    "release": "not_implemented",
+    "v5": "not_started",
+    "independent_review": "pending",
+    "local_exact_head_receipt": ".runtime/agent-runs/CI-VALIDATION-CLOSE-03-20261206/local-exact-head.json",
+    "historical_failure": {
+      "candidate": "20f5c33a784f82b5a51e4d19019f7036eb0e76f7",
+      "check": "actual plan Make entry",
+      "classification": "validation_tool_defect",
+      "pitfall": "PIT-114",
+      "receipt": ".runtime/agent-runs/CI-VALIDATION-CLOSE-03-20261206/local-checks/plan.json",
+      "reason": "Outer Make overrides leaked into nested dry-run fixture; source isolation repaired; failed record retained, not relabeled."
+    },
+    "mapping_failure": {
+      "candidate": "0e4ed5f32eb5b45efecbfab611ab9dfd2731a304",
+      "classification": "validation_tool_defect",
+      "pitfall": "PIT-088",
+      "receipt": ".runtime/agent-runs/CI-VALIDATION-CLOSE-03-20261206/local-final-checks/plan.json",
+      "reason": "V3 evidence paths lacked semantic obligation mapping; bounded registration and dedicated evidence Check added; unknown neighboring paths remain blocked."
+    }
+  }
+}

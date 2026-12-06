@@ -200,7 +200,11 @@ def decide_evidence(identity: dict, receipt: bytes | None, log: bytes | None, *,
         source_fingerprint = reuse_fingerprint(source)
         _require(source["check_id"] == identity["check_id"], "check identity conflict")
         _require(callable(verify_origin), "evidence authority unavailable")
-        authority = verify_origin(receipt, log)
+        try:
+            authority = verify_origin(receipt, log)
+        except Exception as exc:
+            # Source adapters fail closed; cancellation/SystemExit still propagate.
+            raise ScopeError("evidence authority failed: " + type(exc).__name__) from exc
         _require(isinstance(authority, dict) and _text(authority.get("authority"))
                  and authority.get("receipt_sha256") == hashlib.sha256(receipt).hexdigest()
                  and authority.get("log_sha256") == hashlib.sha256(log).hexdigest()

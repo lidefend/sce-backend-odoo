@@ -1464,6 +1464,8 @@ ci.local.backend.iteration: guard.prod.forbid verify.baseline.iteration.executio
 	@python3 scripts/verify/frontend_dev_incremental.py --execute-worktree --channel backend
 	@python3 scripts/ci/trusted_scan_scope.py
 
+LOCAL_UNIFIED_PLAN ?=
+LOCAL_UNIFIED_SOURCE ?=
 ci.local.frontend.iteration: guard.prod.forbid verify.baseline.iteration.execution.policy verify.platform.admin.credential.unit
 	@python3 scripts/ops/agent_run_context.py
 	@$(MAKE) --no-print-directory ci.delivery.plan.merge
@@ -1471,7 +1473,7 @@ ci.local.frontend.iteration: guard.prod.forbid verify.baseline.iteration.executi
 	@python3 scripts/ops/local_quick_evidence.py preflight
 	@python3 scripts/verify/construction_core_extension_intent_handlers_split_guard.py
 	@python3 scripts/verify/frontend_page_contract_boundary_guard.py --check-only
-	@python3 scripts/verify/frontend_dev_incremental.py --execute-worktree --channel frontend
+	@python3 scripts/verify/frontend_dev_incremental.py --execute-worktree --channel frontend $(if $(LOCAL_UNIFIED_PLAN),--unified-plan "$(LOCAL_UNIFIED_PLAN)") $(if $(LOCAL_UNIFIED_SOURCE),--unified-source "$(LOCAL_UNIFIED_SOURCE)")
 	@python3 scripts/ci/trusted_scan_scope.py
 
 # The frozen-head Quick entry. It shards the declared ci.local.quick.run target

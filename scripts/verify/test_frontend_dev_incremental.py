@@ -7037,6 +7037,125 @@ class SameExecutionPrerequisiteEvidenceTest(unittest.TestCase):
             declared_offline={"verify.child.unit"}), [])
 
 
+class UnifiedLocalExecutionTest(unittest.TestCase):
+    setUp = SameExecutionPrerequisiteEvidenceTest.setUp
+    write_make = SameExecutionPrerequisiteEvidenceTest.write_make
+
+    def consumption(self):
+        def git(*args):
+            return subprocess.check_output(["git", *args], cwd=self.root, text=True).strip()
+        return {"mode": "dual_track", "identity": {"head_sha": git("rev-parse", "HEAD"),
+                "tree_sha": git("rev-parse", "HEAD^{tree}"), "plan_sha256": "a" * 64},
+                "targets": ["verify.parent.unit"], "checks": [],
+                "strict_evidence_status": "not_collected", "assertion_execution_proven": False,
+                "cutover_eligible": False}
+
+    def execute(self, consumption, **kwargs):
+        directory = self.root / ".runtime" / "execution"
+        shared = kwargs.pop("shared", False)
+        def partition(targets, **unused):
+            return {"shared": list(targets), "sharedContract": ["verify.parent.unit"] if shared else [],
+                    "backendOnly": [], "frontendOnly": []}
+        with mock.patch.object(incremental, "select_iteration_targets", side_effect=AssertionError("reselection")), \
+             mock.patch.object(incremental, "iteration_path_targets", return_value={"source.txt": {"verify.child.unit"}}), \
+             mock.patch.object(incremental, "channel_target_sets", side_effect=partition), \
+             mock.patch.object(incremental, "select_channel_targets", side_effect=lambda targets, *a, **k: targets), \
+             mock.patch.object(incremental, "write_state"):
+            code = execute_targets(["source.txt"], root=self.root, channel=CHANNEL_FRONTEND,
+                prepared_targets=["verify.child.unit"], unified_consumption=consumption,
+                registered_targets={"verify.child.unit", "verify.parent.unit"},
+                offline_targets={"verify.child.unit", "verify.parent.unit"}, receipt_dir=directory, **kwargs)
+        return code, json.loads((directory / "receipt.json").read_text())
+
+    def test_actual_make_retains_legacy_and_executes_unified_once(self):
+        code, receipt = self.execute(self.consumption())
+        self.assertEqual(code, 0)
+        self.assertEqual((self.root / ".runtime/calls").read_text().splitlines(), ["child", "parent"])
+        self.assertEqual(receipt["requiredTargets"], ["verify.child.unit", "verify.parent.unit"])
+        report = receipt["unifiedValidation"]
+        self.assertEqual(report["unifiedOnlyTargets"], ["verify.parent.unit"])
+        self.assertEqual(report["legacyOnlyTargets"], ["verify.child.unit"])
+        self.assertFalse(report["assertion_execution_proven"])
+        self.assertEqual(report["strict_evidence_status"], "not_collected")
+
+    def test_legacy_cache_cannot_waive_unified_run(self):
+        with mock.patch.object(incremental, "incremental_verified_receipt") as cache:
+            code, receipt = self.execute(self.consumption(), reusable_targets={"verify.parent.unit"},
+                reusable_results={"verify.parent.unit": {"status": "passed", "returncode": 0}})
+        cache.assert_not_called()
+        self.assertEqual(code, 0)
+        self.assertIn("parent", (self.root / ".runtime/calls").read_text())
+        self.assertIn("verify.parent.unit", [r["target"] for r in receipt["targetResults"]])
+
+    def test_plan_make_variables_do_not_reuse_other_context_prerequisites(self):
+        consumption = self.consumption()
+        consumption["checks"] = [{"target": "verify.parent.unit", "make_variables": {"ENV": "dev"}}]
+        code, receipt = self.execute(consumption)
+        self.assertEqual(code, 0)
+        self.assertEqual((self.root / ".runtime/calls").read_text().splitlines(), ["child", "child", "parent"])
+        parent = next(row for row in receipt["targetResults"] if row["target"] == "verify.parent.unit")
+        self.assertNotIn("satisfiedPrerequisites", parent)
+        self.assertIn("ENV=dev", parent["command"])
+
+    def test_shared_contract_handoff_cannot_be_bypassed(self):
+        with self.assertRaisesRegex(incremental.RunError, "certified backend handoff"):
+            self.execute(self.consumption(), shared=True)
+        self.assertFalse((self.root / ".runtime/calls").exists())
+
+    def test_change_between_plan_consumption_and_execution_blocks(self):
+        consumption = self.consumption()
+        (self.root / "source.txt").write_text("changed")
+        with self.assertRaisesRegex(incremental.RunError, "candidate invalid"):
+            self.execute(consumption)
+        self.assertFalse((self.root / ".runtime/calls").exists())
+
+    def test_head_change_during_execution_blocks_success_receipt(self):
+        self.write_make(extra_child="git -c user.name=Test -c user.email=test@example.invalid commit --allow-empty -qm moved")
+        subprocess.run(["git", "add", "."], cwd=self.root, check=True)
+        subprocess.run(["git", "-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+                        "commit", "-qm", "recipe"], cwd=self.root, check=True)
+        code, receipt = self.execute(self.consumption())
+        self.assertEqual(code, 2)
+        self.assertEqual(receipt["status"], "blocked")
+        self.assertFalse(receipt["verificationPassed"])
+        self.assertIn("candidate changed", receipt["reason"])
+
+    def test_real_published_plan_through_existing_make_executor(self):
+        from scripts.ops import validation_plan, change_impact_planner
+        def git(*args):
+            return subprocess.check_output(["git", *args], cwd=self.root, text=True).strip()
+        (self.root / "example.md").write_text("before\n")
+        with (self.root / "Makefile").open("a") as stream:
+            stream.write('ENV=prod\n.PHONY: verify.docs.links\nverify.docs.links:\n'
+                         '\t@test "$(ENV)" = dev\n'
+                         '\t@grep -q after example.md\n'
+                         '\t@echo checked > .runtime/docs-executed\n')
+        git("add", ".")
+        git("-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-qm", "docs profile")
+        base = git("rev-parse", "HEAD")
+        (self.root / "example.md").write_text("after\n")
+        git("-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-qam", "doc change")
+        plan, source = self.root / ".runtime/plan.json", self.root / ".runtime/source.json"
+        with mock.patch.object(validation_plan, "ROOT", self.root), \
+             mock.patch.object(change_impact_planner, "ROOT", self.root):
+            validation_plan.build_plan(base=base, head="HEAD", stage="local", output=plan, source_output=source)
+        with mock.patch.object(change_impact_planner, "plan_from_git", side_effect=AssertionError("replanning")):
+            consumption = validation_plan.load_local_consumption(plan, source, root=self.root, base=base)
+        directory = self.root / ".runtime/execution"
+        with mock.patch.object(incremental, "select_iteration_targets", side_effect=AssertionError("reselection")), \
+             mock.patch.object(incremental, "iteration_path_targets", return_value={"example.md": {"verify.docs.links"}}), \
+             mock.patch.object(incremental, "write_state"):
+            code = execute_targets(["example.md"], root=self.root, channel=CHANNEL_FRONTEND,
+                prepared_targets=["verify.docs.links"], unified_consumption=consumption,
+                registered_targets={"verify.docs.links"}, receipt_dir=directory)
+        self.assertEqual(code, 0)
+        self.assertEqual((self.root / ".runtime/docs-executed").read_text().strip(), "checked")
+        receipt = json.loads((directory / "receipt.json").read_text())
+        self.assertEqual(receipt["unifiedValidation"]["identity"], consumption["identity"])
+        self.assertIn("ENV=dev", receipt["targetResults"][0]["command"])
+        self.assertFalse(receipt["unifiedValidation"]["assertion_execution_proven"])
+
+
 class OrmTargetCoalescingTest(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()

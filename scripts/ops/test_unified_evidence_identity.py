@@ -237,6 +237,21 @@ class UnifiedIdentityTests(unittest.TestCase):
         self.assertEqual(scope.decide_evidence(identity(), encode(receipt()), LOG,
                                               verify_origin=unavailable, now=NOW)["decision"], "BLOCK")
 
+    def test_unexpected_authority_error_blocks_but_cancellation_propagates(self):
+        for error in (RuntimeError("secret must not leak"), AssertionError("bad verifier")):
+            def failed(raw, log):
+                raise error
+            result = scope.decide_evidence(identity(), encode(receipt()), LOG,
+                                           verify_origin=failed, now=NOW)
+            self.assertEqual(result["decision"], "BLOCK")
+            self.assertNotIn("secret", result["reason"])
+        for error in (KeyboardInterrupt(), SystemExit(2)):
+            def cancelled(raw, log):
+                raise error
+            with self.assertRaises(type(error)):
+                scope.decide_evidence(identity(), encode(receipt()), LOG,
+                                      verify_origin=cancelled, now=NOW)
+
     def test_unknown_database_and_unbound_identity_block(self):
         current = identity(); current["environment"]["database"] = {"kind": "live"}
         self.assertEqual(self.decide(current)["decision"], "BLOCK")

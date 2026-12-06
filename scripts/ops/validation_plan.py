@@ -17,6 +17,7 @@ import subprocess
 import sys
 import tempfile
 import shutil
+import shlex
 from pathlib import Path
 from typing import Any
 
@@ -392,6 +393,93 @@ def _has_git_changes(base: str, head: str, worktree: bool) -> bool:
         _git("diff", "--no-renames", "--name-only", "-z", head)
         or _git("ls-files", "--others", "--exclude-standard", "-z")
     )
+
+
+def load_local_consumption(plan_path: Path, source_path: Path, *, root: Path, base: str) -> dict:
+    """Consume one published analysis without invoking the semantic planner.
+
+    First V4 profile: clean committed Local offline Make checks. A plan is not
+    execution authority or proof of assertion coverage. The executor retains
+    legacy checks and records this separate dual-track responsibility.
+    """
+    def git(*args: str) -> str:
+        return subprocess.check_output(["git", *args], cwd=root, text=True).strip()
+    def unique(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValueError("duplicate plan/source field: " + key)
+            result[key] = value
+        return result
+    def read(path):
+        if path.is_symlink() or not path.is_file():
+            raise ValueError("plan/source must be regular files")
+        return json.loads(path.read_text(), object_pairs_hook=unique)
+    if not FULL_SHA.fullmatch(base):
+        raise ValueError("local consumption requires an exact baseline SHA")
+    head, tree = git("rev-parse", "HEAD"), git("rev-parse", "HEAD^{tree}")
+    if git("status", "--porcelain=v2", "--untracked-files=all"):
+        raise ValueError("local unified consumption requires a clean committed candidate")
+    plan, source = read(plan_path), read(source_path)
+    expected = {"base_sha": base, "head_sha": head, "tree_sha": tree, "stage": "local"}
+    if not isinstance(plan, dict) or not isinstance(source, dict):
+        raise ValueError("plan/source must be objects")
+    identity = plan.get("identity")
+    if (not isinstance(identity, dict) or any(identity.get(k) != v for k, v in expected.items())
+            or set(identity) != {*expected, "plan_sha256"}
+            or source.get("identity") != {"base": base, "head": head}):
+        raise ValueError("local plan/source candidate or stage mismatch")
+    paths = sorted(filter(None, git("diff", "--no-renames", "--name-only", "-z", base, head).split("\0")))
+    canonical = normalize_plan(source, stage="local", tree_sha=tree, no_changes_verified=not paths)
+    if canonical != plan or canonical["status"] == "blocked":
+        raise ValueError("local plan/source mismatch or blocked validation plan")
+    if sorted({fact["path"] for fact in source["change_facts"]}) != paths:
+        raise ValueError("local plan facts do not cover the complete Git change scope")
+    targets, bindings = [], []
+    checks = {check["id"]: check for check in plan["checks"]}
+    for row in plan["decisions"]:
+        if row["decision"] == "SKIP":
+            continue
+        if row["decision"] == "REUSE":
+            raise ValueError("REUSE blocked: certified Local source/closure adapter unavailable")
+        if row["decision"] != "RUN":
+            raise ValueError("local plan contains a blocked execution decision")
+        check = checks[row["check_id"]]
+        argv = shlex.split(check["entrypoint"])
+        variables = {}
+        if argv[:1] == ["ENV=dev"]:
+            variables = {"ENV": "dev"}
+            argv = argv[1:]
+        if (check.get("kind") != "make"
+                or change_impact_planner.CHECKS[check["id"]].get("kind") != "make"
+                or len(argv) != 2 or argv[0] != "make"
+                or not re.fullmatch(r"verify\.[a-zA-Z0-9_.-]+", argv[1])
+                or argv[1] == "verify.frontend.dev.incremental.execute"):
+            raise ValueError("unmapped Local offline execution responsibility: " + check["id"])
+        if argv[1] in targets:
+            raise ValueError("multiple Checks share an unproved local target mapping")
+        targets.append(argv[1])
+        bindings.append({"check_id": check["id"], "target": argv[1],
+                         "required_assertions": check["covered_assertions"], "decision": "RUN",
+                         "make_variables": variables})
+    if (git("rev-parse", "HEAD") != head
+            or git("status", "--porcelain=v2", "--untracked-files=all")):
+        raise ValueError("candidate changed during plan consumption")
+    return {"schema": "sce.validation.local_consumption.v1", "mode": "dual_track",
+            "identity": dict(identity), "targets": sorted(targets), "checks": bindings,
+            "changed_paths": paths, "strict_evidence_status": "not_collected",
+            "assertion_execution_proven": False, "merge_eligible": False,
+            "release_eligible": False, "cutover_eligible": False}
+
+
+def verify_local_candidate(consumption: dict, root: Path) -> None:
+    def git(*args):
+        return subprocess.check_output(["git", *args], cwd=root, text=True).strip()
+    identity = consumption["identity"]
+    if (git("rev-parse", "HEAD") != identity["head_sha"]
+            or git("rev-parse", "HEAD^{tree}") != identity["tree_sha"]
+            or git("status", "--porcelain=v2", "--untracked-files=all")):
+        raise ValueError("candidate changed since unified plan consumption")
 
 
 def build_plan(

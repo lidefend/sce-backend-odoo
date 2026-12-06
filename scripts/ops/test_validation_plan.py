@@ -5,6 +5,7 @@ import subprocess
 import tempfile
 import json
 import io
+import os
 from contextlib import redirect_stdout, contextmanager
 from pathlib import Path
 from unittest.mock import patch
@@ -341,11 +342,16 @@ class ValidationPlanTests(unittest.TestCase):
             self.assertEqual(plan["source_plan"]["shape"], validation_plan._canonical_sha(source))
 
     def test_both_make_entrypoints_share_one_adapter_command(self):
+        # This is an isolated Make contract, not a recursive continuation of the
+        # caller's plan. GNU Make exports both MAKEFLAGS and command-line vars.
+        env = {key: value for key, value in os.environ.items()
+               if key not in {"MAKEFLAGS", "MFLAGS", "MAKEOVERRIDES"}
+               and not key.startswith(("VALIDATION_", "CHANGE_IMPACT_"))}
         result = subprocess.run([
             "make", "--no-print-directory", "-n", "verification.change-impact.plan", "verification.validation.plan",
             "CHANGE_IMPACT_BASE=" + BASE, "CHANGE_IMPACT_OUTPUT=.runtime/raw.json",
             "CHANGE_IMPACT_GRAPH_OUTPUT=.runtime/graph.json",
-        ], cwd=validation_plan.ROOT, capture_output=True, text=True)
+        ], cwd=validation_plan.ROOT, capture_output=True, text=True, env=env)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout.count("python3 scripts/ops/validation_plan.py"), 1)
         self.assertNotIn("python3 scripts/ops/change_impact_planner.py", result.stdout)
@@ -559,6 +565,112 @@ class ValidationPlanTests(unittest.TestCase):
     def test_real_script_help_without_pythonpath(self):
         result = subprocess.run(["python3", str(Path(validation_plan.__file__)), "--help"], cwd="/", capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)
+
+
+class LocalConsumptionTests(unittest.TestCase):
+    @contextmanager
+    def published(self, changed=True):
+        with real_planner_repository() as (root, git), tempfile.TemporaryDirectory() as output:
+            base = git("rev-parse", "HEAD")
+            if changed:
+                (root / "example.md").write_text("changed\n")
+                git("commit", "-qam", "change")
+            plan_path, source_path = Path(output) / "plan.json", Path(output) / "source.json"
+            plan = validation_plan.build_plan(base=base, head="HEAD", stage="local",
+                                               output=plan_path, source_output=source_path)
+            self.assertNotEqual(plan["status"], "blocked")
+            yield root, git, base, plan_path, source_path
+
+    def consume(self, root, base, plan, source):
+        return validation_plan.load_local_consumption(plan, source, root=root, base=base)
+
+    def rewrite(self, plan, source, mutate):
+        raw = json.loads(source.read_text())
+        mutate(raw)
+        source.write_text(json.dumps(raw))
+        identity = json.loads(plan.read_text())["identity"]
+        plan.write_text(json.dumps(validation_plan.normalize_plan(raw, stage="local",
+                                                                  tree_sha=identity["tree_sha"])))
+
+    def test_real_plan_consumed_without_second_semantic_analysis(self):
+        with self.published() as (root, git, base, plan, source):
+            with patch.object(validation_plan.change_impact_planner, "plan_from_git",
+                              side_effect=AssertionError("second analysis")):
+                value = self.consume(root, base, plan, source)
+            self.assertEqual(value["targets"], ["verify.docs.links"])
+            self.assertEqual(value["changed_paths"], ["example.md"])
+            self.assertFalse(value["assertion_execution_proven"])
+            self.assertFalse(value["cutover_eligible"])
+
+    def test_real_empty_plan_consumed_without_fake_execution(self):
+        with self.published(False) as (root, git, base, plan, source):
+            value = self.consume(root, base, plan, source)
+            self.assertEqual(value["targets"], [])
+            self.assertEqual(value["strict_evidence_status"], "not_collected")
+
+    def test_dirty_staged_and_untracked_candidates_block(self):
+        for mode in ("unstaged", "staged", "untracked"):
+            with self.subTest(mode=mode), self.published() as (root, git, base, plan, source):
+                (root / ("new.md" if mode == "untracked" else "example.md")).write_text("later")
+                if mode == "staged":
+                    git("add", ".")
+                with self.assertRaisesRegex(ValueError, "clean committed"):
+                    self.consume(root, base, plan, source)
+
+    def test_identity_stage_digest_and_source_pair_mismatch_block(self):
+        for field in ("head_sha", "base_sha", "tree_sha", "stage", "plan_sha256"):
+            with self.subTest(field=field), self.published() as (root, git, base, plan, source):
+                raw = json.loads(plan.read_text()); raw["identity"][field] = "pr" if field == "stage" else "0" * 40
+                plan.write_text(json.dumps(raw))
+                with self.assertRaises(ValueError):
+                    self.consume(root, base, plan, source)
+        with self.published() as (root, git, base, plan, source):
+            raw = json.loads(source.read_text()); raw["unknowns"] = ["unresolved"]
+            source.write_text(json.dumps(raw))
+            with self.assertRaises(ValueError):
+                self.consume(root, base, plan, source)
+
+    def test_reuse_requires_certified_source_not_planner_verdict(self):
+        with self.published() as (root, git, base, plan, source):
+            def change(raw):
+                row = raw["decisions"][0]
+                row.update(decision="REUSE", source_fingerprint=row["input_fingerprint"], assertion_closure=True)
+            self.rewrite(plan, source, change)
+            with self.assertRaisesRegex(ValueError, "certified Local"):
+                self.consume(root, base, plan, source)
+
+    def test_rehashed_omitted_change_fact_blocks(self):
+        with self.published() as (root, git, base, plan, source):
+            # Valid source relationships for a different path still cannot hide
+            # the actual Git change. Rehashing is not source-scope certification.
+            def change(raw):
+                raw["change_facts"][0]["path"] = "omitted.md"
+                for obligation in raw["obligations"]:
+                    obligation["sources"] = ["omitted.md"]
+            self.rewrite(plan, source, change)
+            with self.assertRaisesRegex(ValueError, "complete Git"):
+                self.consume(root, base, plan, source)
+
+    def test_unsupported_kind_and_duplicate_json_block(self):
+        with self.published() as (root, git, base, plan, source):
+            self.rewrite(plan, source, lambda raw: raw["checks"][0].update(kind="make-runtime"))
+            with self.assertRaisesRegex(ValueError, "unmapped Local"):
+                self.consume(root, base, plan, source)
+        with self.published() as (root, git, base, plan, source):
+            plan.write_text('{"schema":"one","schema":"two"}')
+            with self.assertRaisesRegex(ValueError, "duplicate"):
+                self.consume(root, base, plan, source)
+
+    def test_candidate_changes_after_consumption_block(self):
+        for change_head in (False, True):
+            with self.subTest(head=change_head), self.published() as (root, git, base, plan, source):
+                value = self.consume(root, base, plan, source)
+                if change_head:
+                    git("commit", "--allow-empty", "-qm", "head moved")
+                else:
+                    (root / "example.md").write_text("after consumption")
+                with self.assertRaisesRegex(ValueError, "candidate changed"):
+                    validation_plan.verify_local_candidate(value, root)
 
 
 if __name__ == "__main__":
