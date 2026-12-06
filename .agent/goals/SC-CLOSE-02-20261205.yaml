@@ -4,7 +4,7 @@ goal:
   title: Unify Scene admission, native capability delivery, and Contract V2 consumption
   status: verification_pending
   kind: governed_delivery
-  baseline_sha: 0abc619afffabae54137c091fa4964d7c68d56b4
+  baseline_sha: d53c7bfa1b75c924342d751b6c6422f9992a8c6a
   formal_product_layer: P0 mechanism with bounded P1 native scene declarations
   layer_target: Scene-to-native-target admission and Contract V2 frontend consumption
   module: smart_core, smart_construction_core, smart_construction_scene, and frontend Contract V2 runtime
@@ -23,20 +23,32 @@ goal:
     - Scene admission, assembled-contract cache identity and validation selection
   scope:
     - .agent/active-runs.json
+    - .agent/decisions/scene-contract-delivery-closure-v1.yaml
+    - .agent/goals/SC-CLOSE-01-20261205.yaml
     - .agent/goals/SC-CLOSE-02-20261205.yaml
+    - .agent/runs/SC-CLOSE-01-20261205/run.json
     - .agent/runs/SC-CLOSE-02-20261205/run.json
+    - addons/smart_construction_core/tests/test_company_project_refund_feedback.py
+    - addons/smart_core/core/contract_lifecycle.py
     - addons/smart_core/core/scene_entry_contract_compiler.py
     - addons/smart_core/core/scene_contract_builder.py
     - addons/smart_core/core/unified_page_contract_v2_assembler.py
     - addons/smart_core/handlers/ui_contract_v2.py
     - addons/smart_core/tests/test_ui_contract_v2_boundaries.py
     - addons/smart_core/tests/test_ui_contract_v2_revalidation_orm.py
+    - addons/smart_core/tests/test_contract_lifecycle.py
     - addons/smart_core/tests/test_node_component_validation.py
     - addons/smart_construction_core/handlers/project_dashboard_enter.py
     - addons/smart_construction_core/tests/test_project_dashboard_entry_backend.py
     - addons/smart_construction_scene/tests/test_scene_contract_v2_delivery_orm.py
     - addons/smart_construction_core/tests/__init__.py
     - addons/smart_construction_core/tests/test_p0_contract_producer_p0a.py
+    - docs/architecture/unified_page_contract_v2/examples/form_project.json
+    - docs/architecture/unified_page_contract_v2/examples/list_project.json
+    - docs/architecture/unified_page_contract_v2/examples/nested_form_relation.json
+    - docs/architecture/unified_page_contract_v2/examples/tree_project.json
+    - docs/architecture/unified_page_contract_v2/unified_page_contract_v2.schema.json
+    - docs/ops/iterations/sc_close_01_scene_envelope_20261205.md
     - docs/ops/iterations/sc_close_02_unified_runtime_20261205.md
     - docs/architecture/frontend_contract_basis_ledger.json
     - docs/architecture/inline_style_allowlist.json
@@ -52,6 +64,8 @@ goal:
     - frontend/apps/web/scripts/scene_entry_contract_test.ts
     - frontend/apps/web/src/app/contracts/v2/client.ts
     - frontend/apps/web/src/app/contracts/v2/pageRendererProjection.ts
+    - frontend/apps/web/src/app/contracts/v2/schema.ts
+    - frontend/apps/web/src/app/contracts/v2/types.ts
     - frontend/apps/web/src/views/SceneContractBlockGridView.vue
     - frontend/apps/web/src/views/SceneView.vue
     - make/frontend.mk
@@ -65,6 +79,7 @@ goal:
     - scripts/verify/test_frontend_dev_incremental.py
     - scripts/verify/test_coverage_registry.yaml
     - scripts/verify/unified_page_contract_v2_assembler_guard.py
+    - scripts/verify/unified_page_contract_v2_schema_guard.py
     - scripts/ci/test_backend_suite_plan.py
   acceptance:
     - every user-delivered Scene resolves to a real Menu, Action, Model and View, or fails closed
@@ -82,4 +97,4 @@ goal:
     - no budget, deployment, database or persistent data changes
     - local ORM is deferred to exact-head remote integration for this batch
   rollback: Revert the Scene native-target admission, project.management declaration, frontend projection and focused guards together.
-  next_exact_step: Commit the remote-planner alignment, push PR #1144, and verify the resulting exact HEAD's backend plan selects only the declared owning tests.
+  next_exact_step: Validate the synchronized Atomic Scene candidate against main d53c7bfa1, commit the baseline/scope update, freeze generated evidence, push the exact HEAD, and complete exact-head remote verification.
