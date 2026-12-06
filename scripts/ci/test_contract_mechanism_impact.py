@@ -13,6 +13,98 @@ except ImportError:
 
 
 class ContractMechanismImpactTests(unittest.TestCase):
+    def test_configuration_test_accepts_remote_scope_json(self):
+        scope = {
+            'module': impact.CONFIG_MODULE,
+            'target': impact.CONFIG_TARGET,
+            'selector': f'*/{impact.CONFIG_MODULE}:{impact.CONFIG_TEST_CLASS}',
+            'selectors': [
+                f'*/{impact.CONFIG_MODULE}:{impact.CONFIG_TEST_CLASS}.test_installed_native_configuration_facts'
+            ],
+            'paths': ['addons/smart_construction_core/data/example.xml'],
+            'base': 'a' * 40,
+            'head': 'b' * 40,
+            'evidence_obligations': ['database_installation', 'installed_facts_to_generated_contract'],
+        }
+        from types import SimpleNamespace
+        with patch(
+            'sys.argv',
+            [
+                'contract_mechanism_impact.py',
+                '--configuration-test',
+                '--scope-json',
+                json.dumps(scope),
+            ],
+        ), patch.object(
+            impact.subprocess,
+            'run',
+            return_value=SimpleNamespace(returncode=0),
+        ) as run:
+            with self.assertRaises(SystemExit) as raised:
+                impact.main()
+        self.assertEqual(raised.exception.code, 0)
+        env = run.call_args.kwargs['env']
+        self.assertEqual(json.loads(env['SC_CONFIGURATION_FACT_SCOPE']), scope)
+
+    def test_field_test_dispatches_installed_changed_module_projection(self):
+        scope = {
+            'schema_version': 'native-model-field-scope/v1',
+            'mapping_status': 'ready',
+            'blocked_reasons': [],
+            'base': 'a' * 40,
+            'head': 'b' * 40,
+            'modules': [{
+                'module': 'smart_construction_core',
+                'test_selector': (
+                    '/smart_construction_core:'
+                    'TestP0ContractDescriptorConformanceEvidence.'
+                    'test_native_model_field_projection'
+                ),
+                'fields': [{
+                    'path': 'addons/smart_construction_core/models/demo.py',
+                    'model': 'demo.record',
+                    'field': 'name',
+                    'class': 'Demo',
+                    'field_type': 'char',
+                    'properties': {'string': 'Display Name'},
+                }],
+            }],
+        }
+        from types import SimpleNamespace
+        with patch(
+            'sys.argv',
+            [
+                'contract_mechanism_impact.py',
+                '--field-test',
+                '--scope-json',
+                json.dumps(scope),
+            ],
+        ), patch.object(
+            impact.subprocess,
+            'run',
+            return_value=SimpleNamespace(returncode=0),
+        ) as run:
+            with self.assertRaises(SystemExit) as raised:
+                impact.main()
+        self.assertEqual(raised.exception.code, 0)
+        command = run.call_args.args[0]
+        env = run.call_args.kwargs['env']
+        self.assertIn('MODULE=smart_construction_core', command)
+        self.assertIn(
+            'TEST_TAGS=/smart_construction_core:'
+            'TestP0ContractDescriptorConformanceEvidence.'
+            'test_native_model_field_projection',
+            command,
+        )
+        self.assertEqual(
+            'smart_construction_core',
+            env['LOCAL_TEST_TEMPLATE_MODULE'],
+        )
+        self.assertEqual(
+            'demo.record',
+            json.loads(env['SC_NATIVE_FIELD_SCOPE'])['fields'][0]['model'],
+        )
+
     def test_explicit_generation_baseline_dispatches_guarded_target_and_preserves_failure(self):
         from types import SimpleNamespace
         with patch('sys.argv', ['contract_mechanism_impact.py', '--generation-baseline']), \
@@ -151,7 +243,42 @@ class ContractMechanismImpactTests(unittest.TestCase):
                 'from odoo import fields, models\n'
                 'class Demo(models.Model):\n'
                 '    _name = "demo.record"\n'
-                '    name = fields.Char(string="Name")\n'
+                '    name = fields.Char(string="Display Name")\n'
+            )
+            self.assertEqual(
+                impact.native_model_field_declaration_only(
+                    [path],
+                    root=root,
+                    base=base,
+                    head='WORKTREE',
+                ),
+                [path],
+            )
+            with patch.object(risk, 'ROOT', root):
+                label_result = risk.classify(
+                    [path],
+                    event_name='pull_request',
+                    base=base,
+                    head='WORKTREE',
+                )
+            self.assertFalse(label_result.backend_runtime_changed)
+            self.assertFalse(label_result.orm_required)
+            self.assertEqual('false', label_result.outputs()['ownership_blocked'])
+            self.assertEqual(
+                'ready',
+                label_result.native_field_scope['mapping_status'],
+            )
+            self.assertEqual(
+                'Display Name',
+                label_result.native_field_scope['modules'][0]['fields'][0][
+                    'properties'
+                ]['string'],
+            )
+            file.write_text(
+                'from odoo import fields, models\n'
+                'class Demo(models.Model):\n'
+                '    _name = "demo.record"\n'
+                '    name = fields.Char(string="Display Name")\n'
                 '    reference = fields.Many2one("res.partner", string="Reference")\n'
             )
             self.assertEqual(
@@ -173,6 +300,35 @@ class ContractMechanismImpactTests(unittest.TestCase):
             self.assertFalse(result.backend_runtime_changed)
             self.assertFalse(result.orm_required)
             self.assertIn('native_model_field_declaration_only', result.reasons)
+            self.assertEqual('false', result.outputs()['ownership_blocked'])
+            self.assertEqual('ready', result.native_field_scope['mapping_status'])
+            self.assertEqual(
+                'res.partner',
+                result.native_field_scope['modules'][0]['fields'][-1][
+                    'properties'
+                ]['relation'],
+            )
+            file.write_text(
+                'from odoo import fields, models\n'
+                'class Demo(models.Model):\n'
+                '    _name = "demo.record"\n'
+                '    name = fields.Char(string="Display Name")\n'
+                '    reference = fields.Many2one(\n'
+                '        "res.partner", string="Reference", domain=lambda self: [])\n'
+            )
+            with patch.object(risk, 'ROOT', root):
+                dynamic = risk.classify(
+                    [path],
+                    event_name='pull_request',
+                    base=base,
+                    head='WORKTREE',
+                )
+            self.assertEqual('blocked', dynamic.native_field_scope['mapping_status'])
+            self.assertEqual('true', dynamic.outputs()['ownership_blocked'])
+            self.assertIn(
+                'native_model_field_projection_mapping_required',
+                dynamic.reasons,
+            )
             file.write_text(file.read_text() + '    def _compute_reference(self):\n        self.reference = False\n')
             self.assertIsNone(
                 impact.native_model_field_declaration_only(

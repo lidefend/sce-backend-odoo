@@ -4770,12 +4770,21 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
         self.assertEqual(
             select_targets(["scripts/dev/local_test_runner.py"]),
             [
+                "verify.changed.odoo.tests.unit",
+                "verify.ci.workflow.contract",
                 "verify.local.development_lifecycle.unit",
                 "verify.orm.guard.self_test",
             ],
         )
+        self.assertEqual(
+            select_targets(["scripts/verify/test_local_test_runner.py"]),
+            [
+                "verify.changed.odoo.tests.unit",
+                "verify.ci.workflow.contract",
+                "verify.local.development_lifecycle.unit",
+            ],
+        )
         for path in (
-            "scripts/verify/test_local_test_runner.py",
             "scripts/verify/test_local_development_lifecycle.py",
             "docker-compose.yml",
             "scripts/dev/local_platform_control.py",

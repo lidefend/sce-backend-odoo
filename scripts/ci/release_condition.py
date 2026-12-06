@@ -22,9 +22,7 @@ REQUIRED_WORKFLOWS = {
     ".github/workflows/frontend_release_gate.yml",
     ".github/workflows/merge_policy_gate.yml",
 }
-MAINLINE_REQUIRED_WORKFLOWS = REQUIRED_WORKFLOWS | {
-    ".github/workflows/auxiliary_backend_suite.yml",
-}
+MAINLINE_REQUIRED_WORKFLOWS = REQUIRED_WORKFLOWS
 
 
 def _full_sha(value: Any, name: str) -> str:

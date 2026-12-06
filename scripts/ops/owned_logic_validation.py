@@ -15,6 +15,13 @@ RESPONSIBILITY_PATH = ROOT / "config/ci/owned_logic_responsibility_v1.json"
 SCHEMA = "owned-logic-validation-baseline/v1"
 TARGET = re.compile(r"^verify\.[A-Za-z0-9_.-]+$")
 CHANNELS = ("backend", "frontend", "tooling")
+RESPONSIBILITY_SELECTORS = {
+    "backend_impact_plan",
+    "ci_risk_classifier",
+    "contract_mechanism_impact",
+    "owned_logic_channel",
+}
+OWNERSHIP_FLAGS = {"backend_runtime", "frontend_runtime", "control_plane"}
 
 
 class BaselineError(ValueError):
@@ -79,7 +86,32 @@ def load_responsibility_matrix(
     categories = payload.get("categories")
     if not isinstance(categories, dict) or not categories:
         raise BaselineError("owned-logic responsibility categories are missing")
+    selector_contracts = payload.get("impact_selector_contracts")
+    if not isinstance(selector_contracts, dict) or set(selector_contracts) != RESPONSIBILITY_SELECTORS:
+        raise BaselineError("responsibility impact selector contracts must be closed")
+    for selector, contract in selector_contracts.items():
+        if not isinstance(contract, dict):
+            raise BaselineError(f"invalid responsibility selector contract: {selector}")
+        entrypoint = contract.get("entrypoint")
+        if (
+            not isinstance(entrypoint, str)
+            or Path(entrypoint).is_absolute()
+            or ".." in Path(entrypoint).parts
+            or not (ROOT / entrypoint).is_file()
+        ):
+            raise BaselineError(f"missing responsibility selector entrypoint: {selector}")
+        target = contract.get("assertion_target")
+        if not isinstance(target, str) or not TARGET.fullmatch(target):
+            raise BaselineError(f"invalid responsibility selector assertion target: {selector}")
+        flags = contract.get("ownership_flags")
+        if (
+            not isinstance(flags, list)
+            or not flags
+            or any(flag not in OWNERSHIP_FLAGS for flag in flags)
+        ):
+            raise BaselineError(f"invalid responsibility selector ownership flags: {selector}")
     targets = set(baseline_targets(path=baseline_path))
+    categories_by_selector = {selector: [] for selector in selector_contracts}
     for name, category in categories.items():
         if not isinstance(category, dict):
             raise BaselineError(f"invalid owned-logic responsibility category: {name}")
@@ -88,8 +120,47 @@ def load_responsibility_matrix(
             raise BaselineError(f"unknown owned-logic responsibility target: {name}")
         if not category.get("impact_selector"):
             raise BaselineError(f"responsibility category has no impact selector: {name}")
+        if category["impact_selector"] not in RESPONSIBILITY_SELECTORS:
+            raise BaselineError(f"unknown responsibility selector: {name}")
+        flags = category.get("ownership_flags")
+        if (
+            not isinstance(flags, list)
+            or not flags
+            or any(flag not in OWNERSHIP_FLAGS for flag in flags)
+        ):
+            raise BaselineError(f"invalid responsibility ownership flags: {name}")
+        selector_flags = set(
+            selector_contracts[category["impact_selector"]]["ownership_flags"]
+        )
+        if not selector_flags.intersection(flags):
+            raise BaselineError(f"responsibility selector cannot reach ownership scope: {name}")
+        entrypoints = category.get("execution_entrypoints")
+        if not isinstance(entrypoints, list) or not entrypoints:
+            raise BaselineError(f"responsibility category has no execution entrypoint: {name}")
+        for relative in entrypoints:
+            if (
+                not isinstance(relative, str)
+                or Path(relative).is_absolute()
+                or ".." in Path(relative).parts
+                or not (ROOT / relative).is_file()
+            ):
+                raise BaselineError(f"missing responsibility execution entrypoint: {relative}")
         if not selected and not category.get("additional_obligation"):
             raise BaselineError(f"responsibility category has no executable obligation: {name}")
+        categories_by_selector[category["impact_selector"]].append(name)
+    for selector, names in categories_by_selector.items():
+        if not names:
+            raise BaselineError(f"responsibility selector has no owning categories: {selector}")
+    covered_flags = {
+        flag
+        for category in categories.values()
+        for flag in category["ownership_flags"]
+    }
+    if covered_flags != OWNERSHIP_FLAGS:
+        raise BaselineError(
+            "responsibility matrix does not cover every runtime ownership scope: "
+            + ", ".join(sorted(OWNERSHIP_FLAGS - covered_flags))
+        )
     return payload
 
 
@@ -107,6 +178,39 @@ def validate_make_targets(payload: dict, *, root: Path = ROOT) -> None:
             raise BaselineError(f"owned-logic target has no Make recipe: {target}")
         if not (result.stdout.strip() or result.stderr.strip()):
             raise BaselineError(f"owned-logic target produced no recipe assertion: {target}")
+
+
+def validate_responsibility_execution(payload: dict, *, root: Path = ROOT) -> None:
+    """Bind responsibility declarations to ownership facts and executable checks."""
+    try:
+        from scripts.ci import ci_path_ownership
+    except ImportError:
+        from ci import ci_path_ownership
+    registry = ci_path_ownership.load_registry(root / "config/ci/path_ownership_v1.json")
+    by_flag = {
+        flag: {
+            category.id
+            for category in registry.values()
+            if getattr(category, flag)
+        }
+        for flag in OWNERSHIP_FLAGS
+    }
+    if any(not ids for ids in by_flag.values()):
+        raise BaselineError("path ownership registry has an empty runtime scope")
+    for selector, contract in payload["impact_selector_contracts"].items():
+        for flag in contract["ownership_flags"]:
+            if not by_flag[flag]:
+                raise BaselineError(f"{selector}: no path ownership category for {flag}")
+        result = subprocess.run(
+            ["make", "-n", "--no-print-directory", contract["assertion_target"]],
+            cwd=root,
+            text=True,
+            capture_output=True,
+        )
+        if result.returncode or not (result.stdout.strip() or result.stderr.strip()):
+            raise BaselineError(
+                f"responsibility selector has no assertion recipe: {selector}"
+            )
 
 
 def main() -> int:

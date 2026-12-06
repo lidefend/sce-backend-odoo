@@ -38,25 +38,51 @@ contract.
   bypassing the existing credential guard.
 - Cleanup supports `full`, `standard`, `owned_logic` and `skip`.
 
-## Current result
+## Current R2 result
 
 The owner has frozen `docs/architecture/product_validation_responsibility_v1.md`
 as the unique validation responsibility architecture.
 
-Batch R7 remains deferred while PR #1144 completes product-only closure. It is
-not a prerequisite for the Scene / Contract V2 product candidate.
+The P4 governance work is isolated in PR #1148. PR #1144 remains a product-only
+Scene / Contract V2 candidate and is not used to validate this governance
+change.
 
-The architectural conclusion is:
+Implemented in R2:
 
-- Do not re-prove Odoo-native installation, ORM, transaction, native
-  Menu/Action/View or ACL execution in ordinary product PRs.
-- Do preserve affected product responsibility: contract production, fact
-  interpretation, Scene mapping, permission decisions, business rules, frontend
-  consumption and business completion.
-- Owned Logic is the common minimum baseline, not the complete validation
-  universe.
-- Candidate and Release retain representative L2/L3 acceptance instead of
-  inheriting a fixed target set or requiring unrelated module ORM.
+- Configuration facts execute a scoped installed-fact/contract projection.
+- Changed field declarations execute an installed descriptor projection; dynamic
+  semantics without a mapping block.
+- The field projection probe reuses the existing P0 descriptor-conformance test
+  carrier; no new test package entry or product module baseline is introduced.
+- Unknown/invalid/nonexistent product paths block before producer plans run.
+- Responsibility categories are cross-checked with path ownership, selector
+  entrypoints and executable assertion targets.
+- Owned-logic cleanup is bound to the exact worktree local.test project.
+- Candidate/Release run the reviewed business-completion contract covering
+  contract approval, payment approval/rejection, readback and cross-company
+  isolation.
+- Release evidence requires the exact business-completion receipt, case set,
+  tree and artifact hashes.
+- Auxiliary demo/acceptance suites are manual diagnostics, not scheduled release
+  evidence.
 
-No further workflow expansion, merge, deployment or user-acceptance claim is
-made until the owner freezes the architecture.
+Passed local focused checks:
+
+- owned-logic validation and responsibility execution;
+- Release business-completion contract/unit;
+- CI risk, path ownership, backend impact and Workflow contracts;
+- scheduled gates and main full-release evidence;
+- frontend incremental selector suite;
+- local test/changed-test unit suite.
+
+Local P4 scope is explicit. Product P0/P1 contract and ORM targets selected by
+broad path mappings are excluded in the active run because this candidate
+changes no product code, configuration, contract or runtime behavior. The
+exact installed-field projection and Release L3 samples are executed separately
+and bound to their own evidence.
+
+The real Release business-completion target collected and passed four exact
+tests in the isolated local.test database. That dirty-worktree attempt is
+diagnostic only; the clean committed HEAD must produce the final receipt.
+
+No merge, deployment or user-acceptance claim is made by this run record.

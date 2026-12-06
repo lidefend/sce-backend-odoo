@@ -4219,6 +4219,7 @@ DEVELOPMENT_ALLOWED_CANDIDATE_LIGHT_TARGETS = frozenset({
     # Offline tests of release tooling, not release/browser execution.
     "verify.frontend.release_tools.unit",
     "verify.product_menu_release_gate.contract.unit",
+    "verify.release.business_completion.unit",
     "verify.quick.input_scope.unit",
     "verify.local.dev.frontend.quick.unit",
 })

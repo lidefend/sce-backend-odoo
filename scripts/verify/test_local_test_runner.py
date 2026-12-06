@@ -189,6 +189,25 @@ class LocalTestRunnerTest(unittest.TestCase):
             with self.subTest(module=module,tags=tags),self.assertRaises(ValueError): runner.selection(module,tags)
         self.assertEqual(runner.selection('smart_core',''),('smart_core','/smart_core'))
 
+    def test_exact_contract_scopes_are_passed_to_the_test_carrier(self):
+        with patch.dict(
+            runner.os.environ,
+            {
+                'SC_CONFIGURATION_FACT_SCOPE': '{"scope":"configuration"}',
+                'SC_NATIVE_FIELD_SCOPE': '{"scope":"field"}',
+                'UNRELATED_SCOPE': 'must-not-pass',
+            },
+            clear=False,
+        ):
+            values = runner.selected_test_scope_environment()
+        self.assertEqual(
+            values,
+            [
+                'SC_CONFIGURATION_FACT_SCOPE={"scope":"configuration"}',
+                'SC_NATIVE_FIELD_SCOPE={"scope":"field"}',
+            ],
+        )
+
     def test_nonzero_unique_case_identities_and_module_are_required(self):
         database = runner.attempt_database_name('1795425004279808499')
         line=f'2026-10-26 00:00:00,000 1 INFO {database} odoo.addons.smart_core.tests.test_example: Starting Example.test_one ...\n'

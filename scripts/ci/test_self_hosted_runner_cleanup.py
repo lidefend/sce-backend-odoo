@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import os
 import shutil
 import subprocess
@@ -12,7 +13,13 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class SelfHostedRunnerCleanupTest(unittest.TestCase):
-    def run_cleanup(self, mode: str) -> subprocess.CompletedProcess[str]:
+    def run_cleanup(
+        self,
+        mode: str,
+        *,
+        project: str = "sc-fe-release-101-1",
+        owned_logic_validation: bool = False,
+    ) -> subprocess.CompletedProcess[str]:
         temporary = tempfile.TemporaryDirectory(prefix="cleanup-test-")
         self.addCleanup(temporary.cleanup)
         base = Path(temporary.name)
@@ -37,6 +44,10 @@ class SelfHostedRunnerCleanupTest(unittest.TestCase):
         docker.write_text("#!/usr/bin/env bash\nexit 0\n", encoding="utf-8")
         docker.chmod(0o755)
         (workspace / "marker").write_text("owned by this run\n", encoding="utf-8")
+        if project == "__owned__":
+            project = "sc-local-test-" + hashlib.sha256(
+                str(workspace.resolve()).encode()
+            ).hexdigest()[:12]
         environment = {
             **os.environ,
             "PATH": str(bin_dir) + ":/usr/bin:/bin",
@@ -46,7 +57,8 @@ class SelfHostedRunnerCleanupTest(unittest.TestCase):
             "RUNNER_TEMP": str(runner_temp),
             "GITHUB_RUN_ID": "101",
             "GITHUB_RUN_ATTEMPT": "1",
-            "CI_PROJECT_NAME": "sc-fe-release-101-1",
+            "CI_PROJECT_NAME": project,
+            "OWNED_LOGIC_VALIDATION": "1" if owned_logic_validation else "0",
             "FRONTEND_MODE": mode,
             "CONTRACT_DIAGNOSTIC_REQUIRED": "false",
             "PAYMENT_REQUEST_DIAGNOSTIC": "0",
@@ -70,6 +82,21 @@ class SelfHostedRunnerCleanupTest(unittest.TestCase):
         result = self.run_cleanup("mystery")
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("invalid frontend lane", result.stderr)
+
+    def test_owned_logic_uses_worktree_local_test_project_identity(self) -> None:
+        result = self.run_cleanup(
+            "owned_logic",
+            project="__owned__",
+            owned_logic_validation=True,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        rejected = self.run_cleanup(
+            "owned_logic",
+            project="sc-prof-101",
+            owned_logic_validation=True,
+        )
+        self.assertNotEqual(rejected.returncode, 0)
+        self.assertIn("invalid owned-logic project scope", rejected.stderr)
 
 
 if __name__ == "__main__":

@@ -22,12 +22,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 try:
     from scripts.ci import backend_suite_plan as plans
     from scripts.ci import backend_test_receipt as receipts
+    from scripts.ci import release_business_completion as business
     from scripts.ci.release_condition import build_condition
     from scripts.ci.select_authoritative_workflow_run import select_latest_run
     from scripts.ops.owned_logic_validation import baseline_targets, load_baseline
 except ModuleNotFoundError:
     import backend_suite_plan as plans
     import backend_test_receipt as receipts
+    import release_business_completion as business
     from release_condition import build_condition
     from select_authoritative_workflow_run import select_latest_run
     from scripts.ops.owned_logic_validation import baseline_targets, load_baseline
@@ -40,7 +42,6 @@ REQUIRED_JOBS = {
                                      'professional_quality_checks', 'professional_quality_gate'},
     'frontend_release_gate.yml': {'frontend_release_gate'},
     'merge_policy_gate.yml': {'classify', 'wait_for_fact_checks', 'merge_policy_gate'},
-    'auxiliary_backend_suite.yml': set(),
     'release_candidate_gate.yml': {'classify', 'wait_for_candidate_checks', 'release_candidate_gate'},
 }
 
@@ -437,6 +438,18 @@ def verify_evidence(document, *, fetch=None):
             ),
         },
     }
+    business_members = reader.artifact(
+        professional,
+        artifacts['professional_quality_gate.yml'],
+        f"release-business-completion-{professional['id']}-{professional['run_attempt']}-{head}",
+        jobs['professional_quality_gate.yml']['owned_logic_checks'],
+    )
+    business_completion = business.verify_artifacts(
+        business_members,
+        head=head,
+        tree=tree,
+        minimum_test_count=business.load_contract()['minimum_test_count'],
+    )
     run = runs['release_candidate_gate.yml']
     condition = one_json(reader.artifact(run, artifacts['release_candidate_gate.yml'],
         f"release-condition-{run['id']}-{run['run_attempt']}-{head}",
@@ -447,22 +460,10 @@ def verify_evidence(document, *, fetch=None):
     if condition != expected:
         raise ValueError('release condition does not match manifest identities and qualification facts')
     suites = []
-    for workflow, suite, prefix in [
-        ('auxiliary_backend_suite.yml', 'acceptance', 'acceptance'),
-    ]:
-        suites.append(verify_suite(
-            reader,
-            runs[workflow],
-            jobs[workflow],
-            artifacts[workflow],
-            suite,
-            prefix,
-            head,
-            tree,
-        ))
     # Reject reruns started while downloading evidence; do not mix attempts.
     for expected_run in document['workflows']:
         reader.run(expected_run)
     return {'status': 'VERIFIED', 'artifacts': reader.evidence, 'backend_suites': suites,
             'owned_logic': owned_logic,
+            'business_completion': business_completion,
             'release_condition': condition}

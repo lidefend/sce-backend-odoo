@@ -32,6 +32,7 @@ class OwnedLogicValidationTests(unittest.TestCase):
 
     def test_every_change_category_has_owned_and_impact_responsibility(self) -> None:
         payload = validation.load_responsibility_matrix()
+        validation.validate_responsibility_execution(payload)
         self.assertEqual(
             set(payload["categories"]),
             {
@@ -40,6 +41,7 @@ class OwnedLogicValidationTests(unittest.TestCase):
                 "acl_record_rule",
                 "business_workflow",
                 "configuration_fact",
+                "native_model_field",
                 "frontend_component",
                 "shared_contract_runtime",
                 "ci_release_tooling",
@@ -50,6 +52,10 @@ class OwnedLogicValidationTests(unittest.TestCase):
             with self.subTest(category=name):
                 self.assertLessEqual(set(category["owned_targets"]), baseline)
                 self.assertTrue(category["impact_selector"])
+                self.assertTrue(category["ownership_flags"])
+                self.assertTrue(category["execution_entrypoints"])
+                for relative in category["execution_entrypoints"]:
+                    self.assertTrue((validation.ROOT / relative).is_file(), relative)
                 self.assertTrue(
                     category["owned_targets"] or category.get("additional_obligation")
                 )

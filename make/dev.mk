@@ -895,12 +895,21 @@ local.clean.upgrade: guard.prod.forbid local.clean.prepare $(if $(filter 1,$(LOC
 	  CODEX_MODE=fast CODEX_NEED_UPGRADE=1 MODULE="$(MODULE)" mod.upgrade
 	@$(LOCAL_ENV_ISOLATE) $(MAKE) --no-print-directory ENV=dev ENV_FILE="$(LOCAL_CLEAN_ENV_FILE)" restart
 
-.PHONY: local.test.prepare local.test.up local.test.down local.test.test verify.local.test.template.bundle.orm verify.local.test.template.fixture.orm verify.changed.odoo.tests.unit verify.changed_tests.orm
+.PHONY: local.test.prepare local.test.up local.test.down local.test.test verify.local.test.template.bundle.orm verify.local.test.template.fixture.orm verify.changed.odoo.tests.unit verify.changed_tests.orm verify.release.business_completion.unit verify.release.business_completion.orm
 local.test.prepare local.test.up local.test.down: guard.prod.forbid
 	@python3 scripts/dev/local_test_runner.py $(patsubst local.test.%,%,$@) --env-file "$(LOCAL_TEST_ENV_FILE)"
 
 local.test.test: guard.prod.forbid
 	@python3 scripts/dev/local_test_runner.py test --env-file "$(LOCAL_TEST_ENV_FILE)" --module "$(MODULE)" --tags "$(TEST_TAGS)" --order "$(or $(LOCAL_TEST_ORDER),forward)" $(if $(filter 1,$(LOCAL_TEST_REUSE_DATABASE)),--reuse-database,)
+
+verify.release.business_completion.unit: guard.prod.forbid
+	@python3 -m py_compile scripts/ci/release_business_completion.py scripts/ci/test_release_business_completion.py
+	@python3 scripts/ci/release_business_completion.py --check-config
+	@python3 -m unittest scripts.ci.test_release_business_completion
+
+verify.release.business_completion.orm: guard.prod.forbid
+	@python3 scripts/ci/release_business_completion.py \
+	  --output "$(or $(RELEASE_BUSINESS_COMPLETION_OUTPUT),.runtime/release-business-completion)"
 
 .PHONY: verify.navigation.projection.orm
 verify.navigation.projection.orm: guard.prod.forbid

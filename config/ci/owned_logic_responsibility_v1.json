@@ -1,9 +1,49 @@
 {
   "schema_version": "owned-logic-responsibility/v1",
+  "impact_selector_contracts": {
+    "backend_impact_plan": {
+      "entrypoint": "scripts/ci/backend_impact_plan.py",
+      "assertion_target": "verify.ci.backend_impact_plan.unit",
+      "ownership_flags": [
+        "backend_runtime"
+      ]
+    },
+    "ci_risk_classifier": {
+      "entrypoint": "scripts/ci/ci_risk_classifier.py",
+      "assertion_target": "verify.ci.workflow.contract",
+      "ownership_flags": [
+        "frontend_runtime",
+        "control_plane"
+      ]
+    },
+    "contract_mechanism_impact": {
+      "entrypoint": "scripts/ci/contract_mechanism_impact.py",
+      "assertion_target": "verify.contract.mechanism_impact.unit",
+      "ownership_flags": [
+        "backend_runtime",
+        "control_plane"
+      ]
+    },
+    "owned_logic_channel": {
+      "entrypoint": "scripts/ops/owned_logic_validation.py",
+      "assertion_target": "verify.owned_logic_validation.unit",
+      "ownership_flags": [
+        "control_plane"
+      ]
+    }
+  },
   "categories": {
     "contract_producer": {
       "owner": "P0",
       "impact_selector": "contract_mechanism_impact",
+      "ownership_flags": [
+        "backend_runtime",
+        "control_plane"
+      ],
+      "execution_entrypoints": [
+        "scripts/ci/contract_mechanism_impact.py",
+        "scripts/ci/backend_impact_plan.py"
+      ],
       "owned_targets": [
         "verify.p0_contract_producer.p0a.descriptor_conformance",
         "verify.unified_page_contract.v2.assembler",
@@ -14,30 +54,78 @@
     "industry_business_model": {
       "owner": "P1",
       "impact_selector": "backend_impact_plan",
+      "ownership_flags": [
+        "backend_runtime"
+      ],
+      "execution_entrypoints": [
+        "scripts/ci/backend_impact_plan.py"
+      ],
       "owned_targets": [],
       "additional_obligation": "Run the owning changed tests or module baseline selected from the exact source diff."
     },
     "acl_record_rule": {
       "owner": "P1",
       "impact_selector": "backend_impact_plan",
+      "ownership_flags": [
+        "backend_runtime"
+      ],
+      "execution_entrypoints": [
+        "scripts/ci/backend_impact_plan.py",
+        "scripts/ci/contract_mechanism_impact.py"
+      ],
       "owned_targets": [],
       "additional_obligation": "Run positive and negative authorization coverage for the changed ACL or record rule."
     },
     "business_workflow": {
       "owner": "P1",
       "impact_selector": "backend_impact_plan",
+      "ownership_flags": [
+        "backend_runtime"
+      ],
+      "execution_entrypoints": [
+        "scripts/ci/backend_impact_plan.py"
+      ],
       "owned_targets": [],
       "additional_obligation": "Run legal and illegal state-transition coverage plus required readback."
     },
     "configuration_fact": {
       "owner": "P1/P2/P3",
       "impact_selector": "backend_impact_plan",
+      "ownership_flags": [
+        "backend_runtime",
+        "control_plane"
+      ],
+      "execution_entrypoints": [
+        "scripts/ci/contract_mechanism_impact.py",
+        ".github/workflows/professional_quality_gate.yml"
+      ],
       "owned_targets": [],
       "additional_obligation": "Prove installation-ready effective facts and their affected contract projection."
+    },
+    "native_model_field": {
+      "owner": "P0/P1",
+      "impact_selector": "contract_mechanism_impact",
+      "ownership_flags": [
+        "backend_runtime"
+      ],
+      "execution_entrypoints": [
+        "scripts/ci/contract_mechanism_impact.py",
+        ".github/workflows/professional_quality_gate.yml"
+      ],
+      "owned_targets": [],
+      "additional_obligation": "Prove the changed installed field declaration and its Contract V2 descriptor projection; block dynamic semantics without an explicit mapping."
     },
     "frontend_component": {
       "owner": "frontend",
       "impact_selector": "ci_risk_classifier",
+      "ownership_flags": [
+        "frontend_runtime",
+        "control_plane"
+      ],
+      "execution_entrypoints": [
+        "scripts/ci/ci_risk_classifier.py",
+        "scripts/verify/frontend_dev_incremental.py"
+      ],
       "owned_targets": [
         "verify.frontend.contract_basis.unit",
         "verify.frontend.contract_shape_projection.unit",
@@ -48,6 +136,15 @@
     "shared_contract_runtime": {
       "owner": "P0/frontend",
       "impact_selector": "contract_mechanism_impact",
+      "ownership_flags": [
+        "backend_runtime",
+        "frontend_runtime",
+        "control_plane"
+      ],
+      "execution_entrypoints": [
+        "scripts/ci/contract_mechanism_impact.py",
+        "scripts/verify/frontend_dev_incremental.py"
+      ],
       "owned_targets": [
         "verify.backend.contract_lifecycle.authority",
         "verify.node_component_validation.unit",
@@ -60,6 +157,14 @@
     "ci_release_tooling": {
       "owner": "P4",
       "impact_selector": "owned_logic_channel",
+      "ownership_flags": [
+        "control_plane"
+      ],
+      "execution_entrypoints": [
+        "scripts/ops/owned_logic_validation.py",
+        ".github/workflows/professional_quality_gate.yml",
+        ".github/workflows/frontend_release_gate.yml"
+      ],
       "owned_targets": [
         "verify.ci.workflow.contract",
         "verify.frontend.dev.incremental.unit",

@@ -25,10 +25,16 @@ validation layer.
 
 The active run declares the exact local proof surface through
 `validation_baseline` (the shared configuration) or an explicit
-`validation_inclusions.targets` overlay. Local execution is restricted to:
+`validation_inclusions.targets` overlay. The required set is
+`B + Delta + R`: the shared owned-logic baseline, exact changed product
+responsibility, and explicit risk obligations. Local execution is restricted to
+that union:
 
 - Contract generation and lifecycle logic.
 - Contract dispatch and frontend consumption logic.
+- Changed installed configuration facts and their Contract V2 projection.
+- Changed installed field declarations and their Contract V2 descriptors.
+- Affected P0/P1 business, permission and workflow assertions.
 - Owning tests and static checks for changed verification tools.
 
 Targets outside that explicit set are not executed by the ordinary local, PR or
@@ -167,9 +173,15 @@ validation is:
 
 1. The module must install or upgrade successfully before validation starts;
    failure there is a platform/configuration prerequisite failure.
-2. From that installed-ready database and candidate runtime, execute the shared
-   owned-logic targets.
-3. Route a wrong configured fact to its configuration owner, wrong generated or
+2. From that installed-ready database and candidate runtime, execute the scoped
+   `configuration_fact_scope`: changed record XMLIDs, installed values,
+   authorization facts and their generated Contract V2 projections.
+3. Execute the scoped `native_field_scope` for ordinary or relational field
+   declarations. Static labels, relation targets, compute/related/inverse
+   bindings and selection values are read from installed facts and compared
+   with the production descriptor projection. Dynamic domain/default/groups or
+   field removal without an exact result mapping records `BLOCK`.
+4. Route a wrong configured fact to its configuration owner, wrong generated or
    dispatched contract to P0/P1 product logic, and wrong presentation to the
    frontend consumer.
 
@@ -177,3 +189,43 @@ No file-extension rule, changed-path count, module baseline, browser matrix,
 demo suite or acceptance suite adds Odoo-native proof obligations to the
 ordinary lanes. Explicit audit commands remain available, but their results do
 not replace or expand the shared baseline.
+
+### P4 validation of validation tooling
+
+A validation-tooling PR does not inherit product P0/P1 contract or ORM tests
+merely because a tool file or an existing test carrier maps broadly to those
+paths. Its local responsibility is the affected tooling unit/contract set,
+Workflow and Release evidence verification, plus the exact installed-fact probe
+or L3 sample that exercises the changed mechanism.
+
+The active run records any product targets excluded by this rule under
+`validation_exclusions`, with the reason that the candidate changes no product
+code, configuration, contract or runtime behavior. This is an explicit SKIP,
+not a path-based fallback. Remote PR checks still evaluate the exact candidate
+against its current base.
+
+Unknown, invalid or nonexistent product paths fail closed before a producer
+plan is accepted. The responsibility matrix is cross-checked against path
+ownership, the real selector entrypoints and executable assertion targets, so
+a selector name cannot exist only as documentation.
+
+## Candidate and Release business completion
+
+Candidate and Release retain an independent L3 obligation. The focused contract
+`config/ci/release_business_completion_v1.json` binds reviewed existing tests
+for contract approval, payment approval/rejection, project and contract
+readback, and Company A/B isolation. The producer runs only those exact tests;
+it does not install or execute complete product, demo or acceptance module
+suites.
+
+The Release evidence verifier requires:
+
+- exact current-main head and tree;
+- a clean, non-zero `local.test` receipt;
+- exact reviewed selectors and test identities;
+- receipt and execution-log SHA256;
+- the obligation set from the Release business-completion contract.
+
+The frontend release report remains the independent L2 consumer proof for
+startup, rendering, action execution, roles, accessibility, responsive layout,
+error recovery, performance and static release guards.

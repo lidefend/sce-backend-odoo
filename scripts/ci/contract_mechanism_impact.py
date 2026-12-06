@@ -25,6 +25,44 @@ CONFIG_MODULE = 'smart_construction_core'
 CONFIG_TEST_PATH = f'addons/{CONFIG_MODULE}/tests/test_configuration_fact_validity.py'
 CONFIG_TEST_CLASS = 'TestConfigurationFactValidity'
 CONFIG_TARGET = 'verify.configuration.fact_validity.orm'
+RELATIONAL_FIELDS = {"Many2one", "One2many", "Many2many"}
+FIELD_CONTRACT_TYPES = {
+    "Binary": "binary",
+    "Boolean": "boolean",
+    "Char": "char",
+    "Date": "date",
+    "Datetime": "datetime",
+    "Float": "float",
+    "Html": "html",
+    "Image": "image",
+    "Integer": "integer",
+    "Json": "json",
+    "Many2many": "many2many",
+    "Many2one": "many2one",
+    "Many2oneReference": "many2one_reference",
+    "Monetary": "monetary",
+    "One2many": "one2many",
+    "Reference": "reference",
+    "Selection": "selection",
+    "Text": "text",
+}
+FIELD_STATIC_KWARGS = {
+    "comodel_name",
+    "company_dependent",
+    "compute",
+    "help",
+    "inverse",
+    "readonly",
+    "related",
+    "required",
+    "selection",
+    "string",
+}
+FIELD_UNRESOLVED_KWARGS = {
+    "default",
+    "domain",
+    "groups",
+}
 
 
 def _without_field_declarations(tree):
@@ -55,7 +93,7 @@ def native_model_field_declaration_only(paths, *, root=ROOT, base='', head='WORK
         return None
     product = sorted(set(paths))
     if not product or not all(
-        re.fullmatch(r'addons/[a-z0-9_]+/models?/.+\.py', path)
+        re.fullmatch(r'(?:addons|demo_addons|customer_addons)/[a-z0-9_]+/models?/.+\.py', path)
         for path in product
     ):
         return None
@@ -77,6 +115,198 @@ def native_model_field_declaration_only(paths, *, root=ROOT, base='', head='WORK
     except (OSError, SyntaxError, subprocess.SubprocessError):
         return None
     return product
+
+
+def _literal_ast_value(node):
+    if isinstance(node, ast.Constant):
+        return node.value
+    if isinstance(node, (ast.List, ast.Tuple)):
+        values = [_literal_ast_value(item) for item in node.elts]
+        if any(value is _UNRESOLVED for value in values):
+            return _UNRESOLVED
+        return values if isinstance(node, ast.List) else tuple(values)
+    if isinstance(node, ast.Dict):
+        keys = [_literal_ast_value(item) for item in node.keys]
+        values = [_literal_ast_value(item) for item in node.values]
+        if any(value is _UNRESOLVED for value in keys + values):
+            return _UNRESOLVED
+        return dict(zip(keys, values))
+    if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.USub):
+        value = _literal_ast_value(node.operand)
+        return -value if isinstance(value, (int, float)) else _UNRESOLVED
+    return _UNRESOLVED
+
+
+_UNRESOLVED = object()
+
+
+def _model_identity(class_node):
+    values = {}
+    for statement in class_node.body:
+        if (
+            isinstance(statement, ast.Assign)
+            and len(statement.targets) == 1
+            and isinstance(statement.targets[0], ast.Name)
+            and statement.targets[0].id in {"_name", "_inherit"}
+        ):
+            values[statement.targets[0].id] = statement.value
+    if "_name" in values:
+        value = _literal_ast_value(values["_name"])
+    else:
+        value = _literal_ast_value(values.get("_inherit"))
+        if isinstance(value, (list, tuple)):
+            value = value[0] if len(value) == 1 else _UNRESOLVED
+    return value if isinstance(value, str) and value else None
+
+
+def _declared_fields(text, path):
+    result = {}
+    tree = ast.parse(text, filename=path)
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.ClassDef):
+            continue
+        model = _model_identity(node)
+        for statement in node.body:
+            if not (
+                isinstance(statement, ast.Assign)
+                and len(statement.targets) == 1
+                and isinstance(statement.targets[0], ast.Name)
+                and isinstance(statement.value, ast.Call)
+                and isinstance(statement.value.func, ast.Attribute)
+                and isinstance(statement.value.func.value, ast.Name)
+                and statement.value.func.value.id == "fields"
+            ):
+                continue
+            result[(node.name, statement.targets[0].id)] = {
+                "call": statement.value,
+                "model": model,
+                "class": node.name,
+            }
+    return result
+
+
+def _field_change_properties(old_call, new_call):
+    call = new_call or old_call
+    field_type = call.func.attr
+    reasons = []
+    if field_type not in FIELD_CONTRACT_TYPES:
+        reasons.append(f"unsupported field type: {field_type}")
+    if new_call is None:
+        reasons.append("field removal requires an explicit result-mapping obligation")
+        return field_type, {}, reasons
+    old_keywords = {
+        item.arg: item.value
+        for item in (old_call.keywords if old_call is not None else [])
+        if item.arg
+    }
+    new_keywords = {item.arg: item.value for item in new_call.keywords if item.arg}
+    properties = {}
+    for name in sorted(set(old_keywords) | set(new_keywords)):
+        before = ast.dump(old_keywords[name]) if name in old_keywords else ""
+        after = ast.dump(new_keywords[name]) if name in new_keywords else ""
+        if before == after:
+            continue
+        if name in FIELD_UNRESOLVED_KWARGS:
+            reasons.append(f"field semantic mapping required: {name}")
+            continue
+        if name not in FIELD_STATIC_KWARGS:
+            reasons.append(f"unsupported field declaration keyword: {name}")
+            continue
+        value = _literal_ast_value(new_keywords[name]) if name in new_keywords else None
+        if value is _UNRESOLVED:
+            reasons.append(f"dynamic field declaration requires explicit mapping: {name}")
+            continue
+        properties["relation" if name == "comodel_name" else name] = value
+    old_relation = (
+        _literal_ast_value(old_call.args[0])
+        if old_call is not None and old_call.args and old_call.func.attr in RELATIONAL_FIELDS
+        else None
+    )
+    new_relation = (
+        _literal_ast_value(new_call.args[0])
+        if new_call.args and new_call.func.attr in RELATIONAL_FIELDS
+        else None
+    )
+    if old_call is None or old_relation != new_relation:
+        if new_relation is _UNRESOLVED or (
+            new_call.args and not isinstance(new_relation, str)
+        ):
+            reasons.append("dynamic relation target requires explicit mapping")
+        elif new_relation:
+            properties["relation"] = new_relation
+    return field_type, properties, reasons
+
+
+def native_model_field_scope(paths, *, root=ROOT, base="", head="WORKTREE"):
+    """Resolve changed field declarations to exact installed-fact assertions."""
+    product = native_model_field_declaration_only(
+        paths,
+        root=root,
+        base=base,
+        head=head,
+    )
+    if not product:
+        return None
+
+    def source(path, revision):
+        if revision == "WORKTREE":
+            return (root / path).read_text()
+        return _git(root, "show", f"{revision}:{path}")
+
+    modules = {}
+    blocked = []
+    for path in product:
+        old = _declared_fields(source(path, base), path)
+        new = _declared_fields(source(path, head), path)
+        module = path.split("/", 2)[1]
+        for identity in sorted(set(old) | set(new)):
+            old_row = old.get(identity)
+            new_row = new.get(identity)
+            before = ast.dump(old_row["call"]) if old_row else ""
+            after = ast.dump(new_row["call"]) if new_row else ""
+            if before == after:
+                continue
+            row = new_row or old_row
+            model = row.get("model")
+            if not model:
+                blocked.append(f"{path}:{identity[1]}: model identity is not static")
+                continue
+            field_type, properties, reasons = _field_change_properties(
+                old_row["call"] if old_row else None,
+                new_row["call"] if new_row else None,
+            )
+            if reasons:
+                blocked.extend(
+                    f"{path}:{identity[1]}: {reason}" for reason in reasons
+                )
+            modules.setdefault(module, []).append({
+                "path": path,
+                "model": model,
+                "field": identity[1],
+                "class": row["class"],
+                "field_type": FIELD_CONTRACT_TYPES.get(field_type, field_type),
+                "properties": properties,
+            })
+    module_rows = [
+        {
+            "module": module,
+            "test_selector": (
+                "/smart_construction_core:"
+                "TestP0ContractDescriptorConformanceEvidence."
+                "test_native_model_field_projection"
+            ),
+            "fields": sorted(fields, key=lambda row: (row["model"], row["field"])),
+        }
+        for module, fields in sorted(modules.items())
+    ]
+    return {
+        "schema_version": "native-model-field-scope/v1",
+        "mapping_status": "blocked" if blocked else "ready",
+        "blocked_reasons": sorted(set(blocked)),
+        "base": base,
+        "head": head,
+        "modules": module_rows,
+    }
 
 
 
@@ -518,10 +748,13 @@ def assess(paths, *, root=ROOT, base='', head='', policy=None):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--base')
+    parser.add_argument('--scope-json', default='')
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument('--configuration-test', action='store_true')
     modes.add_argument('--generation-baseline', action='store_true',
                        help='Explicitly rebuild the generation baseline and installed-fact proof')
+    modes.add_argument('--field-test', action='store_true',
+                       help='Prove changed field declarations through Contract V2 projection')
     parser.add_argument('--head', default='HEAD')
     parser.add_argument('--output')
     parser.add_argument('--worktree', action='store_true')
@@ -530,14 +763,20 @@ def main():
         raise SystemExit(subprocess.run(
             ['make', '--no-print-directory', 'verify.contract.generation.baseline'], cwd=ROOT).returncode)
     if args.configuration_test:
-        branch = _git(ROOT, 'branch', '--show-current').strip()
-        bindings = json.loads((ROOT / '.agent/active-runs.json').read_text())
-        run_path = bindings['branches'][branch]
-        run = json.loads((ROOT / run_path).read_text())
-        base = run['baseline_sha']
-        paths = _git(ROOT, 'diff', '--name-only', '--no-renames', base).splitlines()
-        paths += _git(ROOT, 'ls-files', '--others', '--exclude-standard').splitlines()
-        scope = native_configuration_scope(paths, base=base, head='WORKTREE')
+        if args.scope_json:
+            try:
+                scope = json.loads(args.scope_json)
+            except ValueError as exc:
+                raise SystemExit('invalid configuration fact scope JSON') from exc
+        else:
+            branch = _git(ROOT, 'branch', '--show-current').strip()
+            bindings = json.loads((ROOT / '.agent/active-runs.json').read_text())
+            run_path = bindings['branches'][branch]
+            run = json.loads((ROOT / run_path).read_text())
+            base = run['baseline_sha']
+            paths = _git(ROOT, 'diff', '--name-only', '--no-renames', base).splitlines()
+            paths += _git(ROOT, 'ls-files', '--others', '--exclude-standard').splitlines()
+            scope = native_configuration_scope(paths, base=base, head='WORKTREE')
         if scope is None:
             raise SystemExit('configuration lane requires proven configuration-only scope; use owning targeted checks')
         env = dict(os.environ, SC_CONFIGURATION_FACT_SCOPE=json.dumps(scope))
@@ -545,6 +784,52 @@ def main():
             'MODULE=' + CONFIG_MODULE, 'TEST_TAGS=' + ','.join(
                 '/' + selector.removeprefix('*/') for selector in scope.get('selectors', [scope['selector']]))],
             cwd=ROOT, env=env).returncode)
+    if args.field_test:
+        if not args.scope_json:
+            parser.error('--field-test requires --scope-json')
+        try:
+            scope = json.loads(args.scope_json)
+        except ValueError as exc:
+            raise SystemExit('invalid native field scope JSON') from exc
+        if scope.get('schema_version') != 'native-model-field-scope/v1':
+            raise SystemExit('invalid native field scope schema')
+        if scope.get('mapping_status') != 'ready':
+            raise SystemExit('native field projection mapping is blocked')
+        modules = scope.get('modules')
+        if not isinstance(modules, list):
+            raise SystemExit('invalid native field module scope')
+        for module_scope in modules:
+            module = str(module_scope.get('module') or '')
+            selector = str(module_scope.get('test_selector') or '')
+            if not re.fullmatch(r'[a-z][a-z0-9_]*', module) or not selector:
+                raise SystemExit('invalid native field module identity')
+            env = dict(
+                os.environ,
+                SC_NATIVE_FIELD_SCOPE=json.dumps(
+                    {
+                        "schema_version": scope["schema_version"],
+                        "mapping_status": "ready",
+                        "fields": module_scope["fields"],
+                    },
+                    separators=(',', ':'),
+                ),
+                LOCAL_TEST_TEMPLATE_MODULE="smart_construction_core",
+                LOCAL_TEST_REUSE_DATABASE="1",
+            )
+            status = subprocess.run(
+                [
+                    'make',
+                    '--no-print-directory',
+                    'local.test.test',
+                    'MODULE=smart_construction_core',
+                    'TEST_TAGS=' + selector,
+                ],
+                cwd=ROOT,
+                env=env,
+            ).returncode
+            if status:
+                raise SystemExit(status)
+        raise SystemExit(0)
     if not args.base:
         parser.error('--base is required unless --configuration-test is used')
     base, head = (_git(ROOT, 'rev-parse', ref).strip() for ref in (args.base, args.head))

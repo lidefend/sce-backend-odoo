@@ -4,13 +4,13 @@ Generated from `test_inventory.csv`.
 
 ## Totals
 
-- Total assets: `1778`
+- Total assets: `1779`
 - Review queue: `4`
 - Unknown runtime: `3`
 - Long-running assets: `255`
 - Manual gate review: `4`
 - Aggregate-covered assets: `225`
-- PR dedupe candidates: `1298`
+- PR dedupe candidates: `1299`
 
 ## By Layer
 
@@ -18,7 +18,7 @@ Generated from `test_inventory.csv`.
 | --- | ---: |
 | governance | 630 |
 | contract | 438 |
-| unit | 373 |
+| unit | 374 |
 | odoo_integration | 169 |
 | e2e | 58 |
 | security | 57 |
@@ -30,7 +30,7 @@ Generated from `test_inventory.csv`.
 
 | Decision Gate | Count |
 | --- | ---: |
-| pr_candidate | 1517 |
+| pr_candidate | 1518 |
 | integration_candidate | 196 |
 | release_candidate | 56 |
 | manual_review | 4 |
@@ -43,7 +43,7 @@ Generated from `test_inventory.csv`.
 
 | Disposition | Count |
 | --- | ---: |
-| deduplicate_before_required | 1298 |
+| deduplicate_before_required | 1299 |
 | covered_by_aggregate | 220 |
 | keep_integration_or_release_only | 195 |
 | keep_release_only | 56 |
@@ -142,7 +142,7 @@ Generated from `test_inventory.csv`.
 
 | Runtime | Count |
 | --- | ---: |
-| <5m | 1519 |
+| <5m | 1520 |
 | 10-30m | 197 |
 | 30-60m | 58 |
 | unknown | 3 |
@@ -154,7 +154,7 @@ Generated from `test_inventory.csv`.
 | --- | ---: |
 | architecture owner | 630 |
 | platform owner | 438 |
-| test owner | 374 |
+| test owner | 375 |
 | backend owner | 169 |
 | qa owner | 58 |
 | security owner | 57 |
@@ -168,7 +168,7 @@ Generated from `test_inventory.csv`.
 | scripts/verify | 1503 |
 | scripts/ops | 132 |
 | frontend/apps/web/scripts | 62 |
-| scripts/ci | 52 |
+| scripts/ci | 53 |
 | scripts/audit | 13 |
 | make | 5 |
 | scripts/e2e | 5 |
@@ -276,7 +276,7 @@ Generated from `test_inventory.csv`.
 | T-ASSET-ed18de8c | unit | `scripts/ci/test_backend_suite_plan.py` | test owner |
 | T-ASSET-33ece664 | unit | `scripts/ci/test_backend_test_receipt.py` | test owner |
 | T-ASSET-0a7689dc | contract | `scripts/ci/test_backend_test_suite_dispatch_contract.py` | platform owner |
-| ... | ... | 1218 more | ... |
+| ... | ... | 1219 more | ... |
 
 ## Dedupe Hotspots
 

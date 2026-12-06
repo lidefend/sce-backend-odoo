@@ -316,31 +316,11 @@ class CIRiskWorkflowContractTests(unittest.TestCase):
             auth["outputs"]["backend_closure_required"],
         )
         for suite in ("demo", "acceptance"):
-            job = jobs[f"backend_{suite}_suite"]
-            self.assertEqual("professional_authorization", job["needs"])
-            self.assertIn(
-                "needs.professional_authorization.outputs.backend_closure_required == 'true'",
-                job["if"],
-            )
-            self.assertEqual("./.github/workflows/backend_test_suite.yml", job["uses"])
-            self.assertEqual("full", job["with"]["scope_mode"])
-            self.assertEqual(suite, job["with"]["suite"])
-            self.assertEqual("${{ github.event.pull_request.head.sha }}", job["with"]["head_sha"])
+            self.assertNotIn(f"backend_{suite}_suite", jobs)
         step = next(s for s in jobs["professional_quality_gate"]["steps"]
                     if s.get("name") == "Enforce complete backend closure")
-        for required, product, demo, acceptance, passed in (
-            ("true", "skipped", "success", "success", True),
-            ("true", "skipped", "skipped", "success", False),
-            ("true", "skipped", "success", "failure", False),
-            ("true", "success", "success", "success", False),
-            ("false", "skipped", "skipped", "skipped", True),
-            ("false", "success", "success", "skipped", False),
-        ):
-            with self.subTest(required=required, product=product, demo=demo, acceptance=acceptance):
-                result = subprocess.run(["bash", "-c", step["run"]], capture_output=True,
-                    env={**os.environ, "REQUIRED": required, "PRODUCT": product,
-                         "DEMO": demo, "ACCEPTANCE": acceptance})
-                self.assertEqual(passed, result.returncode == 0)
+        self.assertNotIn("backend_demo_suite", step["run"])
+        self.assertNotIn("backend_acceptance_suite", step["run"])
 
     def test_professional_owned_logic_executes_every_shared_pr_channel(self) -> None:
         workflow = yaml.safe_load(self.text("professional_quality_gate.yml"))
@@ -371,6 +351,16 @@ class CIRiskWorkflowContractTests(unittest.TestCase):
             "OWNED_LOGIC_TOOLING_TARGETS_JSON",
             owned["env"],
         )
+        self.assertEqual(
+            "${{ steps.risk.outputs.configuration_fact_scope_json }}",
+            authorization["outputs"]["configuration_fact_scope_json"],
+        )
+        self.assertIn("CONFIGURATION_FACT_SCOPE_JSON", owned["env"])
+        self.assertEqual(
+            "${{ steps.risk.outputs.native_field_scope_json }}",
+            authorization["outputs"]["native_field_scope_json"],
+        )
+        self.assertIn("NATIVE_FIELD_SCOPE_JSON", owned["env"])
         execute = next(
             step
             for step in owned["steps"]
@@ -388,6 +378,30 @@ class CIRiskWorkflowContractTests(unittest.TestCase):
         )
         self.assertIn("owned-logic-backend-plan.json", upload["with"]["path"])
         self.assertIn("owned-logic-tooling-plan.json", upload["with"]["path"])
+        configuration = next(
+            step
+            for step in owned["steps"]
+            if step.get("name") == "Execute configuration fact projection"
+        )
+        self.assertIn("--configuration-test", configuration["run"])
+        self.assertIn("--scope-json", configuration["run"])
+        fields = next(
+            step
+            for step in owned["steps"]
+            if step.get("name") == "Execute native field contract projection"
+        )
+        self.assertIn("--field-test", fields["run"])
+        self.assertIn("--scope-json", fields["run"])
+        business = next(
+            step
+            for step in owned["steps"]
+            if step.get("name") == "Execute Release L3 business completion"
+        )
+        self.assertIn("verify.release.business_completion.orm", business["run"])
+        self.assertIn(
+            "needs.professional_authorization.outputs.candidate_requested",
+            owned["env"]["CANDIDATE_REQUESTED"],
+        )
 
     def test_professional_tool_and_full_baseline_prepare_locked_decoder_dependencies(self) -> None:
         workflow = yaml.safe_load(self.text("professional_quality_gate.yml"))
@@ -1244,8 +1258,7 @@ class ParallelQualityExecutionTest(unittest.TestCase):
         self.assertEqual(jobs['backend_impact_suite']['needs'], 'professional_authorization')
         self.assertEqual(set(jobs['professional_quality_gate']['needs']), {
             'professional_authorization', 'owned_logic_checks', 'contract_checks', 'backend_impact_suite',
-            'professional_quality_checks', 'python310_runtime_compatibility',
-            'backend_demo_suite', 'backend_acceptance_suite'})
+            'professional_quality_checks', 'python310_runtime_compatibility'})
         self.assertEqual(
             jobs['contract_checks']['needs'],
             'professional_authorization',

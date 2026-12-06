@@ -20,6 +20,7 @@ sys.path.insert(0, str(ROOT))
 from scripts.ci import backend_suite_plan as plans
 from scripts.ci import backend_test_receipt as receipts
 from scripts.ci import main_full_release_dispatch as dispatch
+from scripts.ci import release_business_completion as completion
 from scripts.ci.main_full_release_evidence import REQUIRED_JOBS, required_runner_kinds
 from scripts.ci.release_condition import build_condition
 from scripts.ops.owned_logic_validation import baseline_targets, load_baseline
@@ -72,12 +73,6 @@ class Fixture:
             self.manifest['workflows'].append(dispatch.normalize_run(view, name, self.head))
             self.jobs[name] = []; self.artifacts[name] = []
             for job in sorted(REQUIRED_JOBS[name]):self.job(name, job)
-        for workflow, suite, prefix in [
-            ('professional_quality_gate.yml', 'product', 'backend_impact_suite'),
-            ('auxiliary_backend_suite.yml', 'demo', 'demo'),
-            ('auxiliary_backend_suite.yml', 'acceptance', 'acceptance'),
-        ]:
-            self.suite(workflow, suite, prefix)
         workflow = 'frontend_release_gate.yml'
         run = self.runs[workflow]
         sections = {
@@ -143,6 +138,64 @@ class Fixture:
                 'owned-logic-tooling-plan.json': encoded(
                     owned_logic_plan('tooling', self.head)
                 ),
+            },
+        )
+        contract = completion.load_contract()
+        cases = [
+            "smart_construction_core.tests.test_approval_contract_closure:"
+            "TestApprovalContractClosure.test_general_contract_task_drives_page_and_execution_without_general_write",
+            "smart_construction_core.tests.test_approval_contract_closure:"
+            "TestApprovalContractClosure.test_payment_request_control_uses_the_same_contract_and_execution_boundary",
+            "smart_construction_core.tests.test_approval_contract_closure:"
+            "TestApprovalContractClosure.test_payment_reject_consumes_the_declared_reason_before_and_at_execution",
+            "smart_construction_core.tests.test_um_p3_payment_ledger_request_permission_orm:"
+            "TestUmP3PaymentLedgerRequestPermissionOrm.test_a_b_and_multi_company_search_and_count",
+        ]
+        business_receipt = {
+            'schema': 'local-test-execution/v1',
+            'status': 'passed',
+            'head': self.head,
+            'module': contract['module'],
+            'tags': ','.join(row['selector'] for row in contract['selectors']),
+            'source_unchanged': True,
+            'test_surface_unchanged': True,
+            'profile_unchanged': True,
+            'image_unchanged': True,
+            'cleanup': 'removed_exact_carrier',
+            'dirty': '',
+            'count': len(cases),
+            'cases': cases,
+            'attempt_database': 'sc_test_0123456789ab_0123456789ab',
+        }
+        business_receipt_bytes = (
+            json.dumps(business_receipt, indent=2, sort_keys=True) + '\n'
+        ).encode()
+        business_log = b'exact release business completion execution\n'
+        self.artifact(
+            'professional_quality_gate.yml',
+            f"release-business-completion-{professional['id']}-1-{self.head}",
+            {
+                'release-business-completion.json': encoded({
+                    'schema_version': completion.SCHEMA,
+                    'contract_id': contract['id'],
+                    'result': 'PASS',
+                    'head': self.head,
+                    'tree': self.tree,
+                    'count': len(cases),
+                    'cases': cases,
+                    'selectors': [
+                        row['selector'] for row in contract['selectors']
+                    ],
+                    'obligations': contract['obligations'],
+                    'receipt_sha256': hashlib.sha256(
+                        business_receipt_bytes
+                    ).hexdigest(),
+                    'execution_log_sha256': hashlib.sha256(
+                        business_log
+                    ).hexdigest(),
+                }),
+                'local-test-receipt.json': business_receipt_bytes,
+                'execution.log': business_log,
             },
         )
         frontend = self.runs['frontend_release_gate.yml']
@@ -385,16 +438,17 @@ class OperatorCliTests(unittest.TestCase):
 
     def test_complete_actual_cli_evidence_passes(self):
         code,text,result,_=self.execute();self.assertEqual(code,0,text);self.assertEqual(result['qualification_evidence']['status'],'VERIFIED')
-        self.assertEqual(
-            [suite['suite'] for suite in result['qualification_evidence']['backend_suites']],
-            ['acceptance'],
-        )
+        self.assertEqual(result['qualification_evidence']['backend_suites'], [])
         owned = result['qualification_evidence']['owned_logic']
         self.assertEqual(owned['status'], 'VERIFIED')
         self.assertEqual(
             set(owned['plans']),
             {'backend', 'tooling', 'frontend'},
         )
+        business = result['qualification_evidence']['business_completion']
+        self.assertEqual(business['status'], 'VERIFIED')
+        self.assertEqual(business['contract_id'], 'RELEASE-BUSINESS-COMPLETION-V1')
+        self.assertGreaterEqual(business['count'], 4)
         for channel, plan in owned['plans'].items():
             with self.subTest(channel=channel):
                 self.assertEqual(plan['status'], 'VERIFIED')
@@ -426,6 +480,23 @@ class OperatorCliTests(unittest.TestCase):
             'owned_plan_sha':lambda f:f.change_artifact('professional_quality_gate.yml','owned-logic-backend','owned-logic-backend-plan.json',lambda r:r.update(plan_sha256='0'*64)),
             'tooling_plan_targets':lambda f:f.change_artifact('professional_quality_gate.yml','owned-logic-backend','owned-logic-tooling-plan.json',lambda r:r['targets'].pop()),
             'frontend_plan_channel':lambda f:f.change_artifact('frontend_release_gate.yml','owned-logic-frontend','owned-logic-frontend-plan.json',lambda r:r.update(channel='backend')),
+            'business_completion_missing':lambda f:f.artifacts['professional_quality_gate.yml'].__setitem__(
+                slice(None),
+                [a for a in f.artifacts['professional_quality_gate.yml']
+                 if not a['name'].startswith('release-business-completion-')],
+            ),
+            'business_completion_hash':lambda f:f.change_artifact(
+                'professional_quality_gate.yml',
+                'release-business-completion',
+                'release-business-completion.json',
+                lambda r:r.update(receipt_sha256='0'*64),
+            ),
+            'business_completion_cases':lambda f:f.change_artifact(
+                'professional_quality_gate.yml',
+                'release-business-completion',
+                'local-test-receipt.json',
+                lambda r:r.update(cases=r['cases'][:-1]),
+            ),
         }
         reasons={
             'latest_failed':'latest authoritative', 'cross_head':'identity/outcome mismatch',
@@ -442,6 +513,9 @@ class OperatorCliTests(unittest.TestCase):
             'owned_plan_sha':'owned-logic validation plan mismatch',
             'tooling_plan_targets':'owned-logic validation plan mismatch',
             'frontend_plan_channel':'owned-logic validation plan mismatch',
+            'business_completion_missing':'missing or ambiguous artifact: release-business-completion',
+            'business_completion_hash':'release business-completion summary identity mismatch',
+            'business_completion_cases':'release business-completion summary identity mismatch',
         }
         for case,mutate in mutations.items():
             with self.subTest(case=case):
@@ -467,7 +541,7 @@ class OperatorCliTests(unittest.TestCase):
         code,text,result,calls=self.execute(pending=True)
         self.assertEqual(code,0,text)
         observed=[json.loads(line) for line in calls.splitlines()]
-        self.assertEqual(sum(row[1:3]==['run','view'] for row in observed),7)
+        self.assertEqual(sum(row[1:3]==['run','view'] for row in observed),6)
         self.assertEqual(sum('ls-remote' in row for row in observed),2)
 
     def test_terminal_failure_wins_over_pending_and_reports_matrix(self):

@@ -171,7 +171,7 @@ class CIRiskClassifierTests(unittest.TestCase):
 
     def test_frontend_is_standard(self) -> None:
         result = classify(
-            ["frontend/apps/web/src/pages/ProjectListPage.vue"],
+            ["frontend/apps/web/src/pages/ListPage.vue"],
             event_name="pull_request",
         )
         self.assertEqual(result.lane, "STANDARD")
@@ -230,10 +230,10 @@ class CIRiskClassifierTests(unittest.TestCase):
     def test_professional_frontend_delivery_batch_avoids_release_and_backend_lanes(self) -> None:
         result = classify(
             [
-                "frontend/apps/web/src/components/professional/ProfessionalWbsTree.vue",
-                "frontend/apps/web/scripts/professional_wbs_tree_model_test.ts",
-                "scripts/verify/frontend_professional_wbs_tree_guard.py",
-                "scripts/verify/test_frontend_professional_wbs_tree_guard.py",
+                "frontend/apps/web/src/components/professional-fields/ProfessionalRelationFieldControl.vue",
+                "frontend/apps/web/scripts/professional_relation_field_model_test.ts",
+                "scripts/verify/frontend_professional_relation_field_guard.py",
+                "scripts/verify/test_frontend_professional_relation_field_guard.py",
                 "make/frontend_professional_extensions.mk",
             ],
             event_name="pull_request",
@@ -274,7 +274,7 @@ class CIRiskClassifierTests(unittest.TestCase):
 
     def test_backend_is_standard(self) -> None:
         result = classify(
-            ["addons/smart_construction_core/models/project.py"],
+            ["addons/smart_construction_core/models/optional_product_projection.py"],
             event_name="pull_request",
         )
         self.assertEqual(result.lane, "STANDARD")
@@ -451,7 +451,25 @@ class CIRiskClassifierTests(unittest.TestCase):
         )
 
     def test_unknown_path_fails_closed(self) -> None:
-        self.assertEqual(self.lane("unexpected/new-surface.bin"), "HIGH_RISK")
+        head = subprocess.check_output(
+            ["git", "rev-parse", "HEAD"],
+            cwd=Path(__file__).resolve().parents[2],
+            text=True,
+        ).strip()
+        for path in (
+            "unexpected/new-surface.bin",
+            "addons/unregistered/models/new_logic.py",
+            "frontend/apps/web/src/unregistered/NewSurface.vue",
+        ):
+            with self.subTest(path=path):
+                result = classify(
+                    [path],
+                    event_name="pull_request",
+                    base=head,
+                    head=head,
+                )
+                self.assertEqual(result.lane, "HIGH_RISK")
+                self.assertEqual(result.outputs()["ownership_blocked"], "true")
 
     def test_empty_change_set_fails_closed(self) -> None:
         self.assertEqual(self.lane(), "HIGH_RISK")

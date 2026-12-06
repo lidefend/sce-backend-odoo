@@ -2,6 +2,44 @@
   "schema_version": "ci-path-ownership/v1",
   "categories": [
     {
+      "id": "local_test_execution_tooling",
+      "patterns": [
+        "scripts/dev/local_test_runner.py",
+        "scripts/dev/local_test_inputs.py",
+        "scripts/ci/prepare_local_test_profile.py",
+        "scripts/verify/test_local_test_runner.py",
+        "scripts/verify/test_local_test_inputs.py"
+      ],
+      "risk": "high",
+      "frontend": false,
+      "backend": false,
+      "backend_runtime": false,
+      "control_plane": true,
+      "tool_checks": [
+        "verify.changed.odoo.tests.unit",
+        "verify.ci.workflow.contract"
+      ],
+      "local_targeted": true
+    },
+    {
+      "id": "release_business_completion_tooling",
+      "patterns": [
+        "config/ci/release_business_completion_v1.json",
+        "scripts/ci/release_business_completion.py",
+        "scripts/ci/test_release_business_completion.py"
+      ],
+      "risk": "high",
+      "frontend": false,
+      "backend": false,
+      "backend_runtime": false,
+      "control_plane": true,
+      "tool_checks": [
+        "verify.release.business_completion.unit",
+        "verify.ci.workflow.contract"
+      ],
+      "local_targeted": true
+    },
+    {
       "id": "contract_mechanism_impact_tooling",
       "patterns": [
         "scripts/ci/contract_mechanism_impact.py",
@@ -526,7 +564,8 @@
       "backend_runtime": false,
       "control_plane": true,
       "tool_checks": [
-        "verify.candidate.profile.unit"
+        "verify.candidate.profile.unit",
+        "verify.release.business_completion.unit"
       ]
     },
     {
