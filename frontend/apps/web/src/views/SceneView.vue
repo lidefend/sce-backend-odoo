@@ -635,6 +635,7 @@ function openHandlingEntry(item: HandlingEntryItem) {
     query: asRouteQuery(navigationQuery({
       menu_id: Number(resolvedAction.menuId || 0) || undefined,
       action_id: resolvedAction.actionId,
+      scene_key: resolvedAction.sceneKey || undefined,
     })),
   });
 }

@@ -85,3 +85,14 @@ therefore rejected with `SCENE_ADMISSION_REQUIRED`.
 surface identity and carries it as `scene_key` when opening a declared
 `record_create` target. This is generic consumption of the existing declaration;
 it does not infer a Scene from the model, menu, role or page title.
+
+## Scene handling-entry action navigation
+
+The Enterprise Initialization handling tiles exposed the same missing identity
+at action navigation time. For example, 岗位管理 sent `action_open` without the
+target Scene key and was rejected before its list contract could load.
+
+The handling-entry resolver now carries the target Scene identity declared by
+the selected menu node's `entry_target`, and scene navigation includes that
+identity in the action route. No action, menu or environment object ID is
+hardcoded.
