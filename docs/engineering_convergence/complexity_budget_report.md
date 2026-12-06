@@ -6,7 +6,7 @@ Generated from repository source files. This report is informational during the 
 
 - Scanned files: `5462`
 - Files requiring split plan: `93`
-- Files above warning threshold: `174`
+- Files above warning threshold: `175`
 
 ## Split Plan Required
 
@@ -25,7 +25,7 @@ Generated from repository source files. This report is informational during the 
 | 4538 | TypeScript source | `frontend/apps/web/src/app/contracts/v2/schema.ts` |
 | 4536 | Python source | `addons/smart_core/handlers/ui_contract_v2.py` |
 | 3967 | Python source | `scripts/ops/daily_runtime_database_duty.py` |
-| 3823 | Vue source | `frontend/apps/web/src/views/ActionView.vue` |
+| 3828 | Vue source | `frontend/apps/web/src/views/ActionView.vue` |
 | 3789 | Python source | `addons/smart_construction_core/models/core/payment_request.py` |
 | 3727 | Python source | `addons/smart_construction_core/tests/test_p0_state_closure.py` |
 | 3664 | Python source | `addons/smart_core/handlers/form_field_configuration.py` |
@@ -206,6 +206,7 @@ Generated from repository source files. This report is informational during the 
 | 989 | Python source | `scripts/ci/test_backend_test_suite_dispatch_contract.py` |
 | 981 | Python source | `addons/smart_core/delivery/product_policy_catalog_sync_service.py` |
 | 976 | Python source | `scripts/release/test_locked_menu_policy_contract.py` |
+| 974 | Python source | `scripts/ops/daily_runtime_release_orchestration.py` |
 | 973 | Python source | `scripts/verify/local_dev_runtime_contract_role_matrix_probe.py` |
 | 965 | Python source | `scripts/ops/test_daily_runtime_duty_identity.py` |
 | 963 | Python source | `addons/smart_construction_core/models/core/labor_management.py` |
@@ -302,7 +303,7 @@ Generated from repository source files. This report is informational during the 
 | 4538 | split_plan_required | TypeScript source | `frontend/apps/web/src/app/contracts/v2/schema.ts` |
 | 4536 | split_plan_required | Python source | `addons/smart_core/handlers/ui_contract_v2.py` |
 | 3967 | split_plan_required | Python source | `scripts/ops/daily_runtime_database_duty.py` |
-| 3823 | split_plan_required | Vue source | `frontend/apps/web/src/views/ActionView.vue` |
+| 3828 | split_plan_required | Vue source | `frontend/apps/web/src/views/ActionView.vue` |
 | 3789 | split_plan_required | Python source | `addons/smart_construction_core/models/core/payment_request.py` |
 | 3727 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_p0_state_closure.py` |
 | 3664 | split_plan_required | Python source | `addons/smart_core/handlers/form_field_configuration.py` |

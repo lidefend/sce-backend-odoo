@@ -48,3 +48,40 @@ No backend Scene formula, contract schema, ACL, ORM or business rule is changed.
 - Login as the new user and verify allowed company, active role, token refresh
   and `system.init` role surface.
 - Deploy as an exact candidate hotfix before mainline integration.
+
+## Hotfix lane
+
+The generic candidate release is a full daily-release sequence and is too broad
+for a frontend-only consumption fix. The governed
+`daily.runtime.frontend.hotfix` entry now:
+
+- rejects backend module, contract and configuration product changes;
+- requires an exact governed source branch and full candidate/old SHA;
+- synchronizes the exact candidate;
+- builds and declares the affected frontend;
+- regenerates the complete namespace entry, including practice;
+- refreshes the declared duties without module upgrade;
+- aligns every published duty to the candidate revision;
+- verifies the complete public entry and build identity.
+
+It deliberately omits product-version allocation, module upgrade and
+published-face rebuilding. Mainline integration remains a later batch.
+
+## Role-assignment create entry
+
+The same user journey exposed a second action/menu form entry:
+
+```text
+企业初始化 → 企业角色分配 → 新建
+```
+
+Its `action_open` response declared the authoritative identity
+`entry.smart_construction_core.menu_user_role_assignment` in
+`sceneEnvelope.identity.key`, but the collection create action navigated to the
+model form without carrying that identity. The model/create contract request was
+therefore rejected with `SCENE_ADMISSION_REQUIRED`.
+
+`ActionView` now consumes the loaded Contract V2 scene envelope as the action
+surface identity and carries it as `scene_key` when opening a declared
+`record_create` target. This is generic consumption of the existing declaration;
+it does not infer a Scene from the model, menu, role or page title.

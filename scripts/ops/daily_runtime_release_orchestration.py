@@ -20,6 +20,7 @@ FULL_DIGEST = re.compile(r"^[0-9a-f]{64}$")
 ALLOWED_BRANCH = re.compile(r"^(feature|fix|refactor|audit|release|codex)/.+$")
 SSH_HOST = re.compile(r"^[A-Za-z0-9._-]+$")
 CONFIRMATION = "PUBLISH_EXACT_DAILY_RUNTIME_VERSION"
+FRONTEND_HOTFIX_CONFIRMATION = "PUBLISH_EXACT_DAILY_FRONTEND_HOTFIX"
 ENTRY_DECLARATION = Path("config/ops/daily_runtime_entry.v1.json")
 GENERATED_ENTRY_DECLARATION = Path(
     ".runtime/final-acceptance/daily-deployed/runtime-entry.generated.json"
@@ -32,6 +33,14 @@ DEFAULT_REPORT_ROOT = ".runtime/final-acceptance/daily-deployed/release"
 DUTY_PLAN_REPORT = ".runtime/final-acceptance/daily-deployed/database-duty-plan.json"
 DEPLOYMENT_ENVIRONMENT = "daily"
 BUILD_IDENTITY_RECEIPT_ROOT = ".runtime/final-acceptance/daily-deployed"
+FRONTEND_PRODUCT_PREFIX = "frontend/apps/web/"
+HOTFIX_AUXILIARY_PREFIXES = (
+    ".agent/",
+    "docs/",
+    "make/",
+    "scripts/ops/",
+    "scripts/verify/",
+)
 # Makefile exports every variable when an operator env file is present. That
 # freezes recursively expanded argument builders at the parent make's values,
 # so a child make can see a non-empty input while still receiving an empty
@@ -76,6 +85,7 @@ class Identity:
     expected_sha: str
     expected_old_sha: str
     expected_candidate_sha: str
+    frontend_hotfix_paths: tuple[str, ...] = ()
 
 
 def _git(repository: Path, *arguments: str) -> str:
@@ -92,14 +102,42 @@ def _git(repository: Path, *arguments: str) -> str:
     return result.stdout.strip()
 
 
+def frontend_hotfix_paths(repository: Path, old_sha: str, new_sha: str) -> tuple[str, ...]:
+    """Accept an exact frontend product delta with only governed bookkeeping around it."""
+    paths = _git(
+        repository,
+        "diff",
+        "--name-only",
+        "--no-renames",
+        old_sha,
+        new_sha,
+    ).splitlines()
+    product = [
+        path
+        for path in paths
+        if path and not path.startswith(HOTFIX_AUXILIARY_PREFIXES)
+    ]
+    if not product:
+        raise ReleaseError("frontend hotfix contains no product frontend change")
+    disallowed = sorted(
+        path for path in product if not path.startswith(FRONTEND_PRODUCT_PREFIX)
+    )
+    if disallowed:
+        raise ReleaseError(
+            "frontend hotfix contains non-frontend product changes: "
+            + ", ".join(disallowed)
+        )
+    return tuple(sorted(product))
+
+
 def validate_identity(
     repository: Path,
     args: argparse.Namespace,
     *,
     require_workspace: bool = True,
 ) -> Identity:
-    if args.mode not in {"main", "candidate"}:
-        raise ReleaseError("mode must be main or candidate")
+    if args.mode not in {"main", "candidate", "frontend_hotfix"}:
+        raise ReleaseError("mode must be main, candidate or frontend_hotfix")
     for label, value in (
         ("expected-sha", args.expected_sha),
         ("expected-old-sha", args.expected_old_sha),
@@ -110,11 +148,11 @@ def validate_identity(
         raise ReleaseError("release target must differ from the deployed old SHA")
     if not SSH_HOST.fullmatch(args.ssh_host or ""):
         raise ReleaseError("ssh-host is invalid")
-    if args.mode == "candidate":
+    if args.mode in {"candidate", "frontend_hotfix"}:
         if not ALLOWED_BRANCH.fullmatch(args.source_branch or ""):
-            raise ReleaseError("candidate source branch is invalid")
+            raise ReleaseError("source branch is invalid")
         if args.expected_candidate_sha:
-            raise ReleaseError("candidate mode does not accept expected-candidate-sha")
+            raise ReleaseError("non-main mode does not accept expected-candidate-sha")
     elif args.expected_candidate_sha:
         if not FULL_SHA.fullmatch(args.expected_candidate_sha):
             raise ReleaseError("expected-candidate-sha must be a full lowercase SHA")
@@ -125,13 +163,27 @@ def validate_identity(
             raise ReleaseError("release workspace must be clean")
         if args.mode == "main" and branch != "main":
             raise ReleaseError("main release requires the main branch")
-        if args.mode == "candidate" and branch != args.source_branch:
-            raise ReleaseError("candidate release branch differs from source-branch")
+        if args.mode != "main" and branch != args.source_branch:
+            raise ReleaseError("release branch differs from source-branch")
         if head != args.expected_sha:
             raise ReleaseError(f"local HEAD {head} differs from expected-sha {args.expected_sha}")
     else:
         branch = "main" if args.mode == "main" else args.source_branch
         head = args.expected_sha
+    hotfix_paths: tuple[str, ...] = ()
+    if args.mode == "frontend_hotfix":
+        result = subprocess.run(
+            ["git", "merge-base", "--is-ancestor", args.expected_old_sha, args.expected_sha],
+            cwd=repository,
+            check=False,
+        )
+        if result.returncode:
+            raise ReleaseError("deployed old SHA is not an ancestor of the hotfix")
+        hotfix_paths = frontend_hotfix_paths(
+            repository,
+            args.expected_old_sha,
+            args.expected_sha,
+        )
     return Identity(
         mode=args.mode,
         branch=branch,
@@ -139,6 +191,7 @@ def validate_identity(
         expected_sha=args.expected_sha,
         expected_old_sha=args.expected_old_sha,
         expected_candidate_sha=args.expected_candidate_sha,
+        frontend_hotfix_paths=hotfix_paths,
     )
 
 
@@ -194,8 +247,10 @@ def load_namespace_route_digest(
 ) -> str:
     declared = str(getattr(args, "namespace_route_report", "") or "")
     if not declared:
-        if args.mode == "main":
-            raise ReleaseError("main release requires the generated namespace route report")
+        if args.mode in {"main", "frontend_hotfix"}:
+            raise ReleaseError(
+                "generated namespace route report is required for this release mode"
+            )
         return ""
     path = Path(declared)
     path = path if path.is_absolute() else repository / path
@@ -250,6 +305,190 @@ def load_duty_routing(repository: Path, duties: Sequence[str]) -> dict[str, int]
     return ports
 
 
+def namespace_route_base_urls(
+    repository: Path,
+    entry: dict,
+    duties: Sequence[str],
+) -> dict[str, str]:
+    """Derive one live readback URL per generated namespace duty."""
+    public = entry.get("public_entry")
+    namespaces = entry.get("namespace_routes")
+    if not isinstance(public, dict) or not isinstance(namespaces, dict):
+        raise ReleaseError("generated entry lacks public or namespace route metadata")
+    try:
+        public_port = int(public.get("port") or 0)
+    except (TypeError, ValueError):
+        public_port = 0
+    tenant_prefix = str(namespaces.get("tenant_prefix") or "").strip()
+    platform_path = str(public.get("platform_admin_path") or "").strip()
+    if (
+        public_port <= 0
+        or not re.fullmatch(r"/[A-Za-z0-9._/-]+", tenant_prefix)
+        or ".." in tenant_prefix
+        or not platform_path.startswith("/")
+    ):
+        raise ReleaseError("generated entry route metadata is invalid")
+    rows = namespaces.get("namespaces")
+    if not isinstance(rows, list):
+        raise ReleaseError("generated entry has no namespace rows")
+    by_duty: dict[str, list[dict]] = {}
+    for row in rows:
+        if isinstance(row, dict):
+            by_duty.setdefault(str(row.get("duty") or ""), []).append(row)
+    urls = {}
+    platform_port = load_duty_routing(repository, ("platform_control",))[
+        "platform_control"
+    ]
+    for duty in duties:
+        if duty == "platform_control":
+            urls[duty] = f"http://127.0.0.1:{platform_port}{platform_path}"
+            continue
+        tenant = next(
+            (
+                row
+                for row in by_duty.get(duty, ())
+                if row.get("audience") == "tenant"
+            ),
+            None,
+        )
+        alias = str((tenant or {}).get("alias") or "").strip()
+        if not re.fullmatch(r"[A-Za-z0-9._-]+", alias):
+            raise ReleaseError(f"generated entry has no valid tenant route for duty {duty}")
+        urls[duty] = (
+            f"http://127.0.0.1:{public_port}{tenant_prefix.rstrip('/')}/{alias}"
+        )
+    return urls
+
+
+def frontend_hotfix_steps(
+    repository: Path,
+    args: argparse.Namespace,
+    identity: Identity,
+    *,
+    entry_path: Path,
+    duties: Sequence[str],
+) -> list[Step]:
+    entry = load_entry(repository, entry_path)
+    base_urls = namespace_route_base_urls(repository, entry, duties)
+    root = repository / args.report_root / identity.expected_sha
+    common = {"DAILY_RUNTIME_SSH_HOST": args.ssh_host}
+    steps = [
+        Step(
+            key="sync",
+            target="daily.runtime.candidate.bundle_sync",
+            variables={
+                **common,
+                "DAILY_CANDIDATE_SOURCE_REPOSITORY": str(repository),
+                "DAILY_CANDIDATE_SOURCE_BRANCH": identity.branch,
+                "DAILY_CANDIDATE_EXPECTED_SHA": identity.expected_sha,
+                "DAILY_CANDIDATE_EXPECTED_OLD_SHA": identity.expected_old_sha,
+                "DAILY_CANDIDATE_BUNDLE_SYNC_REPORT": str(root / "bundle-sync.json"),
+            },
+            environment={
+                "CONFIRM_DAILY_CANDIDATE_BUNDLE_SYNC":
+                    "SYNC_EXACT_DAILY_CANDIDATE_SHA_WITH_BUNDLE",
+            },
+        ),
+        Step(
+            key="frontend-build",
+            target="daily.runtime.frontend.build",
+            variables={
+                **common,
+                "DAILY_RUNTIME_FRONTEND_BUILD_SHA": identity.expected_sha,
+                "DAILY_RUNTIME_FRONTEND_BUILD_RECEIPT": str(root / "frontend-build.json"),
+                "DAILY_RUNTIME_FRONTEND_BUILD_REPORT": str(root / "frontend-build.json"),
+            },
+            environment={
+                "CONFIRM_DAILY_RUNTIME_FRONTEND_BUILD":
+                    "BUILD_AND_DECLARE_DAILY_RUNTIME_FRONTEND_AT_DEPLOYED_HEAD",
+            },
+        ),
+        Step(
+            key="duty-refresh",
+            target="daily.runtime.database.duty.refresh",
+            variables={
+                **common,
+                "DAILY_RUNTIME_EXPECTED_SHA": identity.expected_sha,
+                "DAILY_RUNTIME_DATABASE_DUTY_SELECTION": " ".join(duties),
+                "DAILY_RUNTIME_DATABASE_DUTY_DECLARATION_DIGEST":
+                    args.declaration_digest,
+                "DAILY_RUNTIME_ENTRY_DECLARATION": str(entry_path),
+                "DAILY_RUNTIME_ENTRY_DECLARATION_DIGEST": args.entry_digest,
+                "DAILY_RUNTIME_DATABASE_DUTY_REFRESH_REPORT": str(
+                    root / "duty-refresh.json"
+                ),
+            },
+            environment={
+                "SC_CONFIRM_DAILY_RUNTIME_DUTY_REFRESH":
+                    "REFRESH_DAILY_RUNTIME_DUTY_STACK_AND_APPLICATION",
+            },
+        ),
+    ]
+    steps.extend(
+        Step(
+            key=f"align-{duty}",
+            target="daily.runtime.source_revision.align",
+            variables={
+                **common,
+                "DAILY_RUNTIME_SOURCE_REVISION_SHA": identity.expected_sha,
+                "DAILY_RUNTIME_DUTY": duty,
+                "DAILY_RUNTIME_DEPLOY_ENV": DEPLOYMENT_ENVIRONMENT,
+                "DAILY_RUNTIME_SOURCE_REVISION_BASE_URL": base_urls[duty],
+                "DAILY_RUNTIME_SOURCE_REVISION_REPORT": str(
+                    root / f"source-revision-{duty}.json"
+                ),
+            },
+            environment={
+                "CONFIRM_DAILY_RUNTIME_SOURCE_REVISION_ALIGN":
+                    "ALIGN_DAILY_RUNTIME_SOURCE_REVISION_WITH_DEPLOYED_HEAD",
+            },
+        )
+        for duty in duties
+    )
+    steps.extend([
+        Step(
+            key="entry-verify",
+            target="daily.runtime.entry.verify",
+            variables={
+                **common,
+                "DAILY_RUNTIME_EXPECTED_SHA": identity.expected_sha,
+                "DAILY_RUNTIME_ENTRY_DECLARATION": str(entry_path),
+                "DAILY_RUNTIME_ENTRY_VERIFY_REPORT": str(root / "entry-verify.json"),
+            },
+            environment={},
+        ),
+        Step(
+            key="build-identity-record",
+            target="daily.runtime.build_identity.record",
+            variables={
+                **common,
+                "DAILY_RUNTIME_EXPECTED_SHA": identity.expected_sha,
+                "DAILY_RUNTIME_DEPLOY_ENV": DEPLOYMENT_ENVIRONMENT,
+                "DAILY_RUNTIME_BUILD_IDENTITY_RECEIPT_ROOT":
+                    f"{BUILD_IDENTITY_RECEIPT_ROOT}/{DEPLOYMENT_ENVIRONMENT}",
+            },
+            environment={
+                "CONFIRM_DAILY_RUNTIME_BUILD_IDENTITY_RECORD":
+                    "RECORD_EXACT_DAILY_RUNTIME_BUILD_IDENTITY",
+            },
+        ),
+        Step(
+            key="build-identity-verify",
+            target="verify.daily.runtime.build_identity",
+            variables={
+                **common,
+                "DAILY_RUNTIME_EXPECTED_SHA": identity.expected_sha,
+                "DAILY_RUNTIME_DEPLOY_ENV": DEPLOYMENT_ENVIRONMENT,
+                "DAILY_RUNTIME_BUILD_IDENTITY_REPORT": str(
+                    root / "build-identity-verification.json"
+                ),
+            },
+            environment={},
+        ),
+    ])
+    return steps
+
+
 def plan_steps(
     repository: Path,
     args: argparse.Namespace,
@@ -258,6 +497,14 @@ def plan_steps(
     entry_path = resolve_entry_path(repository, args)
     entry = load_entry(repository, entry_path)
     duties = namespace_duties(entry)
+    if identity.mode == "frontend_hotfix":
+        return frontend_hotfix_steps(
+            repository,
+            args,
+            identity,
+            entry_path=entry_path,
+            duties=duties,
+        )
     duty_selection = " ".join(duties)
     public = entry["public_entry"]
     duty_ports = load_duty_routing(repository, ("demo", "platform_control"))
@@ -618,7 +865,11 @@ def execute(
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--repo-root", type=Path, default=ROOT)
-    parser.add_argument("--mode", choices=["main", "candidate"], required=True)
+    parser.add_argument(
+        "--mode",
+        choices=["main", "candidate", "frontend_hotfix"],
+        required=True,
+    )
     parser.add_argument("--expected-sha", required=True)
     parser.add_argument("--expected-old-sha", required=True)
     parser.add_argument("--expected-candidate-sha", default="")
@@ -677,18 +928,45 @@ def main(argv: list[str] | None = None) -> int:
     except ReleaseError as exc:
         print(f"[daily.runtime.release] BLOCKED {exc}")
         return 2
-    if os.environ.get("CONFIRM_DAILY_RUNTIME_RELEASE") != CONFIRMATION:
-        print(f"[daily.runtime.release] BLOCKED {CONFIRMATION} confirmation is required")
-        return 2
-    report = args.report or (
-        repository
-        / args.report_root
-        / identity.mode
-        / identity.expected_sha
-        / "release.json"
+    confirmation = (
+        FRONTEND_HOTFIX_CONFIRMATION
+        if identity.mode == "frontend_hotfix"
+        else CONFIRMATION
     )
+    confirmation_variable = (
+        "CONFIRM_DAILY_RUNTIME_FRONTEND_HOTFIX"
+        if identity.mode == "frontend_hotfix"
+        else "CONFIRM_DAILY_RUNTIME_RELEASE"
+    )
+    if os.environ.get(confirmation_variable) != confirmation:
+        print(
+            f"[daily.runtime.release] BLOCKED "
+            f"{confirmation_variable}={confirmation} confirmation is required"
+        )
+        return 2
+    if identity.mode == "frontend_hotfix":
+        default_report = (
+            repository
+            / args.report_root
+            / identity.expected_sha
+            / "hotfix.json"
+        )
+    else:
+        default_report = (
+            repository
+            / args.report_root
+            / identity.mode
+            / identity.expected_sha
+            / "release.json"
+        )
+    report = args.report or default_report
     payload = execute(repository, steps, report=report)
-    print(json.dumps({"status": payload["status"], "report": str(report)}, sort_keys=True))
+    print(json.dumps({
+        "status": payload["status"],
+        "report": str(report),
+        "mode": identity.mode,
+        "product_frontend_paths": list(identity.frontend_hotfix_paths),
+    }, sort_keys=True))
     return 0 if payload["status"] == "PASS" else 1
 
 

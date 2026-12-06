@@ -1845,6 +1845,27 @@ daily.runtime.main.release: guard.prod.forbid verify.daily.runtime.release_orche
 daily.runtime.candidate.release: guard.prod.forbid verify.daily.runtime.release_orchestration.unit
 	@CONFIRM_DAILY_RUNTIME_RELEASE="$${CONFIRM_DAILY_RUNTIME_RELEASE:-}" python3 scripts/ops/daily_runtime_release_orchestration.py --mode candidate $(DAILY_RUNTIME_RELEASE_ARGS) $(if $(filter 1,$(DAILY_RUNTIME_RELEASE_PLAN)),--plan,)
 
+DAILY_RUNTIME_HOTFIX_EXPECTED_SHA ?=
+DAILY_RUNTIME_HOTFIX_EXPECTED_OLD_SHA ?=
+DAILY_RUNTIME_HOTFIX_SOURCE_BRANCH ?= $(shell git branch --show-current)
+DAILY_RUNTIME_HOTFIX_REPORT_ROOT ?= .runtime/final-acceptance/daily-deployed/frontend-hotfix
+
+.PHONY: daily.runtime.frontend.hotfix
+daily.runtime.frontend.hotfix: guard.prod.forbid verify.daily.runtime.release_orchestration.unit daily.runtime.namespace.route_entry
+	@test -n "$(DAILY_RUNTIME_HOTFIX_EXPECTED_SHA)" || { echo "DAILY_RUNTIME_HOTFIX_EXPECTED_SHA is required" >&2; exit 2; }
+	@test -n "$(DAILY_RUNTIME_HOTFIX_EXPECTED_OLD_SHA)" || { echo "DAILY_RUNTIME_HOTFIX_EXPECTED_OLD_SHA is required" >&2; exit 2; }
+	@CONFIRM_DAILY_RUNTIME_FRONTEND_HOTFIX="$${CONFIRM_DAILY_RUNTIME_FRONTEND_HOTFIX:-}" python3 scripts/ops/daily_runtime_release_orchestration.py \
+		--mode frontend_hotfix \
+		--repo-root "$(CURDIR)" \
+		--expected-sha "$(DAILY_RUNTIME_HOTFIX_EXPECTED_SHA)" \
+		--expected-old-sha "$(DAILY_RUNTIME_HOTFIX_EXPECTED_OLD_SHA)" \
+		--source-branch "$(DAILY_RUNTIME_HOTFIX_SOURCE_BRANCH)" \
+		--ssh-host "$(DAILY_RUNTIME_SSH_HOST)" \
+		--entry-declaration "$(DAILY_RUNTIME_GENERATED_ENTRY)" \
+		--namespace-route-report "$(DAILY_RUNTIME_NAMESPACE_ROUTE_REPORT)" \
+		--report-root "$(DAILY_RUNTIME_HOTFIX_REPORT_ROOT)" \
+		$(if $(filter 1,$(DAILY_RUNTIME_HOTFIX_PLAN)),--plan,)
+
 mirror.main.gitee: guard.prod.forbid
 	@bash scripts/ops/mirror_main_gitee.sh
 
