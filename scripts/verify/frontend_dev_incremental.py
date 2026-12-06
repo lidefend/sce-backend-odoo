@@ -908,7 +908,6 @@ RULES = (
         "make/dev_test.mk",
     ), (
         "verify.frontend.dev.incremental.unit",
-        "verify.daily.permission_truth.capability.orm",
     )),
     Rule((
         "contracts/registry/",

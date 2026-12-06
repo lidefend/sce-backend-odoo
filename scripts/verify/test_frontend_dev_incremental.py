@@ -2625,6 +2625,14 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             ["verify.backend.contract_lifecycle.authority"],
         )
         self.assertEqual(
+            select_targets(["scripts/verify/test_backend_contract_lifecycle_authority_guard.py"]),
+            ["verify.backend.contract_lifecycle.authority"],
+        )
+        self.assertEqual(
+            select_targets(["make/dev_test.mk"]),
+            ["verify.frontend.dev.incremental.unit"],
+        )
+        self.assertEqual(
             select_targets(["scripts/verify/unified_page_contract_v2_intent_guard.py"]),
             ["verify.unified_page_contract.v2.intent"],
         )
