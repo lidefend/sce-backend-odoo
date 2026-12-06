@@ -826,6 +826,14 @@ const {
 const v2ContractStore = shallowRef<ContractV2NormalizedStore | null>(null);
 const canonicalFormFields = computed(() => resolveContractV2FormFieldMap(v2ContractStore.value));
 const v2ContractDecodeError = ref('');
+const formSceneKey = computed(() => String(
+  route.params.sceneKey
+    || route.meta?.sceneKey
+    || route.query.scene_key
+    || route.query.scene
+    || v2ContractStore.value?.snapshot.sceneEnvelope?.identity?.key
+    || '',
+).trim());
 function formRouteIdentity() {
   const query = route.query as Record<string, unknown>;
   return [
@@ -1283,6 +1291,7 @@ const {
   recordId,
   reload: () => reload(),
   routeMenuId: () => route.query.menu_id,
+  sceneKey: () => formSceneKey.value,
   saveRecord: (refreshPolicy, options) => saveRecord(refreshPolicy, options),
   status,
   submissionFeedback,
@@ -1319,6 +1328,7 @@ const {
   reload: () => reload(),
   resolveNavigationUrl: (url) => resolveNavigationUrl(url),
   routeMenuId: () => route.query.menu_id,
+  sceneKey: () => formSceneKey.value,
   router,
   saveRecord: (refreshPolicy) => saveRecord(refreshPolicy),
   status,

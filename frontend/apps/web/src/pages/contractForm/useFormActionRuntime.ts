@@ -42,6 +42,7 @@ export function useFormActionRuntime(params: {
   reload: () => Promise<void>;
   resolveNavigationUrl: (url: string) => string;
   routeMenuId: () => unknown;
+  sceneKey?: () => string;
   router: Router;
   saveRecord: (refreshPolicy?: ContractAction['refreshPolicy']) => Promise<boolean | number>;
   status: Ref<UiStatus>;
@@ -88,6 +89,7 @@ export function useFormActionRuntime(params: {
         query: pickContractNavQuery(params.currentQuery() as Record<string, unknown>, {
           action_id: plan.actionId,
           menu_id: plan.menuId || undefined,
+          scene_key: String(params.sceneKey?.() || '').trim() || undefined,
           target: plan.target || undefined,
           domain_raw: plan.domainRaw || undefined,
         }),
@@ -170,6 +172,7 @@ export function useFormActionRuntime(params: {
           meta: {
             menu_id: Number(params.routeMenuId() || 0) || undefined,
             action_id: params.actionId() || undefined,
+            scene_key: String(params.sceneKey?.() || '').trim() || undefined,
             relation_origin: relationActionOrigin(params.currentQuery()),
             work_item_origin: workItemActionOrigin(params.currentQuery()),
           },

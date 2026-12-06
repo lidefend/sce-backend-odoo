@@ -625,6 +625,7 @@ const runtime = usePrimaryFormActionRuntime({
   errorMessage: ref(''),
   executeButtonRequest: async (request) => {
     events.push('submit');
+    assert.equal(request.meta?.scene_key, 'entry.test.document');
     assert.deepEqual(request.meta?.relation_origin, { model: 'x.parent', record_id: 42, field: 'lines', action_id: 21, menu_id: 11 });
     assert.deepEqual(request.meta?.work_item_origin, { source: 'tier.review', id: 9 });
     assert.equal(request.model, 'x.document');
@@ -649,6 +650,7 @@ const runtime = usePrimaryFormActionRuntime({
   recordId,
   reload: async () => { events.push('reopen'); },
   routeMenuId: () => 41,
+  sceneKey: () => 'entry.test.document',
   saveRecord: async (_refreshPolicy, options) => {
     events.push('save-edit');
     assert.equal(options, undefined);

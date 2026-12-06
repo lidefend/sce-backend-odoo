@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "FRONTEND-SCENE-CONSUMER-AUTHORITY-01-20261206",
+    "title": "Unify frontend consumption of declared Scene identity",
+    "status": "active",
+    "formal_product_layer": "P0",
+    "layer_target": "frontend Contract V2 navigation and request identity",
+    "module": [
+      "frontend/apps/web"
+    ],
+    "standard_vs_user_specific": "platform_generic_runtime_consumption",
+    "objective": "Make the frontend consume one declared Scene identity across action entry, collection row navigation, record create, record actions and Contract V2 requests.",
+    "why_here": "Backend Scene envelopes and entry targets already declare the authoritative Scene identity. Multiple frontend navigation paths currently resolve or drop it independently, producing forks in product behavior.",
+    "why_not_elsewhere": [
+      "The backend contract already declares sceneEnvelope.identity.key and entry_target.scene_key.",
+      "The defect is divergent frontend consumption, not missing backend contract facts.",
+      "No Odoo mechanism, ACL, ORM or business rule needs to be reimplemented."
+    ],
+    "blast_radius": {
+      "paths": [
+        "frontend/apps/web/src/app/sceneActionTarget.ts",
+        "frontend/apps/web/src/views/SceneView.vue",
+        "frontend/apps/web/src/views/ActionView.vue",
+        "frontend/apps/web/src/app/action_runtime/useActionViewNavigationRuntime.ts",
+        "frontend/apps/web/src/pages/contractForm/useRecordPageLifecycle.ts",
+        "frontend/apps/web/src/api/executeButton.ts",
+        "frontend/apps/web/src/app/contracts/v2/client.ts"
+      ],
+      "product_behavior": "All frontend navigation and Contract V2 requests preserve the Scene identity already declared by backend facts"
+    },
+    "acceptance": [
+      "Scene-declared menu targets navigate through their canonical Scene route.",
+      "Collection row navigation carries the owning Scene identity.",
+      "Record create carries the owning Scene identity.",
+      "Record button execution carries the same Scene identity.",
+      "No component infers a Scene from model, role, menu title or object id.",
+      "Focused navigation and request-identity tests are non-zero and passing."
+    ],
+    "exclusions": [
+      "Backend contract schema changes",
+      "Backend Scene derivation changes",
+      "ACL or ORM changes",
+      "Direct database writes",
+      "Validation-system redesign",
+      "Mainline integration before topic acceptance"
+    ],
+    "rollback": "Revert the frontend Scene consumer topic commits; backend contracts remain unchanged.",
+    "run": ".agent/runs/FRONTEND-SCENE-CONSUMER-AUTHORITY-01-20261206/run.json"
+  }
+}
