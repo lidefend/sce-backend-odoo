@@ -108,3 +108,16 @@ Cutover is permitted only when:
 The plan preserves `environment_identity` from the semantic planner. Coverage
 counts describe planned assertion mapping, never executed passes. Worktree mode
 adds `dirty_worktree_sha256` from actual tracked diffs and untracked bytes/modes.
+
+## R3 validation and stage boundary
+
+The adapter verifies Check definition uniqueness before building membership sets;
+ID type errors and duplicate definitions are BLOCK, not deduplication. Required
+layers must have obligations, non-applicable layers require explicit reason and
+reverse trigger, and blocked/unknown/duplicate/malformed dispositions are BLOCK.
+The compatibility and unified outputs share one `plan_from_git()` call.
+
+Local, PR and Release currently differ in identity, not semantic scope. V4 must
+define stage-required checks and permitted cross-stage reuse; V2 does not claim
+three executor channels have converged. V3 evidence identity and V5 measured
+dual-run/independent acceptance remain pending.

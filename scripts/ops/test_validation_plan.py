@@ -3,6 +3,9 @@ from __future__ import annotations
 import unittest
 import subprocess
 import tempfile
+import json
+import io
+from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
@@ -148,6 +151,135 @@ class ValidationPlanTests(unittest.TestCase):
             plan = validation_plan.normalize_plan(source, stage="local", tree_sha=TREE)
             self.assertEqual(plan["status"], "blocked")
             self.assertTrue(all(row["decision"] == "BLOCK" for row in plan["decisions"] if row["check_id"] == check_id))
+
+    def test_duplicate_check_definitions_with_different_assertions_block(self):
+        source = source_plan()
+        source["checks"].append({**source["checks"][0], "covered_assertions": ["different.assertion"]})
+        plan = validation_plan.normalize_plan(source, stage="local", tree_sha=TREE)
+        self.assertEqual(plan["status"], "blocked")
+        self.assertEqual(len(plan["checks"]), 2)  # Preserve invalid input for diagnosis.
+        self.assertTrue(any(row["reason"] == "duplicate check definition" for row in plan["decisions"]))
+        self.assertFalse(any(row["decision"] == "RUN" for row in plan["decisions"]))
+
+    def test_check_and_decision_ids_require_nonempty_strings(self):
+        for invalid in (None, "", "  ", 1, True, [], {}, " padded "):
+            for collection, key in (("checks", "id"), ("decisions", "check_id")):
+                with self.subTest(invalid=invalid, collection=collection):
+                    source = source_plan()
+                    source[collection][0][key] = invalid
+                    plan = validation_plan.normalize_plan(source, stage="local", tree_sha=TREE)
+                    self.assertEqual(plan["status"], "blocked")
+
+    def test_layer_dispositions_fail_closed_independently_of_source_status(self):
+        for dispositions in (
+            None, {}, "invalid", [None], [1],
+            [{"layer": "L1", "state": "unknown"}],
+            [{"layer": "L1", "state": "blocked_unknown"}],
+            [{"layer": "L1", "state": "required"}],
+            [{"layer": 1, "state": "required"}],
+            [{"layer": "L99", "state": "required"}],
+            [{"layer": "L1", "state": "not_applicable", "reverse_condition": "change"}],
+            [{"layer": "L1", "state": "not_applicable", "reason": "none", "reverse_condition": 1}],
+        ):
+            with self.subTest(dispositions=dispositions):
+                plan = validation_plan.normalize_plan(source_plan(layer_disposition=dispositions), stage="local", tree_sha=TREE)
+                self.assertEqual(plan["source_plan"]["status"], "planned")
+                self.assertEqual(plan["status"], "blocked")
+
+    def test_required_layer_with_obligation_is_preserved(self):
+        source = source_plan()
+        source["layer_disposition"].append({"layer": "L4", "state": "required"})
+        plan = validation_plan.normalize_plan(source, stage="local", tree_sha=TREE)
+        self.assertEqual(plan["status"], "planned")
+        self.assertEqual(plan["obligations"], source["obligations"])
+
+    def test_duplicate_layer_blocks_and_removes_skip(self):
+        source = source_plan()
+        source["layer_disposition"].append(dict(source["layer_disposition"][0]))
+        plan = validation_plan.normalize_plan(source, stage="local", tree_sha=TREE)
+        rows = [row for row in plan["decisions"] if row["check_id"] == "validation.layer.l1"]
+        self.assertEqual([row["decision"] for row in rows], ["BLOCK"])
+
+    def test_layer_skip_cannot_hide_obligation(self):
+        source = source_plan()
+        source["layer_disposition"].append({"layer": "L4", "state": "not_applicable", "reason": "none", "reverse_condition": "change"})
+        plan = validation_plan.normalize_plan(source, stage="local", tree_sha=TREE)
+        self.assertEqual(plan["status"], "blocked")
+
+    def test_all_stages_bind_distinct_identity_but_do_not_invent_stage_scope(self):
+        plans = [validation_plan.normalize_plan(source_plan(), stage=stage, tree_sha=TREE) for stage in validation_plan.STAGES]
+        self.assertEqual(len({p["identity"]["plan_sha256"] for p in plans}), 3)
+        for stage, plan in zip(validation_plan.STAGES, plans):
+            self.assertEqual(plan["identity"]["stage"], stage)
+            self.assertEqual(plan["checks"], source_plan()["checks"])
+            self.assertEqual(plan["obligations"], source_plan()["obligations"])
+            self.assertTrue(all(row["stage"] == stage for row in plan["decisions"]))
+            self.assertFalse(plan["cutover_eligible"])
+
+    def test_cli_emits_both_plans_from_one_semantic_analysis(self):
+        source = source_plan()
+        def git(*args):
+            return TREE if args[-1].endswith("^{tree}") else BASE if args[-1] == BASE else HEAD
+        with tempfile.TemporaryDirectory() as directory, patch.object(validation_plan, "_git", side_effect=git), patch.object(
+            validation_plan.change_impact_planner, "plan_from_git", return_value=source,
+        ) as analyze, redirect_stdout(io.StringIO()):
+            output, raw = Path(directory) / "plan.json", Path(directory) / "source.json"
+            result = validation_plan.main(["--base", BASE, "--head", HEAD, "--stage", "local", "--output", str(output), "--source-output", str(raw)])
+            self.assertEqual(result, 0)
+            analyze.assert_called_once()
+            self.assertEqual(json.loads(raw.read_text()), source)
+            plan = json.loads(output.read_text())
+            self.assertEqual(plan["source_plan"]["shape"], validation_plan._canonical_sha(source))
+
+    def test_both_make_entrypoints_share_one_adapter_command(self):
+        result = subprocess.run([
+            "make", "--no-print-directory", "-n", "verification.change-impact.plan", "verification.validation.plan",
+            "CHANGE_IMPACT_BASE=" + BASE, "CHANGE_IMPACT_OUTPUT=.runtime/raw.json",
+            "CHANGE_IMPACT_GRAPH_OUTPUT=.runtime/graph.json",
+        ], cwd=validation_plan.ROOT, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.count("python3 scripts/ops/validation_plan.py"), 1)
+        self.assertNotIn("python3 scripts/ops/change_impact_planner.py", result.stdout)
+        self.assertIn('--source-output ".runtime/raw.json"', result.stdout)
+        self.assertIn('--graph-output ".runtime/graph.json"', result.stdout)
+
+    def test_output_alias_is_rejected_before_analysis(self):
+        with patch.object(validation_plan.change_impact_planner, "plan_from_git") as analyze:
+            with self.assertRaises(SystemExit):
+                validation_plan.main(["--base", BASE, "--stage", "local", "--output", "same.json", "--source-output", "same.json"])
+            analyze.assert_not_called()
+
+    def test_source_identity_must_match_resolved_candidate(self):
+        with patch.object(validation_plan, "_git", side_effect=[BASE, HEAD, TREE]), patch.object(
+            validation_plan.change_impact_planner, "plan_from_git", return_value=source_plan(identity={"base": HEAD, "head": HEAD}),
+        ):
+            with self.assertRaisesRegex(ValueError, "different candidate identity"):
+                validation_plan.build_plan(base=BASE, head=HEAD, stage="local")
+
+    def test_changes_during_planning_reject_without_publishing_output(self):
+        for mutation in ("unstaged", "staged", "untracked", "head"):
+            with self.subTest(mutation=mutation), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                def git(*args):
+                    return subprocess.check_output(["git", *args], cwd=root, text=True).strip()
+                git("init", "-q")
+                (root / "tracked.md").write_text("initial")
+                git("add", "tracked.md")
+                git("-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-qm", "initial")
+                base = git("rev-parse", "HEAD")
+                def analyze(**kwargs):
+                    if mutation == "head":
+                        git("-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "--allow-empty", "-qm", "new head")
+                    else:
+                        (root / ("new.md" if mutation == "untracked" else "tracked.md")).write_text("changed during analysis")
+                        if mutation == "staged":
+                            git("add", "tracked.md")
+                    return source_plan(identity={"base": base, "head": base})
+                with patch.object(validation_plan, "ROOT", root), patch.object(validation_plan.change_impact_planner, "plan_from_git", side_effect=analyze):
+                    raw = root / "raw.json"
+                    with self.assertRaisesRegex(ValueError, "worktree changed while planning"):
+                        validation_plan.build_plan(base=base, head=base, stage="local", worktree=True, source_output=raw)
+                    self.assertFalse(raw.exists())
 
     def test_skip_requires_reverse_condition(self):
         source = source_plan()

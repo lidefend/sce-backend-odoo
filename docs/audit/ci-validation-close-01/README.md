@@ -139,3 +139,21 @@ Batch: V2 locally validated, independent review pending. Mainline: not integrate
 Deployment and user acceptance: excluded. V3 evidence verification, V4 executor
 adapters and V5 dual-run/cutover approval remain incomplete. Revert the V2 commit
 to roll back; required gates have not switched to this plan.
+
+## R3 review remediation (2026-12-06)
+
+Owner review of `3d334e8a656d491db0a6c3a30ece8cb2e3f4ee6c` requested
+changes for duplicate semantic planning, duplicate Check definitions and silently
+ignored Layer dispositions. All three are corrected in the P4 adapter/Make
+wiring, with fresh negative tests and planning-time identity mutation tests.
+Details: `05_v2_shadow_plan_adapter.md`.
+
+Fresh targeted checks passed: adapter 26, semantic planner 29, acceptance replay
+13/13, selector 362, and workflow contract suite. Original logs use
+`.runtime/ci-validation-close-01-r3-*.log`; current run indexes the evidence.
+
+The new candidate still requires owner independent re-review and its own remote
+required checks. No approval from the reviewed HEAD carries forward. V3/V4/V5
+remain incomplete; this revision does not begin their implementation, switch
+executors or modify product source. Revert the R3 correction commit to return
+to the reviewed adapter; required CI gates remain in force either way.

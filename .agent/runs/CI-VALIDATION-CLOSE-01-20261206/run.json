@@ -97,7 +97,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Finish V2 candidate preparation, obtain independent review and exact-head PR CI; V3 evidence adapter and V4/V5 migration remain pending, required-gate cutover forbidden.",
+  "next_exact_step": "Update PR 1145 with the R3 commit, verify published identity, then wait for owner independent re-review and all required checks at that exact HEAD. Do not merge or start V3.",
   "id": "CI-VALIDATION-CLOSE-01-20261206",
   "branch": "audit/ci-validation-close-01-20261206",
   "status": "verification_pending",
@@ -111,7 +111,8 @@
       "executed_targets": 3,
       "reused_targets": 6,
       "source_head": "594a86f5c0abedaa44e5ed46ce020cf8057764c3",
-      "dirty": true
+      "dirty": true,
+      "scope": "Pre-R3 historical evidence only; R3 results recorded separately."
     },
     "shadow_replay": {
       "status": "passed",
@@ -119,7 +120,9 @@
       "note": "Planning only: RUN=3, REUSE=0, SKIP=3, BLOCK=0; not execution evidence."
     },
     "independent_review": {
-      "status": "not_run"
+      "status": "changes_requested",
+      "head": "3d334e8a656d491db0a6c3a30ece8cb2e3f4ee6c",
+      "source": "owner review in conversation"
     },
     "remote_integration": {
       "status": "not_run"
@@ -136,6 +139,59 @@
       "status": "passed",
       "entrypoint": "make ci.delivery.freeze.prepare",
       "log": ".runtime/ci-validation-close-01-takeover-freeze.log"
+    },
+    "r3": {
+      "status": "local_passed",
+      "source_head": "3d334e8a656d491db0a6c3a30ece8cb2e3f4ee6c",
+      "dirty": true,
+      "checks": [
+        {
+          "target": "verify.validation.plan.unit",
+          "status": "passed",
+          "test_count": 26,
+          "log": ".runtime/ci-validation-close-01-r3-adapter.log"
+        },
+        {
+          "target": "verify.change_impact.plan.unit",
+          "status": "passed",
+          "test_count": 29,
+          "log": ".runtime/ci-validation-close-01-r3-semantic.log"
+        },
+        {
+          "target": "verify.change_impact.acceptance",
+          "status": "passed",
+          "test_count": 13,
+          "log": ".runtime/ci-validation-close-01-r3-semantic.log"
+        },
+        {
+          "target": "verify.frontend.dev.incremental.unit",
+          "status": "passed",
+          "test_count": 362,
+          "log": ".runtime/ci-validation-close-01-r3-selector.log"
+        }
+      ],
+      "workflow_contract": {
+        "status": "passed",
+        "log": ".runtime/ci-validation-close-01-r3-workflow.log"
+      },
+      "shared_entry": {
+        "status": "passed",
+        "log": ".runtime/ci-validation-close-01-r3-shared-entry.log",
+        "unified": ".runtime/validation-plan/r3-plan.json",
+        "source": ".runtime/validation-plan/r3-source.json"
+      },
+      "iteration": {
+        "status": "passed",
+        "receipt": ".runtime/frontend-dev-validation/executions/20261206T013626Z-3536175-621249132/receipt.json",
+        "log": ".runtime/ci-validation-close-01-r3-iteration.log"
+      },
+      "generated_evidence": {
+        "status": "passed",
+        "entrypoint": "make ci.delivery.freeze.prepare",
+        "log": ".runtime/ci-validation-close-01-r3-freeze.log"
+      },
+      "remote_integration": "pending_new_head",
+      "independent_review": "pending_owner_rereview"
     }
   },
   "gate_responsibility": {
@@ -148,6 +204,24 @@
   },
   "known_limits": [
     "V2 is shadow-only; V3 evidence adapter, V4 executor consumption and V5 dual-run are pending.",
-    "Generated informational test inventory classifies scripts/ops/test_validation_plan.py as odoo_integration under its existing directory heuristic; actual Make entry is offline Python and no ORM is selected for it."
-  ]
+    "Generated informational test inventory classifies scripts/ops/test_validation_plan.py as odoo_integration under its existing directory heuristic; actual Make entry is offline Python and no ORM is selected for it.",
+    "V2 stage is identity-only; stage-specific validation scope and cross-stage reuse are V4 work. Ignored environment input identity requires V3 declaration."
+  ],
+  "review_r3": {
+    "reviewed_head": "3d334e8a656d491db0a6c3a30ece8cb2e3f4ee6c",
+    "verdict": "request_changes",
+    "owner": "user",
+    "scope": "P4 adapter and tests only; same PR 1145",
+    "findings": [
+      "duplicate semantic planning",
+      "duplicate check definitions",
+      "invalid layer dispositions ignored"
+    ],
+    "verification": "Fresh adapter, planner, acceptance replay, selector, workflow checks; incremental iteration; generated evidence; exact-head remote CI pending.",
+    "failure_classification": "validation_tool_defect",
+    "pitfall_references": [
+      "PIT-020",
+      "PIT-057"
+    ]
+  }
 }

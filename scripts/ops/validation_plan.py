@@ -38,6 +38,10 @@ def _canonical_sha(value: Any) -> str:
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
 
+def _valid_id(value: Any) -> bool:
+    return isinstance(value, str) and bool(value.strip()) and value == value.strip()
+
+
 def _decision(
     *,
     decision: str,
@@ -77,7 +81,7 @@ def normalize_plan(
         raise ValueError("validation plan requires a full lowercase tree SHA")
     if dirty_worktree_sha256 is not None and not SHA256.fullmatch(dirty_worktree_sha256):
         raise ValueError("validation plan requires a valid dirty worktree SHA256")
-    for key in ("decisions", "checks", "obligations", "unknowns", "uncovered_assertions", "layer_disposition"):
+    for key in ("decisions", "checks", "obligations", "unknowns", "uncovered_assertions"):
         if not isinstance(source.get(key), list):
             raise ValueError(f"semantic planner {key} must be a list")
 
@@ -90,20 +94,27 @@ def normalize_plan(
     if (source.get("coverage") or {}).get("assertion_closure") is not True:
         block("validation.assertion_closure", "semantic planner has not proven assertion closure")
     checks = source["checks"]
-    if any(not isinstance(row, dict) or not row.get("id") for row in checks):
-        raise ValueError("semantic planner checks require IDs")
-    check_ids = {row["id"] for row in checks}
+    check_ids: set[str] = set()
+    for row in checks:
+        if not isinstance(row, dict) or not _valid_id(row.get("id")):
+            block("validation.check.invalid", "check definition requires a nonempty string ID")
+            continue
+        check_id = row["id"]
+        if check_id in check_ids:
+            block(check_id, "duplicate check definition")
+        else:
+            check_ids.add(check_id)
     seen: set[str] = set()
     for row in source.get("decisions") or []:
         if not isinstance(row, dict):
             block("validation.decision.invalid", "semantic planner emitted a non-object decision")
             continue
         value = str(row.get("decision") or "").strip().upper()
-        check_id = str(row.get("check_id") or "").strip()
-        if value not in {"RUN", "REUSE", "BLOCK"} or not check_id:
+        check_id = row.get("check_id")
+        if value not in {"RUN", "REUSE", "BLOCK"} or not _valid_id(check_id):
             decisions.append(_decision(
                 decision="BLOCK",
-                check_id=check_id or "validation.decision.invalid",
+                check_id=check_id if _valid_id(check_id) else "validation.decision.invalid",
                 reason="semantic planner emitted an invalid check decision",
                 stage=stage,
             ))
@@ -131,20 +142,49 @@ def normalize_plan(
     for check_id in sorted(check_ids - seen):
         block(check_id, "selected check has no execution decision")
 
-    for row in source.get("layer_disposition") or []:
-        if not isinstance(row, dict) or row.get("state") != "not_applicable":
+    obligation_layers = {
+        row["layer"] for row in source["obligations"]
+        if isinstance(row, dict) and _valid_id(row.get("layer"))
+    }
+    dispositions = source.get("layer_disposition")
+    if not isinstance(dispositions, list):
+        block("validation.layer.invalid", "layer dispositions must be a list")
+        dispositions = []
+    seen_layers: set[str] = set()
+    for row in dispositions:
+        if not isinstance(row, dict):
+            block("validation.layer.invalid", "layer disposition must be an object")
             continue
-        layer = str(row.get("layer") or "").strip()
-        if not layer:
-            block("validation.layer.invalid", "layer disposition has no identity")
+        layer = row.get("layer")
+        if not _valid_id(layer) or layer not in change_impact_planner.LAYER_ORDER:
+            block("validation.layer.invalid", "layer disposition has invalid identity")
             continue
-        if not str(row.get("reverse_condition") or "").strip():
-            block(f"validation.layer.{layer.lower()}", "layer skip has no reverse trigger")
+        layer_id = f"validation.layer.{layer.lower()}"
+        if layer in seen_layers:
+            block(layer_id, "duplicate layer disposition")
+            continue
+        seen_layers.add(layer)
+        state = row.get("state")
+        if state == "blocked_unknown":
+            block(layer_id, "semantic planner declared blocked_unknown")
+            continue
+        if state == "required":
+            if layer not in obligation_layers:
+                block(layer_id, "required layer has no corresponding obligation")
+            continue
+        if state != "not_applicable":
+            block(layer_id, "unknown layer disposition state")
+            continue
+        if layer in obligation_layers:
+            block(layer_id, "layer skip conflicts with a required obligation")
+            continue
+        if not _valid_id(row.get("reason")) or not _valid_id(row.get("reverse_condition")):
+            block(layer_id, "layer skip requires a reason and reverse trigger")
             continue
         decisions.append(_decision(
             decision="SKIP",
             check_id=f"validation.layer.{layer.lower()}",
-            reason=str(row.get("reason") or "no changed semantics for layer").strip(),
+            reason=row["reason"],
             stage=stage,
             scope="layer",
             reverse_condition=str(row.get("reverse_condition") or "").strip(),
@@ -260,6 +300,7 @@ def build_plan(
     worktree: bool = False,
     evidence: dict[str, Any] | None = None,
     graph_output: Path | None = None,
+    source_output: Path | None = None,
 ) -> dict[str, Any]:
     resolved_base = _git("rev-parse", base)
     resolved_head = _git("rev-parse", "HEAD" if worktree else head)
@@ -275,7 +316,17 @@ def build_plan(
     tree_sha = _git("rev-parse", f"{resolved_head}^{{tree}}")
     if worktree and (dirty_digest != _worktree_digest() or resolved_head != _git("rev-parse", "HEAD")):
         raise ValueError("worktree changed while planning")
-    return normalize_plan(source, stage=stage, tree_sha=tree_sha, dirty_worktree_sha256=dirty_digest)
+    if source.get("identity") != {"base": resolved_base, "head": resolved_head}:
+        raise ValueError("semantic planner returned a different candidate identity")
+    plan = normalize_plan(source, stage=stage, tree_sha=tree_sha, dirty_worktree_sha256=dirty_digest)
+    if source_output is not None:
+        _write_plan(source_output, source)
+    return plan
+
+
+def _write_plan(path: Path, plan: dict[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(plan, ensure_ascii=False, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -288,7 +339,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--evidence", type=Path)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--graph-output", type=Path)
+    parser.add_argument("--source-output", type=Path, help="write the same analysis in its original schema")
     args = parser.parse_args(argv)
+    outputs = [path.resolve() for path in (args.output, args.source_output, args.graph_output) if path is not None]
+    if len(outputs) != len(set(outputs)):
+        parser.error("plan, source and graph outputs must use distinct paths")
     evidence = (
         json.loads(args.evidence.read_text(encoding="utf-8"))
         if args.evidence
@@ -302,12 +357,9 @@ def main(argv: list[str] | None = None) -> int:
         worktree=args.worktree,
         evidence=evidence,
         graph_output=args.graph_output,
+        source_output=args.source_output,
     )
-    args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(
-        json.dumps(plan, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
-        encoding="utf-8",
-    )
+    _write_plan(args.output, plan)
     print(json.dumps({
         "status": plan["status"],
         "stage": args.stage,
