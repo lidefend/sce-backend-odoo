@@ -744,6 +744,7 @@
       },
       "execution_role": "test",
       "layer_hints": [
+        "L2",
         "L3"
       ],
       "lifecycle": "manual_or_non_gate_dispatch",
@@ -3636,6 +3637,12 @@
               "ODOO_DBFILTER"
             ],
             "kind": "database"
+          },
+          {
+            "evidence_tokens": [
+              "docker-compose"
+            ],
+            "kind": "container"
           }
         ],
         "what_it_actually_executes": [
@@ -3680,6 +3687,12 @@
             "ODOO_DBFILTER"
           ],
           "kind": "database"
+        },
+        {
+          "evidence_tokens": [
+            "docker-compose"
+          ],
+          "kind": "container"
         }
       ],
       "status": "active",
@@ -7599,7 +7612,6 @@
         ],
         "what_it_can_prove": "When the named entry exits successfully, the executed commands and their non-zero assertions passed under the declared trigger and prerequisites.",
         "what_it_cannot_prove": [
-          "it does not execute a contract/schema/decoder assertion for this surface",
           "it does not prove real browser rendering or interaction for this surface",
           "it does not prove ORM persistence, permissions or business-state outcome",
           "it does not prove behavior outside the assertions encoded by the executed files",
@@ -7617,6 +7629,7 @@
       },
       "execution_role": "test",
       "layer_hints": [
+        "L1",
         "L3",
         "L4"
       ],
@@ -10810,7 +10823,7 @@
         "answer_grades": {
           "defects_it_can_detect": "conservative_inference",
           "duplicate_or_overlap": "unknown",
-          "services_and_database_dependencies": "unknown",
+          "services_and_database_dependencies": "static_inference",
           "what_it_actually_executes": "observed_recipe_reference",
           "what_it_can_prove": "conservative_boundary",
           "what_it_cannot_prove": "conservative_boundary",
@@ -10838,9 +10851,9 @@
             "level": "static_inference"
           },
           "resource_dependencies": {
-            "level": "unknown",
+            "level": "static_inference",
             "runtime_verified": false,
-            "source": "not_statically_detected"
+            "source": "keyword/source scan"
           },
           "semantic_responsibility": {
             "level": "unknown",
@@ -10851,8 +10864,10 @@
         "responsibility_status": "unknown",
         "services_and_database_dependencies": [
           {
-            "evidence_tokens": [],
-            "kind": "not_statically_detected"
+            "evidence_tokens": [
+              "TransactionCase"
+            ],
+            "kind": "database"
           }
         ],
         "what_it_actually_executes": [
@@ -10889,7 +10904,14 @@
         "verify.changed.odoo.tests.unit"
       ],
       "referenced_by_workflows": [],
-      "resources": [],
+      "resources": [
+        {
+          "evidence_tokens": [
+            "TransactionCase"
+          ],
+          "kind": "database"
+        }
+      ],
       "status": "active",
       "summary": ""
     },
@@ -18410,5 +18432,5 @@
   ],
   "part": "script_lifecycle",
   "schema": "change_impact_verification.mapping_part.v1",
-  "source_head": "855942e1c44c858581c335a96d508ce0aeed811c"
+  "source_head": "89be717d2de62729ef4333e3988cc9089592acf3"
 }

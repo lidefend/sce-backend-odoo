@@ -1,0 +1,54 @@
+{
+  "schema": "sce.ci_validation_close.v1.baseline",
+  "source_head": "89be717d2de62729ef4333e3988cc9089592acf3",
+  "inventory": {
+    "items": 2642,
+    "make_targets": 2659,
+    "workflow_jobs": 28,
+    "workflow_steps": 181,
+    "gate_anchor_targets": 283,
+    "gate_enforced_make_targets": 276,
+    "gate_enforced_scripts": 654,
+    "script_lifecycle_entries": 1684,
+    "zero_reference_targets": 640,
+    "unreferenced_scripts": 92
+  },
+  "anchor_target_closures": {
+    "ci.local.quick.run": 167,
+    "ci.professional.backend.shard-verify": 113,
+    "verify.frontend.pr.unit": 69,
+    "verify.frontend.release.audit": 131
+  },
+  "anchor_overlap": {
+    "local_quick__professional_backend": 107,
+    "local_quick__frontend_pr": 21,
+    "local_quick__frontend_release": 27,
+    "professional_backend__frontend_pr": 4,
+    "professional_backend__frontend_release": 4,
+    "frontend_pr__frontend_release": 66,
+    "all_four": 3
+  },
+  "lifecycle": {
+    "gate_enforced": 267,
+    "manual_or_non_gate_dispatch": 1166,
+    "file_reference_only": 168,
+    "orphan": 83
+  },
+  "shadow_planner": {
+    "matrix_cases": 13,
+    "passed_cases": 13,
+    "false_negative": 0,
+    "evidence_reuse_error": 0,
+    "obligation_coverage": 1.0,
+    "unexpected_unknown_obligations": 0,
+    "cutover_eligible": false,
+    "cutover_blockers": [
+      "required-gate dual-run has not been approved",
+      "independent review has not approved cutover"
+    ]
+  },
+  "runtime_duration": {
+    "observed_lane_telemetry": 0,
+    "policy": "no target duration is inferred without governed telemetry"
+  }
+}

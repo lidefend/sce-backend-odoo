@@ -2054,6 +2054,13 @@
           },
           {
             "evidence_tokens": [
+              "docker compose",
+              "docker-compose"
+            ],
+            "kind": "container"
+          },
+          {
+            "evidence_tokens": [
               "DB_NAME",
               "ODOO_DBFILTER"
             ],
@@ -2075,6 +2082,7 @@
         "what_it_actually_executes": {
           "make_targets": [
             "acceptance.frontend.fixture_orm",
+            "db.frontend.acceptance.ensure",
             "verify.frontend.lint.scripts",
             "verify.frontend.systemic.convergence.static"
           ],
@@ -2085,6 +2093,7 @@
             "scripts/ci/scheduled_validation.py",
             "scripts/ci/self_hosted_runner_cleanup.sh",
             "scripts/common/frontend_release_ci_identity.sh",
+            "scripts/verify/ci_artifact_host_write_guard.py",
             "scripts/verify/frontend_release_gate.py"
           ],
           "steps": [
@@ -2101,6 +2110,9 @@
             "Install locked frontend toolchain",
             "Run standard frontend checks in parallel",
             "Run systemic convergence static gates",
+            "Prepare host-owned frontend artifact roots",
+            "Prepare isolated frontend performance environment",
+            "Run bounded frontend performance gate",
             "Run the single authoritative frontend release command",
             "Run focused payment-request diagnostic",
             "Execute governed managed ORM regressions",
@@ -2171,6 +2183,7 @@
       ],
       "make_targets": [
         "acceptance.frontend.fixture_orm",
+        "db.frontend.acceptance.ensure",
         "verify.frontend.lint.scripts",
         "verify.frontend.systemic.convergence.static"
       ],
@@ -2181,6 +2194,13 @@
             "playwright"
           ],
           "kind": "browser"
+        },
+        {
+          "evidence_tokens": [
+            "docker compose",
+            "docker-compose"
+          ],
+          "kind": "container"
         },
         {
           "evidence_tokens": [
@@ -2209,6 +2229,7 @@
         "scripts/ci/scheduled_validation.py",
         "scripts/ci/self_hosted_runner_cleanup.sh",
         "scripts/common/frontend_release_ci_identity.sh",
+        "scripts/verify/ci_artifact_host_write_guard.py",
         "scripts/verify/frontend_release_gate.py"
       ],
       "steps": [
@@ -2418,13 +2439,78 @@
         },
         {
           "commands": [
+            "python3 scripts/verify/ci_artifact_host_write_guard.py --artifacts artifacts"
+          ],
+          "env_keys": [],
+          "if": "steps.effective_lane.outputs.frontend_mode == 'full' && env.PAYMENT_REQUEST_DIAGNOSTIC != '1'",
+          "index": 14,
+          "make_targets": [],
+          "name": "Prepare host-owned frontend artifact roots",
+          "resources": [
+            {
+              "evidence_tokens": [
+                "artifacts/"
+              ],
+              "kind": "filesystem_evidence"
+            }
+          ],
+          "scripts": [
+            "scripts/verify/ci_artifact_host_write_guard.py"
+          ],
+          "uses": ""
+        },
+        {
+          "commands": [
+            "make db.frontend.acceptance.ensure"
+          ],
+          "env_keys": [],
+          "if": "steps.effective_lane.outputs.frontend_mode == 'full' && env.PAYMENT_REQUEST_DIAGNOSTIC != '1'",
+          "index": 15,
+          "make_targets": [
+            "db.frontend.acceptance.ensure"
+          ],
+          "name": "Prepare isolated frontend performance environment",
+          "resources": [
+            {
+              "evidence_tokens": [
+                "docker compose",
+                "docker-compose"
+              ],
+              "kind": "container"
+            },
+            {
+              "evidence_tokens": [
+                "artifacts/"
+              ],
+              "kind": "filesystem_evidence"
+            }
+          ],
+          "scripts": [],
+          "uses": ""
+        },
+        {
+          "commands": [
+            "make --no-print-directory verify.frontend.delivery_hardening.release.performance_gate"
+          ],
+          "env_keys": [],
+          "if": "steps.effective_lane.outputs.frontend_mode == 'full' && env.PAYMENT_REQUEST_DIAGNOSTIC != '1'",
+          "index": 16,
+          "make_targets": [],
+          "name": "Run bounded frontend performance gate",
+          "resources": [],
+          "scripts": [],
+          "uses": ""
+        },
+        {
+          "commands": [
             "pnpm test:release"
           ],
           "env_keys": [
-            "FRONTEND_RELEASE_PR_HEAD_SHA"
+            "FRONTEND_RELEASE_PR_HEAD_SHA",
+            "SC_REUSE_RELEASE_PERFORMANCE"
           ],
           "if": "steps.effective_lane.outputs.frontend_mode == 'full' && env.PAYMENT_REQUEST_DIAGNOSTIC != '1'",
-          "index": 14,
+          "index": 17,
           "make_targets": [],
           "name": "Run the single authoritative frontend release command",
           "resources": [
@@ -2444,7 +2530,7 @@
           ],
           "env_keys": [],
           "if": "env.PAYMENT_REQUEST_DIAGNOSTIC == '1' || steps.effective_lane.outputs.run_contract_diagnostic == 'true'",
-          "index": 15,
+          "index": 18,
           "make_targets": [],
           "name": "Run focused payment-request diagnostic",
           "resources": [],
@@ -2458,7 +2544,7 @@
           ],
           "env_keys": [],
           "if": "steps.effective_lane.outputs.frontend_mode == 'full'",
-          "index": 16,
+          "index": 19,
           "make_targets": [
             "2",
             "acceptance.frontend.fixture_orm"
@@ -2474,7 +2560,7 @@
           "commands": [],
           "env_keys": [],
           "if": "steps.effective_lane.outputs.frontend_mode == 'full'",
-          "index": 17,
+          "index": 20,
           "make_targets": [],
           "name": "Upload managed ORM execution identities",
           "resources": [],
@@ -2486,10 +2572,11 @@
             "python3 scripts/verify/frontend_release_gate.py \\"
           ],
           "env_keys": [
+            "PERFORMANCE_COMMAND_OUTCOME",
             "RELEASE_COMMAND_OUTCOME"
           ],
           "if": "always() && steps.effective_lane.outputs.frontend_mode == 'full' && env.PAYMENT_REQUEST_DIAGNOSTIC != '1'",
-          "index": 18,
+          "index": 21,
           "make_targets": [],
           "name": "Fail closed on command or evidence identity",
           "resources": [
@@ -2518,7 +2605,7 @@
             "STANDARD_OUTCOME"
           ],
           "if": "always() && steps.effective_lane.outputs.frontend_mode != 'full'",
-          "index": 19,
+          "index": 22,
           "make_targets": [],
           "name": "Record explicit non-release lane result",
           "resources": [
@@ -2535,8 +2622,8 @@
         {
           "commands": [],
           "env_keys": [],
-          "if": "always() && (steps.release.outcome != 'skipped' || steps.payment_request_diagnostic.outcome != 'skipped')",
-          "index": 20,
+          "if": "always() && (\n  steps.performance.outcome != 'skipped' ||\n  steps.release.outcome != 'skipped' ||\n  steps.payment_request_diagnostic.outcome != 'skipped'\n)",
+          "index": 23,
           "make_targets": [],
           "name": "Upload current-run non-sensitive release evidence",
           "resources": [],
@@ -2547,7 +2634,7 @@
           "commands": [],
           "env_keys": [],
           "if": "always() && steps.effective_lane.outputs.frontend_mode != 'full'",
-          "index": 21,
+          "index": 24,
           "make_targets": [],
           "name": "Upload current-run risk-lane evidence",
           "resources": [],
@@ -2562,7 +2649,7 @@
             "PAYMENT_REQUEST_DIAGNOSTIC"
           ],
           "if": "always()",
-          "index": 22,
+          "index": 25,
           "make_targets": [],
           "name": "Clean isolated runner state",
           "resources": [],
@@ -5172,6 +5259,7 @@
             "verify.acceptance.evolution.binding",
             "verify.ci.backend_impact_plan.unit",
             "verify.ci.execution_alignment.orders",
+            "verify.contract.generation.baseline.unit",
             "verify.guard.registry",
             "verify.product.release.version",
             "verify.tenant.data_responsibility_boundary",
@@ -5201,6 +5289,7 @@
             "Run complete registered offline baseline for formal release",
             "Preserve formal-release offline baseline evidence",
             "Run owning tool checks for changed control plane",
+            "Verify selected contract generation baseline",
             "Run early static quality owners",
             "Bind code evolution to acceptance impact",
             "Prepare host-owned artifact root before container checks",
@@ -5225,7 +5314,7 @@
         ],
         "what_it_verifies": "mode-selected static, contract, backend, generated-report and governance checks",
         "what_triggers_it": {
-          "job_if": "!cancelled() && needs.professional_authorization.result == 'success' && (github.event.action != 'labeled' || github.event.label.name == 'ci:candidate') && github.repository == 'lidefend/sce-backend-odoo' && ((github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) || (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && github.actor == github.repository_owner) || (github.event_name == 'schedule' && github.ref == 'refs/heads/main'))",
+          "job_if": "!cancelled() && needs.professional_authorization.result == 'success' && (needs.professional_authorization.outputs.configuration_fact_only != 'true' || needs.professional_authorization.outputs.tool_checks != '' || needs.professional_authorization.outputs.candidate_requested == 'true') && (github.event.action != 'labeled' || github.event.label.name == 'ci:candidate') && github.repository == 'lidefend/sce-backend-odoo' && ((github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) || (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && github.actor == github.repository_owner) || (github.event_name == 'schedule' && github.ref == 'refs/heads/main'))",
           "needs": "professional_authorization",
           "on": {
             "pull_request": {
@@ -5278,6 +5367,7 @@
         "verify.acceptance.evolution.binding",
         "verify.ci.backend_impact_plan.unit",
         "verify.ci.execution_alignment.orders",
+        "verify.contract.generation.baseline.unit",
         "verify.guard.registry",
         "verify.product.release.version",
         "verify.tenant.data_responsibility_boundary",
@@ -5454,6 +5544,21 @@
         },
         {
           "commands": [
+            "make verify.contract.generation.baseline.unit"
+          ],
+          "env_keys": [],
+          "if": "needs.professional_authorization.outputs.generation_baseline_required == 'true'",
+          "index": 11,
+          "make_targets": [
+            "verify.contract.generation.baseline.unit"
+          ],
+          "name": "Verify selected contract generation baseline",
+          "resources": [],
+          "scripts": [],
+          "uses": ""
+        },
+        {
+          "commands": [
             "make architecture.complexity_baseline_lock",
             "make verify.ci.backend_impact_plan.unit",
             "make verify.guard.registry",
@@ -5463,8 +5568,8 @@
             "python3 scripts/verify/frontend_product_page_header_guard.py"
           ],
           "env_keys": [],
-          "if": "",
-          "index": 11,
+          "if": "env.PROFESSIONAL_MODE != 'configuration' && env.PROFESSIONAL_MODE != 'generation_baseline'",
+          "index": 12,
           "make_targets": [
             "architecture.complexity_baseline_lock",
             "verify.ci.backend_impact_plan.unit",
@@ -5485,8 +5590,8 @@
             "make verify.acceptance.evolution.binding"
           ],
           "env_keys": [],
-          "if": "",
-          "index": 12,
+          "if": "env.PROFESSIONAL_MODE != 'configuration' && env.PROFESSIONAL_MODE != 'generation_baseline'",
+          "index": 13,
           "make_targets": [
             "verify.acceptance.evolution.binding"
           ],
@@ -5501,7 +5606,7 @@
           ],
           "env_keys": [],
           "if": "env.PROFESSIONAL_MODE == 'full'",
-          "index": 13,
+          "index": 14,
           "make_targets": [],
           "name": "Prepare host-owned artifact root before container checks",
           "resources": [],
@@ -5514,7 +5619,7 @@
           "commands": [],
           "env_keys": [],
           "if": "",
-          "index": 14,
+          "index": 15,
           "make_targets": [],
           "name": "Report ORM verification selection",
           "resources": [],
@@ -5528,7 +5633,7 @@
           ],
           "env_keys": [],
           "if": "env.PAYMENT_ORM_REQUIRED == 'true' || (env.CANDIDATE_REQUESTED == 'true' && env.PROFESSIONAL_MODE == 'full')",
-          "index": 15,
+          "index": 16,
           "make_targets": [
             "test.candidate.contract-profiles.orm",
             "test.payment-settlement.component-profile.orm"
@@ -5542,7 +5647,7 @@
           "commands": [],
           "env_keys": [],
           "if": "",
-          "index": 16,
+          "index": 17,
           "make_targets": [],
           "name": "Restore pip dependency cache",
           "resources": [],
@@ -5558,7 +5663,7 @@
           ],
           "env_keys": [],
           "if": "env.PROFESSIONAL_MODE == 'full'",
-          "index": 17,
+          "index": 18,
           "make_targets": [
             "ci.professional.backend.shard-reports",
             "ci.professional.backend.shard-tests",
@@ -5589,7 +5694,7 @@
           ],
           "env_keys": [],
           "if": "env.PROFESSIONAL_MODE == 'mainline'",
-          "index": 18,
+          "index": 19,
           "make_targets": [
             "architecture.complexity_baseline_lock",
             "ci.generated_reports.guard",
@@ -5614,7 +5719,7 @@
           ],
           "env_keys": [],
           "if": "env.PROFESSIONAL_MODE == 'standard_backend'",
-          "index": 19,
+          "index": 20,
           "make_targets": [
             "architecture.complexity_baseline_lock",
             "ci.generated_reports.guard",
@@ -5640,7 +5745,7 @@
           ],
           "env_keys": [],
           "if": "env.PROFESSIONAL_MODE == 'governance'",
-          "index": 20,
+          "index": 21,
           "make_targets": [
             "architecture.complexity_baseline_lock",
             "ci.generated_reports.guard",
@@ -5665,7 +5770,7 @@
           ],
           "env_keys": [],
           "if": "env.PROFESSIONAL_MODE == 'fast'",
-          "index": 21,
+          "index": 22,
           "make_targets": [
             "verify.product.release.version"
           ],
@@ -5689,7 +5794,7 @@
           ],
           "env_keys": [],
           "if": "env.PROFESSIONAL_MODE == 'standard_frontend'",
-          "index": 22,
+          "index": 23,
           "make_targets": [
             "architecture.complexity_baseline_lock",
             "ci.generated_reports.guard",
@@ -5709,7 +5814,7 @@
           "commands": [],
           "env_keys": [],
           "if": "always()",
-          "index": 23,
+          "index": 24,
           "make_targets": [],
           "name": "Clean isolated runner state",
           "resources": [],
@@ -5720,7 +5825,7 @@
         }
       ],
       "trigger": {
-        "job_if": "!cancelled() && needs.professional_authorization.result == 'success' && (github.event.action != 'labeled' || github.event.label.name == 'ci:candidate') && github.repository == 'lidefend/sce-backend-odoo' && ((github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) || (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && github.actor == github.repository_owner) || (github.event_name == 'schedule' && github.ref == 'refs/heads/main'))",
+        "job_if": "!cancelled() && needs.professional_authorization.result == 'success' && (needs.professional_authorization.outputs.configuration_fact_only != 'true' || needs.professional_authorization.outputs.tool_checks != '' || needs.professional_authorization.outputs.candidate_requested == 'true') && (github.event.action != 'labeled' || github.event.label.name == 'ci:candidate') && github.repository == 'lidefend/sce-backend-odoo' && ((github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) || (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && github.actor == github.repository_owner) || (github.event_name == 'schedule' && github.ref == 'refs/heads/main'))",
         "needs": "professional_authorization",
         "on": {
           "pull_request": {
@@ -5915,9 +6020,13 @@
         {
           "commands": [],
           "env_keys": [
+            "CONFIGURATION_ONLY",
+            "CONFIGURATION_RESULT",
             "EVENT_NAME",
+            "PYTHON_REQUIRED",
             "PYTHON_RESULT",
-            "QUALITY_RESULT"
+            "QUALITY_RESULT",
+            "TOOL_CHECKS"
           ],
           "if": "",
           "index": 4,
@@ -6030,21 +6139,12 @@
         "what_it_actually_executes": {
           "make_targets": [],
           "scripts": [
-            "scripts/ci/ci_risk_classifier.py",
-            "scripts/release/production_admin_identity_baseline.py",
-            "scripts/release/production_public_signup_close.py",
-            "scripts/release/production_user_activation_predeploy.py",
-            "scripts/release/production_user_activation_readiness.py",
-            "scripts/release/test_production_admin_identity_baseline.py",
-            "scripts/release/test_production_public_signup_close.py",
-            "scripts/release/test_production_user_activation_predeploy.py",
-            "scripts/release/test_production_user_activation_readiness.py"
+            "scripts/release/production_admin_identity_baseline.py"
           ],
           "steps": [
             "Checkout authorized commit",
-            "Classify change risk",
             "Install Python 3.10",
-            "Verify production admin identity tool on Python 3.10"
+            "Verify selected production tools on Python 3.10"
           ],
           "uses": ""
         },
@@ -6056,8 +6156,8 @@
         ],
         "what_it_verifies": "selected release tools compile and preserve negative guards on Python 3.10",
         "what_triggers_it": {
-          "job_if": "github.repository == 'lidefend/sce-backend-odoo' && github.event_name != 'push' && ((github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) || (github.event_name == 'workflow_dispatch' && github.actor == github.repository_owner) || (github.event_name == 'schedule' && github.ref == 'refs/heads/main'))",
-          "needs": [],
+          "job_if": "needs.professional_authorization.result == 'success' && (needs.professional_authorization.outputs.python310_tools != '' || needs.professional_authorization.outputs.candidate_requested == 'true') && github.repository == 'lidefend/sce-backend-odoo' && github.event_name != 'push' && ((github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) || (github.event_name == 'workflow_dispatch' && github.actor == github.repository_owner) || (github.event_name == 'schedule' && github.ref == 'refs/heads/main'))",
+          "needs": "professional_authorization",
           "on": {
             "pull_request": {
               "branches": [
@@ -6096,15 +6196,7 @@
       "make_targets": [],
       "resources": [],
       "scripts": [
-        "scripts/ci/ci_risk_classifier.py",
-        "scripts/release/production_admin_identity_baseline.py",
-        "scripts/release/production_public_signup_close.py",
-        "scripts/release/production_user_activation_predeploy.py",
-        "scripts/release/production_user_activation_readiness.py",
-        "scripts/release/test_production_admin_identity_baseline.py",
-        "scripts/release/test_production_public_signup_close.py",
-        "scripts/release/test_production_user_activation_predeploy.py",
-        "scripts/release/test_production_user_activation_readiness.py"
+        "scripts/release/production_admin_identity_baseline.py"
       ],
       "steps": [
         {
@@ -6119,25 +6211,10 @@
           "uses": "actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683"
         },
         {
-          "commands": [
-            "python3 scripts/ci/ci_risk_classifier.py \\"
-          ],
+          "commands": [],
           "env_keys": [],
           "if": "",
           "index": 2,
-          "make_targets": [],
-          "name": "Classify change risk",
-          "resources": [],
-          "scripts": [
-            "scripts/ci/ci_risk_classifier.py"
-          ],
-          "uses": ""
-        },
-        {
-          "commands": [],
-          "env_keys": [],
-          "if": "github.event_name == 'schedule' || steps.risk.outputs.professional_mode == 'full'",
-          "index": 3,
           "make_targets": [],
           "name": "Install Python 3.10",
           "resources": [],
@@ -6146,39 +6223,29 @@
         },
         {
           "commands": [
+            "python \"scripts/release/test_${tool}.py\"",
             "python --version",
-            "python -m py_compile scripts/release/production_admin_identity_baseline.py",
-            "python -m py_compile scripts/release/production_public_signup_close.py",
-            "python -m py_compile scripts/release/production_user_activation_predeploy.py",
-            "python -m py_compile scripts/release/production_user_activation_readiness.py",
-            "python \\",
-            "python scripts/release/test_production_admin_identity_baseline.py",
-            "python scripts/release/test_production_public_signup_close.py",
-            "python scripts/release/test_production_user_activation_predeploy.py",
-            "python scripts/release/test_production_user_activation_readiness.py"
+            "python -m py_compile \"scripts/release/${tool}.py\"",
+            "python scripts/release/production_admin_identity_baseline.py 2>&1)\""
           ],
-          "env_keys": [],
-          "if": "github.event_name == 'schedule' || steps.risk.outputs.professional_mode == 'full'",
-          "index": 4,
+          "env_keys": [
+            "FULL_AUDIT",
+            "SELECTED_TOOLS"
+          ],
+          "if": "",
+          "index": 3,
           "make_targets": [],
-          "name": "Verify production admin identity tool on Python 3.10",
+          "name": "Verify selected production tools on Python 3.10",
           "resources": [],
           "scripts": [
-            "scripts/release/production_admin_identity_baseline.py",
-            "scripts/release/production_public_signup_close.py",
-            "scripts/release/production_user_activation_predeploy.py",
-            "scripts/release/production_user_activation_readiness.py",
-            "scripts/release/test_production_admin_identity_baseline.py",
-            "scripts/release/test_production_public_signup_close.py",
-            "scripts/release/test_production_user_activation_predeploy.py",
-            "scripts/release/test_production_user_activation_readiness.py"
+            "scripts/release/production_admin_identity_baseline.py"
           ],
           "uses": ""
         }
       ],
       "trigger": {
-        "job_if": "github.repository == 'lidefend/sce-backend-odoo' && github.event_name != 'push' && ((github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) || (github.event_name == 'workflow_dispatch' && github.actor == github.repository_owner) || (github.event_name == 'schedule' && github.ref == 'refs/heads/main'))",
-        "needs": [],
+        "job_if": "needs.professional_authorization.result == 'success' && (needs.professional_authorization.outputs.python310_tools != '' || needs.professional_authorization.outputs.candidate_requested == 'true') && github.repository == 'lidefend/sce-backend-odoo' && github.event_name != 'push' && ((github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) || (github.event_name == 'workflow_dispatch' && github.actor == github.repository_owner) || (github.event_name == 'schedule' && github.ref == 'refs/heads/main'))",
+        "needs": "professional_authorization",
         "on": {
           "pull_request": {
             "branches": [
@@ -7567,5 +7634,5 @@
   ],
   "part": "workflow_jobs",
   "schema": "change_impact_verification.mapping_part.v1",
-  "source_head": "855942e1c44c858581c335a96d508ce0aeed811c"
+  "source_head": "89be717d2de62729ef4333e3988cc9089592acf3"
 }

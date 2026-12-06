@@ -383,6 +383,21 @@
     {
       "from": "job:frontend_release_gate.yml:frontend_release_gate",
       "relation": "contains_step",
+      "to": "step:frontend_release_gate.yml:frontend_release_gate:23"
+    },
+    {
+      "from": "job:frontend_release_gate.yml:frontend_release_gate",
+      "relation": "contains_step",
+      "to": "step:frontend_release_gate.yml:frontend_release_gate:24"
+    },
+    {
+      "from": "job:frontend_release_gate.yml:frontend_release_gate",
+      "relation": "contains_step",
+      "to": "step:frontend_release_gate.yml:frontend_release_gate:25"
+    },
+    {
+      "from": "job:frontend_release_gate.yml:frontend_release_gate",
+      "relation": "contains_step",
       "to": "step:frontend_release_gate.yml:frontend_release_gate:3"
     },
     {
@@ -793,6 +808,11 @@
     {
       "from": "job:professional_quality_gate.yml:professional_quality_checks",
       "relation": "contains_step",
+      "to": "step:professional_quality_gate.yml:professional_quality_checks:24"
+    },
+    {
+      "from": "job:professional_quality_gate.yml:professional_quality_checks",
+      "relation": "contains_step",
       "to": "step:professional_quality_gate.yml:professional_quality_checks:3"
     },
     {
@@ -907,8 +927,8 @@
     },
     {
       "from": "job:professional_quality_gate.yml:python310_runtime_compatibility",
-      "relation": "contains_step",
-      "to": "step:professional_quality_gate.yml:python310_runtime_compatibility:4"
+      "relation": "needs",
+      "to": "job:professional_quality_gate.yml:professional_authorization"
     },
     {
       "from": "job:public_guard.yml:classify",
@@ -1383,6 +1403,16 @@
     {
       "from": "make:ci.local.quick.run",
       "relation": "prerequisite",
+      "to": "make:verify.frontend.performance.decision.unit"
+    },
+    {
+      "from": "make:ci.local.quick.run",
+      "relation": "prerequisite",
+      "to": "make:verify.frontend.performance.gate.unit"
+    },
+    {
+      "from": "make:ci.local.quick.run",
+      "relation": "prerequisite",
       "to": "make:verify.frontend.scene_primitive_adapter.unit"
     },
     {
@@ -1676,26 +1706,6 @@
       "to": "make:verify.unified_page_contract.v2.professional_backend"
     },
     {
-      "from": "make:db.frontend.acceptance.ensure",
-      "relation": "executes_script",
-      "to": "script:scripts/dev/frontend_acceptance_operation_entry.sh"
-    },
-    {
-      "from": "make:db.frontend.acceptance.ensure",
-      "relation": "observed_dependency",
-      "to": "resource:container"
-    },
-    {
-      "from": "make:db.frontend.acceptance.ensure",
-      "relation": "observed_dependency",
-      "to": "resource:network"
-    },
-    {
-      "from": "make:db.frontend.acceptance.ensure",
-      "relation": "prerequisite",
-      "to": "make:guard.prod.forbid"
-    },
-    {
       "from": "make:evidence.archive.verify",
       "relation": "executes_script",
       "to": "script:scripts/ops/evidence_archive_fetch.py"
@@ -1817,71 +1827,81 @@
     },
     {
       "from": "make:verify.acceptance.evolution.binding",
-      "relation": "executes_script",
-      "to": "script:scripts/ops/acceptance_evolution_integration.py"
-    },
-    {
-      "from": "make:verify.acceptance.evolution.binding",
-      "relation": "executes_script",
-      "to": "script:scripts/ops/acceptance_evolution_record.py"
-    },
-    {
-      "from": "make:verify.acceptance.evolution.binding",
-      "relation": "executes_script",
-      "to": "script:scripts/verify/acceptance_evolution_binding_guard.py"
-    },
-    {
-      "from": "make:verify.acceptance.evolution.binding",
-      "relation": "executes_script",
-      "to": "script:scripts/verify/test_acceptance_evolution_binding_guard.py"
-    },
-    {
-      "from": "make:verify.acceptance.evolution.binding",
-      "relation": "executes_script",
-      "to": "script:scripts/verify/test_acceptance_evolution_integration.py"
-    },
-    {
-      "from": "make:verify.acceptance.evolution.binding",
-      "relation": "may_write_or_read_evidence",
-      "to": "evidence:.runtime/acceptance-evolution/evidence.v1.json"
-    },
-    {
-      "from": "make:verify.acceptance.evolution.binding",
-      "relation": "may_write_or_read_evidence",
-      "to": "evidence:.runtime/final-acceptance/daily-runtime-entry-verify.json"
-    },
-    {
-      "from": "make:verify.acceptance.evolution.binding",
-      "relation": "may_write_or_read_evidence",
-      "to": "evidence:.runtime/final-acceptance/path-ns-c-acceptance.json"
-    },
-    {
-      "from": "make:verify.acceptance.evolution.binding",
-      "relation": "may_write_or_read_evidence",
-      "to": "evidence:.runtime/list/"
-    },
-    {
-      "from": "make:verify.acceptance.evolution.binding",
-      "relation": "may_write_or_read_evidence",
-      "to": "evidence:.runtime/relation/"
-    },
-    {
-      "from": "make:verify.acceptance.evolution.binding",
-      "relation": "observed_dependency",
-      "to": "resource:container"
-    },
-    {
-      "from": "make:verify.acceptance.evolution.binding",
-      "relation": "observed_dependency",
-      "to": "resource:database"
-    },
-    {
-      "from": "make:verify.acceptance.evolution.binding",
       "relation": "prerequisite",
       "to": "make:acceptance.evolution.plan"
     },
     {
       "from": "make:verify.acceptance.evolution.binding",
+      "relation": "prerequisite",
+      "to": "make:guard.prod.forbid"
+    },
+    {
+      "from": "make:verify.acceptance.evolution.binding",
+      "relation": "prerequisite",
+      "to": "make:verify.acceptance.evolution.binding.unit"
+    },
+    {
+      "from": "make:verify.acceptance.evolution.binding.unit",
+      "relation": "executes_script",
+      "to": "script:scripts/ops/acceptance_evolution_integration.py"
+    },
+    {
+      "from": "make:verify.acceptance.evolution.binding.unit",
+      "relation": "executes_script",
+      "to": "script:scripts/ops/acceptance_evolution_record.py"
+    },
+    {
+      "from": "make:verify.acceptance.evolution.binding.unit",
+      "relation": "executes_script",
+      "to": "script:scripts/verify/acceptance_evolution_binding_guard.py"
+    },
+    {
+      "from": "make:verify.acceptance.evolution.binding.unit",
+      "relation": "executes_script",
+      "to": "script:scripts/verify/test_acceptance_evolution_binding_guard.py"
+    },
+    {
+      "from": "make:verify.acceptance.evolution.binding.unit",
+      "relation": "executes_script",
+      "to": "script:scripts/verify/test_acceptance_evolution_integration.py"
+    },
+    {
+      "from": "make:verify.acceptance.evolution.binding.unit",
+      "relation": "may_write_or_read_evidence",
+      "to": "evidence:.runtime/acceptance-evolution/evidence.v1.json"
+    },
+    {
+      "from": "make:verify.acceptance.evolution.binding.unit",
+      "relation": "may_write_or_read_evidence",
+      "to": "evidence:.runtime/final-acceptance/daily-runtime-entry-verify.json"
+    },
+    {
+      "from": "make:verify.acceptance.evolution.binding.unit",
+      "relation": "may_write_or_read_evidence",
+      "to": "evidence:.runtime/final-acceptance/path-ns-c-acceptance.json"
+    },
+    {
+      "from": "make:verify.acceptance.evolution.binding.unit",
+      "relation": "may_write_or_read_evidence",
+      "to": "evidence:.runtime/list/"
+    },
+    {
+      "from": "make:verify.acceptance.evolution.binding.unit",
+      "relation": "may_write_or_read_evidence",
+      "to": "evidence:.runtime/relation/"
+    },
+    {
+      "from": "make:verify.acceptance.evolution.binding.unit",
+      "relation": "observed_dependency",
+      "to": "resource:container"
+    },
+    {
+      "from": "make:verify.acceptance.evolution.binding.unit",
+      "relation": "observed_dependency",
+      "to": "resource:database"
+    },
+    {
+      "from": "make:verify.acceptance.evolution.binding.unit",
       "relation": "prerequisite",
       "to": "make:guard.prod.forbid"
     },
@@ -2069,6 +2089,16 @@
       "from": "make:verify.backend.navigation_delivery.unit",
       "relation": "executes_script",
       "to": "script:addons/smart_core/delivery/menu_service.py"
+    },
+    {
+      "from": "make:verify.backend.navigation_delivery.unit",
+      "relation": "executes_script",
+      "to": "script:addons/smart_core/tests/test_admin_predicate_split.py"
+    },
+    {
+      "from": "make:verify.backend.navigation_delivery.unit",
+      "relation": "executes_script",
+      "to": "script:addons/smart_core/tests/test_app_shell_boundaries.py"
     },
     {
       "from": "make:verify.backend.navigation_delivery.unit",
@@ -2453,6 +2483,16 @@
     {
       "from": "make:verify.business_config.unit",
       "relation": "executes_script",
+      "to": "script:scripts/verify/business_category_retirement_guard.py"
+    },
+    {
+      "from": "make:verify.business_config.unit",
+      "relation": "executes_script",
+      "to": "script:scripts/verify/business_category_retirement_guard.py"
+    },
+    {
+      "from": "make:verify.business_config.unit",
+      "relation": "executes_script",
       "to": "script:scripts/verify/business_config_user_language_guard.py"
     },
     {
@@ -2553,12 +2593,32 @@
     {
       "from": "make:verify.ci.orm_selection.unit",
       "relation": "may_write_or_read_evidence",
+      "to": "evidence:.runtime/ci-host-artifacts"
+    },
+    {
+      "from": "make:verify.ci.orm_selection.unit",
+      "relation": "may_write_or_read_evidence",
       "to": "evidence:.runtime/test-baseline/offline/"
     },
     {
       "from": "make:verify.ci.orm_selection.unit",
       "relation": "may_write_or_read_evidence",
       "to": "evidence:artifacts/ci-risk-tiering/frontend-release-gate.json"
+    },
+    {
+      "from": "make:verify.ci.orm_selection.unit",
+      "relation": "may_write_or_read_evidence",
+      "to": "evidence:artifacts/frontend-delivery-hardening"
+    },
+    {
+      "from": "make:verify.ci.orm_selection.unit",
+      "relation": "may_write_or_read_evidence",
+      "to": "evidence:artifacts/frontend-delivery-hardening/attempts/"
+    },
+    {
+      "from": "make:verify.ci.orm_selection.unit",
+      "relation": "may_write_or_read_evidence",
+      "to": "evidence:artifacts/frontend-release-audit"
     },
     {
       "from": "make:verify.ci.orm_selection.unit",
@@ -2586,6 +2646,11 @@
       "to": "resource:frontend_toolchain"
     },
     {
+      "from": "make:verify.ci.orm_selection.unit",
+      "relation": "prerequisite",
+      "to": "make:verify.contract.mechanism_impact.unit"
+    },
+    {
       "from": "make:verify.ci.path_ownership.unit",
       "relation": "executes_script",
       "to": "script:scripts/ci/backend_impact_plan.py"
@@ -2604,6 +2669,11 @@
       "from": "make:verify.ci.path_ownership.unit",
       "relation": "executes_script",
       "to": "script:scripts/ci/test_ci_path_ownership.py"
+    },
+    {
+      "from": "make:verify.ci.path_ownership.unit",
+      "relation": "may_write_or_read_evidence",
+      "to": "evidence:.runtime/ci-host-artifacts"
     },
     {
       "from": "make:verify.ci.path_ownership.unit",
@@ -3431,6 +3501,21 @@
       "to": "make:guard.prod.forbid"
     },
     {
+      "from": "make:verify.contract.mechanism_impact.unit",
+      "relation": "executes_script",
+      "to": "script:scripts/ci/test_contract_mechanism_impact.py"
+    },
+    {
+      "from": "make:verify.contract.mechanism_impact.unit",
+      "relation": "observed_dependency",
+      "to": "resource:frontend_toolchain"
+    },
+    {
+      "from": "make:verify.contract.mechanism_impact.unit",
+      "relation": "prerequisite",
+      "to": "make:guard.prod.forbid"
+    },
+    {
       "from": "make:verify.contract.page_v1_zero_residue.guard",
       "relation": "executes_script",
       "to": "script:scripts/verify/page_contract_v1_zero_residue_guard.py"
@@ -4082,6 +4167,11 @@
     },
     {
       "from": "make:verify.frontend.contract_fidelity.plan.unit",
+      "relation": "observed_dependency",
+      "to": "resource:frontend_toolchain"
+    },
+    {
+      "from": "make:verify.frontend.contract_fidelity.plan.unit",
       "relation": "prerequisite",
       "to": "make:guard.prod.forbid"
     },
@@ -4312,23 +4402,8 @@
     },
     {
       "from": "make:verify.frontend.delivery_hardening.release.browser",
-      "relation": "executes_script",
-      "to": "script:scripts/verify/frontend_delivery_hardening_browser.mjs"
-    },
-    {
-      "from": "make:verify.frontend.delivery_hardening.release.browser",
       "relation": "may_write_or_read_evidence",
       "to": "evidence:artifacts/frontend-delivery-hardening"
-    },
-    {
-      "from": "make:verify.frontend.delivery_hardening.release.browser",
-      "relation": "may_write_or_read_evidence",
-      "to": "evidence:artifacts/frontend-delivery-hardening/performance-probe.json"
-    },
-    {
-      "from": "make:verify.frontend.delivery_hardening.release.browser",
-      "relation": "may_write_or_read_evidence",
-      "to": "evidence:artifacts/frontend-delivery-hardening/performance.json"
     },
     {
       "from": "make:verify.frontend.delivery_hardening.release.browser",
@@ -4418,12 +4493,17 @@
     {
       "from": "make:verify.frontend.delivery_hardening.release.browser",
       "relation": "recursive_make",
+      "to": "make:fi"
+    },
+    {
+      "from": "make:verify.frontend.delivery_hardening.release.browser",
+      "relation": "recursive_make",
       "to": "make:frontend.acceptance.down"
     },
     {
       "from": "make:verify.frontend.delivery_hardening.release.browser",
       "relation": "recursive_make",
-      "to": "make:rm"
+      "to": "make:frontend.acceptance.up"
     },
     {
       "from": "make:verify.frontend.dev.incremental.unit",
@@ -4458,7 +4538,17 @@
     {
       "from": "make:verify.frontend.dev.incremental.unit",
       "relation": "may_write_or_read_evidence",
+      "to": "evidence:.runtime/calls"
+    },
+    {
+      "from": "make:verify.frontend.dev.incremental.unit",
+      "relation": "may_write_or_read_evidence",
       "to": "evidence:.runtime/check.log"
+    },
+    {
+      "from": "make:verify.frontend.dev.incremental.unit",
+      "relation": "may_write_or_read_evidence",
+      "to": "evidence:.runtime/exact/receipt.json"
     },
     {
       "from": "make:verify.frontend.dev.incremental.unit",
@@ -4519,6 +4609,11 @@
       "from": "make:verify.frontend.dev.incremental.unit",
       "relation": "may_write_or_read_evidence",
       "to": "evidence:.runtime/one"
+    },
+    {
+      "from": "make:verify.frontend.dev.incremental.unit",
+      "relation": "may_write_or_read_evidence",
+      "to": "evidence:.runtime/prior/receipt.json"
     },
     {
       "from": "make:verify.frontend.dev.incremental.unit",
@@ -4853,11 +4948,6 @@
     {
       "from": "make:verify.frontend.navigation_shell.unit",
       "relation": "executes_script",
-      "to": "script:addons/smart_construction_core/tests/test_business_category_entry_policy.py"
-    },
-    {
-      "from": "make:verify.frontend.navigation_shell.unit",
-      "relation": "executes_script",
       "to": "script:frontend/apps/web/scripts/canonical_navigation_model_test.ts"
     },
     {
@@ -5097,6 +5187,61 @@
     },
     {
       "from": "make:verify.frontend.payment_settlement_introduce.amount.unit",
+      "relation": "prerequisite",
+      "to": "make:guard.prod.forbid"
+    },
+    {
+      "from": "make:verify.frontend.performance.decision.unit",
+      "relation": "executes_script",
+      "to": "script:scripts/verify/frontend_performance_decision.mjs"
+    },
+    {
+      "from": "make:verify.frontend.performance.decision.unit",
+      "relation": "executes_script",
+      "to": "script:scripts/verify/frontend_performance_decision.test.mjs"
+    },
+    {
+      "from": "make:verify.frontend.performance.decision.unit",
+      "relation": "observed_dependency",
+      "to": "resource:network"
+    },
+    {
+      "from": "make:verify.frontend.performance.decision.unit",
+      "relation": "prerequisite",
+      "to": "make:guard.prod.forbid"
+    },
+    {
+      "from": "make:verify.frontend.performance.gate.unit",
+      "relation": "executes_script",
+      "to": "script:scripts/verify/frontend_performance_gate.sh"
+    },
+    {
+      "from": "make:verify.frontend.performance.gate.unit",
+      "relation": "executes_script",
+      "to": "script:scripts/verify/test_frontend_performance_gate.py"
+    },
+    {
+      "from": "make:verify.frontend.performance.gate.unit",
+      "relation": "may_write_or_read_evidence",
+      "to": "evidence:artifacts/attempt-execution.json"
+    },
+    {
+      "from": "make:verify.frontend.performance.gate.unit",
+      "relation": "may_write_or_read_evidence",
+      "to": "evidence:artifacts/performance.json"
+    },
+    {
+      "from": "make:verify.frontend.performance.gate.unit",
+      "relation": "observed_dependency",
+      "to": "resource:filesystem_evidence"
+    },
+    {
+      "from": "make:verify.frontend.performance.gate.unit",
+      "relation": "observed_dependency",
+      "to": "resource:network"
+    },
+    {
+      "from": "make:verify.frontend.performance.gate.unit",
       "relation": "prerequisite",
       "to": "make:guard.prod.forbid"
     },
@@ -6038,6 +6183,11 @@
     {
       "from": "make:verify.frontend.release.audit",
       "relation": "executes_script",
+      "to": "script:scripts/dev/frontend_release_acceptance_database.sh"
+    },
+    {
+      "from": "make:verify.frontend.release.audit",
+      "relation": "executes_script",
       "to": "script:scripts/verify/frontend_release_audit.py"
     },
     {
@@ -6064,11 +6214,6 @@
       "from": "make:verify.frontend.release.audit",
       "relation": "observed_dependency",
       "to": "resource:frontend_toolchain"
-    },
-    {
-      "from": "make:verify.frontend.release.audit",
-      "relation": "recursive_make",
-      "to": "make:db.frontend.acceptance.ensure"
     },
     {
       "from": "make:verify.frontend.release.audit",
@@ -6543,6 +6688,11 @@
     {
       "from": "make:verify.frontend.release_tools.unit",
       "relation": "may_write_or_read_evidence",
+      "to": "evidence:artifacts/frontend-delivery-hardening"
+    },
+    {
+      "from": "make:verify.frontend.release_tools.unit",
+      "relation": "may_write_or_read_evidence",
       "to": "evidence:artifacts/frontend-delivery-hardening/"
     },
     {
@@ -6554,6 +6704,11 @@
       "from": "make:verify.frontend.release_tools.unit",
       "relation": "may_write_or_read_evidence",
       "to": "evidence:artifacts/frontend-delivery-hardening/payment-request-diagnostic.json"
+    },
+    {
+      "from": "make:verify.frontend.release_tools.unit",
+      "relation": "may_write_or_read_evidence",
+      "to": "evidence:artifacts/frontend-release-audit"
     },
     {
       "from": "make:verify.frontend.release_tools.unit",
@@ -6589,6 +6744,16 @@
       "from": "make:verify.frontend.release_tools.unit",
       "relation": "prerequisite",
       "to": "make:guard.prod.forbid"
+    },
+    {
+      "from": "make:verify.frontend.release_tools.unit",
+      "relation": "prerequisite",
+      "to": "make:verify.frontend.performance.decision.unit"
+    },
+    {
+      "from": "make:verify.frontend.release_tools.unit",
+      "relation": "prerequisite",
+      "to": "make:verify.frontend.performance.gate.unit"
     },
     {
       "from": "make:verify.frontend.role_release_projection",
@@ -7967,6 +8132,11 @@
     },
     {
       "from": "make:verify.nav01.native_authority.unit",
+      "relation": "observed_dependency",
+      "to": "resource:database"
+    },
+    {
+      "from": "make:verify.nav01.native_authority.unit",
       "relation": "prerequisite",
       "to": "make:guard.prod.forbid"
     },
@@ -8307,26 +8477,6 @@
     },
     {
       "from": "make:verify.p0_contract_producer.p0a.unit",
-      "relation": "executes_script",
-      "to": "script:scripts/verify/test_contract_fidelity_plan_guard.py"
-    },
-    {
-      "from": "make:verify.p0_contract_producer.p0a.unit",
-      "relation": "may_write_or_read_evidence",
-      "to": "evidence:.runtime/p0-contract-producer-evidence/evidence.json"
-    },
-    {
-      "from": "make:verify.p0_contract_producer.p0a.unit",
-      "relation": "may_write_or_read_evidence",
-      "to": "evidence:artifacts/p0/evidence.json"
-    },
-    {
-      "from": "make:verify.p0_contract_producer.p0a.unit",
-      "relation": "observed_dependency",
-      "to": "resource:filesystem_evidence"
-    },
-    {
-      "from": "make:verify.p0_contract_producer.p0a.unit",
       "relation": "observed_dependency",
       "to": "resource:frontend_toolchain"
     },
@@ -8338,7 +8488,7 @@
     {
       "from": "make:verify.p0_contract_producer.p0a.unit",
       "relation": "prerequisite",
-      "to": "make:verify.p0_contract_producer.design.unit"
+      "to": "make:verify.frontend.contract_fidelity.plan.unit"
     },
     {
       "from": "make:verify.p0_contract_producer.p0a.unit",
@@ -8919,6 +9069,11 @@
       "from": "make:verify.scenario.center_projection.guard",
       "relation": "executes_script",
       "to": "script:scripts/verify/scenario_center_projection_guard.py"
+    },
+    {
+      "from": "make:verify.scenario.center_projection.guard",
+      "relation": "observed_dependency",
+      "to": "resource:database"
     },
     {
       "from": "make:verify.scenario.center_projection.guard",
@@ -10586,11 +10741,6 @@
       "to": "resource:database"
     },
     {
-      "from": "script:addons/smart_core/handlers/scene_health.py",
-      "relation": "observed_dependency",
-      "to": "resource:database"
-    },
-    {
       "from": "script:addons/smart_core/handlers/system_init.py",
       "relation": "observed_dependency",
       "to": "resource:database"
@@ -10646,6 +10796,11 @@
       "to": "resource:database"
     },
     {
+      "from": "script:addons/smart_core/tests/test_admin_predicate_split.py",
+      "relation": "observed_dependency",
+      "to": "resource:database"
+    },
+    {
       "from": "script:addons/smart_core/tests/test_api_data_list_param_boundaries.py",
       "relation": "observed_dependency",
       "to": "resource:database"
@@ -10662,6 +10817,11 @@
     },
     {
       "from": "script:addons/smart_core/tests/test_app_menu_config_insert_lock.py",
+      "relation": "observed_dependency",
+      "to": "resource:database"
+    },
+    {
+      "from": "script:addons/smart_core/tests/test_app_shell_boundaries.py",
       "relation": "observed_dependency",
       "to": "resource:database"
     },
@@ -11091,11 +11251,6 @@
       "to": "resource:container"
     },
     {
-      "from": "script:scripts/ci/ci_risk_classifier.py",
-      "relation": "observed_dependency",
-      "to": "resource:container"
-    },
-    {
       "from": "script:scripts/ci/frontend_professional_extension_guard.py",
       "relation": "observed_dependency",
       "to": "resource:frontend_toolchain"
@@ -11178,6 +11333,11 @@
     {
       "from": "script:scripts/ci/test_ci_risk_classifier.py",
       "relation": "observed_dependency",
+      "to": "resource:database"
+    },
+    {
+      "from": "script:scripts/ci/test_ci_risk_classifier.py",
+      "relation": "observed_dependency",
       "to": "resource:frontend_toolchain"
     },
     {
@@ -11202,6 +11362,11 @@
     },
     {
       "from": "script:scripts/ci/test_ci_risk_workflow_contract.py",
+      "relation": "observed_dependency",
+      "to": "resource:frontend_toolchain"
+    },
+    {
+      "from": "script:scripts/ci/test_contract_mechanism_impact.py",
       "relation": "observed_dependency",
       "to": "resource:frontend_toolchain"
     },
@@ -11511,6 +11676,11 @@
       "to": "resource:database"
     },
     {
+      "from": "script:scripts/verify/contract_fidelity_plan_guard.py",
+      "relation": "observed_dependency",
+      "to": "resource:frontend_toolchain"
+    },
+    {
       "from": "script:scripts/verify/contract_form_behavior_regression_runbook_guard.py",
       "relation": "observed_dependency",
       "to": "resource:container"
@@ -11576,6 +11746,11 @@
       "to": "resource:frontend_toolchain"
     },
     {
+      "from": "script:scripts/verify/frontend_delivery_hardening_browser.mjs",
+      "relation": "observed_dependency",
+      "to": "resource:network"
+    },
+    {
       "from": "script:scripts/verify/frontend_dev_incremental.py",
       "relation": "observed_dependency",
       "to": "resource:container"
@@ -11612,6 +11787,16 @@
     },
     {
       "from": "script:scripts/verify/frontend_page_contract_boundary_guard.py",
+      "relation": "observed_dependency",
+      "to": "resource:filesystem_evidence"
+    },
+    {
+      "from": "script:scripts/verify/frontend_performance_decision.test.mjs",
+      "relation": "observed_dependency",
+      "to": "resource:network"
+    },
+    {
+      "from": "script:scripts/verify/frontend_performance_gate.sh",
       "relation": "observed_dependency",
       "to": "resource:filesystem_evidence"
     },
@@ -11846,6 +12031,16 @@
       "to": "resource:container"
     },
     {
+      "from": "script:scripts/verify/scenario_center_projection_guard.py",
+      "relation": "observed_dependency",
+      "to": "resource:database"
+    },
+    {
+      "from": "script:scripts/verify/scenario_surface_projection_guard.py",
+      "relation": "observed_dependency",
+      "to": "resource:database"
+    },
+    {
       "from": "script:scripts/verify/static_suite_frontend_toolchain_guard.py",
       "relation": "observed_dependency",
       "to": "resource:frontend_toolchain"
@@ -11943,6 +12138,11 @@
     {
       "from": "script:scripts/verify/test_frontend_delivery_hardening_guard.py",
       "relation": "observed_dependency",
+      "to": "resource:container"
+    },
+    {
+      "from": "script:scripts/verify/test_frontend_delivery_hardening_guard.py",
+      "relation": "observed_dependency",
       "to": "resource:filesystem_evidence"
     },
     {
@@ -11964,6 +12164,16 @@
       "from": "script:scripts/verify/test_frontend_navigation_shell_guard.py",
       "relation": "observed_dependency",
       "to": "resource:browser"
+    },
+    {
+      "from": "script:scripts/verify/test_frontend_performance_gate.py",
+      "relation": "observed_dependency",
+      "to": "resource:filesystem_evidence"
+    },
+    {
+      "from": "script:scripts/verify/test_frontend_performance_gate.py",
+      "relation": "observed_dependency",
+      "to": "resource:network"
     },
     {
       "from": "script:scripts/verify/test_frontend_product_page_header_guard.py",
@@ -11994,6 +12204,11 @@
       "from": "script:scripts/verify/test_frontend_project_domain_rollout.py",
       "relation": "observed_dependency",
       "to": "resource:database"
+    },
+    {
+      "from": "script:scripts/verify/test_frontend_release_audit.py",
+      "relation": "observed_dependency",
+      "to": "resource:network"
     },
     {
       "from": "script:scripts/verify/test_frontend_release_ci_guard.py",
@@ -12226,27 +12441,37 @@
       "to": "make:verify.frontend.systemic.convergence.static"
     },
     {
-      "from": "step:frontend_release_gate.yml:frontend_release_gate:16",
+      "from": "step:frontend_release_gate.yml:frontend_release_gate:14",
+      "relation": "executes_script",
+      "to": "script:scripts/verify/ci_artifact_host_write_guard.py"
+    },
+    {
+      "from": "step:frontend_release_gate.yml:frontend_release_gate:15",
+      "relation": "invokes_make",
+      "to": "make:db.frontend.acceptance.ensure"
+    },
+    {
+      "from": "step:frontend_release_gate.yml:frontend_release_gate:19",
       "relation": "executes_script",
       "to": "script:scripts/ci/backend_changed_test_coverage.py"
     },
     {
-      "from": "step:frontend_release_gate.yml:frontend_release_gate:16",
+      "from": "step:frontend_release_gate.yml:frontend_release_gate:19",
       "relation": "invokes_make",
       "to": "make:2"
     },
     {
-      "from": "step:frontend_release_gate.yml:frontend_release_gate:16",
+      "from": "step:frontend_release_gate.yml:frontend_release_gate:19",
       "relation": "invokes_make",
       "to": "make:acceptance.frontend.fixture_orm"
     },
     {
-      "from": "step:frontend_release_gate.yml:frontend_release_gate:18",
+      "from": "step:frontend_release_gate.yml:frontend_release_gate:21",
       "relation": "executes_script",
       "to": "script:scripts/verify/frontend_release_gate.py"
     },
     {
-      "from": "step:frontend_release_gate.yml:frontend_release_gate:22",
+      "from": "step:frontend_release_gate.yml:frontend_release_gate:25",
       "relation": "executes_script",
       "to": "script:scripts/ci/self_hosted_runner_cleanup.sh"
     },
@@ -12457,208 +12682,188 @@
     },
     {
       "from": "step:professional_quality_gate.yml:professional_quality_checks:11",
+      "relation": "invokes_make",
+      "to": "make:verify.contract.generation.baseline.unit"
+    },
+    {
+      "from": "step:professional_quality_gate.yml:professional_quality_checks:12",
       "relation": "executes_script",
       "to": "script:scripts/verify/frontend_delivery_hardening_guard.py"
     },
     {
-      "from": "step:professional_quality_gate.yml:professional_quality_checks:11",
+      "from": "step:professional_quality_gate.yml:professional_quality_checks:12",
       "relation": "executes_script",
       "to": "script:scripts/verify/frontend_product_page_header_guard.py"
     },
     {
-      "from": "step:professional_quality_gate.yml:professional_quality_checks:11",
+      "from": "step:professional_quality_gate.yml:professional_quality_checks:12",
       "relation": "invokes_make",
       "to": "make:architecture.complexity_baseline_lock"
-    },
-    {
-      "from": "step:professional_quality_gate.yml:professional_quality_checks:11",
-      "relation": "invokes_make",
-      "to": "make:verify.ci.backend_impact_plan.unit"
-    },
-    {
-      "from": "step:professional_quality_gate.yml:professional_quality_checks:11",
-      "relation": "invokes_make",
-      "to": "make:verify.guard.registry"
-    },
-    {
-      "from": "step:professional_quality_gate.yml:professional_quality_checks:11",
-      "relation": "invokes_make",
-      "to": "make:verify.test.coverage.registry"
-    },
-    {
-      "from": "step:professional_quality_gate.yml:professional_quality_checks:11",
-      "relation": "invokes_make",
-      "to": "make:verify.unified_page_contract.v2.assembler"
     },
     {
       "from": "step:professional_quality_gate.yml:professional_quality_checks:12",
       "relation": "invokes_make",
-      "to": "make:verify.acceptance.evolution.binding"
+      "to": "make:verify.ci.backend_impact_plan.unit"
+    },
+    {
+      "from": "step:professional_quality_gate.yml:professional_quality_checks:12",
+      "relation": "invokes_make",
+      "to": "make:verify.guard.registry"
+    },
+    {
+      "from": "step:professional_quality_gate.yml:professional_quality_checks:12",
+      "relation": "invokes_make",
+      "to": "make:verify.test.coverage.registry"
+    },
+    {
+      "from": "step:professional_quality_gate.yml:professional_quality_checks:12",
+      "relation": "invokes_make",
+      "to": "make:verify.unified_page_contract.v2.assembler"
     },
     {
       "from": "step:professional_quality_gate.yml:professional_quality_checks:13",
+      "relation": "invokes_make",
+      "to": "make:verify.acceptance.evolution.binding"
+    },
+    {
+      "from": "step:professional_quality_gate.yml:professional_quality_checks:14",
       "relation": "executes_script",
       "to": "script:scripts/verify/ci_artifact_host_write_guard.py"
     },
     {
-      "from": "step:professional_quality_gate.yml:professional_quality_checks:15",
+      "from": "step:professional_quality_gate.yml:professional_quality_checks:16",
       "relation": "invokes_make",
       "to": "make:test.candidate.contract-profiles.orm"
     },
     {
-      "from": "step:professional_quality_gate.yml:professional_quality_checks:15",
+      "from": "step:professional_quality_gate.yml:professional_quality_checks:16",
       "relation": "invokes_make",
       "to": "make:test.payment-settlement.component-profile.orm"
     },
     {
-      "from": "step:professional_quality_gate.yml:professional_quality_checks:17",
+      "from": "step:professional_quality_gate.yml:professional_quality_checks:18",
       "relation": "executes_script",
       "to": "script:scripts/verify/ci_artifact_host_write_guard.py"
     },
     {
-      "from": "step:professional_quality_gate.yml:professional_quality_checks:17",
+      "from": "step:professional_quality_gate.yml:professional_quality_checks:18",
       "relation": "invokes_make",
       "to": "make:ci.professional.backend.shard-reports"
     },
     {
-      "from": "step:professional_quality_gate.yml:professional_quality_checks:17",
+      "from": "step:professional_quality_gate.yml:professional_quality_checks:18",
       "relation": "invokes_make",
       "to": "make:ci.professional.backend.shard-tests"
     },
     {
-      "from": "step:professional_quality_gate.yml:professional_quality_checks:17",
+      "from": "step:professional_quality_gate.yml:professional_quality_checks:18",
       "relation": "invokes_make",
       "to": "make:ci.professional.backend.shard-verify"
     },
     {
-      "from": "step:professional_quality_gate.yml:professional_quality_checks:18",
+      "from": "step:professional_quality_gate.yml:professional_quality_checks:19",
       "relation": "executes_script",
       "to": "script:scripts/ci/test_ci_risk_classifier.py"
     },
     {
-      "from": "step:professional_quality_gate.yml:professional_quality_checks:18",
+      "from": "step:professional_quality_gate.yml:professional_quality_checks:19",
       "relation": "executes_script",
       "to": "script:scripts/ci/test_ci_risk_workflow_contract.py"
     },
     {
-      "from": "step:professional_quality_gate.yml:professional_quality_checks:18",
+      "from": "step:professional_quality_gate.yml:professional_quality_checks:19",
       "relation": "executes_script",
       "to": "script:scripts/verify/github_actions_security_guard.py"
     },
     {
-      "from": "step:professional_quality_gate.yml:professional_quality_checks:18",
+      "from": "step:professional_quality_gate.yml:professional_quality_checks:19",
       "relation": "executes_script",
       "to": "script:scripts/verify/test_github_actions_security_guard.py"
     },
     {
-      "from": "step:professional_quality_gate.yml:professional_quality_checks:18",
+      "from": "step:professional_quality_gate.yml:professional_quality_checks:19",
       "relation": "invokes_make",
       "to": "make:architecture.complexity_baseline_lock"
     },
     {
-      "from": "step:professional_quality_gate.yml:professional_quality_checks:18",
+      "from": "step:professional_quality_gate.yml:professional_quality_checks:19",
       "relation": "invokes_make",
       "to": "make:ci.generated_reports.guard"
     },
     {
-      "from": "step:professional_quality_gate.yml:professional_quality_checks:18",
+      "from": "step:professional_quality_gate.yml:professional_quality_checks:19",
       "relation": "invokes_make",
       "to": "make:verify.product.release.version"
     },
     {
-      "from": "step:professional_quality_gate.yml:professional_quality_checks:19",
+      "from": "step:professional_quality_gate.yml:professional_quality_checks:20",
       "relation": "invokes_make",
       "to": "make:architecture.complexity_baseline_lock"
     },
     {
-      "from": "step:professional_quality_gate.yml:professional_quality_checks:19",
+      "from": "step:professional_quality_gate.yml:professional_quality_checks:20",
       "relation": "invokes_make",
       "to": "make:ci.generated_reports.guard"
     },
     {
-      "from": "step:professional_quality_gate.yml:professional_quality_checks:19",
+      "from": "step:professional_quality_gate.yml:professional_quality_checks:20",
       "relation": "invokes_make",
       "to": "make:test.contract"
     },
     {
-      "from": "step:professional_quality_gate.yml:professional_quality_checks:19",
+      "from": "step:professional_quality_gate.yml:professional_quality_checks:20",
       "relation": "invokes_make",
       "to": "make:test.e2e.preflight"
     },
     {
-      "from": "step:professional_quality_gate.yml:professional_quality_checks:19",
+      "from": "step:professional_quality_gate.yml:professional_quality_checks:20",
       "relation": "invokes_make",
       "to": "make:test.unit"
     },
     {
-      "from": "step:professional_quality_gate.yml:professional_quality_checks:19",
+      "from": "step:professional_quality_gate.yml:professional_quality_checks:20",
       "relation": "invokes_make",
       "to": "make:verify.product.release.version"
     },
     {
-      "from": "step:professional_quality_gate.yml:professional_quality_checks:19",
+      "from": "step:professional_quality_gate.yml:professional_quality_checks:20",
       "relation": "invokes_make",
       "to": "make:verify.tenant.data_responsibility_boundary"
     },
     {
-      "from": "step:professional_quality_gate.yml:professional_quality_checks:20",
+      "from": "step:professional_quality_gate.yml:professional_quality_checks:21",
       "relation": "executes_script",
       "to": "script:scripts/ci/test_ci_risk_classifier.py"
     },
     {
-      "from": "step:professional_quality_gate.yml:professional_quality_checks:20",
+      "from": "step:professional_quality_gate.yml:professional_quality_checks:21",
       "relation": "executes_script",
       "to": "script:scripts/ci/test_ci_risk_workflow_contract.py"
     },
     {
-      "from": "step:professional_quality_gate.yml:professional_quality_checks:20",
+      "from": "step:professional_quality_gate.yml:professional_quality_checks:21",
       "relation": "executes_script",
       "to": "script:scripts/verify/github_actions_security_guard.py"
     },
     {
-      "from": "step:professional_quality_gate.yml:professional_quality_checks:20",
+      "from": "step:professional_quality_gate.yml:professional_quality_checks:21",
       "relation": "executes_script",
       "to": "script:scripts/verify/test_github_actions_security_guard.py"
     },
     {
-      "from": "step:professional_quality_gate.yml:professional_quality_checks:20",
+      "from": "step:professional_quality_gate.yml:professional_quality_checks:21",
       "relation": "invokes_make",
       "to": "make:architecture.complexity_baseline_lock"
     },
     {
-      "from": "step:professional_quality_gate.yml:professional_quality_checks:20",
+      "from": "step:professional_quality_gate.yml:professional_quality_checks:21",
       "relation": "invokes_make",
       "to": "make:ci.generated_reports.guard"
     },
     {
-      "from": "step:professional_quality_gate.yml:professional_quality_checks:20",
-      "relation": "invokes_make",
-      "to": "make:verify.product.release.version"
-    },
-    {
-      "from": "step:professional_quality_gate.yml:professional_quality_checks:21",
-      "relation": "executes_script",
-      "to": "script:scripts/ci/test_ci_risk_classifier.py"
-    },
-    {
-      "from": "step:professional_quality_gate.yml:professional_quality_checks:21",
-      "relation": "executes_script",
-      "to": "script:scripts/verify/github_actions_security_guard.py"
-    },
-    {
-      "from": "step:professional_quality_gate.yml:professional_quality_checks:21",
-      "relation": "executes_script",
-      "to": "script:scripts/verify/test_github_actions_security_guard.py"
-    },
-    {
       "from": "step:professional_quality_gate.yml:professional_quality_checks:21",
       "relation": "invokes_make",
       "to": "make:verify.product.release.version"
-    },
-    {
-      "from": "step:professional_quality_gate.yml:professional_quality_checks:22",
-      "relation": "executes_script",
-      "to": "script:scripts/ci/frontend_professional_extension_guard.py"
     },
     {
       "from": "step:professional_quality_gate.yml:professional_quality_checks:22",
@@ -12674,16 +12879,6 @@
       "from": "step:professional_quality_gate.yml:professional_quality_checks:22",
       "relation": "executes_script",
       "to": "script:scripts/verify/test_github_actions_security_guard.py"
-    },
-    {
-      "from": "step:professional_quality_gate.yml:professional_quality_checks:22",
-      "relation": "invokes_make",
-      "to": "make:architecture.complexity_baseline_lock"
-    },
-    {
-      "from": "step:professional_quality_gate.yml:professional_quality_checks:22",
-      "relation": "invokes_make",
-      "to": "make:ci.generated_reports.guard"
     },
     {
       "from": "step:professional_quality_gate.yml:professional_quality_checks:22",
@@ -12693,6 +12888,41 @@
     {
       "from": "step:professional_quality_gate.yml:professional_quality_checks:23",
       "relation": "executes_script",
+      "to": "script:scripts/ci/frontend_professional_extension_guard.py"
+    },
+    {
+      "from": "step:professional_quality_gate.yml:professional_quality_checks:23",
+      "relation": "executes_script",
+      "to": "script:scripts/ci/test_ci_risk_classifier.py"
+    },
+    {
+      "from": "step:professional_quality_gate.yml:professional_quality_checks:23",
+      "relation": "executes_script",
+      "to": "script:scripts/verify/github_actions_security_guard.py"
+    },
+    {
+      "from": "step:professional_quality_gate.yml:professional_quality_checks:23",
+      "relation": "executes_script",
+      "to": "script:scripts/verify/test_github_actions_security_guard.py"
+    },
+    {
+      "from": "step:professional_quality_gate.yml:professional_quality_checks:23",
+      "relation": "invokes_make",
+      "to": "make:architecture.complexity_baseline_lock"
+    },
+    {
+      "from": "step:professional_quality_gate.yml:professional_quality_checks:23",
+      "relation": "invokes_make",
+      "to": "make:ci.generated_reports.guard"
+    },
+    {
+      "from": "step:professional_quality_gate.yml:professional_quality_checks:23",
+      "relation": "invokes_make",
+      "to": "make:verify.product.release.version"
+    },
+    {
+      "from": "step:professional_quality_gate.yml:professional_quality_checks:24",
+      "relation": "executes_script",
       "to": "script:scripts/ci/self_hosted_runner_cleanup.sh"
     },
     {
@@ -12701,49 +12931,9 @@
       "to": "make:verify.test.baseline"
     },
     {
-      "from": "step:professional_quality_gate.yml:python310_runtime_compatibility:2",
-      "relation": "executes_script",
-      "to": "script:scripts/ci/ci_risk_classifier.py"
-    },
-    {
-      "from": "step:professional_quality_gate.yml:python310_runtime_compatibility:4",
+      "from": "step:professional_quality_gate.yml:python310_runtime_compatibility:3",
       "relation": "executes_script",
       "to": "script:scripts/release/production_admin_identity_baseline.py"
-    },
-    {
-      "from": "step:professional_quality_gate.yml:python310_runtime_compatibility:4",
-      "relation": "executes_script",
-      "to": "script:scripts/release/production_public_signup_close.py"
-    },
-    {
-      "from": "step:professional_quality_gate.yml:python310_runtime_compatibility:4",
-      "relation": "executes_script",
-      "to": "script:scripts/release/production_user_activation_predeploy.py"
-    },
-    {
-      "from": "step:professional_quality_gate.yml:python310_runtime_compatibility:4",
-      "relation": "executes_script",
-      "to": "script:scripts/release/production_user_activation_readiness.py"
-    },
-    {
-      "from": "step:professional_quality_gate.yml:python310_runtime_compatibility:4",
-      "relation": "executes_script",
-      "to": "script:scripts/release/test_production_admin_identity_baseline.py"
-    },
-    {
-      "from": "step:professional_quality_gate.yml:python310_runtime_compatibility:4",
-      "relation": "executes_script",
-      "to": "script:scripts/release/test_production_public_signup_close.py"
-    },
-    {
-      "from": "step:professional_quality_gate.yml:python310_runtime_compatibility:4",
-      "relation": "executes_script",
-      "to": "script:scripts/release/test_production_user_activation_predeploy.py"
-    },
-    {
-      "from": "step:professional_quality_gate.yml:python310_runtime_compatibility:4",
-      "relation": "executes_script",
-      "to": "script:scripts/release/test_production_user_activation_readiness.py"
     },
     {
       "from": "step:public_guard.yml:classify:2",
@@ -13300,6 +13490,11 @@
       "path": ".runtime/agent-runs/TEST/unit.json"
     },
     {
+      "id": "evidence:.runtime/calls",
+      "kind": "evidence_path",
+      "path": ".runtime/calls"
+    },
+    {
       "id": "evidence:.runtime/check.log",
       "kind": "evidence_path",
       "path": ".runtime/check.log"
@@ -13315,9 +13510,19 @@
       "path": ".runtime/ci-execution-alignment/navigation-initialization-test.mjs"
     },
     {
+      "id": "evidence:.runtime/ci-host-artifacts",
+      "kind": "evidence_path",
+      "path": ".runtime/ci-host-artifacts"
+    },
+    {
       "id": "evidence:.runtime/evidence-scope/ci.local.quick.json",
       "kind": "evidence_path",
       "path": ".runtime/evidence-scope/ci.local.quick.json"
+    },
+    {
+      "id": "evidence:.runtime/exact/receipt.json",
+      "kind": "evidence_path",
+      "path": ".runtime/exact/receipt.json"
     },
     {
       "id": "evidence:.runtime/example.log",
@@ -13415,6 +13620,11 @@
       "path": ".runtime/p0-contract-producer-evidence/evidence.json"
     },
     {
+      "id": "evidence:.runtime/prior/receipt.json",
+      "kind": "evidence_path",
+      "path": ".runtime/prior/receipt.json"
+    },
+    {
       "id": "evidence:.runtime/relation/",
       "kind": "evidence_path",
       "path": ".runtime/relation/"
@@ -13458,6 +13668,11 @@
       "id": "evidence:artifacts/asset-cache-delete.txt",
       "kind": "evidence_path",
       "path": "artifacts/asset-cache-delete.txt"
+    },
+    {
+      "id": "evidence:artifacts/attempt-execution.json",
+      "kind": "evidence_path",
+      "path": "artifacts/attempt-execution.json"
     },
     {
       "id": "evidence:artifacts/backend/acceptance_record_identity.json",
@@ -13560,6 +13775,11 @@
       "path": "artifacts/frontend-delivery-hardening/"
     },
     {
+      "id": "evidence:artifacts/frontend-delivery-hardening/attempts/",
+      "kind": "evidence_path",
+      "path": "artifacts/frontend-delivery-hardening/attempts/"
+    },
+    {
       "id": "evidence:artifacts/frontend-delivery-hardening/failure-contract.json",
       "kind": "evidence_path",
       "path": "artifacts/frontend-delivery-hardening/failure-contract.json"
@@ -13568,16 +13788,6 @@
       "id": "evidence:artifacts/frontend-delivery-hardening/payment-request-diagnostic.json",
       "kind": "evidence_path",
       "path": "artifacts/frontend-delivery-hardening/payment-request-diagnostic.json"
-    },
-    {
-      "id": "evidence:artifacts/frontend-delivery-hardening/performance-probe.json",
-      "kind": "evidence_path",
-      "path": "artifacts/frontend-delivery-hardening/performance-probe.json"
-    },
-    {
-      "id": "evidence:artifacts/frontend-delivery-hardening/performance.json",
-      "kind": "evidence_path",
-      "path": "artifacts/frontend-delivery-hardening/performance.json"
     },
     {
       "id": "evidence:artifacts/frontend-dist",
@@ -13683,6 +13893,11 @@
       "id": "evidence:artifacts/p0/evidence.json",
       "kind": "evidence_path",
       "path": "artifacts/p0/evidence.json"
+    },
+    {
+      "id": "evidence:artifacts/performance.json",
+      "kind": "evidence_path",
+      "path": "artifacts/performance.json"
     },
     {
       "id": "evidence:artifacts/product-release-manifest.json",
@@ -14044,7 +14259,7 @@
         "L3",
         "L4"
       ],
-      "source": "make/guards.mk:333"
+      "source": "make/guards.mk:336"
     },
     {
       "automatic_gate": true,
@@ -14054,7 +14269,7 @@
       "layer_hints": [
         "L4"
       ],
-      "source": "make/ci.mk:1384"
+      "source": "make/ci.mk:1389"
     },
     {
       "automatic_gate": true,
@@ -14123,7 +14338,7 @@
       "layer_hints": [
         "L4"
       ],
-      "source": "make/ci.mk:945"
+      "source": "make/ci.mk:950"
     },
     {
       "automatic_gate": true,
@@ -14136,7 +14351,7 @@
         "L3",
         "L4"
       ],
-      "source": "make/ci.mk:928"
+      "source": "make/ci.mk:933"
     },
     {
       "automatic_gate": true,
@@ -14146,7 +14361,7 @@
       "layer_hints": [
         "L4"
       ],
-      "source": "make/ci.mk:1329"
+      "source": "make/ci.mk:1334"
     },
     {
       "automatic_gate": true,
@@ -14154,20 +14369,7 @@
       "id": "make:ci.professional.backend.shard-verify",
       "kind": "make_target",
       "layer_hints": [],
-      "source": "make/ci.mk:917"
-    },
-    {
-      "automatic_gate": true,
-      "entrypoint": "make db.frontend.acceptance.ensure",
-      "id": "make:db.frontend.acceptance.ensure",
-      "kind": "make_target",
-      "layer_hints": [
-        "L1",
-        "L2",
-        "L3",
-        "L4"
-      ],
-      "source": "make/runtime_ops.mk:1130"
+      "source": "make/ci.mk:922"
     },
     {
       "automatic_gate": true,
@@ -14178,7 +14380,7 @@
         "L1",
         "L4"
       ],
-      "source": "make/frontend.mk:564"
+      "source": "make/frontend.mk:570"
     },
     {
       "automatic_gate": true,
@@ -14222,7 +14424,7 @@
       "layer_hints": [
         "L4"
       ],
-      "source": "make/ci.mk:1421"
+      "source": "make/ci.mk:1426"
     },
     {
       "automatic_gate": true,
@@ -14234,7 +14436,7 @@
         "L3",
         "L4"
       ],
-      "source": "make/ci.mk:1401"
+      "source": "make/ci.mk:1406"
     },
     {
       "automatic_gate": true,
@@ -14245,7 +14447,7 @@
         "L3",
         "L4"
       ],
-      "source": "make/ci.mk:1455"
+      "source": "make/ci.mk:1460"
     },
     {
       "automatic_gate": true,
@@ -14256,7 +14458,7 @@
         "L3",
         "L4"
       ],
-      "source": "make/ci.mk:1458"
+      "source": "make/ci.mk:1463"
     },
     {
       "automatic_gate": true,
@@ -14264,12 +14466,20 @@
       "id": "make:verify.acceptance.disposable.unit",
       "kind": "make_target",
       "layer_hints": [],
-      "source": "make/frontend.mk:1870"
+      "source": "make/frontend.mk:1878"
     },
     {
       "automatic_gate": true,
       "entrypoint": "make verify.acceptance.evolution.binding",
       "id": "make:verify.acceptance.evolution.binding",
+      "kind": "make_target",
+      "layer_hints": [],
+      "source": "make/guards.mk:329"
+    },
+    {
+      "automatic_gate": true,
+      "entrypoint": "make verify.acceptance.evolution.binding.unit",
+      "id": "make:verify.acceptance.evolution.binding.unit",
       "kind": "make_target",
       "layer_hints": [
         "L1",
@@ -14277,7 +14487,7 @@
         "L3",
         "L4"
       ],
-      "source": "make/guards.mk:329"
+      "source": "make/guards.mk:332"
     },
     {
       "automatic_gate": true,
@@ -14286,10 +14496,9 @@
       "kind": "make_target",
       "layer_hints": [
         "L1",
-        "L3",
         "L4"
       ],
-      "source": "make/ci.mk:978"
+      "source": "make/ci.mk:983"
     },
     {
       "automatic_gate": true,
@@ -14297,7 +14506,7 @@
       "id": "make:verify.agent.dispatch.unit",
       "kind": "make_target",
       "layer_hints": [],
-      "source": "make/codex.mk:1307"
+      "source": "make/codex.mk:1390"
     },
     {
       "automatic_gate": true,
@@ -14322,7 +14531,7 @@
         "L3",
         "L4"
       ],
-      "source": "make/dev_test.mk:1808"
+      "source": "make/dev_test.mk:1800"
     },
     {
       "automatic_gate": true,
@@ -14333,7 +14542,7 @@
         "L3",
         "L4"
       ],
-      "source": "make/ci.mk:562"
+      "source": "make/ci.mk:566"
     },
     {
       "automatic_gate": true,
@@ -14346,7 +14555,7 @@
         "L3",
         "L4"
       ],
-      "source": "make/frontend.mk:193"
+      "source": "make/frontend.mk:198"
     },
     {
       "automatic_gate": true,
@@ -14359,7 +14568,7 @@
         "L3",
         "L4"
       ],
-      "source": "make/ci.mk:1431"
+      "source": "make/ci.mk:1436"
     },
     {
       "automatic_gate": true,
@@ -14371,7 +14580,7 @@
         "L3",
         "L4"
       ],
-      "source": "make/ci.mk:1092"
+      "source": "make/ci.mk:1097"
     },
     {
       "automatic_gate": true,
@@ -14382,7 +14591,7 @@
         "L1",
         "L3"
       ],
-      "source": "make/ci.mk:1081"
+      "source": "make/ci.mk:1086"
     },
     {
       "automatic_gate": true,
@@ -14394,7 +14603,7 @@
         "L3",
         "L4"
       ],
-      "source": "make/ci.mk:1097"
+      "source": "make/ci.mk:1102"
     },
     {
       "automatic_gate": true,
@@ -14407,7 +14616,7 @@
         "L3",
         "L4"
       ],
-      "source": "make/ci.mk:1425"
+      "source": "make/ci.mk:1430"
     },
     {
       "automatic_gate": true,
@@ -14419,7 +14628,7 @@
         "L3",
         "L4"
       ],
-      "source": "make/runtime_ops.mk:1512"
+      "source": "make/runtime_ops.mk:1513"
     },
     {
       "automatic_gate": true,
@@ -14464,7 +14673,7 @@
       "id": "make:verify.capability.module_tooling.unit",
       "kind": "make_target",
       "layer_hints": [],
-      "source": "make/guards.mk:368"
+      "source": "make/guards.mk:371"
     },
     {
       "automatic_gate": true,
@@ -14477,7 +14686,7 @@
         "L3",
         "L4"
       ],
-      "source": "make/codex.mk:1293"
+      "source": "make/ci.mk:1606"
     },
     {
       "automatic_gate": true,
@@ -14490,7 +14699,7 @@
         "L3",
         "L4"
       ],
-      "source": "make/ci.mk:858"
+      "source": "make/ci.mk:861"
     },
     {
       "automatic_gate": true,
@@ -14503,7 +14712,7 @@
         "L3",
         "L4"
       ],
-      "source": "make/ci.mk:866"
+      "source": "make/ci.mk:869"
     },
     {
       "automatic_gate": true,
@@ -14511,7 +14720,7 @@
       "id": "make:verify.construction.diary.list_contract.unit",
       "kind": "make_target",
       "layer_hints": [],
-      "source": "make/guards.mk:371"
+      "source": "make/guards.mk:374"
     },
     {
       "automatic_gate": true,
@@ -14523,7 +14732,7 @@
         "L3",
         "L4"
       ],
-      "source": "make/guards.mk:445"
+      "source": "make/guards.mk:452"
     },
     {
       "automatic_gate": true,
@@ -14536,7 +14745,7 @@
         "L3",
         "L4"
       ],
-      "source": "make/ci.mk:1269"
+      "source": "make/ci.mk:1274"
     },
     {
       "automatic_gate": true,
@@ -14583,7 +14792,20 @@
         "L3",
         "L4"
       ],
-      "source": "make/ci.mk:1265"
+      "source": "make/ci.mk:1270"
+    },
+    {
+      "automatic_gate": true,
+      "entrypoint": "make verify.contract.mechanism_impact.unit",
+      "id": "make:verify.contract.mechanism_impact.unit",
+      "kind": "make_target",
+      "layer_hints": [
+        "L1",
+        "L2",
+        "L3",
+        "L4"
+      ],
+      "source": "make/ci.mk:1603"
     },
     {
       "automatic_gate": true,
@@ -14594,7 +14816,7 @@
         "L1",
         "L4"
       ],
-      "source": "make/dev_test.mk:1677"
+      "source": "make/dev_test.mk:1669"
     },
     {
       "automatic_gate": true,
@@ -14606,7 +14828,7 @@
         "L3",
         "L4"
       ],
-      "source": "make/ci.mk:1387"
+      "source": "make/ci.mk:1392"
     },
     {
       "automatic_gate": true,
@@ -14626,7 +14848,7 @@
       "id": "make:verify.contract_form_runtime_state.behavior",
       "kind": "make_target",
       "layer_hints": [],
-      "source": "make/ci.mk:967"
+      "source": "make/ci.mk:972"
     },
     {
       "automatic_gate": true,
@@ -14637,7 +14859,7 @@
         "L3",
         "L4"
       ],
-      "source": "make/ci.mk:939"
+      "source": "make/ci.mk:944"
     },
     {
       "automatic_gate": true,
@@ -14662,7 +14884,7 @@
         "L3",
         "L4"
       ],
-      "source": "make/dev_test.mk:2489"
+      "source": "make/dev_test.mk:2484"
     },
     {
       "automatic_gate": true,
@@ -14674,7 +14896,7 @@
         "L3",
         "L4"
       ],
-      "source": "make/dev_test.mk:2494"
+      "source": "make/dev_test.mk:2489"
     },
     {
       "automatic_gate": true,
@@ -14684,7 +14906,7 @@
       "layer_hints": [
         "L3"
       ],
-      "source": "make/dev_test.mk:2500"
+      "source": "make/dev_test.mk:2495"
     },
     {
       "automatic_gate": true,
@@ -14696,7 +14918,7 @@
         "L3",
         "L4"
       ],
-      "source": "make/ci.mk:551"
+      "source": "make/ci.mk:555"
     },
     {
       "automatic_gate": true,
@@ -14706,7 +14928,7 @@
       "layer_hints": [
         "L4"
       ],
-      "source": "make/ci.mk:1009"
+      "source": "make/ci.mk:1014"
     },
     {
       "automatic_gate": true,
@@ -14718,7 +14940,7 @@
         "L2",
         "L3"
       ],
-      "source": "make/frontend.mk:736"
+      "source": "make/frontend.mk:747"
     },
     {
       "automatic_gate": true,
@@ -14729,7 +14951,7 @@
         "L1",
         "L2"
       ],
-      "source": "make/frontend.mk:634"
+      "source": "make/frontend.mk:640"
     },
     {
       "automatic_gate": true,
@@ -14740,7 +14962,7 @@
         "L1",
         "L3"
       ],
-      "source": "make/runtime_ops.mk:1300"
+      "source": "make/runtime_ops.mk:1301"
     },
     {
       "automatic_gate": true,
@@ -14751,7 +14973,7 @@
         "L1",
         "L2"
       ],
-      "source": "make/frontend.mk:644"
+      "source": "make/frontend.mk:650"
     },
     {
       "automatic_gate": true,
@@ -14762,7 +14984,7 @@
         "L2",
         "L4"
       ],
-      "source": "make/frontend.mk:917"
+      "source": "make/frontend.mk:926"
     },
     {
       "automatic_gate": true,
@@ -14773,7 +14995,7 @@
         "L1",
         "L2"
       ],
-      "source": "make/frontend.mk:921"
+      "source": "make/frontend.mk:930"
     },
     {
       "automatic_gate": true,
@@ -14786,7 +15008,7 @@
         "L3",
         "L4"
       ],
-      "source": "make/frontend.mk:247"
+      "source": "make/frontend.mk:253"
     },
     {
       "automatic_gate": true,
@@ -14796,7 +15018,7 @@
       "layer_hints": [
         "L2"
       ],
-      "source": "make/frontend.mk:262"
+      "source": "make/frontend.mk:268"
     },
     {
       "automatic_gate": true,
@@ -14817,7 +15039,7 @@
       "layer_hints": [
         "L1"
       ],
-      "source": "make/frontend.mk:237"
+      "source": "make/frontend.mk:243"
     },
     {
       "automatic_gate": true,
@@ -14830,7 +15052,7 @@
         "L3",
         "L4"
       ],
-      "source": "make/frontend.mk:1329"
+      "source": "make/frontend.mk:1337"
     },
     {
       "automatic_gate": true,
@@ -14843,7 +15065,7 @@
         "L3",
         "L4"
       ],
-      "source": "make/frontend.mk:255"
+      "source": "make/frontend.mk:261"
     },
     {
       "automatic_gate": true,
@@ -14866,7 +15088,7 @@
         "L3",
         "L4"
       ],
-      "source": "make/frontend.mk:696"
+      "source": "make/frontend.mk:707"
     },
     {
       "automatic_gate": true,
@@ -14878,7 +15100,7 @@
         "L2",
         "L3"
       ],
-      "source": "make/frontend.mk:318"
+      "source": "make/frontend.mk:324"
     },
     {
       "automatic_gate": true,
@@ -14891,7 +15113,7 @@
         "L3",
         "L4"
       ],
-      "source": "make/frontend.mk:941"
+      "source": "make/frontend.mk:950"
     },
     {
       "automatic_gate": true,
@@ -14904,7 +15126,7 @@
         "L3",
         "L4"
       ],
-      "source": "make/frontend.mk:341"
+      "source": "make/frontend.mk:347"
     },
     {
       "automatic_gate": true,
@@ -14914,7 +15136,7 @@
       "layer_hints": [
         "L1"
       ],
-      "source": "make/frontend.mk:624"
+      "source": "make/frontend.mk:630"
     },
     {
       "automatic_gate": true,
@@ -14927,7 +15149,7 @@
         "L3",
         "L4"
       ],
-      "source": "make/frontend.mk:822"
+      "source": "make/frontend.mk:833"
     },
     {
       "automatic_gate": true,
@@ -14939,7 +15161,7 @@
         "L2",
         "L3"
       ],
-      "source": "make/frontend.mk:661"
+      "source": "make/frontend.mk:667"
     },
     {
       "automatic_gate": true,
@@ -14949,7 +15171,7 @@
       "layer_hints": [
         "L1"
       ],
-      "source": "make/frontend.mk:583"
+      "source": "make/frontend.mk:589"
     },
     {
       "automatic_gate": true,
@@ -14962,7 +15184,7 @@
         "L3",
         "L4"
       ],
-      "source": "make/frontend.mk:1324"
+      "source": "make/frontend.mk:1332"
     },
     {
       "automatic_gate": true,
@@ -14973,7 +15195,7 @@
         "L1",
         "L2"
       ],
-      "source": "make/frontend.mk:486"
+      "source": "make/frontend.mk:492"
     },
     {
       "automatic_gate": true,
@@ -14986,7 +15208,7 @@
         "L3",
         "L4"
       ],
-      "source": "make/frontend.mk:1321"
+      "source": "make/frontend.mk:1329"
     },
     {
       "automatic_gate": true,
@@ -14998,7 +15220,7 @@
         "L3",
         "L4"
       ],
-      "source": "make/runtime_ops.mk:1290"
+      "source": "make/runtime_ops.mk:1291"
     },
     {
       "automatic_gate": true,
@@ -15011,7 +15233,7 @@
         "L3",
         "L4"
       ],
-      "source": "make/frontend.mk:708"
+      "source": "make/frontend.mk:719"
     },
     {
       "automatic_gate": true,
@@ -15024,7 +15246,7 @@
         "L3",
         "L4"
       ],
-      "source": "make/frontend.mk:1345"
+      "source": "make/frontend.mk:1353"
     },
     {
       "automatic_gate": true,
@@ -15037,7 +15259,7 @@
         "L3",
         "L4"
       ],
-      "source": "make/frontend.mk:1354"
+      "source": "make/frontend.mk:1362"
     },
     {
       "automatic_gate": true,
@@ -15049,7 +15271,7 @@
         "L2",
         "L3"
       ],
-      "source": "make/frontend.mk:1429"
+      "source": "make/frontend.mk:1437"
     },
     {
       "automatic_gate": true,
@@ -15062,7 +15284,7 @@
         "L3",
         "L4"
       ],
-      "source": "make/frontend.mk:471"
+      "source": "make/frontend.mk:477"
     },
     {
       "automatic_gate": true,
@@ -15075,7 +15297,7 @@
         "L3",
         "L4"
       ],
-      "source": "make/frontend.mk:474"
+      "source": "make/frontend.mk:480"
     },
     {
       "automatic_gate": true,
@@ -15088,7 +15310,7 @@
         "L3",
         "L4"
       ],
-      "source": "make/runtime_ops.mk:1263"
+      "source": "make/runtime_ops.mk:1254"
     },
     {
       "automatic_gate": true,
@@ -15101,7 +15323,7 @@
         "L3",
         "L4"
       ],
-      "source": "make/frontend.mk:717"
+      "source": "make/frontend.mk:728"
     },
     {
       "automatic_gate": true,
@@ -15114,7 +15336,7 @@
         "L3",
         "L4"
       ],
-      "source": "make/frontend.mk:791"
+      "source": "make/frontend.mk:802"
     },
     {
       "automatic_gate": true,
@@ -15126,7 +15348,7 @@
         "L2",
         "L3"
       ],
-      "source": "make/frontend.mk:1834"
+      "source": "make/frontend.mk:1842"
     },
     {
       "automatic_gate": true,
@@ -15139,7 +15361,7 @@
         "L3",
         "L4"
       ],
-      "source": "make/frontend.mk:732"
+      "source": "make/frontend.mk:743"
     },
     {
       "automatic_gate": true,
@@ -15186,7 +15408,7 @@
         "L2",
         "L3"
       ],
-      "source": "make/frontend.mk:1411"
+      "source": "make/frontend.mk:1419"
     },
     {
       "automatic_gate": true,
@@ -15197,7 +15419,7 @@
         "L3",
         "L4"
       ],
-      "source": "make/frontend.mk:904"
+      "source": "make/frontend.mk:913"
     },
     {
       "automatic_gate": true,
@@ -15209,7 +15431,7 @@
         "L2",
         "L3"
       ],
-      "source": "make/frontend.mk:937"
+      "source": "make/frontend.mk:946"
     },
     {
       "automatic_gate": true,
@@ -15221,7 +15443,7 @@
         "L3",
         "L4"
       ],
-      "source": "make/frontend.mk:576"
+      "source": "make/frontend.mk:582"
     },
     {
       "automatic_gate": true,
@@ -15233,7 +15455,7 @@
         "L2",
         "L3"
       ],
-      "source": "make/frontend.mk:933"
+      "source": "make/frontend.mk:942"
     },
     {
       "automatic_gate": true,
@@ -15245,7 +15467,7 @@
         "L2",
         "L3"
       ],
-      "source": "make/frontend.mk:493"
+      "source": "make/frontend.mk:499"
     },
     {
       "automatic_gate": true,
@@ -15256,7 +15478,7 @@
         "L1",
         "L2"
       ],
-      "source": "make/frontend.mk:353"
+      "source": "make/frontend.mk:359"
     },
     {
       "automatic_gate": true,
@@ -15267,7 +15489,7 @@
         "L1",
         "L3"
       ],
-      "source": "make/frontend.mk:965"
+      "source": "make/frontend.mk:974"
     },
     {
       "automatic_gate": true,
@@ -15275,10 +15497,11 @@
       "id": "make:verify.frontend.native_collaboration_presentation.unit",
       "kind": "make_target",
       "layer_hints": [
+        "L1",
         "L2",
         "L3"
       ],
-      "source": "make/frontend.mk:1420"
+      "source": "make/frontend.mk:1428"
     },
     {
       "automatic_gate": true,
@@ -15291,7 +15514,7 @@
         "L3",
         "L4"
       ],
-      "source": "make/frontend.mk:1416"
+      "source": "make/frontend.mk:1424"
     },
     {
       "automatic_gate": true,
@@ -15301,7 +15524,7 @@
       "layer_hints": [
         "L1"
       ],
-      "source": "make/frontend.mk:370"
+      "source": "make/frontend.mk:376"
     },
     {
       "automatic_gate": true,
@@ -15313,7 +15536,7 @@
         "L2",
         "L4"
       ],
-      "source": "make/runtime_ops.mk:1294"
+      "source": "make/runtime_ops.mk:1295"
     },
     {
       "automatic_gate": true,
@@ -15326,7 +15549,7 @@
         "L3",
         "L4"
       ],
-      "source": "make/frontend.mk:220"
+      "source": "make/frontend.mk:227"
     },
     {
       "automatic_gate": true,
@@ -15339,7 +15562,7 @@
         "L3",
         "L4"
       ],
-      "source": "make/frontend.mk:1821"
+      "source": "make/frontend.mk:1829"
     },
     {
       "automatic_gate": true,
@@ -15360,7 +15583,7 @@
       "layer_hints": [
         "L2"
       ],
-      "source": "make/frontend.mk:267"
+      "source": "make/frontend.mk:273"
     },
     {
       "automatic_gate": true,
@@ -15373,7 +15596,7 @@
         "L3",
         "L4"
       ],
-      "source": "make/runtime_ops.mk:1192"
+      "source": "make/runtime_ops.mk:1174"
     },
     {
       "automatic_gate": true,
@@ -15386,7 +15609,31 @@
         "L3",
         "L4"
       ],
-      "source": "make/frontend.mk:434"
+      "source": "make/frontend.mk:440"
+    },
+    {
+      "automatic_gate": true,
+      "entrypoint": "make verify.frontend.performance.decision.unit",
+      "id": "make:verify.frontend.performance.decision.unit",
+      "kind": "make_target",
+      "layer_hints": [
+        "L1",
+        "L2",
+        "L3",
+        "L4"
+      ],
+      "source": "make/runtime_ops.mk:1281"
+    },
+    {
+      "automatic_gate": true,
+      "entrypoint": "make verify.frontend.performance.gate.unit",
+      "id": "make:verify.frontend.performance.gate.unit",
+      "kind": "make_target",
+      "layer_hints": [
+        "L2",
+        "L4"
+      ],
+      "source": "make/runtime_ops.mk:1286"
     },
     {
       "automatic_gate": true,
@@ -15399,7 +15646,7 @@
         "L3",
         "L4"
       ],
-      "source": "make/frontend.mk:600"
+      "source": "make/frontend.mk:606"
     },
     {
       "automatic_gate": true,
@@ -15411,7 +15658,7 @@
         "L2",
         "L3"
       ],
-      "source": "make/frontend.mk:1434"
+      "source": "make/frontend.mk:1442"
     },
     {
       "automatic_gate": true,
@@ -15419,7 +15666,7 @@
       "id": "make:verify.frontend.pr.unit",
       "kind": "make_target",
       "layer_hints": [],
-      "source": "make/frontend.mk:808"
+      "source": "make/frontend.mk:819"
     },
     {
       "automatic_gate": true,
@@ -15456,7 +15703,7 @@
         "L2",
         "L3"
       ],
-      "source": "make/frontend.mk:591"
+      "source": "make/frontend.mk:597"
     },
     {
       "automatic_gate": true,
@@ -15466,7 +15713,7 @@
       "layer_hints": [
         "L4"
       ],
-      "source": "make/runtime_ops.mk:411"
+      "source": "make/runtime_ops.mk:407"
     },
     {
       "automatic_gate": true,
@@ -15479,7 +15726,7 @@
         "L3",
         "L4"
       ],
-      "source": "make/frontend.mk:272"
+      "source": "make/frontend.mk:278"
     },
     {
       "automatic_gate": true,
@@ -15491,7 +15738,7 @@
         "L2",
         "L3"
       ],
-      "source": "make/frontend.mk:357"
+      "source": "make/frontend.mk:363"
     },
     {
       "automatic_gate": true,
@@ -15502,7 +15749,7 @@
         "L2",
         "L3"
       ],
-      "source": "make/frontend.mk:616"
+      "source": "make/frontend.mk:622"
     },
     {
       "automatic_gate": true,
@@ -15523,7 +15770,7 @@
         "L1",
         "L3"
       ],
-      "source": "make/frontend.mk:449"
+      "source": "make/frontend.mk:455"
     },
     {
       "automatic_gate": true,
@@ -15535,7 +15782,7 @@
         "L2",
         "L3"
       ],
-      "source": "make/frontend.mk:387"
+      "source": "make/frontend.mk:393"
     },
     {
       "automatic_gate": true,
@@ -15548,7 +15795,7 @@
         "L3",
         "L4"
       ],
-      "source": "make/frontend.mk:394"
+      "source": "make/frontend.mk:400"
     },
     {
       "automatic_gate": true,
@@ -15561,7 +15808,7 @@
         "L3",
         "L4"
       ],
-      "source": "make/frontend.mk:456"
+      "source": "make/frontend.mk:462"
     },
     {
       "automatic_gate": true,
@@ -15574,7 +15821,7 @@
         "L3",
         "L4"
       ],
-      "source": "make/frontend.mk:363"
+      "source": "make/frontend.mk:369"
     },
     {
       "automatic_gate": true,
@@ -15587,7 +15834,7 @@
         "L3",
         "L4"
       ],
-      "source": "make/frontend.mk:423"
+      "source": "make/frontend.mk:429"
     },
     {
       "automatic_gate": true,
@@ -15600,7 +15847,7 @@
         "L3",
         "L4"
       ],
-      "source": "make/frontend.mk:410"
+      "source": "make/frontend.mk:416"
     },
     {
       "automatic_gate": true,
@@ -15613,7 +15860,7 @@
         "L3",
         "L4"
       ],
-      "source": "make/frontend.mk:480"
+      "source": "make/frontend.mk:486"
     },
     {
       "automatic_gate": true,
@@ -15626,7 +15873,7 @@
         "L3",
         "L4"
       ],
-      "source": "make/frontend.mk:439"
+      "source": "make/frontend.mk:445"
     },
     {
       "automatic_gate": true,
@@ -15639,7 +15886,7 @@
         "L3",
         "L4"
       ],
-      "source": "make/frontend.mk:1007"
+      "source": "make/frontend.mk:1016"
     },
     {
       "automatic_gate": true,
@@ -15651,7 +15898,7 @@
         "L3",
         "L4"
       ],
-      "source": "make/dev_test.mk:1255"
+      "source": "make/dev_test.mk:1247"
     },
     {
       "automatic_gate": true,
@@ -15661,7 +15908,7 @@
       "layer_hints": [
         "L3"
       ],
-      "source": "make/frontend.mk:1341"
+      "source": "make/frontend.mk:1349"
     },
     {
       "automatic_gate": true,
@@ -15673,7 +15920,7 @@
         "L2",
         "L3"
       ],
-      "source": "make/frontend.mk:687"
+      "source": "make/frontend.mk:698"
     },
     {
       "automatic_gate": true,
@@ -15684,7 +15931,7 @@
         "L2",
         "L3"
       ],
-      "source": "make/frontend.mk:742"
+      "source": "make/frontend.mk:753"
     },
     {
       "automatic_gate": true,
@@ -15697,7 +15944,7 @@
         "L3",
         "L4"
       ],
-      "source": "make/runtime_ops.mk:1307"
+      "source": "make/runtime_ops.mk:1308"
     },
     {
       "automatic_gate": true,
@@ -15705,7 +15952,7 @@
       "id": "make:verify.frontend.release.unit",
       "kind": "make_target",
       "layer_hints": [],
-      "source": "make/frontend.mk:812"
+      "source": "make/frontend.mk:823"
     },
     {
       "automatic_gate": true,
@@ -15718,7 +15965,7 @@
         "L3",
         "L4"
       ],
-      "source": "make/runtime_ops.mk:1278"
+      "source": "make/runtime_ops.mk:1269"
     },
     {
       "automatic_gate": true,
@@ -15731,7 +15978,7 @@
         "L3",
         "L4"
       ],
-      "source": "make/runtime_ops.mk:1158"
+      "source": "make/runtime_ops.mk:1140"
     },
     {
       "automatic_gate": true,
@@ -15743,7 +15990,7 @@
         "L3",
         "L4"
       ],
-      "source": "make/frontend.mk:1087"
+      "source": "make/frontend.mk:1096"
     },
     {
       "automatic_gate": true,
@@ -15754,7 +16001,7 @@
         "L1",
         "L3"
       ],
-      "source": "make/frontend.mk:985"
+      "source": "make/frontend.mk:994"
     },
     {
       "automatic_gate": true,
@@ -15838,7 +16085,7 @@
         "L3",
         "L4"
       ],
-      "source": "make/frontend.mk:1811"
+      "source": "make/frontend.mk:1819"
     },
     {
       "automatic_gate": true,
@@ -15894,7 +16141,7 @@
       "id": "make:verify.frontend.startup_performance.unit",
       "kind": "make_target",
       "layer_hints": [],
-      "source": "make/frontend.mk:801"
+      "source": "make/frontend.mk:812"
     },
     {
       "automatic_gate": true,
@@ -15907,7 +16154,7 @@
         "L3",
         "L4"
       ],
-      "source": "make/frontend.mk:516"
+      "source": "make/frontend.mk:522"
     },
     {
       "automatic_gate": true,
@@ -15939,7 +16186,7 @@
       "id": "make:verify.frontend.ui.lint",
       "kind": "make_target",
       "layer_hints": [],
-      "source": "make/frontend.mk:901"
+      "source": "make/frontend.mk:910"
     },
     {
       "automatic_gate": true,
@@ -15999,7 +16246,7 @@
         "L3",
         "L4"
       ],
-      "source": "make/ci.mk:1436"
+      "source": "make/ci.mk:1441"
     },
     {
       "automatic_gate": true,
@@ -16033,7 +16280,7 @@
         "L3",
         "L4"
       ],
-      "source": "make/ci.mk:1499"
+      "source": "make/ci.mk:1504"
     },
     {
       "automatic_gate": true,
@@ -16054,7 +16301,7 @@
       "id": "make:verify.local.clean.frontend_output.unit",
       "kind": "make_target",
       "layer_hints": [],
-      "source": "make/dev_test.mk:2481"
+      "source": "make/dev_test.mk:2476"
     },
     {
       "automatic_gate": true,
@@ -16086,7 +16333,7 @@
         "L1",
         "L4"
       ],
-      "source": "make/dev_test.mk:566"
+      "source": "make/dev_test.mk:555"
     },
     {
       "automatic_gate": true,
@@ -16094,7 +16341,7 @@
       "id": "make:verify.menu_config_tree_editor.behavior",
       "kind": "make_target",
       "layer_hints": [],
-      "source": "make/ci.mk:958"
+      "source": "make/ci.mk:963"
     },
     {
       "automatic_gate": true,
@@ -16107,7 +16354,7 @@
         "L3",
         "L4"
       ],
-      "source": "make/guards.mk:396"
+      "source": "make/guards.mk:399"
     },
     {
       "automatic_gate": true,
@@ -16120,7 +16367,7 @@
         "L3",
         "L4"
       ],
-      "source": "make/guards.mk:391"
+      "source": "make/guards.mk:394"
     },
     {
       "automatic_gate": true,
@@ -16131,7 +16378,7 @@
         "L1",
         "L3"
       ],
-      "source": "make/guards.mk:386"
+      "source": "make/guards.mk:389"
     },
     {
       "automatic_gate": true,
@@ -16175,7 +16422,7 @@
         "L3",
         "L4"
       ],
-      "source": "make/guards.mk:401"
+      "source": "make/guards.mk:408"
     },
     {
       "automatic_gate": true,
@@ -16183,7 +16430,7 @@
       "id": "make:verify.native_selection.reflection.guard",
       "kind": "make_target",
       "layer_hints": [],
-      "source": "make/ci.mk:568"
+      "source": "make/ci.mk:572"
     },
     {
       "automatic_gate": true,
@@ -16208,7 +16455,7 @@
         "L3",
         "L4"
       ],
-      "source": "make/guards.mk:406"
+      "source": "make/guards.mk:413"
     },
     {
       "automatic_gate": true,
@@ -16219,7 +16466,7 @@
         "L1",
         "L3"
       ],
-      "source": "make/frontend.mk:1852"
+      "source": "make/frontend.mk:1860"
     },
     {
       "automatic_gate": true,
@@ -16245,7 +16492,7 @@
         "L3",
         "L4"
       ],
-      "source": "make/frontend.mk:204"
+      "source": "make/frontend.mk:211"
     },
     {
       "automatic_gate": true,
@@ -16294,7 +16541,7 @@
         "L3",
         "L4"
       ],
-      "source": "make/ci.mk:1102"
+      "source": "make/ci.mk:1107"
     },
     {
       "automatic_gate": true,
@@ -16306,7 +16553,7 @@
         "L2",
         "L3"
       ],
-      "source": "make/frontend.mk:828"
+      "source": "make/frontend.mk:839"
     },
     {
       "automatic_gate": true,
@@ -16319,7 +16566,7 @@
         "L3",
         "L4"
       ],
-      "source": "make/frontend.mk:840"
+      "source": "make/frontend.mk:849"
     },
     {
       "automatic_gate": true,
@@ -16332,7 +16579,7 @@
         "L3",
         "L4"
       ],
-      "source": "make/frontend.mk:833"
+      "source": "make/frontend.mk:844"
     },
     {
       "automatic_gate": true,
@@ -16353,7 +16600,7 @@
         "L3",
         "L4"
       ],
-      "source": "make/frontend.mk:885"
+      "source": "make/frontend.mk:894"
     },
     {
       "automatic_gate": true,
@@ -16364,7 +16611,7 @@
         "L1",
         "L2"
       ],
-      "source": "make/runtime_ops.mk:1577"
+      "source": "make/runtime_ops.mk:1578"
     },
     {
       "automatic_gate": true,
@@ -16372,7 +16619,7 @@
       "id": "make:verify.payment_slice.data_authority.unit",
       "kind": "make_target",
       "layer_hints": [],
-      "source": "make/dev_test.mk:2485"
+      "source": "make/dev_test.mk:2480"
     },
     {
       "automatic_gate": true,
@@ -16384,7 +16631,7 @@
         "L3",
         "L4"
       ],
-      "source": "make/dev_test.mk:2509"
+      "source": "make/dev_test.mk:2504"
     },
     {
       "automatic_gate": true,
@@ -16397,7 +16644,7 @@
         "L3",
         "L4"
       ],
-      "source": "make/ci.mk:1108"
+      "source": "make/ci.mk:1113"
     },
     {
       "automatic_gate": true,
@@ -16405,11 +16652,12 @@
       "id": "make:verify.pr.push.unit",
       "kind": "make_target",
       "layer_hints": [
+        "L1",
         "L2",
         "L3",
         "L4"
       ],
-      "source": "make/codex.mk:304"
+      "source": "make/codex.mk:317"
     },
     {
       "automatic_gate": true,
@@ -16420,7 +16668,7 @@
         "L1",
         "L3"
       ],
-      "source": "make/dev_test.mk:2476"
+      "source": "make/dev_test.mk:2471"
     },
     {
       "automatic_gate": true,
@@ -16428,7 +16676,7 @@
       "id": "make:verify.product.menu.monotonic.unit",
       "kind": "make_target",
       "layer_hints": [],
-      "source": "make/dev_test.mk:2468"
+      "source": "make/dev_test.mk:2463"
     },
     {
       "automatic_gate": true,
@@ -16436,7 +16684,7 @@
       "id": "make:verify.product.menu.native_inventory.unit",
       "kind": "make_target",
       "layer_hints": [],
-      "source": "make/dev_test.mk:2472"
+      "source": "make/dev_test.mk:2467"
     },
     {
       "automatic_gate": true,
@@ -16462,7 +16710,7 @@
         "L3",
         "L4"
       ],
-      "source": "make/codex.mk:1076"
+      "source": "make/codex.mk:1159"
     },
     {
       "automatic_gate": true,
@@ -16474,7 +16722,7 @@
         "L3",
         "L4"
       ],
-      "source": "make/codex.mk:1070"
+      "source": "make/codex.mk:1153"
     },
     {
       "automatic_gate": true,
@@ -16496,7 +16744,7 @@
       "layer_hints": [
         "L4"
       ],
-      "source": "make/ci.mk:1441"
+      "source": "make/ci.mk:1446"
     },
     {
       "automatic_gate": true,
@@ -16508,7 +16756,7 @@
         "L3",
         "L4"
       ],
-      "source": "make/ci.mk:1467"
+      "source": "make/ci.mk:1472"
     },
     {
       "automatic_gate": true,
@@ -16521,7 +16769,7 @@
         "L3",
         "L4"
       ],
-      "source": "make/frontend.mk:209"
+      "source": "make/frontend.mk:216"
     },
     {
       "automatic_gate": true,
@@ -16533,7 +16781,7 @@
         "L3",
         "L4"
       ],
-      "source": "make/ci.mk:532"
+      "source": "make/ci.mk:536"
     },
     {
       "automatic_gate": true,
@@ -16545,7 +16793,7 @@
         "L3",
         "L4"
       ],
-      "source": "make/ci.mk:541"
+      "source": "make/ci.mk:545"
     },
     {
       "automatic_gate": true,
@@ -16557,7 +16805,7 @@
         "L3",
         "L4"
       ],
-      "source": "make/ci.mk:517"
+      "source": "make/ci.mk:521"
     },
     {
       "automatic_gate": true,
@@ -16567,7 +16815,7 @@
       "layer_hints": [
         "L3"
       ],
-      "source": "make/frontend.mk:1858"
+      "source": "make/frontend.mk:1866"
     },
     {
       "automatic_gate": true,
@@ -16578,7 +16826,7 @@
         "L1",
         "L3"
       ],
-      "source": "make/frontend.mk:215"
+      "source": "make/frontend.mk:222"
     },
     {
       "automatic_gate": true,
@@ -16589,7 +16837,7 @@
         "L1",
         "L2"
       ],
-      "source": "make/frontend.mk:383"
+      "source": "make/frontend.mk:389"
     },
     {
       "automatic_gate": true,
@@ -16599,7 +16847,7 @@
       "layer_hints": [
         "L3"
       ],
-      "source": "make/ci.mk:1544"
+      "source": "make/ci.mk:1549"
     },
     {
       "automatic_gate": true,
@@ -16612,7 +16860,7 @@
         "L3",
         "L4"
       ],
-      "source": "make/ci.mk:1514"
+      "source": "make/ci.mk:1519"
     },
     {
       "automatic_gate": true,
@@ -16623,7 +16871,7 @@
         "L3",
         "L4"
       ],
-      "source": "make/ci.mk:1549"
+      "source": "make/ci.mk:1554"
     },
     {
       "automatic_gate": true,
@@ -16634,7 +16882,7 @@
         "L3",
         "L4"
       ],
-      "source": "make/ci.mk:1559"
+      "source": "make/ci.mk:1573"
     },
     {
       "automatic_gate": true,
@@ -16658,7 +16906,7 @@
         "L1",
         "L3"
       ],
-      "source": "make/dev_test.mk:2341"
+      "source": "make/dev_test.mk:2336"
     },
     {
       "automatic_gate": true,
@@ -16710,7 +16958,7 @@
       "layer_hints": [
         "L4"
       ],
-      "source": "make/ci.mk:1003"
+      "source": "make/ci.mk:1008"
     },
     {
       "automatic_gate": true,
@@ -16728,7 +16976,7 @@
       "layer_hints": [
         "L4"
       ],
-      "source": "make/ci.mk:1006"
+      "source": "make/ci.mk:1011"
     },
     {
       "automatic_gate": true,
@@ -16740,7 +16988,7 @@
         "L3",
         "L4"
       ],
-      "source": "make/dev_test.mk:2243"
+      "source": "make/dev_test.mk:2238"
     },
     {
       "automatic_gate": true,
@@ -16768,7 +17016,7 @@
       "layer_hints": [
         "L4"
       ],
-      "source": "make/dev_test.mk:2230"
+      "source": "make/dev_test.mk:2225"
     },
     {
       "automatic_gate": true,
@@ -16780,7 +17028,7 @@
         "L3",
         "L4"
       ],
-      "source": "make/dev_test.mk:2236"
+      "source": "make/dev_test.mk:2231"
     },
     {
       "automatic_gate": true,
@@ -16792,7 +17040,7 @@
         "L3",
         "L4"
       ],
-      "source": "make/ci.mk:1014"
+      "source": "make/ci.mk:1019"
     },
     {
       "automatic_gate": true,
@@ -16808,7 +17056,7 @@
       "id": "make:verify.test.baseline",
       "kind": "make_target",
       "layer_hints": [],
-      "source": "make/guards.mk:360"
+      "source": "make/guards.mk:363"
     },
     {
       "automatic_gate": true,
@@ -16816,7 +17064,7 @@
       "id": "make:verify.test.baseline.unit",
       "kind": "make_target",
       "layer_hints": [],
-      "source": "make/guards.mk:357"
+      "source": "make/guards.mk:360"
     },
     {
       "automatic_gate": true,
@@ -16835,7 +17083,7 @@
       "id": "make:verify.test.dependency_baseline.unit",
       "kind": "make_target",
       "layer_hints": [],
-      "source": "make/ci.mk:1520"
+      "source": "make/ci.mk:1525"
     },
     {
       "automatic_gate": true,
@@ -16866,7 +17114,7 @@
       "layer_hints": [
         "L1"
       ],
-      "source": "make/dev_test.mk:571"
+      "source": "make/dev_test.mk:560"
     },
     {
       "automatic_gate": true,
@@ -16874,7 +17122,7 @@
       "id": "make:verify.unified_page_contract.v2",
       "kind": "make_target",
       "layer_hints": [],
-      "source": "make/ci.mk:616"
+      "source": "make/ci.mk:620"
     },
     {
       "automatic_gate": true,
@@ -16910,7 +17158,7 @@
         "L1",
         "L2"
       ],
-      "source": "make/ci.mk:417"
+      "source": "make/ci.mk:421"
     },
     {
       "automatic_gate": true,
@@ -16929,7 +17177,7 @@
       "id": "make:verify.unified_page_contract.v2.frontend_static",
       "kind": "make_target",
       "layer_hints": [],
-      "source": "make/ci.mk:455"
+      "source": "make/ci.mk:459"
     },
     {
       "automatic_gate": true,
@@ -16952,7 +17200,7 @@
         "L3",
         "L4"
       ],
-      "source": "make/ci.mk:422"
+      "source": "make/ci.mk:426"
     },
     {
       "automatic_gate": true,
@@ -16960,7 +17208,7 @@
       "id": "make:verify.unified_page_contract.v2.professional_backend",
       "kind": "make_target",
       "layer_hints": [],
-      "source": "make/ci.mk:622"
+      "source": "make/ci.mk:626"
     },
     {
       "automatic_gate": true,
@@ -16998,7 +17246,7 @@
         "L3",
         "L4"
       ],
-      "source": "make/ci.mk:448"
+      "source": "make/ci.mk:452"
     },
     {
       "automatic_gate": true,
@@ -17022,7 +17270,7 @@
         "L3",
         "L4"
       ],
-      "source": "make/ci.mk:444"
+      "source": "make/ci.mk:448"
     },
     {
       "automatic_gate": true,
@@ -17035,7 +17283,7 @@
         "L3",
         "L4"
       ],
-      "source": "make/ci.mk:436"
+      "source": "make/ci.mk:440"
     },
     {
       "automatic_gate": true,
@@ -17046,7 +17294,7 @@
         "L1",
         "L3"
       ],
-      "source": "make/runtime_ops.mk:1565"
+      "source": "make/runtime_ops.mk:1566"
     },
     {
       "automatic_gate": true,
@@ -17074,7 +17322,7 @@
         "L3",
         "L4"
       ],
-      "source": "make/ci.mk:1075"
+      "source": "make/ci.mk:1080"
     },
     {
       "automatic_gate": true,
@@ -17086,7 +17334,7 @@
         "L3",
         "L4"
       ],
-      "source": "make/ci.mk:476"
+      "source": "make/ci.mk:480"
     },
     {
       "automatic_gate": true,
@@ -17106,7 +17354,7 @@
       "id": "make:verify.workspace.branch.sync-github.unit",
       "kind": "make_target",
       "layer_hints": [],
-      "source": "make/codex.mk:1314"
+      "source": "make/codex.mk:1397"
     },
     {
       "automatic_gate": true,
@@ -17118,7 +17366,7 @@
         "L3",
         "L4"
       ],
-      "source": "make/ci.mk:1086"
+      "source": "make/ci.mk:1091"
     },
     {
       "id": "resource:browser",
@@ -17174,6 +17422,7 @@
       "id": "script:addons/smart_construction_core/core_extension_intent_handlers.py",
       "kind": "executable_check",
       "layer_hints": [
+        "L1",
         "L3",
         "L4"
       ],
@@ -17647,18 +17896,6 @@
         }
       ],
       "summary": "BOQ 行内联编辑 handler 单测（G7.2，G7_LAUNCH_SCOPING §4 切片 3）。 桩加载模式：不依赖 Odoo 数据库，验证 - 服务纯函数：normalize_quantity（None/非法/NaN/Inf）/ quantity_baseline_matches （round(6) 精度容差）/ qty_below_done - handler：缺参/非法→MISSING_PARAMS/INVALID_QUANTITY（claim 前不占幂等行）； 行不存在→LINE_NOT_FOUND；published→VERSION_NOT_MUTABLE；冻结→BOQ_FROZEN； 基线漂移→BASELINE_MISMATCH（claim 后，幂等行落 failed）；低于完成量→ QTY_BELOW_DONE；成功→write(quantity) + 服务端重算投影（amount/qty_remain/ version.total_amount）+ complete(done) + audit before/after；replay→重放 信封（无重复写）；conflict/in_flight→409 信封；执行异常→PATCH_ERROR + complete(failed)"
-    },
-    {
-      "id": "script:addons/smart_construction_core/tests/test_business_category_entry_policy.py",
-      "kind": "executable_check",
-      "layer_hints": [
-        "L1",
-        "L3",
-        "L4"
-      ],
-      "path": "addons/smart_construction_core/tests/test_business_category_entry_policy.py",
-      "resources": [],
-      "summary": "Industry configuration entry authority; no Odoo registry or database."
     },
     {
       "id": "script:addons/smart_construction_core/tests/test_enterprise_setup_native_contracts.py",
@@ -18487,14 +18724,7 @@
         "L1"
       ],
       "path": "addons/smart_core/handlers/scene_health.py",
-      "resources": [
-        {
-          "evidence_tokens": [
-            "self.env"
-          ],
-          "kind": "database"
-        }
-      ],
+      "resources": [],
       "summary": ""
     },
     {
@@ -18718,6 +18948,25 @@
       "summary": ""
     },
     {
+      "id": "script:addons/smart_core/tests/test_admin_predicate_split.py",
+      "kind": "executable_check",
+      "layer_hints": [
+        "L1",
+        "L3",
+        "L4"
+      ],
+      "path": "addons/smart_core/tests/test_admin_predicate_split.py",
+      "resources": [
+        {
+          "evidence_tokens": [
+            "self.env"
+          ],
+          "kind": "database"
+        }
+      ],
+      "summary": "ADR-007 batch B: tenant configuration admin vs platform control admin. The first batch-B attempt made ``user_is_platform_admin`` mean \"group AND platform-control instance\" and applied it everywhere. That closed every product/industry bypass on a Demo database, because the Demo ``admin`` holds the configuration group but is not running on the platform-control instance. These tests pin the corrected split: ``user_is_tenant_config_admin`` -> group check in the current tenant database ``user_is_platform_control_admin``-> group + declared platform-control instance Namespace isolation is NOT implemented here."
+    },
+    {
       "id": "script:addons/smart_core/tests/test_api_data_import_mapping.py",
       "kind": "executable_check",
       "layer_hints": [
@@ -18798,6 +19047,25 @@
         }
       ],
       "summary": "Regression guards for the concurrent app.menu.config first-insert path. Two concurrent ``system.init`` requests can both miss the menu cache and build the same projection. Without an ordering point the loser's INSERT races the unique dimension key and turns a cache miss into a 500."
+    },
+    {
+      "id": "script:addons/smart_core/tests/test_app_shell_boundaries.py",
+      "kind": "executable_check",
+      "layer_hints": [
+        "L1",
+        "L3",
+        "L4"
+      ],
+      "path": "addons/smart_core/tests/test_app_shell_boundaries.py",
+      "resources": [
+        {
+          "evidence_tokens": [
+            "self.env"
+          ],
+          "kind": "database"
+        }
+      ],
+      "summary": ""
     },
     {
       "id": "script:addons/smart_core/tests/test_backend_contract_boundaries.py",
@@ -20320,6 +20588,7 @@
       "id": "script:frontend/apps/web/scripts/native_collaboration_presentation_test.ts",
       "kind": "executable_check",
       "layer_hints": [
+        "L1",
         "L2",
         "L3"
       ],
@@ -20854,7 +21123,6 @@
       "kind": "executable_check",
       "layer_hints": [
         "L1",
-        "L2",
         "L3"
       ],
       "path": "frontend/apps/web/scripts/relation_column_descriptor_authority_test.ts",
@@ -21226,7 +21494,7 @@
           "kind": "network"
         }
       ],
-      "summary": ""
+      "summary": "eslint-disable vue/one-component-per-file -- lifecycle probes intentionally compose multiple inline test components"
     },
     {
       "id": "script:frontend/apps/web/tsconfig.primitive-port.js",
@@ -21345,14 +21613,7 @@
         "L4"
       ],
       "path": "scripts/ci/ci_risk_classifier.py",
-      "resources": [
-        {
-          "evidence_tokens": [
-            "docker-compose"
-          ],
-          "kind": "container"
-        }
-      ],
+      "resources": [],
       "summary": "Classify a change set into a fail-closed CI risk lane."
     },
     {
@@ -21637,6 +21898,7 @@
       "id": "script:scripts/ci/test_backend_suite_plan.py",
       "kind": "executable_check",
       "layer_hints": [
+        "L1",
         "L3",
         "L4"
       ],
@@ -21740,6 +22002,12 @@
       "resources": [
         {
           "evidence_tokens": [
+            "TransactionCase"
+          ],
+          "kind": "database"
+        },
+        {
+          "evidence_tokens": [
             "docker-compose"
           ],
           "kind": "container"
@@ -21812,6 +22080,26 @@
       "path": "scripts/ci/test_complexity_baseline_report.py",
       "resources": [],
       "summary": "Line budgets report debt without hiding broken inventory configuration."
+    },
+    {
+      "id": "script:scripts/ci/test_contract_mechanism_impact.py",
+      "kind": "executable_check",
+      "layer_hints": [
+        "L1",
+        "L2",
+        "L3",
+        "L4"
+      ],
+      "path": "scripts/ci/test_contract_mechanism_impact.py",
+      "resources": [
+        {
+          "evidence_tokens": [
+            "pnpm"
+          ],
+          "kind": "frontend_toolchain"
+        }
+      ],
+      "summary": ""
     },
     {
       "id": "script:scripts/ci/test_contract_only_scope.py",
@@ -21988,6 +22276,16 @@
           "kind": "network"
         }
       ],
+      "summary": ""
+    },
+    {
+      "id": "script:scripts/dev/frontend_release_acceptance_database.sh",
+      "kind": "executable_check",
+      "layer_hints": [
+        "L4"
+      ],
+      "path": "scripts/dev/frontend_release_acceptance_database.sh",
+      "resources": [],
       "summary": ""
     },
     {
@@ -22964,6 +23262,16 @@
       "summary": "Fail when documented and executable write-branch policy diverges."
     },
     {
+      "id": "script:scripts/verify/business_category_retirement_guard.py",
+      "kind": "executable_check",
+      "layer_hints": [
+        "L3"
+      ],
+      "path": "scripts/verify/business_category_retirement_guard.py",
+      "resources": [],
+      "summary": "Fail closed if the retired business-category fact source reappears."
+    },
+    {
       "id": "script:scripts/verify/business_config_user_language_guard.py",
       "kind": "executable_check",
       "layer_hints": [
@@ -23140,6 +23448,7 @@
       "id": "script:scripts/verify/construction_core_extension_intent_handlers_split_guard.py",
       "kind": "executable_check",
       "layer_hints": [
+        "L1",
         "L3",
         "L4"
       ],
@@ -23227,7 +23536,6 @@
       "id": "script:scripts/verify/construction_core_extension_service_builders_split_guard.py",
       "kind": "executable_check",
       "layer_hints": [
-        "L1",
         "L3",
         "L4"
       ],
@@ -23259,11 +23567,19 @@
       "kind": "executable_check",
       "layer_hints": [
         "L1",
+        "L2",
         "L3",
         "L4"
       ],
       "path": "scripts/verify/contract_fidelity_plan_guard.py",
-      "resources": [],
+      "resources": [
+        {
+          "evidence_tokens": [
+            "pnpm"
+          ],
+          "kind": "frontend_toolchain"
+        }
+      ],
       "summary": "Fail-closed consistency guard for the FE-CONTRACT-FIDELITY-02 plan. This guard validates planning artifacts only. It does not implement or claim the future Contract Fidelity Guard, and it does not inspect product behavior."
     },
     {
@@ -23923,6 +24239,12 @@
         },
         {
           "evidence_tokens": [
+            "requests."
+          ],
+          "kind": "network"
+        },
+        {
+          "evidence_tokens": [
             "artifacts/"
           ],
           "kind": "filesystem_evidence"
@@ -24156,6 +24478,54 @@
       "layer_hints": [],
       "path": "scripts/verify/frontend_performance_budget.test.mjs",
       "resources": [],
+      "summary": ""
+    },
+    {
+      "id": "script:scripts/verify/frontend_performance_decision.mjs",
+      "kind": "executable_check",
+      "layer_hints": [
+        "L1",
+        "L2",
+        "L4"
+      ],
+      "path": "scripts/verify/frontend_performance_decision.mjs",
+      "resources": [],
+      "summary": ""
+    },
+    {
+      "id": "script:scripts/verify/frontend_performance_decision.test.mjs",
+      "kind": "executable_check",
+      "layer_hints": [
+        "L1",
+        "L2",
+        "L3"
+      ],
+      "path": "scripts/verify/frontend_performance_decision.test.mjs",
+      "resources": [
+        {
+          "evidence_tokens": [
+            "http://"
+          ],
+          "kind": "network"
+        }
+      ],
+      "summary": ""
+    },
+    {
+      "id": "script:scripts/verify/frontend_performance_gate.sh",
+      "kind": "executable_check",
+      "layer_hints": [
+        "L4"
+      ],
+      "path": "scripts/verify/frontend_performance_gate.sh",
+      "resources": [
+        {
+          "evidence_tokens": [
+            "artifacts/"
+          ],
+          "kind": "filesystem_evidence"
+        }
+      ],
       "summary": ""
     },
     {
@@ -24991,8 +25361,7 @@
       "id": "script:scripts/verify/navigation_context_smoke.js",
       "kind": "executable_check",
       "layer_hints": [
-        "L1",
-        "L3"
+        "L1"
       ],
       "path": "scripts/verify/navigation_context_smoke.js",
       "resources": [
@@ -25025,7 +25394,7 @@
       ],
       "path": "scripts/verify/platform_database_governance_guard.py",
       "resources": [],
-      "summary": "Fail-closed guard for the platform database governance product capability. Owns one question only: is the database governance declaration still the single source, and does the platform capability still implement the two boundaries the owner named? * database isolation never replaces record permission; * platform database management never grants customer business data read, and a special maintenance access needs explicit authorization plus audit. A missing layer, a lifecycle state without a legal entry, a maintenance access that could grant business scope, or a capability that hardcodes its own role or purpose vocabulary instead of consuming the declaration all fail here. The managed lifecycle entry must also keep exactly one production caller: the governed ops tool under ``scripts/ops/``. A registration row that only the model tests ever move is a declared fact without an environment fact, which is the gap this guard closes."
+      "summary": "Fail-closed guard for the platform database governance product capability. Owns one question only: is the database governance declaration still the single source, and does the platform capability still implement the two boundaries the owner named? * database isolation never replaces record permission; * platform database management never grants customer business data read, and a special maintenance access needs explicit authorization plus audit. A missing layer, a lifecycle state without a legal entry, a maintenance access that could grant business scope, or a capability that hardcodes its own role or purpose vocabulary instead of consuming the declaration all fail here. The managed lifecycle entry must keep an explicit caller allowlist. The governed ops entry turns a declaration into an environment fact; the native platform management surface is also authorized to perform the same operation after its own platform-manager and superuser checks. Any other production caller fails closed."
     },
     {
       "id": "script:scripts/verify/playwright_vendor_coupling_guard.py",
@@ -25210,7 +25579,14 @@
         "L3"
       ],
       "path": "scripts/verify/scenario_center_projection_guard.py",
-      "resources": [],
+      "resources": [
+        {
+          "evidence_tokens": [
+            "self.env"
+          ],
+          "kind": "database"
+        }
+      ],
       "summary": "Pure guard for the scenario-center navigation projection. Exercises ``project_authorized_nav_with_env`` against a fake Odoo environment: centers come from scenario-entry composition metadata, with delivery-policy grouping as the fallback for unconfigured entries."
     },
     {
@@ -25221,7 +25597,14 @@
         "L3"
       ],
       "path": "scripts/verify/scenario_surface_projection_guard.py",
-      "resources": [],
+      "resources": [
+        {
+          "evidence_tokens": [
+            "self.env"
+          ],
+          "kind": "database"
+        }
+      ],
       "summary": "Static guard for the scenario product surface projection. Pure Python (no Odoo). Loads the P1 scenario surface contract and every released standard menu identity from product_menu_source, then proves the projection regroups the complete surface into scenario/horizontal/direct-platform entries without re-authoring identity."
     },
     {
@@ -25734,6 +26117,12 @@
         },
         {
           "evidence_tokens": [
+            "docker compose"
+          ],
+          "kind": "container"
+        },
+        {
+          "evidence_tokens": [
             "https://",
             "requests."
           ],
@@ -25826,6 +26215,29 @@
       "summary": ""
     },
     {
+      "id": "script:scripts/verify/test_frontend_performance_gate.py",
+      "kind": "executable_check",
+      "layer_hints": [
+        "L2"
+      ],
+      "path": "scripts/verify/test_frontend_performance_gate.py",
+      "resources": [
+        {
+          "evidence_tokens": [
+            "http://"
+          ],
+          "kind": "network"
+        },
+        {
+          "evidence_tokens": [
+            "artifacts/"
+          ],
+          "kind": "filesystem_evidence"
+        }
+      ],
+      "summary": ""
+    },
+    {
       "id": "script:scripts/verify/test_frontend_product_page_header_guard.py",
       "kind": "executable_check",
       "layer_hints": [
@@ -25861,6 +26273,7 @@
       "id": "script:scripts/verify/test_frontend_professional_audit_guard.py",
       "kind": "executable_check",
       "layer_hints": [
+        "L1",
         "L3"
       ],
       "path": "scripts/verify/test_frontend_professional_audit_guard.py",
@@ -26029,7 +26442,14 @@
         "L4"
       ],
       "path": "scripts/verify/test_frontend_release_audit.py",
-      "resources": [],
+      "resources": [
+        {
+          "evidence_tokens": [
+            "http://"
+          ],
+          "kind": "network"
+        }
+      ],
       "summary": ""
     },
     {
@@ -26456,6 +26876,7 @@
       "id": "script:scripts/verify/test_pr_publish_preflight.py",
       "kind": "executable_check",
       "layer_hints": [
+        "L1",
         "L3",
         "L4"
       ],
@@ -27534,6 +27955,51 @@
       "condition": "steps.effective_lane.outputs.frontend_mode == 'full' && env.PAYMENT_REQUEST_DIAGNOSTIC != '1'",
       "id": "step:frontend_release_gate.yml:frontend_release_gate:14",
       "kind": "workflow_step",
+      "name": "Prepare host-owned frontend artifact roots",
+      "resources": [
+        {
+          "evidence_tokens": [
+            "artifacts/"
+          ],
+          "kind": "filesystem_evidence"
+        }
+      ],
+      "uses": ""
+    },
+    {
+      "condition": "steps.effective_lane.outputs.frontend_mode == 'full' && env.PAYMENT_REQUEST_DIAGNOSTIC != '1'",
+      "id": "step:frontend_release_gate.yml:frontend_release_gate:15",
+      "kind": "workflow_step",
+      "name": "Prepare isolated frontend performance environment",
+      "resources": [
+        {
+          "evidence_tokens": [
+            "docker compose",
+            "docker-compose"
+          ],
+          "kind": "container"
+        },
+        {
+          "evidence_tokens": [
+            "artifacts/"
+          ],
+          "kind": "filesystem_evidence"
+        }
+      ],
+      "uses": ""
+    },
+    {
+      "condition": "steps.effective_lane.outputs.frontend_mode == 'full' && env.PAYMENT_REQUEST_DIAGNOSTIC != '1'",
+      "id": "step:frontend_release_gate.yml:frontend_release_gate:16",
+      "kind": "workflow_step",
+      "name": "Run bounded frontend performance gate",
+      "resources": [],
+      "uses": ""
+    },
+    {
+      "condition": "steps.effective_lane.outputs.frontend_mode == 'full' && env.PAYMENT_REQUEST_DIAGNOSTIC != '1'",
+      "id": "step:frontend_release_gate.yml:frontend_release_gate:17",
+      "kind": "workflow_step",
       "name": "Run the single authoritative frontend release command",
       "resources": [
         {
@@ -27547,7 +28013,7 @@
     },
     {
       "condition": "env.PAYMENT_REQUEST_DIAGNOSTIC == '1' || steps.effective_lane.outputs.run_contract_diagnostic == 'true'",
-      "id": "step:frontend_release_gate.yml:frontend_release_gate:15",
+      "id": "step:frontend_release_gate.yml:frontend_release_gate:18",
       "kind": "workflow_step",
       "name": "Run focused payment-request diagnostic",
       "resources": [],
@@ -27555,15 +28021,23 @@
     },
     {
       "condition": "steps.effective_lane.outputs.frontend_mode == 'full'",
-      "id": "step:frontend_release_gate.yml:frontend_release_gate:16",
+      "id": "step:frontend_release_gate.yml:frontend_release_gate:19",
       "kind": "workflow_step",
       "name": "Execute governed managed ORM regressions",
       "resources": [],
       "uses": ""
     },
     {
+      "condition": "",
+      "id": "step:frontend_release_gate.yml:frontend_release_gate:2",
+      "kind": "workflow_step",
+      "name": "Prove checkout identity",
+      "resources": [],
+      "uses": ""
+    },
+    {
       "condition": "steps.effective_lane.outputs.frontend_mode == 'full'",
-      "id": "step:frontend_release_gate.yml:frontend_release_gate:17",
+      "id": "step:frontend_release_gate.yml:frontend_release_gate:20",
       "kind": "workflow_step",
       "name": "Upload managed ORM execution identities",
       "resources": [],
@@ -27571,7 +28045,7 @@
     },
     {
       "condition": "always() && steps.effective_lane.outputs.frontend_mode == 'full' && env.PAYMENT_REQUEST_DIAGNOSTIC != '1'",
-      "id": "step:frontend_release_gate.yml:frontend_release_gate:18",
+      "id": "step:frontend_release_gate.yml:frontend_release_gate:21",
       "kind": "workflow_step",
       "name": "Fail closed on command or evidence identity",
       "resources": [
@@ -27586,7 +28060,7 @@
     },
     {
       "condition": "always() && steps.effective_lane.outputs.frontend_mode != 'full'",
-      "id": "step:frontend_release_gate.yml:frontend_release_gate:19",
+      "id": "step:frontend_release_gate.yml:frontend_release_gate:22",
       "kind": "workflow_step",
       "name": "Record explicit non-release lane result",
       "resources": [
@@ -27600,16 +28074,8 @@
       "uses": ""
     },
     {
-      "condition": "",
-      "id": "step:frontend_release_gate.yml:frontend_release_gate:2",
-      "kind": "workflow_step",
-      "name": "Prove checkout identity",
-      "resources": [],
-      "uses": ""
-    },
-    {
-      "condition": "always() && (steps.release.outcome != 'skipped' || steps.payment_request_diagnostic.outcome != 'skipped')",
-      "id": "step:frontend_release_gate.yml:frontend_release_gate:20",
+      "condition": "always() && (\n  steps.performance.outcome != 'skipped' ||\n  steps.release.outcome != 'skipped' ||\n  steps.payment_request_diagnostic.outcome != 'skipped'\n)",
+      "id": "step:frontend_release_gate.yml:frontend_release_gate:23",
       "kind": "workflow_step",
       "name": "Upload current-run non-sensitive release evidence",
       "resources": [],
@@ -27617,7 +28083,7 @@
     },
     {
       "condition": "always() && steps.effective_lane.outputs.frontend_mode != 'full'",
-      "id": "step:frontend_release_gate.yml:frontend_release_gate:21",
+      "id": "step:frontend_release_gate.yml:frontend_release_gate:24",
       "kind": "workflow_step",
       "name": "Upload current-run risk-lane evidence",
       "resources": [],
@@ -27625,7 +28091,7 @@
     },
     {
       "condition": "always()",
-      "id": "step:frontend_release_gate.yml:frontend_release_gate:22",
+      "id": "step:frontend_release_gate.yml:frontend_release_gate:25",
       "kind": "workflow_step",
       "name": "Clean isolated runner state",
       "resources": [],
@@ -28232,16 +28698,24 @@
       "uses": ""
     },
     {
-      "condition": "",
+      "condition": "needs.professional_authorization.outputs.generation_baseline_required == 'true'",
       "id": "step:professional_quality_gate.yml:professional_quality_checks:11",
+      "kind": "workflow_step",
+      "name": "Verify selected contract generation baseline",
+      "resources": [],
+      "uses": ""
+    },
+    {
+      "condition": "env.PROFESSIONAL_MODE != 'configuration' && env.PROFESSIONAL_MODE != 'generation_baseline'",
+      "id": "step:professional_quality_gate.yml:professional_quality_checks:12",
       "kind": "workflow_step",
       "name": "Run early static quality owners",
       "resources": [],
       "uses": ""
     },
     {
-      "condition": "",
-      "id": "step:professional_quality_gate.yml:professional_quality_checks:12",
+      "condition": "env.PROFESSIONAL_MODE != 'configuration' && env.PROFESSIONAL_MODE != 'generation_baseline'",
+      "id": "step:professional_quality_gate.yml:professional_quality_checks:13",
       "kind": "workflow_step",
       "name": "Bind code evolution to acceptance impact",
       "resources": [],
@@ -28249,7 +28723,7 @@
     },
     {
       "condition": "env.PROFESSIONAL_MODE == 'full'",
-      "id": "step:professional_quality_gate.yml:professional_quality_checks:13",
+      "id": "step:professional_quality_gate.yml:professional_quality_checks:14",
       "kind": "workflow_step",
       "name": "Prepare host-owned artifact root before container checks",
       "resources": [],
@@ -28257,7 +28731,7 @@
     },
     {
       "condition": "",
-      "id": "step:professional_quality_gate.yml:professional_quality_checks:14",
+      "id": "step:professional_quality_gate.yml:professional_quality_checks:15",
       "kind": "workflow_step",
       "name": "Report ORM verification selection",
       "resources": [],
@@ -28265,7 +28739,7 @@
     },
     {
       "condition": "env.PAYMENT_ORM_REQUIRED == 'true' || (env.CANDIDATE_REQUESTED == 'true' && env.PROFESSIONAL_MODE == 'full')",
-      "id": "step:professional_quality_gate.yml:professional_quality_checks:15",
+      "id": "step:professional_quality_gate.yml:professional_quality_checks:16",
       "kind": "workflow_step",
       "name": "Prove settlement component profile with real ORM",
       "resources": [],
@@ -28273,7 +28747,7 @@
     },
     {
       "condition": "",
-      "id": "step:professional_quality_gate.yml:professional_quality_checks:16",
+      "id": "step:professional_quality_gate.yml:professional_quality_checks:17",
       "kind": "workflow_step",
       "name": "Restore pip dependency cache",
       "resources": [],
@@ -28281,7 +28755,7 @@
     },
     {
       "condition": "env.PROFESSIONAL_MODE == 'full'",
-      "id": "step:professional_quality_gate.yml:professional_quality_checks:17",
+      "id": "step:professional_quality_gate.yml:professional_quality_checks:18",
       "kind": "workflow_step",
       "name": "Run full professional quality gate (serialized artifact writers)",
       "resources": [
@@ -28296,17 +28770,9 @@
     },
     {
       "condition": "env.PROFESSIONAL_MODE == 'mainline'",
-      "id": "step:professional_quality_gate.yml:professional_quality_checks:18",
-      "kind": "workflow_step",
-      "name": "Run mainline integrity gate",
-      "resources": [],
-      "uses": ""
-    },
-    {
-      "condition": "env.PROFESSIONAL_MODE == 'standard_backend'",
       "id": "step:professional_quality_gate.yml:professional_quality_checks:19",
       "kind": "workflow_step",
-      "name": "Run standard backend quality gate",
+      "name": "Run mainline integrity gate",
       "resources": [],
       "uses": ""
     },
@@ -28319,8 +28785,16 @@
       "uses": ""
     },
     {
-      "condition": "env.PROFESSIONAL_MODE == 'governance'",
+      "condition": "env.PROFESSIONAL_MODE == 'standard_backend'",
       "id": "step:professional_quality_gate.yml:professional_quality_checks:20",
+      "kind": "workflow_step",
+      "name": "Run standard backend quality gate",
+      "resources": [],
+      "uses": ""
+    },
+    {
+      "condition": "env.PROFESSIONAL_MODE == 'governance'",
+      "id": "step:professional_quality_gate.yml:professional_quality_checks:21",
       "kind": "workflow_step",
       "name": "Run governance-only quality gate",
       "resources": [],
@@ -28328,7 +28802,7 @@
     },
     {
       "condition": "env.PROFESSIONAL_MODE == 'fast'",
-      "id": "step:professional_quality_gate.yml:professional_quality_checks:21",
+      "id": "step:professional_quality_gate.yml:professional_quality_checks:22",
       "kind": "workflow_step",
       "name": "Run Fast lightweight quality gate",
       "resources": [],
@@ -28336,7 +28810,7 @@
     },
     {
       "condition": "env.PROFESSIONAL_MODE == 'standard_frontend'",
-      "id": "step:professional_quality_gate.yml:professional_quality_checks:22",
+      "id": "step:professional_quality_gate.yml:professional_quality_checks:23",
       "kind": "workflow_step",
       "name": "Run standard frontend quality gate",
       "resources": [],
@@ -28344,7 +28818,7 @@
     },
     {
       "condition": "always()",
-      "id": "step:professional_quality_gate.yml:professional_quality_checks:23",
+      "id": "step:professional_quality_gate.yml:professional_quality_checks:24",
       "kind": "workflow_step",
       "name": "Clean isolated runner state",
       "resources": [],
@@ -28474,23 +28948,15 @@
       "condition": "",
       "id": "step:professional_quality_gate.yml:python310_runtime_compatibility:2",
       "kind": "workflow_step",
-      "name": "Classify change risk",
-      "resources": [],
-      "uses": ""
-    },
-    {
-      "condition": "github.event_name == 'schedule' || steps.risk.outputs.professional_mode == 'full'",
-      "id": "step:professional_quality_gate.yml:python310_runtime_compatibility:3",
-      "kind": "workflow_step",
       "name": "Install Python 3.10",
       "resources": [],
       "uses": "actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065"
     },
     {
-      "condition": "github.event_name == 'schedule' || steps.risk.outputs.professional_mode == 'full'",
-      "id": "step:professional_quality_gate.yml:python310_runtime_compatibility:4",
+      "condition": "",
+      "id": "step:professional_quality_gate.yml:python310_runtime_compatibility:3",
       "kind": "workflow_step",
-      "name": "Verify production admin identity tool on Python 3.10",
+      "name": "Verify selected production tools on Python 3.10",
       "resources": [],
       "uses": ""
     },
@@ -29085,5 +29551,5 @@
     }
   ],
   "schema": "change_impact_verification.execution_graph.v1",
-  "source_head": "855942e1c44c858581c335a96d508ce0aeed811c"
+  "source_head": "89be717d2de62729ef4333e3988cc9089592acf3"
 }

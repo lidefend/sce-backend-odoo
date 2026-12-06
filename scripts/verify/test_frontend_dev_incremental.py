@@ -3370,7 +3370,9 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             "scripts/ops/test_change_impact_planner.py",
             "scripts/ops/test_change_impact_graph.py",
             "scripts/ops/test_change_impact_evidence.py",
+            "scripts/ops/test_validation_plan.py",
             "scripts/ops/typescript_change_facts.mjs",
+            "scripts/ops/validation_plan.py",
         ):
             with self.subTest(path=path):
                 self.assertEqual(
@@ -3378,6 +3380,7 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
                     [
                         "verify.change_impact.acceptance",
                         "verify.change_impact.plan.unit",
+                        "verify.validation.plan.unit",
                     ],
                 )
 

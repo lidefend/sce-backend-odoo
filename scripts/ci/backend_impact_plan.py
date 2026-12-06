@@ -55,6 +55,8 @@ CONTROL_PLANE = {
     'scripts/ci/backend_iteration_lanes.py': 'verify.backend_iteration_lanes.unit',
     'scripts/ci/test_backend_iteration_lanes.py': 'verify.backend_iteration_lanes.unit',
     'scripts/ci/backend_suite_plan.py': 'verify.ci.workflow.contract',
+    'scripts/ops/test_validation_plan.py': 'verify.validation.plan.unit',
+    'scripts/ops/validation_plan.py': 'verify.validation.plan.unit',
     'scripts/ci/backend_test_receipt.py': 'verify.ci.workflow.contract',
     'scripts/ci/ci_risk_classifier.py': 'verify.ci.workflow.contract',
     'scripts/ci/main_full_release_dispatch.py': 'verify.ci.scheduled_gates',
