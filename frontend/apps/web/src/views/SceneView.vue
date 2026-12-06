@@ -630,13 +630,23 @@ function openHandlingEntry(item: HandlingEntryItem) {
     reportHandlingEntryContractGap(item);
     return;
   }
+  if (resolvedAction.sceneKey) {
+    const targetScene = getSceneByKey(resolvedAction.sceneKey);
+    void router.push(buildCanonicalSceneRouteTarget(resolvedAction.sceneKey, {
+      scene: targetScene,
+      query: asRouteQuery(navigationQuery({
+        menu_id: Number(resolvedAction.menuId || 0) || undefined,
+        action_id: resolvedAction.actionId,
+      })),
+      menuId: resolvedAction.menuId,
+      actionId: resolvedAction.actionId,
+    }));
+    return;
+  }
   const actionQuery = asRouteQuery(navigationQuery({
     menu_id: Number(resolvedAction.menuId || 0) || undefined,
     action_id: resolvedAction.actionId,
   }));
-  if (resolvedAction.sceneKey) {
-    actionQuery.scene_key = resolvedAction.sceneKey;
-  }
   void router.push({
     path: `/a/${resolvedAction.actionId}`,
     query: actionQuery,
