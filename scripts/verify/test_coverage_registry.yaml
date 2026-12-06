@@ -896,6 +896,15 @@ entries:
   gate: 'make:verify.contract.native_context.orm :: /TestNativeContextConfigurationRegression (class selection)'
   reason: Targeted native context regression selected by the affected local iteration mapping;
     full configuration audit remains a separate explicit entry.
+- group: native_model_field_projection_evidence
+  kind: odoo_tag
+  status: on-demand
+  owner: platform-team
+  dispose: class-selected
+  gate: 'python3:scripts/ci/contract_mechanism_impact.py --field-test :: /smart_core:TestNativeModelFieldProjectionEvidence'
+  reason: Selected only for a proven changed native field declaration scope. The
+    test installs the owning module, reconciles the installed field with the changed
+    declaration and verifies the production Contract V2 descriptor projection.
 - group: native_occurrence_contract
   kind: odoo_tag
   status: on-demand

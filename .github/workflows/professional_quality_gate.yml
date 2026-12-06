@@ -398,6 +398,8 @@ jobs:
 
       - name: Execute configuration fact projection
         if: env.CONFIGURATION_FACT_SCOPE_JSON != '' && env.CONFIGURATION_FACT_SCOPE_JSON != 'null'
+        env:
+          SC_CONFIGURATION_FACT_EVIDENCE_DIR: ${{ runner.temp }}/configuration-fact-validation
         run: |
           set -euo pipefail
           evidence="${RUNNER_TEMP}/configuration-fact-validation"
@@ -405,8 +407,7 @@ jobs:
           printf '%s\n' "${CONFIGURATION_FACT_SCOPE_JSON}" > "${evidence}/scope.json"
           python3 scripts/ci/contract_mechanism_impact.py \
             --configuration-test \
-            --scope-json "${CONFIGURATION_FACT_SCOPE_JSON}" \
-            2>&1 | tee "${evidence}/execution.log"
+            --scope-json "${CONFIGURATION_FACT_SCOPE_JSON}"
           {
             echo "## Configuration fact validation"
             echo ""
@@ -427,6 +428,8 @@ jobs:
         if: >-
           env.NATIVE_FIELD_SCOPE_JSON != '' &&
           env.NATIVE_FIELD_SCOPE_JSON != 'null'
+        env:
+          SC_NATIVE_FIELD_EVIDENCE_DIR: ${{ runner.temp }}/native-field-validation
         run: |
           set -euo pipefail
           evidence="${RUNNER_TEMP}/native-field-validation"
@@ -434,8 +437,7 @@ jobs:
           printf '%s\n' "${NATIVE_FIELD_SCOPE_JSON}" > "${evidence}/scope.json"
           python3 scripts/ci/contract_mechanism_impact.py \
             --field-test \
-            --scope-json "${NATIVE_FIELD_SCOPE_JSON}" \
-            2>&1 | tee "${evidence}/execution.log"
+            --scope-json "${NATIVE_FIELD_SCOPE_JSON}"
           {
             echo "## Native field contract validation"
             echo ""
@@ -902,10 +904,17 @@ jobs:
           test "${OWNED_LOGIC_RESULT}" = success
 
       - name: Enforce complete backend closure
+        env:
+          BACKEND_CLOSURE_REQUIRED: ${{ needs.professional_authorization.outputs.backend_closure_required }}
+          EVENT_NAME: ${{ github.event_name }}
         run: |
           set -euo pipefail
-          test "${{ needs.professional_authorization.outputs.backend_closure_required }}" = true || \
-            test "${{ needs.professional_authorization.outputs.backend_closure_required }}" = false
+          if [ "${EVENT_NAME}" = pull_request ]; then
+            test "${BACKEND_CLOSURE_REQUIRED}" = true || \
+              test "${BACKEND_CLOSURE_REQUIRED}" = false
+          else
+            test -z "${BACKEND_CLOSURE_REQUIRED}"
+          fi
 
       - name: Enforce affected backend execution
         env:

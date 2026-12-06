@@ -1,0 +1,64 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "VALIDATION-R3-FINAL-20261206",
+    "title": "Validation R3 final closure",
+    "status": "active",
+    "formal_product_layer": "P4",
+    "layer_target": "Validation responsibility execution and release evidence",
+    "module": [
+      ".github/workflows",
+      "addons/smart_core/tests",
+      "addons/smart_construction_core/tests",
+      "config/ci",
+      "scripts/ci",
+      "scripts/ops"
+    ],
+    "standard_vs_user_specific": "platform_engineering_standard",
+    "objective": "Close the remaining field semantic mapping, multi-module execution, Release L3 evidence, configuration/field proof and responsibility routing gaps without changing product behavior.",
+    "why_here": "The findings are P4 validation governance defects after #1148 merge.",
+    "why_not_elsewhere": [
+      "No Scene, Contract V2 or frontend product semantics are changed.",
+      "Odoo installation, ORM, ACL and native view mechanics remain platform prerequisites.",
+      "No full module ORM suite is restored."
+    ],
+    "blast_radius": {
+      "paths": [
+        ".agent/active-runs.json",
+        ".agent/goals/VALIDATION-R3-FINAL-20261206.yaml",
+        ".agent/runs/VALIDATION-R3-FINAL-20261206/run.json",
+        ".github/workflows/professional_quality_gate.yml",
+        "addons/smart_core/tests/test_odoo_native_alignment_boundaries.py",
+        "addons/smart_construction_core/tests/test_p0_contract_producer_p0a.py",
+        "config/ci/owned_logic_responsibility_v1.json",
+        "config/ci/release_business_completion_v1.json",
+        "docs/ops/iterations/validation_r3_final_20261206.md",
+        "scripts/ci/contract_mechanism_impact.py",
+        "scripts/ci/release_business_completion.py",
+        "scripts/ci/test_contract_mechanism_impact.py",
+        "scripts/ci/test_release_business_completion.py",
+        "scripts/ops/owned_logic_validation.py",
+        "scripts/ci/test_owned_logic_validation.py"
+      ],
+      "product_behavior": "No product runtime, contract output or UI behavior change"
+    },
+    "acceptance": [
+      "Positional Odoo field arguments are mapped or block the scope.",
+      "Each changed module executes field projection in an installed environment for that module.",
+      "Release L3 evidence is parsed from the actual Odoo execution log and matches receipt, database and hashes.",
+      "Configuration and field scopes produce real local.test receipts and logs.",
+      "Main push professional verdict handles non-PR backend closure output.",
+      "Responsibility fixtures route to their declared selectors.",
+      "Exact-head required checks pass before merge."
+    ],
+    "exclusions": [
+      "Product source changes",
+      "Full module ORM",
+      "Persistent database writes",
+      "Deployment",
+      "Weakening protected checks"
+    ],
+    "rollback": "Revert the independent P4 R3 follow-up PR.",
+    "run": ".agent/runs/VALIDATION-R3-FINAL-20261206/run.json"
+  }
+}

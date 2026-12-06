@@ -22,6 +22,17 @@ RESPONSIBILITY_SELECTORS = {
     "owned_logic_channel",
 }
 OWNERSHIP_FLAGS = {"backend_runtime", "frontend_runtime", "control_plane"}
+EXPECTED_CATEGORIES = {
+    "contract_producer",
+    "industry_business_model",
+    "acl_record_rule",
+    "business_workflow",
+    "configuration_fact",
+    "native_model_field",
+    "frontend_component",
+    "shared_contract_runtime",
+    "ci_release_tooling",
+}
 
 
 class BaselineError(ValueError):
@@ -84,7 +95,7 @@ def load_responsibility_matrix(
     if payload.get("schema_version") != "owned-logic-responsibility/v1":
         raise BaselineError("owned-logic responsibility schema is invalid")
     categories = payload.get("categories")
-    if not isinstance(categories, dict) or not categories:
+    if not isinstance(categories, dict) or set(categories) != EXPECTED_CATEGORIES:
         raise BaselineError("owned-logic responsibility categories are missing")
     selector_contracts = payload.get("impact_selector_contracts")
     if not isinstance(selector_contracts, dict) or set(selector_contracts) != RESPONSIBILITY_SELECTORS:
@@ -145,6 +156,36 @@ def load_responsibility_matrix(
                 or not (ROOT / relative).is_file()
             ):
                 raise BaselineError(f"missing responsibility execution entrypoint: {relative}")
+        routing = category.get("routing_fixture")
+        if not isinstance(routing, dict):
+            raise BaselineError(f"responsibility routing fixture is missing: {name}")
+        fixture_path = routing.get("path")
+        if (
+            not isinstance(fixture_path, str)
+            or Path(fixture_path).is_absolute()
+            or ".." in Path(fixture_path).parts
+            or not (ROOT / fixture_path).is_file()
+            or (ROOT / fixture_path).is_symlink()
+        ):
+            raise BaselineError(f"responsibility routing fixture path is invalid: {name}")
+        fixture_flags = routing.get("ownership_flags")
+        if (
+            not isinstance(fixture_flags, list)
+            or not fixture_flags
+            or any(flag not in OWNERSHIP_FLAGS for flag in fixture_flags)
+            or not set(fixture_flags).issubset(flags)
+        ):
+            raise BaselineError(
+                f"responsibility routing fixture flags are invalid: {name}"
+            )
+        obligation_target = category.get("obligation_target")
+        if (
+            not isinstance(obligation_target, str)
+            or not TARGET.fullmatch(obligation_target)
+        ):
+            raise BaselineError(
+                f"responsibility obligation target is invalid: {name}"
+            )
         if not selected and not category.get("additional_obligation"):
             raise BaselineError(f"responsibility category has no executable obligation: {name}")
         categories_by_selector[category["impact_selector"]].append(name)
@@ -210,6 +251,48 @@ def validate_responsibility_execution(payload: dict, *, root: Path = ROOT) -> No
         if result.returncode or not (result.stdout.strip() or result.stderr.strip()):
             raise BaselineError(
                 f"responsibility selector has no assertion recipe: {selector}"
+            )
+    for name, category in payload["categories"].items():
+        routing = category["routing_fixture"]
+        path = routing["path"]
+        ownership = ci_path_ownership.classify_paths([path])
+        if ownership.invalid_paths or ownership.unknown_paths:
+            raise BaselineError(
+                f"responsibility routing fixture is not mapped: {name}:{path}"
+            )
+        actual_flags = {
+            flag
+            for flag, changed in (
+                ("backend_runtime", ownership.backend_runtime_changed),
+                ("frontend_runtime", ownership.frontend_runtime_changed),
+                ("control_plane", ownership.control_plane_changed),
+            )
+            if changed
+        }
+        expected_flags = set(routing["ownership_flags"])
+        if actual_flags != expected_flags:
+            raise BaselineError(
+                f"responsibility routing fixture flags drifted: {name}: "
+                f"{sorted(actual_flags)} != {sorted(expected_flags)}"
+            )
+        selector_flags = set(
+            payload["impact_selector_contracts"][category["impact_selector"]][
+                "ownership_flags"
+            ]
+        )
+        if not selector_flags.intersection(actual_flags):
+            raise BaselineError(
+                f"responsibility routing fixture cannot reach selector: {name}"
+            )
+        result = subprocess.run(
+            ["make", "-n", "--no-print-directory", category["obligation_target"]],
+            cwd=root,
+            text=True,
+            capture_output=True,
+        )
+        if result.returncode or not (result.stdout.strip() or result.stderr.strip()):
+            raise BaselineError(
+                f"responsibility obligation target has no recipe: {name}"
             )
 
 

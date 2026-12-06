@@ -2,13 +2,13 @@
   "version": 1,
   "generated_by": "scripts/verify/test_coverage_registry_audit.py --export",
   "counts": {
-    "odoo_tags": 251,
+    "odoo_tags": 252,
     "gated": 5,
-    "on_demand": 120,
+    "on_demand": 121,
     "unwired": 126,
-    "odoo_tag_declarations": 499,
+    "odoo_tag_declarations": 500,
     "gated_declarations": 111,
-    "uncovered_declarations": 388,
+    "uncovered_declarations": 389,
     "ci_unit_scripts": 31,
     "ci_unit_scripts_wired": 31,
     "ci_unit_scripts_unwired": 0
@@ -1912,6 +1912,20 @@
       "owner": "construction-product",
       "evidence": [
         "make:verify.contract.native_context.orm :: /TestNativeContextConfigurationRegression (class selection)"
+      ],
+      "disposition": "class-selected"
+    },
+    {
+      "group": "native_model_field_projection_evidence",
+      "status": "on-demand",
+      "kind": "odoo_tag",
+      "declarations": 1,
+      "files": [
+        "addons/smart_core/tests/test_odoo_native_alignment_boundaries.py"
+      ],
+      "owner": "platform-team",
+      "evidence": [
+        "scripts/ci/test_contract_mechanism_impact.py :: /TestNativeModelFieldProjectionEvidence (class selection)"
       ],
       "disposition": "class-selected"
     },

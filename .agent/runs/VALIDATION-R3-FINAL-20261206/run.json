@@ -1,0 +1,114 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "2a579b92f078963cd013865a46f4f670b09348de",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/VALIDATION-R3-FINAL-20261206.yaml",
+    ".agent/runs/VALIDATION-R3-FINAL-20261206/run.json",
+    ".github/workflows/professional_quality_gate.yml",
+    "addons/smart_core/tests/test_odoo_native_alignment_boundaries.py",
+    "addons/smart_construction_core/tests/test_configuration_fact_validity.py",
+    "addons/smart_construction_core/tests/test_p0_contract_producer_p0a.py",
+    "addons/smart_construction_core/tests/test_product_capability_contract_matrix.py",
+    "config/ci/owned_logic_responsibility_v1.json",
+    "config/ci/release_business_completion_v1.json",
+    "docs/audit/test_coverage_registry/test_coverage_registry.json",
+    "docs/ops/iterations/validation_r3_final_20261206.md",
+    "scripts/ci/contract_mechanism_impact.py",
+    "scripts/ci/release_business_completion.py",
+    "scripts/ci/test_ci_risk_workflow_contract.py",
+    "scripts/ci/test_contract_mechanism_impact.py",
+    "scripts/ci/test_main_full_release_evidence.py",
+    "scripts/ci/test_release_business_completion.py",
+    "scripts/ops/owned_logic_validation.py",
+    "scripts/ci/test_owned_logic_validation.py",
+    "scripts/verify/test_coverage_registry.yaml"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "existing unittests, local.test isolated installations, and exact-head GitHub checks; no persistent data or deployment"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Validate field semantics, selector routing, Release evidence parsing, workflows and exact installed-field/configuration probes."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Prove the R3 follow-up on its exact head against current main."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI",
+      "reason": "This P4 follow-up does not claim mainline release qualification or deployment."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json",
+    "channel": "tooling"
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend shared-contract checks consume the backend receipt for the same identity."
+    }
+  },
+  "checks": {
+    "workflow": {
+      "target": "verify.ci.workflow.contract",
+      "inputs": [
+        ".github/workflows/professional_quality_gate.yml",
+        "scripts/ci"
+      ],
+      "kind": "offline"
+    },
+    "field_delta": {
+      "target": "verify.contract.mechanism_impact.unit",
+      "inputs": [
+        "scripts/ci/contract_mechanism_impact.py",
+        "scripts/ci/test_contract_mechanism_impact.py"
+      ],
+      "kind": "offline"
+    },
+    "release": {
+      "target": "verify.ci.main_full_release.unit",
+      "inputs": [
+        "scripts/ci/main_full_release_evidence.py",
+        "scripts/ci/test_main_full_release_evidence.py",
+        "scripts/ci/release_business_completion.py",
+        "scripts/ci/test_release_business_completion.py"
+      ],
+      "kind": "offline"
+    },
+    "responsibility": {
+      "target": "verify.owned_logic_validation.unit",
+      "inputs": [
+        "config/ci/owned_logic_responsibility_v1.json",
+        "scripts/ops/owned_logic_validation.py",
+        "scripts/ci/test_owned_logic_validation.py"
+      ],
+      "kind": "offline"
+    },
+    "coverage_registry": {
+      "target": "verify.test.coverage.registry",
+      "inputs": [
+        "addons/smart_core/tests",
+        "docs/audit/test_coverage_registry/test_coverage_registry.json",
+        "scripts/verify/test_coverage_registry.yaml",
+        "scripts/verify/test_coverage_registry_audit.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Commit the frozen candidate, rerun Release L3 from the clean HEAD, then publish the exact-head P4 PR.",
+  "id": "VALIDATION-R3-FINAL-20261206",
+  "branch": "fix/validation-r3-final-20261206",
+  "status": "active",
+  "goal": ".agent/goals/VALIDATION-R3-FINAL-20261206.yaml",
+  "record": "docs/ops/iterations/validation_r3_final_20261206.md"
+}

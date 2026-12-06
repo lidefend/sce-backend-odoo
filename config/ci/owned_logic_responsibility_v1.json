@@ -21,6 +21,7 @@
       "assertion_target": "verify.contract.mechanism_impact.unit",
       "ownership_flags": [
         "backend_runtime",
+        "frontend_runtime",
         "control_plane"
       ]
     },
@@ -49,7 +50,14 @@
         "verify.unified_page_contract.v2.assembler",
         "verify.unified_page_contract.v2.schema"
       ],
-      "additional_obligation": "Run the affected producer, schema and consumer tests on every contract-structure change."
+      "additional_obligation": "Run the affected producer, schema and consumer tests on every contract-structure change.",
+      "obligation_target": "verify.ci.backend_impact_plan.unit",
+      "routing_fixture": {
+        "path": "addons/smart_core/core/page_block_data_contract.py",
+        "ownership_flags": [
+          "backend_runtime"
+        ]
+      }
     },
     "industry_business_model": {
       "owner": "P1",
@@ -61,7 +69,14 @@
         "scripts/ci/backend_impact_plan.py"
       ],
       "owned_targets": [],
-      "additional_obligation": "Run the owning changed tests or module baseline selected from the exact source diff."
+      "additional_obligation": "Run the owning changed tests or module baseline selected from the exact source diff.",
+      "obligation_target": "verify.ci.backend_impact_plan.unit",
+      "routing_fixture": {
+        "path": "addons/smart_construction_core/models/support/contract_business.py",
+        "ownership_flags": [
+          "backend_runtime"
+        ]
+      }
     },
     "acl_record_rule": {
       "owner": "P1",
@@ -74,7 +89,14 @@
         "scripts/ci/contract_mechanism_impact.py"
       ],
       "owned_targets": [],
-      "additional_obligation": "Run positive and negative authorization coverage for the changed ACL or record rule."
+      "additional_obligation": "Run positive and negative authorization coverage for the changed ACL or record rule.",
+      "obligation_target": "verify.contract.mechanism_impact.unit",
+      "routing_fixture": {
+        "path": "addons/smart_construction_core/security/ir.model.access.csv",
+        "ownership_flags": [
+          "backend_runtime"
+        ]
+      }
     },
     "business_workflow": {
       "owner": "P1",
@@ -86,7 +108,14 @@
         "scripts/ci/backend_impact_plan.py"
       ],
       "owned_targets": [],
-      "additional_obligation": "Run legal and illegal state-transition coverage plus required readback."
+      "additional_obligation": "Run legal and illegal state-transition coverage plus required readback.",
+      "obligation_target": "verify.ci.backend_impact_plan.unit",
+      "routing_fixture": {
+        "path": "addons/smart_construction_core/models/support/workflow_contract_service.py",
+        "ownership_flags": [
+          "backend_runtime"
+        ]
+      }
     },
     "configuration_fact": {
       "owner": "P1/P2/P3",
@@ -100,7 +129,14 @@
         ".github/workflows/professional_quality_gate.yml"
       ],
       "owned_targets": [],
-      "additional_obligation": "Prove installation-ready effective facts and their affected contract projection."
+      "additional_obligation": "Prove installation-ready effective facts and their affected contract projection.",
+      "obligation_target": "verify.contract.mechanism_impact.unit",
+      "routing_fixture": {
+        "path": "addons/smart_construction_core/views/core/project_views.xml",
+        "ownership_flags": [
+          "backend_runtime"
+        ]
+      }
     },
     "native_model_field": {
       "owner": "P0/P1",
@@ -113,7 +149,14 @@
         ".github/workflows/professional_quality_gate.yml"
       ],
       "owned_targets": [],
-      "additional_obligation": "Prove the changed installed field declaration and its Contract V2 descriptor projection; block dynamic semantics without an explicit mapping."
+      "additional_obligation": "Prove the changed installed field declaration and its Contract V2 descriptor projection; block dynamic semantics without an explicit mapping.",
+      "obligation_target": "verify.contract.mechanism_impact.unit",
+      "routing_fixture": {
+        "path": "addons/smart_construction_core/models/support/business_entity.py",
+        "ownership_flags": [
+          "backend_runtime"
+        ]
+      }
     },
     "frontend_component": {
       "owner": "frontend",
@@ -131,7 +174,14 @@
         "verify.frontend.contract_shape_projection.unit",
         "verify.frontend.contract_v2_runtime_policy.unit"
       ],
-      "additional_obligation": "Run the affected component, page and runtime tests selected by the frontend risk lane."
+      "additional_obligation": "Run the affected component, page and runtime tests selected by the frontend risk lane.",
+      "obligation_target": "verify.frontend.dev.incremental.unit",
+      "routing_fixture": {
+        "path": "frontend/apps/web/src/components/design-system/ScDialog.vue",
+        "ownership_flags": [
+          "frontend_runtime"
+        ]
+      }
     },
     "shared_contract_runtime": {
       "owner": "P0/frontend",
@@ -152,7 +202,14 @@
         "verify.scene.shell_compiler.unit",
         "verify.unified_page_contract.v2.assembler"
       ],
-      "additional_obligation": "Run affected cross-page and browser journeys only when the runtime behavior is declared in scope."
+      "additional_obligation": "Run affected cross-page and browser journeys only when the runtime behavior is declared in scope.",
+      "obligation_target": "verify.contract.mechanism_impact.unit",
+      "routing_fixture": {
+        "path": "frontend/apps/web/src/app/contracts/unifiedPageContractV2.ts",
+        "ownership_flags": [
+          "frontend_runtime"
+        ]
+      }
     },
     "ci_release_tooling": {
       "owner": "P4",
@@ -170,7 +227,14 @@
         "verify.frontend.dev.incremental.unit",
         "verify.owned_logic_validation.unit"
       ],
-      "additional_obligation": "Run workflow, selector, target-integrity and exact-head release evidence checks."
+      "additional_obligation": "Run workflow, selector, target-integrity and exact-head release evidence checks.",
+      "obligation_target": "verify.ci.workflow.contract",
+      "routing_fixture": {
+        "path": "scripts/ci/ci_risk_classifier.py",
+        "ownership_flags": [
+          "control_plane"
+        ]
+      }
     }
   },
   "platform_prerequisites": [
