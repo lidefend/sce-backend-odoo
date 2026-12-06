@@ -3187,7 +3187,6 @@ RULES = (
         "verify.workflow_action_semantics.guard",
     )),
     Rule((
-        "addons/smart_construction_scene/tests/__init__.py",
         "addons/smart_construction_scene/tests/test_company_route_scope_cache.py",
     ), (
         "verify.scene.company_route_scope_cache.orm",
@@ -4315,8 +4314,10 @@ RULES = (
         "verify.workflow_action_semantics.guard",
     ), exact_paths=True, override=True),
     Rule((
+        "addons/smart_construction_scene/tests/__init__.py",
         "addons/smart_construction_scene/tests/test_scene_contract_v2_delivery_orm.py",
     ), (
+        "verify.scene_contract.v2.atomic_native.orm",
         "verify.test.coverage.registry",
     ), exact_paths=True, override=True),
     Rule((

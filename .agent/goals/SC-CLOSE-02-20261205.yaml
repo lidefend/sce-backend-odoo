@@ -95,6 +95,7 @@ goal:
     - no My Work data unification
     - no business metric calculation changes
     - no budget, deployment, database or persistent data changes
-    - local ORM is deferred to exact-head remote integration for this batch
+    - generic module/class ORM regression is deferred to exact-head remote integration
+    - exact installed-fact-to-contract and contract-to-frontend chain evidence remains required locally
   rollback: Revert the Scene native-target admission, project.management declaration, frontend projection and focused guards together.
   next_exact_step: Validate the synchronized Atomic Scene candidate against main d53c7bfa1, commit the baseline/scope update, freeze generated evidence, push the exact HEAD, and complete exact-head remote verification.

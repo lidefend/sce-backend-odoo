@@ -128,7 +128,7 @@
     "local_targeted": {
       "status": "required",
       "entrypoint": "make ci.local.iteration",
-      "reason": "Validate precise Scene/native target admission, Contract V2 assembly, frontend record-context projection, generated inventories and affected CI selector tooling."
+      "reason": "Validate module installation plus effective database facts to generated Contract V2 and frontend consumption; generic module/class regressions are not local proof."
     },
     "remote_integration": {
       "status": "required",

@@ -2915,6 +2915,18 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             ]),
             ["verify.scene.company_route_scope_cache.orm"],
         )
+        for path in (
+            "addons/smart_construction_scene/tests/__init__.py",
+            "addons/smart_construction_scene/tests/test_scene_contract_v2_delivery_orm.py",
+        ):
+            with self.subTest(path=path):
+                self.assertEqual(
+                    select_targets([path]),
+                    [
+                        "verify.scene_contract.v2.atomic_native.orm",
+                        "verify.test.coverage.registry",
+                    ],
+                )
         self.assertEqual(
             select_targets([
                 "addons/smart_construction_core/data/product_menu_source.json",
