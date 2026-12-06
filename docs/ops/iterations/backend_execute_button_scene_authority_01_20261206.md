@@ -40,6 +40,9 @@ Out of scope:
 - Request meta `scene_key` is forwarded to the fresh Contract V2 load.
 - The assembled contract cache input digest and cache version are re-pinned for
   the changed assembly input.
+- The backend focused planner maps `execute_button.py` to the existing
+  `TestBusinessRole` independent audit, which exercises role-assignment action
+  execution through the same handler.
 - Existing action/button, status and route-authority checks remain intact.
 - Focused smart_core tests are non-zero and passing.
 - Representative Practice activation no longer fails with

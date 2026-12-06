@@ -8,6 +8,7 @@
     "addons/smart_core/handlers/execute_button.py",
     "addons/smart_core/handlers/ui_contract_v2.py",
     "addons/smart_core/tests/test_execute_button_server_action_boundaries.py",
+    "config/ci/backend_module_runtime_weights_v1.json",
     "docs/ops/iterations/backend_execute_button_scene_authority_01_20261206.md",
     "scripts/verify/unified_page_contract_v2_assembler_guard.py"
   ],

@@ -41,6 +41,7 @@
         "target": "verify.business_role.orm",
         "runtime_inputs": [
           "addons/smart_core/handlers/api_data.py",
+        "addons/smart_core/handlers/execute_button.py",
           "addons/smart_construction_core/models/support/business_role.py",
           "addons/smart_construction_core/models/support/business_role_change.py",
           "addons/smart_construction_core/services/product_default_roles.py"
