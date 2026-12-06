@@ -112,6 +112,21 @@ function findActionNodeByModel(nodes: NavNode[], model: string): NavNode | null 
   return walk(nodes);
 }
 
+function findActionNodeByActionId(nodes: NavNode[], actionId: number): NavNode | null {
+  if (actionId <= 0) return null;
+  const walk = (items: NavNode[]): NavNode | null => {
+    for (const node of items) {
+      if (positiveInteger(node.meta?.action_id) === actionId) return node;
+      if (node.children?.length) {
+        const found = walk(node.children);
+        if (found) return found;
+      }
+    }
+    return null;
+  };
+  return walk(nodes);
+}
+
 function nodeSceneKey(node: NavNode | null | undefined): string {
   if (!node) return '';
   const extended = node as NavNode & {
@@ -152,16 +167,23 @@ export function resolveSceneActionTarget(
   const explicitActionId = positiveInteger(target.action_id);
   if (explicitActionId > 0) {
     const targetRoute = String(target.route || '').trim();
+    const explicitMenuId = positiveInteger(target.menu_id);
+    const explicitNode = (
+      explicitMenuId > 0 ? findMenuNode(menuTree, explicitMenuId) : null
+    ) || findActionNodeByActionId(menuTree, explicitActionId);
+    const explicitSceneKey = (
+      nodeSceneKey(explicitNode) || String(target.scene_key || '').trim()
+    );
     if (sceneKey && routePathOnly(targetRoute) === `/s/${sceneKey}`) {
       return withSceneKey(
         { actionId: explicitActionId, menuId: positiveInteger(target.menu_id) || undefined },
-        String(target.scene_key || '').trim() || sceneKey,
+        explicitSceneKey || sceneKey,
       );
     }
     if (actionIsResolvable(explicitActionId)) {
       return withSceneKey(
         { actionId: explicitActionId, menuId: positiveInteger(target.menu_id) || undefined },
-        String(target.scene_key || '').trim(),
+        explicitSceneKey,
       );
     }
   }

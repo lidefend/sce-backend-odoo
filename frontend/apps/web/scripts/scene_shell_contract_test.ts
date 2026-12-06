@@ -131,6 +131,15 @@ assert.deepEqual(
   'a child action carries the scene identity declared by its menu entry',
 );
 assert.deepEqual(
+  resolveSceneHandlingEntryTarget({ action_id: 500, menu_id: 340 }, context),
+  {
+    actionId: 500,
+    menuId: 340,
+    sceneKey: 'entry.smart_construction_core.menu_product_job_management',
+  },
+  'an explicit action target resolves its scene identity from the declared menu node',
+);
+assert.deepEqual(
   resolveSceneHandlingEntryTarget({}, {
     ...context,
     internalAction: { action_id: 400, menu_id: 340 },
@@ -149,4 +158,4 @@ assert.deepEqual(
   'the shared resolver gives explicit child identity priority over route context',
 );
 
-console.log('scene_shell_contract_test PASS native_delegate=1 entry_priority=6 record_entry=1');
+console.log('scene_shell_contract_test PASS native_delegate=1 entry_priority=7 record_entry=1');
