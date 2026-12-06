@@ -34,6 +34,8 @@ GLOBAL = ('Dockerfile*', 'docker-compose*', 'requirements*', 'odoo.conf',
 CONTROL_PLANE = {
     'config/frontend/candidate_contract_receipt_v1.schema.json':
         'verify.acceptance.evolution.binding',
+    'config/ci/owned_logic_validation_baseline_v1.json':
+        'verify.owned_logic_validation.unit',
     'config/industry_product_configuration_capability_v1.json':
         'verify.industry_product_configuration.capability',
     'config/p1_payment_request_capability_contract_v1.json':
@@ -55,6 +57,10 @@ CONTROL_PLANE = {
     'scripts/ci/backend_iteration_lanes.py': 'verify.backend_iteration_lanes.unit',
     'scripts/ci/test_backend_iteration_lanes.py': 'verify.backend_iteration_lanes.unit',
     'scripts/ci/backend_suite_plan.py': 'verify.ci.workflow.contract',
+    'scripts/ci/owned_logic_validation_plan.py': 'verify.owned_logic_validation.unit',
+    'scripts/ci/test_owned_logic_validation.py': 'verify.owned_logic_validation.unit',
+    'scripts/ci/test_owned_logic_validation_plan.py': 'verify.owned_logic_validation.unit',
+    'scripts/ops/owned_logic_validation.py': 'verify.owned_logic_validation.unit',
     'scripts/ops/test_validation_plan.py': 'verify.validation.plan.unit',
     'scripts/ops/validation_plan.py': 'verify.validation.plan.unit',
     'scripts/ops/evidence_scope.py': 'verify.evidence.identity.unit',
@@ -111,8 +117,10 @@ REGISTRY_AUDIT_SELECTOR_PATHS = {
     'make/ci.mk',
     'make/contract.mk',
     'make/frontend.mk',
+    'config/ci/owned_logic_validation_baseline_v1.json',
     'scripts/ci/backend_impact_plan.py',
     'scripts/ci/ci_risk_classifier.py',
+    'scripts/ci/owned_logic_validation_plan.py',
     'scripts/verify/frontend_dev_incremental.py',
     'scripts/verify/test_coverage_registry.yaml',
     'scripts/verify/test_coverage_registry_audit.py',
