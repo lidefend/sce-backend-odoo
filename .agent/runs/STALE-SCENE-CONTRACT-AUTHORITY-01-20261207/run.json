@@ -7,6 +7,8 @@
     ".agent/runs/STALE-SCENE-CONTRACT-AUTHORITY-01-20261207/run.json",
     "addons/smart_core/core/scene_runtime_orchestrator.py",
     "addons/smart_construction_scene/tests/test_company_route_scope_cache.py",
+    "config/ci/backend_module_runtime_weights_v1.json",
+    "scripts/ci/test_backend_suite_plan.py",
     "docs/ops/iterations/stale_scene_contract_authority_01_20261207.md"
   ],
   "environment": {
@@ -53,7 +55,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Publish the exact HEAD as a protected PR, merge after current required CI passes, deploy main, and verify practice system.init no longer contains projects.intake.",
+  "next_exact_step": "Commit the remote focused-planner mapping, push the new exact HEAD, rerun required CI, merge, deploy, and verify practice system.init no longer contains projects.intake.",
   "id": "STALE-SCENE-CONTRACT-AUTHORITY-01-20261207",
   "branch": "fix/stale-scene-contract-source-20261207",
   "status": "active",

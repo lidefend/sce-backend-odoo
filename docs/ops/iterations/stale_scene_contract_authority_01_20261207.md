@@ -32,6 +32,7 @@ fails closed when the delivered target cannot be rendered.
 | Explicit pinned rollback still uses exported contract | L2 | passed |
 | `make verify.scene.company_route_scope_cache.orm` | L2 ORM | passed, 17 tests |
 | `make ci.local.iteration` | affected local iteration | passed, 15 targets |
+| Backend focused planner exact-input replay | remote integration | passed after audit mapping |
 | Practice `system.init` no longer contains `projects.intake` | L3 runtime readback | pending |
 
 ## Verification Evidence
@@ -41,8 +42,12 @@ fails closed when the delivered target cannot be rendered.
 - Result: `ORM_RESULT_GUARD=PASS tests=17`
 - Local iteration receipt:
   `.runtime/frontend-dev-validation/executions/20261206T220443Z-1341650-136599708/receipt.json`
+- `scripts/ci/test_backend_suite_plan.py`: 92 tests passed.
+- Focused planner replay maps `scene_runtime_orchestrator.py` to
+  `TestCompanyRouteScopeCache` and `verify.scene.company_route_scope_cache.orm`.
 
 ## Next Exact Step
 
-Publish the exact HEAD as a protected PR and, after deployment, verify that
-practice `system.init` no longer contains `projects.intake`.
+Commit the planner mapping, publish the new exact HEAD, merge after required CI,
+and after deployment verify that practice `system.init` no longer contains
+`projects.intake`.
