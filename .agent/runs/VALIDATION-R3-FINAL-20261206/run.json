@@ -105,7 +105,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Commit the frozen candidate, rerun Release L3 from the clean HEAD, then publish the exact-head P4 PR.",
+  "next_exact_step": "Commit the final evidence update, rerun Release L3 on the final clean HEAD, then publish and verify the exact-head P4 PR.",
   "id": "VALIDATION-R3-FINAL-20261206",
   "branch": "fix/validation-r3-final-20261206",
   "status": "active",

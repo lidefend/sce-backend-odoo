@@ -49,6 +49,7 @@ by `backend_closure_required` being empty outside pull requests.
 | smart_core native alignment after Scene envelope fix | 81 tests PASS |
 | Release L3 four business obligations | 4 tests PASS in dirty worktree; evidence correctly rejected pending clean commit |
 | `make ci.local.iteration` | PASS; 21 targets executed, 1 reused; changed tests 109 |
+| Clean Release L3 at `c9432ad37` | 4 tests PASS; database `sc_test_bb60bf7160ce_88da8df45c55`; Receipt/log/database identities match |
 
 The temporary configuration and field mutations used for the two special
 real-database probes were restored; neither product file remains modified.
@@ -69,8 +70,7 @@ branch. `merge_policy_gate` is not an independent product failure.
 
 ## Remaining closure
 
-- Freeze and commit the exact candidate.
-- Rerun Release L3 from the clean committed candidate and verify all evidence
-  hashes.
+- Commit the final documentation and run-state update.
+- Rerun Release L3 from the final clean HEAD and verify all evidence hashes.
 - Publish an independent P4 PR and accept only checks bound to its exact HEAD.
 - Merge the P4 PR to repair main, then return to user-experience acceptance.
