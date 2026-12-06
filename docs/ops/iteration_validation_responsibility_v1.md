@@ -4,6 +4,26 @@ Status: active
 Authority: `AGENTS.md`
 BASELINE_ITERATION_EXECUTION_POLICY=v1
 
+## Local core-logic boundary
+
+Local validation proves the repository-owned logic, not Odoo platform behavior.
+Odoo installation/upgrade, ORM execution, native menu/action/view resolution and
+ACL enforcement are platform inputs. A configuration or module declaration that
+Odoo cannot load is rejected by the platform itself and does not justify a local
+ORM class regression.
+
+The active run declares the exact local proof surface in
+`validation_inclusions.targets`. Local execution is restricted to:
+
+- Contract generation and lifecycle logic.
+- Contract dispatch and frontend consumption logic.
+- Owning tests and static checks for changed verification tools.
+
+Targets outside that explicit set are not executed locally. Complete backend
+workflows may still run in exact-head PR integration or scheduled release
+validation, where they are platform integration evidence rather than a local
+replacement for Odoo mechanism tests.
+
 Before the first mutation or validation run, every executor must declare three
 separate lanes:
 

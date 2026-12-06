@@ -5367,6 +5367,26 @@ def validation_exclusion_targets(run: dict) -> set[str]:
     return set(declaration)
 
 
+def validation_inclusion_targets(run: dict) -> set[str] | None:
+    declaration = run.get("validation_inclusions")
+    if declaration is None:
+        return None
+    if isinstance(declaration, dict):
+        declaration = declaration.get("targets")
+    if not isinstance(declaration, list) or not declaration or any(
+        not isinstance(target, str) or not target.startswith("verify.")
+        for target in declaration
+    ):
+        raise RunError("validation_inclusions.targets must contain verify targets")
+    return set(declaration)
+
+
+def selected_iteration_targets(run: dict, paths: list[str]) -> set[str]:
+    included = validation_inclusion_targets(run)
+    selected = set(select_iteration_targets(paths)) if included is None else set(included)
+    return selected - validation_exclusion_targets(run)
+
+
 def iteration_plan(root: Path = ROOT, channel: str = CHANNEL_ALL) -> int:
     selected = resolve_run(root)
     if selected is None:
@@ -5377,7 +5397,7 @@ def iteration_plan(root: Path = ROOT, channel: str = CHANNEL_ALL) -> int:
     checks = check_states(root, run)
     checkpoint, checkpoint_kind, paths = iteration_scope(root, run)
     excluded = validation_exclusion_targets(run)
-    required = set(select_iteration_targets(paths)) - excluded
+    required = selected_iteration_targets(run, paths)
     registered = registered_iteration_targets(run, required)
     return print_plan(
         paths,
@@ -5388,6 +5408,7 @@ def iteration_plan(root: Path = ROOT, channel: str = CHANNEL_ALL) -> int:
         iteration_baseline_sha=checkpoint,
         iteration_baseline_kind=checkpoint_kind,
         excluded_targets=excluded,
+        included_targets=validation_inclusion_targets(run),
     )
 
 
@@ -5401,9 +5422,14 @@ def print_plan(
     iteration_baseline_sha: str = "",
     iteration_baseline_kind: str = "",
     excluded_targets: set[str] | None = None,
+    included_targets: set[str] | None = None,
 ) -> int:
     excluded_targets = excluded_targets or set()
-    full_affected = set(select_iteration_targets(paths)) - excluded_targets
+    full_affected = (
+        set(included_targets)
+        if included_targets is not None
+        else set(select_iteration_targets(paths))
+    ) - excluded_targets
     full_affected, covered_orm = coalesce_orm_targets(ROOT, sorted(full_affected))
     full_affected = set(full_affected)
     partition = channel_target_sets(full_affected, paths=paths)
@@ -6685,7 +6711,8 @@ def execute_worktree(
         checkpoint, checkpoint_kind = run["baseline_sha"], "unified_plan_baseline"
         paths = consumption["changed_paths"]
     excluded = validation_exclusion_targets(run)
-    required = set(select_iteration_targets(paths)) - excluded
+    inclusions = validation_inclusion_targets(run)
+    required = selected_iteration_targets(run, paths)
     if consumption is not None and set(consumption["targets"]) & excluded:
         raise RunError("unified required Check conflicts with local exclusions")
     checks = check_states(root, run)
@@ -6718,7 +6745,11 @@ def execute_worktree(
         offline_targets={check["target"] for check in run["checks"].values()
                          if check.get("kind") == "offline"},
         worktree_identity=governed_environment_identity(root, run, required),
-        prepared_targets=sorted(required) if consumption is not None else None,
+        prepared_targets=(
+            sorted(required)
+            if consumption is not None or inclusions is not None
+            else None
+        ),
         unified_consumption=consumption,
     )
 
@@ -6733,7 +6764,7 @@ def reuse_clean_worktree(root: Path = ROOT) -> int:
         raise RunError("selected run is closed; register/select the next task")
     paths = _paths_since(root, run["baseline_sha"])
     excluded = validation_exclusion_targets(run)
-    required = set(select_iteration_targets(paths)) - excluded
+    required = selected_iteration_targets(run, paths)
     identity = governed_environment_identity(root, run, required)
     if identity.get("worktreeClean") is not True:
         print("[local.incremental] CLEAN_REUSE not_run reason=worktree_dirty")

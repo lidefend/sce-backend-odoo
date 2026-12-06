@@ -18,6 +18,21 @@ decision:
     - Compare effective native facts with actual generated contracts using independent expectations.
     - Configuration, generation, consumption and verification-tool defects have distinct owners.
     - An inventory or a passing sample is not a complete mechanism or configuration proof.
+  local_validation_scope:
+    mode: explicit_core_logic_targets
+    platform_inputs:
+      - Odoo module installation and upgrade mechanics
+      - native ORM behavior
+      - native menu, action, view and ACL mechanics
+    required_evidence:
+      - Contract generation behavior
+      - Contract dispatch and lifecycle behavior
+      - Frontend contract consumption behavior
+      - Owning regression tests for changed validation tools
+    excluded_evidence:
+      - Re-proving generic Odoo runtime mechanisms
+      - Generic module/class ORM regression selected only from source paths
+    declaration: run.validation_inclusions
   business_execution_boundary:
     P0: generic dispatch, native authorization enforcement, protocol validation and contract compilation
     P1: industry eligibility, calculations, state transitions and business persistence

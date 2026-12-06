@@ -32,6 +32,12 @@
       "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
     }
   },
+  "validation_inclusions": {
+    "targets": [
+      "verify.REPLACE_CORE_LOGIC_TARGET"
+    ],
+    "reason": "Local validation is restricted to repository-owned contract generation, dispatch, consumption and changed-tool regression; Odoo-native mechanisms are platform inputs."
+  },
   "checks": {
     "focused": {
       "target": "verify.REPLACE_REGISTERED_TARGET",

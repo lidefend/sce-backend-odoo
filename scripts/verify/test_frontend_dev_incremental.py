@@ -37,7 +37,9 @@ from scripts.verify.frontend_dev_incremental import (
     select_channel_targets,
     select_iteration_targets,
     target_layers,
+    selected_iteration_targets,
     validation_exclusion_targets,
+    validation_inclusion_targets,
     worktree_changed_paths,
 )
 from scripts.ops.incremental_execution import current_identity, reuse_identity
@@ -52,6 +54,35 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class FrontendDevelopmentIncrementalTest(unittest.TestCase):
+    def test_validation_inclusions_limit_local_scope_to_core_targets(self) -> None:
+        run = {
+            "validation_inclusions": {
+                "targets": [
+                    "verify.unified_page_contract.v2.assembler",
+                    "verify.frontend.contract_v2_runtime_policy.unit",
+                    "verify.unrelated.orm",
+                ],
+            },
+            "validation_exclusions": {
+                "targets": ["verify.unrelated.orm"],
+            },
+        }
+        self.assertEqual(
+            validation_inclusion_targets(run),
+            {
+                "verify.unified_page_contract.v2.assembler",
+                "verify.frontend.contract_v2_runtime_policy.unit",
+                "verify.unrelated.orm",
+            },
+        )
+        self.assertEqual(
+            selected_iteration_targets(run, ["any/changed/path.py"]),
+            {
+                "verify.unified_page_contract.v2.assembler",
+                "verify.frontend.contract_v2_runtime_policy.unit",
+            },
+        )
+
     def test_unified_evidence_inputs_select_strict_and_legacy_regressions(self) -> None:
         for path in ("scripts/ops/evidence_scope.py", "scripts/ops/test_evidence_scope.py",
                      "scripts/ops/test_unified_evidence_identity.py"):
