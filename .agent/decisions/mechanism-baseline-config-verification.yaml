@@ -20,6 +20,7 @@ decision:
     - An inventory or a passing sample is not a complete mechanism or configuration proof.
   local_validation_scope:
     mode: explicit_core_logic_targets
+    starting_point: installed_ready_database_and_candidate_backend_runtime
     platform_inputs:
       - Odoo module installation and upgrade mechanics
       - native ORM behavior
@@ -32,6 +33,7 @@ decision:
     excluded_evidence:
       - Re-proving generic Odoo runtime mechanisms
       - Generic module/class ORM regression selected only from source paths
+      - Module installation or upgrade as a validation obligation
     declaration: run.validation_inclusions
   business_execution_boundary:
     P0: generic dispatch, native authorization enforcement, protocol validation and contract compilation

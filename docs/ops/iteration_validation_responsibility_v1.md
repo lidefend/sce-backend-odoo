@@ -12,6 +12,12 @@ ACL enforcement are platform inputs. A configuration or module declaration that
 Odoo cannot load is rejected by the platform itself and does not justify a local
 ORM class regression.
 
+Installation and upgrade are prerequisites resolved before validation starts.
+Once an installed-ready database and the candidate backend runtime are
+available, validation reads their effective facts and asserts that generated
+Contract V2 and frontend consumption match repository-owned expectations.
+The platform preparation itself is not recorded as validation evidence.
+
 The active run declares the exact local proof surface in
 `validation_inclusions.targets`. Local execution is restricted to:
 

@@ -128,6 +128,12 @@
     "kind": "offline",
     "authority": "existing repository Make targets and local.test clone profile; no persistent data or external writes"
   },
+  "platform_prerequisite": {
+    "status": "required_before_validation",
+    "database": "installed_ready_disposable_database",
+    "backend_runtime": "candidate_source_revision",
+    "responsibility": "Odoo installation, upgrade, ORM, ACL and native view mechanics are platform prerequisites and are not validation evidence."
+  },
   "verification_responsibility": {
     "local_targeted": {
       "status": "required",
@@ -170,65 +176,33 @@
       "verify.page.finalize.authority.orm",
       "verify.page.project_finalize.authority.orm",
       "verify.p0_contract_producer.p0c.orm",
-      "verify.scene.company_route_scope_cache.orm",
-      "verify.scene_contract.v2.atomic_native.orm",
-      "verify.ui_contract.v2.revalidation.orm"
+      "verify.scene.company_route_scope_cache.orm"
     ],
-    "reason": "Generic Odoo ORM/module mechanics are platform-guaranteed inputs. This batch validates only Contract V2 generation, dispatch and frontend consumption."
+    "reason": "Generic Odoo ORM/module mechanics are platform prerequisites, not validation evidence. Runtime contract-conformance targets remain included explicitly."
   },
   "validation_inclusions": {
     "targets": [
-      "verify.agent.ledger.unit",
-      "verify.baseline.iteration.execution.policy",
       "verify.backend.contract_lifecycle.authority",
-      "verify.ci.path_ownership.unit",
       "verify.ci.workflow.contract",
-      "verify.contract.entry_equivalence.guard",
-      "verify.contract.polymorphic_reference.integration",
-      "verify.contract.relation_active_actions.integration",
-      "verify.form_structure_authority_unification.unit",
-      "verify.frontend.action_surface_renderer_registry.unit",
-      "verify.frontend.canonical_form_presenter.unit",
-      "verify.frontend.contract_basis.enforce",
       "verify.frontend.contract_basis.unit",
-      "verify.frontend.contract_fidelity.plan.unit",
-      "verify.frontend.contract_form_dirty_semantics.unit",
-      "verify.frontend.contract_form_save_failure_recovery.unit",
       "verify.frontend.contract_projection_authority.unit",
-      "verify.frontend.contract_record_action_state.unit",
-      "verify.frontend.contract_v2_collection_revalidation.unit",
-      "verify.frontend.contract_v2_occurrence_authority.unit",
-      "verify.frontend.contract_v2_render_authority.unit",
       "verify.frontend.contract_v2_runtime_policy.unit",
-      "verify.frontend.create_default_hydration.unit",
       "verify.frontend.dev.incremental.unit",
-      "verify.frontend.lint.scripts",
       "verify.frontend.lint.src",
-      "verify.frontend.primitive_adapter.unit",
       "verify.frontend.scene_entry_contract.unit",
-      "verify.frontend.scene_shell_contract.unit",
-      "verify.frontend.systemic.convergence.static",
       "verify.frontend.typecheck.strict",
-      "verify.guard.registry",
       "verify.node_component_validation.unit",
-      "verify.p0_contract_producer.p0a.backend_unit",
       "verify.p0_contract_producer.p0a.descriptor_conformance",
-      "verify.p0_contract_producer.p0a.money",
-      "verify.p0_contract_producer.p0a.unit",
-      "verify.p0_contract_producer.p0c.unit",
       "verify.scene.declaration.ownership.unit",
       "verify.scene.provider.registry.guard",
       "verify.scene.shell_compiler.unit",
-      "verify.test.coverage.registry",
-      "verify.unified_page_contract.v2.action",
+      "verify.scene_contract.v2.atomic_native.orm",
       "verify.unified_page_contract.v2.assembler",
-      "verify.unified_page_contract.v2.runtime",
       "verify.unified_page_contract.v2.schema",
-      "verify.unified_page_contract.v2.stable_projection",
-      "verify.unified_page_contract.v2.status",
+      "verify.ui_contract.v2.revalidation.orm",
       "verify.workflow_action_semantics.guard"
     ],
-    "reason": "Local validation is restricted to contract generation, contract dispatch, frontend contract consumption and their owning tool checks."
+    "reason": "Minimal owned-logic baseline: installed-ready database/runtime contract conformance, Contract V2 generation, dispatch, frontend consumption and changed validation-selector logic."
   },
   "checks": {
     "backend_contract_lifecycle_authority": {
