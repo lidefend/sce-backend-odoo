@@ -69,15 +69,18 @@ class ReleaseConditionTests(unittest.TestCase):
             MAINLINE_REQUIRED_WORKFLOWS,
         )
 
-    def test_mainline_reuses_owned_logic_producers_without_auxiliary_modules(self) -> None:
+    def test_mainline_requires_successful_same_head_auxiliary_suite(self) -> None:
         auxiliary = ".github/workflows/auxiliary_backend_suite.yml"
-        self.assertNotIn(auxiliary, MAINLINE_REQUIRED_WORKFLOWS)
         for event in ("schedule", "workflow_dispatch"):
             rows = self.runs(event)
-            self.assertEqual(
-                self.build([row for row in rows if row["path"] != auxiliary], event=event)["status"],
-                "SATISFIED",
-            )
+            with self.subTest(event=event, case="missing"), self.assertRaisesRegex(ValueError, "missing workflows"):
+                self.build([row for row in rows if row["path"] != auxiliary], event=event)
+            for field, value in (("conclusion", "failure"), ("head_sha", "c" * 40),
+                                 ("event", "push"), ("status", "in_progress")):
+                broken = copy.deepcopy(rows)
+                next(row for row in broken if row["path"] == auxiliary)[field] = value
+                with self.subTest(event=event, field=field), self.assertRaises(ValueError):
+                    self.build(broken, event=event)
 
     def test_explicit_candidate_keeps_the_same_exact_identity(self) -> None:
         result = self.build(

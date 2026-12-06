@@ -54,7 +54,7 @@ class ReleaseCandidateGateContractTests(unittest.TestCase):
         self.assertIn("GITHUB_STEP_SUMMARY", self.workflow)
         self.assertIn("release_candidate_gate", self.workflow)
 
-    def test_all_events_use_the_same_owned_logic_producers(self) -> None:
+    def test_mainline_dependency_selection_includes_auxiliary_without_expanding_pr(self) -> None:
         workflow = yaml.safe_load(self.workflow)
         step = next(row for row in workflow["jobs"]["wait_for_candidate_checks"]["steps"]
                     if row.get("name") == "Wait for exact-head candidate checks")
@@ -67,8 +67,8 @@ class ReleaseCandidateGateContractTests(unittest.TestCase):
                     check=True,
                 )
                 names = set(result.stdout.splitlines())
-                self.assertFalse("auxiliary_backend_suite.yml" in names)
-                self.assertEqual(len(names), 4)
+                self.assertEqual("auxiliary_backend_suite.yml" in names, event != "pull_request")
+                self.assertEqual(len(names), 4 if event == "pull_request" else 5)
 
     def test_release_gate_materializes_exact_machine_readable_condition(self) -> None:
         self.assertIn("scripts/ci/release_condition.py", self.workflow)

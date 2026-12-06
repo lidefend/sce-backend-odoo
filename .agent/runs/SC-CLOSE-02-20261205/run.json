@@ -3,19 +3,11 @@
   "baseline_sha": "d53c7bfa1b75c924342d751b6c6422f9992a8c6a",
   "scope": [
     ".agent/active-runs.json",
-    ".agent/context.yaml",
-    ".agent/decisions/mechanism-baseline-config-verification.yaml",
-    ".agent/context.yaml",
     ".agent/decisions/scene-contract-delivery-closure-v1.yaml",
     ".agent/goals/SC-CLOSE-01-20261205.yaml",
     ".agent/goals/SC-CLOSE-02-20261205.yaml",
     ".agent/runs/SC-CLOSE-01-20261205/run.json",
     ".agent/runs/SC-CLOSE-02-20261205/run.json",
-    ".agent/runs/template/run.json",
-    ".github/workflows/auxiliary_backend_suite.yml",
-    ".github/workflows/frontend_release_gate.yml",
-    ".github/workflows/professional_quality_gate.yml",
-    ".github/workflows/release_candidate_gate.yml",
     "addons/smart_construction_core/tests/test_company_project_refund_feedback.py",
     "addons/smart_core/core/contract_lifecycle.py",
     "addons/smart_core/core/scene_contract_builder.py",
@@ -49,7 +41,6 @@
     "docs/architecture/unified_page_contract_v2/unified_page_contract_v2.schema.json",
     "docs/ops/iterations/sc_close_01_scene_envelope_20261205.md",
     "docs/ops/iterations/sc_close_02_unified_runtime_20261205.md",
-    "docs/ops/iteration_validation_responsibility_v1.md",
     "docs/architecture/frontend_contract_basis_ledger.json",
     "docs/architecture/inline_style_allowlist.json",
     "docs/audit/test_coverage_registry/test_coverage_registry.json",
@@ -79,7 +70,6 @@
     "make/guards.mk",
     "config/ci/backend_module_runtime_weights_v1.json",
     "config/ci/contract_generation_mechanisms_v1.json",
-    "config/ci/owned_logic_validation_baseline_v1.json",
     "config/ci/path_ownership_v1.json",
     "config/ci/risk_tiering_v1.json",
     "scripts/verify/baselines/formal_business_product_menu_policy_v1.json",
@@ -126,40 +116,19 @@
     "scripts/verify/unified_page_contract_v2_schema_guard.py",
     "scripts/ci/backend_impact_plan.py",
     "scripts/ci/backend_suite_plan.py",
-    "scripts/ci/main_full_release_dispatch.py",
-    "scripts/ci/main_full_release_evidence.py",
-    "scripts/ci/owned_logic_validation_plan.py",
-    "scripts/ci/release_condition.py",
-    "scripts/ci/test_backend_impact_plan.py",
-    "scripts/ci/test_backend_test_suite_dispatch_contract.py",
     "scripts/ci/test_backend_suite_plan.py",
     "scripts/ci/test_ci_risk_classifier.py",
-    "scripts/ci/test_ci_path_ownership.py",
-    "scripts/ci/test_ci_risk_workflow_contract.py",
-    "scripts/ci/test_main_full_release_dispatch.py",
-    "scripts/ci/test_main_full_release_evidence.py",
-    "scripts/ci/test_owned_logic_validation.py",
-    "scripts/ci/test_owned_logic_validation_plan.py",
-    "scripts/ci/test_release_candidate_gate.py",
-    "scripts/ci/test_release_condition.py",
-    "scripts/ops/owned_logic_validation.py"
+    "scripts/ci/test_ci_path_ownership.py"
   ],
   "environment": {
     "kind": "offline",
     "authority": "existing repository Make targets and local.test clone profile; no persistent data or external writes"
   },
-  "platform_prerequisite": {
-    "status": "required_before_validation",
-    "database": "installed_ready_disposable_database",
-    "backend_runtime": "candidate_source_revision",
-    "fact_authority": "production Odoo registry, menus, actions, views, ACL and runtime resolution",
-    "responsibility": "Odoo installation, upgrade, ORM, ACL and native view mechanics are platform prerequisites and are not validation evidence. Runtime conformance must use production fact resolution and the production P0 contract path; no parallel fact resolver or fixture-only oracle is authorized."
-  },
   "verification_responsibility": {
     "local_targeted": {
       "status": "required",
       "entrypoint": "make ci.local.iteration",
-      "reason": "Validate Contract V2 generation, contract dispatch and frontend consumption; Odoo-native install, ORM, ACL and view mechanics are platform inputs, not proof obligations for this batch."
+      "reason": "Validate precise Scene/native target admission, Contract V2 assembly, frontend record-context projection, generated inventories and affected CI selector tooling."
     },
     "remote_integration": {
       "status": "required",
@@ -182,28 +151,14 @@
   "owning_module_baselines": {
     "smart_core": {
       "target": "verify.smart_core.close_02.module_baseline",
-      "status": "excluded",
-      "reason": "Odoo-native module mechanics are platform-guaranteed inputs; this batch verifies Contract V2 generation and dispatch rather than re-proving Odoo."
+      "status": "deferred_remote",
+      "reason": "P0 Scene-to-native-target admission and Contract V2 behavior changes; exact-head remote owns exhaustive coverage while local runs focused non-zero contract tests."
     },
     "smart_construction_core": {
       "target": "verify.smart_construction_core.module_baseline",
-      "status": "excluded",
-      "reason": "The native action/view/ACL mechanics are platform-guaranteed inputs; product behavior is proven through Contract V2 generation, dispatch and frontend consumption."
+      "status": "deferred_remote",
+      "reason": "The project dashboard row now enters the declared Atomic native target; exact-head remote owns full module coverage."
     }
-  },
-  "validation_exclusions": {
-    "targets": [
-      "verify.local.dev.conditioned.feedback.orm",
-      "verify.page.finalize.authority.orm",
-      "verify.page.project_finalize.authority.orm",
-      "verify.p0_contract_producer.p0c.orm",
-      "verify.scene.company_route_scope_cache.orm"
-    ],
-    "reason": "Generic Odoo ORM/module mechanics are platform prerequisites, not validation evidence. Runtime contract-conformance targets remain included explicitly."
-  },
-  "validation_baseline": {
-    "id": "OWNED-LOGIC-CONTRACT-V1",
-    "path": "config/ci/owned_logic_validation_baseline_v1.json"
   },
   "checks": {
     "backend_contract_lifecycle_authority": {

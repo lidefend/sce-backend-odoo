@@ -37,9 +37,7 @@ from scripts.verify.frontend_dev_incremental import (
     select_channel_targets,
     select_iteration_targets,
     target_layers,
-    selected_iteration_targets,
     validation_exclusion_targets,
-    validation_inclusion_targets,
     worktree_changed_paths,
 )
 from scripts.ops.incremental_execution import current_identity, reuse_identity
@@ -54,62 +52,6 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class FrontendDevelopmentIncrementalTest(unittest.TestCase):
-    def test_validation_baseline_shares_one_channel_authority(self) -> None:
-        run = {
-            "validation_baseline": {
-                "id": "OWNED-LOGIC-CONTRACT-V1",
-                "path": "config/ci/owned_logic_validation_baseline_v1.json",
-                "channel": "backend",
-            },
-        }
-        targets = validation_inclusion_targets(run)
-        self.assertIn("verify.scene_contract.v2.atomic_native.orm", targets)
-        self.assertIn("verify.unified_page_contract.v2.assembler", targets)
-        self.assertNotIn("verify.frontend.typecheck.strict", targets)
-        with self.assertRaisesRegex(incremental.RunError, "baseline id mismatch"):
-            validation_inclusion_targets({
-                "validation_baseline": {
-                    "id": "OTHER-BASELINE",
-                    "path": "config/ci/owned_logic_validation_baseline_v1.json",
-                },
-            })
-        with self.assertRaisesRegex(incremental.RunError, "baseline path mismatch"):
-            validation_inclusion_targets({
-                "validation_baseline": {
-                    "id": "OWNED-LOGIC-CONTRACT-V1",
-                    "path": "config/ci/other.json",
-                },
-            })
-
-    def test_validation_inclusions_limit_local_scope_to_core_targets(self) -> None:
-        run = {
-            "validation_inclusions": {
-                "targets": [
-                    "verify.unified_page_contract.v2.assembler",
-                    "verify.frontend.contract_v2_runtime_policy.unit",
-                    "verify.unrelated.orm",
-                ],
-            },
-            "validation_exclusions": {
-                "targets": ["verify.unrelated.orm"],
-            },
-        }
-        self.assertEqual(
-            validation_inclusion_targets(run),
-            {
-                "verify.unified_page_contract.v2.assembler",
-                "verify.frontend.contract_v2_runtime_policy.unit",
-                "verify.unrelated.orm",
-            },
-        )
-        self.assertEqual(
-            selected_iteration_targets(run, ["any/changed/path.py"]),
-            {
-                "verify.unified_page_contract.v2.assembler",
-                "verify.frontend.contract_v2_runtime_policy.unit",
-            },
-        )
-
     def test_unified_evidence_inputs_select_strict_and_legacy_regressions(self) -> None:
         for path in ("scripts/ops/evidence_scope.py", "scripts/ops/test_evidence_scope.py",
                      "scripts/ops/test_unified_evidence_identity.py"):
@@ -2703,22 +2645,6 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             select_targets(["scripts/verify/test_backend_contract_lifecycle_authority_guard.py"]),
             ["verify.backend.contract_lifecycle.authority"],
         )
-        for path in (
-            "config/ci/owned_logic_validation_baseline_v1.json",
-            "scripts/ci/owned_logic_validation_plan.py",
-            "scripts/ci/test_owned_logic_validation.py",
-            "scripts/ci/test_owned_logic_validation_plan.py",
-            "scripts/ops/owned_logic_validation.py",
-        ):
-            with self.subTest(path=path):
-                self.assertEqual(
-                    select_targets([path]),
-                    ["verify.owned_logic_validation.unit"],
-                )
-        self.assertEqual(
-            select_targets(["make/dev_test.mk"]),
-            ["verify.frontend.dev.incremental.unit"],
-        )
         self.assertEqual(
             select_targets(["scripts/verify/unified_page_contract_v2_intent_guard.py"]),
             ["verify.unified_page_contract.v2.intent"],
@@ -2985,15 +2911,6 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             ]),
             ["verify.scene.company_route_scope_cache.orm"],
         )
-        for path in (
-            "addons/smart_construction_scene/tests/__init__.py",
-            "addons/smart_construction_scene/tests/test_scene_contract_v2_delivery_orm.py",
-        ):
-            with self.subTest(path=path):
-                self.assertEqual(
-                    select_targets([path]),
-                    ["verify.test.coverage.registry"],
-                )
         self.assertEqual(
             select_targets([
                 "addons/smart_construction_core/data/product_menu_source.json",

@@ -1372,11 +1372,6 @@ verify.ci.main_full_release.unit: guard.prod.forbid
 	@python3 scripts/ci/test_main_full_release_dispatch.py
 	@python3 scripts/ci/test_main_full_release_evidence.py
 
-.PHONY: verify.owned_logic_validation.unit
-verify.owned_logic_validation.unit: guard.prod.forbid
-	@python3 -m py_compile scripts/ops/owned_logic_validation.py scripts/ci/test_owned_logic_validation.py scripts/ci/owned_logic_validation_plan.py scripts/ci/test_owned_logic_validation_plan.py
-	@python3 -m unittest scripts.ci.test_owned_logic_validation scripts.ci.test_owned_logic_validation_plan
-
 .PHONY: ci.frontend_release_gate.dispatch
 PAYMENT_REQUEST_DIAGNOSTIC ?= 0
 ci.frontend_release_gate.dispatch: guard.prod.forbid
