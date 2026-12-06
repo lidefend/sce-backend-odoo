@@ -30,6 +30,7 @@ export function usePrimaryFormActionRuntime(params: {
   recordId: Ref<number>;
   reload: () => Promise<void>;
   routeMenuId: () => unknown;
+  sceneKey?: () => string;
   currentQuery?: () => Record<string, unknown>;
   saveRecord: (
     refreshPolicy?: ContractAction['refreshPolicy'],
@@ -63,6 +64,7 @@ export function usePrimaryFormActionRuntime(params: {
         meta: {
           menu_id: Number(params.routeMenuId() || 0) || undefined,
           action_id: params.actionId() || undefined,
+          scene_key: String(params.sceneKey?.() || '').trim() || undefined,
           relation_origin: relationActionOrigin(params.currentQuery?.() || {}),
           work_item_origin: workItemActionOrigin(params.currentQuery?.() || {}),
         },

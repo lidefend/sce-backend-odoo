@@ -55,6 +55,14 @@ def identity(mode: str = "candidate") -> orchestration.Identity:
 
 def generated_entry(path: Path) -> Path:
     payload = json.loads((ROOT / orchestration.ENTRY_DECLARATION).read_text())
+    for row in payload["namespace_routes"]["namespaces"]:
+        row["alias_kind"] = "path"
+        row["audience"] = (
+            "platform-admin"
+            if row.get("duty") == "platform_control"
+            else "tenant"
+        )
+        row["lifecycle_state"] = "active"
     payload["routes"].append({
         "database": "sc_tenant_alpha_dev",
         "duty": "customer_tenant_alpha",
@@ -77,6 +85,70 @@ def generated_entry(path: Path) -> Path:
 
 
 class DailyRuntimeReleaseOrchestrationTest(unittest.TestCase):
+    def test_frontend_hotfix_sequence_excludes_release_only_operations(self):
+        entry = generated_entry(ROOT / ".runtime" / "test-hotfix-runtime-entry.json")
+        args = arguments("frontend_hotfix", entry_declaration=str(entry))
+        steps = orchestration.plan_steps(
+            ROOT,
+            args,
+            identity("frontend_hotfix"),
+        )
+        self.assertEqual(
+            [step.key for step in steps],
+            [
+                "sync",
+                "frontend-build",
+                "duty-refresh",
+                "align-demo",
+                "align-platform_control",
+                "align-customer_tenant_alpha",
+                "entry-verify",
+                "build-identity-record",
+                "build-identity-verify",
+            ],
+        )
+        targets = {step.target for step in steps}
+        self.assertNotIn("daily.runtime.product_version.prepare", targets)
+        self.assertNotIn("daily.runtime.database.duty.upgrade", targets)
+        self.assertNotIn("daily.runtime.published_face.converge", targets)
+        self.assertEqual(
+            steps[5].variables["DAILY_RUNTIME_SOURCE_REVISION_BASE_URL"],
+            "http://127.0.0.1:18081/t/alpha",
+        )
+        entry.unlink()
+
+    def test_frontend_hotfix_scope_rejects_backend_contract_and_config(self):
+        with mock.patch.object(
+            orchestration,
+            "_git",
+            return_value=(
+                "frontend/apps/web/src/pages/User.vue\n"
+                "docs/ops/example.md\n"
+                "make/codex.mk\n"
+            ),
+        ):
+            self.assertEqual(
+                ("frontend/apps/web/src/pages/User.vue",),
+                orchestration.frontend_hotfix_paths(ROOT, OLD, HEAD),
+            )
+        for path in (
+            "addons/smart_core/models/res_user.py",
+            "config/ops/example.json",
+            "contracts/schema/example.json",
+        ):
+            with self.subTest(path=path), mock.patch.object(
+                orchestration,
+                "_git",
+                return_value=(
+                    "frontend/apps/web/src/pages/User.vue\n"
+                    f"{path}\n"
+                ),
+            ), self.assertRaisesRegex(
+                orchestration.ReleaseError,
+                "non-frontend product changes",
+            ):
+                orchestration.frontend_hotfix_paths(ROOT, OLD, HEAD)
+
     def test_candidate_sequence_has_the_complete_required_order(self):
         steps = orchestration.plan_steps(ROOT, arguments(), identity())
         self.assertEqual(
@@ -268,8 +340,14 @@ class DailyRuntimeReleaseOrchestrationTest(unittest.TestCase):
         makefile = (ROOT / "make" / "codex.mk").read_text(encoding="utf-8")
         self.assertIn("daily.runtime.main.release:", makefile)
         self.assertIn("daily.runtime.candidate.release:", makefile)
+        self.assertIn("daily.runtime.frontend.hotfix:", makefile)
         self.assertIn("daily_runtime_release_orchestration.py --mode main", makefile)
         self.assertIn("daily_runtime_release_orchestration.py --mode candidate", makefile)
+        self.assertIn(
+            "daily_runtime_release_orchestration.py \\\n"
+            "\t\t--mode frontend_hotfix",
+            makefile,
+        )
         self.assertIn(
             '$(if $(DAILY_RUNTIME_RELEASE_RESUME_FROM),--resume-from "$(DAILY_RUNTIME_RELEASE_RESUME_FROM)",)',
             makefile,

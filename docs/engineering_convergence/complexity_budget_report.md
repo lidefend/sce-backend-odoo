@@ -6,7 +6,7 @@ Generated from repository source files. This report is informational during the 
 
 - Scanned files: `5462`
 - Files requiring split plan: `93`
-- Files above warning threshold: `174`
+- Files above warning threshold: `175`
 
 ## Split Plan Required
 
@@ -25,7 +25,7 @@ Generated from repository source files. This report is informational during the 
 | 4538 | TypeScript source | `frontend/apps/web/src/app/contracts/v2/schema.ts` |
 | 4536 | Python source | `addons/smart_core/handlers/ui_contract_v2.py` |
 | 3967 | Python source | `scripts/ops/daily_runtime_database_duty.py` |
-| 3823 | Vue source | `frontend/apps/web/src/views/ActionView.vue` |
+| 3829 | Vue source | `frontend/apps/web/src/views/ActionView.vue` |
 | 3789 | Python source | `addons/smart_construction_core/models/core/payment_request.py` |
 | 3727 | Python source | `addons/smart_construction_core/tests/test_p0_state_closure.py` |
 | 3664 | Python source | `addons/smart_core/handlers/form_field_configuration.py` |
@@ -45,7 +45,7 @@ Generated from repository source files. This report is informational during the 
 | 2472 | Python source | `scripts/verify/test_frontend_professional_component_registry_guard.py` |
 | 2342 | Python source | `scripts/verify/backend_business_fact_model_audit.py` |
 | 2287 | Python source | `scripts/audit/build_scenario_product_organization.py` |
-| 2270 | Vue source | `frontend/apps/web/src/pages/ContractFormPage.vue` |
+| 2280 | Vue source | `frontend/apps/web/src/pages/ContractFormPage.vue` |
 | 2239 | YAML workflow | `scripts/verify/registry.yaml` |
 | 2229 | JavaScript source | `scripts/verify/local_dev_project_profile_write_browser.mjs` |
 | 2217 | Vue source | `frontend/apps/web/src/pages/ListPage.vue` |
@@ -86,7 +86,7 @@ Generated from repository source files. This report is informational during the 
 | 1666 | Python source | `scripts/verify/test_frontend_standard_preview.py` |
 | 1665 | Python source | `addons/smart_core/tests/test_native_view_parser_surfaces.py` |
 | 1652 | Python source | `scripts/release/release_publication.py` |
-| 1632 | Vue source | `frontend/apps/web/src/views/SceneView.vue` |
+| 1646 | Vue source | `frontend/apps/web/src/views/SceneView.vue` |
 | 1626 | Python source | `addons/smart_core/app_config_engine/models/app_view_config.py` |
 | 1618 | Python source | `scripts/ops/registry_audit_environment.py` |
 | 1596 | Python source | `addons/smart_construction_core/tests/test_core_extension_v2_finalize.py` |
@@ -206,6 +206,7 @@ Generated from repository source files. This report is informational during the 
 | 989 | Python source | `scripts/ci/test_backend_test_suite_dispatch_contract.py` |
 | 981 | Python source | `addons/smart_core/delivery/product_policy_catalog_sync_service.py` |
 | 976 | Python source | `scripts/release/test_locked_menu_policy_contract.py` |
+| 974 | Python source | `scripts/ops/daily_runtime_release_orchestration.py` |
 | 973 | Python source | `scripts/verify/local_dev_runtime_contract_role_matrix_probe.py` |
 | 965 | Python source | `scripts/ops/test_daily_runtime_duty_identity.py` |
 | 963 | Python source | `addons/smart_construction_core/models/core/labor_management.py` |
@@ -302,7 +303,7 @@ Generated from repository source files. This report is informational during the 
 | 4538 | split_plan_required | TypeScript source | `frontend/apps/web/src/app/contracts/v2/schema.ts` |
 | 4536 | split_plan_required | Python source | `addons/smart_core/handlers/ui_contract_v2.py` |
 | 3967 | split_plan_required | Python source | `scripts/ops/daily_runtime_database_duty.py` |
-| 3823 | split_plan_required | Vue source | `frontend/apps/web/src/views/ActionView.vue` |
+| 3829 | split_plan_required | Vue source | `frontend/apps/web/src/views/ActionView.vue` |
 | 3789 | split_plan_required | Python source | `addons/smart_construction_core/models/core/payment_request.py` |
 | 3727 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_p0_state_closure.py` |
 | 3664 | split_plan_required | Python source | `addons/smart_core/handlers/form_field_configuration.py` |
@@ -322,7 +323,7 @@ Generated from repository source files. This report is informational during the 
 | 2472 | split_plan_required | Python source | `scripts/verify/test_frontend_professional_component_registry_guard.py` |
 | 2342 | split_plan_required | Python source | `scripts/verify/backend_business_fact_model_audit.py` |
 | 2287 | split_plan_required | Python source | `scripts/audit/build_scenario_product_organization.py` |
-| 2270 | split_plan_required | Vue source | `frontend/apps/web/src/pages/ContractFormPage.vue` |
+| 2280 | split_plan_required | Vue source | `frontend/apps/web/src/pages/ContractFormPage.vue` |
 | 2239 | split_plan_required | YAML workflow | `scripts/verify/registry.yaml` |
 | 2229 | split_plan_required | JavaScript source | `scripts/verify/local_dev_project_profile_write_browser.mjs` |
 | 2217 | split_plan_required | Vue source | `frontend/apps/web/src/pages/ListPage.vue` |
@@ -363,7 +364,7 @@ Generated from repository source files. This report is informational during the 
 | 1666 | split_plan_required | Python source | `scripts/verify/test_frontend_standard_preview.py` |
 | 1665 | split_plan_required | Python source | `addons/smart_core/tests/test_native_view_parser_surfaces.py` |
 | 1652 | split_plan_required | Python source | `scripts/release/release_publication.py` |
-| 1632 | split_plan_required | Vue source | `frontend/apps/web/src/views/SceneView.vue` |
+| 1646 | split_plan_required | Vue source | `frontend/apps/web/src/views/SceneView.vue` |
 | 1626 | split_plan_required | Python source | `addons/smart_core/app_config_engine/models/app_view_config.py` |
 | 1618 | split_plan_required | Python source | `scripts/ops/registry_audit_environment.py` |
 | 1596 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_core_extension_v2_finalize.py` |

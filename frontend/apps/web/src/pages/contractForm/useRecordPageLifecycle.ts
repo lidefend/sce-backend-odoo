@@ -17,6 +17,7 @@ import {
   shouldHydrateCreateDefaults,
 } from './createDefaults';
 import { resolveSceneRouteKey } from '../../app/sceneEntryContract';
+import { findActionMeta } from '../../app/menu';
 
 type LifecycleDependencies = Record<string, any>;
 
@@ -90,6 +91,7 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
     rights,
     route,
     router,
+    session,
     setStatusbarValue,
     showHud,
     showOne2manyErrors,
@@ -228,11 +230,20 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
     const currentModel = String(model.value || '').trim();
     const contractContext = buildRouteContractContext(route.query as Record<string, unknown>);
     const contextRaw = String(route.query.context_raw || '').trim();
-    const sceneKey = resolveSceneRouteKey({
+    const routeSceneKey = resolveSceneRouteKey({
       params: route.params as Record<string, unknown>,
       meta: route.meta as Record<string, unknown>,
       query: route.query as Record<string, unknown>,
     });
+    const currentActionId = Number(actionId.value || 0);
+    const actionMeta = currentActionId ? findActionMeta(session?.menuTree || [], currentActionId) : null;
+    const sceneKey = routeSceneKey || String(
+      actionMeta?.scene_key
+      || actionMeta?.sceneKey
+      || session?.currentAction?.scene_key
+      || session?.currentAction?.sceneKey
+      || '',
+    ).trim();
     const requestedViewId =
       toPositiveInt(route.query.view_id) || toPositiveInt(route.query.viewId) || 0;
     let response: Awaited<ReturnType<typeof loadActionContractV2>> | null = null;

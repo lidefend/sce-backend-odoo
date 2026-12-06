@@ -1433,6 +1433,8 @@ const sceneKey = computed(() => {
   if (metaKey) return metaKey;
   const paramKey = typeof route.params.sceneKey === 'string' ? route.params.sceneKey : '';
   if (paramKey) return paramKey;
+  const contractKey = actionContract.value?.snapshot.sceneEnvelope?.identity?.key;
+  if (contractKey) return String(contractKey);
   const actionSceneKey =
     findActionMeta(session.menuTree, actionId.value)?.scene_key
     || findActionMeta(session.menuTree, actionId.value)?.sceneKey
@@ -1791,7 +1793,10 @@ async function openCreateRecordForTarget() {
   if (!targetModel || !canCreateRecord.value) return;
   await router.push({
     path: `/f/${encodeURIComponent(targetModel)}/new`,
-    query: resolveCarryQuery({}),
+    query: {
+      ...resolveCarryQuery({}),
+      ...(sceneKey.value ? { scene_key: sceneKey.value } : {}),
+    },
   } as never);
 }
 
@@ -2196,6 +2201,7 @@ const {
   showHud,
   menuId,
   actionId,
+  sceneKey,
   actionContract,
   canEditRecord,
   collectionSemantic: computed(() => collectionPresentation.value.semantic),

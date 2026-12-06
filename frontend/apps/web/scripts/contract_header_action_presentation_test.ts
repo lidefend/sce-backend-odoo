@@ -603,12 +603,15 @@ let governedWindowRoute: Record<string, unknown> | null = null;
 const governedWindowRuntime = useFormActionRuntime({
   confirmActionSafety: async () => true,
   currentQuery: () => ({ menu_id: 111, action_id: 222 }),
+  sceneKey: () => 'sc.payment.request',
   modelName: () => 'payment.request', recordId: () => null,
   router: { push: async (route: Record<string, unknown>) => { governedWindowRoute = route; } },
 } as never);
 await governedWindowRuntime.runAction(governedWindowAction[0]);
 assert.deepEqual(governedWindowRoute, {
-  name: 'action', params: { actionId: '619' }, query: { menu_id: 545, action_id: 619 },
+  name: 'action',
+  params: { actionId: '619' },
+  query: { menu_id: 545, action_id: 619, scene_key: 'sc.payment.request' },
 }, 'window action navigation replaces the source pair with the authorized target pair');
 
 const boundWindowActionSnapshot = decodeSnapshotWithActions([{

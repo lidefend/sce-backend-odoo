@@ -1,0 +1,77 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "b62a6cc15473ae092280cf18084b5f0d891cc05f",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/FRONTEND-SCENE-CONSUMER-AUTHORITY-01-20261206.yaml",
+    ".agent/runs/FRONTEND-SCENE-CONSUMER-AUTHORITY-01-20261206/run.json",
+    "docs/ops/iterations/frontend_scene_consumer_authority_01_20261206.md",
+    "frontend/apps/web/scripts/collection_row_action_identity_test.ts",
+    "frontend/apps/web/scripts/contract_header_action_presentation_test.ts",
+    "frontend/apps/web/scripts/create_record_user_journey_test.ts",
+    "frontend/apps/web/scripts/record_form_return_navigation_test.ts",
+    "frontend/apps/web/scripts/scene_shell_contract_test.ts",
+    "frontend/apps/web/src/api/executeButton.ts",
+    "frontend/apps/web/src/app/action_runtime/useActionViewNavigationRuntime.ts",
+    "frontend/apps/web/src/app/contracts/v2/client.ts",
+    "frontend/apps/web/src/app/sceneActionTarget.ts",
+    "frontend/apps/web/src/pages/ContractFormPage.vue",
+    "frontend/apps/web/src/pages/contractForm/useFormActionRuntime.ts",
+    "frontend/apps/web/src/pages/contractForm/usePrimaryFormActionRuntime.ts",
+    "frontend/apps/web/src/pages/contractForm/useRecordPageLifecycle.ts",
+    "frontend/apps/web/src/views/ActionView.vue",
+    "frontend/apps/web/src/views/SceneView.vue"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Existing local frontend Make tools; representative Practice evidence is recorded as a separate external boundary"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "focused frontend Scene navigation and Contract V2 request tests",
+      "reason": "Prove one Scene identity is preserved across every frontend consumer boundary."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The topic must later enter main through the protected PR flow."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI",
+      "reason": "This frontend topic is not a mainline release qualification."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "The frontend consumes backend-declared Scene and action identities."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json",
+    "channel": "frontend"
+  },
+  "checks": {
+    "frontend_scene_consumer": {
+      "target": "verify.frontend.collection_row_action_identity.unit",
+      "inputs": [
+        "frontend/apps/web/scripts/collection_row_action_identity_test.ts",
+        "frontend/apps/web/src/app/action_runtime/useActionViewNavigationRuntime.ts"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [
+    "Representative execute_button now carries the declared scene_key, but backend contract-action authority rejects ACTION_CONTRACT_AUTHORITY_UNAVAILABLE; backend authority handling is outside this frontend consumer topic."
+  ],
+  "next_exact_step": "Close the frontend consumer topic for independent review; investigate backend contract-action authority in a separate topic before claiming user authorization closure.",
+  "id": "FRONTEND-SCENE-CONSUMER-AUTHORITY-01-20261206",
+  "branch": "fix/frontend-scene-consumer-authority-20261206",
+  "status": "verification_pending",
+  "goal": ".agent/goals/FRONTEND-SCENE-CONSUMER-AUTHORITY-01-20261206.yaml",
+  "record": "docs/ops/iterations/frontend_scene_consumer_authority_01_20261206.md"
+}

@@ -1210,6 +1210,20 @@ operation entry、受管嵌套 Make 和真实 HTTP 登录复用隔离入口声�
 在同一预览以财务 fixture 账号验证声明关系打开与返回恢复。两者不创建或重置数据库；
 只创建认证会话和本地证据，禁止生产环境。列表仍用现有受管入口及契约前置。
 
+## 日常前端热修快车道（2026-12-06）
+
+已部署精确 SHA 之后只有前端产品文件变化时，使用：
+
+`make daily.runtime.frontend.hotfix DAILY_RUNTIME_HOTFIX_EXPECTED_SHA=<full-sha> DAILY_RUNTIME_HOTFIX_EXPECTED_OLD_SHA=<deployed-full-sha> DAILY_RUNTIME_HOTFIX_SOURCE_BRANCH=<governed-branch>`
+
+入口要求 clean 精确候选、受治理分支、旧 SHA 为候选祖先，并拒绝任何非
+`frontend/apps/web/` 产品变更；文档、Agent、验证工具和 Make 辅助文件不扩大产品范围。
+它每次从权威入口声明重新生成完整 namespace，执行前端构建、全部声明 duty 的栈刷新与
+源版本对齐、完整入口验收和构建身份回读，但不分配产品版本、不升级模块、不重建发布面。
+实际写入还要求
+`CONFIRM_DAILY_RUNTIME_FRONTEND_HOTFIX=PUBLISH_EXACT_DAILY_FRONTEND_HOTFIX`。
+该入口只用于热修继续试用和验收；主线集成仍按批次走 protected PR 与精确 HEAD CI。
+
 
 ## Reproducible local test baseline
 

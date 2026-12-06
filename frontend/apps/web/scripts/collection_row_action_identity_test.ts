@@ -93,6 +93,7 @@ function drive(actionRuleList: Dict[], row: Dict, options?: { viewType?: string;
     showHud: { value: true } as never,
     menuId: { value: 501 } as never,
     actionId: { value: 348 } as never,
+    sceneKey: { value: 'entry.smart_construction_core.menu_user_role_assignment' } as never,
     actionContract: { value: makeStore(actionRuleList, options?.viewType || 'list') } as never,
     canEditRecord: { value: options?.editable === true } as never,
     collectionSemantic: { value: options?.collectionSemantic || '' } as never,
@@ -146,6 +147,11 @@ assert.equal(isRowNavigationAction(rowMethodAction), false, 'an object-method ro
   const targetQuery = (pushes[0].query || {}) as Dict;
   assert.equal(targetQuery.menu_id, 501, 'row target keeps the owning menu identity');
   assert.equal(targetQuery.action_id, 348, 'row target keeps the owning action identity');
+  assert.equal(
+    targetQuery.scene_key,
+    'entry.smart_construction_core.menu_user_role_assignment',
+    'row target keeps the owning Scene identity',
+  );
 }
 
 // 3. Collection record activation is not limited to table and card surfaces.
