@@ -277,3 +277,5 @@ mechanism_configuration_validation:
   configuration_iteration: affected_effective_facts_to_contract
   full_audit: explicit_separate_lane
   incomplete_dependencies: disclose_and_expand_only_unproven_scope
+  local_validation_scope: explicit_core_logic_targets
+  platform_inputs_not_reverified: [odoo_install_upgrade, native_orm, native_menu_action_view_acl]
