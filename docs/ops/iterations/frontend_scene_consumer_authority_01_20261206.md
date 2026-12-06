@@ -91,3 +91,24 @@ menu title.
 - `verify.frontend.typecheck.strict`: passed.
 - `make ci.local.iteration`: passed on the topic candidate; all required
   frontend/governance targets exited zero.
+
+## Practice representative boundary
+
+The topic candidate was deployed to Practice and the existing role-assignment
+flow was re-run through the real UI.
+
+Frontend result:
+
+- opening the assignment row now carries the owning Scene identity;
+- `execute_button` now includes
+  `scene_key=entry.smart_construction_core.menu_user_role_assignment`;
+- the earlier frontend `SCENE_ADMISSION_REQUIRED` failure is gone.
+
+Backend result:
+
+- the action request is rejected with
+  `PERMISSION_DENIED / ACTION_CONTRACT_AUTHORITY_UNAVAILABLE`.
+
+That response belongs to backend contract-action authority, not frontend Scene
+consumption. It is a separate blocking topic and is not repaired by widening or
+weakening this frontend topic.

@@ -23,8 +23,8 @@
     "frontend/apps/web/src/views/SceneView.vue"
   ],
   "environment": {
-    "kind": "runtime",
-    "authority": "Practice daily tenant sc_tenant_practice_dev for representative user-page acceptance after local frontend tests"
+    "kind": "offline",
+    "authority": "Existing local frontend Make tools; representative Practice evidence is recorded as a separate external boundary"
   },
   "verification_responsibility": {
     "local_targeted": {
@@ -57,22 +57,21 @@
   },
   "checks": {
     "frontend_scene_consumer": {
-      "target": "ci.local.iteration",
-      "status": "passed",
+      "target": "verify.frontend.collection_row_action_identity.unit",
       "inputs": [
-        "frontend/apps/web/src/app/action_runtime/useActionViewNavigationRuntime.ts",
-        "frontend/apps/web/src/pages/ContractFormPage.vue",
-        "frontend/apps/web/src/pages/contractForm/useFormActionRuntime.ts",
-        "frontend/apps/web/src/pages/contractForm/usePrimaryFormActionRuntime.ts"
+        "frontend/apps/web/scripts/collection_row_action_identity_test.ts",
+        "frontend/apps/web/src/app/action_runtime/useActionViewNavigationRuntime.ts"
       ],
-      "kind": "runtime"
+      "kind": "offline"
     }
   },
-  "blockers": [],
-  "next_exact_step": "Commit the frontend consumer convergence topic, then run representative Practice acceptance for role-assignment open and activation.",
+  "blockers": [
+    "Representative execute_button now carries the declared scene_key, but backend contract-action authority rejects ACTION_CONTRACT_AUTHORITY_UNAVAILABLE; backend authority handling is outside this frontend consumer topic."
+  ],
+  "next_exact_step": "Close the frontend consumer topic for independent review; investigate backend contract-action authority in a separate topic before claiming user authorization closure.",
   "id": "FRONTEND-SCENE-CONSUMER-AUTHORITY-01-20261206",
   "branch": "fix/frontend-scene-consumer-authority-20261206",
-  "status": "active",
+  "status": "verification_pending",
   "goal": ".agent/goals/FRONTEND-SCENE-CONSUMER-AUTHORITY-01-20261206.yaml",
   "record": "docs/ops/iterations/frontend_scene_consumer_authority_01_20261206.md"
 }
