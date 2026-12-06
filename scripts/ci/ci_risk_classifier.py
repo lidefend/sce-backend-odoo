@@ -108,10 +108,7 @@ class Classification:
         if not self.orm_required:
             return ()
         if self.configuration_fact_scope and self.lane != "RELEASE":
-            # Installed facts and their projection are owned by the frozen
-            # backend plan. Filename matches must not schedule duplicate
-            # payment/acceptance lifecycle suites for the same configuration.
-            return ("module_suite",)
+            return ()
         if self.lane != 'RELEASE':
             # PR plans own exact fact/changed-mechanism evidence. Filename
             # matches must not add payment, navigation or acceptance regressions.
@@ -490,8 +487,24 @@ def classify(paths: Iterable[str], **kwargs) -> Classification:
         configuration = contract_mechanism_impact.native_configuration_scope(
             paths, root=ROOT, base=kwargs.get("base", ""), head=kwargs.get("head", ""))
     if configuration:
-        result = replace(result, orm_required=True, frontend_full_required=False,
+        result = replace(result, orm_required=False, frontend_full_required=False,
                          backend_changed=True, backend_runtime_changed=False)
+    field_declarations = None
+    if kwargs.get("event_name") == "pull_request" and result.lane != "RELEASE":
+        field_declarations = contract_mechanism_impact.native_model_field_declaration_only(
+            paths,
+            root=ROOT,
+            base=kwargs.get("base", ""),
+            head=kwargs.get("head", ""),
+        )
+    if field_declarations:
+        result = replace(
+            result,
+            orm_required=False,
+            backend_changed=True,
+            backend_runtime_changed=False,
+            reasons=(*result.reasons, "native_model_field_declaration_only"),
+        )
     baseline = contract_mechanism_impact.reviewed_generation_baseline(
         root=ROOT, base=kwargs.get("base", ""), head=kwargs.get("head", "")) if kwargs.get("event_name") == "pull_request" else None
     return replace(result, mechanism_impact=impact, backend_test_paths=test_paths,

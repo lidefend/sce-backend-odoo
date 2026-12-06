@@ -16,12 +16,11 @@
   "channels": {
     "backend": [
       "verify.backend.contract_lifecycle.authority",
+      "verify.navigation.publication_consumers.unit",
       "verify.node_component_validation.unit",
       "verify.p0_contract_producer.p0a.descriptor_conformance",
-      "verify.scene.declaration.ownership.unit",
       "verify.scene.provider.registry.guard",
       "verify.scene.shell_compiler.unit",
-      "verify.scene_contract.v2.atomic_native.orm",
       "verify.ui_contract.v2.revalidation.orm",
       "verify.unified_page_contract.v2.assembler",
       "verify.unified_page_contract.v2.schema",
@@ -29,7 +28,7 @@
     ],
     "frontend": [
       "verify.frontend.contract_basis.unit",
-      "verify.frontend.contract_projection_authority.unit",
+      "verify.frontend.contract_shape_projection.unit",
       "verify.frontend.contract_v2_runtime_policy.unit",
       "verify.frontend.lint.src",
       "verify.frontend.scene_entry_contract.unit",
@@ -40,5 +39,83 @@
       "verify.frontend.dev.incremental.unit",
       "verify.owned_logic_validation.unit"
     ]
+  },
+  "target_contracts": {
+    "verify.backend.contract_lifecycle.authority": {
+      "kind": "contract",
+      "assertion": "Production contract lifecycle authority invariants and negative cases."
+    },
+    "verify.ci.workflow.contract": {
+      "kind": "static",
+      "assertion": "CI selection, workflow lifecycle, release evidence and recipe contracts."
+    },
+    "verify.frontend.contract_basis.unit": {
+      "kind": "static",
+      "assertion": "Frontend product decisions are declared by contract or registered mechanics."
+    },
+    "verify.frontend.contract_shape_projection.unit": {
+      "kind": "unit",
+      "assertion": "Frontend consumes backend projection without semantic reinvention."
+    },
+    "verify.frontend.contract_v2_runtime_policy.unit": {
+      "kind": "unit",
+      "assertion": "Contract V2 runtime policy and client behavior remain contract-driven."
+    },
+    "verify.frontend.dev.incremental.unit": {
+      "kind": "unit",
+      "assertion": "Union selection, affected-impact routing and evidence reuse remain fail-closed."
+    },
+    "verify.frontend.lint.src": {
+      "kind": "static",
+      "assertion": "Frontend source lint exits non-zero on static defects."
+    },
+    "verify.frontend.scene_entry_contract.unit": {
+      "kind": "unit",
+      "assertion": "Scene entry identity and frontend contract consumption remain coherent."
+    },
+    "verify.frontend.typecheck.strict": {
+      "kind": "static",
+      "assertion": "Strict frontend type checking exits non-zero on type contract drift."
+    },
+    "verify.node_component_validation.unit": {
+      "kind": "unit",
+      "assertion": "Contract node components accept declared content and reject invalid structures."
+    },
+    "verify.owned_logic_validation.unit": {
+      "kind": "unit",
+      "assertion": "Baseline targets, recipes, responsibilities and plan identity remain closed."
+    },
+    "verify.p0_contract_producer.p0a.descriptor_conformance": {
+      "kind": "contract",
+      "assertion": "Production Contract V2 descriptors match installed facts and runtime decoding."
+    },
+    "verify.scene.provider.registry.guard": {
+      "kind": "static",
+      "assertion": "Scene providers remain declared, unique and consumable."
+    },
+    "verify.scene.shell_compiler.unit": {
+      "kind": "unit",
+      "assertion": "Scene shell compilation preserves native page identity and declared actions."
+    },
+    "verify.navigation.publication_consumers.unit": {
+      "kind": "unit",
+      "assertion": "Published navigation and Scene identities are consumed without a parallel route authority."
+    },
+    "verify.ui_contract.v2.revalidation.orm": {
+      "kind": "runtime",
+      "assertion": "Contract V2 revalidation executes through the production runtime with positive and negative cases."
+    },
+    "verify.unified_page_contract.v2.assembler": {
+      "kind": "contract",
+      "assertion": "Unified page assembly preserves source authority, composition and contract identity."
+    },
+    "verify.unified_page_contract.v2.schema": {
+      "kind": "contract",
+      "assertion": "Schema and examples remain synchronized with the Contract V2 protocol."
+    },
+    "verify.workflow_action_semantics.guard": {
+      "kind": "static",
+      "assertion": "Workflow action semantics, reachability and role gates remain complete."
+    }
   }
 }

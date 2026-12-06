@@ -27,6 +27,58 @@ CONFIG_TEST_CLASS = 'TestConfigurationFactValidity'
 CONFIG_TARGET = 'verify.configuration.fact_validity.orm'
 
 
+def _without_field_declarations(tree):
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.ClassDef):
+            continue
+        kept = []
+        for statement in node.body:
+            if isinstance(statement, ast.Assign) and len(statement.targets) == 1:
+                target = statement.targets[0]
+                value = statement.value
+                if (
+                    isinstance(target, ast.Name)
+                    and isinstance(value, ast.Call)
+                    and isinstance(value.func, ast.Attribute)
+                    and isinstance(value.func.value, ast.Name)
+                    and value.func.value.id == "fields"
+                ):
+                    continue
+            kept.append(statement)
+        node.body = kept
+    return ast.dump(tree, include_attributes=False)
+
+
+def native_model_field_declaration_only(paths, *, root=ROOT, base='', head='WORKTREE'):
+    """Return model files only when the complete AST delta is field declarations."""
+    if not SHA.fullmatch(base or ''):
+        return None
+    product = sorted(set(paths))
+    if not product or not all(
+        re.fullmatch(r'addons/[a-z0-9_]+/models?/.+\.py', path)
+        for path in product
+    ):
+        return None
+
+    def source(path, revision):
+        if revision == 'WORKTREE':
+            file = root / path
+            if file.is_symlink():
+                raise ValueError('symlink model declaration')
+            return file.read_text()
+        return _git(root, 'show', f'{revision}:{path}')
+
+    try:
+        for path in product:
+            old = ast.parse(source(path, base), filename=path)
+            new = ast.parse(source(path, head), filename=path)
+            if _without_field_declarations(old) != _without_field_declarations(new):
+                return None
+    except (OSError, SyntaxError, subprocess.SubprocessError):
+        return None
+    return product
+
+
 
 def reviewed_generation_baseline(*, root=ROOT, base='', head=''):
     """Select approved assertions for exact reviewed product inputs, not a branch.

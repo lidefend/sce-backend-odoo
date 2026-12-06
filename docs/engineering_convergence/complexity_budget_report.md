@@ -4,18 +4,18 @@ Generated from repository source files. This report is informational during the 
 
 ## Summary
 
-- Scanned files: `5451`
+- Scanned files: `5453`
 - Files requiring split plan: `92`
-- Files above warning threshold: `173`
+- Files above warning threshold: `174`
 
 ## Split Plan Required
 
 | Lines | Category | File |
 | ---: | --- | --- |
 | 7960 | Python source | `addons/smart_core/core/unified_page_contract_v2_assembler.py` |
-| 7306 | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
+| 7356 | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
 | 7092 | Python source | `scripts/verify/frontend_scene_component_bridge_guard.py` |
-| 6935 | Python source | `scripts/verify/frontend_dev_incremental.py` |
+| 6940 | Python source | `scripts/verify/frontend_dev_incremental.py` |
 | 6751 | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
 | 6606 | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
 | 5285 | Python source | `scripts/verify/business_config_approval_runtime_smoke.py` |
@@ -100,8 +100,8 @@ Generated from repository source files. This report is informational during the 
 | 1505 | Python source | `addons/smart_core/tests/test_load_contract_response_cache.py` |
 | 1107 | Shell script | `scripts/dev/frontend_acceptance_runtime.sh` |
 | 922 | YAML workflow | `.github/workflows/backend_test_suite.yml` |
-| 909 | YAML workflow | `.github/workflows/professional_quality_gate.yml` |
-| 633 | YAML workflow | `.github/workflows/frontend_release_gate.yml` |
+| 899 | YAML workflow | `.github/workflows/professional_quality_gate.yml` |
+| 646 | YAML workflow | `.github/workflows/frontend_release_gate.yml` |
 | 599 | Shell script | `scripts/audit/smoke_role_matrix.sh` |
 | 551 | Shell script | `scripts/ops/audit_project_actions.sh` |
 
@@ -114,9 +114,9 @@ Generated from repository source files. This report is informational during the 
 | 1487 | Python source | `addons/smart_construction_core/tests/test_workflow_contract_backend.py` |
 | 1458 | Python source | `addons/smart_construction_scene/tests/test_action_only_scene_semantic_supply.py` |
 | 1449 | Python source | `addons/smart_core/utils/contract_governance.py` |
+| 1432 | Python source | `scripts/ci/test_ci_risk_workflow_contract.py` |
 | 1432 | Python source | `scripts/product/build_capability_productization_v1.py` |
 | 1430 | Python source | `scripts/ci/backend_suite_plan.py` |
-| 1426 | Python source | `scripts/ci/test_ci_risk_workflow_contract.py` |
 | 1424 | Python source | `addons/smart_construction_core/tests/test_usage_performance_native_lowcode.py` |
 | 1418 | Python source | `scripts/ops/change_impact_planner.py` |
 | 1397 | Python source | `addons/smart_core/model/ui_menu_config_policy.py` |
@@ -202,7 +202,7 @@ Generated from repository source files. This report is informational during the 
 | 996 | Python source | `scripts/contract/snapshot_export.py` |
 | 996 | Python source | `scripts/ops/daily_runtime_legacy_stack_retire.py` |
 | 992 | Python source | `addons/smart_construction_core/tests/test_boq_dangerous_import_handler.py` |
-| 989 | Python source | `scripts/ci/test_backend_test_suite_dispatch_contract.py` |
+| 986 | Python source | `scripts/ci/test_backend_test_suite_dispatch_contract.py` |
 | 981 | Python source | `addons/smart_core/delivery/product_policy_catalog_sync_service.py` |
 | 976 | Python source | `scripts/release/test_locked_menu_policy_contract.py` |
 | 973 | Python source | `scripts/verify/local_dev_runtime_contract_role_matrix_probe.py` |
@@ -267,6 +267,7 @@ Generated from repository source files. This report is informational during the 
 | 804 | Python source | `addons/smart_construction_core/tests/test_patch_b_read_aggregate_security.py` |
 | 804 | Python source | `addons/smart_core/handlers/chatter_timeline.py` |
 | 802 | Python source | `addons/smart_core/tests/test_entry_publication_authority.py` |
+| 802 | Python source | `scripts/ci/ci_risk_classifier.py` |
 | 499 | Shell script | `scripts/dev/frontend_acceptance_baseline_rebuild.sh` |
 | 467 | Shell script | `scripts/audit/smoke_business_full.sh` |
 | 389 | Shell script | `scripts/dev/local_clean_finance_fixture.sh` |
@@ -288,9 +289,9 @@ Generated from repository source files. This report is informational during the 
 | Lines | Status | Category | File |
 | ---: | --- | --- | --- |
 | 7960 | split_plan_required | Python source | `addons/smart_core/core/unified_page_contract_v2_assembler.py` |
-| 7306 | split_plan_required | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
+| 7356 | split_plan_required | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
 | 7092 | split_plan_required | Python source | `scripts/verify/frontend_scene_component_bridge_guard.py` |
-| 6935 | split_plan_required | Python source | `scripts/verify/frontend_dev_incremental.py` |
+| 6940 | split_plan_required | Python source | `scripts/verify/frontend_dev_incremental.py` |
 | 6751 | split_plan_required | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
 | 6606 | split_plan_required | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
 | 5285 | split_plan_required | Python source | `scripts/verify/business_config_approval_runtime_smoke.py` |

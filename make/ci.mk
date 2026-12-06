@@ -1054,6 +1054,8 @@ verify.ci.backend_impact_plan.unit: guard.prod.forbid
 	@PYTHONPATH=scripts/ci python3 scripts/ci/test_backend_impact_plan.py
 
 verify.ci.workflow.contract: guard.prod.forbid verify.ci.orm_selection.unit verify.ci.path_ownership.unit verify.test.dependency_baseline.unit
+	@python3 -m py_compile scripts/ci/test_self_hosted_runner_cleanup.py
+	@python3 -m unittest scripts.ci.test_self_hosted_runner_cleanup
 	@python3 scripts/ci/test_contract_only_scope.py
 	@python3 scripts/ci/test_complexity_baseline_report.py
 	@python3 scripts/ci/enforce_complexity_baseline_lock.py

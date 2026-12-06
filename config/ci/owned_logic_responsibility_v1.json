@@ -1,0 +1,76 @@
+{
+  "schema_version": "owned-logic-responsibility/v1",
+  "categories": {
+    "contract_producer": {
+      "owner": "P0",
+      "impact_selector": "contract_mechanism_impact",
+      "owned_targets": [
+        "verify.p0_contract_producer.p0a.descriptor_conformance",
+        "verify.unified_page_contract.v2.assembler",
+        "verify.unified_page_contract.v2.schema"
+      ],
+      "additional_obligation": "Run the affected producer, schema and consumer tests on every contract-structure change."
+    },
+    "industry_business_model": {
+      "owner": "P1",
+      "impact_selector": "backend_impact_plan",
+      "owned_targets": [],
+      "additional_obligation": "Run the owning changed tests or module baseline selected from the exact source diff."
+    },
+    "acl_record_rule": {
+      "owner": "P1",
+      "impact_selector": "backend_impact_plan",
+      "owned_targets": [],
+      "additional_obligation": "Run positive and negative authorization coverage for the changed ACL or record rule."
+    },
+    "business_workflow": {
+      "owner": "P1",
+      "impact_selector": "backend_impact_plan",
+      "owned_targets": [],
+      "additional_obligation": "Run legal and illegal state-transition coverage plus required readback."
+    },
+    "configuration_fact": {
+      "owner": "P1/P2/P3",
+      "impact_selector": "backend_impact_plan",
+      "owned_targets": [],
+      "additional_obligation": "Prove installation-ready effective facts and their affected contract projection."
+    },
+    "frontend_component": {
+      "owner": "frontend",
+      "impact_selector": "ci_risk_classifier",
+      "owned_targets": [
+        "verify.frontend.contract_basis.unit",
+        "verify.frontend.contract_shape_projection.unit",
+        "verify.frontend.contract_v2_runtime_policy.unit"
+      ],
+      "additional_obligation": "Run the affected component, page and runtime tests selected by the frontend risk lane."
+    },
+    "shared_contract_runtime": {
+      "owner": "P0/frontend",
+      "impact_selector": "contract_mechanism_impact",
+      "owned_targets": [
+        "verify.backend.contract_lifecycle.authority",
+        "verify.node_component_validation.unit",
+        "verify.navigation.publication_consumers.unit",
+        "verify.scene.shell_compiler.unit",
+        "verify.unified_page_contract.v2.assembler"
+      ],
+      "additional_obligation": "Run affected cross-page and browser journeys only when the runtime behavior is declared in scope."
+    },
+    "ci_release_tooling": {
+      "owner": "P4",
+      "impact_selector": "owned_logic_channel",
+      "owned_targets": [
+        "verify.ci.workflow.contract",
+        "verify.frontend.dev.incremental.unit",
+        "verify.owned_logic_validation.unit"
+      ],
+      "additional_obligation": "Run workflow, selector, target-integrity and exact-head release evidence checks."
+    }
+  },
+  "platform_prerequisites": [
+    "Odoo module installation and upgrade mechanics",
+    "native ORM execution",
+    "native menu, action, view and ACL resolution"
+  ]
+}

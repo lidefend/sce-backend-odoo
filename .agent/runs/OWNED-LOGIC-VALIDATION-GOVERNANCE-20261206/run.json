@@ -37,6 +37,11 @@
       "reason": "This PR changes release validation responsibility but does not itself claim current-main release qualification or deployment."
     }
   },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json",
+    "channel": "tooling"
+  },
   "channel_handoff": {
     "backend_to_frontend": {
       "mode": "same_run_backend_receipt",
@@ -97,7 +102,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Port the existing validation-governance commits onto this independent branch, then replace exclusive owned_logic_required behavior with owned-baseline union changed-impact responsibilities.",
+  "next_exact_step": "Freeze generated evidence, run clean-head local iteration for the P4 governance candidate, publish the independent PR, and complete exact-head remote checks before returning to product PR #1144.",
   "id": "OWNED-LOGIC-VALIDATION-GOVERNANCE-20261206",
   "branch": "refactor/owned-logic-validation-governance-20261206",
   "status": "active",

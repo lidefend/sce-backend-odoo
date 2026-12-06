@@ -111,6 +111,38 @@ class LocalTestRunnerTest(unittest.TestCase):
             alias = Path(root)/'alias';alias.symlink_to(path)
             with patch.object(runner,'PROFILE',alias), self.assertRaises(ValueError): runner.profile(alias)
 
+    def test_ci_ephemeral_profile_is_exact_identity_and_runner_temp_scoped(self):
+        with tempfile.TemporaryDirectory() as root:
+            base = Path(root)
+            runner_temp = base / "runner-temp"
+            runner_temp.mkdir()
+            path = runner_temp / "local-test-profile.env"
+            values = dict(
+                runner.PROFILE_IDENTITY,
+                SC_ENVIRONMENT="test",
+                DB_PASSWORD="private",
+                ADMIN_PASSWD="private",
+                JWT_SECRET="private",
+            )
+            path.write_text(
+                "".join(f"{key}={value}\n" for key, value in values.items()),
+                encoding="utf-8",
+            )
+            path.chmod(0o600)
+            environment = {
+                "GITHUB_ACTIONS": "true",
+                "GITHUB_REPOSITORY": "lidefend/sce-backend-odoo",
+                "RUNNER_TEMP": str(runner_temp),
+            }
+            with patch.dict(runner.os.environ, environment, clear=False):
+                self.assertEqual(runner.profile(path)["DB_NAME"], "sc_test")
+            with patch.dict(runner.os.environ, environment, clear=False):
+                with self.assertRaises(ValueError):
+                    runner.profile(base / "local-test-profile.env")
+            with patch.dict(runner.os.environ, {"GITHUB_ACTIONS": "false"}, clear=False):
+                with self.assertRaises(ValueError):
+                    runner.profile(path)
+
     def test_shell_payload_duplicate_and_readable_secret_file_rejected(self):
         for extra in ('X=$(touch /tmp/never)\n', 'DB_NAME=sc_test\n'):
             with tempfile.TemporaryDirectory() as root:

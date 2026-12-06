@@ -63,7 +63,7 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             },
         }
         targets = validation_inclusion_targets(run)
-        self.assertIn("verify.scene_contract.v2.atomic_native.orm", targets)
+        self.assertIn("verify.ui_contract.v2.revalidation.orm", targets)
         self.assertIn("verify.unified_page_contract.v2.assembler", targets)
         self.assertNotIn("verify.frontend.typecheck.strict", targets)
         with self.assertRaisesRegex(incremental.RunError, "baseline id mismatch"):
@@ -109,6 +109,63 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
                 "verify.frontend.contract_v2_runtime_policy.unit",
             },
         )
+
+    def test_owned_baseline_is_minimum_not_exclusive_scope(self) -> None:
+        run = {
+            "validation_baseline": {
+                "id": "OWNED-LOGIC-CONTRACT-V1",
+                "path": "config/ci/owned_logic_validation_baseline_v1.json",
+            },
+        }
+        paths = ["addons/smart_construction_core/tests/test_company_project_refund_feedback.py"]
+        affected = set(select_iteration_targets(paths))
+        selected = selected_iteration_targets(run, paths)
+        self.assertTrue(affected)
+        self.assertLessEqual(affected, selected)
+        baseline = validation_inclusion_targets(run)
+        self.assertIsNotNone(baseline)
+        self.assertLessEqual(baseline, selected)
+
+    def test_change_categories_keep_affected_obligations_beside_owned_baseline(self) -> None:
+        run = {
+            "validation_baseline": {
+                "id": "OWNED-LOGIC-CONTRACT-V1",
+                "path": "config/ci/owned_logic_validation_baseline_v1.json",
+            },
+        }
+        cases = {
+            "industry_business_model": (
+                "addons/smart_construction_core/models/core/settlement_order.py",
+                "verify.business_config.unit",
+            ),
+            "acl_record_rule": (
+                "addons/smart_construction_core/security/ir.model.access.csv",
+                "verify.smart_construction_core.module_baseline",
+            ),
+            "frontend_component": (
+                "frontend/apps/web/src/views/SceneView.vue",
+                "verify.frontend.navigation_shell.unit",
+            ),
+            "contract_producer": (
+                "addons/smart_core/core/contract_lifecycle.py",
+                "verify.frontend.contract_v2_render_authority.unit",
+            ),
+            "configuration_fact": (
+                "addons/smart_construction_core/data/product_menu_source.json",
+                "verify.frontend.navigation_policy.unit",
+            ),
+            "ci_release_tooling": (
+                "scripts/ci/owned_logic_validation_plan.py",
+                "verify.owned_logic_validation.unit",
+            ),
+        }
+        baseline = validation_inclusion_targets(run)
+        self.assertIsNotNone(baseline)
+        for category, (path, affected_target) in cases.items():
+            with self.subTest(category=category):
+                selected = selected_iteration_targets(run, [path])
+                self.assertLessEqual(baseline, selected)
+                self.assertIn(affected_target, selected)
 
     def test_unified_evidence_inputs_select_strict_and_legacy_regressions(self) -> None:
         for path in ("scripts/ops/evidence_scope.py", "scripts/ops/test_evidence_scope.py",
@@ -768,12 +825,7 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             '--head "${CHECKOUT_SHA}"',
             professional,
         )
-        self.assertIn(
-            "scope_mode: ${{ (needs.professional_authorization.outputs."
-            "backend_closure_required == 'true' || needs.professional_authorization.outputs."
-            "candidate_requested == 'true') && 'full' || 'focused' }}",
-            professional,
-        )
+        self.assertIn("scope_mode: focused", professional)
         self.assertIn("make ${TOOL_CHECKS}", professional)
         self.assertIn(
             'test "${TOOL_CHECKS_RAN}" = true',
@@ -2464,6 +2516,7 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             "scripts/ci/scheduled_validation.py",
             "scripts/ci/select_authoritative_workflow_run.py",
             "scripts/ci/test_select_authoritative_workflow_run.py",
+            "scripts/ci/test_self_hosted_runner_cleanup.py",
         ):
             with self.subTest(path=path):
                 self.assertEqual(select_targets([path]), [
@@ -2682,12 +2735,9 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             select_targets(["scripts/verify/backend_contract_lifecycle_authority_guard.py"]),
             ["verify.backend.contract_lifecycle.authority"],
         )
-        self.assertEqual(
-            select_targets(["scripts/verify/test_backend_contract_lifecycle_authority_guard.py"]),
-            ["verify.backend.contract_lifecycle.authority"],
-        )
         for path in (
             "config/ci/owned_logic_validation_baseline_v1.json",
+            "config/ci/owned_logic_responsibility_v1.json",
             "scripts/ci/owned_logic_validation_plan.py",
             "scripts/ci/test_owned_logic_validation.py",
             "scripts/ci/test_owned_logic_validation_plan.py",

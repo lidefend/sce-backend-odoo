@@ -36,6 +36,8 @@ CONTROL_PLANE = {
         'verify.acceptance.evolution.binding',
     'config/ci/owned_logic_validation_baseline_v1.json':
         'verify.owned_logic_validation.unit',
+    'config/ci/owned_logic_responsibility_v1.json':
+        'verify.owned_logic_validation.unit',
     'config/industry_product_configuration_capability_v1.json':
         'verify.industry_product_configuration.capability',
     'config/p1_payment_request_capability_contract_v1.json':
@@ -56,8 +58,10 @@ CONTROL_PLANE = {
     'scripts/ci/backend_changed_test_coverage.py': 'verify.ci.workflow.contract',
     'scripts/ci/backend_iteration_lanes.py': 'verify.backend_iteration_lanes.unit',
     'scripts/ci/test_backend_iteration_lanes.py': 'verify.backend_iteration_lanes.unit',
+    'scripts/ci/test_self_hosted_runner_cleanup.py': 'verify.ci.workflow.contract',
     'scripts/ci/backend_suite_plan.py': 'verify.ci.workflow.contract',
     'scripts/ci/owned_logic_validation_plan.py': 'verify.owned_logic_validation.unit',
+    'scripts/ci/prepare_local_test_profile.py': 'verify.changed.odoo.tests.unit',
     'scripts/ci/test_owned_logic_validation.py': 'verify.owned_logic_validation.unit',
     'scripts/ci/test_owned_logic_validation_plan.py': 'verify.owned_logic_validation.unit',
     'scripts/ops/owned_logic_validation.py': 'verify.owned_logic_validation.unit',
@@ -118,6 +122,7 @@ REGISTRY_AUDIT_SELECTOR_PATHS = {
     'make/contract.mk',
     'make/frontend.mk',
     'config/ci/owned_logic_validation_baseline_v1.json',
+    'config/ci/owned_logic_responsibility_v1.json',
     'scripts/ci/backend_impact_plan.py',
     'scripts/ci/ci_risk_classifier.py',
     'scripts/ci/owned_logic_validation_plan.py',

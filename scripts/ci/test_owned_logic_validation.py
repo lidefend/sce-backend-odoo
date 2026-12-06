@@ -16,7 +16,7 @@ class OwnedLogicValidationTests(unittest.TestCase):
         backend = validation.baseline_targets("backend")
         frontend = validation.baseline_targets("frontend")
         tooling = validation.baseline_targets("tooling")
-        self.assertEqual(len(backend), 11)
+        self.assertEqual(len(backend), 10)
         self.assertEqual(len(frontend), 6)
         self.assertEqual(len(tooling), 3)
         self.assertFalse(set(backend) & set(frontend))
@@ -26,8 +26,33 @@ class OwnedLogicValidationTests(unittest.TestCase):
             validation.baseline_targets(),
             sorted(set(backend) | set(frontend) | set(tooling)),
         )
-        self.assertIn("verify.scene_contract.v2.atomic_native.orm", backend)
+        self.assertIn("verify.ui_contract.v2.revalidation.orm", backend)
         self.assertIn("verify.frontend.contract_v2_runtime_policy.unit", frontend)
+        validation.validate_make_targets(payload)
+
+    def test_every_change_category_has_owned_and_impact_responsibility(self) -> None:
+        payload = validation.load_responsibility_matrix()
+        self.assertEqual(
+            set(payload["categories"]),
+            {
+                "contract_producer",
+                "industry_business_model",
+                "acl_record_rule",
+                "business_workflow",
+                "configuration_fact",
+                "frontend_component",
+                "shared_contract_runtime",
+                "ci_release_tooling",
+            },
+        )
+        baseline = set(validation.baseline_targets())
+        for name, category in payload["categories"].items():
+            with self.subTest(category=name):
+                self.assertLessEqual(set(category["owned_targets"]), baseline)
+                self.assertTrue(category["impact_selector"])
+                self.assertTrue(
+                    category["owned_targets"] or category.get("additional_obligation")
+                )
 
     def test_duplicate_or_invalid_targets_fail_closed(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -42,6 +67,21 @@ class OwnedLogicValidationTests(unittest.TestCase):
                 },
             }), encoding="utf-8")
             with self.assertRaisesRegex(validation.BaselineError, "duplicate"):
+                validation.load_baseline(path)
+
+    def test_missing_target_contract_fails_closed(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            path = Path(temp_dir) / "baseline.json"
+            path.write_text(json.dumps({
+                "schema_version": validation.SCHEMA,
+                "id": "bad",
+                "channels": {
+                    "backend": ["verify.core.unit"],
+                    "frontend": ["verify.frontend.unit"],
+                    "tooling": ["verify.tooling.unit"],
+                },
+            }), encoding="utf-8")
+            with self.assertRaisesRegex(validation.BaselineError, "target contracts"):
                 validation.load_baseline(path)
 
 

@@ -40,4 +40,23 @@ contract.
 
 ## Current result
 
-Batch R7 has started. No merge, deployment or user-acceptance claim is made.
+The owner has frozen `docs/architecture/product_validation_responsibility_v1.md`
+as the unique validation responsibility architecture.
+
+Batch R7 remains deferred while PR #1144 completes product-only closure. It is
+not a prerequisite for the Scene / Contract V2 product candidate.
+
+The architectural conclusion is:
+
+- Do not re-prove Odoo-native installation, ORM, transaction, native
+  Menu/Action/View or ACL execution in ordinary product PRs.
+- Do preserve affected product responsibility: contract production, fact
+  interpretation, Scene mapping, permission decisions, business rules, frontend
+  consumption and business completion.
+- Owned Logic is the common minimum baseline, not the complete validation
+  universe.
+- Candidate and Release retain representative L2/L3 acceptance instead of
+  inheriting a fixed target set or requiring unrelated module ORM.
+
+No further workflow expansion, merge, deployment or user-acceptance claim is
+made until the owner freezes the architecture.

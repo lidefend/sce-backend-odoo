@@ -5,11 +5,13 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import subprocess
 from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_PATH = ROOT / "config/ci/owned_logic_validation_baseline_v1.json"
+RESPONSIBILITY_PATH = ROOT / "config/ci/owned_logic_responsibility_v1.json"
 SCHEMA = "owned-logic-validation-baseline/v1"
 TARGET = re.compile(r"^verify\.[A-Za-z0-9_.-]+$")
 CHANNELS = ("backend", "frontend", "tooling")
@@ -37,6 +39,17 @@ def load_baseline(path: Path = DEFAULT_PATH) -> dict:
             if target in seen:
                 raise BaselineError(f"duplicate owned-logic target: {target}")
             seen.add(target)
+    contracts = payload.get("target_contracts")
+    if not isinstance(contracts, dict) or set(contracts) != seen:
+        raise BaselineError("owned-logic target contracts must match the target set")
+    for target, contract in contracts.items():
+        if (
+            not isinstance(contract, dict)
+            or contract.get("kind") not in {"unit", "contract", "static", "runtime"}
+            or not isinstance(contract.get("assertion"), str)
+            or not contract["assertion"].strip()
+        ):
+            raise BaselineError(f"invalid owned-logic target contract: {target}")
     return payload
 
 
@@ -53,6 +66,47 @@ def baseline_targets(channel: str | None = None, *, path: Path = DEFAULT_PATH) -
         for name in channels
         for target in payload["channels"][name]
     })
+
+
+def load_responsibility_matrix(
+    path: Path = RESPONSIBILITY_PATH,
+    *,
+    baseline_path: Path = DEFAULT_PATH,
+) -> dict:
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    if payload.get("schema_version") != "owned-logic-responsibility/v1":
+        raise BaselineError("owned-logic responsibility schema is invalid")
+    categories = payload.get("categories")
+    if not isinstance(categories, dict) or not categories:
+        raise BaselineError("owned-logic responsibility categories are missing")
+    targets = set(baseline_targets(path=baseline_path))
+    for name, category in categories.items():
+        if not isinstance(category, dict):
+            raise BaselineError(f"invalid owned-logic responsibility category: {name}")
+        selected = category.get("owned_targets")
+        if not isinstance(selected, list) or any(target not in targets for target in selected):
+            raise BaselineError(f"unknown owned-logic responsibility target: {name}")
+        if not category.get("impact_selector"):
+            raise BaselineError(f"responsibility category has no impact selector: {name}")
+        if not selected and not category.get("additional_obligation"):
+            raise BaselineError(f"responsibility category has no executable obligation: {name}")
+    return payload
+
+
+def validate_make_targets(payload: dict, *, root: Path = ROOT) -> None:
+    for target, contract in payload["target_contracts"].items():
+        if contract["kind"] == "runtime":
+            pass
+        result = subprocess.run(
+            ["make", "-n", "--no-print-directory", target],
+            cwd=root,
+            text=True,
+            capture_output=True,
+        )
+        if result.returncode:
+            raise BaselineError(f"owned-logic target has no Make recipe: {target}")
+        if not (result.stdout.strip() or result.stderr.strip()):
+            raise BaselineError(f"owned-logic target produced no recipe assertion: {target}")
 
 
 def main() -> int:

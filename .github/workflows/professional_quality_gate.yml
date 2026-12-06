@@ -28,8 +28,8 @@ jobs:
       CHECKOUT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
       BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before || github.sha }}
     outputs:
-      backend_closure_required: 'false'
-      backend_impact_required: 'false'
+      backend_closure_required: ${{ steps.backend_closure.outputs.required }}
+      backend_impact_required: ${{ steps.risk.outputs.contract_only_scope != '' && 'false' || steps.backend_impact.outputs.required }}
       lane: ${{ steps.risk.outputs.lane }}
       professional_mode: ${{ steps.risk.outputs.professional_mode }}
       python310_tools: ${{ steps.risk.outputs.python310_tools }}
@@ -47,7 +47,7 @@ jobs:
       contract_only_scope: ${{ steps.risk.outputs.contract_only_scope }}
       contract_only_targets_json: ${{ steps.risk.outputs.contract_only_targets_json }}
       contract_only_excluded_targets_json: ${{ steps.risk.outputs.contract_only_excluded_targets_json }}
-      tool_checks: ''
+      tool_checks: ${{ steps.backend_impact.outputs.tool_checks }}
       owned_logic_backend_targets_json: ${{ steps.owned_logic_backend.outputs.owned_logic_targets_json }}
       owned_logic_backend_plan_sha256: ${{ steps.owned_logic_backend.outputs.owned_logic_plan_sha256 }}
       owned_logic_tooling_targets_json: ${{ steps.owned_logic_tooling.outputs.owned_logic_targets_json }}
@@ -106,6 +106,23 @@ jobs:
             --ref "${GITHUB_REF}" \
             --github-output "${GITHUB_OUTPUT}"
 
+      - name: Plan affected backend modules from exact trees
+        id: backend_impact
+        if: github.event_name == 'pull_request'
+        run: |
+          set -euo pipefail
+          python3 scripts/ci/backend_impact_plan.py --base "${BASE_SHA}" \
+            --head "${CHECKOUT_SHA}" --output "${RUNNER_TEMP}/backend-impact.json" \
+            --github-output "${GITHUB_OUTPUT}"
+          cat "${RUNNER_TEMP}/backend-impact.json" >> "${GITHUB_STEP_SUMMARY}"
+
+      - name: Plan backend closure obligations
+        id: backend_closure
+        if: github.event_name == 'pull_request'
+        run: |
+          python3 scripts/ci/backend_iteration_lanes.py plan --base "${BASE_SHA}" \
+            --expected-head "${CHECKOUT_SHA}" --github-output "${GITHUB_OUTPUT}"
+
       - name: Plan owned-logic backend validation
         id: owned_logic_backend
         run: |
@@ -129,7 +146,6 @@ jobs:
     needs: professional_authorization
     if: >-
       needs.professional_authorization.result == 'success' &&
-      needs.professional_authorization.outputs.owned_logic_required != 'true' &&
       needs.professional_authorization.outputs.contract_only_scope != ''
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -173,24 +189,21 @@ jobs:
   backend_impact_suite:
     needs: professional_authorization
     if: >-
-      needs.professional_authorization.outputs.owned_logic_required != 'true' &&
-      (needs.professional_authorization.outputs.backend_closure_required == 'true' ||
-      needs.professional_authorization.outputs.candidate_requested == 'true' ||
-      (github.event_name == 'pull_request' &&
-      needs.professional_authorization.outputs.backend_impact_required == 'true'))
+      github.event_name == 'pull_request' &&
+      needs.professional_authorization.outputs.configuration_fact_only != 'true' &&
+      needs.professional_authorization.outputs.backend_runtime_changed == 'true' &&
+      needs.professional_authorization.outputs.backend_impact_required == 'true'
     uses: ./.github/workflows/backend_test_suite.yml
     with:
-      base_sha: ${{ (needs.professional_authorization.outputs.backend_closure_required != 'true' && needs.professional_authorization.outputs.candidate_requested != 'true') && github.event.pull_request.base.sha || '' }}
+      base_sha: ${{ github.event.pull_request.base.sha }}
       head_sha: ${{ github.event.pull_request.head.sha || github.sha }}
       head_ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
-      scope_mode: ${{ (needs.professional_authorization.outputs.backend_closure_required == 'true' || needs.professional_authorization.outputs.candidate_requested == 'true') && 'full' || 'focused' }}
+      scope_mode: focused
       suite: product
 
   backend_demo_suite:
     needs: professional_authorization
-    if: >-
-      needs.professional_authorization.outputs.owned_logic_required != 'true' &&
-      needs.professional_authorization.outputs.backend_closure_required == 'true'
+    if: needs.professional_authorization.outputs.backend_closure_required == 'true'
     uses: ./.github/workflows/backend_test_suite.yml
     with:
       base_sha: ''
@@ -201,9 +214,7 @@ jobs:
 
   backend_acceptance_suite:
     needs: professional_authorization
-    if: >-
-      needs.professional_authorization.outputs.owned_logic_required != 'true' &&
-      needs.professional_authorization.outputs.backend_closure_required == 'true'
+    if: needs.professional_authorization.outputs.backend_closure_required == 'true'
     uses: ./.github/workflows/backend_test_suite.yml
     with:
       base_sha: ''
@@ -306,8 +317,13 @@ jobs:
             printf 'SC_SOURCE_REVISION=%s\n' "${HEAD_SHA}"
           } > "${ci_env}"
           echo "ENV_FILE=${ci_env}" >> "${GITHUB_ENV}"
-          echo "LOCAL_TEST_ENV_FILE=${ci_env}" >> "${GITHUB_ENV}"
           echo "OWNED_LOGIC_ENV_FILE=${ci_env}" >> "${GITHUB_ENV}"
+          DB_PASSWORD="${db_password}" \
+            ADMIN_PASSWD="${admin_password}" \
+            JWT_SECRET="${jwt_secret}" \
+            python3 scripts/ci/prepare_local_test_profile.py \
+              --output "${RUNNER_TEMP}/local-test-profile.env"
+          echo "LOCAL_TEST_ENV_FILE=${RUNNER_TEMP}/local-test-profile.env" >> "${GITHUB_ENV}"
           docker compose --env-file "${ci_env}" build odoo
 
       - name: Execute owned-logic tooling and backend baseline
@@ -335,7 +351,7 @@ jobs:
               timeout --foreground --signal=TERM --kill-after=10 1800 \
                 make --no-print-directory "${target}" \
                 ENV_FILE="${OWNED_LOGIC_ENV_FILE}" \
-                LOCAL_TEST_ENV_FILE="${OWNED_LOGIC_ENV_FILE}"
+                LOCAL_TEST_ENV_FILE="${LOCAL_TEST_ENV_FILE}"
               echo "::endgroup::"
             done
             target_count=$((target_count + ${#targets[@]}))
@@ -376,7 +392,6 @@ jobs:
     needs: professional_authorization
     if: >-
       needs.professional_authorization.result == 'success' &&
-      needs.professional_authorization.outputs.owned_logic_required != 'true' &&
       (needs.professional_authorization.outputs.python310_tools != '' ||
       needs.professional_authorization.outputs.candidate_requested == 'true') &&
       github.repository == 'lidefend/sce-backend-odoo' &&
@@ -438,7 +453,6 @@ jobs:
     needs: professional_authorization
     if: >-
       !cancelled() && needs.professional_authorization.result == 'success' &&
-      needs.professional_authorization.outputs.owned_logic_required != 'true' &&
       (needs.professional_authorization.outputs.configuration_fact_only != 'true' ||
       needs.professional_authorization.outputs.tool_checks != '' ||
       needs.professional_authorization.outputs.candidate_requested == 'true') &&
@@ -781,31 +795,21 @@ jobs:
     steps:
       - name: Enforce owned-logic validation
         env:
-          OWNED_LOGIC_REQUIRED: ${{ needs.professional_authorization.outputs.owned_logic_required }}
           OWNED_LOGIC_RESULT: ${{ needs.owned_logic_checks.result }}
         run: |
           set -euo pipefail
-          if [ "${OWNED_LOGIC_REQUIRED:-false}" = true ]; then
-            test "${OWNED_LOGIC_RESULT}" = success
-          fi
+          test "${OWNED_LOGIC_RESULT}" = success
 
       - name: Enforce complete backend closure
         env:
           REQUIRED: ${{ needs.professional_authorization.outputs.backend_closure_required }}
-          OWNED_LOGIC_REQUIRED: ${{ needs.professional_authorization.outputs.owned_logic_required }}
           PRODUCT: ${{ needs.backend_impact_suite.result }}
           DEMO: ${{ needs.backend_demo_suite.result }}
           ACCEPTANCE: ${{ needs.backend_acceptance_suite.result }}
         run: |
           set -euo pipefail
-          if [ "${OWNED_LOGIC_REQUIRED:-false}" = true ]; then
-            test "${PRODUCT}" = skipped
-            test "${DEMO}" = skipped
-            test "${ACCEPTANCE}" = skipped
-            exit 0
-          fi
           if [ "${REQUIRED}" = true ]; then
-            test "${PRODUCT}" = success
+            test "${PRODUCT}" = skipped
             test "${DEMO}" = success
             test "${ACCEPTANCE}" = success
           else
@@ -816,38 +820,34 @@ jobs:
       - name: Enforce affected backend execution
         env:
           AUTHORIZATION_RESULT: ${{ needs.professional_authorization.result }}
-          OWNED_LOGIC_REQUIRED: ${{ needs.professional_authorization.outputs.owned_logic_required }}
           IMPACT_REQUIRED: ${{ needs.professional_authorization.outputs.backend_closure_required == 'true' && 'true' || needs.professional_authorization.outputs.backend_impact_required }}
           CANDIDATE_REQUESTED: ${{ needs.professional_authorization.outputs.candidate_requested }}
+          CONFIGURATION_FACT_ONLY: ${{ needs.professional_authorization.outputs.configuration_fact_only }}
+          BACKEND_RUNTIME_CHANGED: ${{ needs.professional_authorization.outputs.backend_runtime_changed }}
           EVENT_NAME: ${{ github.event_name }}
           IMPACT_RESULT: ${{ needs.backend_impact_suite.result }}
         run: |
           set -euo pipefail
           test "${AUTHORIZATION_RESULT}" = success
-          if [ "${OWNED_LOGIC_REQUIRED:-false}" = true ]; then
-            test "${IMPACT_RESULT}" = skipped
-            exit 0
-          fi
           if [ "${EVENT_NAME}" = pull_request ]; then
             test "${IMPACT_REQUIRED}" = true || test "${IMPACT_REQUIRED}" = false
-          fi
-          if [ "${EVENT_NAME}" = schedule ] || [ "${CANDIDATE_REQUESTED:-false}" = "true" ] || [ "${IMPACT_REQUIRED}" = "true" ]; then
-            test "${IMPACT_RESULT}" = success
+            if [ "${BACKEND_RUNTIME_CHANGED:-false}" = true ] && \
+              [ "${CONFIGURATION_FACT_ONLY:-false}" != true ] && \
+              [ "${IMPACT_REQUIRED}" = true ]; then
+              test "${IMPACT_RESULT}" = success
+            else
+              test "${IMPACT_RESULT}" = skipped
+            fi
           else
             test "${IMPACT_RESULT}" = skipped
           fi
 
       - name: Enforce contract-only execution
         env:
-          OWNED_LOGIC_REQUIRED: ${{ needs.professional_authorization.outputs.owned_logic_required }}
           CONTRACT_SCOPE: ${{ needs.professional_authorization.outputs.contract_only_scope }}
           CONTRACT_RESULT: ${{ needs.contract_checks.result }}
         run: |
           set -euo pipefail
-          if [ "${OWNED_LOGIC_REQUIRED:-false}" = true ]; then
-            test "${CONTRACT_RESULT}" = skipped
-            exit 0
-          fi
           if [ -n "${CONTRACT_SCOPE}" ]; then
             test "${CONTRACT_RESULT}" = success
           else
@@ -856,7 +856,6 @@ jobs:
 
       - name: Enforce quality and compatibility execution
         env:
-          OWNED_LOGIC_REQUIRED: ${{ needs.professional_authorization.outputs.owned_logic_required }}
           CONFIGURATION_ONLY: ${{ needs.professional_authorization.outputs.configuration_fact_only == 'true' && needs.professional_authorization.outputs.candidate_requested != 'true' }}
           CONFIGURATION_RESULT: ${{ needs.backend_impact_suite.result }}
           TOOL_CHECKS: ${{ needs.professional_authorization.outputs.tool_checks }}
@@ -866,11 +865,6 @@ jobs:
           PYTHON_REQUIRED: ${{ github.event_name != 'push' && (needs.professional_authorization.outputs.python310_tools != '' || needs.professional_authorization.outputs.candidate_requested == 'true') }}
         run: |
           set -euo pipefail
-          if [ "${OWNED_LOGIC_REQUIRED:-false}" = true ]; then
-            test "${QUALITY_RESULT}" = skipped
-            test "${PYTHON_RESULT}" = skipped
-            exit 0
-          fi
           if [ "${CONFIGURATION_ONLY}" = true ]; then
             # Installation and exact-scope fact/contract reconciliation already
             # ran in backend_impact_suite. Do not repeat mechanism validation.
@@ -896,14 +890,10 @@ jobs:
 
       - name: Enforce control-plane tool check execution
         env:
-          OWNED_LOGIC_REQUIRED: ${{ needs.professional_authorization.outputs.owned_logic_required }}
           TOOL_CHECKS: ${{ needs.professional_authorization.outputs.tool_checks }}
           TOOL_CHECKS_RAN: ${{ needs.professional_quality_checks.outputs.tool_checks_ran }}
         run: |
           set -euo pipefail
-          if [ "${OWNED_LOGIC_REQUIRED:-false}" = true ]; then
-            exit 0
-          fi
           if [ -n "${TOOL_CHECKS}" ]; then
             test "${TOOL_CHECKS_RAN}" = true
           fi

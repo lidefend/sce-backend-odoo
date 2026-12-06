@@ -1173,6 +1173,7 @@ RULES = (
         "scripts/ci/scheduled_validation.py",
         "scripts/ci/select_authoritative_workflow_run.py",
         "scripts/ci/test_select_authoritative_workflow_run.py",
+        "scripts/ci/test_self_hosted_runner_cleanup.py",
         "scripts/ci/self_hosted_runner_cleanup.sh",
     ), (
         "verify.ci.workflow.contract",
@@ -1186,6 +1187,7 @@ RULES = (
         "scripts/ci/scheduled_validation.py",
         "scripts/ci/select_authoritative_workflow_run.py",
         "scripts/ci/test_select_authoritative_workflow_run.py",
+        "scripts/ci/test_self_hosted_runner_cleanup.py",
         "scripts/ci/test_ci_risk_workflow_contract.py",
         "scripts/ci/test_merge_policy_gate.py",
         "scripts/ci/test_release_candidate_gate.py",
@@ -2026,6 +2028,7 @@ RULES = (
     )),
     Rule((
         "scripts/dev/local_test_runner.py",
+        "scripts/ci/prepare_local_test_profile.py",
         "scripts/dev/changed_odoo_tests.py",
         "scripts/verify/test_changed_odoo_tests.py",
         "docker-compose.test-isolation.yml",
@@ -3483,6 +3486,7 @@ RULES = (
     )),
     Rule((
         "config/ci/owned_logic_validation_baseline_v1.json",
+        "config/ci/owned_logic_responsibility_v1.json",
         "scripts/ci/owned_logic_validation_plan.py",
         "scripts/ci/test_owned_logic_validation.py",
         "scripts/ci/test_owned_logic_validation_plan.py",
@@ -5419,7 +5423,9 @@ def validation_inclusion_targets(run: dict) -> set[str] | None:
 
 def selected_iteration_targets(run: dict, paths: list[str]) -> set[str]:
     included = validation_inclusion_targets(run)
-    selected = set(select_iteration_targets(paths)) if included is None else set(included)
+    selected = set(select_iteration_targets(paths))
+    if included is not None:
+        selected |= included
     return selected - validation_exclusion_targets(run)
 
 
@@ -5461,11 +5467,10 @@ def print_plan(
     included_targets: set[str] | None = None,
 ) -> int:
     excluded_targets = excluded_targets or set()
-    full_affected = (
-        set(included_targets)
-        if included_targets is not None
-        else set(select_iteration_targets(paths))
-    ) - excluded_targets
+    full_affected = set(select_iteration_targets(paths))
+    if included_targets is not None:
+        full_affected |= set(included_targets)
+    full_affected -= excluded_targets
     full_affected, covered_orm = coalesce_orm_targets(ROOT, sorted(full_affected))
     full_affected = set(full_affected)
     partition = channel_target_sets(full_affected, paths=paths)

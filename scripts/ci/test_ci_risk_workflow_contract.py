@@ -125,7 +125,6 @@ class CIRiskWorkflowContractTests(unittest.TestCase):
             text,
         )
         self.assertIn("owned-logic-frontend-plan.json", text)
-        self.assertIn("frontend_mode == 'owned_logic'", text)
         self.assertIn("frontend_mode == 'full'", text)
         self.assertIn("frontend_mode == 'standard'", text)
         self.assertIn("frontend_mode != 'full'", text)
@@ -162,15 +161,29 @@ class CIRiskWorkflowContractTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             output = Path(tmp) / "github-output"
             output.write_text("")
+            script = (
+                step["run"]
+                .replace("${{ steps.risk.outputs.frontend_mode }}", "standard")
+                .replace(
+                    "${{ steps.risk.outputs.frontend_contract_diagnostic_required }}",
+                    "false",
+                )
+            )
             result = subprocess.run(
-                ["bash", "-c", step["run"]],
-                env={**os.environ, "GITHUB_OUTPUT": str(output)},
+                ["bash", "-c", script],
+                env={
+                    **os.environ,
+                    "GITHUB_EVENT_NAME": "pull_request",
+                    "CANDIDATE_REQUESTED": "false",
+                    "PAYMENT_REQUEST_DIAGNOSTIC": "0",
+                    "GITHUB_OUTPUT": str(output),
+                },
                 capture_output=True,
                 text=True,
             )
             self.assertEqual(0, result.returncode, result.stderr)
             self.assertEqual(
-                "frontend_mode=owned_logic\nrun_contract_diagnostic=false\n",
+                "frontend_mode=standard\nrun_contract_diagnostic=false\n",
                 output.read_text(),
             )
 
@@ -186,7 +199,7 @@ class CIRiskWorkflowContractTests(unittest.TestCase):
                      'CANDIDATE_REQUESTED': 'false', 'PAYMENT_REQUEST_DIAGNOSTIC': '1',
                      'GITHUB_OUTPUT': str(output)})
             self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertEqual(output.read_text(), 'frontend_mode=owned_logic\nrun_contract_diagnostic=false\n')
+            self.assertEqual(output.read_text(), 'frontend_mode=skip\nrun_contract_diagnostic=true\n')
         setup = next(s for s in steps if s.get('name') == 'Generate isolated acceptance environment')
         self.assertIn("run_contract_diagnostic == 'true'", setup['if'])
 
@@ -295,17 +308,16 @@ class CIRiskWorkflowContractTests(unittest.TestCase):
         import subprocess
         jobs = yaml.safe_load(self.text("professional_quality_gate.yml"))["jobs"]
         auth = jobs["professional_authorization"]
-        self.assertFalse(any(step.get("id") == "backend_closure" for step in auth["steps"]))
-        self.assertEqual("false", auth["outputs"]["backend_closure_required"])
-        self.assertEqual("false", auth["outputs"]["backend_impact_required"])
-        self.assertEqual("", auth["outputs"]["tool_checks"])
+        selector = next(step for step in auth["steps"] if step.get("id") == "backend_closure")
+        self.assertEqual("github.event_name == 'pull_request'", selector["if"])
+        self.assertIn("backend_iteration_lanes.py plan", selector["run"])
+        self.assertEqual(
+            "${{ steps.backend_closure.outputs.required }}",
+            auth["outputs"]["backend_closure_required"],
+        )
         for suite in ("demo", "acceptance"):
             job = jobs[f"backend_{suite}_suite"]
             self.assertEqual("professional_authorization", job["needs"])
-            self.assertIn(
-                "needs.professional_authorization.outputs.owned_logic_required != 'true'",
-                job["if"],
-            )
             self.assertIn(
                 "needs.professional_authorization.outputs.backend_closure_required == 'true'",
                 job["if"],
@@ -317,10 +329,10 @@ class CIRiskWorkflowContractTests(unittest.TestCase):
         step = next(s for s in jobs["professional_quality_gate"]["steps"]
                     if s.get("name") == "Enforce complete backend closure")
         for required, product, demo, acceptance, passed in (
-            ("true", "success", "success", "success", True),
-            ("true", "success", "skipped", "success", False),
-            ("true", "success", "success", "failure", False),
-            ("true", "failure", "success", "success", False),
+            ("true", "skipped", "success", "success", True),
+            ("true", "skipped", "skipped", "success", False),
+            ("true", "skipped", "success", "failure", False),
+            ("true", "success", "success", "success", False),
             ("false", "skipped", "skipped", "skipped", True),
             ("false", "success", "success", "skipped", False),
         ):
@@ -736,7 +748,7 @@ class CIRiskWorkflowContractTests(unittest.TestCase):
             self.assertIn("cron: '0 18 * * *'", text)
         frontend = self.text("frontend_release_gate.yml")
         self.assertIn("github.event_name == 'schedule'", frontend)
-        self.assertIn("mode='owned_logic'", frontend)
+        self.assertIn("mode='full'", frontend)
         # The nightly schedule must not be cancelled by a concurrent main push,
         # while every pull_request action for one PR/source identity collapses
         # into the same group. A candidate label therefore supersedes the
@@ -794,10 +806,6 @@ class CIRiskWorkflowContractTests(unittest.TestCase):
         professional = yaml.safe_load(self.text("professional_quality_gate.yml"))
         authorization = professional["jobs"]["professional_authorization"]
         backend_suite = professional["jobs"]["backend_impact_suite"]
-        self.assertIn(
-            "needs.professional_authorization.outputs.owned_logic_required != 'true'",
-            backend_suite["if"],
-        )
         quality = professional["jobs"]["professional_quality_checks"]
         self.assertIn(
             "github.event_name == 'schedule'",
@@ -805,11 +813,11 @@ class CIRiskWorkflowContractTests(unittest.TestCase):
         )
         self.assertEqual(
             backend_suite["with"]["scope_mode"],
-            "${{ (needs.professional_authorization.outputs.backend_closure_required == 'true' || needs.professional_authorization.outputs.candidate_requested == 'true') && 'full' || 'focused' }}",
+            "focused",
         )
         self.assertEqual(
             backend_suite["with"]["base_sha"],
-            "${{ (needs.professional_authorization.outputs.backend_closure_required != 'true' && needs.professional_authorization.outputs.candidate_requested != 'true') && github.event.pull_request.base.sha || '' }}",
+            "${{ github.event.pull_request.base.sha }}",
         )
         self.assertEqual(
             "${{ steps.risk.outputs.backend_tooling_changed }}",
@@ -839,7 +847,7 @@ class CIRiskWorkflowContractTests(unittest.TestCase):
             step for step in frontend_job["steps"]
             if step.get("name") == "Resolve effective frontend lane"
         )
-        self.assertIn("mode='owned_logic'", effective["run"])
+        self.assertIn("mode='full'", effective["run"])
         self.assertIn(
             "Plan owned-logic frontend validation",
             str(frontend_job["steps"]),
@@ -1017,6 +1025,7 @@ class CIRiskWorkflowContractTests(unittest.TestCase):
                     "RUN_CONTRACT_DIAGNOSTIC": "false",
                     "PAYMENT_REQUEST_DIAGNOSTIC": "0",
                     "STANDARD_OUTCOME": "success",
+                    "OWNED_LOGIC_OUTCOME": "success",
                     "PAYMENT_REQUEST_DIAGNOSTIC_OUTCOME": "skipped",
                     "RISK_LANE": "STANDARD",
                     "CHECKOUT_SHA": "a" * 40,
@@ -1248,11 +1257,11 @@ class ParallelQualityExecutionTest(unittest.TestCase):
         authorization = jobs['professional_authorization']
         self.assertEqual(
             authorization['outputs']['backend_impact_required'],
-            "false",
+            "${{ steps.risk.outputs.contract_only_scope != '' && 'false' || steps.backend_impact.outputs.required }}",
         )
         self.assertEqual(
             authorization['outputs']['tool_checks'],
-            '',
+            '${{ steps.backend_impact.outputs.tool_checks }}',
         )
         self.assertEqual(sum(job.get('name') == 'professional_quality_gate' for job in jobs.values()), 1)
         self.assertIn('!cancelled()', jobs['professional_quality_checks']['if'])
@@ -1262,46 +1271,46 @@ class ParallelQualityExecutionTest(unittest.TestCase):
         self.assertTrue(all('checkout' not in step.get('name', '').lower()
                             for step in jobs['professional_quality_gate']['steps']))
 
-    def test_formal_release_backend_cannot_be_skipped_by_empty_impact(self):
+    def test_owned_logic_replaces_full_backend_without_hiding_product_acceptance(self):
         step = next(s for s in self.jobs()['professional_quality_gate']['steps']
                     if s['name'] == 'Enforce affected backend execution')
-        for event, candidate in (
-            ('schedule', 'false'),
-            ('workflow_dispatch', 'true'),
-            ('pull_request', 'true'),
-            ('pull_request', 'false'),
-        ):
-            for impact in ('true', 'false', ''):
-                for result in ('success', 'failure', 'cancelled', 'skipped', ''):
-                    required = (
-                        event == 'schedule'
-                        or candidate == 'true'
-                        or impact == 'true'
-                    )
-                    expected = (
-                        result == 'success'
-                        if required
-                        else result == 'skipped'
-                    )
-                    if event == 'pull_request' and impact not in {'true', 'false'}:
-                        expected = False
-                    outcome = subprocess.run(
-                        ['bash', '-c', step['run']],
-                        capture_output=True,
-                        env={
-                            **os.environ,
-                            'EVENT_NAME': event,
-                            'AUTHORIZATION_RESULT': 'success',
-                            'CANDIDATE_REQUESTED': candidate,
-                            'IMPACT_REQUIRED': impact,
-                            'IMPACT_RESULT': result,
-                        },
-                    )
-                    self.assertEqual(
-                        expected,
-                        outcome.returncode == 0,
-                        (event, candidate, impact, result, outcome.stderr),
-                    )
+        cases = (
+            ('schedule', 'false', 'true', 'false', 'true', 'skipped', True),
+            ('workflow_dispatch', 'true', 'true', 'false', 'true', 'skipped', True),
+            ('pull_request', 'false', 'false', 'false', 'false', 'skipped', True),
+            ('pull_request', 'false', 'true', 'false', 'true', 'success', True),
+            ('pull_request', 'false', 'true', 'true', 'true', 'skipped', True),
+            ('pull_request', 'false', 'true', 'false', 'true', 'failure', False),
+            ('pull_request', 'false', 'true', 'false', '', 'skipped', False),
+        )
+        for event, candidate, runtime, config, impact, result, passed in cases:
+            with self.subTest(
+                event=event,
+                candidate=candidate,
+                runtime=runtime,
+                config=config,
+                impact=impact,
+                result=result,
+            ):
+                outcome = subprocess.run(
+                    ['bash', '-c', step['run']],
+                    capture_output=True,
+                    env={
+                        **os.environ,
+                        'EVENT_NAME': event,
+                        'AUTHORIZATION_RESULT': 'success',
+                        'CANDIDATE_REQUESTED': candidate,
+                        'BACKEND_RUNTIME_CHANGED': runtime,
+                        'CONFIGURATION_FACT_ONLY': config,
+                        'IMPACT_REQUIRED': impact,
+                        'IMPACT_RESULT': result,
+                    },
+                )
+                self.assertEqual(
+                    passed,
+                    outcome.returncode == 0,
+                    (event, candidate, runtime, config, impact, result, outcome.stderr),
+                )
         quality = self.jobs()['professional_quality_checks']
         baseline = next(s for s in quality['steps'] if s.get('run') == 'make verify.test.baseline')
         self.assertEqual(
@@ -1311,14 +1320,11 @@ class ParallelQualityExecutionTest(unittest.TestCase):
         evidence = next(s for s in quality['steps'] if s.get('name') == 'Preserve formal-release offline baseline evidence')
         self.assertEqual('.runtime/test-baseline/offline/', evidence['with']['path'])
         self.assertIn('always()', evidence['if'])
-        self.assertIn(
-            "needs.professional_authorization.outputs.candidate_requested == 'true'",
-            self.jobs()['backend_impact_suite']['if'],
-        )
         self.assertEqual(
-            "${{ (needs.professional_authorization.outputs.backend_closure_required != 'true' && needs.professional_authorization.outputs.candidate_requested != 'true') && github.event.pull_request.base.sha || '' }}",
+            "${{ github.event.pull_request.base.sha }}",
             self.jobs()['backend_impact_suite']['with']['base_sha'],
         )
+        self.assertEqual('focused', self.jobs()['backend_impact_suite']['with']['scope_mode'])
         full_gate = next(
             step for step in quality['steps']
             if step.get('name') == 'Run full professional quality gate (serialized artifact writers)'

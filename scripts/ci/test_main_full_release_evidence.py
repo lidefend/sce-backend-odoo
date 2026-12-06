@@ -72,6 +72,66 @@ class Fixture:
             self.manifest['workflows'].append(dispatch.normalize_run(view, name, self.head))
             self.jobs[name] = []; self.artifacts[name] = []
             for job in sorted(REQUIRED_JOBS[name]):self.job(name, job)
+        for workflow, suite, prefix in [
+            ('professional_quality_gate.yml', 'product', 'backend_impact_suite'),
+            ('auxiliary_backend_suite.yml', 'demo', 'demo'),
+            ('auxiliary_backend_suite.yml', 'acceptance', 'acceptance'),
+        ]:
+            self.suite(workflow, suite, prefix)
+        workflow = 'frontend_release_gate.yml'
+        run = self.runs[workflow]
+        sections = {
+            'accessibility',
+            'delivery_hardening',
+            'error_recovery',
+            'navigation',
+            'performance',
+            'responsive',
+            'role_release_projection',
+            'static',
+        }
+        members = {
+            f'sections/{section}.json': encoded({'git_sha': self.head, 'result': 'PASS'})
+            for section in sections
+        }
+        report = dict(
+            git_sha=self.head,
+            git_tree=self.tree,
+            result='PASS',
+            summary_exit_code=0,
+            workflow={
+                'run_id': str(run['id']),
+                'run_attempt': '1',
+                'event': 'workflow_dispatch',
+                'checkout_sha': self.head,
+            },
+            required_sections=sorted(sections),
+            blocking_failures=[],
+            missing_evidence=[],
+            evidence={},
+        )
+        for section in sections:
+            path = f'sections/{section}.json'
+            report['evidence'][section] = dict(
+                path='artifacts/' + path,
+                git_sha=self.head,
+                sha256=hashlib.sha256(members[path]).hexdigest(),
+            )
+        members['frontend-release-audit/report.json'] = encoded(report)
+        members['frontend-release-audit/gate-result.json'] = encoded(dict(
+            schema_version='frontend-release-gate-result/v1',
+            git_sha=self.head,
+            git_tree=self.tree,
+            result='PASS',
+            event='workflow_dispatch',
+            run_id=str(run['id']),
+            run_attempt='1',
+        ))
+        self.artifact(
+            workflow,
+            f"frontend-release-evidence-{run['id']}-1-{self.head}",
+            members,
+        )
         professional = self.runs['professional_quality_gate.yml']
         self.artifact(
             'professional_quality_gate.yml',
@@ -325,6 +385,10 @@ class OperatorCliTests(unittest.TestCase):
 
     def test_complete_actual_cli_evidence_passes(self):
         code,text,result,_=self.execute();self.assertEqual(code,0,text);self.assertEqual(result['qualification_evidence']['status'],'VERIFIED')
+        self.assertEqual(
+            [suite['suite'] for suite in result['qualification_evidence']['backend_suites']],
+            ['acceptance'],
+        )
         owned = result['qualification_evidence']['owned_logic']
         self.assertEqual(owned['status'], 'VERIFIED')
         self.assertEqual(
@@ -344,7 +408,13 @@ class OperatorCliTests(unittest.TestCase):
             'cross_head':lambda f:f.runs['public_guard.yml'].update(head_sha='0'*40),
             'condition':lambda f:f.artifacts['release_candidate_gate.yml'].clear(),
             'tree':lambda f:f.manifest.update(expected_tree='f'*40),
-            'job':lambda f:f.jobs['professional_quality_gate.yml'].pop(),
+            'job':lambda f:f.jobs['professional_quality_gate.yml'].pop(
+                next(
+                    index
+                    for index, job in enumerate(f.jobs['professional_quality_gate.yml'])
+                    if job['name'] == 'professional_quality_gate'
+                )
+            ),
             'attempt':lambda f:f.runs['public_guard.yml'].update(run_attempt=2),
             'frontend':lambda f:f.artifacts['frontend_release_gate.yml'].clear(),
             'artifact_digest':lambda f:f.artifacts['release_candidate_gate.yml'][0].update(digest='sha256:'+'0'*64),
@@ -362,7 +432,7 @@ class OperatorCliTests(unittest.TestCase):
             'condition':'missing or ambiguous artifact: release-condition',
             'tree':'manifest tree differs', 'job':'required job missing',
             'attempt':'identity/outcome mismatch',
-            'frontend':'missing or ambiguous artifact: owned-logic-frontend',
+            'frontend':'missing or ambiguous artifact: frontend-release-evidence',
             'artifact_digest':'artifact digest missing or mismatched',
             'artifact_identity':'artifact not attributable',
             'condition_tree':'release condition does not match',
@@ -397,7 +467,7 @@ class OperatorCliTests(unittest.TestCase):
         code,text,result,calls=self.execute(pending=True)
         self.assertEqual(code,0,text)
         observed=[json.loads(line) for line in calls.splitlines()]
-        self.assertEqual(sum(row[1:3]==['run','view'] for row in observed),6)
+        self.assertEqual(sum(row[1:3]==['run','view'] for row in observed),7)
         self.assertEqual(sum('ls-remote' in row for row in observed),2)
 
     def test_terminal_failure_wins_over_pending_and_reports_matrix(self):

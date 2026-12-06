@@ -918,8 +918,8 @@ verify.payment.work_projection.orm: guard.prod.forbid
 	  TEST_TAGS=/smart_construction_core:TestPaymentRequestWorkItemService,/smart_construction_core:TestPaymentRequestAvailableActionsBackend
 
 verify.changed.odoo.tests.unit: guard.prod.forbid
-	@python3 -m py_compile scripts/dev/changed_odoo_tests.py scripts/dev/local_test_inputs.py scripts/dev/run_changed_odoo_tests.py scripts/verify/test_changed_odoo_tests.py scripts/verify/test_local_test_inputs.py scripts/verify/test_run_changed_odoo_tests.py
-	@python3 -m unittest scripts.verify.test_changed_odoo_tests scripts.verify.test_local_test_inputs scripts.verify.test_run_changed_odoo_tests
+	@python3 -m py_compile scripts/dev/changed_odoo_tests.py scripts/dev/local_test_inputs.py scripts/dev/run_changed_odoo_tests.py scripts/ci/prepare_local_test_profile.py scripts/verify/test_local_test_runner.py scripts/verify/test_changed_odoo_tests.py scripts/verify/test_local_test_inputs.py scripts/verify/test_run_changed_odoo_tests.py
+	@python3 -m unittest scripts.verify.test_local_test_runner scripts.verify.test_changed_odoo_tests scripts.verify.test_local_test_inputs scripts.verify.test_run_changed_odoo_tests
 
 verify.changed_tests.orm: guard.prod.forbid
 	@python3 scripts/dev/run_changed_odoo_tests.py

@@ -121,6 +121,68 @@ class ContractMechanismImpactTests(unittest.TestCase):
                 file.write_text(invalid)
                 self.assertIn('unresolved_fact_scope', impact.native_configuration_scope([path], root=root, base=base))
 
+    def test_native_model_field_declarations_do_not_select_orm(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            def git(*args):
+                return subprocess.run(
+                    ['git', *args],
+                    cwd=root,
+                    check=True,
+                    text=True,
+                    capture_output=True,
+                ).stdout.strip()
+            git('init', '-q')
+            git('config', 'user.email', 'ci@example.invalid')
+            git('config', 'user.name', 'CI')
+            path = 'addons/smart_construction_core/models/demo_record.py'
+            file = root / path
+            file.parent.mkdir(parents=True)
+            file.write_text(
+                'from odoo import fields, models\n'
+                'class Demo(models.Model):\n'
+                '    _name = "demo.record"\n'
+                '    name = fields.Char(string="Name")\n'
+            )
+            git('add', '.')
+            git('commit', '-qm', 'base')
+            base = git('rev-parse', 'HEAD')
+            file.write_text(
+                'from odoo import fields, models\n'
+                'class Demo(models.Model):\n'
+                '    _name = "demo.record"\n'
+                '    name = fields.Char(string="Name")\n'
+                '    reference = fields.Many2one("res.partner", string="Reference")\n'
+            )
+            self.assertEqual(
+                impact.native_model_field_declaration_only(
+                    [path],
+                    root=root,
+                    base=base,
+                    head='WORKTREE',
+                ),
+                [path],
+            )
+            with patch.object(risk, 'ROOT', root):
+                result = risk.classify(
+                    [path],
+                    event_name='pull_request',
+                    base=base,
+                    head='WORKTREE',
+                )
+            self.assertFalse(result.backend_runtime_changed)
+            self.assertFalse(result.orm_required)
+            self.assertIn('native_model_field_declaration_only', result.reasons)
+            file.write_text(file.read_text() + '    def _compute_reference(self):\n        self.reference = False\n')
+            self.assertIsNone(
+                impact.native_model_field_declaration_only(
+                    [path],
+                    root=root,
+                    base=base,
+                    head='WORKTREE',
+                )
+            )
+
     def test_facts_are_inputs_not_mechanism_changes(self):
         paths = ['addons/smart_construction_core/views/core/project_views.xml',
                  'addons/smart_construction_core/data/business_categories.xml',
@@ -280,7 +342,8 @@ class ContractMechanismImpactTests(unittest.TestCase):
                 self.assertEqual(['database_installation', 'installed_facts_to_generated_contract'], permission_scope['evidence_obligations'])
                 with patch.object(risk, 'ROOT', root):
                     config_risk = risk.classify([path], event_name='pull_request', base=base, head='WORKTREE')
-                self.assertEqual(('module_suite',), config_risk.orm_scopes)
+                self.assertEqual((), config_risk.orm_scopes)
+                self.assertFalse(config_risk.orm_required)
                 self.assertEqual('skip', config_risk.frontend_mode)
                 self.assertEqual('configuration', config_risk.professional_mode)
                 self.assertFalse(config_risk.backend_runtime_changed)

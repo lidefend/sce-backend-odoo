@@ -74,7 +74,7 @@ class CIRiskClassifierTests(unittest.TestCase):
             result.reasons,
             ("native_view_string_labels_only",),
         )
-        self.assertTrue(result.orm_required)
+        self.assertFalse(result.orm_required)
         self.assertEqual(result.professional_mode, "configuration")
         self.assertEqual(result.frontend_mode, "skip")
 

@@ -97,8 +97,21 @@ jobs:
         id: effective_lane
         run: |
           set -euo pipefail
-          mode='owned_logic'
-          contract_diagnostic='false'
+          mode='${{ steps.risk.outputs.frontend_mode }}'
+          contract_diagnostic='${{ steps.risk.outputs.frontend_contract_diagnostic_required }}'
+          if [ "${GITHUB_EVENT_NAME}" = "schedule" ] || \
+            [ "${CANDIDATE_REQUESTED}" = "true" ]; then
+            mode='full'
+          elif [ "${CANDIDATE_REQUESTED}" != "true" ] && [ "${mode}" = "full" ]; then
+            mode='standard'
+          fi
+          if [ "${mode}" = "full" ]; then
+            contract_diagnostic='false'
+          fi
+          if [ "${PAYMENT_REQUEST_DIAGNOSTIC:-0}" = "1" ]; then
+            mode='skip'
+            contract_diagnostic='true'
+          fi
           printf 'frontend_mode=%s\n' "${mode}" >> "${GITHUB_OUTPUT}"
           printf 'run_contract_diagnostic=%s\n' "${contract_diagnostic}" >> "${GITHUB_OUTPUT}"
 
@@ -229,7 +242,6 @@ jobs:
 
       - name: Execute owned-logic frontend baseline
         id: owned_logic_baseline
-        if: steps.effective_lane.outputs.frontend_mode == 'owned_logic'
         env:
           OWNED_LOGIC_TARGETS_JSON: ${{ steps.owned_logic.outputs.owned_logic_targets_json }}
           OWNED_LOGIC_PLAN_SHA256: ${{ steps.owned_logic.outputs.owned_logic_plan_sha256 }}
@@ -257,7 +269,7 @@ jobs:
           } >> "${GITHUB_STEP_SUMMARY}"
 
       - name: Upload owned-logic frontend plan identity
-        if: success() && steps.effective_lane.outputs.frontend_mode == 'owned_logic'
+        if: success()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: owned-logic-frontend-${{ github.run_id }}-${{ github.run_attempt }}-${{ env.CHECKOUT_SHA }}
@@ -368,10 +380,12 @@ jobs:
       - name: Fail closed on command or evidence identity
         if: always() && steps.effective_lane.outputs.frontend_mode == 'full' && env.PAYMENT_REQUEST_DIAGNOSTIC != '1'
         env:
+          OWNED_LOGIC_OUTCOME: ${{ steps.owned_logic_baseline.outcome }}
           RELEASE_COMMAND_OUTCOME: ${{ steps.release.outcome }}
           PERFORMANCE_COMMAND_OUTCOME: ${{ steps.performance.outcome }}
         run: |
           set -euo pipefail
+          test "${OWNED_LOGIC_OUTCOME}" = success
           python3 scripts/verify/frontend_release_gate.py \
             --report artifacts/frontend-release-audit/report.json \
             --performance-report artifacts/frontend-delivery-hardening/performance.json \
@@ -396,10 +410,9 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p artifacts/ci-risk-tiering
+          test "${OWNED_LOGIC_OUTCOME}" = success
           if [ "${FRONTEND_MODE}" = "standard" ]; then
             test "${STANDARD_OUTCOME}" = "success"
-          elif [ "${FRONTEND_MODE}" = "owned_logic" ]; then
-            test "${OWNED_LOGIC_OUTCOME}" = "success"
           elif [ "${FRONTEND_MODE}" = "skip" ]; then
             :
           else

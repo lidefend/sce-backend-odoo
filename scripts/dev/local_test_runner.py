@@ -86,8 +86,28 @@ def attempt_identity(database: str, root: Path = ROOT) -> dict:
 IDENTITY = test_identity(ROOT)
 
 
+def approved_profile_path(path: Path) -> bool:
+    if path == PROFILE and not path.is_symlink():
+        return True
+    if (
+        os.environ.get("GITHUB_ACTIONS") != "true"
+        or os.environ.get("GITHUB_REPOSITORY") != "lidefend/sce-backend-odoo"
+    ):
+        return False
+    runner_temp = os.environ.get("RUNNER_TEMP", "")
+    if not runner_temp:
+        return False
+    candidate = Path(path)
+    expected = Path(runner_temp).resolve() / "local-test-profile.env"
+    return (
+        candidate.name == "local-test-profile.env"
+        and not candidate.is_symlink()
+        and candidate.resolve() == expected
+    )
+
+
 def profile(path: Path) -> dict:
-    if path != PROFILE or path.is_symlink() or not path.is_file():
+    if not approved_profile_path(path) or not path.is_file():
         raise ValueError('registered local.test credential file required')
     if path.stat().st_mode & 0o077:
         raise ValueError('private credential file must have mode600')

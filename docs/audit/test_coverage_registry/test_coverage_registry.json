@@ -9,8 +9,8 @@
     "odoo_tag_declarations": 494,
     "gated_declarations": 110,
     "uncovered_declarations": 384,
-    "ci_unit_scripts": 29,
-    "ci_unit_scripts_wired": 29,
+    "ci_unit_scripts": 30,
+    "ci_unit_scripts_wired": 30,
     "ci_unit_scripts_unwired": 0
   },
   "odoo_tags": [
@@ -3823,6 +3823,19 @@
       "evidence": [
         ".github/workflows/merge_policy_gate.yml",
         ".github/workflows/public_guard.yml",
+        "make/ci.mk"
+      ]
+    },
+    {
+      "group": "scripts/ci/test_self_hosted_runner_cleanup.py",
+      "status": "gated",
+      "kind": "ci_unit_script",
+      "declarations": 1,
+      "files": [
+        "scripts/ci/test_self_hosted_runner_cleanup.py"
+      ],
+      "owner": "platform-team",
+      "evidence": [
         "make/ci.mk"
       ]
     },

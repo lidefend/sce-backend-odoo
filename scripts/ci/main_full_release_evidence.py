@@ -36,9 +36,11 @@ REPOSITORY = receipts.REPOSITORY
 REQUIRED_JOBS = {
     'public_guard.yml': {'public_guard_classify', 'public_guard'},
     'professional_quality_gate.yml': {'professional_authorization', 'owned_logic_checks',
-                                     'professional_quality_gate'},
+                                     'python310_runtime_compatibility',
+                                     'professional_quality_checks', 'professional_quality_gate'},
     'frontend_release_gate.yml': {'frontend_release_gate'},
     'merge_policy_gate.yml': {'classify', 'wait_for_fact_checks', 'merge_policy_gate'},
+    'auxiliary_backend_suite.yml': set(),
     'release_candidate_gate.yml': {'classify', 'wait_for_candidate_checks', 'release_candidate_gate'},
 }
 
@@ -365,6 +367,39 @@ def verify_evidence(document, *, fetch=None):
         jobs[name] = reader.jobs(run)
         reader.require_jobs(jobs[name], REQUIRED_JOBS[name])
         artifacts[name] = reader.pages(f"actions/runs/{run['id']}/artifacts", 'artifacts')
+    front = runs['frontend_release_gate.yml']
+    members = reader.artifact(front, artifacts['frontend_release_gate.yml'],
+        f"frontend-release-evidence-{front['id']}-{front['run_attempt']}-{head}",
+        jobs['frontend_release_gate.yml']['frontend_release_gate'])
+    gate = one_json(members, 'gate-result.json')
+    if any(gate.get(key) != value for key, value in {
+            'schema_version': 'frontend-release-gate-result/v1', 'result': 'PASS',
+            'git_sha': head, 'git_tree': tree, 'event': 'workflow_dispatch',
+            'run_id': str(front['id']), 'run_attempt': str(front['run_attempt'])}.items()):
+        raise ValueError('frontend release gate evidence mismatch')
+    reports = [json.loads(data) for path, data in members.items()
+               if path.endswith('frontend-release-audit/report.json')]
+    if len(reports) != 1:
+        raise ValueError('frontend complete release report missing')
+    report = reports[0]
+    workflow = report.get('workflow', {})
+    if any(str(workflow.get(key)) != str(value) for key, value in {
+            'run_id': front['id'], 'run_attempt': front['run_attempt'],
+            'event': 'workflow_dispatch', 'checkout_sha': head}.items()):
+        raise ValueError('frontend report workflow identity mismatch')
+    sections = {'accessibility', 'delivery_hardening', 'error_recovery', 'navigation',
+                'performance', 'responsive', 'role_release_projection', 'static'}
+    if (report.get('git_sha') != head or report.get('git_tree') != tree
+            or report.get('result') != 'PASS' or report.get('summary_exit_code') != 0
+            or report.get('blocking_failures') or report.get('missing_evidence')
+            or set(report.get('required_sections', [])) != sections
+            or set(report.get('evidence', {})) != sections):
+        raise ValueError('frontend full release sections incomplete')
+    for item in report['evidence'].values():
+        path = str(item.get('path', '')).removeprefix('artifacts/')
+        raw = members.get(path)
+        if raw is None or item.get('git_sha') != head or hashlib.sha256(raw).hexdigest() != item.get('sha256'):
+            raise ValueError('frontend section evidence missing or changed')
     professional = runs['professional_quality_gate.yml']
     frontend = runs['frontend_release_gate.yml']
     owned_logic = {
@@ -411,8 +446,23 @@ def verify_evidence(document, *, fetch=None):
         workflow_dispatch_producer='workflow_dispatch', schedule_slot=None, current_main=head)
     if condition != expected:
         raise ValueError('release condition does not match manifest identities and qualification facts')
+    suites = []
+    for workflow, suite, prefix in [
+        ('auxiliary_backend_suite.yml', 'acceptance', 'acceptance'),
+    ]:
+        suites.append(verify_suite(
+            reader,
+            runs[workflow],
+            jobs[workflow],
+            artifacts[workflow],
+            suite,
+            prefix,
+            head,
+            tree,
+        ))
     # Reject reruns started while downloading evidence; do not mix attempts.
     for expected_run in document['workflows']:
         reader.run(expected_run)
-    return {'status': 'VERIFIED', 'artifacts': reader.evidence, 'owned_logic': owned_logic,
+    return {'status': 'VERIFIED', 'artifacts': reader.evidence, 'backend_suites': suites,
+            'owned_logic': owned_logic,
             'release_condition': condition}
