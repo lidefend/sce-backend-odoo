@@ -3040,7 +3040,6 @@ RULES = (
         "scripts/verify/business_entry_matrix_",
         "scripts/verify/business_entry_negative_closures.mjs",
         "scripts/verify/released_navigation_target.mjs",
-        "scripts/ops/evidence_scope.py",
         # The focused behaviour tests are part of the same contract: editing the
         # entry's tests without running them let the suite that locks the reuse
         # decision fall through to the generic typecheck fallback.
@@ -3049,6 +3048,13 @@ RULES = (
         "scripts/verify/business_entry_matrix_scope_seed.py",
     ), (
         "verify.frontend.business_entry.evidence_scope.unit",
+    )),
+    Rule((
+        "scripts/ops/evidence_scope.py",
+        "scripts/ops/test_evidence_scope.py",
+        "scripts/ops/test_unified_evidence_identity.py",
+    ), (
+        "verify.evidence.identity.unit",
     )),
     Rule((
         "scripts/ops/acceptance_business_scene_enablement_reconcile.py",

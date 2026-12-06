@@ -52,6 +52,12 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class FrontendDevelopmentIncrementalTest(unittest.TestCase):
+    def test_unified_evidence_inputs_select_strict_and_legacy_regressions(self) -> None:
+        for path in ("scripts/ops/evidence_scope.py", "scripts/ops/test_evidence_scope.py",
+                     "scripts/ops/test_unified_evidence_identity.py"):
+            with self.subTest(path=path):
+                self.assertEqual(select_targets([path]), ["verify.evidence.identity.unit"])
+
     def test_reviewed_generation_selects_only_approved_backend_and_independent_tools(self):
         paths = ['addons/smart_core/handlers/system_init.py',
                  'addons/smart_construction_core/tests/test_workflow_contract_backend.py',

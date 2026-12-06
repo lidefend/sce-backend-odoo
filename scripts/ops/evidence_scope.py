@@ -32,9 +32,11 @@ import argparse
 import copy
 import hashlib
 import json
+import re
 import sys
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from typing import Callable
 
 ROOT = Path(__file__).resolve().parents[2]
 UNITS_SCHEMA = "evidence_scope.units.v1"
@@ -49,6 +51,195 @@ SUCCESS_STATUSES = frozenset({"passed", "checked", "declared", "reused"})
 
 class ScopeError(RuntimeError):
     pass
+
+
+# V3 opt-in strict contract. Legacy ledger statuses are deliberately not evidence
+# for this API. V4 consumers must supply an existing trusted origin verifier;
+# neither JSON fields nor this module can manufacture that authority.
+IDENTITY_SCHEMA = "evidence_scope.identity.v1"
+EXECUTION_SCHEMA = "evidence_scope.execution.v1"
+INPUT_GROUPS = ("tests", "production", "dependencies", "fixtures", "configuration", "tools")
+MAX_EVIDENCE_AGE = timedelta(hours=24)
+
+
+def identity_digest(value: object) -> str:
+    return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(",", ":"),
+                                     ensure_ascii=False, allow_nan=False).encode()).hexdigest()
+
+
+def _text(value: object) -> bool:
+    return isinstance(value, str) and bool(value.strip()) and value == value.strip()
+
+
+def _sha(value: object, size: int = 64) -> bool:
+    return isinstance(value, str) and re.fullmatch(r"[0-9a-f]{%d}" % size, value) is not None
+
+
+def _names(value: object) -> bool:
+    return (isinstance(value, list) and bool(value) and all(_text(x) for x in value)
+            and len(value) == len(set(value)))
+
+
+def fingerprint_files(root: Path, paths: list[str]) -> dict:
+    """Hash an already resolved dependency set; do not infer dependency closure.
+
+    Deleted paths are absent from the next manifest and therefore invalidate it.
+    Missing/linked/escaping inputs block collection instead of being filtered.
+    """
+    _require(_names(paths), "input paths must be nonempty and unique")
+    result = {}
+    root = root.resolve()
+    for name in sorted(paths):
+        path = Path(name)
+        _require(not path.is_absolute() and path.as_posix() == name
+                 and ".." not in path.parts, "invalid input path")
+        file = root / path
+        _require(file.resolve().is_relative_to(root), "input escapes repository")
+        _require(not any(p.is_symlink() for p in [file, *file.parents] if p != root),
+                 "linked input is not supported")
+        _require(file.is_file(), "missing input: " + name)
+        before = file.stat()
+        content = file.read_bytes()
+        after = file.stat()
+        fields = ("st_dev", "st_ino", "st_size", "st_mode", "st_mtime_ns", "st_ctime_ns")
+        _require(all(getattr(before, key) == getattr(after, key) for key in fields),
+                 "input changed while hashing: " + name)
+        result[name] = {"sha256": hashlib.sha256(content).hexdigest(),
+                        "executable": bool(before.st_mode & 0o111)}
+    return result
+
+
+def validate_identity(identity: dict) -> None:
+    """Validate declared facts; callers still own authentic closure/environment capture."""
+    _require(isinstance(identity, dict) and identity.get("schema") == IDENTITY_SCHEMA,
+             "invalid evidence identity schema")
+    _require(_text(identity.get("check_id")), "check ID missing")
+    for key in ("base_sha", "candidate_sha", "tree_sha"):
+        _require(_sha(identity.get(key), 40), "invalid " + key)
+    _require(identity.get("stage") in ("local", "pr", "release"), "invalid stage")
+    _require(identity.get("dependency_closure") == "resolved", "dependency closure unknown")
+    _require(_names(identity.get("assertions")), "assertion set invalid")
+    _require(identity.get("assertion_set_sha256") == identity_digest(sorted(identity["assertions"])),
+             "assertion set digest conflict")
+    command = identity.get("command")
+    _require(isinstance(command, list) and bool(command) and all(_text(x) for x in command),
+             "command must be a nonempty argv list")
+    versions = identity.get("tool_versions")
+    _require(isinstance(versions, dict) and bool(versions)
+             and all(_text(k) and _text(v) for k, v in versions.items()), "tool versions missing")
+    inputs, na = identity.get("inputs"), identity.get("not_applicable")
+    _require(isinstance(inputs, dict) and set(inputs) == set(INPUT_GROUPS), "input groups incomplete")
+    _require(isinstance(na, dict) and set(na) <= set(INPUT_GROUPS), "invalid N/A groups")
+    for group, files in inputs.items():
+        _require(isinstance(files, dict), "invalid input manifest")
+        if not files:
+            proof = na.get(group)
+            _require(group not in ("tests", "tools", "dependencies") and isinstance(proof, dict)
+                     and _text(proof.get("reason")) and _text(proof.get("reverse_condition")),
+                     "empty input group needs explicit N/A: " + group)
+        else:
+            _require(group not in na, "contradictory N/A manifest")
+        for path, entry in files.items():
+            _require(_text(path) and not Path(path).is_absolute() and ".." not in Path(path).parts
+                     and Path(path).as_posix() == path, "invalid manifest path")
+            _require(isinstance(entry, dict) and set(entry) == {"sha256", "executable"}
+                     and _sha(entry["sha256"]) and type(entry["executable"]) is bool,
+                     "invalid input digest or file mode")
+    environment = identity.get("environment")
+    _require(isinstance(environment, dict) and _sha(environment.get("runtime_sha256"))
+             and _sha(environment.get("configuration_sha256")), "environment identity incomplete")
+    database = environment.get("database")
+    _require(isinstance(database, dict), "database scope missing")
+    if database.get("kind") == "none":
+        _require(set(database) == {"kind", "reason"} and _text(database.get("reason")),
+                 "database N/A requires a reason")
+    else:
+        _require(database.get("kind") == "snapshot" and _text(database.get("identity"))
+                 and _sha(database.get("data_sha256")) and _sha(database.get("schema_sha256")),
+                 "database/data identity unknown")
+
+
+def reuse_fingerprint(identity: dict) -> str:
+    validate_identity(identity)
+    # Revisions remain provenance. Reuse is about complete content and execution
+    # inputs, while exact-HEAD integration eligibility stays with existing gates.
+    value = {k: v for k, v in identity.items() if k not in ("base_sha", "candidate_sha", "tree_sha")}
+    value["assertions"] = sorted(value["assertions"])
+    return identity_digest(value)
+
+
+def decide_evidence(identity: dict, receipt: bytes | None, log: bytes | None, *,
+                    verify_origin: Callable[[bytes, bytes], dict] | None = None,
+                    now: datetime | None = None) -> dict:
+    """Strict V3 facade over plan_units; never grants merge/release eligibility.
+
+    verify_origin is trusted code, not a receipt-provided flag. It must verify
+    the original execution through its existing authority and bind the exact
+    normalized receipt, log and identity bytes. Missing adapters fail closed.
+    There is intentionally no CLI accepting a claimed 'verified' JSON file.
+    """
+    def result(decision: str, reason: str, **extra) -> dict:
+        return {"schema": "evidence_scope.decision.v1", "decision": decision,
+                "reason": reason, "merge_eligible": False, "release_eligible": False,
+                "test_pass_claim": False, **extra}
+    def unique_object(pairs: list) -> dict:
+        value = {}
+        for key, entry in pairs:
+            _require(key not in value, "duplicate receipt field: " + key)
+            value[key] = entry
+        return value
+    try:
+        fingerprint = reuse_fingerprint(identity)
+        if receipt is None:
+            return result("RUN", "evidence missing")
+        _require(isinstance(receipt, bytes) and isinstance(log, bytes), "evidence bytes missing")
+        value = json.loads(receipt, object_pairs_hook=unique_object)
+        _require(isinstance(value, dict) and value.get("schema") == EXECUTION_SCHEMA,
+                 "unsupported execution receipt")
+        source = value.get("identity")
+        source_fingerprint = reuse_fingerprint(source)
+        _require(source["check_id"] == identity["check_id"], "check identity conflict")
+        _require(callable(verify_origin), "evidence authority unavailable")
+        authority = verify_origin(receipt, log)
+        _require(isinstance(authority, dict) and _text(authority.get("authority"))
+                 and authority.get("receipt_sha256") == hashlib.sha256(receipt).hexdigest()
+                 and authority.get("log_sha256") == hashlib.sha256(log).hexdigest()
+                 and authority.get("identity_sha256") == identity_digest(source),
+                 "evidence authority binding conflict")
+        _require(bool(log) and value.get("log_sha256") == hashlib.sha256(log).hexdigest(),
+                 "execution log mismatch")
+        _require(value.get("status") == "passed" and type(value.get("exit_code")) is int
+                 and value["exit_code"] == 0 and type(value.get("test_count")) is int
+                 and value["test_count"] > 0 and value.get("execution_kind") == "executed",
+                 "receipt is not a successful nonzero original execution")
+        _require(_names(value.get("executed_assertions"))
+                 and set(value["executed_assertions"]) == set(source["assertions"]),
+                 "execution assertion coverage incomplete or conflicting")
+        # Reject internally inconsistent dates before considering expiry/misses.
+        issued = datetime.fromisoformat(value["issued_at"])
+        expires = datetime.fromisoformat(value["expires_at"])
+        clock = now or datetime.now(timezone.utc)
+        _require(issued.tzinfo is not None and expires.tzinfo is not None and clock.tzinfo is not None
+                 and issued <= clock and timedelta(0) < expires - issued <= MAX_EVIDENCE_AGE,
+                 "invalid evidence lifetime")
+        if clock >= expires:
+            return result("RUN", "evidence expired")
+        # A changed assertion set invalidates old evidence; an incomplete receipt
+        # for its own claimed set above is a BLOCK, never an excuse to reuse.
+        document = {"schema": UNITS_SCHEMA, "check": identity["check_id"],
+                    "identity": {}, "units": [{"id": identity["check_id"], "fingerprint": fingerprint}]}
+        ledger = {"check": identity["check_id"], "identity": {}, "units": {
+            identity["check_id"]: {"fingerprint": source_fingerprint, "status": "passed"}}}
+        planned = plan_units(document, ledger)
+        if planned["affected"]:
+            return result("RUN", "verified execution inputs changed")
+        _require(not planned["blocked"] and bool(planned["reusable"]), "scope engine blocked reuse")
+        return result("REUSE", "authenticated execution and all inputs match",
+                      source_candidate=source["candidate_sha"], candidate=identity["candidate_sha"],
+                      input_fingerprint=fingerprint, authority=authority["authority"],
+                      expires_at=value["expires_at"])
+    except (ScopeError, ValueError, TypeError, KeyError, OSError) as exc:
+        return result("BLOCK", str(exc))
 
 
 def _require(condition: bool, message: str) -> None:
