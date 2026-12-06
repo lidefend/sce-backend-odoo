@@ -177,7 +177,10 @@ function readyRecordSelector(target) {
 }
 
 function listRoute(target) {
-  return `/a/${target.action_id}?menu_id=${target.menu_id}${sceneQuery(target)}`;
+  if (target.scene_key) {
+    return `/s/${encodeURIComponent(target.scene_key)}?menu_id=${target.menu_id}&action_id=${target.action_id}`;
+  }
+  return `/a/${target.action_id}?menu_id=${target.menu_id}`;
 }
 function waitForRecordContractResponse(page, target) {
   return page.waitForResponse((response) => {
