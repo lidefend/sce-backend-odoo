@@ -1,0 +1,61 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "9a0ceb39596875cbf1c83647d2e331c08eed2261",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/DAILY-RUNTIME-PUBLISHED-FACE-TEST-ORDER-01-20261206.yaml",
+    ".agent/runs/DAILY-RUNTIME-PUBLISHED-FACE-TEST-ORDER-01-20261206/run.json",
+    "docs/ops/iterations/daily_runtime_published_face_test_order_01_20261206.md",
+    "scripts/ops/test_daily_runtime_published_face_converge.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Existing local P4 unit tools; deployment state is verified separately by released evidence"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "verify.daily.runtime.published_face.converge",
+      "reason": "Prove the corrected plan-order assertion and release coupling invariants."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The P4 correction must enter main through the protected PR flow."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI",
+      "reason": "This is a test-scope correction, not a scheduled release qualification."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "No shared contract or frontend target changes."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "published_face_plan_order": {
+      "target": "verify.daily.runtime.published_face.converge",
+      "inputs": [
+        "scripts/ops/test_daily_runtime_published_face_converge.py",
+        "scripts/ops/daily_runtime_published_face_converge.py",
+        "scripts/ops/daily_runtime_release_orchestration.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Commit and publish the P4 candidate for exact-head protected PR CI.",
+  "id": "DAILY-RUNTIME-PUBLISHED-FACE-TEST-ORDER-01-20261206",
+  "branch": "fix/daily-published-face-test-order-20261206",
+  "status": "active",
+  "goal": ".agent/goals/DAILY-RUNTIME-PUBLISHED-FACE-TEST-ORDER-01-20261206.yaml",
+  "record": "docs/ops/iterations/daily_runtime_published_face_test_order_01_20261206.md"
+}

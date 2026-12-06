@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "DAILY-RUNTIME-PUBLISHED-FACE-TEST-ORDER-01-20261206",
+    "title": "Correct daily release published-face plan-order verification",
+    "status": "active",
+    "formal_product_layer": "P4",
+    "layer_target": "daily runtime published-face release verification",
+    "module": [],
+    "standard_vs_user_specific": "ops_delivery_tool",
+    "objective": "Bind the plan-order assertion to plan_steps() so unrelated earlier target strings cannot misclassify the governed release order.",
+    "why_here": "The failing assertion inspects the release orchestration tool itself and does not establish a product or platform defect.",
+    "why_not_elsewhere": [
+      "The deployed product is already at the approved main identity.",
+      "The false failure occurs only in the P4 test lookup scope."
+    ],
+    "blast_radius": {
+      "paths": [
+        "scripts/ops/test_daily_runtime_published_face_converge.py"
+      ],
+      "product_behavior": "No product runtime behavior changes"
+    },
+    "acceptance": [
+      "The published-face plan-order test reads the real plan_steps body.",
+      "Focused published-face unit tests pass non-zero.",
+      "The corrected candidate enters main through the protected PR flow."
+    ],
+    "exclusions": [
+      "Odoo model, contract or business logic changes",
+      "Validation architecture redesign",
+      "Direct main push"
+    ],
+    "rollback": "Revert the P4 test-only assertion correction.",
+    "run": ".agent/runs/DAILY-RUNTIME-PUBLISHED-FACE-TEST-ORDER-01-20261206/run.json"
+  }
+}
