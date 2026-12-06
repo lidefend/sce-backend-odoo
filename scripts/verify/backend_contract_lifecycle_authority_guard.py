@@ -200,13 +200,32 @@ def check_runtime() -> dict[str, Any]:
     text = HANDLER_PATH.read_text(encoding="utf-8")
     trim_positions = [index for index in range(len(text)) if text.startswith("contract_v2 = trim_unified_page_contract_v2(", index)]
     seal_positions = [index for index in range(len(text)) if text.startswith("contract_v2 = _authority.seal_runtime_contract(", index)]
-    if len(trim_positions) < 2 or len(seal_positions) < 2:
-        raise AssertionError("runtime full-contract paths must trim then reseal")
-    if any(not any(seal > trim for seal in seal_positions) for trim in trim_positions):
-        raise AssertionError("a runtime trim path is not followed by lifecycle sealing")
+    if len(trim_positions) != 1 or len(seal_positions) != 2:
+        raise AssertionError(
+            "native runtime must have one trim path and hot/fresh reseal paths"
+        )
+    trim_position = trim_positions[0]
+    if not seal_positions[0] < trim_position < seal_positions[1]:
+        raise AssertionError(
+            "hot-cache reseal must precede the shared trim and fresh assembly must reseal after it"
+        )
+    scene_start = text.index("    def _handle_scene_contract(")
+    scene_end = text.find("\n    def ", scene_start + 1)
+    scene_block = text[scene_start: scene_end if scene_end >= 0 else len(text)]
+    if "trim_unified_page_contract_v2(" in scene_block:
+        raise AssertionError("scene contract must not maintain a second trim path")
+    require_tokens(
+        scene_block,
+        ("return self._handle_contract(native_params, scene_native_request=True)",),
+        "scene-to-native runtime delegation",
+    )
     authority_text = HANDLER_AUTHORITY_PATH.read_text(encoding="utf-8")
     require_tokens(authority_text, ('stage="runtime_delivery"', "trace_id=trace_id"), "runtime delivery authority")
-    return {"trimPaths": len(trim_positions), "resealPaths": len(seal_positions)}
+    return {
+        "trimPaths": len(trim_positions),
+        "resealPaths": len(seal_positions),
+        "sceneDelegatesToNative": True,
+    }
 
 
 def check_observability() -> dict[str, Any]:

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Retired in favor of the backend Scene record-context authority.
 # -*- coding: utf-8 -*-
 from __future__ import annotations
 

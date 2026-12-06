@@ -263,7 +263,7 @@
       "literal": "system.init",
       "path": "frontend/apps/web/src/views/SceneView.vue",
       "lines": [
-        658
+        666
       ],
       "occurrences": 1,
       "classification": "contract-derived",
@@ -680,7 +680,7 @@
       "literal": "allow",
       "path": "frontend/apps/web/src/app/contracts/v2/schema.ts",
       "lines": [
-        1975
+        1976
       ],
       "occurrences": 1,
       "classification": "contract-derived",
@@ -693,7 +693,7 @@
       "literal": "coming_soon",
       "path": "frontend/apps/web/src/app/contracts/v2/schema.ts",
       "lines": [
-        1975
+        1976
       ],
       "occurrences": 1,
       "classification": "contract-derived",
@@ -706,7 +706,7 @@
       "literal": "deny",
       "path": "frontend/apps/web/src/app/contracts/v2/schema.ts",
       "lines": [
-        1975
+        1976
       ],
       "occurrences": 1,
       "classification": "contract-derived",
@@ -719,7 +719,7 @@
       "literal": "draft",
       "path": "frontend/apps/web/src/app/contracts/v2/schema.ts",
       "lines": [
-        1664
+        1665
       ],
       "occurrences": 1,
       "classification": "contract-derived",
@@ -732,7 +732,7 @@
       "literal": "pending",
       "path": "frontend/apps/web/src/app/contracts/v2/schema.ts",
       "lines": [
-        1975
+        1976
       ],
       "occurrences": 1,
       "classification": "excluded-render-interaction",
@@ -746,7 +746,7 @@
       "literal": "preview",
       "path": "frontend/apps/web/src/app/contracts/v2/schema.ts",
       "lines": [
-        1664
+        1665
       ],
       "occurrences": 1,
       "classification": "excluded-render-interaction",
@@ -760,7 +760,7 @@
       "literal": "published",
       "path": "frontend/apps/web/src/app/contracts/v2/schema.ts",
       "lines": [
-        1664
+        1665
       ],
       "occurrences": 1,
       "classification": "contract-derived",
@@ -1662,7 +1662,7 @@
       "literal": "error",
       "path": "frontend/apps/web/src/views/SceneContractBlockGridView.vue",
       "lines": [
-        5
+        13
       ],
       "occurrences": 1,
       "classification": "excluded-render-interaction",
@@ -1676,7 +1676,7 @@
       "literal": "loading",
       "path": "frontend/apps/web/src/views/SceneContractBlockGridView.vue",
       "lines": [
-        4
+        11
       ],
       "occurrences": 1,
       "classification": "excluded-render-interaction",
@@ -1690,7 +1690,7 @@
       "literal": "disabled_permission",
       "path": "frontend/apps/web/src/views/SceneView.vue",
       "lines": [
-        1051
+        1062
       ],
       "occurrences": 1,
       "classification": "contract-derived",
@@ -1736,15 +1736,15 @@
       "lines": [
         82,
         88,
-        94,
-        99,
-        105,
-        145,
-        169,
+        93,
+        98,
+        104,
+        144,
+        168,
+        173,
         174,
-        175,
-        177,
-        181
+        176,
+        180
       ],
       "occurrences": 11,
       "classification": "excluded-render-interaction",

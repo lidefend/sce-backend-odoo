@@ -270,7 +270,10 @@ class TestActionOnlySceneSemanticSupply(unittest.TestCase):
         project_management = next((row for row in rows if row.get("code") == "project.management"), {})
         target = project_management.get("target") if isinstance(project_management.get("target"), dict) else {}
 
-        self.assertEqual(target.get("menu_xmlid"), "smart_construction_core.menu_sc_project_dashboard")
+        self.assertEqual(
+            target.get("menu_xmlid"),
+            "smart_construction_core.menu_sc_project_management_scene",
+        )
         self.assertEqual(target.get("action_xmlid"), "smart_construction_core.action_project_dashboard")
         self.assertEqual(target.get("route"), "/s/project.management")
 

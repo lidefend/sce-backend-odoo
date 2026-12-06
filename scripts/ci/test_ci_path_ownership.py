@@ -530,6 +530,19 @@ class FiveCiScenarioTest(unittest.TestCase):
                     backend["tool_checks"],
                 )
 
+    def test_dev_test_makefile_is_control_plane_tooling(self):
+        risk = self.classify("make/dev_test.mk")
+        backend = self.plan("make/dev_test.mk")
+        self.assertEqual(risk.lane, "HIGH_RISK")
+        self.assertFalse(risk.backend_changed)
+        self.assertFalse(risk.backend_runtime_changed)
+        self.assertTrue(risk.control_plane_changed)
+        self.assertFalse(risk.orm_required)
+        self.assertEqual(backend["modules"], [])
+        self.assertFalse(backend["required"])
+        self.assertIn("verify.ci.scheduled_gates", backend["tool_checks"])
+        self.assertIn("verify.github_actions.security", backend["tool_checks"])
+
     def test_release_and_security_control_plane_do_not_trigger_module_suite(self):
         paths = [
             ".github/workflows/frontend_release_gate.yml",

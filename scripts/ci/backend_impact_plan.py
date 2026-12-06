@@ -26,7 +26,7 @@ ROOTS = ('addons', 'demo_addons')
 STDLIB = frozenset(sys.stdlib_module_names)
 GLOBAL = ('Dockerfile*', 'docker-compose*', 'requirements*', 'odoo.conf',
           'config/odoo*', 'scripts/test/**', 'scripts/ci/orm_result_guard.sh',
-          'make/dev_test.mk', 'Makefile')
+          'Makefile')
 
 # Existing CI control-plane inputs are not Odoo runtime inputs. Changes still
 # require their owning tool gate, and concrete test-file consumers take priority.

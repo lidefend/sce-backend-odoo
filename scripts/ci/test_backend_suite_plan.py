@@ -157,7 +157,7 @@ class ShardPlanTest(unittest.TestCase):
         policy = planner.independent_audit_policy(
             'base',
             [runtime_path],
-            ['smart_construction_core', 'smart_core'],
+            ['smart_construction_core', 'smart_construction_scene', 'smart_core'],
         )
         audit = next(
             row for row in policy['audits']
@@ -320,6 +320,95 @@ class ShardPlanTest(unittest.TestCase):
                 planner.build_focused_plan('b' * 40, 'a' * 40)
         gaps = json.loads(str(error.exception))
         self.assertEqual([path], gaps['unmapped_runtime_inputs'])
+
+    def test_scene_contract_runtime_inputs_have_exact_audit_coverage(self):
+        runtime_paths = [
+            'addons/smart_core/core/contract_lifecycle.py',
+            'addons/smart_core/delivery/scene_shell_compiler.py',
+            'addons/smart_core/handlers/ui_contract_v2_authority.py',
+        ]
+        policy = planner.independent_audit_policy('base', runtime_paths, ['smart_core'])
+        covered = {
+            path
+            for audit in policy['audits']
+            if audit['included']
+            for path in audit['covered_runtime_inputs']
+        }
+        self.assertEqual(set(runtime_paths), covered)
+        audits_by_class = {
+            audit['class']: audit
+            for audit in policy['audits']
+            if audit['included']
+        }
+        self.assertEqual(
+            {
+                'addons/smart_core/core/contract_lifecycle.py',
+                'addons/smart_core/handlers/ui_contract_v2_authority.py',
+            },
+            set(
+                audits_by_class['TestUiContractV2RevalidationOrm'][
+                    'covered_runtime_inputs'
+                ]
+            ),
+        )
+        self.assertEqual(
+            ['addons/smart_core/delivery/scene_shell_compiler.py'],
+            audits_by_class['SceneShellCompilerTests']['covered_runtime_inputs'],
+        )
+
+    def test_atomic_native_r3_runtime_inputs_have_exact_audit_coverage(self):
+        runtime_paths = [
+            'addons/smart_construction_scene/services/scenario_dependency_diagnosis.py',
+            'addons/smart_core/core/scene_ready_contract_builder.py',
+            'addons/smart_scene/core/scene_provider_registry.py',
+        ]
+        policy = planner.independent_audit_policy(
+            'base',
+            runtime_paths,
+            ['smart_construction_scene', 'smart_core', 'smart_scene'],
+        )
+        included = {
+            audit['class']: audit
+            for audit in policy['audits']
+            if audit['included']
+        }
+        self.assertEqual(
+            [runtime_paths[0]],
+            included['TestEnterpriseInitializationJourney']['covered_runtime_inputs'],
+        )
+        self.assertEqual(
+            [runtime_paths[1]],
+            included['TestSceneRuntimeContractChain']['covered_runtime_inputs'],
+        )
+        self.assertEqual(
+            [runtime_paths[2]],
+            included['TestSceneProviderRegistry']['covered_runtime_inputs'],
+        )
+
+    def test_atomic_scene_audit_owns_native_delivery_runtime_inputs(self):
+        runtime_paths = [
+            'addons/smart_construction_scene/data/project_management_scene.xml',
+            'addons/smart_construction_scene/scenes/projects/project.management.scene.yaml',
+        ]
+        policy = planner.independent_audit_policy(
+            'base',
+            runtime_paths,
+            ['smart_construction_core', 'smart_construction_scene', 'smart_core'],
+        )
+        included = {
+            audit['class']: audit
+            for audit in policy['audits']
+            if audit['included']
+        }
+        self.assertEqual(
+            runtime_paths,
+            included['TestAtomicSceneNativeDeliveryOrm']['covered_runtime_inputs'],
+        )
+        self.assertEqual(
+            'smart_construction_scene',
+            included['TestAtomicSceneNativeDeliveryOrm']['module'],
+        )
+        self.assertNotIn('TestUiContractV2RevalidationOrm', included)
 
     def test_runtime_weight_baseline_is_bounded_and_nonempty(self):
         weights = planner.module_runtime_weights()
@@ -1277,6 +1366,40 @@ class ShardPlanTest(unittest.TestCase):
         with patch.object(planner, 'build_plan', return_value=complete):
             with self.assertRaisesRegex(ValueError, 'precise_validation_mapping_required'):
                 planner.build_focused_plan('b' * 40, 'a' * 40)
+
+    def test_control_plane_deletion_does_not_expand_backend_runtime_scope(self):
+        runtime_path = 'addons/core/models/record.py'
+        test_path = 'addons/core/tests/test_flow.py'
+        retired_tool = 'scripts/verify/retired_guard.py'
+        complete = {
+            'base': 'b' * 40,
+            'head': 'a' * 40,
+            'mode': 'incremental',
+            'scope_mode': 'full',
+            'reasons': [],
+            'modules': ['core'],
+            'changed_paths': [runtime_path, test_path, retired_tool],
+            'changed_deletions': [retired_tool],
+            'preparation_groups': [],
+            'independent_audits': {'audits': [{
+                'module': 'core',
+                'class': 'TestAudit',
+                'path': test_path,
+                'included': True,
+                'covered_runtime_inputs': [runtime_path],
+            }]},
+            'changed_test_coverage': [{
+                'path': test_path,
+                'module': 'core',
+                'owner': 'backend_suite',
+                'kind': 'orm',
+                'execution_selector': '*/core:TestFlow.test_one',
+            }],
+        }
+        with patch.object(planner, 'build_plan', return_value=complete):
+            planned = planner.build_focused_plan('b' * 40, 'a' * 40)
+        self.assertEqual('focused', planned['scope_mode'])
+        self.assertEqual(['core'], planned['modules'])
 
     def test_focused_plan_retains_full_scope_for_production_or_helper_changes(self):
         rows = [{

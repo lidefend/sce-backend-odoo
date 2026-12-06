@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Retired with the Composite project.management page contract.
 # -*- coding: utf-8 -*-
 from __future__ import annotations
 

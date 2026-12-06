@@ -580,14 +580,18 @@ refresh.frontend.rendering_detail.inventory: guard.prod.forbid
 verify.frontend.rendering_detail_state.browser: guard.prod.forbid
 	@node scripts/verify/frontend_rendering_detail_state_browser.mjs
 
-.PHONY: verify.frontend.contract_basis.unit verify.frontend.contract_basis.enforce
-verify.frontend.contract_basis.unit: guard.prod.forbid
+.PHONY: verify.frontend.contract_basis.unit verify.frontend.contract_basis.enforce verify.frontend.contract_projection_authority.unit
+verify.frontend.contract_basis.unit: guard.prod.forbid verify.frontend.contract_projection_authority.unit
 	@python3 -m unittest scripts.verify.test_frontend_contract_basis_guard
 	@python3 scripts/verify/frontend_contract_basis_guard.py
 
+verify.frontend.contract_projection_authority.unit: guard.prod.forbid
+	@python3 -m unittest scripts.verify.test_frontend_contract_projection_authority_guard
+	@python3 scripts/verify/frontend_contract_projection_authority_guard.py
+
 # 机制（交付车道）：出现前端判断即停机，回契约要结果。只要还有未闭合的契约缺陷
 # （openContractDefects 或 verdict=contract_defect_open 的站点），就禁止冻结/放行。
-verify.frontend.contract_basis.enforce: guard.prod.forbid
+verify.frontend.contract_basis.enforce: guard.prod.forbid verify.frontend.contract_projection_authority.unit
 	@python3 scripts/verify/frontend_contract_basis_guard.py --enforce
 
 # 证据归档：台账结论绑定的 identity（sha256 + schema + gate 数）记录在受版本管理的
@@ -863,9 +867,11 @@ verify.frontend.quick.gate: verify.frontend.official_icon.unit verify.frontend.g
 verify.frontend.pr.unit: verify.frontend.localized_display.unit verify.frontend.contract_reason_dialog.browser verify.frontend.official_icon.unit verify.frontend.global_component_capability.unit verify.frontend.component_driver_takeover.unit verify.frontend.primitive_adapter.unit verify.frontend.navigation_shell.unit verify.frontend.button_navigation_authority.unit verify.frontend.state_dashboard.unit verify.frontend.professional.extensions.unit verify.frontend.boq_import_preview.unit verify.frontend.chart_dataset.unit verify.frontend.mobile_viewport.unit verify.frontend.intent_request_identity.unit verify.frontend.intent_request_coalescing.unit verify.frontend.collection_row_action_identity.unit verify.frontend.action_view_page_size_runtime.unit verify.frontend.action_view_surface_gate_runtime.unit verify.menu_config_tree_editor.behavior verify.contract_form_runtime_state.behavior verify.action_view_runtime_smoke.behavior verify.frontend.platform_capability_explorer.unit verify.platform.duty.contract.unit verify.frontend.dev_acceptance_remediation.unit verify.frontend.startup_performance.unit verify.frontend.payment_settlement_introduce.amount.unit
 verify.frontend.pr.unit: verify.business_config.unit verify.business_config.approval_targets.unit
 verify.frontend.pr.unit: verify.frontend.professional_relation_lifecycle.unit verify.frontend.contract_v2_occurrence_authority.unit
+verify.frontend.pr.unit: verify.frontend.contract_basis.unit
 
 verify.frontend.release.unit: verify.frontend.official_icon.unit verify.frontend.global_component_capability.unit verify.frontend.component_driver_takeover.unit verify.frontend.scene_component_bridge.unit verify.frontend.scene_component_bridge.guard verify.frontend.primitive_adapter.unit verify.frontend.navigation_shell.unit verify.frontend.product_page_header.unit verify.frontend.product_page_pattern.unit verify.frontend.professional_component_registry.unit verify.frontend.native_widget_provenance.unit verify.frontend.professional_base_field.unit verify.frontend.professional_business_value.unit verify.frontend.professional_relation_field.unit verify.frontend.professional_detail_collection.unit verify.frontend.professional_workflow.unit verify.frontend.professional_audit.unit verify.frontend.professional_collaboration.unit verify.frontend.professional_relation_lifecycle.unit verify.frontend.contract_prompt_action_presentation.unit verify.frontend.low_code_field_create_dialog.unit verify.frontend.form_header_action_primitives.unit verify.frontend.action_view_page_actions.unit verify.frontend.relational_action_primitives.unit verify.frontend.state_dashboard.unit verify.frontend.professional.extensions.unit verify.frontend.boq_import_preview.unit verify.frontend.chart_dataset.unit verify.frontend.mobile_viewport.unit verify.frontend.intent_request_identity.unit verify.frontend.intent_request_coalescing.unit verify.frontend.collection_row_action_identity.unit verify.frontend.action_view_page_size_runtime.unit verify.frontend.action_view_surface_gate_runtime.unit verify.menu_config_tree_editor.behavior verify.contract_form_runtime_state.behavior verify.action_view_runtime_smoke.behavior verify.frontend.platform_capability_explorer.unit verify.platform.duty.contract.unit verify.frontend.dev_acceptance_remediation.unit verify.frontend.startup_performance.unit verify.frontend.payment_settlement_introduce.amount.unit
 verify.frontend.release.unit: verify.business_config.unit verify.business_config.approval_targets.unit
+verify.frontend.release.unit: verify.frontend.contract_basis.unit
 
 verify.frontend.quick.gate: verify.frontend.contract_consumption_verdicts.unit verify.frontend.native_action_contract_consumption.unit
 verify.frontend.quick.gate: verify.frontend.project_domain_rollout.unit

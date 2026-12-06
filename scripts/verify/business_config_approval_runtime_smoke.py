@@ -4416,7 +4416,7 @@ def _scene_entry_contract_checks():
         for login, uid, key, expected in (
             ("fixture_role_finance", 30, "workspace.home", "workspace.home.enter"),
             ("fixture_role_executive", 37, "dashboard.company", "dashboard.company.enter"),
-            ("fixture_role_executive", 37, "project.management", "project.dashboard.enter"),
+            ("fixture_role_executive", 37, "project.management", "native_action"),
         ):
             user = base["res.users"].sudo().search([("login", "=", login)])
             assert len(user) == 1 and user.id == uid and user.active and user.company_id.id == 8
@@ -4444,8 +4444,18 @@ def _scene_entry_contract_checks():
             if len(matched) != 1:
                 errors.append("effective scene missing or ambiguous: " + key)
                 continue
-            projected = matched[0].get("meta", {}).get("target", {})
-            assert (projected.get("entry_intent") or projected.get("intent")) == expected, "entry declaration lost: " + key
+            projected = (
+                matched[0].get("target")
+                or matched[0].get("meta", {}).get("target", {})
+            )
+            if expected == "native_action":
+                assert projected.get("action_id"), "native action target lost: " + key
+                assert projected.get("menu_id"), "native menu target lost: " + key
+                assert projected.get("model") == "project.project", "native model target lost: " + key
+                assert projected.get("view_mode") == "form", "native view target lost: " + key
+                assert projected.get("record_id_from") == "project_id", "record context mapping lost: " + key
+            else:
+                assert (projected.get("entry_intent") or projected.get("intent")) == expected, "entry declaration lost: " + key
             assert matched[0]["scene"].get("title"), "effective title missing"
             checks += 3
     finally:

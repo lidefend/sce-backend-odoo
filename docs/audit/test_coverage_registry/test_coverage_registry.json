@@ -2,13 +2,13 @@
   "version": 1,
   "generated_by": "scripts/verify/test_coverage_registry_audit.py --export",
   "counts": {
-    "odoo_tags": 249,
+    "odoo_tags": 251,
     "gated": 5,
-    "on_demand": 115,
-    "unwired": 129,
-    "odoo_tag_declarations": 494,
-    "gated_declarations": 110,
-    "uncovered_declarations": 384,
+    "on_demand": 120,
+    "unwired": 126,
+    "odoo_tag_declarations": 499,
+    "gated_declarations": 111,
+    "uncovered_declarations": 388,
     "ci_unit_scripts": 31,
     "ci_unit_scripts_wired": 31,
     "ci_unit_scripts_unwired": 0
@@ -18,7 +18,7 @@
       "group": "sc_gate",
       "status": "gated",
       "kind": "odoo_tag",
-      "declarations": 80,
+      "declarations": 81,
       "files": [
         "addons/sc_norm_engine/tests/test_boq_norm_link.py",
         "addons/smart_construction_acceptance_fixture/tests/test_acceptance_fixture_guard.py",
@@ -92,6 +92,7 @@
         "addons/smart_license_core/tests/test_license_tier_gate.py",
         "addons/smart_owner_bundle/tests/test_bundle_registry_consistency.py",
         "addons/smart_owner_core/tests/test_core_extension_contract.py",
+        "addons/smart_scene/tests/test_scene_provider_registry.py",
         "addons/smart_scene/tests/test_scene_resolver_priority.py",
         "demo_addons/smart_construction_demo/tests/test_demo_showcase_gate.py",
         "demo_addons/smart_construction_demo/tests/test_startup_metadata_performance.py"
@@ -385,6 +386,22 @@
       "disposition": "wire-pending"
     },
     {
+      "group": "smart_construction_core",
+      "status": "on-demand",
+      "kind": "odoo_tag",
+      "declarations": 3,
+      "files": [
+        "addons/smart_construction_core/tests/test_auth_signup_policy_isolation.py",
+        "addons/smart_construction_core/tests/test_native_view_frontend_closure.py",
+        "addons/smart_construction_scene/tests/test_scene_contract_v2_delivery_orm.py"
+      ],
+      "owner": "construction-product",
+      "evidence": [
+        "make:verify.scene_contract.v2.atomic_native.orm :: /TestAtomicSceneNativeDeliveryOrm (class selection)"
+      ],
+      "disposition": "wire-pending"
+    },
+    {
       "group": "acceptance_fixture_gate",
       "status": "on-demand",
       "kind": "odoo_tag",
@@ -598,16 +615,18 @@
       "disposition": "wire-pending"
     },
     {
-      "group": "smart_construction_core",
-      "status": "unwired",
+      "group": "smart_scene",
+      "status": "on-demand",
       "kind": "odoo_tag",
       "declarations": 2,
       "files": [
-        "addons/smart_construction_core/tests/test_auth_signup_policy_isolation.py",
-        "addons/smart_construction_core/tests/test_native_view_frontend_closure.py"
+        "addons/smart_scene/tests/test_scene_provider_registry.py",
+        "addons/smart_scene/tests/test_scene_resolver_priority.py"
       ],
-      "owner": "construction-product",
-      "evidence": [],
+      "owner": "platform-team",
+      "evidence": [
+        "make:verify.scene.provider.registry.orm :: /TestSceneProviderRegistry (class selection)"
+      ],
       "disposition": "wire-pending"
     },
     {
@@ -2853,6 +2872,20 @@
       "disposition": "class-selected"
     },
     {
+      "group": "scene_contract_v2_atomic_native_orm",
+      "status": "on-demand",
+      "kind": "odoo_tag",
+      "declarations": 1,
+      "files": [
+        "addons/smart_construction_scene/tests/test_scene_contract_v2_delivery_orm.py"
+      ],
+      "owner": "construction-product",
+      "evidence": [
+        "make:verify.scene_contract.v2.atomic_native.orm :: /TestAtomicSceneNativeDeliveryOrm (class selection)"
+      ],
+      "disposition": "class-selected"
+    },
+    {
       "group": "scene_delivery_policy",
       "status": "unwired",
       "kind": "odoo_tag",
@@ -2901,6 +2934,20 @@
       "disposition": "wire-pending"
     },
     {
+      "group": "scene_provider_registry",
+      "status": "on-demand",
+      "kind": "odoo_tag",
+      "declarations": 1,
+      "files": [
+        "addons/smart_scene/tests/test_scene_provider_registry.py"
+      ],
+      "owner": "platform-team",
+      "evidence": [
+        "make:verify.scene.provider.registry.orm :: /TestSceneProviderRegistry (class selection)"
+      ],
+      "disposition": "class-selected"
+    },
+    {
       "group": "scene_publish_usage_backend",
       "status": "on-demand",
       "kind": "odoo_tag",
@@ -2928,15 +2975,17 @@
     },
     {
       "group": "scene_runtime_chain",
-      "status": "unwired",
+      "status": "on-demand",
       "kind": "odoo_tag",
       "declarations": 1,
       "files": [
         "addons/smart_core/tests/test_scene_runtime_contract_chain.py"
       ],
       "owner": "platform-team",
-      "evidence": [],
-      "disposition": "wire-pending"
+      "evidence": [
+        "make:verify.scene.runtime.contract_chain.orm :: /TestSceneRuntimeContractChain (class selection)"
+      ],
+      "disposition": "class-selected"
     },
     {
       "group": "scene_target",
@@ -3021,18 +3070,6 @@
       "declarations": 1,
       "files": [
         "addons/smart_owner_core/tests/test_core_extension_contract.py"
-      ],
-      "owner": "platform-team",
-      "evidence": [],
-      "disposition": "wire-pending"
-    },
-    {
-      "group": "smart_scene",
-      "status": "unwired",
-      "kind": "odoo_tag",
-      "declarations": 1,
-      "files": [
-        "addons/smart_scene/tests/test_scene_resolver_priority.py"
       ],
       "owner": "platform-team",
       "evidence": [],

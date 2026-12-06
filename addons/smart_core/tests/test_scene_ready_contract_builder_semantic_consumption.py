@@ -101,15 +101,54 @@ class TestSceneReadyContractBuilderSemanticConsumption(unittest.TestCase):
                 for key in ("intent", "entry_intent"):
                     self.assertEqual(projected.get(key), declaration.get(key))
 
-    def test_industry_dashboard_entries_declare_their_own_intents(self):
+    def test_atomic_native_record_context_survives_scene_ready_projection(self):
+        contract = target.build_scene_ready_contract(
+            scenes=[{
+                "code": "custom.atomic",
+                "scene_type": "atomic",
+                "name": "Atomic",
+                "target": {
+                    "action_id": 77,
+                    "action_xmlid": "custom.action_form",
+                    "menu_id": 177,
+                    "menu_xmlid": "custom.menu_form",
+                    "model": "project.project",
+                    "view_xmlid": "custom.view_form",
+                    "view_type": "form",
+                    "record_id_from": "project_id",
+                },
+            }],
+            role_surface={},
+        )
+        projected = contract["scenes"][0]["meta"]["target"]
+        self.assertEqual(projected["action_id"], 77)
+        self.assertEqual(projected["menu_id"], 177)
+        self.assertEqual(projected["model"], "project.project")
+        self.assertEqual(projected["view_mode"], "form")
+        self.assertEqual(projected["view_xmlid"], "custom.view_form")
+        self.assertEqual(projected["record_id_from"], "project_id")
+
+    def test_industry_dashboard_entries_declare_intent_or_native_target_authority(self):
         content = _load_module("scene_entry_default_test_content", CORE_DIR.parents[1] /
                                "smart_construction_scene/profiles/scene_registry_content.py")
         entries = {row["code"]: row for row in content.list_scene_entries()}
         for key, intent in {"workspace.home": "workspace.home.enter",
-                            "dashboard.company": "dashboard.company.enter",
-                            "project.management": "project.dashboard.enter"}.items():
+                            "dashboard.company": "dashboard.company.enter"}.items():
             with self.subTest(key=key):
                 self.assertEqual(entries[key]["target"]["intent"], intent)
+        project_management = entries["project.management"]["target"]
+        self.assertEqual(
+            project_management["action_xmlid"],
+            "smart_construction_core.action_project_dashboard",
+        )
+        self.assertEqual(
+            project_management["menu_xmlid"],
+            "smart_construction_core.menu_sc_project_management_scene",
+        )
+        self.assertEqual(project_management["view_type"], "form")
+        self.assertEqual(project_management["record_id_from"], "project_id")
+        self.assertNotIn("intent", project_management)
+        self.assertNotIn("entry_intent", project_management)
 
     def test_scene_ready_promotes_provider_delivery_handoff_surface(self):
         original = target._resolve_scene_provider_payload

@@ -3,6 +3,8 @@ import {
   ownsSceneRoute,
   ownsSceneActivity,
   shouldHydrateSceneContent,
+  resolveDeclaredSceneRecordId,
+  resolveSceneRouteKey,
   resolveSceneRuntimeDiagnostic,
   resolveSceneContractEntryIntent,
 } from '../src/app/sceneEntryContract';
@@ -85,6 +87,49 @@ equal(
   resolveSceneContractEntryIntent({ routeName: 'business-config', declaredTarget: base.declaredTarget, queryEntryIntent: '', querySceneIntent: '' }),
   '',
 );
+equal(
+  resolveDeclaredSceneRecordId({
+    recordIdFrom: 'project_id',
+    query: { project_id: '130' },
+  }),
+  '130',
+  'a declared contextual key supplies the record identity',
+);
+equal(
+  resolveDeclaredSceneRecordId({
+    recordIdFrom: 'project_id',
+    query: { project_id: '130' },
+    explicitRecordId: '42',
+  }),
+  '42',
+  'the canonical record identity wins without consulting another key',
+);
+equal(
+  resolveDeclaredSceneRecordId({
+    recordIdFrom: '',
+    query: { project_id: '130' },
+  }),
+  undefined,
+  'an undeclared contextual key is never inferred from its name',
+);
+equal(
+  resolveSceneRouteKey({
+    params: { sceneKey: 'fixture.scene' },
+    meta: {},
+    query: { project_id: '130' },
+  }),
+  'fixture.scene',
+  'the canonical Scene route keeps its identity in route params after query identity is stripped',
+);
+equal(
+  resolveSceneRouteKey({
+    params: {},
+    meta: { sceneKey: 'configured.scene' },
+    query: {},
+  }),
+  'configured.scene',
+  'route meta is a valid Scene identity carrier',
+);
 
 // Unknown/new scenes work without a frontend model or scene allowlist.
 equal(resolveSceneContractEntryIntent({ ...base, routeName: 'scene', declaredTarget: { intent: 'custom.entry' } }), 'custom.entry');
@@ -94,14 +139,22 @@ equal(resolveSceneContractEntryIntent({ ...base, routeName: 'scene', declaredTar
 setSceneRegistryFromSceneReadyContract({ scenes: [{
   scene: { key: 'custom.dashboard', title: 'Configured title' },
   page: { route: '/s/custom.dashboard' },
-  target: { intent: 'custom.entry', entry_intent: 'custom.override', model: 'test.item' },
+  target: {
+    intent: 'custom.entry',
+    entry_intent: 'custom.override',
+    model: 'test.item',
+    view_xmlid: 'demo.view_custom_form',
+    record_id_from: 'project_id',
+  },
 }] });
 const projected = getSceneByKey('custom.dashboard');
 equal(projected?.label, 'Configured title');
 equal(projected?.target.intent, 'custom.entry');
 equal(projected?.target.entry_intent, 'custom.override');
+equal(projected?.target.view_xmlid, 'demo.view_custom_form');
+equal(projected?.target.record_id_from, 'project_id');
 equal(resolveSceneContractEntryIntent({ ...base, routeName: 'scene', declaredTarget: projected?.target }), 'custom.override');
-equal(getSceneByKey('project.management'), null, 'no synthetic scene when absent from effective contract');
+equal(getSceneByKey('fixture.missing'), null, 'no synthetic scene when absent from effective contract');
 
 setSceneRegistry([{
   key: 'enterprise.department',

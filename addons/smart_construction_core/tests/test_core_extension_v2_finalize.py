@@ -10,6 +10,9 @@ from odoo.addons.smart_construction_core import core_extension
 from odoo.addons.smart_core.handlers.ui_contract_v2 import UiContractV2Handler
 from odoo.addons.smart_core.core.contract_version_negotiation import WEB_CLIENT_CONTRACT_CAPABILITIES
 from odoo.addons.smart_core.core.node_component_capabilities import NODE_CAPABILITIES
+from odoo.addons.smart_core.delivery.scene_shell_compiler import (
+    native_delegate_scene_key,
+)
 from odoo.addons.smart_core.core.form_structure_authority import resolve_form_structure_governance
 from odoo.addons.smart_core.utils import contract_governance
 from odoo.addons.smart_core.utils.contract_governance import apply_native_authority_domain_overrides
@@ -38,6 +41,17 @@ def _compile_source_content(env, source, context):
 
 @tagged("core_extension_v2_finalize")
 class TestCoreExtensionV2Finalize(TransactionCase):
+    @staticmethod
+    def _native_delegate_scene_key(action, menu=None):
+        action_xmlid = action.get_external_id().get(action.id, "")
+        menu_xmlid = menu.get_external_id().get(menu.id, "") if menu else ""
+        return native_delegate_scene_key(
+            action_id=action.id,
+            menu_id=menu.id if menu else 0,
+            action_xmlid=action_xmlid,
+            menu_xmlid=menu_xmlid,
+        )
+
     @staticmethod
     def _effective_view_constraints(node):
         constraints = {}
@@ -461,6 +475,7 @@ class TestCoreExtensionV2Finalize(TransactionCase):
             su_env=self.env["ir.model"].sudo().env,
         )
         params = {
+            "scene_key": self._native_delegate_scene_key(action, menu),
             "model": "project.project",
             "view_type": "form",
             "record_id": project.id,
@@ -571,6 +586,7 @@ class TestCoreExtensionV2Finalize(TransactionCase):
             su_env=self.env["ir.model"].sudo().env,
         )
         params = {
+            "scene_key": self._native_delegate_scene_key(action, menu),
             "model": "project.project",
             "view_type": "form",
             "record_id": project.id,
@@ -913,6 +929,7 @@ class TestCoreExtensionV2Finalize(TransactionCase):
                 self.env,
                 su_env=self.env["ir.model"].sudo().env,
             ).handle({
+                "scene_key": self._native_delegate_scene_key(action),
                 "op": "model",
                 "model": "res.partner",
                 "action_id": action.id if action else 0,

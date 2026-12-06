@@ -17,6 +17,9 @@
     "pageInfo": {
       "$ref": "#/$defs/pageInfo"
     },
+    "sceneEnvelope": {
+      "$ref": "#/$defs/sceneEnvelope"
+    },
     "layoutContract": {
       "$ref": "#/$defs/layoutContract"
     },
@@ -65,6 +68,147 @@
     }
   },
   "$defs": {
+    "sceneEnvelope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion",
+        "admission",
+        "identity",
+        "nativeTarget",
+        "context",
+        "composition"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "const": "1.0.0"
+        },
+        "admission": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "mode",
+            "reasonCode"
+          ],
+          "properties": {
+            "mode": {
+              "enum": [
+                "scene",
+                "exempt"
+              ]
+            },
+            "reasonCode": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "identity": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "key",
+            "organization",
+            "definitionSha256",
+            "sourceAuthority"
+          ],
+          "properties": {
+            "key": {
+              "$ref": "#/$defs/id"
+            },
+            "organization": {
+              "enum": [
+                "atomic",
+                "composite",
+                "exempt"
+              ]
+            },
+            "definitionSha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "sourceAuthority": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "nativeTarget": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "actionId",
+            "menuId",
+            "model",
+            "viewType",
+            "route"
+          ],
+          "properties": {
+            "actionId": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "menuId": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "model": {
+              "type": "string"
+            },
+            "viewType": {
+              "type": "string"
+            },
+            "route": {
+              "type": "string"
+            }
+          }
+        },
+        "context": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "companyId",
+            "allowedCompanyIds"
+          ],
+          "properties": {
+            "companyId": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "allowedCompanyIds": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "uniqueItems": true
+            }
+          }
+        },
+        "composition": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "fingerprint",
+            "providerRefs"
+          ],
+          "properties": {
+            "fingerprint": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "providerRefs": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "uniqueItems": true
+            }
+          }
+        }
+      }
+    },
     "id": {
       "type": "string",
       "minLength": 1,

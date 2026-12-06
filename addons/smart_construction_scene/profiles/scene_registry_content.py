@@ -162,14 +162,6 @@ def list_scene_entries() -> List[Dict[str, Any]]:
             },
         },
         {
-            "code": "project.dashboard",
-            "name": "项目驾驶舱（产品场景）",
-            "target": {
-                "menu_xmlid": "smart_construction_core.menu_sc_project_dashboard",
-                "action_xmlid": "smart_construction_core.action_project_dashboard",
-            },
-        },
-        {
             "code": "projects.dashboard_focus",
             "name": "项目驾驶舱聚焦",
             "tags": ["template"],
@@ -181,10 +173,14 @@ def list_scene_entries() -> List[Dict[str, Any]]:
         {
             "code": "project.management",
             "name": "项目驾驶舱",
+            "scene_type": "atomic",
             "target": {
-                "menu_xmlid": "smart_construction_core.menu_sc_project_dashboard",
+                "menu_xmlid": "smart_construction_core.menu_sc_project_management_scene",
                 "action_xmlid": "smart_construction_core.action_project_dashboard",
-                "intent": "project.dashboard.enter",
+                "model": "project.project",
+                "view_xmlid": "smart_construction_core.view_project_dashboard_readonly_form",
+                "view_type": "form",
+                "record_id_from": "project_id",
             },
         },
         {

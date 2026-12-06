@@ -444,11 +444,22 @@ verify.smart_construction_bundle.system_product_baseline.orm: guard.prod.forbid
 
 EXTENSION_NATIVE_ALIGNMENT_TAGS = /smart_core:TestOdooNativeAlignmentBoundaries.test_extension_hook_compat_preserves_empty_result_and_keyword_capability,/smart_core:TestOdooNativeAlignmentBoundaries.test_extension_hook_provider_internal_type_error_fails_explicitly,/smart_core:TestOdooNativeAlignmentBoundaries.test_capability_timing_hook_compat_preserves_old_provider_result,/smart_core:TestOdooNativeAlignmentBoundaries.test_capability_group_hook_remains_available_with_compatible_dispatch
 
-.PHONY: verify.enterprise.initialization.journey.orm verify.extension.runtime_context.orm verify.extension.native_alignment.orm verify.extension.hook_authority.orm verify.extension.lifecycle.orm verify.ui_contract.v2.revalidation.orm
+.PHONY: verify.enterprise.initialization.journey.orm verify.extension.runtime_context.orm verify.extension.native_alignment.orm verify.extension.hook_authority.orm verify.extension.lifecycle.orm verify.ui_contract.v2.revalidation.orm verify.scene_contract.v2.atomic_native.orm
 verify.enterprise.initialization.journey.orm: guard.prod.forbid
 	@LOCAL_TEST_TEMPLATE_MODULE=smart_construction_scene \
 	  $(MAKE) --no-print-directory local.test.test \
 	  MODULE=smart_construction_scene TEST_TAGS=/smart_construction_scene:TestEnterpriseInitializationJourney
+
+.PHONY: verify.scene.runtime.contract_chain.orm
+verify.scene.runtime.contract_chain.orm: guard.prod.forbid
+	@$(MAKE) --no-print-directory local.test.test \
+	  MODULE=smart_core TEST_TAGS=/smart_core:TestSceneRuntimeContractChain
+
+.PHONY: verify.scene.provider.registry.orm
+verify.scene.provider.registry.orm: guard.prod.forbid
+	@LOCAL_TEST_TEMPLATE_MODULE=smart_scene \
+	  $(MAKE) --no-print-directory local.test.test \
+	  MODULE=smart_scene TEST_TAGS=/smart_scene:TestSceneProviderRegistry
 
 verify.extension.runtime_context.orm: guard.prod.forbid
 	@LOCAL_TEST_TEMPLATE_MODULE=smart_construction_bundle \
@@ -460,6 +471,12 @@ verify.ui_contract.v2.revalidation.orm: guard.prod.forbid
 	@LOCAL_TEST_TEMPLATE_MODULE=smart_construction_bundle \
 	  $(MAKE) --no-print-directory local.test.test \
 	  MODULE=smart_core TEST_TAGS=/smart_core:TestUiContractV2RevalidationOrm
+
+.PHONY: verify.scene_contract.v2.atomic_native.orm
+verify.scene_contract.v2.atomic_native.orm: guard.prod.forbid
+	@LOCAL_TEST_TEMPLATE_MODULE=smart_construction_scene \
+	  $(MAKE) --no-print-directory local.test.test \
+	  MODULE=smart_construction_scene TEST_TAGS=/smart_construction_scene:TestAtomicSceneNativeDeliveryOrm
 
 verify.extension.native_alignment.orm: guard.prod.forbid
 	@LOCAL_TEST_TEMPLATE_MODULE=smart_construction_bundle \
@@ -1709,7 +1726,7 @@ verify.contract.architecture.suite: verify.construction.policy_maps.unit verify.
 	@python3 scripts/ci/node_syntax_check.py
 	@echo "[OK] contract & architecture guard suite passed"
 
-ci.local.quick.run: guard.prod.forbid verify.frontend.performance.decision.unit verify.frontend.performance.gate.unit verify.capability.module_tooling.unit verify.construction.diary.list_contract.unit verify.frontend.workspace_scenario_lifecycle.unit ci.generated_evidence.preflight verify.contract.page_v1_zero_residue.guard security.legacy_credential_guard verify.repository.clean_history verify.product.release.version verify.tenant.data_responsibility_boundary verify.tenant.module_set_matrix verify.tenant.payload_boundary verify.tenant.product_legacy_boundary verify.tenant.legacy_xmlid_boundary verify.tenant.product_fresh_install architecture.complexity_baseline_lock verify.contract.structure_lock verify.unified_page_contract.v2 verify.visualization.chart.capability verify.boq.export.capability verify.write.idempotency.capability verify.boq.dangerous.import.capability verify.boq.line.patch.capability verify.overview.rich.text.patch.capability verify.pr.push.unit verify.frontend.dev.incremental.unit verify.frontend.scene_primitive_adapter.unit verify.frontend.chart_engine.guard verify.frontend.chart_dataset.unit verify.frontend.boq_line_patch.unit verify.frontend.overview_rich_text.unit verify.menu_config_tree_editor.behavior verify.contract_form_runtime_state.behavior verify.action_view_runtime_smoke.behavior verify.frontend.lint.src verify.ui_contract.delivery_surface.unit verify.contract.architecture.suite verify.native_occurrence.contract.orm verify.contract.list_preference.single_application verify.contract.gate_case_normalisation.unit verify.product.menu.metadata_batch.unit verify.local.dev.runtime.performance.unit verify.system.performance.baseline.unit verify.frontend.scoped_preference.runtime.unit verify.frontend.static.image.decoupling verify.smart_core.ui_base_asset_refresh.unit verify.quick.input_scope.unit verify.quick.evidence.unit verify.test.determinism verify.test.isolation verify.test.baseline verify.tender_award_fact.orm verify.p0_contract_producer.p0c.orm
+ci.local.quick.run: guard.prod.forbid verify.frontend.performance.decision.unit verify.frontend.performance.gate.unit verify.capability.module_tooling.unit verify.construction.diary.list_contract.unit verify.frontend.workspace_scenario_lifecycle.unit verify.frontend.contract_basis.unit ci.generated_evidence.preflight verify.contract.page_v1_zero_residue.guard security.legacy_credential_guard verify.repository.clean_history verify.product.release.version verify.tenant.data_responsibility_boundary verify.tenant.module_set_matrix verify.tenant.payload_boundary verify.tenant.product_legacy_boundary verify.tenant.legacy_xmlid_boundary verify.tenant.product_fresh_install architecture.complexity_baseline_lock verify.contract.structure_lock verify.unified_page_contract.v2 verify.visualization.chart.capability verify.boq.export.capability verify.write.idempotency.capability verify.boq.dangerous.import.capability verify.boq.line.patch.capability verify.overview.rich.text.patch.capability verify.pr.push.unit verify.frontend.dev.incremental.unit verify.frontend.scene_primitive_adapter.unit verify.frontend.chart_engine.guard verify.frontend.chart_dataset.unit verify.frontend.boq_line_patch.unit verify.frontend.overview_rich_text.unit verify.menu_config_tree_editor.behavior verify.contract_form_runtime_state.behavior verify.action_view_runtime_smoke.behavior verify.frontend.lint.src verify.ui_contract.delivery_surface.unit verify.contract.architecture.suite verify.native_occurrence.contract.orm verify.contract.list_preference.single_application verify.contract.gate_case_normalisation.unit verify.product.menu.metadata_batch.unit verify.local.dev.runtime.performance.unit verify.system.performance.baseline.unit verify.frontend.scoped_preference.runtime.unit verify.frontend.static.image.decoupling verify.smart_core.ui_base_asset_refresh.unit verify.quick.input_scope.unit verify.quick.evidence.unit verify.test.determinism verify.test.isolation verify.test.baseline verify.tender_award_fact.orm verify.p0_contract_producer.p0c.orm
 	@git diff --check
 	@echo "[OK] local quick gate passed"
 

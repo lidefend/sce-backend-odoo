@@ -45,6 +45,46 @@ export function resolveSceneContractEntryIntent(options: {
   return String(options.declaredTarget?.entry_intent || options.declaredTarget?.intent || '').trim();
 }
 
+/** Resolve a declared contextual record identity without inferring model facts. */
+export function resolveDeclaredSceneRecordId(options: {
+  recordIdFrom: unknown;
+  query: Record<string, unknown>;
+  explicitRecordId?: unknown;
+}): unknown {
+  if (options.explicitRecordId !== undefined && options.explicitRecordId !== null
+      && options.explicitRecordId !== '') {
+    return options.explicitRecordId;
+  }
+  const key = String(options.recordIdFrom || '').trim();
+  return key ? options.query[key] : undefined;
+}
+
+/** Resolve the Scene identity from the canonical route shape, not one query convention. */
+export function resolveSceneRouteKey(options: {
+  params?: Record<string, unknown> | null;
+  meta?: Record<string, unknown> | null;
+  query?: Record<string, unknown> | null;
+}): string {
+  const params = options.params || {};
+  const meta = options.meta || {};
+  const query = options.query || {};
+  const candidates = [
+    params.sceneKey,
+    params.scene_key,
+    meta.sceneKey,
+    meta.scene_key,
+    query.scene_key,
+    query.scene,
+  ];
+  for (const candidate of candidates) {
+    const raw = String(candidate || '');
+    const queryIndex = raw.indexOf('?');
+    const value = (queryIndex >= 0 ? raw.slice(0, queryIndex) : raw).trim();
+    if (value) return value;
+  }
+  return '';
+}
+
 /** Present only diagnostics explicitly carried by the selected scene runtime. */
 export function resolveSceneRuntimeDiagnostic(
   runtime: Record<string, unknown>,

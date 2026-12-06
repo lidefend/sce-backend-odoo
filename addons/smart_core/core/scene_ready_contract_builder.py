@@ -1449,7 +1449,15 @@ def _scene_ready_entry(
         "action_id": _to_int(target_payload.get("action_id")) or None,
         "menu_id": _to_int(target_payload.get("menu_id")) or None,
         "model": _text(target_payload.get("model")) or None,
-        "view_mode": _text(target_payload.get("view_mode")) or None,
+        "view_mode": _text(
+            target_payload.get("view_mode") or target_payload.get("view_type")
+        ) or None,
+        "view_xmlid": _text(
+            target_payload.get("view_xmlid") or target_payload.get("viewXmlId")
+        ) or None,
+        "record_id_from": _text(
+            target_payload.get("record_id_from") or target_payload.get("recordIdFrom")
+        ) or None,
     }
     meta_payload["target"] = {k: v for k, v in meta_target.items() if v not in (None, "")}
     source_ref_payload = item.get("ui_base_contract_ref") if isinstance(item.get("ui_base_contract_ref"), dict) else {}

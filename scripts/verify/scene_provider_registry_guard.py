@@ -50,7 +50,6 @@ def main() -> int:
 
     expectations = {
         "workspace.home": "smart_construction_scene/profiles/workspace_home_scene_content.py",
-        "project.dashboard": "smart_construction_scene/profiles/project_dashboard_scene_content.py",
         "scene.registry": "smart_construction_scene/profiles/scene_registry_content.py",
     }
     for scene_key, suffix in expectations.items():
@@ -61,6 +60,9 @@ def main() -> int:
         path_text = str(getattr(provider, "provider_path", ""))
         if suffix not in path_text.replace("\\", "/"):
             errors.append(f"scene {scene_key} provider mismatch: {path_text}")
+    for scene_key in ("project.dashboard", "project.management"):
+        if get_provider(scene_key) is not None:
+            errors.append(f"native scene must not register a page provider: {scene_key}")
 
     if errors:
         return _fail(errors)

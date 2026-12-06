@@ -166,6 +166,9 @@ STATIC_PROOF_TARGETS = frozenset({
 HOST_STANDALONE_TEST_FILES = {
     "addons/smart_core/tests/test_native_view_parser_surfaces.py",
 }
+REMOTE_OWNED_ORM_TEST_FILES = {
+    "addons/smart_construction_scene/tests/test_scene_contract_v2_delivery_orm.py",
+}
 REUSE_ENVIRONMENT_IDENTITY_FIELDS = ENVIRONMENT_FIELDS
 TARGET_LAYER_ORDER = ("frontend", "backend", "contract", "docs", "governance")
 
@@ -175,6 +178,7 @@ class Rule:
     fragments: tuple[str, ...]
     targets: tuple[str, ...]
     exact_paths: bool = False
+    override: bool = False
 
 
 # Existing Make owners for audited test producers, including aggregate recipes.
@@ -340,7 +344,6 @@ RETIRED_BUSINESS_CATEGORY_IMPACT_PATHS = (
     "scripts/verify/action_view_responsibility_map_guard.py",
     "scripts/verify/baselines/user_confirmed_formal_menu_policy_62.json",
     "scripts/verify/business_category_dictionary_audit.py",
-    "scripts/verify/business_config_approval_runtime_smoke.py",
     "scripts/verify/business_form_historical_logic_coverage_audit.py",
     "scripts/verify/business_form_interaction_capability_audit.py",
     "scripts/verify/business_form_policy_coverage_audit.py",
@@ -413,6 +416,40 @@ RULES = (
     Rule(("addons/smart_core/handlers/", "addons/smart_construction_core/handlers/",
           "addons/smart_construction_scene/handlers/", "addons/smart_owner_core/handlers/"),
          ("verify.intent.execution_boundary.guard", "verify.extension.runtime_context.orm")),
+    Rule((
+        "scripts/verify/scene_declaration_ownership_guard.py",
+        "scripts/verify/test_scene_declaration_ownership_guard.py",
+        "addons/smart_core/handlers/ui_contract_v2_authority.py",
+        "addons/smart_construction_scene/data/project_management_scene.xml",
+        "addons/smart_construction_scene/scenes/projects/project.management.scene.yaml",
+        "addons/smart_core/core/scene_entry_contract_compiler.py",
+    ), ("verify.scene.declaration.ownership.unit",)),
+    Rule((
+        "addons/smart_core/core/scene_ready_contract_builder.py",
+        "addons/smart_core/tests/test_scene_ready_contract_builder_semantic_consumption.py",
+    ), (
+        "verify.frontend.scene_entry_contract.unit",
+        "verify.unified_page_contract.v2.assembler",
+    )),
+    Rule((
+        "addons/smart_scene/core/scene_provider_registry.py",
+        "scripts/verify/scene_provider_registry_guard.py",
+    ), (
+        "verify.scene.provider.registry.guard",
+        "verify.frontend.scene_entry_contract.unit",
+    )),
+    Rule((
+        "addons/smart_construction_scene/services/scenario_dependency_diagnosis.py",
+    ), (
+        "verify.navigation.publication_consumers.unit",
+        "verify.scenario.center_projection.guard",
+    )),
+    Rule((
+        "addons/smart_construction_scene/tests/test_scene_contract_v2_delivery_orm.py",
+    ), (
+        "verify.scene_contract.v2.atomic_native.orm",
+        "verify.test.coverage.registry",
+    )),
     Rule((
         "addons/smart_core/handlers/ui_contract_v2.py",
     ), ("verify.frontend.product_language.guard",)),
@@ -2472,6 +2509,7 @@ RULES = (
     ), ("verify.native_business.declarations.guard", "verify.changed_tests.orm")),
     Rule(("addons/smart_construction_core/views/support/user_confirmed_formal_list_views.xml",), (
         "verify.business_config.formal_list.unit",
+        "verify.contract.entry_equivalence.guard",
         "verify.native_business.declarations.guard",
     )),
     Rule(("config/p1_payment_request_capability_contract_v1.json",), (
@@ -2874,6 +2912,11 @@ RULES = (
         "scripts/verify/test_frontend_acceptance_candidate_guards.py",
     ), (
         "verify.candidate.profile.unit",
+    )),
+    Rule((
+        "scripts/verify/business_config_approval_runtime_smoke.py",
+    ), (
+        "verify.frontend.standard_preview.unit",
     )),
     Rule((
         "make/runtime_ops.mk",
@@ -3332,15 +3375,32 @@ RULES = (
         "verify.approval.contract_closure.orm",
     )),
     Rule((
+        "scripts/verify/project_management_contract_guard.py",
+        "scripts/verify/project_dashboard_assembly_guard.py",
+        "scripts/verify/project_dashboard_block_payload_guard.py",
+        "scripts/verify/project_dashboard_block_schema_guard.py",
+        "scripts/verify/project_dashboard_intent_guard.py",
+        "scripts/verify/project_dashboard_metric_semantics_guard.py",
+        "scripts/verify/project_dashboard_project_id_order_guard.py",
+        "scripts/verify/project_dashboard_runtime_chain_guard.py",
+        "scripts/verify/retired/project_management_contract_guard.py",
+        "scripts/verify/retired/project_dashboard_assembly_guard.py",
+        "scripts/verify/retired/project_dashboard_block_payload_guard.py",
+        "scripts/verify/retired/project_dashboard_block_schema_guard.py",
+        "scripts/verify/retired/project_dashboard_intent_guard.py",
+        "scripts/verify/retired/project_dashboard_metric_semantics_guard.py",
+        "scripts/verify/retired/project_dashboard_project_id_order_guard.py",
+        "scripts/verify/retired/project_dashboard_runtime_chain_guard.py",
+    ), (
+        "verify.guard.registry",
+        "verify.test.coverage.registry",
+    ), exact_paths=True),
+    Rule((
         "addons/smart_construction_core/services/__init__.py",
         "addons/smart_construction_core/services/project_dashboard_service.py",
         "addons/smart_construction_core/services/project_evidence_summary_service.py",
         "addons/smart_construction_core/tests/__init__.py",
         "addons/smart_construction_core/tests/test_project_evidence_summary_service.py",
-        "scripts/verify/project_management_contract_guard.py",
-        "scripts/verify/project_dashboard_assembly_guard.py",
-        "scripts/verify/project_dashboard_block_schema_guard.py",
-        "scripts/verify/project_dashboard_metric_semantics_guard.py",
     ), (
         "verify.project.dashboard.contract",
     )),
@@ -3481,6 +3541,7 @@ RULES = (
     )),
     Rule((
         "scripts/verify/backend_contract_lifecycle_authority_guard.py",
+        "scripts/verify/test_backend_contract_lifecycle_authority_guard.py",
     ), (
         "verify.backend.contract_lifecycle.authority",
     )),
@@ -3571,6 +3632,21 @@ RULES = (
         "verify.frontend.contract_v2_collection_revalidation.unit",
         "verify.frontend.contract_v2_runtime_policy.unit",
         "verify.unified_page_contract.v2.assembler",
+    )),
+    Rule((
+        "frontend/apps/web/src/app/contracts/v2/client.ts",
+        "frontend/apps/web/src/app/contracts/v2/pageRendererProjection.ts",
+        "frontend/apps/web/src/views/SceneContractBlockGridView.vue",
+        "frontend/apps/web/scripts/readonly_block_component_test.mjs",
+        "frontend/apps/web/scripts/contract_v2_runtime_policy_test.ts",
+        "frontend/apps/web/scripts/scene_entry_contract_test.ts",
+        "scripts/verify/frontend_contract_projection_authority_guard.py",
+        "scripts/verify/test_frontend_contract_projection_authority_guard.py",
+    ), (
+        "verify.frontend.contract_basis.unit",
+        "verify.frontend.contract_projection_authority.unit",
+        "verify.frontend.contract_v2_runtime_policy.unit",
+        "verify.frontend.scene_entry_contract.unit",
     )),
     Rule((
         "addons/smart_core/tests/test_saved_search_capability_projection.py",
@@ -3668,6 +3744,7 @@ RULES = (
         "scripts/verify/test_contract_v2_entry_equivalence_guard.py",
     ), (
         "verify.business_config.formal_list.unit",
+        "verify.contract.entry_equivalence.guard",
         "verify.form_structure_authority_unification.unit",
         "verify.unified_page_contract.v2.assembler",
         "verify.contract.entry_equivalence.guard",
@@ -4198,6 +4275,134 @@ RULES = (
         "verify.test.coverage.registry",
         "verify.verification.lane_coverage",
     ), exact_paths=True),
+    # R3 precise overrides. These prevent a bounded Scene/native-contract change
+    # from re-running unrelated owning-module ORM families in the local lane.
+    # Remote integration still owns complete module coverage.
+    Rule((
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "addons/smart_core/handlers/ui_contract_v2_authority.py",
+    ), (
+        "verify.frontend.product_language.guard",
+        "verify.node_component_validation.unit",
+        "verify.scene.declaration.ownership.unit",
+        "verify.unified_page_contract.v2.assembler",
+        "verify.unified_page_contract.v2.stable_projection",
+    ), exact_paths=True, override=True),
+    Rule((
+        "addons/smart_core/core/scene_ready_contract_builder.py",
+    ), (
+        "verify.frontend.scene_entry_contract.unit",
+        "verify.unified_page_contract.v2.assembler",
+    ), exact_paths=True, override=True),
+    Rule((
+        "addons/smart_core/core/scene_entry_contract_compiler.py",
+    ), (
+        "verify.scene.declaration.ownership.unit",
+    ), exact_paths=True, override=True),
+    Rule((
+        "addons/smart_core/tests/test_node_component_validation.py",
+    ), (
+        "verify.node_component_validation.unit",
+        "verify.test.coverage.registry",
+    ), exact_paths=True, override=True),
+    Rule((
+        "addons/smart_core/tests/test_scene_ready_contract_builder_semantic_consumption.py",
+    ), (
+        "verify.frontend.scene_entry_contract.unit",
+        "verify.unified_page_contract.v2.assembler",
+        "verify.test.coverage.registry",
+    ), exact_paths=True, override=True),
+    Rule((
+        "addons/smart_construction_core/core_extension.py",
+    ), (
+        "verify.frontend.collection_row_action_identity.unit",
+        "verify.native_view.workflow_action_coverage",
+        "verify.navigation.publication_consumers.unit",
+        "verify.unified_page_contract.v2.assembler",
+    ), exact_paths=True, override=True),
+    Rule((
+        "addons/smart_construction_core/core_extension_policy_maps.py",
+        "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json",
+    ), (
+        "verify.frontend.navigation_policy.unit",
+        "verify.product.menu.contract_v1.guard",
+        "verify.product_center.policy.unit",
+        "verify.role_capability_group_authority.unit",
+        "verify.role_surface.landing.contract.unit",
+        "verify.frontend.role_surface_exposure_declaration.guard",
+        "verify.unified_page_contract.v2.stable_projection",
+        "verify.workflow_action_semantics.guard",
+    ), exact_paths=True, override=True),
+    Rule((
+        "addons/smart_construction_scene/tests/test_scene_contract_v2_delivery_orm.py",
+    ), (
+        "verify.test.coverage.registry",
+    ), exact_paths=True, override=True),
+    Rule((
+        "addons/smart_construction_scene/bootstrap/register_scene_providers.py",
+        "addons/smart_scene/core/scene_provider_registry.py",
+        "scripts/verify/scene_provider_registry_guard.py",
+    ), (
+        "verify.scene.provider.registry.guard",
+        "verify.frontend.scene_entry_contract.unit",
+        "verify.navigation.publication_consumers.unit",
+    ), exact_paths=True, override=True),
+    Rule((
+        "addons/smart_construction_scene/core_extension.py",
+        "addons/smart_construction_scene/data/project_management_scene.xml",
+        "addons/smart_construction_scene/data/sc_scene_layout.xml",
+        "addons/smart_construction_scene/profiles/scene_registry_content.py",
+        "addons/smart_construction_scene/scenes/projects/project.management.scene.yaml",
+        "addons/smart_construction_scene/services/scenario_dependency_diagnosis.py",
+    ), (
+        "verify.navigation.publication_consumers.unit",
+        "verify.scenario.center_projection.guard",
+        "verify.scene.declaration.ownership.unit",
+    ), exact_paths=True, override=True),
+    Rule((
+        "addons/smart_construction_scene/tests/test_action_only_scene_semantic_supply.py",
+        "addons/smart_construction_scene/tests/test_tenant_scene_activation.py",
+    ), (
+        "verify.navigation.publication_consumers.unit",
+        "verify.scenario.center_projection.guard",
+        "verify.test.coverage.registry",
+    ), exact_paths=True, override=True),
+    Rule((
+        "docs/audit/test_coverage_registry/test_coverage_registry.json",
+    ), (
+        "verify.test.coverage.registry",
+    ), exact_paths=True, override=True),
+    Rule((
+        "frontend/apps/web/scripts/collection_row_action_identity_test.ts",
+    ), (
+        "verify.frontend.collection_row_action_identity.unit",
+    ), exact_paths=True, override=True),
+    Rule((
+        "frontend/apps/web/scripts/scene_entry_contract_test.ts",
+    ), (
+        "verify.frontend.contract_basis.unit",
+        "verify.frontend.contract_projection_authority.unit",
+        "verify.frontend.contract_v2_runtime_policy.unit",
+        "verify.frontend.scene_entry_contract.unit",
+    ), exact_paths=True, override=True),
+    Rule((
+        "frontend/apps/web/scripts/standard_page_type_browser.mjs",
+    ), (
+        "verify.frontend.standard_preview.unit",
+    ), exact_paths=True, override=True),
+    Rule((
+        "frontend/apps/web/src/app/resolvers/sceneRegistry.ts",
+    ), (
+        "verify.frontend.scene_shell_contract.unit",
+    ), exact_paths=True, override=True),
+    Rule((
+        "frontend/apps/web/src/app/sceneEntryContract.ts",
+        "frontend/apps/web/src/views/SceneView.vue",
+    ), (
+        "verify.frontend.navigation_shell.unit",
+        "verify.frontend.route_query.unit",
+        "verify.frontend.scene_entry_contract.unit",
+    ), exact_paths=True, override=True),
 )
 FALLBACK_TARGET = "verify.frontend.typecheck.strict"
 LANE_COVERAGE_TARGET = "audit.verification.lane_coverage.check"
@@ -4471,14 +4676,29 @@ def is_registry_audit_input(path: str) -> bool:
 
 
 def select_targets(paths: list[str]) -> list[str]:
-    selected: set[str] = set(ci_path_ownership.classify_paths(paths).local_tool_checks)
+    selected: set[str] = set()
     for path in paths:
         normalized = path.replace("\\", "/")
         path_targets: set[str] = set()
-        for rule in RULES:
-            if (normalized in rule.fragments if rule.exact_paths else
-                    any(fragment in normalized for fragment in rule.fragments)):
-                path_targets.update(rule.targets)
+        overrides = {
+            target
+            for rule in RULES
+            if rule.override and rule.exact_paths and normalized in rule.fragments
+            for target in rule.targets
+        }
+        if overrides:
+            path_targets.update(overrides)
+        else:
+            category = ci_path_ownership.classify_paths([normalized]).category_for(normalized)
+            if category and category.local_targeted:
+                path_targets.update(category.tool_checks)
+                path_targets.update(category.local_runtime_checks)
+            for rule in RULES:
+                if rule.override:
+                    continue
+                if (normalized in rule.fragments if rule.exact_paths else
+                        any(fragment in normalized for fragment in rule.fragments)):
+                    path_targets.update(rule.targets)
         # A mapped backend/tool path must not mask an unmapped frontend path
         # in the same change set. Resolve the fallback per path, then union.
         if not path_targets and normalized.startswith(
@@ -4620,7 +4840,7 @@ def select_iteration_targets(paths: list[str], *, source_head: str = "WORKTREE",
     production_modules: set[str] = set()
     for path in paths:
         normalized = path.replace("\\", "/")
-        if normalized in HOST_STANDALONE_TEST_FILES:
+        if normalized in HOST_STANDALONE_TEST_FILES or normalized in REMOTE_OWNED_ORM_TEST_FILES:
             continue
         match = re.match(r"addons/([a-z][a-z0-9_]*)/(.+)$", normalized)
         if not match:
@@ -5493,9 +5713,9 @@ def print_plan(
         blocked=blocked,
         include_all_exact=True,
     )
-    targets = required_targets | {
-        check["target"] for check in (checks or {}).values()
-    }
+    # Recorded checks explain reuse/staleness. They are not additional work for
+    # this delta unless the current changed paths selected them.
+    targets = set(required_targets)
     targets -= excluded_targets
     targets.difference_update(covered_orm)
     targets.difference_update(reusable | blocked)
