@@ -25,9 +25,17 @@
         ".agent/active-runs.json",
         ".agent/goals/CI-VALIDATION-CLOSE-03-20261206.yaml",
         ".agent/runs/CI-VALIDATION-CLOSE-03-20261206/run.json",
-        "docs/audit/ci-validation-close-03/"
+        "docs/audit/ci-validation-close-03/",
+        "scripts/ops/validation_plan.py",
+        "scripts/ops/test_validation_plan.py",
+        "scripts/ops/evidence_scope.py",
+        "scripts/ops/test_unified_evidence_identity.py",
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py",
+        "make/ci.mk",
+        "docs/engineering_convergence/"
       ],
-      "product_behavior": "unchanged; startup audit only"
+      "product_behavior": "No product behavior change; opt-in Local frontend dual-track tooling"
     },
     "acceptance": [
       "Local frontend, Local backend, PR backend, PR frontend, Release onboard sequentially",

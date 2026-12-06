@@ -2,15 +2,15 @@
 
 Base: `480a81e03d04cc776683c7ba4e905fee7ef4df7c`, merged V3 PR #1146. The merged Tree equals reviewed V3 Tree `ca42f696c952edb94ec240e798cff6fa85b58b58`. Owner independent APPROVE is in the conversation; the owner reported HTTP 403 submitting the formal GitHub Review. Four exact-candidate required checks and protected merge passed; no GitHub review record is fabricated.
 
-Formal Product Layer: P4. Layer Target: existing Local/PR/Release consumers and source authority adapters. Standard vs User-Specific: engineering standard. Why Here: execution and evidence responsibility belongs to tooling. Blast Radius for this initial draft: audit and task registration only. No executor implementation or cutover is claimed.
+Formal Product Layer: P4. Layer Target: existing Local/PR/Release consumers and source authority adapters. Standard vs User-Specific: engineering standard. Why Here: execution and evidence responsibility belongs to tooling. Blast Radius: opt-in Local frontend dual-track consumption in the existing executor, paired-plan validation, V3 callback failure handling and affected tooling tests. No cutover is claimed.
 
 ## Current state and ordering
 
-V1/V2/V3 are merged; V2 remains Shadow. V4 startup source audit is underway. V5 has not started. This draft deliberately records missing integration as NOT IMPLEMENTED rather than calling a shared stage label or a matching Make target complete consumption.
+V1/V2/V3 are merged; V2 remains Shadow. V4 Local frontend exact-commit offline consumption is implemented as the first opt-in profile; strict source adapters and other channels remain pending. V5 has not started. This draft deliberately records missing integration as NOT IMPLEMENTED rather than calling a shared stage label or a matching Make target complete consumption.
 
 | Order | Channel | Existing owner / actual decision boundary | Required next proof | State |
 | --- | --- | --- | --- | --- |
-| 1 | Local frontend | `make ci.local.frontend.iteration`; `frontend_dev_incremental.execute_worktree` and `execute_targets` independently select/partition targets and obtain receipts | Consume exact V2 plan/source once, preserve backend shared-contract handoff, expose legacy/unified mismatches, authenticate per-target original execution | Not implemented |
+| 1 | Local frontend | `make ci.local.frontend.iteration`; `frontend_dev_incremental.execute_worktree` and `execute_targets` independently select/partition targets and obtain receipts | Consume exact V2 plan/source once, preserve backend shared-contract handoff, expose legacy/unified mismatches, authenticate per-target original execution | Limited V2 dual-track profile implemented; V3 source adapter pending |
 | 2 | Local backend | `make ci.local.backend.iteration`; same incremental module with backend channel and remote deferral | Same Check/Obligation identity, prove local versus deferred remote responsibility, retain owned-module authority | Not implemented |
 | 3 | PR backend | `backend_impact_plan.py`, `backend_suite_plan.py`, `backend_changed_test_coverage.py`, `backend_test_receipt.py`; reusable backend workflow | Planner supplies responsibility; shard tool only allocates it; authenticate original workflow/artifact/checkout and runtime proof | Not implemented |
 | 4 | PR frontend | `frontend_release_gate.yml`, existing frontend targets and managed ORM classifier | Exact plan artifact and candidate binding; actual frontend execution/coverage, no gate bypass | Not implemented |
@@ -47,4 +47,20 @@ First milestone: Local frontend integration with negative tests for stale/mismat
 
 No broad ORM/browser run is authorized merely by this startup audit. Actual consumer changes will select their affected tooling tests. Required remote gates remain independent. V4 will not retire legacy planning/execution; four-class real-change safety/cost comparison and formal retirement belong to V5.
 
-Current validation is only audit/ledger and incremental bookkeeping validation. No channel acceptance, production receipt adapter, cross-channel reuse or efficiency improvement is claimed. Immutable startup exact-head evidence will be indexed at `.runtime/agent-runs/CI-VALIDATION-CLOSE-03-20261206/startup-exact-head.json`.
+Initial startup evidence remains `.runtime/agent-runs/CI-VALIDATION-CLOSE-03-20261206/startup-exact-head.json`; it does not prove the implementation below. Fresh committed implementation checks are indexed at `.runtime/agent-runs/CI-VALIDATION-CLOSE-03-20261206/local-exact-head.json`. No full channel acceptance, production receipt adapter, cross-channel reuse or efficiency improvement is claimed.
+
+## Local frontend implementation boundary
+
+The existing `ci.local.frontend.iteration` accepts optional `LOCAL_UNIFIED_PLAN` and `LOCAL_UNIFIED_SOURCE` paths. Omit both to retain existing behavior. Supply both to consume the outputs of ONE prior `verification.validation.plan` invocation generated with `VALIDATION_STAGE=local`, `VALIDATION_WORKTREE=0` and the active run's exact baseline. The consumer never calls `plan_from_git`.
+
+The initial profile requires a clean committed candidate. It checks full Base/HEAD/Tree/stage, independently compares the complete Git changed-path scope, re-normalizes the original source using V2's validator and compares the complete published unified plan. This detects mismatched source/plan pairs, rehashed omitted facts and duplicate JSON fields. Dirty worktrees, unsupported stage responsibility, runtime checks and recursive incremental-planner entrypoints BLOCK rather than being silently skipped. Dirty/environment-aware collection is future work, not declared complete.
+
+`execute_worktree` computes the legacy comparison once and injects it into `execute_targets`; the latter adds the unified RUN targets without re-selecting them. Legacy-only targets are retained. New required targets cannot be excluded, silently deferred to another channel or satisfied by old caches/carried receipts. Shared-contract obligations still require backend handoff; strict unified shared-contract consumption is blocked until its handoff authority is implemented. New frontend-only runtime/ORM/browser responsibility is not inferred from target names.
+
+The existing Make executor runs supported offline entries. The declared `ENV=dev` binding is preserved as an explicit Make assignment. A different Make variable context cannot inherit same-process prerequisite reuse. Existing execution receipts gain `unifiedValidation`: plan identity, Check/target/required-assertion allocation, legacy/unified target differences and explicit `assertion_execution_proven=false`, `strict_evidence_status=not_collected`, `cutover_eligible=false`. Target completion is not promoted into a strict V3 receipt. No additional evidence ledger is created.
+
+Candidate identity is rechecked before execution and before writing successful final evidence. File or HEAD changes block success. Real Git + real semantic planner + real Make fixture tests prove this path and show that consumption performs no second semantic analysis. The fixture's docs command checks actual input contents and the declared environment; it is not evidence that production assertions were accepted.
+
+A source plan's REUSE request currently BLOCKs with `certified Local source/closure adapter unavailable`. No Local/Quick/GitHub producer flags or legacy reused receipts are promoted. The source-adapter and closure obligations remain open; this first profile establishes plan consumption and execution plumbing, not safe historical Local reuse. Unexpected V3 origin callback Exceptions now return BLOCK with a sanitized exception class; KeyboardInterrupt/SystemExit propagate.
+
+Remaining before Local acceptance: certified original-execution adapter and complete test/assertion/dependency/Fixture/environment manifests; before/after environment identity; strict shared-backend handoff; mappings for recursive/workflow/runtime checks. Continue in #1147; do not mark V4 complete or retire old planners.

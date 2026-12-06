@@ -5,17 +5,25 @@
     ".agent/active-runs.json",
     ".agent/goals/CI-VALIDATION-CLOSE-03-20261206.yaml",
     ".agent/runs/CI-VALIDATION-CLOSE-03-20261206/run.json",
-    "docs/audit/ci-validation-close-03/"
+    "docs/audit/ci-validation-close-03/",
+    "scripts/ops/validation_plan.py",
+    "scripts/ops/test_validation_plan.py",
+    "scripts/ops/evidence_scope.py",
+    "scripts/ops/test_unified_evidence_identity.py",
+    "scripts/verify/frontend_dev_incremental.py",
+    "scripts/verify/test_frontend_dev_incremental.py",
+    "make/ci.mk",
+    "docs/engineering_convergence/"
   ],
   "environment": {
     "kind": "offline",
-    "authority": "Read-only source audit and P4 bookkeeping; no runtime/DB changes"
+    "authority": "P4 local consumer and offline tests only; no database or browser writes"
   },
   "verification_responsibility": {
     "local_targeted": {
       "status": "required",
       "entrypoint": "make ci.local.iteration",
-      "reason": "V4 startup ownership/sequence audit and registered ledger consistency only; no consumer implementation yet."
+      "reason": "Local frontend dual-track plan consumption, exact identity and fail-closed evidence boundaries; affected adapter/selector/workflow regressions."
     },
     "remote_integration": {
       "status": "required",
@@ -44,24 +52,56 @@
         ".agent/runs/CI-VALIDATION-CLOSE-03-20261206/run.json"
       ],
       "kind": "offline"
+    },
+    "adapter": {
+      "target": "verify.validation.plan.unit",
+      "inputs": [
+        "scripts/ops/validation_plan.py",
+        "scripts/ops/test_validation_plan.py"
+      ],
+      "kind": "offline"
+    },
+    "evidence": {
+      "target": "verify.evidence.identity.unit",
+      "inputs": [
+        "scripts/ops/evidence_scope.py",
+        "scripts/ops/test_unified_evidence_identity.py"
+      ],
+      "kind": "offline"
+    },
+    "selector": {
+      "target": "verify.frontend.dev.incremental.unit",
+      "inputs": [
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py"
+      ],
+      "kind": "offline"
+    },
+    "workflow": {
+      "target": "verify.ci.workflow.contract",
+      "inputs": [
+        "make/ci.mk"
+      ],
+      "kind": "offline"
     }
   },
   "blockers": [],
-  "next_exact_step": "Local frontend first: bind current source scope to V2 plan/source outputs, prove closure and original receipt authority before allowing any V3 reuse; retain dual-track legacy execution.",
+  "next_exact_step": "Validate and publish Local dual-track implementation; then implement certified original Local receipt/closure mapping and backend shared handoff before claiming Local V4 acceptance.",
   "id": "CI-VALIDATION-CLOSE-03-20261206",
   "branch": "audit/ci-validation-close-03-20261206",
-  "status": "active",
+  "status": "verification_pending",
   "goal": ".agent/goals/CI-VALIDATION-CLOSE-03-20261206.yaml",
   "record": "docs/audit/ci-validation-close-03/README.md",
   "results": {
     "v3_merge": "480a81e03d04cc776683c7ba4e905fee7ef4df7c",
-    "v4": "startup_audit",
-    "local_frontend": "not_implemented",
+    "v4": "local_frontend_dual_track_implementation",
+    "local_frontend": "V2 clean committed offline profile implemented; certified V3 source adapter/closure pending",
     "local_backend": "not_implemented",
     "pr_backend": "not_implemented",
     "pr_frontend": "not_implemented",
     "release": "not_implemented",
     "v5": "not_started",
-    "independent_review": "pending"
+    "independent_review": "pending",
+    "local_exact_head_receipt": ".runtime/agent-runs/CI-VALIDATION-CLOSE-03-20261206/local-exact-head.json"
   }
 }
