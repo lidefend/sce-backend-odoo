@@ -3,6 +3,7 @@ import type { LocationQueryRaw, LocationQueryValueRaw } from 'vue-router';
 export const CONTRACT_NAV_QUERY_KEYS = [
   'menu_id',
   'action_id',
+  'scene_key',
   'hud',
   'surface',
   'domain_raw',

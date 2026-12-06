@@ -47,11 +47,12 @@ function main() {
     {
       menu_id: '12',
       action_id: '34',
+      scene_key: 'projects.ledger',
       domain_raw: '[]',
       context_raw: '{}',
       return_url: '/s/projects.ledger',
     },
-    'scene identity stays in the route path while execution context is carried',
+    'native navigation carries scene identity while execution context is preserved',
   );
 
   console.log('[navigation_context_smoke] PASS');

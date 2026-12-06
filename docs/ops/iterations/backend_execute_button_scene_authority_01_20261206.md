@@ -62,5 +62,7 @@ Out of scope:
 - Frontend delivery-hardening targets now carry the released native menu
   `scene_key`, so direct list/record routes exercise the same declared Scene
   identity as navigation.
+- Native navigation query carry preserves `scene_key`, so list → form → return
+  does not lose the Scene identity that admitted the entry.
 - Local `backend_suite_plan.py --focused`: passed after mapping
   `execute_button.py` to the existing `TestBusinessRole` independent audit.

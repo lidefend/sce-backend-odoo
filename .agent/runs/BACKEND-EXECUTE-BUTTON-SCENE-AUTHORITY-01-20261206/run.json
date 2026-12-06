@@ -13,9 +13,12 @@
     "addons/smart_construction_core/tests/test_business_role.py",
     "config/ci/backend_module_runtime_weights_v1.json",
     "docs/ops/iterations/backend_execute_button_scene_authority_01_20261206.md",
+    "frontend/apps/web/scripts/route_query_normalization_test.ts",
+    "frontend/apps/web/src/app/navigationContext.ts",
     "scripts/verify/frontend_dev_incremental.py",
     "scripts/verify/frontend_delivery_hardening_browser.mjs",
     "scripts/verify/frontend_delivery_hardening_runtime_ids.py",
+    "scripts/verify/navigation_context_smoke.js",
     "scripts/verify/test_frontend_dev_incremental.py",
     "scripts/verify/unified_page_contract_v2_assembler_guard.py"
   ],

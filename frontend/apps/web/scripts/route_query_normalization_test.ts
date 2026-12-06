@@ -86,6 +86,7 @@ assert.deepEqual(pickContractNavQuery({
 }), {
   menu_id: '3',
   action_id: '4',
+  scene_key: 'workspace.home',
   domain_raw: '[]',
   context_raw: '{}',
   return_url: '/s/projects.ledger',
