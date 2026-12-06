@@ -13,8 +13,8 @@ Generated from repository source files. This report is informational during the 
 | Lines | Category | File |
 | ---: | --- | --- |
 | 7966 | Python source | `addons/smart_core/core/unified_page_contract_v2_assembler.py` |
-| 7446 | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
-| 7161 | Python source | `scripts/verify/frontend_dev_incremental.py` |
+| 7447 | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
+| 7162 | Python source | `scripts/verify/frontend_dev_incremental.py` |
 | 7092 | Python source | `scripts/verify/frontend_scene_component_bridge_guard.py` |
 | 6848 | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
 | 6606 | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
@@ -79,8 +79,8 @@ Generated from repository source files. This report is informational during the 
 | 1731 | Python source | `addons/smart_construction_core/tests/test_context_workspace_native_lowcode.py` |
 | 1730 | JavaScript source | `scripts/verify/business_entry_matrix_browser.mjs` |
 | 1730 | Python source | `scripts/verify/system_performance_baseline.py` |
+| 1704 | JavaScript source | `scripts/verify/frontend_delivery_hardening_browser.mjs` |
 | 1693 | Vue source | `frontend/apps/web/src/components/template/NativeFormTreeRenderer.vue` |
-| 1692 | JavaScript source | `scripts/verify/frontend_delivery_hardening_browser.mjs` |
 | 1684 | Python source | `addons/smart_core/core/scene_ready_contract_builder.py` |
 | 1679 | Python source | `addons/smart_construction_core/services/scenario_surface_projection.py` |
 | 1666 | Python source | `scripts/verify/test_frontend_standard_preview.py` |
@@ -291,8 +291,8 @@ Generated from repository source files. This report is informational during the 
 | Lines | Status | Category | File |
 | ---: | --- | --- | --- |
 | 7966 | split_plan_required | Python source | `addons/smart_core/core/unified_page_contract_v2_assembler.py` |
-| 7446 | split_plan_required | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
-| 7161 | split_plan_required | Python source | `scripts/verify/frontend_dev_incremental.py` |
+| 7447 | split_plan_required | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
+| 7162 | split_plan_required | Python source | `scripts/verify/frontend_dev_incremental.py` |
 | 7092 | split_plan_required | Python source | `scripts/verify/frontend_scene_component_bridge_guard.py` |
 | 6848 | split_plan_required | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
 | 6606 | split_plan_required | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
@@ -357,8 +357,8 @@ Generated from repository source files. This report is informational during the 
 | 1731 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_context_workspace_native_lowcode.py` |
 | 1730 | split_plan_required | JavaScript source | `scripts/verify/business_entry_matrix_browser.mjs` |
 | 1730 | split_plan_required | Python source | `scripts/verify/system_performance_baseline.py` |
+| 1704 | split_plan_required | JavaScript source | `scripts/verify/frontend_delivery_hardening_browser.mjs` |
 | 1693 | split_plan_required | Vue source | `frontend/apps/web/src/components/template/NativeFormTreeRenderer.vue` |
-| 1692 | split_plan_required | JavaScript source | `scripts/verify/frontend_delivery_hardening_browser.mjs` |
 | 1684 | split_plan_required | Python source | `addons/smart_core/core/scene_ready_contract_builder.py` |
 | 1679 | split_plan_required | Python source | `addons/smart_construction_core/services/scenario_surface_projection.py` |
 | 1666 | split_plan_required | Python source | `scripts/verify/test_frontend_standard_preview.py` |

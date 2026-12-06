@@ -4,6 +4,10 @@ import json
 import os
 
 
+def native_entry_scene_key(menu_xmlid):
+    return "entry.%s" % str(menu_xmlid or "").strip()
+
+
 def target(menu_xmlid, record_xmlid, *, declared_action_xmlid="", expect=None):
     menu = env.ref(menu_xmlid)
     action = menu.action
@@ -27,6 +31,7 @@ def target(menu_xmlid, record_xmlid, *, declared_action_xmlid="", expect=None):
     resolved = {
         "menu_id": int(menu.id),
         "menu_xmlid": menu_xmlid,
+        "scene_key": native_entry_scene_key(menu_xmlid),
         "action_id": int(action.id),
         "action_xmlid": action_xmlid,
         "model": action.res_model,
@@ -78,6 +83,7 @@ def wrapper_target(menu_xmlid, contract_xmlid, model, *, declared_action_xmlid="
     return {
         "menu_id": int(menu.id),
         "menu_xmlid": menu_xmlid,
+        "scene_key": native_entry_scene_key(menu_xmlid),
         "action_id": int(action.id),
         "action_xmlid": action_xmlid,
         "model": action.res_model,

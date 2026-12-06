@@ -160,7 +160,12 @@ async function assertMeaningfulScreenshot(page, buffer, label) {
   capturedScreenshotHashes.set(metrics.sha256, label);
   return metrics;
 }
-function recordRoute(target) { return `/r/${target.model}/${target.record_id}?action_id=${target.action_id}&menu_id=${target.menu_id}`; }
+function sceneQuery(target) {
+  return target.scene_key ? `&scene_key=${encodeURIComponent(target.scene_key)}` : '';
+}
+function recordRoute(target) {
+  return `/r/${target.model}/${target.record_id}?action_id=${target.action_id}&menu_id=${target.menu_id}${sceneQuery(target)}`;
+}
 function readyRecordSelector(target) {
   // A visible content card can precede loadRecord completion. Warm and measure
   // the exact completed record, otherwise leaving early cancels the initial
@@ -171,7 +176,9 @@ function readyRecordSelector(target) {
     + ` ${FORM_SURFACE_SELECTOR}`;
 }
 
-function listRoute(target) { return `/a/${target.action_id}?menu_id=${target.menu_id}`; }
+function listRoute(target) {
+  return `/a/${target.action_id}?menu_id=${target.menu_id}${sceneQuery(target)}`;
+}
 function waitForRecordContractResponse(page, target) {
   return page.waitForResponse((response) => {
     if (!response.url().includes('/api/v1/intent')) return false;
@@ -242,6 +249,11 @@ async function assertReleasedTargetForRole(page, label, target, role) {
     released.action_id === Number(target.action_id) && released.menu_id === Number(target.menu_id),
     `${label}: declared ${target.action_id}/${target.menu_id} is not the ${role} released`
     + ` navigation entry ${released.action_id}/${released.menu_id} for ${target.menu_xmlid}`,
+  );
+  check(
+    released.scene_key === target.scene_key,
+    `${label}: declared Scene ${target.scene_key} is not the ${role} released`
+    + ` navigation Scene ${released.scene_key} for ${target.menu_xmlid}`,
   );
 }
 async function assertReleasedSurfaceTarget(page, surfaceName, role) {

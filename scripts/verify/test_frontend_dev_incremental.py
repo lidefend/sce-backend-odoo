@@ -2945,6 +2945,7 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
         )
         for path in (
             "scripts/verify/frontend_delivery_hardening_browser.mjs",
+            "scripts/verify/frontend_delivery_hardening_runtime_ids.py",
             "scripts/verify/test_frontend_delivery_hardening_guard.py",
         ):
             with self.subTest(path=path):

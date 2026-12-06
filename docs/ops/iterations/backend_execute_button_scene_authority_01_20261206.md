@@ -57,5 +57,10 @@ Out of scope:
   digest and cache version; the affected ORM lane executed 72 tests.
 - `test.candidate.contract-profiles.orm`: 0 failed, 0 errors of 11 tests after
   its Contract V2 fixtures declared their native entry Scene identities.
+- `verify.node_component_capabilities.unit`: 17 tests passed after the
+  route-level fixtures stopped bypassing the current Scene envelope.
+- Frontend delivery-hardening targets now carry the released native menu
+  `scene_key`, so direct list/record routes exercise the same declared Scene
+  identity as navigation.
 - Local `backend_suite_plan.py --focused`: passed after mapping
   `execute_button.py` to the existing `TestBusinessRole` independent audit.

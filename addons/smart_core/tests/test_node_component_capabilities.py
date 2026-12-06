@@ -147,10 +147,34 @@ class DeliveryTests(unittest.TestCase):
         handler._params = lambda payload: module._adapters.params_from_payload(payload, handler.params)
         return module, handler
 
+    def route_scene_to_fixture_model(self, handler):
+        handle_native = handler._handle_contract
+
+        def handle_scene(params, *, client_type, delivery_profile):
+            native = {
+                key: value
+                for key, value in params.items()
+                if key not in {'source_type', 'sourceType', 'scene_key', 'sceneKey'}
+            }
+            native.update(
+                model='res.partner',
+                view_type='form',
+                client_type=client_type,
+                delivery_profile=delivery_profile,
+            )
+            return handle_native(
+                {'params': native},
+                scene_native_request=True,
+            )
+
+        handler._handle_scene_contract = handle_scene
+
     def test_normal_scene_request_capabilities(self):
         for scene in (False, True):
             module, handler = self.handler()
             handler._scene_contract_source = lambda key: {}
+            if scene:
+                self.route_scene_to_fixture_model(handler)
             for caps in ([], CAPS, [], CAPS):
                 params = {
                     'client_type': 'web_pc',
@@ -177,6 +201,8 @@ class DeliveryTests(unittest.TestCase):
             for scene in (False, True):
                 module, handler = self.handler()
                 handler._scene_contract_source = lambda key: {}
+                if scene:
+                    self.route_scene_to_fixture_model(handler)
                 for caps in ([], CAPS[1:], CAPS):
                     params = {
                         'model': 'res.partner',
@@ -207,10 +233,13 @@ class DeliveryTests(unittest.TestCase):
         f.env.company = f.record.env.company
         module, handler = self.handler()
         handler._uses_native_form_source = lambda params: False
+        scene_envelope = {'schemaVersion': '1.0.0', 'admission': {'mode': 'exempt'}}
+        cached_contract = contract([])
+        cached_contract['sceneEnvelope'] = scene_envelope
         source = {'source_type': 'native_surface_projection', 'ui_data': {'model': 'res.partner'}, 'ui_meta': {},
             '_assembled_v2': {'cache_version': module.ASSEMBLED_CONTRACT_CACHE_VERSION,
               'client_type': 'wx_mini', 'delivery_profile': 'mobile_compact',
-              'limit_params': handler._trim_limit_params({})[0], 'contract': contract([]),
+              'limit_params': handler._trim_limit_params({})[0], 'contract': cached_contract,
               'source_contract': {}, 'node_validation_contract': contract([]),
               'node_validation_native_tree': []}}
         cache = SimpleNamespace(
@@ -222,7 +251,8 @@ class DeliveryTests(unittest.TestCase):
                 module, 'build_projection_source_token', return_value='source'), patch.object(
                 module, 'CONTRACT_PROJECTION_HOT_CACHE', cache), patch.object(
                 module, 'assemble_unified_page_contract_v2', side_effect=AssertionError('hot reassembly')), patch.object(
-                module, 'trim_unified_page_contract_v2', side_effect=AssertionError('hot trim')):
+                module, 'trim_unified_page_contract_v2', side_effect=AssertionError('hot trim')), patch.object(
+                handler, '_resolve_scene_delivery_envelope', return_value=(scene_envelope, None)):
             result = handler.handle({'params': {
                 'model': 'res.partner',
                 'client_type': 'web_pc',
