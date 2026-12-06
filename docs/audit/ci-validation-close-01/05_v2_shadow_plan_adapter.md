@@ -121,3 +121,29 @@ to a dirty pre-commit PASS. R3 dirty results remain historical only.
 
 V2 remains shadow-only. V3 evidence architecture, V4 stage-specific execution
 and V5 measured dual-run are not implemented by this correction.
+
+## R5 no-change and per-fact responsibility boundary
+
+The real semantic planner's no-change result uses `status=passed`, empty
+change_facts/obligations/checks/decisions, zero coverage counts, and explicit
+L1/L2/L3 N/A declarations; it does not claim assertion closure. The adapter
+accepts that shape only after independently verifying there are no Git paths
+in the complete base-to-head scope (plus tracked and untracked worktree changes
+when requested). Path filtering or empty semantic output cannot establish this
+proof. The normalized status is `no_changes`, never a test PASS; no closure
+field is fabricated. Nonempty candidates retain all existing coverage checks.
+
+Each change fact must reference at least one existing obligation, with the
+already-enforced reverse source mapping and assertion coverage. An empty list
+blocks even if another fact has valid obligations. The sole explicit exception
+is a source-owned `verification_disposition` object with
+`state=not_applicable`, a nonempty `reason` and `reverse_condition`; it emits a
+path-bound SKIP, not a test PASS. Obligations and N/A cannot coexist on one fact.
+No existing semantic mappings are changed to N/A and source unknowns still block.
+
+Tests use actual Git repositories and the existing planner's real empty return
+structure for same-HEAD and same-tree/different-commit cases. They also reject
+false empty results over committed, staged, unstaged and untracked changes, and
+mixed mapped/unmapped facts. R5 validation is limited to affected P4 tools and
+uses the run's `r5-exact-head.json` post-commit receipt. V2 remains Shadow; V3
+is not started and no system-wide governance completion is claimed.

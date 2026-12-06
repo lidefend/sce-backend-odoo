@@ -128,3 +128,10 @@ and the existing selected-check registry. L4 is not a mandatory disposition.
 Graph/Source/Unified outputs are staged until all adapter and candidate identity
 checks pass; failure preserves prior formal outputs. The command exit status
 remains mandatory because separate files are not a crash-atomic transaction.
+
+R5 adds `status=no_changes` for the real planner's empty result, contingent on
+independent empty Git scope, empty facts/obligations/checks/decisions, zero
+coverage counts and complete N/A layers. This status proves no applicable change,
+not executed tests. Every nonempty fact needs an obligation or an explicit
+source-owned N/A disposition with reason and reverse condition; unknown or
+unexplained facts block even in an otherwise covered mixed plan.

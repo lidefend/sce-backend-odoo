@@ -5,7 +5,7 @@ import subprocess
 import tempfile
 import json
 import io
-from contextlib import redirect_stdout
+from contextlib import redirect_stdout, contextmanager
 from pathlib import Path
 from unittest.mock import patch
 
@@ -15,6 +15,22 @@ from scripts.ops import validation_plan
 BASE = "a" * 40
 HEAD = "b" * 40
 TREE = "e" * 40
+
+
+@contextmanager
+def real_planner_repository():
+    with tempfile.TemporaryDirectory() as directory:
+        root = Path(directory)
+        def git(*args):
+            return subprocess.check_output(["git", *args], cwd=root, text=True).strip()
+        git("init", "-q")
+        git("config", "user.name", "Test")
+        git("config", "user.email", "test@example.invalid")
+        (root / "example.md").write_text("initial\n")
+        git("add", "example.md")
+        git("commit", "-qm", "initial")
+        with patch.object(validation_plan, "ROOT", root), patch.object(validation_plan.change_impact_planner, "ROOT", root):
+            yield root, git
 
 
 def source_plan(**overrides):
@@ -63,6 +79,98 @@ def source_plan(**overrides):
 
 
 class ValidationPlanTests(unittest.TestCase):
+    def test_real_same_base_and_head_produces_no_changes_without_test_pass(self):
+        with real_planner_repository() as (_, git):
+            head = git("rev-parse", "HEAD")
+            source = validation_plan.change_impact_planner.plan_from_git(base=head, head=head)
+            self.assertEqual(source["status"], "passed")
+            self.assertNotIn("assertion_closure", source["coverage"])
+            self.assertNotIn("uncovered_assertions", source)
+            plan = validation_plan.build_plan(base=head, head=head, stage="local")
+            self.assertEqual(plan["status"], "no_changes")
+            self.assertEqual(plan["checks"], [])
+            self.assertEqual(plan["obligations"], [])
+            self.assertEqual(plan["coverage"]["decision_counts"], {"run": 0, "reuse": 0, "skip": 3, "block": 0})
+            self.assertNotIn("assertion_closure", plan["coverage"])
+
+    def test_real_distinct_commits_with_same_tree_produce_no_changes(self):
+        with real_planner_repository() as (_, git):
+            base = git("rev-parse", "HEAD")
+            git("commit", "--allow-empty", "-qm", "metadata only commit")
+            head = git("rev-parse", "HEAD")
+            self.assertNotEqual(base, head)
+            plan = validation_plan.build_plan(base=base, head=head, stage="pr")
+            self.assertEqual(plan["status"], "no_changes")
+
+    def test_real_changed_candidate_still_requires_assertion_coverage(self):
+        with real_planner_repository() as (root, git):
+            base = git("rev-parse", "HEAD")
+            (root / "example.md").write_text("changed\n")
+            git("add", "example.md")
+            git("commit", "-qm", "change document")
+            head = git("rev-parse", "HEAD")
+            plan = validation_plan.build_plan(base=base, head=head, stage="local")
+            self.assertEqual(plan["status"], "planned")
+            self.assertTrue(plan["obligations"])
+            source = validation_plan.change_impact_planner.plan_from_git(base=base, head=head)
+            source["checks"][0]["covered_assertions"] = []
+            self.assertEqual(validation_plan.normalize_plan(source, stage="local", tree_sha=git("rev-parse", "HEAD^{tree}"))["status"], "blocked")
+
+    def test_empty_semantic_result_cannot_hide_real_git_changes(self):
+        for mode in ("committed", "staged", "unstaged", "untracked"):
+            with self.subTest(mode=mode), real_planner_repository() as (root, git):
+                base = git("rev-parse", "HEAD")
+                (root / ("new.md" if mode == "untracked" else "example.md")).write_text("changed")
+                if mode in ("committed", "staged"):
+                    git("add", "example.md")
+                if mode == "committed":
+                    git("commit", "-qm", "change")
+                head = git("rev-parse", "HEAD")
+                source = validation_plan.change_impact_planner.analyze_change_set([], base=base, head=head)
+                with patch.object(validation_plan.change_impact_planner, "plan_from_git", return_value=source):
+                    plan = validation_plan.build_plan(base=base, head=head, stage="local", worktree=mode != "committed")
+                self.assertEqual(plan["status"], "blocked")
+
+    def test_empty_source_requires_independent_scope_proof_and_complete_layers(self):
+        source = validation_plan.change_impact_planner.analyze_change_set([], base=BASE, head=HEAD)
+        self.assertEqual(validation_plan.normalize_plan(source, stage="local", tree_sha=TREE)["status"], "blocked")
+        for changed in ("missing_layer", "required_layer", "nonzero_coverage", "hidden_decision"):
+            with self.subTest(changed=changed):
+                source = validation_plan.change_impact_planner.analyze_change_set([], base=BASE, head=HEAD)
+                if changed == "missing_layer":
+                    source["layer_disposition"].pop()
+                elif changed == "required_layer":
+                    source["layer_disposition"][0]["state"] = "required"
+                elif changed == "nonzero_coverage":
+                    source["coverage"]["required_assertions"] = 1
+                else:
+                    source["decisions"].append({"check_id": "hidden", "decision": "RUN"})
+                    source["uncovered_assertions"] = []
+                self.assertEqual(validation_plan.normalize_plan(source, stage="local", tree_sha=TREE, no_changes_verified=True)["status"], "blocked")
+
+    def test_mixed_mapped_and_unmapped_facts_block(self):
+        source = source_plan()
+        source["change_facts"].append({"path": "unmapped.py", "obligation_ids": []})
+        plan = validation_plan.normalize_plan(source, stage="local", tree_sha=TREE)
+        self.assertEqual(plan["status"], "blocked")
+        self.assertTrue(any("unmapped.py" in row["reason"] for row in plan["decisions"] if row["decision"] == "BLOCK"))
+
+    def test_obligationless_fact_requires_explicit_na_reason_and_reverse_trigger(self):
+        valid = {"state": "not_applicable", "reason": "declared non-executable artifact", "reverse_condition": "artifact becomes a validation input"}
+        for disposition in (None, {}, {"state": "not_applicable"}, {**valid, "reason": ""}, {**valid, "reverse_condition": ""}, valid):
+            with self.subTest(disposition=disposition):
+                source = source_plan()
+                source["change_facts"].append({"path": "artifact.txt", "obligation_ids": [], "verification_disposition": disposition})
+                plan = validation_plan.normalize_plan(source, stage="local", tree_sha=TREE)
+                self.assertEqual(plan["status"], "planned" if disposition == valid else "blocked")
+                if disposition == valid:
+                    self.assertTrue(any(row.get("scope") == "change_fact" and row["decision"] == "SKIP" for row in plan["decisions"]))
+
+    def test_fact_cannot_declare_both_obligations_and_na(self):
+        source = source_plan()
+        source["change_facts"][0]["verification_disposition"] = {"state": "not_applicable", "reason": "none", "reverse_condition": "change"}
+        self.assertEqual(validation_plan.normalize_plan(source, stage="local", tree_sha=TREE)["status"], "blocked")
+
     def test_normalizes_run_and_layer_skip_decisions(self):
         plan = validation_plan.normalize_plan(source_plan(), stage="pr", tree_sha=TREE)
         self.assertEqual(plan["schema"], "sce.validation.plan.v1")

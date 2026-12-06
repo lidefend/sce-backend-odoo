@@ -73,6 +73,7 @@ def normalize_plan(
     stage: str,
     tree_sha: str,
     dirty_worktree_sha256: str | None = None,
+    no_changes_verified: bool = False,
 ) -> dict[str, Any]:
     """Convert one shadow semantic plan into the single validation plan contract."""
     if stage not in STAGES:
@@ -88,17 +89,33 @@ def normalize_plan(
         raise ValueError("validation plan requires a full lowercase tree SHA")
     if dirty_worktree_sha256 is not None and not SHA256.fullmatch(dirty_worktree_sha256):
         raise ValueError("validation plan requires a valid dirty worktree SHA256")
-    for key in ("decisions", "checks", "obligations", "unknowns", "uncovered_assertions"):
+    empty_source = (
+        source.get("status") == "passed"
+        and all(source.get(key) == [] for key in ("change_facts", "obligations", "checks", "decisions", "unknowns"))
+    )
+    no_changes = empty_source and no_changes_verified
+    for key in ("decisions", "checks", "obligations", "unknowns"):
         if not isinstance(source.get(key), list):
             raise ValueError(f"semantic planner {key} must be a list")
+    if not isinstance(source.get("uncovered_assertions", [] if empty_source else None), list):
+        raise ValueError("semantic planner uncovered_assertions must be a list")
 
     decisions: list[dict[str, Any]] = []
     def block(check_id: str, reason: str) -> None:
         decisions.append(_decision(decision="BLOCK", check_id=check_id, reason=reason, stage=stage))
 
-    if source.get("status") != "planned":
+    if source.get("change_facts") == [] and not no_changes:
+        block("validation.no_changes", "empty analysis requires verified empty Git scope and the no-change source contract")
+    if source.get("status") != "planned" and not no_changes:
         block("validation.source_status", "semantic planner is blocked or has an invalid status")
-    if not isinstance(source.get("coverage"), dict) or source["coverage"].get("assertion_closure") is not True:
+    coverage = source.get("coverage")
+    if no_changes:
+        if not isinstance(coverage, dict) or any(
+            type(coverage.get(key)) is not int or coverage[key] != 0
+            for key in ("required_obligations", "covered_obligations", "required_assertions", "covered_assertions")
+        ):
+            block("validation.no_changes", "empty analysis must declare zero obligations and assertions")
+    elif not isinstance(coverage, dict) or coverage.get("assertion_closure") is not True:
         block("validation.assertion_closure", "semantic planner has not proven assertion closure")
     checks = source["checks"]
     check_ids: set[str] = set()
@@ -160,6 +177,19 @@ def normalize_plan(
                 or not _id_list(fact.get("obligation_ids"), nonempty=False)):
             block("validation.fact.invalid", "change fact requires a path and obligation references")
             continue
+        disposition = fact.get("verification_disposition")
+        if not fact["obligation_ids"]:
+            if (not isinstance(disposition, dict) or disposition.get("state") != "not_applicable"
+                    or not _valid_id(disposition.get("reason")) or not _valid_id(disposition.get("reverse_condition"))):
+                block("validation.fact.unmapped", f"change fact has no verification responsibility: {fact['path']}")
+            else:
+                decisions.append(_decision(
+                    decision="SKIP", check_id=f"validation.fact.{fact['path']}", stage=stage,
+                    reason=disposition["reason"], reverse_condition=disposition["reverse_condition"],
+                    scope="change_fact", path=fact["path"],
+                ))
+        elif disposition is not None:
+            block("validation.fact.invalid", f"fact cannot declare both obligations and N/A: {fact['path']}")
         for obligation_id in fact["obligation_ids"]:
             fact_sources.setdefault(obligation_id, set()).add(fact["path"])
 
@@ -223,6 +253,8 @@ def normalize_plan(
             continue
         seen_layers.add(layer)
         state = row.get("state")
+        if no_changes and state != "not_applicable":
+            block(layer_id, "empty analysis requires not_applicable layers")
         if state == "blocked_unknown":
             block(layer_id, "semantic planner declared blocked_unknown")
             continue
@@ -326,7 +358,7 @@ def normalize_plan(
         },
         "implementation_mode": "shadow",
         "cutover_eligible": False,
-        "status": "blocked" if counts["block"] else "planned",
+        "status": "blocked" if counts["block"] else "no_changes" if no_changes else "planned",
     }
     plan["identity"]["plan_sha256"] = _canonical_sha(plan)
     return plan
@@ -350,6 +382,16 @@ def _worktree_digest() -> str:
         content = os.fsencode(os.readlink(path)) if path.is_symlink() else path.read_bytes()
         files.append([name, path.lstat().st_mode, hashlib.sha256(content).hexdigest()])
     return _canonical_sha({"tracked_diff": hashlib.sha256(diff).hexdigest(), "untracked": files})
+
+
+def _has_git_changes(base: str, head: str, worktree: bool) -> bool:
+    """Check actual Git scope, independent of semantic classification or --path."""
+    if _git("diff", "--no-renames", "--name-only", "-z", base, head):
+        return True
+    return worktree and bool(
+        _git("diff", "--no-renames", "--name-only", "-z", head)
+        or _git("ls-files", "--others", "--exclude-standard", "-z")
+    )
 
 
 def build_plan(
@@ -387,7 +429,9 @@ def build_plan(
             raise ValueError("worktree changed while planning")
         if source.get("identity") != {"base": resolved_base, "head": resolved_head}:
             raise ValueError("semantic planner returned a different candidate identity")
-        plan = normalize_plan(source, stage=stage, tree_sha=tree_sha, dirty_worktree_sha256=dirty_digest)
+        no_changes_verified = source.get("change_facts") == [] and not _has_git_changes(resolved_base, resolved_head, worktree)
+        plan = normalize_plan(source, stage=stage, tree_sha=tree_sha, dirty_worktree_sha256=dirty_digest,
+                              no_changes_verified=no_changes_verified)
         if plan["status"] == "blocked":
             return plan  # CLI reports failure; no formal output is published.
         outputs = {}

@@ -173,3 +173,19 @@ identity/log index, also summarized in the PR. Pre-commit development checks
 and prior R3 results are not substituted for this evidence. Until that receipt
 is populated and new exact-head CI plus owner re-review pass, status remains
 verification_pending. No merge, deployment or V3 work is authorized here.
+
+## R5 final V2 boundary corrections
+
+Owner review of `d6b82ce7e47bbbed92d19f557015328c4b6b9c00` identified two
+remaining gaps: legitimate empty plans were blocked, while an individual changed
+fact could have no verification responsibility. R5 adds Git-proven `no_changes`
+normalization and per-fact obligation/N/A enforcement only. Details and limits
+are in `05_v2_shadow_plan_adapter.md`. No semantic engine, product, database or
+required-gate changes are included.
+
+The current run indexes the R5 immutable post-commit receipt with full candidate
+identity, commands, results and log hashes. Only affected adapter/planner/replay,
+real combined entrypoints, local incremental validation and generated evidence
+are rerun. Prior selector/workflow results are not relabeled as new executions.
+V2 stability still requires this exact candidate's required CI and independent
+re-review; no merge or V3 work is authorized.

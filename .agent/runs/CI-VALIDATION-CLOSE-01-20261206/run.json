@@ -97,7 +97,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Commit R4 after generated evidence preparation; run all specified checks on that clean exact HEAD, populate the indexed immutable receipt with base/head/tree and per-log hashes, update PR 1145 and wait for owner re-review plus required CI. No merge or V3.",
+  "next_exact_step": "Commit R5, execute affected checks on its clean exact HEAD, populate the indexed immutable receipt, update PR 1145, then wait for owner independent re-review and new exact-head required CI. No V3 or merge.",
   "id": "CI-VALIDATION-CLOSE-01-20261206",
   "branch": "audit/ci-validation-close-01-20261206",
   "status": "verification_pending",
@@ -210,6 +210,27 @@
       },
       "remote_integration": "pending_new_head",
       "independent_review": "pending_owner_rereview"
+    },
+    "r5": {
+      "status": "verification_pending",
+      "base_sha": "89be717d2de62729ef4333e3988cc9089592acf3",
+      "reviewed_head": "d6b82ce7e47bbbed92d19f557015328c4b6b9c00",
+      "exact_candidate_receipt": ".runtime/agent-runs/CI-VALIDATION-CLOSE-01-20261206/r5-exact-head.json",
+      "identity_policy": "Run affected checks after committing R5. Immutable post-commit receipt binds full base/head/tree, before/after clean identity, actual commands/results and log SHA256. PR reproduces that identity and evidence.",
+      "scope": [
+        "adapter",
+        "semantic planner and acceptance replay",
+        "combined Make entrypoint with changes and no changes",
+        "local incremental verification",
+        "generated evidence"
+      ],
+      "excluded": [
+        "standalone selector and workflow reruns: no changes to those tools",
+        "ORM and browser suites: P4-only adapter changes",
+        "V3 and merge: not authorized"
+      ],
+      "independent_review": "pending_owner_rereview",
+      "remote_integration": "pending_new_head"
     }
   },
   "gate_responsibility": {
