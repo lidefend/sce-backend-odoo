@@ -20,6 +20,7 @@ decision:
     - An inventory or a passing sample is not a complete mechanism or configuration proof.
   local_validation_scope:
     mode: explicit_core_logic_targets
+    baseline: config/ci/owned_logic_validation_baseline_v1.json
     starting_point: installed_ready_database_and_candidate_backend_runtime
     platform_inputs:
       - Odoo module installation and upgrade mechanics
@@ -35,7 +36,12 @@ decision:
       - Generic module/class ORM regression selected only from source paths
       - Module installation or upgrade as a validation obligation
       - A test-owned substitute fact resolver or ORM/runtime implementation
-    declaration: run.validation_inclusions
+    declaration: run.validation_baseline_or_explicit_validation_inclusions_overlay
+    lanes:
+      local: ci.local.iteration
+      pr_backend: professional_quality_gate/owned_logic_checks
+      pr_frontend: frontend_release_gate/owned_logic_baseline
+      release: same PR producer workflows on the exact main head
   native_fact_reuse:
     fact_source: installed_database_and_candidate_backend_runtime
     resolution_authority: Odoo_native_registry_menus_actions_views_acl_and_runtime

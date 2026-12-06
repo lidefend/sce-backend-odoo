@@ -41,6 +41,12 @@ from scripts.ops.incremental_execution import (
     verified_receipt as incremental_verified_receipt,
     write_index as write_incremental_index,
 )
+from scripts.ops.owned_logic_validation import (
+    BaselineError,
+    DEFAULT_PATH as OWNED_LOGIC_BASELINE_PATH,
+    baseline_targets as owned_logic_baseline_targets,
+    load_baseline as load_owned_logic_baseline,
+)
 from scripts.dev import changed_odoo_tests
 from scripts.ci import ci_path_ownership, contract_mechanism_impact
 from scripts.verify.contract_fidelity_plan_guard import UNIT_INPUTS as CONTRACT_FIDELITY_UNIT_INPUTS
@@ -3536,6 +3542,15 @@ RULES = (
         "verify.backend.contract_lifecycle.authority",
     )),
     Rule((
+        "config/ci/owned_logic_validation_baseline_v1.json",
+        "scripts/ci/owned_logic_validation_plan.py",
+        "scripts/ci/test_owned_logic_validation.py",
+        "scripts/ci/test_owned_logic_validation_plan.py",
+        "scripts/ops/owned_logic_validation.py",
+    ), (
+        "verify.owned_logic_validation.unit",
+    )),
+    Rule((
         "scripts/verify/unified_page_contract_v2_intent_guard.py",
     ), (
         "verify.unified_page_contract.v2.intent",
@@ -5588,9 +5603,30 @@ def validation_exclusion_targets(run: dict) -> set[str]:
 
 
 def validation_inclusion_targets(run: dict) -> set[str] | None:
+    baseline = run.get("validation_baseline")
+    baseline_targets: set[str] | None = None
+    if baseline is not None:
+        if not isinstance(baseline, dict):
+            raise RunError("validation_baseline must be an object")
+        try:
+            payload = load_owned_logic_baseline()
+            if baseline.get("id") != payload["id"]:
+                raise BaselineError(
+                    f"baseline id mismatch: {baseline.get('id')!r}"
+                )
+            expected_path = OWNED_LOGIC_BASELINE_PATH.relative_to(ROOT).as_posix()
+            if baseline.get("path") != expected_path:
+                raise BaselineError(
+                    f"baseline path mismatch: {baseline.get('path')!r}"
+                )
+            baseline_targets = set(
+                owned_logic_baseline_targets(baseline.get("channel"))
+            )
+        except (BaselineError, OSError, ValueError, TypeError) as exc:
+            raise RunError(f"invalid validation_baseline: {exc}") from exc
     declaration = run.get("validation_inclusions")
     if declaration is None:
-        return None
+        return baseline_targets
     if isinstance(declaration, dict):
         declaration = declaration.get("targets")
     if not isinstance(declaration, list) or not declaration or any(
@@ -5598,7 +5634,7 @@ def validation_inclusion_targets(run: dict) -> set[str] | None:
         for target in declaration
     ):
         raise RunError("validation_inclusions.targets must contain verify targets")
-    return set(declaration)
+    return set(declaration) | (baseline_targets or set())
 
 
 def selected_iteration_targets(run: dict, paths: list[str]) -> set[str]:

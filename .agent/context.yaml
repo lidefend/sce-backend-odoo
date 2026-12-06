@@ -177,7 +177,7 @@ verification_responsibility:
       contract_handoff: same_run_passed_backend_receipt
     full:
       entrypoint: make ci.local.iteration
-      scope: complete_cross_layer
+      scope: owned_logic_backend_tooling_and_frontend_baseline
   lanes:
     local_targeted:
       responsibility: affected_static_contract_and_targeted_tests_only
@@ -186,8 +186,8 @@ verification_responsibility:
       may_satisfy: local_diff_confidence
     remote_integration:
       responsibility: exact_pr_head_against_current_target_base
-      ordinary_pr_scope: risk_selected_affected_checks
-      explicit_candidate_scope: full_candidate_checks
+      ordinary_pr_scope: owned_logic_backend_tooling_and_frontend_baseline
+      explicit_candidate_scope: same_owned_logic_baseline
       may_satisfy: integration_merge_gate
       must_not_claim: scheduled_mainline_release_eligibility
     scheduled_release:
@@ -202,9 +202,8 @@ verification_responsibility:
         - professional_quality_gate.yml
         - frontend_release_gate.yml
         - merge_policy_gate.yml
-        - auxiliary_backend_suite.yml
         - release_candidate_gate.yml
-      nested_scope: product_suite_full_all_tests_plus_independent_demo_and_acceptance_suites
+      nested_scope: owned_logic_backend_tooling_and_frontend_plans
       release_condition_kinds:
         - scheduled_mainline
         - operator_full_audit
@@ -219,8 +218,8 @@ verification_responsibility:
     attempt_database: sc_test_<worktree-key>_<attempt-key>
   occupied_worktree_lock_policy: record_not_run_environment_defect_and_continue_to_remote_ci
   default_local_full_module_suite: forbidden_as_inner_loop
-  module_baseline_execution_lane: remote_integration
-  scheduled_module_baseline: all_modules_full
+  module_baseline_execution_lane: explicit_audit_only
+  scheduled_module_baseline: excluded_platform_prerequisite
   test_only_selection: changed_test_classes_with_valid_receipt_reuse
   ordinary_pr_requires_local_quick: false
 

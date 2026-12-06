@@ -54,6 +54,33 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class FrontendDevelopmentIncrementalTest(unittest.TestCase):
+    def test_validation_baseline_shares_one_channel_authority(self) -> None:
+        run = {
+            "validation_baseline": {
+                "id": "OWNED-LOGIC-CONTRACT-V1",
+                "path": "config/ci/owned_logic_validation_baseline_v1.json",
+                "channel": "backend",
+            },
+        }
+        targets = validation_inclusion_targets(run)
+        self.assertIn("verify.scene_contract.v2.atomic_native.orm", targets)
+        self.assertIn("verify.unified_page_contract.v2.assembler", targets)
+        self.assertNotIn("verify.frontend.typecheck.strict", targets)
+        with self.assertRaisesRegex(incremental.RunError, "baseline id mismatch"):
+            validation_inclusion_targets({
+                "validation_baseline": {
+                    "id": "OTHER-BASELINE",
+                    "path": "config/ci/owned_logic_validation_baseline_v1.json",
+                },
+            })
+        with self.assertRaisesRegex(incremental.RunError, "baseline path mismatch"):
+            validation_inclusion_targets({
+                "validation_baseline": {
+                    "id": "OWNED-LOGIC-CONTRACT-V1",
+                    "path": "config/ci/other.json",
+                },
+            })
+
     def test_validation_inclusions_limit_local_scope_to_core_targets(self) -> None:
         run = {
             "validation_inclusions": {
@@ -2676,6 +2703,18 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             select_targets(["scripts/verify/test_backend_contract_lifecycle_authority_guard.py"]),
             ["verify.backend.contract_lifecycle.authority"],
         )
+        for path in (
+            "config/ci/owned_logic_validation_baseline_v1.json",
+            "scripts/ci/owned_logic_validation_plan.py",
+            "scripts/ci/test_owned_logic_validation.py",
+            "scripts/ci/test_owned_logic_validation_plan.py",
+            "scripts/ops/owned_logic_validation.py",
+        ):
+            with self.subTest(path=path):
+                self.assertEqual(
+                    select_targets([path]),
+                    ["verify.owned_logic_validation.unit"],
+                )
         self.assertEqual(
             select_targets(["make/dev_test.mk"]),
             ["verify.frontend.dev.incremental.unit"],
