@@ -51,8 +51,10 @@ Out of scope:
 ## Focused validation
 
 - `verify.execute_button.authority.unit`: 45 tests passed.
+- `verify.business_role.orm`: 65 tests passed, including the four
+  Scene-aware action/contract fixtures.
 - `make ci.local.iteration`: passed after re-pinning the assembled-cache input
-  digest and cache version.
+  digest and cache version; the affected ORM lane executed 72 tests.
 - `test.candidate.contract-profiles.orm`: 0 failed, 0 errors of 11 tests after
   its Contract V2 fixtures declared their native entry Scene identities.
 - Local `backend_suite_plan.py --focused`: passed after mapping

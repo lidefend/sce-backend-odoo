@@ -38,6 +38,9 @@ class TestBusinessRole(BusinessTransactionCase):
     def _role(self, **extra):
         return self.Roles.create(dict(name='Project observer', code='observer', company_id=self.company.id, **extra))
 
+    def _entry_scene_key(self, menu):
+        return "entry.%s" % menu.get_external_id()[menu.id]
+
     def _route_role(self, operation, **params):
         """Use the real permission, registry, router and handler chain.
 
@@ -222,7 +225,7 @@ class TestBusinessRole(BusinessTransactionCase):
             "smart_construction_core.sc_cap_business_role_version_manage"
         ).with_user(self.admin)
 
-        def contract_for(model, record_id, action_id, menu_id):
+        def contract_for(model, record_id, action_id, menu_id, scene_key):
             result = UiContractV2Handler(
                 env=self.Roles.env,
                 su_env=self.env,
@@ -235,6 +238,7 @@ class TestBusinessRole(BusinessTransactionCase):
                     "render_profile": "edit",
                     "action_id": action_id,
                     "menu_id": menu_id,
+                    "scene_key": scene_key,
                     "delivery_profile": "full",
                     "client_type": "web_pc",
                     "accepted_contract_versions": ["2.7.x"],
@@ -245,7 +249,11 @@ class TestBusinessRole(BusinessTransactionCase):
             return envelope["data"]
 
         role_contract = contract_for(
-            "sc.business.role", role.id, role_action.id, role_menu.id
+            "sc.business.role",
+            role.id,
+            role_action.id,
+            role_menu.id,
+            self._entry_scene_key(role_menu),
         )
         role_result = role_capability.atomic_contract_alignment(role_contract)
         self.assertEqual(
@@ -259,6 +267,7 @@ class TestBusinessRole(BusinessTransactionCase):
             version.id,
             version_action_record.id,
             version_menu.id,
+            self._entry_scene_key(version_menu),
         )
         draft_result = version_capability.atomic_contract_alignment(draft_contract)
         self.assertEqual(
@@ -274,6 +283,7 @@ class TestBusinessRole(BusinessTransactionCase):
             version.id,
             version_action_record.id,
             version_menu.id,
+            self._entry_scene_key(version_menu),
         )
         applied_result = version_capability.atomic_contract_alignment(applied_contract)
         self.assertEqual(applied_result["status"], "MATCHED", applied_result)
@@ -284,6 +294,7 @@ class TestBusinessRole(BusinessTransactionCase):
             version.id,
             version_action_record.id,
             version_menu.id,
+            self._entry_scene_key(version_menu),
         )
         published_result = version_capability.atomic_contract_alignment(
             published_contract
@@ -1342,11 +1353,15 @@ class TestBusinessRole(BusinessTransactionCase):
         assignments = self._assignment(role, self._subject('intent_subject_a')) | self._assignment(role, self._subject('intent_subject_b'))
         action = self.env.ref('smart_construction_core.action_user_role_assignment')
         menu = self.env.ref('smart_construction_core.menu_user_role_assignment')
+        scene_key = self._entry_scene_key(menu)
         handler = ExecuteButtonHandler(env=assignments.env, su_env=self.env, context={
             'allowed_company_ids': self.company.ids,
-        }, payload={'params': {}, 'meta': {'action_id': action.id, 'menu_id': menu.id}})
+        }, payload={'params': {}, 'meta': {
+            'action_id': action.id, 'menu_id': menu.id, 'scene_key': scene_key,
+        }})
         contract = handler._load_current_action_contract(model=assignments._name,
-            record_id=assignments[0].id, action_id=action.id, menu_id=menu.id, view_type='tree')
+            record_id=assignments[0].id, action_id=action.id, menu_id=menu.id,
+            view_type='tree', scene_key=scene_key)
         rules = [row for row in contract['actionContract']['actionRuleList']
                  if row.get('button', {}).get('name') == 'action_activate']
         self.assertEqual(len(rules), 1)
@@ -1358,7 +1373,7 @@ class TestBusinessRole(BusinessTransactionCase):
             'button': {'name': 'action_activate', 'type': 'object', 'execution_scope': 'recordset',
                        'action_id': rule['actionId'], 'backend_identity': rule['backendIdentity'],
                        'source_widget_id': rule['sourceWidgetId']}},
-            'meta': {'action_id': action.id, 'menu_id': menu.id}}).handle()
+            'meta': {'action_id': action.id, 'menu_id': menu.id, 'scene_key': scene_key}}).handle()
         self.assertTrue(result['ok'], result)
         assignments.invalidate_recordset()
         self.assertEqual(set(assignments.mapped('state')), {'active'})
@@ -1418,10 +1433,12 @@ class TestBusinessRole(BusinessTransactionCase):
         from odoo.addons.smart_core.handlers.execute_button import ExecuteButtonHandler
         action = self.env.ref('smart_construction_core.action_user_role_assignment')
         menu = self.env.ref('smart_construction_core.menu_user_role_assignment')
+        scene_key = self._entry_scene_key(menu)
         handler = ExecuteButtonHandler(env=self.Roles.env, su_env=self.env,
             context={'allowed_company_ids': self.company.ids}, payload={'params': {}})
         contract = handler._load_current_action_contract(model='sc.user.role.assignment',
-            record_id=0, action_id=action.id, menu_id=menu.id, view_type='tree')
+            record_id=0, action_id=action.id, menu_id=menu.id, view_type='tree',
+            scene_key=scene_key)
         policies = contract['actionContract']['surfacePolicies']
         declarations = policies['collection_capabilities']['actions']
         imports = [row for row in declarations if row.get('action') == 'import']
@@ -1445,7 +1462,8 @@ class TestBusinessRole(BusinessTransactionCase):
         init = self.env.ref('smart_construction_core.menu_sc_enterprise_initialization')
         contract = ExecuteButtonHandler(env=actor, su_env=self.env,
             context={'allowed_company_ids': self.company.ids}, payload={'params': {}})._load_current_action_contract(
-                model='res.company', record_id=self.company.id, action_id=init.action.id, menu_id=init.id)
+                model='res.company', record_id=self.company.id, action_id=init.action.id, menu_id=init.id,
+                scene_key=self._entry_scene_key(init))
         buttons = {str(row.get('button', {}).get('name')) for row in contract['actionContract']['actionRuleList']}
         self.assertTrue({str(menu.action.id) for menu in menus}.issubset(buttons), buttons)
 
