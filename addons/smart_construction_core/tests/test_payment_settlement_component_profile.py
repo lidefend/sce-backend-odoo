@@ -45,6 +45,9 @@ PROFILE_CASES = (
 
 @tagged("payment_settlement_component_profile", "post_install", "-at_install")
 class TestPaymentSettlementComponentProfile(TransactionCase):
+    def _entry_scene_key(self, menu):
+        return "entry.%s" % menu.get_external_id()[menu.id]
+
     def test_income_settlement_form_uses_recorded_native_structure_authority(self):
         action = self.env.ref("smart_construction_core.action_sc_settlement_order_income")
         menu = self.env.ref("smart_construction_core.menu_sc_p1_income_settlement")
@@ -58,6 +61,7 @@ class TestPaymentSettlementComponentProfile(TransactionCase):
                 "record_id": "new",
                 "action_id": action.id,
                 "menu_id": menu.id,
+                "scene_key": self._entry_scene_key(menu),
                 "client_type": "web_pc",
                 "accepted_contract_versions": ["2.7.x"],
                 "render_profile": "create",
@@ -286,6 +290,7 @@ class TestPaymentSettlementComponentProfile(TransactionCase):
                         "view_type": "tree",
                         "action_id": action.id,
                         "menu_id": menu.id,
+                        "scene_key": self._entry_scene_key(menu),
                         "client_type": "web_pc",
                         "accepted_contract_versions": ["2.7.x"],
                     }

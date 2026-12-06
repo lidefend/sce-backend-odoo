@@ -53,3 +53,7 @@ Out of scope:
 - `verify.execute_button.authority.unit`: 45 tests passed.
 - `make ci.local.iteration`: passed after re-pinning the assembled-cache input
   digest and cache version.
+- `test.candidate.contract-profiles.orm`: 0 failed, 0 errors of 11 tests after
+  its Contract V2 fixtures declared their native entry Scene identities.
+- Local `backend_suite_plan.py --focused`: passed after mapping
+  `execute_button.py` to the existing `TestBusinessRole` independent audit.
