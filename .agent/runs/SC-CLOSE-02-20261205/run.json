@@ -132,7 +132,8 @@
     "status": "required_before_validation",
     "database": "installed_ready_disposable_database",
     "backend_runtime": "candidate_source_revision",
-    "responsibility": "Odoo installation, upgrade, ORM, ACL and native view mechanics are platform prerequisites and are not validation evidence."
+    "fact_authority": "production Odoo registry, menus, actions, views, ACL and runtime resolution",
+    "responsibility": "Odoo installation, upgrade, ORM, ACL and native view mechanics are platform prerequisites and are not validation evidence. Runtime conformance must use production fact resolution and the production P0 contract path; no parallel fact resolver or fixture-only oracle is authorized."
   },
   "verification_responsibility": {
     "local_targeted": {
@@ -202,7 +203,7 @@
       "verify.ui_contract.v2.revalidation.orm",
       "verify.workflow_action_semantics.guard"
     ],
-    "reason": "Minimal owned-logic baseline: installed-ready database/runtime contract conformance, Contract V2 generation, dispatch, frontend consumption and changed validation-selector logic."
+    "reason": "Minimal owned-logic baseline: production Odoo fact resolution from installed-ready database/runtime, Contract V2 generation, dispatch, frontend consumption and changed validation-selector logic. No parallel fact resolver or contract engine is introduced."
   },
   "checks": {
     "backend_contract_lifecycle_authority": {

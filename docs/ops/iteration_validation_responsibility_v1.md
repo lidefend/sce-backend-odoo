@@ -18,6 +18,17 @@ available, validation reads their effective facts and asserts that generated
 Contract V2 and frontend consumption match repository-owned expectations.
 The platform preparation itself is not recorded as validation evidence.
 
+The effective-fact oracle is Odoo itself: installed registry, menus, actions,
+views, ACL and runtime resolution are consumed through production code. The
+validator must not create a parallel fact resolver, alternative ORM, or a
+fixture-only truth path. Test doubles are limited to negative and branch cases;
+they cannot prove configured facts or replace the production contract chain.
+
+Failure ownership is direct: wrong configuration facts return to the
+configuration owner; wrong generation or dispatch returns to P0; missing or
+broken Odoo-native behavior is a platform prerequisite outside this product
+validation layer.
+
 The active run declares the exact local proof surface in
 `validation_inclusions.targets`. Local execution is restricted to:
 

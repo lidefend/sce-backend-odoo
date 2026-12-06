@@ -34,7 +34,20 @@ decision:
       - Re-proving generic Odoo runtime mechanisms
       - Generic module/class ORM regression selected only from source paths
       - Module installation or upgrade as a validation obligation
+      - A test-owned substitute fact resolver or ORM/runtime implementation
     declaration: run.validation_inclusions
+  native_fact_reuse:
+    fact_source: installed_database_and_candidate_backend_runtime
+    resolution_authority: Odoo_native_registry_menus_actions_views_acl_and_runtime
+    contract_authority: production_P0_contract_generation_and_dispatch_path
+    validation_rule: >
+      Runtime conformance must execute the production Odoo fact-resolution path
+      and production contract path. Test doubles may cover failure branches, but
+      they cannot substitute for the acceptance proof of configured facts.
+    failure_routing:
+      wrong_configuration_fact: fix_owning_configuration
+      wrong_contract_generation_or_dispatch: fix_owning_P0_logic
+      wrong_Odoo_native_mechanism: upgrade_or_fix_Odoo_platform_outside_product_validation
   business_execution_boundary:
     P0: generic dispatch, native authorization enforcement, protocol validation and contract compilation
     P1: industry eligibility, calculations, state transitions and business persistence

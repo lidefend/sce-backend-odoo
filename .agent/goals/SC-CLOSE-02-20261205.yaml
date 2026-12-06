@@ -98,5 +98,6 @@ goal:
     - Module installation and upgrade are prerequisites; failures stop before validation and are not validation evidence
     - Odoo-native ORM, ACL and view mechanics are platform inputs and are not re-proved
     - verification starts from the installed-ready database/runtime and covers Contract V2 generation, dispatch and frontend consumption only
+    - runtime fact resolution and execution must fully reuse production Odoo mechanisms; no parallel fact resolver or ORM may be added
   rollback: Revert the Scene native-target admission, project.management declaration, frontend projection and focused guards together.
   next_exact_step: Validate the synchronized Atomic Scene candidate against main d53c7bfa1, commit the baseline/scope update, freeze generated evidence, push the exact HEAD, and complete exact-head remote verification.
