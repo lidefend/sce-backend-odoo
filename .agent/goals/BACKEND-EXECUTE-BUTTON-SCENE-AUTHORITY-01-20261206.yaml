@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "BACKEND-EXECUTE-BUTTON-SCENE-AUTHORITY-01-20261206",
+    "title": "Preserve declared Scene identity during execute_button authority reload",
+    "status": "active",
+    "formal_product_layer": "P0",
+    "layer_target": "smart_core execute_button Contract V2 authority reload",
+    "module": [
+      "smart_core"
+    ],
+    "standard_vs_user_specific": "platform_generic_execution_authority",
+    "objective": "Pass the request's declared scene_key into the fresh Contract V2 load used to authorize execute_button actions.",
+    "why_here": "ExecuteButtonHandler already reads action_id and menu_id from request meta, but omits scene_key from the internal ui.contract.v2 request.",
+    "why_not_elsewhere": [
+      "The frontend already sends the declared scene_key.",
+      "The missing identity occurs inside the backend contract authority reload.",
+      "No frontend behavior, Odoo ORM mechanism or business rule requires change."
+    ],
+    "blast_radius": {
+      "paths": [
+        "addons/smart_core/handlers/execute_button.py",
+        "addons/smart_core/tests/test_execute_button_server_action_boundaries.py"
+      ],
+      "product_behavior": "Contract action execution reloads the same Scene contract identity that admitted the execution request"
+    },
+    "acceptance": [
+      "The fresh ui.contract.v2 authority request carries the declared scene_key.",
+      "Action-only routes continue to validate route authority and then reload the same Scene identity.",
+      "Missing or forged action/button identity checks remain unchanged.",
+      "Representative Practice role-assignment activation reaches business execution instead of ACTION_CONTRACT_AUTHORITY_UNAVAILABLE."
+    ],
+    "exclusions": [
+      "Frontend Scene routing changes",
+      "Odoo ORM/ACL mechanism changes",
+      "Business-role model changes",
+      "Direct database repair",
+      "Deployment before exact-head PR CI"
+    ],
+    "rollback": "Revert the execute_button Scene identity propagation commit; frontend and data remain unchanged.",
+    "run": ".agent/runs/BACKEND-EXECUTE-BUTTON-SCENE-AUTHORITY-01-20261206/run.json"
+  }
+}

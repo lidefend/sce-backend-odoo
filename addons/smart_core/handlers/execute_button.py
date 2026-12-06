@@ -84,26 +84,33 @@ class ExecuteButtonHandler(BaseIntentHandler):
         action_id: int,
         menu_id: int,
         view_type: str = "form",
+        scene_key: str = "",
     ) -> Dict[str, Any]:
         # Import lazily so execute_button remains independent from the read-only
         # projection module during handler discovery.
         from .ui_contract_v2 import UiContractV2Handler
 
-        result = self.execute_intent(UiContractV2Handler.INTENT_TYPE, payload={
-                "params": {
-                    "op": "model",
-                    "model": model,
-                    "view_type": view_type,
-                    "record_id": record_id,
-                    "render_profile": "readonly",
-                    "action_id": action_id,
-                    "menu_id": menu_id,
-                    "delivery_profile": "full",
-                    "client_type": "web_pc",
-                    "accepted_contract_versions": ["2.7.x"],
-                    "client_contract_capabilities": list(WEB_CLIENT_CONTRACT_CAPABILITIES),
-                },
-            }, context=self.context)
+        params = {
+            "op": "model",
+            "model": model,
+            "view_type": view_type,
+            "record_id": record_id,
+            "render_profile": "readonly",
+            "action_id": action_id,
+            "menu_id": menu_id,
+            "delivery_profile": "full",
+            "client_type": "web_pc",
+            "accepted_contract_versions": ["2.7.x"],
+            "client_contract_capabilities": list(WEB_CLIENT_CONTRACT_CAPABILITIES),
+        }
+        normalized_scene_key = str(scene_key or "").strip()
+        if normalized_scene_key:
+            params["scene_key"] = normalized_scene_key
+        result = self.execute_intent(
+            UiContractV2Handler.INTENT_TYPE,
+            payload={"params": params},
+            context=self.context,
+        )
         envelope = result.to_legacy_dict() if hasattr(result, "to_legacy_dict") else result
         if not isinstance(envelope, dict) or envelope.get("ok") is not True:
             raise AccessError("ACTION_CONTRACT_AUTHORITY_UNAVAILABLE")
@@ -151,6 +158,7 @@ class ExecuteButtonHandler(BaseIntentHandler):
         meta = payload_meta if isinstance(payload_meta, dict) else {}
         action_id = _positive_int(meta.get("action_id") or meta.get("actionId"))
         menu_id = _positive_int(meta.get("menu_id") or meta.get("menuId"))
+        scene_key = str(meta.get("scene_key") or meta.get("sceneKey") or "").strip()
         authority_action_id = str(button.get("action_id") or button.get("actionId") or "").strip()
         backend_identity = str(button.get("backend_identity") or button.get("backendIdentity") or "").strip()
         source_widget_id = str(button.get("source_widget_id") or button.get("sourceWidgetId") or "").strip()
@@ -216,6 +224,7 @@ class ExecuteButtonHandler(BaseIntentHandler):
             action_id=action_id,
             menu_id=menu_id,
             view_type=source_view_type,
+            scene_key=scene_key,
         )
         action_contract = contract.get("actionContract") if isinstance(contract.get("actionContract"), dict) else {}
         rules = action_contract.get("actionRuleList") if isinstance(action_contract.get("actionRuleList"), list) else []

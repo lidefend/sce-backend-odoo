@@ -1,0 +1,63 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "73c72eeae25c728105e25d336eff03efd498f297",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/BACKEND-EXECUTE-BUTTON-SCENE-AUTHORITY-01-20261206.yaml",
+    ".agent/runs/BACKEND-EXECUTE-BUTTON-SCENE-AUTHORITY-01-20261206/run.json",
+    "addons/smart_core/handlers/execute_button.py",
+    "addons/smart_core/tests/test_execute_button_server_action_boundaries.py",
+    "docs/ops/iterations/backend_execute_button_scene_authority_01_20261206.md"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Existing local smart_core unit tools; representative Practice execution is a separate runtime boundary"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "smart_core execute_button focused tests",
+      "reason": "Prove scene_key survives the internal Contract V2 authority reload."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The topic must enter main through the protected PR flow."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI",
+      "reason": "This is a focused backend authority repair, not a release qualification."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend behavior is unchanged; representative execution consumes the backend fix."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "execute_button_scene_authority": {
+      "target": "verify.execute_button.authority.unit",
+      "inputs": [
+        "addons/smart_core/handlers/execute_button.py",
+        "addons/smart_core/tests/test_execute_button_server_action_boundaries.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [
+    "The broader ci.local.iteration selected ORM families but local.test was unavailable with OSError before collecting tests; the focused execute_button authority target passed, and remote exact-head CI must own the affected ORM coverage."
+  ],
+  "next_exact_step": "Record the focused execute_button authority receipt, commit the backend topic, and publish it for exact-head remote CI.",
+  "id": "BACKEND-EXECUTE-BUTTON-SCENE-AUTHORITY-01-20261206",
+  "branch": "fix/backend-contract-action-authority-20261206",
+  "status": "active",
+  "goal": ".agent/goals/BACKEND-EXECUTE-BUTTON-SCENE-AUTHORITY-01-20261206.yaml",
+  "record": "docs/ops/iterations/backend_execute_button_scene_authority_01_20261206.md"
+}
