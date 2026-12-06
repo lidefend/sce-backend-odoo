@@ -3533,6 +3533,7 @@ RULES = (
     )),
     Rule((
         "scripts/verify/backend_contract_lifecycle_authority_guard.py",
+        "scripts/verify/test_backend_contract_lifecycle_authority_guard.py",
     ), (
         "verify.backend.contract_lifecycle.authority",
     )),
