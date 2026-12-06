@@ -5107,7 +5107,7 @@
           },
           "layer_hints": {
             "is_obligation": false,
-            "level": "static_inference"
+            "level": "unknown"
           },
           "resource_dependencies": {
             "level": "unknown",
@@ -5130,6 +5130,7 @@
         "what_it_actually_executes": [],
         "what_it_can_prove": "Only an explicit manual invocation can prove its encoded assertions; it is not dispatched by the automated gate graph.",
         "what_it_cannot_prove": [
+          "it does not execute a contract/schema/decoder assertion for this surface",
           "it does not prove real browser rendering or interaction for this surface",
           "it does not prove ORM persistence, permissions or business-state outcome",
           "it does not by itself establish delivery governance",
@@ -5144,10 +5145,7 @@
         }
       },
       "execution_role": "guard_or_probe",
-      "layer_hints": [
-        "L1",
-        "L3"
-      ],
+      "layer_hints": [],
       "lifecycle": "file_reference_only",
       "path": "scripts/verify/business_category_dictionary_audit.py",
       "referenced_by_files": [
@@ -6379,11 +6377,10 @@
         "what_it_cannot_prove": [
           "it does not prove real browser rendering or interaction for this surface",
           "it does not prove ORM persistence, permissions or business-state outcome",
-          "it does not by itself establish delivery governance",
           "it does not prove behavior outside the assertions encoded by the executed files",
           "it does not make historical PASS evidence current when declared inputs, identity or environment changed"
         ],
-        "what_it_verifies": "Fail closed when the business-entry matrix drifts from the declared product surface.",
+        "what_it_verifies": "Check offline document consistency; this is not installed database fact evidence.",
         "what_triggers_it": {
           "gate_enforced": false,
           "make_targets": [
@@ -6395,7 +6392,8 @@
       "execution_role": "guard_or_probe",
       "layer_hints": [
         "L1",
-        "L3"
+        "L3",
+        "L4"
       ],
       "lifecycle": "manual_or_non_gate_dispatch",
       "path": "scripts/verify/business_entry_matrix_universe_guard.py",
@@ -6409,7 +6407,7 @@
       "referenced_by_workflows": [],
       "resources": [],
       "status": "active",
-      "summary": "Fail closed when the business-entry matrix drifts from the declared product surface."
+      "summary": "Check offline document consistency; this is not installed database fact evidence."
     },
     {
       "boundary_answers": {
@@ -6882,7 +6880,7 @@
           "what_it_actually_executes": "unknown",
           "what_it_can_prove": "conservative_boundary",
           "what_it_cannot_prove": "conservative_boundary",
-          "what_it_verifies": "declared_metadata",
+          "what_it_verifies": "unknown",
           "what_triggers_it": "observed_declaration"
         },
         "call_chain_status": "unknown",
@@ -6903,7 +6901,7 @@
           },
           "layer_hints": {
             "is_obligation": false,
-            "level": "static_inference"
+            "level": "unknown"
           },
           "resource_dependencies": {
             "level": "unknown",
@@ -6911,267 +6909,16 @@
             "source": "not_statically_detected"
           },
           "semantic_responsibility": {
-            "level": "declared_metadata",
+            "level": "unknown",
             "manual_reviewed": false,
-            "source": "module docstring/header comment"
+            "source": "not_declared"
           }
         },
-        "responsibility_status": "partially_characterized_not_assertion_verified",
+        "responsibility_status": "unknown",
         "services_and_database_dependencies": [
           {
             "evidence_tokens": [],
             "kind": "not_statically_detected"
-          }
-        ],
-        "what_it_actually_executes": [],
-        "what_it_can_prove": "Only an explicit manual invocation can prove its encoded assertions; it is not dispatched by the automated gate graph.",
-        "what_it_cannot_prove": [
-          "it does not prove real browser rendering or interaction for this surface",
-          "it does not prove ORM persistence, permissions or business-state outcome",
-          "it does not by itself establish delivery governance",
-          "it does not prove behavior outside the assertions encoded by the executed files",
-          "it does not make historical PASS evidence current when declared inputs, identity or environment changed"
-        ],
-        "what_it_verifies": "Audit whether merged handling entries cover historical business semantics. Run with: docker exec -i sc-backend-odoo-dev-odoo-1 odoo shell -c /var/lib/odoo/odoo.conf -d sc_demo < scripts/verify/business_form_historical_logic_coverage_audit.py",
-        "what_triggers_it": {
-          "gate_enforced": false,
-          "make_targets": [],
-          "workflows": []
-        }
-      },
-      "execution_role": "guard_or_probe",
-      "layer_hints": [
-        "L1",
-        "L3"
-      ],
-      "lifecycle": "orphan",
-      "path": "scripts/verify/business_form_historical_logic_coverage_audit.py",
-      "referenced_by_files": [],
-      "referenced_by_make_targets": [],
-      "referenced_by_workflows": [],
-      "resources": [],
-      "status": "orphan",
-      "summary": "Audit whether merged handling entries cover historical business semantics. Run with: docker exec -i sc-backend-odoo-dev-odoo-1 odoo shell -c /var/lib/odoo/odoo.conf -d sc_demo < scripts/verify/business_form_historical_logic_coverage_audit.py"
-    },
-    {
-      "boundary_answers": {
-        "answer_grades": {
-          "defects_it_can_detect": "conservative_inference",
-          "duplicate_or_overlap": "unknown",
-          "services_and_database_dependencies": "unknown",
-          "what_it_actually_executes": "unknown",
-          "what_it_can_prove": "conservative_boundary",
-          "what_it_cannot_prove": "conservative_boundary",
-          "what_it_verifies": "declared_metadata",
-          "what_triggers_it": "observed_declaration"
-        },
-        "call_chain_status": "unknown",
-        "defects_it_can_detect": "A violation of declarations in the executed files, subject to the unknown transitive-call and assertion analysis recorded here",
-        "duplicate_or_overlap": {
-          "reason": "P4-00 has no obligation-to-assertion graph. Shared targets/scripts are observable, but actual duplicate assertions are not established.",
-          "status": "UNKNOWN"
-        },
-        "evidence_profile": {
-          "duplicate_or_overlap": {
-            "level": "unknown",
-            "reason": "assertion/obligation graph not built in P4-00"
-          },
-          "execution_edges": {
-            "basis": "workflow/Make recipe/registry declaration",
-            "level": "unknown",
-            "transitive_runtime_calls": "unknown"
-          },
-          "layer_hints": {
-            "is_obligation": false,
-            "level": "static_inference"
-          },
-          "resource_dependencies": {
-            "level": "unknown",
-            "runtime_verified": false,
-            "source": "not_statically_detected"
-          },
-          "semantic_responsibility": {
-            "level": "declared_metadata",
-            "manual_reviewed": false,
-            "source": "module docstring/header comment"
-          }
-        },
-        "responsibility_status": "partially_characterized_not_assertion_verified",
-        "services_and_database_dependencies": [
-          {
-            "evidence_tokens": [],
-            "kind": "not_statically_detected"
-          }
-        ],
-        "what_it_actually_executes": [],
-        "what_it_can_prove": "Only an explicit manual invocation can prove its encoded assertions; it is not dispatched by the automated gate graph.",
-        "what_it_cannot_prove": [
-          "it does not prove real browser rendering or interaction for this surface",
-          "it does not prove ORM persistence, permissions or business-state outcome",
-          "it does not by itself establish delivery governance",
-          "it does not prove behavior outside the assertions encoded by the executed files",
-          "it does not make historical PASS evidence current when declared inputs, identity or environment changed"
-        ],
-        "what_it_verifies": "Audit interactive form capabilities for category-driven handling forms. This goes beyond field visibility: - category defaults are valid and can be passed through Odoo default_get; - select fields have option sources; - attachment policies have usable attachment fields; - relationship fields have available data and critical cascade/domain support. Run inside Odoo shell: docker exec -i sc-backend-odoo-dev-odoo-1 odoo shell -c /var/lib/odoo/odoo.conf -d sc_demo < scripts/verify/business_form_interaction_capability_audit.py",
-        "what_triggers_it": {
-          "gate_enforced": false,
-          "make_targets": [],
-          "workflows": []
-        }
-      },
-      "execution_role": "guard_or_probe",
-      "layer_hints": [
-        "L1",
-        "L3"
-      ],
-      "lifecycle": "orphan",
-      "path": "scripts/verify/business_form_interaction_capability_audit.py",
-      "referenced_by_files": [],
-      "referenced_by_make_targets": [],
-      "referenced_by_workflows": [],
-      "resources": [],
-      "status": "orphan",
-      "summary": "Audit interactive form capabilities for category-driven handling forms. This goes beyond field visibility: - category defaults are valid and can be passed through Odoo default_get; - select fields have option sources; - attachment policies have usable attachment fields; - relationship fields have available data and critical cascade/domain support. Run inside Odoo shell: docker exec -i sc-backend-odoo-dev-odoo-1 odoo shell -c /var/lib/odoo/odoo.conf -d sc_demo < scripts/verify/business_form_interaction_capability_audit.py"
-    },
-    {
-      "boundary_answers": {
-        "answer_grades": {
-          "defects_it_can_detect": "conservative_inference",
-          "duplicate_or_overlap": "unknown",
-          "services_and_database_dependencies": "static_inference",
-          "what_it_actually_executes": "unknown",
-          "what_it_can_prove": "conservative_boundary",
-          "what_it_cannot_prove": "conservative_boundary",
-          "what_it_verifies": "declared_metadata",
-          "what_triggers_it": "observed_declaration"
-        },
-        "call_chain_status": "unknown",
-        "defects_it_can_detect": "A violation of declarations in the executed files, subject to the unknown transitive-call and assertion analysis recorded here",
-        "duplicate_or_overlap": {
-          "reason": "P4-00 has no obligation-to-assertion graph. Shared targets/scripts are observable, but actual duplicate assertions are not established.",
-          "status": "UNKNOWN"
-        },
-        "evidence_profile": {
-          "duplicate_or_overlap": {
-            "level": "unknown",
-            "reason": "assertion/obligation graph not built in P4-00"
-          },
-          "execution_edges": {
-            "basis": "workflow/Make recipe/registry declaration",
-            "level": "unknown",
-            "transitive_runtime_calls": "unknown"
-          },
-          "layer_hints": {
-            "is_obligation": false,
-            "level": "static_inference"
-          },
-          "resource_dependencies": {
-            "level": "static_inference",
-            "runtime_verified": false,
-            "source": "keyword/source scan"
-          },
-          "semantic_responsibility": {
-            "level": "declared_metadata",
-            "manual_reviewed": false,
-            "source": "module docstring/header comment"
-          }
-        },
-        "responsibility_status": "partially_characterized_not_assertion_verified",
-        "services_and_database_dependencies": [
-          {
-            "evidence_tokens": [
-              "docker compose"
-            ],
-            "kind": "container"
-          }
-        ],
-        "what_it_actually_executes": [],
-        "what_it_can_prove": "Only an explicit manual invocation can prove its encoded assertions; it is not dispatched by the automated gate graph.",
-        "what_it_cannot_prove": [
-          "it does not prove real browser rendering or interaction for this surface",
-          "it does not prove ORM persistence, permissions or business-state outcome",
-          "it does not by itself establish delivery governance",
-          "it does not prove behavior outside the assertions encoded by the executed files",
-          "it does not make historical PASS evidence current when declared inputs, identity or environment changed"
-        ],
-        "what_it_verifies": "Audit business-category form policy coverage and create-form projection. Run inside Odoo shell: docker compose exec -T odoo odoo shell -c /var/lib/odoo/odoo.conf -d sc_demo < scripts/verify/business_form_policy_coverage_audit.py",
-        "what_triggers_it": {
-          "gate_enforced": false,
-          "make_targets": [],
-          "workflows": []
-        }
-      },
-      "execution_role": "guard_or_probe",
-      "layer_hints": [
-        "L1",
-        "L3"
-      ],
-      "lifecycle": "orphan",
-      "path": "scripts/verify/business_form_policy_coverage_audit.py",
-      "referenced_by_files": [],
-      "referenced_by_make_targets": [],
-      "referenced_by_workflows": [],
-      "resources": [
-        {
-          "evidence_tokens": [
-            "docker compose"
-          ],
-          "kind": "container"
-        }
-      ],
-      "status": "orphan",
-      "summary": "Audit business-category form policy coverage and create-form projection. Run inside Odoo shell: docker compose exec -T odoo odoo shell -c /var/lib/odoo/odoo.conf -d sc_demo < scripts/verify/business_form_policy_coverage_audit.py"
-    },
-    {
-      "boundary_answers": {
-        "answer_grades": {
-          "defects_it_can_detect": "conservative_inference",
-          "duplicate_or_overlap": "unknown",
-          "services_and_database_dependencies": "static_inference",
-          "what_it_actually_executes": "unknown",
-          "what_it_can_prove": "conservative_boundary",
-          "what_it_cannot_prove": "conservative_boundary",
-          "what_it_verifies": "declared_metadata",
-          "what_triggers_it": "observed_declaration"
-        },
-        "call_chain_status": "unknown",
-        "defects_it_can_detect": "A violation of declarations in the executed files, subject to the unknown transitive-call and assertion analysis recorded here",
-        "duplicate_or_overlap": {
-          "reason": "P4-00 has no obligation-to-assertion graph. Shared targets/scripts are observable, but actual duplicate assertions are not established.",
-          "status": "UNKNOWN"
-        },
-        "evidence_profile": {
-          "duplicate_or_overlap": {
-            "level": "unknown",
-            "reason": "assertion/obligation graph not built in P4-00"
-          },
-          "execution_edges": {
-            "basis": "workflow/Make recipe/registry declaration",
-            "level": "unknown",
-            "transitive_runtime_calls": "unknown"
-          },
-          "layer_hints": {
-            "is_obligation": false,
-            "level": "static_inference"
-          },
-          "resource_dependencies": {
-            "level": "static_inference",
-            "runtime_verified": false,
-            "source": "keyword/source scan"
-          },
-          "semantic_responsibility": {
-            "level": "declared_metadata",
-            "manual_reviewed": false,
-            "source": "module docstring/header comment"
-          }
-        },
-        "responsibility_status": "partially_characterized_not_assertion_verified",
-        "services_and_database_dependencies": [
-          {
-            "evidence_tokens": [
-              "docker compose"
-            ],
-            "kind": "container"
           }
         ],
         "what_it_actually_executes": [],
@@ -7184,7 +6931,7 @@
           "it does not prove behavior outside the assertions encoded by the executed files",
           "it does not make historical PASS evidence current when declared inputs, identity or environment changed"
         ],
-        "what_it_verifies": "Audit business-category form policies against their target model fields. Run inside Odoo shell: docker compose exec -T odoo odoo shell -c /var/lib/odoo/odoo.conf -d sc_demo < scripts/verify/business_form_policy_field_hit_audit.py",
+        "what_it_verifies": "scripts/verify/business_form_historical_logic_coverage_audit.py: no stable semantic summary is declared; assertion scope requires source tracing",
         "what_triggers_it": {
           "gate_enforced": false,
           "make_targets": [],
@@ -7192,24 +6939,249 @@
         }
       },
       "execution_role": "guard_or_probe",
-      "layer_hints": [
-        "L3"
-      ],
+      "layer_hints": [],
+      "lifecycle": "orphan",
+      "path": "scripts/verify/business_form_historical_logic_coverage_audit.py",
+      "referenced_by_files": [],
+      "referenced_by_make_targets": [],
+      "referenced_by_workflows": [],
+      "resources": [],
+      "status": "orphan",
+      "summary": ""
+    },
+    {
+      "boundary_answers": {
+        "answer_grades": {
+          "defects_it_can_detect": "conservative_inference",
+          "duplicate_or_overlap": "unknown",
+          "services_and_database_dependencies": "unknown",
+          "what_it_actually_executes": "unknown",
+          "what_it_can_prove": "conservative_boundary",
+          "what_it_cannot_prove": "conservative_boundary",
+          "what_it_verifies": "unknown",
+          "what_triggers_it": "observed_declaration"
+        },
+        "call_chain_status": "unknown",
+        "defects_it_can_detect": "A violation of declarations in the executed files, subject to the unknown transitive-call and assertion analysis recorded here",
+        "duplicate_or_overlap": {
+          "reason": "P4-00 has no obligation-to-assertion graph. Shared targets/scripts are observable, but actual duplicate assertions are not established.",
+          "status": "UNKNOWN"
+        },
+        "evidence_profile": {
+          "duplicate_or_overlap": {
+            "level": "unknown",
+            "reason": "assertion/obligation graph not built in P4-00"
+          },
+          "execution_edges": {
+            "basis": "workflow/Make recipe/registry declaration",
+            "level": "unknown",
+            "transitive_runtime_calls": "unknown"
+          },
+          "layer_hints": {
+            "is_obligation": false,
+            "level": "unknown"
+          },
+          "resource_dependencies": {
+            "level": "unknown",
+            "runtime_verified": false,
+            "source": "not_statically_detected"
+          },
+          "semantic_responsibility": {
+            "level": "unknown",
+            "manual_reviewed": false,
+            "source": "not_declared"
+          }
+        },
+        "responsibility_status": "unknown",
+        "services_and_database_dependencies": [
+          {
+            "evidence_tokens": [],
+            "kind": "not_statically_detected"
+          }
+        ],
+        "what_it_actually_executes": [],
+        "what_it_can_prove": "Only an explicit manual invocation can prove its encoded assertions; it is not dispatched by the automated gate graph.",
+        "what_it_cannot_prove": [
+          "it does not execute a contract/schema/decoder assertion for this surface",
+          "it does not prove real browser rendering or interaction for this surface",
+          "it does not prove ORM persistence, permissions or business-state outcome",
+          "it does not by itself establish delivery governance",
+          "it does not prove behavior outside the assertions encoded by the executed files",
+          "it does not make historical PASS evidence current when declared inputs, identity or environment changed"
+        ],
+        "what_it_verifies": "scripts/verify/business_form_interaction_capability_audit.py: no stable semantic summary is declared; assertion scope requires source tracing",
+        "what_triggers_it": {
+          "gate_enforced": false,
+          "make_targets": [],
+          "workflows": []
+        }
+      },
+      "execution_role": "guard_or_probe",
+      "layer_hints": [],
+      "lifecycle": "orphan",
+      "path": "scripts/verify/business_form_interaction_capability_audit.py",
+      "referenced_by_files": [],
+      "referenced_by_make_targets": [],
+      "referenced_by_workflows": [],
+      "resources": [],
+      "status": "orphan",
+      "summary": ""
+    },
+    {
+      "boundary_answers": {
+        "answer_grades": {
+          "defects_it_can_detect": "conservative_inference",
+          "duplicate_or_overlap": "unknown",
+          "services_and_database_dependencies": "unknown",
+          "what_it_actually_executes": "unknown",
+          "what_it_can_prove": "conservative_boundary",
+          "what_it_cannot_prove": "conservative_boundary",
+          "what_it_verifies": "unknown",
+          "what_triggers_it": "observed_declaration"
+        },
+        "call_chain_status": "unknown",
+        "defects_it_can_detect": "A violation of declarations in the executed files, subject to the unknown transitive-call and assertion analysis recorded here",
+        "duplicate_or_overlap": {
+          "reason": "P4-00 has no obligation-to-assertion graph. Shared targets/scripts are observable, but actual duplicate assertions are not established.",
+          "status": "UNKNOWN"
+        },
+        "evidence_profile": {
+          "duplicate_or_overlap": {
+            "level": "unknown",
+            "reason": "assertion/obligation graph not built in P4-00"
+          },
+          "execution_edges": {
+            "basis": "workflow/Make recipe/registry declaration",
+            "level": "unknown",
+            "transitive_runtime_calls": "unknown"
+          },
+          "layer_hints": {
+            "is_obligation": false,
+            "level": "unknown"
+          },
+          "resource_dependencies": {
+            "level": "unknown",
+            "runtime_verified": false,
+            "source": "not_statically_detected"
+          },
+          "semantic_responsibility": {
+            "level": "unknown",
+            "manual_reviewed": false,
+            "source": "not_declared"
+          }
+        },
+        "responsibility_status": "unknown",
+        "services_and_database_dependencies": [
+          {
+            "evidence_tokens": [],
+            "kind": "not_statically_detected"
+          }
+        ],
+        "what_it_actually_executes": [],
+        "what_it_can_prove": "Only an explicit manual invocation can prove its encoded assertions; it is not dispatched by the automated gate graph.",
+        "what_it_cannot_prove": [
+          "it does not execute a contract/schema/decoder assertion for this surface",
+          "it does not prove real browser rendering or interaction for this surface",
+          "it does not prove ORM persistence, permissions or business-state outcome",
+          "it does not by itself establish delivery governance",
+          "it does not prove behavior outside the assertions encoded by the executed files",
+          "it does not make historical PASS evidence current when declared inputs, identity or environment changed"
+        ],
+        "what_it_verifies": "scripts/verify/business_form_policy_coverage_audit.py: no stable semantic summary is declared; assertion scope requires source tracing",
+        "what_triggers_it": {
+          "gate_enforced": false,
+          "make_targets": [],
+          "workflows": []
+        }
+      },
+      "execution_role": "guard_or_probe",
+      "layer_hints": [],
+      "lifecycle": "orphan",
+      "path": "scripts/verify/business_form_policy_coverage_audit.py",
+      "referenced_by_files": [],
+      "referenced_by_make_targets": [],
+      "referenced_by_workflows": [],
+      "resources": [],
+      "status": "orphan",
+      "summary": ""
+    },
+    {
+      "boundary_answers": {
+        "answer_grades": {
+          "defects_it_can_detect": "conservative_inference",
+          "duplicate_or_overlap": "unknown",
+          "services_and_database_dependencies": "unknown",
+          "what_it_actually_executes": "unknown",
+          "what_it_can_prove": "conservative_boundary",
+          "what_it_cannot_prove": "conservative_boundary",
+          "what_it_verifies": "unknown",
+          "what_triggers_it": "observed_declaration"
+        },
+        "call_chain_status": "unknown",
+        "defects_it_can_detect": "A violation of declarations in the executed files, subject to the unknown transitive-call and assertion analysis recorded here",
+        "duplicate_or_overlap": {
+          "reason": "P4-00 has no obligation-to-assertion graph. Shared targets/scripts are observable, but actual duplicate assertions are not established.",
+          "status": "UNKNOWN"
+        },
+        "evidence_profile": {
+          "duplicate_or_overlap": {
+            "level": "unknown",
+            "reason": "assertion/obligation graph not built in P4-00"
+          },
+          "execution_edges": {
+            "basis": "workflow/Make recipe/registry declaration",
+            "level": "unknown",
+            "transitive_runtime_calls": "unknown"
+          },
+          "layer_hints": {
+            "is_obligation": false,
+            "level": "unknown"
+          },
+          "resource_dependencies": {
+            "level": "unknown",
+            "runtime_verified": false,
+            "source": "not_statically_detected"
+          },
+          "semantic_responsibility": {
+            "level": "unknown",
+            "manual_reviewed": false,
+            "source": "not_declared"
+          }
+        },
+        "responsibility_status": "unknown",
+        "services_and_database_dependencies": [
+          {
+            "evidence_tokens": [],
+            "kind": "not_statically_detected"
+          }
+        ],
+        "what_it_actually_executes": [],
+        "what_it_can_prove": "Only an explicit manual invocation can prove its encoded assertions; it is not dispatched by the automated gate graph.",
+        "what_it_cannot_prove": [
+          "it does not execute a contract/schema/decoder assertion for this surface",
+          "it does not prove real browser rendering or interaction for this surface",
+          "it does not prove ORM persistence, permissions or business-state outcome",
+          "it does not by itself establish delivery governance",
+          "it does not prove behavior outside the assertions encoded by the executed files",
+          "it does not make historical PASS evidence current when declared inputs, identity or environment changed"
+        ],
+        "what_it_verifies": "scripts/verify/business_form_policy_field_hit_audit.py: no stable semantic summary is declared; assertion scope requires source tracing",
+        "what_triggers_it": {
+          "gate_enforced": false,
+          "make_targets": [],
+          "workflows": []
+        }
+      },
+      "execution_role": "guard_or_probe",
+      "layer_hints": [],
       "lifecycle": "orphan",
       "path": "scripts/verify/business_form_policy_field_hit_audit.py",
       "referenced_by_files": [],
       "referenced_by_make_targets": [],
       "referenced_by_workflows": [],
-      "resources": [
-        {
-          "evidence_tokens": [
-            "docker compose"
-          ],
-          "kind": "container"
-        }
-      ],
+      "resources": [],
       "status": "orphan",
-      "summary": "Audit business-category form policies against their target model fields. Run inside Odoo shell: docker compose exec -T odoo odoo shell -c /var/lib/odoo/odoo.conf -d sc_demo < scripts/verify/business_form_policy_field_hit_audit.py"
+      "summary": ""
     },
     {
       "boundary_answers": {
@@ -7403,11 +7375,11 @@
         "answer_grades": {
           "defects_it_can_detect": "conservative_inference",
           "duplicate_or_overlap": "unknown",
-          "services_and_database_dependencies": "static_inference",
+          "services_and_database_dependencies": "unknown",
           "what_it_actually_executes": "unknown",
           "what_it_can_prove": "conservative_boundary",
           "what_it_cannot_prove": "conservative_boundary",
-          "what_it_verifies": "declared_metadata",
+          "what_it_verifies": "unknown",
           "what_triggers_it": "observed_declaration"
         },
         "call_chain_status": "unknown",
@@ -7428,38 +7400,37 @@
           },
           "layer_hints": {
             "is_obligation": false,
-            "level": "static_inference"
+            "level": "unknown"
           },
           "resource_dependencies": {
-            "level": "static_inference",
+            "level": "unknown",
             "runtime_verified": false,
-            "source": "keyword/source scan"
+            "source": "not_statically_detected"
           },
           "semantic_responsibility": {
-            "level": "declared_metadata",
+            "level": "unknown",
             "manual_reviewed": false,
-            "source": "module docstring/header comment"
+            "source": "not_declared"
           }
         },
-        "responsibility_status": "partially_characterized_not_assertion_verified",
+        "responsibility_status": "unknown",
         "services_and_database_dependencies": [
           {
-            "evidence_tokens": [
-              "docker compose"
-            ],
-            "kind": "container"
+            "evidence_tokens": [],
+            "kind": "not_statically_detected"
           }
         ],
         "what_it_actually_executes": [],
         "what_it_can_prove": "Only an explicit manual invocation can prove its encoded assertions; it is not dispatched by the automated gate graph.",
         "what_it_cannot_prove": [
+          "it does not execute a contract/schema/decoder assertion for this surface",
           "it does not prove real browser rendering or interaction for this surface",
           "it does not prove ORM persistence, permissions or business-state outcome",
           "it does not by itself establish delivery governance",
           "it does not prove behavior outside the assertions encoded by the executed files",
           "it does not make historical PASS evidence current when declared inputs, identity or environment changed"
         ],
-        "what_it_verifies": "User-perspective acceptance for category-driven business handling forms. This verifies the create-form contract users actually see: - every business category opens a category-owned form structure; - create forms do not show migration/source/audit fields; - create forms keep the business flow shape: identity, object, document/detail; - readonly forms keep source-trace sections where the policy defines them. Run inside Odoo shell: docker compose exec -T odoo odoo shell -c /var/lib/odoo/odoo.conf -d sc_demo < scripts/verify/business_form_user_perspective_acceptance.py",
+        "what_it_verifies": "scripts/verify/business_form_user_perspective_acceptance.py: no stable semantic summary is declared; assertion scope requires source tracing",
         "what_triggers_it": {
           "gate_enforced": false,
           "make_targets": [],
@@ -7467,25 +7438,15 @@
         }
       },
       "execution_role": "guard_or_probe",
-      "layer_hints": [
-        "L1",
-        "L3"
-      ],
+      "layer_hints": [],
       "lifecycle": "orphan",
       "path": "scripts/verify/business_form_user_perspective_acceptance.py",
       "referenced_by_files": [],
       "referenced_by_make_targets": [],
       "referenced_by_workflows": [],
-      "resources": [
-        {
-          "evidence_tokens": [
-            "docker compose"
-          ],
-          "kind": "container"
-        }
-      ],
+      "resources": [],
       "status": "orphan",
-      "summary": "User-perspective acceptance for category-driven business handling forms. This verifies the create-form contract users actually see: - every business category opens a category-owned form structure; - create forms do not show migration/source/audit fields; - create forms keep the business flow shape: identity, object, document/detail; - readonly forms keep source-trace sections where the policy defines them. Run inside Odoo shell: docker compose exec -T odoo odoo shell -c /var/lib/odoo/odoo.conf -d sc_demo < scripts/verify/business_form_user_perspective_acceptance.py"
+      "summary": ""
     },
     {
       "boundary_answers": {
@@ -13004,7 +12965,6 @@
         ],
         "what_it_can_prove": "When the named entry exits successfully, the executed commands and their non-zero assertions passed under the declared trigger and prerequisites.",
         "what_it_cannot_prove": [
-          "it does not execute a contract/schema/decoder assertion for this surface",
           "it does not prove real browser rendering or interaction for this surface",
           "it does not prove ORM persistence, permissions or business-state outcome",
           "it does not prove behavior outside the assertions encoded by the executed files",
@@ -13025,6 +12985,7 @@
       },
       "execution_role": "guard_or_probe",
       "layer_hints": [
+        "L1",
         "L3",
         "L4"
       ],
@@ -13592,6 +13553,7 @@
         ],
         "what_it_can_prove": "When the named entry exits successfully, the executed commands and their non-zero assertions passed under the declared trigger and prerequisites.",
         "what_it_cannot_prove": [
+          "it does not execute a contract/schema/decoder assertion for this surface",
           "it does not prove real browser rendering or interaction for this surface",
           "it does not prove behavior outside the assertions encoded by the executed files",
           "it does not make historical PASS evidence current when declared inputs, identity or environment changed"
@@ -13607,7 +13569,6 @@
       },
       "execution_role": "guard_or_probe",
       "layer_hints": [
-        "L1",
         "L3",
         "L4"
       ],
@@ -14326,7 +14287,7 @@
           },
           "layer_hints": {
             "is_obligation": false,
-            "level": "static_inference"
+            "level": "unknown"
           },
           "resource_dependencies": {
             "level": "unknown",
@@ -14349,6 +14310,7 @@
         "what_it_actually_executes": [],
         "what_it_can_prove": "Only an explicit manual invocation can prove its encoded assertions; it is not dispatched by the automated gate graph.",
         "what_it_cannot_prove": [
+          "it does not execute a contract/schema/decoder assertion for this surface",
           "it does not prove real browser rendering or interaction for this surface",
           "it does not prove ORM persistence, permissions or business-state outcome",
           "it does not by itself establish delivery governance",
@@ -14363,10 +14325,7 @@
         }
       },
       "execution_role": "guard_or_probe",
-      "layer_hints": [
-        "L1",
-        "L3"
-      ],
+      "layer_hints": [],
       "lifecycle": "file_reference_only",
       "path": "scripts/verify/contract_business_category_action_audit.py",
       "referenced_by_files": [
@@ -14408,7 +14367,7 @@
           },
           "layer_hints": {
             "is_obligation": false,
-            "level": "static_inference"
+            "level": "unknown"
           },
           "resource_dependencies": {
             "level": "unknown",
@@ -14431,6 +14390,7 @@
         "what_it_actually_executes": [],
         "what_it_can_prove": "Only an explicit manual invocation can prove its encoded assertions; it is not dispatched by the automated gate graph.",
         "what_it_cannot_prove": [
+          "it does not execute a contract/schema/decoder assertion for this surface",
           "it does not prove real browser rendering or interaction for this surface",
           "it does not prove ORM persistence, permissions or business-state outcome",
           "it does not by itself establish delivery governance",
@@ -14445,10 +14405,7 @@
         }
       },
       "execution_role": "guard_or_probe",
-      "layer_hints": [
-        "L1",
-        "L3"
-      ],
+      "layer_hints": [],
       "lifecycle": "file_reference_only",
       "path": "scripts/verify/contract_business_category_binding_audit.py",
       "referenced_by_files": [
@@ -15017,7 +14974,7 @@
         "answer_grades": {
           "defects_it_can_detect": "conservative_inference",
           "duplicate_or_overlap": "unknown",
-          "services_and_database_dependencies": "unknown",
+          "services_and_database_dependencies": "static_inference",
           "what_it_actually_executes": "observed_recipe_reference",
           "what_it_can_prove": "conservative_boundary",
           "what_it_cannot_prove": "conservative_boundary",
@@ -15045,9 +15002,9 @@
             "level": "static_inference"
           },
           "resource_dependencies": {
-            "level": "unknown",
+            "level": "static_inference",
             "runtime_verified": false,
-            "source": "not_statically_detected"
+            "source": "keyword/source scan"
           },
           "semantic_responsibility": {
             "level": "declared_metadata",
@@ -15058,8 +15015,10 @@
         "responsibility_status": "partially_characterized_not_assertion_verified",
         "services_and_database_dependencies": [
           {
-            "evidence_tokens": [],
-            "kind": "not_statically_detected"
+            "evidence_tokens": [
+              "pnpm"
+            ],
+            "kind": "frontend_toolchain"
           }
         ],
         "what_it_actually_executes": [
@@ -15085,6 +15044,7 @@
       "execution_role": "guard_or_probe",
       "layer_hints": [
         "L1",
+        "L2",
         "L3",
         "L4"
       ],
@@ -15100,7 +15060,14 @@
         "verify.p0_contract_producer.p0a.unit"
       ],
       "referenced_by_workflows": [],
-      "resources": [],
+      "resources": [
+        {
+          "evidence_tokens": [
+            "pnpm"
+          ],
+          "kind": "frontend_toolchain"
+        }
+      ],
       "status": "active",
       "summary": "Fail-closed consistency guard for the FE-CONTRACT-FIDELITY-02 plan. This guard validates planning artifacts only. It does not implement or claim the future Contract Fidelity Guard, and it does not inspect product behavior."
     },
@@ -15294,11 +15261,11 @@
         "answer_grades": {
           "defects_it_can_detect": "conservative_inference",
           "duplicate_or_overlap": "unknown",
-          "services_and_database_dependencies": "static_inference",
+          "services_and_database_dependencies": "unknown",
           "what_it_actually_executes": "unknown",
           "what_it_can_prove": "conservative_boundary",
           "what_it_cannot_prove": "conservative_boundary",
-          "what_it_verifies": "declared_metadata",
+          "what_it_verifies": "unknown",
           "what_triggers_it": "observed_declaration"
         },
         "call_chain_status": "unknown",
@@ -15319,38 +15286,37 @@
           },
           "layer_hints": {
             "is_obligation": false,
-            "level": "static_inference"
+            "level": "unknown"
           },
           "resource_dependencies": {
-            "level": "static_inference",
+            "level": "unknown",
             "runtime_verified": false,
-            "source": "keyword/source scan"
+            "source": "not_statically_detected"
           },
           "semantic_responsibility": {
-            "level": "declared_metadata",
+            "level": "unknown",
             "manual_reviewed": false,
-            "source": "module docstring/header comment"
+            "source": "not_declared"
           }
         },
-        "responsibility_status": "partially_characterized_not_assertion_verified",
+        "responsibility_status": "unknown",
         "services_and_database_dependencies": [
           {
-            "evidence_tokens": [
-              "docker compose"
-            ],
-            "kind": "container"
+            "evidence_tokens": [],
+            "kind": "not_statically_detected"
           }
         ],
         "what_it_actually_executes": [],
         "what_it_can_prove": "Only an explicit manual invocation can prove its encoded assertions; it is not dispatched by the automated gate graph.",
         "what_it_cannot_prove": [
+          "it does not execute a contract/schema/decoder assertion for this surface",
           "it does not prove real browser rendering or interaction for this surface",
           "it does not prove ORM persistence, permissions or business-state outcome",
           "it does not by itself establish delivery governance",
           "it does not prove behavior outside the assertions encoded by the executed files",
           "it does not make historical PASS evidence current when declared inputs, identity or environment changed"
         ],
-        "what_it_verifies": "Audit contract-domain business form policies. Run inside Odoo shell: docker compose exec -T odoo odoo shell -c /var/lib/odoo/odoo.conf -d sc_demo < scripts/verify/contract_form_handling_policy_audit.py",
+        "what_it_verifies": "scripts/verify/contract_form_handling_policy_audit.py: no stable semantic summary is declared; assertion scope requires source tracing",
         "what_triggers_it": {
           "gate_enforced": false,
           "make_targets": [],
@@ -15358,25 +15324,15 @@
         }
       },
       "execution_role": "guard_or_probe",
-      "layer_hints": [
-        "L1",
-        "L3"
-      ],
+      "layer_hints": [],
       "lifecycle": "orphan",
       "path": "scripts/verify/contract_form_handling_policy_audit.py",
       "referenced_by_files": [],
       "referenced_by_make_targets": [],
       "referenced_by_workflows": [],
-      "resources": [
-        {
-          "evidence_tokens": [
-            "docker compose"
-          ],
-          "kind": "container"
-        }
-      ],
+      "resources": [],
       "status": "orphan",
-      "summary": "Audit contract-domain business form policies. Run inside Odoo shell: docker compose exec -T odoo odoo shell -c /var/lib/odoo/odoo.conf -d sc_demo < scripts/verify/contract_form_handling_policy_audit.py"
+      "summary": ""
     },
     {
       "boundary_answers": {
@@ -18557,5 +18513,5 @@
   ],
   "part": "script_lifecycle",
   "schema": "change_impact_verification.mapping_part.v1",
-  "source_head": "855942e1c44c858581c335a96d508ce0aeed811c"
+  "source_head": "89be717d2de62729ef4333e3988cc9089592acf3"
 }

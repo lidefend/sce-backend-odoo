@@ -36,16 +36,23 @@ LAYER_ORDER = ("L1", "L2", "L3", "L4")
 CHANGE_IMPACT_TOOL_PATHS = frozenset(
     {
         "scripts/ops/change_impact_planner.py",
+        "scripts/ops/validation_plan.py",
         "scripts/ops/change_impact_graph.py",
         "scripts/ops/change_impact_evidence.py",
         "scripts/ops/change_impact_acceptance.py",
         "scripts/ops/test_change_impact_graph.py",
         "scripts/ops/test_change_impact_planner.py",
+        "scripts/ops/test_validation_plan.py",
         "scripts/ops/test_change_impact_evidence.py",
         "scripts/ops/typescript_change_facts.mjs",
     }
 )
-DELIVERY_TOOL_PATHS = CHANGE_IMPACT_TOOL_PATHS | frozenset(
+EVIDENCE_TOOL_PATHS = frozenset({
+    "scripts/ops/evidence_scope.py",
+    "scripts/ops/test_evidence_scope.py",
+    "scripts/ops/test_unified_evidence_identity.py",
+})
+DELIVERY_TOOL_PATHS = CHANGE_IMPACT_TOOL_PATHS | EVIDENCE_TOOL_PATHS | frozenset(
     {
         "scripts/verify/frontend_dev_incremental.py",
         "scripts/verify/test_frontend_dev_incremental.py",
@@ -133,6 +140,11 @@ OBLIGATIONS: dict[str, dict[str, Any]] = {
             "planner.unknown_policy",
             "planner.assertion_closure",
         ],
+    },
+    "L4.evidence_identity": {
+        "layer": "L4",
+        "assertions": ["evidence.identity_validation", "evidence.reject_untrusted_origin",
+                       "evidence.input_invalidation", "evidence.no_merge_eligibility"],
     },
     "L4.docs": {
         "layer": "L4",
@@ -265,6 +277,15 @@ CHECKS: dict[str, dict[str, Any]] = {
             "planner.assertion_closure",
         ],
     },
+    "delivery.evidence_identity": {
+        "entrypoint": "make verify.evidence.identity.unit",
+        "kind": "make",
+        "cost": 2,
+        "evidence_kind": "unit",
+        "classes": ["tool-unit", "origin-authentication", "evidence-invalidation"],
+        "covers": ["evidence.identity_validation", "evidence.reject_untrusted_origin",
+                   "evidence.input_invalidation", "evidence.no_merge_eligibility"],
+    },
     "delivery.docs_links": {
         "entrypoint": "ENV=dev make verify.docs.links",
         "kind": "make",
@@ -321,6 +342,7 @@ SEMANTIC_OBLIGATIONS: dict[str, tuple[str, ...]] = {
     "acl": ("L1.action_view_identity", "L3.acl_positive", "L3.acl_negative"),
     "business_workflow": ("L1.relation_contract", "L3.business_outcome"),
     "migration": ("L1.schema_contract", "L3.orm_persistence", "L3.migration", "L4.delivery"),
+    "evidence_identity_tool": ("L4.evidence_identity",),
     "delivery_tool": ("L4.delivery",),
     "change_impact_tool": ("L4.planner_self",),
     "verification_assertion": ("L4.assertions",),
@@ -345,6 +367,7 @@ SEMANTIC_CAPABILITIES: dict[str, tuple[str, ...]] = {
     "acl": ("business.permission",),
     "business_workflow": ("business.workflow",),
     "migration": ("business.persistence.migration",),
+    "evidence_identity_tool": ("delivery.evidence_identity",),
     "delivery_tool": ("delivery.tool",),
     "change_impact_tool": ("delivery.change_impact",),
     "verification_assertion": ("delivery.assertion",),
@@ -573,6 +596,9 @@ def classify_document(
     if normalized in CHANGE_IMPACT_TOOL_PATHS:
         semantic_kinds.add("change_impact_tool")
         basis.append("change_impact_tool_path")
+    elif normalized in EVIDENCE_TOOL_PATHS:
+        semantic_kinds.add("evidence_identity_tool")
+        basis.append("bounded_evidence_tool_path")
     elif normalized in DELIVERY_TOOL_PATHS:
         semantic_kinds.add("delivery_tool")
         basis.append("bounded_delivery_tool_path")

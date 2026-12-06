@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "CI-VALIDATION-CLOSE-03-20261206",
+    "title": "Unified Validation Channel Consumption",
+    "status": "active",
+    "formal_product_layer": "P4",
+    "layer_target": "Existing Local/PR/Release executors consuming V2 plan and V3 evidence decisions",
+    "module": [
+      "scripts/ops",
+      "scripts/ci",
+      "scripts/verify",
+      "make",
+      ".github/workflows"
+    ],
+    "standard_vs_user_specific": "platform_engineering_standard",
+    "objective": "Incrementally connect existing consumers in dual-track mode; no V5 cutover.",
+    "why_here": "Execution ownership and source authentication belong to P4 tooling.",
+    "why_not_elsewhere": [
+      "No product or database changes",
+      "No second planning engine, evidence store or executor"
+    ],
+    "blast_radius": {
+      "paths": [
+        ".agent/active-runs.json",
+        ".agent/goals/CI-VALIDATION-CLOSE-03-20261206.yaml",
+        ".agent/runs/CI-VALIDATION-CLOSE-03-20261206/run.json",
+        "docs/audit/ci-validation-close-03/",
+        "scripts/ops/validation_plan.py",
+        "scripts/ops/test_validation_plan.py",
+        "scripts/ops/evidence_scope.py",
+        "scripts/ops/test_unified_evidence_identity.py",
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py",
+        "make/ci.mk",
+        "docs/engineering_convergence/",
+        ".agent/EXECUTION_PITFALLS.md",
+        "scripts/ops/change_impact_planner.py",
+        "scripts/ops/test_change_impact_planner.py"
+      ],
+      "product_behavior": "No product behavior change; opt-in Local frontend dual-track tooling"
+    },
+    "acceptance": [
+      "Local frontend, Local backend, PR backend, PR frontend, Release onboard sequentially",
+      "Each receipt source has authenticated original execution and proven dependency/environment closure",
+      "Mandatory stage checks and unchanged exact-head protected gates",
+      "Unknown mappings BLOCK and old checks retained until V5"
+    ],
+    "exclusions": [
+      "V5 formal cutover",
+      "product_source_changes",
+      "database_writes",
+      "required_gate_weakening"
+    ],
+    "rollback": "Revert independent V4 PR; preserve existing executors until V5.",
+    "run": ".agent/runs/CI-VALIDATION-CLOSE-03-20261206/run.json"
+  }
+}

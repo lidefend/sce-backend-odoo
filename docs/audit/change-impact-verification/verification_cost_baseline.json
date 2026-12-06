@@ -2,20 +2,20 @@
   "analysis_coverage": {
     "assertion_linked_items": 0,
     "call_chain_status_counts": {
-      "direct_recipe_or_workflow_reference_only": 2352,
+      "direct_recipe_or_workflow_reference_only": 2363,
       "unknown": 251,
       "workflow_step_declaration_only": 28
     },
     "duplicate_analysis_status_counts": {
-      "UNKNOWN": 2631
+      "UNKNOWN": 2642
     },
-    "inventory_items_analyzed": 2631,
+    "inventory_items_analyzed": 2642,
     "manual_reviewed_semantic_items": 23,
     "obligation_linked_items": 0,
     "responsibility_status_counts": {
       "manually_characterized_not_assertion_verified": 23,
-      "partially_characterized_not_assertion_verified": 1104,
-      "unknown": 1504
+      "partially_characterized_not_assertion_verified": 1092,
+      "unknown": 1527
     },
     "warning": "P4-00 enumerates direct declarations and partial static signals. It does not establish assertion-level obligation coverage or duplicate assertions."
   },
@@ -45,17 +45,17 @@
     },
     "local.quick": {
       "relative_weight": "very_high",
-      "scripts": 290,
-      "targets": 165
+      "scripts": 295,
+      "targets": 169
     },
     "remote.frontend.full": {
       "relative_weight": "very_high",
-      "scripts": 120,
+      "scripts": 126,
       "targets": 132
     },
     "remote.frontend.standard": {
       "relative_weight": "high",
-      "scripts": 45,
+      "scripts": 46,
       "targets": 70
     },
     "remote.professional.backend.reports": {
@@ -70,8 +70,8 @@
     },
     "remote.professional.backend.verify": {
       "relative_weight": "very_high",
-      "scripts": 228,
-      "targets": 112
+      "scripts": 229,
+      "targets": 114
     },
     "remote.standard_backend": {
       "relative_weight": "high",
@@ -90,10 +90,10 @@
     }
   },
   "layer_hint_counts": {
-    "L1": 193,
-    "L2": 137,
+    "L1": 196,
+    "L2": 139,
     "L3": 192,
-    "L4": 169
+    "L4": 171
   },
   "measurement_policy": {
     "resource_classes": "Heuristic static classes from actual commands and referenced source. static_or_unknown is not a claim that execution is cheap.",
@@ -106,11 +106,11 @@
   },
   "resource_class_counts": {
     "browser": 33,
-    "container": 65,
-    "database": 59,
+    "container": 64,
+    "database": 61,
     "filesystem_evidence": 19,
-    "frontend_toolchain": 104,
-    "network": 40
+    "frontend_toolchain": 106,
+    "network": 41
   },
   "schema": "change_impact_verification.cost_baseline.v1",
   "script_lifecycle_counts": {
@@ -119,26 +119,26 @@
     "manual_or_non_gate_dispatch": 1166,
     "orphan": 83
   },
-  "source_head": "855942e1c44c858581c335a96d508ce0aeed811c",
+  "source_head": "89be717d2de62729ef4333e3988cc9089592acf3",
   "surface": {
-    "all_make_targets": 2630,
-    "all_scripts_on_disk": 2588,
-    "gate_anchor_targets": 281,
-    "gate_enforced_executables": 646,
-    "gate_enforced_make_targets": 273,
+    "all_make_targets": 2659,
+    "all_scripts_on_disk": 2569,
+    "gate_anchor_targets": 283,
+    "gate_enforced_executables": 654,
+    "gate_enforced_make_targets": 276,
     "missing_asset_targets": 0,
-    "normalized_all_make_targets": 2630,
-    "unreferenced_scripts": 103,
+    "normalized_all_make_targets": 2659,
+    "unreferenced_scripts": 92,
     "workflow_jobs": 28,
-    "workflow_steps": 178,
-    "zero_reference_targets": 647
+    "workflow_steps": 181,
+    "zero_reference_targets": 640
   },
   "target_class_counts": {
     "browser": 25,
-    "container": 33,
-    "database_or_orm": 59,
-    "frontend_toolchain": 59,
-    "network": 2,
-    "static_or_unknown": 95
+    "container": 32,
+    "database_or_orm": 61,
+    "frontend_toolchain": 61,
+    "network": 4,
+    "static_or_unknown": 93
   }
 }

@@ -2419,10 +2419,13 @@ RULES = (
         "scripts/ops/test_change_impact_planner.py",
         "scripts/ops/test_change_impact_graph.py",
         "scripts/ops/test_change_impact_evidence.py",
+        "scripts/ops/test_validation_plan.py",
         "scripts/ops/typescript_change_facts.mjs",
+        "scripts/ops/validation_plan.py",
     ), (
         "verify.change_impact.plan.unit",
         "verify.change_impact.acceptance",
+        "verify.validation.plan.unit",
     )),
     Rule((
         "scripts/verify/backend_authority_closure_guard.py",
@@ -3080,7 +3083,6 @@ RULES = (
         "scripts/verify/business_entry_matrix_",
         "scripts/verify/business_entry_negative_closures.mjs",
         "scripts/verify/released_navigation_target.mjs",
-        "scripts/ops/evidence_scope.py",
         # The focused behaviour tests are part of the same contract: editing the
         # entry's tests without running them let the suite that locks the reuse
         # decision fall through to the generic typecheck fallback.
@@ -3089,6 +3091,13 @@ RULES = (
         "scripts/verify/business_entry_matrix_scope_seed.py",
     ), (
         "verify.frontend.business_entry.evidence_scope.unit",
+    )),
+    Rule((
+        "scripts/ops/evidence_scope.py",
+        "scripts/ops/test_evidence_scope.py",
+        "scripts/ops/test_unified_evidence_identity.py",
+    ), (
+        "verify.evidence.identity.unit",
     )),
     Rule((
         "scripts/ops/acceptance_business_scene_enablement_reconcile.py",
@@ -6121,7 +6130,8 @@ def completed_make_prerequisites(root: Path, target: str, completed: dict[str, d
     return sorted(candidates - unsafe)
 
 
-def _run_make_target(target: str, root: Path, log_path: Path, *, satisfied_prerequisites: list[str] | None = None) -> dict:
+def _run_make_target(target: str, root: Path, log_path: Path, *, satisfied_prerequisites: list[str] | None = None,
+                     make_variables: dict[str, str] | None = None) -> dict:
     # Make recipes must propagate each unexpected runner/pipeline failure.
     # Command-line assignments also reach recursive Make; do not inspect log
     # words because explicitly handled negative tests may legitimately fail.
@@ -6129,6 +6139,10 @@ def _run_make_target(target: str, root: Path, log_path: Path, *, satisfied_prere
     # for isolated producer Makefiles that omit their own shell declaration.
     command = ["make", "--no-print-directory", "SHELL=bash",
                ".SHELLFLAGS=-eu -o pipefail -c"]
+    if make_variables:
+        if make_variables != {"ENV": "dev"}:
+            raise RunError("unsupported unified Make variable binding")
+        command.append("ENV=dev")
     for prerequisite in satisfied_prerequisites or ():
         command.extend(["-o", prerequisite])
     command.append(target)
@@ -6332,13 +6346,28 @@ def execute_targets(
     iteration_checkpoint_kind: str = "",
     excluded_targets: set[str] | None = None,
     offline_targets: set[str] | None = None,
+    prepared_targets: list[str] | None = None,
+    unified_consumption: dict | None = None,
 ) -> int:
+    def verify_unified_candidate():
+        if unified_consumption is not None:
+            from scripts.ops.validation_plan import verify_local_candidate
+            try:
+                verify_local_candidate(unified_consumption, root)
+            except (ValueError, OSError, subprocess.SubprocessError) as exc:
+                raise RunError("unified Local candidate invalid: " + str(exc)) from exc
+    verify_unified_candidate()
     paths = sorted(set(paths))
     excluded_targets = excluded_targets or set()
     full_affected = [
-        target for target in select_iteration_targets(paths)
+        target for target in (select_iteration_targets(paths) if prepared_targets is None else prepared_targets)
         if target not in excluded_targets
     ]
+    unified_targets = set((unified_consumption or {}).get("targets", []))
+    if unified_consumption is not None and channel != CHANNEL_FRONTEND:
+        raise RunError("unified Local profile currently supports the frontend channel only")
+    legacy_targets = sorted(full_affected)
+    full_affected = sorted(set(full_affected) | unified_targets)
     full_affected, covered_orm = coalesce_orm_targets(root, full_affected)
     partition = channel_target_sets(full_affected, paths=paths)
     channel_affected = select_channel_targets(
@@ -6359,6 +6388,14 @@ def execute_targets(
         target for target in partition["sharedContract"]
         if target not in deferred_remote
     ]
+    if unified_consumption is not None:
+        if not unified_targets <= set(required_targets):
+            raise RunError("unified Check has no implemented Local frontend stage responsibility")
+        if unified_targets & set(shared_contract_targets):
+            raise RunError("unified shared-contract Check requires certified backend handoff")
+        # V4 dual-track execution never lets old caches waive a unified RUN.
+        non_reusable_targets = set(non_reusable_targets or ()) | unified_targets
+        reusable_targets = set(reusable_targets or ()) - unified_targets
     blocked = sorted(set(required_targets) & (blocked_targets or set()))
     reusable = sorted(
         (set(required_targets) & (reusable_targets or set())) - set(blocked)
@@ -6478,6 +6515,14 @@ def execute_targets(
         "verificationPassed": False,
         "reason": "",
     }
+    if unified_consumption is not None:
+        payload["unifiedValidation"] = {
+            **unified_consumption,
+            "legacyTargets": legacy_targets,
+            "unifiedOnlyTargets": sorted(unified_targets - set(legacy_targets)),
+            "legacyOnlyTargets": sorted(set(legacy_targets) - unified_targets),
+            "comparisonScope": "target allocation only; not assertion equivalence",
+        }
     if handoff_missing:
         payload.update(
             status="blocked",
@@ -6529,6 +6574,7 @@ def execute_targets(
         )
         return 2
     if not targets:
+        verify_unified_candidate()
         reused_rows = {
             **{
                 target: reusable_results[target]
@@ -6697,8 +6743,18 @@ def execute_targets(
         if satisfied and (not execution_source or runtime_tree_sha256(root, excluded_prefixes=()) != execution_source):
             payload.update(status="blocked", reason="source changed before prerequisite evidence reuse; refreeze required")
             break
-        result = (_run_make_target(target, root, log_path, satisfied_prerequisites=satisfied)
-                  if satisfied else _run_make_target(target, root, log_path))
+        variables = next((check.get("make_variables", {})
+                          for check in (unified_consumption or {}).get("checks", [])
+                          if check["target"] == target), {})
+        if variables:
+            # A prerequisite executed under another Make variable context is
+            # not certified for this invocation, even within the same process.
+            satisfied = []
+            result = _run_make_target(target, root, log_path, satisfied_prerequisites=satisfied,
+                                      make_variables=variables)
+        else:
+            result = (_run_make_target(target, root, log_path, satisfied_prerequisites=satisfied)
+                      if satisfied else _run_make_target(target, root, log_path))
         if satisfied:
             result["satisfiedPrerequisites"] = satisfied
             result["prerequisiteEvidence"] = {name: {
@@ -6737,6 +6793,10 @@ def execute_targets(
         for target in targets
         if target not in executed_targets and target not in carried_results
     ]
+    try:
+        verify_unified_candidate()
+    except RunError as exc:
+        payload.update(status="blocked", reason=str(exc))
     payload["testsRun"] = bool(executed_targets)
     payload["testTargetCount"] = sum(
         result.get("executionKind") == "test"
@@ -6821,6 +6881,7 @@ def governed_environment_identity(root: Path, run: dict, required: set[str]) -> 
 def execute_worktree(
     root: Path = ROOT,
     channel: str = CHANNEL_ALL,
+    *, unified_plan: Path | None = None, unified_source: Path | None = None,
 ) -> int:
     selected = resolve_run(root)
     if selected is None:
@@ -6829,8 +6890,24 @@ def execute_worktree(
     if run["status"] in ("completed", "superseded"):
         raise RunError("selected run is closed; register/select the next task")
     checkpoint, checkpoint_kind, paths = iteration_scope(root, run)
+    consumption = None
+    if unified_plan is not None or unified_source is not None:
+        if unified_plan is None or unified_source is None or channel != CHANNEL_FRONTEND:
+            raise RunError("paired unified plan/source require the Local frontend channel")
+        from scripts.ops.validation_plan import load_local_consumption
+        try:
+            consumption = load_local_consumption(unified_plan, unified_source, root=root,
+                                                 base=run["baseline_sha"])
+        except (ValueError, OSError, TypeError, subprocess.SubprocessError) as exc:
+            raise RunError("unified Local consumption blocked: " + str(exc)) from exc
+        # Published plan and legacy comparison must refer to the same full scope,
+        # not a more recent incremental checkpoint silently narrowing that scope.
+        checkpoint, checkpoint_kind = run["baseline_sha"], "unified_plan_baseline"
+        paths = consumption["changed_paths"]
     excluded = validation_exclusion_targets(run)
     required = set(select_iteration_targets(paths)) - excluded
+    if consumption is not None and set(consumption["targets"]) & excluded:
+        raise RunError("unified required Check conflicts with local exclusions")
     checks = check_states(root, run)
     registered = registered_iteration_targets(run, required)
     blocked = blocked_check_targets(checks) & required
@@ -6861,6 +6938,8 @@ def execute_worktree(
         offline_targets={check["target"] for check in run["checks"].values()
                          if check.get("kind") == "offline"},
         worktree_identity=governed_environment_identity(root, run, required),
+        prepared_targets=sorted(required) if consumption is not None else None,
+        unified_consumption=consumption,
     )
 
 
@@ -6899,6 +6978,8 @@ def reuse_clean_worktree(root: Path = ROOT) -> int:
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser()
+    parser.add_argument("--unified-plan", type=Path, help="V4 opt-in exact-head Local dual-track plan")
+    parser.add_argument("--unified-source", type=Path, help="paired original source from the same analysis")
     parser.add_argument(
         "--channel",
         choices=CHANNELS,
@@ -6952,6 +7033,8 @@ def watch(interval: float, debounce: float) -> int:
 
 def main() -> int:
     args = parse_args()
+    if (args.unified_plan or args.unified_source) and not args.execute_worktree:
+        raise SystemExit("unified plan/source only supported with --execute-worktree")
     if args.channel != CHANNEL_ALL and not (
         args.plan_worktree or args.execute_worktree
     ):
@@ -6979,6 +7062,9 @@ def main() -> int:
         if args.path:
             raise SystemExit("--execute-worktree does not accept --path")
         try:
+            if args.unified_plan or args.unified_source:
+                return execute_worktree(channel=args.channel, unified_plan=args.unified_plan,
+                                        unified_source=args.unified_source)
             return execute_worktree(channel=args.channel)
         except RunError as exc:
             raise SystemExit(f"run reconciliation required: {exc}") from exc

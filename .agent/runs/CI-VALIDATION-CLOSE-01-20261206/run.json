@@ -1,0 +1,266 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "89be717d2de62729ef4333e3988cc9089592acf3",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/CI-VALIDATION-CLOSE-01-20261206.yaml",
+    ".agent/runs/CI-VALIDATION-CLOSE-01-20261206/run.json",
+    "docs/audit/ci-validation-close-01/",
+    "docs/audit/change-impact-verification/",
+    "make/ci.mk",
+    "scripts/ci/backend_impact_plan.py",
+    "scripts/ops/change_impact_planner.py",
+    "scripts/ops/test_validation_plan.py",
+    "scripts/ops/validation_plan.py",
+    "scripts/verify/frontend_dev_incremental.py",
+    "scripts/verify/test_frontend_dev_incremental.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "existing repository audit and verification tools; no product execution, database or service writes"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Validate the audit inventory, planner conformance and affected verification governance tools."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The validation governance PR must prove its final diff against current main before merge."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI",
+      "reason": "This V1 audit does not claim mainline release qualification."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "No shared product target is selected by V1, but the mandatory handoff invariant remains true for future validation-planning changes."
+    }
+  },
+  "checks": {
+    "ledger": {
+      "target": "verify.agent.ledger.unit",
+      "inputs": [
+        ".agent/active-runs.json",
+        ".agent/goals/CI-VALIDATION-CLOSE-01-20261206.yaml",
+        ".agent/runs/CI-VALIDATION-CLOSE-01-20261206/run.json"
+      ],
+      "kind": "offline"
+    },
+    "inventory": {
+      "target": "verify.change_impact.verification.unit",
+      "inputs": [
+        "scripts/audit/generate_change_impact_verification_inventory.py",
+        "scripts/audit/test_generate_change_impact_verification_inventory.py",
+        "docs/audit/change-impact-verification/"
+      ],
+      "kind": "offline"
+    },
+    "planner": {
+      "target": "verify.change_impact.plan.unit",
+      "inputs": [
+        "scripts/ops/change_impact_planner.py",
+        "scripts/verify/test_change_impact_planner.py"
+      ],
+      "kind": "offline"
+    },
+    "validation_plan": {
+      "target": "verify.validation.plan.unit",
+      "inputs": [
+        "scripts/ops/validation_plan.py",
+        "scripts/ops/test_validation_plan.py",
+        "scripts/ops/change_impact_planner.py",
+        "make/ci.mk"
+      ],
+      "kind": "offline"
+    },
+    "selector": {
+      "target": "verify.frontend.dev.incremental.unit",
+      "inputs": [
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py"
+      ],
+      "kind": "offline"
+    },
+    "backend_impact": {
+      "target": "verify.ci.backend_impact_plan.unit",
+      "inputs": [
+        "scripts/ci/backend_impact_plan.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Commit R5, execute affected checks on its clean exact HEAD, populate the indexed immutable receipt, update PR 1145, then wait for owner independent re-review and new exact-head required CI. No V3 or merge.",
+  "id": "CI-VALIDATION-CLOSE-01-20261206",
+  "branch": "audit/ci-validation-close-01-20261206",
+  "status": "verification_pending",
+  "goal": ".agent/goals/CI-VALIDATION-CLOSE-01-20261206.yaml",
+  "record": "docs/audit/ci-validation-close-01/README.md",
+  "results": {
+    "local_targeted": {
+      "status": "passed",
+      "receipt": ".runtime/frontend-dev-validation/executions/20261206T012119Z-3404067-126097627/receipt.json",
+      "log": ".runtime/ci-validation-close-01-takeover-iteration.log",
+      "executed_targets": 3,
+      "reused_targets": 6,
+      "source_head": "594a86f5c0abedaa44e5ed46ce020cf8057764c3",
+      "dirty": true,
+      "scope": "Pre-R3 historical evidence only; R3 results recorded separately."
+    },
+    "shadow_replay": {
+      "status": "passed",
+      "plan": ".runtime/validation-plan/takeover-local.json",
+      "note": "Planning only: RUN=3, REUSE=0, SKIP=3, BLOCK=0; not execution evidence."
+    },
+    "independent_review": {
+      "status": "changes_requested",
+      "head": "3d334e8a656d491db0a6c3a30ece8cb2e3f4ee6c",
+      "source": "owner review in conversation"
+    },
+    "remote_integration": {
+      "status": "not_run"
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "reason": "No release claim"
+    },
+    "deployment": {
+      "status": "excluded",
+      "reason": "Offline P4 tools only"
+    },
+    "generated_evidence": {
+      "status": "passed",
+      "entrypoint": "make ci.delivery.freeze.prepare",
+      "log": ".runtime/ci-validation-close-01-takeover-freeze.log"
+    },
+    "r3": {
+      "status": "local_passed",
+      "source_head": "3d334e8a656d491db0a6c3a30ece8cb2e3f4ee6c",
+      "dirty": true,
+      "checks": [
+        {
+          "target": "verify.validation.plan.unit",
+          "status": "passed",
+          "test_count": 26,
+          "log": ".runtime/ci-validation-close-01-r3-adapter.log"
+        },
+        {
+          "target": "verify.change_impact.plan.unit",
+          "status": "passed",
+          "test_count": 29,
+          "log": ".runtime/ci-validation-close-01-r3-semantic.log"
+        },
+        {
+          "target": "verify.change_impact.acceptance",
+          "status": "passed",
+          "test_count": 13,
+          "log": ".runtime/ci-validation-close-01-r3-semantic.log"
+        },
+        {
+          "target": "verify.frontend.dev.incremental.unit",
+          "status": "passed",
+          "test_count": 362,
+          "log": ".runtime/ci-validation-close-01-r3-selector.log"
+        }
+      ],
+      "workflow_contract": {
+        "status": "passed",
+        "log": ".runtime/ci-validation-close-01-r3-workflow.log"
+      },
+      "shared_entry": {
+        "status": "passed",
+        "log": ".runtime/ci-validation-close-01-r3-shared-entry.log",
+        "unified": ".runtime/validation-plan/r3-plan.json",
+        "source": ".runtime/validation-plan/r3-source.json"
+      },
+      "iteration": {
+        "status": "passed",
+        "receipt": ".runtime/frontend-dev-validation/executions/20261206T013626Z-3536175-621249132/receipt.json",
+        "log": ".runtime/ci-validation-close-01-r3-iteration.log"
+      },
+      "generated_evidence": {
+        "status": "passed",
+        "entrypoint": "make ci.delivery.freeze.prepare",
+        "log": ".runtime/ci-validation-close-01-r3-freeze.log"
+      },
+      "remote_integration": "pending_new_head",
+      "independent_review": "pending_owner_rereview",
+      "scope": "Historical dirty-worktree results only; not accepted as R4 or exact-candidate evidence."
+    },
+    "r4": {
+      "status": "verification_pending",
+      "base_sha": "89be717d2de62729ef4333e3988cc9089592acf3",
+      "reviewed_head": "6eb980323f3994fb1f50bc820542c65b5aefde9a",
+      "exact_candidate_receipt": ".runtime/agent-runs/CI-VALIDATION-CLOSE-01-20261206/r4-exact-head.json",
+      "identity_policy": "Execute every requested check after committing the fix. The immutable post-commit receipt contains full base/head/tree, per-command before/after identity, exit status, original log and SHA256. Publish these identities and hashes in PR 1145. This tracked index does not claim its own future commit SHA.",
+      "development_failure": {
+        "status": "failed_then_corrected",
+        "classification": "validation_tool_defect",
+        "pitfall_id": "PIT-017",
+        "log": ".runtime/ci-validation-close-01-r4-development-entry.log",
+        "cause": "Governance-only semantic analysis deliberately has no graph; adapter incorrectly required a graph file.",
+        "correction": "Publish explicit JSON null when source semantic_graph is absent; preserve graphless planner behavior."
+      },
+      "remote_integration": "pending_new_head",
+      "independent_review": "pending_owner_rereview"
+    },
+    "r5": {
+      "status": "verification_pending",
+      "base_sha": "89be717d2de62729ef4333e3988cc9089592acf3",
+      "reviewed_head": "d6b82ce7e47bbbed92d19f557015328c4b6b9c00",
+      "exact_candidate_receipt": ".runtime/agent-runs/CI-VALIDATION-CLOSE-01-20261206/r5-exact-head.json",
+      "identity_policy": "Run affected checks after committing R5. Immutable post-commit receipt binds full base/head/tree, before/after clean identity, actual commands/results and log SHA256. PR reproduces that identity and evidence.",
+      "scope": [
+        "adapter",
+        "semantic planner and acceptance replay",
+        "combined Make entrypoint with changes and no changes",
+        "local incremental verification",
+        "generated evidence"
+      ],
+      "excluded": [
+        "standalone selector and workflow reruns: no changes to those tools",
+        "ORM and browser suites: P4-only adapter changes",
+        "V3 and merge: not authorized"
+      ],
+      "independent_review": "pending_owner_rereview",
+      "remote_integration": "pending_new_head"
+    }
+  },
+  "gate_responsibility": {
+    "identity": "required: exact base/head and dirty byte digest",
+    "focused_checks": "required: validation plan, semantic planner, acceptance replay and selector governance",
+    "owning_module_baseline": "excluded: no P0/P1 runtime change",
+    "frontend_build": "excluded: no frontend product source change",
+    "runtime_browser": "excluded: no product or environment change",
+    "remote_required_gates": "required: exact candidate PR integration"
+  },
+  "known_limits": [
+    "V2 is shadow-only; V3 evidence adapter, V4 executor consumption and V5 dual-run are pending.",
+    "Generated informational test inventory classifies scripts/ops/test_validation_plan.py as odoo_integration under its existing directory heuristic; actual Make entry is offline Python and no ORM is selected for it.",
+    "V2 stage is identity-only; stage-specific validation scope and cross-stage reuse are V4 work. Ignored environment input identity requires V3 declaration."
+  ],
+  "review_r3": {
+    "reviewed_head": "3d334e8a656d491db0a6c3a30ece8cb2e3f4ee6c",
+    "verdict": "request_changes",
+    "owner": "user",
+    "scope": "P4 adapter and tests only; same PR 1145",
+    "findings": [
+      "duplicate semantic planning",
+      "duplicate check definitions",
+      "invalid layer dispositions ignored"
+    ],
+    "verification": "Fresh adapter, planner, acceptance replay, selector, workflow checks; incremental iteration; generated evidence; exact-head remote CI pending.",
+    "failure_classification": "validation_tool_defect",
+    "pitfall_references": [
+      "PIT-020",
+      "PIT-057"
+    ]
+  }
+}

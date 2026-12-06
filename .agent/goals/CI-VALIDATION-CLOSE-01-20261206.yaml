@@ -1,0 +1,58 @@
+schema_version: 1
+
+goal:
+  id: CI-VALIDATION-CLOSE-01-20261206
+  title: CI Validation Convergence
+  status: active
+  formal_product_layer: P4
+  layer_target: existing validation planning, execution and evidence-reuse mechanisms
+  module:
+    - make
+    - scripts/ci
+    - scripts/verify
+    - scripts/ops
+    - .github/workflows
+    - .agent
+  standard_vs_user_specific: platform_engineering_standard
+  objective: >-
+    Converge local, PR and release validation onto one deterministic
+    RUN/REUSE/SKIP/BLOCK decision contract while preserving exact-head
+    integration gates and every affected behavioral assertion.
+  why_here: >-
+    The observed duplication and scope drift are defects in P4 execution
+    planning and evidence reuse, not in Odoo product behavior or frontend
+    product semantics.
+  why_not_elsewhere:
+    - Do not change product contracts, Odoo models, Scene semantics or frontend product behavior.
+    - Do not reduce assertions or convert unknown impact into SKIP.
+    - Do not replace required exact-head CI with historical evidence.
+    - Do not maintain a second planner beside the existing shadow planner without a migration decision.
+  blast_radius:
+    paths:
+      - .agent/active-runs.json
+      - .agent/goals/CI-VALIDATION-CLOSE-01-20261206.yaml
+      - .agent/runs/CI-VALIDATION-CLOSE-01-20261206/run.json
+      - docs/audit/ci-validation-close-01/
+      - docs/audit/change-impact-verification/
+      - make/ci.mk
+      - scripts/ci/
+      - scripts/verify/frontend_dev_incremental.py
+      - scripts/ops/agent_run_context.py
+      - scripts/ops/validation_delivery_plan.py
+      - .github/workflows/
+    product_behavior: no product behavior change
+  acceptance:
+    - V1 inventories every active planner, executor, registry and evidence authority.
+    - V1 identifies duplicate planning and execution surfaces with current-main counts.
+    - V2 defines one machine-readable plan consumed by local, PR and release adapters.
+    - Unknown mappings, stale evidence and invalid identities resolve to BLOCK.
+    - V5 dual-runs representative product and CI changes against old and new plans.
+    - Exact-head required CI and protected merge remain mandatory.
+  exclusions:
+    - product_contract_change
+    - product_runtime_change
+    - database_or_fixture_write
+    - deployment
+    - required_gate_removal
+  rollback: Revert this audit branch; no product or runtime state changes.
+  run: .agent/runs/CI-VALIDATION-CLOSE-01-20261206/run.json

@@ -1,0 +1,88 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "c80777db0d08505210ea04c22c88d48a1cd1711d",
+  "scope": [
+    "scripts/ops/evidence_scope.py",
+    "scripts/ops/test_evidence_scope.py",
+    "scripts/ops/test_unified_evidence_identity.py",
+    "make/ci.mk",
+    "scripts/ci/backend_impact_plan.py",
+    "scripts/verify/frontend_dev_incremental.py",
+    "scripts/verify/test_frontend_dev_incremental.py",
+    "docs/audit/ci-validation-close-02/",
+    ".agent/goals/CI-VALIDATION-CLOSE-02-20261206.yaml",
+    ".agent/runs/CI-VALIDATION-CLOSE-02-20261206/run.json",
+    ".agent/active-runs.json",
+    "docs/engineering_convergence/"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "P4 tools only; no runtime, database or customer writes"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Affected evidence identity, invalidation and selection governance tests."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Exact new V3 candidate against main; existing four required gates remain authoritative."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "Release qualification is evaluated after mainline integration by schedule or explicit owner full dispatch on exact main head/tree; it grants candidate-build eligibility only, distinguishes scheduled_mainline from operator_full_audit, and does not substitute for exact-head PR CI or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
+    }
+  },
+  "checks": {
+    "evidence": {
+      "target": "verify.evidence.identity.unit",
+      "inputs": [
+        "scripts/ops/evidence_scope.py",
+        "scripts/ops/test_evidence_scope.py",
+        "scripts/ops/test_unified_evidence_identity.py",
+        "make/ci.mk"
+      ],
+      "kind": "offline"
+    },
+    "selector": {
+      "target": "verify.frontend.dev.incremental.unit",
+      "inputs": [
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py"
+      ],
+      "kind": "offline"
+    },
+    "workflow": {
+      "target": "verify.ci.workflow.contract",
+      "inputs": [
+        "scripts/ci/backend_impact_plan.py",
+        "make/ci.mk"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Run affected checks, commit, produce immutable exact-head receipt, publish independent V3 PR and await owner review/required CI.",
+  "id": "CI-VALIDATION-CLOSE-02-20261206",
+  "branch": "audit/ci-validation-close-02-20261206",
+  "status": "verification_pending",
+  "goal": ".agent/goals/CI-VALIDATION-CLOSE-02-20261206.yaml",
+  "record": "docs/audit/ci-validation-close-02/README.md",
+  "results": {
+    "exact_candidate_receipt": ".runtime/agent-runs/CI-VALIDATION-CLOSE-02-20261206/exact-head.json",
+    "independent_review": "pending",
+    "remote_integration": "pending",
+    "v4_v5": "not_started",
+    "development_checks": "23 strict identity tests, existing evidence/consumer regressions, selector and workflow contract passed; precommit observation only"
+  }
+}

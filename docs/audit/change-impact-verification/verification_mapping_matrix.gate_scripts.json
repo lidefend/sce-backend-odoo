@@ -111,7 +111,7 @@
         "L3",
         "L4"
       ],
-      "line_count": 2162,
+      "line_count": 2148,
       "path": "addons/smart_construction_acceptance_fixture/tools/frontend_productization_fixture.py",
       "resource_dependencies": [
         {
@@ -194,7 +194,6 @@
         ],
         "what_it_can_prove": "When the named entry exits successfully, the executed commands and their non-zero assertions passed under the declared trigger and prerequisites.",
         "what_it_cannot_prove": [
-          "it does not execute a contract/schema/decoder assertion for this surface",
           "it does not prove real browser rendering or interaction for this surface",
           "it does not prove ORM persistence, permissions or business-state outcome",
           "it does not prove behavior outside the assertions encoded by the executed files",
@@ -232,10 +231,11 @@
         "local.quick"
       ],
       "layer_hints": [
+        "L1",
         "L3",
         "L4"
       ],
-      "line_count": 232,
+      "line_count": 267,
       "path": "addons/smart_construction_core/core_extension_intent_handlers.py",
       "resource_dependencies": [],
       "summary": "",
@@ -461,7 +461,7 @@
         "L3",
         "L4"
       ],
-      "line_count": 781,
+      "line_count": 785,
       "path": "addons/smart_construction_core/handlers/boq_dangerous_import.py",
       "resource_dependencies": [
         {
@@ -573,7 +573,7 @@
         "L1",
         "L3"
       ],
-      "line_count": 225,
+      "line_count": 227,
       "path": "addons/smart_construction_core/handlers/boq_export_request.py",
       "resource_dependencies": [
         {
@@ -706,7 +706,7 @@
         "L3",
         "L4"
       ],
-      "line_count": 56,
+      "line_count": 58,
       "path": "addons/smart_construction_core/handlers/dashboard_company_enter.py",
       "resource_dependencies": [
         {
@@ -821,7 +821,7 @@
         "L3",
         "L4"
       ],
-      "line_count": 510,
+      "line_count": 514,
       "path": "addons/smart_construction_core/handlers/my_work_complete.py",
       "resource_dependencies": [
         {
@@ -936,7 +936,7 @@
         "L3",
         "L4"
       ],
-      "line_count": 424,
+      "line_count": 426,
       "path": "addons/smart_construction_core/handlers/overview_rich_text_patch.py",
       "resource_dependencies": [
         {
@@ -1052,7 +1052,7 @@
         "L1",
         "L3"
       ],
-      "line_count": 140,
+      "line_count": 142,
       "path": "addons/smart_construction_core/handlers/visualization_chart_fetch.py",
       "resource_dependencies": [
         {
@@ -1185,7 +1185,7 @@
         "L1",
         "L4"
       ],
-      "line_count": 55,
+      "line_count": 57,
       "path": "addons/smart_construction_core/handlers/workspace_home_enter.py",
       "resource_dependencies": [
         {
@@ -3183,6 +3183,7 @@
             "script:frontend/apps/web/scripts/designer_draft_ownership_test.mjs",
             "script:frontend/apps/web/scripts/designer_popup_readiness_test.mjs",
             "script:scripts/verify/backend_contract_boundary_guard.py",
+            "script:scripts/verify/business_category_retirement_guard.py",
             "script:scripts/verify/business_config_user_language_guard.py",
             "script:scripts/verify/lowcode_config_boundary_guard.py"
           ],
@@ -3643,117 +3644,6 @@
         "duplicate_or_overlap": {
           "reason": "shared invocation is not proof of duplicate assertion coverage",
           "shared_invocation_candidates": [
-            "script:frontend/apps/web/scripts/canonical_navigation_model_test.ts",
-            "script:frontend/apps/web/scripts/navigation_menu_keyboard_test.ts",
-            "script:frontend/apps/web/scripts/scenario_surface_parser_test.ts",
-            "script:scripts/verify/frontend_navigation_shell_guard.py",
-            "script:scripts/verify/test_frontend_navigation_shell_guard.py"
-          ],
-          "status": "UNKNOWN"
-        },
-        "evidence_profile": {
-          "duplicate_or_overlap": {
-            "level": "unknown",
-            "reason": "assertion/obligation graph not built in P4-00"
-          },
-          "execution_edges": {
-            "basis": "workflow/Make recipe/registry declaration",
-            "level": "observed_declaration",
-            "transitive_runtime_calls": "unknown"
-          },
-          "layer_hints": {
-            "is_obligation": false,
-            "level": "static_inference"
-          },
-          "resource_dependencies": {
-            "level": "unknown",
-            "runtime_verified": false,
-            "source": "not_statically_detected"
-          },
-          "semantic_responsibility": {
-            "level": "declared_metadata",
-            "manual_reviewed": false,
-            "source": "module docstring/header comment"
-          }
-        },
-        "responsibility_status": "partially_characterized_not_assertion_verified",
-        "services_and_database_dependencies": [
-          {
-            "evidence_tokens": [],
-            "kind": "not_statically_detected"
-          }
-        ],
-        "what_it_actually_executes": [
-          "python_executed: addons/smart_construction_core/tests/test_business_category_entry_policy.py through make verify.frontend.navigation_shell.unit"
-        ],
-        "what_it_can_prove": "When the named entry exits successfully, the executed commands and their non-zero assertions passed under the declared trigger and prerequisites.",
-        "what_it_cannot_prove": [
-          "it does not prove real browser rendering or interaction for this surface",
-          "it does not prove ORM persistence, permissions or business-state outcome",
-          "it does not prove behavior outside the assertions encoded by the executed files",
-          "it does not make historical PASS evidence current when declared inputs, identity or environment changed"
-        ],
-        "what_it_verifies": "Industry configuration entry authority; no Odoo registry or database.",
-        "what_triggers_it": {
-          "gate_anchors": [
-            "verify.frontend.pr.unit",
-            "verify.frontend.release.audit"
-          ],
-          "lanes": [
-            "remote.frontend.full",
-            "remote.frontend.standard"
-          ],
-          "make_targets": [
-            "verify.frontend.navigation_shell.unit"
-          ]
-        }
-      },
-      "execution_modes": [
-        "python_executed"
-      ],
-      "execution_role": "test",
-      "gate_anchors": [
-        "verify.frontend.pr.unit",
-        "verify.frontend.release.audit"
-      ],
-      "id": "script:addons/smart_construction_core/tests/test_business_category_entry_policy.py",
-      "invoked_by_make_targets": [
-        "verify.frontend.navigation_shell.unit"
-      ],
-      "lanes": [
-        "remote.frontend.full",
-        "remote.frontend.standard"
-      ],
-      "layer_hints": [
-        "L1",
-        "L3",
-        "L4"
-      ],
-      "line_count": 106,
-      "path": "addons/smart_construction_core/tests/test_business_category_entry_policy.py",
-      "resource_dependencies": [],
-      "summary": "Industry configuration entry authority; no Odoo registry or database.",
-      "summary_source": "module docstring/header comment",
-      "type": "executed_file"
-    },
-    {
-      "automatic_gate": true,
-      "boundary_answers": {
-        "answer_grades": {
-          "defects_it_can_detect": "conservative_inference",
-          "duplicate_or_overlap": "unknown",
-          "services_and_database_dependencies": "unknown",
-          "what_it_actually_executes": "observed_recipe_reference",
-          "what_it_can_prove": "conservative_boundary",
-          "what_it_cannot_prove": "conservative_boundary",
-          "what_it_verifies": "declared_metadata",
-          "what_triggers_it": "observed_declaration"
-        },
-        "call_chain_status": "direct_recipe_or_workflow_reference_only",
-        "defects_it_can_detect": "A violation of declarations in the executed files, subject to the unknown transitive-call and assertion analysis recorded here",
-        "duplicate_or_overlap": {
-          "reason": "shared invocation is not proof of duplicate assertion coverage",
-          "shared_invocation_candidates": [
             "script:addons/smart_construction_scene/tests/test_action_only_scene_semantic_supply.py",
             "script:addons/smart_construction_scene/tests/test_enterprise_readiness_contract.py",
             "script:addons/smart_construction_scene/tests/test_scene_registry_yaml_asset_merge.py",
@@ -3843,7 +3733,7 @@
         "L3",
         "L4"
       ],
-      "line_count": 298,
+      "line_count": 305,
       "path": "addons/smart_construction_core/tests/test_enterprise_setup_native_contracts.py",
       "resource_dependencies": [],
       "summary": "Static contract audit for the five enterprise initialization entries.",
@@ -4089,7 +3979,7 @@
         "L3",
         "L4"
       ],
-      "line_count": 834,
+      "line_count": 827,
       "path": "addons/smart_construction_core/tests/test_p0_contract_producer_p0a.py",
       "resource_dependencies": [
         {
@@ -5017,7 +4907,7 @@
         "L3",
         "L4"
       ],
-      "line_count": 1501,
+      "line_count": 1458,
       "path": "addons/smart_construction_scene/tests/test_action_only_scene_semantic_supply.py",
       "resource_dependencies": [],
       "summary": "",
@@ -5360,7 +5250,7 @@
         "L3",
         "L4"
       ],
-      "line_count": 2935,
+      "line_count": 2942,
       "path": "addons/smart_construction_scene/tests/test_tenant_scene_activation.py",
       "resource_dependencies": [
         {
@@ -5852,7 +5742,7 @@
         "L3",
         "L4"
       ],
-      "line_count": 99,
+      "line_count": 100,
       "path": "addons/smart_core/controllers/platform_duty_controller.py",
       "resource_dependencies": [],
       "summary": "Declared platform duty surface endpoint (ADR-007 D6). ``GET /api/ops/platform-duty`` returns the duty surface a *verified* platform control administrator holds. The authorization decision is not re-implemented here: :func:`smart_core.controllers.platform_ops_controller._platform_env` performs the same three checks as every other platform control route (trusted platform-control instance, token identity audience, current platform permission) and raises :class:`AccessDenied` otherwise. The payload comes from :mod:`.core.platform_duty_contract`; the controller only projects it. No physical database name is emitted -- the surface carries the logical ``namespace_id`` and a boolean ``trusted_instance_verified``.",
@@ -5966,7 +5856,7 @@
         "L3",
         "L4"
       ],
-      "line_count": 251,
+      "line_count": 252,
       "path": "addons/smart_core/controllers/platform_ops_controller.py",
       "resource_dependencies": [
         {
@@ -6199,7 +6089,7 @@
         "L3",
         "L4"
       ],
-      "line_count": 307,
+      "line_count": 311,
       "path": "addons/smart_core/core/contract_lifecycle.py",
       "resource_dependencies": [],
       "summary": "",
@@ -8353,7 +8243,7 @@
         "L3",
         "L4"
       ],
-      "line_count": 7714,
+      "line_count": 7960,
       "path": "addons/smart_core/core/unified_page_contract_v2_assembler.py",
       "resource_dependencies": [
         {
@@ -8954,6 +8844,8 @@
         "duplicate_or_overlap": {
           "reason": "shared invocation is not proof of duplicate assertion coverage",
           "shared_invocation_candidates": [
+            "script:addons/smart_core/tests/test_admin_predicate_split.py",
+            "script:addons/smart_core/tests/test_app_shell_boundaries.py",
             "script:addons/smart_core/tests/test_delivery_menu_entry_target.py",
             "script:addons/smart_core/tests/test_menu_acl_carrier_authorization.py",
             "script:addons/smart_core/tests/test_navigation_entry_target.py",
@@ -9050,7 +8942,7 @@
         "L3",
         "L4"
       ],
-      "line_count": 3574,
+      "line_count": 3409,
       "path": "addons/smart_core/delivery/menu_service.py",
       "resource_dependencies": [
         {
@@ -9637,7 +9529,7 @@
         "L3",
         "L4"
       ],
-      "line_count": 2750,
+      "line_count": 2780,
       "path": "addons/smart_core/handlers/api_data.py",
       "resource_dependencies": [
         {
@@ -9755,7 +9647,7 @@
       "layer_hints": [
         "L3"
       ],
-      "line_count": 384,
+      "line_count": 386,
       "path": "addons/smart_core/handlers/chatter_post.py",
       "resource_dependencies": [
         {
@@ -9878,7 +9770,7 @@
         "L3",
         "L4"
       ],
-      "line_count": 1120,
+      "line_count": 1108,
       "path": "addons/smart_core/handlers/execute_button.py",
       "resource_dependencies": [
         {
@@ -9990,7 +9882,7 @@
       "layer_hints": [
         "L3"
       ],
-      "line_count": 181,
+      "line_count": 183,
       "path": "addons/smart_core/handlers/file_upload.py",
       "resource_dependencies": [
         {
@@ -10111,7 +10003,7 @@
       "layer_hints": [
         "L4"
       ],
-      "line_count": 60,
+      "line_count": 62,
       "path": "addons/smart_core/handlers/platform_capability_catalog.py",
       "resource_dependencies": [
         {
@@ -10131,7 +10023,7 @@
         "answer_grades": {
           "defects_it_can_detect": "conservative_inference",
           "duplicate_or_overlap": "unknown",
-          "services_and_database_dependencies": "static_inference",
+          "services_and_database_dependencies": "unknown",
           "what_it_actually_executes": "observed_recipe_reference",
           "what_it_can_prove": "conservative_boundary",
           "what_it_cannot_prove": "conservative_boundary",
@@ -10180,9 +10072,9 @@
             "level": "static_inference"
           },
           "resource_dependencies": {
-            "level": "static_inference",
+            "level": "unknown",
             "runtime_verified": false,
-            "source": "keyword/source scan"
+            "source": "not_statically_detected"
           },
           "semantic_responsibility": {
             "level": "unknown",
@@ -10193,10 +10085,8 @@
         "responsibility_status": "unknown",
         "services_and_database_dependencies": [
           {
-            "evidence_tokens": [
-              "self.env"
-            ],
-            "kind": "database"
+            "evidence_tokens": [],
+            "kind": "not_statically_detected"
           }
         ],
         "what_it_actually_executes": [
@@ -10244,16 +10134,9 @@
       "layer_hints": [
         "L1"
       ],
-      "line_count": 170,
+      "line_count": 166,
       "path": "addons/smart_core/handlers/scene_health.py",
-      "resource_dependencies": [
-        {
-          "evidence_tokens": [
-            "self.env"
-          ],
-          "kind": "database"
-        }
-      ],
+      "resource_dependencies": [],
       "summary": "",
       "summary_source": "not_declared",
       "type": "executed_file"
@@ -10380,7 +10263,7 @@
         "L3",
         "L4"
       ],
-      "line_count": 1948,
+      "line_count": 1947,
       "path": "addons/smart_core/handlers/system_init.py",
       "resource_dependencies": [
         {
@@ -10639,7 +10522,7 @@
         "L3",
         "L4"
       ],
-      "line_count": 4850,
+      "line_count": 4518,
       "path": "addons/smart_core/handlers/ui_contract_v2.py",
       "resource_dependencies": [
         {
@@ -11706,7 +11589,7 @@
         "L3",
         "L4"
       ],
-      "line_count": 540,
+      "line_count": 552,
       "path": "addons/smart_core/security/intent_permission.py",
       "resource_dependencies": [
         {
@@ -11718,6 +11601,129 @@
       ],
       "summary": "",
       "summary_source": "not_declared",
+      "type": "executed_file"
+    },
+    {
+      "automatic_gate": true,
+      "boundary_answers": {
+        "answer_grades": {
+          "defects_it_can_detect": "conservative_inference",
+          "duplicate_or_overlap": "unknown",
+          "services_and_database_dependencies": "static_inference",
+          "what_it_actually_executes": "observed_recipe_reference",
+          "what_it_can_prove": "conservative_boundary",
+          "what_it_cannot_prove": "conservative_boundary",
+          "what_it_verifies": "declared_metadata",
+          "what_triggers_it": "observed_declaration"
+        },
+        "call_chain_status": "direct_recipe_or_workflow_reference_only",
+        "defects_it_can_detect": "A violation of declarations in the executed files, subject to the unknown transitive-call and assertion analysis recorded here",
+        "duplicate_or_overlap": {
+          "reason": "shared invocation is not proof of duplicate assertion coverage",
+          "shared_invocation_candidates": [
+            "script:addons/smart_core/delivery/menu_service.py",
+            "script:addons/smart_core/tests/test_app_shell_boundaries.py",
+            "script:addons/smart_core/tests/test_delivery_menu_entry_target.py",
+            "script:addons/smart_core/tests/test_menu_acl_carrier_authorization.py",
+            "script:addons/smart_core/tests/test_navigation_entry_target.py",
+            "script:addons/smart_core/tests/test_platform_minimum_nav_contract.py",
+            "script:addons/smart_core/tests/test_system_init_extension_fact_merger.py",
+            "script:addons/smart_core/tests/test_system_init_final_route_authority_static.py",
+            "script:addons/smart_core/tests/test_system_init_payload_builder_semantics.py"
+          ],
+          "status": "UNKNOWN"
+        },
+        "evidence_profile": {
+          "duplicate_or_overlap": {
+            "level": "unknown",
+            "reason": "assertion/obligation graph not built in P4-00"
+          },
+          "execution_edges": {
+            "basis": "workflow/Make recipe/registry declaration",
+            "level": "observed_declaration",
+            "transitive_runtime_calls": "unknown"
+          },
+          "layer_hints": {
+            "is_obligation": false,
+            "level": "static_inference"
+          },
+          "resource_dependencies": {
+            "level": "static_inference",
+            "runtime_verified": false,
+            "source": "keyword/source scan"
+          },
+          "semantic_responsibility": {
+            "level": "declared_metadata",
+            "manual_reviewed": false,
+            "source": "module docstring/header comment"
+          }
+        },
+        "responsibility_status": "partially_characterized_not_assertion_verified",
+        "services_and_database_dependencies": [
+          {
+            "evidence_tokens": [
+              "self.env"
+            ],
+            "kind": "database"
+          }
+        ],
+        "what_it_actually_executes": [
+          "python_executed: addons/smart_core/tests/test_admin_predicate_split.py through make verify.backend.navigation_delivery.unit"
+        ],
+        "what_it_can_prove": "When the named entry exits successfully, the executed commands and their non-zero assertions passed under the declared trigger and prerequisites.",
+        "what_it_cannot_prove": [
+          "it does not prove real browser rendering or interaction for this surface",
+          "it does not prove behavior outside the assertions encoded by the executed files",
+          "it does not make historical PASS evidence current when declared inputs, identity or environment changed"
+        ],
+        "what_it_verifies": "ADR-007 batch B: tenant configuration admin vs platform control admin. The first batch-B attempt made ``user_is_platform_admin`` mean \"group AND platform-control instance\" and applied it everywhere. That closed every product/industry bypass on a Demo database, because the Demo ``admin`` holds the configuration group but is not running on the platform-control instance. These tests pin the corrected split: ``user_is_tenant_config_admin`` -> group check in the current tenant database ``user_is_platform_control_admin``-> group + declared platform-control instance Namespace isolation is NOT implemented here.",
+        "what_triggers_it": {
+          "gate_anchors": [
+            "verify.frontend.pr.unit",
+            "verify.frontend.release.audit"
+          ],
+          "lanes": [
+            "remote.frontend.full",
+            "remote.frontend.standard"
+          ],
+          "make_targets": [
+            "verify.backend.navigation_delivery.unit"
+          ]
+        }
+      },
+      "execution_modes": [
+        "python_executed"
+      ],
+      "execution_role": "test",
+      "gate_anchors": [
+        "verify.frontend.pr.unit",
+        "verify.frontend.release.audit"
+      ],
+      "id": "script:addons/smart_core/tests/test_admin_predicate_split.py",
+      "invoked_by_make_targets": [
+        "verify.backend.navigation_delivery.unit"
+      ],
+      "lanes": [
+        "remote.frontend.full",
+        "remote.frontend.standard"
+      ],
+      "layer_hints": [
+        "L1",
+        "L3",
+        "L4"
+      ],
+      "line_count": 303,
+      "path": "addons/smart_core/tests/test_admin_predicate_split.py",
+      "resource_dependencies": [
+        {
+          "evidence_tokens": [
+            "self.env"
+          ],
+          "kind": "database"
+        }
+      ],
+      "summary": "ADR-007 batch B: tenant configuration admin vs platform control admin. The first batch-B attempt made ``user_is_platform_admin`` mean \"group AND platform-control instance\" and applied it everywhere. That closed every product/industry bypass on a Demo database, because the Demo ``admin`` holds the configuration group but is not running on the platform-control instance. These tests pin the corrected split: ``user_is_tenant_config_admin`` -> group check in the current tenant database ``user_is_platform_control_admin``-> group + declared platform-control instance Namespace isolation is NOT implemented here.",
+      "summary_source": "module docstring/header comment",
       "type": "executed_file"
     },
     {
@@ -11967,6 +11973,7 @@
             "script:frontend/apps/web/scripts/designer_draft_ownership_test.mjs",
             "script:frontend/apps/web/scripts/designer_popup_readiness_test.mjs",
             "script:scripts/verify/backend_contract_boundary_guard.py",
+            "script:scripts/verify/business_category_retirement_guard.py",
             "script:scripts/verify/business_config_user_language_guard.py",
             "script:scripts/verify/lowcode_config_boundary_guard.py"
           ],
@@ -12051,7 +12058,7 @@
       "layer_hints": [
         "L3"
       ],
-      "line_count": 345,
+      "line_count": 362,
       "path": "addons/smart_core/tests/test_api_data_write_id_boundaries.py",
       "resource_dependencies": [
         {
@@ -12322,6 +12329,129 @@
         "answer_grades": {
           "defects_it_can_detect": "conservative_inference",
           "duplicate_or_overlap": "unknown",
+          "services_and_database_dependencies": "static_inference",
+          "what_it_actually_executes": "observed_recipe_reference",
+          "what_it_can_prove": "conservative_boundary",
+          "what_it_cannot_prove": "conservative_boundary",
+          "what_it_verifies": "unknown",
+          "what_triggers_it": "observed_declaration"
+        },
+        "call_chain_status": "direct_recipe_or_workflow_reference_only",
+        "defects_it_can_detect": "A violation of declarations in the executed files, subject to the unknown transitive-call and assertion analysis recorded here",
+        "duplicate_or_overlap": {
+          "reason": "shared invocation is not proof of duplicate assertion coverage",
+          "shared_invocation_candidates": [
+            "script:addons/smart_core/delivery/menu_service.py",
+            "script:addons/smart_core/tests/test_admin_predicate_split.py",
+            "script:addons/smart_core/tests/test_delivery_menu_entry_target.py",
+            "script:addons/smart_core/tests/test_menu_acl_carrier_authorization.py",
+            "script:addons/smart_core/tests/test_navigation_entry_target.py",
+            "script:addons/smart_core/tests/test_platform_minimum_nav_contract.py",
+            "script:addons/smart_core/tests/test_system_init_extension_fact_merger.py",
+            "script:addons/smart_core/tests/test_system_init_final_route_authority_static.py",
+            "script:addons/smart_core/tests/test_system_init_payload_builder_semantics.py"
+          ],
+          "status": "UNKNOWN"
+        },
+        "evidence_profile": {
+          "duplicate_or_overlap": {
+            "level": "unknown",
+            "reason": "assertion/obligation graph not built in P4-00"
+          },
+          "execution_edges": {
+            "basis": "workflow/Make recipe/registry declaration",
+            "level": "observed_declaration",
+            "transitive_runtime_calls": "unknown"
+          },
+          "layer_hints": {
+            "is_obligation": false,
+            "level": "static_inference"
+          },
+          "resource_dependencies": {
+            "level": "static_inference",
+            "runtime_verified": false,
+            "source": "keyword/source scan"
+          },
+          "semantic_responsibility": {
+            "level": "unknown",
+            "manual_reviewed": false,
+            "source": "not_declared"
+          }
+        },
+        "responsibility_status": "unknown",
+        "services_and_database_dependencies": [
+          {
+            "evidence_tokens": [
+              "self.env"
+            ],
+            "kind": "database"
+          }
+        ],
+        "what_it_actually_executes": [
+          "python_executed: addons/smart_core/tests/test_app_shell_boundaries.py through make verify.backend.navigation_delivery.unit"
+        ],
+        "what_it_can_prove": "When the named entry exits successfully, the executed commands and their non-zero assertions passed under the declared trigger and prerequisites.",
+        "what_it_cannot_prove": [
+          "it does not prove real browser rendering or interaction for this surface",
+          "it does not prove behavior outside the assertions encoded by the executed files",
+          "it does not make historical PASS evidence current when declared inputs, identity or environment changed"
+        ],
+        "what_it_verifies": "addons/smart_core/tests/test_app_shell_boundaries.py: no stable semantic summary is declared; assertion scope requires source tracing",
+        "what_triggers_it": {
+          "gate_anchors": [
+            "verify.frontend.pr.unit",
+            "verify.frontend.release.audit"
+          ],
+          "lanes": [
+            "remote.frontend.full",
+            "remote.frontend.standard"
+          ],
+          "make_targets": [
+            "verify.backend.navigation_delivery.unit"
+          ]
+        }
+      },
+      "execution_modes": [
+        "python_executed"
+      ],
+      "execution_role": "test",
+      "gate_anchors": [
+        "verify.frontend.pr.unit",
+        "verify.frontend.release.audit"
+      ],
+      "id": "script:addons/smart_core/tests/test_app_shell_boundaries.py",
+      "invoked_by_make_targets": [
+        "verify.backend.navigation_delivery.unit"
+      ],
+      "lanes": [
+        "remote.frontend.full",
+        "remote.frontend.standard"
+      ],
+      "layer_hints": [
+        "L1",
+        "L3",
+        "L4"
+      ],
+      "line_count": 322,
+      "path": "addons/smart_core/tests/test_app_shell_boundaries.py",
+      "resource_dependencies": [
+        {
+          "evidence_tokens": [
+            "self.env"
+          ],
+          "kind": "database"
+        }
+      ],
+      "summary": "",
+      "summary_source": "not_declared",
+      "type": "executed_file"
+    },
+    {
+      "automatic_gate": true,
+      "boundary_answers": {
+        "answer_grades": {
+          "defects_it_can_detect": "conservative_inference",
+          "duplicate_or_overlap": "unknown",
           "services_and_database_dependencies": "unknown",
           "what_it_actually_executes": "observed_recipe_reference",
           "what_it_can_prove": "conservative_boundary",
@@ -12348,6 +12478,7 @@
             "script:frontend/apps/web/scripts/designer_draft_ownership_test.mjs",
             "script:frontend/apps/web/scripts/designer_popup_readiness_test.mjs",
             "script:scripts/verify/backend_contract_boundary_guard.py",
+            "script:scripts/verify/business_category_retirement_guard.py",
             "script:scripts/verify/business_config_user_language_guard.py",
             "script:scripts/verify/lowcode_config_boundary_guard.py"
           ],
@@ -12431,7 +12562,7 @@
         "L1",
         "L3"
       ],
-      "line_count": 216,
+      "line_count": 225,
       "path": "addons/smart_core/tests/test_backend_contract_boundaries.py",
       "resource_dependencies": [],
       "summary": "",
@@ -12726,6 +12857,7 @@
             "script:frontend/apps/web/scripts/designer_draft_ownership_test.mjs",
             "script:frontend/apps/web/scripts/designer_popup_readiness_test.mjs",
             "script:scripts/verify/backend_contract_boundary_guard.py",
+            "script:scripts/verify/business_category_retirement_guard.py",
             "script:scripts/verify/business_config_user_language_guard.py",
             "script:scripts/verify/lowcode_config_boundary_guard.py"
           ],
@@ -12850,6 +12982,7 @@
             "script:frontend/apps/web/scripts/designer_draft_ownership_test.mjs",
             "script:frontend/apps/web/scripts/designer_popup_readiness_test.mjs",
             "script:scripts/verify/backend_contract_boundary_guard.py",
+            "script:scripts/verify/business_category_retirement_guard.py",
             "script:scripts/verify/business_config_user_language_guard.py",
             "script:scripts/verify/lowcode_config_boundary_guard.py"
           ],
@@ -12936,7 +13069,7 @@
         "L3",
         "L4"
       ],
-      "line_count": 1165,
+      "line_count": 1187,
       "path": "addons/smart_core/tests/test_business_config_surface.py",
       "resource_dependencies": [
         {
@@ -13171,7 +13304,7 @@
         "L3",
         "L4"
       ],
-      "line_count": 345,
+      "line_count": 341,
       "path": "addons/smart_core/tests/test_contract_lifecycle.py",
       "resource_dependencies": [
         {
@@ -13446,6 +13579,8 @@
           "reason": "shared invocation is not proof of duplicate assertion coverage",
           "shared_invocation_candidates": [
             "script:addons/smart_core/delivery/menu_service.py",
+            "script:addons/smart_core/tests/test_admin_predicate_split.py",
+            "script:addons/smart_core/tests/test_app_shell_boundaries.py",
             "script:addons/smart_core/tests/test_menu_acl_carrier_authorization.py",
             "script:addons/smart_core/tests/test_navigation_entry_target.py",
             "script:addons/smart_core/tests/test_platform_minimum_nav_contract.py",
@@ -13537,7 +13672,7 @@
         "L1",
         "L3"
       ],
-      "line_count": 2021,
+      "line_count": 2015,
       "path": "addons/smart_core/tests/test_delivery_menu_entry_target.py",
       "resource_dependencies": [
         {
@@ -13697,6 +13832,7 @@
             "script:frontend/apps/web/scripts/designer_draft_ownership_test.mjs",
             "script:frontend/apps/web/scripts/designer_popup_readiness_test.mjs",
             "script:scripts/verify/backend_contract_boundary_guard.py",
+            "script:scripts/verify/business_category_retirement_guard.py",
             "script:scripts/verify/business_config_user_language_guard.py",
             "script:scripts/verify/lowcode_config_boundary_guard.py"
           ],
@@ -13782,7 +13918,7 @@
         "L3",
         "L4"
       ],
-      "line_count": 3441,
+      "line_count": 3454,
       "path": "addons/smart_core/tests/test_form_field_configuration_params.py",
       "resource_dependencies": [
         {
@@ -13999,7 +14135,7 @@
         "L1",
         "L3"
       ],
-      "line_count": 364,
+      "line_count": 365,
       "path": "addons/smart_core/tests/test_identity_resolver_entry_target.py",
       "resource_dependencies": [],
       "summary": "",
@@ -14116,7 +14252,7 @@
         "L3",
         "L4"
       ],
-      "line_count": 655,
+      "line_count": 672,
       "path": "addons/smart_core/tests/test_intent_permission_operation_policy.py",
       "resource_dependencies": [
         {
@@ -14232,7 +14368,7 @@
         "L3",
         "L4"
       ],
-      "line_count": 1578,
+      "line_count": 1505,
       "path": "addons/smart_core/tests/test_load_contract_response_cache.py",
       "resource_dependencies": [],
       "summary": "",
@@ -14258,6 +14394,8 @@
           "reason": "shared invocation is not proof of duplicate assertion coverage",
           "shared_invocation_candidates": [
             "script:addons/smart_core/delivery/menu_service.py",
+            "script:addons/smart_core/tests/test_admin_predicate_split.py",
+            "script:addons/smart_core/tests/test_app_shell_boundaries.py",
             "script:addons/smart_core/tests/test_delivery_menu_entry_target.py",
             "script:addons/smart_core/tests/test_navigation_entry_target.py",
             "script:addons/smart_core/tests/test_platform_minimum_nav_contract.py",
@@ -14393,6 +14531,7 @@
             "script:frontend/apps/web/scripts/designer_draft_ownership_test.mjs",
             "script:frontend/apps/web/scripts/designer_popup_readiness_test.mjs",
             "script:scripts/verify/backend_contract_boundary_guard.py",
+            "script:scripts/verify/business_category_retirement_guard.py",
             "script:scripts/verify/business_config_user_language_guard.py",
             "script:scripts/verify/lowcode_config_boundary_guard.py"
           ],
@@ -14477,7 +14616,7 @@
         "L1",
         "L3"
       ],
-      "line_count": 3188,
+      "line_count": 3183,
       "path": "addons/smart_core/tests/test_menu_configuration_audit.py",
       "resource_dependencies": [
         {
@@ -14830,7 +14969,7 @@
         "L3",
         "L4"
       ],
-      "line_count": 1655,
+      "line_count": 1665,
       "path": "addons/smart_core/tests/test_native_view_parser_surfaces.py",
       "resource_dependencies": [],
       "summary": "",
@@ -14957,7 +15096,7 @@
         "L1",
         "L3"
       ],
-      "line_count": 330,
+      "line_count": 344,
       "path": "addons/smart_core/tests/test_native_widget_contract_bridge.py",
       "resource_dependencies": [],
       "summary": "P0 bridge tests: parsed native widget -> platform contract meaning.",
@@ -15091,6 +15230,8 @@
           "reason": "shared invocation is not proof of duplicate assertion coverage",
           "shared_invocation_candidates": [
             "script:addons/smart_core/delivery/menu_service.py",
+            "script:addons/smart_core/tests/test_admin_predicate_split.py",
+            "script:addons/smart_core/tests/test_app_shell_boundaries.py",
             "script:addons/smart_core/tests/test_delivery_menu_entry_target.py",
             "script:addons/smart_core/tests/test_menu_acl_carrier_authorization.py",
             "script:addons/smart_core/tests/test_native_modifier.py",
@@ -15294,7 +15435,7 @@
         "L2",
         "L3"
       ],
-      "line_count": 298,
+      "line_count": 306,
       "path": "addons/smart_core/tests/test_node_component_capabilities.py",
       "resource_dependencies": [],
       "summary": "Offline protocol and real handler boundary tests; no browser/database.",
@@ -15949,6 +16090,8 @@
           "reason": "shared invocation is not proof of duplicate assertion coverage",
           "shared_invocation_candidates": [
             "script:addons/smart_core/delivery/menu_service.py",
+            "script:addons/smart_core/tests/test_admin_predicate_split.py",
+            "script:addons/smart_core/tests/test_app_shell_boundaries.py",
             "script:addons/smart_core/tests/test_delivery_menu_entry_target.py",
             "script:addons/smart_core/tests/test_menu_acl_carrier_authorization.py",
             "script:addons/smart_core/tests/test_navigation_entry_target.py",
@@ -16505,7 +16648,7 @@
       "layer_hints": [
         "L1"
       ],
-      "line_count": 175,
+      "line_count": 182,
       "path": "addons/smart_core/tests/test_scene_health_params.py",
       "resource_dependencies": [
         {
@@ -16731,7 +16874,7 @@
         "L2",
         "L3"
       ],
-      "line_count": 534,
+      "line_count": 533,
       "path": "addons/smart_core/tests/test_scene_ready_contract_builder_semantic_consumption.py",
       "resource_dependencies": [],
       "summary": "",
@@ -16875,6 +17018,8 @@
           "reason": "shared invocation is not proof of duplicate assertion coverage",
           "shared_invocation_candidates": [
             "script:addons/smart_core/delivery/menu_service.py",
+            "script:addons/smart_core/tests/test_admin_predicate_split.py",
+            "script:addons/smart_core/tests/test_app_shell_boundaries.py",
             "script:addons/smart_core/tests/test_delivery_menu_entry_target.py",
             "script:addons/smart_core/tests/test_menu_acl_carrier_authorization.py",
             "script:addons/smart_core/tests/test_navigation_entry_target.py",
@@ -16962,7 +17107,7 @@
       "layer_hints": [
         "L3"
       ],
-      "line_count": 157,
+      "line_count": 158,
       "path": "addons/smart_core/tests/test_system_init_extension_fact_merger.py",
       "resource_dependencies": [],
       "summary": "",
@@ -16988,6 +17133,8 @@
           "reason": "shared invocation is not proof of duplicate assertion coverage",
           "shared_invocation_candidates": [
             "script:addons/smart_core/delivery/menu_service.py",
+            "script:addons/smart_core/tests/test_admin_predicate_split.py",
+            "script:addons/smart_core/tests/test_app_shell_boundaries.py",
             "script:addons/smart_core/tests/test_delivery_menu_entry_target.py",
             "script:addons/smart_core/tests/test_menu_acl_carrier_authorization.py",
             "script:addons/smart_core/tests/test_navigation_entry_target.py",
@@ -17075,7 +17222,7 @@
       "layer_hints": [
         "L3"
       ],
-      "line_count": 178,
+      "line_count": 184,
       "path": "addons/smart_core/tests/test_system_init_final_route_authority_static.py",
       "resource_dependencies": [],
       "summary": "",
@@ -17101,6 +17248,8 @@
           "reason": "shared invocation is not proof of duplicate assertion coverage",
           "shared_invocation_candidates": [
             "script:addons/smart_core/delivery/menu_service.py",
+            "script:addons/smart_core/tests/test_admin_predicate_split.py",
+            "script:addons/smart_core/tests/test_app_shell_boundaries.py",
             "script:addons/smart_core/tests/test_delivery_menu_entry_target.py",
             "script:addons/smart_core/tests/test_menu_acl_carrier_authorization.py",
             "script:addons/smart_core/tests/test_navigation_entry_target.py",
@@ -17189,7 +17338,7 @@
         "L3",
         "L4"
       ],
-      "line_count": 773,
+      "line_count": 822,
       "path": "addons/smart_core/tests/test_system_init_payload_builder_semantics.py",
       "resource_dependencies": [],
       "summary": "",
@@ -17841,7 +17990,7 @@
         "L3",
         "L4"
       ],
-      "line_count": 6920,
+      "line_count": 6751,
       "path": "addons/smart_core/tests/test_ui_contract_v2_boundaries.py",
       "resource_dependencies": [
         {
@@ -18222,7 +18371,7 @@
         "L3",
         "L4"
       ],
-      "line_count": 1009,
+      "line_count": 1013,
       "path": "addons/smart_core/tests/test_unified_page_contract_v2_kanban_action_registry.py",
       "resource_dependencies": [],
       "summary": "",
@@ -18342,7 +18491,7 @@
         "L3",
         "L4"
       ],
-      "line_count": 6391,
+      "line_count": 6606,
       "path": "addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py",
       "resource_dependencies": [
         {
@@ -18618,6 +18767,7 @@
             "script:frontend/apps/web/scripts/designer_draft_ownership_test.mjs",
             "script:frontend/apps/web/scripts/designer_popup_readiness_test.mjs",
             "script:scripts/verify/backend_contract_boundary_guard.py",
+            "script:scripts/verify/business_category_retirement_guard.py",
             "script:scripts/verify/business_config_user_language_guard.py",
             "script:scripts/verify/lowcode_config_boundary_guard.py"
           ],
@@ -20505,6 +20655,7 @@
             "script:frontend/apps/web/scripts/designer_draft_ownership_test.mjs",
             "script:frontend/apps/web/scripts/designer_popup_readiness_test.mjs",
             "script:scripts/verify/backend_contract_boundary_guard.py",
+            "script:scripts/verify/business_category_retirement_guard.py",
             "script:scripts/verify/business_config_user_language_guard.py",
             "script:scripts/verify/lowcode_config_boundary_guard.py"
           ],
@@ -20625,6 +20776,7 @@
             "script:frontend/apps/web/scripts/designer_draft_ownership_test.mjs",
             "script:frontend/apps/web/scripts/designer_popup_readiness_test.mjs",
             "script:scripts/verify/backend_contract_boundary_guard.py",
+            "script:scripts/verify/business_category_retirement_guard.py",
             "script:scripts/verify/business_config_user_language_guard.py",
             "script:scripts/verify/lowcode_config_boundary_guard.py"
           ],
@@ -20756,6 +20908,7 @@
             "script:frontend/apps/web/scripts/designer_draft_ownership_test.mjs",
             "script:frontend/apps/web/scripts/designer_popup_readiness_test.mjs",
             "script:scripts/verify/backend_contract_boundary_guard.py",
+            "script:scripts/verify/business_category_retirement_guard.py",
             "script:scripts/verify/business_config_user_language_guard.py",
             "script:scripts/verify/lowcode_config_boundary_guard.py"
           ],
@@ -21051,7 +21204,7 @@
         "L3",
         "L4"
       ],
-      "line_count": 5216,
+      "line_count": 5233,
       "path": "frontend/apps/web/scripts/canonical_form_presenter_test.ts",
       "resource_dependencies": [
         {
@@ -21091,7 +21244,6 @@
         "duplicate_or_overlap": {
           "reason": "shared invocation is not proof of duplicate assertion coverage",
           "shared_invocation_candidates": [
-            "script:addons/smart_construction_core/tests/test_business_category_entry_policy.py",
             "script:frontend/apps/web/scripts/navigation_menu_keyboard_test.ts",
             "script:frontend/apps/web/scripts/scenario_surface_parser_test.ts",
             "script:scripts/verify/frontend_navigation_shell_guard.py",
@@ -21622,7 +21774,7 @@
         "L3",
         "L4"
       ],
-      "line_count": 864,
+      "line_count": 920,
       "path": "frontend/apps/web/scripts/collection_view_semantics_test.ts",
       "resource_dependencies": [],
       "summary": "",
@@ -22043,7 +22195,7 @@
         "L3",
         "L4"
       ],
-      "line_count": 1259,
+      "line_count": 1305,
       "path": "frontend/apps/web/scripts/contract_header_action_presentation_test.ts",
       "resource_dependencies": [],
       "summary": "",
@@ -22277,7 +22429,7 @@
         "L3",
         "L4"
       ],
-      "line_count": 767,
+      "line_count": 774,
       "path": "frontend/apps/web/scripts/contract_v2_occurrence_authority_test.ts",
       "resource_dependencies": [
         {
@@ -22490,7 +22642,7 @@
         "L3",
         "L4"
       ],
-      "line_count": 779,
+      "line_count": 780,
       "path": "frontend/apps/web/scripts/create_record_user_journey_test.ts",
       "resource_dependencies": [],
       "summary": "",
@@ -22592,7 +22744,7 @@
         "L2",
         "L3"
       ],
-      "line_count": 251,
+      "line_count": 239,
       "path": "frontend/apps/web/scripts/cross_model_action_navigation_test.ts",
       "resource_dependencies": [],
       "summary": "",
@@ -22631,6 +22783,7 @@
             "script:frontend/apps/web/scripts/business_config_draft_scope_race_test.mjs",
             "script:frontend/apps/web/scripts/designer_popup_readiness_test.mjs",
             "script:scripts/verify/backend_contract_boundary_guard.py",
+            "script:scripts/verify/business_category_retirement_guard.py",
             "script:scripts/verify/business_config_user_language_guard.py",
             "script:scripts/verify/lowcode_config_boundary_guard.py"
           ],
@@ -22754,6 +22907,7 @@
             "script:frontend/apps/web/scripts/business_config_draft_scope_race_test.mjs",
             "script:frontend/apps/web/scripts/designer_draft_ownership_test.mjs",
             "script:scripts/verify/backend_contract_boundary_guard.py",
+            "script:scripts/verify/business_category_retirement_guard.py",
             "script:scripts/verify/business_config_user_language_guard.py",
             "script:scripts/verify/lowcode_config_boundary_guard.py"
           ],
@@ -24418,7 +24572,6 @@
         ],
         "what_it_can_prove": "When the named entry exits successfully, the executed commands and their non-zero assertions passed under the declared trigger and prerequisites.",
         "what_it_cannot_prove": [
-          "it does not execute a contract/schema/decoder assertion for this surface",
           "it does not prove real browser rendering or interaction for this surface",
           "it does not prove ORM persistence, permissions or business-state outcome",
           "it does not by itself establish delivery governance",
@@ -24453,10 +24606,11 @@
         "remote.frontend.full"
       ],
       "layer_hints": [
+        "L1",
         "L2",
         "L3"
       ],
-      "line_count": 68,
+      "line_count": 103,
       "path": "frontend/apps/web/scripts/native_collaboration_presentation_test.ts",
       "resource_dependencies": [],
       "summary": "",
@@ -24672,7 +24826,7 @@
       "layer_hints": [
         "L1"
       ],
-      "line_count": 86,
+      "line_count": 101,
       "path": "frontend/apps/web/scripts/native_modifier_test.ts",
       "resource_dependencies": [],
       "summary": "",
@@ -24908,7 +25062,6 @@
         "duplicate_or_overlap": {
           "reason": "shared invocation is not proof of duplicate assertion coverage",
           "shared_invocation_candidates": [
-            "script:addons/smart_construction_core/tests/test_business_category_entry_policy.py",
             "script:frontend/apps/web/scripts/canonical_navigation_model_test.ts",
             "script:frontend/apps/web/scripts/scenario_surface_parser_test.ts",
             "script:scripts/verify/frontend_navigation_shell_guard.py",
@@ -25451,9 +25604,7 @@
         "defects_it_can_detect": "A violation of declarations in the executed files, subject to the unknown transitive-call and assertion analysis recorded here",
         "duplicate_or_overlap": {
           "reason": "shared invocation is not proof of duplicate assertion coverage",
-          "shared_invocation_candidates": [
-            "script:scripts/verify/test_contract_fidelity_plan_guard.py"
-          ],
+          "shared_invocation_candidates": [],
           "status": "UNKNOWN"
         },
         "evidence_profile": {
@@ -25535,7 +25686,7 @@
         "L3",
         "L4"
       ],
-      "line_count": 820,
+      "line_count": 822,
       "path": "frontend/apps/web/scripts/p0_contract_producer_p0a_test.ts",
       "resource_dependencies": [],
       "summary": "",
@@ -27784,7 +27935,7 @@
         "L3",
         "L4"
       ],
-      "line_count": 453,
+      "line_count": 484,
       "path": "frontend/apps/web/scripts/professional_detail_collection_model_test.ts",
       "resource_dependencies": [],
       "summary": "",
@@ -28003,7 +28154,7 @@
         "L3",
         "L4"
       ],
-      "line_count": 547,
+      "line_count": 560,
       "path": "frontend/apps/web/scripts/professional_relation_lifecycle_model_test.ts",
       "resource_dependencies": [
         {
@@ -28699,10 +28850,9 @@
       ],
       "layer_hints": [
         "L1",
-        "L2",
         "L3"
       ],
-      "line_count": 168,
+      "line_count": 140,
       "path": "frontend/apps/web/scripts/relation_column_descriptor_authority_test.ts",
       "resource_dependencies": [],
       "summary": "",
@@ -28954,7 +29104,6 @@
         "duplicate_or_overlap": {
           "reason": "shared invocation is not proof of duplicate assertion coverage",
           "shared_invocation_candidates": [
-            "script:addons/smart_construction_core/tests/test_business_category_entry_policy.py",
             "script:frontend/apps/web/scripts/canonical_navigation_model_test.ts",
             "script:frontend/apps/web/scripts/navigation_menu_keyboard_test.ts",
             "script:scripts/verify/frontend_navigation_shell_guard.py",
@@ -31055,7 +31204,7 @@
           "what_it_actually_executes": "observed_recipe_reference",
           "what_it_can_prove": "conservative_boundary",
           "what_it_cannot_prove": "conservative_boundary",
-          "what_it_verifies": "unknown",
+          "what_it_verifies": "declared_metadata",
           "what_triggers_it": "observed_declaration"
         },
         "call_chain_status": "direct_recipe_or_workflow_reference_only",
@@ -31087,12 +31236,12 @@
             "source": "keyword/source scan"
           },
           "semantic_responsibility": {
-            "level": "unknown",
+            "level": "declared_metadata",
             "manual_reviewed": false,
-            "source": "not_declared"
+            "source": "module docstring/header comment"
           }
         },
-        "responsibility_status": "unknown",
+        "responsibility_status": "partially_characterized_not_assertion_verified",
         "services_and_database_dependencies": [
           {
             "evidence_tokens": [
@@ -31111,7 +31260,7 @@
           "it does not prove behavior outside the assertions encoded by the executed files",
           "it does not make historical PASS evidence current when declared inputs, identity or environment changed"
         ],
-        "what_it_verifies": "frontend/apps/web/scripts/workspace_scenario_lifecycle_test.ts: no stable semantic summary is declared; assertion scope requires source tracing",
+        "what_it_verifies": "eslint-disable vue/one-component-per-file -- lifecycle probes intentionally compose multiple inline test components",
         "what_triggers_it": {
           "gate_anchors": [
             "ci.local.quick.run",
@@ -31152,7 +31301,7 @@
         "L3",
         "L4"
       ],
-      "line_count": 1453,
+      "line_count": 1461,
       "path": "frontend/apps/web/scripts/workspace_scenario_lifecycle_test.ts",
       "resource_dependencies": [
         {
@@ -31162,8 +31311,8 @@
           "kind": "network"
         }
       ],
-      "summary": "",
-      "summary_source": "not_declared",
+      "summary": "eslint-disable vue/one-component-per-file -- lifecycle probes intentionally compose multiple inline test components",
+      "summary_source": "module docstring/header comment",
       "type": "executed_file"
     },
     {
@@ -31938,7 +32087,7 @@
         "L3",
         "L4"
       ],
-      "line_count": 528,
+      "line_count": 538,
       "path": "scripts/ci/backend_impact_plan.py",
       "resource_dependencies": [
         {
@@ -32066,7 +32215,7 @@
         "answer_grades": {
           "defects_it_can_detect": "conservative_inference",
           "duplicate_or_overlap": "unknown",
-          "services_and_database_dependencies": "static_inference",
+          "services_and_database_dependencies": "unknown",
           "what_it_actually_executes": "observed_recipe_reference",
           "what_it_can_prove": "conservative_boundary",
           "what_it_cannot_prove": "conservative_boundary",
@@ -32099,9 +32248,9 @@
             "level": "static_inference"
           },
           "resource_dependencies": {
-            "level": "static_inference",
+            "level": "unknown",
             "runtime_verified": false,
-            "source": "keyword/source scan"
+            "source": "not_statically_detected"
           },
           "semantic_responsibility": {
             "level": "declared_metadata",
@@ -32112,10 +32261,8 @@
         "responsibility_status": "partially_characterized_not_assertion_verified",
         "services_and_database_dependencies": [
           {
-            "evidence_tokens": [
-              "docker-compose"
-            ],
-            "kind": "container"
+            "evidence_tokens": [],
+            "kind": "not_statically_detected"
           }
         ],
         "what_it_actually_executes": [
@@ -32165,16 +32312,9 @@
         "L3",
         "L4"
       ],
-      "line_count": 663,
+      "line_count": 789,
       "path": "scripts/ci/ci_risk_classifier.py",
-      "resource_dependencies": [
-        {
-          "evidence_tokens": [
-            "docker-compose"
-          ],
-          "kind": "container"
-        }
-      ],
+      "resource_dependencies": [],
       "summary": "Classify a change set into a fail-closed CI risk lane.",
       "summary_source": "module docstring/header comment",
       "type": "executed_file"
@@ -34153,7 +34293,7 @@
         "L3",
         "L4"
       ],
-      "line_count": 271,
+      "line_count": 256,
       "path": "scripts/ci/summarize_test_inventory.py",
       "resource_dependencies": [],
       "summary": "",
@@ -34271,7 +34411,7 @@
         "L3",
         "L4"
       ],
-      "line_count": 479,
+      "line_count": 506,
       "path": "scripts/ci/test_backend_changed_test_coverage.py",
       "resource_dependencies": [
         {
@@ -34473,7 +34613,6 @@
         ],
         "what_it_can_prove": "When the named entry exits successfully, the executed commands and their non-zero assertions passed under the declared trigger and prerequisites.",
         "what_it_cannot_prove": [
-          "it does not execute a contract/schema/decoder assertion for this surface",
           "it does not prove real browser rendering or interaction for this surface",
           "it does not prove ORM persistence, permissions or business-state outcome",
           "it does not prove behavior outside the assertions encoded by the executed files",
@@ -34511,10 +34650,11 @@
         "remote.professional.backend.verify"
       ],
       "layer_hints": [
+        "L1",
         "L3",
         "L4"
       ],
-      "line_count": 1100,
+      "line_count": 1756,
       "path": "scripts/ci/test_backend_suite_plan.py",
       "resource_dependencies": [
         {
@@ -34657,7 +34797,7 @@
         "L3",
         "L4"
       ],
-      "line_count": 1073,
+      "line_count": 1147,
       "path": "scripts/ci/test_backend_test_receipt.py",
       "resource_dependencies": [
         {
@@ -34811,7 +34951,7 @@
         "L3",
         "L4"
       ],
-      "line_count": 939,
+      "line_count": 986,
       "path": "scripts/ci/test_backend_test_suite_dispatch_contract.py",
       "resource_dependencies": [
         {
@@ -34936,7 +35076,7 @@
         "L3",
         "L4"
       ],
-      "line_count": 587,
+      "line_count": 651,
       "path": "scripts/ci/test_ci_path_ownership.py",
       "resource_dependencies": [],
       "summary": "",
@@ -34996,6 +35136,12 @@
         "services_and_database_dependencies": [
           {
             "evidence_tokens": [
+              "TransactionCase"
+            ],
+            "kind": "database"
+          },
+          {
+            "evidence_tokens": [
               "docker-compose"
             ],
             "kind": "container"
@@ -35013,7 +35159,6 @@
         "what_it_can_prove": "When the named entry exits successfully, the executed commands and their non-zero assertions passed under the declared trigger and prerequisites.",
         "what_it_cannot_prove": [
           "it does not prove real browser rendering or interaction for this surface",
-          "it does not prove ORM persistence, permissions or business-state outcome",
           "it does not prove behavior outside the assertions encoded by the executed files",
           "it does not make historical PASS evidence current when declared inputs, identity or environment changed"
         ],
@@ -35053,9 +35198,15 @@
         "L3",
         "L4"
       ],
-      "line_count": 716,
+      "line_count": 878,
       "path": "scripts/ci/test_ci_risk_classifier.py",
       "resource_dependencies": [
+        {
+          "evidence_tokens": [
+            "TransactionCase"
+          ],
+          "kind": "database"
+        },
         {
           "evidence_tokens": [
             "docker-compose"
@@ -35206,7 +35357,7 @@
         "L3",
         "L4"
       ],
-      "line_count": 1265,
+      "line_count": 1409,
       "path": "scripts/ci/test_ci_risk_workflow_contract.py",
       "resource_dependencies": [
         {
@@ -35364,6 +35515,121 @@
       "resource_dependencies": [],
       "summary": "Line budgets report debt without hiding broken inventory configuration.",
       "summary_source": "module docstring/header comment",
+      "type": "executed_file"
+    },
+    {
+      "automatic_gate": true,
+      "boundary_answers": {
+        "answer_grades": {
+          "defects_it_can_detect": "conservative_inference",
+          "duplicate_or_overlap": "unknown",
+          "services_and_database_dependencies": "static_inference",
+          "what_it_actually_executes": "observed_recipe_reference",
+          "what_it_can_prove": "conservative_boundary",
+          "what_it_cannot_prove": "conservative_boundary",
+          "what_it_verifies": "unknown",
+          "what_triggers_it": "observed_declaration"
+        },
+        "call_chain_status": "direct_recipe_or_workflow_reference_only",
+        "defects_it_can_detect": "A violation of declarations in the executed files, subject to the unknown transitive-call and assertion analysis recorded here",
+        "duplicate_or_overlap": {
+          "reason": "shared invocation is not proof of duplicate assertion coverage",
+          "shared_invocation_candidates": [],
+          "status": "UNKNOWN"
+        },
+        "evidence_profile": {
+          "duplicate_or_overlap": {
+            "level": "unknown",
+            "reason": "assertion/obligation graph not built in P4-00"
+          },
+          "execution_edges": {
+            "basis": "workflow/Make recipe/registry declaration",
+            "level": "observed_declaration",
+            "transitive_runtime_calls": "unknown"
+          },
+          "layer_hints": {
+            "is_obligation": false,
+            "level": "static_inference"
+          },
+          "resource_dependencies": {
+            "level": "static_inference",
+            "runtime_verified": false,
+            "source": "keyword/source scan"
+          },
+          "semantic_responsibility": {
+            "level": "unknown",
+            "manual_reviewed": false,
+            "source": "not_declared"
+          }
+        },
+        "responsibility_status": "unknown",
+        "services_and_database_dependencies": [
+          {
+            "evidence_tokens": [
+              "pnpm"
+            ],
+            "kind": "frontend_toolchain"
+          }
+        ],
+        "what_it_actually_executes": [
+          "python_executed: scripts/ci/test_contract_mechanism_impact.py through make verify.contract.mechanism_impact.unit"
+        ],
+        "what_it_can_prove": "When the named entry exits successfully, the executed commands and their non-zero assertions passed under the declared trigger and prerequisites.",
+        "what_it_cannot_prove": [
+          "it does not prove real browser rendering or interaction for this surface",
+          "it does not prove ORM persistence, permissions or business-state outcome",
+          "it does not prove behavior outside the assertions encoded by the executed files",
+          "it does not make historical PASS evidence current when declared inputs, identity or environment changed"
+        ],
+        "what_it_verifies": "scripts/ci/test_contract_mechanism_impact.py: no stable semantic summary is declared; assertion scope requires source tracing",
+        "what_triggers_it": {
+          "gate_anchors": [
+            "ci.local.quick.run",
+            "ci.professional.backend.shard-verify"
+          ],
+          "lanes": [
+            "local.quick",
+            "remote.professional.backend.verify"
+          ],
+          "make_targets": [
+            "verify.contract.mechanism_impact.unit"
+          ]
+        }
+      },
+      "execution_modes": [
+        "python_executed"
+      ],
+      "execution_role": "test",
+      "gate_anchors": [
+        "ci.local.quick.run",
+        "ci.professional.backend.shard-verify"
+      ],
+      "id": "script:scripts/ci/test_contract_mechanism_impact.py",
+      "invoked_by_make_targets": [
+        "verify.contract.mechanism_impact.unit"
+      ],
+      "lanes": [
+        "local.quick",
+        "remote.professional.backend.verify"
+      ],
+      "layer_hints": [
+        "L1",
+        "L2",
+        "L3",
+        "L4"
+      ],
+      "line_count": 315,
+      "path": "scripts/ci/test_contract_mechanism_impact.py",
+      "resource_dependencies": [
+        {
+          "evidence_tokens": [
+            "pnpm"
+          ],
+          "kind": "frontend_toolchain"
+        }
+      ],
+      "summary": "",
+      "summary_source": "not_declared",
       "type": "executed_file"
     },
     {
@@ -36768,8 +37034,8 @@
           }
         ],
         "what_it_actually_executes": [
-          "node_executed: scripts/dev/frontend_acceptance_operation_entry.sh through make backend.acceptance.up, make db.frontend.acceptance.ensure, make frontend.acceptance.down, make frontend.acceptance.up, make verify.frontend.delivery_hardening.release.browser, make verify.frontend.page_identity.browser, make verify.frontend.role_release_projection",
-          "shell_executed: scripts/dev/frontend_acceptance_operation_entry.sh through make backend.acceptance.up, make db.frontend.acceptance.ensure, make frontend.acceptance.down, make frontend.acceptance.up, make verify.frontend.delivery_hardening.release.browser, make verify.frontend.page_identity.browser, make verify.frontend.role_release_projection"
+          "node_executed: scripts/dev/frontend_acceptance_operation_entry.sh through make backend.acceptance.up, make frontend.acceptance.down, make frontend.acceptance.up, make verify.frontend.delivery_hardening.release.browser, make verify.frontend.page_identity.browser, make verify.frontend.role_release_projection",
+          "shell_executed: scripts/dev/frontend_acceptance_operation_entry.sh through make backend.acceptance.up, make frontend.acceptance.down, make frontend.acceptance.up, make verify.frontend.delivery_hardening.release.browser, make verify.frontend.page_identity.browser, make verify.frontend.role_release_projection"
         ],
         "what_it_can_prove": "When the named entry exits successfully, the executed commands and their non-zero assertions passed under the declared trigger and prerequisites.",
         "what_it_cannot_prove": [
@@ -36788,7 +37054,6 @@
           ],
           "make_targets": [
             "backend.acceptance.up",
-            "db.frontend.acceptance.ensure",
             "frontend.acceptance.down",
             "frontend.acceptance.up",
             "verify.frontend.delivery_hardening.release.browser",
@@ -36808,7 +37073,6 @@
       "id": "script:scripts/dev/frontend_acceptance_operation_entry.sh",
       "invoked_by_make_targets": [
         "backend.acceptance.up",
-        "db.frontend.acceptance.ensure",
         "frontend.acceptance.down",
         "frontend.acceptance.up",
         "verify.frontend.delivery_hardening.release.browser",
@@ -36841,6 +37105,109 @@
           "kind": "network"
         }
       ],
+      "summary": "",
+      "summary_source": "not_declared",
+      "type": "executed_file"
+    },
+    {
+      "automatic_gate": true,
+      "boundary_answers": {
+        "answer_grades": {
+          "defects_it_can_detect": "conservative_inference",
+          "duplicate_or_overlap": "unknown",
+          "services_and_database_dependencies": "unknown",
+          "what_it_actually_executes": "observed_recipe_reference",
+          "what_it_can_prove": "conservative_boundary",
+          "what_it_cannot_prove": "conservative_boundary",
+          "what_it_verifies": "unknown",
+          "what_triggers_it": "observed_declaration"
+        },
+        "call_chain_status": "direct_recipe_or_workflow_reference_only",
+        "defects_it_can_detect": "A violation of declarations in the executed files, subject to the unknown transitive-call and assertion analysis recorded here",
+        "duplicate_or_overlap": {
+          "reason": "shared invocation is not proof of duplicate assertion coverage",
+          "shared_invocation_candidates": [
+            "script:scripts/verify/frontend_release_audit.py",
+            "script:scripts/verify/frontend_static_release_audit.py"
+          ],
+          "status": "UNKNOWN"
+        },
+        "evidence_profile": {
+          "duplicate_or_overlap": {
+            "level": "unknown",
+            "reason": "assertion/obligation graph not built in P4-00"
+          },
+          "execution_edges": {
+            "basis": "workflow/Make recipe/registry declaration",
+            "level": "observed_declaration",
+            "transitive_runtime_calls": "unknown"
+          },
+          "layer_hints": {
+            "is_obligation": false,
+            "level": "static_inference"
+          },
+          "resource_dependencies": {
+            "level": "unknown",
+            "runtime_verified": false,
+            "source": "not_statically_detected"
+          },
+          "semantic_responsibility": {
+            "level": "unknown",
+            "manual_reviewed": false,
+            "source": "not_declared"
+          }
+        },
+        "responsibility_status": "unknown",
+        "services_and_database_dependencies": [
+          {
+            "evidence_tokens": [],
+            "kind": "not_statically_detected"
+          }
+        ],
+        "what_it_actually_executes": [
+          "python_executed: scripts/dev/frontend_release_acceptance_database.sh through make verify.frontend.release.audit"
+        ],
+        "what_it_can_prove": "When the named entry exits successfully, the executed commands and their non-zero assertions passed under the declared trigger and prerequisites.",
+        "what_it_cannot_prove": [
+          "it does not execute a contract/schema/decoder assertion for this surface",
+          "it does not prove real browser rendering or interaction for this surface",
+          "it does not prove ORM persistence, permissions or business-state outcome",
+          "it does not prove behavior outside the assertions encoded by the executed files",
+          "it does not make historical PASS evidence current when declared inputs, identity or environment changed"
+        ],
+        "what_it_verifies": "scripts/dev/frontend_release_acceptance_database.sh: no stable semantic summary is declared; assertion scope requires source tracing",
+        "what_triggers_it": {
+          "gate_anchors": [
+            "verify.frontend.release.audit"
+          ],
+          "lanes": [
+            "remote.frontend.full"
+          ],
+          "make_targets": [
+            "verify.frontend.release.audit"
+          ]
+        }
+      },
+      "execution_modes": [
+        "python_executed"
+      ],
+      "execution_role": "tool_or_orchestrator",
+      "gate_anchors": [
+        "verify.frontend.release.audit"
+      ],
+      "id": "script:scripts/dev/frontend_release_acceptance_database.sh",
+      "invoked_by_make_targets": [
+        "verify.frontend.release.audit"
+      ],
+      "lanes": [
+        "remote.frontend.full"
+      ],
+      "layer_hints": [
+        "L4"
+      ],
+      "line_count": 15,
+      "path": "scripts/dev/frontend_release_acceptance_database.sh",
+      "resource_dependencies": [],
       "summary": "",
       "summary_source": "not_declared",
       "type": "executed_file"
@@ -37148,7 +37515,7 @@
           }
         ],
         "what_it_actually_executes": [
-          "compiled: scripts/ops/acceptance_evolution_integration.py through make verify.acceptance.evolution.binding"
+          "compiled: scripts/ops/acceptance_evolution_integration.py through make verify.acceptance.evolution.binding.unit"
         ],
         "what_it_can_prove": "When the named entry exits successfully, the executed commands and their non-zero assertions passed under the declared trigger and prerequisites.",
         "what_it_cannot_prove": [
@@ -37168,7 +37535,7 @@
             "remote.professional.backend.verify"
           ],
           "make_targets": [
-            "verify.acceptance.evolution.binding"
+            "verify.acceptance.evolution.binding.unit"
           ]
         }
       },
@@ -37182,7 +37549,7 @@
       ],
       "id": "script:scripts/ops/acceptance_evolution_integration.py",
       "invoked_by_make_targets": [
-        "verify.acceptance.evolution.binding"
+        "verify.acceptance.evolution.binding.unit"
       ],
       "lanes": [
         "local.quick",
@@ -37258,7 +37625,7 @@
           }
         ],
         "what_it_actually_executes": [
-          "compiled: scripts/ops/acceptance_evolution_record.py through make verify.acceptance.evolution.binding"
+          "compiled: scripts/ops/acceptance_evolution_record.py through make verify.acceptance.evolution.binding.unit"
         ],
         "what_it_can_prove": "When the named entry exits successfully, the executed commands and their non-zero assertions passed under the declared trigger and prerequisites.",
         "what_it_cannot_prove": [
@@ -37278,7 +37645,7 @@
             "remote.professional.backend.verify"
           ],
           "make_targets": [
-            "verify.acceptance.evolution.binding"
+            "verify.acceptance.evolution.binding.unit"
           ]
         }
       },
@@ -37292,7 +37659,7 @@
       ],
       "id": "script:scripts/ops/acceptance_evolution_record.py",
       "invoked_by_make_targets": [
-        "verify.acceptance.evolution.binding"
+        "verify.acceptance.evolution.binding.unit"
       ],
       "lanes": [
         "local.quick",
@@ -42661,8 +43028,8 @@
           }
         ],
         "what_it_actually_executes": [
-          "compiled: scripts/verify/acceptance_evolution_binding_guard.py through make acceptance.evolution.plan, make verify.acceptance.evolution.binding",
-          "python_executed: scripts/verify/acceptance_evolution_binding_guard.py through make acceptance.evolution.plan, make verify.acceptance.evolution.binding"
+          "compiled: scripts/verify/acceptance_evolution_binding_guard.py through make acceptance.evolution.plan, make verify.acceptance.evolution.binding.unit",
+          "python_executed: scripts/verify/acceptance_evolution_binding_guard.py through make acceptance.evolution.plan, make verify.acceptance.evolution.binding.unit"
         ],
         "what_it_can_prove": "When the named entry exits successfully, the executed commands and their non-zero assertions passed under the declared trigger and prerequisites.",
         "what_it_cannot_prove": [
@@ -42683,7 +43050,7 @@
           ],
           "make_targets": [
             "acceptance.evolution.plan",
-            "verify.acceptance.evolution.binding"
+            "verify.acceptance.evolution.binding.unit"
           ]
         }
       },
@@ -42699,7 +43066,7 @@
       "id": "script:scripts/verify/acceptance_evolution_binding_guard.py",
       "invoked_by_make_targets": [
         "acceptance.evolution.plan",
-        "verify.acceptance.evolution.binding"
+        "verify.acceptance.evolution.binding.unit"
       ],
       "lanes": [
         "local.quick",
@@ -43340,6 +43707,7 @@
             "script:frontend/apps/web/scripts/business_config_draft_scope_race_test.mjs",
             "script:frontend/apps/web/scripts/designer_draft_ownership_test.mjs",
             "script:frontend/apps/web/scripts/designer_popup_readiness_test.mjs",
+            "script:scripts/verify/business_category_retirement_guard.py",
             "script:scripts/verify/business_config_user_language_guard.py",
             "script:scripts/verify/lowcode_config_boundary_guard.py"
           ],
@@ -43916,7 +44284,7 @@
         "L3",
         "L4"
       ],
-      "line_count": 433,
+      "line_count": 436,
       "path": "scripts/verify/baseline_iteration_execution_policy_guard.py",
       "resource_dependencies": [
         {
@@ -44074,6 +44442,132 @@
             "script:frontend/apps/web/scripts/designer_draft_ownership_test.mjs",
             "script:frontend/apps/web/scripts/designer_popup_readiness_test.mjs",
             "script:scripts/verify/backend_contract_boundary_guard.py",
+            "script:scripts/verify/business_config_user_language_guard.py",
+            "script:scripts/verify/lowcode_config_boundary_guard.py"
+          ],
+          "status": "UNKNOWN"
+        },
+        "evidence_profile": {
+          "duplicate_or_overlap": {
+            "level": "unknown",
+            "reason": "assertion/obligation graph not built in P4-00"
+          },
+          "execution_edges": {
+            "basis": "workflow/Make recipe/registry declaration",
+            "level": "observed_declaration",
+            "transitive_runtime_calls": "unknown"
+          },
+          "layer_hints": {
+            "is_obligation": false,
+            "level": "static_inference"
+          },
+          "resource_dependencies": {
+            "level": "unknown",
+            "runtime_verified": false,
+            "source": "not_statically_detected"
+          },
+          "semantic_responsibility": {
+            "level": "declared_metadata",
+            "manual_reviewed": false,
+            "source": "module docstring/header comment"
+          }
+        },
+        "responsibility_status": "partially_characterized_not_assertion_verified",
+        "services_and_database_dependencies": [
+          {
+            "evidence_tokens": [],
+            "kind": "not_statically_detected"
+          }
+        ],
+        "what_it_actually_executes": [
+          "compiled: scripts/verify/business_category_retirement_guard.py through make verify.business_config.unit",
+          "python_executed: scripts/verify/business_category_retirement_guard.py through make verify.business_config.unit"
+        ],
+        "what_it_can_prove": "When the named entry exits successfully, the executed commands and their non-zero assertions passed under the declared trigger and prerequisites.",
+        "what_it_cannot_prove": [
+          "it does not execute a contract/schema/decoder assertion for this surface",
+          "it does not prove real browser rendering or interaction for this surface",
+          "it does not prove ORM persistence, permissions or business-state outcome",
+          "it does not by itself establish delivery governance",
+          "it does not prove behavior outside the assertions encoded by the executed files",
+          "it does not make historical PASS evidence current when declared inputs, identity or environment changed"
+        ],
+        "what_it_verifies": "Fail closed if the retired business-category fact source reappears.",
+        "what_triggers_it": {
+          "gate_anchors": [
+            "verify.frontend.pr.unit",
+            "verify.frontend.release.audit"
+          ],
+          "lanes": [
+            "remote.frontend.full",
+            "remote.frontend.standard"
+          ],
+          "make_targets": [
+            "verify.business_config.unit"
+          ]
+        }
+      },
+      "execution_modes": [
+        "compiled",
+        "python_executed"
+      ],
+      "execution_role": "guard_or_probe",
+      "gate_anchors": [
+        "verify.frontend.pr.unit",
+        "verify.frontend.release.audit"
+      ],
+      "id": "script:scripts/verify/business_category_retirement_guard.py",
+      "invoked_by_make_targets": [
+        "verify.business_config.unit"
+      ],
+      "lanes": [
+        "remote.frontend.full",
+        "remote.frontend.standard"
+      ],
+      "layer_hints": [
+        "L3"
+      ],
+      "line_count": 162,
+      "path": "scripts/verify/business_category_retirement_guard.py",
+      "resource_dependencies": [],
+      "summary": "Fail closed if the retired business-category fact source reappears.",
+      "summary_source": "module docstring/header comment",
+      "type": "executed_file"
+    },
+    {
+      "automatic_gate": true,
+      "boundary_answers": {
+        "answer_grades": {
+          "defects_it_can_detect": "conservative_inference",
+          "duplicate_or_overlap": "unknown",
+          "services_and_database_dependencies": "unknown",
+          "what_it_actually_executes": "observed_recipe_reference",
+          "what_it_can_prove": "conservative_boundary",
+          "what_it_cannot_prove": "conservative_boundary",
+          "what_it_verifies": "declared_metadata",
+          "what_triggers_it": "observed_declaration"
+        },
+        "call_chain_status": "direct_recipe_or_workflow_reference_only",
+        "defects_it_can_detect": "A violation of declarations in the executed files, subject to the unknown transitive-call and assertion analysis recorded here",
+        "duplicate_or_overlap": {
+          "reason": "shared invocation is not proof of duplicate assertion coverage",
+          "shared_invocation_candidates": [
+            "script:addons/smart_construction_core/tests/test_approval_policy_configuration_handler.py",
+            "script:addons/smart_core/tests/test_api_data_write_id_boundaries.py",
+            "script:addons/smart_core/tests/test_backend_contract_boundaries.py",
+            "script:addons/smart_core/tests/test_backend_contract_boundary_guard.py",
+            "script:addons/smart_core/tests/test_business_config_contract_schema.py",
+            "script:addons/smart_core/tests/test_business_config_surface.py",
+            "script:addons/smart_core/tests/test_form_field_configuration_params.py",
+            "script:addons/smart_core/tests/test_menu_configuration_audit.py",
+            "script:addons/smart_core/tests/test_view_contract_presence.py",
+            "script:frontend/apps/web/scripts/business_config_change_set_presentation_test.ts",
+            "script:frontend/apps/web/scripts/business_config_context_race_test.mjs",
+            "script:frontend/apps/web/scripts/business_config_draft_scope_race_test.mjs",
+            "script:frontend/apps/web/scripts/designer_draft_ownership_test.mjs",
+            "script:frontend/apps/web/scripts/designer_popup_readiness_test.mjs",
+            "script:scripts/verify/backend_contract_boundary_guard.py",
+            "script:scripts/verify/business_category_retirement_guard.py",
             "script:scripts/verify/lowcode_config_boundary_guard.py"
           ],
           "status": "UNKNOWN"
@@ -45284,7 +45778,7 @@
         "L3",
         "L4"
       ],
-      "line_count": 181,
+      "line_count": 166,
       "path": "scripts/verify/construction_core_extension_contract_normalizers_split_guard.py",
       "resource_dependencies": [],
       "summary": "",
@@ -45495,7 +45989,6 @@
         ],
         "what_it_can_prove": "When the named entry exits successfully, the executed commands and their non-zero assertions passed under the declared trigger and prerequisites.",
         "what_it_cannot_prove": [
-          "it does not execute a contract/schema/decoder assertion for this surface",
           "it does not prove real browser rendering or interaction for this surface",
           "it does not prove ORM persistence, permissions or business-state outcome",
           "it does not prove behavior outside the assertions encoded by the executed files",
@@ -45533,10 +46026,11 @@
         "remote.professional.backend.verify"
       ],
       "layer_hints": [
+        "L1",
         "L3",
         "L4"
       ],
-      "line_count": 221,
+      "line_count": 237,
       "path": "scripts/verify/construction_core_extension_intent_handlers_split_guard.py",
       "resource_dependencies": [],
       "summary": "",
@@ -46054,7 +46548,7 @@
         "L3",
         "L4"
       ],
-      "line_count": 119,
+      "line_count": 107,
       "path": "scripts/verify/construction_core_extension_relation_entry_policy_split_guard.py",
       "resource_dependencies": [],
       "summary": "",
@@ -46183,7 +46677,7 @@
         "L3",
         "L4"
       ],
-      "line_count": 223,
+      "line_count": 222,
       "path": "scripts/verify/construction_core_extension_responsibility_map_guard.py",
       "resource_dependencies": [
         {
@@ -46277,6 +46771,7 @@
         ],
         "what_it_can_prove": "When the named entry exits successfully, the executed commands and their non-zero assertions passed under the declared trigger and prerequisites.",
         "what_it_cannot_prove": [
+          "it does not execute a contract/schema/decoder assertion for this surface",
           "it does not prove real browser rendering or interaction for this surface",
           "it does not prove behavior outside the assertions encoded by the executed files",
           "it does not make historical PASS evidence current when declared inputs, identity or environment changed"
@@ -46313,11 +46808,10 @@
         "remote.professional.backend.verify"
       ],
       "layer_hints": [
-        "L1",
         "L3",
         "L4"
       ],
-      "line_count": 170,
+      "line_count": 160,
       "path": "scripts/verify/construction_core_extension_service_builders_split_guard.py",
       "resource_dependencies": [
         {
@@ -46463,7 +46957,7 @@
         "answer_grades": {
           "defects_it_can_detect": "conservative_inference",
           "duplicate_or_overlap": "unknown",
-          "services_and_database_dependencies": "unknown",
+          "services_and_database_dependencies": "static_inference",
           "what_it_actually_executes": "observed_recipe_reference",
           "what_it_can_prove": "conservative_boundary",
           "what_it_cannot_prove": "conservative_boundary",
@@ -46494,9 +46988,9 @@
             "level": "static_inference"
           },
           "resource_dependencies": {
-            "level": "unknown",
+            "level": "static_inference",
             "runtime_verified": false,
-            "source": "not_statically_detected"
+            "source": "keyword/source scan"
           },
           "semantic_responsibility": {
             "level": "declared_metadata",
@@ -46507,8 +47001,10 @@
         "responsibility_status": "partially_characterized_not_assertion_verified",
         "services_and_database_dependencies": [
           {
-            "evidence_tokens": [],
-            "kind": "not_statically_detected"
+            "evidence_tokens": [
+              "pnpm"
+            ],
+            "kind": "frontend_toolchain"
           }
         ],
         "what_it_actually_executes": [
@@ -46556,12 +47052,20 @@
       ],
       "layer_hints": [
         "L1",
+        "L2",
         "L3",
         "L4"
       ],
-      "line_count": 322,
+      "line_count": 356,
       "path": "scripts/verify/contract_fidelity_plan_guard.py",
-      "resource_dependencies": [],
+      "resource_dependencies": [
+        {
+          "evidence_tokens": [
+            "pnpm"
+          ],
+          "kind": "frontend_toolchain"
+        }
+      ],
       "summary": "Fail-closed consistency guard for the FE-CONTRACT-FIDELITY-02 plan. This guard validates planning artifacts only. It does not implement or claim the future Contract Fidelity Guard, and it does not inspect product behavior.",
       "summary_source": "module docstring/header comment",
       "type": "executed_file"
@@ -52561,6 +53065,12 @@
           },
           {
             "evidence_tokens": [
+              "requests."
+            ],
+            "kind": "network"
+          },
+          {
+            "evidence_tokens": [
               "artifacts/"
             ],
             "kind": "filesystem_evidence"
@@ -52607,7 +53117,7 @@
         "L3",
         "L4"
       ],
-      "line_count": 1568,
+      "line_count": 1692,
       "path": "scripts/verify/frontend_delivery_hardening_browser.mjs",
       "resource_dependencies": [
         {
@@ -52630,6 +53140,12 @@
             "node_modules"
           ],
           "kind": "frontend_toolchain"
+        },
+        {
+          "evidence_tokens": [
+            "requests."
+          ],
+          "kind": "network"
         },
         {
           "evidence_tokens": [
@@ -52749,7 +53265,7 @@
         "L3",
         "L4"
       ],
-      "line_count": 5821,
+      "line_count": 6783,
       "path": "scripts/verify/frontend_dev_incremental.py",
       "resource_dependencies": [
         {
@@ -53761,7 +54277,6 @@
         "duplicate_or_overlap": {
           "reason": "shared invocation is not proof of duplicate assertion coverage",
           "shared_invocation_candidates": [
-            "script:addons/smart_construction_core/tests/test_business_category_entry_policy.py",
             "script:frontend/apps/web/scripts/canonical_navigation_model_test.ts",
             "script:frontend/apps/web/scripts/navigation_menu_keyboard_test.ts",
             "script:frontend/apps/web/scripts/scenario_surface_parser_test.ts",
@@ -54334,9 +54849,348 @@
         "remote.frontend.full"
       ],
       "layer_hints": [],
-      "line_count": 45,
+      "line_count": 68,
       "path": "scripts/verify/frontend_performance_budget.test.mjs",
       "resource_dependencies": [],
+      "summary": "",
+      "summary_source": "not_declared",
+      "type": "executed_file"
+    },
+    {
+      "automatic_gate": true,
+      "boundary_answers": {
+        "answer_grades": {
+          "defects_it_can_detect": "conservative_inference",
+          "duplicate_or_overlap": "unknown",
+          "services_and_database_dependencies": "unknown",
+          "what_it_actually_executes": "observed_recipe_reference",
+          "what_it_can_prove": "conservative_boundary",
+          "what_it_cannot_prove": "conservative_boundary",
+          "what_it_verifies": "unknown",
+          "what_triggers_it": "observed_declaration"
+        },
+        "call_chain_status": "direct_recipe_or_workflow_reference_only",
+        "defects_it_can_detect": "A violation of declarations in the executed files, subject to the unknown transitive-call and assertion analysis recorded here",
+        "duplicate_or_overlap": {
+          "reason": "shared invocation is not proof of duplicate assertion coverage",
+          "shared_invocation_candidates": [
+            "script:scripts/verify/frontend_performance_decision.test.mjs"
+          ],
+          "status": "UNKNOWN"
+        },
+        "evidence_profile": {
+          "duplicate_or_overlap": {
+            "level": "unknown",
+            "reason": "assertion/obligation graph not built in P4-00"
+          },
+          "execution_edges": {
+            "basis": "workflow/Make recipe/registry declaration",
+            "level": "observed_declaration",
+            "transitive_runtime_calls": "unknown"
+          },
+          "layer_hints": {
+            "is_obligation": false,
+            "level": "static_inference"
+          },
+          "resource_dependencies": {
+            "level": "unknown",
+            "runtime_verified": false,
+            "source": "not_statically_detected"
+          },
+          "semantic_responsibility": {
+            "level": "unknown",
+            "manual_reviewed": false,
+            "source": "not_declared"
+          }
+        },
+        "responsibility_status": "unknown",
+        "services_and_database_dependencies": [
+          {
+            "evidence_tokens": [],
+            "kind": "not_statically_detected"
+          }
+        ],
+        "what_it_actually_executes": [
+          "node_executed: scripts/verify/frontend_performance_decision.mjs through make verify.frontend.performance.decision.unit"
+        ],
+        "what_it_can_prove": "When the named entry exits successfully, the executed commands and their non-zero assertions passed under the declared trigger and prerequisites.",
+        "what_it_cannot_prove": [
+          "it does not prove real browser rendering or interaction for this surface",
+          "it does not prove ORM persistence, permissions or business-state outcome",
+          "it does not prove behavior outside the assertions encoded by the executed files",
+          "it does not make historical PASS evidence current when declared inputs, identity or environment changed"
+        ],
+        "what_it_verifies": "scripts/verify/frontend_performance_decision.mjs: no stable semantic summary is declared; assertion scope requires source tracing",
+        "what_triggers_it": {
+          "gate_anchors": [
+            "ci.local.quick.run",
+            "verify.frontend.release.audit"
+          ],
+          "lanes": [
+            "local.quick",
+            "remote.frontend.full"
+          ],
+          "make_targets": [
+            "verify.frontend.performance.decision.unit"
+          ]
+        }
+      },
+      "execution_modes": [
+        "node_executed"
+      ],
+      "execution_role": "guard_or_probe",
+      "gate_anchors": [
+        "ci.local.quick.run",
+        "verify.frontend.release.audit"
+      ],
+      "id": "script:scripts/verify/frontend_performance_decision.mjs",
+      "invoked_by_make_targets": [
+        "verify.frontend.performance.decision.unit"
+      ],
+      "lanes": [
+        "local.quick",
+        "remote.frontend.full"
+      ],
+      "layer_hints": [
+        "L1",
+        "L2",
+        "L4"
+      ],
+      "line_count": 665,
+      "path": "scripts/verify/frontend_performance_decision.mjs",
+      "resource_dependencies": [],
+      "summary": "",
+      "summary_source": "not_declared",
+      "type": "executed_file"
+    },
+    {
+      "automatic_gate": true,
+      "boundary_answers": {
+        "answer_grades": {
+          "defects_it_can_detect": "conservative_inference",
+          "duplicate_or_overlap": "unknown",
+          "services_and_database_dependencies": "static_inference",
+          "what_it_actually_executes": "observed_recipe_reference",
+          "what_it_can_prove": "conservative_boundary",
+          "what_it_cannot_prove": "conservative_boundary",
+          "what_it_verifies": "unknown",
+          "what_triggers_it": "observed_declaration"
+        },
+        "call_chain_status": "direct_recipe_or_workflow_reference_only",
+        "defects_it_can_detect": "A violation of declarations in the executed files, subject to the unknown transitive-call and assertion analysis recorded here",
+        "duplicate_or_overlap": {
+          "reason": "shared invocation is not proof of duplicate assertion coverage",
+          "shared_invocation_candidates": [
+            "script:scripts/verify/frontend_performance_decision.mjs"
+          ],
+          "status": "UNKNOWN"
+        },
+        "evidence_profile": {
+          "duplicate_or_overlap": {
+            "level": "unknown",
+            "reason": "assertion/obligation graph not built in P4-00"
+          },
+          "execution_edges": {
+            "basis": "workflow/Make recipe/registry declaration",
+            "level": "observed_declaration",
+            "transitive_runtime_calls": "unknown"
+          },
+          "layer_hints": {
+            "is_obligation": false,
+            "level": "static_inference"
+          },
+          "resource_dependencies": {
+            "level": "static_inference",
+            "runtime_verified": false,
+            "source": "keyword/source scan"
+          },
+          "semantic_responsibility": {
+            "level": "unknown",
+            "manual_reviewed": false,
+            "source": "not_declared"
+          }
+        },
+        "responsibility_status": "unknown",
+        "services_and_database_dependencies": [
+          {
+            "evidence_tokens": [
+              "http://"
+            ],
+            "kind": "network"
+          }
+        ],
+        "what_it_actually_executes": [
+          "node_executed: scripts/verify/frontend_performance_decision.test.mjs through make verify.frontend.performance.decision.unit"
+        ],
+        "what_it_can_prove": "When the named entry exits successfully, the executed commands and their non-zero assertions passed under the declared trigger and prerequisites.",
+        "what_it_cannot_prove": [
+          "it does not prove real browser rendering or interaction for this surface",
+          "it does not prove ORM persistence, permissions or business-state outcome",
+          "it does not by itself establish delivery governance",
+          "it does not prove behavior outside the assertions encoded by the executed files",
+          "it does not make historical PASS evidence current when declared inputs, identity or environment changed"
+        ],
+        "what_it_verifies": "scripts/verify/frontend_performance_decision.test.mjs: no stable semantic summary is declared; assertion scope requires source tracing",
+        "what_triggers_it": {
+          "gate_anchors": [
+            "ci.local.quick.run",
+            "verify.frontend.release.audit"
+          ],
+          "lanes": [
+            "local.quick",
+            "remote.frontend.full"
+          ],
+          "make_targets": [
+            "verify.frontend.performance.decision.unit"
+          ]
+        }
+      },
+      "execution_modes": [
+        "node_executed"
+      ],
+      "execution_role": "test",
+      "gate_anchors": [
+        "ci.local.quick.run",
+        "verify.frontend.release.audit"
+      ],
+      "id": "script:scripts/verify/frontend_performance_decision.test.mjs",
+      "invoked_by_make_targets": [
+        "verify.frontend.performance.decision.unit"
+      ],
+      "lanes": [
+        "local.quick",
+        "remote.frontend.full"
+      ],
+      "layer_hints": [
+        "L1",
+        "L2",
+        "L3"
+      ],
+      "line_count": 417,
+      "path": "scripts/verify/frontend_performance_decision.test.mjs",
+      "resource_dependencies": [
+        {
+          "evidence_tokens": [
+            "http://"
+          ],
+          "kind": "network"
+        }
+      ],
+      "summary": "",
+      "summary_source": "not_declared",
+      "type": "executed_file"
+    },
+    {
+      "automatic_gate": true,
+      "boundary_answers": {
+        "answer_grades": {
+          "defects_it_can_detect": "conservative_inference",
+          "duplicate_or_overlap": "unknown",
+          "services_and_database_dependencies": "static_inference",
+          "what_it_actually_executes": "observed_recipe_reference",
+          "what_it_can_prove": "conservative_boundary",
+          "what_it_cannot_prove": "conservative_boundary",
+          "what_it_verifies": "unknown",
+          "what_triggers_it": "observed_declaration"
+        },
+        "call_chain_status": "direct_recipe_or_workflow_reference_only",
+        "defects_it_can_detect": "A violation of declarations in the executed files, subject to the unknown transitive-call and assertion analysis recorded here",
+        "duplicate_or_overlap": {
+          "reason": "shared invocation is not proof of duplicate assertion coverage",
+          "shared_invocation_candidates": [
+            "script:scripts/verify/test_frontend_performance_gate.py"
+          ],
+          "status": "UNKNOWN"
+        },
+        "evidence_profile": {
+          "duplicate_or_overlap": {
+            "level": "unknown",
+            "reason": "assertion/obligation graph not built in P4-00"
+          },
+          "execution_edges": {
+            "basis": "workflow/Make recipe/registry declaration",
+            "level": "observed_declaration",
+            "transitive_runtime_calls": "unknown"
+          },
+          "layer_hints": {
+            "is_obligation": false,
+            "level": "static_inference"
+          },
+          "resource_dependencies": {
+            "level": "static_inference",
+            "runtime_verified": false,
+            "source": "keyword/source scan"
+          },
+          "semantic_responsibility": {
+            "level": "unknown",
+            "manual_reviewed": false,
+            "source": "not_declared"
+          }
+        },
+        "responsibility_status": "unknown",
+        "services_and_database_dependencies": [
+          {
+            "evidence_tokens": [
+              "artifacts/"
+            ],
+            "kind": "filesystem_evidence"
+          }
+        ],
+        "what_it_actually_executes": [
+          "shell_executed: scripts/verify/frontend_performance_gate.sh through make verify.frontend.performance.gate.unit"
+        ],
+        "what_it_can_prove": "When the named entry exits successfully, the executed commands and their non-zero assertions passed under the declared trigger and prerequisites.",
+        "what_it_cannot_prove": [
+          "it does not execute a contract/schema/decoder assertion for this surface",
+          "it does not prove real browser rendering or interaction for this surface",
+          "it does not prove ORM persistence, permissions or business-state outcome",
+          "it does not prove behavior outside the assertions encoded by the executed files",
+          "it does not make historical PASS evidence current when declared inputs, identity or environment changed"
+        ],
+        "what_it_verifies": "scripts/verify/frontend_performance_gate.sh: no stable semantic summary is declared; assertion scope requires source tracing",
+        "what_triggers_it": {
+          "gate_anchors": [
+            "ci.local.quick.run",
+            "verify.frontend.release.audit"
+          ],
+          "lanes": [
+            "local.quick",
+            "remote.frontend.full"
+          ],
+          "make_targets": [
+            "verify.frontend.performance.gate.unit"
+          ]
+        }
+      },
+      "execution_modes": [
+        "shell_executed"
+      ],
+      "execution_role": "guard_or_probe",
+      "gate_anchors": [
+        "ci.local.quick.run",
+        "verify.frontend.release.audit"
+      ],
+      "id": "script:scripts/verify/frontend_performance_gate.sh",
+      "invoked_by_make_targets": [
+        "verify.frontend.performance.gate.unit"
+      ],
+      "lanes": [
+        "local.quick",
+        "remote.frontend.full"
+      ],
+      "layer_hints": [
+        "L4"
+      ],
+      "line_count": 105,
+      "path": "scripts/verify/frontend_performance_gate.sh",
+      "resource_dependencies": [
+        {
+          "evidence_tokens": [
+            "artifacts/"
+          ],
+          "kind": "filesystem_evidence"
+        }
+      ],
       "summary": "",
       "summary_source": "not_declared",
       "type": "executed_file"
@@ -54823,7 +55677,7 @@
         "L3",
         "L4"
       ],
-      "line_count": 812,
+      "line_count": 825,
       "path": "scripts/verify/frontend_product_page_header_guard.py",
       "resource_dependencies": [
         {
@@ -55060,7 +55914,7 @@
         "L1",
         "L3"
       ],
-      "line_count": 63,
+      "line_count": 74,
       "path": "scripts/verify/frontend_professional_audit_guard.py",
       "resource_dependencies": [],
       "summary": "",
@@ -56432,6 +57286,7 @@
         "duplicate_or_overlap": {
           "reason": "shared invocation is not proof of duplicate assertion coverage",
           "shared_invocation_candidates": [
+            "script:scripts/dev/frontend_release_acceptance_database.sh",
             "script:scripts/verify/frontend_static_release_audit.py"
           ],
           "status": "UNKNOWN"
@@ -56513,7 +57368,7 @@
         "L3",
         "L4"
       ],
-      "line_count": 475,
+      "line_count": 544,
       "path": "scripts/verify/frontend_release_audit.py",
       "resource_dependencies": [
         {
@@ -57181,6 +58036,7 @@
         "duplicate_or_overlap": {
           "reason": "shared invocation is not proof of duplicate assertion coverage",
           "shared_invocation_candidates": [
+            "script:scripts/dev/frontend_release_acceptance_database.sh",
             "script:scripts/verify/frontend_release_audit.py"
           ],
           "status": "UNKNOWN"
@@ -57396,7 +58252,7 @@
         "L3",
         "L4"
       ],
-      "line_count": 1087,
+      "line_count": 1088,
       "path": "scripts/verify/frontend_v2_policy_projection_guard.py",
       "resource_dependencies": [
         {
@@ -57630,7 +58486,7 @@
         "L3",
         "L4"
       ],
-      "line_count": 250,
+      "line_count": 254,
       "path": "scripts/verify/github_actions_security_guard.py",
       "resource_dependencies": [
         {
@@ -57851,7 +58707,7 @@
       "layer_hints": [
         "L1"
       ],
-      "line_count": 242,
+      "line_count": 241,
       "path": "scripts/verify/intent_cases_integrity_guard.py",
       "resource_dependencies": [],
       "summary": "",
@@ -58072,7 +58928,7 @@
         "L2",
         "L4"
       ],
-      "line_count": 256,
+      "line_count": 255,
       "path": "scripts/verify/layout_vocabulary_lint.py",
       "resource_dependencies": [
         {
@@ -59391,6 +60247,7 @@
             "script:frontend/apps/web/scripts/designer_draft_ownership_test.mjs",
             "script:frontend/apps/web/scripts/designer_popup_readiness_test.mjs",
             "script:scripts/verify/backend_contract_boundary_guard.py",
+            "script:scripts/verify/business_category_retirement_guard.py",
             "script:scripts/verify/business_config_user_language_guard.py"
           ],
           "status": "UNKNOWN"
@@ -60046,10 +60903,9 @@
         "remote.frontend.standard"
       ],
       "layer_hints": [
-        "L1",
-        "L3"
+        "L1"
       ],
-      "line_count": 93,
+      "line_count": 60,
       "path": "scripts/verify/navigation_context_smoke.js",
       "resource_dependencies": [
         {
@@ -60235,7 +61091,7 @@
           "it does not prove behavior outside the assertions encoded by the executed files",
           "it does not make historical PASS evidence current when declared inputs, identity or environment changed"
         ],
-        "what_it_verifies": "Fail-closed guard for the platform database governance product capability. Owns one question only: is the database governance declaration still the single source, and does the platform capability still implement the two boundaries the owner named? * database isolation never replaces record permission; * platform database management never grants customer business data read, and a special maintenance access needs explicit authorization plus audit. A missing layer, a lifecycle state without a legal entry, a maintenance access that could grant business scope, or a capability that hardcodes its own role or purpose vocabulary instead of consuming the declaration all fail here. The managed lifecycle entry must also keep exactly one production caller: the governed ops tool under ``scripts/ops/``. A registration row that only the model tests ever move is a declared fact without an environment fact, which is the gap this guard closes.",
+        "what_it_verifies": "Fail-closed guard for the platform database governance product capability. Owns one question only: is the database governance declaration still the single source, and does the platform capability still implement the two boundaries the owner named? * database isolation never replaces record permission; * platform database management never grants customer business data read, and a special maintenance access needs explicit authorization plus audit. A missing layer, a lifecycle state without a legal entry, a maintenance access that could grant business scope, or a capability that hardcodes its own role or purpose vocabulary instead of consuming the declaration all fail here. The managed lifecycle entry must keep an explicit caller allowlist. The governed ops entry turns a declaration into an environment fact; the native platform management surface is also authorized to perform the same operation after its own platform-manager and superuser checks. Any other production caller fails closed.",
         "what_triggers_it": {
           "gate_anchors": [
             "ci.local.quick.run",
@@ -60271,10 +61127,10 @@
         "L3",
         "L4"
       ],
-      "line_count": 200,
+      "line_count": 226,
       "path": "scripts/verify/platform_database_governance_guard.py",
       "resource_dependencies": [],
-      "summary": "Fail-closed guard for the platform database governance product capability. Owns one question only: is the database governance declaration still the single source, and does the platform capability still implement the two boundaries the owner named? * database isolation never replaces record permission; * platform database management never grants customer business data read, and a special maintenance access needs explicit authorization plus audit. A missing layer, a lifecycle state without a legal entry, a maintenance access that could grant business scope, or a capability that hardcodes its own role or purpose vocabulary instead of consuming the declaration all fail here. The managed lifecycle entry must also keep exactly one production caller: the governed ops tool under ``scripts/ops/``. A registration row that only the model tests ever move is a declared fact without an environment fact, which is the gap this guard closes.",
+      "summary": "Fail-closed guard for the platform database governance product capability. Owns one question only: is the database governance declaration still the single source, and does the platform capability still implement the two boundaries the owner named? * database isolation never replaces record permission; * platform database management never grants customer business data read, and a special maintenance access needs explicit authorization plus audit. A missing layer, a lifecycle state without a legal entry, a maintenance access that could grant business scope, or a capability that hardcodes its own role or purpose vocabulary instead of consuming the declaration all fail here. The managed lifecycle entry must keep an explicit caller allowlist. The governed ops entry turns a declaration into an environment fact; the native platform management surface is also authorized to perform the same operation after its own platform-manager and superuser checks. Any other production caller fails closed.",
       "summary_source": "module docstring/header comment",
       "type": "executed_file"
     },
@@ -61619,7 +62475,7 @@
         "answer_grades": {
           "defects_it_can_detect": "conservative_inference",
           "duplicate_or_overlap": "unknown",
-          "services_and_database_dependencies": "unknown",
+          "services_and_database_dependencies": "static_inference",
           "what_it_actually_executes": "observed_recipe_reference",
           "what_it_can_prove": "conservative_boundary",
           "what_it_cannot_prove": "conservative_boundary",
@@ -61648,9 +62504,9 @@
             "level": "static_inference"
           },
           "resource_dependencies": {
-            "level": "unknown",
+            "level": "static_inference",
             "runtime_verified": false,
-            "source": "not_statically_detected"
+            "source": "keyword/source scan"
           },
           "semantic_responsibility": {
             "level": "declared_metadata",
@@ -61661,8 +62517,10 @@
         "responsibility_status": "partially_characterized_not_assertion_verified",
         "services_and_database_dependencies": [
           {
-            "evidence_tokens": [],
-            "kind": "not_statically_detected"
+            "evidence_tokens": [
+              "self.env"
+            ],
+            "kind": "database"
           }
         ],
         "what_it_actually_executes": [
@@ -61673,7 +62531,6 @@
         "what_it_cannot_prove": [
           "it does not execute a contract/schema/decoder assertion for this surface",
           "it does not prove real browser rendering or interaction for this surface",
-          "it does not prove ORM persistence, permissions or business-state outcome",
           "it does not by itself establish delivery governance",
           "it does not prove behavior outside the assertions encoded by the executed files",
           "it does not make historical PASS evidence current when declared inputs, identity or environment changed"
@@ -61717,9 +62574,16 @@
       "layer_hints": [
         "L3"
       ],
-      "line_count": 624,
+      "line_count": 670,
       "path": "scripts/verify/scenario_center_projection_guard.py",
-      "resource_dependencies": [],
+      "resource_dependencies": [
+        {
+          "evidence_tokens": [
+            "self.env"
+          ],
+          "kind": "database"
+        }
+      ],
       "summary": "Pure guard for the scenario-center navigation projection. Exercises ``project_authorized_nav_with_env`` against a fake Odoo environment: centers come from scenario-entry composition metadata, with delivery-policy grouping as the fallback for unconfigured entries.",
       "summary_source": "module docstring/header comment",
       "type": "executed_file"
@@ -61730,7 +62594,7 @@
         "answer_grades": {
           "defects_it_can_detect": "conservative_inference",
           "duplicate_or_overlap": "unknown",
-          "services_and_database_dependencies": "unknown",
+          "services_and_database_dependencies": "static_inference",
           "what_it_actually_executes": "observed_recipe_reference",
           "what_it_can_prove": "conservative_boundary",
           "what_it_cannot_prove": "conservative_boundary",
@@ -61761,9 +62625,9 @@
             "level": "static_inference"
           },
           "resource_dependencies": {
-            "level": "unknown",
+            "level": "static_inference",
             "runtime_verified": false,
-            "source": "not_statically_detected"
+            "source": "keyword/source scan"
           },
           "semantic_responsibility": {
             "level": "declared_metadata",
@@ -61774,8 +62638,10 @@
         "responsibility_status": "partially_characterized_not_assertion_verified",
         "services_and_database_dependencies": [
           {
-            "evidence_tokens": [],
-            "kind": "not_statically_detected"
+            "evidence_tokens": [
+              "self.env"
+            ],
+            "kind": "database"
           }
         ],
         "what_it_actually_executes": [
@@ -61784,7 +62650,6 @@
         "what_it_can_prove": "When the named entry exits successfully, the executed commands and their non-zero assertions passed under the declared trigger and prerequisites.",
         "what_it_cannot_prove": [
           "it does not prove real browser rendering or interaction for this surface",
-          "it does not prove ORM persistence, permissions or business-state outcome",
           "it does not by itself establish delivery governance",
           "it does not prove behavior outside the assertions encoded by the executed files",
           "it does not make historical PASS evidence current when declared inputs, identity or environment changed"
@@ -61828,9 +62693,16 @@
         "L1",
         "L3"
       ],
-      "line_count": 753,
+      "line_count": 794,
       "path": "scripts/verify/scenario_surface_projection_guard.py",
-      "resource_dependencies": [],
+      "resource_dependencies": [
+        {
+          "evidence_tokens": [
+            "self.env"
+          ],
+          "kind": "database"
+        }
+      ],
       "summary": "Static guard for the scenario product surface projection. Pure Python (no Odoo). Loads the P1 scenario surface contract and every released standard menu identity from product_menu_source, then proves the projection regroups the complete surface into scenario/horizontal/direct-platform entries without re-authoring identity.",
       "summary_source": "module docstring/header comment",
       "type": "executed_file"
@@ -63151,7 +64023,7 @@
           }
         ],
         "what_it_actually_executes": [
-          "compiled: scripts/verify/test_acceptance_evolution_binding_guard.py through make verify.acceptance.evolution.binding"
+          "compiled: scripts/verify/test_acceptance_evolution_binding_guard.py through make verify.acceptance.evolution.binding.unit"
         ],
         "what_it_can_prove": "When the named entry exits successfully, the executed commands and their non-zero assertions passed under the declared trigger and prerequisites.",
         "what_it_cannot_prove": [
@@ -63170,7 +64042,7 @@
             "remote.professional.backend.verify"
           ],
           "make_targets": [
-            "verify.acceptance.evolution.binding"
+            "verify.acceptance.evolution.binding.unit"
           ]
         }
       },
@@ -63184,7 +64056,7 @@
       ],
       "id": "script:scripts/verify/test_acceptance_evolution_binding_guard.py",
       "invoked_by_make_targets": [
-        "verify.acceptance.evolution.binding"
+        "verify.acceptance.evolution.binding.unit"
       ],
       "lanes": [
         "local.quick",
@@ -63274,7 +64146,7 @@
           }
         ],
         "what_it_actually_executes": [
-          "compiled: scripts/verify/test_acceptance_evolution_integration.py through make verify.acceptance.evolution.binding"
+          "compiled: scripts/verify/test_acceptance_evolution_integration.py through make verify.acceptance.evolution.binding.unit"
         ],
         "what_it_can_prove": "When the named entry exits successfully, the executed commands and their non-zero assertions passed under the declared trigger and prerequisites.",
         "what_it_cannot_prove": [
@@ -63294,7 +64166,7 @@
             "remote.professional.backend.verify"
           ],
           "make_targets": [
-            "verify.acceptance.evolution.binding"
+            "verify.acceptance.evolution.binding.unit"
           ]
         }
       },
@@ -63308,7 +64180,7 @@
       ],
       "id": "script:scripts/verify/test_acceptance_evolution_integration.py",
       "invoked_by_make_targets": [
-        "verify.acceptance.evolution.binding"
+        "verify.acceptance.evolution.binding.unit"
       ],
       "lanes": [
         "local.quick",
@@ -63904,7 +64776,6 @@
         "duplicate_or_overlap": {
           "reason": "shared invocation is not proof of duplicate assertion coverage",
           "shared_invocation_candidates": [
-            "script:frontend/apps/web/scripts/p0_contract_producer_p0a_test.ts",
             "script:scripts/verify/contract_fidelity_plan_guard.py"
           ],
           "status": "UNKNOWN"
@@ -63944,7 +64815,7 @@
           }
         ],
         "what_it_actually_executes": [
-          "compiled: scripts/verify/test_contract_fidelity_plan_guard.py through make verify.frontend.contract_fidelity.plan.unit, make verify.p0_contract_producer.p0a.unit"
+          "compiled: scripts/verify/test_contract_fidelity_plan_guard.py through make verify.frontend.contract_fidelity.plan.unit"
         ],
         "what_it_can_prove": "When the named entry exits successfully, the executed commands and their non-zero assertions passed under the declared trigger and prerequisites.",
         "what_it_cannot_prove": [
@@ -63964,8 +64835,7 @@
             "remote.frontend.standard"
           ],
           "make_targets": [
-            "verify.frontend.contract_fidelity.plan.unit",
-            "verify.p0_contract_producer.p0a.unit"
+            "verify.frontend.contract_fidelity.plan.unit"
           ]
         }
       },
@@ -63979,8 +64849,7 @@
       ],
       "id": "script:scripts/verify/test_contract_fidelity_plan_guard.py",
       "invoked_by_make_targets": [
-        "verify.frontend.contract_fidelity.plan.unit",
-        "verify.p0_contract_producer.p0a.unit"
+        "verify.frontend.contract_fidelity.plan.unit"
       ],
       "lanes": [
         "remote.frontend.full",
@@ -63992,7 +64861,7 @@
         "L3",
         "L4"
       ],
-      "line_count": 914,
+      "line_count": 921,
       "path": "scripts/verify/test_contract_fidelity_plan_guard.py",
       "resource_dependencies": [
         {
@@ -65880,6 +66749,12 @@
           },
           {
             "evidence_tokens": [
+              "docker compose"
+            ],
+            "kind": "container"
+          },
+          {
+            "evidence_tokens": [
               "https://",
               "requests."
             ],
@@ -65934,7 +66809,7 @@
         "L3",
         "L4"
       ],
-      "line_count": 745,
+      "line_count": 828,
       "path": "scripts/verify/test_frontend_delivery_hardening_guard.py",
       "resource_dependencies": [
         {
@@ -65944,6 +66819,12 @@
             "page.locator"
           ],
           "kind": "browser"
+        },
+        {
+          "evidence_tokens": [
+            "docker compose"
+          ],
+          "kind": "container"
         },
         {
           "evidence_tokens": [
@@ -66068,7 +66949,7 @@
         "L3",
         "L4"
       ],
-      "line_count": 6237,
+      "line_count": 7100,
       "path": "scripts/verify/test_frontend_dev_incremental.py",
       "resource_dependencies": [
         {
@@ -66419,7 +67300,6 @@
         "duplicate_or_overlap": {
           "reason": "shared invocation is not proof of duplicate assertion coverage",
           "shared_invocation_candidates": [
-            "script:addons/smart_construction_core/tests/test_business_category_entry_policy.py",
             "script:frontend/apps/web/scripts/canonical_navigation_model_test.ts",
             "script:frontend/apps/web/scripts/navigation_menu_keyboard_test.ts",
             "script:frontend/apps/web/scripts/scenario_surface_parser_test.ts",
@@ -66539,6 +67419,134 @@
         "duplicate_or_overlap": {
           "reason": "shared invocation is not proof of duplicate assertion coverage",
           "shared_invocation_candidates": [
+            "script:scripts/verify/frontend_performance_gate.sh"
+          ],
+          "status": "UNKNOWN"
+        },
+        "evidence_profile": {
+          "duplicate_or_overlap": {
+            "level": "unknown",
+            "reason": "assertion/obligation graph not built in P4-00"
+          },
+          "execution_edges": {
+            "basis": "workflow/Make recipe/registry declaration",
+            "level": "observed_declaration",
+            "transitive_runtime_calls": "unknown"
+          },
+          "layer_hints": {
+            "is_obligation": false,
+            "level": "static_inference"
+          },
+          "resource_dependencies": {
+            "level": "static_inference",
+            "runtime_verified": false,
+            "source": "keyword/source scan"
+          },
+          "semantic_responsibility": {
+            "level": "unknown",
+            "manual_reviewed": false,
+            "source": "not_declared"
+          }
+        },
+        "responsibility_status": "unknown",
+        "services_and_database_dependencies": [
+          {
+            "evidence_tokens": [
+              "http://"
+            ],
+            "kind": "network"
+          },
+          {
+            "evidence_tokens": [
+              "artifacts/"
+            ],
+            "kind": "filesystem_evidence"
+          }
+        ],
+        "what_it_actually_executes": [
+          "python_executed: scripts/verify/test_frontend_performance_gate.py through make verify.frontend.performance.gate.unit"
+        ],
+        "what_it_can_prove": "When the named entry exits successfully, the executed commands and their non-zero assertions passed under the declared trigger and prerequisites.",
+        "what_it_cannot_prove": [
+          "it does not execute a contract/schema/decoder assertion for this surface",
+          "it does not prove real browser rendering or interaction for this surface",
+          "it does not prove ORM persistence, permissions or business-state outcome",
+          "it does not by itself establish delivery governance",
+          "it does not prove behavior outside the assertions encoded by the executed files",
+          "it does not make historical PASS evidence current when declared inputs, identity or environment changed"
+        ],
+        "what_it_verifies": "scripts/verify/test_frontend_performance_gate.py: no stable semantic summary is declared; assertion scope requires source tracing",
+        "what_triggers_it": {
+          "gate_anchors": [
+            "ci.local.quick.run",
+            "verify.frontend.release.audit"
+          ],
+          "lanes": [
+            "local.quick",
+            "remote.frontend.full"
+          ],
+          "make_targets": [
+            "verify.frontend.performance.gate.unit"
+          ]
+        }
+      },
+      "execution_modes": [
+        "python_executed"
+      ],
+      "execution_role": "test",
+      "gate_anchors": [
+        "ci.local.quick.run",
+        "verify.frontend.release.audit"
+      ],
+      "id": "script:scripts/verify/test_frontend_performance_gate.py",
+      "invoked_by_make_targets": [
+        "verify.frontend.performance.gate.unit"
+      ],
+      "lanes": [
+        "local.quick",
+        "remote.frontend.full"
+      ],
+      "layer_hints": [
+        "L2"
+      ],
+      "line_count": 293,
+      "path": "scripts/verify/test_frontend_performance_gate.py",
+      "resource_dependencies": [
+        {
+          "evidence_tokens": [
+            "http://"
+          ],
+          "kind": "network"
+        },
+        {
+          "evidence_tokens": [
+            "artifacts/"
+          ],
+          "kind": "filesystem_evidence"
+        }
+      ],
+      "summary": "",
+      "summary_source": "not_declared",
+      "type": "executed_file"
+    },
+    {
+      "automatic_gate": true,
+      "boundary_answers": {
+        "answer_grades": {
+          "defects_it_can_detect": "conservative_inference",
+          "duplicate_or_overlap": "unknown",
+          "services_and_database_dependencies": "static_inference",
+          "what_it_actually_executes": "observed_recipe_reference",
+          "what_it_can_prove": "conservative_boundary",
+          "what_it_cannot_prove": "conservative_boundary",
+          "what_it_verifies": "unknown",
+          "what_triggers_it": "observed_declaration"
+        },
+        "call_chain_status": "direct_recipe_or_workflow_reference_only",
+        "defects_it_can_detect": "A violation of declarations in the executed files, subject to the unknown transitive-call and assertion analysis recorded here",
+        "duplicate_or_overlap": {
+          "reason": "shared invocation is not proof of duplicate assertion coverage",
+          "shared_invocation_candidates": [
             "script:frontend/apps/web/scripts/product_page_header_adapter_contract_test.ts",
             "script:frontend/apps/web/scripts/product_page_header_model_test.ts",
             "script:frontend/apps/web/scripts/readonly_block_component_test.mjs",
@@ -66624,7 +67632,7 @@
         "L3",
         "L4"
       ],
-      "line_count": 1182,
+      "line_count": 1201,
       "path": "scripts/verify/test_frontend_product_page_header_guard.py",
       "resource_dependencies": [
         {
@@ -66804,7 +67812,6 @@
         ],
         "what_it_can_prove": "When the named entry exits successfully, the executed commands and their non-zero assertions passed under the declared trigger and prerequisites.",
         "what_it_cannot_prove": [
-          "it does not execute a contract/schema/decoder assertion for this surface",
           "it does not prove real browser rendering or interaction for this surface",
           "it does not prove ORM persistence, permissions or business-state outcome",
           "it does not by itself establish delivery governance",
@@ -66839,9 +67846,10 @@
         "remote.frontend.full"
       ],
       "layer_hints": [
+        "L1",
         "L3"
       ],
-      "line_count": 40,
+      "line_count": 42,
       "path": "scripts/verify/test_frontend_professional_audit_guard.py",
       "resource_dependencies": [],
       "summary": "",
@@ -67966,7 +68974,7 @@
         "answer_grades": {
           "defects_it_can_detect": "conservative_inference",
           "duplicate_or_overlap": "unknown",
-          "services_and_database_dependencies": "unknown",
+          "services_and_database_dependencies": "static_inference",
           "what_it_actually_executes": "observed_recipe_reference",
           "what_it_can_prove": "conservative_boundary",
           "what_it_cannot_prove": "conservative_boundary",
@@ -68004,9 +69012,9 @@
             "level": "static_inference"
           },
           "resource_dependencies": {
-            "level": "unknown",
+            "level": "static_inference",
             "runtime_verified": false,
-            "source": "not_statically_detected"
+            "source": "keyword/source scan"
           },
           "semantic_responsibility": {
             "level": "unknown",
@@ -68017,8 +69025,10 @@
         "responsibility_status": "unknown",
         "services_and_database_dependencies": [
           {
-            "evidence_tokens": [],
-            "kind": "not_statically_detected"
+            "evidence_tokens": [
+              "http://"
+            ],
+            "kind": "network"
           }
         ],
         "what_it_actually_executes": [
@@ -68064,9 +69074,16 @@
         "L3",
         "L4"
       ],
-      "line_count": 411,
+      "line_count": 629,
       "path": "scripts/verify/test_frontend_release_audit.py",
-      "resource_dependencies": [],
+      "resource_dependencies": [
+        {
+          "evidence_tokens": [
+            "http://"
+          ],
+          "kind": "network"
+        }
+      ],
       "summary": "",
       "summary_source": "not_declared",
       "type": "executed_file"
@@ -68430,7 +69447,7 @@
         "L3",
         "L4"
       ],
-      "line_count": 180,
+      "line_count": 235,
       "path": "scripts/verify/test_frontend_release_gate.py",
       "resource_dependencies": [],
       "summary": "",
@@ -68561,7 +69578,7 @@
         "L3",
         "L4"
       ],
-      "line_count": 1005,
+      "line_count": 1175,
       "path": "scripts/verify/test_frontend_release_local_entry.py",
       "resource_dependencies": [
         {
@@ -69168,7 +70185,7 @@
         "L3",
         "L4"
       ],
-      "line_count": 399,
+      "line_count": 406,
       "path": "scripts/verify/test_github_actions_security_guard.py",
       "resource_dependencies": [
         {
@@ -69723,7 +70740,7 @@
         "L3",
         "L4"
       ],
-      "line_count": 540,
+      "line_count": 541,
       "path": "scripts/verify/test_local_dev_runtime_performance.py",
       "resource_dependencies": [
         {
@@ -70499,7 +71516,7 @@
         "remote.professional.backend.verify"
       ],
       "layer_hints": [],
-      "line_count": 162,
+      "line_count": 176,
       "path": "scripts/verify/test_native_action_view_set.py",
       "resource_dependencies": [],
       "summary": "",
@@ -70604,7 +71621,7 @@
       "layer_hints": [
         "L3"
       ],
-      "line_count": 145,
+      "line_count": 141,
       "path": "scripts/verify/test_native_form_declarations.py",
       "resource_dependencies": [],
       "summary": "Current native form and interaction declarations.",
@@ -70929,7 +71946,7 @@
         "L3",
         "L4"
       ],
-      "line_count": 963,
+      "line_count": 943,
       "path": "scripts/verify/test_native_view_workflow_action_coverage_guard.py",
       "resource_dependencies": [
         {
@@ -71378,7 +72395,7 @@
         "L3",
         "L4"
       ],
-      "line_count": 179,
+      "line_count": 202,
       "path": "scripts/verify/test_platform_database_governance.py",
       "resource_dependencies": [],
       "summary": "Pure decision tests for the platform database governance vocabulary. The module under test imports nothing from odoo, so these tests drive it with plain values. Real ORM enforcement (lifecycle entries, maintenance access, business-scope boundary) stays with the model tests.",
@@ -71455,7 +72472,6 @@
         ],
         "what_it_can_prove": "When the named entry exits successfully, the executed commands and their non-zero assertions passed under the declared trigger and prerequisites.",
         "what_it_cannot_prove": [
-          "it does not execute a contract/schema/decoder assertion for this surface",
           "it does not prove real browser rendering or interaction for this surface",
           "it does not prove ORM persistence, permissions or business-state outcome",
           "it does not prove behavior outside the assertions encoded by the executed files",
@@ -71495,10 +72511,11 @@
         "remote.professional.backend.verify"
       ],
       "layer_hints": [
+        "L1",
         "L3",
         "L4"
       ],
-      "line_count": 111,
+      "line_count": 139,
       "path": "scripts/verify/test_pr_publish_preflight.py",
       "resource_dependencies": [],
       "summary": "",
@@ -73771,7 +74788,7 @@
         "L1",
         "L2"
       ],
-      "line_count": 291,
+      "line_count": 290,
       "path": "scripts/verify/ui_contract_v2_contract_boundary_guard.py",
       "resource_dependencies": [],
       "summary": "Guard UiContractV2 handler/assembler contract ownership boundaries.",
@@ -73899,7 +74916,7 @@
         "L3",
         "L4"
       ],
-      "line_count": 284,
+      "line_count": 287,
       "path": "scripts/verify/ui_contract_v2_responsibility_map_guard.py",
       "resource_dependencies": [
         {
@@ -74131,7 +75148,7 @@
         "L3",
         "L4"
       ],
-      "line_count": 1019,
+      "line_count": 1097,
       "path": "scripts/verify/unified_page_contract_v2_assembler_guard.py",
       "resource_dependencies": [
         {
@@ -75709,5 +76726,5 @@
   ],
   "part": "gate_scripts",
   "schema": "change_impact_verification.mapping_part.v1",
-  "source_head": "855942e1c44c858581c335a96d508ce0aeed811c"
+  "source_head": "89be717d2de62729ef4333e3988cc9089592acf3"
 }
