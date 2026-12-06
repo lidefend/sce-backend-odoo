@@ -1,0 +1,23 @@
+# V3 evidence source, responsibility and reuse matrix
+
+Audit base: `c80777db0d08505210ea04c22c88d48a1cd1711d`. Read-only source inspection; no database access or historical test rerun is represented as new execution.
+
+| Existing authority / source | Identity and log responsibility | Lifetime / invalidation | V3 relationship |
+| --- | --- | --- | --- |
+| `scripts/ops/incremental_execution.py`: `current_identity`, `verified_receipt` | Runtime tree, authority files, host environment; per-target log SHA256 and required targets. Source HEAD remains provenance. `.runtime/frontend-dev-validation/` stores execution receipts and indexes. | Content/environment/target/channel/run changes invalidate. No general wall-clock TTL in this verifier. | Local advisory evidence. Does not establish assertion-level provenance for a new strict identity automatically. |
+| `scripts/ops/local_quick_evidence.py`: `verify` | Exact clean HEAD/tree, suite/coverage and producer identity. `.runtime` Quick records include composed per-part hashes. | Exact identity; explicitly guarded bookkeeping-only ancestor carry-forward. No universal TTL inferred. | Quick qualification remains its own authority. V3 REUSE cannot generate a Quick receipt. |
+| `scripts/ci/backend_test_receipt.py`: `record`, `verify`, `verify_github_origin`, `isolated_history` | Runtime/python/input/log files, source and workflow identity. Local integrity is distinct from GitHub artifact and executed-definition provenance. | MAX_AGE=24 hours. Original completed execution only; reuse never renews TTL. Source, fixture/DB, image/config/definition changes invalidate; uncertified ORM readback/closure blocks reuse. | Retain provenance and dynamic readback checks. A strict adapter must bind normalized receipt to the verified original; raw status/sha alone is insufficient. |
+| `scripts/ops/evidence_scope.py`: legacy unit ledger | Per-unit input fingerprint and per-unit runtime identity; declared units/results and original source label. `.runtime/evidence-scope/` ledger. | Fingerprint or runtime identity changes rerun; unchanged failed outcomes block. No universal TTL. Legacy success vocabulary includes declared/reused. | Reuse the existing `plan_units` engine, but NEVER import legacy success vocabulary as V3 execution proof. |
+| `scripts/ops/change_impact_evidence.py` | Obligation baseline, check fingerprint, environment and assertion closure; review/main-tree promotion metadata. | Baseline digest and source bindings; no execution TTL policy or general source authentication in `_receipt_matches`. | Coordination/planning evidence, not a trusted source of new execution. No replacement or promotion performed in V3. |
+| `scripts/ops/validation_plan.py`, `validation_delivery_plan.py`, run resume records | Candidate/plan identity, readiness aggregation and task context. | Input/HEAD changes require reevaluation. | Plans and registration are NEVER test receipts. |
+| GitHub required checks / repository protection | Current PR HEAD/base, four required workflows, job results, artifact provenance. | Recompute on current candidate/base under existing policy. | Sole remote merge-gate responsibility; V3 decision always returns merge_eligible=false and release_eligible=false. |
+
+## Duplicated storage and decision surfaces
+
+Local target receipts/indexes, Quick part/composition records, backend artifact receipts and unit ledgers store overlapping source/environment/log identities. Each also independently compares its own subset. These are related evidence observations, not proven duplicate business assertions. They must not be collapsed or deleted solely because two commands overlap.
+
+The strict identity API adds no ledger, cache, runner, planner, history scan or alternative artifact store. It compares an authenticated normalized view and delegates unit fingerprint comparison to the existing `plan_units`. Original receipts/logs remain authoritative. V4 will separately onboard each consumer and authority adapter; V5 must measure actual savings. No measured runtime improvement is claimed here.
+
+## Explicit unknowns
+
+There is no certified complete assertion/dependency/environment mapping for every existing check. Generic Make target equality is not assertion equality. Live enterprise databases without content-bound data/schema identity are not reusable. Environment secrets are not serialized: only nonsecret versions and precomputed configuration digests belong in identities. Unknown dependency closure, source authority, fixture scope or database identity blocks the strict API. Existing legacy consumers keep their existing behavior until independently accepted V4/V5 work.

@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "CI-VALIDATION-CLOSE-02-20261206",
+    "title": "Unified Evidence Identity and Safe Reuse",
+    "status": "active",
+    "formal_product_layer": "P4",
+    "layer_target": "existing evidence_scope authority and receipt adapters",
+    "module": [
+      "scripts/ops",
+      "scripts/ci",
+      "scripts/verify",
+      "make",
+      ".agent"
+    ],
+    "standard_vs_user_specific": "platform_engineering_standard",
+    "objective": "V3 evidence identity and fail-closed reuse; no V4 consumption or V5 cutover.",
+    "why_here": "Evidence responsibility belongs to existing P4 tooling.",
+    "why_not_elsewhere": [
+      "No product or database changes",
+      "No parallel planner or execution framework"
+    ],
+    "blast_radius": {
+      "paths": [
+        "scripts/ops/evidence_scope.py",
+        "scripts/ops/test_evidence_scope.py",
+        "scripts/ops/test_unified_evidence_identity.py",
+        "make/ci.mk",
+        "scripts/ci/backend_impact_plan.py",
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py",
+        "docs/audit/ci-validation-close-02/",
+        ".agent/goals/CI-VALIDATION-CLOSE-02-20261206.yaml",
+        ".agent/runs/CI-VALIDATION-CLOSE-02-20261206/run.json",
+        ".agent/active-runs.json",
+        "docs/engineering_convergence/"
+      ],
+      "product_behavior": "unchanged"
+    },
+    "acceptance": [
+      "Evidence source/responsibility matrix",
+      "Complete identity and deterministic invalidation",
+      "Authenticated execution only; old HEAD never grants merge eligibility",
+      "Fresh affected tests and exact-head remote CI"
+    ],
+    "exclusions": [
+      "V4",
+      "V5",
+      "executor_cutover",
+      "database_write",
+      "product_source_change"
+    ],
+    "rollback": "Revert this independent V3 PR; existing consumers unchanged.",
+    "run": ".agent/runs/CI-VALIDATION-CLOSE-02-20261206/run.json"
+  }
+}

@@ -273,6 +273,7 @@
     "fix/tenant-customer-bootstrap-cache-signal-20261205": ".agent/runs/DAILY-TENANT-CUSTOMER-BOOTSTRAP-CACHE-SIGNAL-01-20261205/run.json",
     "fix/practice-role-authority-hotfix-20261205": ".agent/runs/PRACTICE-FIRST-PROJECT-01-20261205/run.json",
     "fix/practice-native-entry-closure-20261205": ".agent/runs/PRACTICE-NATIVE-ENTRY-CLOSURE-01-20261205/run.json",
-    "audit/ci-validation-close-01-20261206": ".agent/runs/CI-VALIDATION-CLOSE-01-20261206/run.json"
+    "audit/ci-validation-close-01-20261206": ".agent/runs/CI-VALIDATION-CLOSE-01-20261206/run.json",
+    "audit/ci-validation-close-02-20261206": ".agent/runs/CI-VALIDATION-CLOSE-02-20261206/run.json"
   }
 }

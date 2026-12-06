@@ -1013,6 +1013,11 @@ CHANGE_IMPACT_ACCEPTANCE_OUTPUT ?= .runtime/change-impact/acceptance.json
 verify.change_impact.acceptance: guard.prod.forbid verify.change_impact.plan.unit
 	@python3 scripts/ops/change_impact_acceptance.py --output "$(CHANGE_IMPACT_ACCEPTANCE_OUTPUT)"
 
+.PHONY: verify.evidence.identity.unit
+verify.evidence.identity.unit: guard.prod.forbid verify.frontend.business_entry.evidence_scope.unit
+	@python3 -m py_compile scripts/ops/evidence_scope.py scripts/ops/test_unified_evidence_identity.py
+	@python3 -m unittest scripts.ops.test_unified_evidence_identity
+
 .PHONY: verification.validation.plan verify.validation.plan.unit
 verify.validation.plan.unit: guard.prod.forbid
 	@python3 -m py_compile scripts/ops/validation_plan.py scripts/ops/test_validation_plan.py
