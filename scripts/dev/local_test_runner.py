@@ -487,13 +487,13 @@ def main(argv=None):
             raise ValueError('upgrade rehearsal is only a fresh test attempt')
         values = profile(args.env_file)
         identity = test_identity(ROOT)
-        profile_sha = hashlib.sha256(PROFILE.read_bytes()).hexdigest()
+        profile_sha = hashlib.sha256(args.env_file.read_bytes()).hexdigest()
         env = {k: os.environ[k] for k in ('PATH', 'HOME', 'DOCKER_HOST', 'DOCKER_CONFIG') if k in os.environ}
         env.update(values)
         env.update(identity)
-        env.update(ENV_FILE=str(PROFILE), SC_ENVIRONMENT='test', SC_ALLOW_DEMO_DATA='0')
+        env.update(ENV_FILE=str(args.env_file), SC_ENVIRONMENT='test', SC_ALLOW_DEMO_DATA='0')
         dc = [
-            'docker', 'compose', '--env-file', str(PROFILE),
+            'docker', 'compose', '--env-file', str(args.env_file),
             '-p', identity['COMPOSE_PROJECT_NAME'],
             '-f', str(ROOT / 'docker-compose.yml'),
             '-f', str(ROOT / 'docker-compose.test-isolation.yml'),
@@ -713,7 +713,10 @@ exec python3 /tmp/odoo_ordered_tests.py --db_host=db --db_port=5432 --db_user="$
             guard = subprocess.run(['bash', '-c', 'source scripts/ci/orm_result_guard.sh; evaluate_orm_outcome "$1" "$2"', 'guard', str(process_status), str(log)], cwd=ROOT, env=guard_env, capture_output=True, text=True)
             source_after = source_fingerprint(env)
             test_surface_after = test_surface_fingerprint(ROOT, module)
-            profile_unchanged = profile_sha == hashlib.sha256(PROFILE.read_bytes()).hexdigest()
+            profile_unchanged = (
+                profile_sha
+                == hashlib.sha256(args.env_file.read_bytes()).hexdigest()
+            )
             image_after = command(['docker','image','inspect',config['services']['odoo']['image'],'--format','{{.Id}}'],env).stdout.strip()
             rehearsal = []
             try:

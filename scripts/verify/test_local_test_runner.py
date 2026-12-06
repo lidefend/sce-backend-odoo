@@ -143,6 +143,38 @@ class LocalTestRunnerTest(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     runner.profile(path)
 
+    def test_ci_profile_path_is_used_for_compose_identity_and_immutability(self):
+        with tempfile.TemporaryDirectory() as root:
+            runner_temp = Path(root) / "_temp"
+            runner_temp.mkdir()
+            path = runner_temp / "local-test-profile.env"
+            values = dict(
+                runner.PROFILE_IDENTITY,
+                SC_ENVIRONMENT="test",
+                DB_PASSWORD="private",
+                ADMIN_PASSWD="private",
+                JWT_SECRET="private",
+            )
+            path.write_text(
+                "".join(f"{key}={value}\n" for key, value in values.items()),
+                encoding="utf-8",
+            )
+            path.chmod(0o600)
+            environment = {
+                "GITHUB_ACTIONS": "true",
+                "GITHUB_REPOSITORY": "lidefend/sce-backend-odoo",
+                "RUNNER_TEMP": str(runner_temp),
+            }
+            with patch.dict(runner.os.environ, environment, clear=False), \
+                    patch.object(runner, "command", side_effect=ValueError("stop")) as command:
+                self.assertEqual(
+                    runner.main(["prepare", "--env-file", str(path)]),
+                    2,
+                )
+                argv, env = command.call_args.args
+                self.assertIn(str(path), argv)
+                self.assertEqual(env["ENV_FILE"], str(path))
+
     def test_shell_payload_duplicate_and_readable_secret_file_rejected(self):
         for extra in ('X=$(touch /tmp/never)\n', 'DB_NAME=sc_test\n'):
             with tempfile.TemporaryDirectory() as root:
