@@ -282,6 +282,7 @@
     "feature/sc-close-02-unified-runtime-20261205": ".agent/runs/SC-CLOSE-02-20261205/run.json",
     "audit/ci-validation-close-01-20261206": ".agent/runs/CI-VALIDATION-CLOSE-01-20261206/run.json",
     "audit/ci-validation-close-02-20261206": ".agent/runs/CI-VALIDATION-CLOSE-02-20261206/run.json",
-    "audit/ci-validation-close-03-20261206": ".agent/runs/CI-VALIDATION-CLOSE-03-20261206/run.json"
+    "audit/ci-validation-close-03-20261206": ".agent/runs/CI-VALIDATION-CLOSE-03-20261206/run.json",
+    "fix/daily-published-face-test-order-20261206": ".agent/runs/DAILY-RUNTIME-PUBLISHED-FACE-TEST-ORDER-01-20261206/run.json"
   }
 }

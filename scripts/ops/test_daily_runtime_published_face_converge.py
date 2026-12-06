@@ -423,6 +423,7 @@ class DailyRuntimeCandidateReleaseCouplingTests(unittest.TestCase):
         orchestration = (
             ROOT / "scripts" / "ops" / "daily_runtime_release_orchestration.py"
         ).read_text(encoding="utf-8")
+        plan_source = orchestration[orchestration.index("def plan_steps"):]
         ordered_targets = [
             "daily.runtime.candidate.bundle_sync",
             "daily.runtime.frontend.build",
@@ -432,7 +433,7 @@ class DailyRuntimeCandidateReleaseCouplingTests(unittest.TestCase):
             "daily.runtime.entry.verify",
         ]
         positions = [
-            orchestration.index(f'target="{target}"') for target in ordered_targets
+            plan_source.index(f'target="{target}"') for target in ordered_targets
         ]
         self.assertEqual(positions, sorted(positions))
 
