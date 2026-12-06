@@ -80,6 +80,14 @@
     ],
     "smart_construction_scene": [
       {
+        "class": "TestCompanyRouteScopeCache",
+        "path": "addons/smart_construction_scene/tests/test_company_route_scope_cache.py",
+        "target": "verify.scene.company_route_scope_cache.orm",
+        "runtime_inputs": [
+          "addons/smart_core/core/scene_runtime_orchestrator.py"
+        ]
+      },
+      {
         "class": "TestActionOnlySceneSemanticSupply",
         "path": "addons/smart_construction_scene/tests/test_action_only_scene_semantic_supply.py",
         "target": "verify.navigation.publication_consumers.unit",

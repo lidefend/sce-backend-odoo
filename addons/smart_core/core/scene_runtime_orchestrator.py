@@ -69,6 +69,31 @@ class SceneRuntimeOrchestrator:
         if rollback_active:
             scene_diagnostics["rollback_ref"] = contract_ref
 
+        # Normal operation is driven by the current installed Odoo scene
+        # declarations. The exported contract is a compatibility / rollback
+        # snapshot and must not resurrect a scene that the current registry
+        # already removed.
+        if not rollback_active:
+            t_load_start = time.time()
+            scene_source = runtime_ctx.load_scenes_fallback_fn(
+                env,
+                drift=scene_diagnostics["drift"],
+                logger=self._logger,
+                request_context=runtime_ctx.request_context,
+            )
+            scene_diagnostics["loaded_from"] = scene_source.get("loaded_from") or "fallback"
+            scene_diagnostics["timings"]["load_ms"] = int((time.time() - t_load_start) * 1000)
+            scenes_payload = scene_source.get("scenes") if isinstance(scene_source.get("scenes"), list) else []
+            if scenes_payload:
+                data["scenes"] = scenes_payload
+                data["scene_version"] = scene_source.get("scene_version") or data.get("scene_version")
+                data["schema_version"] = scene_source.get("schema_version") or data.get("schema_version")
+                scene_diagnostics["scene_version"] = data.get("scene_version")
+                scene_diagnostics["schema_version"] = data.get("schema_version")
+                return
+
+        # Explicit pinned rollback, or a database with no current declaration
+        # source, may consume the exported snapshot.
         if contract_payload:
             data["scenes"] = contract_payload.get("scenes") or []
             data["scene_version"] = contract_payload.get("scene_version") or data.get("scene_version")

@@ -1,0 +1,64 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "cf68b6bd0c9170ad0646adbbd2364ec2dbc9135f",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/STALE-SCENE-CONTRACT-AUTHORITY-01-20261207.yaml",
+    ".agent/runs/STALE-SCENE-CONTRACT-AUTHORITY-01-20261207/run.json",
+    "addons/smart_core/core/scene_runtime_orchestrator.py",
+    "addons/smart_construction_scene/tests/test_company_route_scope_cache.py",
+    "config/ci/backend_module_runtime_weights_v1.json",
+    "scripts/ci/test_backend_suite_plan.py",
+    "docs/ops/iterations/stale_scene_contract_authority_01_20261207.md"
+  ],
+  "environment": {
+    "kind": "runtime",
+    "authority": "disposable local Odoo test database plus the deployed practice tenant for post-merge readback"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.scene.company_route_scope_cache.orm",
+      "reason": "Prove current scene declarations take precedence over a stale exported contract snapshot."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The correction must enter main through protected PR checks."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI",
+      "reason": "This is a focused candidate correction; deployment readback follows mainline integration."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "The frontend consumes the corrected system.init scene contract."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json",
+    "channel": "backend"
+  },
+  "checks": {
+    "scene_company_route_scope": {
+      "target": "verify.scene.company_route_scope_cache.orm",
+      "inputs": [
+        "addons/smart_core/core/scene_runtime_orchestrator.py",
+        "addons/smart_construction_scene/tests/test_company_route_scope_cache.py"
+      ],
+      "kind": "runtime"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Commit the remote focused-planner mapping, push the new exact HEAD, rerun required CI, merge, deploy, and verify practice system.init no longer contains projects.intake.",
+  "id": "STALE-SCENE-CONTRACT-AUTHORITY-01-20261207",
+  "branch": "fix/stale-scene-contract-source-20261207",
+  "status": "active",
+  "goal": ".agent/goals/STALE-SCENE-CONTRACT-AUTHORITY-01-20261207.yaml",
+  "record": "docs/ops/iterations/stale_scene_contract_authority_01_20261207.md"
+}

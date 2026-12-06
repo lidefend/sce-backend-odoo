@@ -356,6 +356,27 @@ class ShardPlanTest(unittest.TestCase):
             audits_by_class['SceneShellCompilerTests']['covered_runtime_inputs'],
         )
 
+    def test_scene_runtime_orchestrator_input_has_exact_audit_coverage(self):
+        runtime_path = 'addons/smart_core/core/scene_runtime_orchestrator.py'
+        policy = planner.independent_audit_policy(
+            'base',
+            [runtime_path],
+            ['smart_construction_scene', 'smart_core'],
+        )
+        included = {
+            audit['class']: audit
+            for audit in policy['audits']
+            if audit['included']
+        }
+        self.assertEqual(
+            [runtime_path],
+            included['TestCompanyRouteScopeCache']['covered_runtime_inputs'],
+        )
+        self.assertEqual(
+            'verify.scene.company_route_scope_cache.orm',
+            included['TestCompanyRouteScopeCache']['target'],
+        )
+
     def test_atomic_native_r3_runtime_inputs_have_exact_audit_coverage(self):
         runtime_paths = [
             'addons/smart_construction_scene/services/scenario_dependency_diagnosis.py',

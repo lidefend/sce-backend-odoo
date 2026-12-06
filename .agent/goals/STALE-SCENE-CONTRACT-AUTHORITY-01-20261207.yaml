@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "STALE-SCENE-CONTRACT-AUTHORITY-01-20261207",
+    "title": "Prevent stale exported scene contracts from overriding current Odoo scene facts",
+    "status": "planned",
+    "formal_product_layer": "P0",
+    "layer_target": "Scene runtime source authority",
+    "module": [
+      "smart_core",
+      "smart_construction_scene"
+    ],
+    "standard_vs_user_specific": "platform_generic_runtime_authority",
+    "objective": "Use current installed Odoo scene declarations as the runtime source in normal operation, and reserve the exported scene contract snapshot for explicit rollback or when no current scene facts exist.",
+    "why_here": "The practice tenant proves that a stale docs/contract/exports/scenes/stable/LATEST.json reintroduces projects.intake with a TARGET_MISSING route even though the current scene registry excludes it and the installed database has no such scene.",
+    "why_not_elsewhere": [
+      "The frontend correctly stops on an unusable contract target.",
+      "The installed Odoo database has no projects.intake scene record.",
+      "The defect is in source precedence: an exported snapshot currently overrides current scene facts."
+    ],
+    "blast_radius": {
+      "paths": [
+        "addons/smart_core/core/scene_runtime_orchestrator.py",
+        "addons/smart_construction_scene/tests/test_company_route_scope_cache.py"
+      ],
+      "product_behavior": "Normal system.init scene payloads follow current installed scene declarations; explicit pinned rollback still uses the exported contract."
+    },
+    "acceptance": [
+      "A stale contract-only scene is excluded when current registry scene facts are available.",
+      "Current registry scenes remain available after source-precedence correction.",
+      "Explicit pinned rollback keeps contract-first behavior.",
+      "The affected ORM test target is non-zero and passes.",
+      "Practice system.init no longer exposes projects.intake after deployment."
+    ],
+    "exclusions": [
+      "Editing the exported scene contract JSON",
+      "Direct persistent database writes",
+      "Frontend behavior changes",
+      "Odoo platform rewrite"
+    ],
+    "rollback": "Revert the scene runtime source-precedence commit and redeploy the previous main candidate.",
+    "run": ".agent/runs/STALE-SCENE-CONTRACT-AUTHORITY-01-20261207/run.json"
+  }
+}
