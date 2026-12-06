@@ -1,15 +1,20 @@
 # -*- coding: utf-8 -*-
 import base64
 import json
+import os
 
 from odoo.tests import TransactionCase, tagged
 
 from odoo.addons.smart_core.core.contract_version_negotiation import WEB_CLIENT_CONTRACT_CAPABILITIES
 from odoo.addons.smart_core.core.page_block_data_contract import field_descriptor
 from odoo.addons.smart_core.core.unified_page_contract_v2_assembler import (
+    _field_widget,
     _strict_field_descriptor,
     _upgrade_contract_v2_field_descriptors,
     assemble_unified_page_contract_v2,
+)
+from odoo.addons.smart_core.utils.native_field_descriptor import (
+    project_native_field_descriptor,
 )
 from odoo.addons.smart_construction_core.handlers.workspace_home_enter import WorkspaceHomeEnterHandler
 from odoo.addons.smart_construction_core.services.scene_block_schema import build_contract, metric_card
@@ -637,6 +642,81 @@ class TestP0ContractDescriptorConformanceEvidence(TransactionCase):
             ).encode("utf-8")
         ).decode("ascii")
         print(f"P0_CONTRACT_DESCRIPTOR_EVIDENCE_B64={encoded}", flush=True)
+
+    def test_native_model_field_projection(self):
+        raw = os.environ.get("SC_NATIVE_FIELD_SCOPE", "")
+        if not raw:
+            self.skipTest("native field scope is not selected for this run")
+        scope = json.loads(raw)
+        self.assertEqual(
+            scope.get("schema_version"),
+            "native-model-field-scope/v1",
+        )
+        self.assertEqual(scope.get("mapping_status"), "ready")
+        declarations = scope.get("fields")
+        self.assertIsInstance(declarations, list)
+        self.assertTrue(declarations)
+
+        def json_value(value):
+            if isinstance(value, tuple):
+                return [json_value(item) for item in value]
+            if isinstance(value, list):
+                return [json_value(item) for item in value]
+            if isinstance(value, dict):
+                return {
+                    str(key): json_value(item)
+                    for key, item in value.items()
+                }
+            return value
+
+        for declaration in declarations:
+            with self.subTest(
+                model=declaration["model"],
+                field=declaration["field"],
+            ):
+                model_name = declaration["model"]
+                field_name = declaration["field"]
+                expected_type = declaration["field_type"]
+                properties = declaration.get("properties") or {}
+                self.assertIn(model_name, self.env)
+                model = self.env[model_name]
+                self.assertIn(field_name, model._fields)
+                field = model._fields[field_name]
+                self.assertEqual(field.type, expected_type)
+
+                for key, expected in properties.items():
+                    if key == "relation":
+                        actual = field.comodel_name
+                    elif key == "selection":
+                        actual = model.fields_get([field_name])[field_name].get(
+                            "selection"
+                        )
+                    elif key in {"compute", "inverse", "related"}:
+                        actual = getattr(field, key) or ""
+                    elif key == "help":
+                        actual = field.help or ""
+                        expected = expected or ""
+                    else:
+                        actual = getattr(field, key)
+                    self.assertEqual(
+                        json_value(actual),
+                        json_value(expected),
+                        (model_name, field_name, key),
+                    )
+
+                metadata = model.fields_get([field_name])[field_name]
+                native = project_native_field_descriptor(field_name, metadata)
+                descriptor = _strict_field_descriptor(
+                    _field_widget(native, layout_type="form"),
+                    model_name=model_name,
+                )
+                self.assertIsInstance(descriptor, dict)
+                self.assertEqual(descriptor["fieldCode"], field_name)
+                self.assertEqual(descriptor["fieldType"], expected_type)
+                if "string" in properties:
+                    self.assertEqual(descriptor["label"], properties["string"])
+                if "relation" in properties:
+                    self.assertEqual(descriptor["relation"], properties["relation"])
 
 
 @tagged('post_install', '-at_install', 'p0_polymorphic_reference_evidence')

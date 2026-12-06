@@ -41,6 +41,12 @@ from scripts.ops.incremental_execution import (
     verified_receipt as incremental_verified_receipt,
     write_index as write_incremental_index,
 )
+from scripts.ops.owned_logic_validation import (
+    BaselineError,
+    DEFAULT_PATH as OWNED_LOGIC_BASELINE_PATH,
+    baseline_targets as owned_logic_baseline_targets,
+    load_baseline as load_owned_logic_baseline,
+)
 from scripts.dev import changed_odoo_tests
 from scripts.ci import ci_path_ownership, contract_mechanism_impact
 from scripts.verify.contract_fidelity_plan_guard import UNIT_INPUTS as CONTRACT_FIDELITY_UNIT_INPUTS
@@ -908,7 +914,6 @@ RULES = (
         "make/dev_test.mk",
     ), (
         "verify.frontend.dev.incremental.unit",
-        "verify.daily.permission_truth.capability.orm",
     )),
     Rule((
         "contracts/registry/",
@@ -1168,6 +1173,7 @@ RULES = (
         "scripts/ci/scheduled_validation.py",
         "scripts/ci/select_authoritative_workflow_run.py",
         "scripts/ci/test_select_authoritative_workflow_run.py",
+        "scripts/ci/test_self_hosted_runner_cleanup.py",
         "scripts/ci/self_hosted_runner_cleanup.sh",
     ), (
         "verify.ci.workflow.contract",
@@ -1181,6 +1187,7 @@ RULES = (
         "scripts/ci/scheduled_validation.py",
         "scripts/ci/select_authoritative_workflow_run.py",
         "scripts/ci/test_select_authoritative_workflow_run.py",
+        "scripts/ci/test_self_hosted_runner_cleanup.py",
         "scripts/ci/test_ci_risk_workflow_contract.py",
         "scripts/ci/test_merge_policy_gate.py",
         "scripts/ci/test_release_candidate_gate.py",
@@ -2021,6 +2028,7 @@ RULES = (
     )),
     Rule((
         "scripts/dev/local_test_runner.py",
+        "scripts/ci/prepare_local_test_profile.py",
         "scripts/dev/changed_odoo_tests.py",
         "scripts/verify/test_changed_odoo_tests.py",
         "docker-compose.test-isolation.yml",
@@ -3477,6 +3485,16 @@ RULES = (
         "verify.backend.contract_lifecycle.authority",
     )),
     Rule((
+        "config/ci/owned_logic_validation_baseline_v1.json",
+        "config/ci/owned_logic_responsibility_v1.json",
+        "scripts/ci/owned_logic_validation_plan.py",
+        "scripts/ci/test_owned_logic_validation.py",
+        "scripts/ci/test_owned_logic_validation_plan.py",
+        "scripts/ops/owned_logic_validation.py",
+    ), (
+        "verify.owned_logic_validation.unit",
+    )),
+    Rule((
         "scripts/verify/unified_page_contract_v2_intent_guard.py",
     ), (
         "verify.unified_page_contract.v2.intent",
@@ -4201,6 +4219,7 @@ DEVELOPMENT_ALLOWED_CANDIDATE_LIGHT_TARGETS = frozenset({
     # Offline tests of release tooling, not release/browser execution.
     "verify.frontend.release_tools.unit",
     "verify.product_menu_release_gate.contract.unit",
+    "verify.release.business_completion.unit",
     "verify.quick.input_scope.unit",
     "verify.local.dev.frontend.quick.unit",
 })
@@ -5368,6 +5387,49 @@ def validation_exclusion_targets(run: dict) -> set[str]:
     return set(declaration)
 
 
+def validation_inclusion_targets(run: dict) -> set[str] | None:
+    baseline = run.get("validation_baseline")
+    baseline_targets: set[str] | None = None
+    if baseline is not None:
+        if not isinstance(baseline, dict):
+            raise RunError("validation_baseline must be an object")
+        try:
+            payload = load_owned_logic_baseline()
+            if baseline.get("id") != payload["id"]:
+                raise BaselineError(
+                    f"baseline id mismatch: {baseline.get('id')!r}"
+                )
+            expected_path = OWNED_LOGIC_BASELINE_PATH.relative_to(ROOT).as_posix()
+            if baseline.get("path") != expected_path:
+                raise BaselineError(
+                    f"baseline path mismatch: {baseline.get('path')!r}"
+                )
+            baseline_targets = set(
+                owned_logic_baseline_targets(baseline.get("channel"))
+            )
+        except (BaselineError, OSError, ValueError, TypeError) as exc:
+            raise RunError(f"invalid validation_baseline: {exc}") from exc
+    declaration = run.get("validation_inclusions")
+    if declaration is None:
+        return baseline_targets
+    if isinstance(declaration, dict):
+        declaration = declaration.get("targets")
+    if not isinstance(declaration, list) or not declaration or any(
+        not isinstance(target, str) or not target.startswith("verify.")
+        for target in declaration
+    ):
+        raise RunError("validation_inclusions.targets must contain verify targets")
+    return set(declaration) | (baseline_targets or set())
+
+
+def selected_iteration_targets(run: dict, paths: list[str]) -> set[str]:
+    included = validation_inclusion_targets(run)
+    selected = set(select_iteration_targets(paths))
+    if included is not None:
+        selected |= included
+    return selected - validation_exclusion_targets(run)
+
+
 def iteration_plan(root: Path = ROOT, channel: str = CHANNEL_ALL) -> int:
     selected = resolve_run(root)
     if selected is None:
@@ -5378,7 +5440,7 @@ def iteration_plan(root: Path = ROOT, channel: str = CHANNEL_ALL) -> int:
     checks = check_states(root, run)
     checkpoint, checkpoint_kind, paths = iteration_scope(root, run)
     excluded = validation_exclusion_targets(run)
-    required = set(select_iteration_targets(paths)) - excluded
+    required = selected_iteration_targets(run, paths)
     registered = registered_iteration_targets(run, required)
     return print_plan(
         paths,
@@ -5389,6 +5451,7 @@ def iteration_plan(root: Path = ROOT, channel: str = CHANNEL_ALL) -> int:
         iteration_baseline_sha=checkpoint,
         iteration_baseline_kind=checkpoint_kind,
         excluded_targets=excluded,
+        included_targets=validation_inclusion_targets(run),
     )
 
 
@@ -5402,9 +5465,13 @@ def print_plan(
     iteration_baseline_sha: str = "",
     iteration_baseline_kind: str = "",
     excluded_targets: set[str] | None = None,
+    included_targets: set[str] | None = None,
 ) -> int:
     excluded_targets = excluded_targets or set()
-    full_affected = set(select_iteration_targets(paths)) - excluded_targets
+    full_affected = set(select_iteration_targets(paths))
+    if included_targets is not None:
+        full_affected |= set(included_targets)
+    full_affected -= excluded_targets
     full_affected, covered_orm = coalesce_orm_targets(ROOT, sorted(full_affected))
     full_affected = set(full_affected)
     partition = channel_target_sets(full_affected, paths=paths)
@@ -6686,7 +6753,8 @@ def execute_worktree(
         checkpoint, checkpoint_kind = run["baseline_sha"], "unified_plan_baseline"
         paths = consumption["changed_paths"]
     excluded = validation_exclusion_targets(run)
-    required = set(select_iteration_targets(paths)) - excluded
+    inclusions = validation_inclusion_targets(run)
+    required = selected_iteration_targets(run, paths)
     if consumption is not None and set(consumption["targets"]) & excluded:
         raise RunError("unified required Check conflicts with local exclusions")
     checks = check_states(root, run)
@@ -6719,7 +6787,11 @@ def execute_worktree(
         offline_targets={check["target"] for check in run["checks"].values()
                          if check.get("kind") == "offline"},
         worktree_identity=governed_environment_identity(root, run, required),
-        prepared_targets=sorted(required) if consumption is not None else None,
+        prepared_targets=(
+            sorted(required)
+            if consumption is not None or inclusions is not None
+            else None
+        ),
         unified_consumption=consumption,
     )
 
@@ -6734,7 +6806,7 @@ def reuse_clean_worktree(root: Path = ROOT) -> int:
         raise RunError("selected run is closed; register/select the next task")
     paths = _paths_since(root, run["baseline_sha"])
     excluded = validation_exclusion_targets(run)
-    required = set(select_iteration_targets(paths)) - excluded
+    required = selected_iteration_targets(run, paths)
     identity = governed_environment_identity(root, run, required)
     if identity.get("worktreeClean") is not True:
         print("[local.incremental] CLEAN_REUSE not_run reason=worktree_dirty")

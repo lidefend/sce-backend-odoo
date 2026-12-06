@@ -83,11 +83,39 @@ def attempt_identity(database: str, root: Path = ROOT) -> dict:
     )
 
 
+def selected_test_scope_environment():
+    """Return only exact, JSON-scoped environment inputs passed to the carrier."""
+    return [
+        'SC_CONFIGURATION_FACT_SCOPE=' + os.environ.get('SC_CONFIGURATION_FACT_SCOPE', ''),
+        'SC_NATIVE_FIELD_SCOPE=' + os.environ.get('SC_NATIVE_FIELD_SCOPE', ''),
+    ]
+
+
 IDENTITY = test_identity(ROOT)
 
 
+def approved_profile_path(path: Path) -> bool:
+    if path == PROFILE and not path.is_symlink():
+        return True
+    if (
+        os.environ.get("GITHUB_ACTIONS") != "true"
+        or os.environ.get("GITHUB_REPOSITORY") != "lidefend/sce-backend-odoo"
+    ):
+        return False
+    runner_temp = os.environ.get("RUNNER_TEMP", "")
+    if not runner_temp:
+        return False
+    candidate = Path(path)
+    expected = Path(runner_temp).resolve() / "local-test-profile.env"
+    return (
+        candidate.name == "local-test-profile.env"
+        and not candidate.is_symlink()
+        and candidate.resolve() == expected
+    )
+
+
 def profile(path: Path) -> dict:
-    if path != PROFILE or path.is_symlink() or not path.is_file():
+    if not approved_profile_path(path) or not path.is_file():
         raise ValueError('registered local.test credential file required')
     if path.stat().st_mode & 0o077:
         raise ValueError('private credential file must have mode600')
@@ -467,13 +495,13 @@ def main(argv=None):
             raise ValueError('upgrade rehearsal is only a fresh test attempt')
         values = profile(args.env_file)
         identity = test_identity(ROOT)
-        profile_sha = hashlib.sha256(PROFILE.read_bytes()).hexdigest()
+        profile_sha = hashlib.sha256(args.env_file.read_bytes()).hexdigest()
         env = {k: os.environ[k] for k in ('PATH', 'HOME', 'DOCKER_HOST', 'DOCKER_CONFIG') if k in os.environ}
         env.update(values)
         env.update(identity)
-        env.update(ENV_FILE=str(PROFILE), SC_ENVIRONMENT='test', SC_ALLOW_DEMO_DATA='0')
+        env.update(ENV_FILE=str(args.env_file), SC_ENVIRONMENT='test', SC_ALLOW_DEMO_DATA='0')
         dc = [
-            'docker', 'compose', '--env-file', str(PROFILE),
+            'docker', 'compose', '--env-file', str(args.env_file),
             '-p', identity['COMPOSE_PROJECT_NAME'],
             '-f', str(ROOT / 'docker-compose.yml'),
             '-f', str(ROOT / 'docker-compose.test-isolation.yml'),
@@ -664,7 +692,12 @@ exec python3 /tmp/odoo_ordered_tests.py --db_host=db --db_port=5432 --db_user="$
                 script = script.replace(' -i "$SC_TEST_MODULE"', '')
             if rehearsal_script:
                 script = script.replace('exec python3 /tmp/odoo_ordered_tests.py', 'python3 /tmp/odoo_ordered_tests.py') + rehearsal_script
-            run = dc + ['run', '--name', carrier, '--rm', '--no-deps', '-T', '-v', str(ORDER_DRIVER) + ':/tmp/odoo_ordered_tests.py:ro', '-v', str(ROOT / 'config') + ':/mnt/config:ro', '-e', 'SC_ENVIRONMENT=test', '-e', 'SC_ALLOW_DEMO_DATA=0', '-e', 'DB_NAME=' + database, '-e', 'ODOO_DBFILTER=^' + database + '$', '-e', 'SC_TEST_DB_NAME=' + database, '-e', 'SC_TEST_ORDER=' + args.order, '-e', 'SC_TEST_ORDER_SEED=20261026', '-e', 'SC_CONFIGURATION_FACT_SCOPE=' + os.environ.get('SC_CONFIGURATION_FACT_SCOPE', ''), '-e', 'SC_TEST_MODULE=' + module, '-e', 'SC_TEST_TAGS=' + tags, '-e', 'SC_EXTENSION_TEMPLATE_DB=' + template_database, '-e', 'SC_EXTENSION_LIFECYCLE_MATRIX=' + os.environ.get('SC_EXTENSION_LIFECYCLE_MATRIX', '0'), '--entrypoint', 'bash', 'odoo', '-ec', script]
+            selected_scope_env = [
+                part
+                for value in selected_test_scope_environment()
+                for part in ('-e', value)
+            ]
+            run = dc + ['run', '--name', carrier, '--rm', '--no-deps', '-T', '-v', str(ORDER_DRIVER) + ':/tmp/odoo_ordered_tests.py:ro', '-v', str(ROOT / 'config') + ':/mnt/config:ro', '-e', 'SC_ENVIRONMENT=test', '-e', 'SC_ALLOW_DEMO_DATA=0', '-e', 'DB_NAME=' + database, '-e', 'ODOO_DBFILTER=^' + database + '$', '-e', 'SC_TEST_DB_NAME=' + database, '-e', 'SC_TEST_ORDER=' + args.order, '-e', 'SC_TEST_ORDER_SEED=20261026', *selected_scope_env, '-e', 'SC_TEST_MODULE=' + module, '-e', 'SC_TEST_TAGS=' + tags, '-e', 'SC_EXTENSION_TEMPLATE_DB=' + template_database, '-e', 'SC_EXTENSION_LIFECYCLE_MATRIX=' + os.environ.get('SC_EXTENSION_LIFECYCLE_MATRIX', '0'), '--entrypoint', 'bash', 'odoo', '-ec', script]
             process_status = 1
             cleanup = 'not_run'
             try:
@@ -693,7 +726,10 @@ exec python3 /tmp/odoo_ordered_tests.py --db_host=db --db_port=5432 --db_user="$
             guard = subprocess.run(['bash', '-c', 'source scripts/ci/orm_result_guard.sh; evaluate_orm_outcome "$1" "$2"', 'guard', str(process_status), str(log)], cwd=ROOT, env=guard_env, capture_output=True, text=True)
             source_after = source_fingerprint(env)
             test_surface_after = test_surface_fingerprint(ROOT, module)
-            profile_unchanged = profile_sha == hashlib.sha256(PROFILE.read_bytes()).hexdigest()
+            profile_unchanged = (
+                profile_sha
+                == hashlib.sha256(args.env_file.read_bytes()).hexdigest()
+            )
             image_after = command(['docker','image','inspect',config['services']['odoo']['image'],'--format','{{.Id}}'],env).stdout.strip()
             rehearsal = []
             try:

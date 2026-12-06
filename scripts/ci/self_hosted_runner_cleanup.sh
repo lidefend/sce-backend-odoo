@@ -10,10 +10,12 @@ run_attempt="${GITHUB_RUN_ATTEMPT:-}"
 frontend_mode="${FRONTEND_MODE:-}"
 contract_diagnostic_required="${CONTRACT_DIAGNOSTIC_REQUIRED:-false}"
 payment_request_diagnostic="${PAYMENT_REQUEST_DIAGNOSTIC:-0}"
+owned_logic_validation="${OWNED_LOGIC_VALIDATION:-0}"
 allow_docker_cleanup=1
 shard_index="${SHARD_INDEX:-}"
 suite_name="${SUITE_NAME:-}"
 suite_shard_project=""
+owned_project="sc-local-test-$(printf '%s' "$(readlink -f "${root_dir}")" | sha256sum | awk '{print $1}' | cut -c1-12)"
 
 if [[ "${GITHUB_ACTIONS:-}" != "true" || "${GITHUB_REPOSITORY:-}" != "lidefend/sce-backend-odoo" ]]; then
   echo "[self_hosted_cleanup] invalid GitHub Actions identity" >&2
@@ -31,9 +33,15 @@ fi
 if [[ "${suite_name}" =~ ^(product|demo|acceptance)$ && "${shard_index}" =~ ^[0-3]$ ]]; then
   suite_shard_project="sc-suite-${run_id}-${suite_name}-${shard_index}"
 fi
-if [[ "${project}" != "sc-prof-${run_id}" \
+if [[ "${owned_logic_validation}" == "1" && "${project}" != "${owned_project}" ]]; then
+  echo "[self_hosted_cleanup] invalid owned-logic project scope" >&2
+  exit 2
+fi
+if [[ "${owned_logic_validation}" != "1" \
+  && "${project}" != "sc-prof-${run_id}" \
   && ( -z "${suite_shard_project}" || "${project}" != "${suite_shard_project}" ) \
-  && "${project}" != "sc-fe-release-${run_id}-${run_attempt}" ]]; then
+  && "${project}" != "sc-fe-release-${run_id}-${run_attempt}" \
+  && "${project}" != "${owned_project}" ]]; then
   echo "[self_hosted_cleanup] invalid project scope" >&2
   exit 2
 fi
@@ -56,7 +64,8 @@ if [[ "$project" == sc-fe-release-* ]]; then
     verify_frozen_frontend_release_ci_identity "$root_dir"
     validate_frozen_frontend_release_ci_resources "$root_dir" optional
   else
-    [[ "$frontend_mode" == "standard" || "$frontend_mode" == "skip" || -z "$frontend_mode" ]] || {
+    [[ "$frontend_mode" == "owned_logic" || "$frontend_mode" == "standard" \
+      || "$frontend_mode" == "skip" || -z "$frontend_mode" ]] || {
       echo "[self_hosted_cleanup] invalid frontend lane" >&2; exit 2;
     }
     if command -v docker >/dev/null 2>&1; then

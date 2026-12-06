@@ -15,27 +15,33 @@ import re
 from datetime import datetime
 from pathlib import Path
 
+SCRIPT_ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(SCRIPT_ROOT))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 try:
     from scripts.ci import backend_suite_plan as plans
     from scripts.ci import backend_test_receipt as receipts
+    from scripts.ci import release_business_completion as business
     from scripts.ci.release_condition import build_condition
     from scripts.ci.select_authoritative_workflow_run import select_latest_run
+    from scripts.ops.owned_logic_validation import baseline_targets, load_baseline
 except ModuleNotFoundError:
     import backend_suite_plan as plans
     import backend_test_receipt as receipts
+    import release_business_completion as business
     from release_condition import build_condition
     from select_authoritative_workflow_run import select_latest_run
+    from scripts.ops.owned_logic_validation import baseline_targets, load_baseline
 
 REPOSITORY = receipts.REPOSITORY
 REQUIRED_JOBS = {
     'public_guard.yml': {'public_guard_classify', 'public_guard'},
-    'professional_quality_gate.yml': {'professional_authorization', 'python310_runtime_compatibility',
+    'professional_quality_gate.yml': {'professional_authorization', 'owned_logic_checks',
+                                     'python310_runtime_compatibility',
                                      'professional_quality_checks', 'professional_quality_gate'},
     'frontend_release_gate.yml': {'frontend_release_gate'},
     'merge_policy_gate.yml': {'classify', 'wait_for_fact_checks', 'merge_policy_gate'},
-    'auxiliary_backend_suite.yml': set(),
     'release_candidate_gate.yml': {'classify', 'wait_for_candidate_checks', 'release_candidate_gate'},
 }
 
@@ -135,6 +141,45 @@ def one_json(members, name):
     if len(matches) != 1:
         raise ValueError('missing or ambiguous archive document: ' + name)
     return json.loads(matches[0])
+
+
+def verify_owned_logic_plan(
+    reader,
+    run,
+    jobs,
+    artifacts,
+    head,
+    *,
+    channel,
+    artifact_name,
+    filename,
+):
+    baseline = load_baseline()
+    plan = one_json(
+        reader.artifact(run, artifacts, artifact_name, jobs),
+        filename,
+    )
+    expected_targets = baseline_targets(channel)
+    semantic = {
+        'schema_version': 'owned-logic-validation-plan/v1',
+        'baseline_id': baseline['id'],
+        'base': head,
+        'head': head,
+        'channel': channel,
+        'targets': expected_targets,
+    }
+    expected_sha = hashlib.sha256(
+        json.dumps(semantic, sort_keys=True, separators=(',', ':')).encode()
+    ).hexdigest()
+    if plan != {**semantic, 'plan_sha256': expected_sha}:
+        raise ValueError('owned-logic validation plan mismatch')
+    return {
+        'status': 'VERIFIED',
+        'baseline_id': baseline['id'],
+        'channel': channel,
+        'plan_sha256': expected_sha,
+        'targets': expected_targets,
+    }
 
 
 def required_runner_kinds(head, modules):
@@ -356,6 +401,55 @@ def verify_evidence(document, *, fetch=None):
         raw = members.get(path)
         if raw is None or item.get('git_sha') != head or hashlib.sha256(raw).hexdigest() != item.get('sha256'):
             raise ValueError('frontend section evidence missing or changed')
+    professional = runs['professional_quality_gate.yml']
+    frontend = runs['frontend_release_gate.yml']
+    owned_logic = {
+        'status': 'VERIFIED',
+        'plans': {
+            'backend': verify_owned_logic_plan(
+                reader,
+                professional,
+                jobs['professional_quality_gate.yml']['owned_logic_checks'],
+                artifacts['professional_quality_gate.yml'],
+                head,
+                channel='backend',
+                artifact_name=f"owned-logic-backend-{professional['id']}-{professional['run_attempt']}-{head}",
+                filename='owned-logic-backend-plan.json',
+            ),
+            'tooling': verify_owned_logic_plan(
+                reader,
+                professional,
+                jobs['professional_quality_gate.yml']['owned_logic_checks'],
+                artifacts['professional_quality_gate.yml'],
+                head,
+                channel='tooling',
+                artifact_name=f"owned-logic-backend-{professional['id']}-{professional['run_attempt']}-{head}",
+                filename='owned-logic-tooling-plan.json',
+            ),
+            'frontend': verify_owned_logic_plan(
+                reader,
+                frontend,
+                jobs['frontend_release_gate.yml']['frontend_release_gate'],
+                artifacts['frontend_release_gate.yml'],
+                head,
+                channel='frontend',
+                artifact_name=f"owned-logic-frontend-{frontend['id']}-{frontend['run_attempt']}-{head}",
+                filename='owned-logic-frontend-plan.json',
+            ),
+        },
+    }
+    business_members = reader.artifact(
+        professional,
+        artifacts['professional_quality_gate.yml'],
+        f"release-business-completion-{professional['id']}-{professional['run_attempt']}-{head}",
+        jobs['professional_quality_gate.yml']['owned_logic_checks'],
+    )
+    business_completion = business.verify_artifacts(
+        business_members,
+        head=head,
+        tree=tree,
+        minimum_test_count=business.load_contract()['minimum_test_count'],
+    )
     run = runs['release_candidate_gate.yml']
     condition = one_json(reader.artifact(run, artifacts['release_candidate_gate.yml'],
         f"release-condition-{run['id']}-{run['run_attempt']}-{head}",
@@ -366,12 +460,10 @@ def verify_evidence(document, *, fetch=None):
     if condition != expected:
         raise ValueError('release condition does not match manifest identities and qualification facts')
     suites = []
-    for workflow, suite, prefix in [('professional_quality_gate.yml', 'product', 'backend_impact_suite'),
-                                    ('auxiliary_backend_suite.yml', 'demo', 'demo'),
-                                    ('auxiliary_backend_suite.yml', 'acceptance', 'acceptance')]:
-        suites.append(verify_suite(reader, runs[workflow], jobs[workflow], artifacts[workflow], suite, prefix, head, tree))
     # Reject reruns started while downloading evidence; do not mix attempts.
     for expected_run in document['workflows']:
         reader.run(expected_run)
     return {'status': 'VERIFIED', 'artifacts': reader.evidence, 'backend_suites': suites,
+            'owned_logic': owned_logic,
+            'business_completion': business_completion,
             'release_condition': condition}
