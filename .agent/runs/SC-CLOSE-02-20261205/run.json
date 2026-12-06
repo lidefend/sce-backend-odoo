@@ -96,6 +96,8 @@
     "scripts/verify/test_scene_declaration_ownership_guard.py",
     "scripts/verify/scene_provider_registry_guard.py",
     "scripts/verify/test_frontend_standard_preview.py",
+    "scripts/verify/backend_contract_lifecycle_authority_guard.py",
+    "scripts/verify/test_backend_contract_lifecycle_authority_guard.py",
     "addons/smart_scene/core/scene_provider_registry.py",
     "addons/smart_scene/tests/__init__.py",
     "addons/smart_scene/tests/test_scene_provider_registry.py",
@@ -159,6 +161,17 @@
     }
   },
   "checks": {
+    "backend_contract_lifecycle_authority": {
+      "target": "verify.backend.contract_lifecycle.authority",
+      "inputs": [
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "addons/smart_core/handlers/ui_contract_v2_authority.py",
+        "scripts/verify/backend_contract_lifecycle_authority_guard.py",
+        "scripts/verify/test_backend_contract_lifecycle_authority_guard.py",
+        "make/dev_test.mk"
+      ],
+      "kind": "offline"
+    },
     "ui_contract_v2_boundaries": {
       "target": "verify.node_component_validation.unit",
       "inputs": [
