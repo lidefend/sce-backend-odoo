@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 from unittest.mock import patch
 from copy import deepcopy
+from types import SimpleNamespace
 
 from odoo.exceptions import AccessError
 from odoo.tests.common import TransactionCase, tagged
@@ -503,6 +504,90 @@ class TestCompanyRouteScopeCache(TransactionCase):
         )
         with self.assertRaisesRegex(TypeError, "read-only"):
             declared["target"]["route"] = "/s/mutated"
+
+    def test_scene_runtime_prefers_current_declarations_over_stale_contract(self):
+        from odoo.addons.smart_core.core.scene_runtime_orchestrator import SceneRuntimeOrchestrator
+
+        current_scene = {
+            "code": "workspace.home",
+            "target": {"route": "/s/workspace.home"},
+        }
+        stale_scene = {
+            "code": "projects.intake",
+            "target": {"route": "/workbench?scene=projects.intake&reason=TARGET_MISSING"},
+        }
+        runtime_ctx = SimpleNamespace(
+            env=self.env,
+            data={"scenes": []},
+            scene_channel="stable",
+            rollback_active=False,
+            scene_diagnostics={
+                "timings": {},
+                "drift": [],
+                "normalize_warnings": [],
+            },
+            load_scene_contract_fn=lambda env, channel, pinned: (
+                {"scenes": [stale_scene]},
+                "stable/LATEST.json",
+            ),
+            load_scenes_fallback_fn=lambda *args, **kwargs: {
+                "scenes": [current_scene],
+                "loaded_from": "db",
+                "scene_version": "v2",
+                "schema_version": "v2",
+            },
+            merge_missing_scenes_fn=lambda *args, **kwargs: args[1],
+            request_context=None,
+            published_authority={},
+        )
+
+        SceneRuntimeOrchestrator(logger=None)._load_scenes(runtime_ctx=runtime_ctx)
+
+        self.assertEqual(
+            [row["code"] for row in runtime_ctx.data["scenes"]],
+            ["workspace.home"],
+        )
+        self.assertEqual(runtime_ctx.scene_diagnostics["loaded_from"], "db")
+        self.assertEqual(runtime_ctx.data["scene_contract_ref"], "stable/LATEST.json")
+
+    def test_scene_runtime_keeps_contract_first_for_explicit_rollback(self):
+        from odoo.addons.smart_core.core.scene_runtime_orchestrator import SceneRuntimeOrchestrator
+
+        stale_scene = {
+            "code": "projects.intake",
+            "target": {"route": "/workbench?scene=projects.intake&reason=TARGET_MISSING"},
+        }
+        runtime_ctx = SimpleNamespace(
+            env=self.env,
+            data={"scenes": []},
+            scene_channel="stable",
+            rollback_active=True,
+            scene_diagnostics={
+                "timings": {},
+                "drift": [],
+                "normalize_warnings": [],
+            },
+            load_scene_contract_fn=lambda env, channel, pinned: (
+                {"scenes": [stale_scene]},
+                "stable/PINNED.json",
+            ),
+            load_scenes_fallback_fn=lambda *args, **kwargs: {
+                "scenes": [{"code": "workspace.home", "target": {"route": "/s/workspace.home"}}],
+                "loaded_from": "db",
+            },
+            merge_missing_scenes_fn=lambda *args, **kwargs: args[1],
+            request_context=None,
+            published_authority={},
+        )
+
+        SceneRuntimeOrchestrator(logger=None)._load_scenes(runtime_ctx=runtime_ctx)
+
+        self.assertEqual(
+            [row["code"] for row in runtime_ctx.data["scenes"]],
+            ["projects.intake"],
+        )
+        self.assertEqual(runtime_ctx.scene_diagnostics["loaded_from"], "contract")
+        self.assertEqual(runtime_ctx.scene_diagnostics["rollback_ref"], "stable/PINNED.json")
 
     def test_imported_target_refreshes_navigation_identity_map(self):
         from odoo.addons.smart_construction_scene import core_extension, scene_registry
