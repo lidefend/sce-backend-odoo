@@ -86,7 +86,7 @@ Generated from repository source files. This report is informational during the 
 | 1666 | Python source | `scripts/verify/test_frontend_standard_preview.py` |
 | 1665 | Python source | `addons/smart_core/tests/test_native_view_parser_surfaces.py` |
 | 1652 | Python source | `scripts/release/release_publication.py` |
-| 1633 | Vue source | `frontend/apps/web/src/views/SceneView.vue` |
+| 1636 | Vue source | `frontend/apps/web/src/views/SceneView.vue` |
 | 1626 | Python source | `addons/smart_core/app_config_engine/models/app_view_config.py` |
 | 1618 | Python source | `scripts/ops/registry_audit_environment.py` |
 | 1596 | Python source | `addons/smart_construction_core/tests/test_core_extension_v2_finalize.py` |
@@ -364,7 +364,7 @@ Generated from repository source files. This report is informational during the 
 | 1666 | split_plan_required | Python source | `scripts/verify/test_frontend_standard_preview.py` |
 | 1665 | split_plan_required | Python source | `addons/smart_core/tests/test_native_view_parser_surfaces.py` |
 | 1652 | split_plan_required | Python source | `scripts/release/release_publication.py` |
-| 1633 | split_plan_required | Vue source | `frontend/apps/web/src/views/SceneView.vue` |
+| 1636 | split_plan_required | Vue source | `frontend/apps/web/src/views/SceneView.vue` |
 | 1626 | split_plan_required | Python source | `addons/smart_core/app_config_engine/models/app_view_config.py` |
 | 1618 | split_plan_required | Python source | `scripts/ops/registry_audit_environment.py` |
 | 1596 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_core_extension_v2_finalize.py` |

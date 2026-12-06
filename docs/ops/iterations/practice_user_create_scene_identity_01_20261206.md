@@ -96,3 +96,8 @@ The handling-entry resolver now carries the target Scene identity declared by
 the selected menu node's `entry_target`, and scene navigation includes that
 identity in the action route. No action, menu or environment object ID is
 hardcoded.
+
+Action navigation previously passed through the canonical Scene query
+normalizer, which removed `scene_key` even when the target action required it
+for admission. Action/menu routes now retain the declared Scene identity;
+canonical Scene paths continue to strip redundant identity query keys.
