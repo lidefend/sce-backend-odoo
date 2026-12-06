@@ -1,0 +1,74 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "73c72eeae25c728105e25d336eff03efd498f297",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/BACKEND-EXECUTE-BUTTON-SCENE-AUTHORITY-01-20261206.yaml",
+    ".agent/runs/BACKEND-EXECUTE-BUTTON-SCENE-AUTHORITY-01-20261206/run.json",
+    "addons/smart_core/handlers/execute_button.py",
+    "addons/smart_core/handlers/ui_contract_v2.py",
+    "addons/smart_core/tests/test_execute_button_server_action_boundaries.py",
+    "addons/smart_core/tests/test_node_component_capabilities.py",
+    "addons/smart_construction_core/tests/test_payment_settlement_component_profile.py",
+    "addons/smart_construction_core/tests/test_business_role.py",
+    "config/ci/backend_module_runtime_weights_v1.json",
+    "docs/ops/iterations/backend_execute_button_scene_authority_01_20261206.md",
+    "frontend/apps/web/scripts/route_query_normalization_test.ts",
+    "frontend/apps/web/src/app/navigationContext.ts",
+    "scripts/verify/frontend_dev_incremental.py",
+    "scripts/verify/frontend_delivery_hardening_browser.mjs",
+    "scripts/verify/frontend_delivery_hardening_runtime_ids.py",
+    "scripts/verify/navigation_context_smoke.js",
+    "scripts/verify/test_frontend_dev_incremental.py",
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Existing local smart_core unit tools; representative Practice execution is a separate runtime boundary"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "smart_core execute_button focused tests",
+      "reason": "Prove scene_key survives the internal Contract V2 authority reload."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The topic must enter main through the protected PR flow."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI",
+      "reason": "This is a focused backend authority repair, not a release qualification."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend behavior is unchanged; representative execution consumes the backend fix."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "execute_button_scene_authority": {
+      "target": "verify.execute_button.authority.unit",
+      "inputs": [
+        "addons/smart_core/handlers/execute_button.py",
+        "addons/smart_core/tests/test_execute_button_server_action_boundaries.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Commit the Scene-aware ORM fixtures and planner mapping, then publish the final backend topic for exact-head remote CI.",
+  "id": "BACKEND-EXECUTE-BUTTON-SCENE-AUTHORITY-01-20261206",
+  "branch": "fix/backend-contract-action-authority-20261206",
+  "status": "active",
+  "goal": ".agent/goals/BACKEND-EXECUTE-BUTTON-SCENE-AUTHORITY-01-20261206.yaml",
+  "record": "docs/ops/iterations/backend_execute_button_scene_authority_01_20261206.md"
+}

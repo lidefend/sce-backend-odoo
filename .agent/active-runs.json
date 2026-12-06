@@ -277,6 +277,7 @@
     "fix/practice-native-entry-closure-20261205": ".agent/runs/PRACTICE-NATIVE-ENTRY-CLOSURE-01-20261205/run.json",
     "fix/practice-user-create-scene-identity-20261206": ".agent/runs/PRACTICE-USER-CREATE-SCENE-IDENTITY-01-20261206/run.json",
     "fix/frontend-scene-consumer-authority-20261206": ".agent/runs/FRONTEND-SCENE-CONSUMER-AUTHORITY-01-20261206/run.json",
+    "fix/backend-contract-action-authority-20261206": ".agent/runs/BACKEND-EXECUTE-BUTTON-SCENE-AUTHORITY-01-20261206/run.json",
     "feature/sc-close-01-scene-envelope-20261205": ".agent/runs/SC-CLOSE-01-20261205/run.json",
     "feature/sc-close-02-unified-runtime-20261205": ".agent/runs/SC-CLOSE-02-20261205/run.json",
     "audit/ci-validation-close-01-20261206": ".agent/runs/CI-VALIDATION-CLOSE-01-20261206/run.json",

@@ -2988,6 +2988,7 @@ RULES = (
     )),
     Rule((
         "scripts/verify/frontend_delivery_hardening_browser.mjs",
+        "scripts/verify/frontend_delivery_hardening_runtime_ids.py",
         "scripts/verify/test_frontend_delivery_hardening_guard.py",
     ), (
         "verify.frontend.standard_preview.unit",

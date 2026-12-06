@@ -374,6 +374,72 @@ class TestExecuteButtonServerActionBoundaries(unittest.TestCase):
             list(module.WEB_CLIENT_CONTRACT_CAPABILITIES),
         )
 
+    def test_contract_replay_preserves_declared_scene_identity(self):
+        module = _load_handler()
+        captured = {}
+
+        class _UiContractV2Handler:
+            INTENT_TYPE = "ui.contract.v2"
+            def __init__(self, *_args, payload=None, **_kwargs):
+                captured["payload"] = payload
+
+            def handle(self):
+                return {"ok": True, "data": {}}
+
+        ui_module = types.ModuleType("odoo.addons.smart_core.handlers.ui_contract_v2")
+        ui_module.UiContractV2Handler = _UiContractV2Handler
+        sys.modules[ui_module.__name__] = ui_module
+        try:
+            handler = module.ExecuteButtonHandler(env=_Env({}), context={})
+            handler._load_current_action_contract(
+                model="x.model",
+                record_id=3,
+                action_id=41,
+                menu_id=51,
+                scene_key="entry.x.model.assignment",
+            )
+        finally:
+            sys.modules.pop(ui_module.__name__, None)
+
+        self.assertEqual(
+            captured["payload"]["params"]["scene_key"],
+            "entry.x.model.assignment",
+        )
+
+    def test_authority_reload_receives_request_scene_identity(self):
+        module = _load_handler()
+        captured = {}
+        handler = module.ExecuteButtonHandler(
+            env=_Env({}),
+            payload={
+                "params": {},
+                "meta": {
+                    "action_id": 41,
+                    "menu_id": 51,
+                    "scene_key": "entry.x.model.assignment",
+                },
+            },
+            context={},
+        )
+
+        def load_contract(**kwargs):
+            captured.update(kwargs)
+            return _authorized_contract()
+
+        handler._load_current_action_contract = load_contract
+        handler._authorize_contract_action(
+            _authority_button(),
+            model="x.model",
+            record_id=3,
+            method_name="action_confirm",
+            button_type="object",
+        )
+
+        self.assertEqual(
+            captured["scene_key"],
+            "entry.x.model.assignment",
+        )
+
     def test_server_action_model_must_match_active_model(self):
         module = _load_handler()
         action = _Action("other.model")

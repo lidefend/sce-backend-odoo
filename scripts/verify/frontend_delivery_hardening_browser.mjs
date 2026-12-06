@@ -160,7 +160,12 @@ async function assertMeaningfulScreenshot(page, buffer, label) {
   capturedScreenshotHashes.set(metrics.sha256, label);
   return metrics;
 }
-function recordRoute(target) { return `/r/${target.model}/${target.record_id}?action_id=${target.action_id}&menu_id=${target.menu_id}`; }
+function sceneQuery(target) {
+  return target.scene_key ? `&scene_key=${encodeURIComponent(target.scene_key)}` : '';
+}
+function recordRoute(target) {
+  return `/r/${target.model}/${target.record_id}?action_id=${target.action_id}&menu_id=${target.menu_id}${sceneQuery(target)}`;
+}
 function readyRecordSelector(target) {
   // A visible content card can precede loadRecord completion. Warm and measure
   // the exact completed record, otherwise leaving early cancels the initial
@@ -171,7 +176,12 @@ function readyRecordSelector(target) {
     + ` ${FORM_SURFACE_SELECTOR}`;
 }
 
-function listRoute(target) { return `/a/${target.action_id}?menu_id=${target.menu_id}`; }
+function listRoute(target) {
+  if (target.scene_key) {
+    return `/s/${encodeURIComponent(target.scene_key)}?menu_id=${target.menu_id}&action_id=${target.action_id}`;
+  }
+  return `/a/${target.action_id}?menu_id=${target.menu_id}`;
+}
 function waitForRecordContractResponse(page, target) {
   return page.waitForResponse((response) => {
     if (!response.url().includes('/api/v1/intent')) return false;
@@ -242,6 +252,11 @@ async function assertReleasedTargetForRole(page, label, target, role) {
     released.action_id === Number(target.action_id) && released.menu_id === Number(target.menu_id),
     `${label}: declared ${target.action_id}/${target.menu_id} is not the ${role} released`
     + ` navigation entry ${released.action_id}/${released.menu_id} for ${target.menu_xmlid}`,
+  );
+  check(
+    released.scene_key === target.scene_key,
+    `${label}: declared Scene ${target.scene_key} is not the ${role} released`
+    + ` navigation Scene ${released.scene_key} for ${target.menu_xmlid}`,
   );
 }
 async function assertReleasedSurfaceTarget(page, surfaceName, role) {
@@ -767,9 +782,24 @@ async function returnPaymentCreateToList(page, target, label) {
     discarded = true;
   }
   const expected = new URL(listRoute(target), BASE_URL);
-  await page.waitForURL((url) => url.pathname === expected.pathname
-    && [...expected.searchParams.entries()].every(([key, value]) => url.searchParams.get(key) === value),
-  { timeout: 45000 });
+  try {
+    await page.waitForURL((url) => url.pathname === expected.pathname
+      && [...expected.searchParams.entries()].every(([key, value]) => url.searchParams.get(key) === value),
+    { timeout: 45000 });
+  } catch (error) {
+    const state = await page.evaluate(() => ({
+      href: window.location.href,
+      history: window.history.state,
+      listStates: Array.from(document.querySelectorAll('[data-product-page-mode="list"]')).map((node) => ({
+        state: node.getAttribute('data-collection-state'),
+        actionId: node.getAttribute('data-form-action-id'),
+        menuId: node.getAttribute('data-form-menu-id'),
+      })),
+    }));
+    throw new Error(`${label}: list return identity mismatch expected=${expected.href} actual=${JSON.stringify(state)}`, {
+      cause: error,
+    });
+  }
   await list.waitFor({ state: 'visible', timeout: 45000 });
   await form.waitFor({ state: 'hidden', timeout: 15000 });
   return { status: 'PASS', discarded_unsaved_form: discarded };
