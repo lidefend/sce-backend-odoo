@@ -1496,6 +1496,11 @@ entries:
   date: '2026-08-06'
   review_by: '2026-09-30'
   reason: unreferenced by make/CI at R7 first-round onboarding
+- script: test_backend_contract_lifecycle_authority_guard.py
+  status: active
+  owner: platform-team
+  date: '2026-12-06'
+  reason: 'Governed unittest module invocation in: verify.backend.contract_lifecycle.authority'
 - script: test_baseline_contract.py
   status: active
   owner: platform-team
