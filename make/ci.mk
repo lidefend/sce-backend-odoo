@@ -1006,12 +1006,30 @@ verify.change_impact.plan.unit: guard.prod.forbid
 	@node --check scripts/ops/typescript_change_facts.mjs
 	@python3 -m unittest scripts.ops.test_change_impact_planner scripts.ops.test_change_impact_graph scripts.ops.test_change_impact_evidence scripts.ops.test_change_impact_acceptance
 
-verification.change-impact.plan: guard.prod.forbid verify.change_impact.plan.unit
+verification.change-impact.plan: guard.prod.forbid verify.change_impact.plan.unit verification.validation.plan
 	@python3 scripts/ops/change_impact_planner.py --worktree --base "$(CHANGE_IMPACT_BASE)" --output "$(CHANGE_IMPACT_OUTPUT)" $(if $(CHANGE_IMPACT_GRAPH_OUTPUT),--graph-output "$(CHANGE_IMPACT_GRAPH_OUTPUT)")
 
 CHANGE_IMPACT_ACCEPTANCE_OUTPUT ?= .runtime/change-impact/acceptance.json
 verify.change_impact.acceptance: guard.prod.forbid verify.change_impact.plan.unit
 	@python3 scripts/ops/change_impact_acceptance.py --output "$(CHANGE_IMPACT_ACCEPTANCE_OUTPUT)"
+
+.PHONY: verification.validation.plan verify.validation.plan.unit
+verify.validation.plan.unit: guard.prod.forbid
+	@python3 -m py_compile scripts/ops/validation_plan.py scripts/ops/test_validation_plan.py
+	@python3 -m unittest scripts.ops.test_validation_plan
+
+VALIDATION_STAGE ?= local
+VALIDATION_BASE ?= $(CHANGE_IMPACT_BASE)
+VALIDATION_HEAD ?= HEAD
+VALIDATION_WORKTREE ?= 1
+VALIDATION_OUTPUT ?= .runtime/validation-plan/plan.json
+verification.validation.plan: guard.prod.forbid verify.validation.plan.unit
+	@test -n "$(VALIDATION_STAGE)" || { echo "VALIDATION_STAGE is required" >&2; exit 2; }
+	@test -n "$(VALIDATION_BASE)" || { echo "VALIDATION_BASE is required" >&2; exit 2; }
+	@python3 scripts/ops/validation_plan.py \
+		--base "$(VALIDATION_BASE)" --head "$(VALIDATION_HEAD)" \
+		--stage "$(VALIDATION_STAGE)" --output "$(VALIDATION_OUTPUT)" \
+		$(if $(filter 1,$(VALIDATION_WORKTREE)),--worktree,)
 
 # Workflow-integrity contract tests: assert the CI entrypoints themselves cannot
 # silently degrade (e.g. an errexit-masked backend suite reporting a truncated

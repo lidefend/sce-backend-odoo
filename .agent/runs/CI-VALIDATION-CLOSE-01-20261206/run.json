@@ -6,7 +6,14 @@
     ".agent/goals/CI-VALIDATION-CLOSE-01-20261206.yaml",
     ".agent/runs/CI-VALIDATION-CLOSE-01-20261206/run.json",
     "docs/audit/ci-validation-close-01/",
-    "docs/audit/change-impact-verification/"
+    "docs/audit/change-impact-verification/",
+    "make/ci.mk",
+    "scripts/ci/backend_impact_plan.py",
+    "scripts/ops/change_impact_planner.py",
+    "scripts/ops/test_validation_plan.py",
+    "scripts/ops/validation_plan.py",
+    "scripts/verify/frontend_dev_incremental.py",
+    "scripts/verify/test_frontend_dev_incremental.py"
   ],
   "environment": {
     "kind": "offline",
@@ -62,13 +69,85 @@
         "scripts/verify/test_change_impact_planner.py"
       ],
       "kind": "offline"
+    },
+    "validation_plan": {
+      "target": "verify.validation.plan.unit",
+      "inputs": [
+        "scripts/ops/validation_plan.py",
+        "scripts/ops/test_validation_plan.py",
+        "scripts/ops/change_impact_planner.py",
+        "make/ci.mk"
+      ],
+      "kind": "offline"
+    },
+    "selector": {
+      "target": "verify.frontend.dev.incremental.unit",
+      "inputs": [
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py"
+      ],
+      "kind": "offline"
+    },
+    "backend_impact": {
+      "target": "verify.ci.backend_impact_plan.unit",
+      "inputs": [
+        "scripts/ci/backend_impact_plan.py"
+      ],
+      "kind": "offline"
     }
   },
   "blockers": [],
-  "next_exact_step": "Commit the V1 current-main audit and open the independent validation-governance PR before implementing V2.",
+  "next_exact_step": "Finish V2 candidate preparation, obtain independent review and exact-head PR CI; V3 evidence adapter and V4/V5 migration remain pending, required-gate cutover forbidden.",
   "id": "CI-VALIDATION-CLOSE-01-20261206",
   "branch": "audit/ci-validation-close-01-20261206",
-  "status": "active",
+  "status": "verification_pending",
   "goal": ".agent/goals/CI-VALIDATION-CLOSE-01-20261206.yaml",
-  "record": "docs/audit/ci-validation-close-01/README.md"
+  "record": "docs/audit/ci-validation-close-01/README.md",
+  "results": {
+    "local_targeted": {
+      "status": "passed",
+      "receipt": ".runtime/frontend-dev-validation/executions/20261206T012119Z-3404067-126097627/receipt.json",
+      "log": ".runtime/ci-validation-close-01-takeover-iteration.log",
+      "executed_targets": 3,
+      "reused_targets": 6,
+      "source_head": "594a86f5c0abedaa44e5ed46ce020cf8057764c3",
+      "dirty": true
+    },
+    "shadow_replay": {
+      "status": "passed",
+      "plan": ".runtime/validation-plan/takeover-local.json",
+      "note": "Planning only: RUN=3, REUSE=0, SKIP=3, BLOCK=0; not execution evidence."
+    },
+    "independent_review": {
+      "status": "not_run"
+    },
+    "remote_integration": {
+      "status": "not_run"
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "reason": "No release claim"
+    },
+    "deployment": {
+      "status": "excluded",
+      "reason": "Offline P4 tools only"
+    },
+    "generated_evidence": {
+      "status": "passed",
+      "entrypoint": "make ci.delivery.freeze.prepare",
+      "log": ".runtime/ci-validation-close-01-takeover-freeze.log"
+    }
+  },
+  "gate_responsibility": {
+    "identity": "required: exact base/head and dirty byte digest",
+    "focused_checks": "required: validation plan, semantic planner, acceptance replay and selector governance",
+    "owning_module_baseline": "excluded: no P0/P1 runtime change",
+    "frontend_build": "excluded: no frontend product source change",
+    "runtime_browser": "excluded: no product or environment change",
+    "remote_required_gates": "required: exact candidate PR integration"
+  },
+  "known_limits": [
+    "V2 is shadow-only; V3 evidence adapter, V4 executor consumption and V5 dual-run are pending.",
+    "Generated informational test inventory classifies scripts/ops/test_validation_plan.py as odoo_integration under its existing directory heuristic; actual Make entry is offline Python and no ORM is selected for it."
+  ]
 }

@@ -2382,10 +2382,13 @@ RULES = (
         "scripts/ops/test_change_impact_planner.py",
         "scripts/ops/test_change_impact_graph.py",
         "scripts/ops/test_change_impact_evidence.py",
+        "scripts/ops/test_validation_plan.py",
         "scripts/ops/typescript_change_facts.mjs",
+        "scripts/ops/validation_plan.py",
     ), (
         "verify.change_impact.plan.unit",
         "verify.change_impact.acceptance",
+        "verify.validation.plan.unit",
     )),
     Rule((
         "scripts/verify/backend_authority_closure_guard.py",

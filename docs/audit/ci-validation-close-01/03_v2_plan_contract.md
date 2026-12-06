@@ -2,6 +2,11 @@
 
 ## 1. Single plan object
 
+V2 implementation status: the existing `change_impact_planner.py` remains the
+only semantic analysis engine. `scripts/ops/validation_plan.py` normalizes its
+output to `sce.validation.plan.v1` and emits deterministic RUN/REUSE/SKIP/BLOCK
+decisions. It is still shadow-only and does not replace required gates.
+
 ```json
 {
   "schema": "sce.validation.plan.v1",
@@ -16,20 +21,22 @@
   "obligations": [],
   "decisions": [
     {
-      "obligation_id": "...",
-      "status": "RUN | REUSE | SKIP | BLOCK",
+      "stage": "local | pr | release",
+      "decision": "RUN | REUSE | SKIP | BLOCK",
       "check_id": "...",
       "reason": "...",
       "input_fingerprint": "...",
       "evidence_fingerprint": "...",
-      "environment_fingerprint": "..."
+      "assertion_closure": false
     }
   ],
   "coverage": {
-    "required": 0,
-    "passed": 0,
-    "reused": 0,
-    "skipped": 0,
+    "required_obligations": 0,
+    "covered_obligations": 0,
+    "required_assertions": 0,
+    "covered_assertions": 0,
+    "assertion_closure": false,
+    "decision_counts": {"run": 0, "reuse": 0, "skip": 0, "block": 0},
     "blocked": 0,
     "unknown": 0
   }
@@ -52,10 +59,11 @@
 
 ## 3. Decision rules
 
-- No obligation touched and intact evidence: `REUSE`.
+- Selected check with matching authorized input/assertion/environment evidence: `REUSE`.
 - Touched obligation with sufficient mapped checks: `RUN`.
 - Deterministic non-applicability with reverse trigger: `SKIP`.
-- Missing map, unknown semantic, stale identity or incomplete evidence: `BLOCK`.
+- Missing map, unknown semantic, invalid identity or incomplete assertion coverage: `BLOCK`.
+- Missing or stale execution evidence selects `RUN`; inconsistent claimed reuse is `BLOCK`.
 - A registry entry alone is never `PASS`.
 - A historical green check never satisfies current exact-head integration.
 
@@ -96,3 +104,7 @@ Cutover is permitted only when:
 - evidence reuse is independently verified;
 - exact-head required CI remains authoritative;
 - independent review approves the migration and rollback.
+
+The plan preserves `environment_identity` from the semantic planner. Coverage
+counts describe planned assertion mapping, never executed passes. Worktree mode
+adds `dirty_worktree_sha256` from actual tracked diffs and untracked bytes/modes.

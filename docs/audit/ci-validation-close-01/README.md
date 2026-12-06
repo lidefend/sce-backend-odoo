@@ -3,7 +3,7 @@
 ## Status
 
 - Task: `CI-VALIDATION-CLOSE-01`
-- Phase: V1 read-only fact audit
+- Phase: V1 fact audit + V2 shadow plan adapter
 - Source HEAD: `89be717d2de62729ef4333e3988cc9089592acf3`
 - Product behavior changes: none
 - Runtime/database writes: none
@@ -114,4 +114,28 @@ executor. None may independently reinterpret product impact.
 - `03_v2_plan_contract.md`
 - `04_metrics_baseline.json`
 
-Implementation of V2 starts only after this current-main audit is reviewed.
+V1 audit findings inform the V2 shadow implementation; independent review and
+exact-head integration remain pending.
+
+V2 is now implemented in shadow mode. The existing semantic planner remains
+the only analysis engine; `validation_plan.py` normalizes its result into the
+single `sce.validation.plan.v1` contract. Required gates still do not consume
+the new plan until V4/V5.
+
+## Takeover validation (2026-12-06)
+
+V2 now preserves blocked source plans, rejects malformed/duplicate/unknown check
+decisions, requires matching reuse fingerprints and assertion closure, and refuses
+layer skips without reverse triggers. Worktree identity binds tracked diffs and
+untracked file bytes/modes; changes during planning are rejected. A blocked plan
+returns a nonzero CLI exit code. All behavior remains P4 shadow-only.
+
+Local incremental validation passed: 3 affected targets executed (14 adapter tests,
+29 planner tests, 13 acceptance replay cases), with 6 unchanged targets reused by
+the existing receipt verifier. Original logs and candidate identity are indexed in
+the current run. No database or product runtime changes occurred.
+
+Batch: V2 locally validated, independent review pending. Mainline: not integrated.
+Deployment and user acceptance: excluded. V3 evidence verification, V4 executor
+adapters and V5 dual-run/cutover approval remain incomplete. Revert the V2 commit
+to roll back; required gates have not switched to this plan.
