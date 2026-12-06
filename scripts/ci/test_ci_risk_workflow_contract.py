@@ -376,6 +376,19 @@ class CIRiskWorkflowContractTests(unittest.TestCase):
             if step.get("name")
             == "Upload owned-logic backend and tooling plan identities"
         )
+        materialize = next(
+            step
+            for step in owned["steps"]
+            if step.get("name") == "Materialize owned-logic plan identities"
+        )
+        self.assertIn("owned-logic-backend-plan.json", materialize["run"])
+        self.assertIn("owned-logic-tooling-plan.json", materialize["run"])
+        self.assertIn("${OWNED_LOGIC_BACKEND_PLAN_SHA256}", materialize["run"])
+        self.assertIn("${OWNED_LOGIC_TOOLING_PLAN_SHA256}", materialize["run"])
+        self.assertLess(
+            owned["steps"].index(materialize),
+            owned["steps"].index(upload),
+        )
         self.assertIn("owned-logic-backend-plan.json", upload["with"]["path"])
         self.assertIn("owned-logic-tooling-plan.json", upload["with"]["path"])
         configuration = next(

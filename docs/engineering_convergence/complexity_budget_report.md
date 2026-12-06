@@ -99,7 +99,7 @@ Generated from repository source files. This report is informational during the 
 | 1525 | Python source | `addons/smart_core/tests/test_view_orchestrator.py` |
 | 1505 | Python source | `addons/smart_core/tests/test_load_contract_response_cache.py` |
 | 1107 | Shell script | `scripts/dev/frontend_acceptance_runtime.sh` |
-| 973 | YAML workflow | `.github/workflows/professional_quality_gate.yml` |
+| 989 | YAML workflow | `.github/workflows/professional_quality_gate.yml` |
 | 922 | YAML workflow | `.github/workflows/backend_test_suite.yml` |
 | 637 | YAML workflow | `.github/workflows/frontend_release_gate.yml` |
 | 599 | Shell script | `scripts/audit/smoke_role_matrix.sh` |
@@ -113,8 +113,8 @@ Generated from repository source files. This report is informational during the 
 | 1490 | Python source | `addons/smart_construction_core/tests/test_business_role.py` |
 | 1487 | Python source | `addons/smart_construction_core/tests/test_workflow_contract_backend.py` |
 | 1458 | Python source | `addons/smart_construction_scene/tests/test_action_only_scene_semantic_supply.py` |
+| 1458 | Python source | `scripts/ci/test_ci_risk_workflow_contract.py` |
 | 1449 | Python source | `addons/smart_core/utils/contract_governance.py` |
-| 1445 | Python source | `scripts/ci/test_ci_risk_workflow_contract.py` |
 | 1432 | Python source | `scripts/product/build_capability_productization_v1.py` |
 | 1430 | Python source | `scripts/ci/backend_suite_plan.py` |
 | 1424 | Python source | `addons/smart_construction_core/tests/test_usage_performance_native_lowcode.py` |

@@ -224,6 +224,7 @@ jobs:
     timeout-minutes: 180
     env:
       HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before || github.sha }}
       OWNED_LOGIC_BACKEND_TARGETS_JSON: ${{ needs.professional_authorization.outputs.owned_logic_backend_targets_json }}
       OWNED_LOGIC_BACKEND_PLAN_SHA256: ${{ needs.professional_authorization.outputs.owned_logic_backend_plan_sha256 }}
       OWNED_LOGIC_TOOLING_TARGETS_JSON: ${{ needs.professional_authorization.outputs.owned_logic_tooling_targets_json }}
@@ -368,6 +369,21 @@ jobs:
             echo "- baseline: OWNED-LOGIC-CONTRACT-V1"
             echo "- targets executed: ${target_count}"
           } >> "${GITHUB_STEP_SUMMARY}"
+
+      - name: Materialize owned-logic plan identities
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "${HEAD_SHA}"
+          python3 scripts/ci/owned_logic_validation_plan.py \
+            --base "${BASE_SHA}" --head "${HEAD_SHA}" --channel backend \
+            --output "${RUNNER_TEMP}/owned-logic-backend-plan.json"
+          python3 scripts/ci/owned_logic_validation_plan.py \
+            --base "${BASE_SHA}" --head "${HEAD_SHA}" --channel tooling \
+            --output "${RUNNER_TEMP}/owned-logic-tooling-plan.json"
+          backend_sha="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["plan_sha256"])' "${RUNNER_TEMP}/owned-logic-backend-plan.json")"
+          tooling_sha="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["plan_sha256"])' "${RUNNER_TEMP}/owned-logic-tooling-plan.json")"
+          test "${backend_sha}" = "${OWNED_LOGIC_BACKEND_PLAN_SHA256}"
+          test "${tooling_sha}" = "${OWNED_LOGIC_TOOLING_PLAN_SHA256}"
 
       - name: Upload owned-logic backend and tooling plan identities
         if: success()
