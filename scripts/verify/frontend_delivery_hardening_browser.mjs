@@ -779,9 +779,24 @@ async function returnPaymentCreateToList(page, target, label) {
     discarded = true;
   }
   const expected = new URL(listRoute(target), BASE_URL);
-  await page.waitForURL((url) => url.pathname === expected.pathname
-    && [...expected.searchParams.entries()].every(([key, value]) => url.searchParams.get(key) === value),
-  { timeout: 45000 });
+  try {
+    await page.waitForURL((url) => url.pathname === expected.pathname
+      && [...expected.searchParams.entries()].every(([key, value]) => url.searchParams.get(key) === value),
+    { timeout: 45000 });
+  } catch (error) {
+    const state = await page.evaluate(() => ({
+      href: window.location.href,
+      history: window.history.state,
+      listStates: Array.from(document.querySelectorAll('[data-product-page-mode="list"]')).map((node) => ({
+        state: node.getAttribute('data-collection-state'),
+        actionId: node.getAttribute('data-form-action-id'),
+        menuId: node.getAttribute('data-form-menu-id'),
+      })),
+    }));
+    throw new Error(`${label}: list return identity mismatch expected=${expected.href} actual=${JSON.stringify(state)}`, {
+      cause: error,
+    });
+  }
   await list.waitFor({ state: 'visible', timeout: 45000 });
   await form.waitFor({ state: 'hidden', timeout: 15000 });
   return { status: 'PASS', discarded_unsaved_form: discarded };
