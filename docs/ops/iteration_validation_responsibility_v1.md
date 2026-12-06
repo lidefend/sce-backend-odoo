@@ -159,6 +159,8 @@ The local run executes all three channels. The two PR/release producer
 workflows execute their channels against the exact candidate identity, each
 emits a deterministic plan artifact, and release evidence requires the exact
 backend, tooling and frontend target sets and plan digests from the baseline.
+`deferredRemoteTargets` remains a planner compatibility marker for an explicit
+module-baseline audit; the ordinary owned-logic plan does not add those targets.
 
 Configuration changes remain inputs to the contract mechanism. Their owning
 validation is:
