@@ -101,3 +101,9 @@ Action navigation previously passed through the canonical Scene query
 normalizer, which removed `scene_key` even when the target action required it
 for admission. Action/menu routes now retain the declared Scene identity;
 canonical Scene paths continue to strip redundant identity query keys.
+
+Collection row navigation was a fourth independent consumer. Its record-open
+target carried menu/action identities but omitted the owning Scene. The shared
+row navigation runtime now carries the active Contract V2 Scene identity into
+record entry, so row-open follows the same Scene rule as action and create
+entry.

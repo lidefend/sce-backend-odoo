@@ -2201,6 +2201,7 @@ const {
   showHud,
   menuId,
   actionId,
+  sceneKey,
   actionContract,
   canEditRecord,
   collectionSemantic: computed(() => collectionPresentation.value.semantic),

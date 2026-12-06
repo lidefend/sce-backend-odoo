@@ -55,6 +55,7 @@ type UseActionViewNavigationRuntimeOptions = {
   showHud: Ref<boolean>;
   menuId: Ref<number | null>;
   actionId: Ref<number | null>;
+  sceneKey: Ref<string>;
   actionContract: Ref<ContractV2NormalizedStore | null>;
   canEditRecord: Ref<boolean>;
   collectionSemantic?: Ref<string>;
@@ -141,6 +142,7 @@ export function useActionViewNavigationRuntime(options: UseActionViewNavigationR
       ...targetQuery,
       menu_id: options.menuId.value || undefined,
       action_id: options.actionId.value || undefined,
+      scene_key: String(options.sceneKey.value || '').trim() || undefined,
       entry_intent: routeQueryValue(target.entry_intent || target.entryIntent),
       record_id: routeQueryValue(target.record_id || target.recordId),
     };
