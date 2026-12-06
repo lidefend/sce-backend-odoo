@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "PRACTICE-USER-CREATE-SCENE-IDENTITY-01-20261206",
+    "title": "Preserve declared Scene identity when opening action record forms",
+    "status": "active",
+    "formal_product_layer": "P0",
+    "layer_target": "frontend Contract V2 record-form consumption",
+    "module": [
+      "frontend/apps/web"
+    ],
+    "standard_vs_user_specific": "platform_generic_runtime_consumption",
+    "objective": "Keep the backend-declared scene_key when an action/menu page redirects to a create record form, so user management and other native actions can load their Contract V2 form.",
+    "why_here": "The action_open request already carries scene_key=enterprise.user, but the subsequent model/create request loses it while constructing the record-form request.",
+    "why_not_elsewhere": [
+      "The backend contract and native action already declare the Scene identity.",
+      "The frontend must consume that declaration rather than invent a business Scene.",
+      "No backend module installation, ACL or ORM behavior requires change."
+    ],
+    "blast_radius": {
+      "paths": [
+        "frontend/apps/web/src/pages/contractForm/useRecordPageLifecycle.ts",
+        "frontend/apps/web/scripts/record_form_return_navigation_test.ts"
+      ],
+      "product_behavior": "Action/menu create forms retain their declared Scene transport identity"
+    },
+    "acceptance": [
+      "The record-form loader prefers route scene identity.",
+      "If the route has no scene key, it consumes current action/menu navigation metadata.",
+      "The user-management create request carries scene_key=enterprise.user.",
+      "Existing record-form return and authority tests remain passing."
+    ],
+    "exclusions": [
+      "Backend Scene derivation changes",
+      "Contract schema changes",
+      "Direct database writes",
+      "Mainline merge before hotfix acceptance"
+    ],
+    "rollback": "Revert the frontend hotfix commit and redeploy the previous daily candidate.",
+    "run": ".agent/runs/PRACTICE-USER-CREATE-SCENE-IDENTITY-01-20261206/run.json"
+  }
+}

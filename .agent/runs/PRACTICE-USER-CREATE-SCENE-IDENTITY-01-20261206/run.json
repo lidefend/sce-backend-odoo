@@ -1,0 +1,53 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "0e648aa99994f99c38e0166dec0cfb042341d2f3",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/PRACTICE-USER-CREATE-SCENE-IDENTITY-01-20261206.yaml",
+    ".agent/runs/PRACTICE-USER-CREATE-SCENE-IDENTITY-01-20261206/run.json",
+    "docs/ops/iterations/practice_user_create_scene_identity_01_20261206.md",
+    "frontend/apps/web/scripts/record_form_return_navigation_test.ts",
+    "frontend/apps/web/src/pages/contractForm/useRecordPageLifecycle.ts"
+  ],
+  "environment": {
+    "kind": "runtime",
+    "authority": "Practice daily tenant sc_tenant_practice_dev through the deployed /t/practice frontend and Contract V2 intent API"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "record_form_return_navigation_test plus affected frontend checks",
+      "reason": "Prove the action/menu Scene identity survives the redirect into the record form."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The hotfix branch must later enter main through the protected PR flow."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI",
+      "reason": "This is a candidate hotfix, not a mainline release qualification."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "The frontend consumes backend-declared action/menu Scene metadata."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json",
+    "channel": "frontend"
+  },
+  "checks": {},
+  "blockers": [],
+  "next_exact_step": "Run the affected frontend regression, commit the hotfix, deploy it as a daily candidate, and verify user creation through the real practice UI.",
+  "id": "PRACTICE-USER-CREATE-SCENE-IDENTITY-01-20261206",
+  "branch": "fix/practice-user-create-scene-identity-20261206",
+  "status": "active",
+  "goal": ".agent/goals/PRACTICE-USER-CREATE-SCENE-IDENTITY-01-20261206.yaml",
+  "record": "docs/ops/iterations/practice_user_create_scene_identity_01_20261206.md"
+}

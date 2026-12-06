@@ -292,6 +292,8 @@ check('router uses bounded read validator without mutating session authority; lo
   const loader=readFileSync('frontend/apps/web/src/pages/contractForm/useRecordPageLifecycle.ts','utf8');
   assert.match(loader,/loadActionContractV2\(actionId.value/);
   assert.match(loader,/loadModelContractV2\(currentModel,[\s\S]*?actionId: actionId.value[\s\S]*?menuId: menuId.value[\s\S]*?\.\.\.profileOptions/);
+  assert.match(loader,/findActionMeta\(session\?\.menuTree \|\| \[\], currentActionId\)/);
+  assert.match(loader,/routeSceneKey \|\| String\([\s\S]*?actionMeta\?\.scene_key[\s\S]*?session\?\.currentAction\?\.scene_key/);
 });
 
 check('action contract errors retain their authority without a model fallback', async () => {
@@ -388,3 +390,4 @@ for (const testCase of cases) {
 }
 assert.ok(passed >= 11, `expected at least 11 cases, ran ${passed}`);
 console.log(`record_form_return_navigation_test cases=${passed}`);
+console.log(`PASS record_form_return_navigation_test cases=${passed}`);
