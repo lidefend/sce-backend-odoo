@@ -1,0 +1,73 @@
+{
+  "schema_version": "release-business-completion/v1",
+  "id": "RELEASE-BUSINESS-COMPLETION-V1",
+  "module": "smart_construction_core",
+  "minimum_test_count": 4,
+  "selectors": [
+    {
+      "selector": "/smart_construction_core:TestApprovalContractClosure.test_general_contract_task_drives_page_and_execution_without_general_write",
+      "path": "addons/smart_construction_core/tests/test_approval_contract_closure.py",
+      "class": "TestApprovalContractClosure",
+      "method": "test_general_contract_task_drives_page_and_execution_without_general_write",
+      "assertion_tokens": [
+        "authorize_review_origin(",
+        "contract.validation_status",
+        "contract.state",
+        "\"validated\"",
+        "\"confirmed\""
+      ]
+    },
+    {
+      "selector": "/smart_construction_core:TestApprovalContractClosure.test_payment_request_control_uses_the_same_contract_and_execution_boundary",
+      "path": "addons/smart_construction_core/tests/test_approval_contract_closure.py",
+      "class": "TestApprovalContractClosure",
+      "method": "test_payment_request_control_uses_the_same_contract_and_execution_boundary",
+      "assertion_tokens": [
+        "project.project",
+        "construction.contract",
+        "payment.request",
+        "payment.validation_status",
+        "payment.state",
+        "\"approved\""
+      ]
+    },
+    {
+      "selector": "/smart_construction_core:TestApprovalContractClosure.test_payment_reject_consumes_the_declared_reason_before_and_at_execution",
+      "path": "addons/smart_construction_core/tests/test_approval_contract_closure.py",
+      "class": "TestApprovalContractClosure",
+      "method": "test_payment_reject_consumes_the_declared_reason_before_and_at_execution",
+      "assertion_tokens": [
+        "required_params",
+        "payment.reject_reason",
+        "\"pending\"",
+        "\"submit\""
+      ]
+    },
+    {
+      "selector": "/smart_construction_core:TestUmP3PaymentLedgerRequestPermissionOrm.test_a_b_and_multi_company_search_and_count",
+      "path": "addons/smart_construction_core/tests/test_um_p3_payment_ledger_request_permission_orm.py",
+      "class": "TestUmP3PaymentLedgerRequestPermissionOrm",
+      "method": "test_a_b_and_multi_company_search_and_count",
+      "assertion_tokens": [
+        "_visible_event_ids",
+        "self.event_b",
+        "payment.request",
+        "search_count"
+      ]
+    }
+  ],
+  "obligations": [
+    {
+      "id": "project_contract_approval_execution_readback",
+      "selector_indexes": [0, 1]
+    },
+    {
+      "id": "approval_denial_and_required_reason",
+      "selector_indexes": [2]
+    },
+    {
+      "id": "cross_company_payment_isolation",
+      "selector_indexes": [3]
+    }
+  ]
+}

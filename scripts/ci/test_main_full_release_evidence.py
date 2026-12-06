@@ -20,12 +20,32 @@ sys.path.insert(0, str(ROOT))
 from scripts.ci import backend_suite_plan as plans
 from scripts.ci import backend_test_receipt as receipts
 from scripts.ci import main_full_release_dispatch as dispatch
+from scripts.ci import release_business_completion as completion
 from scripts.ci.main_full_release_evidence import REQUIRED_JOBS, required_runner_kinds
 from scripts.ci.release_condition import build_condition
+from scripts.ops.owned_logic_validation import baseline_targets, load_baseline
 
 
 def encoded(value):
     return json.dumps(value, sort_keys=True).encode()
+
+
+def owned_logic_plan(channel, head):
+    baseline = load_baseline()
+    semantic = {
+        'schema_version': 'owned-logic-validation-plan/v1',
+        'baseline_id': baseline['id'],
+        'base': head,
+        'head': head,
+        'channel': channel,
+        'targets': baseline_targets(channel),
+    }
+    return {
+        **semantic,
+        'plan_sha256': hashlib.sha256(
+            json.dumps(semantic, sort_keys=True, separators=(',', ':')).encode()
+        ).hexdigest(),
+    }
 
 
 class Fixture:
@@ -53,25 +73,149 @@ class Fixture:
             self.manifest['workflows'].append(dispatch.normalize_run(view, name, self.head))
             self.jobs[name] = []; self.artifacts[name] = []
             for job in sorted(REQUIRED_JOBS[name]):self.job(name, job)
-        for workflow, suite, prefix in [('professional_quality_gate.yml','product','backend_impact_suite'),
-                                        ('auxiliary_backend_suite.yml','demo','demo'),
-                                        ('auxiliary_backend_suite.yml','acceptance','acceptance')]:
-            self.suite(workflow,suite,prefix)
-        workflow = 'frontend_release_gate.yml';run=self.runs[workflow]
-        sections={'accessibility','delivery_hardening','error_recovery','navigation','performance','responsive','role_release_projection','static'}
-        members={f'sections/{s}.json':encoded({'git_sha':self.head,'result':'PASS'}) for s in sections}
-        report=dict(git_sha=self.head,git_tree=self.tree,result='PASS',summary_exit_code=0,
-                    workflow={'run_id':str(run['id']),'run_attempt':'1','event':'workflow_dispatch','checkout_sha':self.head},
-                    required_sections=sorted(sections),blocking_failures=[],missing_evidence=[],evidence={})
+        workflow = 'frontend_release_gate.yml'
+        run = self.runs[workflow]
+        sections = {
+            'accessibility',
+            'delivery_hardening',
+            'error_recovery',
+            'navigation',
+            'performance',
+            'responsive',
+            'role_release_projection',
+            'static',
+        }
+        members = {
+            f'sections/{section}.json': encoded({'git_sha': self.head, 'result': 'PASS'})
+            for section in sections
+        }
+        report = dict(
+            git_sha=self.head,
+            git_tree=self.tree,
+            result='PASS',
+            summary_exit_code=0,
+            workflow={
+                'run_id': str(run['id']),
+                'run_attempt': '1',
+                'event': 'workflow_dispatch',
+                'checkout_sha': self.head,
+            },
+            required_sections=sorted(sections),
+            blocking_failures=[],
+            missing_evidence=[],
+            evidence={},
+        )
         for section in sections:
-            path=f'sections/{section}.json';report['evidence'][section]=dict(path='artifacts/'+path,git_sha=self.head,sha256=hashlib.sha256(members[path]).hexdigest())
-        members['frontend-release-audit/report.json']=encoded(report)
-        members['frontend-release-audit/gate-result.json']=encoded(dict(schema_version='frontend-release-gate-result/v1',
-            git_sha=self.head,git_tree=self.tree,result='PASS',event='workflow_dispatch',run_id=str(run['id']),run_attempt='1'))
-        self.artifact(workflow,f"frontend-release-evidence-{run['id']}-1-{self.head}",members)
+            path = f'sections/{section}.json'
+            report['evidence'][section] = dict(
+                path='artifacts/' + path,
+                git_sha=self.head,
+                sha256=hashlib.sha256(members[path]).hexdigest(),
+            )
+        members['frontend-release-audit/report.json'] = encoded(report)
+        members['frontend-release-audit/gate-result.json'] = encoded(dict(
+            schema_version='frontend-release-gate-result/v1',
+            git_sha=self.head,
+            git_tree=self.tree,
+            result='PASS',
+            event='workflow_dispatch',
+            run_id=str(run['id']),
+            run_attempt='1',
+        ))
+        self.artifact(
+            workflow,
+            f"frontend-release-evidence-{run['id']}-1-{self.head}",
+            members,
+        )
+        professional = self.runs['professional_quality_gate.yml']
+        self.artifact(
+            'professional_quality_gate.yml',
+            f"owned-logic-backend-{professional['id']}-1-{self.head}",
+            {
+                'owned-logic-backend-plan.json': encoded(
+                    owned_logic_plan('backend', self.head)
+                ),
+                'owned-logic-tooling-plan.json': encoded(
+                    owned_logic_plan('tooling', self.head)
+                ),
+            },
+        )
+        contract = completion.load_contract()
+        cases = [
+            "smart_construction_core.tests.test_approval_contract_closure:"
+            "TestApprovalContractClosure.test_general_contract_task_drives_page_and_execution_without_general_write",
+            "smart_construction_core.tests.test_approval_contract_closure:"
+            "TestApprovalContractClosure.test_payment_request_control_uses_the_same_contract_and_execution_boundary",
+            "smart_construction_core.tests.test_approval_contract_closure:"
+            "TestApprovalContractClosure.test_payment_reject_consumes_the_declared_reason_before_and_at_execution",
+            "smart_construction_core.tests.test_um_p3_payment_ledger_request_permission_orm:"
+            "TestUmP3PaymentLedgerRequestPermissionOrm.test_a_b_and_multi_company_search_and_count",
+        ]
+        business_receipt = {
+            'schema': 'local-test-execution/v1',
+            'status': 'passed',
+            'head': self.head,
+            'module': contract['module'],
+            'tags': ','.join(row['selector'] for row in contract['selectors']),
+            'source_unchanged': True,
+            'test_surface_unchanged': True,
+            'profile_unchanged': True,
+            'image_unchanged': True,
+            'cleanup': 'removed_exact_carrier',
+            'dirty': '',
+            'count': len(cases),
+            'cases': cases,
+            'attempt_database': 'sc_test_0123456789ab_0123456789ab',
+        }
+        business_receipt_bytes = (
+            json.dumps(business_receipt, indent=2, sort_keys=True) + '\n'
+        ).encode()
+        business_log = b'exact release business completion execution\n'
+        self.artifact(
+            'professional_quality_gate.yml',
+            f"release-business-completion-{professional['id']}-1-{self.head}",
+            {
+                'release-business-completion.json': encoded({
+                    'schema_version': completion.SCHEMA,
+                    'contract_id': contract['id'],
+                    'result': 'PASS',
+                    'head': self.head,
+                    'tree': self.tree,
+                    'count': len(cases),
+                    'cases': cases,
+                    'selectors': [
+                        row['selector'] for row in contract['selectors']
+                    ],
+                    'obligations': contract['obligations'],
+                    'receipt_sha256': hashlib.sha256(
+                        business_receipt_bytes
+                    ).hexdigest(),
+                    'execution_log_sha256': hashlib.sha256(
+                        business_log
+                    ).hexdigest(),
+                }),
+                'local-test-receipt.json': business_receipt_bytes,
+                'execution.log': business_log,
+            },
+        )
+        frontend = self.runs['frontend_release_gate.yml']
+        self.artifact(
+            'frontend_release_gate.yml',
+            f"owned-logic-frontend-{frontend['id']}-1-{self.head}",
+            {
+                'owned-logic-frontend-plan.json': encoded(
+                    owned_logic_plan('frontend', self.head)
+                ),
+            },
+        )
         condition=build_condition([r for n,r in self.runs.items() if n!='release_candidate_gate.yml'],repository=dispatch.REPOSITORY,
             head_sha=self.head,tree=self.tree,event='workflow_dispatch',head_branch='main',workflow_dispatch_producer='workflow_dispatch',schedule_slot=None,current_main=self.head)
-        self.artifact('release_candidate_gate.yml',f'release-condition-106-1-{self.head}',{'release-condition.json':encoded(condition)})
+        release_run = self.runs['release_candidate_gate.yml']
+        self.artifact(
+            'release_candidate_gate.yml',
+            f"release-condition-{release_run['id']}-1-{self.head}",
+            {'release-condition.json': encoded(condition)},
+        )
 
     def job(self, workflow, name):
         run=self.runs[workflow];job=dict(id=1000+sum(len(x) for x in self.jobs.values()),name=name,run_id=run['id'],run_attempt=1,
@@ -216,6 +360,17 @@ class OperatorCliTests(unittest.TestCase):
         delta = subprocess.check_output(['git', 'diff', '--binary', 'HEAD'], cwd=original)
         if delta:
             subprocess.run(['git', 'apply', '--binary'], cwd=checkout, input=delta, check=True)
+        untracked = subprocess.check_output(
+            ['git', 'ls-files', '--others', '--exclude-standard'],
+            cwd=original,
+            text=True,
+        ).splitlines()
+        for relative in untracked:
+            source = original / relative
+            target = checkout / relative
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(source, target)
+        if delta or untracked:
             subprocess.run(['git', 'add', '-A'], cwd=checkout, check=True)
             subprocess.run(['git', '-c', 'user.name=Qualification fixture', '-c', 'user.email=fixture@example.invalid',
                             'commit', '-qm', 'current qualification implementation'], cwd=checkout, check=True)
@@ -234,6 +389,8 @@ class OperatorCliTests(unittest.TestCase):
         if mutate:mutate(fixture)
         with tempfile.TemporaryDirectory(prefix='qualification-cli-') as tmp:
             root=Path(tmp);bindir=root/'bin';bindir.mkdir();index={}
+            calls_file = root / 'calls'
+            calls_file.write_text('', encoding='utf-8')
             for i,(key,value) in enumerate(fixture.responses().items()):
                 name=f'response-{i}';(root/name).write_bytes(value);index[key]=name
             (root/'index').write_bytes(encoded(index))
@@ -248,7 +405,9 @@ class OperatorCliTests(unittest.TestCase):
             p=subprocess.run([sys.executable,str(ROOT/'scripts/ci/main_full_release_dispatch.py'),mode,'--expected-main',fixture.head,
                               '--manifest',str(manifest),*(['--wait-seconds','2' if pending else '0'] if mode=='verify' else []),'--poll-seconds','0.01'],cwd=ROOT,env=env,text=True,capture_output=True,timeout=120)
             print(p.stdout, end='')
-            return p.returncode,p.stdout,json.loads(manifest.read_bytes()),(root/'calls').read_text()
+            if p.stderr:
+                print(p.stderr, end='', file=sys.stderr)
+            return p.returncode,p.stdout,json.loads(manifest.read_bytes()),calls_file.read_text()
 
     def test_local_checkout_identity_and_cleanliness_guard_both_entrypoints(self):
         original = self.fixture.head
@@ -279,7 +438,23 @@ class OperatorCliTests(unittest.TestCase):
 
     def test_complete_actual_cli_evidence_passes(self):
         code,text,result,_=self.execute();self.assertEqual(code,0,text);self.assertEqual(result['qualification_evidence']['status'],'VERIFIED')
-        self.assertEqual(len(result['qualification_evidence']['backend_suites']),3)
+        self.assertEqual(result['qualification_evidence']['backend_suites'], [])
+        owned = result['qualification_evidence']['owned_logic']
+        self.assertEqual(owned['status'], 'VERIFIED')
+        self.assertEqual(
+            set(owned['plans']),
+            {'backend', 'tooling', 'frontend'},
+        )
+        business = result['qualification_evidence']['business_completion']
+        self.assertEqual(business['status'], 'VERIFIED')
+        self.assertEqual(business['contract_id'], 'RELEASE-BUSINESS-COMPLETION-V1')
+        self.assertGreaterEqual(business['count'], 4)
+        for channel, plan in owned['plans'].items():
+            with self.subTest(channel=channel):
+                self.assertEqual(plan['status'], 'VERIFIED')
+                self.assertEqual(plan['baseline_id'], 'OWNED-LOGIC-CONTRACT-V1')
+                self.assertEqual(plan['channel'], channel)
+                self.assertTrue(plan['targets'])
 
     def test_missing_artifact_wrong_tree_main_advance_and_job_deny(self):
         mutations={
@@ -287,33 +462,60 @@ class OperatorCliTests(unittest.TestCase):
             'cross_head':lambda f:f.runs['public_guard.yml'].update(head_sha='0'*40),
             'condition':lambda f:f.artifacts['release_candidate_gate.yml'].clear(),
             'tree':lambda f:f.manifest.update(expected_tree='f'*40),
-            'job':lambda f:f.jobs['professional_quality_gate.yml'].pop(),
-            'shard':lambda f:f.artifacts['professional_quality_gate.yml'].pop(1),
-            'auxiliary':lambda f:f.artifacts['auxiliary_backend_suite.yml'].clear(),
+            'job':lambda f:f.jobs['professional_quality_gate.yml'].pop(
+                next(
+                    index
+                    for index, job in enumerate(f.jobs['professional_quality_gate.yml'])
+                    if job['name'] == 'professional_quality_gate'
+                )
+            ),
             'attempt':lambda f:f.runs['public_guard.yml'].update(run_attempt=2),
-            'pending_coverage':lambda f:f.jobs['auxiliary_backend_suite.yml'][1].update(conclusion='skipped'),
             'frontend':lambda f:f.artifacts['frontend_release_gate.yml'].clear(),
             'artifact_digest':lambda f:f.artifacts['release_candidate_gate.yml'][0].update(digest='sha256:'+'0'*64),
             'artifact_identity':lambda f:f.artifacts['release_candidate_gate.yml'][0]['workflow_run'].update(head_sha='0'*40),
             'condition_tree':lambda f:f.change_artifact('release_candidate_gate.yml','release-condition','release-condition.json',lambda r:r.update(exact_tree='0'*40)),
             'condition_run':lambda f:f.change_artifact('release_candidate_gate.yml','release-condition','release-condition.json',lambda r:r['required_workflows'][0].update(run_id=999)),
             'condition_missing_workflow':lambda f:f.change_artifact('release_candidate_gate.yml','release-condition','release-condition.json',lambda r:r['required_workflows'].pop()),
-            'coverage_pending':lambda f:f.change_artifact('professional_quality_gate.yml','changed-test-coverage','changed-test-coverage.json',lambda r:r.update(pending=[{'status':'pending'}])),
+            'owned_plan_targets':lambda f:f.change_artifact('professional_quality_gate.yml','owned-logic-backend','owned-logic-backend-plan.json',lambda r:r['targets'].pop()),
+            'owned_plan_sha':lambda f:f.change_artifact('professional_quality_gate.yml','owned-logic-backend','owned-logic-backend-plan.json',lambda r:r.update(plan_sha256='0'*64)),
+            'tooling_plan_targets':lambda f:f.change_artifact('professional_quality_gate.yml','owned-logic-backend','owned-logic-tooling-plan.json',lambda r:r['targets'].pop()),
+            'frontend_plan_channel':lambda f:f.change_artifact('frontend_release_gate.yml','owned-logic-frontend','owned-logic-frontend-plan.json',lambda r:r.update(channel='backend')),
+            'business_completion_missing':lambda f:f.artifacts['professional_quality_gate.yml'].__setitem__(
+                slice(None),
+                [a for a in f.artifacts['professional_quality_gate.yml']
+                 if not a['name'].startswith('release-business-completion-')],
+            ),
+            'business_completion_hash':lambda f:f.change_artifact(
+                'professional_quality_gate.yml',
+                'release-business-completion',
+                'release-business-completion.json',
+                lambda r:r.update(receipt_sha256='0'*64),
+            ),
+            'business_completion_cases':lambda f:f.change_artifact(
+                'professional_quality_gate.yml',
+                'release-business-completion',
+                'local-test-receipt.json',
+                lambda r:r.update(cases=r['cases'][:-1]),
+            ),
         }
         reasons={
             'latest_failed':'latest authoritative', 'cross_head':'identity/outcome mismatch',
             'condition':'missing or ambiguous artifact: release-condition',
             'tree':'manifest tree differs', 'job':'required job missing',
-            'shard':'missing or ambiguous artifact: backend-execution',
-            'auxiliary':'missing or ambiguous artifact: backend-plan',
-            'attempt':'identity/outcome mismatch', 'pending_coverage':'required job missing',
-            'frontend':'missing or ambiguous artifact: frontend-release',
+            'attempt':'identity/outcome mismatch',
+            'frontend':'missing or ambiguous artifact: frontend-release-evidence',
             'artifact_digest':'artifact digest missing or mismatched',
             'artifact_identity':'artifact not attributable',
             'condition_tree':'release condition does not match',
             'condition_run':'release condition does not match',
             'condition_missing_workflow':'release condition does not match',
-            'coverage_pending':'changed-test coverage identity or result mismatch',
+            'owned_plan_targets':'owned-logic validation plan mismatch',
+            'owned_plan_sha':'owned-logic validation plan mismatch',
+            'tooling_plan_targets':'owned-logic validation plan mismatch',
+            'frontend_plan_channel':'owned-logic validation plan mismatch',
+            'business_completion_missing':'missing or ambiguous artifact: release-business-completion',
+            'business_completion_hash':'release business-completion summary identity mismatch',
+            'business_completion_cases':'release business-completion summary identity mismatch',
         }
         for case,mutate in mutations.items():
             with self.subTest(case=case):
@@ -321,23 +523,25 @@ class OperatorCliTests(unittest.TestCase):
                 code,text,result,_=self.execute(mutate);self.assertNotEqual(code,0,text);self.assertNotIn('verified_at',result);self.assertIn(reasons[case],text)
         code,text,_,calls=self.execute(advance=True,pending=True);self.assertNotEqual(code,0,text);self.assertEqual(calls.count('ls-remote'),2)
 
-    def test_incomplete_execution_facts_cannot_qualify_full_suite(self):
-        for fact,reason in {'selection':'full module selection', 'source':'test source inventory',
-                            'runtime':'runtime service identity', 'python':'Python environment differs'}.items():
-            with self.subTest(fact=fact):
-                print('[qualification-execution-negative] '+fact,flush=True)
-                code,text,result,_=self.execute(lambda fixture:fixture.change_execution_fact(fact))
-                self.assertNotEqual(code,0,text);self.assertIn(reason,text);self.assertNotIn('verified_at',result)
-        code,text,result,_=self.execute(lambda fixture:fixture.change_segment_selection())
+    def test_owned_logic_plan_identity_is_required(self):
+        def mutate(fixture):
+            fixture.change_artifact(
+                'professional_quality_gate.yml',
+                'owned-logic-backend',
+                'owned-logic-backend-plan.json',
+                lambda plan: plan.update(head='f' * 40),
+            )
+
+        code,text,result,_=self.execute(mutate)
         self.assertNotEqual(code,0,text)
-        self.assertIn('exact module segment selection',text)
+        self.assertIn('owned-logic validation plan mismatch',text)
         self.assertNotIn('verified_at',result)
 
     def test_wait_queries_only_nonterminal_runs_and_rechecks_final_main(self):
         code,text,result,calls=self.execute(pending=True)
         self.assertEqual(code,0,text)
         observed=[json.loads(line) for line in calls.splitlines()]
-        self.assertEqual(sum(row[1:3]==['run','view'] for row in observed),7)
+        self.assertEqual(sum(row[1:3]==['run','view'] for row in observed),6)
         self.assertEqual(sum('ls-remote' in row for row in observed),2)
 
     def test_terminal_failure_wins_over_pending_and_reports_matrix(self):

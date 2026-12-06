@@ -9,8 +9,8 @@
     "odoo_tag_declarations": 499,
     "gated_declarations": 111,
     "uncovered_declarations": 388,
-    "ci_unit_scripts": 27,
-    "ci_unit_scripts_wired": 27,
+    "ci_unit_scripts": 31,
+    "ci_unit_scripts_wired": 31,
     "ci_unit_scripts_unwired": 0
   },
   "odoo_tags": [
@@ -3757,6 +3757,32 @@
       ]
     },
     {
+      "group": "scripts/ci/test_owned_logic_validation.py",
+      "status": "gated",
+      "kind": "ci_unit_script",
+      "declarations": 1,
+      "files": [
+        "scripts/ci/test_owned_logic_validation.py"
+      ],
+      "owner": "platform-team",
+      "evidence": [
+        "make/ci.mk"
+      ]
+    },
+    {
+      "group": "scripts/ci/test_owned_logic_validation_plan.py",
+      "status": "gated",
+      "kind": "ci_unit_script",
+      "declarations": 1,
+      "files": [
+        "scripts/ci/test_owned_logic_validation_plan.py"
+      ],
+      "owner": "platform-team",
+      "evidence": [
+        "make/ci.mk"
+      ]
+    },
+    {
       "group": "scripts/ci/test_parallel_scan.py",
       "status": "gated",
       "kind": "ci_unit_script",
@@ -3780,6 +3806,19 @@
       "owner": "platform-team",
       "evidence": [
         "make/ci.mk"
+      ]
+    },
+    {
+      "group": "scripts/ci/test_release_business_completion.py",
+      "status": "gated",
+      "kind": "ci_unit_script",
+      "declarations": 1,
+      "files": [
+        "scripts/ci/test_release_business_completion.py"
+      ],
+      "owner": "platform-team",
+      "evidence": [
+        "make/dev.mk"
       ]
     },
     {
@@ -3834,6 +3873,19 @@
       "evidence": [
         ".github/workflows/merge_policy_gate.yml",
         ".github/workflows/public_guard.yml",
+        "make/ci.mk"
+      ]
+    },
+    {
+      "group": "scripts/ci/test_self_hosted_runner_cleanup.py",
+      "status": "gated",
+      "kind": "ci_unit_script",
+      "declarations": 1,
+      "files": [
+        "scripts/ci/test_self_hosted_runner_cleanup.py"
+      ],
+      "owner": "platform-team",
+      "evidence": [
         "make/ci.mk"
       ]
     },

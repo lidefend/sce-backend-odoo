@@ -231,7 +231,7 @@ python3() {
         )
         self.assertEqual(
             professional['jobs']['backend_impact_suite']['with']['scope_mode'],
-            "${{ (needs.professional_authorization.outputs.backend_closure_required == 'true' || needs.professional_authorization.outputs.candidate_requested == 'true') && 'full' || 'focused' }}",
+            "focused",
         )
         plan = workflow['jobs']['plan']
         self.assertEqual('${{ steps.scope.outputs.scope_mode }}', plan['outputs']['scope_mode'])
@@ -289,13 +289,12 @@ python3() {
             run,
         )
 
-    def test_auxiliary_suites_are_separate_from_product_release(self):
+    def test_auxiliary_suites_are_manual_diagnostics_not_release_evidence(self):
         workflow = yaml.safe_load(
             (ROOT / '.github/workflows/auxiliary_backend_suite.yml').read_text()
         )
         events = workflow.get('on', workflow.get(True))
-        self.assertEqual(events['schedule'][0]['cron'], '0 18 * * *')
-        self.assertIn('workflow_dispatch', events)
+        self.assertEqual(set(events), {'workflow_dispatch'})
         self.assertEqual(set(workflow['jobs']), {'demo', 'acceptance'})
         for name, suite in (('demo', 'demo'), ('acceptance', 'acceptance')):
             job = workflow['jobs'][name]
@@ -310,6 +309,10 @@ python3() {
             product['jobs']['backend_impact_suite']['with']['suite'],
             'product',
         )
+        release_condition = (
+            ROOT / 'scripts/ci/release_condition.py'
+        ).read_text(encoding='utf-8')
+        self.assertNotIn('auxiliary_backend_suite.yml', release_condition)
         makefile = (ROOT / 'make/ci.mk').read_text(encoding='utf-8')
         target = makefile.split('ci.auxiliary_backend_suite.dispatch:', 1)[1].split(
             '\n.PHONY:',

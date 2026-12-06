@@ -111,6 +111,70 @@ class LocalTestRunnerTest(unittest.TestCase):
             alias = Path(root)/'alias';alias.symlink_to(path)
             with patch.object(runner,'PROFILE',alias), self.assertRaises(ValueError): runner.profile(alias)
 
+    def test_ci_ephemeral_profile_is_exact_identity_and_runner_temp_scoped(self):
+        with tempfile.TemporaryDirectory() as root:
+            base = Path(root)
+            runner_temp = base / "runner-temp"
+            runner_temp.mkdir()
+            path = runner_temp / "local-test-profile.env"
+            values = dict(
+                runner.PROFILE_IDENTITY,
+                SC_ENVIRONMENT="test",
+                DB_PASSWORD="private",
+                ADMIN_PASSWD="private",
+                JWT_SECRET="private",
+            )
+            path.write_text(
+                "".join(f"{key}={value}\n" for key, value in values.items()),
+                encoding="utf-8",
+            )
+            path.chmod(0o600)
+            environment = {
+                "GITHUB_ACTIONS": "true",
+                "GITHUB_REPOSITORY": "lidefend/sce-backend-odoo",
+                "RUNNER_TEMP": str(runner_temp),
+            }
+            with patch.dict(runner.os.environ, environment, clear=False):
+                self.assertEqual(runner.profile(path)["DB_NAME"], "sc_test")
+            with patch.dict(runner.os.environ, environment, clear=False):
+                with self.assertRaises(ValueError):
+                    runner.profile(base / "local-test-profile.env")
+            with patch.dict(runner.os.environ, {"GITHUB_ACTIONS": "false"}, clear=False):
+                with self.assertRaises(ValueError):
+                    runner.profile(path)
+
+    def test_ci_profile_path_is_used_for_compose_identity_and_immutability(self):
+        with tempfile.TemporaryDirectory() as root:
+            runner_temp = Path(root) / "_temp"
+            runner_temp.mkdir()
+            path = runner_temp / "local-test-profile.env"
+            values = dict(
+                runner.PROFILE_IDENTITY,
+                SC_ENVIRONMENT="test",
+                DB_PASSWORD="private",
+                ADMIN_PASSWD="private",
+                JWT_SECRET="private",
+            )
+            path.write_text(
+                "".join(f"{key}={value}\n" for key, value in values.items()),
+                encoding="utf-8",
+            )
+            path.chmod(0o600)
+            environment = {
+                "GITHUB_ACTIONS": "true",
+                "GITHUB_REPOSITORY": "lidefend/sce-backend-odoo",
+                "RUNNER_TEMP": str(runner_temp),
+            }
+            with patch.dict(runner.os.environ, environment, clear=False), \
+                    patch.object(runner, "command", side_effect=ValueError("stop")) as command:
+                self.assertEqual(
+                    runner.main(["prepare", "--env-file", str(path)]),
+                    2,
+                )
+                argv, env = command.call_args.args
+                self.assertIn(str(path), argv)
+                self.assertEqual(env["ENV_FILE"], str(path))
+
     def test_shell_payload_duplicate_and_readable_secret_file_rejected(self):
         for extra in ('X=$(touch /tmp/never)\n', 'DB_NAME=sc_test\n'):
             with tempfile.TemporaryDirectory() as root:
@@ -124,6 +188,25 @@ class LocalTestRunnerTest(unittest.TestCase):
         for module,tags in [('smart_core;true',''),('smart_core','$(id)'),('../smart_core',''),('missing_module','')]:
             with self.subTest(module=module,tags=tags),self.assertRaises(ValueError): runner.selection(module,tags)
         self.assertEqual(runner.selection('smart_core',''),('smart_core','/smart_core'))
+
+    def test_exact_contract_scopes_are_passed_to_the_test_carrier(self):
+        with patch.dict(
+            runner.os.environ,
+            {
+                'SC_CONFIGURATION_FACT_SCOPE': '{"scope":"configuration"}',
+                'SC_NATIVE_FIELD_SCOPE': '{"scope":"field"}',
+                'UNRELATED_SCOPE': 'must-not-pass',
+            },
+            clear=False,
+        ):
+            values = runner.selected_test_scope_environment()
+        self.assertEqual(
+            values,
+            [
+                'SC_CONFIGURATION_FACT_SCOPE={"scope":"configuration"}',
+                'SC_NATIVE_FIELD_SCOPE={"scope":"field"}',
+            ],
+        )
 
     def test_nonzero_unique_case_identities_and_module_are_required(self):
         database = runner.attempt_database_name('1795425004279808499')

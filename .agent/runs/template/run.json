@@ -32,6 +32,10 @@
       "reason": "Frontend validation carrying shared contract targets must consume the passed backend channel receipt for the same run and source identity."
     }
   },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
   "checks": {
     "focused": {
       "target": "verify.REPLACE_REGISTERED_TARGET",

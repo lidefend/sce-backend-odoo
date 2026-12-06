@@ -1071,6 +1071,8 @@ verify.ci.backend_impact_plan.unit: guard.prod.forbid
 	@PYTHONPATH=scripts/ci python3 scripts/ci/test_backend_impact_plan.py
 
 verify.ci.workflow.contract: guard.prod.forbid verify.ci.orm_selection.unit verify.ci.path_ownership.unit verify.test.dependency_baseline.unit
+	@python3 -m py_compile scripts/ci/test_self_hosted_runner_cleanup.py
+	@python3 -m unittest scripts.ci.test_self_hosted_runner_cleanup
 	@python3 scripts/ci/test_contract_only_scope.py
 	@python3 scripts/ci/test_complexity_baseline_report.py
 	@python3 scripts/ci/enforce_complexity_baseline_lock.py
@@ -1371,6 +1373,11 @@ verify.ci.main_full_release.unit: guard.prod.forbid
 	@python3 -m py_compile scripts/ci/main_full_release_dispatch.py scripts/ci/test_main_full_release_dispatch.py
 	@python3 scripts/ci/test_main_full_release_dispatch.py
 	@python3 scripts/ci/test_main_full_release_evidence.py
+
+.PHONY: verify.owned_logic_validation.unit
+verify.owned_logic_validation.unit: guard.prod.forbid
+	@python3 -m py_compile scripts/ops/owned_logic_validation.py scripts/ci/test_owned_logic_validation.py scripts/ci/owned_logic_validation_plan.py scripts/ci/test_owned_logic_validation_plan.py
+	@python3 -m unittest scripts.ci.test_owned_logic_validation scripts.ci.test_owned_logic_validation_plan
 
 .PHONY: ci.frontend_release_gate.dispatch
 PAYMENT_REQUEST_DIAGNOSTIC ?= 0

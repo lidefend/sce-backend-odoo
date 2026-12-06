@@ -358,29 +358,39 @@ def test_input(payload=(ROOT / "docs" / "default.json").read_text()):
         text = (planner.ROOT / '.github/workflows/professional_quality_gate.yml').read_text()
         block = text.split('- name: Enforce affected backend execution', 1)[1].split('- name:', 1)[0]
         script = textwrap.dedent(block.split('run: |', 1)[1])
-        for event, candidate, required, result, expected in (
-            ('pull_request', 'false', 'true', 'success', 0),
-            ('pull_request', 'false', 'false', 'skipped', 0),
-            ('pull_request', 'false', 'false', 'success', 1),
-            ('pull_request', 'true', 'false', 'success', 0),
-            ('pull_request', 'true', 'false', 'skipped', 1),
-            ('schedule', 'false', 'false', 'success', 0),
-            ('schedule', 'false', 'false', 'skipped', 1),
-            ('workflow_dispatch', 'true', 'false', 'success', 0),
-            ('workflow_dispatch', 'true', 'false', 'failure', 1),
-            ('pull_request', 'false', 'true', 'failure', 1),
-            ('pull_request', 'false', 'true', 'cancelled', 1),
-            ('pull_request', 'false', 'true', 'skipped', 1),
-            ('pull_request', 'false', '', 'skipped', 1),
+        for event, runtime, configuration, required, result, expected in (
+            ('pull_request', 'false', 'false', 'true', 'skipped', 0),
+            ('pull_request', 'false', 'false', 'false', 'skipped', 0),
+            ('pull_request', 'false', 'false', 'false', 'success', 1),
+            ('pull_request', 'true', 'false', 'true', 'success', 0),
+            ('pull_request', 'true', 'false', 'true', 'failure', 1),
+            ('pull_request', 'true', 'false', 'true', 'cancelled', 1),
+            ('pull_request', 'true', 'false', 'true', 'skipped', 1),
+            ('pull_request', 'true', 'true', 'true', 'skipped', 0),
+            ('pull_request', 'false', 'false', '', 'skipped', 1),
+            ('schedule', 'true', 'false', 'false', 'skipped', 0),
+            ('schedule', 'true', 'false', 'false', 'success', 1),
+            ('workflow_dispatch', 'true', 'false', 'false', 'skipped', 0),
+            ('workflow_dispatch', 'true', 'false', 'false', 'failure', 1),
         ):
-            with self.subTest(event=event, candidate=candidate, required=required, result=result):
+            with self.subTest(
+                event=event,
+                runtime=runtime,
+                configuration=configuration,
+                required=required,
+                result=result,
+            ):
                 outcome = subprocess.run(['bash', '-c', script], env={**os.environ,
-                    'AUTHORIZATION_RESULT': 'success', 'CANDIDATE_REQUESTED': candidate,
+                    'AUTHORIZATION_RESULT': 'success',
+                    'BACKEND_RUNTIME_CHANGED': runtime,
+                    'CONFIGURATION_FACT_ONLY': configuration,
                     'IMPACT_REQUIRED': required, 'IMPACT_RESULT': result,
                     'EVENT_NAME': event})
                 self.assertEqual(outcome.returncode, expected)
         unauthorized = subprocess.run(['bash', '-c', script], env={**os.environ,
-            'AUTHORIZATION_RESULT': 'failure', 'CANDIDATE_REQUESTED': 'false',
+            'AUTHORIZATION_RESULT': 'failure',
+            'BACKEND_RUNTIME_CHANGED': 'false',
+            'CONFIGURATION_FACT_ONLY': 'false',
             'IMPACT_REQUIRED': '', 'IMPACT_RESULT': 'skipped',
             'EVENT_NAME': 'pull_request'})
         self.assertEqual(1, unauthorized.returncode)
@@ -435,7 +445,7 @@ def test_input(payload=(ROOT / "docs" / "default.json").read_text()):
         text = (planner.ROOT / '.github/workflows/professional_quality_gate.yml').read_text()
         job = text.split('  professional_quality_gate:\n', 1)[1]
         self.assertIn(
-            'needs: [professional_authorization, contract_checks, backend_impact_suite, backend_demo_suite, backend_acceptance_suite, professional_quality_checks, python310_runtime_compatibility]',
+            'needs: [professional_authorization, owned_logic_checks, contract_checks, backend_impact_suite, professional_quality_checks, python310_runtime_compatibility]',
             job,
         )
         self.assertIn('always() &&', job)
@@ -445,6 +455,7 @@ def test_input(payload=(ROOT / "docs" / "default.json").read_text()):
         self.assertIn('test "${IMPACT_REQUIRED}" = true || test "${IMPACT_REQUIRED}" = false', job)
         self.assertIn('test "${IMPACT_RESULT}" = success', job)
         self.assertIn('test "${IMPACT_RESULT}" = skipped', job)
+        self.assertIn('Enforce owned-logic validation', job)
         self.assertIn('Enforce contract-only execution', job)
         suite = (planner.ROOT / '.github/workflows/backend_test_suite.yml').read_text()
         self.assertIn('workflow_call:', suite)

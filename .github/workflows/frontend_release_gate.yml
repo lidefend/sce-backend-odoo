@@ -84,13 +84,21 @@ jobs:
             --ref "${GITHUB_REF}" \
             --github-output "${GITHUB_OUTPUT}"
 
+      - name: Plan owned-logic frontend validation
+        id: owned_logic
+        run: |
+          set -euo pipefail
+          python3 scripts/ci/owned_logic_validation_plan.py \
+            --base "${BASE_SHA}" --head "${CHECKOUT_SHA}" --channel frontend \
+            --output "${RUNNER_TEMP}/owned-logic-frontend-plan.json" \
+            --github-output "${GITHUB_OUTPUT}"
+
       - name: Resolve effective frontend lane
         id: effective_lane
         run: |
           set -euo pipefail
           mode='${{ steps.risk.outputs.frontend_mode }}'
           contract_diagnostic='${{ steps.risk.outputs.frontend_contract_diagnostic_required }}'
-          contract_release='${{ steps.risk.outputs.contract_mechanism_changed }}'
           if [ "${GITHUB_EVENT_NAME}" = "schedule" ] || \
             [ "${CANDIDATE_REQUESTED}" = "true" ]; then
             mode='full'
@@ -180,17 +188,11 @@ jobs:
           bash scripts/common/frontend_release_ci_identity.sh freeze "${GITHUB_WORKSPACE}"
 
       - name: Pin frontend Node toolchain
-        if: >-
-          steps.effective_lane.outputs.frontend_mode != 'skip' ||
-          steps.effective_lane.outputs.run_contract_diagnostic == 'true'
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: 22.17.0
 
       - name: Restore content-addressed pnpm store
-        if: >-
-          steps.effective_lane.outputs.frontend_mode != 'skip' ||
-          steps.effective_lane.outputs.run_contract_diagnostic == 'true'
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
         with:
           path: ~/.local/share/pnpm/store
@@ -200,9 +202,11 @@ jobs:
 
       - name: Restore content-addressed Playwright browser
         id: playwright-cache
-        # Diagnostics can run without a standard/full frontend lane.
+        # Owned-logic and diagnostics do not install a browser unless a browser
+        # diagnostic explicitly requests it.
         if: >-
-          steps.effective_lane.outputs.frontend_mode != 'skip' ||
+          steps.effective_lane.outputs.frontend_mode == 'standard' ||
+          steps.effective_lane.outputs.frontend_mode == 'full' ||
           steps.effective_lane.outputs.run_contract_diagnostic == 'true'
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
         with:
@@ -210,9 +214,6 @@ jobs:
           key: playwright-chromium-${{ runner.os }}-${{ hashFiles('frontend/pnpm-lock.yaml') }}
 
       - name: Install locked frontend toolchain
-        if: >-
-          steps.effective_lane.outputs.frontend_mode != 'skip' ||
-          steps.effective_lane.outputs.run_contract_diagnostic == 'true'
         run: |
           set -euo pipefail
           python3 scripts/ci/frontend_professional_extension_guard.py
@@ -220,7 +221,8 @@ jobs:
           corepack prepare pnpm@9.12.3 --activate
           pnpm config set store-dir "${HOME}/.local/share/pnpm/store"
           pnpm -C frontend install --frozen-lockfile
-          if [ '${{ steps.effective_lane.outputs.frontend_mode }}' != 'skip' ] || \
+          if [ '${{ steps.effective_lane.outputs.frontend_mode }}' = 'standard' ] || \
+            [ '${{ steps.effective_lane.outputs.frontend_mode }}' = 'full' ] || \
             [ '${{ steps.effective_lane.outputs.run_contract_diagnostic }}' = 'true' ]; then
             if [ '${{ steps.playwright-cache.outputs.cache-hit }}' = 'true' ]; then
               pnpm -C frontend/apps/web exec playwright install-deps chromium
@@ -228,6 +230,43 @@ jobs:
               pnpm -C frontend/apps/web exec playwright install --with-deps chromium
             fi
           fi
+
+      - name: Execute owned-logic frontend baseline
+        id: owned_logic_baseline
+        env:
+          OWNED_LOGIC_TARGETS_JSON: ${{ steps.owned_logic.outputs.owned_logic_targets_json }}
+          OWNED_LOGIC_PLAN_SHA256: ${{ steps.owned_logic.outputs.owned_logic_plan_sha256 }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "${CHECKOUT_SHA}"
+          test "${OWNED_LOGIC_PLAN_SHA256}" != ""
+          mapfile -t targets < <(python3 - <<'PY'
+          import json, os
+          print('\n'.join(json.loads(os.environ['OWNED_LOGIC_TARGETS_JSON'])))
+          PY
+          )
+          test "${#targets[@]}" -gt 0
+          for target in "${targets[@]}"; do
+            echo "::group::${target}"
+            make --no-print-directory "${target}"
+            echo "::endgroup::"
+          done
+          {
+            echo "## Owned-logic frontend validation"
+            echo ""
+            echo "- baseline: OWNED-LOGIC-CONTRACT-V1"
+            echo "- plan SHA256: ${OWNED_LOGIC_PLAN_SHA256}"
+            echo "- targets executed: ${#targets[@]}"
+          } >> "${GITHUB_STEP_SUMMARY}"
+
+      - name: Upload owned-logic frontend plan identity
+        if: success()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: owned-logic-frontend-${{ github.run_id }}-${{ github.run_attempt }}-${{ env.CHECKOUT_SHA }}
+          path: ${{ runner.temp }}/owned-logic-frontend-plan.json
+          if-no-files-found: error
+          retention-days: 30
 
       - name: Run standard frontend checks in parallel
         id: standard
@@ -332,10 +371,12 @@ jobs:
       - name: Fail closed on command or evidence identity
         if: always() && steps.effective_lane.outputs.frontend_mode == 'full' && env.PAYMENT_REQUEST_DIAGNOSTIC != '1'
         env:
+          OWNED_LOGIC_OUTCOME: ${{ steps.owned_logic_baseline.outcome }}
           RELEASE_COMMAND_OUTCOME: ${{ steps.release.outcome }}
           PERFORMANCE_COMMAND_OUTCOME: ${{ steps.performance.outcome }}
         run: |
           set -euo pipefail
+          test "${OWNED_LOGIC_OUTCOME}" = success
           python3 scripts/verify/frontend_release_gate.py \
             --report artifacts/frontend-release-audit/report.json \
             --performance-report artifacts/frontend-delivery-hardening/performance.json \
@@ -354,11 +395,13 @@ jobs:
           RUN_CONTRACT_DIAGNOSTIC: ${{ steps.effective_lane.outputs.run_contract_diagnostic }}
           PAYMENT_REQUEST_DIAGNOSTIC: ${{ env.PAYMENT_REQUEST_DIAGNOSTIC }}
           STANDARD_OUTCOME: ${{ steps.standard.outcome }}
+          OWNED_LOGIC_OUTCOME: ${{ steps.owned_logic_baseline.outcome }}
           PAYMENT_REQUEST_DIAGNOSTIC_OUTCOME: ${{ steps.payment_request_diagnostic.outcome }}
           RISK_LANE: ${{ steps.risk.outputs.lane }}
         run: |
           set -euo pipefail
           mkdir -p artifacts/ci-risk-tiering
+          test "${OWNED_LOGIC_OUTCOME}" = success
           if [ "${FRONTEND_MODE}" = "standard" ]; then
             test "${STANDARD_OUTCOME}" = "success"
           elif [ "${FRONTEND_MODE}" = "skip" ]; then
@@ -444,18 +487,8 @@ jobs:
 
   managed_orm:
     name: managed_orm
-    if: >-
-      github.repository == 'lidefend/sce-backend-odoo' &&
-      (github.event_name == 'push' || github.event_name == 'pull_request' && github.event.action != 'labeled') &&
-      (github.event.action != 'labeled' || github.event.label.name == 'ci:candidate') &&
-      ((github.event_name == 'pull_request' &&
-      github.event.pull_request.head.repo.full_name == github.repository) ||
-      (github.event_name == 'push' &&
-      github.ref == 'refs/heads/main') ||
-      (github.event_name == 'workflow_dispatch' &&
-      github.actor == github.repository_owner) ||
-      (github.event_name == 'schedule' &&
-      github.ref == 'refs/heads/main'))
+    # Odoo-native managed ORM is a platform prerequisite, not owned-logic proof.
+    if: false
     # Full candidate/scheduled runs use the existing producer in frontend_release_gate.
     runs-on: ubuntu-latest
     timeout-minutes: 120

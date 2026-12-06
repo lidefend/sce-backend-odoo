@@ -63,6 +63,7 @@ class Classification:
     mechanism_impact: dict | None = None
     backend_test_paths: tuple[str, ...] = ()
     configuration_fact_scope: dict | None = None
+    native_field_scope: dict | None = None
     generation_baseline_scope: dict | None = None
 
     @property
@@ -108,10 +109,7 @@ class Classification:
         if not self.orm_required:
             return ()
         if self.configuration_fact_scope and self.lane != "RELEASE":
-            # Installed facts and their projection are owned by the frozen
-            # backend plan. Filename matches must not schedule duplicate
-            # payment/acceptance lifecycle suites for the same configuration.
-            return ("module_suite",)
+            return ()
         if self.lane != 'RELEASE':
             # PR plans own exact fact/changed-mechanism evidence. Filename
             # matches must not add payment, navigation or acceptance regressions.
@@ -138,6 +136,7 @@ class Classification:
             "generation_baseline_required": str(bool(self.generation_baseline_scope) and self.lane != "RELEASE").lower(),
             "configuration_fact_only": str(bool(self.configuration_fact_scope) and self.lane != "RELEASE").lower(),
             "configuration_fact_scope_json": json.dumps(self.configuration_fact_scope, separators=(",", ":")),
+            "native_field_scope_json": json.dumps(self.native_field_scope, separators=(",", ":")),
             "contract_mechanism_changed": str(self.frontend_contract_release_required).lower(),
             "runtime_dispatch_changed": str((self.mechanism_impact or contract_mechanism_impact.assess(self.paths)).get("runtime_dispatch_changed", False)).lower(),
             "contract_mechanism_impact_json": json.dumps(self.mechanism_impact or contract_mechanism_impact.assess(self.paths), separators=(",", ":")),
@@ -148,6 +147,11 @@ class Classification:
             "backend_changed": str(self.backend_changed).lower(),
             "control_plane_changed": str(self.control_plane_changed).lower(),
             "backend_runtime_changed": str(self.backend_runtime_changed).lower(),
+            "ownership_blocked": str(any(reason in {
+                "invalid_path",
+                "unknown_path_fail_closed",
+                "native_model_field_projection_mapping_required",
+            } for reason in self.reasons)).lower(),
             "backend_test_changed": str(bool(self.backend_test_paths)).lower(),
             "backend_test_paths_json": json.dumps(self.backend_test_paths, separators=(",", ":")),
             "backend_tooling_changed": str(self.backend_tooling_changed).lower(),
@@ -211,6 +215,56 @@ def _normalize_paths(paths: Iterable[str]) -> tuple[str, ...]:
         else:
             normalized.add(pure.as_posix())
     return tuple(sorted(normalized))
+
+
+def _path_exists_at(path: str, revision: str) -> bool:
+    if revision in {"", "WORKTREE"}:
+        return (ROOT / path).is_file()
+    if not re.fullmatch(r"[0-9a-f]{40}", revision or ""):
+        return False
+    result = subprocess.run(
+        ["git", "cat-file", "-e", f"{revision}:{path}"],
+        cwd=ROOT,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    return result.returncode == 0
+
+
+def product_path_is_unregistered(path: str, *, base: str, head: str) -> bool:
+    """Reject product paths that exist in neither the base nor candidate tree.
+
+    Broad addon/frontend ownership still needs a real product object. This
+    prevents an invented or misspelled path from being classified as covered
+    merely because a wildcard registry row exists.
+    """
+    if head != "WORKTREE" and not re.fullmatch(r"[0-9a-f]{40}", head or ""):
+        return False
+    parts = PurePosixPath(path).parts
+    module_roots = ("addons", "demo_addons", "customer_addons")
+    if len(parts) >= 3 and parts[0] in module_roots:
+        known_modules = {
+            item.name
+            for folder in module_roots
+            if (ROOT / folder).is_dir()
+            for item in (ROOT / folder).iterdir()
+            if (item / "__manifest__.py").is_file()
+        }
+        if known_modules and parts[1] not in known_modules:
+            return True
+        return not (
+            _path_exists_at(path, head)
+            or _path_exists_at(path, base)
+        )
+    if path.startswith("frontend/"):
+        src = ROOT / "frontend/apps/web/src"
+        if not src.is_dir():
+            return False
+        return not (
+            _path_exists_at(path, head)
+            or _path_exists_at(path, base)
+        )
+    return False
 
 
 def backend_recipe_only(before: str, after: str) -> bool:
@@ -490,12 +544,44 @@ def classify(paths: Iterable[str], **kwargs) -> Classification:
         configuration = contract_mechanism_impact.native_configuration_scope(
             paths, root=ROOT, base=kwargs.get("base", ""), head=kwargs.get("head", ""))
     if configuration:
-        result = replace(result, orm_required=True, frontend_full_required=False,
+        result = replace(result, orm_required=False, frontend_full_required=False,
                          backend_changed=True, backend_runtime_changed=False)
+    field_declarations = None
+    field_scope = None
+    if kwargs.get("event_name") == "pull_request" and result.lane != "RELEASE":
+        field_declarations = contract_mechanism_impact.native_model_field_declaration_only(
+            paths,
+            root=ROOT,
+            base=kwargs.get("base", ""),
+            head=kwargs.get("head", ""),
+        )
+    if field_declarations:
+        result = replace(
+            result,
+            orm_required=False,
+            backend_changed=True,
+            backend_runtime_changed=False,
+            reasons=(*result.reasons, "native_model_field_declaration_only"),
+        )
+        field_scope = contract_mechanism_impact.native_model_field_scope(
+            paths,
+            root=ROOT,
+            base=kwargs.get("base", ""),
+            head=kwargs.get("head", ""),
+        )
+        if field_scope and field_scope.get("mapping_status") != "ready":
+            result = replace(
+                result,
+                reasons=(
+                    *result.reasons,
+                    "native_model_field_projection_mapping_required",
+                ),
+            )
     baseline = contract_mechanism_impact.reviewed_generation_baseline(
         root=ROOT, base=kwargs.get("base", ""), head=kwargs.get("head", "")) if kwargs.get("event_name") == "pull_request" else None
     return replace(result, mechanism_impact=impact, backend_test_paths=test_paths,
-                   configuration_fact_scope=configuration, generation_baseline_scope=baseline)
+                   configuration_fact_scope=configuration, native_field_scope=field_scope,
+                   generation_baseline_scope=baseline)
 
 
 def _classify_paths(
@@ -628,7 +714,11 @@ def _classify_paths(
             _matches(path, policy["frontend_full_paths"]) for path in changed
             if path != "make/ci.mk"
         )
-    unknown = ownership.unknown_paths
+    semantic_unknown = tuple(
+        path for path in changed
+        if product_path_is_unregistered(path, base=base, head=head)
+    )
+    unknown = tuple(sorted(set(ownership.unknown_paths) | set(semantic_unknown)))
     orm_required = bool(invalid or unknown or any(
         _matches(path, policy["orm_runtime_paths"]) for path in changed
     ))

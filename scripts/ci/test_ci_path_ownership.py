@@ -247,7 +247,10 @@ class PathOwnershipRegistryTest(unittest.TestCase):
         self.assertFalse(result.frontend_changed)
         self.assertEqual(
             result.category_for("scripts/dev/candidate_runtime_identity.py").tool_checks,
-            ("verify.candidate.profile.unit",),
+            (
+                "verify.candidate.profile.unit",
+                "verify.release.business_completion.unit",
+            ),
         )
 
     def test_clean_page_probe_tooling_is_a_nonruntime_frontend_control_plane(self):

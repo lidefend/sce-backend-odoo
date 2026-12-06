@@ -1,0 +1,212 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "d53c7bfa1b75c924342d751b6c6422f9992a8c6a",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/context.yaml",
+    ".agent/decisions/mechanism-baseline-config-verification.yaml",
+    ".agent/goals/OWNED-LOGIC-VALIDATION-GOVERNANCE-20261206.yaml",
+    ".agent/runs/OWNED-LOGIC-VALIDATION-GOVERNANCE-20261206/run.json",
+    ".agent/runs/template/run.json",
+    ".github/workflows/frontend_release_gate.yml",
+    ".github/workflows/professional_quality_gate.yml",
+    ".github/workflows/release_candidate_gate.yml",
+    ".github/workflows/auxiliary_backend_suite.yml",
+    "addons/smart_construction_core/tests/test_p0_contract_producer_p0a.py",
+    "addons/smart_core/tests",
+    "config/ci",
+    "config/ci/owned_logic_validation_baseline_v1.json",
+    "config/ci/owned_logic_responsibility_v1.json",
+    "config/ci/path_ownership_v1.json",
+    "config/ci/release_business_completion_v1.json",
+    "docs/audit/test_coverage_registry",
+    "docs/architecture/product_validation_responsibility_v1.md",
+    "docs/engineering_convergence",
+    "docs/ops/iteration_validation_responsibility_v1.md",
+    "docs/ops/iterations/owned_logic_validation_governance_20261206.md",
+    "make/ci.mk",
+    "make/dev.mk",
+    "scripts/ci",
+    "scripts/ops",
+    "scripts/verify",
+    "scripts/ci/backend_impact_plan.py",
+    "scripts/ci/ci_risk_classifier.py",
+    "scripts/ci/contract_mechanism_impact.py",
+    "scripts/ci/main_full_release_evidence.py",
+    "scripts/ci/main_full_release_dispatch.py",
+    "scripts/ci/owned_logic_validation_plan.py",
+    "scripts/ci/prepare_local_test_profile.py",
+    "scripts/ci/release_business_completion.py",
+    "scripts/ci/self_hosted_runner_cleanup.sh",
+    "scripts/ci/test_backend_impact_plan.py",
+    "scripts/ci/test_backend_test_suite_dispatch_contract.py",
+    "scripts/ci/test_ci_risk_classifier.py",
+    "scripts/ci/test_ci_path_ownership.py",
+    "scripts/ci/test_ci_risk_workflow_contract.py",
+    "scripts/ci/test_contract_mechanism_impact.py",
+    "scripts/ci/test_main_full_release_dispatch.py",
+    "scripts/ci/test_main_full_release_evidence.py",
+    "scripts/ci/test_owned_logic_validation.py",
+    "scripts/ci/test_owned_logic_validation_plan.py",
+    "scripts/ci/test_self_hosted_runner_cleanup.py",
+    "scripts/ci/test_main_full_release_dispatch.py",
+    "scripts/ci/test_release_candidate_gate.py",
+    "scripts/ci/test_release_business_completion.py",
+    "scripts/ci/test_release_condition.py",
+    "scripts/dev/local_test_runner.py",
+    "scripts/ops/owned_logic_validation.py",
+    "scripts/ci/release_condition.py",
+    "scripts/verify/frontend_dev_incremental.py",
+    "scripts/verify/test_frontend_dev_incremental.py",
+    "scripts/verify/test_coverage_registry.yaml",
+    "scripts/verify/test_local_test_runner.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "governed offline checks plus disposable local.test clones with ephemeral CI credentials; no persistent data or deployment"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Validate selector unions, target recipe/assertion integrity, CI/release evidence and execution-lifecycle repairs."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The independent P4 candidate must prove the restored union and distinct candidate/release responsibilities against current main."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "This PR changes release validation responsibility but does not itself claim current-main release qualification or deployment."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json",
+    "channel": "tooling"
+  },
+  "validation_exclusions": {
+    "reason": "This P4 candidate changes validation and release tooling only. Product P0/P1 contract and ORM targets selected by broad path rules are not affected responsibilities; their product evidence is not being changed or claimed.",
+    "targets": [
+      "verify.approval.contract_closure.orm",
+      "verify.business_config.formal_list.unit",
+      "verify.contract.entry_equivalence.guard",
+      "verify.contract.polymorphic_reference.integration",
+      "verify.contract.relation_active_actions.integration",
+      "verify.execute_button.authority.unit",
+      "verify.extension.runtime_context.orm",
+      "verify.extension.runtime_context.unit",
+      "verify.form_structure_authority_unification.unit",
+      "verify.frontend.relation_entry.contract_guard",
+      "verify.p0_c_fix01.action_id.orm",
+      "verify.p0_c_fix01.action_id.unit",
+      "verify.p0_contract_producer.p0a.backend_unit",
+      "verify.p0_contract_producer.p0a.descriptor_conformance",
+      "verify.p0_contract_producer.p0a.money",
+      "verify.p0_contract_producer.p0a.unit",
+      "verify.p0_contract_producer.p0c.orm",
+      "verify.p0_contract_producer.p0c.unit",
+      "verify.product.entry_publication.unit",
+      "verify.ui_contract.v2.revalidation.orm",
+      "verify.unified_page_contract.v2.action",
+      "verify.unified_page_contract.v2.assembler",
+      "verify.unified_page_contract.v2.stable_projection"
+    ]
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend shared contract checks consume the backend channel receipt for the same source identity."
+    }
+  },
+  "checks": {
+    "governance_bootstrap": {
+      "target": "verify.ci.workflow.contract",
+      "inputs": [
+        ".agent/active-runs.json",
+        ".agent/goals/OWNED-LOGIC-VALIDATION-GOVERNANCE-20261206.yaml",
+        ".agent/runs/OWNED-LOGIC-VALIDATION-GOVERNANCE-20261206/run.json"
+      ],
+      "kind": "offline"
+    },
+    "workflow": {
+      "target": "verify.ci.workflow.contract",
+      "inputs": [
+        ".github/workflows/frontend_release_gate.yml",
+        ".github/workflows/professional_quality_gate.yml",
+        ".github/workflows/release_candidate_gate.yml",
+        "make/ci.mk",
+        "scripts/ci"
+      ],
+      "kind": "offline"
+    },
+    "selector": {
+      "target": "verify.frontend.dev.incremental.unit",
+      "inputs": [
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py"
+      ],
+      "kind": "offline"
+    },
+    "release": {
+      "target": "verify.ci.main_full_release.unit",
+      "inputs": [
+        "scripts/ci/main_full_release_dispatch.py",
+        "scripts/ci/main_full_release_evidence.py",
+        "scripts/ci/release_condition.py",
+        "scripts/ci/test_main_full_release_dispatch.py",
+        "scripts/ci/test_main_full_release_evidence.py",
+        "scripts/ci/test_release_condition.py"
+      ],
+      "kind": "offline"
+    },
+    "scheduled_gates": {
+      "target": "verify.ci.scheduled_gates",
+      "inputs": [
+        ".github/workflows",
+        "config/ci",
+        "scripts/ci",
+        "scripts/verify"
+      ],
+      "kind": "offline"
+    },
+    "field_delta": {
+      "target": "verify.contract.mechanism_impact.unit",
+      "inputs": [
+        "scripts/ci/ci_risk_classifier.py",
+        "scripts/ci/contract_mechanism_impact.py",
+        "scripts/ci/test_contract_mechanism_impact.py",
+        "addons/smart_construction_core/tests/test_p0_contract_producer_p0a.py"
+      ],
+      "kind": "offline"
+    },
+    "local_test": {
+      "target": "verify.changed.odoo.tests.unit",
+      "inputs": [
+        "scripts/dev/local_test_runner.py",
+        "scripts/verify/test_local_test_runner.py",
+        "scripts/ci/prepare_local_test_profile.py"
+      ],
+      "kind": "offline"
+    },
+    "business_completion": {
+      "target": "verify.release.business_completion.unit",
+      "inputs": [
+        "config/ci/release_business_completion_v1.json",
+        "scripts/ci/release_business_completion.py",
+        "scripts/ci/test_release_business_completion.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Freeze generated evidence, run clean-head local iteration for the P4 governance candidate, publish the independent PR, and complete exact-head remote checks before returning to product PR #1144.",
+  "id": "OWNED-LOGIC-VALIDATION-GOVERNANCE-20261206",
+  "branch": "refactor/owned-logic-validation-governance-20261206",
+  "status": "active",
+  "goal": ".agent/goals/OWNED-LOGIC-VALIDATION-GOVERNANCE-20261206.yaml",
+  "record": "docs/ops/iterations/owned_logic_validation_governance_20261206.md"
+}
