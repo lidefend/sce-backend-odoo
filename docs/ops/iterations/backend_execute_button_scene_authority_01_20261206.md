@@ -38,6 +38,8 @@ Out of scope:
 ## Completion criteria
 
 - Request meta `scene_key` is forwarded to the fresh Contract V2 load.
+- The assembled contract cache input digest and cache version are re-pinned for
+  the changed assembly input.
 - Existing action/button, status and route-authority checks remain intact.
 - Focused smart_core tests are non-zero and passing.
 - Representative Practice activation no longer fails with
@@ -46,7 +48,5 @@ Out of scope:
 ## Focused validation
 
 - `verify.execute_button.authority.unit`: 45 tests passed.
-- `ci.local.iteration`: backend/front end static portions passed, then
-  `verify.approval.contract_closure.orm` stopped before collecting tests with
-  `[local.test] BLOCKED OSError`. This is a local test-environment blocker; the
-  exact-head remote backend gates retain the affected ORM responsibility.
+- `make ci.local.iteration`: passed after re-pinning the assembled-cache input
+  digest and cache version.

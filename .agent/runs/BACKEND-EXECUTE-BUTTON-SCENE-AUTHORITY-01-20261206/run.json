@@ -6,8 +6,10 @@
     ".agent/goals/BACKEND-EXECUTE-BUTTON-SCENE-AUTHORITY-01-20261206.yaml",
     ".agent/runs/BACKEND-EXECUTE-BUTTON-SCENE-AUTHORITY-01-20261206/run.json",
     "addons/smart_core/handlers/execute_button.py",
+    "addons/smart_core/handlers/ui_contract_v2.py",
     "addons/smart_core/tests/test_execute_button_server_action_boundaries.py",
-    "docs/ops/iterations/backend_execute_button_scene_authority_01_20261206.md"
+    "docs/ops/iterations/backend_execute_button_scene_authority_01_20261206.md",
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py"
   ],
   "environment": {
     "kind": "offline",
@@ -51,10 +53,8 @@
       "kind": "offline"
     }
   },
-  "blockers": [
-    "The broader ci.local.iteration selected ORM families but local.test was unavailable with OSError before collecting tests; the focused execute_button authority target passed, and remote exact-head CI must own the affected ORM coverage."
-  ],
-  "next_exact_step": "Record the focused execute_button authority receipt, commit the backend topic, and publish it for exact-head remote CI.",
+  "blockers": [],
+  "next_exact_step": "Commit the assembled-cache re-pin and publish the updated backend topic for exact-head remote CI.",
   "id": "BACKEND-EXECUTE-BUTTON-SCENE-AUTHORITY-01-20261206",
   "branch": "fix/backend-contract-action-authority-20261206",
   "status": "active",
