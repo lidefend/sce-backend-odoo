@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "OWNED-LOGIC-VALIDATION-GOVERNANCE-20261206",
+    "title": "Owned Logic Validation Governance",
+    "status": "active",
+    "formal_product_layer": "P4",
+    "layer_target": "Local, PR and release validation selection, execution and evidence",
+    "module": [
+      "config/ci",
+      "scripts/ci",
+      "scripts/ops",
+      "scripts/verify",
+      "make",
+      ".github/workflows"
+    ],
+    "standard_vs_user_specific": "platform_engineering_standard",
+    "objective": "Make owned logic the minimum validation baseline and union it with changed-impact and explicit-risk obligations across local, PR, candidate and release lanes.",
+    "why_here": "Validation responsibility, execution lifecycle and release evidence are P4 engineering-governance concerns.",
+    "why_not_elsewhere": [
+      "No Scene or Contract V2 product behavior is changed in this P4 result.",
+      "Odoo installation, ORM, ACL and native view mechanics remain platform prerequisites.",
+      "Changed business models and frontend surfaces retain their own affected validation obligations."
+    ],
+    "blast_radius": {
+      "paths": [
+        ".agent/active-runs.json",
+        ".agent/goals/OWNED-LOGIC-VALIDATION-GOVERNANCE-20261206.yaml",
+        ".agent/runs/OWNED-LOGIC-VALIDATION-GOVERNANCE-20261206/run.json",
+        ".github/workflows/frontend_release_gate.yml",
+        ".github/workflows/professional_quality_gate.yml",
+        ".github/workflows/release_candidate_gate.yml",
+        "config/ci/owned_logic_validation_baseline_v1.json",
+        "docs/ops/iteration_validation_responsibility_v1.md",
+        "docs/ops/iterations/owned_logic_validation_governance_20261206.md",
+        "make/ci.mk",
+        "scripts/ci",
+        "scripts/ops",
+        "scripts/verify"
+      ],
+      "product_behavior": "No product page, contract producer or business workflow behavior change"
+    },
+    "acceptance": [
+      "Owned Logic is a minimum baseline and never deletes changed-impact or explicit-risk obligations.",
+      "Ordinary PR executes owned baseline plus affected backend/frontend/tool obligations.",
+      "Candidate and scheduled release retain independent additional validation responsibilities.",
+      "Every baseline target resolves to a registered Make recipe and non-zero executable assertion.",
+      "Unknown changed paths and incomplete responsibility mappings fail closed.",
+      "local.test credentials are provisioned through a private exact-identity mechanism without bypassing the guard.",
+      "Cleanup supports full, standard, owned_logic and skip without touching foreign resources.",
+      "Validation governance is independently publishable from PR #1144."
+    ],
+    "exclusions": [
+      "Scene or Contract V2 product feature changes",
+      "Deployment or user acceptance",
+      "Generic Odoo mechanism regression as an ordinary PR obligation",
+      "Persistent database or production data writes",
+      "Weakening current protected checks"
+    ],
+    "rollback": "Revert the independent P4 validation-governance PR; PR #1144 retains Scene/Contract V2 product delivery.",
+    "run": ".agent/runs/OWNED-LOGIC-VALIDATION-GOVERNANCE-20261206/run.json"
+  }
+}

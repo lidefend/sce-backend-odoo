@@ -1,0 +1,106 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "d53c7bfa1b75c924342d751b6c6422f9992a8c6a",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/OWNED-LOGIC-VALIDATION-GOVERNANCE-20261206.yaml",
+    ".agent/runs/OWNED-LOGIC-VALIDATION-GOVERNANCE-20261206/run.json",
+    ".github/workflows/frontend_release_gate.yml",
+    ".github/workflows/professional_quality_gate.yml",
+    ".github/workflows/release_candidate_gate.yml",
+    "config/ci/owned_logic_validation_baseline_v1.json",
+    "docs/ops/iteration_validation_responsibility_v1.md",
+    "docs/ops/iterations/owned_logic_validation_governance_20261206.md",
+    "make/ci.mk",
+    "scripts/ci",
+    "scripts/ops",
+    "scripts/verify"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "governed offline checks plus disposable local.test clones with ephemeral CI credentials; no persistent data or deployment"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Validate selector unions, target recipe/assertion integrity, CI/release evidence and execution-lifecycle repairs."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The independent P4 candidate must prove the restored union and distinct candidate/release responsibilities against current main."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "This PR changes release validation responsibility but does not itself claim current-main release qualification or deployment."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Frontend shared contract checks consume the backend channel receipt for the same source identity."
+    }
+  },
+  "checks": {
+    "governance_bootstrap": {
+      "target": "verify.ci.workflow.contract",
+      "inputs": [
+        ".agent/active-runs.json",
+        ".agent/goals/OWNED-LOGIC-VALIDATION-GOVERNANCE-20261206.yaml",
+        ".agent/runs/OWNED-LOGIC-VALIDATION-GOVERNANCE-20261206/run.json"
+      ],
+      "kind": "offline"
+    },
+    "workflow": {
+      "target": "verify.ci.workflow.contract",
+      "inputs": [
+        ".github/workflows/frontend_release_gate.yml",
+        ".github/workflows/professional_quality_gate.yml",
+        ".github/workflows/release_candidate_gate.yml",
+        "make/ci.mk",
+        "scripts/ci"
+      ],
+      "kind": "offline"
+    },
+    "selector": {
+      "target": "verify.frontend.dev.incremental.unit",
+      "inputs": [
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py"
+      ],
+      "kind": "offline"
+    },
+    "release": {
+      "target": "verify.ci.main_full_release.unit",
+      "inputs": [
+        "scripts/ci/main_full_release_dispatch.py",
+        "scripts/ci/main_full_release_evidence.py",
+        "scripts/ci/release_condition.py",
+        "scripts/ci/test_main_full_release_dispatch.py",
+        "scripts/ci/test_main_full_release_evidence.py",
+        "scripts/ci/test_release_condition.py"
+      ],
+      "kind": "offline"
+    },
+    "scheduled_gates": {
+      "target": "verify.ci.scheduled_gates",
+      "inputs": [
+        ".github/workflows",
+        "config/ci",
+        "scripts/ci",
+        "scripts/verify"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Port the existing validation-governance commits onto this independent branch, then replace exclusive owned_logic_required behavior with owned-baseline union changed-impact responsibilities.",
+  "id": "OWNED-LOGIC-VALIDATION-GOVERNANCE-20261206",
+  "branch": "refactor/owned-logic-validation-governance-20261206",
+  "status": "active",
+  "goal": ".agent/goals/OWNED-LOGIC-VALIDATION-GOVERNANCE-20261206.yaml",
+  "record": "docs/ops/iterations/owned_logic_validation_governance_20261206.md"
+}
