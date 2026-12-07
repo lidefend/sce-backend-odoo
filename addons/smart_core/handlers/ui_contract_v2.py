@@ -106,7 +106,7 @@ REASON_SCENE_ACTION_BINDING_INVALID = _authority.REASON_SCENE_ACTION_BINDING_INV
 # contract on the delivery face.  Every change to the assembly inputs must
 # re-pin this literal, and scripts/verify/unified_page_contract_v2_assembler_guard.py
 # fails closed on a drift instead of letting the cache hide the change.
-ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v202"
+ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v203"
 
 
 def _create_defaults_fingerprint(env, model_name, params, ui_params):
@@ -1509,10 +1509,17 @@ class UiContractV2Handler(BaseIntentHandler):
             record=record_fact_record,
         )
         modifier_dependencies_at = time.monotonic()
+        model_fields = {}
+        if model:
+            try:
+                model_fields = getattr(self.env[model], "_fields", {})
+            except (AttributeError, KeyError, TypeError):
+                model_fields = {}
         hydrate_final_field_contexts(
             contract_v2,
             record_id=params.get("record_id") or params.get("recordId") or ui_params.get("record_id") or ui_params.get("recordId"),
             record=record_fact_record,
+            model_fields=model_fields,
         )
         hydrate_final_layout_modifier_status(contract_v2)
         _projection.apply_field_policies_to_v2_status(contract_v2, source_contract, tighten_only=True)

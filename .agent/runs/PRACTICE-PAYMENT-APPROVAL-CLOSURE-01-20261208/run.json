@@ -1,0 +1,136 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "c62c263ed9c770c7a970ba8e50b720ebb3c9b53f",
+  "scope": [
+    ".agent/EXECUTION_PITFALLS.md",
+    ".agent/active-runs.json",
+    ".agent/goals/PRACTICE-PAYMENT-APPROVAL-CLOSURE-01-20261208.yaml",
+    ".agent/runs/PRACTICE-PAYMENT-APPROVAL-CLOSURE-01-20261208/run.json",
+    "addons/smart_core/core/unified_page_contract_v2_modifier_dependencies.py",
+    "addons/smart_core/handlers/ui_contract_v2.py",
+    "addons/smart_core/tests/test_ui_contract_v2_boundaries.py",
+    "addons/smart_construction_core/services/product_system_parameter_change.py",
+    "addons/smart_construction_core/tests/test_product_system_parameter_change.py",
+    "config/ci/path_ownership_v1.json",
+    "docs/architecture/backend_contract_boundaries.md",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md",
+    "docs/ops/iterations/practice_payment_approval_closure_01_20261208.md",
+    "scripts/verify/backend_contract_boundary_guard.py"
+    ,"scripts/verify/unified_page_contract_v2_assembler_guard.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "offline repository guards plus the registered local.dev environment identity readback for ORM verification"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "affected Contract V2 boundary and product system parameter checks",
+      "reason": "Both fixes change generic context resolution and product approval-policy materialization."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The candidate must pass protected integration gates before merge."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full",
+      "reason": "This run qualifies one ordinary fix candidate and does not claim a formal release."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Resolved field context and approval policy facts are consumed through Contract V2 and the product user journey."
+    }
+  },
+  "checks": {
+    "component_validation": {
+      "target": "verify.node_component_validation.unit",
+      "inputs": [
+        "addons/smart_core/core/unified_page_contract_v2_modifier_dependencies.py",
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "addons/smart_core/tests/test_ui_contract_v2_boundaries.py"
+      ],
+      "kind": "offline"
+    },
+    "product_system_parameter": {
+      "target": "verify.product_system_parameter_change",
+      "inputs": [
+        "addons/smart_construction_core/services/product_system_parameter_change.py",
+        "addons/smart_construction_core/tests/test_product_system_parameter_change.py"
+      ],
+      "kind": "runtime",
+      "readback": {
+        "artifact": ".runtime/agent-runs/PRACTICE-PAYMENT-APPROVAL-CLOSURE-01-20261208/local-dev-readback.txt"
+      }
+    },
+    "test_coverage_registry": {
+      "target": "verify.test.coverage.registry",
+      "inputs": [
+        "scripts/verify/test_coverage_registry.yaml",
+        "docs/audit/test_coverage_registry/test_coverage_registry.json",
+        "scripts/verify/test_test_coverage_registry_audit.py",
+        "make/guards.mk"
+      ],
+      "kind": "offline"
+    },
+    "backend_revalidation_orm": {
+      "target": "verify.ui_contract.v2.revalidation.orm",
+      "inputs": [
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "addons/smart_core/handlers/ui_contract_v2_authority.py",
+        "addons/smart_core/core/contract_lifecycle.py",
+        "addons/smart_core/utils/load_contract_response_cache.py",
+        "addons/smart_core/app_config_engine/models/app_search_config.py",
+        "addons/smart_core/tests/__init__.py",
+        "addons/smart_core/tests/test_ui_contract_v2_revalidation_orm.py",
+        "make/ci.mk"
+      ],
+      "kind": "runtime",
+      "readback": {
+        "artifact": ".runtime/agent-runs/PRACTICE-PAYMENT-APPROVAL-CLOSURE-01-20261208/local-dev-readback.txt"
+      }
+    },
+    "stable_projection": {
+      "target": "verify.unified_page_contract.v2.stable_projection",
+      "inputs": [
+        "scripts/verify/ui_contract_v2_contract_boundary_guard.py",
+        "scripts/verify/frontend_v2_policy_projection_guard.py",
+        "scripts/verify/test_frontend_v2_policy_projection_guard.py",
+        "make/ci.mk"
+      ],
+      "kind": "offline"
+    },
+    "business_config_unit": {
+      "target": "verify.business_config.unit",
+      "inputs": [
+        "scripts/verify/backend_contract_boundary_guard.py",
+        "addons/smart_core/tests/test_backend_contract_boundary_guard.py",
+        "make/runtime_ops.mk"
+      ],
+      "kind": "offline"
+    },
+    "assembler": {
+      "target": "verify.unified_page_contract.v2.assembler",
+      "inputs": [
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+        "make/ci.mk"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [
+    "Exact-head required PR checks and post-merge Practice deployment acceptance are pending."
+  ],
+  "next_exact_step": "Commit the exact candidate, publish through make pr.push, and verify all required checks on the new PR head.",
+  "id": "PRACTICE-PAYMENT-APPROVAL-CLOSURE-01-20261208",
+  "branch": "fix/practice-payment-approval-closure-20261208",
+  "status": "verification_pending",
+  "goal": ".agent/goals/PRACTICE-PAYMENT-APPROVAL-CLOSURE-01-20261208.yaml",
+  "record": "docs/ops/iterations/practice_payment_approval_closure_01_20261208.md"
+}

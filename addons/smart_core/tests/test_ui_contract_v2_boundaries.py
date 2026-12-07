@@ -1334,6 +1334,34 @@ class TestUiContractV2Boundaries(unittest.TestCase):
         self.assertNotIn("contextRaw", node["fieldInfo"])
         self.assertEqual(node["widgetList"][0]["fieldDescriptor"]["context"], raw)
 
+    def test_final_field_context_resolves_known_empty_model_field_on_new_record(self):
+        raw = "{'default_contract_id': contract_id}"
+        contract = {
+            "layoutContract": {
+                "containerTree": [{
+                    "type": "field",
+                    "name": "line_ids",
+                    "fieldInfo": {"type": "one2many", "context": raw},
+                    "widgetList": [{"fieldDescriptor": {"context": raw}}],
+                }],
+            },
+            "dataContract": {"mainData": {}, "dataMeta": {}},
+        }
+
+        self.module.hydrate_final_field_contexts(
+            contract,
+            record_id=None,
+            model_fields={"contract_id": object()},
+        )
+
+        node = contract["layoutContract"]["containerTree"][0]
+        self.assertEqual(node["fieldInfo"]["context"], {"default_contract_id": False})
+        self.assertEqual(node["fieldInfo"]["contextRaw"], raw)
+        self.assertEqual(
+            node["widgetList"][0]["fieldDescriptor"]["context"],
+            {"default_contract_id": False},
+        )
+
     def test_child_parent_dependencies_hydrate_without_child_field_aliasing(self):
         for carrier in ("subview", "subviews"):
             for deny in (None, "read", "field"):
