@@ -154,21 +154,39 @@
         "target": "verify.navigation.publication_consumers.unit",
         "kind": "python",
         "runtime_inputs": [
+          "addons/smart_construction_scene/app_registry/project_management.yaml",
           "addons/smart_construction_scene/bootstrap/register_scene_providers.py",
           "addons/smart_construction_scene/core_extension.py",
           "addons/smart_construction_scene/data/sc_scene_layout.xml",
           "addons/smart_construction_scene/data/sc_scene_list_profile.xml",
           "addons/smart_construction_scene/data/sc_scene_orchestration.xml",
+          "addons/smart_construction_scene/data/sc_scene_tiles.xml",
           "addons/smart_construction_scene/__init__.py",
           "addons/smart_construction_scene/__manifest__.py",
           "addons/smart_construction_scene/hooks.py",
           "addons/smart_construction_scene/migrations/17.0.0.4/post-register_extension_module.py",
           "addons/smart_construction_scene/profiles/scene_registry_content.py",
+          "addons/smart_construction_scene/profiles/workspace_home_scene_content.py",
+          "addons/smart_construction_scene/providers/approval_workbench_provider.py",
+          "addons/smart_construction_scene/providers/construction_execution_provider.py",
+          "addons/smart_construction_scene/providers/contract_center_provider.py",
+          "addons/smart_construction_scene/providers/contracts_workspace_provider.py",
+          "addons/smart_construction_scene/providers/finance_center_provider.py",
+          "addons/smart_construction_scene/providers/finance_workspace_provider.py",
           "addons/smart_construction_scene/providers/material_center_provider.py",
           "addons/smart_construction_scene/providers/project_intake_provider.py",
-        "addons/smart_construction_scene/providers/payment_entry_workbench_provider.py",
+          "addons/smart_construction_scene/providers/payment_entry_workbench_provider.py",
+          "addons/smart_construction_scene/providers/projects_list_provider.py",
+          "addons/smart_construction_scene/providers/task_center_provider.py",
           "addons/smart_construction_scene/scene_registry.py",
-          "addons/smart_construction_scene/scenes/projects/projects.intake.scene.yaml"
+          "addons/smart_construction_scene/scenes/cost/cost.project_budget.scene.yaml",
+          "addons/smart_construction_scene/scenes/projects/contracts.workspace.scene.yaml",
+          "addons/smart_construction_scene/scenes/projects/finance.workspace.scene.yaml",
+          "addons/smart_construction_scene/scenes/projects/projects.ledger.scene.yaml",
+          "addons/smart_construction_scene/scenes/projects/projects.list.scene.yaml",
+          "addons/smart_construction_scene/scenes/projects/projects.intake.scene.yaml",
+          "addons/smart_construction_scene/services/product_scene_entry_projection.py",
+          "addons/smart_construction_scene/services/tenant_scene_activation.py"
         ]
       },
       {
@@ -191,6 +209,7 @@
         "path": "addons/smart_construction_scene/tests/test_enterprise_initialization_journey.py",
         "target": "verify.enterprise.initialization.journey.orm",
         "runtime_inputs": [
+          "addons/smart_construction_scene/services/enterprise_readiness_diagnosis.py",
           "addons/smart_construction_scene/services/scenario_dependency_diagnosis.py"
         ]
       },

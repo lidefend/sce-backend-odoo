@@ -79,6 +79,10 @@ new boundary and existing consumers:
 4. `my_work.workspace` still duplicated the native my-work page as a persistent
    Scene identity and version. That duplicate was removed; My Work now follows
    the native action/menu delivery path.
+5. The remote backend selector did not yet map every changed Scene runtime input.
+   Its independent-audit declarations now cover the projection, provider,
+   deleted asset and enterprise-readiness paths, and the planner regression no
+   longer relies on a removed test-file reader.
 
 No ordinary list or form page was restored as persistent Scene data.
 
@@ -126,3 +130,4 @@ database migrations are not planned.
   records 1,723 files, 482 models, 4,388 data rows and 618 dependency edges.
 - `make ci.delivery.freeze.prepare`: PASS; generated evidence and cross-layer
   guards are current.
+- `make verify.ci.workflow.contract`: PASS after precise backend mapping repair.

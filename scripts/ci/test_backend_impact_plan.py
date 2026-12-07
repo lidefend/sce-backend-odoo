@@ -181,20 +181,39 @@ class ImpactSelectionTest(unittest.TestCase):
                 self.assertEqual([], plan['modules'])
                 self.assertEqual('NOT_APPLICABLE', plan['scope_status'])
 
-    def test_real_scene_json_readers_trigger_only_their_consumer(self):
-        path = 'addons/smart_construction_scene/tests/test_action_only_scene_semantic_supply.py'
-        reads, _ = planner.test_file_reads((planner.ROOT / path).read_text(), path)
+    def test_direct_scene_json_reads_trigger_only_their_consumer(self):
         expected = [
             'docs/product/delivery/v1/construction_pm_v1_scene_surface_policy.json',
             'docs/product/delivery/v1/delivery_menu_tree_source_v1.json',
             'docs/product/delivery/v1/module_scene_capability_source_v1.json',
         ]
+        source = textwrap.dedent('''\
+            import json
+            from pathlib import Path
+
+            ROOT = Path(__file__).resolve().parents[3]
+            DOCS = ROOT / "docs" / "product" / "delivery" / "v1"
+            surface = json.loads((DOCS / "construction_pm_v1_scene_surface_policy.json").read_text())
+            menu_tree = json.loads((DOCS / "delivery_menu_tree_source_v1.json").read_text())
+            modules = json.loads((DOCS / "module_scene_capability_source_v1.json").read_text())
+        ''')
+        reads, _ = planner.test_file_reads(
+            source,
+            'addons/smart_construction_scene/tests/test_scene_json_inputs.py',
+        )
         graph = {'scene': {**module(), 'file_inputs': reads}, 'unrelated': module()}
         for filename in expected:
             with self.subTest(filename=filename):
                 self.assertIn(filename, reads)
                 self.assertEqual(['scene'], planner.select([filename], graph, graph)['modules'])
-        self.assertEqual([], planner.select(['docs/product/delivery/v1/unread.json'], graph, graph)['modules'])
+        self.assertEqual(
+            [],
+            planner.select(
+                ['docs/product/delivery/v1/unread.json'],
+                graph,
+                graph,
+            )['modules'],
+        )
 
     def test_old_file_reader_survives_removal_and_rename(self):
         before = {'industry': {**module(), 'file_inputs': ['docs/old.json']},
