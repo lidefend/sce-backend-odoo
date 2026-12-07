@@ -134,10 +134,29 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Commit the scoped local candidate, publish the exact clean HEAD through the governed PR entrypoint, and wait for all required checks bound to that HEAD and current base.",
+  "integration": {
+    "pull_request": 1156,
+    "candidate_head": "6145511dad32d694f2ed92d39262180d0efc3b59",
+    "base_sha": "5f0afba994b6ce26c277ddf6350abe2e88651091",
+    "merge_commit": "09057c71b1d991bf13957ad83e3d047a961957a9",
+    "merged_at": "2026-12-07T15:09:45Z",
+    "required_checks": {
+      "public_guard": "success",
+      "frontend_release_gate": "success",
+      "professional_quality_gate": "success",
+      "merge_policy_gate": "success"
+    }
+  },
+  "completion": {
+    "batch": "passed",
+    "mainline": "merged via PR #1156 as 09057c71b1d991bf13957ad83e3d047a961957a9; local main was fast-forwarded through make main.sync",
+    "deployment": "not_run",
+    "user_acceptance": "not_run: requires a separately authorized governed upgrade and real practice finance-administrator page"
+  },
+  "next_exact_step": "Completed on main 09057c71b. Do not resume this batch or restore persistent Scene facts for ordinary list/form pages. The next product slice starts with the real practice business-configuration and project-to-payment journey after separately authorized deployment.",
   "id": "SCENE-BUSINESS-FACT-PROJECTION-01-20261207",
   "branch": "fix/scene-business-fact-projection-20261207",
-  "status": "verification_pending",
+  "status": "completed",
   "goal": ".agent/goals/SCENE-BUSINESS-FACT-PROJECTION-01-20261207.yaml",
   "record": "docs/ops/iterations/scene_business_fact_projection_01_20261207.md"
 }
