@@ -2467,6 +2467,8 @@ RULES = (
     Rule((
         "addons/smart_core/handlers/api_data_write.py",
         "addons/smart_core/handlers/api_onchange.py",
+        "addons/smart_core/core/native_onchange_spec.py",
+        "addons/smart_core/tests/test_api_onchange_record_id_boundaries.py",
     ), (
         "verify.business_config.unit",
         "verify.onchange.feedback_evaluation.unit",

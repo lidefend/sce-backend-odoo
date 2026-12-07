@@ -32,9 +32,11 @@ class _Model:
 
 
 class _Field:
-    def __init__(self, field_type="", comodel_name=""):
+    def __init__(self, field_type="", comodel_name="", **attrs):
         self.type = field_type
         self.comodel_name = comodel_name
+        for name, value in attrs.items():
+            setattr(self, name, value)
 
 
 class _OnchangeModel(_Model):
@@ -412,6 +414,40 @@ class TestApiOnchangeRecordIdBoundaries(unittest.TestCase):
         self.assertTrue(result['ok'], result)
         native.assert_called_once_with({'name': '', 'parent_id': {}}, [], {'name': {}})
         self.assertEqual(result['data']['patch'], {'name': 'Native'})
+
+    def test_child_initialization_accepts_monetary_currency_wire_field(self):
+        parent = _OnchangeModel()
+        parent._name = 'x.model'
+        child = _LineModel()
+        child._fields = {
+            'parent_id': _Field('many2one', 'x.model'),
+            'currency_id': _Field('many2one', 'res.currency'),
+            'price_contract': _Field('monetary', currency_field='currency_id'),
+        }
+        parent._fields = {'line_ids': _Field('one2many', 'x.line')}
+        parent._fields['line_ids'].inverse_name = 'parent_id'
+        parent.env = _Env({'x.line': child})
+        params = {
+            'model': 'x.model',
+            'values': {},
+            'changed_fields': [],
+            'child_initialization': {
+                'field': 'line_ids',
+                'fields': ['price_contract', 'currency_id'],
+                'values': {'price_contract': 0.0},
+            },
+        }
+        with patch.object(child, 'onchange', create=True, return_value={'value': {}}) as native:
+            result = self.module.ApiOnchangeHandler(env=_Env({'x.model': parent}), params=params).handle()
+        self.assertTrue(result['ok'], result)
+        native.assert_called_once_with(
+            {'price_contract': 0.0, 'parent_id': {}},
+            [],
+            {
+                'currency_id': {'fields': {'display_name': {}}},
+                'price_contract': {},
+            },
+        )
 
     def test_child_initialization_rejects_invalid_scope(self):
         for block in [

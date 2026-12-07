@@ -79,6 +79,16 @@ def build_native_onchange_spec(model, view_id=None):
                     raise NativeOnchangeSpecError("unknown view field")
                 current_model.check_field_access_rights("read", [name])
                 spec = {}
+                if field.type == "monetary":
+                    # Monetary metadata is part of the native wire format even
+                    # when the currency field is deliberately absent from the
+                    # rendered x2many tree. The frontend must send it so native
+                    # onchange receives the same monetary scope as the form.
+                    currency_name = field.currency_field or "currency_id"
+                    currency_field = current_model._fields.get(currency_name)
+                    if currency_field and currency_field.type == "many2one":
+                        current_model.check_field_access_rights("read", [currency_name])
+                        merge(result, {currency_name: {"fields": {"display_name": {}}}})
                 if field.type == "many2one":
                     spec["fields"] = {"display_name": {}}
                 if field.type in ("one2many", "many2many"):

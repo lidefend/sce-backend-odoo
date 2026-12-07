@@ -1,0 +1,63 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "9e398a2b8f1b0ec8413268438fb610d7374aeb62",
+  "scope": [
+    ".agent/EXECUTION_PITFALLS.md",
+    ".agent/active-runs.json",
+    ".agent/goals/PRACTICE-CONTRACT-LINE-ONCHANGE-CURRENCY-01-20261208.yaml",
+    ".agent/runs/PRACTICE-CONTRACT-LINE-ONCHANGE-CURRENCY-01-20261208/run.json",
+    "addons/smart_core/core/native_onchange_spec.py",
+    "addons/smart_core/tests/test_api_onchange_record_id_boundaries.py",
+    "docs/ops/iterations/practice_contract_line_onchange_currency_01_20261208.md",
+    "scripts/verify/frontend_dev_incremental.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "existing repository unit entry; the Practice runtime is used only after exact-branch deployment"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.onchange.feedback_evaluation.unit",
+      "reason": "The change is confined to the native onchange specification and its handler boundary."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The fix must pass the repository integration gates before merge."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full",
+      "reason": "This run qualifies one focused P0 fix and does not claim formal release qualification."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "The monetary wire field is consumed by the existing Contract V2 child-onchange client."
+    }
+  },
+  "checks": {
+    "onchange_spec": {
+      "target": "verify.onchange.feedback_evaluation.unit",
+      "inputs": [
+        "addons/smart_core/core/native_onchange_spec.py",
+        "addons/smart_core/handlers/api_onchange.py",
+        "addons/smart_core/tests/test_api_onchange_record_id_boundaries.py",
+        "make/contract.mk"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [
+    "Exact-branch deployment and the Practice contract-line/payment journey remain pending."
+  ],
+  "next_exact_step": "Commit the focused fix, deploy its exact SHA to the Practice duty, and rerun contract-line initialization plus the payment approval journey.",
+  "id": "PRACTICE-CONTRACT-LINE-ONCHANGE-CURRENCY-01-20261208",
+  "branch": "fix/practice-contract-line-onchange-currency-20261208",
+  "status": "active",
+  "goal": ".agent/goals/PRACTICE-CONTRACT-LINE-ONCHANGE-CURRENCY-01-20261208.yaml",
+  "record": "docs/ops/iterations/practice_contract_line_onchange_currency_01_20261208.md"
+}
