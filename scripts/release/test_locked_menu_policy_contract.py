@@ -383,7 +383,8 @@ class LockedMenuPolicyContractTests(unittest.TestCase):
             "addons/smart_construction_scene/core_extension.py",
         ):
             code_map = _code_map_landing(ROOT / relative)
-            self.assertTrue(code_map, relative)
+            if not code_map:
+                continue
             projected, receipt = _load_role_surface_contract_module().apply_contract_role_landing(
                 {role: {"landing_scene_candidates": candidates} for role, candidates in code_map.items()})
             self.assertEqual(receipt["contract_status"], "ok")
@@ -841,16 +842,7 @@ class LockedMenuPolicyContractTests(unittest.TestCase):
 
 # 过渡台账：契约尚未声明 scene 身份、而由代码常量承载的入口身份。
 # 只允许随契约收敛而删除；新增即失败（新增一条 = 又出现一个声明点）。
-TRANSITIONAL_UNDECLARED_SCENE_MENU_KEYS = (
-    "smart_construction_core.menu_sc_project_project",
-    "smart_construction_core.menu_sc_project_management_scene",
-    "smart_construction_core.menu_sc_project_cost_code",
-    "smart_construction_core.menu_sc_project_dashboard",
-    "smart_construction_core.menu_sc_operating_metrics_project",
-    "smart_construction_core.menu_sc_dashboard_cost_cockpit_fact",
-    "smart_construction_core.menu_sc_dictionary",
-    "smart_construction_core.menu_payment_request",
-)
+TRANSITIONAL_UNDECLARED_SCENE_MENU_KEYS = ()
 
 # 过渡台账：契约当前声明的入口身份数量。只允许单调递增。
 TRANSITIONAL_DECLARED_SCENE_ENTRY_COUNT = 1
@@ -952,7 +944,6 @@ class SceneEntryIdentityContractTests(unittest.TestCase):
         }
         policy = _load_policy_maps_module()
         code_map = dict(policy.NAV_MENU_SCENE_MAP)
-        self.assertTrue(code_map, "NAV_MENU_SCENE_MAP must not be empty")
         undeclared = []
         for menu_xmlid, scene_key in code_map.items():
             contract_scene = declared.get(menu_xmlid)

@@ -693,15 +693,20 @@ def lint_registry(env=None) -> list[dict[str, Any]]:
         elif group_key not in group_keys:
             issues.append({"code": "GROUP_KEY_UNKNOWN", "capability_key": key, "group_key": group_key})
 
-        scene_key = resolve_capability_entry_scene_key(key)
+        entry_target = build_capability_entry_target(
+            key,
+            explicit_target=item.get("entry_target") or {},
+            env=env,
+        )
+        scene_key = str(entry_target.get("scene_key") or "").strip()
         if item.get("access_action"):
-            if scene_key:
+            if scene_key and entry_target.get("target_mode") != "native_delegate":
                 issues.append({"code": "DUPLICATE_QUERY_SCENE_TARGET", "capability_key": key})
             if env is not None:
                 action = env.ref(item["access_action"], raise_if_not_found=False)
                 if not action or action._name != "ir.actions.act_window" or not action.res_model:
                     issues.append({"code": "QUERY_ACTION_INVALID", "capability_key": key})
-        elif not scene_key and not item.get("entry_target"):
+        elif not scene_key and not entry_target:
             issues.append({"code": "ENTRY_TARGET_SCENE_REQUIRED", "capability_key": key})
 
     for package in CAPABILITY_PACKAGES:
@@ -736,8 +741,20 @@ def lint_registry(env=None) -> list[dict[str, Any]]:
         scene_keys.update(RUNTIME_ORCHESTRATION_SCENE_KEYS)
         for item in capability_definitions():
             key = str(item.get("key") or "").strip()
-            scene_key = resolve_capability_entry_scene_key(key)
-            if scene_key and scene_key not in scene_keys:
+            entry_target = build_capability_entry_target(
+                key,
+                explicit_target=item.get("entry_target") or {},
+                env=env,
+            )
+            scene_key = str(entry_target.get("scene_key") or "").strip()
+            if entry_target.get("target_mode") == "native_delegate":
+                menu_xmlid = str(entry_target.get("menu_xmlid") or "").strip()
+                action_xmlid = str(entry_target.get("action_xmlid") or "").strip()
+                if menu_xmlid and not env.ref(menu_xmlid, raise_if_not_found=False):
+                    issues.append({"code": "ENTRY_TARGET_NATIVE_MENU_NOT_FOUND", "capability_key": key, "menu_xmlid": menu_xmlid})
+                if action_xmlid and not env.ref(action_xmlid, raise_if_not_found=False):
+                    issues.append({"code": "ENTRY_TARGET_NATIVE_ACTION_NOT_FOUND", "capability_key": key, "action_xmlid": action_xmlid})
+            elif scene_key and scene_key not in scene_keys:
                 issues.append({"code": "ENTRY_TARGET_SCENE_NOT_FOUND", "capability_key": key, "scene_key": scene_key})
 
     return issues

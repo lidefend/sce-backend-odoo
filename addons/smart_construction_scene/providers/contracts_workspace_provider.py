@@ -16,8 +16,6 @@ def build(scene_key: str = "contracts.workspace", runtime: dict | None = None, c
     }
     fallback_strategy = {
         "type": "native_action_compat",
-        "menu_xmlid": "smart_construction_core.menu_sc_contract_center",
-        "action_xmlid": "smart_construction_core.action_construction_contract_my",
         "reason": "contracts.workspace keeps contract root menu/action context without claiming a new family root authority",
     }
     return {

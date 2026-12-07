@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "P1-CORE-SCENE-OWNERSHIP-CLOSURE-01-20261207",
+    "title": "Audit construction capability and Scene product ownership",
+    "status": "completed",
+    "formal_product_layer": "P1",
+    "layer_target": "Construction capability substrate and Scene product ownership",
+    "module": [
+      "smart_construction_core",
+      "smart_construction_scene"
+    ],
+    "objective": "Produce a read-only ownership audit of files, models, data producers, permission groups and dependencies between the construction industry capability module and the Scene product layer before any migration.",
+    "why_here": "#1154 fixed permission execution consistency, but product catalogs, Scene models, role models, data seeds and reverse imports still coexist in smart_construction_core.",
+    "why_not_elsewhere": [
+      "The requested output is an ownership and dependency audit, not product behavior.",
+      "Physical migration requires a reviewed target-owned inventory and must not be mixed into this audit.",
+      "Odoo runtime, ACL and browser mechanisms do not need revalidation for a source ownership inventory."
+    ],
+    "blast_radius": {
+      "paths": [
+        "scripts/audit/p1_core_scene_ownership_audit.py",
+        "docs/audit/p1_core_scene_ownership_closure_01/",
+        "docs/ops/iterations/p1_core_scene_ownership_closure_01_20261207.md",
+        ".agent/goals/P1-CORE-SCENE-OWNERSHIP-CLOSURE-01-20261207.yaml",
+        ".agent/runs/P1-CORE-SCENE-OWNERSHIP-CLOSURE-01-20261207/run.json"
+      ],
+      "product_behavior": "No product code or database change."
+    },
+    "acceptance": [
+      "Four ownership matrices are generated: file, model, data and dependency.",
+      "A permission-group matrix distinguishes product capability semantics from native Action/ACL execution.",
+      "Every hidden reverse dependency has a path and line or XML/data evidence.",
+      "Duplicate product definition locations are reported.",
+      "The audit report does not authorize or execute migration."
+    ],
+    "exclusions": [
+      "Moving files or models",
+      "Changing manifests or XMLIDs",
+      "Changing ACL, Record Rule or Action groups",
+      "Database migration or upgrade",
+      "Contract V2 or frontend changes",
+      "Browser or Odoo ORM retesting"
+    ],
+    "rollback": "Delete the audit tool and generated audit artifacts; product source remains unchanged.",
+    "run": ".agent/runs/P1-CORE-SCENE-OWNERSHIP-CLOSURE-01-20261207/run.json"
+  }
+}

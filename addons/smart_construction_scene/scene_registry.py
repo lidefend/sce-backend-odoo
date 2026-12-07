@@ -14,6 +14,18 @@ SCENE_VERSION = "v2"
 SCHEMA_VERSION = "v2"
 IMPORTED_SCENES_PARAM = "sc.scene.package.imported_scenes"
 EFFECTIVE_SCENE_DECLARATIONS_FACT = "effective_scene_declarations"
+SCENE_BUSINESS_FACT_KEYS = (
+    "target",
+    "list_profile",
+    "search_surface",
+    "action_specs",
+    "role_variants",
+    "data_sources",
+    "product_policy",
+    "default_sort",
+    "filters",
+    "actions",
+)
 
 _logger = logging.getLogger(__name__)
 
@@ -290,47 +302,11 @@ def has_db_scenes(env):
         return False
 
 
-def _derive_native_config_scene(env):
-    """Project the native enterprise initialization action into a scene config.
-
-    The native action/menu/view owns the workspace facts; this only reads them.
-    """
-    if env is None:
-        return None
-    try:
-        action = env.ref(
-            "smart_construction_core.action_sc_enterprise_initialization",
-            raise_if_not_found=False,
-        )
-    except Exception:
-        return None
-    if not action:
-        return None
-    return {
-        "code": "enterprise.setup",
-        "name": str(action.name or "企业初始化").strip(),
-        "tags": [],
-        "enablement_scope": "enterprise_initialization",
-        "target": {
-            "menu_xmlid": "smart_construction_core.menu_sc_enterprise_initialization",
-            "action_xmlid": "smart_construction_core.action_sc_enterprise_initialization",
-            "model": str(action.res_model or "").strip(),
-            "view_type": "form",
-            "record_id": int(getattr(env.company, "id", 0) or 0),
-        },
-        "extensions": {
-            "native_handling_entry_source": {
-                "view_xmlid": "smart_construction_core.view_sc_enterprise_initialization_form",
-            },
-        },
-        "source": "native_fact_projection",
-    }
-
-
-
 def _normalize_scene(scene, drift=None, source="registry"):
     if not isinstance(scene, dict):
         return None
+    for key in SCENE_BUSINESS_FACT_KEYS:
+        scene.pop(key, None)
     if not scene.get("code") and scene.get("key"):
         scene["code"] = scene.get("key")
     tags = scene.get("tags")
@@ -383,15 +359,10 @@ def _normalize_scene_asset_payload(payload):
     if isinstance(zones, list) and zones:
         out["zones"] = list(zones)
 
-    target = dict(payload.get("target") or {}) if isinstance(payload.get("target"), dict) else {}
-    target["route"] = _scene_route(scene_key)
-    if target:
-        out["target"] = target
     if page:
-        page["route"] = _scene_route(scene_key)
         out["page"] = page
 
-    for key in ("blocks", "search_surface", "permission_surface", "actions"):
+    for key in ("blocks",):
         value = payload.get(key)
         if isinstance(value, list) and value:
             out[key] = list(value)
@@ -498,6 +469,7 @@ def load_scene_configs_with_timings(env, drift=None, published_authority=None):
     # reader is also used by route qualification and must never recurse into it.
     records = {scene.code: scene for scene in _published_db_scenes(env)}
     for scene in scenes:
+        scene["target"] = {"route": _scene_route(str(scene.get("code") or "").strip())}
         record = records.get(scene.get("code"))
         if record is not None:
             scene["tiles"] = record._filter_payload_tiles(
@@ -579,6 +551,7 @@ def load_scene_configs_with_timings_for_request(
     scenes = [_mutable_runtime_scene_projection(scene) for scene in snapshot.declarations]
     records = {scene.code: scene for scene in _published_db_scenes(env)}
     for scene in scenes:
+        scene["target"] = {"route": _scene_route(str(scene.get("code") or "").strip())}
         record = records.get(scene.get("code"))
         if record is not None:
             scene["tiles"] = record._filter_payload_tiles(
@@ -689,12 +662,6 @@ def _load_scene_declarations_with_timings(env, drift=None):
         fallback = [item for item in fallback if str(item.get("code") or "").strip() != code]
         fallback.append(scene)
     stage_ts = _mark("load_scene_registry_content_entries", stage_ts)
-    derived_scene = _derive_native_config_scene(env)
-    if derived_scene:
-        derived_code = str(derived_scene.get("code") or "").strip()
-        fallback = [item for item in fallback if str(item.get("code") or "").strip() != derived_code]
-        fallback.append(derived_scene)
-    stage_ts = time.perf_counter()
     asset_entries, asset_timings_ms = _load_scene_asset_entries_with_timings()
     if isinstance(asset_timings_ms, dict):
         for key, value in asset_timings_ms.items():

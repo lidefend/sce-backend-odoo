@@ -46,6 +46,10 @@ product_menu_source = _load(
     "odoo.addons.smart_construction_core.services.product_menu_source",
     SCENE_DIR.parent / "smart_construction_core/services/product_menu_source.py",
 )
+product_scene_entry_projection = _load(
+    "odoo.addons.smart_construction_scene.services.product_scene_entry_projection",
+    SCENE_DIR / "services/product_scene_entry_projection.py",
+)
 scenario_product_declarations = _load(
     "odoo.addons.smart_construction_core.services.scenario_product_declarations",
     SCENE_DIR.parent
@@ -758,6 +762,7 @@ class TestActualPublicationConsumers(unittest.TestCase):
     def test_native_entry_diagnosis_does_not_require_duplicate_scene_publication(self):
         diagnosis = _load("nav01_dependency_diagnosis", SCENE_DIR / "services/scenario_dependency_diagnosis.py")
         entry = self.entries[0]
+        menu_xmlid = dict(product_scene_entry_projection.scene_menu_bindings()).get(entry["code"], "")
         for menu_state in ("released", "preview"):
             for scene_state in ("published", "draft", None):
                 with self.subTest(menu_state=menu_state, scene_state=scene_state):
@@ -766,12 +771,19 @@ class TestActualPublicationConsumers(unittest.TestCase):
                     company.exists = lambda: company
                     class Env(ContextEnv):
                         cr = types.SimpleNamespace(now=lambda: "controlled-clock")
+                        action = types.SimpleNamespace(
+                            id=10,
+                            _name="ir.actions.act_window",
+                            res_model="project.project",
+                            view_mode="tree,form",
+                            view_ids=[],
+                            get_external_id=lambda: {10: "test.native.action"},
+                        )
                         def ref(self, xmlid, raise_if_not_found=False):
-                            action = types.SimpleNamespace(id=10, _name="ir.actions.act_window")
-                            if xmlid == entry["target"]["action_xmlid"]:
-                                return action
-                            if xmlid == entry["target"]["menu_xmlid"]:
-                                return types.SimpleNamespace(_name="ir.ui.menu", action=action)
+                            if xmlid == "test.native.action":
+                                return self.action
+                            if xmlid == menu_xmlid:
+                                return types.SimpleNamespace(_name="ir.ui.menu", action=self.action, active=True)
                             return False
                         def __getitem__(self, name):
                             runtime = _runtime_model(name, self)
@@ -850,28 +862,43 @@ class TestActualPublicationConsumers(unittest.TestCase):
         import ast
         from xml.etree import ElementTree
         diagnosis = _load("nav01_dependency_diagnosis", SCENE_DIR / "services/scenario_dependency_diagnosis.py")
-        entries = {entry["code"]: entry for entry in self.entries}
-        self.assertTrue(diagnosis._declares_native_delivery(
-            entries["project.management"], entries["project.management"], {}))
+        target = {
+            "action_xmlid": "smart_construction_core.action_project_dashboard",
+            "menu_xmlid": "smart_construction_core.menu_sc_project_management_scene",
+            "model": "project.project",
+            "view_type": "tree",
+        }
+        entry = {"code": "project.management", "scene_type": "atomic", "target": target}
+        effective = {"code": "project.management", "scene_type": "atomic", "target": dict(target)}
+        self.assertTrue(diagnosis._declares_native_delivery(entry, effective, {}))
         tree = ElementTree.parse(SCENE_DIR / "data/sc_scene_layout.xml")
         payloads = [ast.literal_eval(field.attrib["eval"]) for field in tree.findall(".//field[@name='payload_json']")]
         focus = next(row for row in payloads if row.get("code") == "projects.dashboard_focus")
-        self.assertFalse(diagnosis._declares_native_delivery(entries["projects.dashboard_focus"], focus, {}))
-        self.assertFalse(diagnosis._declares_native_delivery(entries["projects.list"], {}, {}))
-        _load("odoo.addons.smart_construction_scene.services.workflow_rollout_handoff",
-              SCENE_DIR / "services/workflow_rollout_handoff.py")
-        direct = _load("diagnosis_direct_provider", SCENE_DIR / "providers/projects_list_provider.py")
-        self.assertTrue(diagnosis._declares_native_delivery(entries["projects.list"], entries["projects.list"], direct.build()))
-        for changed in ({"primary_action": {"action_xmlid": "other.action"}},
-                        {"delivery_handoff": {**direct.build()["delivery_handoff"], "final_scene": "other.scene"}}):
-            self.assertFalse(diagnosis._declares_native_delivery(entries["projects.list"], entries["projects.list"], {**direct.build(), **changed}))
-        self.assertFalse(diagnosis._declares_native_delivery(entries["projects.list"],
-            {**entries["projects.list"], "target": {**entries["projects.list"]["target"], "intent": "composed.execute"}}, direct.build()))
-        self.assertFalse(diagnosis._declares_native_delivery(entries["projects.list"],
-            {**entries["projects.list"], "page": {"blocks": [{"key": "composed"}]}}, direct.build()))
-        native = {"source": "native_fact_projection", "target": entries["enterprise.setup"]["target"]}
-        self.assertTrue(diagnosis._declares_native_delivery(entries["enterprise.setup"], native, {}))
-        self.assertFalse(diagnosis._declares_native_delivery(entries["enterprise.setup"], {**native, "tiles": [{"key": "composed"}]}, {}))
+        self.assertFalse(diagnosis._declares_native_delivery(entry, {**effective, **focus}, {}))
+        self.assertFalse(diagnosis._declares_native_delivery(entry, {}, {}))
+        project_target = {
+            "action_xmlid": "smart_construction_core.action_sc_project_list",
+            "menu_xmlid": "smart_construction_core.menu_sc_project_project",
+            "model": "project.project",
+            "view_type": "tree",
+        }
+        project_entry = {"code": "projects.list", "target": project_target}
+        self.assertTrue(diagnosis._declares_native_delivery(project_entry, project_entry, {}))
+        self.assertFalse(diagnosis._declares_native_delivery(
+            project_entry, {**project_entry, "target": {**project_target, "intent": "composed.execute"}}, {}))
+        self.assertFalse(diagnosis._declares_native_delivery(
+            project_entry, {**project_entry, "page": {"blocks": [{"key": "composed"}]}}, {}))
+        enterprise_target = {
+            "action_xmlid": "smart_construction_core.action_sc_enterprise_company",
+            "menu_xmlid": "smart_construction_core.menu_sc_enterprise_initialization",
+            "model": "res.company",
+            "view_type": "form",
+        }
+        enterprise = {"code": "enterprise.setup", "target": enterprise_target}
+        native = {"source": "native_fact_projection", "target": dict(enterprise_target)}
+        self.assertTrue(diagnosis._declares_native_delivery(enterprise, native, {}))
+        self.assertFalse(diagnosis._declares_native_delivery(
+            enterprise, {**native, "tiles": [{"key": "composed"}]}, {}))
 
     def test_native_binding_mismatch_and_missing_action_block_diagnosis(self):
         diagnosis = _load("nav01_dependency_diagnosis", SCENE_DIR / "services/scenario_dependency_diagnosis.py")
@@ -1475,8 +1502,8 @@ class TestBusinessEnablementAuthority(unittest.TestCase):
         self.assertEqual(self.filtered({}, {"denied_actions": [denied]})["denied_actions"], [denied])
 
     def test_initialization_preserves_native_menu_before_business_scene_selection(self):
-        menu_xmlid = tenant_scene_activation.ENTERPRISE_SETUP_MENU_XMLID
-        action_xmlid = tenant_scene_activation.ENTERPRISE_SETUP_ACTION_XMLID
+        menu_xmlid = "smart_construction_core.menu_sc_enterprise_initialization"
+        action_xmlid = "smart_construction_core.action_sc_enterprise_initialization"
         entries = [{
             "code": tenant_scene_activation.ENTERPRISE_SETUP_CODE,
             "enablement_scope": "enterprise_initialization",

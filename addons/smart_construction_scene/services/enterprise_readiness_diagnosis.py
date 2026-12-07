@@ -343,9 +343,20 @@ def evaluate_enterprise_readiness(env, *, company_id: int) -> dict[str, Any]:
     # Bind remediation to the same authorized native entry projection as the
     # workspace. No role/action whitelist is maintained by this diagnosis.
     from odoo.addons.smart_core.core.native_handling_entry_catalog import project_native_handling_catalog
-    from odoo.addons.smart_construction_scene.scene_registry import load_effective_scene_declarations
-    scene = next((row for row in load_effective_scene_declarations(env)
-                  if row.get("code") == "enterprise.setup"), None)
+    action = env.ref(
+        "smart_construction_core.action_sc_enterprise_initialization",
+        raise_if_not_found=False,
+    )
+    view = action.sudo().view_id if action else None
+    view_xmlid = view.get_external_id().get(view.id) if view else ""
+    scene = {
+        "code": "enterprise.setup",
+        "extensions": {
+            "native_handling_entry_source": {
+                "view_xmlid": view_xmlid,
+            },
+        },
+    } if view_xmlid else {}
     catalog = project_native_handling_catalog(env, scene) if scene else None
     decorate_remediation(rules, catalog)
     company_name = company.display_name if company else ""

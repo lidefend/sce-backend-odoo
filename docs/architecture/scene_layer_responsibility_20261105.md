@@ -1,5 +1,16 @@
 # 场景层职责与两类发布
 
+> 2026-12-07 所有者最终裁定：`smart_construction_core` 是完整施工行业产品主体，
+> `smart_construction_scene` 仅承担 Scene Runtime 接入、场景声明注册和既有行业能力组合。
+> Core → Scene 的模型、权限组、XMLID 和数据库记录物理迁移永久冻结。
+> 保留场景职责层，但当前不进行默认页面编排。
+> 普通列表和表单直接使用原生事实并编译为请求级 native-delegate Scene；
+> 只有确有组合价值的 workspace/dashboard/workbench 才持久化 `sc.scene` 版本。
+> `product_menu_source` 是唯一的“产品入口属于某个设计 Scene”声明权威；
+> Scene 层不得再维护第二份 menu-to-scene 绑定。
+> 当前边界见 [Core / Scene Product Structure Freeze v1](core_scene_product_structure_freeze_v1.md)
+> 与 [Scene Runtime Boundary v1](scene_runtime_boundary_v1.md)。
+
 所有者于 2026-11-05 明确：**原生发布能力，场景组合产品。两个发布必须分别判断、分别留证。**
 
 本批基于 `ee79dda079873c90cbe2f00d6fb4461a9856fee0`，只收口 P1 场景启用诊断，保留现有模型、发布载体、V2 和公共 Runtime。结果索引：`.agent/runs/SCENE-DIAGNOSIS-BOUNDARY-20261105/run.json`。

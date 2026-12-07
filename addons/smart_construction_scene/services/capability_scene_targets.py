@@ -1,10 +1,14 @@
 # -*- coding: utf-8 -*-
 from __future__ import annotations
 
+from copy import deepcopy
 import time
 from typing import Any, Dict, Tuple
 
 from odoo.addons.smart_construction_scene import scene_registry
+from odoo.addons.smart_core.delivery.scene_shell_compiler import (
+    native_delegate_scene_key,
+)
 
 
 _SCENE_CONFIGS_CACHE: dict[str, list[dict[str, Any]]] = {}
@@ -70,6 +74,135 @@ CAPABILITY_ENTRY_SCENE_MAP: dict[str, str] = {
     "workspace.project.watch": "projects.list",
 }
 
+CAPABILITY_ENTRY_NATIVE_TARGETS: dict[str, dict[str, Any]] = {
+    "project.board.open": {
+        "menu_xmlid": "smart_construction_core.menu_sc_project_project",
+    },
+    "project.dashboard.enter": {
+        "menu_xmlid": "smart_construction_core.menu_sc_project_management_scene",
+        "action_xmlid": "smart_construction_core.action_project_dashboard",
+    },
+    "project.dashboard.open": {
+        "menu_xmlid": "smart_construction_core.menu_sc_project_management_scene",
+        "action_xmlid": "smart_construction_core.action_project_dashboard",
+    },
+    "project.task.list": {
+        "action_xmlid": "project.action_view_all_task",
+    },
+    "project.task.board": {
+        "action_xmlid": "project.action_view_all_task",
+        "view_type": "kanban",
+    },
+    "project.document.open": {
+        "menu_xmlid": "smart_construction_core.menu_sc_project_project",
+    },
+    "project.structure.manage": {
+        "menu_xmlid": "smart_construction_core.menu_sc_project_boq_root",
+    },
+    "project.risk.list": {
+        "menu_xmlid": "smart_construction_core.menu_sc_project_project",
+    },
+    "project.weekly_report.open": {
+        "menu_xmlid": "smart_construction_core.menu_sc_project_project",
+    },
+    "finance.payment_request.form": {
+        "menu_xmlid": "smart_construction_core.menu_sc_user_payment_apply",
+    },
+    "finance.approval.center": {
+        "menu_xmlid": "smart_construction_core.menu_sc_tier_review_my_payment_request",
+    },
+    "finance.invoice.list": {
+        "menu_xmlid": "smart_construction_core.menu_sc_invoice_input",
+    },
+    "finance.plan.funding": {
+        "menu_xmlid": "smart_construction_core.menu_sc_funding_plan_summary",
+    },
+    "finance.metrics.operating": {
+        "menu_xmlid": "smart_construction_core.menu_sc_operating_metrics_project",
+    },
+    "finance.exception.monitor": {
+        "menu_xmlid": "smart_construction_core.menu_sc_operating_metrics_project",
+    },
+    "cost.budget.manage": {
+        "menu_xmlid": "smart_construction_core.menu_sc_p1_project_budget",
+    },
+    "cost.boq.manage": {
+        "menu_xmlid": "smart_construction_core.menu_sc_project_boq_root",
+    },
+    "cost.progress.report": {
+        "menu_xmlid": "smart_construction_core.menu_sc_project_progress",
+    },
+    "contract.settlement.audit": {
+        "menu_xmlid": "smart_construction_core.menu_sc_settlement_order",
+    },
+    "analytics.exception.list": {
+        "menu_xmlid": "smart_construction_core.menu_sc_operating_metrics_project",
+    },
+    "analytics.project.focus": {
+        "menu_xmlid": "smart_construction_core.menu_sc_project_project",
+    },
+    "material.catalog.open": {
+        "menu_xmlid": "smart_construction_core.menu_sc_material_catalog",
+    },
+    "material.procurement.list": {
+        "menu_xmlid": "smart_construction_core.menu_sc_material_purchase_request",
+    },
+    "labor.plan.manage": {
+        "menu_xmlid": "smart_construction_core.menu_sc_labor_plan",
+    },
+    "labor.request.list": {
+        "menu_xmlid": "smart_construction_core.menu_sc_labor_request",
+    },
+    "labor.attendance.list": {
+        "menu_xmlid": "smart_construction_core.menu_sc_attendance_checkin",
+    },
+    "labor.settlement.list": {
+        "menu_xmlid": "smart_construction_core.menu_sc_labor_settlement",
+    },
+    "equipment.plan.manage": {
+        "menu_xmlid": "smart_construction_core.menu_sc_equipment_plan",
+    },
+    "equipment.request.list": {
+        "menu_xmlid": "smart_construction_core.menu_sc_equipment_request",
+    },
+    "equipment.usage.list": {
+        "menu_xmlid": "smart_construction_core.menu_sc_equipment_usage",
+    },
+    "equipment.settlement.list": {
+        "menu_xmlid": "smart_construction_core.menu_sc_equipment_settlement",
+    },
+    "construction.plan.manage": {
+        "menu_xmlid": "smart_construction_core.menu_sc_plan",
+    },
+    "construction.plan.report": {
+        "menu_xmlid": "smart_construction_core.menu_sc_plan_report",
+    },
+    "construction.diary.open": {
+        "menu_xmlid": "smart_construction_core.menu_sc_construction_diary",
+    },
+    "quality.issue.list": {
+        "menu_xmlid": "smart_construction_core.menu_sc_quality_issue",
+    },
+    "quality.rectification.list": {
+        "menu_xmlid": "smart_construction_core.menu_sc_quality_rectification",
+    },
+    "quality.recheck.list": {
+        "menu_xmlid": "smart_construction_core.menu_sc_quality_recheck",
+    },
+    "safety.issue.list": {
+        "menu_xmlid": "smart_construction_core.menu_sc_safety_issue",
+    },
+    "safety.rectification.list": {
+        "menu_xmlid": "smart_construction_core.menu_sc_safety_rectification",
+    },
+    "safety.recheck.list": {
+        "menu_xmlid": "smart_construction_core.menu_sc_safety_recheck",
+    },
+    "workspace.project.watch": {
+        "menu_xmlid": "smart_construction_core.menu_sc_project_project",
+    },
+}
+
 EXECUTION_SOURCE_SCENE_MAP: dict[str, str] = {
     "construction.contract": "contracts.list",
     "payment.request": "finance.payment_requests",
@@ -92,6 +225,58 @@ def _resolve_ref_id(
     if cache is not None:
         cache[value] = resolved
     return resolved
+
+
+def _first_view_type(action) -> str:
+    for row in getattr(action, "view_ids", []) or []:
+        view_mode = str(getattr(row, "view_mode", "") or "").strip()
+        if view_mode:
+            return view_mode
+    view_mode = str(getattr(action, "view_mode", "") or "").strip()
+    return view_mode.split(",", 1)[0].strip() if view_mode else ""
+
+
+def _resolve_native_target_for_capability(
+    capability_key: str,
+    *,
+    env=None,
+) -> dict[str, Any]:
+    target = deepcopy(
+        CAPABILITY_ENTRY_NATIVE_TARGETS.get(str(capability_key or "").strip()) or {}
+    )
+    if not target or env is None:
+        return target
+    menu_xmlid = str(target.get("menu_xmlid") or "").strip()
+    if menu_xmlid:
+        menu = env.ref(menu_xmlid, raise_if_not_found=False)
+        if menu:
+            menu = menu.sudo()
+            action = getattr(menu, "action", None)
+            if action:
+                action = action.sudo()
+                action_xmlid = str(
+                    action.get_external_id().get(action.id) or ""
+                ).strip()
+                if action_xmlid:
+                    target["action_xmlid"] = action_xmlid
+                model = str(getattr(action, "res_model", "") or "").strip()
+                if model:
+                    target["model"] = model
+                view_type = _first_view_type(action)
+                if view_type:
+                    target["view_type"] = view_type
+    return target
+
+
+def _native_target_scene_key(target: dict[str, Any]) -> str:
+    if not isinstance(target, dict):
+        return ""
+    if not (target.get("menu_xmlid") or target.get("action_xmlid")):
+        return ""
+    return native_delegate_scene_key(
+        menu_xmlid=str(target.get("menu_xmlid") or ""),
+        action_xmlid=str(target.get("action_xmlid") or ""),
+    )
 
 
 def _resolve_scene_map(env) -> dict[str, dict[str, Any]]:
@@ -306,6 +491,13 @@ def resolve_capability_entry_scene_key(
     explicit_target: dict[str, Any] | None = None,
     request_context=None,
 ) -> str:
+    native_target = _resolve_native_target_for_capability(
+        capability_key,
+        env=env,
+    )
+    native_scene_key = _native_target_scene_key(native_target)
+    if native_scene_key:
+        return native_scene_key
     resolved = str(CAPABILITY_ENTRY_SCENE_MAP.get(str(capability_key or "").strip(), "") or "").strip()
     if resolved:
         return resolved
@@ -323,7 +515,14 @@ def build_capability_entry_target(
     env=None,
     request_context=None,
 ) -> dict[str, Any]:
-    target = dict(explicit_target or {})
+    native_target = _resolve_native_target_for_capability(
+        capability_key,
+        env=env,
+    )
+    target = dict(explicit_target or native_target or {})
+    if native_target:
+        target = {**native_target, **target}
+        target["target_mode"] = "native_delegate"
     scene_key = resolve_capability_entry_scene_key(
         capability_key,
         env=env,
@@ -374,7 +573,9 @@ def resolve_capability_entry_target_payload_with_timings(
     )
     stage_ts = _mark("build_capability_entry_target", stage_ts)
     scene_key = str(target.get("scene_key") or "").strip()
+    native_delegate = target.get("target_mode") == "native_delegate"
     payload: dict[str, Any] = {}
+    scene = {}
     if scene_key:
         payload["scene_key"] = scene_key
         scene_ts = time.perf_counter()
@@ -423,7 +624,7 @@ def resolve_capability_entry_target_payload_with_timings(
         menu_id = _resolve_ref_id(env, menu_xmlid, ref_id_cache)
         if menu_id:
             payload["menu_id"] = int(menu_id)
-    if payload.get("action_id") and not scene_key:
+    if payload.get("action_id") and (native_delegate or not scene):
         route = "/a/%s" % int(payload["action_id"])
         if payload.get("menu_id"):
             route += "?menu_id=%s" % int(payload["menu_id"])

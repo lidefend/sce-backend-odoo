@@ -1,0 +1,77 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "5f0afba994b6ce26c277ddf6350abe2e88651091",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/decisions/ARCH-DECISION-011.yaml",
+    ".agent/decisions/ARCH-DECISION-012.yaml",
+    ".agent/goals/P1-CORE-SCENE-OWNERSHIP-CLOSURE-01-20261207.yaml",
+    ".agent/goals/SCENE-BUSINESS-FACT-PROJECTION-01-20261207.yaml",
+    ".agent/runs/P1-CORE-SCENE-OWNERSHIP-CLOSURE-01-20261207/run.json",
+    ".agent/runs/SCENE-BUSINESS-FACT-PROJECTION-01-20261207/run.json",
+    "addons/smart_construction_core/core_extension_policy_maps.py",
+    "addons/smart_construction_scene/",
+    "addons/smart_core/tests/test_scene_ready_contract_builder_semantic_consumption.py",
+    "docs/",
+    "make/guards.mk",
+    "docs/audit/p1_core_scene_ownership_closure_01/",
+    "docs/ops/iterations/p1_core_scene_ownership_closure_01_20261207.md",
+    "scripts/release/test_locked_menu_policy_contract.py",
+    "scripts/audit/p1_core_scene_ownership_audit.py",
+    "scripts/verify/construction_core_extension_policy_maps_split_guard.py",
+    "scripts/verify/frontend_dev_incremental.py",
+    "scripts/verify/scene_fact_data_boundary_guard.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "repository source and shipped declaration files only; no database, service, credentials or network"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.audit.p1_core_scene_ownership",
+      "reason": "Generate and validate the complete non-zero ownership inventory."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "If the audit tool or tracked matrices are published, they must pass current-head repository checks."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI",
+      "reason": "The audit is source inventory only and does not change deployed product behavior."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "No contract or frontend source changes."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json",
+    "channel": "backend"
+  },
+  "checks": {
+    "ownership_audit": {
+      "target": "verify.audit.p1_core_scene_ownership",
+      "inputs": [
+        "addons/smart_core/",
+        "addons/smart_construction_core/",
+        "addons/smart_construction_scene/",
+        "scripts/audit/p1_core_scene_ownership_audit.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "No migration. Continue with the user-visible business configuration and project-to-payment workflow, treating duplicate product facts as a bounded cleanup and Core-to-Scene imports as selective risk-based remediation.",
+  "id": "P1-CORE-SCENE-OWNERSHIP-CLOSURE-01-20261207",
+  "branch": "fix/scene-business-fact-projection-20261207",
+  "status": "completed",
+  "goal": ".agent/goals/P1-CORE-SCENE-OWNERSHIP-CLOSURE-01-20261207.yaml",
+  "record": "docs/ops/iterations/p1_core_scene_ownership_closure_01_20261207.md"
+}

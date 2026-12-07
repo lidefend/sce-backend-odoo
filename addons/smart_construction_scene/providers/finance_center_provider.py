@@ -14,8 +14,6 @@ def build(scene_key: str = "finance.center", runtime: dict | None = None, contex
     }
     fallback_strategy = {
         "type": "native_menu_compat",
-        "menu_xmlid": "smart_construction_core.menu_sc_finance_center",
-        "action_xmlid": "smart_construction_core.action_sc_finance_dashboard",
         "reason": "keep native finance root menu/action available while finance.center remains canonical root owner",
     }
     return {
@@ -36,7 +34,7 @@ def build(scene_key: str = "finance.center", runtime: dict | None = None, contex
         "next_scene_route": "/s/finance.workspace",
         "delivery_handoff": build_direct_runtime_handoff(
             family="finance_center",
-            user_entry="menu:smart_construction_core.menu_sc_finance_center",
+            user_entry=f"scene:{scene_key}",
             final_scene="finance.center",
             primary_action=primary_action,
             required_provider="construction.finance_center_provider.v1|construction.finance_workspace_provider.v1",

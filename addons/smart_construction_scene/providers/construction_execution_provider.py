@@ -13,7 +13,6 @@ SCENE_SPECS = {
         "label": "进入施工管理",
         "route": "/s/construction.execution",
         "semantic": "construction_execution_entry",
-        "menu_xmlid": "smart_construction_core.menu_sc_construction_management_center",
         "family": "construction_execution",
         "next_scene": "construction.plan",
         "next_scene_route": "/s/construction.plan",
@@ -24,8 +23,6 @@ SCENE_SPECS = {
         "label": "进入计划管理",
         "route": "/s/construction.plan",
         "semantic": "construction_plan_entry",
-        "menu_xmlid": "smart_construction_core.menu_sc_plan",
-        "action_xmlid": "smart_construction_core.action_sc_plan",
         "family": "construction_execution",
         "next_scene": "construction.plan_report",
         "next_scene_route": "/s/construction.plan_report",
@@ -36,8 +33,6 @@ SCENE_SPECS = {
         "label": "进入计划汇报",
         "route": "/s/construction.plan_report",
         "semantic": "construction_plan_report_entry",
-        "menu_xmlid": "smart_construction_core.menu_sc_plan_report",
-        "action_xmlid": "smart_construction_core.action_sc_plan_report",
         "family": "construction_execution",
         "next_scene": "construction.diary",
         "next_scene_route": "/s/construction.diary",
@@ -48,8 +43,6 @@ SCENE_SPECS = {
         "label": "进入施工日志",
         "route": "/s/construction.diary",
         "semantic": "construction_diary_entry",
-        "menu_xmlid": "smart_construction_core.menu_sc_construction_diary",
-        "action_xmlid": "smart_construction_core.action_sc_construction_diary",
         "family": "construction_execution",
     },
     "quality.center": {
@@ -58,8 +51,6 @@ SCENE_SPECS = {
         "label": "进入质量检查",
         "route": "/s/quality.center",
         "semantic": "quality_issue_entry",
-        "menu_xmlid": "smart_construction_core.menu_sc_quality_issue",
-        "action_xmlid": "smart_construction_core.action_sc_quality_issue",
         "family": "quality_closure",
         "next_scene": "quality.rectification",
         "next_scene_route": "/s/quality.rectification",
@@ -70,8 +61,6 @@ SCENE_SPECS = {
         "label": "进入质量整改",
         "route": "/s/quality.rectification",
         "semantic": "quality_rectification_entry",
-        "menu_xmlid": "smart_construction_core.menu_sc_quality_rectification",
-        "action_xmlid": "smart_construction_core.action_sc_quality_rectification",
         "family": "quality_closure",
         "next_scene": "quality.recheck",
         "next_scene_route": "/s/quality.recheck",
@@ -82,8 +71,6 @@ SCENE_SPECS = {
         "label": "进入质量复验",
         "route": "/s/quality.recheck",
         "semantic": "quality_recheck_entry",
-        "menu_xmlid": "smart_construction_core.menu_sc_quality_recheck",
-        "action_xmlid": "smart_construction_core.action_sc_quality_recheck",
         "family": "quality_closure",
     },
     "safety.center": {
@@ -92,8 +79,6 @@ SCENE_SPECS = {
         "label": "进入安全检查",
         "route": "/s/safety.center",
         "semantic": "safety_issue_entry",
-        "menu_xmlid": "smart_construction_core.menu_sc_safety_issue",
-        "action_xmlid": "smart_construction_core.action_sc_safety_issue",
         "family": "safety_closure",
         "next_scene": "safety.rectification",
         "next_scene_route": "/s/safety.rectification",
@@ -104,8 +89,6 @@ SCENE_SPECS = {
         "label": "进入安全整改",
         "route": "/s/safety.rectification",
         "semantic": "safety_rectification_entry",
-        "menu_xmlid": "smart_construction_core.menu_sc_safety_rectification",
-        "action_xmlid": "smart_construction_core.action_sc_safety_rectification",
         "family": "safety_closure",
         "next_scene": "safety.recheck",
         "next_scene_route": "/s/safety.recheck",
@@ -116,8 +99,6 @@ SCENE_SPECS = {
         "label": "进入安全复验",
         "route": "/s/safety.recheck",
         "semantic": "safety_recheck_entry",
-        "menu_xmlid": "smart_construction_core.menu_sc_safety_recheck",
-        "action_xmlid": "smart_construction_core.action_sc_safety_recheck",
         "family": "safety_closure",
     },
 }
@@ -132,15 +113,9 @@ def build(scene_key: str = "construction.execution", runtime: dict | None = None
         "route": spec["route"],
         "semantic": spec["semantic"],
     }
-    if spec.get("menu_xmlid"):
-        primary_action["menu_xmlid"] = spec["menu_xmlid"]
-    if spec.get("action_xmlid"):
-        primary_action["action_xmlid"] = spec["action_xmlid"]
 
     fallback_strategy = {
         "type": "native_menu_compat",
-        "menu_xmlid": spec.get("menu_xmlid"),
-        "action_xmlid": spec.get("action_xmlid"),
         "reason": "keep construction native execution actions available while scene handoff owns the industry workflow entry",
     }
     payload = {
@@ -153,7 +128,7 @@ def build(scene_key: str = "construction.execution", runtime: dict | None = None
         "fallback_strategy": fallback_strategy,
         "delivery_handoff": build_direct_runtime_handoff(
             family=spec["family"],
-            user_entry=f"menu:{spec.get('menu_xmlid')}",
+            user_entry=f"scene:{scene_key}",
             final_scene=scene_key,
             primary_action=primary_action,
             required_provider="construction.execution_provider.v1",

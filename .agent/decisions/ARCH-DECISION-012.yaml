@@ -1,28 +1,84 @@
 decision:
-  id: ARCH-DECISION-012
-  topic: capability_verification_cost_proportional_to_change_scope
-  bnva_stage: CAP-01C-execution-standard
+  id:
+    ARCH-DECISION-012
+
+  topic:
+    freeze_core_scene_module_migration
+
   owner_approval:
     status: confirmed
-    date: "2026-11-04"
+    date: "2026-12-07"
+
   decision:
-    default_no_browser: true
-    verification_types:
-      contract_correctness:
-        method: Python / JSON Schema / Provider Registry / contract parsing
-        browser: false
-      execution_semantics:
-        method: backend test / real provider call / result comparison
-        browser: false
-      frontend_runtime_compatibility:
-        method: browser / real page and interaction acceptance
-        browser: true
-    browser_trigger_conditions:
-      - frontend runtime changed
-      - renderer added or modified
-      - widget or interaction protocol added
-      - contract change uses unverified frontend expression capability
-      - real page compatibility issue
-    principle: verification cost is proportional to change scope, not to the number of new capabilities
-    rule: platform mechanism tested once; capability contract checked per capability; browser regression only when runtime changes
-  status: active
+    core_to_scene_physical_migration: frozen
+    smart_construction_core_is_complete_industry_product: locked
+    smart_construction_scene_is_runtime_adapter: locked
+    refactor_running_business_chain_for_module_form: forbidden
+
+  final_product_structure:
+    P0:
+      module: smart_core
+      responsibility:
+        - generic contract and permission execution
+        - generic release, navigation and Scene runtime mechanisms
+        - native capability parsing and projection
+    P1_product:
+      module: smart_construction_core
+      responsibility:
+        - construction business models, fields and state machines
+        - business methods and approval rules
+        - native View, Action, Menu, ACL and Record Rule
+        - product configuration and business capabilities
+        - enterprise roles and default roles
+        - product catalog and default data
+        - Scene declarations and product entry organization
+    P1_scene_access:
+      module: smart_construction_scene
+      responsibility:
+        - connect to generic Scene Runtime
+        - declare and register Scene access
+        - compose existing industry handling capabilities
+        - provide Scene workspace integration
+      forbidden:
+        - produce industry business facts
+        - duplicate product catalog, roles or permission facts
+
+  audit_disposition:
+    product_and_scene_models_in_core:
+      decision: accept_current_ownership
+    product_model_acl_in_core:
+      decision: accept_current_ownership
+    product_default_data_in_core:
+      decision: accept_current_ownership
+    mixed_product_native_permission_groups:
+      decision: keep_physical_structure
+      follow_up: review_permission_semantics
+    duplicate_product_definition_facts:
+      decision: eliminate_duplicates_without_module_migration
+    core_to_scene_imports:
+      decision: selective_remediation
+      trigger:
+        - install_order_failure
+        - circular_dependency
+        - runtime_instability
+        - product_responsibility_confusion
+    scene_extends_core_product_scenario:
+      decision: accept_as_extension_relation
+
+  preserved_architecture:
+    - Odoo native permission groups execute authorization
+    - enterprise roles compose business capabilities
+    - Scene identity references native Action and Menu
+    - Contract V2 is the unified page delivery contract
+    - frontend only interprets and executes contracts
+    - menu visibility follows native permission mechanisms
+    - installation and upgrade use native Odoo module lifecycle
+
+  reevaluation_trigger:
+    - A reusable, independently installable generic Scene product capability exists and has completed independent product validation.
+
+  supersedes:
+    - ARCH-DECISION-011
+
+  status:
+    active

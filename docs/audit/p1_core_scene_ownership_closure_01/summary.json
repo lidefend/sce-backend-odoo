@@ -1,0 +1,1556 @@
+{
+  "candidate": {
+    "branch": "fix/scene-business-fact-projection-20261207",
+    "dirty_scope": "current worktree; product code not modified by audit",
+    "head": "5f0afba994b6ce26c277ddf6350abe2e88651091"
+  },
+  "counts": {
+    "data_rows": 4391,
+    "dependencies": 615,
+    "files": 1723,
+    "findings": 147,
+    "models": 482,
+    "permission_groups": 97,
+    "wrong_owner_files": 38,
+    "wrong_owner_models": 19
+  },
+  "dependency_counts": {
+    "allowed:manifest_depends": 1,
+    "expected:manifest_depends": 1,
+    "expected:python_from": 580,
+    "expected:xml_reference": 13,
+    "violation:python_from": 20
+  },
+  "finding_counts": {
+    "CORE_ACL_FOR_SCENE_MODEL": 28,
+    "CORE_DEFINES_SCENE_PRODUCT_MODEL": 18,
+    "CORE_IMPORTS_SCENE_WITHOUT_DEPENDENCY": 20,
+    "CORE_PRODUCES_SCENE_PRODUCT_DATA": 31,
+    "CORE_REFERENCES_SCENE_IDENTITY": 5,
+    "DUPLICATE_PRODUCT_DEFINITION": 3,
+    "SCENE_EXTENDS_CORE_OWNED_PRODUCT_MODEL": 1,
+    "SHARED_PRODUCT_NATIVE_PERMISSION_GROUP": 41
+  },
+  "findings": [
+    {
+      "code": "CORE_ACL_FOR_SCENE_MODEL",
+      "evidence": "access_sc_capability_read model=sc.capability",
+      "line": 80,
+      "path": "addons/smart_construction_core/security/ir.model.access.csv",
+      "severity": "P1"
+    },
+    {
+      "code": "CORE_ACL_FOR_SCENE_MODEL",
+      "evidence": "access_sc_capability_admin model=sc.capability",
+      "line": 81,
+      "path": "addons/smart_construction_core/security/ir.model.access.csv",
+      "severity": "P1"
+    },
+    {
+      "code": "CORE_ACL_FOR_SCENE_MODEL",
+      "evidence": "access_sc_capability_group_read model=sc.capability.group",
+      "line": 82,
+      "path": "addons/smart_construction_core/security/ir.model.access.csv",
+      "severity": "P1"
+    },
+    {
+      "code": "CORE_ACL_FOR_SCENE_MODEL",
+      "evidence": "access_sc_capability_group_admin model=sc.capability.group",
+      "line": 83,
+      "path": "addons/smart_construction_core/security/ir.model.access.csv",
+      "severity": "P1"
+    },
+    {
+      "code": "CORE_ACL_FOR_SCENE_MODEL",
+      "evidence": "access_sc_scene_read model=sc.scene",
+      "line": 84,
+      "path": "addons/smart_construction_core/security/ir.model.access.csv",
+      "severity": "P1"
+    },
+    {
+      "code": "CORE_ACL_FOR_SCENE_MODEL",
+      "evidence": "access_sc_scene_admin model=sc.scene",
+      "line": 85,
+      "path": "addons/smart_construction_core/security/ir.model.access.csv",
+      "severity": "P1"
+    },
+    {
+      "code": "CORE_ACL_FOR_SCENE_MODEL",
+      "evidence": "access_sc_scene_tile_read model=sc.scene.tile",
+      "line": 86,
+      "path": "addons/smart_construction_core/security/ir.model.access.csv",
+      "severity": "P1"
+    },
+    {
+      "code": "CORE_ACL_FOR_SCENE_MODEL",
+      "evidence": "access_sc_scene_tile_admin model=sc.scene.tile",
+      "line": 87,
+      "path": "addons/smart_construction_core/security/ir.model.access.csv",
+      "severity": "P1"
+    },
+    {
+      "code": "CORE_ACL_FOR_SCENE_MODEL",
+      "evidence": "access_sc_scene_version_read model=sc.scene.version",
+      "line": 88,
+      "path": "addons/smart_construction_core/security/ir.model.access.csv",
+      "severity": "P1"
+    },
+    {
+      "code": "CORE_ACL_FOR_SCENE_MODEL",
+      "evidence": "access_sc_scene_version_admin model=sc.scene.version",
+      "line": 89,
+      "path": "addons/smart_construction_core/security/ir.model.access.csv",
+      "severity": "P1"
+    },
+    {
+      "code": "CORE_ACL_FOR_SCENE_MODEL",
+      "evidence": "access_sc_scene_validation_read model=sc.scene.validation",
+      "line": 92,
+      "path": "addons/smart_construction_core/security/ir.model.access.csv",
+      "severity": "P1"
+    },
+    {
+      "code": "CORE_ACL_FOR_SCENE_MODEL",
+      "evidence": "access_sc_scene_validation_admin model=sc.scene.validation",
+      "line": 93,
+      "path": "addons/smart_construction_core/security/ir.model.access.csv",
+      "severity": "P1"
+    },
+    {
+      "code": "CORE_ACL_FOR_SCENE_MODEL",
+      "evidence": "access_sc_scene_audit_read model=sc.scene.audit.log",
+      "line": 94,
+      "path": "addons/smart_construction_core/security/ir.model.access.csv",
+      "severity": "P1"
+    },
+    {
+      "code": "CORE_ACL_FOR_SCENE_MODEL",
+      "evidence": "access_sc_scene_audit_admin model=sc.scene.audit.log",
+      "line": 95,
+      "path": "addons/smart_construction_core/security/ir.model.access.csv",
+      "severity": "P1"
+    },
+    {
+      "code": "CORE_ACL_FOR_SCENE_MODEL",
+      "evidence": "access_sc_capability_audit_read model=sc.capability.audit.log",
+      "line": 96,
+      "path": "addons/smart_construction_core/security/ir.model.access.csv",
+      "severity": "P1"
+    },
+    {
+      "code": "CORE_ACL_FOR_SCENE_MODEL",
+      "evidence": "access_sc_capability_audit_admin model=sc.capability.audit.log",
+      "line": 97,
+      "path": "addons/smart_construction_core/security/ir.model.access.csv",
+      "severity": "P1"
+    },
+    {
+      "code": "CORE_ACL_FOR_SCENE_MODEL",
+      "evidence": "access_sc_product_scenario_config_admin model=sc.product.scenario",
+      "line": 805,
+      "path": "addons/smart_construction_core/security/ir.model.access.csv",
+      "severity": "P1"
+    },
+    {
+      "code": "CORE_ACL_FOR_SCENE_MODEL",
+      "evidence": "access_sc_product_scenario_entry_config_admin model=sc.product.scenario.entry",
+      "line": 806,
+      "path": "addons/smart_construction_core/security/ir.model.access.csv",
+      "severity": "P1"
+    },
+    {
+      "code": "CORE_ACL_FOR_SCENE_MODEL",
+      "evidence": "access_sc_product_scenario_product_maintainer model=sc.product.scenario",
+      "line": 807,
+      "path": "addons/smart_construction_core/security/ir.model.access.csv",
+      "severity": "P1"
+    },
+    {
+      "code": "CORE_ACL_FOR_SCENE_MODEL",
+      "evidence": "access_sc_product_scenario_entry_product_maintainer model=sc.product.scenario.entry",
+      "line": 808,
+      "path": "addons/smart_construction_core/security/ir.model.access.csv",
+      "severity": "P1"
+    },
+    {
+      "code": "CORE_ACL_FOR_SCENE_MODEL",
+      "evidence": "access_sc_business_role_config_admin model=sc.business.role",
+      "line": 813,
+      "path": "addons/smart_construction_core/security/ir.model.access.csv",
+      "severity": "P1"
+    },
+    {
+      "code": "CORE_ACL_FOR_SCENE_MODEL",
+      "evidence": "access_sc_business_role_capability_config_admin model=sc.business.role.capability",
+      "line": 814,
+      "path": "addons/smart_construction_core/security/ir.model.access.csv",
+      "severity": "P1"
+    },
+    {
+      "code": "CORE_ACL_FOR_SCENE_MODEL",
+      "evidence": "access_sc_business_role_capability_group_config_admin model=sc.business.role.capability.group",
+      "line": 815,
+      "path": "addons/smart_construction_core/security/ir.model.access.csv",
+      "severity": "P1"
+    },
+    {
+      "code": "CORE_ACL_FOR_SCENE_MODEL",
+      "evidence": "access_sc_user_role_assignment_config_admin model=sc.user.role.assignment",
+      "line": 816,
+      "path": "addons/smart_construction_core/security/ir.model.access.csv",
+      "severity": "P1"
+    },
+    {
+      "code": "CORE_ACL_FOR_SCENE_MODEL",
+      "evidence": "access_sc_business_role_event_config_admin model=sc.business.role.event",
+      "line": 817,
+      "path": "addons/smart_construction_core/security/ir.model.access.csv",
+      "severity": "P1"
+    },
+    {
+      "code": "CORE_ACL_FOR_SCENE_MODEL",
+      "evidence": "access_sc_business_role_version_config_admin model=sc.business.role.version",
+      "line": 818,
+      "path": "addons/smart_construction_core/security/ir.model.access.csv",
+      "severity": "P1"
+    },
+    {
+      "code": "CORE_ACL_FOR_SCENE_MODEL",
+      "evidence": "access_sc_business_role_change_config_admin model=sc.business.role.change",
+      "line": 819,
+      "path": "addons/smart_construction_core/security/ir.model.access.csv",
+      "severity": "P1"
+    },
+    {
+      "code": "CORE_ACL_FOR_SCENE_MODEL",
+      "evidence": "access_sc_business_role_change_assigned_reviewer model=sc.business.role.change",
+      "line": 820,
+      "path": "addons/smart_construction_core/security/ir.model.access.csv",
+      "severity": "P1"
+    },
+    {
+      "code": "CORE_DEFINES_SCENE_PRODUCT_MODEL",
+      "evidence": "ScListBatchArchiveSceneVersion model=sc.scene.version",
+      "line": 255,
+      "path": "addons/smart_construction_core/models/core/list_batch_archive_extensions.py",
+      "severity": "P1"
+    },
+    {
+      "code": "CORE_DEFINES_SCENE_PRODUCT_MODEL",
+      "evidence": "BusinessRole model=sc.business.role",
+      "line": 69,
+      "path": "addons/smart_construction_core/models/support/business_role.py",
+      "severity": "P1"
+    },
+    {
+      "code": "CORE_DEFINES_SCENE_PRODUCT_MODEL",
+      "evidence": "BusinessRoleVersion model=sc.business.role.version",
+      "line": 311,
+      "path": "addons/smart_construction_core/models/support/business_role.py",
+      "severity": "P1"
+    },
+    {
+      "code": "CORE_DEFINES_SCENE_PRODUCT_MODEL",
+      "evidence": "BusinessRoleCapability model=sc.business.role.capability",
+      "line": 731,
+      "path": "addons/smart_construction_core/models/support/business_role.py",
+      "severity": "P1"
+    },
+    {
+      "code": "CORE_DEFINES_SCENE_PRODUCT_MODEL",
+      "evidence": "BusinessRoleCapabilityGroup model=sc.business.role.capability.group",
+      "line": 793,
+      "path": "addons/smart_construction_core/models/support/business_role.py",
+      "severity": "P1"
+    },
+    {
+      "code": "CORE_DEFINES_SCENE_PRODUCT_MODEL",
+      "evidence": "UserRoleAssignment model=sc.user.role.assignment",
+      "line": 831,
+      "path": "addons/smart_construction_core/models/support/business_role.py",
+      "severity": "P1"
+    },
+    {
+      "code": "CORE_DEFINES_SCENE_PRODUCT_MODEL",
+      "evidence": "BusinessRoleEvent model=sc.business.role.event",
+      "line": 1001,
+      "path": "addons/smart_construction_core/models/support/business_role.py",
+      "severity": "P1"
+    },
+    {
+      "code": "CORE_DEFINES_SCENE_PRODUCT_MODEL",
+      "evidence": "BusinessRoleChange model=sc.business.role.change",
+      "line": 15,
+      "path": "addons/smart_construction_core/models/support/business_role_change.py",
+      "severity": "P1"
+    },
+    {
+      "code": "CORE_DEFINES_SCENE_PRODUCT_MODEL",
+      "evidence": "ScProductScenario model=sc.product.scenario",
+      "line": 38,
+      "path": "addons/smart_construction_core/models/support/product_scenario.py",
+      "severity": "P1"
+    },
+    {
+      "code": "CORE_DEFINES_SCENE_PRODUCT_MODEL",
+      "evidence": "ScProductScenarioEntry model=sc.product.scenario.entry",
+      "line": 278,
+      "path": "addons/smart_construction_core/models/support/product_scenario.py",
+      "severity": "P1"
+    },
+    {
+      "code": "CORE_DEFINES_SCENE_PRODUCT_MODEL",
+      "evidence": "ScCapabilityGroup model=sc.capability.group",
+      "line": 23,
+      "path": "addons/smart_construction_core/models/support/scene_orchestration.py",
+      "severity": "P1"
+    },
+    {
+      "code": "CORE_DEFINES_SCENE_PRODUCT_MODEL",
+      "evidence": "ScCapability model=sc.capability",
+      "line": 40,
+      "path": "addons/smart_construction_core/models/support/scene_orchestration.py",
+      "severity": "P1"
+    },
+    {
+      "code": "CORE_DEFINES_SCENE_PRODUCT_MODEL",
+      "evidence": "ScScene model=sc.scene",
+      "line": 759,
+      "path": "addons/smart_construction_core/models/support/scene_orchestration.py",
+      "severity": "P1"
+    },
+    {
+      "code": "CORE_DEFINES_SCENE_PRODUCT_MODEL",
+      "evidence": "ScSceneTile model=sc.scene.tile",
+      "line": 1068,
+      "path": "addons/smart_construction_core/models/support/scene_orchestration.py",
+      "severity": "P1"
+    },
+    {
+      "code": "CORE_DEFINES_SCENE_PRODUCT_MODEL",
+      "evidence": "ScSceneVersion model=sc.scene.version",
+      "line": 1160,
+      "path": "addons/smart_construction_core/models/support/scene_orchestration.py",
+      "severity": "P1"
+    },
+    {
+      "code": "CORE_DEFINES_SCENE_PRODUCT_MODEL",
+      "evidence": "ScSceneValidation model=sc.scene.validation",
+      "line": 1229,
+      "path": "addons/smart_construction_core/models/support/scene_orchestration.py",
+      "severity": "P1"
+    },
+    {
+      "code": "CORE_DEFINES_SCENE_PRODUCT_MODEL",
+      "evidence": "ScSceneAuditLog model=sc.scene.audit.log",
+      "line": 1241,
+      "path": "addons/smart_construction_core/models/support/scene_orchestration.py",
+      "severity": "P1"
+    },
+    {
+      "code": "CORE_DEFINES_SCENE_PRODUCT_MODEL",
+      "evidence": "ScCapabilityAuditLog model=sc.capability.audit.log",
+      "line": 1264,
+      "path": "addons/smart_construction_core/models/support/scene_orchestration.py",
+      "severity": "P1"
+    },
+    {
+      "code": "CORE_IMPORTS_SCENE_WITHOUT_DEPENDENCY",
+      "evidence": "odoo.addons.smart_construction_scene.services.scene_package_service",
+      "line": 6,
+      "path": "addons/smart_construction_core/core_extension_service_builders.py",
+      "severity": "P1"
+    },
+    {
+      "code": "CORE_IMPORTS_SCENE_WITHOUT_DEPENDENCY",
+      "evidence": "odoo.addons.smart_construction_scene.services.scene_governance_service",
+      "line": 14,
+      "path": "addons/smart_construction_core/core_extension_service_builders.py",
+      "severity": "P1"
+    },
+    {
+      "code": "CORE_IMPORTS_SCENE_WITHOUT_DEPENDENCY",
+      "evidence": "odoo.addons.smart_construction_scene.services.project_management_entry_target",
+      "line": 17,
+      "path": "addons/smart_construction_core/handlers/cost_tracking_enter.py",
+      "severity": "P1"
+    },
+    {
+      "code": "CORE_IMPORTS_SCENE_WITHOUT_DEPENDENCY",
+      "evidence": "odoo.addons.smart_construction_scene.services.my_work_scene_targets",
+      "line": 34,
+      "path": "addons/smart_construction_core/handlers/my_work_summary.py",
+      "severity": "P1"
+    },
+    {
+      "code": "CORE_IMPORTS_SCENE_WITHOUT_DEPENDENCY",
+      "evidence": "odoo.addons.smart_construction_scene.services.project_management_entry_target",
+      "line": 17,
+      "path": "addons/smart_construction_core/handlers/payment_slice_enter.py",
+      "severity": "P1"
+    },
+    {
+      "code": "CORE_IMPORTS_SCENE_WITHOUT_DEPENDENCY",
+      "evidence": "odoo.addons.smart_construction_scene.services.project_management_entry_target",
+      "line": 19,
+      "path": "addons/smart_construction_core/handlers/project_dashboard_enter.py",
+      "severity": "P1"
+    },
+    {
+      "code": "CORE_IMPORTS_SCENE_WITHOUT_DEPENDENCY",
+      "evidence": "odoo.addons.smart_construction_scene.services.project_management_entry_target",
+      "line": 19,
+      "path": "addons/smart_construction_core/handlers/project_execution_enter.py",
+      "severity": "P1"
+    },
+    {
+      "code": "CORE_IMPORTS_SCENE_WITHOUT_DEPENDENCY",
+      "evidence": "odoo.addons.smart_construction_scene.services.project_management_entry_target",
+      "line": 19,
+      "path": "addons/smart_construction_core/handlers/project_plan_bootstrap_enter.py",
+      "severity": "P1"
+    },
+    {
+      "code": "CORE_IMPORTS_SCENE_WITHOUT_DEPENDENCY",
+      "evidence": "odoo.addons.smart_construction_scene.services.project_management_entry_target",
+      "line": 17,
+      "path": "addons/smart_construction_core/handlers/settlement_slice_enter.py",
+      "severity": "P1"
+    },
+    {
+      "code": "CORE_IMPORTS_SCENE_WITHOUT_DEPENDENCY",
+      "evidence": "odoo.addons.smart_construction_scene",
+      "line": 1172,
+      "path": "addons/smart_construction_core/models/support/product_policy_sync.py",
+      "severity": "P1"
+    },
+    {
+      "code": "CORE_IMPORTS_SCENE_WITHOUT_DEPENDENCY",
+      "evidence": "odoo.addons.smart_construction_scene",
+      "line": 96,
+      "path": "addons/smart_construction_core/services/capability_matrix_service.py",
+      "severity": "P1"
+    },
+    {
+      "code": "CORE_IMPORTS_SCENE_WITHOUT_DEPENDENCY",
+      "evidence": "odoo.addons.smart_construction_scene",
+      "line": 17,
+      "path": "addons/smart_construction_core/services/capability_registry.py",
+      "severity": "P1"
+    },
+    {
+      "code": "CORE_IMPORTS_SCENE_WITHOUT_DEPENDENCY",
+      "evidence": "odoo.addons.smart_construction_scene.services.capability_scene_targets",
+      "line": 18,
+      "path": "addons/smart_construction_core/services/capability_registry.py",
+      "severity": "P1"
+    },
+    {
+      "code": "CORE_IMPORTS_SCENE_WITHOUT_DEPENDENCY",
+      "evidence": "odoo.addons.smart_construction_scene.services.my_work_scene_targets",
+      "line": 4,
+      "path": "addons/smart_construction_core/services/my_work_aggregate_service.py",
+      "severity": "P1"
+    },
+    {
+      "code": "CORE_IMPORTS_SCENE_WITHOUT_DEPENDENCY",
+      "evidence": "odoo.addons.smart_construction_scene.services.tenant_scene_activation",
+      "line": 276,
+      "path": "addons/smart_construction_core/services/platform_capability_explorer_contributions.py",
+      "severity": "P1"
+    },
+    {
+      "code": "CORE_IMPORTS_SCENE_WITHOUT_DEPENDENCY",
+      "evidence": "odoo.addons.smart_construction_scene.services.business_scene_enablement",
+      "line": 280,
+      "path": "addons/smart_construction_core/services/platform_capability_explorer_contributions.py",
+      "severity": "P1"
+    },
+    {
+      "code": "CORE_IMPORTS_SCENE_WITHOUT_DEPENDENCY",
+      "evidence": "odoo.addons.smart_construction_scene.services.capability_scene_targets",
+      "line": 6,
+      "path": "addons/smart_construction_core/services/project_execution_item_projection_service.py",
+      "severity": "P1"
+    },
+    {
+      "code": "CORE_IMPORTS_SCENE_WITHOUT_DEPENDENCY",
+      "evidence": "odoo.addons.smart_construction_scene.handlers.scenario_activation",
+      "line": 1046,
+      "path": "addons/smart_construction_core/tests/test_business_role.py",
+      "severity": "P1"
+    },
+    {
+      "code": "CORE_IMPORTS_SCENE_WITHOUT_DEPENDENCY",
+      "evidence": "odoo.addons.smart_construction_scene.services.business_scene_enablement",
+      "line": 19,
+      "path": "addons/smart_construction_core/tests/test_scenario_direct_entry_initialization.py",
+      "severity": "P1"
+    },
+    {
+      "code": "CORE_IMPORTS_SCENE_WITHOUT_DEPENDENCY",
+      "evidence": "odoo.addons.smart_construction_scene.services.project_management_entry_target",
+      "line": 5,
+      "path": "addons/smart_construction_core/wizard/project_quick_create_wizard.py",
+      "severity": "P1"
+    },
+    {
+      "code": "CORE_PRODUCES_SCENE_PRODUCT_DATA",
+      "evidence": "smart_construction_core.sc_cap_business_role_assignment_manage model=sc.capability",
+      "path": "addons/smart_construction_core/data/sc_business_role_capability_seed.xml",
+      "severity": "P1"
+    },
+    {
+      "code": "CORE_PRODUCES_SCENE_PRODUCT_DATA",
+      "evidence": "smart_construction_core.sc_cap_business_role_audit_read model=sc.capability",
+      "path": "addons/smart_construction_core/data/sc_business_role_capability_seed.xml",
+      "severity": "P1"
+    },
+    {
+      "code": "CORE_PRODUCES_SCENE_PRODUCT_DATA",
+      "evidence": "smart_construction_core.sc_cap_business_role_manage model=sc.capability",
+      "path": "addons/smart_construction_core/data/sc_business_role_capability_seed.xml",
+      "severity": "P1"
+    },
+    {
+      "code": "CORE_PRODUCES_SCENE_PRODUCT_DATA",
+      "evidence": "smart_construction_core.sc_cap_business_role_version_manage model=sc.capability",
+      "path": "addons/smart_construction_core/data/sc_business_role_capability_seed.xml",
+      "severity": "P1"
+    },
+    {
+      "code": "CORE_PRODUCES_SCENE_PRODUCT_DATA",
+      "evidence": "smart_construction_core.sc_scene_business_role_assignment model=sc.scene",
+      "path": "addons/smart_construction_core/data/sc_business_role_capability_seed.xml",
+      "severity": "P1"
+    },
+    {
+      "code": "CORE_PRODUCES_SCENE_PRODUCT_DATA",
+      "evidence": "smart_construction_core.sc_scene_business_role_assignment_audit model=sc.scene.tile",
+      "path": "addons/smart_construction_core/data/sc_business_role_capability_seed.xml",
+      "severity": "P1"
+    },
+    {
+      "code": "CORE_PRODUCES_SCENE_PRODUCT_DATA",
+      "evidence": "smart_construction_core.sc_scene_business_role_assignment_users model=sc.scene.tile",
+      "path": "addons/smart_construction_core/data/sc_business_role_capability_seed.xml",
+      "severity": "P1"
+    },
+    {
+      "code": "CORE_PRODUCES_SCENE_PRODUCT_DATA",
+      "evidence": "smart_construction_core.sc_scene_business_role_assignment_version model=sc.scene.tile",
+      "path": "addons/smart_construction_core/data/sc_business_role_capability_seed.xml",
+      "severity": "P1"
+    },
+    {
+      "code": "CORE_PRODUCES_SCENE_PRODUCT_DATA",
+      "evidence": "smart_construction_core.sc_scene_business_role_configuration model=sc.scene",
+      "path": "addons/smart_construction_core/data/sc_business_role_capability_seed.xml",
+      "severity": "P1"
+    },
+    {
+      "code": "CORE_PRODUCES_SCENE_PRODUCT_DATA",
+      "evidence": "smart_construction_core.sc_scene_business_role_configuration_audit model=sc.scene.tile",
+      "path": "addons/smart_construction_core/data/sc_business_role_capability_seed.xml",
+      "severity": "P1"
+    },
+    {
+      "code": "CORE_PRODUCES_SCENE_PRODUCT_DATA",
+      "evidence": "smart_construction_core.sc_scene_business_role_configuration_capability model=sc.scene.tile",
+      "path": "addons/smart_construction_core/data/sc_business_role_capability_seed.xml",
+      "severity": "P1"
+    },
+    {
+      "code": "CORE_PRODUCES_SCENE_PRODUCT_DATA",
+      "evidence": "smart_construction_core.sc_scene_business_role_configuration_version model=sc.scene.tile",
+      "path": "addons/smart_construction_core/data/sc_business_role_capability_seed.xml",
+      "severity": "P1"
+    },
+    {
+      "code": "CORE_PRODUCES_SCENE_PRODUCT_DATA",
+      "evidence": "smart_construction_core.sc_cap_group_analytics model=sc.capability.group",
+      "path": "addons/smart_construction_core/data/sc_capability_group_seed.xml",
+      "severity": "P1"
+    },
+    {
+      "code": "CORE_PRODUCES_SCENE_PRODUCT_DATA",
+      "evidence": "smart_construction_core.sc_cap_group_contract_management model=sc.capability.group",
+      "path": "addons/smart_construction_core/data/sc_capability_group_seed.xml",
+      "severity": "P1"
+    },
+    {
+      "code": "CORE_PRODUCES_SCENE_PRODUCT_DATA",
+      "evidence": "smart_construction_core.sc_cap_group_cost_management model=sc.capability.group",
+      "path": "addons/smart_construction_core/data/sc_capability_group_seed.xml",
+      "severity": "P1"
+    },
+    {
+      "code": "CORE_PRODUCES_SCENE_PRODUCT_DATA",
+      "evidence": "smart_construction_core.sc_cap_group_finance_management model=sc.capability.group",
+      "path": "addons/smart_construction_core/data/sc_capability_group_seed.xml",
+      "severity": "P1"
+    },
+    {
+      "code": "CORE_PRODUCES_SCENE_PRODUCT_DATA",
+      "evidence": "smart_construction_core.sc_cap_group_governance model=sc.capability.group",
+      "path": "addons/smart_construction_core/data/sc_capability_group_seed.xml",
+      "severity": "P1"
+    },
+    {
+      "code": "CORE_PRODUCES_SCENE_PRODUCT_DATA",
+      "evidence": "smart_construction_core.sc_cap_group_material_management model=sc.capability.group",
+      "path": "addons/smart_construction_core/data/sc_capability_group_seed.xml",
+      "severity": "P1"
+    },
+    {
+      "code": "CORE_PRODUCES_SCENE_PRODUCT_DATA",
+      "evidence": "smart_construction_core.sc_cap_group_others model=sc.capability.group",
+      "path": "addons/smart_construction_core/data/sc_capability_group_seed.xml",
+      "severity": "P1"
+    },
+    {
+      "code": "CORE_PRODUCES_SCENE_PRODUCT_DATA",
+      "evidence": "smart_construction_core.sc_cap_group_project_management model=sc.capability.group",
+      "path": "addons/smart_construction_core/data/sc_capability_group_seed.xml",
+      "severity": "P1"
+    },
+    {
+      "code": "CORE_PRODUCES_SCENE_PRODUCT_DATA",
+      "evidence": "smart_construction_core.sc_cap_capability_matrix model=sc.capability",
+      "path": "addons/smart_construction_core/data/sc_scene_seed.xml",
+      "severity": "P1"
+    },
+    {
+      "code": "CORE_PRODUCES_SCENE_PRODUCT_DATA",
+      "evidence": "smart_construction_core.sc_cap_contract_work model=sc.capability",
+      "path": "addons/smart_construction_core/data/sc_scene_seed.xml",
+      "severity": "P1"
+    },
+    {
+      "code": "CORE_PRODUCES_SCENE_PRODUCT_DATA",
+      "evidence": "smart_construction_core.sc_cap_cost_work model=sc.capability",
+      "path": "addons/smart_construction_core/data/sc_scene_seed.xml",
+      "severity": "P1"
+    },
+    {
+      "code": "CORE_PRODUCES_SCENE_PRODUCT_DATA",
+      "evidence": "smart_construction_core.sc_cap_finance_work model=sc.capability",
+      "path": "addons/smart_construction_core/data/sc_scene_seed.xml",
+      "severity": "P1"
+    },
+    {
+      "code": "CORE_PRODUCES_SCENE_PRODUCT_DATA",
+      "evidence": "smart_construction_core.sc_cap_project_work model=sc.capability",
+      "path": "addons/smart_construction_core/data/sc_scene_seed.xml",
+      "severity": "P1"
+    },
+    {
+      "code": "CORE_PRODUCES_SCENE_PRODUCT_DATA",
+      "evidence": "smart_construction_core.sc_scene_default model=sc.scene",
+      "path": "addons/smart_construction_core/data/sc_scene_seed.xml",
+      "severity": "P1"
+    },
+    {
+      "code": "CORE_PRODUCES_SCENE_PRODUCT_DATA",
+      "evidence": "smart_construction_core.sc_scene_tile_capability model=sc.scene.tile",
+      "path": "addons/smart_construction_core/data/sc_scene_seed.xml",
+      "severity": "P1"
+    },
+    {
+      "code": "CORE_PRODUCES_SCENE_PRODUCT_DATA",
+      "evidence": "smart_construction_core.sc_scene_tile_contract model=sc.scene.tile",
+      "path": "addons/smart_construction_core/data/sc_scene_seed.xml",
+      "severity": "P1"
+    },
+    {
+      "code": "CORE_PRODUCES_SCENE_PRODUCT_DATA",
+      "evidence": "smart_construction_core.sc_scene_tile_cost model=sc.scene.tile",
+      "path": "addons/smart_construction_core/data/sc_scene_seed.xml",
+      "severity": "P1"
+    },
+    {
+      "code": "CORE_PRODUCES_SCENE_PRODUCT_DATA",
+      "evidence": "smart_construction_core.sc_scene_tile_finance model=sc.scene.tile",
+      "path": "addons/smart_construction_core/data/sc_scene_seed.xml",
+      "severity": "P1"
+    },
+    {
+      "code": "CORE_PRODUCES_SCENE_PRODUCT_DATA",
+      "evidence": "smart_construction_core.sc_scene_tile_project model=sc.scene.tile",
+      "path": "addons/smart_construction_core/data/sc_scene_seed.xml",
+      "severity": "P1"
+    },
+    {
+      "code": "CORE_REFERENCES_SCENE_IDENTITY",
+      "evidence": "smart_construction_scene",
+      "path": "addons/smart_construction_core/core_extension_hook_facts.py",
+      "severity": "P1"
+    },
+    {
+      "code": "CORE_REFERENCES_SCENE_IDENTITY",
+      "evidence": "smart_construction_scene",
+      "path": "addons/smart_construction_core/tests/test_business_data_ownership_gate.py",
+      "severity": "P1"
+    },
+    {
+      "code": "CORE_REFERENCES_SCENE_IDENTITY",
+      "evidence": "odoo.addons.smart_construction_scene.services.business_scene_enablement",
+      "path": "addons/smart_construction_core/tests/test_platform_capability_explorer_contributions.py",
+      "severity": "P1"
+    },
+    {
+      "code": "CORE_REFERENCES_SCENE_IDENTITY",
+      "evidence": "odoo.addons.smart_construction_scene.services.tenant_scene_activation",
+      "path": "addons/smart_construction_core/tests/test_platform_capability_explorer_contributions.py",
+      "severity": "P1"
+    },
+    {
+      "code": "CORE_REFERENCES_SCENE_IDENTITY",
+      "evidence": "smart_construction_scene/services/business_scene_enablement.py",
+      "path": "addons/smart_construction_core/tests/test_platform_capability_explorer_contributions.py",
+      "severity": "P1"
+    },
+    {
+      "code": "DUPLICATE_PRODUCT_DEFINITION",
+      "evidence": "industry_product_configuration_capability_v1.json",
+      "path": "config/industry_product_configuration_capability_v1.json;addons/smart_construction_core/data/industry_product_configuration_capability_v1.json",
+      "severity": "P1"
+    },
+    {
+      "code": "DUPLICATE_PRODUCT_DEFINITION",
+      "evidence": "product_primary_center_baseline_v1.json",
+      "path": "config/product_primary_center_baseline_v1.json;addons/smart_construction_core/data/product_primary_center_baseline_v1.json",
+      "severity": "P1"
+    },
+    {
+      "code": "DUPLICATE_PRODUCT_DEFINITION",
+      "evidence": "product_system_parameter_catalog_v1.json",
+      "path": "config/product_system_parameter_catalog_v1.json;addons/smart_construction_core/data/product_system_parameter_catalog_v1.json",
+      "severity": "P1"
+    },
+    {
+      "code": "SCENE_EXTENDS_CORE_OWNED_PRODUCT_MODEL",
+      "evidence": "ScProductScenario _inherit=sc.product.scenario defined_in=smart_construction_core",
+      "line": 14,
+      "path": "addons/smart_construction_scene/models/product_scenario_activation.py",
+      "severity": "P1"
+    },
+    {
+      "code": "SHARED_PRODUCT_NATIVE_PERMISSION_GROUP",
+      "evidence": "smart_construction_core.group_sc_cap_accounting_read capabilities=accounting.view actions=3 acls=0",
+      "path": "addons/smart_construction_core/security/sc_capability_groups.xml",
+      "severity": "P1"
+    },
+    {
+      "code": "SHARED_PRODUCT_NATIVE_PERMISSION_GROUP",
+      "evidence": "smart_construction_core.group_sc_cap_business_initiator capabilities=business.initiate actions=76 acls=37",
+      "path": "addons/smart_construction_core/security/sc_capability_groups.xml",
+      "severity": "P1"
+    },
+    {
+      "code": "SHARED_PRODUCT_NATIVE_PERMISSION_GROUP",
+      "evidence": "smart_construction_core.group_sc_cap_contact_manager capabilities=partner.manage actions=3 acls=1",
+      "path": "addons/smart_construction_core/security/sc_capability_groups.xml",
+      "severity": "P1"
+    },
+    {
+      "code": "SHARED_PRODUCT_NATIVE_PERMISSION_GROUP",
+      "evidence": "smart_construction_core.group_sc_cap_contract_manager capabilities=contract.approve actions=24 acls=14",
+      "path": "addons/smart_construction_core/security/sc_capability_groups.xml",
+      "severity": "P1"
+    },
+    {
+      "code": "SHARED_PRODUCT_NATIVE_PERMISSION_GROUP",
+      "evidence": "smart_construction_core.group_sc_cap_contract_read capabilities=contract.view actions=31 acls=15",
+      "path": "addons/smart_construction_core/security/sc_capability_groups.xml",
+      "severity": "P1"
+    },
+    {
+      "code": "SHARED_PRODUCT_NATIVE_PERMISSION_GROUP",
+      "evidence": "smart_construction_core.group_sc_cap_contract_user capabilities=contract.operate actions=18 acls=14",
+      "path": "addons/smart_construction_core/security/sc_capability_groups.xml",
+      "severity": "P1"
+    },
+    {
+      "code": "SHARED_PRODUCT_NATIVE_PERMISSION_GROUP",
+      "evidence": "smart_construction_core.group_sc_cap_cost_manager capabilities=cost.approve actions=21 acls=28",
+      "path": "addons/smart_construction_core/security/sc_capability_groups.xml",
+      "severity": "P1"
+    },
+    {
+      "code": "SHARED_PRODUCT_NATIVE_PERMISSION_GROUP",
+      "evidence": "smart_construction_core.group_sc_cap_cost_read capabilities=cost.view actions=37 acls=25",
+      "path": "addons/smart_construction_core/security/sc_capability_groups.xml",
+      "severity": "P1"
+    },
+    {
+      "code": "SHARED_PRODUCT_NATIVE_PERMISSION_GROUP",
+      "evidence": "smart_construction_core.group_sc_cap_cost_user capabilities=cost.operate actions=22 acls=23",
+      "path": "addons/smart_construction_core/security/sc_capability_groups.xml",
+      "severity": "P1"
+    },
+    {
+      "code": "SHARED_PRODUCT_NATIVE_PERMISSION_GROUP",
+      "evidence": "smart_construction_core.group_sc_cap_data_read capabilities=data.view actions=4 acls=5",
+      "path": "addons/smart_construction_core/security/sc_capability_groups.xml",
+      "severity": "P1"
+    },
+    {
+      "code": "SHARED_PRODUCT_NATIVE_PERMISSION_GROUP",
+      "evidence": "smart_construction_core.group_sc_cap_equipment_manager capabilities=equipment.approve actions=5 acls=9",
+      "path": "addons/smart_construction_core/security/sc_capability_groups.xml",
+      "severity": "P1"
+    },
+    {
+      "code": "SHARED_PRODUCT_NATIVE_PERMISSION_GROUP",
+      "evidence": "smart_construction_core.group_sc_cap_equipment_read capabilities=equipment.view actions=5 acls=8",
+      "path": "addons/smart_construction_core/security/sc_capability_groups.xml",
+      "severity": "P1"
+    },
+    {
+      "code": "SHARED_PRODUCT_NATIVE_PERMISSION_GROUP",
+      "evidence": "smart_construction_core.group_sc_cap_equipment_user capabilities=equipment.operate actions=5 acls=8",
+      "path": "addons/smart_construction_core/security/sc_capability_groups.xml",
+      "severity": "P1"
+    },
+    {
+      "code": "SHARED_PRODUCT_NATIVE_PERMISSION_GROUP",
+      "evidence": "smart_construction_core.group_sc_cap_executive_approver capabilities=business.executive_approve actions=0 acls=2",
+      "path": "addons/smart_construction_core/security/sc_capability_groups.xml",
+      "severity": "P1"
+    },
+    {
+      "code": "SHARED_PRODUCT_NATIVE_PERMISSION_GROUP",
+      "evidence": "smart_construction_core.group_sc_cap_finance_manager capabilities=finance.approve actions=117 acls=51",
+      "path": "addons/smart_construction_core/security/sc_capability_groups.xml",
+      "severity": "P1"
+    },
+    {
+      "code": "SHARED_PRODUCT_NATIVE_PERMISSION_GROUP",
+      "evidence": "smart_construction_core.group_sc_cap_finance_read capabilities=finance.view actions=107 acls=53",
+      "path": "addons/smart_construction_core/security/sc_capability_groups.xml",
+      "severity": "P1"
+    },
+    {
+      "code": "SHARED_PRODUCT_NATIVE_PERMISSION_GROUP",
+      "evidence": "smart_construction_core.group_sc_cap_finance_user capabilities=finance.operate actions=96 acls=48",
+      "path": "addons/smart_construction_core/security/sc_capability_groups.xml",
+      "severity": "P1"
+    },
+    {
+      "code": "SHARED_PRODUCT_NATIVE_PERMISSION_GROUP",
+      "evidence": "smart_construction_core.group_sc_cap_labor_manager capabilities=labor.approve actions=6 acls=9",
+      "path": "addons/smart_construction_core/security/sc_capability_groups.xml",
+      "severity": "P1"
+    },
+    {
+      "code": "SHARED_PRODUCT_NATIVE_PERMISSION_GROUP",
+      "evidence": "smart_construction_core.group_sc_cap_labor_read capabilities=labor.view actions=6 acls=9",
+      "path": "addons/smart_construction_core/security/sc_capability_groups.xml",
+      "severity": "P1"
+    },
+    {
+      "code": "SHARED_PRODUCT_NATIVE_PERMISSION_GROUP",
+      "evidence": "smart_construction_core.group_sc_cap_labor_user capabilities=labor.operate actions=6 acls=9",
+      "path": "addons/smart_construction_core/security/sc_capability_groups.xml",
+      "severity": "P1"
+    },
+    {
+      "code": "SHARED_PRODUCT_NATIVE_PERMISSION_GROUP",
+      "evidence": "smart_construction_core.group_sc_cap_material_manager capabilities=material.approve actions=40 acls=24",
+      "path": "addons/smart_construction_core/security/sc_capability_groups.xml",
+      "severity": "P1"
+    },
+    {
+      "code": "SHARED_PRODUCT_NATIVE_PERMISSION_GROUP",
+      "evidence": "smart_construction_core.group_sc_cap_material_read capabilities=material.view actions=22 acls=29",
+      "path": "addons/smart_construction_core/security/sc_capability_groups.xml",
+      "severity": "P1"
+    },
+    {
+      "code": "SHARED_PRODUCT_NATIVE_PERMISSION_GROUP",
+      "evidence": "smart_construction_core.group_sc_cap_material_user capabilities=material.operate actions=24 acls=27",
+      "path": "addons/smart_construction_core/security/sc_capability_groups.xml",
+      "severity": "P1"
+    },
+    {
+      "code": "SHARED_PRODUCT_NATIVE_PERMISSION_GROUP",
+      "evidence": "smart_construction_core.group_sc_cap_project_manager capabilities=project.approve actions=36 acls=39",
+      "path": "addons/smart_construction_core/security/sc_capability_groups.xml",
+      "severity": "P1"
+    },
+    {
+      "code": "SHARED_PRODUCT_NATIVE_PERMISSION_GROUP",
+      "evidence": "smart_construction_core.group_sc_cap_project_read capabilities=project.view actions=46 acls=3",
+      "path": "addons/smart_construction_core/security/sc_capability_groups.xml",
+      "severity": "P1"
+    },
+    {
+      "code": "SHARED_PRODUCT_NATIVE_PERMISSION_GROUP",
+      "evidence": "smart_construction_core.group_sc_cap_project_user capabilities=project.operate actions=29 acls=36",
+      "path": "addons/smart_construction_core/security/sc_capability_groups.xml",
+      "severity": "P1"
+    },
+    {
+      "code": "SHARED_PRODUCT_NATIVE_PERMISSION_GROUP",
+      "evidence": "smart_construction_core.group_sc_cap_purchase_manager capabilities=purchase.approve actions=7 acls=4",
+      "path": "addons/smart_construction_core/security/sc_capability_groups.xml",
+      "severity": "P1"
+    },
+    {
+      "code": "SHARED_PRODUCT_NATIVE_PERMISSION_GROUP",
+      "evidence": "smart_construction_core.group_sc_cap_purchase_read capabilities=purchase.view actions=4 acls=5",
+      "path": "addons/smart_construction_core/security/sc_capability_groups.xml",
+      "severity": "P1"
+    },
+    {
+      "code": "SHARED_PRODUCT_NATIVE_PERMISSION_GROUP",
+      "evidence": "smart_construction_core.group_sc_cap_purchase_user capabilities=purchase.operate actions=5 acls=4",
+      "path": "addons/smart_construction_core/security/sc_capability_groups.xml",
+      "severity": "P1"
+    },
+    {
+      "code": "SHARED_PRODUCT_NATIVE_PERMISSION_GROUP",
+      "evidence": "smart_construction_core.group_sc_cap_quality_manager capabilities=quality.approve actions=5 acls=7",
+      "path": "addons/smart_construction_core/security/sc_capability_groups.xml",
+      "severity": "P1"
+    },
+    {
+      "code": "SHARED_PRODUCT_NATIVE_PERMISSION_GROUP",
+      "evidence": "smart_construction_core.group_sc_cap_quality_read capabilities=quality.inspect actions=5 acls=7",
+      "path": "addons/smart_construction_core/security/sc_capability_groups.xml",
+      "severity": "P1"
+    },
+    {
+      "code": "SHARED_PRODUCT_NATIVE_PERMISSION_GROUP",
+      "evidence": "smart_construction_core.group_sc_cap_quality_user capabilities=quality.rectify actions=5 acls=7",
+      "path": "addons/smart_construction_core/security/sc_capability_groups.xml",
+      "severity": "P1"
+    },
+    {
+      "code": "SHARED_PRODUCT_NATIVE_PERMISSION_GROUP",
+      "evidence": "smart_construction_core.group_sc_cap_safety_manager capabilities=safety.approve actions=9 acls=9",
+      "path": "addons/smart_construction_core/security/sc_capability_groups.xml",
+      "severity": "P1"
+    },
+    {
+      "code": "SHARED_PRODUCT_NATIVE_PERMISSION_GROUP",
+      "evidence": "smart_construction_core.group_sc_cap_safety_read capabilities=safety.inspect actions=9 acls=9",
+      "path": "addons/smart_construction_core/security/sc_capability_groups.xml",
+      "severity": "P1"
+    },
+    {
+      "code": "SHARED_PRODUCT_NATIVE_PERMISSION_GROUP",
+      "evidence": "smart_construction_core.group_sc_cap_safety_user capabilities=safety.rectify actions=9 acls=9",
+      "path": "addons/smart_construction_core/security/sc_capability_groups.xml",
+      "severity": "P1"
+    },
+    {
+      "code": "SHARED_PRODUCT_NATIVE_PERMISSION_GROUP",
+      "evidence": "smart_construction_core.group_sc_cap_settlement_manager capabilities=settlement.approve actions=10 acls=3",
+      "path": "addons/smart_construction_core/security/sc_capability_groups.xml",
+      "severity": "P1"
+    },
+    {
+      "code": "SHARED_PRODUCT_NATIVE_PERMISSION_GROUP",
+      "evidence": "smart_construction_core.group_sc_cap_settlement_read capabilities=settlement.view actions=7 acls=5",
+      "path": "addons/smart_construction_core/security/sc_capability_groups.xml",
+      "severity": "P1"
+    },
+    {
+      "code": "SHARED_PRODUCT_NATIVE_PERMISSION_GROUP",
+      "evidence": "smart_construction_core.group_sc_cap_settlement_user capabilities=settlement.operate actions=6 acls=3",
+      "path": "addons/smart_construction_core/security/sc_capability_groups.xml",
+      "severity": "P1"
+    },
+    {
+      "code": "SHARED_PRODUCT_NATIVE_PERMISSION_GROUP",
+      "evidence": "smart_construction_core.group_sc_cap_subcontract_manager capabilities=subcontract.approve actions=5 acls=11",
+      "path": "addons/smart_construction_core/security/sc_capability_groups.xml",
+      "severity": "P1"
+    },
+    {
+      "code": "SHARED_PRODUCT_NATIVE_PERMISSION_GROUP",
+      "evidence": "smart_construction_core.group_sc_cap_subcontract_read capabilities=subcontract.view actions=5 acls=10",
+      "path": "addons/smart_construction_core/security/sc_capability_groups.xml",
+      "severity": "P1"
+    },
+    {
+      "code": "SHARED_PRODUCT_NATIVE_PERMISSION_GROUP",
+      "evidence": "smart_construction_core.group_sc_cap_subcontract_user capabilities=subcontract.operate actions=5 acls=9",
+      "path": "addons/smart_construction_core/security/sc_capability_groups.xml",
+      "severity": "P1"
+    }
+  ],
+  "manifest_depends": {
+    "smart_construction_core": [
+      "project",
+      "purchase",
+      "purchase_stock",
+      "stock",
+      "account",
+      "hr",
+      "mail",
+      "auth_signup",
+      "uom",
+      "product",
+      "web",
+      "smart_core",
+      "base_tier_validation",
+      "base_tier_validation_server_action"
+    ],
+    "smart_construction_scene": [
+      "smart_scene",
+      "smart_construction_core"
+    ],
+    "smart_core": [
+      "base",
+      "web"
+    ]
+  },
+  "schema": "p1_core_scene_ownership_audit.v1",
+  "wrong_owner_files": [
+    {
+      "classification": "product catalog/assembly asset",
+      "models": "",
+      "module": "smart_construction_core",
+      "path": "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json",
+      "target_owner": "smart_construction_scene",
+      "type": "json"
+    },
+    {
+      "classification": "product catalog/assembly asset",
+      "models": "",
+      "module": "smart_construction_core",
+      "path": "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json.sha256",
+      "target_owner": "smart_construction_scene",
+      "type": "sha256"
+    },
+    {
+      "classification": "product catalog/assembly asset",
+      "models": "",
+      "module": "smart_construction_core",
+      "path": "addons/smart_construction_core/data/product_default_roles.xml",
+      "target_owner": "smart_construction_scene",
+      "type": "xml"
+    },
+    {
+      "classification": "product catalog/assembly asset",
+      "models": "",
+      "module": "smart_construction_core",
+      "path": "addons/smart_construction_core/data/product_menu_source.json",
+      "target_owner": "smart_construction_scene",
+      "type": "json"
+    },
+    {
+      "classification": "product catalog/assembly asset",
+      "models": "",
+      "module": "smart_construction_core",
+      "path": "addons/smart_construction_core/data/product_policy_menu_sync.xml",
+      "target_owner": "smart_construction_scene",
+      "type": "xml"
+    },
+    {
+      "classification": "product catalog/assembly asset",
+      "models": "",
+      "module": "smart_construction_core",
+      "path": "addons/smart_construction_core/data/product_primary_center_baseline_v1.json",
+      "target_owner": "smart_construction_scene",
+      "type": "json"
+    },
+    {
+      "classification": "product catalog/assembly asset",
+      "models": "",
+      "module": "smart_construction_core",
+      "path": "addons/smart_construction_core/data/product_scenario_seed.xml",
+      "target_owner": "smart_construction_scene",
+      "type": "xml"
+    },
+    {
+      "classification": "product catalog/assembly asset",
+      "models": "",
+      "module": "smart_construction_core",
+      "path": "addons/smart_construction_core/data/sc_business_role_capability_seed.xml",
+      "target_owner": "smart_construction_scene",
+      "type": "xml"
+    },
+    {
+      "classification": "product catalog/assembly asset",
+      "models": "",
+      "module": "smart_construction_core",
+      "path": "addons/smart_construction_core/data/scenario_product_surface.json",
+      "target_owner": "smart_construction_scene",
+      "type": "json"
+    },
+    {
+      "classification": "defines product/Scene model",
+      "models": "sc.business.role;sc.business.role.version;sc.business.role.capability;sc.business.role.capability.group;sc.user.role.assignment;sc.business.role.event",
+      "module": "smart_construction_core",
+      "path": "addons/smart_construction_core/models/support/business_role.py",
+      "target_owner": "smart_construction_scene",
+      "type": "py"
+    },
+    {
+      "classification": "defines product/Scene model",
+      "models": "sc.business.role.change",
+      "module": "smart_construction_core",
+      "path": "addons/smart_construction_core/models/support/business_role_change.py",
+      "target_owner": "smart_construction_scene",
+      "type": "py"
+    },
+    {
+      "classification": "defines generic release model",
+      "models": "sc.product.policy",
+      "module": "smart_construction_core",
+      "path": "addons/smart_construction_core/models/support/product_policy_sync.py",
+      "target_owner": "smart_core",
+      "type": "py"
+    },
+    {
+      "classification": "product catalog/assembly asset",
+      "models": "",
+      "module": "smart_construction_core",
+      "path": "addons/smart_construction_core/security/business_role_security.xml",
+      "target_owner": "smart_construction_scene",
+      "type": "xml"
+    },
+    {
+      "classification": "product catalog/assembly asset",
+      "models": "",
+      "module": "smart_construction_core",
+      "path": "addons/smart_construction_core/services/business_capability_authorization.py",
+      "target_owner": "smart_construction_scene",
+      "type": "py"
+    },
+    {
+      "classification": "product catalog/assembly asset",
+      "models": "",
+      "module": "smart_construction_core",
+      "path": "addons/smart_construction_core/services/business_capability_catalog.py",
+      "target_owner": "smart_construction_scene",
+      "type": "py"
+    },
+    {
+      "classification": "product catalog/assembly asset",
+      "models": "",
+      "module": "smart_construction_core",
+      "path": "addons/smart_construction_core/services/business_role_capabilities.py",
+      "target_owner": "smart_construction_scene",
+      "type": "py"
+    },
+    {
+      "classification": "product catalog/assembly asset",
+      "models": "",
+      "module": "smart_construction_core",
+      "path": "addons/smart_construction_core/services/locked_menu_policy_contract.py",
+      "target_owner": "smart_construction_scene",
+      "type": "py"
+    },
+    {
+      "classification": "product catalog/assembly asset",
+      "models": "",
+      "module": "smart_construction_core",
+      "path": "addons/smart_construction_core/services/product_capability_admission.py",
+      "target_owner": "smart_construction_scene",
+      "type": "py"
+    },
+    {
+      "classification": "product catalog/assembly asset",
+      "models": "",
+      "module": "smart_construction_core",
+      "path": "addons/smart_construction_core/services/product_center_policy.py",
+      "target_owner": "smart_construction_scene",
+      "type": "py"
+    },
+    {
+      "classification": "product catalog/assembly asset",
+      "models": "",
+      "module": "smart_construction_core",
+      "path": "addons/smart_construction_core/services/product_default_roles.py",
+      "target_owner": "smart_construction_scene",
+      "type": "py"
+    },
+    {
+      "classification": "product catalog/assembly asset",
+      "models": "",
+      "module": "smart_construction_core",
+      "path": "addons/smart_construction_core/services/product_menu_source.py",
+      "target_owner": "smart_construction_scene",
+      "type": "py"
+    },
+    {
+      "classification": "product catalog/assembly asset",
+      "models": "",
+      "module": "smart_construction_core",
+      "path": "addons/smart_construction_core/services/role_catalog_contract.py",
+      "target_owner": "smart_construction_scene",
+      "type": "py"
+    },
+    {
+      "classification": "product catalog/assembly asset",
+      "models": "",
+      "module": "smart_construction_core",
+      "path": "addons/smart_construction_core/services/role_surface_contract.py",
+      "target_owner": "smart_construction_scene",
+      "type": "py"
+    },
+    {
+      "classification": "product catalog/assembly asset",
+      "models": "",
+      "module": "smart_construction_core",
+      "path": "addons/smart_construction_core/services/scenario_product_declarations.py",
+      "target_owner": "smart_construction_scene",
+      "type": "py"
+    },
+    {
+      "classification": "product catalog/assembly asset",
+      "models": "",
+      "module": "smart_construction_core",
+      "path": "addons/smart_construction_core/services/scenario_surface_projection.py",
+      "target_owner": "smart_construction_scene",
+      "type": "py"
+    },
+    {
+      "classification": "product catalog/assembly asset",
+      "models": "",
+      "module": "smart_construction_core",
+      "path": "addons/smart_construction_core/tests/test_business_role.py",
+      "target_owner": "smart_construction_scene",
+      "type": "py"
+    },
+    {
+      "classification": "product catalog/assembly asset",
+      "models": "",
+      "module": "smart_construction_core",
+      "path": "addons/smart_construction_core/tests/test_experience_role_surface.py",
+      "target_owner": "smart_construction_scene",
+      "type": "py"
+    },
+    {
+      "classification": "product catalog/assembly asset",
+      "models": "",
+      "module": "smart_construction_core",
+      "path": "addons/smart_construction_core/tests/test_labor_product_capability.py",
+      "target_owner": "smart_construction_scene",
+      "type": "py"
+    },
+    {
+      "classification": "product catalog/assembly asset",
+      "models": "",
+      "module": "smart_construction_core",
+      "path": "addons/smart_construction_core/tests/test_locked_menu_policy_initialization.py",
+      "target_owner": "smart_construction_scene",
+      "type": "py"
+    },
+    {
+      "classification": "product catalog/assembly asset",
+      "models": "",
+      "module": "smart_construction_core",
+      "path": "addons/smart_construction_core/tests/test_native_menu_scene_authority.py",
+      "target_owner": "smart_construction_scene",
+      "type": "py"
+    },
+    {
+      "classification": "product catalog/assembly asset",
+      "models": "",
+      "module": "smart_construction_core",
+      "path": "addons/smart_construction_core/tests/test_product_capability_contract_matrix.py",
+      "target_owner": "smart_construction_scene",
+      "type": "py"
+    },
+    {
+      "classification": "product catalog/assembly asset",
+      "models": "",
+      "module": "smart_construction_core",
+      "path": "addons/smart_construction_core/tests/test_product_policy_fact_authority.py",
+      "target_owner": "smart_construction_scene",
+      "type": "py"
+    },
+    {
+      "classification": "product catalog/assembly asset",
+      "models": "",
+      "module": "smart_construction_core",
+      "path": "addons/smart_construction_core/tests/test_role_surface_cost_label.py",
+      "target_owner": "smart_construction_scene",
+      "type": "py"
+    },
+    {
+      "classification": "product catalog/assembly asset",
+      "models": "",
+      "module": "smart_construction_core",
+      "path": "addons/smart_construction_core/tests/test_role_surface_project_member.py",
+      "target_owner": "smart_construction_scene",
+      "type": "py"
+    },
+    {
+      "classification": "product catalog/assembly asset",
+      "models": "",
+      "module": "smart_construction_core",
+      "path": "addons/smart_construction_core/views/menu_product_primary_center_candidate_v1.xml",
+      "target_owner": "smart_construction_scene",
+      "type": "xml"
+    },
+    {
+      "classification": "product catalog/assembly asset",
+      "models": "",
+      "module": "smart_construction_core",
+      "path": "addons/smart_construction_core/views/support/business_role_views.xml",
+      "target_owner": "smart_construction_scene",
+      "type": "xml"
+    },
+    {
+      "classification": "product catalog/assembly asset",
+      "models": "",
+      "module": "smart_construction_core",
+      "path": "addons/smart_construction_core/views/support/partner_acceptance_product_menu_policy.xml",
+      "target_owner": "smart_construction_scene",
+      "type": "xml"
+    },
+    {
+      "classification": "product catalog/assembly asset",
+      "models": "",
+      "module": "smart_construction_core",
+      "path": "addons/smart_construction_core/views/support/product_scenario_views.xml",
+      "target_owner": "smart_construction_scene",
+      "type": "xml"
+    }
+  ],
+  "wrong_owner_models": [
+    {
+      "class_name": "ScListBatchArchiveSceneVersion",
+      "inherit": [
+        "sc.scene.version"
+      ],
+      "issue": "product/Scene model defined in industry module",
+      "line": 255,
+      "model": "sc.scene.version",
+      "module": "smart_construction_core",
+      "name": "",
+      "path": "addons/smart_construction_core/models/core/list_batch_archive_extensions.py",
+      "reason": "product/Scene model",
+      "target_owner": "smart_construction_scene"
+    },
+    {
+      "class_name": "BusinessRole",
+      "inherit": [],
+      "issue": "product/Scene model defined in industry module",
+      "line": 69,
+      "model": "sc.business.role",
+      "module": "smart_construction_core",
+      "name": "sc.business.role",
+      "path": "addons/smart_construction_core/models/support/business_role.py",
+      "reason": "product/Scene model",
+      "target_owner": "smart_construction_scene"
+    },
+    {
+      "class_name": "BusinessRoleVersion",
+      "inherit": [],
+      "issue": "product/Scene model defined in industry module",
+      "line": 311,
+      "model": "sc.business.role.version",
+      "module": "smart_construction_core",
+      "name": "sc.business.role.version",
+      "path": "addons/smart_construction_core/models/support/business_role.py",
+      "reason": "product/Scene model",
+      "target_owner": "smart_construction_scene"
+    },
+    {
+      "class_name": "BusinessRoleCapability",
+      "inherit": [],
+      "issue": "product/Scene model defined in industry module",
+      "line": 731,
+      "model": "sc.business.role.capability",
+      "module": "smart_construction_core",
+      "name": "sc.business.role.capability",
+      "path": "addons/smart_construction_core/models/support/business_role.py",
+      "reason": "product/Scene model",
+      "target_owner": "smart_construction_scene"
+    },
+    {
+      "class_name": "BusinessRoleCapabilityGroup",
+      "inherit": [],
+      "issue": "product/Scene model defined in industry module",
+      "line": 793,
+      "model": "sc.business.role.capability.group",
+      "module": "smart_construction_core",
+      "name": "sc.business.role.capability.group",
+      "path": "addons/smart_construction_core/models/support/business_role.py",
+      "reason": "product/Scene model",
+      "target_owner": "smart_construction_scene"
+    },
+    {
+      "class_name": "UserRoleAssignment",
+      "inherit": [],
+      "issue": "product/Scene model defined in industry module",
+      "line": 831,
+      "model": "sc.user.role.assignment",
+      "module": "smart_construction_core",
+      "name": "sc.user.role.assignment",
+      "path": "addons/smart_construction_core/models/support/business_role.py",
+      "reason": "product/Scene model",
+      "target_owner": "smart_construction_scene"
+    },
+    {
+      "class_name": "BusinessRoleEvent",
+      "inherit": [],
+      "issue": "product/Scene model defined in industry module",
+      "line": 1001,
+      "model": "sc.business.role.event",
+      "module": "smart_construction_core",
+      "name": "sc.business.role.event",
+      "path": "addons/smart_construction_core/models/support/business_role.py",
+      "reason": "product/Scene model",
+      "target_owner": "smart_construction_scene"
+    },
+    {
+      "class_name": "BusinessRoleChange",
+      "inherit": [
+        "mail.thread",
+        "mail.activity.mixin",
+        "tier.validation"
+      ],
+      "issue": "product/Scene model defined in industry module",
+      "line": 15,
+      "model": "sc.business.role.change",
+      "module": "smart_construction_core",
+      "name": "sc.business.role.change",
+      "path": "addons/smart_construction_core/models/support/business_role_change.py",
+      "reason": "product/Scene model",
+      "target_owner": "smart_construction_scene"
+    },
+    {
+      "class_name": "ScProductPolicy",
+      "inherit": [
+        "sc.product.policy"
+      ],
+      "issue": "",
+      "line": 32,
+      "model": "sc.product.policy",
+      "module": "smart_construction_core",
+      "name": "",
+      "path": "addons/smart_construction_core/models/support/product_policy_sync.py",
+      "reason": "generic release mechanism",
+      "target_owner": "smart_core"
+    },
+    {
+      "class_name": "ScProductScenario",
+      "inherit": [],
+      "issue": "product/Scene model defined in industry module",
+      "line": 38,
+      "model": "sc.product.scenario",
+      "module": "smart_construction_core",
+      "name": "sc.product.scenario",
+      "path": "addons/smart_construction_core/models/support/product_scenario.py",
+      "reason": "product/Scene model",
+      "target_owner": "smart_construction_scene"
+    },
+    {
+      "class_name": "ScProductScenarioEntry",
+      "inherit": [],
+      "issue": "product/Scene model defined in industry module",
+      "line": 278,
+      "model": "sc.product.scenario.entry",
+      "module": "smart_construction_core",
+      "name": "sc.product.scenario.entry",
+      "path": "addons/smart_construction_core/models/support/product_scenario.py",
+      "reason": "product/Scene model",
+      "target_owner": "smart_construction_scene"
+    },
+    {
+      "class_name": "ScCapabilityGroup",
+      "inherit": [],
+      "issue": "product/Scene model defined in industry module",
+      "line": 23,
+      "model": "sc.capability.group",
+      "module": "smart_construction_core",
+      "name": "sc.capability.group",
+      "path": "addons/smart_construction_core/models/support/scene_orchestration.py",
+      "reason": "product/Scene model",
+      "target_owner": "smart_construction_scene"
+    },
+    {
+      "class_name": "ScCapability",
+      "inherit": [],
+      "issue": "product/Scene model defined in industry module",
+      "line": 40,
+      "model": "sc.capability",
+      "module": "smart_construction_core",
+      "name": "sc.capability",
+      "path": "addons/smart_construction_core/models/support/scene_orchestration.py",
+      "reason": "product/Scene model",
+      "target_owner": "smart_construction_scene"
+    },
+    {
+      "class_name": "ScScene",
+      "inherit": [],
+      "issue": "product/Scene model defined in industry module",
+      "line": 759,
+      "model": "sc.scene",
+      "module": "smart_construction_core",
+      "name": "sc.scene",
+      "path": "addons/smart_construction_core/models/support/scene_orchestration.py",
+      "reason": "product/Scene model",
+      "target_owner": "smart_construction_scene"
+    },
+    {
+      "class_name": "ScSceneTile",
+      "inherit": [],
+      "issue": "product/Scene model defined in industry module",
+      "line": 1068,
+      "model": "sc.scene.tile",
+      "module": "smart_construction_core",
+      "name": "sc.scene.tile",
+      "path": "addons/smart_construction_core/models/support/scene_orchestration.py",
+      "reason": "product/Scene model",
+      "target_owner": "smart_construction_scene"
+    },
+    {
+      "class_name": "ScSceneVersion",
+      "inherit": [],
+      "issue": "product/Scene model defined in industry module",
+      "line": 1160,
+      "model": "sc.scene.version",
+      "module": "smart_construction_core",
+      "name": "sc.scene.version",
+      "path": "addons/smart_construction_core/models/support/scene_orchestration.py",
+      "reason": "product/Scene model",
+      "target_owner": "smart_construction_scene"
+    },
+    {
+      "class_name": "ScSceneValidation",
+      "inherit": [],
+      "issue": "product/Scene model defined in industry module",
+      "line": 1229,
+      "model": "sc.scene.validation",
+      "module": "smart_construction_core",
+      "name": "sc.scene.validation",
+      "path": "addons/smart_construction_core/models/support/scene_orchestration.py",
+      "reason": "product/Scene model",
+      "target_owner": "smart_construction_scene"
+    },
+    {
+      "class_name": "ScSceneAuditLog",
+      "inherit": [],
+      "issue": "product/Scene model defined in industry module",
+      "line": 1241,
+      "model": "sc.scene.audit.log",
+      "module": "smart_construction_core",
+      "name": "sc.scene.audit.log",
+      "path": "addons/smart_construction_core/models/support/scene_orchestration.py",
+      "reason": "product/Scene model",
+      "target_owner": "smart_construction_scene"
+    },
+    {
+      "class_name": "ScCapabilityAuditLog",
+      "inherit": [],
+      "issue": "product/Scene model defined in industry module",
+      "line": 1264,
+      "model": "sc.capability.audit.log",
+      "module": "smart_construction_core",
+      "name": "sc.capability.audit.log",
+      "path": "addons/smart_construction_core/models/support/scene_orchestration.py",
+      "reason": "product/Scene model",
+      "target_owner": "smart_construction_scene"
+    }
+  ]
+}

@@ -3266,6 +3266,11 @@ RULES = (
         "verify.frontend.state_dashboard.unit",
     )),
     Rule((
+        "scripts/audit/p1_core_scene_ownership_audit.py",
+    ), (
+        "verify.audit.p1_core_scene_ownership",
+    ), exact_paths=True),
+    Rule((
         "addons/smart_core/core/navigation_identity.py",
         "addons/smart_core/core/scene_nav_contract_builder.py",
         "addons/smart_core/tests/test_scene_nav_contract_builder.py",
@@ -4344,7 +4349,22 @@ RULES = (
     ), exact_paths=True, override=True),
     Rule((
         "addons/smart_construction_scene/bootstrap/register_scene_providers.py",
+        "addons/smart_construction_scene/app_registry/project_management.yaml",
+        "addons/smart_construction_scene/profiles/workspace_home_scene_content.py",
+        "addons/smart_construction_scene/providers/approval_workbench_provider.py",
+        "addons/smart_construction_scene/providers/construction_execution_provider.py",
+        "addons/smart_construction_scene/providers/contract_center_provider.py",
+        "addons/smart_construction_scene/providers/contracts_workspace_provider.py",
+        "addons/smart_construction_scene/providers/material_center_provider.py",
         "addons/smart_construction_scene/providers/payment_entry_workbench_provider.py",
+        "addons/smart_construction_scene/providers/projects_list_provider.py",
+        "addons/smart_construction_scene/providers/task_center_provider.py",
+        "addons/smart_construction_scene/scenes/cost/cost.project_budget.scene.yaml",
+        "addons/smart_construction_scene/scenes/projects/contracts.workspace.scene.yaml",
+        "addons/smart_construction_scene/scenes/projects/finance.workspace.scene.yaml",
+        "addons/smart_construction_scene/scenes/projects/projects.ledger.scene.yaml",
+        "addons/smart_construction_scene/scenes/projects/projects.list.scene.yaml",
+        "addons/smart_construction_scene/services/product_scene_entry_projection.py",
         "addons/smart_scene/core/scene_provider_registry.py",
         "scripts/verify/scene_provider_registry_guard.py",
     ), (

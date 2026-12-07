@@ -1,0 +1,139 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "5f0afba994b6ce26c277ddf6350abe2e88651091",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/decisions/ARCH-DECISION-011.yaml",
+    ".agent/decisions/ARCH-DECISION-012.yaml",
+    ".agent/goals/P1-CORE-SCENE-OWNERSHIP-CLOSURE-01-20261207.yaml",
+    ".agent/goals/SCENE-BUSINESS-FACT-PROJECTION-01-20261207.yaml",
+    ".agent/runs/P1-CORE-SCENE-OWNERSHIP-CLOSURE-01-20261207/",
+    ".agent/runs/SCENE-BUSINESS-FACT-PROJECTION-01-20261207/run.json",
+    "docs/",
+    "make/guards.mk",
+    "scripts/audit/p1_core_scene_ownership_audit.py",
+    ".agent/decisions/ARCH-DECISION-011.yaml",
+    "addons/smart_construction_core/core_extension_policy_maps.py",
+    "addons/smart_construction_core/data/product_menu_source.json",
+    "addons/smart_construction_core/models/support/scene_orchestration.py",
+    "addons/smart_construction_core/services/capability_registry.py",
+    "addons/smart_construction_core/tests/test_product_policy_fact_authority.py",
+    "addons/smart_construction_core/tests/test_capability_registry_service.py",
+    "addons/smart_construction_scene/__manifest__.py",
+    "addons/smart_construction_scene/app_registry/project_management.yaml",
+    "addons/smart_construction_scene/core_extension.py",
+    "addons/smart_construction_scene/data/project_management_scene.xml",
+    "addons/smart_construction_scene/data/sc_scene_layout.xml",
+    "addons/smart_construction_scene/data/sc_scene_list_profile.xml",
+    "addons/smart_construction_scene/data/sc_scene_orchestration.xml",
+    "addons/smart_construction_scene/data/sc_scene_tiles.xml",
+    "addons/smart_construction_scene/profiles/scene_registry_content.py",
+    "addons/smart_construction_scene/profiles/workspace_home_scene_content.py",
+    "addons/smart_construction_scene/providers/approval_workbench_provider.py",
+    "addons/smart_construction_scene/providers/construction_execution_provider.py",
+    "addons/smart_construction_scene/providers/contract_center_provider.py",
+    "addons/smart_construction_scene/providers/contracts_workspace_provider.py",
+    "addons/smart_construction_scene/providers/finance_center_provider.py",
+    "addons/smart_construction_scene/providers/finance_workspace_provider.py",
+    "addons/smart_construction_scene/providers/material_center_provider.py",
+    "addons/smart_construction_scene/providers/payment_entry_workbench_provider.py",
+    "addons/smart_construction_scene/providers/projects_list_provider.py",
+    "addons/smart_construction_scene/providers/task_center_provider.py",
+    "addons/smart_construction_scene/scene_registry.py",
+    "addons/smart_construction_scene/scenes/cost/cost.project_budget.scene.yaml",
+    "addons/smart_construction_scene/scenes/projects/contracts.workspace.scene.yaml",
+    "addons/smart_construction_scene/scenes/projects/finance.workspace.scene.yaml",
+    "addons/smart_construction_scene/scenes/projects/projects.ledger.scene.yaml",
+    "addons/smart_construction_scene/scenes/projects/projects.list.scene.yaml",
+    "addons/smart_construction_scene/services/product_scene_entry_projection.py",
+    "addons/smart_construction_scene/services/capability_scene_targets.py",
+    "addons/smart_construction_scene/services/enterprise_readiness_diagnosis.py",
+    "addons/smart_construction_scene/services/scenario_dependency_diagnosis.py",
+    "addons/smart_construction_scene/services/tenant_scene_activation.py",
+    "addons/smart_construction_scene/tests/test_action_only_scene_semantic_supply.py",
+    "addons/smart_construction_scene/tests/test_company_route_scope_cache.py",
+    "addons/smart_construction_scene/tests/test_enterprise_readiness_contract.py",
+    "addons/smart_construction_scene/tests/test_hook_authority_consumer.py",
+    "addons/smart_construction_scene/tests/test_material_form_scene_admission.py",
+    "addons/smart_construction_scene/tests/test_project_list_scene_profile_columns.py",
+    "addons/smart_construction_scene/tests/test_scene_contract_v2_delivery_orm.py",
+    "addons/smart_construction_scene/tests/test_scene_registry_yaml_asset_merge.py",
+    "addons/smart_construction_scene/tests/test_tenant_scene_activation.py",
+    "addons/smart_core/tests/test_scene_ready_contract_builder_semantic_consumption.py",
+    "config/product_scene_entry_bindings_v1.json",
+    "docs/architecture/scene_fact_data_boundary_ledger.json",
+    "docs/architecture/scene_layer_responsibility_20261105.md",
+    "docs/architecture/scene_product_layer_ownership_v1.md",
+    "docs/architecture/scene_runtime_boundary_v1.md",
+    "docs/product/formal_product_boundary_v1.md",
+    "docs/contract/exports/intent_catalog.json",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md",
+    "docs/ops/iterations/scene_business_fact_projection_01_20261207.md",
+    "scripts/release/test_locked_menu_policy_contract.py",
+    "scripts/verify/construction_core_extension_policy_maps_split_guard.py",
+    "scripts/verify/test_construction_core_extension_policy_maps_split_guard.py",
+    "scripts/verify/frontend_dev_incremental.py",
+    "scripts/verify/scene_fact_data_boundary_guard.py"
+  ],
+  "environment": {
+    "kind": "runtime",
+    "authority": "registered disposable local Odoo test database and the existing daily practice tenant for post-merge readback"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Focused Scene, product source, navigation projection and nonzero owning-module tests."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The correction must enter main through the protected current-base checks."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI",
+      "reason": "This focused candidate is deployed only after exact-head integration and governed daily runtime upgrade."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "The frontend consumes the same native-delegate or designed-scene identity through Contract V2."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json",
+    "channel": "backend"
+  },
+  "checks": {
+    "scene_business_fact_boundary": {
+      "target": "verify.scene.fact_data.boundary.unit",
+      "inputs": [
+        "addons/smart_construction_scene/data/",
+        "addons/smart_construction_scene/profiles/scene_registry_content.py"
+      ],
+      "kind": "offline"
+    },
+    "scene_navigation_projection": {
+      "target": "verify.navigation.publication_consumers.unit",
+      "inputs": [
+        "addons/smart_construction_scene/core_extension.py",
+        "addons/smart_construction_scene/services/product_scene_entry_projection.py",
+        "addons/smart_construction_scene/tests/test_action_only_scene_semantic_supply.py",
+        "addons/smart_construction_scene/tests/test_tenant_scene_activation.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Commit the scoped local candidate, publish the exact clean HEAD through the governed PR entrypoint, and wait for all required checks bound to that HEAD and current base.",
+  "id": "SCENE-BUSINESS-FACT-PROJECTION-01-20261207",
+  "branch": "fix/scene-business-fact-projection-20261207",
+  "status": "verification_pending",
+  "goal": ".agent/goals/SCENE-BUSINESS-FACT-PROJECTION-01-20261207.yaml",
+  "record": "docs/ops/iterations/scene_business_fact_projection_01_20261207.md"
+}

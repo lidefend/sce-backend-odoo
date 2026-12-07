@@ -213,7 +213,7 @@ class ScCapability(models.Model):
                     "reason": _("原生入口未获当前有效交付准入"),
                     "decision_source": "odoo_native_permission",
                 })
-            native_access = MenuFactService(user.env).entry_access(
+            native_access = MenuFactService(user.with_user(user).env).entry_access(
                 menu_id=int(payload.get("menu_id") or 0),
                 menu_xmlid=str(payload.get("menu_xmlid") or ""),
                 action_id=int(payload.get("action_id") or 0),
@@ -813,12 +813,14 @@ class ScScene(models.Model):
 
     def _user_allowed(self, user):
         self.ensure_one()
+        if not user:
+            return False
         target = self.to_effective_definition_dict().get("target")
         if not isinstance(target, dict):
             return False
         from odoo.addons.smart_core.delivery.menu_fact_service import MenuFactService
 
-        access = MenuFactService(user.env).entry_access(
+        access = MenuFactService(user.with_user(user).env).entry_access(
             menu_id=int(target.get("menu_id") or 0),
             menu_xmlid=str(target.get("menu_xmlid") or ""),
             action_id=int(target.get("action_id") or 0),

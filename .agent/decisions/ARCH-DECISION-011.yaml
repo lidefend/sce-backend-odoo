@@ -1,0 +1,84 @@
+decision:
+  id:
+    ARCH-DECISION-011
+
+  topic:
+    scene_runtime_boundary_and_no_default_orchestration
+
+  owner_approval:
+    status: confirmed
+    date: "2026-12-07"
+
+  decision:
+    retain_scene_responsibility_layer: true
+    product_layer_owner: smart_construction_scene
+    industry_capability_owner: smart_construction_core
+    implement_default_page_orchestration: false
+    ordinary_native_page_requires_persistent_scene: false
+    persistent_scene_requires_actual_composition: true
+    product_menu_source_is_the_only_scene_entry_mapping_authority: true
+    scene_layer_may_maintain_second_entry_mapping: false
+
+  runtime_rules:
+    - Native menu, action, model, view, ACL and record rules remain the only page facts.
+    - Ordinary list and form pages are compiled by smart_core into a request-time native-delegate Scene shell.
+    - A product entry enters a designed Scene only when product_menu_source declares entry_target_policy=scene_entry and target_scene_key.
+    - A persistent sc.scene/sc.scene.version is allowed only when real composition exists, such as a workspace, dashboard, cross-model block set or multi-step workbench.
+    - Page fields, columns, filters, actions, data sources, menus, actions, models, routes and permissions are not maintained in Scene payloads.
+    - Route strings are derived from final scene/action/menu identity and are not maintained as facts.
+    - Product centers, business surfaces, user-facing business capabilities, product default roles, menu publication selection and product Scene compositions belong to smart_construction_scene.
+    - Construction models, state machines, native views, actions, ACL and record rules belong to smart_construction_core.
+    - smart_construction_core must not become the product catalog or import product definitions from smart_construction_scene.
+
+  current_boundary:
+    persistent_compositions:
+      - portal.lifecycle
+      - portal.capability_matrix
+      - portal.dashboard
+      - portal.shortcuts
+      - portal.notifications
+      - my_work.workspace
+      - projects.dashboard
+      - projects.dashboard_focus
+      - contracts.workspace
+      - cost.analysis
+      - finance.workspace
+      - risk.center
+    explicit_product_scene_entries:
+      - workspace.home
+    ordinary_pages:
+      mechanism: native_delegate
+      examples:
+        - projects.list
+        - finance.payment_requests
+        - material.inbound
+        - enterprise.setup
+
+  maintained_data_boundary:
+    allowed:
+      - composition identity
+      - layout and zone organization
+      - provider references
+      - sub-scene and workflow relationships
+    forbidden:
+      - menu_xmlid
+      - action_xmlid
+      - model
+      - view_xmlid
+      - fields or columns
+      - filters
+      - ACL or group grants
+      - record rules
+      - maintained route
+
+  consequence:
+    - A new ordinary page reaches the frontend through the native action and does not require a Scene version.
+    - A new real workbench requires an explicit composition and persistent Scene version.
+    - Removing or renaming a native menu/action cannot leave a stale ordinary-page Scene target behind.
+
+  status:
+    superseded
+
+  superseded_by:
+    id: ARCH-DECISION-012
+    reason: Physical Core-to-Scene migration is permanently frozen; the retained product structure is defined by smart_construction_core as the complete industry product and smart_construction_scene as the Scene access adapter.

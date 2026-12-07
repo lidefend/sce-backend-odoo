@@ -2,7 +2,7 @@
   "schema": "scene_fact_data_boundary.v1",
   "rule": "fact_layer_is_the_single_maintenance_source; scene_layer_composes_only",
   "decision": "ARCH-DECISION-010",
-  "note": "Scenario entries, workspace layout and enablement must be read-only projections of native model/view/permission/group facts. First classify fact insufficiency versus composition insufficiency; fact insufficiency returns to its owning fact layer. Scene carriers are bound by exact content SHA until the governed convergence retires them.",
+  "note": "Business surface organization, native page delivery and Scene composition are separate responsibilities. smart_construction_core is the complete construction industry product and owns product models, roles, permissions, catalogs, Scene declarations and entry organization. smart_construction_scene is the Scene runtime access and extension adapter. Ordinary pages use request-time native-delegate Scene shells. Only real compositions persist sc.scene versions. product_menu_source is the sole authority for explicit scene-entry mapping; Scene code and data must not maintain a second menu/action/model/route mapping.",
   "violations": {
     "hardcoded_scene_registry_enterprise_entries": {
       "file": "addons/smart_construction_scene/profiles/scene_registry_content.py",
@@ -10,11 +10,21 @@
       "converged": true,
       "converged_by": "derive enterprise bootstrap scenes from native action/menu facts"
     },
+    "scene_business_fact_declarations": {
+      "files": [
+        "addons/smart_construction_scene/data/",
+        "addons/smart_construction_scene/profiles/",
+        "addons/smart_construction_scene/providers/"
+      ],
+      "sha256": null,
+      "converged": true,
+      "converged_by": "Scene payloads keep only composition references; ordinary pages have no persistent Scene and product scene entries are projected from product_menu_source"
+    },
     "independent_scene_version_payload": {
       "file": "addons/smart_construction_scene/data/sc_scene_enterprise_setup.xml",
       "sha256": null,
       "converged": true,
-      "converged_by": "scene entry and workspace facts derive from native action/menu/view"
+      "converged_by": "enterprise setup is no longer a persistent Scene; native page delivery uses the native-delegate mechanism"
     },
     "scene_enablement_fact_writes": {
       "files": [

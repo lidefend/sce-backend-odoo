@@ -6,71 +6,41 @@
             <field name="scene_id" ref="smart_construction_core.sc_scene_default"/>
             <field name="version">v2</field>
             <field name="source">system</field>
-            <field name="payload_json" eval="{
-                'code': 'default',
-                'name': '默认场景',
-                'version': 'v2',
-                'layout': {'kind': 'workspace', 'sidebar': 'fixed', 'header': 'full'},
-                'target': {},
-                'tiles': [
-                    {
-                        'key': 'project.board.open',
-                        'title': '项目工作',
-                        'subtitle': '项目台账与项目办理入口',
-                        'icon': 'P',
-                        'scene_key': 'projects.list',
-                        'payload': {
-                            'action_xmlid': 'smart_construction_core.action_sc_project_list',
-                            'menu_xmlid': 'smart_construction_core.menu_sc_project_project',
-                            'scene_key': 'projects.list'
-                        },
-                        'required_capabilities': ['project.board.open']
-                    },
-                    {
-                        'key': 'governance.capability.matrix',
-                        'title': '能力矩阵',
-                        'subtitle': '查看角色可用能力',
-                        'icon': 'M',
-                        'payload': {
-                            'scene_key': 'portal.capability_matrix',
-                                                    },
-                        'required_capabilities': ['governance.capability.matrix']
-                    },
-                    {
-                        'key': 'contract.center.open',
-                        'title': '合同工作',
-                        'subtitle': '合同台账与合同清单',
-                        'icon': 'C',
-                        'payload': {
-                            'action_xmlid': 'smart_construction_core.action_construction_contract_my',
-                            'menu_xmlid': 'smart_construction_core.menu_sc_contract_center'
-                        },
-                        'required_capabilities': ['contract.center.open']
-                    },
-                    {
-                        'key': 'cost.ledger.open',
-                        'title': '成本工作',
-                        'subtitle': '成本台账与预算入口',
-                        'icon': 'K',
-                        'payload': {
-                            'action_xmlid': 'smart_construction_core.action_project_cost_ledger_my',
-                            'menu_xmlid': 'smart_construction_core.menu_sc_project_cost_ledger'
-                        },
-                        'required_capabilities': ['cost.ledger.open']
-                    },
-                    {
-                        'key': 'finance.payment_request.list',
-                        'title': '财务工作',
-                        'subtitle': '付款申请与财务台账',
-                        'icon': 'F',
-                        'payload': {
-                            'action_xmlid': 'smart_construction_core.action_payment_request_my',
-                            'menu_xmlid': 'smart_construction_core.menu_payment_request'
-                        },
-                        'required_capabilities': ['finance.payment_request.list']
-                    }
-                ]
-            }"/>
+            <field name="payload_json" eval="{&#x27;code&#x27;: &#x27;default&#x27;,
+ &#x27;name&#x27;: &#x27;默认场景&#x27;,
+ &#x27;version&#x27;: &#x27;v2&#x27;,
+ &#x27;layout&#x27;: {&#x27;kind&#x27;: &#x27;workspace&#x27;, &#x27;sidebar&#x27;: &#x27;fixed&#x27;, &#x27;header&#x27;: &#x27;full&#x27;},
+ &#x27;tiles&#x27;: [{&#x27;key&#x27;: &#x27;project.board.open&#x27;,
+            &#x27;title&#x27;: &#x27;项目工作&#x27;,
+            &#x27;subtitle&#x27;: &#x27;项目台账与项目办理入口&#x27;,
+            &#x27;icon&#x27;: &#x27;P&#x27;,
+            &#x27;scene_key&#x27;: &#x27;projects.list&#x27;,
+            &#x27;payload&#x27;: {&#x27;scene_key&#x27;: &#x27;projects.list&#x27;},
+            &#x27;required_capabilities&#x27;: [&#x27;project.board.open&#x27;]},
+           {&#x27;key&#x27;: &#x27;governance.capability.matrix&#x27;,
+            &#x27;title&#x27;: &#x27;能力矩阵&#x27;,
+            &#x27;subtitle&#x27;: &#x27;查看角色可用能力&#x27;,
+            &#x27;icon&#x27;: &#x27;M&#x27;,
+            &#x27;payload&#x27;: {&#x27;scene_key&#x27;: &#x27;portal.capability_matrix&#x27;},
+            &#x27;required_capabilities&#x27;: [&#x27;governance.capability.matrix&#x27;]},
+           {&#x27;key&#x27;: &#x27;contract.center.open&#x27;,
+            &#x27;title&#x27;: &#x27;合同工作&#x27;,
+            &#x27;subtitle&#x27;: &#x27;合同台账与合同清单&#x27;,
+            &#x27;icon&#x27;: &#x27;C&#x27;,
+            &#x27;payload&#x27;: {&#x27;scene_key&#x27;: &#x27;contract.center&#x27;},
+            &#x27;required_capabilities&#x27;: [&#x27;contract.center.open&#x27;]},
+           {&#x27;key&#x27;: &#x27;cost.ledger.open&#x27;,
+            &#x27;title&#x27;: &#x27;成本工作&#x27;,
+            &#x27;subtitle&#x27;: &#x27;成本台账与预算入口&#x27;,
+            &#x27;icon&#x27;: &#x27;K&#x27;,
+            &#x27;payload&#x27;: {&#x27;scene_key&#x27;: &#x27;cost.project_cost_ledger&#x27;},
+            &#x27;required_capabilities&#x27;: [&#x27;cost.ledger.open&#x27;]},
+           {&#x27;key&#x27;: &#x27;finance.payment_request.list&#x27;,
+            &#x27;title&#x27;: &#x27;财务工作&#x27;,
+            &#x27;subtitle&#x27;: &#x27;付款申请与财务台账&#x27;,
+            &#x27;icon&#x27;: &#x27;F&#x27;,
+            &#x27;payload&#x27;: {&#x27;scene_key&#x27;: &#x27;finance.payment_requests&#x27;},
+            &#x27;required_capabilities&#x27;: [&#x27;finance.payment_request.list&#x27;]}]}"/>
         </record>
 
         <record id="smart_construction_core.sc_scene_default" model="sc.scene">

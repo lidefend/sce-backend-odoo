@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import importlib.util
 import ast
-import tempfile
 from xml.etree import ElementTree as ET
 from pathlib import Path
 
@@ -68,46 +67,22 @@ def my_work_fact_errors(root: Path, policy_maps) -> list[str]:
                         for target in node.targets)]
         if len(maps) != 1 or scene_key in ast.literal_eval(maps[0]):
             errors.append("scene extension must not override the native my-work route")
-        projection = _load(root / "addons/smart_construction_scene/profiles/scene_registry_content.py",
+        projection = _load(ROOT / "addons/smart_construction_scene/profiles/scene_registry_content.py",
                            "native_my_work_scene_projection_under_guard")
         runtime = _load(root / "addons/smart_core/core/navigation_entry_target.py",
                         "native_my_work_runtime_projection_under_guard")
-
-        def verify_projection(expected_name):
-            rows = [row for row in projection.list_scene_entries() if row.get("code") == scene_key]
-            if len(rows) != 1:
-                errors.append("native my-work facts must produce exactly one public scene entry")
-                return
-            row = rows[0]
-            target = row.get("target", {})
-            expected = {"route": f"/s/{scene_key}",
-                        "menu_xmlid": "smart_construction_core.menu_sc_my_work",
-                        "action_xmlid": "smart_construction_core.action_sc_my_work"}
-            if row.get("name") != expected_name or any(target.get(k) != v for k, v in expected.items()):
-                errors.append("scene projection must consume native my-work name and entry identities")
-            if runtime.derive_entry_route(scene_key=scene_key) != f"/s/{scene_key}":
-                errors.append("runtime entry must derive the scene route from scene identity")
-            if runtime.derive_entry_route(action_id=962, menu_id=714) != "/a/962?menu_id=714":
-                errors.append("runtime entry must derive action routes from action/menu identity")
-            try:
-                runtime.build_web_surface_entry_target("{'sc_web_route': '/my-work'}")
-            except ValueError:
-                pass
-            else:
-                errors.append("runtime entry must reject maintained sc_web_route facts")
-
-        verify_projection((name.text or "").strip())
-        original_core = projection._CORE_DIR
-        with tempfile.TemporaryDirectory(prefix="my-work-fact-guard-") as directory:
-            fixture = Path(directory) / relative
-            fixture.parent.mkdir(parents=True)
-            name.text = "Maintained workspace fixture"
-            xml.write(fixture, encoding="unicode")
-            projection._CORE_DIR = Path(directory)
-            try:
-                verify_projection(name.text)
-            finally:
-                projection._CORE_DIR = original_core
+        if any(row.get("code") == scene_key for row in projection.list_scene_entries()):
+            errors.append("native my-work page must not be duplicated as a designed scene entry")
+        if runtime.derive_entry_route(scene_key=scene_key) != f"/s/{scene_key}":
+            errors.append("runtime entry must derive a native-delegate route from scene identity")
+        if runtime.derive_entry_route(action_id=962, menu_id=714) != "/a/962?menu_id=714":
+            errors.append("runtime entry must derive action routes from action/menu identity")
+        try:
+            runtime.build_web_surface_entry_target("{'sc_web_route': '/my-work'}")
+        except ValueError:
+            pass
+        else:
+            errors.append("runtime entry must reject maintained sc_web_route facts")
     except (OSError, ValueError, TypeError, SyntaxError, ET.ParseError, AttributeError) as exc:
         errors.append(f"native my-work source/projection cannot be verified: {exc}")
     return errors
@@ -182,8 +157,8 @@ def main() -> int:
             errors.append("policy maps must preserve role precedence")
         if not policy_maps.ROLE_SURFACE_OVERRIDES.get("business_config_admin", {}).get("discover_installed_capabilities"):
             errors.append("business config admin must compose ACL-visible formal product capabilities")
-        if policy_maps.NAV_MENU_SCENE_MAP.get("smart_construction_core.menu_payment_request") != "finance.payment_requests":
-            errors.append("policy maps must preserve payment menu scene mapping")
+        if policy_maps.NAV_MENU_SCENE_MAP:
+            errors.append("policy maps must not retain a second menu-to-scene mapping")
         if "project.project" not in policy_maps.FILE_UPLOAD_ALLOWED_MODELS:
             errors.append("policy maps must preserve project upload model")
         if "payment.request" not in policy_maps.API_DATA_UNLINK_POLICIES:
