@@ -3272,6 +3272,10 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             "addons/smart_construction_core/security/sc_role_entry_groups.xml",
             "addons/smart_construction_core/security/sc_discover_entry_groups.xml",
             "addons/smart_construction_core/data/menu_action_group_parity.xml",
+            "addons/smart_construction_core/data/menu_entry_group_rebinding.json",
+            "addons/smart_construction_core/data/menu_entry_group_rebinding.xml",
+            "addons/smart_construction_core/security/action_groups_patch.xml",
+            "addons/smart_construction_core/security/sc_entry_groups.xml",
         ):
             with self.subTest(path=path):
                 self.assertEqual(
@@ -3293,6 +3297,18 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
                         "verify.role_capability_group_authority.unit",
                     ],
                 )
+
+    def test_payment_scene_provider_selects_provider_and_navigation_checks(self) -> None:
+        self.assertEqual(
+            select_targets([
+                "addons/smart_construction_scene/providers/payment_entry_workbench_provider.py"
+            ]),
+            [
+                "verify.frontend.scene_entry_contract.unit",
+                "verify.navigation.publication_consumers.unit",
+                "verify.scene.provider.registry.guard",
+            ],
+        )
 
     def test_administration_wave_paths_select_their_release_guard(self) -> None:
         for path in (
