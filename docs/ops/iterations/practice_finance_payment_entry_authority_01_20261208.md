@@ -151,3 +151,11 @@ Final focused evidence after the baseline corrections:
 The finance product tree accepted at `f5f188306` is unchanged by these
 baseline-only system-admin/menu corrections. The pending final PR head includes
 the accepted product tree plus these validation fixes and the acceptance record.
+
+Remote planner closure:
+
+- `TestProjectMemberRoleSurface` is registered as an independent backend audit
+  with its role policy, native menu, menu hierarchy and ACL inputs;
+- `addons/smart_core/security/ir.model.access.csv` is now a declared runtime
+  input instead of an unmapped planner gap;
+- `make verify.ci.precise_selection.unit`: PASS, 230 tests.

@@ -80,6 +80,23 @@
         ]
       },
       {
+        "class": "TestProjectMemberRoleSurface",
+        "path": "addons/smart_construction_core/tests/test_role_surface_project_member.py",
+        "target": "verify.daily.permission_truth.capability.orm",
+        "runtime_inputs": [
+          "addons/smart_construction_core/core_extension_policy_maps.py",
+          "addons/smart_construction_core/security/sc_capability_groups.xml",
+          "addons/smart_construction_core/views/menu.xml",
+          "addons/smart_construction_core/views/menu_business_taxonomy.xml",
+          "addons/smart_construction_core/views/menu_centers.xml",
+          "addons/smart_construction_core/views/menu_product_configuration_wave1.xml",
+          "addons/smart_construction_core/views/menu_product_navigation_v2.xml",
+          "addons/smart_construction_core/views/menu_product_primary_center_candidate_v1.xml",
+          "addons/smart_core/delivery/menu_fact_service.py",
+          "addons/smart_core/security/ir.model.access.csv"
+        ]
+      },
+      {
         "class": "TestQueryCapabilityNativeAcl",
         "path": "addons/smart_construction_core/tests/test_capability_registry_service.py",
         "target": "verify.business_capability.authorization.orm",
