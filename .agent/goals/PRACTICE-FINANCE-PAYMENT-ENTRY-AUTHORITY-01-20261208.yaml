@@ -3,7 +3,7 @@
   "goal": {
     "id": "PRACTICE-FINANCE-PAYMENT-ENTRY-AUTHORITY-01-20261208",
     "title": "Restore the finance payment-request product entry",
-    "status": "active",
+    "status": "completed",
     "formal_product_layer": "P1",
     "layer_target": "Construction finance role navigation and native payment-request entry authority",
     "module": [
@@ -49,6 +49,11 @@
       "Unrelated product menu cleanup"
     ],
     "rollback": "Revert the P1 policy and focused tests; the previous native menu facts and ACLs remain unchanged.",
+    "completion": {
+      "mainline": "PR #1159 squash-merged as bbae4c8704ec10276713f7e503182e937ced7496.",
+      "deployment": "daily main deployed at bbae4c8704ec10276713f7e503182e937ced7496, product version 1.0.0-rc.55.",
+      "user_acceptance": "practice_finance opened the payment-request list and new form without permission or contract errors."
+    },
     "run": ".agent/runs/PRACTICE-FINANCE-PAYMENT-ENTRY-AUTHORITY-01-20261208/run.json"
   }
 }

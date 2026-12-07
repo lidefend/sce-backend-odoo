@@ -74,9 +74,10 @@
   "runtime_acceptance": {
     "status": "passed",
     "candidate_revision": "f5f18830654fc115d044107f54549f0a8bee8ced",
+    "main_revision": "bbae4c8704ec10276713f7e503182e937ced7496",
     "environment": "practice",
     "database": "sc_tenant_practice_dev",
-    "frontend_build_sha256": "4b8d42982348d0f1755bc470d146093e1c49c8aa22a279aeeb9de6a0bf28bca8",
+    "frontend_build_sha256": "868574f3b742666aec1b9359d2ff0dd2a244bab2e1846958f37258e22543653c",
     "login": "practice_finance",
     "role_code": "finance",
     "company_id": 10,
@@ -89,11 +90,45 @@
     "report": ".runtime/practice-user-usage-20261208/finance-payment-entry-acceptance.json",
     "form_report": ".runtime/practice-user-usage-20261208/finance-payment-new-form.json"
   },
+  "integration": {
+    "pull_request": 1159,
+    "reviewed_head": "f3d709f80e73180af9b13fe726fbc2fb3f0f48a7",
+    "base_sha": "49241ee7e9f74a222eac7d703e3877f350b7b854",
+    "merge_commit": "bbae4c8704ec10276713f7e503182e937ced7496",
+    "merged_at": "2026-12-07T20:48:58Z",
+    "required_checks": {
+      "public_guard": "success",
+      "frontend_release_gate": "success",
+      "professional_quality_gate": "success",
+      "merge_policy_gate": "success"
+    }
+  },
+  "deployment": {
+    "environment": "daily",
+    "host": "sc-root",
+    "previous_revision": "078a2eb1b5a05f7f245acb766f371979a37d58e6",
+    "source_revision": "bbae4c8704ec10276713f7e503182e937ced7496",
+    "product_version": "1.0.0-rc.55",
+    "frontend_build_sha256": "868574f3b742666aec1b9359d2ff0dd2a244bab2e1846958f37258e22543653c",
+    "duties": [
+      "demo",
+      "platform_control",
+      "customer_tenant_practice"
+    ],
+    "release_report": ".runtime/final-acceptance/daily-deployed/release/main/bbae4c8704ec10276713f7e503182e937ced7496/release.json",
+    "status": "passed"
+  },
+  "completion": {
+    "batch": "passed",
+    "mainline": "merged via PR #1159 as bbae4c8704ec10276713f7e503182e937ced7496",
+    "deployment": "passed on daily main revision bbae4c8704ec10276713f7e503182e937ced7496; product version 1.0.0-rc.55",
+    "user_acceptance": "passed for the finance payment-request list and new-form entry under practice_finance in company 10; no business record was saved"
+  },
   "blockers": [],
-  "next_exact_step": "The focused fix is deployed to the practice tenant and the finance list/form journey passed at candidate f5f188306. Wait for GitHub Actions recovery, rerun the exact PR checks, then merge and release the accepted product tree to main.",
+  "next_exact_step": "Completed on daily main bbae4c870. Continue the practice tenant business journey from the now-valid payment-request form; do not create a second Scene or permission authority.",
   "id": "PRACTICE-FINANCE-PAYMENT-ENTRY-AUTHORITY-01-20261208",
   "branch": "fix/practice-finance-payment-entry-20261208",
-  "status": "verification_pending",
+  "status": "completed",
   "goal": ".agent/goals/PRACTICE-FINANCE-PAYMENT-ENTRY-AUTHORITY-01-20261208.yaml",
   "record": "docs/ops/iterations/practice_finance_payment_entry_authority_01_20261208.md"
 }
