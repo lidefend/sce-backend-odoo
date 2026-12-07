@@ -93,6 +93,12 @@ remain organizational facts and never grant permission.
 | Formal form core and Scene admission | PASS | 3 | `.runtime/role-capability-menu-authority/formal_form_scene_admission_r3.log` |
 | Workflow and backend selection contracts | PASS | 93 + 42 + 32 + 21 | `verify.ci.workflow.contract`, backend impact, path ownership and coverage registry |
 | Exact-candidate backend plan | PASS | plan | `.runtime/role-capability-menu-authority/backend_suite_plan_efac_worktree.log` |
+| Native navigation projection | PASS | 12 | `.runtime/role-capability-menu-authority/menu_authority_closure_diag10.log` |
+| Menu entry and publication consumers | PASS | 57 + 31 | `test_delivery_menu_entry_target.py`, `test_entry_publication_authority.py` |
+| Menu, Action, ACL and Scene closure | PASS | 14 | `.runtime/role-capability-menu-authority/menu_authority_closure_class_final.log` |
+| Capability authorization family | PASS | 22 | `.runtime/role-capability-menu-authority/menu_authority_capability_authorization.log` |
+| Business-role owning family | PASS | 92 | `.runtime/role-capability-menu-authority/menu_authority_business_role.log` |
+| Scene semantic supply | PASS | 66 | `test_action_only_scene_semantic_supply.py` |
 
 The local exact-candidate lane uses `repository.clean_history.candidate`, which scans
 the same complete candidate ancestry as the remote PR gate. The scheduled/public
@@ -131,8 +137,35 @@ them. The path is declared on `TestQueryCapabilityNativeAcl`, whose registered t
 executes the capability-registry family, so focused planning no longer reports an
 unmapped runtime input.
 
+### MENU-AUTHORITY-CLOSURE-01
+
+Navigation now consumes one request-scoped native projection. Odoo
+`_visible_menu_ids()` remains authoritative for action-backed menus, target
+model read access and admitted folder ancestors. Authorized actionless Scene
+leaves are added only when their own menu groups authorize them; ancestors are
+added only while every ancestor is authorized and no invisible action parent is
+bypassed. A disconnected node is never promoted to a root.
+
+`MenuFactService.entry_access()` now fails closed on native menu/action identity
+drift. An action-backed menu must point to the exact requested action; an
+actionless Scene carrier must resolve to a valid action and cannot be a shared
+parent container; a pure container cannot be presented as an executable action.
+
+Scene-to-menu group projection skips every menu with children. Container
+visibility is the explicit product capability-group union, while each child
+Scene or Action continues to own its own narrow permission fact. Container
+membership checks read the parent relation directly because Odoo's inverse
+`child_id` cache can be stale during data synchronization.
+
 ### Validation-Tool Exclusions
 
+- `verify.product.project_center.wave1.guard` is already stale at the exact
+  starting HEAD: it still expects the material and subcontract groups directly
+  under the project center while the committed product structure places them
+  under the supply-chain center. Reproducing the same guard against
+  `HEAD:menu_product_project_wave1.xml` yields the same seven findings. This
+  batch does not modify that file, and the current
+  `verify.product.primary_center.candidate.guard` passes.
 - `verify.frontend.dev.incremental.unit`: 374 of 376 tests passed. The two failures
   are existing real-Node TAP parser assertions unrelated to the changed entry-path
   selector; the affected selector test passed independently.

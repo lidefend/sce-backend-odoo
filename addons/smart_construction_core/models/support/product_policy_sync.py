@@ -1196,6 +1196,17 @@ class ScProductPolicy(models.Model):
                 # actionless are Scene-entry containers whose visibility may
                 # be projected from the target Action.
                 continue
+            self.env.cr.execute(
+                "SELECT 1 FROM ir_ui_menu WHERE parent_id = %s LIMIT 1",
+                (menu.id,),
+            )
+            if self.env.cr.fetchone():
+                # A folder with children is a shared native navigation
+                # container, not a Scene-entry carrier. Projecting one child
+                # action's groups onto it would shrink or widen every sibling
+                # entry and break Odoo's native ancestor rule.
+                skipped += 1
+                continue
             if len(action_xmlids) != 1:
                 # A native actionless container may be shared by several
                 # scenes. It is not itself a single-entry permission carrier;

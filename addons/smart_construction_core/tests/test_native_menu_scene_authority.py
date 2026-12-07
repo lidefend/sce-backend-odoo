@@ -41,7 +41,7 @@ class TestNativeMenuSceneAuthority(TransactionCase):
 
         return MenuFactService(
             user.with_user(user).env
-        ).export_authorized_menu_facts().flat
+        ).export_navigation_menu_facts().flat
 
     def _entry_access(self, user, menu_xmlid, action_xmlid):
         from odoo.addons.smart_core.delivery.menu_fact_service import MenuFactService
@@ -50,6 +50,62 @@ class TestNativeMenuSceneAuthority(TransactionCase):
             menu_xmlid=menu_xmlid,
             action_xmlid=action_xmlid,
         )
+
+    @classmethod
+    def _service(cls, user):
+        from odoo.addons.smart_core.delivery.menu_fact_service import MenuFactService
+
+        return MenuFactService(user.with_user(user).env)
+
+    @classmethod
+    def _navigation_diagnostic(cls, user, menu):
+        service = cls._service(user)
+        visible_ids = service._visible_menu_ids(service.env["ir.ui.menu"])
+        authorized_ids = service._authorized_menu_ids()
+        carrier_ids = service._authorized_scene_carrier_menu_ids(
+            authorized_ids,
+        )
+        navigation_ids = service._navigation_menu_ids()
+        parent_chain = []
+        cursor = menu
+        while cursor:
+            parent_chain.append({
+                "menu_id": cursor.id,
+                "menu_xmlid": cursor.get_external_id().get(cursor.id),
+                "has_action": bool(cursor.action),
+                "active": bool(cursor.active),
+                "in_visible": cursor.id in visible_ids,
+                "in_authorized": cursor.id in authorized_ids,
+                "groups": sorted(
+                    xmlid
+                    for xmlid in cursor.groups_id.get_external_id().values()
+                    if xmlid
+                ),
+            })
+            cursor = cursor.parent_id
+        return {
+            "menu_id": menu.id,
+            "menu_xmlid": menu.get_external_id().get(menu.id),
+            "parent_id": menu.parent_id.id,
+            "parent_xmlid": (
+                menu.parent_id.get_external_id().get(menu.parent_id.id)
+                if menu.parent_id else ""
+            ),
+            "menu_in_visible": menu.id in visible_ids,
+            "menu_in_authorized": menu.id in authorized_ids,
+            "menu_in_carrier": menu.id in carrier_ids,
+            "menu_in_navigation": menu.id in navigation_ids,
+            "visible_ids": sorted(visible_ids),
+            "authorized_ids": sorted(authorized_ids),
+            "carrier_ids": sorted(carrier_ids),
+            "navigation_ids": sorted(navigation_ids),
+            "parent_chain": parent_chain,
+            "user_groups": sorted(
+                xmlid
+                for xmlid in user.groups_id.get_external_id().values()
+                if xmlid
+            ),
+        }
 
     @staticmethod
     def _matrix_menu_ids(matrix):
@@ -90,16 +146,30 @@ class TestNativeMenuSceneAuthority(TransactionCase):
         self.assertEqual(set(menu.groups_id.ids), before_groups)
 
     def test_shared_actionless_container_keeps_native_visibility(self):
-        menu = self.env.ref(
-            "smart_construction_core.menu_sc_finance_center"
+        menus = (
+            self.env.ref("smart_construction_core.menu_sc_project_center"),
+            self.env.ref("smart_construction_core.menu_sc_contract_center"),
         )
-        self.assertFalse(menu.action)
-        before_groups = set(menu.groups_id.ids)
+        before_groups = {}
+        for menu in menus:
+            xmlid = menu.get_external_id().get(menu.id)
+            with self.subTest(menu=xmlid):
+                self.assertFalse(menu.action)
+                self.env.cr.execute(
+                    "SELECT 1 FROM ir_ui_menu WHERE parent_id = %s LIMIT 1",
+                    (menu.id,),
+                )
+                self.assertTrue(
+                    self.env.cr.fetchone(),
+                    (xmlid, menu.id),
+                )
+                before_groups[menu.id] = set(menu.groups_id.ids)
         result = self.env[
             "sc.product.policy"
         ].apply_scene_menu_action_group_parity()
-        self.assertGreaterEqual(result["skipped"], 1)
-        self.assertEqual(set(menu.groups_id.ids), before_groups)
+        self.assertGreaterEqual(result["skipped"], len(menus))
+        for menu in menus:
+            self.assertEqual(set(menu.groups_id.ids), before_groups[menu.id])
 
     def test_quality_and_safety_capabilities_own_native_entries_and_acl(self):
         quality_read = self.env.ref(
@@ -131,8 +201,30 @@ class TestNativeMenuSceneAuthority(TransactionCase):
             "smart_construction_core.menu_sc_safety_issue",
             "smart_construction_core.action_sc_safety_issue",
         )
-        self.assertTrue(quality_access["allowed"], quality_access)
-        self.assertTrue(safety_access["allowed"], safety_access)
+        self.assertTrue(
+            quality_access["allowed"],
+            (
+                quality_access,
+                self._navigation_diagnostic(
+                    quality_read_user,
+                    self.env.ref(
+                        "smart_construction_core.menu_sc_quality_issue"
+                    ),
+                ),
+            ),
+        )
+        self.assertTrue(
+            safety_access["allowed"],
+            (
+                safety_access,
+                self._navigation_diagnostic(
+                    safety_read_user,
+                    self.env.ref(
+                        "smart_construction_core.menu_sc_safety_issue"
+                    ),
+                ),
+            ),
+        )
 
         quality_issue = self.env["sc.quality.issue"].with_user(quality_read_user)
         quality_rectification = self.env["sc.quality.rectification"].with_user(
@@ -185,7 +277,17 @@ class TestNativeMenuSceneAuthority(TransactionCase):
             ),
         ):
             access = self._entry_access(reader, menu_xmlid, action_xmlid)
-            self.assertTrue(access["allowed"], (menu_xmlid, access))
+            self.assertTrue(
+                access["allowed"],
+                (
+                    menu_xmlid,
+                    access,
+                    self._navigation_diagnostic(
+                        reader,
+                        self.env.ref(menu_xmlid),
+                    ),
+                ),
+            )
 
         reader_model = self.env["sc.settlement.order"].with_user(reader)
         operator_model = self.env["sc.settlement.order"].with_user(operator)
@@ -209,7 +311,18 @@ class TestNativeMenuSceneAuthority(TransactionCase):
             "smart_construction_core.menu_sc_project_management_scene",
             "smart_construction_core.action_project_dashboard",
         )
-        self.assertTrue(project_access["allowed"], project_access)
+        self.assertTrue(
+            project_access["allowed"],
+            (
+                project_access,
+                self._navigation_diagnostic(
+                    self.project_user,
+                    self.env.ref(
+                        "smart_construction_core.menu_sc_project_management_scene"
+                    ),
+                ),
+            ),
+        )
         self.assertEqual(project_access["entry_kind"], "scene")
         self.assertFalse(finance_access["allowed"], finance_access)
 
@@ -219,10 +332,12 @@ class TestNativeMenuSceneAuthority(TransactionCase):
 
         project_rows = self._fact_rows(self.project_user)
         project_menu_ids = {row["menu_id"] for row in project_rows}
+        matrix_service = CapabilityMatrixService(
+            self.project_user.with_user(self.project_user).env
+        )
+        matrix = matrix_service.build_matrix()
         matrix_ids = self._matrix_menu_ids(
-            CapabilityMatrixService(
-                self.project_user.with_user(self.project_user).env
-            ).build_matrix()
+            matrix
         )
         portal_rows = PortalDashboardService(
             self.project_user.with_user(self.project_user).env
@@ -235,7 +350,17 @@ class TestNativeMenuSceneAuthority(TransactionCase):
         project_menu = self.env.ref(
             "smart_construction_core.menu_sc_project_project"
         )
-        self.assertIn(dashboard_menu.id, matrix_ids)
+        self.assertIn(
+            dashboard_menu.id,
+            matrix_ids,
+            {
+                "fact_rows": sorted(project_menu_ids),
+                "matrix_rows": sorted(matrix_ids),
+                "scene_target": matrix_service._scene_targets_by_menu().get(
+                    dashboard_menu.get_external_id().get(dashboard_menu.id)
+                ),
+            },
+        )
         self.assertIn(project_menu.id, project_menu_ids)
         self.assertIn(project_menu.id, matrix_ids)
         self.assertIn("project_work", portal_keys)
@@ -261,6 +386,122 @@ class TestNativeMenuSceneAuthority(TransactionCase):
         )
         self.assertFalse(access["allowed"])
         self.assertEqual(access["reason_code"], "NATIVE_ACTION_MISSING")
+
+    def test_native_action_menu_rejects_a_different_requested_action(self):
+        menu = self.env.ref(
+            "smart_construction_core.menu_sc_project_project"
+        )
+        wrong_action = self.env.ref(
+            "smart_construction_core.action_payment_request"
+        )
+        self.assertTrue(menu.action)
+        self.assertNotEqual(menu.action, wrong_action)
+        access = self._entry_access(
+            self.project_user,
+            "smart_construction_core.menu_sc_project_project",
+            "smart_construction_core.action_payment_request",
+        )
+        self.assertFalse(access["allowed"], access)
+        self.assertEqual(access["reason_code"], "NATIVE_MENU_ACTION_MISMATCH")
+        self.assertEqual(access["action_id"], menu.action.id)
+
+    def test_action_groups_cannot_bypass_target_model_acl(self):
+        group = self.env["res.groups"].create({
+            "name": "Menu model ACL denied",
+        })
+        user = self._user("native_menu_model_denied", group)
+        target_model = "sc.tenant.company.registration"
+        self.assertFalse(
+            self.env[target_model]
+            .with_user(user)
+            .check_access_rights("read", raise_exception=False)
+        )
+        action = self.env["ir.actions.act_window"].create({
+            "name": "Model ACL denied action",
+            "res_model": target_model,
+            "view_mode": "tree,form",
+            "groups_id": [(6, 0, group.ids)],
+        })
+        menu = self.env["ir.ui.menu"].create({
+            "name": "Model ACL denied menu",
+            "action": f"{action._name},{action.id}",
+            "groups_id": [(6, 0, group.ids)],
+        })
+        service = self._service(user)
+        self.assertNotIn(
+            menu.id,
+            {row["menu_id"] for row in service.export_navigation_menu_facts().flat},
+        )
+        access = service.entry_access(
+            menu_id=menu.id,
+            action_id=action.id,
+            access_mode="read",
+        )
+        self.assertFalse(access["allowed"], access)
+        self.assertEqual(access["reason_code"], "NATIVE_MODEL_ACL_DENIED")
+
+    def test_denied_parent_does_not_promote_its_allowed_child(self):
+        denied_parent_group = self.env["res.groups"].create({
+            "name": "Denied native parent",
+        })
+        parent = self.env["ir.ui.menu"].create({
+            "name": "Denied parent",
+            "groups_id": [(6, 0, denied_parent_group.ids)],
+        })
+        action = self.env["ir.actions.act_window"].create({
+            "name": "Allowed child action",
+            "res_model": "project.project",
+            "view_mode": "tree,form",
+            "groups_id": [(6, 0, self.project_group.ids)],
+        })
+        child = self.env["ir.ui.menu"].create({
+            "name": "Allowed child menu",
+            "parent_id": parent.id,
+            "action": f"{action._name},{action.id}",
+            "groups_id": [(6, 0, self.project_group.ids)],
+        })
+        service = self._service(self.project_user)
+        self.assertIn(
+            child.id,
+            set(self.env["ir.ui.menu"].with_user(
+                self.project_user
+            )._visible_menu_ids()),
+        )
+        self.assertNotIn(
+            child.id,
+            {row["menu_id"] for row in service.export_navigation_menu_facts().flat},
+        )
+        access = service.entry_access(
+            menu_id=child.id,
+            action_id=action.id,
+            access_mode="read",
+        )
+        self.assertFalse(access["allowed"], access)
+        self.assertEqual(access["reason_code"], "NATIVE_MENU_NOT_VISIBLE")
+
+    def test_actionless_container_cannot_be_an_action_entry(self):
+        container = self.env.ref(
+            "smart_construction_core.menu_sc_finance_center"
+        )
+        action = self.env.ref(
+            "smart_construction_core.action_payment_request"
+        )
+        self.assertFalse(container.action)
+        self.env.cr.execute(
+            "SELECT 1 FROM ir_ui_menu WHERE parent_id = %s LIMIT 1",
+            (container.id,),
+        )
+        self.assertTrue(self.env.cr.fetchone())
+        access = self._service(self.env.user).entry_access(
+            menu_id=container.id,
+            action_id=action.id,
+            access_mode="read",
+        )
+        self.assertFalse(access["allowed"], access)
+        self.assertEqual(
+            access["reason_code"],
+            "NATIVE_CONTAINER_NOT_ACTION_ENTRY",
+        )
 
     def test_no_parallel_menu_permission_algorithm_remains(self):
         module = Path(__file__).resolve().parents[1]

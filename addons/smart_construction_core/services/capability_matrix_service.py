@@ -12,7 +12,7 @@ class CapabilityMatrixService:
         from odoo.addons.smart_core.delivery.menu_fact_service import MenuFactService
 
         menu_facts = MenuFactService(self.env)
-        facts = menu_facts.export_authorized_menu_facts()
+        facts = menu_facts.export_navigation_menu_facts()
         scene_targets = self._scene_targets_by_menu()
         sections = []
 

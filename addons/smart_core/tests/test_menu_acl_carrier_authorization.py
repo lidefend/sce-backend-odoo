@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Navigation authorization reads ACL-visible menu carriers, not renderables.
+"""Navigation consumes one native projection for action and Scene entries.
 
 Regression pin for a declared product carrier that carries no action (a
 scene-entry page such as the role home).  Odoo's ``_visible_menu_ids`` is
@@ -8,10 +8,11 @@ or that are ancestors of one.  Using that renderable set as the *authorization*
 authority made one declared menu unobservable and silently dropped it from the
 delivered navigation even though the request user's groups allow the menu node.
 
-The two questions are separate:
+The final navigation projection is one request-level fact set:
 
-* rendering   -> "which action menus would Odoo show"  (``export_visible_menu_facts``)
-* authorization -> "do this user's groups allow this carrier"  (``export_authorized_menu_facts``)
+* Odoo ``_visible_menu_ids`` for action-backed menus and their native ancestors;
+* authorized actionless Scene leaves plus only their authorized ancestors;
+* no promotion of a leaf whose parent is absent from the projection.
 """
 
 from __future__ import annotations
@@ -41,23 +42,19 @@ CARRIER = {
 
 
 class _FactServiceDouble:
-    """Module double: the two exports deliberately answer different questions."""
+    """Module double for the unified navigation export."""
 
-    renderable_tree: list[dict] = []
-    authorized_tree: list[dict] = []
-    visible_export_calls = 0
-    authorized_export_calls = 0
+    navigation_tree: list[dict] = []
+    navigation_export_calls = 0
 
     def __init__(self, env):
         self.env = env
 
-    def export_visible_menu_facts(self):
-        type(self).visible_export_calls += 1
-        return SimpleNamespace(tree=[dict(node) for node in type(self).renderable_tree])
-
-    def export_authorized_menu_facts(self):
-        type(self).authorized_export_calls += 1
-        return SimpleNamespace(tree=[dict(node) for node in type(self).authorized_tree])
+    def export_navigation_menu_facts(self):
+        type(self).navigation_export_calls += 1
+        return SimpleNamespace(
+            tree=[dict(node) for node in type(self).navigation_tree]
+        )
 
 
 def _load_authorization_native_nav():
@@ -125,10 +122,22 @@ def _load_menu_fact_service():
 
 
 class _Menu:
-    def __init__(self, id, groups=(), parent_path=""):
+    def __init__(
+        self,
+        id,
+        groups=(),
+        parent_path="",
+        *,
+        parent=None,
+        action=None,
+        children=(),
+    ):
         self.id = id
         self.groups_id = set(groups)
         self.parent_path = parent_path
+        self.parent_id = SimpleNamespace(id=parent) if parent else False
+        self.action = action
+        self.child_id = list(children)
 
 
 class _Recordset:
@@ -148,6 +157,9 @@ class _Recordset:
     def filtered(self, predicate):
         return _Recordset([row for row in self._rows if predicate(row)])
 
+    def exists(self):
+        return self
+
     def sudo(self):
         return self
 
@@ -164,6 +176,29 @@ class _MenuModel:
 
     def search(self, domain):
         return _Recordset(self._rows)
+
+    def search_count(self, domain):
+        parent_id = next(
+            (
+                value for field, operator, value in domain
+                if field == "parent_id" and operator == "="
+            ),
+            None,
+        )
+        return sum(
+            1
+            for row in self._rows
+            if row.parent_id and row.parent_id.id == parent_id
+        )
+
+    def browse(self, ids):
+        wanted = {int(value) for value in ids}
+        return _Recordset(
+            [row for row in self._rows if int(row.id) in wanted]
+        )
+
+    def exists(self):
+        return self
 
     def sudo(self):
         return self
@@ -192,8 +227,7 @@ class MenuAclCarrierAuthorizationTests(unittest.TestCase):
     # --- the consumption contract -------------------------------------------
 
     def test_declared_actionless_carrier_reaches_the_authorized_surface(self):
-        _FactServiceDouble.renderable_tree = []
-        _FactServiceDouble.authorized_tree = [CARRIER]
+        _FactServiceDouble.navigation_tree = [CARRIER]
         instance = object.__new__(self.authorization)
         instance.env = SimpleNamespace()
         nodes = self.authorization._authorization_native_nav(
@@ -201,10 +235,8 @@ class MenuAclCarrierAuthorizationTests(unittest.TestCase):
         )
         self.assertEqual([node["menu_xmlid"] for node in nodes], [CARRIER_XMLID])
 
-    def test_renderable_menus_are_not_the_authorization_authority(self):
-        """A menu Odoo can render is not by itself an authorization grant."""
-        _FactServiceDouble.renderable_tree = [CARRIER]
-        _FactServiceDouble.authorized_tree = []
+    def test_navigation_consumes_the_unified_native_projection(self):
+        _FactServiceDouble.navigation_tree = []
         instance = object.__new__(self.authorization)
         instance.env = SimpleNamespace()
         nodes = self.authorization._authorization_native_nav(
@@ -212,30 +244,24 @@ class MenuAclCarrierAuthorizationTests(unittest.TestCase):
         )
         self.assertEqual(nodes, [])
 
-    def test_surface_without_exposure_policy_keeps_the_given_native_nav(self):
-        _FactServiceDouble.renderable_tree = []
-        _FactServiceDouble.authorized_tree = []
+    def test_missing_request_environment_keeps_the_supplied_native_nav(self):
+        _FactServiceDouble.navigation_tree = []
         instance = object.__new__(self.authorization)
-        instance.env = SimpleNamespace()
+        instance.env = None
         given = [{"menu_id": 7, "children": []}]
         nodes = self.authorization._authorization_native_nav(instance, {}, given)
         self.assertEqual(nodes, given)
 
-    def test_menu_fact_exports_are_reused_within_one_service_instance(self):
-        _FactServiceDouble.visible_export_calls = 0
-        _FactServiceDouble.authorized_export_calls = 0
+    def test_navigation_fact_export_is_reused_within_one_service_instance(self):
+        _FactServiceDouble.navigation_export_calls = 0
         instance = object.__new__(self.authorization)
         instance.env = SimpleNamespace()
 
-        visible_first = self.authorization._menu_fact_snapshot(instance, "visible")
-        visible_second = self.authorization._menu_fact_snapshot(instance, "visible")
-        authorized_first = self.authorization._menu_fact_snapshot(instance, "authorized")
-        authorized_second = self.authorization._menu_fact_snapshot(instance, "authorized")
+        first = self.authorization._menu_fact_snapshot(instance, "navigation")
+        second = self.authorization._menu_fact_snapshot(instance, "navigation")
 
-        self.assertIs(visible_first, visible_second)
-        self.assertIs(authorized_first, authorized_second)
-        self.assertEqual(_FactServiceDouble.visible_export_calls, 1)
-        self.assertEqual(_FactServiceDouble.authorized_export_calls, 1)
+        self.assertIs(first, second)
+        self.assertEqual(_FactServiceDouble.navigation_export_calls, 1)
 
     # --- the ACL filter itself ---------------------------------------------
 
@@ -258,21 +284,13 @@ class MenuAclCarrierAuthorizationTests(unittest.TestCase):
         ]
         self.assertEqual(self._authorized_ids(rows, groups={77}), {1})
 
-    def test_granted_carrier_survives_a_folder_its_groups_deny(self):
-        """A granted leaf is authorized even under a granted-to-another-role folder.
-
-        This mirrors Odoo's own ``_visible_menu_ids``, which filters each node by
-        its *own* groups and only lifts folders it also granted. Requiring the
-        whole ancestor chain here would be stricter than the platform and
-        silently dropped the released chart-of-accounts entry
-        (``account.menu_action_account_form``), whose parent configuration folder
-        is granted to the accounting manager role only.
-        """
+    def test_scene_carrier_under_denied_parent_is_not_promoted(self):
         rows = [
             _Menu(1, groups=(55,), parent_path="1/"),
-            _Menu(1004, parent_path="1/1004/"),
+            _Menu(1004, parent=1, parent_path="1/1004/"),
         ]
-        self.assertEqual(self._authorized_ids(rows, groups={77}), {1004})
+        service = self.fact_service.MenuFactService(_Env(rows, groups={77}))
+        self.assertEqual(service._navigation_menu_ids(), set())
 
     def test_denied_folder_itself_is_never_authorized(self):
         rows = [
@@ -285,13 +303,34 @@ class MenuAclCarrierAuthorizationTests(unittest.TestCase):
         rows = [_Menu(1004, groups=(99,), parent_path="1004/")]
         self.assertEqual(self._authorized_ids(rows, groups={99}), set())
 
-    def test_export_documents_both_questions(self):
-        for name, token in (
-            ("export_visible_menu_facts", "action-bearing"),
-            ("export_authorized_menu_facts", "groups actually authorize"),
-        ):
-            doc = getattr(self.fact_service.MenuFactService, name).__doc__ or ""
-            self.assertIn(token, doc, "%s docstring lost its distinction" % name)
+    def test_actionless_scene_carrier_and_authorized_ancestor_are_connected(self):
+        rows = [
+            _Menu(1, parent_path="1/"),
+            _Menu(1004, parent=1, parent_path="1/1004/"),
+        ]
+        service = self.fact_service.MenuFactService(_Env(rows, groups={77}))
+        self.assertEqual(service._navigation_menu_ids(), {1, 1004})
+
+    def test_action_menu_without_parent_is_not_promoted(self):
+        rows = [
+            _Menu(1, groups=(55,), parent_path="1/"),
+            _Menu(
+                1004,
+                parent=1,
+                action="ir.actions.act_window,42",
+                parent_path="1/1004/",
+            ),
+        ]
+        service = self.fact_service.MenuFactService(_Env(rows, groups={77}))
+        service._visible_menu_ids = lambda _menu_model: {1004}
+        self.assertEqual(service._navigation_menu_ids(), set())
+
+    def test_navigation_export_has_one_documented_contract(self):
+        doc = (
+            self.fact_service.MenuFactService.export_navigation_menu_facts.__doc__
+            or ""
+        )
+        self.assertIn("Unified request projection", doc)
 
 
 if __name__ == "__main__":
