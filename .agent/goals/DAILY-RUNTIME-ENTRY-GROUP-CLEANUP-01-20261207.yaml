@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "DAILY-RUNTIME-ENTRY-GROUP-CLEANUP-01-20261207",
+    "title": "Repair historical entry-group cleanup for daily runtime module upgrade",
+    "status": "active",
+    "formal_product_layer": "P1",
+    "layer_target": "construction product menu and action permission cleanup",
+    "module": [
+      "smart_construction_core"
+    ],
+    "standard_vs_user_specific": "standard_product_upgrade_compatibility",
+    "objective": "Remove retired entry visibility groups from concrete Odoo action models without querying groups_id on the abstract ir.actions.actions model.",
+    "why_here": "The retired entry-carrier cleanup is construction-product data governance in smart_construction_core.",
+    "why_not_elsewhere": [
+      "Odoo native action models remain the authority for their own fields.",
+      "The deployment orchestrator must not implement product permission semantics.",
+      "The frontend has no role in historical permission cleanup."
+    ],
+    "blast_radius": {
+      "paths": [
+        "addons/smart_construction_core/models/support/product_policy_sync.py",
+        "addons/smart_construction_core/tests/test_native_menu_scene_authority.py"
+      ],
+      "product_behavior": "Historical module upgrades can detach and delete retired entry groups from menus, concrete actions, parent groups and record rules."
+    },
+    "acceptance": [
+      "Cleanup queries only concrete action models that declare groups_id.",
+      "A historical entry group is detached from a concrete act_window action and deleted successfully.",
+      "Affected pristine upgrade reaches installed module states on demo and practice.",
+      "The exact mainline release completes all remaining steps and serves the exact source revision."
+    ],
+    "exclusions": [
+      "Redesigning Odoo ACL or action models",
+      "Changing product role semantics",
+      "Deploying before the repaired candidate passes exact-head checks",
+      "Writing persistent customer data outside the governed daily deployment"
+    ],
+    "rollback": "Restore the exact prior mainline revision and duty environment backups if the repaired deployment fails.",
+    "run": ".agent/runs/DAILY-RUNTIME-ENTRY-GROUP-CLEANUP-01-20261207/run.json"
+  }
+}

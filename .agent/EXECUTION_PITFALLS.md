@@ -956,3 +956,11 @@
 - 必须：Route each included audit to focused_orm_files or focused_python_files using its declared or inventoried kind; never infer the lane from audit inclusion alone.
 - 验证：make verify.ci.workflow.contract (93 tests) and focused planner replay showed smart_construction_scene only in focused_python_files, with --orm-files returning no entries.
 - 来源：PR #1154 backend_suite(2) at e0abcd8b2; planner fix in ebea7b45a
+
+### PIT-118 — Historical entry-group cleanup must use concrete action models
+
+- 现象：Exact-main daily deployment upgraded platform control but demo and practice failed while loading menu_action_group_parity.xml.
+- 根因：cleanup_entry_visibility_groups searched groups_id on abstract ir.actions.actions, which does not declare that field.
+- 必须：Historical action permission cleanup must enumerate concrete action models and query groups_id only when the model declares it; preserve the fail-closed unlink path.
+- 验证：TestNativeMenuSceneAuthority.test_cleanup_retired_entry_groups_uses_concrete_action_models plus the full menu-scene authority ORM class, then exact-head deployment upgrade.
+- 来源：Daily main release 187a2340bd7356697664134aa27a17a995f0250a failed at menu_action_group_parity.xml cleanup_entry_visibility_groups with ValueError Invalid field ir.actions.actions.groups_id.
