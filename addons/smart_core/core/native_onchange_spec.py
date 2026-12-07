@@ -145,6 +145,28 @@ def onchange_native_child(parent, parent_values, parent_spec, block, parent_id=0
     return _evaluate_native_child(parent, parent_values, parent_spec, block, parent_id, initialize=False)
 
 
+def _native_child_inverse_name(parent, child, relation_field):
+    """Resolve the native child link, including delegated parent models."""
+    parent_models = {parent._name}
+    inherits = getattr(parent, "_inherits", None)
+    if isinstance(inherits, dict):
+        parent_models.update(inherits)
+    candidates = [
+        name
+        for name, field in child._fields.items()
+        if field.type == "many2one" and field.comodel_name in parent_models
+    ]
+    declared = (
+        getattr(relation_field, "inverse_name", None)
+        or getattr(relation_field, "relation_field", None)
+    )
+    if declared in candidates:
+        return declared
+    if len(candidates) == 1:
+        return candidates[0]
+    return None
+
+
 def _evaluate_native_child(parent, parent_values, parent_spec, block, parent_id, *, initialize):
     """Run child ORM semantics with the authorized parent view and inverse."""
     keys = {'field', 'fields', 'values'} if initialize else {'field', 'fields', 'values', 'changed_fields', 'record_id'}
@@ -158,9 +180,15 @@ def _evaluate_native_child(parent, parent_values, parent_spec, block, parent_id,
         raise NativeOnchangeSpecError('child relation absent from authorized parent view')
     child = parent.env[field.comodel_name]
     child.check_access_rights('read')
-    inverse = field.inverse_name
+    inverse = _native_child_inverse_name(parent, child, field)
     inverse_field = child._fields.get(inverse)
-    if not inverse_field or inverse_field.type != 'many2one' or inverse_field.comodel_name != parent._name:
+    parent_models = {parent._name, *(getattr(parent, "_inherits", None) or {})}
+    if (
+        not inverse
+        or not inverse_field
+        or inverse_field.type != 'many2one'
+        or inverse_field.comodel_name not in parent_models
+    ):
         raise NativeOnchangeSpecError('invalid inverse relation')
     allowed = parent_spec[name].get('fields', {})
     if len(set(names)) != len(names) or any(n not in allowed or n in ('id', inverse) for n in names):

@@ -988,3 +988,11 @@
 - 必须：For native x2many onchange specs, every monetary field must admit its declared readable currency field even when that currency field is intentionally absent from the rendered tree; keep unknown fields and denied reads fail-closed.
 - 验证：Run verify.onchange.feedback_evaluation.unit with a child initialization containing a monetary field and its currency wire field, then rerun the Practice contract-line journey after exact-branch deployment.
 - 来源：Practice 9e398a2b contract-line add api.onchange 422 ONCHANGE_SPEC_INVALID; request child fields included currency_id but view_id 1581 spec omitted it
+
+### PIT-122 — Related one2many child onchange must resolve delegated inverse
+
+- 现象：Practice contract-line initialization still returned ONCHANGE_SPEC_INVALID after admitting currency_id because construction.contract.expense.line_ids has inverse_name=None; the real link is construction.contract.line.contract_id on the delegated parent model.
+- 根因：The native child evaluator read only the related one2many field inverse_name and required the inverse comodel to equal the leaf model name, which excludes the inherited parent model declared in _inherits.
+- 必须：Resolve a native child inverse from the declared relation metadata or a unique child many2one whose comodel is the leaf parent or one of its _inherits bases; reject ambiguous or unrelated inverses.
+- 验证：Run verify.onchange.feedback_evaluation.unit with a delegated parent model whose one2many inverse points to the inherited base, then rerun the Practice contract-line journey after exact-SHA deployment.
+- 来源：Practice 456f954ab new contract line api.onchange 422; construction.contract.expense._fields.line_ids inverse_name=None, related=contract_id.line_ids; construction.contract.line.contract_id targets construction.contract

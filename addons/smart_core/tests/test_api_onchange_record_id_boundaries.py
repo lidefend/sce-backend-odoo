@@ -449,6 +449,40 @@ class TestApiOnchangeRecordIdBoundaries(unittest.TestCase):
             },
         )
 
+    def test_child_initialization_resolves_delegated_parent_inverse(self):
+        parent = _OnchangeModel()
+        parent._name = 'x.expense'
+        parent._inherits = {'x.model': 'contract_id'}
+        child = _LineModel()
+        child._fields = {
+            'contract_id': _Field('many2one', 'x.model'),
+            'currency_id': _Field('many2one', 'res.currency'),
+            'price_contract': _Field('monetary', currency_field='currency_id'),
+        }
+        parent._fields = {'line_ids': _Field('one2many', 'x.line')}
+        parent.env = _Env({'x.line': child})
+        params = {
+            'model': 'x.expense',
+            'values': {},
+            'changed_fields': [],
+            'child_initialization': {
+                'field': 'line_ids',
+                'fields': ['price_contract', 'currency_id'],
+                'values': {'price_contract': 0.0},
+            },
+        }
+        with patch.object(child, 'onchange', create=True, return_value={'value': {}}) as native:
+            result = self.module.ApiOnchangeHandler(env=_Env({'x.expense': parent}), params=params).handle()
+        self.assertTrue(result['ok'], result)
+        native.assert_called_once_with(
+            {'price_contract': 0.0, 'contract_id': {}},
+            [],
+            {
+                'currency_id': {'fields': {'display_name': {}}},
+                'price_contract': {},
+            },
+        )
+
     def test_child_initialization_rejects_invalid_scope(self):
         for block in [
             {'field': 'missing', 'fields': ['name'], 'values': {}},
