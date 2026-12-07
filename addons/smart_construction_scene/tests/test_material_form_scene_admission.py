@@ -46,14 +46,22 @@ class TestMaterialFormSceneAdmission(BusinessTransactionCase):
             self.env,
             su_env=self.env["ir.model"].sudo().env,
         )._scene_declarations()
-        material_scene = next(
-            row
-            for row in declarations
-            if str(row.get("code") or row.get("key") or "") == "material.inbound"
+        self.assertFalse(
+            any(
+                str(row.get("code") or row.get("key") or "") == "material.inbound"
+                for row in declarations
+            )
         )
+        from odoo.addons.smart_core.delivery.scene_shell_compiler import native_delegate_scene_key
+        menu = self.env.ref("smart_construction_core.menu_sc_material_inbound")
         self.assertEqual(
-            material_scene["target"]["action_xmlid"],
-            "smart_construction_core.action_sc_material_inbound_handling",
+            native_delegate_scene_key(
+                menu_id=menu.id,
+                action_id=action.id,
+                menu_xmlid=menu.get_external_id().get(menu.id),
+                action_xmlid=action.get_external_id().get(action.id),
+            ),
+            "entry.smart_construction_core.menu_sc_material_inbound",
         )
 
         data, _description = PageAssembler(

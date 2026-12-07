@@ -16,8 +16,6 @@ def build(scene_key: str = "contract.center", runtime: dict | None = None, conte
     }
     fallback_strategy = {
         "type": "native_menu_compat",
-        "menu_xmlid": "smart_construction_core.menu_sc_contract_center",
-        "action_xmlid": "smart_construction_core.action_construction_contract_my",
         "reason": "keep native contract root menu/action available while contract.center remains canonical root owner",
     }
     return {
@@ -37,7 +35,7 @@ def build(scene_key: str = "contract.center", runtime: dict | None = None, conte
         "next_scene_route": "/s/contracts.workspace",
         "delivery_handoff": build_direct_runtime_handoff(
             family="contracts",
-            user_entry="menu:smart_construction_core.menu_sc_contract_center",
+            user_entry=f"scene:{scene_key}",
             final_scene="contract.center",
             primary_action=primary_action,
             required_provider="construction.contract_center_provider.v1|construction.contracts_workspace_provider.v1",

@@ -286,6 +286,7 @@
     "audit/ci-validation-close-02-20261206": ".agent/runs/CI-VALIDATION-CLOSE-02-20261206/run.json",
     "audit/ci-validation-close-03-20261206": ".agent/runs/CI-VALIDATION-CLOSE-03-20261206/run.json",
     "fix/daily-published-face-test-order-20261206": ".agent/runs/DAILY-RUNTIME-PUBLISHED-FACE-TEST-ORDER-01-20261206/run.json",
-    "fix/daily-runtime-entry-group-cleanup-20261207": ".agent/runs/DAILY-RUNTIME-ENTRY-GROUP-CLEANUP-01-20261207/run.json"
+    "fix/daily-runtime-entry-group-cleanup-20261207": ".agent/runs/DAILY-RUNTIME-ENTRY-GROUP-CLEANUP-01-20261207/run.json",
+    "fix/scene-business-fact-projection-20261207": ".agent/runs/SCENE-BUSINESS-FACT-PROJECTION-01-20261207/run.json"
   }
 }

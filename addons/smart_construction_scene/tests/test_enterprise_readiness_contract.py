@@ -76,6 +76,22 @@ class ControlledEnv:
         self.role_user_count = role_user_count
         self.user = types.SimpleNamespace(id=9)
         self.cr = types.SimpleNamespace(now=lambda: "2026-11-20T00:00:00Z")
+        self._enterprise_view = types.SimpleNamespace(
+            id=501,
+            get_external_id=lambda: {
+                501: "smart_construction_core.view_sc_enterprise_initialization_form",
+            },
+        )
+        self._enterprise_action = types.SimpleNamespace(
+            view_id=self._enterprise_view,
+            sudo=lambda: self._enterprise_action,
+        )
+
+    def ref(self, xmlid, raise_if_not_found=False):
+        del raise_if_not_found
+        if xmlid == "smart_construction_core.action_sc_enterprise_initialization":
+            return self._enterprise_action
+        return None
 
     def __getitem__(self, model):
         if model == "res.company":

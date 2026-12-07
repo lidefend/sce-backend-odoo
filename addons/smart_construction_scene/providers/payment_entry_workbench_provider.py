@@ -9,17 +9,13 @@ from odoo.addons.smart_construction_scene.services.workflow_rollout_handoff impo
 def build(scene_key: str = "finance.payment_requests", runtime: dict | None = None, context: dict | None = None) -> dict:
     _ = context or {}
     runtime_payload = runtime or {}
-    canonical_action = "smart_construction_core.action_payment_request_pay"
-    compatibility_action = "smart_construction_core.action_payment_request_pay"
     primary_action = {
         "label": "进入付款申请",
-        "action_xmlid": canonical_action,
         "semantic": "payment_request_personal_entry",
     }
     fallback_strategy = {
-        "type": "native_action_compat",
-        "action_xmlid": compatibility_action,
-        "reason": "the scene uses the native menu action as the only payment request entry identity",
+        "type": "native_product_entry_projection",
+        "reason": "the product entry resolves the current native menu and action",
     }
     return {
         "scene_key": scene_key,
@@ -30,13 +26,12 @@ def build(scene_key: str = "finance.payment_requests", runtime: dict | None = No
         "primary_action": primary_action,
         "next_action": {
             "label": "处理付款申请列表",
-            "action_xmlid": canonical_action,
             "semantic": "payment_request_list_queue",
         },
         "fallback_strategy": fallback_strategy,
         "delivery_handoff": build_direct_runtime_handoff(
             family="payment_entry",
-            user_entry="menu:smart_construction_core.menu_payment_request",
+            user_entry="scene:finance.payment_requests",
             final_scene="finance.payment_requests",
             primary_action=primary_action,
             required_provider="construction.payment_entry_workbench_provider.v1",

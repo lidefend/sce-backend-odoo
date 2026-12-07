@@ -779,33 +779,11 @@ ROLE_GROUPS_CAPABILITY_FALLBACK = {
 
 ROLE_PRECEDENCE = ("system_admin", "experience", "business_config_admin", "business_full", "executive", "owner", "pm", "operation_user", "finance", "cost", "accounting", "project_member")
 
-NAV_MENU_SCENE_MAP = {
-    "smart_construction_core.menu_sc_project_project": "projects.list",
-    "smart_construction_core.menu_sc_project_management_scene": "project.management",
-    "smart_construction_core.menu_sc_project_cost_code": "config.project_cost_code",
-    "smart_construction_core.menu_sc_project_dashboard": "projects.dashboard",
-    "smart_construction_core.menu_sc_workspace_home": "workspace.home",
-    "smart_construction_core.menu_sc_operating_metrics_project": "dashboard.company",
-    "smart_construction_core.menu_sc_dashboard_cost_cockpit_fact": "cost.control",
-    "smart_construction_core.menu_sc_dictionary": "data.dictionary",
-    "smart_construction_core.menu_payment_request": "finance.payment_requests",
-}
+NAV_MENU_SCENE_MAP = {}
 
-NAV_ACTION_SCENE_MAP = {
-    "smart_construction_core.action_sc_project_list": "projects.list",
-    "smart_construction_core.action_project_dashboard": "project.management",
-    "smart_construction_core.action_project_dictionary": "data.dictionary",
-    "smart_construction_core.action_project_cost_code": "config.project_cost_code",
-    "smart_construction_core.action_sc_dashboard_cost_cockpit_fact": "cost.control",
-    "smart_construction_core.action_payment_request": "finance.payment_requests",
-    "smart_construction_core.action_payment_request_my": "finance.payment_requests",
-}
+NAV_ACTION_SCENE_MAP = {}
 
-NAV_MODEL_VIEW_SCENE_MAP = {
-    ("project.project", "list"): "projects.list",
-    ("payment.request", "list"): "finance.payment_requests",
-    ("payment.request", "form"): "finance.payment_requests",
-}
+NAV_MODEL_VIEW_SCENE_MAP = {}
 
 SERVER_ACTION_WINDOW_MAP = {
     "smart_construction_core.action_exec_structure_entry": "smart_construction_core.action_exec_structure_wbs",
@@ -1287,17 +1265,7 @@ MODEL_CODE_MAPPING = {
     "task": "project.task",
 }
 
-CRITICAL_SCENE_TARGET_OVERRIDES = {
-    "projects.list",
-    "projects.detail",
-    "projects.ledger",
-    "projects.execution",
-    "projects.dashboard",
-    "project.management",
-    "my_work.workspace",
-    "portal.dashboard",
-    "finance.payment_requests",
-}
+CRITICAL_SCENE_TARGET_OVERRIDES = {"workspace.home"}
 
 CRITICAL_SCENE_TARGET_ROUTE_OVERRIDES = {}
 

@@ -1,0 +1,65 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "SCENE-BUSINESS-FACT-PROJECTION-01-20261207",
+    "title": "Keep Scene as a projection layer and retire default page orchestration",
+    "status": "active",
+    "formal_product_layer": "P1",
+    "layer_target": "Complete construction industry product with Scene runtime access extension",
+    "module": [
+      "smart_construction_core",
+      "smart_construction_scene"
+    ],
+    "standard_vs_user_specific": "standard_construction_product",
+    "objective": "Keep smart_construction_core as the complete construction industry product, retain smart_construction_scene only as the Scene runtime access and extension adapter, freeze all physical Core-to-Scene model/data/XMLID migration, and preserve native page delivery through request-time native-delegate Scene shells.",
+    "why_here": "The owner confirmed that the working industry product must not be restructured for module diagram form. Core owns business facts, product configuration, capabilities, roles, catalogs and Scene declarations; Scene connects those capabilities to the generic Scene runtime.",
+    "why_not_elsewhere": [
+      "The native menu/action already exists and is correct.",
+      "The frontend already consumes the delivered contract.",
+      "Adding a second Scene-to-menu binding file would preserve the forbidden parallel authority.",
+      "Ordinary pages already have complete native menu/action/model/view/ACL facts and a native-delegate compiler."
+    ],
+    "blast_radius": {
+      "paths": [
+        ".agent/decisions/ARCH-DECISION-012.yaml",
+        "addons/smart_construction_core/core_extension_policy_maps.py",
+        "addons/smart_construction_core/data/product_menu_source.json",
+        "addons/smart_construction_scene/core_extension.py",
+        "addons/smart_construction_scene/data/sc_scene_list_profile.xml",
+        "addons/smart_construction_scene/data/sc_scene_orchestration.xml",
+        "addons/smart_construction_scene/data/sc_scene_tiles.xml",
+        "addons/smart_construction_scene/profiles/scene_registry_content.py",
+        "addons/smart_construction_scene/providers/payment_entry_workbench_provider.py",
+        "addons/smart_construction_scene/services/product_scene_entry_projection.py",
+        "addons/smart_construction_scene/services/tenant_scene_activation.py",
+        "addons/smart_construction_scene/tests/test_action_only_scene_semantic_supply.py",
+        "addons/smart_construction_scene/tests/test_tenant_scene_activation.py",
+        "addons/smart_core/tests/test_scene_ready_contract_builder_semantic_consumption.py",
+        "docs/architecture/scene_runtime_boundary_v1.md",
+        "scripts/release/test_locked_menu_policy_contract.py",
+        "scripts/verify/construction_core_extension_policy_maps_split_guard.py"
+      ],
+      "product_behavior": "Ordinary pages, including finance.payment_requests and projects.list, use native delivery. Only explicit compositions such as workspace.home and the retained workspace/dashboard scenes use Scene identities."
+    },
+    "acceptance": [
+      "No parallel Scene-to-menu binding configuration exists.",
+      "Ordinary native pages have no persistent Scene row or version.",
+      "Product menu source is the only explicit scene-entry mapping authority.",
+      "Persistent Scene data is limited to actual compositions.",
+      "Core-to-Scene physical migration is frozen in the architecture decision.",
+      "Scene does not maintain a duplicate product catalog, role or permission fact.",
+      "Focused Scene and navigation tests collect non-zero tests and pass.",
+      "A real practice finance administrator page passes after governed upgrade and deployment."
+    ],
+    "exclusions": [
+      "Odoo permission executor changes",
+      "Contract V2 schema changes",
+      "Frontend source changes",
+      "Persistent production data migration",
+      "New default page orchestration",
+      "Physical Core-to-Scene model, permission, XMLID or database migration"
+    ],
+    "rollback": "Revert this P1 candidate and restore the previous deployed main revision.",
+    "run": ".agent/runs/SCENE-BUSINESS-FACT-PROJECTION-01-20261207/run.json"
+  }
+}

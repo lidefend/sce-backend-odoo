@@ -21,7 +21,7 @@
       "aliases": [],
       "stability": "stable",
       "has_idempotency_window": false,
-      "test_refs": 106,
+      "test_refs": 107,
       "request_schema_hint": [
         "context",
         "fields",
@@ -965,7 +965,7 @@
       "aliases": [],
       "stability": "stable",
       "has_idempotency_window": false,
-      "test_refs": 42,
+      "test_refs": 43,
       "request_schema_hint": [],
       "response_data_schema_hint": [],
       "error_schema_hint": [],
@@ -3419,7 +3419,8 @@
         "model",
         "record_id",
         "res_id",
-        "res_model"
+        "res_model",
+        "scene_key"
       ],
       "response_data_schema_hint": [
         "effect",
@@ -3828,7 +3829,7 @@
       "aliases": [],
       "stability": "stable",
       "has_idempotency_window": false,
-      "test_refs": 49,
+      "test_refs": 51,
       "request_schema_hint": [
         "_normalized_include_parts",
         "action_id",
@@ -26022,7 +26023,7 @@
       ],
       "stability": "stable",
       "has_idempotency_window": false,
-      "test_refs": 935,
+      "test_refs": 941,
       "request_schema_hint": [
         "company_id",
         "credential",
@@ -29420,7 +29421,7 @@
       "aliases": [],
       "stability": "stable",
       "has_idempotency_window": false,
-      "test_refs": 93,
+      "test_refs": 96,
       "request_schema_hint": [
         "params",
         "project_id"
@@ -30160,7 +30161,7 @@
       "aliases": [],
       "stability": "stable",
       "has_idempotency_window": false,
-      "test_refs": 40,
+      "test_refs": 39,
       "request_schema_hint": [
         "params",
         "project_id"
@@ -31723,7 +31724,7 @@
       "aliases": [],
       "stability": "stable",
       "has_idempotency_window": false,
-      "test_refs": 11,
+      "test_refs": 13,
       "request_schema_hint": [
         "menu_id",
         "name",
@@ -36279,7 +36280,7 @@
       ],
       "stability": "stable",
       "has_idempotency_window": false,
-      "test_refs": 27,
+      "test_refs": 28,
       "request_schema_hint": [
         "home_action_id",
         "root_xmlid",
@@ -40416,7 +40417,7 @@
       "aliases": [],
       "stability": "stable",
       "has_idempotency_window": false,
-      "test_refs": 217,
+      "test_refs": 223,
       "request_schema_hint": [
         "op",
         "source_mode"
@@ -40728,7 +40729,7 @@
       "aliases": [],
       "stability": "stable",
       "has_idempotency_window": false,
-      "test_refs": 37,
+      "test_refs": 38,
       "request_schema_hint": [
         "_request_carrier",
         "acceptedContractVersions",
@@ -40744,6 +40745,7 @@
         "context",
         "contextRaw",
         "context_raw",
+        "delivery_profile",
         "domainRaw",
         "domain_raw",
         "id",

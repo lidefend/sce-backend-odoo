@@ -176,20 +176,25 @@ class TestCompanyRouteScopeCache(TransactionCase):
                     )
                     self.assertEqual(rows, [])
 
-    def test_effective_scene_declarations_keep_action_only_product_target(self):
+    def test_ordinary_action_only_product_page_is_not_a_designed_scene(self):
         from odoo.addons.smart_construction_scene import core_extension
+        from odoo.addons.smart_core.delivery.scene_shell_compiler import native_delegate_scene_key
 
         rows = core_extension.smart_core_delivery_scene_declarations(self.env)
-        task_center = next(
-            (row for row in rows if str(row.get("code") or row.get("key") or "") == "task.center"),
-            None,
+        self.assertFalse(
+            any(
+                str(row.get("code") or row.get("key") or "") == "task.center"
+                for row in rows
+            )
         )
-        self.assertIsNotNone(task_center)
+        action = self.env.ref("project.action_view_all_task")
         self.assertEqual(
-            ((task_center.get("target") or {}).get("action_xmlid")),
-            "project.action_view_all_task",
+            native_delegate_scene_key(
+                action_id=action.id,
+                action_xmlid=action.get_external_id().get(action.id),
+            ),
+            "entry.project.action_view_all_task",
         )
-        self.assertFalse(bool((task_center.get("target") or {}).get("menu_xmlid")))
 
     def test_action_only_scene_authority_survives_business_enablement_filter(self):
         from odoo.addons.smart_construction_scene.services.business_scene_enablement import (
@@ -241,17 +246,28 @@ class TestCompanyRouteScopeCache(TransactionCase):
         self.assertEqual(denied["contextual_actions"], [])
         self.assertEqual(len(denied["denied_actions"]), 1)
 
-    def test_native_enterprise_projection_keeps_initialization_scope(self):
-        from odoo.addons.smart_construction_scene import scene_registry
-        row = scene_registry._derive_native_config_scene(self.env)
-        self.assertEqual(row.get("code"), "enterprise.setup")
-        self.assertEqual(
-            row.get("target", {}).get("record_id"),
-            self.env.company.id,
+    def test_native_enterprise_entry_is_a_request_time_native_delegate(self):
+        from odoo.addons.smart_construction_scene import core_extension
+        from odoo.addons.smart_core.delivery.scene_shell_compiler import native_delegate_scene_key
+
+        menu = self.env.ref("smart_construction_core.menu_sc_enterprise_initialization")
+        action = self.env.ref("smart_construction_core.action_sc_enterprise_initialization")
+        declarations = core_extension.smart_core_delivery_scene_declarations(self.env)
+        self.assertFalse(
+            any(
+                str(row.get("code") or row.get("key") or "") == "enterprise.setup"
+                for row in declarations
+            )
         )
+        self.assertEqual(menu.action, action)
         self.assertEqual(
-            row.get("enablement_scope"),
-            "enterprise_initialization",
+            native_delegate_scene_key(
+                menu_id=menu.id,
+                action_id=action.id,
+                menu_xmlid=menu.get_external_id().get(menu.id),
+                action_xmlid=action.get_external_id().get(action.id),
+            ),
+            "entry.smart_construction_core.menu_sc_enterprise_initialization",
         )
 
     def test_config_admin_receives_initialization_entry_before_scene_enablement(self):
@@ -589,7 +605,7 @@ class TestCompanyRouteScopeCache(TransactionCase):
         self.assertEqual(runtime_ctx.scene_diagnostics["loaded_from"], "contract")
         self.assertEqual(runtime_ctx.scene_diagnostics["rollback_ref"], "stable/PINNED.json")
 
-    def test_imported_target_refreshes_navigation_identity_map(self):
+    def test_imported_target_facts_do_not_replace_product_navigation_identity(self):
         from odoo.addons.smart_construction_scene import core_extension, scene_registry
         from odoo.addons.smart_construction_scene.services.scene_package_service import ScenePackageService
         actions = []
@@ -611,7 +627,8 @@ class TestCompanyRouteScopeCache(TransactionCase):
             package["checksum"] = service._checksum(package)
             service.import_package(package, "override_existing", "Verify target mapping invalidation")
             mapping = core_extension.smart_core_nav_scene_maps(self.env)["action_xmlid_scene_map"]
-            self.assertEqual(mapping[actions[1]], code)
+            self.assertNotEqual(mapping.get(actions[1]), code)
+            self.assertNotEqual(mapping.get(actions[0]), code)
             self.assertNotIn(actions[0], mapping)
 
     def test_declared_landing_uses_final_admitted_scenes(self):
@@ -683,9 +700,21 @@ class TestCompanyRouteScopeCache(TransactionCase):
         env = actor.with_user(actor).with_context(allowed_company_ids=[self.env.company.id]).env
         service = delivery.EffectiveDeliveryService(env)
         admitted = service.resolve()
+        setup_menu = self.env.ref("smart_construction_core.menu_sc_enterprise_initialization")
+        setup_action = self.env.ref("smart_construction_core.action_sc_enterprise_initialization")
+        from odoo.addons.smart_core.delivery.scene_shell_compiler import native_delegate_scene_key
+        setup_scene_key = native_delegate_scene_key(
+            menu_id=setup_menu.id,
+            action_id=setup_action.id,
+            menu_xmlid=setup_menu.get_external_id().get(setup_menu.id),
+            action_xmlid=setup_action.get_external_id().get(setup_action.id),
+        )
         self.assertEqual(admitted.role_surface["scene_candidates"][0], "workspace.home")
-        self.assertIn("enterprise.setup", admitted.role_surface["scene_candidates"])
-        self.assertIn("enterprise.setup", service._scene_keys(admitted.payload["nav"], admitted.route_authority))
+        self.assertIn(setup_scene_key, admitted.role_surface["scene_candidates"])
+        self.assertIn(
+            setup_scene_key,
+            service._scene_keys(admitted.payload["nav"], admitted.route_authority),
+        )
         self.assertIn("workspace.home", service._scene_keys(admitted.payload["nav"], admitted.route_authority))
         self.assertEqual(admitted.role_surface["landing_scene_key"], "workspace.home")
         self.assertEqual(admitted.role_surface["landing_path"], "/s/workspace.home")

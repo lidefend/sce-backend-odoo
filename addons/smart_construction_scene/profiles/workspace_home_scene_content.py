@@ -544,26 +544,6 @@ def build_page_profile(role_code: str) -> Dict[str, Any]:
     }
 
 
-def build_data_sources() -> Dict[str, Dict[str, Any]]:
-    return {
-        "ds_hero": {"source_type": "computed", "provider": "workspace.hero", "section_keys": ["hero"]},
-        "ds_metrics": {"source_type": "computed", "provider": "workspace.metrics.summary", "section_keys": ["metrics"]},
-        "ds_today_todos": {"source_type": "computed", "provider": "workspace.todo.today", "section_keys": ["today_actions"]},
-        "ds_my_objects": {"source_type": "computed", "provider": "workspace.my_objects", "section_keys": ["my_objects"]},
-        "ds_risk_alerts": {"source_type": "computed", "provider": "workspace.risk.alerts", "section_keys": ["risk"]},
-        "ds_ops_progress": {"source_type": "computed", "provider": "workspace.progress.summary", "section_keys": ["ops"]},
-        "ds_scene_groups": {"source_type": "scene_context", "provider": "workspace.scene.groups", "section_keys": ["scene_groups"]},
-        "ds_menu_entries": {"source_type": "computed", "provider": "workspace.menu.entries", "section_keys": ["menu_entries"]},
-        "ds_capability_groups": {
-            "source_type": "capability_registry",
-            "provider": "workspace.capability.groups",
-            "section_keys": ["group_overview"],
-        },
-        "ds_advice": {"source_type": "computed", "provider": "workspace.advice", "section_keys": ["advice"]},
-        "ds_filters": {"source_type": "static", "provider": "workspace.filters", "section_keys": ["filters"]},
-    }
-
-
 def build_state_schema() -> Dict[str, Any]:
     return {
         "tones": {
@@ -580,16 +560,6 @@ def build_state_schema() -> Dict[str, Any]:
             "completed": {"tone": "success", "label": "已完成"},
             "overdue": {"tone": "danger", "label": "已逾期"},
         },
-    }
-
-
-def build_action_specs() -> Dict[str, Dict[str, str]]:
-    return {
-        "open_landing": {"label": "打开默认入口", "intent": "ui.contract"},
-        "open_my_work": {"label": "查看全部", "intent": "ui.contract"},
-        "open_risk_dashboard": {"label": "进入风险驾驶舱", "intent": "ui.contract"},
-        "open_scene": {"label": "进入场景", "intent": "ui.contract"},
-        "refresh": {"label": "刷新", "intent": "api.data"},
     }
 
 

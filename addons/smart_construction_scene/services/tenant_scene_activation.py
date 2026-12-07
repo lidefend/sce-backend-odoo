@@ -12,8 +12,6 @@ from typing import Any
 
 
 ENTERPRISE_SETUP_CODE = "enterprise.setup"
-ENTERPRISE_SETUP_MENU_XMLID = "smart_construction_core.menu_sc_enterprise_initialization"
-ENTERPRISE_SETUP_ACTION_XMLID = "smart_construction_core.action_sc_enterprise_initialization"
 ENABLEMENT_PARAM_PREFIX = "sc.scene.tenant.enablement."
 ENABLEMENT_STORAGE_SOURCE = "ir.config_parameter"
 
@@ -69,12 +67,16 @@ def write_tenant_enablement(env, company_id, scene_key, enabled: bool) -> None:
 
 
 def resolve_scene_menu(scene_key: str, entries: list[dict[str, Any]] | None = None) -> str:
-    """Map a scene key to its menu xmlid via the scene registry content."""
+    """Map a scene key to the product entry's current native menu."""
     key = str(scene_key or "").strip()
     if not key:
         return ""
-    if key == ENTERPRISE_SETUP_CODE:
-        return ENTERPRISE_SETUP_MENU_XMLID
+    from odoo.addons.smart_construction_scene.services.product_scene_entry_projection import (
+        resolve_scene_menu as resolve_product_scene_menu,
+    )
+    product_menu = resolve_product_scene_menu(key)
+    if product_menu:
+        return product_menu
     if entries is None:
         from odoo.addons.smart_construction_scene.profiles.scene_registry_content import (
             list_scene_entries,
@@ -105,8 +107,14 @@ def resolve_entry_surface(entry: dict[str, Any], surface_index: dict | None) -> 
     This is descriptive projection only. It must not translate or broaden a
     company's persisted enablement decision to the business scenario group.
     """
-    target = entry.get("target") if isinstance(entry.get("target"), dict) else {}
-    menu_xmlid = str(target.get("menu_xmlid") or "").strip()
+    scene_key = str(entry.get("code") or entry.get("key") or "").strip()
+    from odoo.addons.smart_construction_scene.services.product_scene_entry_projection import (
+        resolve_scene_menu,
+    )
+    menu_xmlid = resolve_scene_menu(scene_key)
+    if not menu_xmlid:
+        target = entry.get("target") if isinstance(entry.get("target"), dict) else {}
+        menu_xmlid = str(target.get("menu_xmlid") or "").strip()
     location = (surface_index or {}).get(menu_xmlid)
     return dict(location) if location else None
 

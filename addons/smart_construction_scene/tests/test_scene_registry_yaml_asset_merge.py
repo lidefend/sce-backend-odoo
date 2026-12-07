@@ -225,7 +225,7 @@ class TestSceneRegistryYamlAssetMerge(unittest.TestCase):
         self.assertFalse(page[0]["tiles"][0]["allowed"])
         self.assertEqual(projections, ["reader"])
 
-    def test_load_scene_configs_prefers_registry_target_xmlids_over_stale_db_numeric_ids(self):
+    def test_load_scene_configs_discards_business_target_facts(self):
         target = _load_module()
         original_load_from_db = target._load_from_db
         original_load_imported = target._load_imported_scenes
@@ -236,7 +236,6 @@ class TestSceneRegistryYamlAssetMerge(unittest.TestCase):
                     "code": "projects.list",
                     "name": "项目台账",
                     "target": {
-                        "route": "/s/projects.list",
                         "action_id": 519,
                         "menu_id": 329,
                     },
@@ -248,11 +247,6 @@ class TestSceneRegistryYamlAssetMerge(unittest.TestCase):
                     {
                         "code": "projects.list",
                         "name": "项目列表",
-                        "target": {
-                            "route": "/s/projects.list",
-                        "menu_xmlid": "smart_construction_core.menu_sc_project_project",
-                            "action_xmlid": "smart_construction_core.action_sc_project_list",
-                        },
                     }
                 ],
                 {},
@@ -266,12 +260,11 @@ class TestSceneRegistryYamlAssetMerge(unittest.TestCase):
         projects_list = next((row for row in rows if row.get("code") == "projects.list"), {})
         scene_target = (projects_list.get("target") or {})
         self.assertEqual(scene_target.get("route"), "/s/projects.list")
-        self.assertEqual(scene_target.get("action_xmlid"), "smart_construction_core.action_sc_project_list")
-        self.assertEqual(scene_target.get("menu_xmlid"), "smart_construction_core.menu_sc_project_project")
+        self.assertEqual(scene_target, {"route": "/s/projects.list"})
         self.assertNotIn("action_id", scene_target)
         self.assertNotIn("menu_id", scene_target)
 
-    def test_load_scene_configs_merges_yaml_asset_fields_into_registry_row(self):
+    def test_direct_projection_scene_has_no_yaml_page_copy(self):
         target = _load_module()
         original_load_from_db = target._load_from_db
         original_load_imported = target._load_imported_scenes
@@ -284,11 +277,6 @@ class TestSceneRegistryYamlAssetMerge(unittest.TestCase):
                     {
                         "code": "projects.ledger",
                         "name": "项目台账",
-                        "target": {
-                            "route": "/s/projects.ledger",
-                            "menu_xmlid": "smart_construction_core.menu_sc_project_project",
-                            "action_xmlid": "smart_construction_core.action_sc_project_list",
-                        },
                     }
                 ],
                 {},
@@ -300,14 +288,14 @@ class TestSceneRegistryYamlAssetMerge(unittest.TestCase):
             target._load_scene_registry_content_entries_with_timings = original_load_content
 
         ledger = next((row for row in rows if row.get("code") == "projects.ledger"), {})
-        self.assertEqual(((ledger.get("target") or {}).get("route")), "/s/projects.ledger")
-        self.assertEqual(((ledger.get("page") or {}).get("route")), "/s/projects.ledger")
-        self.assertEqual([zone.get("name") for zone in (ledger.get("zones") or [])], ["header", "search", "main"])
-        self.assertEqual(((ledger.get("blocks") or [])[0] or {}).get("source"), "ui_base_contract.views.tree")
-        self.assertEqual(((ledger.get("search_surface") or {}).get("source")), "ui_base_contract.search")
-        self.assertEqual(((ledger.get("permission_surface") or {}).get("source")), "ui_base_contract.permissions")
+        self.assertEqual(ledger.get("target"), {"route": "/s/projects.ledger"})
+        self.assertNotIn("page", ledger)
+        self.assertNotIn("zones", ledger)
+        self.assertNotIn("blocks", ledger)
+        self.assertNotIn("search_surface", ledger)
+        self.assertNotIn("permission_surface", ledger)
 
-    def test_load_scene_configs_merges_cost_project_budget_yaml_asset_fields(self):
+    def test_direct_projection_cost_scene_has_no_yaml_page_copy(self):
         target = _load_module()
         original_load_from_db = target._load_from_db
         original_load_imported = target._load_imported_scenes
@@ -317,13 +305,7 @@ class TestSceneRegistryYamlAssetMerge(unittest.TestCase):
             target._load_imported_scenes = lambda env, drift=None: []
             target._load_scene_registry_content_entries_with_timings = lambda: (
                 [
-                    {
-                        "code": "cost.project_budget",
-                        "name": "预算管理",
-                        "target": {
-                            "route": "/s/cost.project_budget",
-                        },
-                    }
+                    {"code": "cost.project_budget", "name": "预算管理"}
                 ],
                 {},
             )
@@ -334,12 +316,12 @@ class TestSceneRegistryYamlAssetMerge(unittest.TestCase):
             target._load_scene_registry_content_entries_with_timings = original_load_content
 
         budget = next((row for row in rows if row.get("code") == "cost.project_budget"), {})
-        self.assertEqual(((budget.get("target") or {}).get("route")), "/s/cost.project_budget")
-        self.assertEqual(((budget.get("page") or {}).get("route")), "/s/cost.project_budget")
-        self.assertEqual([zone.get("name") for zone in (budget.get("zones") or [])], ["header", "search", "main"])
-        self.assertEqual(((budget.get("blocks") or [])[0] or {}).get("source"), "ui_base_contract.views.tree")
-        self.assertEqual(((budget.get("search_surface") or {}).get("source")), "ui_base_contract.search")
-        self.assertEqual(((budget.get("permission_surface") or {}).get("source")), "ui_base_contract.permissions")
+        self.assertEqual(budget.get("target"), {"route": "/s/cost.project_budget"})
+        self.assertNotIn("page", budget)
+        self.assertNotIn("zones", budget)
+        self.assertNotIn("blocks", budget)
+        self.assertNotIn("search_surface", budget)
+        self.assertNotIn("permission_surface", budget)
 
 
 if __name__ == "__main__":

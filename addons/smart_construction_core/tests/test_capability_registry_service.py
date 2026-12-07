@@ -735,7 +735,10 @@ class TestQueryCapabilityNativeAcl(TransactionCase):
         self.assertEqual(rows['project.task.list']['state'], 'READY')
         self.assertEqual(
             rows['project.task.list']['default_payload']['scene_key'],
-            'task.center',
+            'entry.project.action_view_all_task',
+        )
+        self.assertTrue(
+            rows['project.task.list']['default_payload']['route'].startswith('/a/')
         )
         self.assertEqual(rows['finance.payment_request.list']['state'], 'READY')
         self.assertEqual(

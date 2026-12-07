@@ -638,3 +638,13 @@ verify.identity.architecture.audit.unit: guard.prod.forbid
 .PHONY: verify.ui_contract_v2.responsibility.guard
 verify.ui_contract_v2.responsibility.guard: guard.prod.forbid
 	@python3 scripts/verify/ui_contract_v2_responsibility_map_guard.py
+
+.PHONY: verify.audit.p1_core_scene_ownership
+verify.audit.p1_core_scene_ownership: guard.prod.forbid
+	@python3 -m py_compile scripts/audit/p1_core_scene_ownership_audit.py
+	@rm -rf /tmp/p1-core-scene-ownership-audit-check
+	@python3 scripts/audit/p1_core_scene_ownership_audit.py \
+	  --write --output /tmp/p1-core-scene-ownership-audit-check \
+	  > /tmp/p1-core-scene-ownership-audit-check.json
+	@python3 -c "import json; p=json.load(open('/tmp/p1-core-scene-ownership-audit-check.json')); n=p['counts']; assert n['files'] and n['models'] and n['data_rows'] and n['dependencies'] and n['permission_groups'] and n['findings']; assert p['finding_counts'].get('CORE_IMPORTS_SCENE_WITHOUT_DEPENDENCY'); assert p['finding_counts'].get('CORE_DEFINES_SCENE_PRODUCT_MODEL'); assert p['finding_counts'].get('SHARED_PRODUCT_NATIVE_PERMISSION_GROUP')"
+	@python3 -c "import json; p=json.load(open('/tmp/p1-core-scene-ownership-audit-check.json')); print('[p1_core_scene_ownership] PASS', json.dumps(p['counts'], sort_keys=True), json.dumps(p['finding_counts'], sort_keys=True))"

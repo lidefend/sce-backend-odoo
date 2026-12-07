@@ -128,27 +128,30 @@ class TestSceneReadyContractBuilderSemanticConsumption(unittest.TestCase):
         self.assertEqual(projected["view_xmlid"], "custom.view_form")
         self.assertEqual(projected["record_id_from"], "project_id")
 
-    def test_industry_dashboard_entries_declare_intent_or_native_target_authority(self):
+    def test_scene_registry_content_declares_only_explicit_product_scene_entries(self):
         content = _load_module("scene_entry_default_test_content", CORE_DIR.parents[1] /
                                "smart_construction_scene/profiles/scene_registry_content.py")
         entries = {row["code"]: row for row in content.list_scene_entries()}
-        for key, intent in {"workspace.home": "workspace.home.enter",
-                            "dashboard.company": "dashboard.company.enter"}.items():
-            with self.subTest(key=key):
-                self.assertEqual(entries[key]["target"]["intent"], intent)
-        project_management = entries["project.management"]["target"]
-        self.assertEqual(
-            project_management["action_xmlid"],
-            "smart_construction_core.action_project_dashboard",
+        self.assertIn("workspace.home", entries)
+        self.assertEqual(entries["workspace.home"]["target"], {"route": "/s/workspace.home"})
+        self.assertTrue(
+            {
+                "portal.lifecycle",
+                "portal.capability_matrix",
+                "portal.dashboard",
+                "projects.dashboard",
+            }.issubset(entries)
         )
-        self.assertEqual(
-            project_management["menu_xmlid"],
-            "smart_construction_core.menu_sc_project_management_scene",
-        )
-        self.assertEqual(project_management["view_type"], "form")
-        self.assertEqual(project_management["record_id_from"], "project_id")
-        self.assertNotIn("intent", project_management)
-        self.assertNotIn("entry_intent", project_management)
+        for code in (
+            "portal.lifecycle",
+            "portal.capability_matrix",
+            "portal.dashboard",
+            "projects.dashboard",
+        ):
+            self.assertEqual(entries[code]["target"], {"route": f"/s/{code}"})
+            self.assertEqual(set(entries[code]), {"code", "name", "target"})
+        for retired in ("dashboard.company", "project.management", "projects.list"):
+            self.assertNotIn(retired, entries)
 
     def test_scene_ready_promotes_provider_delivery_handoff_surface(self):
         original = target._resolve_scene_provider_payload

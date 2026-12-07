@@ -17,7 +17,6 @@ def build(scene_key: str = "finance.workspace", runtime: dict | None = None, con
         },
         "fallback_strategy": {
             "type": "native_menu_compat",
-            "menu_xmlid": "smart_construction_core.menu_sc_finance_center",
             "reason": "finance.workspace keeps finance root menu context but no longer claims native root action ownership",
         },
         "extensions": {},

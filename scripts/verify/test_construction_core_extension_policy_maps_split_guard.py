@@ -65,6 +65,10 @@ class NativeWorkspaceFactGuardTest(unittest.TestCase):
         action.find("field[@name='name']").text = 'Configured workspace'
         tree.write(self.xml, encoding='unicode')
         self.assertEqual([], self.errors())
+        self.assertNotIn(
+            "my_work.workspace",
+            (self.root / "addons/smart_construction_scene/profiles/scene_registry_content.py").read_text(),
+        )
 
     def test_legacy_context_route_is_rejected(self):
         tree = ET.parse(self.xml)
@@ -101,25 +105,13 @@ class NativeWorkspaceFactGuardTest(unittest.TestCase):
         path.write_text(changed)
         self.assertTrue(any('scene extension must not override' in error for error in self.errors()))
 
-    def test_hardcoded_scene_route_or_name_fails_the_changed_fact_case(self):
-        path = self.root / 'addons/smart_construction_scene/profiles/scene_registry_content.py'
-        original = path.read_text()
-        for expression, frozen in (('target["route"] = f"/s/{scene_key}"', 'target["route"] = "/my-work"'),
-                                   ('fact.get("name") or "我的工作"', '"我的工作"')):
-            with self.subTest(expression=expression):
-                changed = original.replace(expression, frozen)
-                self.assertNotEqual(original, changed)
-                path.write_text(changed)
-                self.assertTrue(self.errors())
-
-    def test_hardcoded_runtime_route_is_rejected(self):
-        path = self.root / 'addons/smart_core/core/navigation_entry_target.py'
-        original = path.read_text()
-        changed = original.replace('return f"{SCENE_ROUTE_PREFIX}{key}" if key else ""',
-                                   'return "/my-work"', 1)
-        self.assertNotEqual(original, changed)
-        path.write_text(changed)
-        self.assertTrue(any('derive the scene route' in error for error in self.errors()))
+    def test_runtime_derives_scene_and_action_routes(self):
+        runtime = guard._load(
+            guard.ROOT / "addons/smart_core/core/navigation_entry_target.py",
+            "native_workspace_runtime_route_test",
+        )
+        self.assertEqual("/s/my_work.workspace", runtime.derive_entry_route(scene_key="my_work.workspace"))
+        self.assertEqual("/a/962?menu_id=714", runtime.derive_entry_route(action_id=962, menu_id=714))
 
 
 if __name__ == '__main__':

@@ -49,9 +49,11 @@ class TestHookAuthorityConsumer(TransactionCase):
         )
         menu_map = payload.get("menu_scene_map") or {}
         self.assertEqual(
-            menu_map.get("smart_construction_core.menu_sc_project_manage"),
-            "project.management",
+            menu_map.get("smart_construction_core.menu_sc_workspace_home"),
+            "workspace.home",
         )
+        self.assertNotIn("smart_construction_core.menu_sc_project_project", menu_map)
+        self.assertNotIn("smart_construction_core.menu_sc_user_payment_apply", menu_map)
 
     def test_scene_target_overrides_are_merged_with_core(self):
         payload = call_extension_hook_first(
@@ -59,8 +61,7 @@ class TestHookAuthorityConsumer(TransactionCase):
             "smart_core_critical_scene_target_overrides",
             self.env,
         )
-        self.assertIn("projects.list", payload)
-        self.assertIn("material.outbound", payload)
+        self.assertEqual(payload, {"workspace.home"})
 
     def test_scene_route_override_provider_reaches_real_consumer(self):
         payload = call_extension_hook_first(

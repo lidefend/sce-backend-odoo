@@ -11,12 +11,10 @@ def build(scene_key: str = "task.center", runtime: dict | None = None, context: 
     runtime_payload = runtime or {}
     primary_action = {
         "label": "进入任务工作台",
-        "action_xmlid": "project.action_view_all_task",
         "semantic": "task_work_center_entry",
     }
     fallback_strategy = {
         "type": "native_action_compat",
-        "action_xmlid": "project.action_view_all_task",
         "reason": "keep the generic task native action available while task.center remains the canonical action-first work-center entry",
     }
     return {
@@ -29,7 +27,7 @@ def build(scene_key: str = "task.center", runtime: dict | None = None, context: 
         "fallback_strategy": fallback_strategy,
         "delivery_handoff": build_direct_runtime_handoff(
             family="tasks",
-            user_entry="action:project.action_view_all_task",
+            user_entry=f"scene:{scene_key}",
             final_scene="task.center",
             primary_action=primary_action,
             required_provider="construction.task_center_provider.v1|construction.task_board_provider.v1",

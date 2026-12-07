@@ -61,27 +61,12 @@ def _declares_native_delivery(entry, effective, provider):
     if any(effective_target.get(key) and effective_target[key] != target.get(key)
            for key in ("action_xmlid", "menu_xmlid")):
         return False
-    if entry.get("scene_type") == "atomic" and effective.get("scene_type") == "atomic":
-        return (
-            effective_target.get("action_xmlid") == target["action_xmlid"]
-            and effective_target.get("menu_xmlid") == target.get("menu_xmlid")
-            and effective_target.get("model") == target.get("model")
-            and effective_target.get("view_type") == target.get("view_type")
-        )
-    if effective.get("source") == "native_fact_projection":
-        return (effective_target.get("action_xmlid") == target["action_xmlid"]
-                and effective_target.get("menu_xmlid") == target.get("menu_xmlid"))
-    handoff = provider.get("delivery_handoff") or {}
-    fallback = provider.get("fallback_strategy") or {}
-    primary = provider.get("primary_action") or {}
-    handoff_primary = handoff.get("primary_action") or {}
-    return (handoff.get("consume_mode") == "direct"
-            and handoff.get("final_scene") == entry.get("code")
-            and primary.get("action_xmlid") == target["action_xmlid"]
-            and handoff_primary.get("action_xmlid") == target["action_xmlid"]
-            and fallback.get("type") == "native_menu_action_compat"
-            and fallback.get("action_xmlid") == target["action_xmlid"]
-            and fallback.get("menu_xmlid") == target.get("menu_xmlid"))
+    return (
+        effective_target.get("action_xmlid") == target["action_xmlid"]
+        and effective_target.get("menu_xmlid") == target.get("menu_xmlid")
+        and effective_target.get("model") == target.get("model")
+        and effective_target.get("view_type") == target.get("view_type")
+    )
 
 
 def _is_native_entry(env, entry):
@@ -95,7 +80,10 @@ def _is_native_entry(env, entry):
     if scene and scene.state == "published" and scene.active_version_id:
         if _has_composition(scene.active_version_id.payload_json):
             return False
+    from odoo.addons.smart_construction_scene.services.product_scene_entry_projection import project_declarations
+
     scenes = load_scenes_from_db_or_fallback(env).get("scenes") or []
+    scenes = project_declarations(env, scenes)
     effective = next((row for row in scenes if row.get("code") == key), {})
     provider = _resolve_scene_provider_payload(key)
     return _declares_native_delivery(entry, effective, provider)
@@ -105,7 +93,12 @@ def diagnose_scenario_dependencies(env, *, scene_key: str, company_id: int) -> d
     from odoo.addons.smart_construction_scene.profiles.scene_registry_content import list_scene_entries
     from odoo.addons.smart_construction_scene.services.business_scene_enablement import BUSINESS_PREFIX
 
+    from odoo.addons.smart_construction_scene.services.product_scene_entry_projection import project_declarations
+
     entries = list_scene_entries()
+    entry_index = next((index for index, row in enumerate(entries) if row.get("code") == scene_key), -1)
+    if entry_index >= 0:
+        entries[entry_index] = project_declarations(env, [entries[entry_index]])[0]
     product_released = resolve_product_released(scene_key, env=env, entries=entries)
     entry = next((row for row in entries if row.get("code") == scene_key), {})
     target = entry.get("target") or {}

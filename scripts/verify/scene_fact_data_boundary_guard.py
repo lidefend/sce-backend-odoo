@@ -12,9 +12,12 @@ re-pinned by a governed convergence change.
 """
 from __future__ import annotations
 
+import ast
 import hashlib
+import importlib.util
 import json
 import re
+from xml.etree import ElementTree as ET
 import unittest
 from pathlib import Path
 
@@ -46,10 +49,67 @@ def _sha(text: str) -> str:
 
 
 def _hardcoded_enterprise_codes() -> str:
-    """Canonicalized hardcoded enterprise.* scene registry codes."""
-    text = SCENE_REGISTRY.read_text(encoding="utf-8")
-    codes = sorted(re.findall(r'"code":\s*"(enterprise\.[^"]+)"', text))
+    """Enterprise identities that still carry a business target fact."""
+    spec = importlib.util.spec_from_file_location("scene_registry_content_guard", SCENE_REGISTRY)
+    if spec is None or spec.loader is None:
+        return ""
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    codes = []
+    for row in module.list_scene_entries():
+        code = str(row.get("code") or "").strip()
+        if not code.startswith("enterprise."):
+            continue
+        target = row.get("target") if isinstance(row.get("target"), dict) else {}
+        if set(target) - {"route"}:
+            codes.append(code)
     return "\n".join(codes)
+
+
+FORBIDDEN_SCENE_FACT_KEYS = {
+    "target",
+    "list_profile",
+    "search_surface",
+    "action_specs",
+    "role_variants",
+    "data_sources",
+    "product_policy",
+    "default_sort",
+    "filters",
+}
+STATIC_NATIVE_XMLID = re.compile(
+    r"""["'](?:menu|action)_xmlid["']\s*:\s*["'](?:smart_construction_core|project)\.[^"']+["']"""
+)
+
+
+def _scene_business_fact_declarations() -> str:
+    rows: list[str] = []
+    for path in sorted(SCENE_DATA_DIR.rglob("*.xml")):
+        try:
+            root = ET.parse(path).getroot()
+        except ET.ParseError:
+            rows.append(f"{path.relative_to(ROOT).as_posix()}:invalid_xml")
+            continue
+        for field in root.iter("field"):
+            if field.get("name") not in {"payload_json", "default_payload"}:
+                continue
+            raw = str(field.get("eval") or "").strip()
+            if not raw:
+                continue
+            try:
+                payload = ast.literal_eval(raw)
+            except (SyntaxError, ValueError):
+                rows.append(f"{path.relative_to(ROOT).as_posix()}:unparseable_payload")
+                continue
+            if isinstance(payload, dict):
+                for key in sorted(FORBIDDEN_SCENE_FACT_KEYS.intersection(payload)):
+                    rows.append(f"{path.relative_to(ROOT).as_posix()}:{key}")
+    for folder in (ROOT / "addons/smart_construction_scene/profiles", ROOT / "addons/smart_construction_scene/providers"):
+        for path in sorted(folder.rglob("*.py")):
+            text = path.read_text(encoding="utf-8", errors="ignore")
+            for _match in STATIC_NATIVE_XMLID.finditer(text):
+                rows.append(f"{path.relative_to(ROOT).as_posix()}:static_native_xmlid")
+    return "\n".join(sorted(set(rows)))
 
 
 def _hardcoded_provider_layout() -> str:
@@ -133,6 +193,11 @@ def _current_violations() -> dict[str, str | None]:
     surface_menus = _hardcoded_surface_menu_lists()
     return {
         "hardcoded_scene_registry_enterprise_entries": _sha(registry_codes) if registry_codes else None,
+        "scene_business_fact_declarations": (
+            _sha(signature)
+            if (signature := _scene_business_fact_declarations())
+            else None
+        ),
         "independent_scene_version_payload": _sha(SCENE_SETUP_XML.read_text(encoding="utf-8")) if SCENE_SETUP_XML.is_file() else None,
         "scene_enablement_fact_writes": _sha(enablement_writes) if enablement_writes else None,
         "hardcoded_provider_layout": _sha(provider_layout) if provider_layout else None,
