@@ -110,3 +110,14 @@ class TestRoleCapabilityAuthority(TransactionCase):
         self.assertFalse(
             (module_root / "security/sc_entry_groups.xml").exists()
         )
+
+    def test_acceptance_fixture_has_no_retired_entry_authority(self):
+        fixture = (
+            Path(__file__).resolve().parents[2]
+            / "smart_construction_acceptance_fixture/tools"
+            / "frontend_productization_fixture.py"
+        )
+        source = fixture.read_text(encoding="utf-8")
+        self.assertNotIn("group_sc_cap_entry_scope", source)
+        self.assertNotIn("group_sc_entry_p", source)
+        self.assertNotIn("menu_entry_group_rebinding", source)

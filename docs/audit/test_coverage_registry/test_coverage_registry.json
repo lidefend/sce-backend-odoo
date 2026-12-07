@@ -4,8 +4,8 @@
   "counts": {
     "odoo_tags": 252,
     "gated": 5,
-    "on_demand": 121,
-    "unwired": 126,
+    "on_demand": 122,
+    "unwired": 125,
     "odoo_tag_declarations": 500,
     "gated_declarations": 111,
     "uncovered_declarations": 389,
@@ -918,7 +918,7 @@
       ],
       "owner": "construction-product",
       "evidence": [
-        "make:verify.business_role.orm :: business_role"
+        "make:verify.business_role.orm :: business_role,role_capability_authority"
       ],
       "disposition": "class-selected"
     },
@@ -2733,14 +2733,16 @@
     },
     {
       "group": "role_capability_authority",
-      "status": "unwired",
+      "status": "on-demand",
       "kind": "odoo_tag",
       "declarations": 1,
       "files": [
         "addons/smart_construction_core/tests/test_role_capability_authority_orm.py"
       ],
       "owner": "construction-product",
-      "evidence": [],
+      "evidence": [
+        "make:verify.business_role.orm :: business_role,role_capability_authority"
+      ],
       "disposition": "class-selected"
     },
     {

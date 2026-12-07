@@ -29,6 +29,15 @@ remain organizational facts and never grant permission.
 - Scene action identities that must match the menu-backed native action.
 - Affected tests and generated product-policy projections that still carry the
   retired `pNN` entry authority.
+- Product-default authority snapshots that bind the current native inheritance
+  graph and ACL facts, rejecting later drift before a role is granted.
+- Enterprise role versions that accept only capability groups; legacy capability
+  definitions remain readable for already-published versions but cannot create,
+  update or publish a new authority path.
+- Direct and indirect exclusion of configuration-administration groups from every
+  enterprise-selectable capability closure.
+- Remote backend responsibility declarations and the exact synthetic-history
+  disposition required by the governed public scan.
 
 ## Verification Responsibility
 
@@ -38,6 +47,9 @@ remain organizational facts and never grant permission.
 | product menu contract | required | `make verify.product.menu.contract_v1.guard` | Product policy and checksum consistency |
 | business role ORM | required | `make verify.business_role.orm` | Product-default snapshots and enterprise role composition |
 | payment authorization ORM | required | `make verify.payment.authorization_boundary.orm` | Menu/action/ACL user boundary on affected finance entries |
+| test coverage registry | required | `make verify.test.coverage.registry` | Every changed ORM group has a truthful execution disposition |
+| backend impact plan | required | `make verify.ci.backend_impact_plan.unit` | Changed runtime inputs resolve to real backend responsibilities |
+| path ownership | required | `make verify.ci.path_ownership.unit` | Product and CI files remain mapped to their owning layers |
 | context workspace and funding tests | deferred to affected module CI | owning module test target | Tests were updated to remove retired entry grant fixtures |
 | exact-head required PR CI | required | GitHub protected PR checks | Proves the final integration identity |
 
@@ -50,14 +62,22 @@ remain organizational facts and never grant permission.
 | Business entry universe | PASS | 6 | `.runtime/role-capability-menu-authority/business_entry_universe.log` |
 | Role surface exposure declarations | PASS | 11 | `.runtime/role-capability-menu-authority/role_exposure_guard.log` |
 | Frontend path selection regression | PASS | 1 | targeted `test_operation_entry_paths_select_navigation_and_role_surface` |
-| Business role ORM | PASS | 67 | `.runtime/role-capability-menu-authority/business_role.log` |
+| Business role ORM after R1-R3 | PASS | 75 | `.runtime/role-capability-menu-authority/business_role_r1_r4.log` |
 | Capability registry and native entry closure | PASS | 22 | `.runtime/role-capability-menu-authority/business_capability_authorization_final.log` |
 | Role/experience/funding ORM | PASS | 35 | `.runtime/role-capability-menu-authority/affected_role_tests.log` |
-| Payment authorization ORM | PASS | 7 | `.runtime/role-capability-menu-authority/payment_authorization.log` |
+| Payment authorization ORM after RH018 fixture replacement | PASS | 7 | `.runtime/role-capability-menu-authority/payment_authorization_r1_r4.log` |
 | Business configuration change-set ORM | PASS | 31 | `.runtime/role-capability-menu-authority/business_config_change_set.log` |
 | Workspace entry authority ORM | PASS | 11 | `.runtime/role-capability-menu-authority/workspace_entry_authority.log` |
 | Context workspace native lowcode | PASS | 36 | `.runtime/role-capability-menu-authority/context_workspace_single_class.log` |
 | User feedback business views | PASS | 66 | `.runtime/role-capability-menu-authority/user_feedback_single_class.log` |
+| Test coverage registry after R4 | PASS | 21 | `.runtime/role-capability-menu-authority/test_coverage_registry_r1_r4.log` |
+| Backend impact plan after R4 | PASS | 42 | `.runtime/role-capability-menu-authority/backend_impact_plan_r1_r4.log` |
+| Path ownership after R4 | PASS | 32 | `.runtime/role-capability-menu-authority/path_ownership_r1_r4.log` |
+| Role and menu guards after R4 | PASS | 10 + 8 | `.runtime/role-capability-menu-authority/role_menu_guards_r1_r4.log` |
+| Acceptance fixture responsibility target | PASS | 1 | `.runtime/role-capability-menu-authority/template_fixture_r1_r4.log` |
+| Verification lane coverage after target wiring | PASS | 77 | `.runtime/role-capability-menu-authority/lane_coverage_after_wire.log` |
+| Exact-candidate backend impact plan replay | PASS | plan | `.runtime/role-capability-menu-authority/backend_impact_replay.log` |
+| Exact-candidate focused backend suite plan | PASS | plan | `.runtime/role-capability-menu-authority/backend_suite_replay.log` |
 
 Installation was exercised from disposable databases and exposed two product-owned
 defects that were fixed in the same chain:
@@ -75,9 +95,20 @@ defects that were fixed in the same chain:
 - A broad `user_feedback,uc4_native_lowcode` run also selects unrelated historical
   low-code tests that call Contract V2 without Scene identity. The directly modified
   classes passed independently and are the evidence used here.
+- The local all-ref clean-history scan still sees an immutable oversized audit blob
+  on an unrelated local recovery branch. The PR gate scans candidate ancestry; this
+  branch-local debt is recorded as an audit finding rather than widening the
+  candidate diff or suppressing the RH007 rule.
+
+### R4 Public-Scan Disposition
+
+The current payment fixture no longer carries a bank-account-shaped synthetic value.
+The previous immutable test blob is registered by its exact rule, path and full Git
+blob SHA as a synthetic false positive. No directory, wildcard or mutable-branch
+exemption was added.
 
 ## Next Exact Step
 
-Review the complete diff, decide the commit boundary, then publish a clean exact-head
-candidate through the protected PR flow. No merge or deployment is authorized by this
-record.
+Publish the clean reviewed candidate through the protected PR flow, then verify every
+required check against the new exact HEAD. No merge or deployment is authorized by
+this record until all required checks bind that exact candidate.

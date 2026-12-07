@@ -276,8 +276,13 @@ class TestBusinessRole(BusinessTransactionCase):
             draft_result,
         )
 
-        version.write({"capability_package_key": "project.view"})
-        version.action_apply_capability_package()
+        version.write({
+            "capability_group_line_ids": [
+                (0, 0, {
+                    "group_xmlid": "smart_construction_core.group_sc_cap_project_read",
+                }),
+            ],
+        })
         applied_contract = contract_for(
             "sc.business.role.version",
             version.id,
@@ -514,10 +519,51 @@ class TestBusinessRole(BusinessTransactionCase):
                     set(role.current_version_id._grant_roots()),
                     set(snapshot["roots"]),
                 )
+                self.assertEqual(snapshot["authority_snapshot_schema_version"], 2)
+                self.assertIsInstance(snapshot["acl"], list)
                 if definition["capability_group_xmlids"]:
                     self.assertTrue(snapshot["capability_facts"])
                 else:
                     self.assertFalse(snapshot["capability_facts"])
+
+    def test_product_default_snapshot_rejects_native_graph_drift(self):
+        self.env['sc.business.role'].import_product_default_roles(
+            company_ids=[self.company.id],
+        )
+        role = self.env['sc.business.role'].search([
+            ("company_id", "=", self.company.id),
+            ("code", "=", "project_member"),
+        ], limit=1)
+        extra = self.env['res.groups'].create({'name': 'Product graph drift'})
+        self.env.ref(
+            'smart_construction_core.group_sc_cap_project_read'
+        ).write({
+            'implied_ids': [(4, extra.id)],
+        })
+        with self.assertRaisesRegex(ValidationError, '继承图'):
+            role.current_version_id._grant_roots()
+
+    def test_product_default_snapshot_rejects_acl_drift(self):
+        self.env['sc.business.role'].import_product_default_roles(
+            company_ids=[self.company.id],
+        )
+        role = self.env['sc.business.role'].search([
+            ("company_id", "=", self.company.id),
+            ("code", "=", "project_member"),
+        ], limit=1)
+        self.env['ir.model.access'].create({
+            'name': 'Product ACL drift',
+            'model_id': self.env['ir.model']._get_id('sc.equipment.price'),
+            'group_id': self.env.ref(
+                'smart_construction_core.group_sc_cap_project_read'
+            ).id,
+            'perm_read': True,
+            'perm_write': False,
+            'perm_create': False,
+            'perm_unlink': False,
+        })
+        with self.assertRaisesRegex(ValidationError, 'ACL'):
+            role.current_version_id._grant_roots()
 
     def test_product_default_operation_user_is_responsibility_not_department(self):
         definition = product_default_role("operation_user", self.env)
@@ -705,7 +751,11 @@ class TestBusinessRole(BusinessTransactionCase):
     def _version(self, role):
         return self.env['sc.business.role.version'].with_user(self.admin).create({
             'role_id': role.id,
-            'capability_line_ids': [(0, 0, {'capability_key': 'project.list.open'})],
+            'capability_group_line_ids': [
+                (0, 0, {
+                    'group_xmlid': 'smart_construction_core.group_sc_cap_project_read',
+                }),
+            ],
         })
 
     def _subject(self, login='role_version_subject'):
@@ -745,15 +795,17 @@ class TestBusinessRole(BusinessTransactionCase):
                 lambda: version.write({'description': 'rewrite'}),
                 lambda: version.write({'state': 'draft'}),
                 lambda: version.unlink(),
-                lambda: version.capability_line_ids.unlink(),
-                lambda: version.capability_line_ids.write({'capability_key': 'project.list.open'}),
+                lambda: version.capability_group_line_ids.unlink(),
+                lambda: version.capability_group_line_ids.write({
+                    'group_xmlid': 'smart_construction_core.group_sc_cap_project_user',
+                }),
             ):
                 with self.assertRaises(UserError):
                     operation()
             role.write({'name': 'Renamed role', 'description': 'Updated identity description'})
             self.assertEqual(version.state, 'published')
             self.assertEqual(version.published_role_name, 'Project observer')
-            self.assertIn('项目列表', version.published_capabilities_text)
+            self.assertIn('项目中心只读', version.published_capabilities_text)
 
     def test_assignment_version_cannot_be_changed_by_crud(self):
         with self._qualified_mapping():
@@ -767,63 +819,77 @@ class TestBusinessRole(BusinessTransactionCase):
                 assignment.write({'version_id': v2.id})
             self.assertEqual(assignment.version_id, v1)
 
-    def test_mapping_change_does_not_rewrite_published_authority(self):
-        with self._qualified_mapping():
-            version = self._version(self._role())
+    def test_group_graph_change_blocks_published_role_grant(self):
+        version = self._version(self._role())
+        version.action_publish()
+        extra = self.env['res.groups'].create({'name': 'Drift authority'})
+        self.env.ref('smart_construction_core.group_sc_cap_project_read').write({
+            'implied_ids': [(4, extra.id)],
+        })
+        with self.assertRaisesRegex(UserError, '发布快照|继承图'):
+            version._grant_roots()
+
+    def test_capability_group_cannot_indirectly_include_config_admin(self):
+        version = self._version(self._role())
+        bridge = self.env['res.groups'].create({'name': 'Indirect config bridge'})
+        bridge.write({
+            'implied_ids': [(
+                4,
+                self.env.ref(
+                    'smart_construction_core.group_sc_cap_business_config_admin'
+                ).id,
+            )],
+        })
+        self.env.ref('smart_construction_core.group_sc_cap_project_read').write({
+            'implied_ids': [(4, bridge.id)],
+        })
+        with self.assertRaisesRegex(ValidationError, '平台管理员特权'):
             version.action_publish()
-            with patch.dict(AUTHORIZATIONS['project.list.open'], {'verification_refs': ['changed-evidence']}):
-                with self.assertRaises(UserError):
-                    version._grant_roots()
+        self.assertEqual(version.state, 'draft')
 
-    def test_unreviewed_group_without_acl_cannot_enter_capability_closure(self):
-        with self._qualified_mapping():
-            version = self._version(self._role())
-            group = self.env['res.groups'].create({'name': 'Unreviewed method authority'})
-            self.env.ref('smart_construction_core.group_sc_cap_project_read').write({
-                'implied_ids': [(4, group.id)],
-            })
-            with self.assertRaisesRegex(UserError, '原生组继承'):
-                version.action_publish()
-            self.assertEqual(version.state, 'draft')
-
-    def test_extra_model_read_permission_blocks_publication(self):
-        with self._qualified_mapping():
-            version = self._version(self._role())
-            self.env['ir.model.access'].create({
-                'name': 'Unreviewed equipment visibility',
-                'model_id': self.env['ir.model']._get_id('sc.equipment.price'),
-                'group_id': self.env.ref('smart_construction_core.group_sc_cap_project_read').id,
-                'perm_read': True, 'perm_write': False, 'perm_create': False, 'perm_unlink': False,
-            })
-            with self.assertRaisesRegex(UserError, '模型权限'):
-                version.action_publish()
-            self.assertEqual(version.state, 'draft')
-
-    def test_native_write_permission_requires_explicit_platform_qualification(self):
-        with self._qualified_mapping():
-            version = self._version(self._role())
-            access = self.env.ref('smart_construction_core.access_project_project_sc_read')
-            access.write({'perm_write': True})
-            with self.assertRaisesRegex(UserError, '模型权限'):
-                version.action_publish()
-            # Synthetic platform admission proves the validator is not hardcoded
-            # to read-only roles; this is not production qualification of write.
-            qualified = deepcopy(AUTHORIZATIONS['project.list.open'])
-            qualified['operations'] = ['read', 'write']
-            qualified['native_model_access']['project.project'] = ['read', 'write']
-            with patch.dict(AUTHORIZATIONS, {'project.list.open': qualified}):
-                version.action_publish()
-            self.assertEqual(version.state, 'published')
-
-    def test_published_mapping_rechecks_acl_boundary_before_grant(self):
-        with self._qualified_mapping():
-            version = self._version(self._role())
+    def test_capability_group_cannot_directly_include_config_admin(self):
+        version = self._version(self._role())
+        self.env.ref('smart_construction_core.group_sc_cap_project_read').write({
+            'implied_ids': [(
+                4,
+                self.env.ref(
+                    'smart_construction_core.group_sc_cap_config_admin'
+                ).id,
+            )],
+        })
+        with self.assertRaisesRegex(ValidationError, '平台管理员特权'):
             version.action_publish()
-            # Same declared model, newly expanded operation: a frozen role must
-            # reject it again when granting, not only at initial publication.
-            self.env.ref('smart_construction_core.access_project_project_sc_read').write({'perm_create': True})
-            with self.assertRaisesRegex(UserError, '模型权限'):
-                version._grant_roots()
+        self.assertEqual(version.state, 'draft')
+
+    def test_acl_change_after_publication_blocks_grant(self):
+        version = self._version(self._role())
+        version.action_publish()
+        self.env['ir.model.access'].create({
+            'name': 'Drifted equipment visibility',
+            'model_id': self.env['ir.model']._get_id('sc.equipment.price'),
+            'group_id': self.env.ref('smart_construction_core.group_sc_cap_project_read').id,
+            'perm_read': True,
+            'perm_write': False,
+            'perm_create': False,
+            'perm_unlink': False,
+        })
+        with self.assertRaisesRegex(UserError, '发布快照|ACL'):
+            version._grant_roots()
+
+    def test_new_version_rejects_legacy_capability_producers(self):
+        role = self._role()
+        with self.assertRaises(AccessError):
+            self.env['sc.business.role.version'].with_user(self.admin).create({
+                'role_id': role.id,
+                'capability_line_ids': [
+                    (0, 0, {'capability_key': 'project.list.open'}),
+                ],
+            })
+        with self.assertRaises(AccessError):
+            self.env['sc.business.role.version'].with_user(self.admin).create({
+                'role_id': role.id,
+                'capability_package_key': 'project.view',
+            })
 
     def test_released_project_capability_uses_native_access_and_scope_without_mapping_patch(self):
         from ..services import capability_registry
@@ -1155,8 +1221,13 @@ class TestBusinessRole(BusinessTransactionCase):
             self.assertEqual(event.details, snapshot)
             self.assertEqual(event.details['role_name'], 'Project observer')
             self.assertEqual(event.details['actor_name'], self.admin.name)
-            self.assertEqual(event.details['capability_facts']['project.list.open']['label'], '项目列表')
-            self.assertIn('项目列表', event.summary)
+            self.assertEqual(
+                event.details['capability_facts'][
+                    'smart_construction_core.group_sc_cap_project_read'
+                ]['label'],
+                'Smart Construction / SC 能力 - 项目中心只读',
+            )
+            self.assertIn('项目中心只读', event.summary)
 
     def test_adjustment_cannot_mix_roles_or_companies(self):
         with self._qualified_mapping():

@@ -82,7 +82,7 @@ class TestPaymentDomainPermissionIsolation(BusinessTransactionCase):
                 "name": "T2 Shared Supplier",
                 "sc_account_name": "T2 Shared Supplier",
                 "sc_bank_name": "T2 Shared Bank",
-                "sc_bank_account": "6222000000000077",
+                "sc_bank_account": "SC-SYNTHETIC-T2-SHARED-SUPPLIER",
             }
         )
         cls.project_a = cls._project("T2 Project A", cls.company_a)

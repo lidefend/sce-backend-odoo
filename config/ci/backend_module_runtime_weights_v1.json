@@ -42,9 +42,23 @@
         "runtime_inputs": [
           "addons/smart_core/handlers/api_data.py",
         "addons/smart_core/handlers/execute_button.py",
+        "addons/smart_construction_core/__manifest__.py",
+        "addons/smart_construction_core/data/menu_action_group_parity.xml",
+        "addons/smart_construction_core/data/menu_entry_group_rebinding.json",
+        "addons/smart_construction_core/data/menu_entry_group_rebinding.xml",
+        "addons/smart_construction_acceptance_fixture/tools/frontend_productization_fixture.py",
           "addons/smart_construction_core/models/support/business_role.py",
           "addons/smart_construction_core/models/support/business_role_change.py",
-          "addons/smart_construction_core/services/product_default_roles.py"
+        "addons/smart_construction_core/models/support/product_policy_sync.py",
+        "addons/smart_construction_core/security/action_groups_patch.xml",
+        "addons/smart_construction_core/security/business_role_security.xml",
+        "addons/smart_construction_core/security/ir.model.access.csv",
+        "addons/smart_construction_core/security/sc_capability_groups.xml",
+        "addons/smart_construction_core/security/sc_entry_groups.xml",
+        "addons/smart_construction_core/security/sc_role_groups.xml",
+        "addons/smart_construction_core/services/business_role_capabilities.py",
+        "addons/smart_construction_core/services/product_default_roles.py",
+        "addons/smart_construction_core/views/support/business_role_views.xml"
         ]
       },
       {
@@ -99,6 +113,7 @@
           "addons/smart_construction_scene/data/sc_scene_orchestration.xml",
           "addons/smart_construction_scene/profiles/scene_registry_content.py",
           "addons/smart_construction_scene/providers/project_intake_provider.py",
+        "addons/smart_construction_scene/providers/payment_entry_workbench_provider.py",
           "addons/smart_construction_scene/scene_registry.py",
           "addons/smart_construction_scene/scenes/projects/projects.intake.scene.yaml"
         ]
@@ -128,6 +143,14 @@
       }
     ],
     "smart_core": [
+      {
+        "class": "TestBusinessConfigChangeSet",
+        "path": "addons/smart_core/tests/test_business_config_change_set.py",
+        "target": "verify.business_config.change_set.orm",
+        "runtime_inputs": [
+          "addons/smart_core/handlers/business_config_change_set.py"
+        ]
+      },
       {
         "class": "TestUiContractV2RevalidationOrm",
         "path": "addons/smart_core/tests/test_ui_contract_v2_revalidation_orm.py",
@@ -163,7 +186,17 @@
           "addons/smart_core/core/scene_ready_contract_builder.py"
         ]
       }
-        ],
+    ],
+    "smart_construction_acceptance_fixture": [
+      {
+        "class": "TestFixtureScenarioIdentity",
+        "path": "addons/smart_construction_acceptance_fixture/tests/test_fixture_scenario_identity.py",
+        "target": "verify.local.test.template.fixture.orm",
+        "runtime_inputs": [
+          "addons/smart_construction_acceptance_fixture/tools/frontend_productization_fixture.py"
+        ]
+      }
+    ],
         "smart_scene": [
             {
                 "class": "TestSceneProviderRegistry",

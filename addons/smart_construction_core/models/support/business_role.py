@@ -7,6 +7,7 @@ from odoo.addons.smart_core.security.group_assignment import GroupAuthorityGap, 
 from ...services import capability_registry
 from ...services.business_capability_authorization import CapabilityCompositionError
 from ...services.product_default_roles import (
+    AUTHORITY_SNAPSHOT_SCHEMA_VERSION,
     SOURCE_KIND as PRODUCT_DEFAULT_SOURCE,
     load_product_default_roles,
     product_default_authority_snapshot,
@@ -161,8 +162,6 @@ class BusinessRole(models.Model):
         else:
             version = self.env['sc.business.role.version'].create({
                 'role_id': self.id,
-                'capability_line_ids': [(0, 0, {'capability_key': key}) for key in
-                                        self.current_version_id.capability_line_ids.mapped('capability_key')],
                 'capability_group_line_ids': [
                     (0, 0, {'group_xmlid': xmlid})
                     for xmlid in self.current_version_id.capability_group_line_ids.mapped(
@@ -395,9 +394,7 @@ class BusinessRoleVersion(models.Model):
         _reject_context_defaults(self, {
             'role_id',
             'description',
-            'capability_line_ids',
             'capability_group_line_ids',
-            'capability_package_key',
         })
         _admin(self.env)
         roles = self.env['sc.business.role'].browse(list(dict.fromkeys(v.get('role_id') for v in vals_list))).exists()
@@ -408,9 +405,7 @@ class BusinessRoleVersion(models.Model):
             if set(vals) - {
                 'role_id',
                 'description',
-                'capability_line_ids',
                 'capability_group_line_ids',
-                'capability_package_key',
             }:
                 raise AccessError(_('版本号、发布状态及授权快照由系统维护。'))
             role = roles.filtered(lambda r: r.id == vals.get('role_id'))
@@ -426,9 +421,7 @@ class BusinessRoleVersion(models.Model):
         self._check_edit()
         if set(vals) - {
             'description',
-            'capability_line_ids',
             'capability_group_line_ids',
-            'capability_package_key',
         }:
             raise AccessError(_('版本身份、发布状态和授权快照不可直接修改。'))
         return super().write(vals)
@@ -438,24 +431,7 @@ class BusinessRoleVersion(models.Model):
         return super().unlink()
 
     def action_apply_capability_package(self):
-        self.ensure_one()
-        self._check_edit()
-        package_key = str(self.capability_package_key or '').strip()
-        if not package_key:
-            raise UserError(_('请先选择能力包。'))
-        try:
-            package_keys = capability_registry.resolve_capability_package(package_key)
-        except (CapabilityCompositionError, ValueError) as error:
-            raise ValidationError(_('能力包不可使用：%s') % error) from error
-        existing = set(self.capability_line_ids.mapped('capability_key'))
-        self.write({
-            'capability_line_ids': [
-                (0, 0, {'capability_key': key})
-                for key in package_keys
-                if key not in existing
-            ],
-        })
-        return True
+        raise UserError(_('企业角色版本只能直接组合能力组，能力包入口已退役。'))
 
     def _resolve_capability_group_authority(self):
         if self.source_kind == PRODUCT_DEFAULT_SOURCE:
@@ -484,12 +460,14 @@ class BusinessRoleVersion(models.Model):
                 'base.group_erp_manager',
                 'base.group_system',
                 'smart_core.group_smart_core_admin',
+                'smart_construction_core.group_sc_cap_config_admin',
+                'smart_construction_core.group_sc_cap_business_config_admin',
             )
             if (group := self.env.ref(xmlid, raise_if_not_found=False))
         ])
         if privileged & closure:
             raise ValidationError(_('企业业务角色不能授予平台管理员特权。'))
-        access = self.env['ir.model.access'].sudo().search([
+        access = self.env['ir.model.access'].sudo().with_context(active_test=False).search([
             ('active', '=', True),
             ('group_id', 'in', closure.ids),
         ])
@@ -555,12 +533,43 @@ class BusinessRoleVersion(models.Model):
 
         if sorted(roots.ids) != sorted(snapshot.get('roots') or []):
             raise ValidationError(_('产品默认角色版本的原生权限来源发生漂移。'))
+        schema_version = int(snapshot.get('authority_snapshot_schema_version') or 0)
+        if schema_version >= AUTHORITY_SNAPSHOT_SCHEMA_VERSION:
+            closure = roots | roots.trans_implied_ids
+            current_graph = [
+                [group.id, sorted(group.implied_ids.ids)]
+                for group in closure.sorted('id')
+            ]
+            if current_graph != snapshot.get('graph'):
+                raise ValidationError(_('产品默认角色版本的权限继承图发生漂移。'))
+            access = self.env['ir.model.access'].sudo().with_context(
+                active_test=False
+            ).search([
+                ('active', '=', True),
+                ('group_id', 'in', closure.ids),
+            ])
+            current_acl = [
+                [
+                    row.id,
+                    row.model_id.model,
+                    row.group_id.id,
+                    row.perm_read,
+                    row.perm_write,
+                    row.perm_create,
+                    row.perm_unlink,
+                ]
+                for row in access.sorted('id')
+            ]
+            if current_acl != snapshot.get('acl'):
+                raise ValidationError(_('产品默认角色版本的 ACL 事实发生漂移。'))
         return deepcopy(snapshot)
 
     def _resolve_authority(self):
         self.ensure_one()
         if self.source_kind == PRODUCT_DEFAULT_SOURCE or self.capability_group_line_ids:
             return self._resolve_capability_group_authority()
+        if self.state != 'published' or not self.capability_line_ids:
+            raise ValidationError(_('新企业角色版本只能直接组合能力组。'))
         keys = self.capability_line_ids.mapped('capability_key')
         if not keys:
             raise ValidationError(_('请至少选择一项已验证的业务能力。'))

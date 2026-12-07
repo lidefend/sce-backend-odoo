@@ -14,6 +14,7 @@ from .locked_menu_policy_contract import (
 
 SOURCE_KIND = "product_default"
 SOURCE_AUTHORITY = "sc.product.policy:role_catalog"
+AUTHORITY_SNAPSHOT_SCHEMA_VERSION = 2
 
 
 def _text(value: Any) -> str:
@@ -110,6 +111,7 @@ def load_product_default_roles(env=None) -> dict[str, Any]:
             "group_xmlids": group_xmlids,
             "identity_group_xmlids": identity_group_xmlids,
             "capability_group_xmlids": capability_group_xmlids,
+            "authority_snapshot_schema_version": AUTHORITY_SNAPSHOT_SCHEMA_VERSION,
         }
         payload["source_digest"] = _digest(payload)
         roles.append(payload)
@@ -165,7 +167,12 @@ def product_default_authority_snapshot(env, role: dict[str, Any]) -> dict[str, A
         for xmlid in [group.get_external_id().get(group.id)]
         if xmlid
     }
+    access = env["ir.model.access"].sudo().with_context(active_test=False).search([
+        ("active", "=", True),
+        ("group_id", "in", closure.ids),
+    ])
     return {
+        "authority_snapshot_schema_version": AUTHORITY_SNAPSHOT_SCHEMA_VERSION,
         "source": SOURCE_AUTHORITY,
         "source_kind": SOURCE_KIND,
         "role_code": role["role_code"],
@@ -178,6 +185,18 @@ def product_default_authority_snapshot(env, role: dict[str, Any]) -> dict[str, A
         "roots": sorted(roots.ids),
         "keys": sorted(capability_facts),
         "capability_facts": capability_facts,
+        "acl": [
+            [
+                row.id,
+                row.model_id.model,
+                row.group_id.id,
+                row.perm_read,
+                row.perm_write,
+                row.perm_create,
+                row.perm_unlink,
+            ]
+            for row in access.sorted("id")
+        ],
         "graph": [
             [group.id, sorted(group.implied_ids.ids)]
             for group in closure.sorted("id")
