@@ -116,11 +116,16 @@ database migrations are not planned.
 
 ## State
 
-- Batch: local candidate validation passed; commit and exact-head PR integration
-  remain.
-- Mainline: not integrated.
+- Batch: completed.
+- Mainline: integrated by PR [#1156](https://github.com/lidefend/sce-backend-odoo/pull/1156).
+  Exact candidate `6145511dad32d694f2ed92d39262180d0efc3b59` was
+  squash-merged against base `5f0afba994b6ce26c277ddf6350abe2e88651091`
+  as `09057c71b1d991bf13957ad83e3d047a961957a9` at
+  `2026-12-07T15:09:45Z`. The local main branch was fast-forwarded through
+  `make main.sync`.
 - Deployment: not deployed.
-- User acceptance: pending governed upgrade and real finance-administrator page.
+- User acceptance: not run; it requires a separately authorized governed
+  upgrade and real finance-administrator page.
 - Persistent cleanup: existing non-composition Scene rows still require a
   separately reviewed migration plan and authoritative database readback.
 
@@ -135,3 +140,6 @@ database migrations are not planned.
 - `make ci.delivery.freeze.prepare`: PASS; generated evidence and cross-layer
   guards are current.
 - `make verify.ci.workflow.contract`: PASS after precise backend mapping repair.
+- Exact-head required GitHub checks: `public_guard`, `frontend_release_gate`,
+  `professional_quality_gate` and `merge_policy_gate` all succeeded on
+  `6145511dad32d694f2ed92d39262180d0efc3b59`.

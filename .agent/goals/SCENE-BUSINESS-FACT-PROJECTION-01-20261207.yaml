@@ -3,7 +3,7 @@
   "goal": {
     "id": "SCENE-BUSINESS-FACT-PROJECTION-01-20261207",
     "title": "Keep Scene as a projection layer and retire default page orchestration",
-    "status": "active",
+    "status": "completed",
     "formal_product_layer": "P1",
     "layer_target": "Complete construction industry product with Scene runtime access extension",
     "module": [
@@ -60,6 +60,11 @@
       "Physical Core-to-Scene model, permission, XMLID or database migration"
     ],
     "rollback": "Revert this P1 candidate and restore the previous deployed main revision.",
+    "completion": {
+      "mainline": "PR #1156 squash-merged as 09057c71b1d991bf13957ad83e3d047a961957a9 from exact head 6145511dad32d694f2ed92d39262180d0efc3b59 against base 5f0afba994b6ce26c277ddf6350abe2e88651091; all required checks passed.",
+      "deployment": "not_run",
+      "user_acceptance": "pending a separately authorized governed upgrade and real practice finance-administrator page."
+    },
     "run": ".agent/runs/SCENE-BUSINESS-FACT-PROJECTION-01-20261207/run.json"
   }
 }
