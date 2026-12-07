@@ -138,6 +138,7 @@
         "class": "TestActionOnlySceneSemanticSupply",
         "path": "addons/smart_construction_scene/tests/test_action_only_scene_semantic_supply.py",
         "target": "verify.navigation.publication_consumers.unit",
+        "kind": "python",
         "runtime_inputs": [
           "addons/smart_construction_scene/bootstrap/register_scene_providers.py",
           "addons/smart_construction_scene/core_extension.py",

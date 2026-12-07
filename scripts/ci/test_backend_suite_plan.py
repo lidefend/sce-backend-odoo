@@ -174,7 +174,6 @@ class ShardPlanTest(unittest.TestCase):
             'TestBusinessRole',
             policy['excluded_classes'].get('smart_construction_core', []),
         )
-
         complete = {
             'base': 'b' * 40,
             'head': 'a' * 40,
@@ -221,6 +220,46 @@ class ShardPlanTest(unittest.TestCase):
             '*/smart_construction_core:TestBusinessRole',
             planned['focused_selectors']['smart_construction_core'],
         )
+
+    def test_included_python_audit_stays_in_python_execution_lane(self):
+        module = 'smart_construction_scene'
+        path = f'addons/{module}/tests/test_action_only_scene_semantic_supply.py'
+        complete = {
+            'modules': [module],
+            'reasons': [],
+            'changed_paths': [
+                f'addons/{module}/providers/material_center_provider.py',
+                path,
+            ],
+            'changed_test_coverage': planner.changed_coverage.inventory(
+                (Path(__file__).resolve().parents[2] / path).read_text(),
+                path,
+            ),
+            'independent_audits': {
+                'audits': [{
+                    'module': module,
+                    'class': 'TestActionOnlySceneSemanticSupply',
+                    'path': path,
+                    'target': 'verify.navigation.publication_consumers.unit',
+                    'runtime_inputs': [
+                        f'addons/{module}/providers/material_center_provider.py',
+                    ],
+                    'covered_runtime_inputs': [
+                        f'addons/{module}/providers/material_center_provider.py',
+                    ],
+                    'included': True,
+                }],
+            },
+            'excluded': [],
+        }
+        self.assertEqual(planner._test_file_kind('HEAD', path), 'python')
+        with patch.object(planner, 'build_plan', return_value=copy.deepcopy(complete)), \
+                patch.object(planner.mechanism_impact, 'native_configuration_scope', return_value=None), \
+                patch.object(planner.mechanism_impact, 'reviewed_generation_baseline', return_value=None), \
+                patch.object(planner, '_test_file_kind', return_value='python'):
+            result = planner.build_focused_plan('a' * 40, 'b' * 40)
+        self.assertIn(module, result['focused_python_files'])
+        self.assertNotIn(module, result['focused_orm_files'])
 
     def test_project_entry_runtime_inputs_and_deletions_have_audit_coverage(self):
         runtime_paths = [
