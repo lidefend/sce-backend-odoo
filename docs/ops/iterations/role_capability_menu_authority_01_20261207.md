@@ -92,6 +92,7 @@ remain organizational facts and never grant permission.
 | Capability registry and native authorization family | PASS | 22 | `.runtime/role-capability-menu-authority/business_capability_authorization_r3.log` |
 | Formal form core and Scene admission | PASS | 3 | `.runtime/role-capability-menu-authority/formal_form_scene_admission_r3.log` |
 | Workflow and backend selection contracts | PASS | 93 + 42 + 32 + 21 | `verify.ci.workflow.contract`, backend impact, path ownership and coverage registry |
+| Exact-candidate backend plan | PASS | plan | `.runtime/role-capability-menu-authority/backend_suite_plan_efac_worktree.log` |
 
 The local exact-candidate lane uses `repository.clean_history.candidate`, which scans
 the same complete candidate ancestry as the remote PR gate. The scheduled/public
@@ -122,6 +123,13 @@ promised an unavailable write operation.
 audit to the `smart_construction_scene` audit set. Its file path, test identity and
 runtime inputs now belong to the same module, so the workflow contract no longer
 creates an impossible core audit entry.
+
+The settlement action context belongs to the capability-registry runtime surface:
+the exact capability test family verifies that the same action cannot promise write
+operations to a read-only audience or to a role whose native ACL does not permit
+them. The path is declared on `TestQueryCapabilityNativeAcl`, whose registered target
+executes the capability-registry family, so focused planning no longer reports an
+unmapped runtime input.
 
 ### Validation-Tool Exclusions
 

@@ -84,6 +84,7 @@
         "path": "addons/smart_construction_core/tests/test_capability_registry_service.py",
         "target": "verify.business_capability.authorization.orm",
         "runtime_inputs": [
+          "addons/smart_construction_core/data/payment_settlement_component_profile_data.xml",
           "addons/smart_construction_core/core_extension_policy_maps.py",
           "addons/smart_construction_core/services/capability_registry.py",
           "addons/smart_construction_scene/services/capability_scene_targets.py"
