@@ -113,3 +113,41 @@ Evidence:
 - `.runtime/practice-user-usage-20261208/practice_finance-payment-new-form.png`
 
 Remote PR integration remains pending while GitHub Actions is unavailable.
+
+## Module-baseline closure
+
+The first full owning-class run exposed two baseline defects that the focused
+single-test target had not executed:
+
+- the unreachable-action regression still built the retired
+  `menu_payment_request` identity;
+- the system-admin menu-configuration fixture did not reach
+  `menu_sc_business_config_center` because the final taxonomy load and the
+  `ui.menu.config.policy` ACL did not grant the system administrator.
+
+The repair:
+
+- the unreachable-action regression now uses
+  `menu_sc_user_payment_apply` /
+  `action_payment_request_user_payment_apply`;
+- the final `menu_sc_business_config_center` taxonomy load includes
+  `smart_core.group_smart_core_admin`;
+- `ui.menu.config.policy` has a native system-admin ACL row;
+- the permission-truth target now runs the complete
+  `TestProjectMemberRoleSurface` family instead of two cherry-picked methods.
+
+Complete class result: PASS, 32 tests
+(`.runtime/test-baseline/1796674352094929370/receipt.json`).
+
+Final focused evidence after the baseline corrections:
+
+- `make verify.daily.permission_truth.capability.orm`: PASS, 135 tests
+  (`.runtime/test-baseline/1796674556123495015/receipt.json`)
+- `make ci.local.iteration`: PASS, 16 affected targets
+  (`.runtime/frontend-dev-validation/executions/20261207T202056Z-3323128-489208421/receipt.json`)
+- `make verify.ci.workflow.contract`: PASS
+- `make ci.delivery.freeze.prepare`: PASS
+
+The finance product tree accepted at `f5f188306` is unchanged by these
+baseline-only system-admin/menu corrections. The pending final PR head includes
+the accepted product tree plus these validation fixes and the acceptance record.

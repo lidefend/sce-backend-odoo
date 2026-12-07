@@ -7,6 +7,8 @@
     ".agent/runs/PRACTICE-FINANCE-PAYMENT-ENTRY-AUTHORITY-01-20261208/run.json",
     "addons/smart_construction_core/core_extension_policy_maps.py",
     "addons/smart_construction_core/tests/test_role_surface_project_member.py",
+    "addons/smart_construction_core/views/menu_business_taxonomy.xml",
+    "addons/smart_core/security/ir.model.access.csv",
     "scripts/verify/construction_core_extension_policy_maps_split_guard.py",
     "scripts/verify/test_construction_core_extension_policy_maps_split_guard.py",
     "make/dev_test.mk",
@@ -51,6 +53,8 @@
       "inputs": [
         "addons/smart_construction_core/core_extension_policy_maps.py",
         "addons/smart_construction_core/tests/test_role_surface_project_member.py",
+        "addons/smart_construction_core/views/menu_business_taxonomy.xml",
+        "addons/smart_core/security/ir.model.access.csv",
         "make/dev_test.mk"
       ],
       "kind": "runtime"

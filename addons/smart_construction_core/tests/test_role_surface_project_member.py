@@ -1181,8 +1181,8 @@ class TestProjectMemberRoleSurface(TransactionCase):
                     "meta": {"action_xmlid": "smart_construction_core.action_sc_tender_registration", "model": "tender.bid", "action_id": 3},
                 },
                 {
-                    "xmlid": "smart_construction_core.menu_payment_request",
-                    "meta": {"action_xmlid": "smart_construction_core.action_payment_request", "model": "payment.request", "action_id": 4},
+                    "xmlid": "smart_construction_core.menu_sc_user_payment_apply",
+                    "meta": {"action_xmlid": "smart_construction_core.action_payment_request_user_payment_apply", "model": "payment.request", "action_id": 4},
                 },
             ],
         }]
@@ -1211,7 +1211,7 @@ class TestProjectMemberRoleSurface(TransactionCase):
                     actual = {child["meta"]["action_xmlid"] for child in nav[0]["children"]}
                     self.assertFalse(actual & forbidden_actions[role])
                     if role == "finance":
-                        self.assertIn("smart_construction_core.action_payment_request", actual)
+                        self.assertIn("smart_construction_core.action_payment_request_user_payment_apply", actual)
                     if role == "pm":
                         self.assertIn("smart_construction_core.action_sc_plan", actual)
                         self.assertIn("smart_construction_core.action_sc_plan_report", actual)

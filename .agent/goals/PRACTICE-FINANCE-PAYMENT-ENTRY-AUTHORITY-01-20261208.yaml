@@ -21,7 +21,9 @@
     "blast_radius": {
       "paths": [
         "addons/smart_construction_core/core_extension_policy_maps.py",
+        "addons/smart_construction_core/views/menu_business_taxonomy.xml",
         "addons/smart_construction_core/tests/test_role_surface_project_member.py",
+        "addons/smart_core/security/ir.model.access.csv",
         "scripts/verify/construction_core_extension_policy_maps_split_guard.py",
         "scripts/verify/test_construction_core_extension_policy_maps_split_guard.py",
         "make/dev_test.mk",
@@ -34,6 +36,7 @@
       "The active menu and its action are visible to a principal with the finance role groups.",
       "The inactive retired menu is not used as a product-entry authority.",
       "The practice finance principal opens finance.payment_requests with no permission or Scene-admission error.",
+      "The system-admin menu-configuration fact chain retains native parent-menu and model ACL authority.",
       "The focused ORM test family and static policy guard pass with non-zero tests."
     ],
     "exclusions": [
