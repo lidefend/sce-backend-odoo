@@ -32,8 +32,6 @@ class TestTeamLoanDeductionWorkspace(BusinessTransactionCase):
             "team_entry_project_user",
             "smart_construction_core.group_sc_cap_project_user",
         )
-        # Native entry exposure and data capability are separate prerequisites.
-        self.project_user.groups_id |= self.env.ref("smart_construction_core.group_sc_cap_entry_scope_p03")
         self.finance_manager = self._user(
             "team_entry_finance_manager",
             "smart_construction_core.group_sc_cap_finance_manager",
@@ -91,20 +89,21 @@ class TestTeamLoanDeductionWorkspace(BusinessTransactionCase):
         self.assertEqual(account_values["res_model"], "sc.finance.project.counterparty.position")
         self.assertIn(("project_id", "=", self.project.id), account_values["domain"])
 
-    def test_data_capability_alone_does_not_grant_workspace_entry(self):
-        # Removing an implying group does not retract its materialized implied
-        # memberships from res.users; reset the principal to data capability only.
+    def test_project_user_capability_grants_workspace_entry(self):
         self.project_user.groups_id = (
             self.env.ref("base.group_user")
             | self.env.ref("smart_construction_core.group_sc_cap_project_user")
         )
         self.assertTrue(self.project_user.has_group("smart_construction_core.group_sc_cap_project_user"))
-        self.assertFalse(self.project_user.has_group("smart_construction_core.group_sc_cap_entry_scope_p03"))
-        self.assertFalse(self.project_user.has_group("smart_construction_core.group_sc_entry_p03"))
+        menu = self.env.ref("smart_construction_core.menu_sc_product_team_loan_deduction_v1")
+        self.assertIn(
+            menu.id,
+            self.env["ir.ui.menu"].with_user(self.project_user)._visible_menu_ids(),
+        )
         workspace = self.env["sc.team.loan.deduction.workspace"].with_user(self.project_user).create(
             {"project_id": self.project.id, "partner_id": self.partner.id})
-        with self.assertRaises(UserError):
-            workspace.action_register_loan()
+        action = workspace.action_register_loan()
+        self.assertEqual(action["res_model"], "sc.financing.loan")
 
     def test_project_scope_and_finance_completion_authority_are_enforced(self):
         with self.assertRaises(AccessError):

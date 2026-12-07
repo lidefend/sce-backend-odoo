@@ -1,0 +1,122 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "0a3009522608a30cdabb09a1f387484f8a93e168",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/ROLE-CAPABILITY-MENU-AUTHORITY-01-20261207.yaml",
+    ".agent/runs/ROLE-CAPABILITY-MENU-AUTHORITY-01-20261207/run.json",
+    "addons/smart_core/handlers/business_config_change_set.py",
+    "addons/smart_core/tests/test_business_config_change_set.py",
+    "addons/smart_construction_acceptance_fixture/tools/frontend_productization_fixture.py",
+    "addons/smart_construction_bundle/tests/",
+    "addons/smart_construction_core/__manifest__.py",
+    "addons/smart_construction_core/core_extension_policy_maps.py",
+    "addons/smart_construction_core/data/",
+    "addons/smart_construction_core/models/support/",
+    "addons/smart_construction_core/security/",
+    "addons/smart_construction_core/services/",
+    "addons/smart_construction_core/tests/",
+    "addons/smart_construction_core/views/support/business_role_views.xml",
+    "addons/smart_construction_scene/profiles/scene_registry_content.py",
+    "addons/smart_construction_scene/providers/payment_entry_workbench_provider.py",
+    "addons/smart_construction_scene/services/capability_scene_targets.py",
+    "config/frontend/role_surface_exposure_declarations_v1.json",
+    "docs/ops/iterations/role_capability_menu_authority_01_20261207.md",
+    "docs/product/frontend_business_entry_acceptance_v1.csv",
+    "docs/security/user_role_approval_matrix_v1.md",
+    "scripts/verify/frontend_dev_incremental.py",
+    "scripts/verify/baselines/formal_business_product_menu_policy_v1.json",
+    "scripts/verify/baselines/formal_business_product_menu_policy_v1.json.sha256",
+    "scripts/verify/test_frontend_dev_incremental.py",
+    "scripts/verify/role_capability_group_authority_guard.py",
+    "scripts/verify/test_role_capability_group_authority_guard.py"
+  ],
+  "environment": {
+    "kind": "runtime",
+    "authority": "existing worktree-scoped local.test disposable Odoo database plus offline repository guards"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "affected role authority, product menu and payment permission checks",
+      "reason": "Prove the product-owned role/capability/action/menu chain and affected business permission tests."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The convergence branch must pass the protected PR integration gates before merge."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "This run qualifies a PR candidate; release qualification belongs to the current integrated mainline."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Menu and action permission facts are published by the backend and consumed by frontend navigation."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "role_capability_guard": {
+      "target": "verify.role_capability_group_authority.unit",
+      "inputs": [
+        "addons/smart_construction_core/__manifest__.py",
+        "addons/smart_construction_core/security/sc_capability_groups.xml",
+        "addons/smart_construction_core/security/sc_role_groups.xml",
+        "scripts/verify/role_capability_group_authority_guard.py",
+        "scripts/verify/test_role_capability_group_authority_guard.py"
+      ],
+      "kind": "offline"
+    },
+    "product_menu_contract": {
+      "target": "verify.product.menu.contract_v1.guard",
+      "inputs": [
+        "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json",
+        "addons/smart_construction_core/data/formal_business_product_menu_policy_v1.json.sha256",
+        "scripts/verify/baselines/formal_business_product_menu_policy_v1.json",
+        "scripts/verify/baselines/formal_business_product_menu_policy_v1.json.sha256",
+        "config/product_menu_contract_v1.json"
+      ],
+      "kind": "offline"
+    },
+    "business_role": {
+      "target": "verify.business_role.orm",
+      "inputs": [
+        "addons/smart_construction_core/models/support/business_role.py",
+        "addons/smart_construction_core/services/product_default_roles.py",
+        "addons/smart_construction_core/services/capability_registry.py",
+        "addons/smart_construction_core/tests/test_business_role.py",
+        "addons/smart_construction_core/security/sc_capability_groups.xml",
+        "addons/smart_construction_core/security/sc_role_groups.xml"
+      ],
+      "kind": "runtime"
+    },
+    "payment_authorization": {
+      "target": "verify.payment.authorization_boundary.orm",
+      "inputs": [
+        "addons/smart_construction_core/tests/test_payment_domain_permission_isolation.py",
+        "addons/smart_construction_core/models/support/product_policy_sync.py",
+        "addons/smart_construction_core/security/sc_capability_groups.xml",
+        "addons/smart_construction_core/data/menu_action_group_parity.xml"
+      ],
+      "kind": "runtime"
+    }
+  },
+  "blockers": [
+    "Exact-head protected PR checks have not run because the branch has not been published.",
+    "The broad frontend incremental unit has two unrelated Node TAP parser failures; the affected selector test passed independently."
+  ],
+  "next_exact_step": "Publish the clean local convergence commit and verify exact-head protected PR checks.",
+  "id": "ROLE-CAPABILITY-MENU-AUTHORITY-01-20261207",
+  "branch": "refactor/role-capability-menu-authority-20261207",
+  "status": "active",
+  "goal": ".agent/goals/ROLE-CAPABILITY-MENU-AUTHORITY-01-20261207.yaml",
+  "record": "docs/ops/iterations/role_capability_menu_authority_01_20261207.md"
+}

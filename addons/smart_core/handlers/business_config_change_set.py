@@ -194,6 +194,14 @@ class _ChangeSetBase(BaseIntentHandler):
             client_type=client_type,
             capabilities=client_contract_capabilities,
         )
+        from odoo.addons.smart_core.delivery.scene_shell_compiler import (
+            native_delegate_scene_key,
+        )
+        action = self.env["ir.actions.act_window"].browse(item.action_id).exists()
+        params["scene_key"] = native_delegate_scene_key(
+            action_id=item.action_id,
+            action_xmlid=action.get_external_id().get(action.id) or "",
+        )
         if preview_token:
             params["view_id"] = item.view_id
         if accepted_contract_versions is not None:

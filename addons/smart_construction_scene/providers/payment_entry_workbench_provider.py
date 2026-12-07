@@ -9,17 +9,17 @@ from odoo.addons.smart_construction_scene.services.workflow_rollout_handoff impo
 def build(scene_key: str = "finance.payment_requests", runtime: dict | None = None, context: dict | None = None) -> dict:
     _ = context or {}
     runtime_payload = runtime or {}
-    canonical_action = "smart_construction_core.action_payment_request_my"
-    compatibility_action = "smart_construction_core.action_payment_request"
+    canonical_action = "smart_construction_core.action_payment_request_pay"
+    compatibility_action = "smart_construction_core.action_payment_request_pay"
     primary_action = {
-        "label": "进入我的付款申请",
+        "label": "进入付款申请",
         "action_xmlid": canonical_action,
         "semantic": "payment_request_personal_entry",
     }
     fallback_strategy = {
         "type": "native_action_compat",
         "action_xmlid": compatibility_action,
-        "reason": "keep the generic payment request native action available while finance.payment_requests remains the canonical personal-entry list scene",
+        "reason": "the scene uses the native menu action as the only payment request entry identity",
     }
     return {
         "scene_key": scene_key,

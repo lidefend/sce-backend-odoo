@@ -3271,6 +3271,7 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
         for path in (
             "addons/smart_construction_core/security/sc_role_entry_groups.xml",
             "addons/smart_construction_core/security/sc_discover_entry_groups.xml",
+            "addons/smart_construction_core/data/menu_action_group_parity.xml",
         ):
             with self.subTest(path=path):
                 self.assertEqual(
@@ -3282,7 +3283,6 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
                     ],
                 )
         for path in (
-            "addons/smart_construction_core/data/menu_entry_group_rebinding.json",
             "docs/product/frontend_business_entry_acceptance_v1.csv",
         ):
             with self.subTest(path=path):

@@ -1096,7 +1096,7 @@
         },
         {
           "role_code": "operation_user",
-          "label": "经营部",
+          "label": "经营经办",
           "precedence": 65,
           "group_xmlids": [
             "smart_construction_core.group_sc_role_operation_user"

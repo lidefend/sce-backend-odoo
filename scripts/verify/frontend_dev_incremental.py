@@ -2615,7 +2615,7 @@ RULES = (
     Rule((
         "addons/smart_construction_core/security/sc_role_entry_groups.xml",
         "addons/smart_construction_core/security/sc_discover_entry_groups.xml",
-        "addons/smart_construction_core/security/sc_entry_groups.xml",
+        "addons/smart_construction_core/data/menu_action_group_parity.xml",
         "addons/smart_construction_core/security/sc_role_groups.xml",
         "scripts/verify/role_capability_group_authority_guard.py",
         "scripts/verify/test_role_capability_group_authority_guard.py",
@@ -2639,7 +2639,6 @@ RULES = (
         "verify.frontend.navigation_shell.unit",
     )),
     Rule((
-        "addons/smart_construction_core/data/menu_entry_group_rebinding.json",
         "docs/product/frontend_business_entry_acceptance_v1.csv",
     ), (
         "verify.role_capability_group_authority.unit",

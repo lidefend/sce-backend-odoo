@@ -1,11 +1,9 @@
 #!/usr/bin/env python3
-"""Lock the role -> capability -> entry visibility authorization direction."""
+"""Enforce role -> capability-group -> native Odoo group authority."""
 
 from __future__ import annotations
 
 import ast
-import csv
-import json
 import re
 import sys
 import xml.etree.ElementTree as ET
@@ -15,10 +13,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 MODULE_ROOT = ROOT / "addons/smart_construction_core"
 MANIFEST = MODULE_ROOT / "__manifest__.py"
-REBINDING_MAP = MODULE_ROOT / "data/menu_entry_group_rebinding.json"
-ACCEPTANCE_CSV = ROOT / "docs/product/frontend_business_entry_acceptance_v1.csv"
+CAPABILITY_AUTHORIZATIONS = MODULE_ROOT / "services/business_role_capabilities.py"
 DEFAULT_MODULE = "smart_construction_core."
 REF_CALL = re.compile(r"ref\(\s*'([^']+)'\s*\)")
+ACTION_GROUP_DATA = "security/action_groups_patch.xml"
+MENU_PARITY_DATA = "data/menu_action_group_parity.xml"
 
 
 def _qualify(xmlid: str) -> str:
@@ -30,16 +29,18 @@ def _qualify(xmlid: str) -> str:
 
 def manifest_group_xml_paths(manifest: Path = MANIFEST) -> list[Path]:
     body = ast.literal_eval(manifest.read_text(encoding="utf-8"))
-    data = body.get("data") or []
     return [
         manifest.parent / relative
-        for relative in data
+        for relative in (body.get("data") or [])
         if str(relative).endswith(".xml")
     ]
 
 
 def _commands(eval_text: str) -> list[tuple]:
-    normalized = REF_CALL.sub(lambda match: repr(_qualify(match.group(1))), str(eval_text or ""))
+    normalized = REF_CALL.sub(
+        lambda match: repr(_qualify(match.group(1))),
+        str(eval_text or ""),
+    )
     try:
         value = ast.literal_eval(normalized)
     except (SyntaxError, ValueError) as exc:
@@ -73,15 +74,19 @@ def group_graph(paths: list[Path]) -> dict[str, set[str]]:
                     elif operation == 3 and len(command) >= 2:
                         payload = command[1]
                         values = payload if isinstance(payload, (list, tuple)) else [payload]
-                        edges.difference_update(_qualify(item) for item in values if str(item).strip())
+                        edges.difference_update(
+                            _qualify(item) for item in values if str(item).strip()
+                        )
     return graph
 
 
 def replay_drift_violations(paths: list[Path]) -> list[dict]:
-    """Every XML write must preserve the installed graph during unchanged reload."""
+    """Every XML write must preserve the graph during unchanged reload."""
     graph = group_graph(paths)
     errors = []
     for path in paths:
+        if not path.is_file():
+            continue
         for record in ET.parse(path).findall(".//record[@model='res.groups']"):
             group = _qualify(record.get("id") or "")
             for field in record.findall("field[@name='implied_ids']"):
@@ -98,7 +103,11 @@ def replay_drift_violations(paths: list[Path]) -> list[dict]:
                         else:
                             graph[group].difference_update(values)
                 if graph[group] != before:
-                    errors.append({"code": "GROUP_DEFINITION_REPLAY_DRIFT", "group": group, "path": str(path)})
+                    errors.append({
+                        "code": "GROUP_DEFINITION_REPLAY_DRIFT",
+                        "group": group,
+                        "path": str(path),
+                    })
     return errors
 
 
@@ -117,7 +126,11 @@ def reference_order_violations(paths: list[Path]) -> list[dict]:
                         continue
                     if int(command[0]) not in {4, 6}:
                         continue
-                    payload = command[2] if int(command[0]) == 6 and len(command) >= 3 else command[1]
+                    payload = (
+                        command[2]
+                        if int(command[0]) == 6 and len(command) >= 3
+                        else command[1]
+                    )
                     values = payload if isinstance(payload, (list, tuple)) else [payload]
                     for target in values:
                         target = _qualify(target)
@@ -138,16 +151,26 @@ def _kind(group: str) -> str:
         return "role"
     if ".group_sc_cap_" in group or group.endswith(".group_sc_internal_user"):
         return "capability"
-    if ".group_sc_entry_p" in group:
-        return "entry"
     return "native_or_other"
 
 
 def violations(graph: dict[str, set[str]]) -> list[dict]:
     errors: list[dict] = []
+    retired_tokens = (".group_sc_entry_p", ".group_sc_cap_entry_scope_")
     for group, targets in sorted(graph.items()):
+        if any(token in group for token in retired_tokens):
+            errors.append({
+                "code": "RETIRED_ENTRY_VISIBILITY_GROUP",
+                "group": group,
+            })
         kind = _kind(group)
         for target in sorted(targets):
+            if any(token in target for token in retired_tokens):
+                errors.append({
+                    "code": "RETIRED_ENTRY_VISIBILITY_EDGE",
+                    "group": group,
+                    "target": target,
+                })
             target_kind = _kind(target)
             if kind == "role" and target_kind not in {"role", "capability"}:
                 errors.append({
@@ -162,89 +185,41 @@ def violations(graph: dict[str, set[str]]) -> list[dict]:
                     "group": group,
                     "target": target,
                 })
-            elif kind == "entry" and target_kind in {"role", "capability"}:
-                errors.append({
-                    "code": "ENTRY_REVERSE_EDGE",
-                    "group": group,
-                    "target": target,
-                })
-            elif kind == "capability" and target_kind == "entry" and ".group_sc_cap_entry_scope_p" not in group:
-                errors.append({
-                    "code": "ENTRY_CARRIER_BYPASSES_SCOPE_CAPABILITY",
-                    "group": group,
-                    "target": target,
-                })
-
-    for number in range(1, 15):
-        suffix = f"p{number:02d}"
-        capability = f"smart_construction_core.group_sc_cap_entry_scope_{suffix}"
-        carrier = f"smart_construction_core.group_sc_entry_{suffix}"
-        if graph.get(capability) != {carrier}:
-            errors.append({
-                "code": "ENTRY_SCOPE_CAPABILITY_MISMATCH",
-                "group": capability,
-                "expected": [carrier],
-                "actual": sorted(graph.get(capability, set())),
-            })
-
-    full = "smart_construction_core.group_sc_cap_entry_scope_full"
-    expected_full = {
-        f"smart_construction_core.group_sc_cap_entry_scope_p{number:02d}"
-        for number in range(1, 15)
-    }
-    if graph.get(full) != expected_full:
-        errors.append({
-            "code": "FULL_ENTRY_SCOPE_MISMATCH",
-            "group": full,
-            "missing": sorted(expected_full - graph.get(full, set())),
-            "unexpected": sorted(graph.get(full, set()) - expected_full),
-        })
-
-    business_full = "smart_construction_core.group_sc_cap_business_full"
-    if full not in graph.get(business_full, set()):
-        errors.append({
-            "code": "BUSINESS_FULL_SCOPE_NOT_DERIVED",
-            "group": business_full,
-            "missing": [full],
-        })
     return errors
 
 
-def acceptance_role_authority_violations(
-    rebinding_path: Path = REBINDING_MAP,
-    acceptance_path: Path = ACCEPTANCE_CSV,
-) -> list[dict]:
-    rebinding = json.loads(rebinding_path.read_text(encoding="utf-8"))
-    with acceptance_path.open(encoding="utf-8", newline="") as handle:
-        rows = {row["menu_xmlid"]: row for row in csv.DictReader(handle)}
-    errors = []
-    for menu_xmlid, entry_key in sorted(rebinding.items()):
-        row = rows.get(menu_xmlid)
-        if row is None:
-            errors.append({"code": "ACCEPTANCE_ROW_MISSING", "menu_xmlid": menu_xmlid})
-            continue
-        try:
-            authority = json.loads(row.get("role_authority") or "")
-        except (TypeError, ValueError):
-            errors.append({"code": "ACCEPTANCE_AUTHORITY_INVALID", "menu_xmlid": menu_xmlid})
-            continue
-        layer = next(
-            (
-                item for item in authority.get("menu_chain") or []
-                if isinstance(item, dict) and item.get("menu_xmlid") == menu_xmlid
-            ),
-            None,
+def retired_authorization_violations() -> list[dict]:
+    text = CAPABILITY_AUTHORIZATIONS.read_text(encoding="utf-8")
+    return [
+        {"code": "RETIRED_ENTRY_AUTHORIZATION_REFERENCE", "token": token}
+        for token in (
+            "group_sc_cap_entry_scope_",
+            "group_sc_entry_p",
         )
-        expected = [f"smart_construction_core.group_sc_{entry_key}"]
-        if layer is None:
-            errors.append({"code": "ACCEPTANCE_ENTRY_LAYER_MISSING", "menu_xmlid": menu_xmlid})
-        elif layer.get("groups") != expected:
-            errors.append({
-                "code": "ACCEPTANCE_MENU_GROUP_DRIFT",
-                "menu_xmlid": menu_xmlid,
-                "expected": expected,
-                "actual": layer.get("groups") or [],
-            })
+        if token in text
+    ]
+
+
+def manifest_menu_parity_violations(manifest: Path = MANIFEST) -> list[dict]:
+    body = ast.literal_eval(manifest.read_text(encoding="utf-8"))
+    data = [str(item) for item in body.get("data") or []]
+    errors: list[dict] = []
+    if MENU_PARITY_DATA not in data:
+        errors.append({"code": "MENU_ACTION_PARITY_DATA_MISSING"})
+    if ACTION_GROUP_DATA not in data:
+        errors.append({"code": "ACTION_GROUP_PATCH_DATA_MISSING"})
+    if (
+        ACTION_GROUP_DATA in data
+        and MENU_PARITY_DATA in data
+        and data.index(ACTION_GROUP_DATA) > data.index(MENU_PARITY_DATA)
+    ):
+        errors.append({"code": "MENU_ACTION_PARITY_BEFORE_ACTION_GROUPS"})
+    retired_data = {
+        "security/sc_entry_groups.xml",
+        "data/menu_entry_group_rebinding.xml",
+    }
+    for relative in sorted(retired_data & set(data)):
+        errors.append({"code": "RETIRED_ENTRY_DATA_INSTALLED", "path": relative})
     return errors
 
 
@@ -253,7 +228,12 @@ def main() -> int:
     report = reference_order_violations(paths)
     report.extend(violations(group_graph(paths)))
     report.extend(replay_drift_violations(paths))
-    report.extend(acceptance_role_authority_violations())
+    report.extend(retired_authorization_violations())
+    report.extend(manifest_menu_parity_violations())
+    if (
+        MODULE_ROOT / "data/menu_entry_group_rebinding.json"
+    ).exists():
+        report.append({"code": "PARALLEL_MENU_VISIBILITY_MAPPING_PRESENT"})
     if report:
         print("role_capability_group_authority_guard FAIL")
         for row in report:
@@ -261,8 +241,8 @@ def main() -> int:
         return 1
     print(
         "role_capability_group_authority_guard PASS: "
-        "role groups have no direct permission edges; entry carriers are capability-owned; "
-        "acceptance menu authority matches the rebinding fact"
+        "role identities only compose capability groups; "
+        "no parallel menu visibility authority remains"
     )
     return 0
 

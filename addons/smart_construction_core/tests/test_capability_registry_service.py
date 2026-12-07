@@ -90,7 +90,21 @@ class TestCapabilityRegistryService(TransactionCase):
         )
         action = self.env.ref("smart_construction_core.action_project_initiation")
         menu = self.env.ref("smart_construction_core.menu_sc_project_initiation")
-        self.assertEqual(payload["action_id"], action.id)
+        self.assertEqual(
+            payload["action_id"],
+            action.id,
+            {
+                "payload": payload,
+                "resolved_action_xmlid": (
+                    self.env["ir.actions.act_window"].browse(
+                        payload["action_id"]
+                    ).get_external_id().get(payload["action_id"])
+                ),
+                "menu_action_xmlid": (
+                    menu.action.get_external_id().get(menu.action.id)
+                ),
+            },
+        )
         self.assertEqual(payload["menu_id"], menu.id)
         self.assertEqual(payload["model"], "project.project")
         self.assertEqual(payload["route"], f"/a/{action.id}?menu_id={menu.id}")
@@ -280,40 +294,45 @@ class TestCapabilityRegistryService(TransactionCase):
         )
 
     def test_standard_role_action_and_operation_permissions_are_closed(self):
-        import json
-        from pathlib import Path
-
         from odoo.tools.safe_eval import safe_eval
         from odoo.addons.smart_core.handlers.api_data import ApiDataHandler
 
-        module_root = Path(__file__).resolve().parents[1]
-        rebinding = json.loads(
-            (module_root / "data/menu_entry_group_rebinding.json").read_text(
-                encoding="utf-8"
-            )
-        )
-
         errors = []
-        action_entries = {}
-        for menu_xmlid in sorted(rebinding):
-            menu = self.env.ref(menu_xmlid, raise_if_not_found=False)
-            if not menu or not menu.action:
-                errors.append("%s: product menu action is missing" % menu_xmlid)
+        product_menus = []
+        menu_rows = self.env["ir.model.data"].sudo().search([
+            ("module", "=", "smart_construction_core"),
+            ("model", "=", "ir.ui.menu"),
+        ])
+        for row in menu_rows:
+            menu = self.env["ir.ui.menu"].sudo().browse(row.res_id).exists()
+            if not menu or not menu.active or not menu.action:
                 continue
-            action_xmlid = menu.action.get_external_id().get(menu.action.id) or ""
-            if action_xmlid:
-                action_entries.setdefault(action_xmlid, set()).add(
-                    "smart_construction_core.group_sc_%s" % rebinding[menu_xmlid]
+            if menu.action._name != "ir.actions.act_window":
+                continue
+            action_xmlid = (
+                menu.action.get_external_id().get(menu.action.id) or ""
+            )
+            if not action_xmlid:
+                errors.append("%s: native action identity is missing" % row.complete_name)
+                continue
+            action_groups = set(
+                menu.action.sudo().groups_id.get_external_id().values()
+            )
+            menu_groups = set(menu.groups_id.get_external_id().values())
+            if not action_groups:
+                errors.append(
+                    "%s: native action has no permission group" % action_xmlid
                 )
+            if menu_groups != action_groups:
+                errors.append(
+                    "%s: menu groups differ from native action groups: %s != %s"
+                    % (row.complete_name, sorted(menu_groups), sorted(action_groups))
+                )
+            product_menus.append((menu, action_xmlid))
 
         actions = self.env["ir.actions.act_window"].sudo().browse()
-        for action_xmlid in sorted(action_entries):
-            action = self.env.ref(action_xmlid, raise_if_not_found=False)
-            if not action:
-                errors.append("%s: declared product action is missing" % action_xmlid)
-                continue
-            if action._name == "ir.actions.act_window" and action not in actions:
-                actions |= action
+        for menu, _action_xmlid in product_menus:
+            actions |= menu.action
 
         role_data = self.env["ir.model.data"].sudo().search([
             ("module", "=", "smart_construction_core"),
@@ -339,28 +358,23 @@ class TestCapabilityRegistryService(TransactionCase):
                     role_group.id,
                 ])],
             })
-            closure = self.env["res.groups"]
-            pending = role_group
-            while pending:
-                current = pending[0]
-                pending = pending[1:]
-                if current in closure:
-                    continue
-                closure |= current
-                pending |= current.implied_ids - closure
-
             user_env = self.env(user=user.id, context={
                 **self.env.context,
                 "allowed_company_ids": self.env.company.ids,
             })
             handler = ApiDataHandler(user_env)
             model_checks = {}
-            for action in actions:
-                action_xmlid = action.get_external_id().get(action.id) or action.name
-                if action.groups_id and not (action.groups_id & closure):
+            visible_menu_ids = set(
+                self.env["ir.ui.menu"].with_user(user)._visible_menu_ids()
+            )
+            checked_actions = set()
+            for menu, action_xmlid in product_menus:
+                if menu.id not in visible_menu_ids:
                     continue
-                if not any(user.has_group(group) for group in action_entries.get(action_xmlid, ())):
+                action = menu.action
+                if action.id in checked_actions:
                     continue
+                checked_actions.add(action.id)
                 if not action.groups_id and action_xmlid.startswith("smart_construction_core."):
                     errors.append("%s: visible product action has no authorization group" % action_xmlid)
                 model_name = action.res_model
@@ -682,7 +696,6 @@ class TestQueryCapabilityNativeAcl(TransactionCase):
             [
                 'smart_construction_core.group_sc_cap_project_read',
                 'smart_construction_core.group_sc_cap_project_workspace_read',
-                'smart_construction_core.group_sc_cap_entry_scope_p03',
                 'smart_construction_core.group_sc_cap_finance_read',
                 'smart_construction_core.group_sc_cap_contract_read',
             ],

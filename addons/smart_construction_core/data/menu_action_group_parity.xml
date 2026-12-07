@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+  <data noupdate="0">
+    <function model="sc.product.policy" name="apply_menu_action_group_parity"/>
+    <function model="sc.product.policy" name="cleanup_entry_visibility_groups"/>
+  </data>
+</odoo>

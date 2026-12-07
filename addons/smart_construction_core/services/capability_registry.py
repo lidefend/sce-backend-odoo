@@ -159,6 +159,45 @@ def capability_packages():
     return [deepcopy(item) for item in CAPABILITY_PACKAGES]
 
 
+def selectable_capability_groups(env):
+    """Return the business capability groups exposed to enterprise roles."""
+    excluded = {
+        "smart_construction_core.group_sc_cap_business_config_admin",
+        "smart_construction_core.group_sc_cap_business_full",
+        "smart_construction_core.group_sc_cap_config_admin",
+        "smart_construction_core.group_sc_cap_internal_identity",
+    }
+    rows = env["ir.model.data"].sudo().search([
+        ("module", "=", "smart_construction_core"),
+        ("model", "=", "res.groups"),
+        ("name", "=like", "group_sc_cap_%"),
+    ])
+    groups = env["res.groups"].sudo().browse(rows.mapped("res_id")).exists()
+    result = []
+    for group in groups.sorted("id"):
+        xmlid = group.get_external_id().get(group.id)
+        if (
+            not xmlid
+            or xmlid in excluded
+            or ".group_sc_cap_entry_scope_" in xmlid
+        ):
+            continue
+        result.append({
+            "xmlid": xmlid,
+            "label": group.display_name,
+            "name": group.name,
+        })
+    return result
+
+
+def selectable_capability_group_xmlids(env):
+    """Return the exact capability-group identities selectable by enterprise roles."""
+    return {
+        row["xmlid"]
+        for row in selectable_capability_groups(env)
+    }
+
+
 def resolve_capability_package(package_key: str) -> list[str]:
     key = str(package_key or "").strip()
     package = next(
@@ -215,8 +254,6 @@ _CAPABILITIES: list[dict[str, Any]] = [
         entry_target={
             "action_xmlid": "smart_construction_core.action_project_initiation",
             "menu_xmlid": "smart_construction_core.menu_sc_project_initiation",
-            "model": "project.project",
-            "view_type": "form",
         },
         required_roles=["pm", "executive"],
     ),

@@ -142,7 +142,7 @@ def list_scene_entries() -> List[Dict[str, Any]]:
             "name": "业务字典",
             "target": {
                 "menu_xmlid": "smart_construction_core.menu_sc_dictionary",
-                "action_xmlid": "smart_construction_core.action_project_dictionary",
+                "action_xmlid": "smart_construction_core.action_sc_dictionary_manage",
             },
         },
         {
@@ -278,7 +278,7 @@ def list_scene_entries() -> List[Dict[str, Any]]:
             "name": "付款收款申请",
             "target": {
                 "menu_xmlid": "smart_construction_core.menu_payment_request",
-                "action_xmlid": "smart_construction_core.action_payment_request_my",
+                "action_xmlid": "smart_construction_core.action_payment_request_pay",
             },
         },
         {
@@ -349,7 +349,7 @@ def list_scene_entries() -> List[Dict[str, Any]]:
             "name": "入库单",
             "target": {
                 "menu_xmlid": "smart_construction_core.menu_sc_material_inbound",
-                "action_xmlid": "smart_construction_core.action_sc_material_inbound",
+                "action_xmlid": "smart_construction_core.action_sc_material_inbound_handling",
             },
         },
         {

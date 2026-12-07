@@ -42,12 +42,8 @@
             <field name="published_role_name" invisible="state != 'published'"/>
             <field name="published_capabilities_text" invisible="state != 'published'"/>
         </group>
-        <group string="按能力包快速配置" invisible="state != 'draft'">
-            <field name="capability_package_key"/>
-            <button name="action_apply_capability_package" type="object" string="加入所选能力包" class="btn-secondary"/>
-        </group>
-        <field name="capability_line_ids" string="具体业务能力" readonly="state != 'draft'"><tree editable="bottom">
-            <field name="capability_key" string="具体业务能力"/>
+        <field name="capability_group_line_ids" string="能力组组合" readonly="state != 'draft'"><tree editable="bottom">
+            <field name="group_xmlid" string="能力组"/>
         </tree></field></sheet></form></field>
     </record>
     <record id="view_user_role_assignment_tree" model="ir.ui.view">

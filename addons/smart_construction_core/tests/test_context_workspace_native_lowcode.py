@@ -291,7 +291,6 @@ class TestContextWorkspaceNativeLowcode(BusinessTransactionCase):
             user.groups_id = [(4, self.env.ref(xmlid).id) for xmlid in (
                 "smart_construction_core.group_sc_cap_business_initiator",
                 "smart_construction_core.group_sc_cap_finance_read",
-                "smart_construction_core.group_sc_cap_entry_scope_p03",
             )]
         project = self.env["project.project"].create({
             "name": project_name,
@@ -311,12 +310,25 @@ class TestContextWorkspaceNativeLowcode(BusinessTransactionCase):
 
     def contract(self, action_key, view_id, **extra):
         from odoo.addons.smart_core.handlers.ui_contract_v2 import UiContractV2Handler
+        from odoo.addons.smart_core.delivery.scene_shell_compiler import (
+            native_delegate_scene_key,
+        )
         action = self.ref(action_key)
+        action_xmlid = action.get_external_id().get(action.id) or ""
+        menu = self.ref(self.ENTRY_MENUS[action_key])
+        menu_xmlid = menu.get_external_id().get(menu.id) or ""
+        scene_key = native_delegate_scene_key(
+            menu_id=menu.id,
+            action_id=action.id,
+            menu_xmlid=menu_xmlid,
+            action_xmlid=action_xmlid,
+        )
         result = UiContractV2Handler(
             self.env, su_env=self.env["ir.model"].sudo().env
         ).handle({
             "accepted_contract_versions": ["2.7.x"],
             "op": "model", "model": action.res_model, "action_id": action.id,
+            "menu_id": menu.id, "scene_key": scene_key,
             "view_id": self.view_ref_id(view_id),
             "view_type": "form", "render_profile": "create",
             "client_type": "web_pc", "accepted_contract_versions": ["2.7.x"],
@@ -690,16 +702,21 @@ class TestContextWorkspaceNativeLowcode(BusinessTransactionCase):
             workspace.unlink()
         self.assertEqual(closed, 14, "all three entries carry fourteen dispatch carriers")
 
-    def test_project_capability_alone_cannot_dispatch_finance_facts(self):
+    def test_project_capability_dispatches_through_the_declared_native_entry(self):
         _user, uenv, project = self.operator_env(
             "action_sc_product_team_loan_deduction_v1", "Restricted project operator",
             group_xmlid="smart_construction_core.group_sc_cap_project_user")
         partner = self.env["res.partner"].create({"name": "Restricted workspace counterparty"})
         workspace = uenv["sc.team.loan.deduction.workspace"].create({
             "project_id": project.id, "partner_id": partner.id})
+        menu = self.ref("menu_sc_product_team_loan_deduction_v1")
+        self.assertIn(
+            menu.id,
+            uenv["ir.ui.menu"]._visible_menu_ids(),
+        )
         for method in self.ENTRY_DISPATCH["action_sc_product_team_loan_deduction_v1"]:
-            with self.assertRaisesRegex(UserError, "正式入口"):
-                getattr(workspace, method)()
+            result = getattr(workspace, method)()
+            self.assertEqual(result["menu_id"], menu.id)
 
     def test_the_entry_declares_its_own_primary_action_label(self):
         """A dispatch workspace must not promise a long-lived draft.
@@ -1025,7 +1042,6 @@ class TestContextWorkspaceNativeLowcode(BusinessTransactionCase):
             "smart_construction_core.group_sc_cap_project_user",
             "smart_construction_core.group_sc_cap_business_initiator",
             "smart_construction_core.group_sc_cap_finance_read",
-            "smart_construction_core.group_sc_cap_entry_scope_p03",
         ])
         self.assertEqual(surface.get("role_code"), "project_member")
         carrier_menu = self.ref("menu_sc_product_team_loan_deduction_v1").id
@@ -1350,10 +1366,23 @@ class TestContextWorkspaceNativeLowcode(BusinessTransactionCase):
 
     def entry_contract(self, env, action_key, view_key, **extra):
         from odoo.addons.smart_core.handlers.ui_contract_v2 import UiContractV2Handler
+        from odoo.addons.smart_core.delivery.scene_shell_compiler import (
+            native_delegate_scene_key,
+        )
         action = self.ref(action_key)
+        action_xmlid = action.get_external_id().get(action.id) or ""
+        menu = self.ref(self.ENTRY_MENUS[action_key])
+        menu_xmlid = menu.get_external_id().get(menu.id) or ""
+        scene_key = native_delegate_scene_key(
+            menu_id=menu.id,
+            action_id=action.id,
+            menu_xmlid=menu_xmlid,
+            action_xmlid=action_xmlid,
+        )
         result = UiContractV2Handler(env, su_env=env["ir.model"].sudo().env).handle({
             "accepted_contract_versions": ["2.7.x"],
             "op": "model", "model": action.res_model, "action_id": action.id,
+            "menu_id": menu.id, "scene_key": scene_key,
             "view_id": self.view_ref_id(view_key), "view_type": "form",
             "render_profile": "create",
             "client_type": "web_pc", "accepted_contract_versions": ["2.7.x"],

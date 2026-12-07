@@ -496,10 +496,32 @@ class TestBusinessRole(BusinessTransactionCase):
                     definition["source_digest"],
                 )
                 self.assertTrue(role.current_version_id.authority_snapshot["roots"])
+                snapshot = role.current_version_id.authority_snapshot
                 self.assertEqual(
-                    role.current_version_id.authority_snapshot["capability_facts"],
-                    {},
+                    set(snapshot["capability_group_xmlids"]),
+                    set(definition["capability_group_xmlids"]),
                 )
+                selectable = capability_registry.selectable_capability_group_xmlids(
+                    self.env
+                )
+                self.assertEqual(
+                    set(role.current_version_id.capability_group_line_ids.mapped(
+                        "group_xmlid"
+                    )),
+                    set(definition["capability_group_xmlids"]) & selectable,
+                )
+                self.assertEqual(
+                    set(role.current_version_id._grant_roots()),
+                    set(snapshot["roots"]),
+                )
+                if definition["capability_group_xmlids"]:
+                    self.assertTrue(snapshot["capability_facts"])
+                else:
+                    self.assertFalse(snapshot["capability_facts"])
+
+    def test_product_default_operation_user_is_responsibility_not_department(self):
+        definition = product_default_role("operation_user", self.env)
+        self.assertEqual(definition["label"], "经营经办")
 
     def test_tenant_edits_are_local_and_product_default_can_be_restored(self):
         self.env['sc.business.role'].import_product_default_roles(
@@ -591,37 +613,48 @@ class TestBusinessRole(BusinessTransactionCase):
         self.assertEqual((role.state, bool(role.current_version_id)), ('enabled', False))
         self.assertFalse(role.assignment_ids)
 
-    def test_custom_role_package_grants_native_capability(self):
+    def test_custom_role_capability_group_grants_native_capability(self):
         role = self._role()
         version = self.env['sc.business.role.version'].with_user(self.admin).create({
             'role_id': role.id,
-            'capability_package_key': 'project.view',
+            'capability_group_line_ids': [
+                (0, 0, {
+                    'group_xmlid': 'smart_construction_core.group_sc_cap_project_read',
+                }),
+            ],
         })
-        version.action_apply_capability_package()
-        keys = set(version.capability_line_ids.mapped('capability_key'))
-        self.assertIn('project.list.open', keys)
-        self.assertIn('project.risk.list', keys)
         version.action_publish()
 
-        user = self._subject('custom_role_package_subject')
+        user = self._subject('custom_role_group_subject')
         assignment = self._assignment(role, user)
         assignment.action_activate()
 
         self.assertTrue(user.has_group('smart_construction_core.group_sc_cap_project_read'))
-        self.assertTrue(user.has_group('smart_construction_core.group_sc_cap_entry_scope_p11'))
-        self.assertTrue(user.has_group('smart_construction_core.group_sc_cap_entry_scope_p01'))
+        self.assertFalse(user.has_group('smart_construction_core.group_sc_cap_project_user'))
         self.assertFalse(user.has_group('smart_construction_core.group_sc_cap_finance_read'))
         self.assertTrue(
             self.env['project.project'].with_user(user).check_access_rights(
                 'read', raise_exception=False
             )
         )
-        verdict = capability_registry.capability_authorization_for_user(
-            user.with_user(user),
-            'project.risk.list',
-        )
-        self.assertEqual(verdict['state'], 'allow', verdict)
         self.assertEqual(role.configuration_state, 'effective')
+
+    def test_custom_role_cannot_select_internal_capability_groups(self):
+        role = self._role()
+        internal_group = (
+            'smart_construction_core.group_sc_cap_business_config_admin'
+        )
+        self.assertNotIn(
+            internal_group,
+            capability_registry.selectable_capability_group_xmlids(self.env),
+        )
+        with self.assertRaises(ValueError):
+            self.env['sc.business.role.version'].with_user(self.admin).create({
+                'role_id': role.id,
+                'capability_group_line_ids': [
+                    (0, 0, {'group_xmlid': internal_group}),
+                ],
+            })
 
     def test_business_role_page_uses_roles_not_native_groups(self):
         user = self._subject('data_permission_role_surface')
