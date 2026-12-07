@@ -51,13 +51,11 @@
       "kind": "offline"
     }
   },
-  "blockers": [
-    "A delegated one2many inverse was discovered after the first exact-branch deployment; the follow-up candidate and Practice journey remain pending."
-  ],
-  "next_exact_step": "Run the affected onchange unit after delegated-inverse support, commit the follow-up, deploy its exact SHA, and rerun the Practice journey.",
+  "blockers": [],
+  "next_exact_step": "Finalize generated evidence, publish the clean exact HEAD, and complete exact-head remote CI through the protected PR path.",
   "id": "PRACTICE-CONTRACT-LINE-ONCHANGE-CURRENCY-01-20261208",
   "branch": "fix/practice-contract-line-onchange-currency-20261208",
-  "status": "active",
+  "status": "verification_pending",
   "goal": ".agent/goals/PRACTICE-CONTRACT-LINE-ONCHANGE-CURRENCY-01-20261208.yaml",
   "record": "docs/ops/iterations/practice_contract_line_onchange_currency_01_20261208.md"
 }

@@ -30,12 +30,32 @@
 
 ## 验收
 
-- `make verify.onchange.feedback_evaluation.unit`：覆盖 monetary 子字段和委托父模型
-  inverse 的 child initialization。
-- `make ci.local.iteration`：通过；执行 8 个受影响目标，包含 onchange、业务配置、
-  intent 授权、前端增量选测、测试覆盖和 Agent 治理。
-- 受管部署后在 Practice 真实页面添加合同金额行并保存。
-- 继续验证合同依据、付款提交进入 `submit`、财务主管审批后进入 `approved`。
+- `make verify.onchange.feedback_evaluation.unit`：30 项通过，覆盖 monetary 子字段、
+  委托父模型 inverse 和委托父草稿字段投影。
+- `make ci.local.iteration`：最终 HEAD 通过；执行 3 个受影响目标并复用 5 个未变回执，
+  包含 onchange、业务配置、intent 授权、前端增量选测、测试覆盖和 Agent 治理。
+- 修复分支精确 SHA `5f8c22fcea8579be1030543a34922668a969dc4b` 已部署到 daily
+  runtime，Practice 的 `runtime-version` 回读源码、构建身份均为该 SHA。
+- Practice 新建支出合同 `CONOUT2600002` 成功，并添加 1 条合同明细：工程量 `1`、
+  单价 `1000`，页面保存后合同状态为 `draft`。
+- 审批模式 `single` 发布后，付款策略物化为 1 步 `财务中心审核`，
+  `approval_scope_key=finance_manager`。
+- 付款申请 `PRQ2600003` 通过真实页面提交，ORM 回读为 `submit`，并生成一条
+  `pending` 财务审批待办。
+- `practice_finance` 通过真实页面执行审批通过；付款申请和审批记录均回读为
+  `approved`。
+
+部分证据：
+
+- `.runtime/practice-business-payment-flow-20261208/admin-expense-contract-create.json`
+- `.runtime/practice-business-payment-flow-20261208/admin-expense-contract-created.png`
+- `.runtime/practice-business-payment-flow-20261208/finance-payment-approval.json`
+- `.runtime/practice-business-payment-flow-20261208/finance-payment-approved.png`
+
+部署聚合编排的首次前端构建曾被运行机 `SIGABRT` 终止，按 environment defect 记录；
+同一精确 SHA 的前端构建重试通过，随后 demo、platform、Practice 三套 duty 的
+refresh 与 upgrade 全部通过。该环境失败不冒充聚合发布 PASS，也不影响本次 Practice
+真实业务验收。
 
 ## 边界
 
