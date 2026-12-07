@@ -122,7 +122,7 @@ Generated from repository source files. This report is informational during the 
 | 1397 | Python source | `addons/smart_core/model/ui_menu_config_policy.py` |
 | 1374 | Python source | `addons/smart_construction_core/models/support/contract_center.py` |
 | 1368 | JavaScript source | `addons/smart_construction_core/static/src/js/sc_sidebar.js` |
-| 1364 | Python source | `addons/smart_construction_core/models/support/product_policy_sync.py` |
+| 1366 | Python source | `addons/smart_construction_core/models/support/product_policy_sync.py` |
 | 1363 | Python source | `addons/smart_core/delivery/edition_release_snapshot_service.py` |
 | 1363 | Vue source | `frontend/apps/web/src/views/PlatformCapabilityExplorerView.vue` |
 | 1361 | Python source | `scripts/ops/test_safe_worktree_cleanup.py` |

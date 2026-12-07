@@ -89,6 +89,18 @@ class TestNativeMenuSceneAuthority(TransactionCase):
         self.assertEqual(menu.action, action)
         self.assertEqual(set(menu.groups_id.ids), before_groups)
 
+    def test_shared_actionless_container_keeps_native_visibility(self):
+        menu = self.env.ref(
+            "smart_construction_core.menu_sc_finance_center"
+        )
+        self.assertFalse(menu.action)
+        before_groups = set(menu.groups_id.ids)
+        result = self.env[
+            "sc.product.policy"
+        ].apply_scene_menu_action_group_parity()
+        self.assertGreaterEqual(result["skipped"], 1)
+        self.assertEqual(set(menu.groups_id.ids), before_groups)
+
     def test_scene_target_access_uses_native_action_groups(self):
         project_access = self._entry_access(
             self.project_user,

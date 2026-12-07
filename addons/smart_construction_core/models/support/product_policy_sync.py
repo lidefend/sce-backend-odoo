@@ -1181,16 +1181,11 @@ class ScProductPolicy(models.Model):
             action_xmlid = _text(target.get("action_xmlid"))
             if not menu_xmlid or not action_xmlid:
                 continue
-            previous = targets.get(menu_xmlid)
-            if previous and previous != action_xmlid:
-                raise ValidationError(
-                    _("同一 Scene 菜单指向多个原生 Action：%s") % menu_xmlid
-                )
-            targets[menu_xmlid] = action_xmlid
+            targets.setdefault(menu_xmlid, set()).add(action_xmlid)
 
         applied = 0
         skipped = 0
-        for menu_xmlid, action_xmlid in sorted(targets.items()):
+        for menu_xmlid, action_xmlids in sorted(targets.items()):
             menu = self.env.ref(menu_xmlid, raise_if_not_found=False)
             if not menu or menu._name != "ir.ui.menu":
                 raise ValidationError(_("Scene 菜单不存在：%s") % menu_xmlid)
@@ -1201,6 +1196,13 @@ class ScProductPolicy(models.Model):
                 # actionless are Scene-entry containers whose visibility may
                 # be projected from the target Action.
                 continue
+            if len(action_xmlids) != 1:
+                # A native actionless container may be shared by several
+                # scenes. It is not itself a single-entry permission carrier;
+                # each child Scene/Action continues to own its own authority.
+                skipped += 1
+                continue
+            action_xmlid = next(iter(action_xmlids))
             action = self.env.ref(action_xmlid, raise_if_not_found=False)
             if not action:
                 raise ValidationError(
