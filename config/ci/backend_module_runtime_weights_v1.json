@@ -50,14 +50,20 @@
           "addons/smart_construction_core/models/support/business_role.py",
           "addons/smart_construction_core/models/support/business_role_change.py",
         "addons/smart_construction_core/models/support/product_policy_sync.py",
+        "addons/smart_construction_core/models/support/runtime_user_management.py",
+        "addons/smart_construction_core/data/sc_business_role_capability_seed.xml",
         "addons/smart_construction_core/security/action_groups_patch.xml",
         "addons/smart_construction_core/security/business_role_security.xml",
         "addons/smart_construction_core/security/ir.model.access.csv",
         "addons/smart_construction_core/security/sc_capability_groups.xml",
         "addons/smart_construction_core/security/sc_entry_groups.xml",
+        "addons/smart_construction_core/security/sc_record_rules.xml",
         "addons/smart_construction_core/security/sc_role_groups.xml",
+        "addons/smart_construction_core/services/business_capability_catalog.py",
         "addons/smart_construction_core/services/business_role_capabilities.py",
+        "addons/smart_construction_core/services/locked_menu_policy_contract.py",
         "addons/smart_construction_core/services/product_default_roles.py",
+        "addons/smart_construction_core/services/project_entry_context_service.py",
         "addons/smart_construction_core/views/support/business_role_views.xml"
         ]
       },
@@ -81,6 +87,33 @@
           "addons/smart_construction_core/core_extension_policy_maps.py",
           "addons/smart_construction_core/services/capability_registry.py",
           "addons/smart_construction_scene/services/capability_scene_targets.py"
+        ]
+      },
+      {
+        "class": "TestNativeMenuSceneAuthority",
+        "path": "addons/smart_construction_core/tests/test_native_menu_scene_authority.py",
+        "target": "verify.business_role.menu_scene_authority.orm",
+        "runtime_inputs": [
+          "addons/smart_construction_core/data/menu_action_group_parity.xml",
+          "addons/smart_construction_core/models/support/product_policy_sync.py",
+          "addons/smart_construction_core/models/support/scene_orchestration.py",
+          "addons/smart_construction_core/services/business_capability_catalog.py",
+          "addons/smart_construction_core/services/capability_matrix_service.py",
+          "addons/smart_construction_core/services/locked_menu_policy_contract.py",
+          "addons/smart_construction_core/services/portal_dashboard_service.py",
+          "addons/smart_construction_core/views/menu_business_taxonomy.xml",
+          "addons/smart_construction_core/views/support/scene_orchestration_views.xml",
+          "addons/smart_construction_scene/__manifest__.py",
+          "addons/smart_construction_scene/data/menu_action_group_parity.xml",
+          "addons/smart_core/delivery/menu_fact_service.py"
+        ]
+      },
+      {
+        "class": "TestPaymentDomainPermissionIsolation",
+        "path": "addons/smart_construction_core/tests/test_payment_domain_permission_isolation.py",
+        "target": "verify.payment.authorization_boundary.orm",
+        "runtime_inputs": [
+          "addons/smart_construction_core/views/core/settlement_views.xml"
         ]
       },
       {
