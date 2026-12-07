@@ -17,8 +17,9 @@
     "docs/engineering_convergence/complexity_budget_report.md",
     "docs/engineering_convergence/split_plan_queue.md",
     "docs/ops/iterations/practice_payment_approval_closure_01_20261208.md",
-    "scripts/verify/backend_contract_boundary_guard.py"
-    ,"scripts/verify/unified_page_contract_v2_assembler_guard.py"
+    "scripts/ci/test_backend_suite_plan.py",
+    "scripts/verify/backend_contract_boundary_guard.py",
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py"
   ],
   "environment": {
     "kind": "offline",
@@ -109,8 +110,7 @@
     "business_config_unit": {
       "target": "verify.business_config.unit",
       "inputs": [
-    "scripts/ci/test_backend_suite_plan.py",
-    "scripts/verify/backend_contract_boundary_guard.py",
+        "scripts/verify/backend_contract_boundary_guard.py",
         "addons/smart_core/tests/test_backend_contract_boundary_guard.py",
         "make/runtime_ops.mk"
       ],
