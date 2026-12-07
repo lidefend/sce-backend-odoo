@@ -98,7 +98,7 @@ The real user journey passed:
    `/s/entry.smart_construction_core.menu_sc_user_payment_apply?menu_id=564&action_id=886`.
 3. The list rendered the `新建`, `批量导入`, `刷新` and `搜索` actions with an
    empty-state list.
-4. `新建` opened `/f/payment.request/new` with 30 declared payment-request
+4. `新建` opened `/f/payment.request/new` with 29 visible payment-request
    fields, including project, counterparty, settlement basis, amount,
    payee/payer account facts and attachments.
 5. No permission errors, Scene-admission errors, route errors, page errors or
@@ -189,7 +189,7 @@ Final `practice_finance` acceptance on main passed:
 - login and finance role surface
 - `财务中心 → 付款申请与审批 → 付款申请`
 - list actions and empty state rendered
-- `新建付款申请` rendered 30 declared fields
+- `新建付款申请` rendered 29 visible fields
 - no permission, Scene, route, page or console errors
 - no business record saved
 

@@ -86,7 +86,7 @@
     "list_url": "/s/entry.smart_construction_core.menu_sc_user_payment_apply?menu_id=564&action_id=886",
     "list_result": "empty list rendered with new, import, refresh and search actions",
     "form_url": "/f/payment.request/new?menu_id=564&action_id=886&scene_key=entry.smart_construction_core.menu_sc_user_payment_apply",
-    "form_result": "new payment-request form rendered with 30 declared business fields and no permission or contract errors",
+    "form_result": "new payment-request form rendered with 29 visible business fields and no permission or contract errors",
     "report": ".runtime/practice-user-usage-20261208/finance-payment-entry-acceptance.json",
     "form_report": ".runtime/practice-user-usage-20261208/finance-payment-new-form.json"
   },
