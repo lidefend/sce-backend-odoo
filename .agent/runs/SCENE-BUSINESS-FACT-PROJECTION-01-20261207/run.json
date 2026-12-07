@@ -147,13 +147,34 @@
       "merge_policy_gate": "success"
     }
   },
+  "deployment": {
+    "environment": "daily",
+    "host": "sc-root",
+    "previous_revision": "5f0afba994b6ce26c277ddf6350abe2e88651091",
+    "source_revision": "078a2eb1b5a05f7f245acb766f371979a37d58e6",
+    "product_version": "1.0.0-rc.53",
+    "frontend_build_sha256": "d44cc00dca6b4b42eaf69709c6270a146e6c10c67cd650e171e7b7dfab4724d5",
+    "duties": [
+      "demo",
+      "platform_control",
+      "customer_tenant_practice"
+    ],
+    "published_face": {
+      "snapshot_id": 24,
+      "snapshot_version": "daily-navigation-preview-078a2eb1b5a0",
+      "gate_page_count": 142,
+      "gated_nav_node_count": 147
+    },
+    "release_report": ".runtime/final-acceptance/daily-deployed/release/main/078a2eb1b5a05f7f245acb766f371979a37d58e6/release.json",
+    "status": "passed"
+  },
   "completion": {
     "batch": "passed",
     "mainline": "merged via PR #1156 as 09057c71b1d991bf13957ad83e3d047a961957a9; local main was fast-forwarded through make main.sync",
-    "deployment": "not_run",
-    "user_acceptance": "not_run: requires a separately authorized governed upgrade and real practice finance-administrator page"
+    "deployment": "completed on the daily runtime at source revision 078a2eb1b5a05f7f245acb766f371979a37d58e6; all eleven governed release steps passed",
+    "user_acceptance": "not_run: the real practice finance-administrator page and project-to-payment journey have not yet been executed after deployment"
   },
-  "next_exact_step": "Completed on main 09057c71b. Do not resume this batch or restore persistent Scene facts for ordinary list/form pages. The next product slice starts with the real practice business-configuration and project-to-payment journey after separately authorized deployment.",
+  "next_exact_step": "Deployment is complete on daily main 078a2eb1b. Run the real practice business-configuration and project-to-payment user journey next; do not resume this batch or restore persistent Scene facts for ordinary list/form pages.",
   "id": "SCENE-BUSINESS-FACT-PROJECTION-01-20261207",
   "branch": "fix/scene-business-fact-projection-20261207",
   "status": "completed",

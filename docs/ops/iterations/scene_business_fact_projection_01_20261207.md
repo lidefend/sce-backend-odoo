@@ -123,9 +123,16 @@ database migrations are not planned.
   as `09057c71b1d991bf13957ad83e3d047a961957a9` at
   `2026-12-07T15:09:45Z`. The local main branch was fast-forwarded through
   `make main.sync`.
-- Deployment: not deployed.
-- User acceptance: not run; it requires a separately authorized governed
-  upgrade and real finance-administrator page.
+- Deployment: completed on the daily runtime through
+  `make daily.runtime.main.release`. The server advanced from
+  `5f0afba994b6ce26c277ddf6350abe2e88651091` to
+  `078a2eb1b5a05f7f245acb766f371979a37d58e6`; the served product version is
+  `1.0.0-rc.53` and the declared frontend build is
+  `d44cc00dca6b4b42eaf69709c6270a146e6c10c67cd650e171e7b7dfab4724d5`.
+  All three declared duties (`demo`, `platform_control`,
+  `customer_tenant_practice`) were refreshed and upgraded.
+- User acceptance: not run; the real finance-administrator business journey
+  after this deployment remains to be executed.
 - Persistent cleanup: existing non-composition Scene rows still require a
   separately reviewed migration plan and authoritative database readback.
 
@@ -143,3 +150,14 @@ database migrations are not planned.
 - Exact-head required GitHub checks: `public_guard`, `frontend_release_gate`,
   `professional_quality_gate` and `merge_policy_gate` all succeeded on
   `6145511dad32d694f2ed92d39262180d0efc3b59`.
+- `make daily.runtime.main.release`: PASS; all eleven release steps succeeded,
+  the server repository is clean at `078a2eb1b5a05f7f245acb766f371979a37d58e6`
+  and `origin/main` matches that SHA.
+- The three routes `/t/demo`, `/t/practice` and `/platform-admin` all return the
+  deployed source revision and frontend build identity above.
+- Each upgraded duty produced a verified `pg_restore`-readable recovery point
+  before migration: platform control 4,155 restore entries, demo 22,951 and
+  practice 23,162.
+- The refreshed demo published face is
+  `daily-navigation-preview-078a2eb1b5a0` (snapshot 24), with 142 effective and
+  released pages across 147 gated navigation nodes.
