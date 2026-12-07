@@ -78,8 +78,14 @@ remain organizational facts and never grant permission.
 | Verification lane coverage after target wiring | PASS | 77 | `.runtime/role-capability-menu-authority/lane_coverage_after_wire.log` |
 | Exact-candidate backend impact plan replay | PASS | plan | `.runtime/role-capability-menu-authority/backend_impact_replay.log` |
 | Exact-candidate focused backend suite plan | PASS | plan | `.runtime/role-capability-menu-authority/backend_suite_replay.log` |
-| Retired authority and scene provider selector regression | PASS | 2 | `.runtime/role-capability-menu-authority/frontend_selector_regression.log` |
+| Retired authority, history scope and scene provider selector regression | PASS | 3 | `.runtime/role-capability-menu-authority/frontend_selector_regression.log` |
 | Whole-branch incremental plan after selector repair | PASS | unmapped=0 | `.runtime/role-capability-menu-authority/frontend_incremental_plan_after_fix.log` |
+
+The local exact-candidate lane uses `repository.clean_history.candidate`, which scans
+the same complete candidate ancestry as the remote PR gate. The scheduled/public
+`repository.clean_history.scan` remains unchanged and continues to audit all public
+references. This separates unrelated local branch residue from the candidate under
+validation without adding a history exception or weakening the release scan.
 
 Installation was exercised from disposable databases and exposed two product-owned
 defects that were fixed in the same chain:

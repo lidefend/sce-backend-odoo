@@ -3064,7 +3064,7 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
         self.assertEqual(
             select_targets(["scripts/ci/personal_data_false_positives.json"]),
             [
-                "repository.clean_history.scan",
+                "repository.clean_history.candidate",
                 "security.personal_data_scan",
                 "verify.repository.clean_history.unit",
             ],

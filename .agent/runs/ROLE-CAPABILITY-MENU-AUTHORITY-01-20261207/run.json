@@ -29,6 +29,7 @@
     "docs/ops/iterations/role_capability_menu_authority_01_20261207.md",
     "docs/product/frontend_business_entry_acceptance_v1.csv",
     "docs/security/user_role_approval_matrix_v1.md",
+    "make/ci.mk",
     "make/role_authority.mk",
     "scripts/ci/personal_data_false_positives.json",
     "scripts/audit/verification_lane_dispositions.json",

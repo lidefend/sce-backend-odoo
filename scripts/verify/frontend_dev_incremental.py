@@ -3311,7 +3311,7 @@ RULES = (
     Rule((
         "scripts/ci/personal_data_false_positives.json",
     ), (
-        "repository.clean_history.scan",
+        "repository.clean_history.candidate",
         "verify.repository.clean_history.unit",
         "security.personal_data_scan",
     )),
