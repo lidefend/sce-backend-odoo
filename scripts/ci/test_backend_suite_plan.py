@@ -123,6 +123,7 @@ class ShardPlanTest(unittest.TestCase):
                 'TestNativeMenuSceneAuthority',
                 'TestPaymentDomainPermissionIsolation',
                 'TestProductCapabilityContractMatrix',
+                'TestProductSystemParameterChange',
                 'TestProjectMemberRoleSurface',
                 'TestQueryCapabilityNativeAcl',
                 'TestScenarioDirectInitialization',
@@ -155,6 +156,7 @@ class ShardPlanTest(unittest.TestCase):
             '-*/smart_construction_core:TestNativeMenuSceneAuthority,'
             '-*/smart_construction_core:TestPaymentDomainPermissionIsolation,'
             '-*/smart_construction_core:TestProductCapabilityContractMatrix,'
+            '-*/smart_construction_core:TestProductSystemParameterChange,'
             '-*/smart_construction_core:TestProjectMemberRoleSurface,'
             '-*/smart_construction_core:TestQueryCapabilityNativeAcl,'
             '-*/smart_construction_core:TestScenarioDirectInitialization',
@@ -422,6 +424,30 @@ class ShardPlanTest(unittest.TestCase):
         self.assertEqual(
             'verify.scene.company_route_scope_cache.orm',
             included['TestCompanyRouteScopeCache']['target'],
+        )
+
+    def test_practice_payment_runtime_inputs_have_exact_audit_coverage(self):
+        runtime_paths = [
+            'addons/smart_construction_core/services/product_system_parameter_change.py',
+            'addons/smart_core/core/unified_page_contract_v2_modifier_dependencies.py',
+        ]
+        policy = planner.independent_audit_policy(
+            'base',
+            runtime_paths,
+            ['smart_construction_core', 'smart_core'],
+        )
+        included = {
+            audit['class']: audit
+            for audit in policy['audits']
+            if audit['included']
+        }
+        self.assertEqual(
+            [runtime_paths[0]],
+            included['TestProductSystemParameterChange']['covered_runtime_inputs'],
+        )
+        self.assertEqual(
+            [runtime_paths[1]],
+            included['TestUiContractV2RevalidationOrm']['covered_runtime_inputs'],
         )
 
     def test_atomic_native_r3_runtime_inputs_have_exact_audit_coverage(self):

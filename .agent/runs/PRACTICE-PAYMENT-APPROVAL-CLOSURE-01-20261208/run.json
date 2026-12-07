@@ -11,6 +11,7 @@
     "addons/smart_core/tests/test_ui_contract_v2_boundaries.py",
     "addons/smart_construction_core/services/product_system_parameter_change.py",
     "addons/smart_construction_core/tests/test_product_system_parameter_change.py",
+    "config/ci/backend_module_runtime_weights_v1.json",
     "config/ci/path_ownership_v1.json",
     "docs/architecture/backend_contract_boundaries.md",
     "docs/engineering_convergence/complexity_budget_report.md",
@@ -108,7 +109,8 @@
     "business_config_unit": {
       "target": "verify.business_config.unit",
       "inputs": [
-        "scripts/verify/backend_contract_boundary_guard.py",
+    "scripts/ci/test_backend_suite_plan.py",
+    "scripts/verify/backend_contract_boundary_guard.py",
         "addons/smart_core/tests/test_backend_contract_boundary_guard.py",
         "make/runtime_ops.mk"
       ],

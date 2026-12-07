@@ -30,6 +30,7 @@
 - business config unit：204 通过。
 - unified page contract assembler：57 通过，缓存版本提升为
   `ui-contract-v2-demand-driven-snapshot-v203` 并重钉输入哈希。
+- backend suite planner：94 通过；补充付款参数审计与 field-context runtime 输入映射。
 - 后端契约边界守卫：0 错误。
 - `make ci.local.iteration`：PASS，3 个受影响目标执行，5 个有效回执复用。
 - 远端 PR：待精确 HEAD 检查。
