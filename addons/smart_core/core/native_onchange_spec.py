@@ -220,8 +220,16 @@ def _evaluate_native_child(parent, parent_values, parent_spec, block, parent_id,
             raise NativeOnchangeSpecError('child belongs to another parent')
     else:
         child.check_access_rights('create')
-    parent_draft = dict(parent_values)
-    parent_draft.pop('id', None)
+    inverse_fields = (
+        parent._fields
+        if inverse_field.comodel_name == parent._name
+        else parent.env[inverse_field.comodel_name]._fields
+    )
+    parent_draft = {
+        name: value
+        for name, value in parent_values.items()
+        if name != 'id' and name != inverse and name in inverse_fields
+    }
     if parent_id:
         parent_draft['id'] = parent_id
     child_values = {**values, inverse: parent_draft}

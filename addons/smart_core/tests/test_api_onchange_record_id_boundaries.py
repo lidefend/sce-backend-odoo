@@ -453,17 +453,23 @@ class TestApiOnchangeRecordIdBoundaries(unittest.TestCase):
         parent = _OnchangeModel()
         parent._name = 'x.expense'
         parent._inherits = {'x.model': 'contract_id'}
+        base = _OnchangeModel()
+        base._name = 'x.model'
+        base._fields = {'subject': _Field('char')}
         child = _LineModel()
         child._fields = {
             'contract_id': _Field('many2one', 'x.model'),
             'currency_id': _Field('many2one', 'res.currency'),
             'price_contract': _Field('monetary', currency_field='currency_id'),
         }
-        parent._fields = {'line_ids': _Field('one2many', 'x.line')}
-        parent.env = _Env({'x.line': child})
+        parent._fields = {
+            'line_ids': _Field('one2many', 'x.line'),
+            'subject': _Field('char'),
+        }
+        parent.env = _Env({'x.line': child, 'x.model': base})
         params = {
             'model': 'x.expense',
-            'values': {},
+            'values': {'line_ids': [], 'subject': 'Demo'},
             'changed_fields': [],
             'child_initialization': {
                 'field': 'line_ids',
@@ -475,7 +481,7 @@ class TestApiOnchangeRecordIdBoundaries(unittest.TestCase):
             result = self.module.ApiOnchangeHandler(env=_Env({'x.expense': parent}), params=params).handle()
         self.assertTrue(result['ok'], result)
         native.assert_called_once_with(
-            {'price_contract': 0.0, 'contract_id': {}},
+            {'price_contract': 0.0, 'contract_id': {'subject': 'Demo'}},
             [],
             {
                 'currency_id': {'fields': {'display_name': {}}},

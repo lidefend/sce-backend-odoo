@@ -21,7 +21,8 @@
   仍保持 fail-closed。
 - P0 `smart_core`：child initialization 从子模型的 many2one 关系中解析 native inverse，
   并允许目标是当前模型或其 `_inherits` 委托父模型；仍要求 inverse 唯一或由字段声明，
-  不存在反而不匹配时继续拒绝。
+  不存在反而不匹配时继续拒绝。传给委托父模型的草稿只保留该父模型声明的字段，
+  避免把叶子模型字段注入基模型 `new()`。
 - P4 本地选测：把原生 onchange 规格及边界测试显式映射到
   `verify.onchange.feedback_evaluation.unit`，避免新增机制输入落成未映射路径。
 - P1 施工模型和视图无需修改；`construction.contract.line.price_contract` 已正确声明
