@@ -777,27 +777,40 @@ class TestQueryCapabilityNativeAcl(TransactionCase):
 
 
     def test_query_navigation_and_authorization_use_same_native_action(self):
+        from odoo.addons.smart_core.delivery.menu_fact_service import MenuFactService
         from ..core_extension_capability_rows import normalize_capability_rows
-        from odoo.addons.smart_construction_scene.services.capability_scene_targets import CAPABILITY_ENTRY_SCENE_MAP
         user = self._actor(['smart_construction_core.group_sc_cap_project_read'])
         env = user.with_user(user).env
         rows = {row['key']: row for row in normalize_capability_rows(capability_registry.list_capabilities_for_user(env, user))}
-        matrix = capability_registry.build_capability_matrix_for_user(env, user)
-        links = {row['key']: row for section in matrix['sections'] for row in section['items']}
-        for definition in capability_registry.capability_definitions():
-            if not definition.get('access_action') or not definition.get('visible', True):
-                continue
-            key = definition['key']
-            action = env.ref(definition['access_action'])
-            self.assertNotIn(key, CAPABILITY_ENTRY_SCENE_MAP)
-            expected = {'target_mode': 'action', 'action_id': action.id, 'model': action.res_model}
-            pair = capability_registry._published_query_pair(user, action.id)
-            if pair:
-                expected.update(menu_id=pair[0], route='/a/%s' % action.id + ('?menu_id=%s' % pair[0] if pair[0] else ''))
-            self.assertEqual(rows[key]['entry_target'], expected)
-            self.assertEqual(rows[key]['default_payload'], expected)
-            self.assertEqual(links[key]['target_url'], expected.get('route'))
-            self.assertFalse(links[key]['scene_key'])
+        definition = next(
+            row for row in capability_registry.capability_definitions()
+            if row.get('key') == 'project.list.open'
+        )
+        action = env.ref(definition['access_action'])
+        expected = {
+            'target_mode': 'action',
+            'action_id': action.id,
+            'model': action.res_model,
+        }
+        pair = capability_registry._published_query_pair(user, action.id)
+        if pair:
+            expected.update(
+                menu_id=pair[0],
+                route='/a/%s' % action.id
+                + ('?menu_id=%s' % pair[0] if pair[0] else ''),
+            )
+        self.assertEqual(rows['project.list.open']['entry_target'], expected)
+        self.assertEqual(rows['project.list.open']['default_payload'], expected)
+        menu = env.ref('smart_construction_core.menu_sc_project_project')
+        self.assertEqual(menu.action, action)
+        access = MenuFactService(env).entry_access(
+            menu_id=menu.id,
+            action_id=action.id,
+            access_mode='read',
+        )
+        self.assertTrue(access['allowed'], access)
+        self.assertEqual(access['action_id'], action.id)
+        self.assertEqual(access['menu_id'], menu.id)
         self.assertEqual(rows['contract.income.track']['default_payload']['model'], 'construction.contract.income')
         self.assertEqual(rows['contract.expense.track']['default_payload']['model'], 'construction.contract.expense')
 

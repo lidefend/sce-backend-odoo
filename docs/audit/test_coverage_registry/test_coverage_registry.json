@@ -4,8 +4,8 @@
   "counts": {
     "odoo_tags": 252,
     "gated": 5,
-    "on_demand": 122,
-    "unwired": 125,
+    "on_demand": 123,
+    "unwired": 124,
     "odoo_tag_declarations": 501,
     "gated_declarations": 111,
     "uncovered_declarations": 390,
@@ -1604,15 +1604,17 @@
     },
     {
       "group": "formal_form_lowcode",
-      "status": "unwired",
+      "status": "on-demand",
       "kind": "odoo_tag",
       "declarations": 1,
       "files": [
         "addons/smart_construction_core/tests/test_user_feedback_business_views.py"
       ],
       "owner": "construction-product",
-      "evidence": [],
-      "disposition": "wire-pending"
+      "evidence": [
+        "make:verify.business_config.formal_form.orm :: /TestFormalFormLowcode (class selection)"
+      ],
+      "disposition": "class-selected"
     },
     {
       "group": "formal_role_hint",

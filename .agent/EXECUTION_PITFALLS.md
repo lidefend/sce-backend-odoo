@@ -932,3 +932,27 @@
 - 必须：Isolated Make contract fixtures must clear MAKEFLAGS MFLAGS MAKEOVERRIDES and their tested variable namespace before applying fixture arguments. Do not weaken real entry assertions.
 - 验证：Run verify.validation.plan.unit under explicit VALIDATION_SOURCE_OUTPUT and the real verification.validation.plan entry with paired output paths.
 - 来源：PR 1147 candidate 20f5c33a784f82b5a51e4d19019f7036eb0e76f7 local-checks/plan.log
+
+### PIT-115 — Business capability must close through native Action and ACL
+
+- 现象：A selected quality, safety, or settlement capability produced a group but the formal Action or model ACL still required project/finance groups, so authorization looked successful while the page or operation remained unavailable.
+- 根因：The user-facing capability catalog mapped capability groups without a cross-check against the native Action groups and model ACL rows that actually execute the business page and operation.
+- 必须：Every user-facing business capability must map to a domain capability group used by the corresponding formal Action and model ACL. Verify positive entry/read/write and negative create/write boundaries rather than only checking that a res.groups relation exists.
+- 验证：TestNativeMenuSceneAuthority quality/safety/settlement closure tests and the focused ORM run on the disposable database; all 11 selected tests passed.
+- 来源：PR #1154 second review; commit ebea7b45a and current capability closure changes
+
+### PIT-116 — Installed Scene extension must register its runtime hook
+
+- 现象：smart_construction_scene could be installed without smart_construction_bundle, but scene delivery hooks were absent and every Scene-contract request failed with SCENE_ADMISSION_REQUIRED or missing menu identity.
+- 根因：The Scene module neither appended itself to sc.core.extension_modules nor exported its manifest post_init_hook; bundle-only registration masked the failure in full deployments.
+- 必须：A module that owns an extension hook must register itself on install and upgrade, preserve other configured modules, export every manifest hook, and be tested in a scene-only install without relying on the bundle.
+- 验证：Fresh disposable clone installed only smart_construction_scene; extension modules became smart_construction_core,smart_construction_scene and the material inbound preview/publish/rollback test passed.
+- 来源：PR #1154 second review; Scene 17.0.0.4 post_init and migration
+
+### PIT-117 — Independent audit execution kind must follow the test file
+
+- 现象：A changed pure-Python Scene audit was added to focused_orm_files, producing an Odoo ORM task with zero tests even though the 65 Python tests passed separately.
+- 根因：backend_suite_plan added every included independent audit path to the ORM lane without classifying the test file through the existing execution inventory kind.
+- 必须：Route each included audit to focused_orm_files or focused_python_files using its declared or inventoried kind; never infer the lane from audit inclusion alone.
+- 验证：make verify.ci.workflow.contract (93 tests) and focused planner replay showed smart_construction_scene only in focused_python_files, with --orm-files returning no entries.
+- 来源：PR #1154 backend_suite(2) at e0abcd8b2; planner fix in ebea7b45a

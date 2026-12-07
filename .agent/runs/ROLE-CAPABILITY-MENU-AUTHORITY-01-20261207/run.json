@@ -106,11 +106,14 @@
       "target": "verify.business_role.orm",
       "inputs": [
         "addons/smart_construction_core/models/support/business_role.py",
+        "addons/smart_construction_core/services/business_capability_catalog.py",
         "addons/smart_construction_core/services/product_default_roles.py",
         "addons/smart_construction_core/services/capability_registry.py",
         "addons/smart_construction_core/tests/test_business_role.py",
         "addons/smart_construction_core/tests/test_native_menu_scene_authority.py",
         "addons/smart_construction_core/tests/test_role_capability_authority_orm.py",
+        "addons/smart_construction_core/security/action_groups_patch.xml",
+        "addons/smart_construction_core/security/ir.model.access.csv",
         "addons/smart_construction_core/security/sc_capability_groups.xml",
         "addons/smart_construction_core/security/sc_role_groups.xml"
       ],
@@ -123,6 +126,19 @@
         "addons/smart_construction_core/models/support/product_policy_sync.py",
         "addons/smart_construction_core/security/sc_capability_groups.xml",
         "addons/smart_construction_core/data/menu_action_group_parity.xml"
+      ],
+      "kind": "runtime"
+    },
+    "business_config_formal_form": {
+      "target": "verify.business_config.formal_form.orm",
+      "inputs": [
+        "addons/smart_core/handlers/business_config_change_set.py",
+        "addons/smart_core/security/intent_permission.py",
+        "addons/smart_construction_scene/__init__.py",
+        "addons/smart_construction_scene/__manifest__.py",
+        "addons/smart_construction_scene/hooks.py",
+        "addons/smart_construction_scene/migrations/17.0.0.4/post-register_extension_module.py",
+        "addons/smart_construction_core/tests/test_user_feedback_business_views.py"
       ],
       "kind": "runtime"
     }

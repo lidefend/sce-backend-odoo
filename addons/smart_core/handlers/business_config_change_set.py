@@ -198,17 +198,69 @@ class _ChangeSetBase(BaseIntentHandler):
             native_delegate_scene_key,
         )
         action = self.env["ir.actions.act_window"].browse(item.action_id).exists()
-        params["scene_key"] = native_delegate_scene_key(
-            action_id=item.action_id,
-            action_xmlid=action.get_external_id().get(action.id) or "",
+        action_xmlid = action.get_external_id().get(action.id) or ""
+        declarations = UiContractV2Handler(
+            self.env,
+            su_env=self.env["ir.model"].sudo().env,
+        )._scene_declarations()
+        scene_targets = {}
+        for declaration in declarations or []:
+            if not isinstance(declaration, dict):
+                continue
+            target = declaration.get("target")
+            if not isinstance(target, dict):
+                continue
+            target_action_id = int(target.get("action_id") or 0)
+            target_action_xmlid = str(target.get("action_xmlid") or "").strip()
+            if (
+                target_action_id == int(action.id)
+                or (action_xmlid and target_action_xmlid == action_xmlid)
+            ):
+                scene_key = str(
+                    declaration.get("code")
+                    or declaration.get("key")
+                    or declaration.get("scene_key")
+                    or ""
+                ).strip()
+                if scene_key:
+                    scene_targets[scene_key] = target
+        if len(scene_targets) > 1:
+            raise ValidationError(
+                "原生 Action 对应多个 Scene，无法确定配置预览身份：%s"
+                % ", ".join(sorted(scene_targets))
+            )
+        selected_scene_key = next(iter(scene_targets), "")
+        params["scene_key"] = (
+            selected_scene_key
+            if selected_scene_key
+            else native_delegate_scene_key(
+                action_id=item.action_id,
+                action_xmlid=action_xmlid,
+            )
         )
+        if selected_scene_key:
+            scene_target = scene_targets[selected_scene_key]
+            scene_menu = self.env["ir.ui.menu"].sudo().browse(
+                int(scene_target.get("menu_id") or 0)
+            ).exists()
+            if not scene_menu:
+                scene_menu = self.env.ref(
+                    str(scene_target.get("menu_xmlid") or "").strip(),
+                    raise_if_not_found=False,
+                )
+            if scene_menu and scene_menu._name == "ir.ui.menu":
+                params["menu_id"] = int(scene_menu.id)
         if preview_token:
             params["view_id"] = item.view_id
         if accepted_contract_versions is not None:
             params["accepted_contract_versions"] = accepted_contract_versions
         if preview_token:
             params.update(preview_token=preview_token, preview_role_key=owner_role)
-        result = self.execute_intent(UiContractV2Handler.INTENT_TYPE, payload=params)
+        result = self.execute_intent(
+            UiContractV2Handler.INTENT_TYPE,
+            payload=params,
+            context={"sc.business_config.compile_authorized": True},
+        )
         result = result.to_legacy_dict() if hasattr(result, "to_legacy_dict") else result
         if not result.get("ok", True) or not (result.get("data") or {}).get("layoutContract"):
             raise ValidationError("最终表单契约合成失败：%s" % str(result.get("error") or result.get("message") or "missing layoutContract"))

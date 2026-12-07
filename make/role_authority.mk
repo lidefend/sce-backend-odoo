@@ -245,3 +245,7 @@ verify.business_role.orm: guard.prod.forbid
 .PHONY: verify.business_role.menu_scene_authority.orm
 verify.business_role.menu_scene_authority.orm: guard.prod.forbid
 	@$(MAKE) --no-print-directory local.test.test MODULE=smart_construction_core TEST_TAGS=/smart_construction_core:TestNativeMenuSceneAuthority
+
+.PHONY: verify.business_config.formal_form.orm
+verify.business_config.formal_form.orm: guard.prod.forbid
+	@$(MAKE) --no-print-directory local.test.test MODULE=smart_construction_core TEST_TAGS=/smart_construction_core:TestFormalFormLowcode

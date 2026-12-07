@@ -1457,5 +1457,43 @@ class TestActionOnlySceneSemanticSupply(unittest.TestCase):
         )
 
 
+class SceneExtensionRegistrationTest(unittest.TestCase):
+    def test_registration_preserves_existing_modules_and_is_idempotent(self):
+        hooks = _load_module(
+            "odoo.addons.smart_construction_scene.hooks",
+            SCENE_DIR / "hooks.py",
+        )
+
+        class Params:
+            value = "smart_construction_core,smart_license_core"
+
+            def get_param(self, key, default=""):
+                self.asserted_key = key
+                return self.value or default
+
+            def set_param(self, key, value):
+                self.asserted_key = key
+                self.value = value
+
+            def sudo(self):
+                return self
+
+        class Env:
+            def __init__(self):
+                self.params = Params()
+
+            def __getitem__(self, name):
+                self.asserted_model = name
+                return self.params
+
+        env = Env()
+        hooks.register_extension_module(env)
+        hooks.register_extension_module(env)
+        self.assertEqual(
+            env.params.value,
+            "smart_construction_core,smart_license_core,smart_construction_scene",
+        )
+
+
 if __name__ == "__main__":
     unittest.main()

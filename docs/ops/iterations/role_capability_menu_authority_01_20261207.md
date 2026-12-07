@@ -83,6 +83,10 @@ remain organizational facts and never grant permission.
 | Frontend delivery hardening after material-read visibility alignment | PASS | 44 | `.runtime/role-capability-menu-authority/frontend_delivery_hardening_after_fix.log` |
 | Local differential module upgrade | PASS | 2 modules | Upgraded `smart_construction_core,smart_construction_scene` on a disposable clone of the existing test database; no full module installation |
 | Native Action menu must not become an Actionless Scene carrier | PASS | 1 | `.runtime/role-capability-menu-authority/native_action_menu_scope_test.log` |
+| Scene-only fresh install and extension registration | PASS | 1 install | Cloned the disposable core database, installed only `smart_construction_scene`; `post_init_hook` registered the scene extension while preserving core extension modules |
+| Capability to native entry and ACL closure | PASS | 11 | `TestNativeMenuSceneAuthority` and the native query/action boundary; includes quality/safety domain groups and settlement read-only entry |
+| Material form Scene admission and configuration journey | PASS | 1 | Preview, publish and rollback passed after resolving the declared `material.inbound` Scene and menu identity |
+| Scene semantic supply and extension registration | PASS | 66 | `test_action_only_scene_semantic_supply.py`, including idempotent extension-module registration |
 
 The local exact-candidate lane uses `repository.clean_history.candidate`, which scans
 the same complete candidate ancestry as the remote PR gate. The scheduled/public

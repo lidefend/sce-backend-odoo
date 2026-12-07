@@ -109,6 +109,18 @@
         ]
       },
       {
+        "class": "TestFormalFormLowcode",
+        "path": "addons/smart_construction_core/tests/test_user_feedback_business_views.py",
+        "target": "verify.business_config.formal_form.orm",
+        "runtime_inputs": [
+          "addons/smart_core/handlers/business_config_change_set.py",
+          "addons/smart_core/security/intent_permission.py",
+          "addons/smart_construction_scene/hooks.py",
+          "addons/smart_construction_scene/__init__.py",
+          "addons/smart_construction_scene/migrations/17.0.0.4/post-register_extension_module.py"
+        ]
+      },
+      {
         "class": "TestPaymentDomainPermissionIsolation",
         "path": "addons/smart_construction_core/tests/test_payment_domain_permission_isolation.py",
         "target": "verify.payment.authorization_boundary.orm",
@@ -145,6 +157,10 @@
           "addons/smart_construction_scene/data/sc_scene_layout.xml",
           "addons/smart_construction_scene/data/sc_scene_list_profile.xml",
           "addons/smart_construction_scene/data/sc_scene_orchestration.xml",
+          "addons/smart_construction_scene/__init__.py",
+          "addons/smart_construction_scene/__manifest__.py",
+          "addons/smart_construction_scene/hooks.py",
+          "addons/smart_construction_scene/migrations/17.0.0.4/post-register_extension_module.py",
           "addons/smart_construction_scene/profiles/scene_registry_content.py",
           "addons/smart_construction_scene/providers/material_center_provider.py",
           "addons/smart_construction_scene/providers/project_intake_provider.py",

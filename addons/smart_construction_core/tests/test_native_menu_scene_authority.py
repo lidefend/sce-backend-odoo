@@ -101,6 +101,103 @@ class TestNativeMenuSceneAuthority(TransactionCase):
         self.assertGreaterEqual(result["skipped"], 1)
         self.assertEqual(set(menu.groups_id.ids), before_groups)
 
+    def test_quality_and_safety_capabilities_own_native_entries_and_acl(self):
+        quality_read = self.env.ref(
+            "smart_construction_core.group_sc_cap_quality_read"
+        )
+        quality_user = self.env.ref(
+            "smart_construction_core.group_sc_cap_quality_user"
+        )
+        safety_read = self.env.ref(
+            "smart_construction_core.group_sc_cap_safety_read"
+        )
+        project_groups = {
+            self.env.ref("smart_construction_core.group_sc_cap_project_read").id,
+            self.env.ref("smart_construction_core.group_sc_cap_project_user").id,
+            self.env.ref("smart_construction_core.group_sc_cap_project_manager").id,
+        }
+
+        quality_read_user = self._user("cap_quality_read", quality_read)
+        quality_user_user = self._user("cap_quality_user", quality_user)
+        safety_read_user = self._user("cap_safety_read", safety_read)
+
+        quality_access = self._entry_access(
+            quality_read_user,
+            "smart_construction_core.menu_sc_quality_issue",
+            "smart_construction_core.action_sc_quality_issue",
+        )
+        safety_access = self._entry_access(
+            safety_read_user,
+            "smart_construction_core.menu_sc_safety_issue",
+            "smart_construction_core.action_sc_safety_issue",
+        )
+        self.assertTrue(quality_access["allowed"], quality_access)
+        self.assertTrue(safety_access["allowed"], safety_access)
+
+        quality_issue = self.env["sc.quality.issue"].with_user(quality_read_user)
+        quality_rectification = self.env["sc.quality.rectification"].with_user(
+            quality_user_user
+        )
+        safety_issue = self.env["sc.safety.issue"].with_user(safety_read_user)
+        self.assertTrue(quality_issue.check_access_rights("read", raise_exception=False))
+        self.assertFalse(quality_issue.check_access_rights("create", raise_exception=False))
+        self.assertTrue(
+            quality_rectification.check_access_rights("create", raise_exception=False)
+        )
+        self.assertTrue(safety_issue.check_access_rights("read", raise_exception=False))
+        self.assertFalse(safety_issue.check_access_rights("create", raise_exception=False))
+
+        for action_xmlid in (
+            "smart_construction_core.action_sc_quality_issue",
+            "smart_construction_core.action_sc_quality_rectification",
+            "smart_construction_core.action_sc_quality_recheck",
+            "smart_construction_core.action_sc_safety_issue",
+            "smart_construction_core.action_sc_safety_rectification",
+            "smart_construction_core.action_sc_safety_recheck",
+        ):
+            action = self.env.ref(action_xmlid)
+            self.assertFalse(
+                set(action.sudo().groups_id.ids) & project_groups,
+                action_xmlid,
+            )
+
+    def test_settlement_read_capability_can_enter_and_read_only(self):
+        settlement_read = self.env.ref(
+            "smart_construction_core.group_sc_cap_settlement_read"
+        )
+        settlement_user = self.env.ref(
+            "smart_construction_core.group_sc_cap_settlement_user"
+        )
+        reader = self._user("cap_settlement_read", settlement_read)
+        operator = self._user("cap_settlement_user", settlement_user)
+        for menu_xmlid, action_xmlid in (
+            (
+                "smart_construction_core.menu_sc_settlement_order",
+                "smart_construction_core.action_sc_settlement_order",
+            ),
+            (
+                "smart_construction_core.menu_sc_p1_income_settlement",
+                "smart_construction_core.action_sc_settlement_order_income",
+            ),
+            (
+                "smart_construction_core.menu_sc_p1_expense_settlement",
+                "smart_construction_core.action_sc_settlement_order_expense",
+            ),
+        ):
+            access = self._entry_access(reader, menu_xmlid, action_xmlid)
+            self.assertTrue(access["allowed"], (menu_xmlid, access))
+
+        reader_model = self.env["sc.settlement.order"].with_user(reader)
+        operator_model = self.env["sc.settlement.order"].with_user(operator)
+        self.assertTrue(reader_model.check_access_rights("read", raise_exception=False))
+        self.assertFalse(reader_model.check_access_rights("create", raise_exception=False))
+        self.assertTrue(
+            operator_model.check_access_rights("create", raise_exception=False)
+        )
+        self.assertFalse(
+            operator_model.check_access_rights("unlink", raise_exception=False)
+        )
+
     def test_scene_target_access_uses_native_action_groups(self):
         project_access = self._entry_access(
             self.project_user,

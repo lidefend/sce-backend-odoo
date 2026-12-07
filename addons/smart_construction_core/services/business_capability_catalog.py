@@ -312,7 +312,7 @@ BUSINESS_CAPABILITIES = (
     },
     {
         "key": "quality.inspect",
-        "label": "查看并登记质量问题",
+        "label": "查看质量问题",
         "center_key": "quality",
         "center_label": "质量安全",
         "group_xmlid": "smart_construction_core.group_sc_cap_quality_read",
@@ -320,7 +320,7 @@ BUSINESS_CAPABILITIES = (
     },
     {
         "key": "quality.rectify",
-        "label": "办理质量整改和复验",
+        "label": "登记、整改并复验质量问题",
         "center_key": "quality",
         "center_label": "质量安全",
         "group_xmlid": "smart_construction_core.group_sc_cap_quality_user",
@@ -336,7 +336,7 @@ BUSINESS_CAPABILITIES = (
     },
     {
         "key": "safety.inspect",
-        "label": "查看并登记安全问题",
+        "label": "查看安全问题",
         "center_key": "safety",
         "center_label": "质量安全",
         "group_xmlid": "smart_construction_core.group_sc_cap_safety_read",
@@ -344,7 +344,7 @@ BUSINESS_CAPABILITIES = (
     },
     {
         "key": "safety.rectify",
-        "label": "办理安全整改和复验",
+        "label": "登记、整改并复验安全问题",
         "center_key": "safety",
         "center_label": "质量安全",
         "group_xmlid": "smart_construction_core.group_sc_cap_safety_user",
