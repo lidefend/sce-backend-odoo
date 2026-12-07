@@ -385,7 +385,7 @@ class TestActionOnlySceneSemanticSupply(unittest.TestCase):
         self.assertEqual(((payment_requests.get("target") or {}).get("menu_xmlid")), "smart_construction_core.menu_payment_request")
         self.assertEqual(
             ((payment_requests.get("target") or {}).get("action_xmlid")),
-            "smart_construction_core.action_payment_request_my",
+            "smart_construction_core.action_payment_request_pay",
         )
 
     def test_cost_project_budget_scene_prefers_direct_scene_route_over_native_action_target(self):
@@ -496,7 +496,7 @@ class TestActionOnlySceneSemanticSupply(unittest.TestCase):
         )
         self.assertEqual(
             ((material_inbound.get("target") or {}).get("action_xmlid")),
-            "smart_construction_core.action_sc_material_inbound",
+            "smart_construction_core.action_sc_material_inbound_handling",
         )
         self.assertEqual(
             ((material_outbound.get("target") or {}).get("action_xmlid")),
@@ -564,7 +564,7 @@ class TestActionOnlySceneSemanticSupply(unittest.TestCase):
 
         self.assertEqual(((rfq.get("primary_action") or {}).get("action_xmlid")), "smart_construction_core.action_sc_material_rfq")
         self.assertEqual(rfq.get("next_scene"), "material.acceptance")
-        self.assertEqual(((inbound.get("primary_action") or {}).get("action_xmlid")), "smart_construction_core.action_sc_material_inbound")
+        self.assertEqual(((inbound.get("primary_action") or {}).get("action_xmlid")), "smart_construction_core.action_sc_material_inbound_handling")
         self.assertEqual(inbound.get("next_scene"), "material.outbound")
         self.assertEqual(
             ((rental_settlement.get("primary_action") or {}).get("action_xmlid")),
@@ -771,10 +771,10 @@ class TestActionOnlySceneSemanticSupply(unittest.TestCase):
         payload = payment_entry_workbench_provider.build(scene_key="finance.payment_requests", runtime={"company_id": 9})
 
         self.assertEqual(((payload.get("guidance") or {}).get("title")), "付款申请列表")
-        self.assertEqual(((payload.get("primary_action") or {}).get("action_xmlid")), "smart_construction_core.action_payment_request_my")
+        self.assertEqual(((payload.get("primary_action") or {}).get("action_xmlid")), "smart_construction_core.action_payment_request_pay")
         self.assertEqual(((payload.get("primary_action") or {}).get("semantic")), "payment_request_personal_entry")
         self.assertEqual(((payload.get("next_action") or {}).get("semantic")), "payment_request_list_queue")
-        self.assertEqual(((payload.get("fallback_strategy") or {}).get("action_xmlid")), "smart_construction_core.action_payment_request")
+        self.assertEqual(((payload.get("fallback_strategy") or {}).get("action_xmlid")), "smart_construction_core.action_payment_request_pay")
 
     def test_payment_entry_workbench_provider_supplies_delivery_handoff(self):
         payload = payment_entry_workbench_provider.build(scene_key="finance.payment_requests", runtime={"company_id": 9})
@@ -1252,7 +1252,7 @@ class TestActionOnlySceneSemanticSupply(unittest.TestCase):
             "material.rfq",
         )
         self.assertEqual(
-            maps["action_xmlid_scene_map"]["smart_construction_core.action_sc_material_inbound"],
+            maps["action_xmlid_scene_map"]["smart_construction_core.action_sc_material_inbound_handling"],
             "material.inbound",
         )
         self.assertEqual(

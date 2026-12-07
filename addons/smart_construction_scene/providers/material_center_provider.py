@@ -73,7 +73,7 @@ SCENE_SPECS = {
         "route": "/s/material.inbound",
         "semantic": "material_inbound_entry",
         "menu_xmlid": "smart_construction_core.menu_sc_material_inbound",
-        "action_xmlid": "smart_construction_core.action_sc_material_inbound",
+        "action_xmlid": "smart_construction_core.action_sc_material_inbound_handling",
         "family": "material_inventory",
         "next_scene": "material.outbound",
         "next_scene_route": "/s/material.outbound",

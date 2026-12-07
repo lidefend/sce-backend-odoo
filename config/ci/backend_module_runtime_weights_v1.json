@@ -145,6 +145,7 @@
           "addons/smart_construction_scene/data/sc_scene_list_profile.xml",
           "addons/smart_construction_scene/data/sc_scene_orchestration.xml",
           "addons/smart_construction_scene/profiles/scene_registry_content.py",
+          "addons/smart_construction_scene/providers/material_center_provider.py",
           "addons/smart_construction_scene/providers/project_intake_provider.py",
         "addons/smart_construction_scene/providers/payment_entry_workbench_provider.py",
           "addons/smart_construction_scene/scene_registry.py",
