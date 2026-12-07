@@ -88,6 +88,27 @@ def my_work_fact_errors(root: Path, policy_maps) -> list[str]:
     return errors
 
 
+def finance_payment_entry_errors(role_surface_overrides: dict) -> list[str]:
+    """Require the finance role and non-finance blocks to name the active menu."""
+    errors: list[str] = []
+    active_menu = "smart_construction_core.menu_sc_user_payment_apply"
+    retired_menu = "smart_construction_core.menu_payment_request"
+    finance = role_surface_overrides.get("finance") or {}
+    finance_menus = set(finance.get("menu_xmlids") or [])
+    if active_menu not in finance_menus:
+        errors.append("finance role must consume the active user payment-apply menu")
+    if retired_menu in finance_menus:
+        errors.append("finance role must not consume the retired payment-request menu")
+    for role in ("project_member", "cost"):
+        blocklist = set(
+            (role_surface_overrides.get(role) or {}).get("menu_blocklist_xmlids")
+            or []
+        )
+        if active_menu not in blocklist:
+            errors.append(f"{role} must block the active finance payment menu")
+    return errors
+
+
 def main() -> int:
     errors: list[str] = []
     core_text = _read(CORE_EXTENSION)
@@ -165,6 +186,7 @@ def main() -> int:
             errors.append("policy maps must preserve payment request unlink policy")
         if policy_maps.API_DATA_UNLINK_POLICIES.get("sc.quality.rectification", {}).get("state_field") != "issue_state":
             errors.append("policy maps must preserve quality rectification state field")
+        errors.extend(finance_payment_entry_errors(policy_maps.ROLE_SURFACE_OVERRIDES))
         errors.extend(my_work_fact_errors(ROOT, policy_maps))
 
     if errors:

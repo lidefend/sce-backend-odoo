@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "PRACTICE-FINANCE-PAYMENT-ENTRY-AUTHORITY-01-20261208",
+    "title": "Restore the finance payment-request product entry",
+    "status": "active",
+    "formal_product_layer": "P1",
+    "layer_target": "Construction finance role navigation and native payment-request entry authority",
+    "module": [
+      "smart_construction_core"
+    ],
+    "standard_vs_user_specific": "standard_construction_product",
+    "objective": "Make the finance role consume the currently active native payment-request menu so the practice finance manager can open finance.payment_requests through the same native menu, Action, ACL and Contract V2 chain as the product surface declares.",
+    "why_here": "The user has the finance role and capability groups, the payment-request menu/action groups and the payment.request ACL/record rules already pass. The defect is the P1 role surface policy still naming a retired native menu instead of the active native menu.",
+    "why_not_elsewhere": [
+      "No Odoo permission executor change is needed.",
+      "No payment.request ACL or record-rule change is needed.",
+      "No frontend fallback or model-specific route should be added.",
+      "No persistent Scene fact should be restored for an ordinary list page."
+    ],
+    "blast_radius": {
+      "paths": [
+        "addons/smart_construction_core/core_extension_policy_maps.py",
+        "addons/smart_construction_core/tests/test_role_surface_project_member.py",
+        "scripts/verify/construction_core_extension_policy_maps_split_guard.py",
+        "scripts/verify/test_construction_core_extension_policy_maps_split_guard.py",
+        "make/dev_test.mk",
+        "docs/ops/iterations/practice_finance_payment_entry_authority_01_20261208.md"
+      ],
+      "product_behavior": "The finance role resolves the active menu_sc_user_payment_apply entry instead of the inactive menu_payment_request duplicate; non-finance roles continue to block the finance center."
+    },
+    "acceptance": [
+      "The finance role policy names smart_construction_core.menu_sc_user_payment_apply rather than the retired menu_payment_request.",
+      "The active menu and its action are visible to a principal with the finance role groups.",
+      "The inactive retired menu is not used as a product-entry authority.",
+      "The practice finance principal opens finance.payment_requests with no permission or Scene-admission error.",
+      "The focused ORM test family and static policy guard pass with non-zero tests."
+    ],
+    "exclusions": [
+      "ACL and record-rule redesign",
+      "Frontend source changes",
+      "New persistent Scene rows",
+      "Core-to-Scene migration",
+      "Unrelated product menu cleanup"
+    ],
+    "rollback": "Revert the P1 policy and focused tests; the previous native menu facts and ACLs remain unchanged.",
+    "run": ".agent/runs/PRACTICE-FINANCE-PAYMENT-ENTRY-AUTHORITY-01-20261208/run.json"
+  }
+}

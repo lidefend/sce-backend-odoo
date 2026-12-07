@@ -1,0 +1,75 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "49241ee7e9f74a222eac7d703e3877f350b7b854",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/PRACTICE-FINANCE-PAYMENT-ENTRY-AUTHORITY-01-20261208.yaml",
+    ".agent/runs/PRACTICE-FINANCE-PAYMENT-ENTRY-AUTHORITY-01-20261208/run.json",
+    "addons/smart_construction_core/core_extension_policy_maps.py",
+    "addons/smart_construction_core/tests/test_role_surface_project_member.py",
+    "scripts/verify/construction_core_extension_policy_maps_split_guard.py",
+    "scripts/verify/test_construction_core_extension_policy_maps_split_guard.py",
+    "make/dev_test.mk",
+    "docs/ops/iterations/practice_finance_payment_entry_authority_01_20261208.md"
+  ],
+  "environment": {
+    "kind": "runtime",
+    "authority": "disposable local Odoo test database for focused ORM regression and the deployed daily practice tenant sc_tenant_practice_dev for browser readback"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.daily.permission_truth.capability.orm",
+      "reason": "Run the affected role-surface and capability permission truth families, including the new finance payment-entry assertion."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The P1 role policy correction must pass the owning-module baseline and exact-head integration checks."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI",
+      "reason": "This focused user-visible correction is deployed only after exact-head integration and governed daily runtime upgrade."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "The finance user's native menu and role surface are consumed through Contract V2 by the served practice frontend."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json",
+    "channel": "backend"
+  },
+  "checks": {
+    "finance_payment_role_surface": {
+      "target": "verify.daily.permission_truth.capability.orm",
+      "inputs": [
+        "addons/smart_construction_core/core_extension_policy_maps.py",
+        "addons/smart_construction_core/tests/test_role_surface_project_member.py",
+        "make/dev_test.mk"
+      ],
+      "kind": "runtime"
+    },
+    "policy_map_static": {
+      "target": "verify.construction.policy_maps.unit",
+      "inputs": [
+        "addons/smart_construction_core/core_extension_policy_maps.py",
+        "scripts/verify/construction_core_extension_policy_maps_split_guard.py",
+        "scripts/verify/test_construction_core_extension_policy_maps_split_guard.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Commit the focused P1 policy correction, publish the clean exact HEAD through the protected PR lane, then deploy the merged main and re-run the practice finance browser journey.",
+  "id": "PRACTICE-FINANCE-PAYMENT-ENTRY-AUTHORITY-01-20261208",
+  "branch": "fix/practice-finance-payment-entry-20261208",
+  "status": "verification_pending",
+  "goal": ".agent/goals/PRACTICE-FINANCE-PAYMENT-ENTRY-AUTHORITY-01-20261208.yaml",
+  "record": "docs/ops/iterations/practice_finance_payment_entry_authority_01_20261208.md"
+}
