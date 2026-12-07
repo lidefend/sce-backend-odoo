@@ -1079,6 +1079,66 @@ class TestProjectMemberRoleSurface(TransactionCase):
         nodes = [{"meta": {"model": "payment.request", "action_id": 2}, "children": []}]
         self.assertEqual(MenuService._filter_role_surface_nodes(nodes, {"role_code": "finance"}), nodes)
 
+    def test_finance_payment_entry_uses_active_native_menu(self):
+        active_menu = self.env.ref(
+            "smart_construction_core.menu_sc_user_payment_apply"
+        )
+        retired_menu = self.env.ref(
+            "smart_construction_core.menu_payment_request"
+        )
+        policy = ROLE_SURFACE_OVERRIDES["finance"]
+        self.assertIn(
+            "smart_construction_core.menu_sc_user_payment_apply",
+            policy["menu_xmlids"],
+        )
+        self.assertNotIn(
+            "smart_construction_core.menu_payment_request",
+            policy["menu_xmlids"],
+        )
+        self.assertTrue(active_menu.active)
+        self.assertFalse(retired_menu.active)
+        self.assertTrue(active_menu.action)
+        self.assertTrue(active_menu.action.groups_id)
+
+        users = self.env["res.users"].with_context(no_reset_password=True)
+        finance_user = users.create({
+            "name": "Finance Payment Entry",
+            "login": "finance.payment.entry",
+            "groups_id": [(6, 0, [
+                self.env.ref("base.group_user").id,
+                self.env.ref(
+                    "smart_construction_core.group_sc_role_finance_manager"
+                ).id,
+                self.env.ref(
+                    "smart_construction_core.group_sc_role_finance_user"
+                ).id,
+            ])],
+        })
+        visible_menu_ids = set(
+            self.env["ir.ui.menu"].with_user(finance_user)._visible_menu_ids()
+        )
+        self.assertIn(active_menu.id, visible_menu_ids)
+        self.assertNotIn(retired_menu.id, visible_menu_ids)
+
+        surface = self._resolver().build_role_surface(
+            {
+                "smart_construction_core.group_sc_role_finance_manager",
+                "smart_construction_core.group_sc_role_finance_user",
+            },
+            [],
+            {"finance.payment_requests"},
+            ROLE_SURFACE_OVERRIDES,
+        )
+        self.assertEqual(surface["role_code"], "finance")
+        self.assertIn(
+            "smart_construction_core.menu_sc_user_payment_apply",
+            surface["menu_xmlids"],
+        )
+        self.assertNotIn(
+            "smart_construction_core.menu_payment_request",
+            surface["menu_xmlids"],
+        )
+
     def test_restricted_role_has_no_release_or_delivery_navigation(self):
         resolver = self._resolver()
         surface = resolver.build_role_surface(set(), [], {"workspace.home"}, ROLE_SURFACE_OVERRIDES)
@@ -1121,8 +1181,8 @@ class TestProjectMemberRoleSurface(TransactionCase):
                     "meta": {"action_xmlid": "smart_construction_core.action_sc_tender_registration", "model": "tender.bid", "action_id": 3},
                 },
                 {
-                    "xmlid": "smart_construction_core.menu_payment_request",
-                    "meta": {"action_xmlid": "smart_construction_core.action_payment_request", "model": "payment.request", "action_id": 4},
+                    "xmlid": "smart_construction_core.menu_sc_user_payment_apply",
+                    "meta": {"action_xmlid": "smart_construction_core.action_payment_request_user_payment_apply", "model": "payment.request", "action_id": 4},
                 },
             ],
         }]
@@ -1151,7 +1211,7 @@ class TestProjectMemberRoleSurface(TransactionCase):
                     actual = {child["meta"]["action_xmlid"] for child in nav[0]["children"]}
                     self.assertFalse(actual & forbidden_actions[role])
                     if role == "finance":
-                        self.assertIn("smart_construction_core.action_payment_request", actual)
+                        self.assertIn("smart_construction_core.action_payment_request_user_payment_apply", actual)
                     if role == "pm":
                         self.assertIn("smart_construction_core.action_sc_plan", actual)
                         self.assertIn("smart_construction_core.action_sc_plan_report", actual)

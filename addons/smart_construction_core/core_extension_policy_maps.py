@@ -73,7 +73,7 @@ ROLE_SURFACE_OVERRIDES = {
         "menu_blocklist_xmlids": [
             "smart_construction_core.menu_sc_finance_center",
             "smart_construction_core.menu_sc_settlement_center",
-            "smart_construction_core.menu_payment_request",
+            "smart_construction_core.menu_sc_user_payment_apply",
             "smart_construction_core.menu_sc_tax_center",
             "smart_construction_core.menu_sc_hr_center",
             "smart_construction_core.menu_sc_tender_registration",
@@ -486,7 +486,7 @@ ROLE_SURFACE_OVERRIDES = {
         "menu_xmlids": [
             "smart_construction_core.menu_sc_finance_center",
             "smart_construction_core.menu_sc_settlement_center",
-            "smart_construction_core.menu_payment_request",
+            "smart_construction_core.menu_sc_user_payment_apply",
         ],
         "discover_installed_capabilities": True,
         "role_home_menu_xmlids": [
@@ -670,7 +670,7 @@ ROLE_SURFACE_OVERRIDES = {
         "menu_blocklist_xmlids": [
             "smart_construction_core.menu_sc_finance_center",
             "smart_construction_core.menu_sc_settlement_center",
-            "smart_construction_core.menu_payment_request",
+            "smart_construction_core.menu_sc_user_payment_apply",
             "smart_construction_core.menu_sc_tax_center",
             "smart_construction_core.menu_sc_hr_center",
             "smart_construction_core.menu_sc_tender_registration",

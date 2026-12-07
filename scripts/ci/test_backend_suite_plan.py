@@ -123,6 +123,7 @@ class ShardPlanTest(unittest.TestCase):
                 'TestNativeMenuSceneAuthority',
                 'TestPaymentDomainPermissionIsolation',
                 'TestProductCapabilityContractMatrix',
+                'TestProjectMemberRoleSurface',
                 'TestQueryCapabilityNativeAcl',
                 'TestScenarioDirectInitialization',
             ],
@@ -154,6 +155,7 @@ class ShardPlanTest(unittest.TestCase):
             '-*/smart_construction_core:TestNativeMenuSceneAuthority,'
             '-*/smart_construction_core:TestPaymentDomainPermissionIsolation,'
             '-*/smart_construction_core:TestProductCapabilityContractMatrix,'
+            '-*/smart_construction_core:TestProjectMemberRoleSurface,'
             '-*/smart_construction_core:TestQueryCapabilityNativeAcl,'
             '-*/smart_construction_core:TestScenarioDirectInitialization',
         )

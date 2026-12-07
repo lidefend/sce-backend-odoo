@@ -56,6 +56,37 @@ class NativeWorkspaceFactGuardTest(unittest.TestCase):
         )
         self.assertEqual(expected, module.ROLE_PRECEDENCE)
 
+    def test_finance_payment_entry_uses_active_native_menu(self):
+        module = guard._load(
+            guard.POLICY_MAPS, "construction_core_policy_maps_finance_payment_test"
+        )
+        self.assertEqual(
+            [],
+            guard.finance_payment_entry_errors(module.ROLE_SURFACE_OVERRIDES),
+        )
+
+    def test_retired_finance_payment_menu_is_rejected(self):
+        policies = {
+            "finance": {
+                "menu_xmlids": [
+                    "smart_construction_core.menu_payment_request",
+                ]
+            },
+            "project_member": {
+                "menu_blocklist_xmlids": [
+                    "smart_construction_core.menu_sc_user_payment_apply",
+                ]
+            },
+            "cost": {
+                "menu_blocklist_xmlids": [
+                    "smart_construction_core.menu_sc_user_payment_apply",
+                ]
+            },
+        }
+        errors = guard.finance_payment_entry_errors(policies)
+        self.assertTrue(any("active user payment-apply menu" in error for error in errors))
+        self.assertTrue(any("retired payment-request menu" in error for error in errors))
+
     def test_maintained_native_name_is_consumed_without_route_or_map_changes(self):
         tree = ET.parse(self.xml)
         action = tree.find(".//record[@id='action_sc_my_work']")
