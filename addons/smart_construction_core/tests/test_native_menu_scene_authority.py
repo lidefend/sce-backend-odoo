@@ -171,6 +171,52 @@ class TestNativeMenuSceneAuthority(TransactionCase):
         for menu in menus:
             self.assertEqual(set(menu.groups_id.ids), before_groups[menu.id])
 
+    def test_cleanup_retired_entry_groups_uses_concrete_action_models(self):
+        group = self.env["res.groups"].create({
+            "name": "Historical entry authority",
+        })
+        self.env["ir.model.data"].create({
+            "module": "smart_construction_core",
+            "name": "group_sc_entry_p_cleanup_regression",
+            "model": "res.groups",
+            "res_id": group.id,
+        })
+        parent_group = self.env["res.groups"].create({
+            "name": "Historical parent authority",
+            "implied_ids": [(6, 0, group.ids)],
+        })
+        action = self.env["ir.actions.act_window"].create({
+            "name": "Historical entry action",
+            "res_model": "project.project",
+            "view_mode": "tree,form",
+            "groups_id": [(6, 0, group.ids)],
+        })
+        menu = self.env["ir.ui.menu"].create({
+            "name": "Historical entry menu",
+            "action": f"{action._name},{action.id}",
+            "groups_id": [(6, 0, group.ids)],
+        })
+        rule = self.env["ir.rule"].create({
+            "name": "Historical entry rule",
+            "model_id": self.env["ir.model"]._get("project.project").id,
+            "domain_force": "[(1, '=', 1)]",
+            "groups": [(6, 0, group.ids)],
+        })
+
+        result = self.env["sc.product.policy"].cleanup_entry_visibility_groups()
+
+        self.assertFalse(group.exists())
+        self.assertTrue(parent_group.exists())
+        self.assertTrue(action.exists())
+        self.assertTrue(menu.exists())
+        self.assertTrue(rule.exists())
+        self.assertNotIn(group.id, action.sudo().groups_id.ids)
+        self.assertNotIn(group.id, menu.groups_id.ids)
+        self.assertNotIn(group.id, parent_group.implied_ids.ids)
+        self.assertNotIn(group.id, rule.groups.ids)
+        self.assertGreaterEqual(result["groups"], 1)
+        self.assertGreaterEqual(result["actions"], 1)
+
     def test_quality_and_safety_capabilities_own_native_entries_and_acl(self):
         quality_read = self.env.ref(
             "smart_construction_core.group_sc_cap_quality_read"

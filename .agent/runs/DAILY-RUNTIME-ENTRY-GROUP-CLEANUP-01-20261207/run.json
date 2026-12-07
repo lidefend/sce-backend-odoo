@@ -1,0 +1,64 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "187a2340bd7356697664134aa27a17a995f0250a",
+  "scope": [
+    ".agent/EXECUTION_PITFALLS.md",
+    ".agent/active-runs.json",
+    ".agent/goals/DAILY-RUNTIME-ENTRY-GROUP-CLEANUP-01-20261207.yaml",
+    ".agent/runs/DAILY-RUNTIME-ENTRY-GROUP-CLEANUP-01-20261207/run.json",
+    "addons/smart_construction_core/models/support/product_policy_sync.py",
+    "addons/smart_construction_core/tests/test_native_menu_scene_authority.py",
+    "docs/ops/iterations/daily_runtime_entry_group_cleanup_01_20261207.md"
+  ],
+  "environment": {
+    "kind": "runtime",
+    "authority": "existing worktree-scoped local.test disposable Odoo database plus governed daily runtime deployment"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.business_role.menu_scene_authority.orm",
+      "reason": "Prove historical entry-group cleanup against a real Odoo transaction."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The repair must pass the protected PR integration gates."
+    },
+    "scheduled_release": {
+      "status": "required",
+      "entrypoint": "make daily.runtime.main.release",
+      "reason": "The owner explicitly requested deployment of the repaired exact mainline revision to the daily development server."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "Daily deployment consumes the repaired backend upgrade and frontend build identity."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "historical_entry_group_cleanup": {
+      "target": "verify.business_role.menu_scene_authority.orm",
+      "inputs": [
+        "addons/smart_construction_core/models/support/product_policy_sync.py",
+        "addons/smart_construction_core/tests/test_native_menu_scene_authority.py"
+      ],
+      "kind": "runtime"
+    }
+  },
+  "blockers": [
+    "The exact mainline deployment failed during demo and practice module upgrade because cleanup_entry_visibility_groups queried groups_id on abstract ir.actions.actions."
+  ],
+  "next_exact_step": "Add the concrete-action-model cleanup regression, run the focused ORM, publish and merge the repair, then resume daily release from duty-upgrade.",
+  "id": "DAILY-RUNTIME-ENTRY-GROUP-CLEANUP-01-20261207",
+  "branch": "fix/daily-runtime-entry-group-cleanup-20261207",
+  "status": "active",
+  "goal": ".agent/goals/DAILY-RUNTIME-ENTRY-GROUP-CLEANUP-01-20261207.yaml",
+  "record": "docs/ops/iterations/daily_runtime_entry_group_cleanup_01_20261207.md"
+}

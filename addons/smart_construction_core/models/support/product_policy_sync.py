@@ -1261,20 +1261,37 @@ class ScProductPolicy(models.Model):
         if not groups:
             return {"groups": 0, "menus": 0, "actions": 0, "parents": 0, "rules": 0}
         Menus = self.env["ir.ui.menu"].sudo().with_context(active_test=False)
-        Actions = self.env["ir.actions.actions"].sudo().with_context(active_test=False)
         Parents = self.env["res.groups"].sudo().with_context(active_test=False)
         Rules = self.env["ir.rule"].sudo().with_context(active_test=False)
         menus = Menus.search([("groups_id", "in", groups.ids)])
-        actions = Actions.search([("groups_id", "in", groups.ids)])
+        action_models = []
+        for model_name in (
+            "ir.actions.act_window",
+            "ir.actions.report",
+            "ir.actions.server",
+            "ir.actions.client",
+            "ir.actions.act_url",
+        ):
+            if model_name not in self.env:
+                continue
+            model = self.env[model_name].sudo().with_context(active_test=False)
+            if "groups_id" not in model._fields:
+                continue
+            model_actions = model.search([("groups_id", "in", groups.ids)])
+            if model_actions:
+                action_models.append(model_actions)
         parents = Parents.search([("implied_ids", "in", groups.ids)])
         rules = Rules.search([("groups", "in", groups.ids)])
         for group in groups:
             attached_menus = menus.filtered(lambda menu: group in menu.groups_id)
             if attached_menus:
                 attached_menus.write({"groups_id": [(3, group.id)]})
-            attached_actions = actions.filtered(lambda action: group in action.groups_id)
-            if attached_actions:
-                attached_actions.write({"groups_id": [(3, group.id)]})
+            for model_actions in action_models:
+                attached_actions = model_actions.filtered(
+                    lambda action: group in action.groups_id
+                )
+                if attached_actions:
+                    attached_actions.write({"groups_id": [(3, group.id)]})
             attached_parents = parents.filtered(lambda parent: group in parent.implied_ids)
             if attached_parents:
                 attached_parents.write({"implied_ids": [(3, group.id)]})
@@ -1286,7 +1303,7 @@ class ScProductPolicy(models.Model):
         return {
             "groups": group_count,
             "menus": len(menus),
-            "actions": len(actions),
+            "actions": sum(len(actions) for actions in action_models),
             "parents": len(parents),
             "rules": len(rules),
         }
