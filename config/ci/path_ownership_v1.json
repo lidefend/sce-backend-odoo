@@ -2,6 +2,41 @@
   "schema_version": "ci-path-ownership/v1",
   "categories": [
     {
+      "id": "practice_payment_approval_runtime",
+      "patterns": [
+        "addons/smart_construction_core/services/product_system_parameter_change.py",
+        "addons/smart_construction_core/tests/test_product_system_parameter_change.py"
+      ],
+      "risk": "high",
+      "frontend": false,
+      "backend": true,
+      "backend_runtime": true,
+      "control_plane": true,
+      "tool_checks": [
+        "verify.test.coverage.registry"
+      ],
+      "local_runtime_checks": [
+        "verify.product_system_parameter_change"
+      ],
+      "local_targeted": true
+    },
+    {
+      "id": "practice_payment_approval_tooling",
+      "patterns": [
+        "scripts/verify/backend_contract_boundary_guard.py"
+      ],
+      "risk": "high",
+      "frontend": false,
+      "backend": false,
+      "backend_runtime": false,
+      "control_plane": true,
+      "tool_checks": [
+        "verify.business_config.unit",
+        "verify.test.coverage.registry"
+      ],
+      "local_targeted": true
+    },
+    {
       "id": "local_test_execution_tooling",
       "patterns": [
         "scripts/dev/local_test_runner.py",

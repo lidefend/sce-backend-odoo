@@ -252,9 +252,9 @@ ALLOWED_APPROVAL_POLICY_RUNTIME_WRITERS = {
     "addons/smart_construction_core/services/product_system_parameter_change.py": {
         "layer": "L2/L4",
         "boundary": "governed_system_parameter_approval_mode",
-        "reason": "maps the approved parameter change-set publish/rollback to payment.request policy without editing steps; the parameter audit and previous-value snapshot are owned by its dedicated handler",
+        "reason": "maps the approved parameter change-set publish/rollback to the company payment.request policy and materializes the default approval step when an enabled policy has no executable chain; the parameter audit and previous-value snapshot remain owned by its dedicated handler",
         "expected_source": "sc.product.system.parameter.change",
-        "target_models": ["sc.approval.policy"],
+        "target_models": ["sc.approval.policy", "sc.approval.step"],
     },
     "addons/smart_construction_core/handlers/approval_policy_configuration.py": {
         "layer": "L2/L4",

@@ -555,6 +555,7 @@ def hydrate_final_field_contexts(
     *,
     record_id: Any = None,
     record: Any = None,
+    model_fields: dict[str, Any] | None = None,
 ) -> None:
     """Resolve native field context expressions into executable dictionaries.
 
@@ -594,6 +595,7 @@ def hydrate_final_field_contexts(
     actual_id = getattr(record, "id", None) if record is not None else None
     if not isinstance(actual_id, int) or isinstance(actual_id, bool) or actual_id <= 0:
         actual_id = int(positive_record_id or 0)
+    known_model_fields = set(model_fields) if isinstance(model_fields, dict) else set()
     scope.setdefault("id", actual_id or False)
     scope.setdefault("active_id", actual_id or False)
     scope.setdefault("active_ids", [actual_id] if actual_id else [])
@@ -620,6 +622,18 @@ def hydrate_final_field_contexts(
         if not isinstance(raw, str) or not raw.strip():
             return None
         try:
+            tree = ast.parse(raw, mode="eval")
+            if not actual_id:
+                # New records have no persisted snapshot. Odoo evaluates a
+                # declared record field that has no value as False, so seed
+                # those known field names without inventing unknown symbols.
+                for node in ast.walk(tree):
+                    if (
+                        isinstance(node, ast.Name)
+                        and node.id not in scope
+                        and node.id in known_model_fields
+                    ):
+                        scope[node.id] = False
             try:
                 from odoo.tools.safe_eval import safe_eval
             except (ImportError, ModuleNotFoundError):

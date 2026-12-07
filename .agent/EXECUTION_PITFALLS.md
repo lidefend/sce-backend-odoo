@@ -964,3 +964,19 @@
 - 必须：Historical action permission cleanup must enumerate concrete action models and query groups_id only when the model declares it; preserve the fail-closed unlink path.
 - 验证：TestNativeMenuSceneAuthority.test_cleanup_retired_entry_groups_uses_concrete_action_models plus the full menu-scene authority ORM class, then exact-head deployment upgrade.
 - 来源：Daily main release 187a2340bd7356697664134aa27a17a995f0250a failed at menu_action_group_parity.xml cleanup_entry_visibility_groups with ValueError Invalid field ir.actions.actions.groups_id.
+
+### PIT-119 — New-record field context must resolve declared empty model fields
+
+- 现象：Adding a construction contract line failed closed because line_ids context remained the raw Python string after contract_id was absent from a new-record snapshot.
+- 根因：Contract V2 field-context hydration only evaluated names already present in mainData; a known model field omitted from an unsaved record was treated like an unknown symbol.
+- 必须：For new records, seed context scope with False only for symbols that exist in the target model field metadata; keep unknown symbols unresolved and fail closed.
+- 验证：test_ui_contract_v2_boundaries covers known-empty contract_id resolution and unknown missing_project_id fail-closed behavior; Practice contract line creation must be rerun after deployment.
+- 来源：Practice contract line add at main c62c263ed: 明细默认值上下文尚未解析
+
+### PIT-120 — Enabling payment approval must materialize an executable step chain
+
+- 现象：Publishing approval_mode=single created an active payment.request policy with zero steps, and submitting a payment request failed with no matching approval rule.
+- 根因：The governed system-parameter publisher changed only policy mode fields and did not create the default finance approval step or synchronize tier definitions.
+- 必须：Enabling payment approval must create a finance_manager step for single mode and the declared multi-step chain for linear mode; repair enabled zero-step policies on the next managed publish.
+- 验证：test_product_system_parameter_change covers single-step creation, multi-step creation and zero-step repair through the governed publish entry; Practice payment submission must enter review after deployment.
+- 来源：Practice system parameter publish at main c62c263ed: payment submit BUSINESS_RULE_FAILED with zero-step policy

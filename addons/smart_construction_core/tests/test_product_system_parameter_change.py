@@ -165,6 +165,11 @@ class TestProductSystemParameterChange(TransactionCase):
         first_policy = Policy.get_active_policy("payment.request", company=first.company)
         second_policy = Policy.get_active_policy("payment.request", company=second.company)
         self.assertNotEqual(first_policy.code, second_policy.code)
+        self.assertEqual(first_policy.step_ids.mapped("approval_scope_key"), ["finance_manager"])
+        self.assertEqual(
+            second_policy.step_ids.sorted("sequence").mapped("approval_scope_key"),
+            ["finance_user", "project_manager", "finance_manager", "executive"],
+        )
         for env, change in ((first, first_change), (second, second_change)):
             result = ProductSystemParameterRollbackHandler(env).run({"change_id": change})
             self.assertTrue(result["ok"], result)
@@ -173,6 +178,27 @@ class TestProductSystemParameterChange(TransactionCase):
         self._publish_in_company(first, "single")
         self.assertEqual(Policy.get_active_policy("payment.request", company=first.company), first_policy)
         self.assertFalse(Policy.is_approval_required("payment.request", company=second.company))
+
+    def test_publish_single_repairs_existing_zero_step_policy(self):
+        env = self._company_parameter_env("Zero step approval repair company")
+        Policy = self.env["sc.approval.policy"].sudo()
+        Policy.search([
+            ("target_model", "=", "payment.request"),
+            ("company_id", "=", False),
+        ]).write({"active": False})
+        self._publish_in_company(env, "single")
+        policy = Policy.get_active_policy("payment.request", company=env.company)
+        self.assertTrue(policy)
+        policy.step_ids.sudo().with_context(skip_delete_guard=True).unlink()
+        self.assertFalse(policy.step_ids)
+
+        self._publish_in_company(env, "disabled")
+        self._publish_in_company(env, "single")
+
+        policy = Policy.get_active_policy("payment.request", company=env.company)
+        self.assertEqual(policy.step_ids.mapped("approval_scope_key"), ["finance_manager"])
+        self.assertEqual(policy.manager_scope_key, "finance_manager")
+        self.assertTrue(policy.step_ids.approve_group_id)
 
     def test_publish_and_rollback_default_payment_terms(self):
         self.env.company.write({"sc_default_payment_terms": "net30"})

@@ -1,0 +1,55 @@
+schema_version: 1
+goal:
+  id: PRACTICE-PAYMENT-APPROVAL-CLOSURE-01-20261208
+  title: Close Practice contract-line context and payment approval-step blockers
+  status: verification_pending
+  kind: governed_delivery
+  baseline_sha: c62c263ed9c770c7a970ba8e50b720ebb3c9b53f
+  formal_product_layer: P0 and P1
+  layer_target: Contract V2 field-context hydration and payment approval parameter authority
+  module: smart_core and smart_construction_core
+  standard_vs_user_specific: standard product mechanism and default behavior
+  why_here: smart_core owns generic native context resolution while smart_construction_core owns payment approval product defaults
+  why_not_elsewhere: frontend must not evaluate Python context and no tenant-specific migration or script may synthesize approval facts
+  blast_radius:
+    - new-record one2many field contexts that reference known empty model fields
+    - existing-record and unknown-name fail-closed behavior remains unchanged
+    - enabled payment.request approval policies with no executable steps
+    - single and multi approval mode default chains
+    - the Practice runtime is used only for downstream user acceptance after exact-head deployment
+  scope:
+    - .agent/EXECUTION_PITFALLS.md
+    - .agent/active-runs.json
+    - .agent/goals/PRACTICE-PAYMENT-APPROVAL-CLOSURE-01-20261208.yaml
+    - .agent/runs/PRACTICE-PAYMENT-APPROVAL-CLOSURE-01-20261208/run.json
+    - addons/smart_core/core/unified_page_contract_v2_modifier_dependencies.py
+    - addons/smart_core/handlers/ui_contract_v2.py
+    - addons/smart_core/tests/test_ui_contract_v2_boundaries.py
+    - addons/smart_construction_core/services/product_system_parameter_change.py
+    - addons/smart_construction_core/tests/test_product_system_parameter_change.py
+    - config/ci/backend_module_runtime_weights_v1.json
+    - config/ci/path_ownership_v1.json
+    - docs/architecture/backend_contract_boundaries.md
+    - docs/engineering_convergence/complexity_budget_report.md
+    - docs/engineering_convergence/split_plan_queue.md
+    - docs/ops/iterations/practice_payment_approval_closure_01_20261208.md
+    - scripts/ci/test_backend_suite_plan.py
+    - scripts/verify/backend_contract_boundary_guard.py
+    - scripts/verify/unified_page_contract_v2_assembler_guard.py
+  acceptance:
+    - a new construction contract form resolves default_contract_id from the known empty contract_id field
+    - unknown context symbols still remain unresolved and fail closed
+    - publishing approval_mode=single creates one finance_manager approval step and syncs tier definitions
+    - an existing enabled payment policy with zero steps is repaired on the next managed publish
+    - multi mode creates the declared four-step payment approval chain
+    - exact-head required PR checks pass before merge
+    - after deployment, Practice can add a contract line, publish approval, submit a payment request into review, and have Finance approve it
+  exclusions:
+    - no Scene ownership or physical migration changes
+    - no ACL, Record Rule, business capability catalog or role graph changes
+    - no direct persistent database migration or approval fact backfill
+    - no unconditional full browser matrix or release qualification
+  rollback:
+    action: revert the two owned source changes and their tests; existing approval policy rows remain audit data and can be disabled through the governed system parameter entry
+    production_effect: new-record context stays fail-closed and approval mode publication returns to its previous zero-step behavior
+  next_exact_step: commit the clean candidate, publish through make pr.push, and verify all required checks on the exact PR head
