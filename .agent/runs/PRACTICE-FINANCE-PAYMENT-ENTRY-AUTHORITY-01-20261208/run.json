@@ -65,8 +65,26 @@
       "kind": "offline"
     }
   },
+  "runtime_acceptance": {
+    "status": "passed",
+    "candidate_revision": "f5f18830654fc115d044107f54549f0a8bee8ced",
+    "environment": "practice",
+    "database": "sc_tenant_practice_dev",
+    "frontend_build_sha256": "4b8d42982348d0f1755bc470d146093e1c49c8aa22a279aeeb9de6a0bf28bca8",
+    "login": "practice_finance",
+    "role_code": "finance",
+    "company_id": 10,
+    "active_menu_xmlid": "smart_construction_core.menu_sc_user_payment_apply",
+    "retired_menu_hidden": "smart_construction_core.menu_payment_request",
+    "list_url": "/s/entry.smart_construction_core.menu_sc_user_payment_apply?menu_id=564&action_id=886",
+    "list_result": "empty list rendered with new, import, refresh and search actions",
+    "form_url": "/f/payment.request/new?menu_id=564&action_id=886&scene_key=entry.smart_construction_core.menu_sc_user_payment_apply",
+    "form_result": "new payment-request form rendered with 30 declared business fields and no permission or contract errors",
+    "report": ".runtime/practice-user-usage-20261208/finance-payment-entry-acceptance.json",
+    "form_report": ".runtime/practice-user-usage-20261208/finance-payment-new-form.json"
+  },
   "blockers": [],
-  "next_exact_step": "Commit the focused P1 policy correction, publish the clean exact HEAD through the protected PR lane, then deploy the merged main and re-run the practice finance browser journey.",
+  "next_exact_step": "The focused fix is deployed to the practice tenant and the finance list/form journey passed at candidate f5f188306. Wait for GitHub Actions recovery, rerun the exact PR checks, then merge and release the accepted product tree to main.",
   "id": "PRACTICE-FINANCE-PAYMENT-ENTRY-AUTHORITY-01-20261208",
   "branch": "fix/practice-finance-payment-entry-20261208",
   "status": "verification_pending",

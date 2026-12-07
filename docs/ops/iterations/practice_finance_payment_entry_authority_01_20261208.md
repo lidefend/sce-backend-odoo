@@ -67,3 +67,49 @@ Runtime facts before the correction:
 
 The real practice browser readback remains required after the corrected main is
 deployed.
+
+## Candidate deployment and user acceptance
+
+The exact fix candidate `f5f18830654fc115d044107f54549f0a8bee8ced`
+was deployed directly to the practice tenant through the governed candidate
+release orchestration with the generated namespace entry, so all three duties
+were included:
+
+- `demo`
+- `platform_control`
+- `customer_tenant_practice`
+
+Practice readback:
+
+- source revision: `f5f18830654fc115d044107f54549f0a8bee8ced`
+- frontend build:
+  `4b8d42982348d0f1755bc470d146093e1c49c8aa22a279aeeb9de6a0bf28bca8`
+- principal: `practice_finance`
+- role surface: `finance`
+- company: `10` (`Practice 企业`)
+- active payment menu:
+  `smart_construction_core.menu_sc_user_payment_apply`
+- retired menu `menu_payment_request` is not delivered
+
+The real user journey passed:
+
+1. Login succeeded with the finance role and company scope.
+2. `财务中心 → 付款申请与审批 → 付款申请` opened
+   `/s/entry.smart_construction_core.menu_sc_user_payment_apply?menu_id=564&action_id=886`.
+3. The list rendered the `新建`, `批量导入`, `刷新` and `搜索` actions with an
+   empty-state list.
+4. `新建` opened `/f/payment.request/new` with 30 declared payment-request
+   fields, including project, counterparty, settlement basis, amount,
+   payee/payer account facts and attachments.
+5. No permission errors, Scene-admission errors, route errors, page errors or
+   console errors were observed.
+6. No business record was saved.
+
+Evidence:
+
+- `.runtime/practice-user-usage-20261208/finance-payment-entry-acceptance.json`
+- `.runtime/practice-user-usage-20261208/finance-payment-new-form.json`
+- `.runtime/practice-user-usage-20261208/practice_finance-finance-payment_requests-accepted.png`
+- `.runtime/practice-user-usage-20261208/practice_finance-payment-new-form.png`
+
+Remote PR integration remains pending while GitHub Actions is unavailable.
