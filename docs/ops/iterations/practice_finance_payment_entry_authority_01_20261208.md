@@ -112,7 +112,14 @@ Evidence:
 - `.runtime/practice-user-usage-20261208/practice_finance-finance-payment_requests-accepted.png`
 - `.runtime/practice-user-usage-20261208/practice_finance-payment-new-form.png`
 
-Remote PR integration remains pending while GitHub Actions is unavailable.
+Remote PR integration completed after GitHub Actions recovered:
+
+- PR: #1159
+- Reviewed head: `f3d709f80e73180af9b13fe726fbc2fb3f0f48a7`
+- Merge commit / current main:
+  `bbae4c8704ec10276713f7e503182e937ced7496`
+- Required checks on the reviewed head: public guard, frontend release,
+  professional quality and merge policy all succeeded.
 
 ## Module-baseline closure
 
@@ -159,3 +166,35 @@ Remote planner closure:
 - `addons/smart_core/security/ir.model.access.csv` is now a declared runtime
   input instead of an unmapped planner gap;
 - `make verify.ci.precise_selection.unit`: PASS, 230 tests.
+
+## Final main deployment
+
+The daily runtime was normalized from the detached candidate back to main:
+
+- source revision:
+  `bbae4c8704ec10276713f7e503182e937ced7496`
+- server `HEAD`, `refs/heads/main` and `refs/remotes/origin/main` all equal that
+  revision
+- product version: `1.0.0-rc.55`
+- frontend build:
+  `868574f3b742666aec1b9359d2ff0dd2a244bab2e1846958f37258e22543653c`
+- duties upgraded: `demo`, `platform_control`,
+  `customer_tenant_practice`
+- release orchestration: PASS, 11/11 steps
+- verified pre-upgrade recovery points:
+  platform control 4,155 restore entries, demo 22,951 and practice 23,162
+
+Final `practice_finance` acceptance on main passed:
+
+- login and finance role surface
+- `财务中心 → 付款申请与审批 → 付款申请`
+- list actions and empty state rendered
+- `新建付款申请` rendered 30 declared fields
+- no permission, Scene, route, page or console errors
+- no business record saved
+
+Final evidence:
+
+- `.runtime/final-acceptance/daily-deployed/release/main/bbae4c8704ec10276713f7e503182e937ced7496/release.json`
+- `.runtime/practice-user-usage-20261208/finance-payment-entry-acceptance.json`
+- `.runtime/practice-user-usage-20261208/practice_finance-payment-new-form-accepted.png`
