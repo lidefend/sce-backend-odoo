@@ -170,6 +170,21 @@
         ]
       },
       {
+        "class": "TestMaterialFormSceneAdmission",
+        "path": "addons/smart_construction_scene/tests/test_material_form_scene_admission.py",
+        "target": "verify.business_config.formal_form.orm",
+        "runtime_inputs": [
+          "addons/smart_core/handlers/business_config_change_set.py",
+          "addons/smart_core/security/intent_permission.py",
+          "addons/smart_construction_scene/__init__.py",
+          "addons/smart_construction_scene/__manifest__.py",
+          "addons/smart_construction_scene/hooks.py",
+          "addons/smart_construction_scene/migrations/17.0.0.4/post-register_extension_module.py",
+          "addons/smart_construction_scene/core_extension.py",
+          "addons/smart_construction_scene/profiles/scene_registry_content.py"
+        ]
+      },
+      {
         "class": "TestEnterpriseInitializationJourney",
         "path": "addons/smart_construction_scene/tests/test_enterprise_initialization_journey.py",
         "target": "verify.enterprise.initialization.journey.orm",

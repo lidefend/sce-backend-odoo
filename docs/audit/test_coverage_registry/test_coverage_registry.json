@@ -6,9 +6,9 @@
     "gated": 5,
     "on_demand": 123,
     "unwired": 124,
-    "odoo_tag_declarations": 501,
+    "odoo_tag_declarations": 502,
     "gated_declarations": 111,
-    "uncovered_declarations": 390,
+    "uncovered_declarations": 391,
     "ci_unit_scripts": 31,
     "ci_unit_scripts_wired": 31,
     "ci_unit_scripts_unwired": 0
@@ -547,6 +547,22 @@
       "evidence": [
         "make:verify.extension.runtime_context.orm :: /TestExecutionFamilyCatalog (class selection)",
         "make:verify.extension.runtime_context.orm :: /TestExtensionRuntimeContext (class selection)"
+      ],
+      "disposition": "class-selected"
+    },
+    {
+      "group": "formal_form_lowcode",
+      "status": "on-demand",
+      "kind": "odoo_tag",
+      "declarations": 2,
+      "files": [
+        "addons/smart_construction_core/tests/test_user_feedback_business_views.py",
+        "addons/smart_construction_scene/tests/test_material_form_scene_admission.py"
+      ],
+      "owner": "construction-product",
+      "evidence": [
+        "make:verify.business_config.formal_form.orm :: /TestFormalFormLowcode (class selection)",
+        "make:verify.business_config.formal_form.orm :: /TestMaterialFormSceneAdmission (class selection)"
       ],
       "disposition": "class-selected"
     },
@@ -1599,20 +1615,6 @@
       "owner": "construction-product",
       "evidence": [
         "make:verify.local.dev.form_structure_surface_capability.orm :: /TestFormStructureSurfaceCapabilityOrm (class selection)"
-      ],
-      "disposition": "class-selected"
-    },
-    {
-      "group": "formal_form_lowcode",
-      "status": "on-demand",
-      "kind": "odoo_tag",
-      "declarations": 1,
-      "files": [
-        "addons/smart_construction_core/tests/test_user_feedback_business_views.py"
-      ],
-      "owner": "construction-product",
-      "evidence": [
-        "make:verify.business_config.formal_form.orm :: /TestFormalFormLowcode (class selection)"
       ],
       "disposition": "class-selected"
     },

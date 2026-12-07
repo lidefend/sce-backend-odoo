@@ -87,6 +87,11 @@ remain organizational facts and never grant permission.
 | Capability to native entry and ACL closure | PASS | 11 | `TestNativeMenuSceneAuthority` and the native query/action boundary; includes quality/safety domain groups and settlement read-only entry |
 | Material form Scene admission and configuration journey | PASS | 1 | Preview, publish and rollback passed after resolving the declared `material.inbound` Scene and menu identity |
 | Scene semantic supply and extension registration | PASS | 66 | `test_action_only_scene_semantic_supply.py`, including idempotent extension-module registration |
+| Settlement read entry after ACL-context correction | PASS | 1 | `.runtime/role-capability-menu-authority/settlement_action_acl_r3.log` |
+| Native menu, action and Scene authority | PASS | 10 | `.runtime/role-capability-menu-authority/native_menu_scene_authority_r3.log` |
+| Capability registry and native authorization family | PASS | 22 | `.runtime/role-capability-menu-authority/business_capability_authorization_r3.log` |
+| Formal form core and Scene admission | PASS | 3 | `.runtime/role-capability-menu-authority/formal_form_scene_admission_r3.log` |
+| Workflow and backend selection contracts | PASS | 93 + 42 + 32 + 21 | `verify.ci.workflow.contract`, backend impact, path ownership and coverage registry |
 
 The local exact-candidate lane uses `repository.clean_history.candidate`, which scans
 the same complete candidate ancestry as the remote PR gate. The scheduled/public
@@ -101,6 +106,22 @@ defects that were fixed in the same chain:
   to fail while loading the parity data file.
 - `sc.business.role.capability.group` lacked native access and company-rule facts,
   causing role composition reads to fail with `AccessError`.
+
+### R3 定向修正
+
+The income and expense settlement actions are visible to settlement readers as well
+as settlement operators. Their action context previously forced `create=True` and
+`edit=True`, which promised a write operation to the read-only audience even though
+the native ACL correctly denied it. The action context now carries only presentation
+and filtering facts; create, write and unlink remain decided by the native model ACL.
+The operator and manager paths retain their write ACL, while the reader remains
+read-only and the management role can enter the settlement lists without being
+promised an unavailable write operation.
+
+`TestMaterialFormSceneAdmission` was also corrected from a core-module independent
+audit to the `smart_construction_scene` audit set. Its file path, test identity and
+runtime inputs now belong to the same module, so the workflow contract no longer
+creates an impossible core audit entry.
 
 ### Validation-Tool Exclusions
 

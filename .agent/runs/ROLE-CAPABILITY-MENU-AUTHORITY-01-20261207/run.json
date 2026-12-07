@@ -2,10 +2,13 @@
   "schema_version": 2,
   "baseline_sha": "0a3009522608a30cdabb09a1f387484f8a93e168",
   "scope": [
+    ".agent/EXECUTION_PITFALLS.md",
     ".agent/active-runs.json",
     ".agent/goals/ROLE-CAPABILITY-MENU-AUTHORITY-01-20261207.yaml",
     ".agent/runs/ROLE-CAPABILITY-MENU-AUTHORITY-01-20261207/run.json",
+    ".github/workflows/backend_test_suite.yml",
     "addons/smart_core/handlers/business_config_change_set.py",
+    "addons/smart_core/security/intent_permission.py",
     "addons/smart_core/tests/test_business_config_change_set.py",
     "addons/smart_construction_acceptance_fixture/tools/frontend_productization_fixture.py",
     "addons/smart_construction_bundle/tests/",
@@ -20,11 +23,16 @@
     "addons/smart_construction_core/views/core/settlement_views.xml",
     "addons/smart_construction_core/views/support/scene_orchestration_views.xml",
     "addons/smart_construction_core/views/support/business_role_views.xml",
+    "addons/smart_construction_scene/__init__.py",
     "addons/smart_construction_scene/__manifest__.py",
     "addons/smart_construction_scene/data/menu_action_group_parity.xml",
+    "addons/smart_construction_scene/hooks.py",
+    "addons/smart_construction_scene/migrations/17.0.0.4/",
     "addons/smart_construction_scene/profiles/scene_registry_content.py",
+    "addons/smart_construction_scene/providers/material_center_provider.py",
     "addons/smart_construction_scene/providers/payment_entry_workbench_provider.py",
     "addons/smart_construction_scene/services/capability_scene_targets.py",
+    "addons/smart_construction_scene/tests/",
     "config/ci/backend_module_runtime_weights_v1.json",
     "config/ci/path_ownership_v1.json",
     "config/frontend/role_surface_exposure_declarations_v1.json",
@@ -37,6 +45,9 @@
     "docs/security/user_role_approval_matrix_v1.md",
     "make/ci.mk",
     "make/role_authority.mk",
+    "scripts/ci/backend_suite_plan.py",
+    "scripts/ci/test_backend_suite_plan.py",
+    "scripts/ci/test_backend_test_suite_dispatch_contract.py",
     "scripts/ci/personal_data_false_positives.json",
     "scripts/audit/verification_lane_dispositions.json",
     "scripts/verify/frontend_dev_incremental.py",
@@ -45,6 +56,7 @@
     "scripts/verify/test_frontend_dev_incremental.py",
     "scripts/verify/role_capability_group_authority_guard.py",
     "scripts/verify/test_role_capability_group_authority_guard.py",
+    "scripts/verify/test_coverage_registry.yaml",
     "addons/smart_core/delivery/menu_fact_service.py"
   ],
   "environment": {
@@ -119,6 +131,31 @@
       ],
       "kind": "runtime"
     },
+    "business_capability_authorization": {
+      "target": "verify.business_capability.authorization.orm",
+      "inputs": [
+        "addons/smart_construction_core/data/payment_settlement_component_profile_data.xml",
+        "addons/smart_construction_core/security/action_groups_patch.xml",
+        "addons/smart_construction_core/security/ir.model.access.csv",
+        "addons/smart_construction_core/security/sc_capability_groups.xml",
+        "addons/smart_construction_core/services/business_capability_authorization.py",
+        "addons/smart_construction_core/services/business_capability_catalog.py",
+        "addons/smart_construction_core/services/capability_registry.py",
+        "addons/smart_construction_core/tests/test_capability_registry_service.py"
+      ],
+      "kind": "runtime"
+    },
+    "business_role_menu_scene_authority": {
+      "target": "verify.business_role.menu_scene_authority.orm",
+      "inputs": [
+        "addons/smart_construction_core/security/action_groups_patch.xml",
+        "addons/smart_construction_core/security/ir.model.access.csv",
+        "addons/smart_construction_core/tests/test_native_menu_scene_authority.py",
+        "addons/smart_construction_core/views/menu_business_taxonomy.xml",
+        "addons/smart_core/delivery/menu_fact_service.py"
+      ],
+      "kind": "runtime"
+    },
     "payment_authorization": {
       "target": "verify.payment.authorization_boundary.orm",
       "inputs": [
@@ -138,7 +175,8 @@
         "addons/smart_construction_scene/__manifest__.py",
         "addons/smart_construction_scene/hooks.py",
         "addons/smart_construction_scene/migrations/17.0.0.4/post-register_extension_module.py",
-        "addons/smart_construction_core/tests/test_user_feedback_business_views.py"
+        "addons/smart_construction_core/tests/test_user_feedback_business_views.py",
+        "addons/smart_construction_scene/tests/test_material_form_scene_admission.py"
       ],
       "kind": "runtime"
     }
