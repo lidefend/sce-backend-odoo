@@ -62,8 +62,8 @@
     "rollback": "Revert this P1 candidate and restore the previous deployed main revision.",
     "completion": {
       "mainline": "PR #1156 squash-merged as 09057c71b1d991bf13957ad83e3d047a961957a9 from exact head 6145511dad32d694f2ed92d39262180d0efc3b59 against base 5f0afba994b6ce26c277ddf6350abe2e88651091; all required checks passed.",
-      "deployment": "not_run",
-      "user_acceptance": "pending a separately authorized governed upgrade and real practice finance-administrator page."
+      "deployment": "completed on the daily runtime at source revision 078a2eb1b5a05f7f245acb766f371979a37d58e6, product version 1.0.0-rc.53 and frontend build d44cc00dca6b4b42eaf69709c6270a146e6c10c67cd650e171e7b7dfab4724d5; demo, platform_control and customer_tenant_practice all upgraded and passed entry/build-identity readback.",
+      "user_acceptance": "pending the real practice finance-administrator page and project-to-payment journey after deployment."
     },
     "run": ".agent/runs/SCENE-BUSINESS-FACT-PROJECTION-01-20261207/run.json"
   }
