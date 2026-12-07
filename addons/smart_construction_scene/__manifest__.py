@@ -19,6 +19,7 @@
         "data/sc_scene_tiles.xml",
         "data/sc_scene_list_profile.xml",
         "data/project_management_scene.xml",
+        "data/menu_action_group_parity.xml",
     ],
     "installable": True,
     "application": False,

@@ -205,27 +205,27 @@ class ScCapability(models.Model):
         payload = self._resolve_payload(self.default_payload if payload is None else payload)
         native_bound = any(payload.get(key) for key in ("action_id", "menu_id", "action_xmlid", "menu_xmlid"))
         if native_bound:
-            from odoo.addons.smart_core.delivery.runtime_route_authority import published_route_authority, published_pairs
-            authority = (
-                published_authority
-                if isinstance(published_authority, dict)
-                else published_route_authority(user.with_user(user).env)
-                if user
-                else {}
-            )
-            menu_id = 0 if payload.get("native_reference_error") else int(payload.get("menu_id") or 0)
-            action_id = 0 if payload.get("native_reference_error") else int(payload.get("action_id") or 0)
-            allowed_pairs = published_pairs(authority)
-            admitted = any(
-                (not menu_id or menu_id == pair[0]) and (not action_id or action_id == pair[1])
-                for pair in allowed_pairs
-            ) if (menu_id or action_id) else False
-            if not admitted:
+            from odoo.addons.smart_core.delivery.menu_fact_service import MenuFactService
+            if not user or payload.get("native_reference_error"):
                 return self._normalize_access_result({
                     "visible": True, "allowed": False, "state": "LOCKED",
                     "reason_code": "NAVIGATION_AUTHORITY_DENIED",
                     "reason": _("原生入口未获当前有效交付准入"),
-                    "decision_source": "effective_delivery",
+                    "decision_source": "odoo_native_permission",
+                })
+            native_access = MenuFactService(user.env).entry_access(
+                menu_id=int(payload.get("menu_id") or 0),
+                menu_xmlid=str(payload.get("menu_xmlid") or ""),
+                action_id=int(payload.get("action_id") or 0),
+                action_xmlid=str(payload.get("action_xmlid") or ""),
+                access_mode=(self._csv_items(self.operations) or ["read"])[0],
+            )
+            if not native_access.get("allowed"):
+                return self._normalize_access_result({
+                    "visible": True, "allowed": False, "state": "LOCKED",
+                    "reason_code": native_access.get("reason_code") or "NAVIGATION_AUTHORITY_DENIED",
+                    "reason": _("原生入口未获当前有效交付准入"),
+                    "decision_source": "odoo_native_permission",
                 })
         else:
             # Role/group mismatch: hide from directory.
@@ -779,7 +779,6 @@ class ScScene(models.Model):
     published_at = fields.Datetime()
     published_by = fields.Many2one("res.users")
     active_version_id = fields.Many2one("sc.scene.version", ondelete="set null")
-    target_group_ids = fields.Many2many("res.groups", string="Target Groups")
     description = fields.Char()
     tile_ids = fields.One2many("sc.scene.tile", "scene_id", string="Tiles")
 
@@ -813,9 +812,20 @@ class ScScene(models.Model):
         }
 
     def _user_allowed(self, user):
-        if not self.target_group_ids:
-            return True
-        return bool(self.target_group_ids & user.groups_id)
+        self.ensure_one()
+        target = self.to_effective_definition_dict().get("target")
+        if not isinstance(target, dict):
+            return False
+        from odoo.addons.smart_core.delivery.menu_fact_service import MenuFactService
+
+        access = MenuFactService(user.env).entry_access(
+            menu_id=int(target.get("menu_id") or 0),
+            menu_xmlid=str(target.get("menu_xmlid") or ""),
+            action_id=int(target.get("action_id") or 0),
+            action_xmlid=str(target.get("action_xmlid") or ""),
+            access_mode="read",
+        )
+        return bool(access.get("allowed"))
 
     def to_effective_definition_dict(self):
         """Read the effective declaration without evaluating capability access."""

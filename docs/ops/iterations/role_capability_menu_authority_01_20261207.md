@@ -80,6 +80,9 @@ remain organizational facts and never grant permission.
 | Exact-candidate focused backend suite plan | PASS | plan | `.runtime/role-capability-menu-authority/backend_suite_replay.log` |
 | Retired authority, history scope and scene provider selector regression | PASS | 3 | `.runtime/role-capability-menu-authority/frontend_selector_regression.log` |
 | Whole-branch incremental plan after selector repair | PASS | unmapped=0 | `.runtime/role-capability-menu-authority/frontend_incremental_plan_after_fix.log` |
+| Frontend delivery hardening after material-read visibility alignment | PASS | 44 | `.runtime/role-capability-menu-authority/frontend_delivery_hardening_after_fix.log` |
+| Local differential module upgrade | PASS | 2 modules | Upgraded `smart_construction_core,smart_construction_scene` on a disposable clone of the existing test database; no full module installation |
+| Native Action menu must not become an Actionless Scene carrier | PASS | 1 | `.runtime/role-capability-menu-authority/native_action_menu_scope_test.log` |
 
 The local exact-candidate lane uses `repository.clean_history.candidate`, which scans
 the same complete candidate ancestry as the remote PR gate. The scheduled/public
@@ -103,6 +106,10 @@ defects that were fixed in the same chain:
 - A broad `user_feedback,uc4_native_lowcode` run also selects unrelated historical
   low-code tests that call Contract V2 without Scene identity. The directly modified
   classes passed independently and are the evidence used here.
+- Local XML/model iteration uses the registered disposable database as an upgrade
+  seed and runs only the affected module upgrade. The fresh-install consequence
+  remains a remote exact-head responsibility; repeating a 69-module fresh install
+  locally does not add product-responsibility evidence.
 - The local all-ref clean-history scan still sees an immutable oversized audit blob
   on an unrelated local recovery branch. The PR gate scans candidate ancestry; this
   branch-local debt is recorded as an audit finding rather than widening the

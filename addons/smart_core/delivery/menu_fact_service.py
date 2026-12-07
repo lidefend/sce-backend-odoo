@@ -75,6 +75,151 @@ class MenuFactService:
         """
         return self._export_menu_facts(self._authorized_menu_ids())
 
+    def entry_access(
+        self,
+        *,
+        menu_id: int = 0,
+        menu_xmlid: str = "",
+        action_id: int = 0,
+        action_xmlid: str = "",
+        access_mode: str = "read",
+    ) -> dict:
+        """Resolve one entry through native menu, action and model authority.
+
+        This method is a projection adapter, not another policy engine. It calls
+        Odoo's menu visibility, native group relations and native ACL entry
+        points. Record rules remain enforced by the real ORM operation.
+        """
+        menu = self._resolve_menu(menu_id=menu_id, menu_xmlid=menu_xmlid)
+        action = self._resolve_action(action_id=action_id, action_xmlid=action_xmlid)
+        requested_action = bool(str(action_xmlid or "").strip() or int(action_id or 0) > 0)
+        if not action and menu:
+            action = menu.sudo().action
+
+        visible_ids = self._visible_menu_ids(self.env["ir.ui.menu"])
+        authorized_ids = self._authorized_menu_ids()
+        native_menu = menu if menu and menu.exists() else None
+        native_action = action if action and action.exists() else None
+        action_bound = bool(native_menu and native_menu.action)
+        scene_bound = bool(native_menu and not action_bound and native_action)
+
+        if native_menu:
+            if action_bound:
+                visible = int(native_menu.id) in visible_ids
+            else:
+                visible = int(native_menu.id) in authorized_ids
+        else:
+            visible = True
+
+        if native_action:
+            if "groups_id" in native_action._fields:
+                action_groups = native_action.sudo().groups_id
+                groups_allowed = (
+                    not action_groups
+                    or bool(action_groups & self.env.user.groups_id)
+                )
+            else:
+                groups_allowed = True
+            try:
+                native_action.with_user(self.env.user).check_access_rights("read")
+                action_acl_allowed = True
+            except Exception:
+                action_acl_allowed = False
+        else:
+            groups_allowed = False
+            action_acl_allowed = False
+
+        model_name = self._action_model(native_action) if native_action else ""
+        model_acl_allowed = True
+        if model_name:
+            try:
+                model_acl_allowed = bool(
+                    self.env[model_name]
+                    .with_user(self.env.user)
+                    .check_access_rights(access_mode or "read", raise_exception=False)
+                )
+            except Exception:
+                model_acl_allowed = False
+
+        if native_menu and not action_bound and not scene_bound and not requested_action:
+            entry_kind = "container"
+            allowed = False
+            reason_code = ""
+        elif not native_action:
+            entry_kind = "scene" if native_menu else "action"
+            allowed = False
+            reason_code = "NATIVE_ACTION_MISSING"
+        elif not groups_allowed:
+            entry_kind = "action"
+            allowed = False
+            reason_code = "NATIVE_ACTION_GROUP_DENIED"
+        elif not action_acl_allowed:
+            entry_kind = "action"
+            allowed = False
+            reason_code = "NATIVE_ACTION_RECORD_DENIED"
+        elif not model_acl_allowed:
+            entry_kind = "action"
+            allowed = False
+            reason_code = "NATIVE_MODEL_ACL_DENIED"
+        else:
+            entry_kind = "scene" if scene_bound else "action"
+            allowed = bool(visible)
+            reason_code = "" if visible else "NATIVE_MENU_NOT_VISIBLE"
+
+        return {
+            "visible": bool(visible),
+            "allowed": bool(allowed),
+            "entry_kind": entry_kind,
+            "menu_id": int(native_menu.id) if native_menu else 0,
+            "menu_xmlid": self._record_xmlid(native_menu) if native_menu else str(menu_xmlid or ""),
+            "action_id": int(native_action.id) if native_action else 0,
+            "action_xmlid": self._record_xmlid(native_action) if native_action else str(action_xmlid or ""),
+            "action_model": str(native_action._name) if native_action else "",
+            "target_model": model_name,
+            "reason_code": reason_code,
+            "source_authority": "odoo_native_menu_action_acl",
+        }
+
+    def _resolve_menu(self, *, menu_id: int = 0, menu_xmlid: str = ""):
+        if menu_xmlid:
+            menu = self.env.ref(str(menu_xmlid), raise_if_not_found=False)
+        else:
+            menu = self.env["ir.ui.menu"].browse(int(menu_id or 0)).exists()
+        return menu if menu and menu._name == "ir.ui.menu" else None
+
+    def _resolve_action(self, *, action_id: int = 0, action_xmlid: str = ""):
+        if action_xmlid:
+            action = self.env.ref(str(action_xmlid), raise_if_not_found=False)
+            return action if action and action._name in self.ACTION_MODELS else None
+        action_id = int(action_id or 0)
+        if action_id <= 0:
+            return None
+        for model_name in self.ACTION_MODELS:
+            action = self.env[model_name].sudo().browse(action_id).exists()
+            if action:
+                return action
+        return None
+
+    @staticmethod
+    def _action_model(action) -> str:
+        if not action:
+            return ""
+        model_name = str(getattr(action, "res_model", "") or "").strip()
+        if model_name:
+            return model_name
+        metadata = action.sudo()
+        model = getattr(getattr(metadata, "model_id", None), "model", "")
+        return str(model or "").strip()
+
+    @staticmethod
+    def _record_xmlid(record) -> str:
+        if not record:
+            return ""
+        try:
+            return str(record.get_external_id().get(record.id) or "").strip()
+        except Exception:
+            return ""
+
     def _export_menu_facts(self, visible_ids: set[int]) -> MenuFactSnapshot:
         menu_model = self.env["ir.ui.menu"]
         if not visible_ids:

@@ -26,7 +26,10 @@ class ProjectEntryContextService:
         self._authorization_service = ProjectAuthorizationService(env)
 
     def _company_options(self, active_company_id=0):
-        allowed = self.env.user.company_ids
+        allowed_ids = set(self.env.user._sc_business_role_company_ids())
+        allowed = self.env.user.company_ids.filtered(
+            lambda company: company.id in allowed_ids
+        )
         rows = []
         active_id = int(active_company_id or self.env.company.id or 0)
         for company in allowed.sorted(key=lambda item: item.id):
@@ -41,17 +44,20 @@ class ProjectEntryContextService:
 
     def _allowed_company_id(self, company_id=0):
         selected = int(company_id or 0)
-        allowed_ids = set(self.env.user.company_ids.ids)
+        allowed_ids = set(self.env.user._sc_business_role_company_ids())
         if selected and selected in allowed_ids:
             return selected
         current = int(self.env.company.id or 0)
         return current if current in allowed_ids else 0
 
-    @staticmethod
-    def _operation_options(project_context=None, active_operation_strategy=""):
+    def _operation_options(self, project_context=None, active_operation_strategy=""):
         context = project_context if isinstance(project_context, dict) else {}
         project_strategy = str(context.get("operation_strategy") or "").strip()
         active = str(active_operation_strategy or project_strategy or "").strip()
+        company_id = int(context.get("company_id") or self.env.company.id or 0)
+        allowed_strategies = set(
+            self.env.user._sc_business_role_operation_strategies(company_id)
+        )
         base = [
             {"operation_strategy": "direct", "operation_strategy_label": "公司直营"},
             {"operation_strategy": "joint", "operation_strategy_label": "联营项目"},
@@ -59,6 +65,8 @@ class ProjectEntryContextService:
         rows = []
         for item in base:
             strategy = item["operation_strategy"]
+            if strategy not in allowed_strategies:
+                continue
             disabled = bool(project_strategy and strategy != project_strategy)
             rows.append(
                 {

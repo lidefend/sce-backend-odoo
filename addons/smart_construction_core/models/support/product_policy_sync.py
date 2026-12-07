@@ -1161,6 +1161,73 @@ class ScProductPolicy(models.Model):
         }
 
     @api.model
+    def apply_scene_menu_action_group_parity(self):
+        """Project Actionless Scene targets to native menu groups.
+
+        A Scene owns identity and a native target, never a parallel business
+        permission. The target action remains the permission fact; the menu
+        receives that action's native groups so Odoo menu visibility continues
+        to use its standard group intersection.
+        """
+        from odoo.addons.smart_construction_scene import scene_registry
+
+        scenes = scene_registry.load_effective_scene_declarations(self.env)
+        targets = {}
+        for scene in scenes or []:
+            target = scene.get("target") if isinstance(scene, dict) else None
+            if not isinstance(target, dict):
+                continue
+            menu_xmlid = _text(target.get("menu_xmlid"))
+            action_xmlid = _text(target.get("action_xmlid"))
+            if not menu_xmlid or not action_xmlid:
+                continue
+            previous = targets.get(menu_xmlid)
+            if previous and previous != action_xmlid:
+                raise ValidationError(
+                    _("同一 Scene 菜单指向多个原生 Action：%s") % menu_xmlid
+                )
+            targets[menu_xmlid] = action_xmlid
+
+        applied = 0
+        skipped = 0
+        for menu_xmlid, action_xmlid in sorted(targets.items()):
+            menu = self.env.ref(menu_xmlid, raise_if_not_found=False)
+            if not menu or menu._name != "ir.ui.menu":
+                raise ValidationError(_("Scene 菜单不存在：%s") % menu_xmlid)
+            if menu.action:
+                # A Scene may reference an ordinary native Action menu as its
+                # target. Such menus must retain that Action and their existing
+                # native permission carrier. Only menus that are already
+                # actionless are Scene-entry containers whose visibility may
+                # be projected from the target Action.
+                continue
+            action = self.env.ref(action_xmlid, raise_if_not_found=False)
+            if not action:
+                raise ValidationError(
+                    _("Scene 目标 Action 不存在：%s -> %s")
+                    % (menu_xmlid, action_xmlid)
+                )
+            if "groups_id" not in action._fields:
+                raise ValidationError(
+                    _("Scene 目标 Action 没有原生权限组：%s") % action_xmlid
+                )
+            target_ids = action.sudo().groups_id.ids
+            if not target_ids:
+                raise ValidationError(
+                    _("Scene 目标 Action 未声明业务权限组：%s") % action_xmlid
+                )
+            if set(menu.groups_id.ids) == set(target_ids):
+                skipped += 1
+                continue
+            menu.write({"groups_id": [(6, 0, target_ids)]})
+            applied += 1
+        return {
+            "applied": applied,
+            "skipped": skipped,
+            "scene_targets": len(targets),
+        }
+
+    @api.model
     def cleanup_entry_visibility_groups(self):
         """Remove the retired parallel menu-visibility authority.
 

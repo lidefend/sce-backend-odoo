@@ -18,29 +18,30 @@ class PortalDashboardService:
         }
 
     def _resolve_entry(self, item):
+        from odoo.addons.smart_core.delivery.menu_fact_service import MenuFactService
+
         menu_xmlid = item.get("menu_xmlid")
         action_xmlid = item.get("action_xmlid")
         menu = self._ref(menu_xmlid)
         action = self._ref(action_xmlid)
 
-        allowed = True
-        deny_reason = []
-        if menu_xmlid:
-            if not menu:
-                allowed = False
-                deny_reason.append("menu_not_found")
-            elif not self._menu_visible(menu):
-                allowed = False
-                deny_reason.append("menu_not_visible")
-        if action_xmlid:
-            if not action:
-                allowed = False
-                deny_reason.append("action_not_found")
-            else:
-                groups = getattr(action, "groups_id", None)
-                if groups and not (groups & self.env.user.groups_id):
-                    allowed = False
-                    deny_reason.append("action_forbidden")
+        scene_key = str(item.get("scene_key") or "").strip()
+        if scene_key and not menu_xmlid and not action_xmlid:
+            scene = self.env["sc.scene"].sudo().search([
+                ("code", "=", scene_key),
+                ("state", "=", "published"),
+                ("active", "=", True),
+            ], limit=1)
+            allowed = bool(scene and scene._user_allowed(self.env.user))
+            deny_reason = [] if allowed else ["SCENE_NOT_AUTHORIZED"]
+        else:
+            access = MenuFactService(self.env).entry_access(
+                menu_xmlid=str(menu_xmlid or ""),
+                action_xmlid=str(action_xmlid or ""),
+                access_mode="read",
+            )
+            allowed = bool(access.get("allowed"))
+            deny_reason = [access["reason_code"]] if access.get("reason_code") else []
 
         target = self._build_target(action, menu.id if menu else None)
 
@@ -68,19 +69,6 @@ class PortalDashboardService:
                 return {"type": "action", "value": f"/web#menu_id={menu_id}&action={action.id}"}
             return {"type": "action", "value": f"/web#action={action.id}"}
         return None
-
-    def _menu_visible(self, menu):
-        current = menu
-        user_groups = getattr(self.env.user, "groups_id", None)
-        while current:
-            groups = getattr(current, "groups_id", None)
-            if groups and user_groups is not None and not (groups & user_groups):
-                return False
-            parent = getattr(current, "parent_id", None)
-            if not parent:
-                break
-            current = parent
-        return True
 
     def _ref(self, xmlid):
         if not xmlid:

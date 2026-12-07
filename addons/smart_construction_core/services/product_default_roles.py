@@ -10,6 +10,7 @@ from .locked_menu_policy_contract import (
     role_catalog,
     role_catalog_resolution,
 )
+from . import business_capability_catalog
 
 
 SOURCE_KIND = "product_default"
@@ -101,6 +102,42 @@ def load_product_default_roles(env=None) -> dict[str, Any]:
         if env is None:
             raise ValueError("PRODUCT_DEFAULT_ROLE_ENV_REQUIRED: %s" % code)
         identity_group_xmlids, capability_group_xmlids = _group_authority(env, group_xmlids)
+        business_capabilities = sorted(set(
+            _text(value)
+            for value in row.get("business_capabilities") or []
+            if _text(value)
+        ))
+        unknown_capabilities = [
+            key for key in business_capabilities
+            if not business_capability_catalog.capability_definition(key)
+        ]
+        if unknown_capabilities:
+            raise ValueError(
+                "PRODUCT_DEFAULT_ROLE_CAPABILITY_UNKNOWN: %s:%s"
+                % (code, ",".join(unknown_capabilities))
+            )
+        business_group_xmlids = business_capability_catalog.group_xmlids(
+            business_capabilities
+        )
+        root_groups = resolve_product_default_groups(env, {
+            "role_code": code,
+            "group_xmlids": group_xmlids,
+        })
+        closure_groups = root_groups | root_groups.trans_implied_ids
+        closure_xmlids = {
+            xmlid
+            for group_id, xmlid in closure_groups.get_external_id().items()
+            if xmlid
+        }
+        missing_business_groups = [
+            xmlid for xmlid in business_group_xmlids
+            if xmlid not in closure_xmlids
+        ]
+        if missing_business_groups:
+            raise ValueError(
+                "PRODUCT_DEFAULT_ROLE_CAPABILITY_GROUP_MISSING: %s:%s"
+                % (code, ",".join(missing_business_groups))
+            )
         role_meta = metadata.get(code) if isinstance(metadata.get(code), dict) else {}
         payload = {
             "role_code": code,
@@ -111,6 +148,10 @@ def load_product_default_roles(env=None) -> dict[str, Any]:
             "group_xmlids": group_xmlids,
             "identity_group_xmlids": identity_group_xmlids,
             "capability_group_xmlids": capability_group_xmlids,
+            "business_capabilities": business_capabilities,
+            "business_group_xmlids": business_group_xmlids,
+            "company_scope_mode": _text(row.get("company_scope_mode")) or "authorized_companies",
+            "operation_strategy_scope": _text(row.get("operation_strategy_scope")) or "all",
             "authority_snapshot_schema_version": AUTHORITY_SNAPSHOT_SCHEMA_VERSION,
         }
         payload["source_digest"] = _digest(payload)
@@ -162,10 +203,9 @@ def product_default_authority_snapshot(env, role: dict[str, Any]) -> dict[str, A
     roots = identity_groups | capability_groups
     closure = roots | roots.trans_implied_ids
     capability_facts = {
-        xmlid: {"label": group.display_name, "kind": "capability_group"}
-        for group in capability_groups.sorted("id")
-        for xmlid in [group.get_external_id().get(group.id)]
-        if xmlid
+        key: business_capability_catalog.business_fact(key)
+        for key in role.get("business_capabilities") or []
+        if business_capability_catalog.business_fact(key)
     }
     access = env["ir.model.access"].sudo().with_context(active_test=False).search([
         ("active", "=", True),
@@ -182,8 +222,12 @@ def product_default_authority_snapshot(env, role: dict[str, Any]) -> dict[str, A
         "group_xmlids": list(role["group_xmlids"]),
         "identity_group_xmlids": list(role.get("identity_group_xmlids") or []),
         "capability_group_xmlids": list(role.get("capability_group_xmlids") or []),
+        "business_capabilities": list(role.get("business_capabilities") or []),
+        "business_group_xmlids": list(role.get("business_group_xmlids") or []),
+        "company_scope_mode": role.get("company_scope_mode") or "authorized_companies",
+        "operation_strategy_scope": role.get("operation_strategy_scope") or "all",
         "roots": sorted(roots.ids),
-        "keys": sorted(capability_facts),
+        "keys": sorted(role.get("business_capabilities") or []),
         "capability_facts": capability_facts,
         "acl": [
             [

@@ -77,6 +77,9 @@ ROLE_CATALOG_GROUP_FIELD = "group_xmlids"
 # fallback.  When present they are the single declaration for the
 # fallback binding, so the resolver never hard-codes a role order.
 ROLE_CATALOG_CAPABILITY_GROUP_FIELD = "capability_group_xmlids"
+ROLE_CATALOG_BUSINESS_CAPABILITIES_FIELD = "business_capabilities"
+ROLE_CATALOG_COMPANY_SCOPE_MODES = {"role_company", "authorized_companies"}
+ROLE_CATALOG_OPERATION_SCOPES = {"all", "direct", "joint"}
 
 # Compatibility marker for historical audit consumers. Action definitions live
 # only in native module XML; runtime synchronization must never fabricate them.
@@ -302,6 +305,24 @@ def _validate_role_catalog(payload: dict, products: dict) -> None:
                 raise LockedMenuPolicyContractError(
                     "LOCKED_MENU_ROLE_CATALOG_INVALID", f"{ROLE_CATALOG_KEY}.{role_code} has an empty group xmlid"
                 )
+        if row.get("company_scope_mode") not in ROLE_CATALOG_COMPANY_SCOPE_MODES:
+            raise LockedMenuPolicyContractError(
+                "LOCKED_MENU_ROLE_CATALOG_INVALID",
+                f"{ROLE_CATALOG_KEY}.{role_code} company_scope_mode is invalid",
+            )
+        if row.get("operation_strategy_scope") not in ROLE_CATALOG_OPERATION_SCOPES:
+            raise LockedMenuPolicyContractError(
+                "LOCKED_MENU_ROLE_CATALOG_INVALID",
+                f"{ROLE_CATALOG_KEY}.{role_code} operation_strategy_scope is invalid",
+            )
+        business_capabilities = row.get(ROLE_CATALOG_BUSINESS_CAPABILITIES_FIELD)
+        if not isinstance(business_capabilities, list) or any(
+            not _text(item) for item in business_capabilities
+        ):
+            raise LockedMenuPolicyContractError(
+                "LOCKED_MENU_ROLE_CATALOG_INVALID",
+                f"{ROLE_CATALOG_KEY}.{role_code} business_capabilities must be a string list",
+            )
         capability_groups = row.get(ROLE_CATALOG_CAPABILITY_GROUP_FIELD)
         if capability_groups is not None:
             if not isinstance(capability_groups, list) or not capability_groups:

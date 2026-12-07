@@ -16,7 +16,12 @@
     "addons/smart_construction_core/security/",
     "addons/smart_construction_core/services/",
     "addons/smart_construction_core/tests/",
+    "addons/smart_construction_core/views/menu_business_taxonomy.xml",
+    "addons/smart_construction_core/views/core/settlement_views.xml",
+    "addons/smart_construction_core/views/support/scene_orchestration_views.xml",
     "addons/smart_construction_core/views/support/business_role_views.xml",
+    "addons/smart_construction_scene/__manifest__.py",
+    "addons/smart_construction_scene/data/menu_action_group_parity.xml",
     "addons/smart_construction_scene/profiles/scene_registry_content.py",
     "addons/smart_construction_scene/providers/payment_entry_workbench_provider.py",
     "addons/smart_construction_scene/services/capability_scene_targets.py",
@@ -24,6 +29,7 @@
     "config/ci/path_ownership_v1.json",
     "config/frontend/role_surface_exposure_declarations_v1.json",
     "docs/audit/test_coverage_registry/test_coverage_registry.json",
+    "docs/architecture/menu_native_permission_convergence_v1.md",
     "docs/engineering_convergence/complexity_budget_report.md",
     "docs/engineering_convergence/split_plan_queue.md",
     "docs/ops/iterations/role_capability_menu_authority_01_20261207.md",
@@ -38,7 +44,8 @@
     "scripts/verify/baselines/formal_business_product_menu_policy_v1.json.sha256",
     "scripts/verify/test_frontend_dev_incremental.py",
     "scripts/verify/role_capability_group_authority_guard.py",
-    "scripts/verify/test_role_capability_group_authority_guard.py"
+    "scripts/verify/test_role_capability_group_authority_guard.py",
+    "addons/smart_core/delivery/menu_fact_service.py"
   ],
   "environment": {
     "kind": "runtime",
@@ -102,6 +109,7 @@
         "addons/smart_construction_core/services/product_default_roles.py",
         "addons/smart_construction_core/services/capability_registry.py",
         "addons/smart_construction_core/tests/test_business_role.py",
+        "addons/smart_construction_core/tests/test_native_menu_scene_authority.py",
         "addons/smart_construction_core/tests/test_role_capability_authority_orm.py",
         "addons/smart_construction_core/security/sc_capability_groups.xml",
         "addons/smart_construction_core/security/sc_role_groups.xml"

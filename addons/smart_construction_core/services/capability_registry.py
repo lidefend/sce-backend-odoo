@@ -660,45 +660,15 @@ def list_capabilities_for_user_with_timings(
 
 
 def build_capability_matrix_for_user(env, user) -> dict[str, Any]:
-    rows = list_capabilities_for_user(env, user)
-    grouped: dict[str, dict[str, Any]] = {}
-    for row in rows:
-        key = str(row.get("group_key") or "others")
-        bucket = grouped.setdefault(
-            key,
-            {
-                "key": key,
-                "label": row.get("group_label") or key,
-                "icon": row.get("group_icon") or "",
-                "sequence": int(row.get("group_sequence") or 999),
-                "items": [],
-            },
-        )
-        payload = row.get("default_payload") if isinstance(row.get("default_payload"), dict) else {}
-        bucket["items"].append(
-            {
-                "key": row.get("key"),
-                "label": row.get("ui_label") or row.get("name"),
-                "icon": row.get("group_icon") or "",
-                "desc": row.get("ui_hint") or "",
-                "target_url": payload.get("route"),
-                "action_id": payload.get("action_id"),
-                "menu_id": payload.get("menu_id"),
-                "scene_key": payload.get("scene_key"),
-                "allowed": row.get("capability_state") != "deny",
-                "deny_reason": [row.get("reason_code")] if row.get("reason_code") else [],
-                "capability_state": row.get("capability_state"),
-                "order": int(row.get("sequence") or 999),
-            }
-        )
+    """Compatibility entry for the native menu projection.
 
-    sections = sorted(grouped.values(), key=lambda sec: (int(sec.get("sequence") or 999), str(sec.get("key") or "")))
-    for section in sections:
-        section["items"] = sorted(
-            section.get("items") or [],
-            key=lambda item: (int(item.get("order") or 999), str(item.get("key") or "")),
-        )
-    return {"sections": sections}
+    Capability definitions remain catalog metadata. Visibility and execution
+    are never decided here; the caller receives the same native Odoo projection
+    used by navigation.
+    """
+    from .capability_matrix_service import CapabilityMatrixService
+
+    return CapabilityMatrixService(user.env if user else env).build_matrix()
 
 
 def lint_registry(env=None) -> list[dict[str, Any]]:

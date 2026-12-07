@@ -26,7 +26,7 @@
     </record>
     <record id="view_business_role_version_tree" model="ir.ui.view">
         <field name="name">sc.business.role.version.tree</field><field name="model">sc.business.role.version</field>
-        <field name="arch" type="xml"><tree string="角色能力方案" import="1">
+        <field name="arch" type="xml"><tree string="角色业务授权方案" import="1">
             <field name="role_id"/><field name="company_id"/><field name="state"/><field name="published_at"/>
         </tree></field>
     </record>
@@ -42,8 +42,9 @@
             <field name="published_role_name" invisible="state != 'published'"/>
             <field name="published_capabilities_text" invisible="state != 'published'"/>
         </group>
-        <field name="capability_group_line_ids" string="能力组组合" readonly="state != 'draft'"><tree editable="bottom">
-            <field name="group_xmlid" string="能力组"/>
+        <field name="capability_line_ids" string="可办理业务" readonly="state != 'draft'"><tree editable="bottom">
+            <field name="business_surface" readonly="1"/>
+            <field name="capability_key" string="业务办理事项"/>
         </tree></field></sheet></form></field>
     </record>
     <record id="view_user_role_assignment_tree" model="ir.ui.view">
@@ -100,7 +101,7 @@
         </field>
     </record>
     <record id="action_business_role" model="ir.actions.act_window"><field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_business_config_admin')])]"/><field name="name">企业业务角色</field><field name="res_model">sc.business.role</field><field name="view_mode">tree,form</field><field name="view_id" ref="view_business_role_tree"/></record>
-    <record id="action_business_role_version" model="ir.actions.act_window"><field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_business_config_admin')])]"/><field name="name">角色能力方案</field><field name="res_model">sc.business.role.version</field><field name="view_mode">tree,form</field><field name="view_id" ref="view_business_role_version_tree"/></record>
+    <record id="action_business_role_version" model="ir.actions.act_window"><field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_business_config_admin')])]"/><field name="name">角色业务授权方案</field><field name="res_model">sc.business.role.version</field><field name="view_mode">tree,form</field><field name="view_id" ref="view_business_role_version_tree"/></record>
     <record id="action_user_role_assignment" model="ir.actions.act_window"><field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_business_config_admin')])]"/><field name="name">企业角色分配</field><field name="res_model">sc.user.role.assignment</field><field name="view_mode">tree,form</field><field name="view_id" ref="view_user_role_assignment_tree"/></record>
     <record id="action_business_role_event" model="ir.actions.act_window"><field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_business_config_admin')])]"/><field name="name">企业角色授权记录</field><field name="res_model">sc.business.role.event</field><field name="view_mode">tree,form</field><field name="view_id" ref="view_business_role_event_tree"/></record>
     <menuitem id="menu_business_role" name="企业业务角色" parent="menu_sc_business_config_center" action="action_business_role" sequence="45" groups="smart_construction_core.group_sc_cap_business_config_admin"/>

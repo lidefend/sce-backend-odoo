@@ -4,6 +4,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 from lxml import etree
 from ..services import capability_registry
+from ..services import business_capability_catalog
 from ..services.business_role_capabilities import AUTHORIZATIONS
 from ..services.product_default_roles import (
     SOURCE_KIND as PRODUCT_DEFAULT_SOURCE,
@@ -277,9 +278,9 @@ class TestBusinessRole(BusinessTransactionCase):
         )
 
         version.write({
-            "capability_group_line_ids": [
+            "capability_line_ids": [
                 (0, 0, {
-                    "group_xmlid": "smart_construction_core.group_sc_cap_project_read",
+                    "capability_key": "project.view",
                 }),
             ],
         })
@@ -500,6 +501,11 @@ class TestBusinessRole(BusinessTransactionCase):
                     role.current_version_id.source_digest,
                     definition["source_digest"],
                 )
+                self.assertEqual(
+                    definition["company_scope_mode"],
+                    "authorized_companies",
+                )
+                self.assertEqual(definition["operation_strategy_scope"], "all")
                 self.assertTrue(role.current_version_id.authority_snapshot["roots"])
                 snapshot = role.current_version_id.authority_snapshot
                 self.assertEqual(
@@ -516,12 +522,34 @@ class TestBusinessRole(BusinessTransactionCase):
                     set(definition["capability_group_xmlids"]) & selectable,
                 )
                 self.assertEqual(
+                    set(role.current_version_id.capability_line_ids.mapped(
+                        "capability_key"
+                    )),
+                    set(definition["business_capabilities"]),
+                )
+                self.assertEqual(
+                    set(snapshot["business_capabilities"]),
+                    set(definition["business_capabilities"]),
+                )
+                self.assertEqual(
+                    set(snapshot["keys"]),
+                    set(definition["business_capabilities"]),
+                )
+                self.assertEqual(
+                    snapshot["company_scope_mode"],
+                    definition["company_scope_mode"],
+                )
+                self.assertEqual(
+                    snapshot["operation_strategy_scope"],
+                    definition["operation_strategy_scope"],
+                )
+                self.assertEqual(
                     set(role.current_version_id._grant_roots()),
                     set(snapshot["roots"]),
                 )
                 self.assertEqual(snapshot["authority_snapshot_schema_version"], 2)
                 self.assertIsInstance(snapshot["acl"], list)
-                if definition["capability_group_xmlids"]:
+                if definition["business_capabilities"]:
                     self.assertTrue(snapshot["capability_facts"])
                 else:
                     self.assertFalse(snapshot["capability_facts"])
@@ -659,13 +687,13 @@ class TestBusinessRole(BusinessTransactionCase):
         self.assertEqual((role.state, bool(role.current_version_id)), ('enabled', False))
         self.assertFalse(role.assignment_ids)
 
-    def test_custom_role_capability_group_grants_native_capability(self):
+    def test_custom_role_business_duty_grants_native_capability(self):
         role = self._role()
         version = self.env['sc.business.role.version'].with_user(self.admin).create({
             'role_id': role.id,
-            'capability_group_line_ids': [
+            'capability_line_ids': [
                 (0, 0, {
-                    'group_xmlid': 'smart_construction_core.group_sc_cap_project_read',
+                    'capability_key': 'project.view',
                 }),
             ],
         })
@@ -694,7 +722,7 @@ class TestBusinessRole(BusinessTransactionCase):
             internal_group,
             capability_registry.selectable_capability_group_xmlids(self.env),
         )
-        with self.assertRaises(ValueError):
+        with self.assertRaises(AccessError):
             self.env['sc.business.role.version'].with_user(self.admin).create({
                 'role_id': role.id,
                 'capability_group_line_ids': [
@@ -751,9 +779,9 @@ class TestBusinessRole(BusinessTransactionCase):
     def _version(self, role):
         return self.env['sc.business.role.version'].with_user(self.admin).create({
             'role_id': role.id,
-            'capability_group_line_ids': [
+            'capability_line_ids': [
                 (0, 0, {
-                    'group_xmlid': 'smart_construction_core.group_sc_cap_project_read',
+                    'capability_key': 'project.view',
                 }),
             ],
         })
@@ -795,9 +823,9 @@ class TestBusinessRole(BusinessTransactionCase):
                 lambda: version.write({'description': 'rewrite'}),
                 lambda: version.write({'state': 'draft'}),
                 lambda: version.unlink(),
-                lambda: version.capability_group_line_ids.unlink(),
-                lambda: version.capability_group_line_ids.write({
-                    'group_xmlid': 'smart_construction_core.group_sc_cap_project_user',
+                lambda: version.capability_line_ids.unlink(),
+                lambda: version.capability_line_ids.write({
+                    'capability_key': 'project.operate',
                 }),
             ):
                 with self.assertRaises(UserError):
@@ -805,7 +833,7 @@ class TestBusinessRole(BusinessTransactionCase):
             role.write({'name': 'Renamed role', 'description': 'Updated identity description'})
             self.assertEqual(version.state, 'published')
             self.assertEqual(version.published_role_name, 'Project observer')
-            self.assertIn('项目中心只读', version.published_capabilities_text)
+            self.assertIn('查看项目及项目进度', version.published_capabilities_text)
 
     def test_assignment_version_cannot_be_changed_by_crud(self):
         with self._qualified_mapping():
@@ -818,6 +846,70 @@ class TestBusinessRole(BusinessTransactionCase):
             with self.assertRaises(AccessError):
                 assignment.write({'version_id': v2.id})
             self.assertEqual(assignment.version_id, v1)
+
+    def test_role_scope_filters_company_operation_and_project_records(self):
+        from ..services.project_entry_context_service import (
+            ProjectEntryContextService,
+        )
+
+        role = self._role()
+        version = self.env['sc.business.role.version'].with_user(self.admin).create({
+            'role_id': role.id,
+            'company_scope_mode': 'role_company',
+            'operation_strategy_scope': 'joint',
+            'capability_line_ids': [
+                (0, 0, {'capability_key': 'project.view'}),
+            ],
+        })
+        version.action_publish()
+        user = self._subject('role_scope_subject')
+        assignment = self._assignment(role, user)
+        assignment.action_activate()
+
+        self.assertEqual(
+            user._sc_business_role_company_ids(),
+            [self.company.id],
+        )
+        self.assertEqual(
+            user._sc_business_role_operation_strategies(self.company.id),
+            ['joint'],
+        )
+        direct = self.env['project.project'].create({
+            'name': 'Role scope direct project',
+            'company_id': self.company.id,
+            'user_id': user.id,
+            'operation_strategy': 'direct',
+        })
+        joint = self.env['project.project'].create({
+            'name': 'Role scope joint project',
+            'company_id': self.company.id,
+            'user_id': user.id,
+            'operation_strategy': 'joint',
+        })
+        visible = self.env['project.project'].with_user(user).search([
+            ('id', 'in', (direct | joint).ids),
+        ])
+        self.assertNotIn(direct, visible)
+        self.assertIn(joint, visible)
+
+        service = ProjectEntryContextService(
+            user.with_user(user).with_context(
+                allowed_company_ids=self.company.ids,
+            ).env
+        )
+        self.assertEqual(
+            [row['company_id'] for row in service._company_options()],
+            [self.company.id],
+        )
+        self.assertEqual(
+            [
+                row['operation_strategy']
+                for row in service._operation_options({
+                    'company_id': self.company.id,
+                })
+            ],
+            ['joint'],
+        )
 
     def test_group_graph_change_blocks_published_role_grant(self):
         version = self._version(self._role())
@@ -878,7 +970,17 @@ class TestBusinessRole(BusinessTransactionCase):
 
     def test_new_version_rejects_legacy_capability_producers(self):
         role = self._role()
-        with self.assertRaises(AccessError):
+        valid = self.env['sc.business.role.version'].with_user(self.admin).create({
+            'role_id': role.id,
+            'capability_line_ids': [
+                (0, 0, {'capability_key': 'project.view'}),
+            ],
+        })
+        self.assertEqual(
+            valid.capability_line_ids.mapped('capability_key'),
+            ['project.view'],
+        )
+        with self.assertRaises(ValidationError):
             self.env['sc.business.role.version'].with_user(self.admin).create({
                 'role_id': role.id,
                 'capability_line_ids': [
@@ -888,8 +990,39 @@ class TestBusinessRole(BusinessTransactionCase):
         with self.assertRaises(AccessError):
             self.env['sc.business.role.version'].with_user(self.admin).create({
                 'role_id': role.id,
-                'capability_package_key': 'project.view',
+                'capability_group_line_ids': [
+                    (0, 0, {
+                        'group_xmlid': 'smart_construction_core.group_sc_cap_project_read',
+                    }),
+                ],
             })
+
+    def test_business_duties_are_user_facing_and_map_to_groups_internally(self):
+        definition = business_capability_catalog.capability_definition(
+            'project.operate'
+        )
+        self.assertEqual(definition['label'], '创建、维护并推进项目')
+        self.assertEqual(
+            definition['group_xmlid'],
+            'smart_construction_core.group_sc_cap_project_user',
+        )
+        for _key, label in business_capability_catalog.capability_choices():
+            self.assertNotIn('group_sc_cap', label)
+        version = self._version(self._role())
+        version.action_publish()
+        self.assertEqual(version.authority_snapshot['keys'], ['project.view'])
+        self.assertEqual(
+            version.authority_snapshot['capability_facts']['project.view']['label'],
+            '查看项目及项目进度',
+        )
+
+    def test_business_role_form_does_not_expose_technical_groups(self):
+        arch = self.env.ref(
+            'smart_construction_core.view_business_role_version_form'
+        ).arch_db
+        self.assertIn('capability_line_ids', arch)
+        self.assertNotIn('capability_group_line_ids', arch)
+        self.assertNotIn('group_xmlid', arch)
 
     def test_released_project_capability_uses_native_access_and_scope_without_mapping_patch(self):
         from ..services import capability_registry
@@ -1223,11 +1356,11 @@ class TestBusinessRole(BusinessTransactionCase):
             self.assertEqual(event.details['actor_name'], self.admin.name)
             self.assertEqual(
                 event.details['capability_facts'][
-                    'smart_construction_core.group_sc_cap_project_read'
+                    'project.view'
                 ]['label'],
-                'Smart Construction / SC 能力 - 项目中心只读',
+                '查看项目及项目进度',
             )
-            self.assertIn('项目中心只读', event.summary)
+            self.assertIn('查看项目及项目进度', event.summary)
 
     def test_adjustment_cannot_mix_roles_or_companies(self):
         with self._qualified_mapping():
