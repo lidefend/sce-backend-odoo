@@ -119,6 +119,8 @@ class ShardPlanTest(unittest.TestCase):
                 'ProjectIntakeContractGovernanceCase',
                 'TestBusinessRole',
                 'TestCoreExtensionV2Finalize',
+                'TestNativeMenuSceneAuthority',
+                'TestPaymentDomainPermissionIsolation',
                 'TestProductCapabilityContractMatrix',
                 'TestQueryCapabilityNativeAcl',
                 'TestScenarioDirectInitialization',
@@ -147,6 +149,8 @@ class ShardPlanTest(unittest.TestCase):
             '-*/smart_construction_core:ProjectIntakeContractGovernanceCase,'
             '-*/smart_construction_core:TestBusinessRole,'
             '-*/smart_construction_core:TestCoreExtensionV2Finalize,'
+            '-*/smart_construction_core:TestNativeMenuSceneAuthority,'
+            '-*/smart_construction_core:TestPaymentDomainPermissionIsolation,'
             '-*/smart_construction_core:TestProductCapabilityContractMatrix,'
             '-*/smart_construction_core:TestQueryCapabilityNativeAcl,'
             '-*/smart_construction_core:TestScenarioDirectInitialization',
