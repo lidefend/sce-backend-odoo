@@ -279,6 +279,35 @@ def _native_target_scene_key(target: dict[str, Any]) -> str:
     )
 
 
+def native_capability_targets_by_menu(env) -> dict[str, dict[str, Any]]:
+    """Resolve capability entries that are carried by actionless native menus."""
+    targets: dict[str, dict[str, Any]] = {}
+    for capability_key in CAPABILITY_ENTRY_NATIVE_TARGETS:
+        target = _resolve_native_target_for_capability(
+            capability_key,
+            env=env,
+        )
+        menu_xmlid = str(target.get("menu_xmlid") or "").strip()
+        action_xmlid = str(target.get("action_xmlid") or "").strip()
+        if not menu_xmlid or not action_xmlid:
+            continue
+        action = env.ref(action_xmlid, raise_if_not_found=False)
+        if not action:
+            continue
+        row = {
+            "scene_key": _native_target_scene_key(target),
+            "action_xmlid": action_xmlid,
+            "action_id": int(action.id),
+        }
+        existing = targets.get(menu_xmlid)
+        if existing and existing.get("action_xmlid") != action_xmlid:
+            raise ValueError(
+                "NATIVE_CAPABILITY_MENU_ACTION_AMBIGUOUS:%s" % menu_xmlid
+            )
+        targets[menu_xmlid] = row
+    return targets
+
+
 def _resolve_scene_map(env) -> dict[str, dict[str, Any]]:
     scenes = scene_registry.load_scene_configs(env)
     out: dict[str, dict[str, Any]] = {}

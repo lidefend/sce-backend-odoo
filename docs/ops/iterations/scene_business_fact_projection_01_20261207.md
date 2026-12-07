@@ -83,6 +83,10 @@ new boundary and existing consumers:
    Its independent-audit declarations now cover the projection, provider,
    deleted asset and enterprise-readiness paths, and the planner regression no
    longer relies on a removed test-file reader.
+6. The capability matrix still looked only at designed Scene declarations. It
+   now merges actionless native capability targets, preserving the project
+   dashboard entry in the matrix while continuing to evaluate native Menu and
+   target Action authority independently.
 
 No ordinary list or form page was restored as persistent Scene data.
 
@@ -127,7 +131,7 @@ database migrations are not planned.
 - `make ci.local.iteration`: PASS; final affected set executed six targets and
   reused all unaffected receipts.
 - `make verify.audit.p1_core_scene_ownership`: PASS; current ownership audit
-  records 1,723 files, 482 models, 4,388 data rows and 618 dependency edges.
+  records 1,723 files, 482 models, 4,388 data rows and 619 dependency edges.
 - `make ci.delivery.freeze.prepare`: PASS; generated evidence and cross-layer
   guards are current.
 - `make verify.ci.workflow.contract`: PASS after precise backend mapping repair.

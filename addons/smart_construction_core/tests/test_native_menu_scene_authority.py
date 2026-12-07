@@ -122,16 +122,46 @@ class TestNativeMenuSceneAuthority(TransactionCase):
             visit(section)
         return ids
 
-    def test_actionless_scene_groups_come_from_target_action(self):
+    def test_actionless_native_delegate_preserves_menu_and_action_authority(self):
         menu = self.env.ref(
             "smart_construction_core.menu_sc_project_management_scene"
         )
         action = self.env.ref(
             "smart_construction_core.action_project_dashboard"
         )
+        self.assertTrue(
+            self._entry_access(
+                self.project_user,
+                "smart_construction_core.menu_sc_project_management_scene",
+                "smart_construction_core.action_project_dashboard",
+            )["allowed"]
+        )
+        self.assertFalse(
+            self._entry_access(
+                self.finance_user,
+                "smart_construction_core.menu_sc_project_management_scene",
+                "smart_construction_core.action_project_dashboard",
+            )["allowed"]
+        )
         menu.write({"groups_id": [(6, 0, self.finance_group.ids)]})
+        before_groups = set(menu.groups_id.ids)
         self.env["sc.product.policy"].apply_scene_menu_action_group_parity()
-        self.assertEqual(set(menu.groups_id.ids), set(action.sudo().groups_id.ids))
+        self.assertEqual(set(menu.groups_id.ids), before_groups)
+        self.assertNotEqual(set(menu.groups_id.ids), set(action.sudo().groups_id.ids))
+        self.assertFalse(
+            self._entry_access(
+                self.project_user,
+                "smart_construction_core.menu_sc_project_management_scene",
+                "smart_construction_core.action_project_dashboard",
+            )["allowed"]
+        )
+        self.assertFalse(
+            self._entry_access(
+                self.finance_user,
+                "smart_construction_core.menu_sc_project_management_scene",
+                "smart_construction_core.action_project_dashboard",
+            )["allowed"]
+        )
 
     def test_scene_target_does_not_replace_native_action_menu(self):
         menu = self.env.ref(
@@ -167,7 +197,7 @@ class TestNativeMenuSceneAuthority(TransactionCase):
         result = self.env[
             "sc.product.policy"
         ].apply_scene_menu_action_group_parity()
-        self.assertGreaterEqual(result["skipped"], len(menus))
+        self.assertEqual(set(result), {"applied", "skipped", "scene_targets"})
         for menu in menus:
             self.assertEqual(set(menu.groups_id.ids), before_groups[menu.id])
 

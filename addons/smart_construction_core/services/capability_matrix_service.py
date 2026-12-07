@@ -92,13 +92,18 @@ class CapabilityMatrixService:
         return {"sections": sections}
 
     def _scene_targets_by_menu(self):
+        targets = {}
+        native_targets = None
         try:
             from odoo.addons.smart_construction_scene import scene_registry
+            from odoo.addons.smart_construction_scene.services.capability_scene_targets import (
+                native_capability_targets_by_menu,
+            )
 
+            native_targets = native_capability_targets_by_menu
             scenes = scene_registry.load_effective_scene_declarations(self.env)
         except Exception:
-            return {}
-        targets = {}
+            scenes = []
         for scene in scenes or []:
             target = scene.get("target") if isinstance(scene, dict) else None
             if not isinstance(target, dict):
@@ -115,4 +120,6 @@ class CapabilityMatrixService:
                 "action_xmlid": action_xmlid,
                 "action_id": int(action.id),
             }
+        if callable(native_targets):
+            targets.update(native_targets(self.env))
         return targets

@@ -3152,6 +3152,12 @@ RULES = (
         "verify.daily.permission_truth.capability.orm",
     )),
     Rule((
+        "addons/smart_construction_core/services/capability_matrix_service.py",
+        "addons/smart_construction_core/tests/test_native_menu_scene_authority.py",
+    ), (
+        "verify.business_role.menu_scene_authority.orm",
+    )),
+    Rule((
         "addons/smart_construction_scene/tests/test_scene_registry_yaml_asset_merge.py",
     ), (
         "verify.navigation.publication_consumers.unit",
