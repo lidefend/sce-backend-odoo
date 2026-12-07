@@ -289,22 +289,9 @@ class MenuService:
         return projected
 
     def _authorization_native_nav(self, role_surface: dict | None, native_nav: list[dict]) -> list[dict]:
-        surface = role_surface if isinstance(role_surface, dict) else {}
-        if (
-            not surface.get("exposure_policy_declared")
-            or self.env is None
-        ):
+        if self.env is None:
             return self._filter_native_action_groups(native_nav)
-        # Capability discovery does not turn a delivered menu projection into
-        # complete ACL evidence, including for system administrators.
-        # The role policy must intersect the actual request user's Odoo menu
-        # groups. app.menu.config is a delivery/config projection and can
-        # legitimately be empty; it is not an authorization authority.
-        # Authorization therefore consumes the ACL-visible carriers, never
-        # Odoo's action-centric renderable set: a declared carrier with no
-        # action (a scene-entry page such as the role home) is authorized by
-        # its groups and must stay observable.
-        facts = self._menu_fact_snapshot("authorized")
+        facts = self._menu_fact_snapshot("navigation")
         return self._filter_native_action_groups(self._menu_fact_tree_as_native(facts.tree))
 
     def _filter_native_action_groups(self, native_nav: list[dict]) -> list[dict]:
@@ -1916,10 +1903,11 @@ class MenuService:
     def _menu_fact_snapshot(self, kind: str):
         """Return one request-scoped menu fact snapshot per question.
 
-        ``visible`` and ``authorized`` answer different questions and are never
-        interchangeable. Within a single request the underlying menu, action and
-        group facts are stable, so each question is exported once and then reused
-        by navigation, contextual routes and route authority.
+        ``visible`` is the native action-entry projection used for contextual and
+        route authority. ``navigation`` is the unified final projection:
+        Odoo-visible action menus plus authorized actionless Scene carriers.
+        Within a single request the underlying facts are stable, so each
+        question is exported once and then reused by all consumers.
         """
         if self.env is None:
             return None
@@ -1930,8 +1918,8 @@ class MenuService:
         if kind not in cache:
             service = MenuFactService(self.env)
             cache[kind] = (
-                service.export_authorized_menu_facts()
-                if kind == "authorized"
+                service.export_navigation_menu_facts()
+                if kind == "navigation"
                 else service.export_visible_menu_facts()
             )
         return cache[kind]

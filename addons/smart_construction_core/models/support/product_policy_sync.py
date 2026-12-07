@@ -4,7 +4,7 @@ import hashlib
 import json
 from copy import deepcopy
 
-from odoo import api, fields, models
+from odoo import _, api, fields, models
 from odoo.exceptions import ValidationError
 from odoo.addons.smart_core.utils.backend_contract_boundaries import (
     MENU_CONFIG_NAV_ENABLED_PARAM,
@@ -1118,32 +1118,178 @@ class ScProductPolicy(models.Model):
         return summary
 
     @api.model
-    def apply_entry_group_rebinding(self):
-        """Rebind the 68 cross-domain menus to their entry exposure groups.
+    def apply_menu_action_group_parity(self):
+        """Make menu visibility consume the action permission groups.
 
-        Idempotent: if a menu already carries exactly its target entry group,
-        it is skipped. Replaces the previous broad capability groups with the
-        single reusable entry group; it never grants data permissions.
+        Product menus never own a parallel visibility authority. For every
+        product menu backed by an action with ``groups_id``, the menu carries
+        exactly the action's permission groups. Containers without an action
+        are left to Odoo's native hierarchy.
         """
-        import json
-        from pathlib import Path
-
-        mapping_path = Path(__file__).resolve().parents[2] / "data" / "menu_entry_group_rebinding.json"
-        mapping = json.loads(mapping_path.read_text(encoding="utf-8"))
+        Data = self.env["ir.model.data"].sudo()
+        rows = Data.search([
+            ("module", "=", "smart_construction_core"),
+            ("model", "=", "ir.ui.menu"),
+        ])
+        Menus = self.env["ir.ui.menu"].sudo().with_context(active_test=False)
         applied = 0
         skipped = 0
-        for menu_xmlid, entry_key in mapping.items():
-            menu = self.env.ref(menu_xmlid, raise_if_not_found=False)
-            entry = self.env.ref(f"smart_construction_core.group_sc_{entry_key}", raise_if_not_found=False)
-            if not menu or not entry:
-                raise ValueError(f"unresolved menu rebinding {menu_xmlid} -> {entry_key}")
-            current = set(menu.groups_id.ids)
-            if current == {entry.id}:
+        containers = 0
+        for row in rows:
+            menu = Menus.browse(row.res_id).exists()
+            if not menu:
+                continue
+            action = menu.action
+            if not action:
+                containers += 1
+                continue
+            if "groups_id" not in action._fields:
+                raise ValueError(
+                    f"menu action has no permission groups: {row.complete_name}"
+                )
+            target_ids = action.sudo().groups_id.ids
+            if set(menu.groups_id.ids) == set(target_ids):
                 skipped += 1
                 continue
-            menu.write({"groups_id": [(6, 0, [entry.id])]})
+            menu.write({"groups_id": [(6, 0, target_ids)]})
             applied += 1
-        return {"applied": applied, "skipped": skipped, "total": len(mapping)}
+        return {
+            "applied": applied,
+            "skipped": skipped,
+            "containers": containers,
+            "total": len(rows),
+        }
+
+    @api.model
+    def apply_scene_menu_action_group_parity(self):
+        """Project Actionless Scene targets to native menu groups.
+
+        A Scene owns identity and a native target, never a parallel business
+        permission. The target action remains the permission fact; the menu
+        receives that action's native groups so Odoo menu visibility continues
+        to use its standard group intersection.
+        """
+        from odoo.addons.smart_construction_scene import scene_registry
+
+        scenes = scene_registry.load_effective_scene_declarations(self.env)
+        targets = {}
+        for scene in scenes or []:
+            target = scene.get("target") if isinstance(scene, dict) else None
+            if not isinstance(target, dict):
+                continue
+            menu_xmlid = _text(target.get("menu_xmlid"))
+            action_xmlid = _text(target.get("action_xmlid"))
+            if not menu_xmlid or not action_xmlid:
+                continue
+            targets.setdefault(menu_xmlid, set()).add(action_xmlid)
+
+        applied = 0
+        skipped = 0
+        for menu_xmlid, action_xmlids in sorted(targets.items()):
+            menu = self.env.ref(menu_xmlid, raise_if_not_found=False)
+            if not menu or menu._name != "ir.ui.menu":
+                raise ValidationError(_("Scene 菜单不存在：%s") % menu_xmlid)
+            if menu.action:
+                # A Scene may reference an ordinary native Action menu as its
+                # target. Such menus must retain that Action and their existing
+                # native permission carrier. Only menus that are already
+                # actionless are Scene-entry containers whose visibility may
+                # be projected from the target Action.
+                continue
+            self.env.cr.execute(
+                "SELECT 1 FROM ir_ui_menu WHERE parent_id = %s LIMIT 1",
+                (menu.id,),
+            )
+            if self.env.cr.fetchone():
+                # A folder with children is a shared native navigation
+                # container, not a Scene-entry carrier. Projecting one child
+                # action's groups onto it would shrink or widen every sibling
+                # entry and break Odoo's native ancestor rule.
+                skipped += 1
+                continue
+            if len(action_xmlids) != 1:
+                # A native actionless container may be shared by several
+                # scenes. It is not itself a single-entry permission carrier;
+                # each child Scene/Action continues to own its own authority.
+                skipped += 1
+                continue
+            action_xmlid = next(iter(action_xmlids))
+            action = self.env.ref(action_xmlid, raise_if_not_found=False)
+            if not action:
+                raise ValidationError(
+                    _("Scene 目标 Action 不存在：%s -> %s")
+                    % (menu_xmlid, action_xmlid)
+                )
+            if "groups_id" not in action._fields:
+                raise ValidationError(
+                    _("Scene 目标 Action 没有原生权限组：%s") % action_xmlid
+                )
+            target_ids = action.sudo().groups_id.ids
+            if not target_ids:
+                raise ValidationError(
+                    _("Scene 目标 Action 未声明业务权限组：%s") % action_xmlid
+                )
+            if set(menu.groups_id.ids) == set(target_ids):
+                skipped += 1
+                continue
+            menu.write({"groups_id": [(6, 0, target_ids)]})
+            applied += 1
+        return {
+            "applied": applied,
+            "skipped": skipped,
+            "scene_targets": len(targets),
+        }
+
+    @api.model
+    def cleanup_entry_visibility_groups(self):
+        """Remove the retired parallel menu-visibility authority.
+
+        Menu visibility now comes directly from each action's permission
+        groups. Existing installations may still carry entry carriers and
+        scope capabilities from the previous design; detach every consumer
+        before removing those groups.
+        """
+        Data = self.env["ir.model.data"].sudo()
+        rows = Data.search([
+            ("module", "=", "smart_construction_core"),
+            ("model", "=", "res.groups"),
+            "|",
+            ("name", "=like", "group_sc_entry_p%"),
+            ("name", "=like", "group_sc_cap_entry_scope_%"),
+        ])
+        groups = self.env["res.groups"].sudo().browse(rows.mapped("res_id")).exists()
+        if not groups:
+            return {"groups": 0, "menus": 0, "actions": 0, "parents": 0, "rules": 0}
+        Menus = self.env["ir.ui.menu"].sudo().with_context(active_test=False)
+        Actions = self.env["ir.actions.actions"].sudo().with_context(active_test=False)
+        Parents = self.env["res.groups"].sudo().with_context(active_test=False)
+        Rules = self.env["ir.rule"].sudo().with_context(active_test=False)
+        menus = Menus.search([("groups_id", "in", groups.ids)])
+        actions = Actions.search([("groups_id", "in", groups.ids)])
+        parents = Parents.search([("implied_ids", "in", groups.ids)])
+        rules = Rules.search([("groups", "in", groups.ids)])
+        for group in groups:
+            attached_menus = menus.filtered(lambda menu: group in menu.groups_id)
+            if attached_menus:
+                attached_menus.write({"groups_id": [(3, group.id)]})
+            attached_actions = actions.filtered(lambda action: group in action.groups_id)
+            if attached_actions:
+                attached_actions.write({"groups_id": [(3, group.id)]})
+            attached_parents = parents.filtered(lambda parent: group in parent.implied_ids)
+            if attached_parents:
+                attached_parents.write({"implied_ids": [(3, group.id)]})
+            attached_rules = rules.filtered(lambda rule: group in rule.groups)
+            if attached_rules:
+                attached_rules.write({"groups": [(3, group.id)]})
+        group_count = len(groups)
+        groups.unlink()
+        return {
+            "groups": group_count,
+            "menus": len(menus),
+            "actions": len(actions),
+            "parents": len(parents),
+            "rules": len(rules),
+        }
 
     @api.model
     def protect_product_menu_records(self):

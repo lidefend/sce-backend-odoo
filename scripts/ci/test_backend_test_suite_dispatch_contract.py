@@ -408,8 +408,8 @@ python3() {
                 '',
                 'addons/core/tests/test_plain.py',
                 '',
-                'core',
                 '',
+                'addons/core/tests/test_plain.py',
             ),
             (
                 'mixed_orm_and_python',
@@ -430,8 +430,8 @@ python3() {
                 '',
                 'addons/core/tests/test_plain.py',
                 '',
-                'core',
                 '',
+                'addons/core/tests/test_plain.py',
             ),
             (
                 'full_mixed',
@@ -468,6 +468,8 @@ python3() {
                     changed = (
                         'addons/core/tests/test_orm.py '
                         'addons/core/tests/test_plain.py'
+                        if has_orm_file
+                        else 'addons/core/tests/test_plain.py'
                     )
                 else:
                     changed = 'addons/core/tests/test_plain.py'

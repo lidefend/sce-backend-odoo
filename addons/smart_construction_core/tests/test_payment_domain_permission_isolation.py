@@ -82,7 +82,7 @@ class TestPaymentDomainPermissionIsolation(BusinessTransactionCase):
                 "name": "T2 Shared Supplier",
                 "sc_account_name": "T2 Shared Supplier",
                 "sc_bank_name": "T2 Shared Bank",
-                "sc_bank_account": "6222000000000077",
+                "sc_bank_account": "SC-SYNTHETIC-T2-SHARED-SUPPLIER",
             }
         )
         cls.project_a = cls._project("T2 Project A", cls.company_a)
@@ -257,18 +257,15 @@ class TestPaymentDomainPermissionIsolation(BusinessTransactionCase):
             self.env.ref("smart_construction_core.menu_sc_settlement_order").id,
             self.env.ref("smart_construction_core.menu_sc_payment_execution").id,
         ]
-        # Capability-only principals retain ORM rights, but need an explicit entry grant.
+        # Menu visibility and native action access use the same finance groups.
         before = self.env["ir.ui.menu"].with_user(self.finance_user)._visible_menu_ids()
-        self.assertNotIn(menu_ids[0], before)
-        self.finance_user.write({"groups_id": [
-            (4, self.env.ref("smart_construction_core.group_sc_cap_entry_scope_p02").id),
-        ]})
         finance_visible = self.env["ir.ui.menu"].with_user(self.finance_user)._visible_menu_ids()
         ordinary_visible = self.env["ir.ui.menu"].with_user(self.ordinary_user)._visible_menu_ids()
         self.assertTrue(
-            set(menu_ids).issubset(finance_visible),
-            "finance missing menus %s" % sorted(set(menu_ids) - set(finance_visible)),
+            set(menu_ids).issubset(before),
+            "finance missing menus %s" % sorted(set(menu_ids) - set(before)),
         )
+        self.assertEqual(finance_visible, before)
         self.assertFalse(set(menu_ids) & set(ordinary_visible))
         # 3-4: knowing a menu/action id does not bypass the target model ACL.
         self.env.ref("smart_construction_core.action_sc_payment_execution").with_user(

@@ -499,7 +499,12 @@ def check_intent_target_permission(env, intent_name, params, *, meta=None):
     # Publication authority: a live-navigation menu must appear in the same
     # route authority that owns the rendered navigation contract. Menu
     # configuration intents keep their own access/scope checks instead.
-    if menu_id and not _is_menu_config_intent(intent_name):
+    config_projection_authorized = (
+        env.context.get("sc.business_config.compile_authorized") is True
+    )
+    if menu_id and not (
+        _is_menu_config_intent(intent_name) or config_projection_authorized
+    ):
         normalized_menu_id = _to_int(menu_id)
         if normalized_menu_id <= 0:
             raise MissingError(f"菜单 {menu_id} 不存在")

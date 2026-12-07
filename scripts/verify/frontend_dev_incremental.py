@@ -2615,6 +2615,10 @@ RULES = (
     Rule((
         "addons/smart_construction_core/security/sc_role_entry_groups.xml",
         "addons/smart_construction_core/security/sc_discover_entry_groups.xml",
+        "addons/smart_construction_core/data/menu_action_group_parity.xml",
+        "addons/smart_construction_core/data/menu_entry_group_rebinding.json",
+        "addons/smart_construction_core/data/menu_entry_group_rebinding.xml",
+        "addons/smart_construction_core/security/action_groups_patch.xml",
         "addons/smart_construction_core/security/sc_entry_groups.xml",
         "addons/smart_construction_core/security/sc_role_groups.xml",
         "scripts/verify/role_capability_group_authority_guard.py",
@@ -2639,7 +2643,6 @@ RULES = (
         "verify.frontend.navigation_shell.unit",
     )),
     Rule((
-        "addons/smart_construction_core/data/menu_entry_group_rebinding.json",
         "docs/product/frontend_business_entry_acceptance_v1.csv",
     ), (
         "verify.role_capability_group_authority.unit",
@@ -3308,7 +3311,7 @@ RULES = (
     Rule((
         "scripts/ci/personal_data_false_positives.json",
     ), (
-        "repository.clean_history.scan",
+        "repository.clean_history.candidate",
         "verify.repository.clean_history.unit",
         "security.personal_data_scan",
     )),
@@ -4341,6 +4344,7 @@ RULES = (
     ), exact_paths=True, override=True),
     Rule((
         "addons/smart_construction_scene/bootstrap/register_scene_providers.py",
+        "addons/smart_construction_scene/providers/payment_entry_workbench_provider.py",
         "addons/smart_scene/core/scene_provider_registry.py",
         "scripts/verify/scene_provider_registry_guard.py",
     ), (

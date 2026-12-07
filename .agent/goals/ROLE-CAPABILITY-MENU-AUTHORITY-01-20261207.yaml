@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "ROLE-CAPABILITY-MENU-AUTHORITY-01-20261207",
+    "title": "Converge enterprise roles, capability groups, and native menu authority",
+    "status": "active",
+    "formal_product_layer": "P1",
+    "layer_target": "tenant business role composition and native permission projection",
+    "module": [
+      "smart_construction_core",
+      "smart_construction_scene",
+      "smart_construction_bundle",
+      "smart_construction_acceptance_fixture"
+    ],
+    "standard_vs_user_specific": "standard_product_policy_with_tenant_owned_role_versions",
+    "objective": "Make enterprise business roles compose product capability groups directly, let capability groups inherit native Odoo permission groups, and derive menu visibility from the native action permission groups without a parallel pNN entry authority.",
+    "why_here": "The role, capability group, action and menu records are construction-product policy owned by smart_construction_core; Scene only references the resulting native action identities.",
+    "why_not_elsewhere": [
+      "Department, company membership and user position remain organizational facts and never grant permission.",
+      "The frontend consumes backend permission and menu facts and must not infer role authority.",
+      "Odoo native ACL and menu mechanisms remain platform responsibilities; only the product composition and projection are validated."
+    ],
+    "blast_radius": {
+      "paths": [
+        "addons/smart_construction_core/models/support",
+        "addons/smart_construction_core/services",
+        "addons/smart_construction_core/security",
+        "addons/smart_construction_core/data/menu_action_group_parity.xml",
+        "addons/smart_construction_scene/profiles/scene_registry_content.py",
+        "addons/smart_construction_scene/providers/payment_entry_workbench_provider.py"
+      ],
+      "product_behavior": "Users compose enterprise roles from capability groups; capability groups grant native permissions; product menus expose exactly the permission groups of their native actions."
+    },
+    "acceptance": [
+      "Enterprise custom roles select capability groups rather than capability definitions or packages.",
+      "Product-default roles retain a frozen native group snapshot and can be granted without passing through the enterprise-selectable capability list.",
+      "Role groups compose only role or capability groups; capability groups never imply role identities.",
+      "Retired entry carriers and entry-scope groups are absent after installation and do not authorize menus.",
+      "Product menus backed by actions carry exactly the action permission groups.",
+      "Affected non-zero guards and ORM tests pass on the exact candidate."
+    ],
+    "exclusions": [
+      "Redesigning Odoo native ACL, menu, transaction or installation mechanisms",
+      "Changing department or position into permission carriers",
+      "Adding a replacement per-N menu visibility authority",
+      "Mutating persistent customer data outside governed disposable tests",
+      "Merging or deploying before exact-head required checks pass"
+    ],
+    "rollback": "Revert the role-capability-menu convergence commits, restore the previous product menu compatibility data and reapply the prior published module version.",
+    "run": ".agent/runs/ROLE-CAPABILITY-MENU-AUTHORITY-01-20261207/run.json"
+  }
+}

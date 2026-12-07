@@ -63,6 +63,58 @@ class ResUsers(models.Model):
         store=False,
     )
 
+    def _sc_active_business_role_assignments(self):
+        self.ensure_one()
+        return self.env["sc.user.role.assignment"].sudo().search([
+            ("user_id", "=", self.id),
+            ("state", "=", "active"),
+        ])
+
+    def _sc_business_role_company_ids(self, company_id=0):
+        """Return companies where this user has an active role scope."""
+        self.ensure_one()
+        user_companies = set(self.company_ids.ids)
+        assignments = self._sc_active_business_role_assignments()
+        if not assignments:
+            return sorted(user_companies)
+        if any(
+            assignment.version_id.company_scope_mode == "authorized_companies"
+            for assignment in assignments
+        ):
+            return sorted(user_companies)
+        assignment_companies = {
+            assignment.company_id.id
+            for assignment in assignments
+            if assignment.company_id.id in user_companies
+        }
+        selected = int(company_id or 0)
+        if selected:
+            return [selected] if selected in assignment_companies else []
+        return sorted(assignment_companies)
+
+    def _sc_business_role_operation_strategies(self, company_id=0):
+        """Return project operation strategies authorized by active role scope."""
+        self.ensure_one()
+        all_strategies = ["direct", "joint"]
+        assignments = self._sc_active_business_role_assignments()
+        if not assignments:
+            return all_strategies
+        selected = int(company_id or 0)
+        applicable = assignments.filtered(
+            lambda assignment: (
+                assignment.version_id.company_scope_mode
+                == "authorized_companies"
+                or not selected
+                or assignment.company_id.id == selected
+            )
+        )
+        if not applicable:
+            return []
+        scopes = {assignment.version_id.operation_strategy_scope for assignment in applicable}
+        if "all" in scopes:
+            return all_strategies
+        return [value for value in all_strategies if value in scopes]
+
     @api.model
     def _sc_initialize_account_defaults(self, defaults):
         """Seed native defaults only; never rewrite existing accounts or overrides."""

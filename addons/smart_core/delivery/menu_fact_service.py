@@ -53,30 +53,206 @@ class MenuFactService:
         return self._export_menu_facts(self._visible_menu_ids(self.env["ir.ui.menu"]))
 
     def export_authorized_menu_facts(self) -> MenuFactSnapshot:
-        """Menu carriers the current user's groups actually authorize.
+        """Backward-compatible name for the unified native navigation export."""
+        return self.export_navigation_menu_facts()
 
-        Navigation authorization asks whether this user's groups allow a menu
-        node, so this export applies exactly that node-level ACL filter -- the
-        same ``groups_id`` intersection Odoo itself uses -- including Odoo's
-        non-debug removal of the developer-only ``base.group_no_one`` set. It
-        deliberately does not infer a capability from the presence or absence of
-        an action, so an action-less declared carrier stays observable, and a
-        menu the user's groups do not grant can never be admitted by capability
-        discovery.
+    def export_navigation_menu_facts(self) -> MenuFactSnapshot:
+        """Unified request projection for navigation consumers.
 
-        Ancestors are not re-tested. Odoo admits a granted leaf even when an
-        intermediate folder's groups deny the user, because it only lifts
-        *granted* folders up the tree; requiring the whole path here would be
-        stricter than the platform and would silently drop released entries
-        whose parent folder is granted to another role (the chart of accounts
-        under a manager-only configuration folder). A denied ancestor is simply
-        absent from the facts, and the tree builder re-parents the orphan
-        exactly as the native projection does.
+        Odoo remains authoritative for action-backed menus, their target-model
+        read access and every folder ancestor it admits. The only added facts are
+        actionless leaf carriers whose own menu groups authorize the current
+        user; these are the native carriers used by Actionless Scene entries.
+        Authorized ancestors may connect such a carrier to its real root, but a
+        denied ancestor is never bypassed and no disconnected node is promoted.
         """
-        return self._export_menu_facts(self._authorized_menu_ids())
+        return self._export_menu_facts(self._navigation_menu_ids())
+
+    def entry_access(
+        self,
+        *,
+        menu_id: int = 0,
+        menu_xmlid: str = "",
+        action_id: int = 0,
+        action_xmlid: str = "",
+        access_mode: str = "read",
+    ) -> dict:
+        """Resolve one entry through native menu, action and model authority.
+
+        This method is a projection adapter, not another policy engine. It calls
+        Odoo's menu visibility, native group relations and native ACL entry
+        points. Record rules remain enforced by the real ORM operation.
+        """
+        menu_requested = bool(
+            str(menu_xmlid or "").strip() or int(menu_id or 0) > 0
+        )
+        action_requested = bool(
+            str(action_xmlid or "").strip() or int(action_id or 0) > 0
+        )
+        menu = self._resolve_menu(menu_id=menu_id, menu_xmlid=menu_xmlid)
+        requested_action = (
+            self._resolve_action(action_id=action_id, action_xmlid=action_xmlid)
+            if action_requested
+            else None
+        )
+        native_menu = menu if menu and menu.exists() else None
+        requested_native_action = (
+            requested_action
+            if requested_action and requested_action.exists()
+            else None
+        )
+        menu_action = native_menu.sudo().action if native_menu else None
+        action_bound = bool(menu_action)
+        actionless_with_children = bool(
+            native_menu
+            and not action_bound
+            and self._menu_has_children(native_menu)
+        )
+        scene_bound = bool(
+            native_menu
+            and not action_bound
+            and not actionless_with_children
+            and requested_native_action
+        )
+        native_action = menu_action if action_bound else requested_native_action
+        identity_reason = ""
+        if menu_requested and not native_menu:
+            identity_reason = "NATIVE_MENU_MISSING"
+        elif action_requested and not requested_native_action:
+            identity_reason = "NATIVE_ACTION_MISSING"
+        elif action_bound and action_requested and (
+            requested_native_action._name != menu_action._name
+            or int(requested_native_action.id) != int(menu_action.id)
+        ):
+            identity_reason = "NATIVE_MENU_ACTION_MISMATCH"
+        elif actionless_with_children and requested_native_action:
+            identity_reason = "NATIVE_CONTAINER_NOT_ACTION_ENTRY"
+        elif native_menu and not action_bound and not requested_native_action:
+            identity_reason = "NATIVE_ACTION_MISSING"
+
+        navigation_ids = self._navigation_menu_ids()
+        visible = (
+            int(native_menu.id) in navigation_ids
+            if native_menu
+            else True
+        )
+
+        if native_action:
+            if "groups_id" in native_action._fields:
+                action_groups = native_action.sudo().groups_id
+                groups_allowed = (
+                    not action_groups
+                    or bool(action_groups & self.env.user.groups_id)
+                )
+            else:
+                groups_allowed = True
+            try:
+                native_action.with_user(self.env.user).check_access_rights("read")
+                action_acl_allowed = True
+            except Exception:
+                action_acl_allowed = False
+        else:
+            groups_allowed = False
+            action_acl_allowed = False
+
+        model_name = self._action_model(native_action) if native_action else ""
+        model_acl_allowed = True
+        if model_name:
+            try:
+                model_acl_allowed = bool(
+                    self.env[model_name]
+                    .with_user(self.env.user)
+                    .check_access_rights(access_mode or "read", raise_exception=False)
+                )
+            except Exception:
+                model_acl_allowed = False
+
+        if identity_reason:
+            entry_kind = (
+                "container"
+                if identity_reason == "NATIVE_CONTAINER_NOT_ACTION_ENTRY"
+                else "scene" if scene_bound else "action"
+            )
+            allowed = False
+            reason_code = identity_reason
+        elif not native_action:
+            entry_kind = "scene" if native_menu else "action"
+            allowed = False
+            reason_code = "NATIVE_ACTION_MISSING"
+        elif not groups_allowed:
+            entry_kind = "action"
+            allowed = False
+            reason_code = "NATIVE_ACTION_GROUP_DENIED"
+        elif not action_acl_allowed:
+            entry_kind = "action"
+            allowed = False
+            reason_code = "NATIVE_ACTION_RECORD_DENIED"
+        elif not model_acl_allowed:
+            entry_kind = "action"
+            allowed = False
+            reason_code = "NATIVE_MODEL_ACL_DENIED"
+        else:
+            entry_kind = "scene" if scene_bound else "action"
+            allowed = bool(visible)
+            reason_code = "" if visible else "NATIVE_MENU_NOT_VISIBLE"
+
+        return {
+            "visible": bool(visible),
+            "allowed": bool(allowed),
+            "entry_kind": entry_kind,
+            "menu_id": int(native_menu.id) if native_menu else 0,
+            "menu_xmlid": self._record_xmlid(native_menu) if native_menu else str(menu_xmlid or ""),
+            "action_id": int(native_action.id) if native_action else 0,
+            "action_xmlid": self._record_xmlid(native_action) if native_action else str(action_xmlid or ""),
+            "action_model": str(native_action._name) if native_action else "",
+            "target_model": model_name,
+            "reason_code": reason_code,
+            "source_authority": "odoo_native_menu_action_acl",
+        }
+
+    def _resolve_menu(self, *, menu_id: int = 0, menu_xmlid: str = ""):
+        if menu_xmlid:
+            menu = self.env.ref(str(menu_xmlid), raise_if_not_found=False)
+        else:
+            menu = self.env["ir.ui.menu"].browse(int(menu_id or 0)).exists()
+        return menu if menu and menu._name == "ir.ui.menu" else None
+
+    def _resolve_action(self, *, action_id: int = 0, action_xmlid: str = ""):
+        if action_xmlid:
+            action = self.env.ref(str(action_xmlid), raise_if_not_found=False)
+            return action if action and action._name in self.ACTION_MODELS else None
+        action_id = int(action_id or 0)
+        if action_id <= 0:
+            return None
+        for model_name in self.ACTION_MODELS:
+            action = self.env[model_name].sudo().browse(action_id).exists()
+            if action:
+                return action
+        return None
+
+    @staticmethod
+    def _action_model(action) -> str:
+        if not action:
+            return ""
+        model_name = str(getattr(action, "res_model", "") or "").strip()
+        if model_name:
+            return model_name
+        metadata = action.sudo()
+        model = getattr(getattr(metadata, "model_id", None), "model", "")
+        return str(model or "").strip()
+
+    @staticmethod
+    def _record_xmlid(record) -> str:
+        if not record:
+            return ""
+        try:
+            return str(record.get_external_id().get(record.id) or "").strip()
+        except Exception:
+            return ""
 
     def _export_menu_facts(self, visible_ids: set[int]) -> MenuFactSnapshot:
         menu_model = self.env["ir.ui.menu"]
+        visible_ids = self._root_connected_menu_ids(visible_ids)
         if not visible_ids:
             return MenuFactSnapshot(flat=[], tree=[], source_authority=self.source_authority_contract())
 
@@ -155,15 +331,136 @@ class MenuFactService:
             menus = menu_model.with_context({"ir.ui.menu.full_list": True}).search([]).sudo()
         except Exception:
             return set()
-        user_groups = self.env.user.groups_id
-        try:
-            user_groups = user_groups - self.env.ref("base.group_no_one")
-        except Exception:
-            pass
+        user_groups = self._user_groups_for_menu_visibility()
         allowed = menus.filtered(
             lambda menu: not menu.groups_id or bool(menu.groups_id & user_groups)
         )
         return {int(menu.id) for menu in allowed}
+
+    def _user_groups_for_menu_visibility(self):
+        groups = self.env.user.groups_id
+        try:
+            groups = groups - self.env.ref("base.group_no_one")
+        except Exception:
+            pass
+        return groups
+
+    def _authorized_scene_carrier_menu_ids(
+        self,
+        authorized_ids: set[int],
+    ) -> set[int]:
+        """Return authorized actionless leaves and their authorized ancestors."""
+        menu_model = self.env["ir.ui.menu"]
+        try:
+            menus = menu_model.with_context(
+                {"ir.ui.menu.full_list": True}
+            ).search([]).sudo()
+        except Exception:
+            return set()
+        by_id = {int(menu.id): menu for menu in menus}
+        carriers = [
+            menu
+            for menu in menus
+            if int(menu.id) in authorized_ids
+            and not menu.action
+            and not self._menu_has_children(menu)
+        ]
+        return {int(carrier.id) for carrier in carriers}
+
+    def _menu_has_children(self, menu) -> bool:
+        """Read the hierarchy relation without trusting a stale inverse cache."""
+        try:
+            self.env.cr.execute(
+                "SELECT 1 FROM ir_ui_menu WHERE parent_id = %s LIMIT 1",
+                (int(menu.id),),
+            )
+            return bool(self.env.cr.fetchone())
+        except Exception:
+            return bool(menu.child_id)
+
+    def _navigation_menu_ids(self) -> set[int]:
+        visible_ids = self._visible_menu_ids(self.env["ir.ui.menu"])
+        authorized_ids = self._authorized_menu_ids()
+        entry_ids = visible_ids | self._authorized_scene_carrier_menu_ids(
+            authorized_ids,
+        )
+        return self._root_connected_menu_ids(
+            self._menu_ids_with_authorized_ancestors(
+                entry_ids,
+                authorized_ids,
+                visible_ids,
+            )
+        )
+
+    def _menu_ids_with_authorized_ancestors(
+        self,
+        entry_ids: set[int],
+        authorized_ids: set[int],
+        visible_ids: set[int],
+    ) -> set[int]:
+        """Attach native roots without bypassing a denied or invisible action parent."""
+        menu_model = self.env["ir.ui.menu"]
+        try:
+            menus = menu_model.with_context(
+                {"ir.ui.menu.full_list": True}
+            ).search([]).sudo()
+        except Exception:
+            return set(entry_ids)
+        by_id = {int(menu.id): menu for menu in menus}
+        selected = {int(menu_id) for menu_id in entry_ids}
+        for entry_id in sorted(selected):
+            menu = by_id.get(entry_id)
+            while menu and menu.parent_id:
+                parent = by_id.get(int(menu.parent_id.id))
+                if not parent or int(parent.id) not in authorized_ids:
+                    break
+                if parent.action and int(parent.id) not in visible_ids:
+                    break
+                selected.add(int(parent.id))
+                menu = parent
+        return selected
+
+    def _root_connected_menu_ids(self, menu_ids: set[int]) -> set[int]:
+        """Keep only menus connected to a real native root.
+
+        Odoo may return an action leaf while denying its parent group. Such a
+        leaf is not a new root and must not be promoted by this projection.
+        """
+        normalized = {
+            int(menu_id)
+            for menu_id in menu_ids or set()
+            if int(menu_id) > 0
+        }
+        if not normalized:
+            return set()
+        menu_model = self.env["ir.ui.menu"]
+        menus = menu_model.with_context(
+            {"ir.ui.menu.full_list": True}
+        ).browse(sorted(normalized)).exists().sudo()
+        by_id = {int(menu.id): menu for menu in menus}
+        connected: set[int] = set()
+
+        def reaches_root(menu_id: int, seen: set[int]) -> bool:
+            if menu_id in connected:
+                return True
+            if menu_id in seen or menu_id not in by_id:
+                return False
+            seen.add(menu_id)
+            menu = by_id[menu_id]
+            parent_id = int(menu.parent_id.id) if menu.parent_id else 0
+            if not parent_id:
+                connected.add(menu_id)
+                return True
+            if parent_id not in by_id:
+                return False
+            if reaches_root(parent_id, seen):
+                connected.add(menu_id)
+                return True
+            return False
+
+        for menu_id in sorted(normalized):
+            reaches_root(menu_id, set())
+        return connected
 
     def _read_menu_xmlids(self, menus) -> dict[int, str]:
         menu_ids = [int(menu.id) for menu in menus]
@@ -207,8 +504,8 @@ class MenuFactService:
         children_by_parent: dict[int | None, list[int]] = {}
         for row in by_id.values():
             parent_id = row["parent_id"]
-            if parent_id not in by_id:
-                parent_id = None
+            if isinstance(parent_id, int) and parent_id not in by_id:
+                continue
             children_by_parent.setdefault(parent_id, []).append(row["menu_id"])
 
         for parent_id, rows in children_by_parent.items():

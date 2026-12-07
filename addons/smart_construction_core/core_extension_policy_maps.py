@@ -699,7 +699,7 @@ ROLE_SURFACE_OVERRIDES = {
         ],
     },
     "operation_user": {
-        "label": "经营部",
+        "label": "经营经办",
         "landing_scene_candidates": ["workspace.home", "projects.list", "projects.ledger"],
         "discover_installed_capabilities": True,
         "menu_xmlids": ["smart_construction_core.menu_sc_root"],

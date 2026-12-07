@@ -251,6 +251,15 @@ def _active_test_class_counts(head: str, module: str) -> dict[str, int]:
     return dict(counts)
 
 
+def _test_file_kind(head: str, path: str) -> str:
+    """Classify one test file through the same inventory used by execution."""
+    rows = changed_coverage.inventory(impact.git('show', f'{head}:{path}'), path)
+    kinds = {row.get('kind') for row in rows}
+    if kinds not in ({'orm'}, {'python'}):
+        raise ValueError(f'test file has ambiguous execution kind: {path}')
+    return next(iter(kinds))
+
+
 def segment_class_counts(
     class_counts: dict[str, int],
     *,
@@ -797,7 +806,22 @@ def build_focused_plan(base: str, head: str, *, include_inputs: bool = False) ->
             if audit['included'] and audit['module'] in focused_module_set:
                 module = audit['module']
                 selectors[module] = sorted(set(selectors.get(module, [])) | {f"*/{module}:{audit['class']}"})
-                focused_orm_files.setdefault(module, set()).add(audit['path'])
+                known_kinds = {
+                    row.get('path'): row.get('kind')
+                    for row in complete.get('changed_test_coverage') or []
+                    if row.get('path') and row.get('kind')
+                }
+                file_kind = (
+                    audit.get('kind')
+                    or known_kinds.get(audit['path'])
+                    or _test_file_kind(head, audit['path'])
+                )
+                destination = (
+                    focused_python_files
+                    if file_kind == 'python'
+                    else focused_orm_files
+                )
+                destination.setdefault(module, set()).add(audit['path'])
         tasks, _module_segments = execution_tasks(
             head,
             modules,

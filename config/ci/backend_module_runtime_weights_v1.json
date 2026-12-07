@@ -42,9 +42,29 @@
         "runtime_inputs": [
           "addons/smart_core/handlers/api_data.py",
         "addons/smart_core/handlers/execute_button.py",
+        "addons/smart_construction_core/__manifest__.py",
+        "addons/smart_construction_core/data/menu_action_group_parity.xml",
+        "addons/smart_construction_core/data/menu_entry_group_rebinding.json",
+        "addons/smart_construction_core/data/menu_entry_group_rebinding.xml",
+        "addons/smart_construction_acceptance_fixture/tools/frontend_productization_fixture.py",
           "addons/smart_construction_core/models/support/business_role.py",
           "addons/smart_construction_core/models/support/business_role_change.py",
-          "addons/smart_construction_core/services/product_default_roles.py"
+        "addons/smart_construction_core/models/support/product_policy_sync.py",
+        "addons/smart_construction_core/models/support/runtime_user_management.py",
+        "addons/smart_construction_core/data/sc_business_role_capability_seed.xml",
+        "addons/smart_construction_core/security/action_groups_patch.xml",
+        "addons/smart_construction_core/security/business_role_security.xml",
+        "addons/smart_construction_core/security/ir.model.access.csv",
+        "addons/smart_construction_core/security/sc_capability_groups.xml",
+        "addons/smart_construction_core/security/sc_entry_groups.xml",
+        "addons/smart_construction_core/security/sc_record_rules.xml",
+        "addons/smart_construction_core/security/sc_role_groups.xml",
+        "addons/smart_construction_core/services/business_capability_catalog.py",
+        "addons/smart_construction_core/services/business_role_capabilities.py",
+        "addons/smart_construction_core/services/locked_menu_policy_contract.py",
+        "addons/smart_construction_core/services/product_default_roles.py",
+        "addons/smart_construction_core/services/project_entry_context_service.py",
+        "addons/smart_construction_core/views/support/business_role_views.xml"
         ]
       },
       {
@@ -64,9 +84,50 @@
         "path": "addons/smart_construction_core/tests/test_capability_registry_service.py",
         "target": "verify.business_capability.authorization.orm",
         "runtime_inputs": [
+          "addons/smart_construction_core/data/payment_settlement_component_profile_data.xml",
           "addons/smart_construction_core/core_extension_policy_maps.py",
           "addons/smart_construction_core/services/capability_registry.py",
           "addons/smart_construction_scene/services/capability_scene_targets.py"
+        ]
+      },
+      {
+        "class": "TestNativeMenuSceneAuthority",
+        "path": "addons/smart_construction_core/tests/test_native_menu_scene_authority.py",
+        "target": "verify.business_role.menu_scene_authority.orm",
+        "runtime_inputs": [
+          "addons/smart_construction_core/data/menu_action_group_parity.xml",
+          "addons/smart_construction_core/models/support/product_policy_sync.py",
+          "addons/smart_construction_core/models/support/scene_orchestration.py",
+          "addons/smart_construction_core/services/business_capability_catalog.py",
+          "addons/smart_construction_core/services/capability_matrix_service.py",
+          "addons/smart_construction_core/services/locked_menu_policy_contract.py",
+          "addons/smart_construction_core/services/portal_dashboard_service.py",
+          "addons/smart_construction_core/views/menu_business_taxonomy.xml",
+          "addons/smart_construction_core/views/menu_product_primary_center_candidate_v1.xml",
+          "addons/smart_construction_core/views/support/scene_orchestration_views.xml",
+          "addons/smart_construction_scene/__manifest__.py",
+          "addons/smart_construction_scene/data/menu_action_group_parity.xml",
+          "addons/smart_core/delivery/menu_fact_service.py"
+        ]
+      },
+      {
+        "class": "TestFormalFormLowcode",
+        "path": "addons/smart_construction_core/tests/test_user_feedback_business_views.py",
+        "target": "verify.business_config.formal_form.orm",
+        "runtime_inputs": [
+          "addons/smart_core/handlers/business_config_change_set.py",
+          "addons/smart_core/security/intent_permission.py",
+          "addons/smart_construction_scene/hooks.py",
+          "addons/smart_construction_scene/__init__.py",
+          "addons/smart_construction_scene/migrations/17.0.0.4/post-register_extension_module.py"
+        ]
+      },
+      {
+        "class": "TestPaymentDomainPermissionIsolation",
+        "path": "addons/smart_construction_core/tests/test_payment_domain_permission_isolation.py",
+        "target": "verify.payment.authorization_boundary.orm",
+        "runtime_inputs": [
+          "addons/smart_construction_core/views/core/settlement_views.xml"
         ]
       },
       {
@@ -91,16 +152,38 @@
         "class": "TestActionOnlySceneSemanticSupply",
         "path": "addons/smart_construction_scene/tests/test_action_only_scene_semantic_supply.py",
         "target": "verify.navigation.publication_consumers.unit",
+        "kind": "python",
         "runtime_inputs": [
           "addons/smart_construction_scene/bootstrap/register_scene_providers.py",
           "addons/smart_construction_scene/core_extension.py",
           "addons/smart_construction_scene/data/sc_scene_layout.xml",
           "addons/smart_construction_scene/data/sc_scene_list_profile.xml",
           "addons/smart_construction_scene/data/sc_scene_orchestration.xml",
+          "addons/smart_construction_scene/__init__.py",
+          "addons/smart_construction_scene/__manifest__.py",
+          "addons/smart_construction_scene/hooks.py",
+          "addons/smart_construction_scene/migrations/17.0.0.4/post-register_extension_module.py",
           "addons/smart_construction_scene/profiles/scene_registry_content.py",
+          "addons/smart_construction_scene/providers/material_center_provider.py",
           "addons/smart_construction_scene/providers/project_intake_provider.py",
+        "addons/smart_construction_scene/providers/payment_entry_workbench_provider.py",
           "addons/smart_construction_scene/scene_registry.py",
           "addons/smart_construction_scene/scenes/projects/projects.intake.scene.yaml"
+        ]
+      },
+      {
+        "class": "TestMaterialFormSceneAdmission",
+        "path": "addons/smart_construction_scene/tests/test_material_form_scene_admission.py",
+        "target": "verify.business_config.formal_form.orm",
+        "runtime_inputs": [
+          "addons/smart_core/handlers/business_config_change_set.py",
+          "addons/smart_core/security/intent_permission.py",
+          "addons/smart_construction_scene/__init__.py",
+          "addons/smart_construction_scene/__manifest__.py",
+          "addons/smart_construction_scene/hooks.py",
+          "addons/smart_construction_scene/migrations/17.0.0.4/post-register_extension_module.py",
+          "addons/smart_construction_scene/core_extension.py",
+          "addons/smart_construction_scene/profiles/scene_registry_content.py"
         ]
       },
       {
@@ -128,6 +211,14 @@
       }
     ],
     "smart_core": [
+      {
+        "class": "TestBusinessConfigChangeSet",
+        "path": "addons/smart_core/tests/test_business_config_change_set.py",
+        "target": "verify.business_config.change_set.orm",
+        "runtime_inputs": [
+          "addons/smart_core/handlers/business_config_change_set.py"
+        ]
+      },
       {
         "class": "TestUiContractV2RevalidationOrm",
         "path": "addons/smart_core/tests/test_ui_contract_v2_revalidation_orm.py",
@@ -163,7 +254,17 @@
           "addons/smart_core/core/scene_ready_contract_builder.py"
         ]
       }
-        ],
+    ],
+    "smart_construction_acceptance_fixture": [
+      {
+        "class": "TestFixtureScenarioIdentity",
+        "path": "addons/smart_construction_acceptance_fixture/tests/test_fixture_scenario_identity.py",
+        "target": "verify.local.test.template.fixture.orm",
+        "runtime_inputs": [
+          "addons/smart_construction_acceptance_fixture/tools/frontend_productization_fixture.py"
+        ]
+      }
+    ],
         "smart_scene": [
             {
                 "class": "TestSceneProviderRegistry",

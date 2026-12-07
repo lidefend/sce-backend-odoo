@@ -30,4 +30,4 @@ else:
         smart_core_critical_scene_target_route_overrides,
     )
 
-from .hooks import uninstall_hook
+from .hooks import post_init_hook, uninstall_hook

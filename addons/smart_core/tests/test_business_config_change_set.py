@@ -126,6 +126,7 @@ class TestBusinessConfigChangeSet(TransactionCase):
 
     def test_global_layout_owner_preview_publish_and_rollback(self):
         from odoo.addons.smart_core.handlers.ui_contract_v2 import UiContractV2Handler, authoritative_form_role_key
+        from odoo.addons.smart_core.delivery.scene_shell_compiler import native_delegate_scene_key
         owner_role = authoritative_form_role_key(self._env(self.admin))
         env, draft = self._open(role_key=owner_role)
         view = self.env.ref("base.view_partner_form")
@@ -135,6 +136,7 @@ class TestBusinessConfigChangeSet(TransactionCase):
         })
         request = {"op": "model", "model": "res.partner", "view_type": "form", "view_id": view.id,
                    "action_id": action.id, "render_profile": "create",
+                   "scene_key": native_delegate_scene_key(action_id=action.id),
                    "client_type": "web_pc",
                    "accepted_contract_versions": ["2.7.x"],
                    "client_contract_capabilities": ["view.form.v1", "view.tree.v1", *NODE_CAPABILITIES.values(), DRAFT_FEEDBACK_CAPABILITY]}

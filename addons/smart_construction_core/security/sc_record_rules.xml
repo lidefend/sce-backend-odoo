@@ -27,6 +27,17 @@
             <field name="groups" eval="[(4, ref('smart_construction_core.group_sc_super_admin'))]"/>
         </record>
 
+        <record id="rule_sc_business_role_project_scope" model="ir.rule">
+            <field name="name">SC Business Role - project company and operation scope</field>
+            <field name="model_id" ref="project.model_project_project"/>
+            <field name="domain_force">[('company_id', 'in', user._sc_business_role_company_ids()), ('operation_strategy', 'in', user._sc_business_role_operation_strategies(company_id))]</field>
+            <field name="perm_read" eval="True"/>
+            <field name="perm_write" eval="True"/>
+            <field name="perm_create" eval="True"/>
+            <field name="perm_unlink" eval="True"/>
+            <field name="global" eval="True"/>
+        </record>
+
         <!-- =========================================================
              项目中心：项目 record rules
              - read/user: 仅限负责或关注的项目

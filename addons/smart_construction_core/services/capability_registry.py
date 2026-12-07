@@ -159,6 +159,45 @@ def capability_packages():
     return [deepcopy(item) for item in CAPABILITY_PACKAGES]
 
 
+def selectable_capability_groups(env):
+    """Return the business capability groups exposed to enterprise roles."""
+    excluded = {
+        "smart_construction_core.group_sc_cap_business_config_admin",
+        "smart_construction_core.group_sc_cap_business_full",
+        "smart_construction_core.group_sc_cap_config_admin",
+        "smart_construction_core.group_sc_cap_internal_identity",
+    }
+    rows = env["ir.model.data"].sudo().search([
+        ("module", "=", "smart_construction_core"),
+        ("model", "=", "res.groups"),
+        ("name", "=like", "group_sc_cap_%"),
+    ])
+    groups = env["res.groups"].sudo().browse(rows.mapped("res_id")).exists()
+    result = []
+    for group in groups.sorted("id"):
+        xmlid = group.get_external_id().get(group.id)
+        if (
+            not xmlid
+            or xmlid in excluded
+            or ".group_sc_cap_entry_scope_" in xmlid
+        ):
+            continue
+        result.append({
+            "xmlid": xmlid,
+            "label": group.display_name,
+            "name": group.name,
+        })
+    return result
+
+
+def selectable_capability_group_xmlids(env):
+    """Return the exact capability-group identities selectable by enterprise roles."""
+    return {
+        row["xmlid"]
+        for row in selectable_capability_groups(env)
+    }
+
+
 def resolve_capability_package(package_key: str) -> list[str]:
     key = str(package_key or "").strip()
     package = next(
@@ -215,8 +254,6 @@ _CAPABILITIES: list[dict[str, Any]] = [
         entry_target={
             "action_xmlid": "smart_construction_core.action_project_initiation",
             "menu_xmlid": "smart_construction_core.menu_sc_project_initiation",
-            "model": "project.project",
-            "view_type": "form",
         },
         required_roles=["pm", "executive"],
     ),
@@ -623,45 +660,15 @@ def list_capabilities_for_user_with_timings(
 
 
 def build_capability_matrix_for_user(env, user) -> dict[str, Any]:
-    rows = list_capabilities_for_user(env, user)
-    grouped: dict[str, dict[str, Any]] = {}
-    for row in rows:
-        key = str(row.get("group_key") or "others")
-        bucket = grouped.setdefault(
-            key,
-            {
-                "key": key,
-                "label": row.get("group_label") or key,
-                "icon": row.get("group_icon") or "",
-                "sequence": int(row.get("group_sequence") or 999),
-                "items": [],
-            },
-        )
-        payload = row.get("default_payload") if isinstance(row.get("default_payload"), dict) else {}
-        bucket["items"].append(
-            {
-                "key": row.get("key"),
-                "label": row.get("ui_label") or row.get("name"),
-                "icon": row.get("group_icon") or "",
-                "desc": row.get("ui_hint") or "",
-                "target_url": payload.get("route"),
-                "action_id": payload.get("action_id"),
-                "menu_id": payload.get("menu_id"),
-                "scene_key": payload.get("scene_key"),
-                "allowed": row.get("capability_state") != "deny",
-                "deny_reason": [row.get("reason_code")] if row.get("reason_code") else [],
-                "capability_state": row.get("capability_state"),
-                "order": int(row.get("sequence") or 999),
-            }
-        )
+    """Compatibility entry for the native menu projection.
 
-    sections = sorted(grouped.values(), key=lambda sec: (int(sec.get("sequence") or 999), str(sec.get("key") or "")))
-    for section in sections:
-        section["items"] = sorted(
-            section.get("items") or [],
-            key=lambda item: (int(item.get("order") or 999), str(item.get("key") or "")),
-        )
-    return {"sections": sections}
+    Capability definitions remain catalog metadata. Visibility and execution
+    are never decided here; the caller receives the same native Odoo projection
+    used by navigation.
+    """
+    from .capability_matrix_service import CapabilityMatrixService
+
+    return CapabilityMatrixService(user.env if user else env).build_matrix()
 
 
 def lint_registry(env=None) -> list[dict[str, Any]]:

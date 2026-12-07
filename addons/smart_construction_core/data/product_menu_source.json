@@ -1015,7 +1015,7 @@
       "catalog_version": "v1",
       "source_authority": "formal_business_product_menu_policy.v1",
       "basis": "product default role set, delivered as contract data",
-      "delivery_rule": "default_roles is the shipped product baseline and is extendable: a runtime may add roles that bind to real res.groups. A role is never an authorization in itself - the delivered authority is always the intersection of the declaration with the principal's real group/record-rule visibility, so a role declaration can never widen access. Every non-synthetic role must bind at least one group xmlid, otherwise it cannot be delivered.",
+      "delivery_rule": "default_roles is the shipped product baseline and is extendable: a runtime may add roles that bind to real res.groups. A role is never an authorization in itself - the delivered authority is always the intersection of the declaration with the principal's real group/record-rule visibility, so a role declaration can never widen access. Every non-synthetic role must bind at least one group xmlid, otherwise it cannot be delivered. Every role also declares its company isolation scope and allowed project operation strategies.",
       "synthetic_role_codes": [
         "restricted"
       ],
@@ -1032,6 +1032,9 @@
           "role_code": "system_admin",
           "label": "系统管理员",
           "precedence": 10,
+          "company_scope_mode": "authorized_companies",
+          "operation_strategy_scope": "all",
+          "business_capabilities": [],
           "exclusive_surface": true,
           "group_xmlids": [
             "smart_core.group_smart_core_admin"
@@ -1041,6 +1044,9 @@
           "role_code": "experience",
           "label": "体验用户",
           "precedence": 15,
+          "company_scope_mode": "authorized_companies",
+          "operation_strategy_scope": "all",
+          "business_capabilities": [],
           "exclusive_surface": true,
           "group_xmlids": [
             "smart_construction_core.group_sc_role_experience"
@@ -1050,6 +1056,51 @@
           "role_code": "business_full",
           "label": "业务全功能",
           "precedence": 30,
+          "company_scope_mode": "authorized_companies",
+          "operation_strategy_scope": "all",
+          "business_capabilities": [
+            "accounting.manage",
+            "accounting.operate",
+            "accounting.view",
+            "contract.approve",
+            "contract.operate",
+            "contract.view",
+            "cost.approve",
+            "cost.operate",
+            "cost.view",
+            "data.view",
+            "equipment.approve",
+            "equipment.operate",
+            "equipment.view",
+            "finance.approve",
+            "finance.operate",
+            "finance.view",
+            "labor.approve",
+            "labor.operate",
+            "labor.view",
+            "material.approve",
+            "material.operate",
+            "material.view",
+            "partner.manage",
+            "project.approve",
+            "project.operate",
+            "project.view",
+            "purchase.approve",
+            "purchase.operate",
+            "purchase.view",
+            "quality.approve",
+            "quality.inspect",
+            "quality.rectify",
+            "safety.approve",
+            "safety.inspect",
+            "safety.rectify",
+            "settlement.approve",
+            "settlement.operate",
+            "settlement.view",
+            "subcontract.approve",
+            "subcontract.operate",
+            "subcontract.view"
+          ],
           "exclusive_surface": true,
           "group_xmlids": [
             "smart_construction_core.group_sc_business_full"
@@ -1059,6 +1110,51 @@
           "role_code": "business_config_admin",
           "label": "业务配置管理员（全功能）",
           "precedence": 20,
+          "company_scope_mode": "authorized_companies",
+          "operation_strategy_scope": "all",
+          "business_capabilities": [
+            "accounting.manage",
+            "accounting.operate",
+            "accounting.view",
+            "contract.approve",
+            "contract.operate",
+            "contract.view",
+            "cost.approve",
+            "cost.operate",
+            "cost.view",
+            "data.view",
+            "equipment.approve",
+            "equipment.operate",
+            "equipment.view",
+            "finance.approve",
+            "finance.operate",
+            "finance.view",
+            "labor.approve",
+            "labor.operate",
+            "labor.view",
+            "material.approve",
+            "material.operate",
+            "material.view",
+            "partner.manage",
+            "project.approve",
+            "project.operate",
+            "project.view",
+            "purchase.approve",
+            "purchase.operate",
+            "purchase.view",
+            "quality.approve",
+            "quality.inspect",
+            "quality.rectify",
+            "safety.approve",
+            "safety.inspect",
+            "safety.rectify",
+            "settlement.approve",
+            "settlement.operate",
+            "settlement.view",
+            "subcontract.approve",
+            "subcontract.operate",
+            "subcontract.view"
+          ],
           "exclusive_surface": true,
           "group_xmlids": [
             "smart_construction_core.group_sc_role_business_admin"
@@ -1071,6 +1167,20 @@
           "role_code": "executive",
           "label": "管理层",
           "precedence": 40,
+          "company_scope_mode": "authorized_companies",
+          "operation_strategy_scope": "all",
+          "business_capabilities": [
+            "accounting.view",
+            "business.executive_approve",
+            "contract.view",
+            "cost.view",
+            "data.view",
+            "finance.view",
+            "material.view",
+            "project.view",
+            "purchase.view",
+            "settlement.view"
+          ],
           "group_xmlids": [
             "smart_construction_core.group_sc_role_executive"
           ]
@@ -1079,6 +1189,15 @@
           "role_code": "owner",
           "label": "企业负责人",
           "precedence": 50,
+          "company_scope_mode": "authorized_companies",
+          "operation_strategy_scope": "all",
+          "business_capabilities": [
+            "contract.view",
+            "data.view",
+            "project.view",
+            "settlement.operate",
+            "settlement.view"
+          ],
           "group_xmlids": [
             "smart_construction_core.group_sc_role_owner"
           ]
@@ -1087,6 +1206,24 @@
           "role_code": "pm",
           "label": "项目经理",
           "precedence": 60,
+          "company_scope_mode": "authorized_companies",
+          "operation_strategy_scope": "all",
+          "business_capabilities": [
+            "accounting.view",
+            "contract.view",
+            "cost.operate",
+            "cost.view",
+            "data.view",
+            "finance.view",
+            "material.approve",
+            "material.operate",
+            "material.view",
+            "project.approve",
+            "project.operate",
+            "project.view",
+            "settlement.operate",
+            "settlement.view"
+          ],
           "group_xmlids": [
             "smart_construction_core.group_sc_role_project_manager"
           ],
@@ -1096,8 +1233,20 @@
         },
         {
           "role_code": "operation_user",
-          "label": "经营部",
+          "label": "经营经办",
           "precedence": 65,
+          "company_scope_mode": "authorized_companies",
+          "operation_strategy_scope": "all",
+          "business_capabilities": [
+            "contract.operate",
+            "contract.view",
+            "cost.view",
+            "data.view",
+            "partner.manage",
+            "project.view",
+            "settlement.operate",
+            "settlement.view"
+          ],
           "group_xmlids": [
             "smart_construction_core.group_sc_role_operation_user"
           ]
@@ -1106,6 +1255,18 @@
           "role_code": "finance",
           "label": "财务主管",
           "precedence": 70,
+          "company_scope_mode": "authorized_companies",
+          "operation_strategy_scope": "all",
+          "business_capabilities": [
+            "accounting.view",
+            "cost.view",
+            "data.view",
+            "finance.approve",
+            "finance.operate",
+            "finance.view",
+            "material.view",
+            "project.view"
+          ],
           "group_xmlids": [
             "smart_construction_core.group_sc_role_finance_manager",
             "smart_construction_core.group_sc_role_finance_user"
@@ -1119,6 +1280,15 @@
           "role_code": "cost",
           "label": "成本管理",
           "precedence": 80,
+          "company_scope_mode": "authorized_companies",
+          "operation_strategy_scope": "all",
+          "business_capabilities": [
+            "cost.approve",
+            "cost.operate",
+            "cost.view",
+            "data.view",
+            "project.view"
+          ],
           "group_xmlids": [
             "smart_construction_core.group_sc_role_cost_user"
           ],
@@ -1131,6 +1301,14 @@
           "role_code": "accounting",
           "label": "会计账务",
           "precedence": 85,
+          "company_scope_mode": "authorized_companies",
+          "operation_strategy_scope": "all",
+          "business_capabilities": [
+            "accounting.manage",
+            "accounting.operate",
+            "accounting.view",
+            "project.view"
+          ],
           "group_xmlids": [
             "smart_construction_core.group_sc_role_accounting_read",
             "smart_construction_core.group_sc_role_accounting_user",
@@ -1141,6 +1319,19 @@
           "role_code": "project_member",
           "label": "项目成员",
           "precedence": 90,
+          "company_scope_mode": "authorized_companies",
+          "operation_strategy_scope": "all",
+          "business_capabilities": [
+            "contract.view",
+            "cost.operate",
+            "cost.view",
+            "data.view",
+            "material.view",
+            "project.operate",
+            "project.view",
+            "settlement.operate",
+            "settlement.view"
+          ],
           "group_xmlids": [
             "smart_construction_core.group_sc_role_project_user"
           ],

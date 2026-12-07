@@ -697,12 +697,13 @@ entries:
     Keep as an on-demand disposition until a scheduled or PR gate selects it.
 - group: formal_form_lowcode
   kind: odoo_tag
-  status: unwired
+  status: on-demand
   owner: construction-product
-  dispose: wire-pending
-  reason: Declared test group with no governed selection entry. Recorded as known coverage debt; wire
-    it to a gate or retire the group.
-  review_by: '2026-12-31'
+  dispose: class-selected
+  gate: 'make:verify.business_config.formal_form.orm :: /TestFormalFormLowcode (class
+    selection)'
+  reason: Runs the formal form preview, publish and rollback journey for the material
+    inbound configuration surface.
 - group: formal_role_hint
   kind: odoo_tag
   status: unwired

@@ -27,10 +27,31 @@
         <field name="groups_id" eval="[(4, ref('smart_construction_core.group_sc_cap_finance_manager'))]" />
     </record>
     <record id="action_sc_settlement_order" model="ir.actions.act_window">
-        <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_finance_read'), ref('smart_construction_core.group_sc_cap_settlement_user'), ref('smart_construction_core.group_sc_cap_settlement_manager')])]" />
+        <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_finance_read'), ref('smart_construction_core.group_sc_cap_settlement_read'), ref('smart_construction_core.group_sc_cap_settlement_user'), ref('smart_construction_core.group_sc_cap_settlement_manager')])]" />
     </record>
     <record id="action_sc_settlement_order" model="ir.actions.act_window" context="{'force_reload': True}">
-        <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_finance_read'), ref('smart_construction_core.group_sc_cap_settlement_user'), ref('smart_construction_core.group_sc_cap_settlement_manager')])]" />
+        <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_finance_read'), ref('smart_construction_core.group_sc_cap_settlement_read'), ref('smart_construction_core.group_sc_cap_settlement_user'), ref('smart_construction_core.group_sc_cap_settlement_manager')])]" />
+    </record>
+    <record id="action_sc_settlement_order_income" model="ir.actions.act_window">
+        <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_settlement_read'), ref('smart_construction_core.group_sc_cap_settlement_user'), ref('smart_construction_core.group_sc_cap_settlement_manager')])]" />
+    </record>
+    <record id="action_sc_settlement_order_expense" model="ir.actions.act_window">
+        <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_settlement_read'), ref('smart_construction_core.group_sc_cap_settlement_user'), ref('smart_construction_core.group_sc_cap_settlement_manager')])]" />
+    </record>
+    <record id="action_sc_product_general_contract_settlement_v1" model="ir.actions.act_window">
+        <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_contract_user'), ref('smart_construction_core.group_sc_cap_contract_manager'), ref('smart_construction_core.group_sc_cap_settlement_read'), ref('smart_construction_core.group_sc_cap_settlement_user'), ref('smart_construction_core.group_sc_cap_settlement_manager')])]" />
+    </record>
+    <record id="action_sc_invoice_input_report_user" model="ir.actions.act_window">
+        <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_finance_user'), ref('smart_construction_core.group_sc_cap_finance_manager')])]" />
+    </record>
+    <record id="action_sc_organization_department" model="ir.actions.act_window">
+        <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_business_config_admin')])]" />
+    </record>
+    <record id="action_sc_product_site_variation_v1" model="ir.actions.act_window">
+        <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_contract_read'), ref('smart_construction_core.group_sc_cap_contract_user'), ref('smart_construction_core.group_sc_cap_contract_manager')])]" />
+    </record>
+    <record id="action_sc_product_subcontract_variation_v1" model="ir.actions.act_window">
+        <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_contract_read'), ref('smart_construction_core.group_sc_cap_contract_user'), ref('smart_construction_core.group_sc_cap_contract_manager')])]" />
     </record>
     <record id="action_project_budget" model="ir.actions.act_window">
         <field name="groups_id" eval="[(4, ref('smart_construction_core.group_sc_cap_cost_user')),                                       (4, ref('smart_construction_core.group_sc_cap_cost_manager'))]" />
@@ -250,58 +271,58 @@
         <field name="groups_id" eval="[(4, ref('smart_construction_core.group_sc_cap_material_read')), (4, ref('smart_construction_core.group_sc_cap_material_user')), (4, ref('smart_construction_core.group_sc_cap_material_manager'))]" />
     </record>
     <record id="action_sc_attendance_checkin" model="ir.actions.act_window">
-        <field name="groups_id" eval="[(4, ref('smart_construction_core.group_sc_internal_user'))]" />
+        <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_labor_read'), ref('smart_construction_core.group_sc_cap_labor_user'), ref('smart_construction_core.group_sc_cap_labor_manager')])]" />
     </record>
     <record id="action_sc_labor_usage" model="ir.actions.act_window">
-        <field name="groups_id" eval="[(4, ref('smart_construction_core.group_sc_internal_user'))]" />
+        <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_labor_read'), ref('smart_construction_core.group_sc_cap_labor_user'), ref('smart_construction_core.group_sc_cap_labor_manager')])]" />
     </record>
     <record id="action_sc_labor_request" model="ir.actions.act_window">
-        <field name="groups_id" eval="[(4, ref('smart_construction_core.group_sc_internal_user'))]" />
+        <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_labor_read'), ref('smart_construction_core.group_sc_cap_labor_user'), ref('smart_construction_core.group_sc_cap_labor_manager')])]" />
     </record>
     <record id="action_sc_labor_plan" model="ir.actions.act_window">
-        <field name="groups_id" eval="[(4, ref('smart_construction_core.group_sc_internal_user'))]" />
+        <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_labor_read'), ref('smart_construction_core.group_sc_cap_labor_user'), ref('smart_construction_core.group_sc_cap_labor_manager')])]" />
     </record>
     <record id="action_sc_labor_settlement" model="ir.actions.act_window">
-        <field name="groups_id" eval="[(4, ref('smart_construction_core.group_sc_internal_user'))]" />
+        <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_labor_read'), ref('smart_construction_core.group_sc_cap_labor_user'), ref('smart_construction_core.group_sc_cap_labor_manager')])]" />
     </record>
     <record id="action_sc_labor_price" model="ir.actions.act_window">
-        <field name="groups_id" eval="[(4, ref('smart_construction_core.group_sc_internal_user'))]" />
+        <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_labor_read'), ref('smart_construction_core.group_sc_cap_labor_user'), ref('smart_construction_core.group_sc_cap_labor_manager')])]" />
     </record>
     <record id="action_sc_equipment_plan" model="ir.actions.act_window">
-        <field name="groups_id" eval="[(4, ref('smart_construction_core.group_sc_internal_user'))]" />
+        <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_equipment_read'), ref('smart_construction_core.group_sc_cap_equipment_user'), ref('smart_construction_core.group_sc_cap_equipment_manager')])]" />
     </record>
     <record id="action_sc_equipment_request" model="ir.actions.act_window">
-        <field name="groups_id" eval="[(4, ref('smart_construction_core.group_sc_internal_user'))]" />
+        <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_equipment_read'), ref('smart_construction_core.group_sc_cap_equipment_user'), ref('smart_construction_core.group_sc_cap_equipment_manager')])]" />
     </record>
     <record id="action_sc_equipment_usage" model="ir.actions.act_window">
-        <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_project_read')])]" />
+        <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_equipment_read'), ref('smart_construction_core.group_sc_cap_equipment_user'), ref('smart_construction_core.group_sc_cap_equipment_manager')])]" />
     </record>
     <record id="action_sc_equipment_settlement" model="ir.actions.act_window">
-        <field name="groups_id" eval="[(4, ref('smart_construction_core.group_sc_internal_user'))]" />
+        <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_equipment_read'), ref('smart_construction_core.group_sc_cap_equipment_user'), ref('smart_construction_core.group_sc_cap_equipment_manager')])]" />
     </record>
     <record id="action_sc_equipment_price" model="ir.actions.act_window">
-        <field name="groups_id" eval="[(4, ref('smart_construction_core.group_sc_internal_user'))]" />
+        <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_equipment_read'), ref('smart_construction_core.group_sc_cap_equipment_user'), ref('smart_construction_core.group_sc_cap_equipment_manager')])]" />
     </record>
     <record id="action_sc_subcontract_plan" model="ir.actions.act_window">
-        <field name="groups_id" eval="[(4, ref('smart_construction_core.group_sc_internal_user'))]" />
+        <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_subcontract_read'), ref('smart_construction_core.group_sc_cap_subcontract_user'), ref('smart_construction_core.group_sc_cap_subcontract_manager')])]" />
     </record>
     <record id="action_sc_subcontract_request" model="ir.actions.act_window">
-        <field name="groups_id" eval="[(4, ref('smart_construction_core.group_sc_internal_user'))]" />
+        <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_subcontract_read'), ref('smart_construction_core.group_sc_cap_subcontract_user'), ref('smart_construction_core.group_sc_cap_subcontract_manager')])]" />
     </record>
     <record id="action_sc_subcontract_register" model="ir.actions.act_window">
-        <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_project_read')])]" />
+        <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_subcontract_read'), ref('smart_construction_core.group_sc_cap_subcontract_user'), ref('smart_construction_core.group_sc_cap_subcontract_manager')])]" />
     </record>
     <record id="action_sc_subcontract_settlement" model="ir.actions.act_window">
-        <field name="groups_id" eval="[(4, ref('smart_construction_core.group_sc_internal_user'))]" />
+        <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_subcontract_read'), ref('smart_construction_core.group_sc_cap_subcontract_user'), ref('smart_construction_core.group_sc_cap_subcontract_manager')])]" />
     </record>
     <record id="action_sc_subcontract_price" model="ir.actions.act_window">
-        <field name="groups_id" eval="[(4, ref('smart_construction_core.group_sc_internal_user'))]" />
+        <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_subcontract_read'), ref('smart_construction_core.group_sc_cap_subcontract_user'), ref('smart_construction_core.group_sc_cap_subcontract_manager')])]" />
     </record>
     <record id="action_sc_plan" model="ir.actions.act_window">
-        <field name="groups_id" eval="[(4, ref('smart_construction_core.group_sc_internal_user'))]" />
+        <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_project_read'), ref('smart_construction_core.group_sc_cap_project_user'), ref('smart_construction_core.group_sc_cap_project_manager')])]" />
     </record>
     <record id="action_sc_plan_report" model="ir.actions.act_window">
-        <field name="groups_id" eval="[(4, ref('smart_construction_core.group_sc_internal_user'))]" />
+        <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_project_read'), ref('smart_construction_core.group_sc_cap_project_user'), ref('smart_construction_core.group_sc_cap_project_manager')])]" />
     </record>
     <record id="action_sc_check_standard" model="ir.actions.act_window">
         <field name="groups_id" eval="[(4, ref('smart_construction_core.group_sc_cap_project_manager'))]" />
@@ -310,43 +331,46 @@
         <field name="groups_id" eval="[(4, ref('smart_construction_core.group_sc_cap_project_manager'))]" />
     </record>
     <record id="action_sc_quality_issue" model="ir.actions.act_window">
-        <field name="groups_id" eval="[(4, ref('smart_construction_core.group_sc_cap_project_read')), (4, ref('smart_construction_core.group_sc_cap_project_user')), (4, ref('smart_construction_core.group_sc_cap_project_manager'))]" />
+        <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_quality_read'), ref('smart_construction_core.group_sc_cap_quality_user'), ref('smart_construction_core.group_sc_cap_quality_manager')])]" />
     </record>
     <record id="action_sc_quality_rectification" model="ir.actions.act_window">
-        <field name="groups_id" eval="[(4, ref('smart_construction_core.group_sc_cap_project_read')), (4, ref('smart_construction_core.group_sc_cap_project_user')), (4, ref('smart_construction_core.group_sc_cap_project_manager'))]" />
+        <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_quality_read'), ref('smart_construction_core.group_sc_cap_quality_user'), ref('smart_construction_core.group_sc_cap_quality_manager')])]" />
     </record>
     <record id="action_sc_quality_recheck" model="ir.actions.act_window">
-        <field name="groups_id" eval="[(4, ref('smart_construction_core.group_sc_cap_project_read')), (4, ref('smart_construction_core.group_sc_cap_project_user')), (4, ref('smart_construction_core.group_sc_cap_project_manager'))]" />
+        <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_quality_read'), ref('smart_construction_core.group_sc_cap_quality_user'), ref('smart_construction_core.group_sc_cap_quality_manager')])]" />
     </record>
     <record id="action_sc_site_photo_batch" model="ir.actions.act_window">
-        <field name="groups_id" eval="[(4, ref('smart_construction_core.group_sc_cap_project_read')), (4, ref('smart_construction_core.group_sc_cap_project_user')), (4, ref('smart_construction_core.group_sc_cap_project_manager'))]" />
+        <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_quality_read'), ref('smart_construction_core.group_sc_cap_quality_user'), ref('smart_construction_core.group_sc_cap_quality_manager')])]" />
+    </record>
+    <record id="action_sc_product_quality_acceptance_v1" model="ir.actions.act_window">
+        <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_quality_read'), ref('smart_construction_core.group_sc_cap_quality_user'), ref('smart_construction_core.group_sc_cap_quality_manager')])]" />
     </record>
     <record id="action_sc_safety_plan" model="ir.actions.act_window">
-        <field name="groups_id" eval="[(4, ref('smart_construction_core.group_sc_cap_project_read')), (4, ref('smart_construction_core.group_sc_cap_project_user')), (4, ref('smart_construction_core.group_sc_cap_project_manager'))]" />
+        <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_safety_read'), ref('smart_construction_core.group_sc_cap_safety_user'), ref('smart_construction_core.group_sc_cap_safety_manager')])]" />
     </record>
     <record id="action_sc_safety_disclosure" model="ir.actions.act_window">
-        <field name="groups_id" eval="[(4, ref('smart_construction_core.group_sc_cap_project_read')), (4, ref('smart_construction_core.group_sc_cap_project_user')), (4, ref('smart_construction_core.group_sc_cap_project_manager'))]" />
+        <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_safety_read'), ref('smart_construction_core.group_sc_cap_safety_user'), ref('smart_construction_core.group_sc_cap_safety_manager')])]" />
     </record>
     <record id="action_sc_risk_library" model="ir.actions.act_window">
-        <field name="groups_id" eval="[(4, ref('smart_construction_core.group_sc_cap_project_read')), (4, ref('smart_construction_core.group_sc_cap_project_user')), (4, ref('smart_construction_core.group_sc_cap_project_manager'))]" />
+        <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_safety_read'), ref('smart_construction_core.group_sc_cap_safety_user'), ref('smart_construction_core.group_sc_cap_safety_manager')])]" />
     </record>
     <record id="action_sc_risk_item" model="ir.actions.act_window">
-        <field name="groups_id" eval="[(4, ref('smart_construction_core.group_sc_cap_project_read')), (4, ref('smart_construction_core.group_sc_cap_project_user')), (4, ref('smart_construction_core.group_sc_cap_project_manager'))]" />
+        <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_safety_read'), ref('smart_construction_core.group_sc_cap_safety_user'), ref('smart_construction_core.group_sc_cap_safety_manager')])]" />
     </record>
     <record id="action_sc_hazard_source" model="ir.actions.act_window">
-        <field name="groups_id" eval="[(4, ref('smart_construction_core.group_sc_cap_project_read')), (4, ref('smart_construction_core.group_sc_cap_project_user')), (4, ref('smart_construction_core.group_sc_cap_project_manager'))]" />
+        <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_safety_read'), ref('smart_construction_core.group_sc_cap_safety_user'), ref('smart_construction_core.group_sc_cap_safety_manager')])]" />
     </record>
     <record id="action_sc_safety_issue" model="ir.actions.act_window">
-        <field name="groups_id" eval="[(4, ref('smart_construction_core.group_sc_cap_project_read')), (4, ref('smart_construction_core.group_sc_cap_project_user')), (4, ref('smart_construction_core.group_sc_cap_project_manager'))]" />
+        <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_safety_read'), ref('smart_construction_core.group_sc_cap_safety_user'), ref('smart_construction_core.group_sc_cap_safety_manager')])]" />
     </record>
     <record id="action_sc_safety_rectification" model="ir.actions.act_window">
-        <field name="groups_id" eval="[(4, ref('smart_construction_core.group_sc_cap_project_read')), (4, ref('smart_construction_core.group_sc_cap_project_user')), (4, ref('smart_construction_core.group_sc_cap_project_manager'))]" />
+        <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_safety_read'), ref('smart_construction_core.group_sc_cap_safety_user'), ref('smart_construction_core.group_sc_cap_safety_manager')])]" />
     </record>
     <record id="action_sc_safety_recheck" model="ir.actions.act_window">
-        <field name="groups_id" eval="[(4, ref('smart_construction_core.group_sc_cap_project_read')), (4, ref('smart_construction_core.group_sc_cap_project_user')), (4, ref('smart_construction_core.group_sc_cap_project_manager'))]" />
+        <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_safety_read'), ref('smart_construction_core.group_sc_cap_safety_user'), ref('smart_construction_core.group_sc_cap_safety_manager')])]" />
     </record>
     <record id="action_sc_safety_patrol_task" model="ir.actions.act_window">
-        <field name="groups_id" eval="[(4, ref('smart_construction_core.group_sc_cap_project_read')), (4, ref('smart_construction_core.group_sc_cap_project_user')), (4, ref('smart_construction_core.group_sc_cap_project_manager'))]" />
+        <field name="groups_id" eval="[(6, 0, [ref('smart_construction_core.group_sc_cap_safety_read'), ref('smart_construction_core.group_sc_cap_safety_user'), ref('smart_construction_core.group_sc_cap_safety_manager')])]" />
     </record>
     <record id="action_sc_contract_event" model="ir.actions.act_window">
         <field name="groups_id" eval="[(4, ref('smart_construction_core.group_sc_cap_contract_read')), (4, ref('smart_construction_core.group_sc_cap_contract_user')), (4, ref('smart_construction_core.group_sc_cap_contract_manager'))]" />

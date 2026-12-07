@@ -31,13 +31,7 @@ class TestExperienceRolePermissions(TransactionCase):
         group = self.env.ref('smart_construction_core.group_sc_role_experience')
         self.assertEqual(set(group.implied_ids.ids), {
             self.env.ref('smart_construction_core.group_sc_cap_internal_identity').id,
-            *(self.env.ref('smart_construction_core.group_sc_cap_entry_scope_p%02d' % n).id
-              for n in (1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14)),
         })
-        self.assertFalse(any(
-            group_xmlid.startswith('smart_construction_core.group_sc_entry_p')
-            for group_xmlid in group.implied_ids.get_external_id().values()
-        ))
         self.assertTrue(group.sc_assignable_user_permission)
         user = self.env['res.users'].with_context(no_reset_password=True).create({
             'name': 'Role test', 'login': 'arbitrary-role-name', 'email': 'role@invalid.local',
@@ -73,12 +67,11 @@ class TestExperienceRolePermissions(TransactionCase):
         models = set(self.env['ir.model.access'].search([
             ('group_id', '=', internal.id), ('active', '=', True),
         ]).mapped('model_id.model'))
-        required = {
+        business_models = {
             'sc.labor.price', 'sc.equipment.price', 'sc.subcontract.price',
             'sc.labor.request', 'sc.equipment.plan', 'sc.subcontract.request',
         }
-        self.assertTrue(required <= models)
-        self.assertGreaterEqual(len(models), 21)
+        self.assertFalse(business_models & models)
         for model in sorted(models):
             for operation in ('read', 'create', 'write', 'unlink'):
                 with self.subTest(model=model, operation=operation):
@@ -87,8 +80,6 @@ class TestExperienceRolePermissions(TransactionCase):
                     expected = self.env[model].with_user(plain).check_access_rights(
                         operation, raise_exception=False)
                     self.assertEqual(actual, expected)
-                    if model in required:
-                        self.assertFalse(actual)
 
     def test_role_switch_keeps_actual_finance_permissions(self):
         marker = self.env.ref('smart_construction_core.group_sc_role_experience')
@@ -155,10 +146,6 @@ class TestExperienceCapabilityAuthority(TransactionCase):
         def facts():
             return {r['key']: (r['capability_state'], r['reason_code'])
                     for r in list_capabilities_for_user(user.with_user(user).env, user)}
-        # The shipped experience role implies entry discovery groups. Hold that
-        # authority constant to test identity changes independently of discovery.
-        user.groups_id = [(4, self.env.ref(
-            'smart_construction_core.group_sc_cap_entry_scope_p%02d' % n).id) for n in range(1, 15)]
         before = facts()
         self.assertTrue(before)
         marker = self.env.ref('smart_construction_core.group_sc_role_experience')

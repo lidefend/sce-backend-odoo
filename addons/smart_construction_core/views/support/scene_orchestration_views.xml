@@ -151,7 +151,6 @@
                             <field name="published_at" readonly="1"/>
                             <field name="published_by" readonly="1"/>
                             <field name="is_test"/>
-                            <field name="target_group_ids" widget="many2many_tags"/>
                             <field name="description"/>
                         </group>
                         <notebook>

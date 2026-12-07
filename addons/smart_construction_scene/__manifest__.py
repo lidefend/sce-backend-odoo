@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     "name": "Smart Construction Scene Orchestration",
-    "version": "17.0.0.3",
+    "version": "17.0.0.4",
     "summary": "Scene orchestration source for portal shell",
     "author": "Leedefend",
     "depends": [
@@ -19,9 +19,11 @@
         "data/sc_scene_tiles.xml",
         "data/sc_scene_list_profile.xml",
         "data/project_management_scene.xml",
+        "data/menu_action_group_parity.xml",
     ],
     "installable": True,
     "application": False,
     "license": "LGPL-3",
+    "post_init_hook": "post_init_hook",
     "uninstall_hook": "uninstall_hook",
 }

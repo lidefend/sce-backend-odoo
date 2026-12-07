@@ -29,14 +29,25 @@ class TestUserFeedbackBusinessViews(BusinessTransactionCase):
 
     def test_customer_native_create_keeps_chapters_and_business_field_visibility(self):
         from odoo.addons.smart_core.handlers.ui_contract_v2 import UiContractV2Handler
+        from odoo.addons.smart_core.delivery.scene_shell_compiler import (
+            native_delegate_scene_key,
+        )
         menu = self.env.ref("smart_construction_core.menu_sc_customer_partner")
         view = self.env.ref("smart_construction_core.view_sc_customer_partner_form")
+        action = menu.action
         result = UiContractV2Handler(self.env, su_env=self.env["ir.model"].sudo().env).handle({
             "accepted_contract_versions": ["2.7.x"],
             "client_type": "web_pc",
             "client_contract_capabilities": [*NODE_CAPABILITIES.values(), DRAFT_FEEDBACK_CAPABILITY, "view.form.v1", "view.tree.v1"],
-            "op": "model", "model": "res.partner", "action_id": menu.action.id,
-            "menu_id": menu.id, "view_type": "form", "render_profile": "create",
+            "op": "model", "model": "res.partner", "action_id": action.id,
+            "menu_id": menu.id,
+            "scene_key": native_delegate_scene_key(
+                menu_id=menu.id,
+                action_id=action.id,
+                menu_xmlid=menu.get_external_id().get(menu.id) or "",
+                action_xmlid=action.get_external_id().get(action.id) or "",
+            ),
+            "view_type": "form", "render_profile": "create",
             "client_type": "web_pc", "accepted_contract_versions": ["2.7.x"],
             "client_contract_capabilities": ["view.form.v1", "view.tree.v1"],
         })
@@ -68,6 +79,9 @@ class TestUserFeedbackBusinessViews(BusinessTransactionCase):
 
     def test_customer_field_authorities_and_record_grouping(self):
         from odoo.addons.smart_core.handlers.ui_contract_v2 import UiContractV2Handler
+        from odoo.addons.smart_core.delivery.scene_shell_compiler import (
+            native_delegate_scene_key,
+        )
         partner = self.partner
         company_type = partner._fields["company_type"]
         self.assertTrue(company_type.compute)
@@ -80,13 +94,21 @@ class TestUserFeedbackBusinessViews(BusinessTransactionCase):
             self.assertFalse(field.compute, name)
             self.assertFalse(field.related, name)
         menu = self.env.ref("smart_construction_core.menu_sc_customer_partner")
+        action = menu.action
+        scene_key = native_delegate_scene_key(
+            menu_id=menu.id,
+            action_id=action.id,
+            menu_xmlid=menu.get_external_id().get(menu.id) or "",
+            action_xmlid=action.get_external_id().get(action.id) or "",
+        )
         for profile in ("edit", "readonly"):
             result = UiContractV2Handler(self.env, su_env=self.env["ir.model"].sudo().env).handle({
                 "accepted_contract_versions": ["2.7.x"],
                 "client_type": "web_pc",
                 "client_contract_capabilities": [*NODE_CAPABILITIES.values(), DRAFT_FEEDBACK_CAPABILITY, "view.form.v1", "view.tree.v1"],
-                "op": "model", "model": "res.partner", "action_id": menu.action.id,
-                "menu_id": menu.id, "record_id": partner.id, "view_type": "form", "render_profile": profile,
+                "op": "model", "model": "res.partner", "action_id": action.id,
+                "menu_id": menu.id, "scene_key": scene_key,
+                "record_id": partner.id, "view_type": "form", "render_profile": profile,
                 "client_type": "web_pc", "accepted_contract_versions": ["2.7.x"],
                 "client_contract_capabilities": ["view.form.v1", "view.tree.v1"],
             })
@@ -2483,7 +2505,6 @@ class TestUserFeedbackBusinessViews(BusinessTransactionCase):
             "company_id": self.env.company.id, "company_ids": [(6, 0, self.env.company.ids)],
             "groups_id": [(6, 0, [self.env.ref(xmlid).id for xmlid in (
                 "base.group_user", "smart_construction_core.group_sc_role_finance_manager",
-                "smart_construction_core.group_sc_cap_entry_scope_p02",
             )])],
         })
         self.env["sc.product.policy"].sync_construction_menu_product_policies()
@@ -2627,8 +2648,19 @@ class TestFormalFormLowcode(BusinessTransactionCase):
         )
         from odoo.addons.smart_core.handlers.ui_contract_v2 import UiContractV2Handler, authoritative_form_role_key
         from odoo.addons.smart_core.app_config_engine.services.assemblers.page_assembler import PageAssembler
+        from odoo.addons.smart_core.delivery.scene_shell_compiler import native_delegate_scene_key
+        self.env.user.write({
+            "groups_id": [
+                (4, self.env.ref("smart_construction_core.group_sc_cap_material_read").id),
+            ],
+        })
+        self.env.user.invalidate_recordset(["groups_id"])
         action = self.env.ref("smart_construction_core.action_sc_material_inbound_handling")
         view = self.env.ref("smart_construction_core.view_sc_material_inbound_form")
+        scene_key = native_delegate_scene_key(
+            action_id=action.id,
+            action_xmlid=action.get_external_id().get(action.id) or "",
+        )
         role = authoritative_form_role_key(self.env)
         data, _ = PageAssembler(self.env, self.env["ir.model"].sudo().env).assemble_page_contract({
             "model": action.res_model, "action_id": action.id, "view_id": 0, "view_types": ["form"], "view_type": "form",
@@ -2664,6 +2696,7 @@ class TestFormalFormLowcode(BusinessTransactionCase):
                 "accepted_contract_versions": ["2.7.x"],
                 "op": "model", "model": action.res_model, "action_id": action.id,
                 "view_id": 0, "view_type": "form", "render_profile": "create",
+                "scene_key": scene_key,
                 "client_type": "web_pc", "accepted_contract_versions": ["2.7.x"], "client_contract_capabilities": [*NODE_CAPABILITIES.values(), DRAFT_FEEDBACK_CAPABILITY, "view.form.v1", "view.tree.v1"], **extra,
             })
             result = result.to_legacy_dict() if hasattr(result, "to_legacy_dict") else result

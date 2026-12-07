@@ -58,6 +58,23 @@
       "local_targeted": true
     },
     {
+      "id": "frontend_role_surface_declarations",
+      "patterns": [
+        "config/frontend/role_surface_exposure_declarations_v1.json"
+      ],
+      "risk": "high",
+      "frontend": true,
+      "backend": false,
+      "backend_runtime": false,
+      "control_plane": true,
+      "tool_checks": [
+        "verify.frontend.role_surface_exposure_declaration.guard",
+        "verify.frontend.navigation_shell.unit",
+        "verify.role_capability_group_authority.unit"
+      ],
+      "local_targeted": true
+    },
+    {
       "id": "backend_execution_transport_tooling",
       "patterns": [
         "scripts/verify/controller_allowlist_policy.py",

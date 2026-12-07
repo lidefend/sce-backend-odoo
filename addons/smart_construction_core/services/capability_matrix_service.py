@@ -1,192 +1,118 @@
 # -*- coding: utf-8 -*-
 from __future__ import annotations
 
-from .capability_registry import build_capability_matrix_for_user
-
 
 class CapabilityMatrixService:
+    """Project the native Odoo entry surface without a second policy engine."""
+
     def __init__(self, env):
         self.env = env
 
     def build_matrix(self):
-        return build_capability_matrix_for_user(self.env, self.env.user)
+        from odoo.addons.smart_core.delivery.menu_fact_service import MenuFactService
 
-    def _resolve_item(self, item):
-        menu_xmlid = item.get("menu_xmlid")
-        action_xmlid = item.get("action_xmlid")
-        menu = self._ref(menu_xmlid)
-        action = self._ref(action_xmlid)
+        menu_facts = MenuFactService(self.env)
+        facts = menu_facts.export_navigation_menu_facts()
+        scene_targets = self._scene_targets_by_menu()
+        sections = []
 
-        allowed = True
-        deny_reason = []
-        if menu_xmlid:
-            if not menu:
-                allowed = False
-                deny_reason.append("menu_not_found")
-            elif not self._menu_visible(menu):
-                allowed = False
-                deny_reason.append("menu_not_visible")
-        if action_xmlid:
+        def item_for(node):
+            menu_xmlid = str(node.get("menu_xmlid") or "").strip()
+            scene = scene_targets.get(menu_xmlid) or {}
+            action_xmlid = str(scene.get("action_xmlid") or "").strip()
+            action_id = int(node.get("action_id") or scene.get("action_id") or 0)
+            access = menu_facts.entry_access(
+                menu_id=int(node.get("menu_id") or 0),
+                menu_xmlid=menu_xmlid,
+                action_id=action_id,
+                action_xmlid=action_xmlid,
+                access_mode="read",
+            )
+            if not access.get("allowed"):
+                return None
+            scene_key = str(scene.get("scene_key") or "").strip()
+            route = (
+                f"/s/{scene_key}"
+                if scene_key
+                else f"/a/{action_id}" + (
+                    f"?menu_id={int(node.get('menu_id') or 0)}"
+                    if action_id and node.get("menu_id")
+                    else ""
+                )
+            )
+            return {
+                "key": scene_key or menu_xmlid or f"menu:{int(node.get('menu_id') or 0)}",
+                "label": str(node.get("name") or "").strip(),
+                "icon": "",
+                "desc": "",
+                "target_url": route,
+                "action_id": action_id or None,
+                "menu_id": int(node.get("menu_id") or 0) or None,
+                "scene_key": scene_key,
+                "allowed": True,
+                "deny_reason": [],
+                "order": int(node.get("sequence") or 999),
+            }
+
+        def section_for(node, fallback_sequence):
+            items = []
+            child_sections = []
+            for child in node.get("children") or []:
+                if child.get("children"):
+                    child_section = section_for(child, fallback_sequence + 1)
+                    if child_section:
+                        child_sections.append(child_section)
+                else:
+                    item = item_for(child)
+                    if item:
+                        items.append(item)
+            leaf = item_for(node) if not node.get("children") else None
+            if leaf:
+                items.append(leaf)
+            if not items and not child_sections:
+                return None
+            section = {
+                "key": str(node.get("menu_xmlid") or node.get("menu_id") or ""),
+                "label": str(node.get("name") or "").strip(),
+                "icon": "",
+                "sequence": int(node.get("sequence") or fallback_sequence),
+                "items": sorted(items, key=lambda row: (row["order"], row["key"])),
+            }
+            if child_sections:
+                section["sections"] = child_sections
+            return section
+
+        for root in facts.tree:
+            section = section_for(root, int(root.get("sequence") or 999))
+            if section:
+                sections.append(section)
+        sections.sort(
+            key=lambda row: (row.get("sequence") or 999, row.get("key") or "")
+        )
+        return {"sections": sections}
+
+    def _scene_targets_by_menu(self):
+        try:
+            from odoo.addons.smart_construction_scene import scene_registry
+
+            scenes = scene_registry.load_effective_scene_declarations(self.env)
+        except Exception:
+            return {}
+        targets = {}
+        for scene in scenes or []:
+            target = scene.get("target") if isinstance(scene, dict) else None
+            if not isinstance(target, dict):
+                continue
+            menu_xmlid = str(target.get("menu_xmlid") or "").strip()
+            action_xmlid = str(target.get("action_xmlid") or "").strip()
+            if not menu_xmlid or not action_xmlid:
+                continue
+            action = self.env.ref(action_xmlid, raise_if_not_found=False)
             if not action:
-                allowed = False
-                deny_reason.append("action_not_found")
-            else:
-                groups = getattr(action, "groups_id", None)
-                if groups and not (groups & self.env.user.groups_id):
-                    allowed = False
-                    deny_reason.append("action_forbidden")
-
-        action_id = action.id if action else None
-        menu_id = menu.id if menu else None
-        target_url = self._build_target_url(action, menu_id)
-
-        return {
-            "key": item.get("key"),
-            "label": item.get("label"),
-            "icon": item.get("icon"),
-            "desc": item.get("desc"),
-            "menu_xmlid": menu_xmlid,
-            "action_xmlid": action_xmlid,
-            "menu_id": menu_id,
-            "action_id": action_id,
-            "target_url": target_url,
-            "allowed": allowed,
-            "deny_reason": deny_reason,
-            "order": item.get("order", 1000),
-        }
-
-    def _build_target_url(self, action, menu_id):
-        if not action:
-            return None
-        if action._name == "ir.actions.act_url":
-            return action.url
-        if action._name == "ir.actions.act_window":
-            url = f"/web#action={action.id}"
-            if menu_id:
-                url = f"/web#menu_id={menu_id}&action={action.id}"
-            return url
-        return None
-
-    def _menu_visible(self, menu):
-        current = menu
-        user_groups = getattr(self.env.user, "groups_id", None)
-        while current:
-            groups = getattr(current, "groups_id", None)
-            if groups and user_groups is not None and not (groups & user_groups):
-                return False
-            parent = getattr(current, "parent_id", None)
-            if not parent:
-                break
-            current = parent
-        return True
-
-    def _ref(self, xmlid):
-        if not xmlid:
-            return None
-        return self.env.ref(xmlid, raise_if_not_found=False)
-
-    def _registry(self):
-        return [
-            {
-                "key": "project",
-                "label": "项目",
-                "items": [
-                    {
-                        "key": "project_board",
-                        "label": "项目台账",
-                        "desc": "项目台账与项目办理入口",
-                        "menu_xmlid": "smart_construction_core.menu_sc_project_project",
-                        "action_xmlid": "smart_construction_core.action_sc_project_list",
-                        "order": 10,
-                    },
-                    {
-                        "key": "project_overview",
-                        "label": "项目概览",
-                        "desc": "项目总览与关键指标",
-                        "menu_xmlid": "smart_construction_core.menu_sc_project_project",
-                        "action_xmlid": "smart_construction_core.action_sc_project_overview",
-                        "order": 20,
-                    },
-                ],
-            },
-            {
-                "key": "contract",
-                "label": "合同",
-                "items": [
-                    {
-                        "key": "contract_income",
-                        "label": "收入合同",
-                        "desc": "统一收入合同台账",
-                        "menu_xmlid": "smart_construction_core.menu_sc_contract_income",
-                        "action_xmlid": "smart_construction_core.action_sc_income_contract_ledger",
-                        "order": 10,
-                    },
-                    {
-                        "key": "contract_expense",
-                        "label": "支出合同台账",
-                        "desc": "统一支出合同台账",
-                        "menu_xmlid": "smart_construction_core.menu_sc_contract_expense",
-                        "action_xmlid": "smart_construction_core.action_sc_expense_contract_ledger",
-                        "order": 20,
-                    },
-                ],
-            },
-            {
-                "key": "cost",
-                "label": "成本",
-                "items": [
-                    {
-                        "key": "cost_ledger",
-                        "label": "成本台账",
-                        "desc": "成本台账与进度录入",
-                        "menu_xmlid": "smart_construction_core.menu_sc_project_cost_ledger",
-                        "action_xmlid": "smart_construction_core.action_project_cost_ledger",
-                        "order": 10,
-                    },
-                    {
-                        "key": "project_budget",
-                        "label": "目标成本计划",
-                        "desc": "基于清单综合分析编制并调整目标成本计划",
-                        "menu_xmlid": "smart_construction_core.menu_sc_project_budget",
-                        "action_xmlid": "smart_construction_core.action_project_budget",
-                        "order": 20,
-                    },
-                ],
-            },
-            {
-                "key": "finance",
-                "label": "财务",
-                "items": [
-                    {
-                        "key": "payment_requests",
-                        "label": "付款申请",
-                        "desc": "付款申请与审批",
-                        "menu_xmlid": "smart_construction_core.menu_payment_request",
-                        "action_xmlid": "smart_construction_core.action_payment_request_my",
-                        "order": 10,
-                    },
-                    {
-                        "key": "treasury_ledger",
-                        "label": "资金台账",
-                        "desc": "资金台账与余额",
-                        "menu_xmlid": "smart_construction_core.menu_sc_treasury_ledger",
-                        "action_xmlid": "smart_construction_core.action_sc_treasury_ledger",
-                        "order": 20,
-                    },
-                ],
-            },
-            {
-                "key": "overview",
-                "label": "概览",
-                "items": [
-                    {
-                        "key": "capability_matrix",
-                        "label": "能力矩阵",
-                        "desc": "查看角色可用能力",
-                        "scene_key": "portal.capability_matrix",
-                        "route": "/s/portal.capability_matrix",
-                        "order": 10,
-                    },
-                ],
-            },
-        ]
+                continue
+            targets[menu_xmlid] = {
+                "scene_key": str(scene.get("code") or scene.get("key") or "").strip(),
+                "action_xmlid": action_xmlid,
+                "action_id": int(action.id),
+            }
+        return targets

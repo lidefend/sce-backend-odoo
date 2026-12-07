@@ -42,7 +42,6 @@
 
         # 安全
         'security/sc_groups.xml',
-        'security/sc_entry_groups.xml',
         'security/sc_capability_groups.xml',
         'security/contract_settlement_capability_bridge.xml',
         'security/sc_role_groups.xml',
@@ -311,8 +310,8 @@
         'data/product_policy_menu_sync.xml',
         'data/product_scenario_seed.xml',
         'data/product_default_roles.xml',
-        'data/menu_entry_group_rebinding.xml',
         'security/action_groups_patch.xml',
+        'data/menu_action_group_parity.xml',
     ],
     'assets': {
         'web.assets_frontend_minimal': [

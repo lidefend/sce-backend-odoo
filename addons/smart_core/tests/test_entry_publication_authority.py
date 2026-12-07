@@ -348,7 +348,10 @@ class EntryPublicationTest(unittest.TestCase):
         service = scope["MenuService"].__new__(scope["MenuService"])
         service.env = env
         self.native_service, self.native_role = service, role
-        service._menu_fact_cache = {kind: SimpleNamespace(tree=facts, flat=facts) for kind in ("visible", "authorized")}
+        service._menu_fact_cache = {
+            kind: SimpleNamespace(tree=facts, flat=facts)
+            for kind in ("visible", "navigation")
+        }
         service._group_xmlid_cache = {}
         native = service._authorization_native_nav(role, [])
         nav = service._filter_primary_native_nodes(native, role)

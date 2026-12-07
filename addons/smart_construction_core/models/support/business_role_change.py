@@ -108,7 +108,7 @@ class BusinessRoleChange(models.Model):
     def _closure(self, roots):
         groups = self.env['res.groups'].sudo().browse(sorted(roots)).exists()
         if set(groups.ids) != set(roots):
-            raise UserError(_('授权引用的原生能力已变化，请重新核对。'))
+            raise UserError(_('授权引用的原生业务依据已变化，请重新核对。'))
         return set((groups | groups.trans_implied_ids).ids)
 
     def _model_permissions(self, groups):
@@ -134,7 +134,7 @@ class BusinessRoleChange(models.Model):
         target = self.role_id.current_version_id if self.operation == 'migrate' else self.env['sc.business.role.version']
         target_roots = target._grant_roots() if target else []
         if self.operation == 'migrate' and not target:
-            raise UserError(_('角色尚未发布可用的能力方案。'))
+            raise UserError(_('角色尚未发布可用的业务授权方案。'))
         result = []
         for assignment in assignments:
             if self.operation == 'grant':

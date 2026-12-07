@@ -4,11 +4,11 @@
   "counts": {
     "odoo_tags": 252,
     "gated": 5,
-    "on_demand": 121,
-    "unwired": 126,
-    "odoo_tag_declarations": 500,
+    "on_demand": 123,
+    "unwired": 124,
+    "odoo_tag_declarations": 502,
     "gated_declarations": 111,
-    "uncovered_declarations": 389,
+    "uncovered_declarations": 391,
     "ci_unit_scripts": 31,
     "ci_unit_scripts_wired": 31,
     "ci_unit_scripts_unwired": 0
@@ -551,6 +551,22 @@
       "disposition": "class-selected"
     },
     {
+      "group": "formal_form_lowcode",
+      "status": "on-demand",
+      "kind": "odoo_tag",
+      "declarations": 2,
+      "files": [
+        "addons/smart_construction_core/tests/test_user_feedback_business_views.py",
+        "addons/smart_construction_scene/tests/test_material_form_scene_admission.py"
+      ],
+      "owner": "construction-product",
+      "evidence": [
+        "make:verify.business_config.formal_form.orm :: /TestFormalFormLowcode (class selection)",
+        "make:verify.business_config.formal_form.orm :: /TestMaterialFormSceneAdmission (class selection)"
+      ],
+      "disposition": "class-selected"
+    },
+    {
       "group": "native_business_execution",
       "status": "on-demand",
       "kind": "odoo_tag",
@@ -587,6 +603,21 @@
       "owner": "construction-product",
       "evidence": [],
       "disposition": "wire-pending"
+    },
+    {
+      "group": "role_capability_authority",
+      "status": "on-demand",
+      "kind": "odoo_tag",
+      "declarations": 2,
+      "files": [
+        "addons/smart_construction_core/tests/test_native_menu_scene_authority.py",
+        "addons/smart_construction_core/tests/test_role_capability_authority_orm.py"
+      ],
+      "owner": "construction-product",
+      "evidence": [
+        "make:verify.business_role.orm :: business_role,role_capability_authority"
+      ],
+      "disposition": "class-selected"
     },
     {
       "group": "rr_p1",
@@ -918,7 +949,7 @@
       ],
       "owner": "construction-product",
       "evidence": [
-        "make:verify.business_role.orm :: business_role"
+        "make:verify.business_role.orm :: business_role,role_capability_authority"
       ],
       "disposition": "class-selected"
     },
@@ -1586,18 +1617,6 @@
         "make:verify.local.dev.form_structure_surface_capability.orm :: /TestFormStructureSurfaceCapabilityOrm (class selection)"
       ],
       "disposition": "class-selected"
-    },
-    {
-      "group": "formal_form_lowcode",
-      "status": "unwired",
-      "kind": "odoo_tag",
-      "declarations": 1,
-      "files": [
-        "addons/smart_construction_core/tests/test_user_feedback_business_views.py"
-      ],
-      "owner": "construction-product",
-      "evidence": [],
-      "disposition": "wire-pending"
     },
     {
       "group": "formal_role_hint",
@@ -2730,18 +2749,6 @@
       "owner": "construction-product",
       "evidence": [],
       "disposition": "wire-pending"
-    },
-    {
-      "group": "role_capability_authority",
-      "status": "unwired",
-      "kind": "odoo_tag",
-      "declarations": 1,
-      "files": [
-        "addons/smart_construction_core/tests/test_role_capability_authority_orm.py"
-      ],
-      "owner": "construction-product",
-      "evidence": [],
-      "disposition": "class-selected"
     },
     {
       "group": "role_regression_minimal",

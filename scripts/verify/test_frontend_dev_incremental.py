@@ -3064,7 +3064,7 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
         self.assertEqual(
             select_targets(["scripts/ci/personal_data_false_positives.json"]),
             [
-                "repository.clean_history.scan",
+                "repository.clean_history.candidate",
                 "security.personal_data_scan",
                 "verify.repository.clean_history.unit",
             ],
@@ -3271,6 +3271,11 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
         for path in (
             "addons/smart_construction_core/security/sc_role_entry_groups.xml",
             "addons/smart_construction_core/security/sc_discover_entry_groups.xml",
+            "addons/smart_construction_core/data/menu_action_group_parity.xml",
+            "addons/smart_construction_core/data/menu_entry_group_rebinding.json",
+            "addons/smart_construction_core/data/menu_entry_group_rebinding.xml",
+            "addons/smart_construction_core/security/action_groups_patch.xml",
+            "addons/smart_construction_core/security/sc_entry_groups.xml",
         ):
             with self.subTest(path=path):
                 self.assertEqual(
@@ -3282,7 +3287,6 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
                     ],
                 )
         for path in (
-            "addons/smart_construction_core/data/menu_entry_group_rebinding.json",
             "docs/product/frontend_business_entry_acceptance_v1.csv",
         ):
             with self.subTest(path=path):
@@ -3293,6 +3297,18 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
                         "verify.role_capability_group_authority.unit",
                     ],
                 )
+
+    def test_payment_scene_provider_selects_provider_and_navigation_checks(self) -> None:
+        self.assertEqual(
+            select_targets([
+                "addons/smart_construction_scene/providers/payment_entry_workbench_provider.py"
+            ]),
+            [
+                "verify.frontend.scene_entry_contract.unit",
+                "verify.navigation.publication_consumers.unit",
+                "verify.scene.provider.registry.guard",
+            ],
+        )
 
     def test_administration_wave_paths_select_their_release_guard(self) -> None:
         for path in (

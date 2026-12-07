@@ -292,7 +292,7 @@ jobs:
                   --module "${module}" --module-tasks >> "${orm_tasks_json}"
                 MIXED_PYTHON_FILES="${MIXED_PYTHON_FILES} ${module_python_files}"
               else
-                PYTHON_MODULES="${PYTHON_MODULES} ${module}"
+                MIXED_PYTHON_FILES="${MIXED_PYTHON_FILES} ${module_python_files}"
               fi
             elif grep -RqsE '(^|[[:space:]])(from|import)[[:space:]]+odoo\.tests' "${test_dir}"; then
               MODULES="${MODULES} ${module}"
