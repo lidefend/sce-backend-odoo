@@ -4,7 +4,7 @@ import hashlib
 import json
 from copy import deepcopy
 
-from odoo import api, fields, models
+from odoo import _, api, fields, models
 from odoo.exceptions import ValidationError
 from odoo.addons.smart_core.utils.backend_contract_boundaries import (
     MENU_CONFIG_NAV_ENABLED_PARAM,
