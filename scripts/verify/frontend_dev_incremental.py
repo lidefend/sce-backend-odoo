@@ -1560,6 +1560,7 @@ RULES = (
         "addons/smart_core/core/delivery_menu_defaults.py",
         "addons/smart_core/core/navigation_entry_target.py",
         "addons/smart_core/core/system_init_payload_builder.py",
+        "addons/smart_core/core/platform_release_gate_summary.py",
         "addons/smart_core/tests/test_system_init_payload_builder_semantics.py",
         "addons/smart_core/tests/test_navigation_entry_target.py",
         "addons/smart_core/delivery/delivery_engine.py",
@@ -1707,6 +1708,7 @@ RULES = (
     )),
     Rule((
         "addons/smart_core/delivery/release_runtime_user_probe_service.py",
+        "addons/smart_core/core/platform_release_gate_summary.py",
         "addons/smart_core/tests/test_release_runtime_user_preview.py",
         "scripts/verify/release_runtime_user_preview_probe.py",
     ), (

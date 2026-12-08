@@ -1,0 +1,128 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "931c0b08d065554192223f156aa1e15d2e85bd96",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/CONTRACT-REDUCTION-01-20261208.yaml",
+    ".agent/runs/CONTRACT-REDUCTION-01-20261208/run.json",
+    "addons/smart_core/core/system_init_payload_builder.py",
+    "addons/smart_core/core/platform_release_gate_summary.py",
+    "addons/smart_core/handlers/system_init.py",
+  "addons/smart_core/delivery/release_runtime_user_probe_service.py",
+    "addons/smart_core/tests/test_system_init_payload_builder_semantics.py",
+  "addons/smart_core/tests/test_system_init_final_route_authority_static.py",
+    "addons/smart_core/tests/test_navigation_contract_compiler.py",
+  "addons/smart_core/tests/test_release_runtime_user_preview.py",
+    "frontend/packages/schema/src/index.ts",
+  "scripts/verify/frontend_dev_incremental.py",
+  "scripts/verify/test_frontend_dev_incremental.py",
+  "config/ci/backend_module_runtime_weights_v1.json",
+  ".agent/EXECUTION_PITFALLS.md",
+  "docs/engineering_convergence/complexity_budget_report.md",
+  "docs/engineering_convergence/split_plan_queue.md",
+    "docs/ops/iterations/contract_governance_reduction_01_20261208.md"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "existing local static and non-zero unit test tools; isolated clean runtime sampling is collected separately under .runtime"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.backend.navigation_delivery.unit verify.runtime_capability_catalog.unit verify.p0.user_navigation_preview.unit verify.frontend.navigation_shell.unit verify.frontend.typecheck.strict",
+      "reason": "Validate capability grouping projection, navigation consumer carriers, release-gate summary consumption and frontend startup types."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The P0 startup projection and TypeScript contract change must pass exact-head integration."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI",
+      "reason": "This focused reduction does not claim scheduled mainline release qualification."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "The frontend startup type consumes the reduced backend capability group shape."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json",
+    "channel": "backend"
+  },
+  "checks": {
+    "navigation_delivery": {
+      "target": "verify.backend.navigation_delivery.unit",
+      "inputs": [
+        "addons/smart_core/handlers/system_init.py",
+        "addons/smart_core/core/system_init_payload_builder.py",
+        "addons/smart_core/core/platform_release_gate_summary.py",
+        "addons/smart_core/delivery/navigation_contract_compiler.py",
+        "addons/smart_core/tests/test_navigation_contract_compiler.py",
+      "addons/smart_core/tests/test_system_init_payload_builder_semantics.py",
+      "addons/smart_core/tests/test_system_init_final_route_authority_static.py"
+      ],
+      "kind": "offline"
+    },
+    "capability_catalog": {
+      "target": "verify.runtime_capability_catalog.unit",
+      "inputs": [
+        "addons/smart_core/core/system_init_payload_builder.py",
+        "addons/smart_core/core/platform_release_gate_summary.py",
+        "addons/smart_core/core/capability_provider.py",
+        "addons/smart_core/delivery/runtime_capability_catalog.py",
+        "addons/smart_core/tests/test_runtime_capability_catalog.py",
+        "addons/smart_core/tests/test_backend_semantic_copy_supply.py"
+      ],
+      "kind": "offline"
+    },
+    "release_preview": {
+      "target": "verify.p0.user_navigation_preview.unit",
+      "inputs": [
+        "addons/smart_core/handlers/system_init.py",
+        "addons/smart_core/delivery/release_runtime_user_probe_service.py",
+        "addons/smart_core/core/system_init_payload_builder.py",
+        "addons/smart_core/core/platform_release_gate_summary.py",
+        "addons/smart_core/tests/test_release_runtime_user_preview.py"
+      ],
+      "kind": "offline"
+    },
+    "release_preview_orm": {
+      "target": "verify.p0.user_navigation_preview.orm",
+      "inputs": [
+        "addons/smart_core/delivery/release_runtime_user_probe_service.py",
+        "addons/smart_core/core/system_init_payload_builder.py",
+        "addons/smart_core/core/platform_release_gate_summary.py",
+        "addons/smart_core/tests/test_release_runtime_user_preview.py"
+      ],
+      "kind": "runtime",
+      "readback": {
+        "artifact": ".runtime/agent-runs/CONTRACT-REDUCTION-01-20261208/readbacks/release_preview_orm.json"
+      }
+    },
+    "frontend_consumer": {
+      "target": "verify.frontend.navigation_shell.unit",
+      "inputs": [
+        "frontend/packages/schema/src/index.ts",
+        "frontend/apps/web/src/stores/session.ts",
+        "frontend/apps/web/src/app/scenarioSurface.ts",
+        "frontend/apps/web/scripts/scenario_surface_parser_test.ts",
+        "frontend/apps/web/scripts/canonical_navigation_model_test.ts",
+        "make/frontend.mk"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Commit the release-gate fallback fix, push PR #1173, and read exact-head CI.",
+  "id": "CONTRACT-REDUCTION-01-20261208",
+  "branch": "fix/contract-governance-reduction-01-20261208",
+  "status": "verification_pending",
+  "goal": ".agent/goals/CONTRACT-REDUCTION-01-20261208.yaml",
+  "record": "docs/ops/iterations/contract_governance_reduction_01_20261208.md"
+}

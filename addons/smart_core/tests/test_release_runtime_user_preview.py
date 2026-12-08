@@ -121,6 +121,17 @@ class TestReleaseRuntimeUserPreview(TransactionCase):
         })
         self.assertEqual([row["label"] for row in result["leaves"]], ["项目台账", "角色首页"])
         self.assertEqual(result["tree"][0]["label"], "业务场景")
+        self.assertEqual(result["release"], {
+            "source": "",
+            "applied": False,
+            "reason": "",
+            "product_key": "smart_core.test",
+            "snapshot_id": 0,
+            "version": "",
+            "page_count": 2,
+            "total_page_count": 0,
+            "fingerprint": "",
+        })
         self.assertEqual(seen["uid"], self.target_user.id)
         self.assertEqual(seen["context"]["allowed_company_ids"], [self.company.id])
         self.assertEqual(

@@ -1,9 +1,14 @@
 # -*- coding: utf-8 -*-
 from __future__ import annotations
 
+from copy import deepcopy
 from urllib.parse import urlparse
 
 from .navigation_entry_target import build_scene_entry_target
+from .platform_release_gate_summary import (
+    build_platform_release_gate_reference,
+    build_platform_release_gate_summary,
+)
 from ..utils.product_release import runtime_product_identity
 from .request_params import parse_bool
 
@@ -60,6 +65,7 @@ class SystemInitPayloadBuilder:
         "business_config",
         "menu_config",
     )
+    CAPABILITY_GROUP_MEMBER_KEYS = ("key", "group_sequence")
 
     @classmethod
     def source_authority_contract(cls) -> dict:
@@ -694,6 +700,100 @@ class SystemInitPayloadBuilder:
         if compact_validation:
             compact["validation_surface"] = compact_validation
         return compact
+
+    @classmethod
+    def _project_capability_group_members(cls, groups: list | None) -> list[dict]:
+        projected: list[dict] = []
+        for value in groups or []:
+            if not isinstance(value, dict):
+                continue
+            group = dict(value)
+            members = value.get("capabilities")
+            if isinstance(members, list):
+                group["capabilities"] = [
+                    {
+                        key: member.get(key)
+                        for key in cls.CAPABILITY_GROUP_MEMBER_KEYS
+                        if key in member
+                    }
+                    for member in members
+                    if isinstance(member, dict)
+                ]
+            projected.append(group)
+        return projected
+
+    @classmethod
+    def project_user_response_surface(cls, data: dict, *, contract_mode: str) -> dict:
+        """Reduce duplicate startup carriers without mutating backend authority inputs."""
+        if not isinstance(data, dict) or contract_mode != "user":
+            return data
+
+        if isinstance(data.get("capability_groups"), list):
+            data["capability_groups"] = cls._project_capability_group_members(
+                data.get("capability_groups")
+            )
+
+        nav_meta = deepcopy(data.get("nav_meta")) if isinstance(data.get("nav_meta"), dict) else {}
+        edition_runtime = (
+            deepcopy(data.get("edition_runtime"))
+            if isinstance(data.get("edition_runtime"), dict)
+            else {}
+        )
+        diagnostics = edition_runtime.get("diagnostics")
+        navigation_release_gate = nav_meta.get("platform_release_gate")
+        diagnostic_release_gate = (
+            diagnostics.get("platform_release_gate")
+            if isinstance(diagnostics, dict)
+            else {}
+        )
+        release_gate_fact = (
+            navigation_release_gate
+            if isinstance(navigation_release_gate, dict) and navigation_release_gate
+            else diagnostic_release_gate
+            if isinstance(diagnostic_release_gate, dict) and diagnostic_release_gate
+            else {}
+        )
+        has_release_gate_fact = (
+            isinstance(release_gate_fact, dict) and bool(release_gate_fact)
+        )
+        release_summary = build_platform_release_gate_summary(release_gate_fact)
+        if has_release_gate_fact:
+            nav_meta["platform_release_gate"] = release_summary
+        data["nav_meta"] = nav_meta
+
+        navigation = (
+            deepcopy(data.get("navigation"))
+            if isinstance(data.get("navigation"), dict)
+            else {}
+        )
+        scenario_surface = navigation.get("scenario_surface")
+        if isinstance(scenario_surface, dict):
+            scenario_surface.pop("nav", None)
+        navigation_meta = (
+            navigation.get("meta")
+            if isinstance(navigation.get("meta"), dict)
+            else {}
+        )
+        navigation_gate = navigation_meta.get("platform_release_gate")
+        if isinstance(navigation_gate, dict):
+            navigation_gate_summary = build_platform_release_gate_summary(navigation_gate)
+            if "kept_leaf_count" in navigation_gate:
+                navigation_gate_summary["kept_leaf_count"] = navigation_gate.get("kept_leaf_count")
+            navigation_meta["platform_release_gate"] = navigation_gate_summary
+            navigation["meta"] = navigation_meta
+        if navigation:
+            data["navigation"] = navigation
+
+        if (
+            has_release_gate_fact
+            and isinstance(diagnostics, dict)
+            and isinstance(diagnostics.get("platform_release_gate"), dict)
+        ):
+            diagnostics["platform_release_gate"] = build_platform_release_gate_reference(
+                release_summary
+            )
+            data["edition_runtime"] = edition_runtime
+        return data
 
     @classmethod
     def slim_to_minimal_surface(cls, data: dict, *, params: dict | None = None) -> dict:

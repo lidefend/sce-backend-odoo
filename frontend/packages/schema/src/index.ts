@@ -205,7 +205,10 @@ export interface AppInitResponse {
     capability_count?: number;
     state_counts?: Record<string, number>;
     capability_state_counts?: Record<string, number>;
-    capabilities?: Array<Record<string, unknown>>;
+    capabilities?: Array<{
+      key: string;
+      group_sequence?: number;
+    }>;
   }>;
   ext_facts?: {
     product?: {

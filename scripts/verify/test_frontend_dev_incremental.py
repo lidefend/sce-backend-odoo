@@ -3155,6 +3155,16 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
             "docs/architecture/backend_execution_chain_convergence_v1.md",
         ]))
 
+    def test_startup_release_summary_selects_producer_and_preview_consumers(self):
+        targets = set(select_targets([
+            "addons/smart_core/core/platform_release_gate_summary.py",
+        ]))
+
+        self.assertIn("verify.backend.navigation_delivery.unit", targets)
+        self.assertIn("verify.p0.user_navigation_preview.unit", targets)
+        self.assertIn("verify.p0.user_navigation_preview.orm", targets)
+        self.assertIn("verify.p0.user_navigation_preview.runtime", targets)
+
     def test_transaction_outcome_consumers_select_behavioral_checks(self):
         cases = {
             "addons/smart_core/core/http_result_policy.py": {

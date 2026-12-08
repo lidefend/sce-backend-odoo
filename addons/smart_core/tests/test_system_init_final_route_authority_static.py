@@ -127,6 +127,14 @@ class TestSystemInitFinalRouteAuthorityStatic(unittest.TestCase):
             '"route_authority",',
         ):
             self.assertIn(removed, tail)
+        self.assertIn(
+            "SystemInitPayloadBuilder.project_user_response_surface(",
+            tail,
+        )
+        self.assertLess(
+            tail.index("data[\"navigation\"][\"nav\"] = _consumer_nav"),
+            tail.index("SystemInitPayloadBuilder.project_user_response_surface("),
+        )
 
     def test_frontend_consumes_only_navigation(self):
         source = (
