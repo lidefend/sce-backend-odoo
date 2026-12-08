@@ -169,6 +169,67 @@ test('rejects an invalid Scene-ready collection before registry publication', ()
   assertGap(() => decodeSystemInitResponse(payload));
 });
 
+test('rejects Scene-ready rows without a Scene identity', () => {
+  const payload = {
+    ...basePayload(),
+    scene_ready_contract: { scenes: [{ scene: {} }] },
+  };
+  assertGap(() => decodeSystemInitResponse(payload));
+});
+
+test('rejects duplicate Scene-ready identities before registry merge', () => {
+  const payload = {
+    ...basePayload(),
+    scene_ready_contract: {
+      scenes: [
+        { scene: { key: 'workspace.home' } },
+        { page: { scene_key: 'workspace.home' } },
+      ],
+    },
+  };
+  assertGap(() => decodeSystemInitResponse(payload));
+});
+
+test('rejects inconsistent Scene-ready count metadata', () => {
+  const payload = {
+    ...basePayload(),
+    scene_ready_contract: {
+      scenes: [{ scene: { key: 'workspace.home' } }],
+      meta: { scene_count: 2 },
+    },
+  };
+  assertGap(() => decodeSystemInitResponse(payload));
+});
+
+test('rejects an active Scene key outside the Scene-ready collection', () => {
+  const payload = {
+    ...basePayload(),
+    scene_ready_contract: {
+      active_scene_key: 'project.dashboard',
+      scenes: [{ page: { scene_key: 'workspace.home' } }],
+    },
+  };
+  assertGap(() => decodeSystemInitResponse(payload));
+});
+
+test('accepts consistent Scene-ready identity and count metadata', () => {
+  const payload = {
+    ...basePayload(),
+    scene_ready_contract: {
+      active_scene_key: 'workspace.home',
+      scenes: [{ page: { scene_key: 'workspace.home' } }],
+      meta: { scene_count: 1 },
+    },
+  };
+  const result = decodeSystemInitResponse(payload);
+  const ready = result.scene_ready_contract as {
+    active_scene_key?: string;
+    meta?: { scene_count?: number };
+  };
+  assert.equal(ready.active_scene_key, 'workspace.home');
+  assert.equal(ready.meta?.scene_count, 1);
+});
+
 test('predecodes record context and accepts an optional HUD scenario nav mirror', () => {
   const payload = basePayload();
   payload.record_context = {

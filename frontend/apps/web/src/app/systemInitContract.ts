@@ -84,15 +84,63 @@ function decodePageContracts(value: unknown): AppInitResponse['page_contracts'] 
 
 function decodeSceneReadyContract(value: unknown): Record<string, unknown> {
   const source = requireObject(value, '$.scene_ready_contract');
+  const decoded = { ...source };
   if (Object.prototype.hasOwnProperty.call(source, 'scenes')) {
     if (!Array.isArray(source.scenes)) {
       gap('$.scene_ready_contract.scenes', '$.scene_ready_contract.scenes 必须是数组');
     }
+    const seenSceneKeys = new Set<string>();
     source.scenes.forEach((scene, index) => {
-      requireObject(scene, `$.scene_ready_contract.scenes[${index}]`);
+      const path = `$.scene_ready_contract.scenes[${index}]`;
+      const row = requireObject(scene, path);
+      const sceneDescriptor = Object.prototype.hasOwnProperty.call(row, 'scene')
+        ? requireObject(row.scene, `${path}.scene`)
+        : {};
+      const page = Object.prototype.hasOwnProperty.call(row, 'page')
+        ? requireObject(row.page, `${path}.page`)
+        : {};
+      const sceneKey = sceneDescriptor.key;
+      const pageSceneKey = page.scene_key;
+      if (sceneKey !== undefined && typeof sceneKey !== 'string') {
+        gap(`${path}.scene.key`, `${path}.scene.key 必须是字符串`);
+      }
+      if (pageSceneKey !== undefined && typeof pageSceneKey !== 'string') {
+        gap(`${path}.page.scene_key`, `${path}.page.scene_key 必须是字符串`);
+      }
+      const identity = String(sceneKey || pageSceneKey || '').trim();
+      if (!identity) {
+        gap(`${path}.scene.key`, `${path} 必须声明 scene.key 或 page.scene_key`);
+      }
+      if (seenSceneKeys.has(identity)) {
+        gap(`${path}.scene.key`, `${path} 重复声明 Scene 身份 ${identity}`);
+      }
+      seenSceneKeys.add(identity);
     });
+    decoded.scenes = source.scenes;
+    if (Object.prototype.hasOwnProperty.call(source, 'meta')) {
+      const meta = requireObject(source.meta, '$.scene_ready_contract.meta');
+      if (Object.prototype.hasOwnProperty.call(meta, 'scene_count')) {
+        if (!Number.isInteger(meta.scene_count) || Number(meta.scene_count) !== source.scenes.length) {
+          gap(
+            '$.scene_ready_contract.meta.scene_count',
+            '$.scene_ready_contract.meta.scene_count 必须等于 scenes 长度',
+          );
+        }
+      }
+    }
+    const activeSceneKey = source.active_scene_key;
+    if (activeSceneKey !== undefined && typeof activeSceneKey !== 'string') {
+      gap('$.scene_ready_contract.active_scene_key', '$.scene_ready_contract.active_scene_key 必须是字符串');
+    }
+    const normalizedActiveSceneKey = String(activeSceneKey || '').trim();
+    if (normalizedActiveSceneKey && !seenSceneKeys.has(normalizedActiveSceneKey)) {
+      gap(
+        '$.scene_ready_contract.active_scene_key',
+        `$.scene_ready_contract.active_scene_key 未指向已声明 Scene ${normalizedActiveSceneKey}`,
+      );
+    }
   }
-  return source;
+  return decoded;
 }
 
 function applyModeRules(

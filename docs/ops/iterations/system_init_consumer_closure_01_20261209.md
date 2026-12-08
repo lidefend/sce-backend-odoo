@@ -37,9 +37,11 @@ Fields without a baseline Web consumer declare an explicit backend-only reason.
 
 The Schema also declares the exact local-decoder bindings used inside the
 startup boundary. The existing startup decoder now rejects malformed
-Scene-ready collections before Scene registry publication, in addition to the
-already-bound capability, record-context, Page Orchestration, error-state,
-Route Authority and Scenario Surface decoders.
+Scene-ready collections before Scene registry publication, including rows
+without a Scene identity, duplicate identities, inconsistent
+`meta.scene_count`, and an `active_scene_key` outside the delivered collection.
+The same boundary continues to run the capability, record-context, Page
+Orchestration, error-state, Route Authority and Scenario Surface decoders.
 
 ## Validation
 
@@ -64,7 +66,7 @@ The existing `verify.system_init.contract.schema.guard` checks:
 Focused validation:
 
 - `verify.system_init.contract.schema.guard`: 28 tests passed.
-- `verify.frontend.system_init.contract.unit`: 14 tests passed.
+- `verify.frontend.system_init.contract.unit`: 19 tests passed.
 - `verify.frontend.typecheck.strict`: passed.
 - `scripts/ci/test_backend_suite_plan.py`: 95 tests passed.
 
@@ -84,6 +86,6 @@ every top-level object carrier and object-array item declare its
 definitions and Debug inspection carriers, rejecting implicit openness.
 
 The local-decoder hardening raises the guard to 28 tests and binds the existing
-startup decoders to the Schema. The frontend decoder suite rises to 14 tests by
-including a malformed Scene-ready collection that must fail before registry
-publication.
+startup decoders to the Schema. The frontend decoder suite rises to 19 tests by
+making Scene identity, duplicate identity, count metadata and active-Scene
+consistency fail before registry publication instead of silently dropping rows.
