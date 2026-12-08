@@ -6,7 +6,7 @@
   "baseline_sha": "3bc56796a8b672b63fdacf4a7a0d6fac04bb20c1",
   "goal": ".agent/goals/CONTRACT-PAGE-RUNTIME-CLOSURE.yaml",
   "record": "docs/ops/iterations/contract_page_runtime_closure.md",
-  "current_batch": "Close record-free native form creation semantics and Contract V2 consumer initialization",
+  "current_batch": "Close the Contract V2 page runtime chain and register runtime dependency changes in the affected-validation planner",
   "scope": [
     ".agent/active-runs.json",
     ".agent/goals/CONTRACT-PAGE-RUNTIME-CLOSURE.yaml",
@@ -28,6 +28,8 @@
     "scripts/verify/business_entry_matrix_browser.mjs",
     "scripts/verify/business_entry_matrix_model.mjs",
     "scripts/verify/business_entry_matrix_runtime_route.test.mjs",
+    "scripts/verify/frontend_dev_incremental.py",
+    "scripts/verify/test_frontend_dev_incremental.py",
     "requirements-odoo.txt",
     "docs/ops/iterations/contract_page_runtime_closure.md",
     "scripts/verify/unified_page_contract_v2_assembler_guard.py",
@@ -121,6 +123,19 @@
       "receipt": ".runtime/frontend-dev-validation/executions/20261208T204507Z-3265962-302061942/receipt.json"
     },
     {
+      "command": "make verify.frontend.dev.incremental.unit",
+      "status": "passed",
+      "tests": 378,
+      "note": "requirements-odoo.txt now selects the build/runtime workflow owner instead of remaining unmapped."
+    },
+    {
+      "command": "make ci.local.iteration",
+      "status": "passed",
+      "executed_targets": 43,
+      "note": "Final affected responsibility set on the same candidate; runtime dependency selection, P0 producer, frontend consumer and runtime orchestration all passed.",
+      "receipt": ".runtime/frontend-dev-validation/executions/20261208T213514Z-3719500-13057062/receipt.json"
+    },
+    {
       "command": "make ci.local.iteration",
       "status": "passed",
       "executed_targets": 2,
@@ -142,6 +157,6 @@
         }
     ],
   "blockers": [],
-  "next_exact_step": "Commit the probe identity correction, publish the clean candidate, and wait for exact-head required remote CI before protected merge.",
+  "next_exact_step": "Record the final root-cause closure, commit the clean candidate, deploy it through the single daily candidate release entry, run the two affected browser entries, then publish the exact HEAD for required PR CI.",
   "excluded_preexisting_changes": "The worktree was clean at the recorded merged-main baseline."
 }

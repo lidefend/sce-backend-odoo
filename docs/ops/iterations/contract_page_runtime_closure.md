@@ -59,3 +59,26 @@ runtime still exposed two deeper producer/consumer defects:
 The prior `ci.local.iteration` receipt predates this root-cause correction and is
 not reused. The browser result remains the final proof and must be rerun after
 deployment for the project-ledger and project-initiation entries.
+
+## Validation responsibility closure
+
+The first rerun on the rebased candidate exposed a P4 selector gap rather than a
+product failure: `requirements-odoo.txt` was a real Odoo process dependency but
+had no local affected-target owner, so `ci.local.iteration` correctly stopped
+with `unmappedPathCount=1`. The dependency is now grouped with the Docker build
+runtime rule and selects `verify.ci.workflow.contract`; the selector retains
+fail-closed behavior for genuinely unknown paths.
+
+- `make verify.frontend.dev.incremental.unit`: passed, 378 tests, including the
+  new dependency-path ownership assertion.
+- `make ci.local.iteration`: passed, 43 executed targets, 0 blocked targets.
+  The run covered frontend lint/strict typecheck, P0 contract production and
+  consumption, ORM evidence, runtime orchestration, generated-report freshness
+  and governance checks.
+- Generated complexity and split-plan evidence were refreshed through their
+  declared generators after the test-owner change.
+
+The deployed-runtime proof remains intentionally separate: the candidate must
+first be committed and released through `daily.runtime.candidate.release`, then
+the two affected browser entries must be observed against the served revision
+and build identity.
