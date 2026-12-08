@@ -107,7 +107,7 @@ REASON_SCENE_ACTION_BINDING_INVALID = _authority.REASON_SCENE_ACTION_BINDING_INV
 # contract on the delivery face.  Every change to the assembly inputs must
 # re-pin this literal, and scripts/verify/unified_page_contract_v2_assembler_guard.py
 # fails closed on a drift instead of letting the cache hide the change.
-ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v208"
+ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v209"
 
 
 def _create_defaults_fingerprint(env, model_name, params, ui_params):
@@ -923,6 +923,21 @@ class UiContractV2Handler(BaseIntentHandler):
             or ui_params.get("recordId")
             or ""
         ).strip().lower()
+        if not requested_render_profile and not runtime_record_id and requested_record_id != "new":
+            action_view_type = ""
+            if action_id:
+                action = self.env["ir.actions.act_window"].sudo().browse(action_id).exists()
+                if action:
+                    action_view_type = str(
+                        getattr(action, "view_mode", "") or ""
+                    ).split(",", 1)[0].strip().lower()
+            effective_view_type = requested_view_type or action_view_type
+            context = params.get("context") if isinstance(params.get("context"), dict) else {}
+            context_active_id = parse_positive_int(context.get("active_id"), allow_empty=True)[0]
+            if effective_view_type == "form" and not context_active_id:
+                requested_render_profile = "create"
+                params["render_profile"] = "create"
+                ui_params["render_profile"] = "create"
         is_create_request = requested_render_profile == "create" or requested_record_id == "new"
         base_ui_params = projection_base_params(ui_params)
         if is_create_request and requested_record_id != "new":

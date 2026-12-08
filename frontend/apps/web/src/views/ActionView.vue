@@ -1427,6 +1427,7 @@ type ContractActionGroupRaw = {
 };
 const actionId = computed(() => instanceRouteActionId.value || Number(pageContractBootstrap?.value?.actionId || 0));
 const actionMeta = computed(() => session.currentAction);
+const actionContract = ref<ActionViewRuntimeContract | null>(null);
 function resolveActionCollectionScopeContext(): Record<string, unknown> {
   const meta = actionMeta.value as Record<string, unknown> | null;
   const requestContext = meta?.collection_request_context || meta?.request_context;
@@ -1602,7 +1603,6 @@ const contractViewType = ref('');
 const contractReadAllowed = ref(true);
 const contractWarningCount = ref(0);
 const contractDegraded = ref(false);
-const actionContract = ref<ActionViewRuntimeContract | null>(null);
 const actionContentLayoutMode = computed(() => resolveContentLayoutMode({ contractContentLayout: contractContentLayoutMode(actionContract.value), pageKind: 'list' }));
 const resolvedModelRef = ref('');
 const activeGroupByField = ref('');

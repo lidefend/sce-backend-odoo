@@ -1,20 +1,20 @@
 schema_version: 1
 goal:
   id: CONTRACT-PAGE-RUNTIME-CLOSURE
-  title: Close Contract V2 page value projection and collection consumption
+  title: Close Contract V2 page creation semantics and consumer initialization
   status: active
   implementation_authorized: true
   formal_product_layer: P0
-  layer_target: Contract V2 relation values and product-page renderer selection
+  layer_target: Contract V2 native form profile derivation, relation values and product-page initialization
   module:
     - smart_core
     - frontend
   standard_vs_user_specific: platform
   objective: >-
-    Project every Many2one value in Contract V2 mainData as an authoritative
-    identity/display-name pair, and make the Scene product route consume the
-    collection Contract V2 directly through ActionView without entering the
-    legacy ActionViewShell session branch.
+    Derive record-free native form requests from the effective native Action
+    instead of defaulting them to edit, project declared creation defaults as
+    authoritative relation values, and initialize the product-page contract
+    before any scene identity consumer reads it.
   why_here: >-
     Both defects are in the shared Contract V2 producer/consumer boundary.
   why_not_elsewhere:
@@ -29,8 +29,9 @@ goal:
     - business model changes
     - deployment
   acceptance:
-    - Scalar Many2one values in mainData are projected to [id, displayName].
-    - Product collection pages render ActionView directly from Contract V2.
-    - Existing collection route guards reflect the single consumer path.
+    - A record-free form action resolves through the real Scene wrapper as create.
+    - Declared creation defaults reach mainData with authoritative display names.
+    - ActionView initializes its contract store before scene identity consumption.
+    - The affected collection and form entries execute in the deployed runtime.
   run: .agent/runs/CONTRACT-PAGE-RUNTIME-CLOSURE/run.json
   record: docs/ops/iterations/contract_page_runtime_closure.md

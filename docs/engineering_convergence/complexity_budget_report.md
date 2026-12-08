@@ -21,7 +21,7 @@ Generated from repository source files. This report is informational during the 
 | 5295 | Python source | `scripts/verify/business_config_approval_runtime_smoke.py` |
 | 5028 | JavaScript source | `scripts/verify/local_dev_candidate_visual_smoke.mjs` |
 | 4748 | Python source | `addons/smart_core/app_config_engine/services/assemblers/page_assembler.py` |
-| 4595 | Python source | `addons/smart_core/handlers/ui_contract_v2.py` |
+| 4610 | Python source | `addons/smart_core/handlers/ui_contract_v2.py` |
 | 4557 | Python source | `scripts/verify/test_payment_approval_state_machine.py` |
 | 4538 | TypeScript source | `frontend/apps/web/src/app/contracts/v2/schema.ts` |
 | 3967 | Python source | `scripts/ops/daily_runtime_database_duty.py` |
@@ -215,6 +215,7 @@ Generated from repository source files. This report is informational during the 
 | 943 | Python source | `scripts/verify/test_native_view_workflow_action_coverage_guard.py` |
 | 942 | Python source | `scripts/audit/test_verification_lane_coverage.py` |
 | 940 | Python source | `scripts/verify/test_local_quick_evidence.py` |
+| 938 | Python source | `addons/smart_construction_core/tests/test_p0_contract_producer_p0a.py` |
 | 938 | Python source | `addons/smart_core/tests/test_page_assembler_view_orchestration_versions.py` |
 | 932 | TypeScript source | `frontend/apps/web/src/app/presentation/contractFormPresenter.ts` |
 | 921 | Python source | `scripts/verify/test_contract_fidelity_plan_guard.py` |
@@ -228,7 +229,6 @@ Generated from repository source files. This report is informational during the 
 | 897 | Python source | `scripts/ci/test_ci_risk_classifier.py` |
 | 892 | Python source | `addons/smart_core/handlers/business_config_change_set.py` |
 | 886 | Python source | `scripts/verify/release_capability_audit.py` |
-| 881 | Python source | `addons/smart_construction_core/tests/test_p0_contract_producer_p0a.py` |
 | 879 | Python source | `scripts/ci/ci_risk_classifier.py` |
 | 879 | Python source | `scripts/verify/business_oca_runtime_smoke.py` |
 | 878 | Python source | `scripts/release/test_production_release_contract.py` |
@@ -301,7 +301,7 @@ Generated from repository source files. This report is informational during the 
 | 5295 | split_plan_required | Python source | `scripts/verify/business_config_approval_runtime_smoke.py` |
 | 5028 | split_plan_required | JavaScript source | `scripts/verify/local_dev_candidate_visual_smoke.mjs` |
 | 4748 | split_plan_required | Python source | `addons/smart_core/app_config_engine/services/assemblers/page_assembler.py` |
-| 4595 | split_plan_required | Python source | `addons/smart_core/handlers/ui_contract_v2.py` |
+| 4610 | split_plan_required | Python source | `addons/smart_core/handlers/ui_contract_v2.py` |
 | 4557 | split_plan_required | Python source | `scripts/verify/test_payment_approval_state_machine.py` |
 | 4538 | split_plan_required | TypeScript source | `frontend/apps/web/src/app/contracts/v2/schema.ts` |
 | 3967 | split_plan_required | Python source | `scripts/ops/daily_runtime_database_duty.py` |

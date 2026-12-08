@@ -2,27 +2,44 @@
 
 ## Runtime finding
 
-At `6c38c568`, native-delegate navigation reaches the project pages, but two
-remaining runtime defects block user operation:
+At `6c38c568`, native-delegate navigation reaches the project pages, but the
+runtime still exposed two deeper producer/consumer defects:
 
 - Project initiation renders `manager_id` without its authoritative relation
-  display name even though action context supplies a scalar user id.
+  display name even though action context supplies a scalar user id. The
+  handler had treated every request without an explicit profile as `edit`, so
+  the recorded creation defaults never reached the contract.
 - Project ledger collection triggers the legacy `ActionViewShell` session branch
-  and raises a frontend initialization error before record opening.
+  and raises a frontend initialization error before record opening. The direct
+  `ActionView` consumer read `actionContract` from `sceneKey` before that ref was
+  initialized.
 
 ## Batch boundary
 
+- P0 record-free native form semantics: derive `create` only when the effective
+  Action's first view is `form` and there is no record identity or active record.
 - P0 Contract V2 `mainData` relation display projection.
-- P0 product-page collection consumer: use `ActionView` directly from the Scene
-  contract route.
+- P0 product-page consumer initialization: declare the contract ref before scene
+  identity consumption.
 - Focused backend/frontend tests and guards.
 - No ACL, record rule, native action/view, business model or Scene mapping change.
 
 ## Validation
 
 - `make verify.unified_page_contract.v2.runtime`: passed, 192 tests.
+- `make verify.p0_contract_producer.p0a.descriptor_conformance`: passed, 3
+  tests, including the nested `scene_contract` request without a flat
+  `render_profile`.
+- `make verify.node_component_validation.unit`: passed, 235 tests.
 - `make verify.frontend.contract_runtime.guard`: passed, 844 files scanned.
-- `make ci.local.iteration`: passed, 26 affected targets.
+- `make verify.unified_page_contract.v2.assembler`: passed after bumping the
+  assembled cache version and re-pinning its input digest.
+- `make ci.local.iteration`: passed all 35 affected targets; the subsequent
+  `.gitignore`-only affected set passed with 2 executed and 34 reused.
+- `frontend/apps/web` lint and strict typecheck: passed.
+- `frontend/apps/web` production build: passed.
 - `git diff --check`: passed.
 
-The browser result remains the final proof and must be rerun after deployment.
+The prior `ci.local.iteration` receipt predates this root-cause correction and is
+not reused. The browser result remains the final proof and must be rerun after
+deployment for the project-ledger and project-initiation entries.

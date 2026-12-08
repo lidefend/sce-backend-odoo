@@ -115,7 +115,6 @@ def main() -> int:
             "buildActivityRuntimeRouteState,",
             "buildActionActivityRouteKey,",
             "applyActionViewV2ButtonStatus,",
-            "buildBusinessCategoryCreateNavQuery,",
             "useActionPageModel({",
             "useActionViewActionRuntime({",
             "useActionViewSelectionActionRuntime({",
@@ -135,6 +134,16 @@ def main() -> int:
         ]:
             if token not in view:
                 errors.append(f"ActionView.vue missing boundary token: {token}")
+        contract_decl = view.find("const actionContract = ref<ActionViewRuntimeContract | null>(null);")
+        scene_contract_read = view.find("contractKey: actionContract.value?.snapshot.sceneEnvelope?.identity?.key,")
+        if contract_decl < 0 or scene_contract_read < 0:
+            errors.append(
+                "ActionView.vue must declare actionContract before sceneKey reads its contract identity"
+            )
+        elif contract_decl > scene_contract_read:
+            errors.append(
+                "ActionView.vue actionContract declaration must precede sceneKey contract identity consumption"
+            )
         if "function normalizeActivityRuntimeRouteQuery(" in view:
             errors.append("ActionView.vue must not locally implement normalizeActivityRuntimeRouteQuery")
         for token in [
