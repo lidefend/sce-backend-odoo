@@ -11,7 +11,9 @@
     "addons/smart_construction_core/security/ir.model.access.csv",
     "addons/smart_construction_core/tests/test_business_role.py",
     "addons/smart_construction_core/views/support/business_role_views.xml",
-    "docs/ops/iterations/enterprise_role_user_workflow_01_20261208.md"
+    "docs/ops/iterations/enterprise_role_user_workflow_01_20261208.md",
+    "scripts/ops/daily_runtime_frontend_build_align.py",
+    "scripts/ops/test_daily_runtime_frontend_build_align.py"
   ],
   "environment": {
     "kind": "runtime",

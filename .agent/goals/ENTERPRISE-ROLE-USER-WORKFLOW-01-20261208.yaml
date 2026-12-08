@@ -35,6 +35,8 @@ goal:
     - addons/smart_construction_core/tests/test_business_role.py
     - addons/smart_construction_core/views/support/business_role_views.xml
     - docs/ops/iterations/enterprise_role_user_workflow_01_20261208.md
+    - scripts/ops/daily_runtime_frontend_build_align.py
+    - scripts/ops/test_daily_runtime_frontend_build_align.py
   acceptance:
     - enterprise administrators can customize a product-default role and publish the new business duties
     - the role page shows the affected assigned-user count and applies current duties without exposing versions

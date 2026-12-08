@@ -190,7 +190,7 @@ class DailyRuntimeFrontendBuildAlignTests(unittest.TestCase):
             "verify.frontend.build",
             "frontend_build_fingerprint.sh",
             "NODE_OPTIONS",
-            "--max-old-space-size=1536",
+            "--max-old-space-size=3072",
             "FRONTEND_BUILD_SHA256",
             "build-info.json",
             "SC_DEPLOY_ENV",
