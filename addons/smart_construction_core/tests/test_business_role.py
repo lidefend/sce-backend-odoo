@@ -123,7 +123,7 @@ class TestBusinessRole(BusinessTransactionCase):
             ).id,
         )
         self.assertEqual(version.role_id, role)
-        self.assertFalse(declared_menu.active)
+        self.assertTrue(declared_menu.active)
         self.assertEqual(declared_menu.action, declared_action)
 
         from odoo.addons.smart_core.core.navigation_entry_target import (
