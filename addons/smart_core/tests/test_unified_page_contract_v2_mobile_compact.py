@@ -792,6 +792,33 @@ class TestUnifiedPageContractV2MobileCompact(unittest.TestCase):
         self.assertEqual(data_contract["mainData"]["phase_key"], "initiation")
         self.assertEqual(trimmed["statusContract"]["globalStatus"]["pageAuth"], "edit")
 
+    def test_main_data_many2one_values_receive_authoritative_labels(self):
+        class _Record:
+            display_name = "项目经理"
+
+            def exists(self):
+                return self
+
+        class _Env:
+            def __contains__(self, model):
+                return model == "res.users"
+
+            def __getitem__(self, model):
+                self.asserted_model = model
+                return types.SimpleNamespace(browse=lambda record_id: _Record())
+
+        projected = assembler._project_default_relation_values(
+            {"manager_id": 43, "user_id": [44, "已有名称"]},
+            fields_by_name={
+                "manager_id": {"type": "many2one", "relation": "res.users"},
+                "user_id": {"type": "many2one", "relation": "res.users"},
+            },
+            model="project.project",
+            fact_env=_Env(),
+        )
+        self.assertEqual(projected["manager_id"], [43, "项目经理"])
+        self.assertEqual(projected["user_id"], [44, "已有名称"])
+
     def test_ui_contract_v2_edit_form_page_auth_follows_write_permission(self):
         source = {
             "model": "project.project",

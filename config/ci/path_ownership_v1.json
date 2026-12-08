@@ -2,6 +2,36 @@
   "schema_version": "ci-path-ownership/v1",
   "categories": [
     {
+      "id": "odoo_runtime_dependency_manifest",
+      "patterns": [
+        "requirements-odoo.txt"
+      ],
+      "risk": "high",
+      "frontend": false,
+      "backend": false,
+      "backend_runtime": false,
+      "control_plane": true,
+      "tool_checks": [
+        "verify.ci.workflow.contract"
+      ],
+      "local_targeted": true
+    },
+    {
+      "id": "repository_ignore_policy",
+      "patterns": [
+        ".gitignore"
+      ],
+      "risk": "standard",
+      "frontend": false,
+      "backend": false,
+      "backend_runtime": false,
+      "control_plane": true,
+      "tool_checks": [
+        "verify.pr.push.unit"
+      ],
+      "local_targeted": true
+    },
+    {
       "id": "system_init_v2_backend",
       "patterns": [
         "addons/smart_core/core/system_init_contract_schema.py",

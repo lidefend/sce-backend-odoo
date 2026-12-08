@@ -2516,7 +2516,12 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
                 ])
 
     def test_build_and_test_isolation_select_existing_tool_owners(self):
-        self.assertEqual(select_targets(["Dockerfile"]), ["verify.ci.workflow.contract"])
+        for path in ("Dockerfile", "requirements-odoo.txt"):
+            with self.subTest(path=path):
+                self.assertEqual(
+                    select_targets([path]),
+                    ["verify.ci.workflow.contract"],
+                )
         self.assertEqual(select_targets(["docker-compose.test-isolation.yml"]), [
             "verify.ci.workflow.contract", "verify.local.development_lifecycle.unit",
         ])

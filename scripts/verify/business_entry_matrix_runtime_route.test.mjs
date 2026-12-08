@@ -14,6 +14,7 @@ import {
   loadOverlay,
   matrixSucceeded,
   negativePlanByCandidate,
+  observedContractIdentity,
   recordedEntryStatus,
   runtimeRoleSceneTarget,
   sceneBehaviour,
@@ -111,6 +112,41 @@ check(
   null,
   'an action-bearing scene cannot be accepted as the actionless carrier',
 );
+
+const sceneListIdentity = observedContractIdentity(
+  { source_type: 'scene_contract', scene_key: 'entry.project.list' },
+  {
+    pageInfo: { pageId: 'project.project.list', sceneKey: 'project.project.list', model: 'project.project', viewType: 'list' },
+    sceneEnvelope: {
+      nativeTarget: { actionId: 591, menuId: 382, model: 'project.project' },
+    },
+    statusContract: { globalStatus: { effectiveRecordCapabilities: { create: false, write: true } } },
+  },
+);
+check(sceneListIdentity.action_id, 591, 'a scene list contract supplies its native action identity');
+check(sceneListIdentity.menu_id, 382, 'a scene list contract supplies its native menu identity');
+check(sceneListIdentity.model, 'project.project', 'a scene list contract supplies its model identity');
+check(sceneListIdentity.op, 'action_open', 'a scene list contract is classified without a flat request op');
+
+const sceneFormIdentity = observedContractIdentity(
+  { source_type: 'scene_contract', scene_key: 'entry.project.initiation' },
+  {
+    pageInfo: { pageId: 'project.project.form', sceneKey: 'project.project.form', model: 'project.project', viewType: 'form' },
+    sceneEnvelope: {
+      nativeTarget: { actionId: 796, menuId: 379, model: 'project.project' },
+    },
+    dataContract: {
+      dataMeta: {
+        sourceContext: { renderProfile: 'create', context: { default_manager_id: 48 } },
+      },
+    },
+  },
+);
+check(sceneFormIdentity.action_id, 796, 'a scene form contract supplies its native action identity');
+check(sceneFormIdentity.model, 'project.project', 'a scene form contract supplies its model identity');
+check(sceneFormIdentity.view_type, 'form', 'a scene form contract supplies its view identity');
+check(sceneFormIdentity.render_profile, 'create', 'a scene form contract supplies its render profile');
+check(sceneFormIdentity.op, 'model', 'a scene form contract is classified as a model contract');
 
 const contextualScene = declaredRowSceneNavigation([{
   action_id: 676,

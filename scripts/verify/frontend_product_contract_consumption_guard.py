@@ -123,7 +123,7 @@ def main() -> int:
         "loadSceneContractV2(",
         "providePageContractBootstrap(",
         "resolvePageContractRenderKind(",
-        "<ActionViewShell",
+        "<ActionView",
         "<ContractFormPage",
     ]
     required_workbench_tokens = [

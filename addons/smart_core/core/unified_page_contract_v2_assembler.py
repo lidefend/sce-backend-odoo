@@ -2709,6 +2709,14 @@ def _assemble_ui_contract(
     source_record = _dict(source.get("record"))
     if source_record:
         contract["dataContract"]["mainData"].update(deepcopy(source_record))
+    main_data = _dict(contract["dataContract"].get("mainData"))
+    projected_main_data = _project_default_relation_values(
+        main_data,
+        fields_by_name=fields_by_name,
+        model=model,
+        fact_env=fact_env,
+    )
+    contract["dataContract"]["mainData"] = projected_main_data
     _decorate_button_display_labels(
         contract["layoutContract"]["containerTree"],
         contract["dataContract"]["mainData"],

@@ -304,6 +304,7 @@
     "refactor/role-capability-menu-authority-20261207": ".agent/runs/ROLE-CAPABILITY-MENU-AUTHORITY-01-20261207/run.json",
     "refactor/scene-diagnosis-boundary-20261105": ".agent/runs/SCENE-DIAGNOSIS-BOUNDARY-20261105/run.json",
     "release/daily-main-mode-20261124": ".agent/runs/USER-BARRIERLESS-CLOSURE-20261125/run.json",
-    "release/deployment-architecture-01-20261130": ".agent/runs/PLATFORM-NAMESPACE-ENROLLMENT-01-20261130/run.json"
+    "release/deployment-architecture-01-20261130": ".agent/runs/PLATFORM-NAMESPACE-ENROLLMENT-01-20261130/run.json",
+    "fix/contract-page-runtime-closure": ".agent/runs/CONTRACT-PAGE-RUNTIME-CLOSURE/run.json"
   }
 }

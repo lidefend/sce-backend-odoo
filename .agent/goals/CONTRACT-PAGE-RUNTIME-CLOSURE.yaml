@@ -1,0 +1,37 @@
+schema_version: 1
+goal:
+  id: CONTRACT-PAGE-RUNTIME-CLOSURE
+  title: Close Contract V2 page creation semantics and consumer initialization
+  status: active
+  implementation_authorized: true
+  formal_product_layer: P0
+  layer_target: Contract V2 native form profile derivation, relation values and product-page initialization
+  module:
+    - smart_core
+    - frontend
+  standard_vs_user_specific: platform
+  objective: >-
+    Derive record-free native form requests from the effective native Action
+    instead of defaulting them to edit, project declared creation defaults as
+    authoritative relation values, and initialize the product-page contract
+    before any scene identity consumer reads it.
+  why_here: >-
+    Both defects are in the shared Contract V2 producer/consumer boundary.
+  why_not_elsewhere:
+    - Industry modules must not patch relation labels or page renderer choice.
+    - Native ACL and business models are unchanged.
+  blast_radius: >-
+    Contract V2 relation value projection and `/p/:sceneKey` collection renderer
+    selection. No permission, schema, persistence or native view change.
+  exclusions:
+    - ACL or record-rule changes
+    - new Scene mappings
+    - business model changes
+    - deployment
+  acceptance:
+    - A record-free form action resolves through the real Scene wrapper as create.
+    - Declared creation defaults reach mainData with authoritative display names.
+    - ActionView initializes its contract store before scene identity consumption.
+    - The affected collection and form entries execute in the deployed runtime.
+  run: .agent/runs/CONTRACT-PAGE-RUNTIME-CLOSURE/run.json
+  record: docs/ops/iterations/contract_page_runtime_closure.md
