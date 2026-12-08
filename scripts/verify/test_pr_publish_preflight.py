@@ -121,6 +121,7 @@ pr.create: pr.publish.preflight
         self.assertIsNotNone(block)
         recipe = block.group()
         self.assertIn("verify.ci.backend_plan.exact", recipe)
+        self.assertIn("verify.unified_page_contract.v2.assembler", recipe)
         self.assertIn("PR_BACKEND_PLAN_BASE", recipe)
         self.assertIn("PR_BACKEND_PLAN_HEAD", recipe)
 

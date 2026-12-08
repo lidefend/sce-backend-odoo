@@ -27,6 +27,7 @@ goal:
     - addons/smart_core/handlers/execute_button.py
     - addons/smart_core/tests/test_navigation_entry_target.py
     - addons/smart_core/tests/test_execute_button_server_action_boundaries.py
+    - addons/smart_core/handlers/ui_contract_v2.py
     - frontend/apps/web/src/pages/ContractFormPage.vue
     - frontend/apps/web/src/pages/contractForm/useActionResponseNavigation.ts
     - frontend/apps/web/src/pages/contractForm/actionContract.ts
@@ -37,6 +38,7 @@ goal:
     - make/ci.mk
     - make/codex.mk
     - scripts/verify/test_pr_publish_preflight.py
+    - scripts/verify/unified_page_contract_v2_assembler_guard.py
     - docs/ops/iterations/enterprise_button_scene_identity_01_20261208.md
   acceptance:
     - execute_button emits the current Scene key in every entry_target

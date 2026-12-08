@@ -514,6 +514,7 @@ pr.publish.preflight: guard.prod.forbid
 	  $(MAKE) --no-print-directory verify.ci.backend_plan.exact \
 	    BACKEND_PLAN_BASE="$(PR_BACKEND_PLAN_BASE)" \
 	    BACKEND_PLAN_HEAD="$(PR_BACKEND_PLAN_HEAD)"; \
+	  $(MAKE) --no-print-directory verify.unified_page_contract.v2.assembler; \
 	fi
 	@case "$(PR_PUBLISH_MODE)" in \
 	  merge) \

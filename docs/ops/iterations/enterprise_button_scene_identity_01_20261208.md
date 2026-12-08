@@ -46,3 +46,5 @@ record 路由若未声明 Scene，只继承当前已准入路由的 Scene，不�
 `pr.publish.preflight` 对含后端路径的候选自动回放
 `verify.ci.backend_plan.exact`，使真实 diff 的 planner 结果成为发布前置条件，
 不再依赖执行者记得单独运行静态选测单测。
+同一预检同时执行 `verify.unified_page_contract.v2.assembler`，后端契约输入变化
+若未同步重钉 `ASSEMBLED_CACHE_INPUTS_SHA256` 和缓存版本，将禁止推送。
