@@ -224,6 +224,59 @@ def mode_rule_errors(schema: dict) -> list[str]:
     return errors
 
 
+def object_policy_errors(schema: dict) -> list[str]:
+    errors: list[str] = []
+    definitions = schema.get("$defs") or {}
+
+    def require_explicit(rule: dict, path: str) -> None:
+        policy = rule.get("additionalProperties", "<missing>")
+        if policy == "<missing>":
+            errors.append(f"{path} must declare additionalProperties explicitly")
+        elif not isinstance(policy, (bool, dict)):
+            errors.append(f"{path}.additionalProperties must be boolean or a schema object")
+
+    def check_reference(rule: dict, path: str) -> bool:
+        reference = rule.get("$ref")
+        if not isinstance(reference, str):
+            return False
+        prefix = "#/$defs/"
+        if not reference.startswith(prefix):
+            errors.append(f"{path} uses unsupported schema reference {reference}")
+            return True
+        name = reference[len(prefix):]
+        definition = definitions.get(name)
+        if not isinstance(definition, dict):
+            errors.append(f"{path} references unknown definition {name}")
+            return True
+        require_explicit(definition, f"$defs.{name}")
+        return True
+
+    def check_property(rule: dict, path: str) -> None:
+        if check_reference(rule, path):
+            return
+        raw_type = rule.get("type")
+        types = {raw_type} if isinstance(raw_type, str) else set(raw_type or [])
+        if "object" in types:
+            require_explicit(rule, path)
+        if "array" in types and isinstance(rule.get("items"), dict):
+            item = rule["items"]
+            item_type = item.get("type")
+            item_types = {item_type} if isinstance(item_type, str) else set(item_type or [])
+            if "object" in item_types or "$ref" in item:
+                check_property(item, f"{path}.items")
+
+    for name, rule in (schema.get("properties") or {}).items():
+        if not isinstance(rule, dict):
+            continue
+        path = f"$.{name}"
+        check_property(rule, path)
+        if name == "startup_inspect":
+            for child_name, child_rule in (rule.get("properties") or {}).items():
+                if isinstance(child_rule, dict):
+                    check_property(child_rule, f"{path}.{child_name}")
+    return errors
+
+
 def collect_errors(root: Path = ROOT) -> list[str]:
     errors: list[str] = []
     schema_path = root / SCHEMA_PATH.relative_to(ROOT)
@@ -295,6 +348,7 @@ def collect_errors(root: Path = ROOT) -> list[str]:
         errors.append("scenario_surface.nav must remain an array")
     errors.extend(client_boundary_errors(schema, root))
     errors.extend(mode_rule_errors(schema))
+    errors.extend(object_policy_errors(schema))
 
     decoder = decoder_path.read_text(encoding="utf-8")
     for required_text in (

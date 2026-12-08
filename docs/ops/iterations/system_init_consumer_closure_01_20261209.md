@@ -54,7 +54,7 @@ The existing `verify.system_init.contract.schema.guard` checks:
 
 Focused validation:
 
-- `verify.system_init.contract.schema.guard`: 22 tests passed.
+- `verify.system_init.contract.schema.guard`: 27 tests passed.
 - `verify.frontend.system_init.contract.unit`: 13 tests passed.
 - `verify.frontend.typecheck.strict`: passed.
 - `scripts/ci/test_backend_suite_plan.py`: 95 tests passed.
@@ -68,3 +68,8 @@ and verifies:
 - Debug and HUD mode carriers can coexist;
 - Debug+HUD still fails when required HUD carriers are absent;
 - governance-only consumer metadata is absent from the browser runtime constant.
+
+The object-policy hardening raises the SystemInit guard to 27 tests and makes
+every top-level object carrier and object-array item declare its
+`additionalProperties` policy explicitly. It also checks referenced object
+definitions and Debug inspection carriers, rejecting implicit openness.

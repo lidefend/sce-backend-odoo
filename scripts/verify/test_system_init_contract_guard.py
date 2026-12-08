@@ -73,6 +73,22 @@ export interface AppInitResponse {
         errors = guard.mode_rule_errors(schema)
         self.assertTrue(any("contract mode user differs" in error for error in errors), errors)
 
+    def test_object_carriers_require_explicit_additional_properties_policy(self):
+        schema = copy.deepcopy(self.schema())
+        schema["properties"]["nav_meta"].pop("additionalProperties")
+        errors = guard.object_policy_errors(schema)
+        self.assertTrue(any("$.nav_meta must declare additionalProperties" in error for error in errors), errors)
+
+        schema = copy.deepcopy(self.schema())
+        schema["properties"]["record_context"]["additionalProperties"] = "open"
+        errors = guard.object_policy_errors(schema)
+        self.assertTrue(any("must be boolean or a schema object" in error for error in errors), errors)
+
+        schema = copy.deepcopy(self.schema())
+        schema["$defs"]["version"].pop("additionalProperties")
+        errors = guard.object_policy_errors(schema)
+        self.assertTrue(any("$defs.version must declare additionalProperties" in error for error in errors), errors)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -49,36 +49,47 @@ properties:
     $ref: '#/$defs/defaultRoute'
   nav_meta:
     type: object
+    additionalProperties: true
   navigation:
     $ref: '#/$defs/navigation'
   user:
     $ref: '#/$defs/user'
   record_context:
     type: object
+    additionalProperties: true
   role_surface:
     type: object
+    additionalProperties: true
   role_surface_map:
     type: object
+    additionalProperties: true
   role_surface_provider_meta:
     type: object
+    additionalProperties: true
   feature_flags:
     type: object
+    additionalProperties: true
   intents:
     type: array
     items:
       type: string
   ext_facts:
     type: object
+    additionalProperties: true
   scenes:
     type: array
     items:
       type: object
+      additionalProperties: true
   scene_ready_contract:
     type: object
+    additionalProperties: true
   page_contracts:
     type: object
+    additionalProperties: true
   workspace_home:
     type: object
+    additionalProperties: true
   workspace_home_ref:
     $ref: '#/$defs/workspaceHomeRef'
   scene_channel:
@@ -89,53 +100,70 @@ properties:
       - "null"
   scene_action_surface_strategy:
     type: object
+    additionalProperties: true
   version:
     $ref: '#/$defs/version'
   init_meta:
     type: object
+    additionalProperties: true
   dictionary_data_meta:
     type: object
+    additionalProperties: true
   edition_runtime:
     type: object
+    additionalProperties: true
   scene_channel_selector:
     type: string
   scene_channel_source_ref:
     type: string
   scene_diagnostics:
     type: object
+    additionalProperties: true
   hud:
     type: object
+    additionalProperties: true
   startup_inspect:
     type: object
     required: [scene_governance]
     properties:
       scene_governance:
         type: object
+        additionalProperties: true
       nav_meta:
         type: object
+        additionalProperties: true
       delivery_policy:
         type: object
+        additionalProperties: true
       scene_nav_meta:
         type: object
+        additionalProperties: true
       asset_binding:
         type: object
+        additionalProperties: true
       scene_diagnostics:
         type: object
+        additionalProperties: true
     additionalProperties: false
   role_entries:
     type: array
     items:
       type: object
+      additionalProperties: true
   home_blocks:
     type: array
     items:
       type: object
+      additionalProperties: true
   semantic_runtime:
     type: object
+    additionalProperties: true
   released_scene_semantic_surface:
     type: object
+    additionalProperties: true
   scene_validation_recovery_strategy:
     type: object
+    additionalProperties: true
 allOf:
   - if:
       properties:
