@@ -15,6 +15,10 @@ SCHEMA_TS_PATH = ROOT / "frontend" / "packages" / "schema" / "src" / "index.ts"
 DECODER_PATH = ROOT / "frontend" / "apps" / "web" / "src" / "app" / "systemInitContract.ts"
 SESSION_PATH = ROOT / "frontend" / "apps" / "web" / "src" / "stores" / "session.ts"
 HANDLER_PATH = ROOT / "addons" / "smart_core" / "handlers" / "system_init.py"
+NESTED_TS_BINDINGS = {
+    "SystemInitScenarioSurface": "scenarioSurface",
+    "SystemInitVersion": "version",
+}
 
 
 def _interface_fields(text: str, name: str) -> set[str]:
@@ -93,12 +97,40 @@ def collect_errors(root: Path = ROOT) -> list[str]:
         errors.append(f"AppInitResponse missing schema fields: {missing_ts}")
     if extra_ts:
         errors.append(f"AppInitResponse declares fields absent from schema: {extra_ts}")
+    schema_ts_text = schema_ts_path.read_text(encoding="utf-8")
+    definitions = schema.get("$defs") or {}
+    for interface_name, definition_name in NESTED_TS_BINDINGS.items():
+        definition = definitions.get(definition_name) or {}
+        schema_fields = set((definition.get("properties") or {}).keys())
+        try:
+            ts_fields = _interface_fields(schema_ts_text, interface_name)
+        except ValueError as exc:
+            errors.append(str(exc))
+            continue
+        if schema_fields != ts_fields:
+            errors.append(
+                f"{interface_name} nested fields differ from $defs.{definition_name}: "
+                f"schema={sorted(schema_fields)} ts={sorted(ts_fields)}"
+            )
+    route_authority = definitions.get("routeAuthority") or {}
+    route_source = ((route_authority.get("properties") or {}).get("source") or {})
+    if route_source.get("const") != "delivery_engine.route_authority":
+        errors.append("route_authority.source must remain delivery_engine.route_authority")
+    scenario_nav = (
+        ((definitions.get("scenarioSurface") or {}).get("properties") or {}).get("nav") or {}
+    )
+    if scenario_nav.get("type") != "array":
+        errors.append("scenario_surface.nav must remain an array")
 
     decoder = decoder_path.read_text(encoding="utf-8")
     for required_text in (
         "SYSTEM_INIT_V2_CONTRACT.required",
         "SYSTEM_INIT_V2_CONTRACT.allowed",
         "SYSTEM_INIT_V2_CONTRACT.contractModes",
+        "requireStructuredStartupCapabilities",
+        "decodeRecordContextContract",
+        "decodePageOrchestrationContract",
+        "requireErrorStateContract",
         "normalizeRouteAuthorityContract",
         "parseScenarioSurface",
     ):

@@ -199,7 +199,7 @@ export interface AppInitResponse {
   /** Runtime product identity projected by system.init; no frontend build fallback. */
   product_version: string;
   source_revision: string;
-  capabilities: Array<string | {
+  capabilities: Array<{
     key: string;
     label?: string;
     state?: string;
@@ -311,13 +311,7 @@ export interface AppInitResponse {
     source: string;
     nav: NavNode[];
     route_authority: Record<string, unknown>;
-    scenario_surface?: {
-      ok: boolean;
-      tree: {
-        centers: Array<Record<string, unknown>>;
-      };
-      diagnostics?: Record<string, unknown>;
-    };
+    scenario_surface?: SystemInitScenarioSurface;
     contextual_routes?: Array<Record<string, unknown>>;
     integrity: {
       visible_action_count: number;
@@ -369,6 +363,15 @@ export interface AppInitResponse {
   semantic_runtime?: Record<string, unknown>;
   released_scene_semantic_surface?: Record<string, unknown>;
   scene_validation_recovery_strategy?: Record<string, unknown>;
+}
+
+export interface SystemInitScenarioSurface {
+  ok: boolean;
+  tree: {
+    centers: Array<Record<string, unknown>>;
+  };
+  diagnostics?: Record<string, unknown>;
+  nav?: Array<Record<string, unknown>>;
 }
 
 export interface RecordContextOption {

@@ -1249,7 +1249,11 @@ class SystemInitHandler(BaseIntentHandler):
             }
         build_mode = SystemInitPayloadBuilder.resolve_build_mode(params)
         with_tokens = _parse_with_tokens(params.get("with"))
-        include_workspace_home = parse_bool(params.get("with_preload"), False) or "workspace_home" in with_tokens
+        include_workspace_home = (
+            build_mode == SystemInitPayloadBuilder.BUILD_MODE_PRELOAD
+            or parse_bool(params.get("with_preload"), False)
+            or "workspace_home" in with_tokens
+        )
         startup_timings_ms: dict[str, int] = {}
         startup_subtimings_ms: dict[str, dict[str, int]] = {}
 

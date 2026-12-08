@@ -7,7 +7,7 @@ function basePayload() {
   return {
     product_version: '17.0.0',
     source_revision: 'a'.repeat(40),
-    capabilities: ['system.init'],
+    capabilities: [{ key: 'system.init', state: 'READY', capability_state: 'allow' }],
     capability_groups: [],
     contract_mode: 'user',
     default_route: { scene_key: 'workspace.home', route: '/' },
@@ -83,6 +83,11 @@ test('rejects unknown top-level fields', () => {
   assertGap(() => decodeSystemInitResponse(payload));
 });
 
+test('rejects malformed capability rows before session application', () => {
+  const payload = { ...basePayload(), capabilities: ['system.init'] };
+  assertGap(() => decodeSystemInitResponse(payload));
+});
+
 test('rejects HUD carriers in user mode', () => {
   const payload = { ...basePayload(), hud: { trace_id: 'trace' } };
   assertGap(() => decodeSystemInitResponse(payload));
@@ -116,4 +121,42 @@ test('rejects principal-mismatched route authority', () => {
   const payload = basePayload();
   payload.navigation.route_authority.principal_scope.company_id = 2;
   assertGap(() => decodeSystemInitResponse(payload));
+});
+
+test('rejects a non-authoritative route authority source', () => {
+  const payload = basePayload();
+  (payload.navigation.route_authority as { source: string }).source = 'other';
+  assertGap(() => decodeSystemInitResponse(payload));
+});
+
+test('rejects invalid nested page orchestration before state consumption', () => {
+  const payload = {
+    ...basePayload(),
+    page_contracts: {
+      pages: {
+        home: {
+          page_orchestration: {
+            contract_version: '9.9.9',
+            schema_version: '9.9.9',
+          },
+        },
+      },
+    },
+  };
+  assertGap(() => decodeSystemInitResponse(payload));
+});
+
+test('predecodes record context and accepts an optional HUD scenario nav mirror', () => {
+  const payload = basePayload();
+  payload.record_context = {
+    company_id: 1,
+    selector: { limit: 20 },
+  } as typeof payload.record_context;
+  payload.navigation.scenario_surface = {
+    ...payload.navigation.scenario_surface,
+    nav: [{ scene_key: 'workspace.home' }],
+  };
+  const result = decodeSystemInitResponse(payload);
+  assert.equal(result.record_context?.company_id, 1);
+  assert.deepEqual(result.navigation.scenario_surface?.nav, [{ scene_key: 'workspace.home' }]);
 });

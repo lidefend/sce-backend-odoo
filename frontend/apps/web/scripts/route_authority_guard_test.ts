@@ -21,7 +21,7 @@ function assertGap(run: () => unknown) {
 const raw = {
   contract_version: '2.0.0',
   schema_version: '2.0.0',
-  source: 'test',
+  source: 'delivery_engine.route_authority',
   principal_scope: { user_id: 7, company_id: 3, role_code: 'pm' },
   primary_actions: [],
   role_home_actions: [],
@@ -58,6 +58,7 @@ const contract = normalizeRouteAuthorityContract(raw);
 assert.ok(contract);
 assertGap(() => normalizeRouteAuthorityContract({ ...raw, contract_version: 'route_authority.v1' }));
 assertGap(() => normalizeRouteAuthorityContract({ ...raw, schema_version: '1.0.0' }));
+assertGap(() => normalizeRouteAuthorityContract({ ...raw, source: 'test' }));
 assertGap(() => normalizeRouteAuthorityContract({ ...raw, primary_actions: ['not-an-entry'] }));
 try {
   normalizeRouteAuthorityContract({

@@ -38,9 +38,7 @@ properties:
   capabilities:
     type: array
     items:
-      anyOf:
-        - type: string
-        - $ref: '#/$defs/capability'
+      $ref: '#/$defs/capability'
   capability_groups:
     type: array
     items:
@@ -404,8 +402,7 @@ $defs:
       schema_version:
         const: 2.0.0
       source:
-        type: string
-        minLength: 1
+        const: delivery_engine.route_authority
       principal_scope:
         type: object
         required: [user_id, company_id, role_code]

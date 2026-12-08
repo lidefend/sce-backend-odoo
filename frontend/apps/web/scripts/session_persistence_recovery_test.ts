@@ -90,7 +90,7 @@ const startupResponse = (companyId = 3) => ({
     route_authority: {
       contract_version: '2.0.0',
       schema_version: '2.0.0',
-      source: 'session-persistence-recovery-test',
+      source: 'delivery_engine.route_authority',
       principal_scope: { user_id: 7, company_id: companyId, role_code: '' },
       primary_actions: [],
       role_home_actions: [],

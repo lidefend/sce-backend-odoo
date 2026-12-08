@@ -65,13 +65,14 @@ directory.
 
 ## Validation
 
-- `verify.system_init.contract.schema.guard`: passed, 8 backend tests,
+- `verify.system_init.contract.schema.guard`: passed, 10 backend tests,
   2 guard tests and 7 registry tests.
-- `verify.frontend.system_init.contract.unit`: passed, 8 decoder tests.
+- `verify.frontend.system_init.contract.unit`: passed, 12 decoder tests.
 - `verify.frontend.typecheck.strict`: passed.
 - Odoo HTTP `TestIntentSmoke.test_system_init_intent`: passed on minimal
   `smart_core` installation.
-- Odoo HTTP preload, debug and HUD contract tests: passed.
+- Odoo HTTP preload, explicit preload, debug and HUD contract tests: passed,
+  14 tests.
 - `verify.backend.navigation_delivery.unit`: passed.
 - `verify.frontend.navigation_shell.unit`: passed.
 - `verify.frontend.lint.src`: passed.
@@ -97,3 +98,25 @@ The ORM target is now owned by `backend_suite`; the backend impact tool checks
 retain only offline schema and frontend decoder tests. A focused planner
 regression test prevents the host-only ORM target from returning to
 `TOOL_CHECKS`.
+
+## Review corrections
+
+The independent review identified four follow-up gaps. All four are resolved in
+this batch:
+
+1. Startup decoding now runs capability-row, Record Context, Page
+   Orchestration and error-state local decoders before Session applies any
+   response state. Invalid nested page contracts therefore fail closed before
+   the decoded page map can be published.
+2. `SystemInitScenarioSurface` declares the optional HUD `nav` mirror, and the
+   contract guard compares nested Scenario Surface and version fields against
+   their YAML definitions.
+3. Explicit `build_mode=preload` now implies `workspace_home` both while
+   assembling the response and while projecting the startup surface. The
+   behavior has pure-unit and real HTTP coverage.
+4. Route Authority source is restored to the fixed authority
+   `delivery_engine.route_authority` in YAML, TypeScript and runtime decoding.
+
+Capability entries are now consistently structured objects. The preceding
+Schema/TypeScript allowance for string carriers contradicted the existing
+fail-closed Session validator and has been removed.

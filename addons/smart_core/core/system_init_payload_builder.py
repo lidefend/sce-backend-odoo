@@ -361,7 +361,11 @@ class SystemInitPayloadBuilder:
         params = params if isinstance(params, dict) else {}
         resolved_build_mode = build_mode or cls.resolve_build_mode(params)
         with_tokens = cls._parse_with_tokens(params.get("with"))
-        include_workspace_home = parse_bool(params.get("with_preload"), False) or "workspace_home" in with_tokens
+        include_workspace_home = (
+            resolved_build_mode == cls.BUILD_MODE_PRELOAD
+            or parse_bool(params.get("with_preload"), False)
+            or "workspace_home" in with_tokens
+        )
         include_capabilities = True
         include_scenes = True
 

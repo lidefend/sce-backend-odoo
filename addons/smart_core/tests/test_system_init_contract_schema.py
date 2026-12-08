@@ -37,7 +37,11 @@ def base_payload():
     return {
         "product_version": "17.0.0",
         "source_revision": "a" * 40,
-        "capabilities": ["system.init"],
+        "capabilities": [{
+            "key": "system.init",
+            "state": "READY",
+            "capability_state": "allow",
+        }],
         "capability_groups": [],
         "contract_mode": "user",
         "default_route": {"scene_key": "workspace.home", "route": "/"},
@@ -104,6 +108,18 @@ class TestSystemInitContractSchema(unittest.TestCase):
     def test_user_boot_fixture_is_valid(self):
         self.assertEqual(self.validate(base_payload()), [])
 
+    def test_capability_string_carrier_is_rejected(self):
+        payload = base_payload()
+        payload["capabilities"] = ["system.init"]
+        errors = self.validate(payload)
+        self.assertTrue(any("$.capabilities[0]" in error for error in errors), errors)
+
+    def test_route_authority_source_is_fixed(self):
+        payload = base_payload()
+        payload["navigation"]["route_authority"]["source"] = "other"
+        errors = self.validate(payload)
+        self.assertTrue(any("delivery_engine.route_authority" in error for error in errors), errors)
+
     def test_unknown_top_level_field_fails_closed(self):
         payload = base_payload()
         payload["legacy_scene_version"] = "v1"
@@ -124,6 +140,7 @@ class TestSystemInitContractSchema(unittest.TestCase):
 
     def test_hud_mode_fixture_is_valid(self):
         payload = base_payload()
+        payload["navigation"]["scenario_surface"]["nav"] = [{"scene_key": "workspace.home"}]
         payload.update({
             "contract_mode": "hud",
             "hud": {"trace_id": "trace"},

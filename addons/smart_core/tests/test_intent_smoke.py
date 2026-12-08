@@ -428,6 +428,12 @@ class TestIntentSmoke(HttpCase):
         self.assertNotIn("preload", data)
         self.assertTrue((data.get("workspace_home_ref") or {}).get("loaded"))
 
+    def test_system_init_explicit_preload_mode_loads_workspace_home(self):
+        data = self._system_init({"build_mode": "preload"})
+        self.assertIn("workspace_home", data)
+        self.assertNotIn("preload", data)
+        self.assertTrue((data.get("workspace_home_ref") or {}).get("loaded"))
+
     def test_system_init_with_workspace_home(self):
         login_payload = {
             "intent": "login",

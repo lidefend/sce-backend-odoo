@@ -3,6 +3,10 @@ import {
   type AppInitResponse,
 } from '@sc/schema';
 import { contractGapError } from './contract/contractGap';
+import { decodePageOrchestrationContract } from './pageOrchestration';
+import { requireErrorStateContract } from './productErrorState';
+import { requireStructuredStartupCapabilities } from './productCapabilityCatalogProjection';
+import { decodeRecordContextContract } from './recordContextContract';
 import {
   normalizeRouteAuthorityContract,
   routeAuthorityForPrincipal,
@@ -50,6 +54,32 @@ function matchesType(value: unknown, expected: string): boolean {
 function requireObject(value: unknown, path: string): Record<string, unknown> {
   if (!isRecord(value)) gap(path, `${path} 必须是对象`);
   return value;
+}
+
+function decodePageContracts(value: unknown): AppInitResponse['page_contracts'] {
+  const source = requireObject(value, '$.page_contracts');
+  const decoded: Record<string, unknown> = { ...source };
+  if (Object.prototype.hasOwnProperty.call(source, 'pages')) {
+    const pages = requireObject(source.pages, '$.page_contracts.pages');
+    decoded.pages = Object.fromEntries(
+      Object.entries(pages).map(([pageKey, pageValue]) => {
+        const path = `$.page_contracts.pages.${pageKey}`;
+        const page = { ...requireObject(pageValue, path) };
+        if (Object.prototype.hasOwnProperty.call(page, 'page_orchestration')) {
+          try {
+            page.page_orchestration = decodePageOrchestrationContract(page.page_orchestration);
+          } catch (error) {
+            gap(`${path}.page_orchestration`, `${path}.page_orchestration 解码失败: ${String(error)}`);
+          }
+        }
+        return [pageKey, page];
+      }),
+    );
+  }
+  if (source.error_states !== undefined && source.error_states !== null) {
+    decoded.error_states = requireErrorStateContract(source.error_states);
+  }
+  return decoded as AppInitResponse['page_contracts'];
 }
 
 function applyModeRules(
@@ -100,6 +130,7 @@ export function decodeSystemInitResponse(value: unknown): AppInitResponse {
       gap(`$.${field}`, `system.init.${field} 类型不符合 ${expectedTypes.join('|')}`);
     }
   }
+  requireStructuredStartupCapabilities(data.capabilities);
 
   applyModeRules(
     data,
@@ -137,10 +168,10 @@ export function decodeSystemInitResponse(value: unknown): AppInitResponse {
   }
 
   const roleSurface = requireObject(data.role_surface, '$.role_surface');
-  const recordContext = requireObject(data.record_context, '$.record_context');
+  const recordContext = decodeRecordContextContract(data.record_context);
   const normalizedAuthority = normalizeRouteAuthorityContract(navigation.route_authority);
   if (!normalizedAuthority) gap('$.navigation.route_authority', 'system.init.navigation.route_authority 缺失');
-  const companyId = Number(recordContext.company_id || 0);
+  const companyId = Number(recordContext?.company_id || 0);
   const scopedAuthority = routeAuthorityForPrincipal(normalizedAuthority, {
     userId: Number(user.id),
     roleCode: String(roleSurface.role_code || '').trim(),
@@ -169,5 +200,9 @@ export function decodeSystemInitResponse(value: unknown): AppInitResponse {
       gap('$.startup_inspect.scene_governance', 'debug startup_inspect.scene_governance 必须是对象');
     }
   }
-  return data as unknown as AppInitResponse;
+  return {
+    ...data,
+    record_context: recordContext,
+    page_contracts: decodePageContracts(data.page_contracts),
+  } as unknown as AppInitResponse;
 }
