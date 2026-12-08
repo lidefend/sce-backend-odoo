@@ -747,15 +747,20 @@ class TestCompanyRouteScopeCache(TransactionCase):
         with patch.object(delivery, "call_extension_hook_first", side_effect=selection_denies):
             self.assertEqual(service.resolve().role_surface["landing_scene_key"], "workspace.home")
 
-    def test_effective_authority_tracks_company_and_scene_enablement(self):
+    def test_effective_authority_uses_release_and_native_facts_without_tenant_scene_data(self):
         from odoo.addons.smart_core.delivery.effective_delivery_service import EffectiveDeliveryService
         from odoo.addons.smart_core.delivery.runtime_route_authority import published_route_authority, published_pairs
         from odoo.addons.smart_construction_scene.services.tenant_scene_activation import write_tenant_enablement
         from odoo.addons.smart_construction_scene.services.business_scene_enablement import business_key
         actor = self.env["res.users"].with_context(no_reset_password=True).create({
             "name": "Effective delivery actor", "login": "effective-delivery-actor",
-            "groups_id": [(6, 0, [self.env.ref("base.group_user").id,
-                self.env.ref("smart_construction_core.group_sc_cap_business_config_admin").id])],
+            "groups_id": [(6, 0, [
+                self.env.ref("base.group_user").id,
+                self.env.ref("smart_construction_core.group_sc_cap_business_config_admin").id,
+                self.env.ref("smart_construction_core.group_sc_cap_project_read").id,
+                self.env.ref("smart_construction_core.group_sc_cap_project_user").id,
+                self.env.ref("smart_construction_core.group_sc_cap_project_manager").id,
+            ])],
         })
         company_a = self.env.company
         company_b = self.env["res.company"].create({"name": "Effective scope B"})
@@ -771,20 +776,28 @@ class TestCompanyRouteScopeCache(TransactionCase):
         surface = scenario_surface_projection.load_runtime_surface(self.env)
         scenarios = surface.get("scenarios") or []
         self.assertTrue(scenarios)
-        for company in (company_a, company_b):
-            for scene in scenarios:
-                write_tenant_enablement(self.env, company.id, business_key(scene["key"]), True)
+        project_menu = self.env.ref("smart_construction_core.menu_sc_project_project")
+        project_action = self.env.ref("smart_construction_core.action_sc_project_list")
+        initiation_menu = self.env.ref("smart_construction_core.menu_sc_project_initiation")
+        initiation_action = self.env.ref("smart_construction_core.action_project_initiation")
         for company in (company_a, company_b, company_a):
             env = actor.with_user(actor).with_context(allowed_company_ids=[company.id]).env
             fresh = EffectiveDeliveryService(env).resolve()
             cached = published_route_authority(env)
-            self.assertTrue(any(action for _, action in published_pairs(fresh.route_authority)))
-            self.assertEqual(published_pairs(cached), published_pairs(fresh.route_authority))
+            fresh_pairs = published_pairs(fresh.route_authority)
+            self.assertIn((project_menu.id, project_action.id), fresh_pairs)
+            self.assertIn((initiation_menu.id, initiation_action.id), fresh_pairs)
+            self.assertEqual(published_pairs(cached), fresh_pairs)
             self.assertEqual(cached["principal_scope"]["company_id"], company.id)
         env = actor.with_user(actor).with_context(allowed_company_ids=[company_a.id]).env
-        enabled_pairs = published_pairs(published_route_authority(env))
+        release_authorized_pairs = published_pairs(published_route_authority(env))
+        self.assertIn((project_menu.id, project_action.id), release_authorized_pairs)
         for scene in scenarios:
             write_tenant_enablement(self.env, company_a.id, business_key(scene["key"]), False)
         fresh = published_pairs(EffectiveDeliveryService(env).resolve().route_authority)
         self.assertEqual(published_pairs(published_route_authority(env)), fresh)
-        self.assertTrue(fresh < enabled_pairs, "disabling selected compositions must revoke at least one delivered entry")
+        self.assertEqual(
+            fresh,
+            release_authorized_pairs,
+            "tenant scene data must not become a second navigation authorization fact",
+        )

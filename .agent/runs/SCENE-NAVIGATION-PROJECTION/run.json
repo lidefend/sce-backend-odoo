@@ -1,0 +1,100 @@
+{
+  "schema_version": 2,
+  "id": "SCENE-NAVIGATION-PROJECTION",
+  "status": "verification_pending",
+  "branch": "fix/scene-navigation-projection",
+  "baseline_sha": "862debfd0b8f9fa3883f04253cffd87dafd319d3",
+  "goal": ".agent/goals/SCENE-NAVIGATION-PROJECTION.yaml",
+  "record": "docs/ops/iterations/scene_navigation_projection.md",
+  "current_batch": "Remove tenant scene-enablement as a second navigation authorization fact",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/SCENE-NAVIGATION-PROJECTION.yaml",
+    ".agent/runs/SCENE-NAVIGATION-PROJECTION/run.json",
+    "addons/smart_construction_scene/core_extension.py",
+    "addons/smart_construction_scene/tests/test_company_route_scope_cache.py",
+    "docs/architecture/scene_layer_responsibility_20261105.md",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/ops/iterations/scene_navigation_projection.md"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Existing worktree-scoped local.test and current daily runtime read-only diagnostics only; no persistent business-data writes."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Affected Scene navigation hook and focused non-zero Odoo ORM assertions."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The affected P1 module requires exact-head integration and owning-module baseline coverage."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "This candidate is not a release or deployment request; mainline release qualification remains a separate post-merge concern."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "No frontend target is selected, but any later product consumer must carry this run's passed backend receipt."
+    }
+  },
+  "layer": {
+    "formal_product_layer": "P1",
+    "layer_target": "Scene navigation authority projection",
+    "module": "smart_construction_scene",
+    "standard_vs_user_specific": "construction standard",
+    "why_here": "The duplicate gate is the Scene extension hook consuming a published product surface.",
+    "why_not_elsewhere": "P0 and native ACL facts are already correct; the frontend must consume system.init without repair logic.",
+    "blast_radius": "Tenant navigation projection only; no schema, native permission, release snapshot or frontend change."
+  },
+  "checks": {
+    "scene_route_scope": {
+      "target": "verify.scene.company_route_scope_cache.orm",
+      "inputs": [
+        "addons/smart_construction_scene/core_extension.py",
+        "addons/smart_construction_scene/tests/test_company_route_scope_cache.py"
+      ],
+      "kind": "runtime",
+      "readback": {
+        "artifact": ".runtime/scene-navigation-projection/scene-route-scope.readback.json"
+      }
+    },
+    "scene_module_baseline": {
+      "target": "verify.smart_construction_scene.module_baseline",
+      "inputs": [
+        "addons/smart_construction_scene/"
+      ],
+      "kind": "runtime"
+    }
+  },
+  "blockers": [],
+  "validation_results": [
+    {
+      "command": "make verify.scene.company_route_scope_cache.orm",
+      "status": "passed",
+      "tests": 17,
+      "receipt": ".runtime/test-baseline/1796752909409643439/receipt.json"
+    },
+    {
+      "command": "make ci.local.iteration",
+      "status": "passed",
+      "executed_targets": 5,
+      "reused_targets": 1,
+      "receipt": ".runtime/frontend-dev-validation/executions/20261208T180246Z-1664014-804720103/receipt.json"
+    }
+  ],
+  "limits": [
+    "The smart_construction_scene owning-module baseline is deferred to exact-head remote integration.",
+    "No deployment or user acceptance is claimed; the daily runtime still serves the previous revision.",
+    "Tenant scene enablement model/API remains available as a responsibility-layer carrier but is not a navigation authorization input."
+  ],
+  "next_exact_step": "Review the bounded diff, commit the candidate, publish an exact-head PR, and require the current remote integration checks including the Scene module baseline.",
+  "excluded_preexisting_changes": "The worktree was clean at the recorded baseline; no other worktree or unrelated branch changes are owned."
+}
