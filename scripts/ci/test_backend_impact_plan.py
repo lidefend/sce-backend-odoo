@@ -52,6 +52,17 @@ class ImpactSelectionTest(unittest.TestCase):
                 self.assertEqual(sorted(expected), plan['tool_checks'])
                 self.assertEqual('NOT_APPLICABLE', plan['scope_status'])
 
+    def test_system_init_orm_test_runs_in_module_suite_not_hosted_tool_checks(self):
+        graph = {**self.graph, 'smart_core': module()}
+        plan = planner.select(
+            ['addons/smart_core/tests/test_intent_smoke.py'],
+            graph,
+            graph,
+        )
+        self.assertIn('smart_core', plan['modules'])
+        self.assertIn('verify.system_init.contract.schema.guard', plan['tool_checks'])
+        self.assertNotIn('verify.smart_core.intent_smoke.orm', plan['tool_checks'])
+
     def test_merge_entry_change_selects_branch_governance(self):
         plan = planner.select(['make/codex.mk'], self.graph, self.graph)
         self.assertIn(

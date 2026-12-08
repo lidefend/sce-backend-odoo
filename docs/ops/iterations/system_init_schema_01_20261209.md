@@ -83,3 +83,17 @@ directory.
 - `verify.frontend.workspace_scenario_lifecycle.unit`: passed.
 - `ci.local.iteration`: passed on the final affected target set.
 - `ci.delivery.freeze.prepare`: passed.
+
+## Remote validation routing correction
+
+The first exact-head PR run exposed a validation-routing defect rather than a
+SystemInit product failure. `test_intent_smoke.py` was routed both to the real
+backend module suite and to hosted-runner `TOOL_CHECKS` through
+`verify.smart_core.intent_smoke.orm`. The latter invokes `local.test`, which
+requires a registered local credential file that does not exist on the hosted
+runner.
+
+The ORM target is now owned by `backend_suite`; the backend impact tool checks
+retain only offline schema and frontend decoder tests. A focused planner
+regression test prevents the host-only ORM target from returning to
+`TOOL_CHECKS`.

@@ -2101,7 +2101,6 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
                         "verify.platform.multi_company.orm",
                         "verify.scenario.center_projection.guard",
                         "verify.smart_core.close_02.module_baseline",
-                        "verify.smart_core.intent_smoke.orm",
                         "verify.system_init.contract.schema.guard",
                         "verify.system_init.menu_boundary.guard",
                         "verify.test.coverage.registry",

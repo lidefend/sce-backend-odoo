@@ -26,6 +26,7 @@
     "make/dev_test.mk",
     "scripts/verify/frontend_dev_incremental.py",
     "scripts/verify/test_frontend_dev_incremental.py",
+    "scripts/ci/test_backend_impact_plan.py",
     "scripts/verify/registry.yaml",
     "config/ci/path_ownership_v1.json",
     "config/ci/backend_module_runtime_weights_v1.json",
@@ -99,7 +100,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Commit and publish the exact SystemInit V2 candidate, then validate current-base required PR CI and await independent review.",
+  "next_exact_step": "Commit and publish the corrected SystemInit V2 validation routing, then validate current-base required PR CI and await independent review.",
   "id": "SYSTEM-INIT-SCHEMA-01-20261209",
   "branch": "fix/system-init-schema-01-20261209",
   "status": "verification_pending",

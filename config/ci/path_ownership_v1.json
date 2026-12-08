@@ -19,7 +19,6 @@
         "verify.system_init.contract.schema.guard",
         "verify.frontend.system_init.contract.unit",
         "verify.frontend.typecheck.strict",
-        "verify.smart_core.intent_smoke.orm",
         "verify.test.coverage.registry"
       ],
       "local_targeted": true
