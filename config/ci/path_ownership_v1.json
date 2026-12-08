@@ -2,6 +2,69 @@
   "schema_version": "ci-path-ownership/v1",
   "categories": [
     {
+      "id": "system_init_v2_backend",
+      "patterns": [
+        "addons/smart_core/core/system_init_contract_schema.py",
+        "addons/smart_core/core/system_init_contract_schema_generated.py",
+        "addons/smart_core/handlers/system_init.py",
+        "addons/smart_core/tests/test_system_init_contract_schema.py",
+        "addons/smart_core/tests/test_intent_smoke.py"
+      ],
+      "risk": "high",
+      "frontend": false,
+      "backend": true,
+      "backend_runtime": true,
+      "control_plane": true,
+      "tool_checks": [
+        "verify.system_init.contract.schema.guard",
+        "verify.frontend.system_init.contract.unit",
+        "verify.frontend.typecheck.strict",
+        "verify.test.coverage.registry"
+      ],
+      "local_targeted": true
+    },
+    {
+      "id": "system_init_v2_schema_frontend",
+      "patterns": [
+        "contracts/schemas/system-init.yaml",
+        "frontend/packages/schema/src/index.ts",
+        "frontend/packages/schema/src/systemInitContract.generated.ts",
+        "frontend/apps/web/src/app/systemInitContract.ts",
+        "frontend/apps/web/src/stores/session.ts",
+        "frontend/apps/web/scripts/system_init_contract_test.ts",
+        "scripts/contract/generate_system_init_contract.py",
+        "scripts/verify/system_init_contract_guard.py",
+        "scripts/verify/test_system_init_contract_guard.py"
+      ],
+      "risk": "high",
+      "frontend": true,
+      "backend": false,
+      "backend_runtime": false,
+      "control_plane": true,
+      "tool_checks": [
+        "verify.system_init.contract.schema.guard",
+        "verify.frontend.system_init.contract.unit",
+        "verify.frontend.typecheck.strict",
+        "verify.ci.workflow.contract"
+      ],
+      "local_targeted": true
+    },
+    {
+      "id": "system_init_contract_generated_fingerprint",
+      "patterns": [
+        "contracts/generated/contract_structure_fingerprint.json"
+      ],
+      "risk": "standard",
+      "frontend": false,
+      "backend": false,
+      "backend_runtime": false,
+      "control_plane": true,
+      "tool_checks": [
+        "verify.contract.structure_lock"
+      ],
+      "local_targeted": true
+    },
+    {
       "id": "practice_payment_approval_runtime",
       "patterns": [
         "addons/smart_construction_core/services/product_system_parameter_change.py",

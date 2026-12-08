@@ -1,4 +1,5 @@
 export * from './actionSemantics';
+export * from './systemInitContract.generated';
 export interface IntentEnvelope<T> {
   ok?: boolean;
   data?: T;
@@ -179,12 +180,27 @@ export interface CanonicalNavigationModel {
   nodes: CanonicalNavigationNode[];
 }
 
+export interface SystemInitVersion {
+  contract_version: string;
+  schema_version: string;
+  scene_version: string;
+}
+
+export interface SystemInitStartupInspect {
+  scene_governance: Record<string, unknown>;
+  nav_meta?: Record<string, unknown>;
+  delivery_policy?: Record<string, unknown>;
+  scene_nav_meta?: Record<string, unknown>;
+  asset_binding?: Record<string, unknown>;
+  scene_diagnostics?: Record<string, unknown>;
+}
+
 export interface AppInitResponse {
   /** Runtime product identity projected by system.init; no frontend build fallback. */
-  product_version?: string;
-  source_revision?: string;
-  capabilities?: Array<string | {
-    key?: string;
+  product_version: string;
+  source_revision: string;
+  capabilities: Array<{
+    key: string;
     label?: string;
     state?: string;
     capability_state?: string;
@@ -196,19 +212,21 @@ export interface AppInitResponse {
     entry_kind?: 'exclusive' | 'alias';
     group_key?: string;
     group_label?: string;
+    [key: string]: unknown;
   }>;
-  capability_groups?: Array<{
-    key?: string;
+  capability_groups: Array<{
+    key: string;
     label?: string;
     icon?: string;
     sequence?: number;
-    capability_count?: number;
-    state_counts?: Record<string, number>;
-    capability_state_counts?: Record<string, number>;
-    capabilities?: Array<{
+    capability_count: number;
+    state_counts: Record<string, number>;
+    capability_state_counts: Record<string, number>;
+    capabilities: Array<{
       key: string;
-      group_sequence?: number;
+      group_sequence: number;
     }>;
+    [key: string]: unknown;
   }>;
   ext_facts?: {
     product?: {
@@ -230,7 +248,7 @@ export interface AppInitResponse {
     };
     [key: string]: unknown;
   };
-  role_surface?: {
+  role_surface: {
     role_code?: string;
     role_label?: string;
     landing_scene_key?: string;
@@ -240,13 +258,14 @@ export interface AppInitResponse {
     scene_candidates?: string[];
     menu_xmlids?: string[];
   };
-  role_surface_map?: Record<string, {
+  role_surface_map: Record<string, {
     role_code?: string;
     role_label?: string;
     scene_candidates?: string[];
     menu_xmlids?: string[];
   }>;
-  record_context?: RecordContextContract;
+  role_surface_provider_meta: Record<string, unknown>;
+  record_context: RecordContextContract;
   user: {
     id: number;
     name: string;
@@ -292,6 +311,7 @@ export interface AppInitResponse {
     source: string;
     nav: NavNode[];
     route_authority: Record<string, unknown>;
+    scenario_surface?: SystemInitScenarioSurface;
     contextual_routes?: Array<Record<string, unknown>>;
     integrity: {
       visible_action_count: number;
@@ -299,41 +319,59 @@ export interface AppInitResponse {
       missing_authority_count: 0;
     };
     meta?: Record<string, unknown>;
+    product_policy?: Record<string, unknown>;
   };
-  default_route?: {
+  default_route: {
     menu_id?: number;
     scene_key?: string | null;
     route?: string;
     reason?: string;
-  } | string;
+    [key: string]: unknown;
+  };
+  nav_meta: Record<string, unknown>;
   workspace_home?: Record<string, unknown>;
-  workspace_home_ref?: {
+  workspace_home_ref: {
     intent?: string;
     scene_key?: string;
-    loaded?: boolean;
+    loaded: boolean;
+    [key: string]: unknown;
   };
-  intent_catalog_ref?: {
-    intent?: string;
-    loaded?: boolean;
-    count?: number;
+  intents: string[];
+  feature_flags: Record<string, unknown>;
+  scenes: Array<Record<string, unknown>>;
+  scene_ready_contract: Record<string, unknown>;
+  page_contracts: {
+    pages?: Record<string, Record<string, unknown>>;
+    error_states?: unknown;
+    [key: string]: unknown;
   };
-  intents?: string[];
-  intents_meta?: Record<string, {
-    version?: string;
-    aliases?: string[];
-    required_groups_xmlids?: string[];
-    status?: 'canonical' | 'alias';
-    canonical?: string;
-  }>;
-  intent_catalog?: Array<{
-    name?: string;
-    status?: 'canonical' | 'alias';
-    canonical?: string;
-    version?: string;
-    required_groups_xmlids?: string[];
-  }>;
-  feature_flags?: Record<string, unknown>;
-  meta?: Record<string, unknown>;
+  scene_channel: string;
+  scene_contract_ref: string | null;
+  scene_action_surface_strategy: Record<string, unknown>;
+  dictionary_data_meta?: Record<string, unknown>;
+  edition_runtime: Record<string, unknown>;
+  version: SystemInitVersion;
+  init_meta: Record<string, unknown>;
+  contract_mode: 'user' | 'hud';
+  hud?: Record<string, unknown>;
+  scene_diagnostics?: Record<string, unknown>;
+  scene_channel_selector?: string;
+  scene_channel_source_ref?: string;
+  startup_inspect?: SystemInitStartupInspect;
+  role_entries?: Array<Record<string, unknown>>;
+  home_blocks?: Array<Record<string, unknown>>;
+  semantic_runtime?: Record<string, unknown>;
+  released_scene_semantic_surface?: Record<string, unknown>;
+  scene_validation_recovery_strategy?: Record<string, unknown>;
+}
+
+export interface SystemInitScenarioSurface {
+  ok: boolean;
+  tree: {
+    centers: Array<Record<string, unknown>>;
+  };
+  diagnostics?: Record<string, unknown>;
+  nav?: Array<Record<string, unknown>>;
 }
 
 export interface RecordContextOption {

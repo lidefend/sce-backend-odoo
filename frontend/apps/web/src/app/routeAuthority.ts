@@ -38,7 +38,7 @@ export interface RouteAuthorityEntry {
 export interface RouteAuthorityContract {
   contract_version: '2.0.0';
   schema_version: '2.0.0';
-  source: string;
+  source: 'delivery_engine.route_authority';
   principal_scope: { user_id: number; company_id: number; role_code: string };
   primary_actions: RouteAuthorityEntry[];
   role_home_actions: RouteAuthorityEntry[];
@@ -142,6 +142,9 @@ export function normalizeRouteAuthorityContract(value: unknown): RouteAuthorityC
   if (String(row.schema_version || '') !== '2.0.0') {
     contractGap('route_authority.schema_version', 'route_authority.schema_version 必须为 2.0.0');
   }
+  if (String(row.source || '') !== 'delivery_engine.route_authority') {
+    contractGap('route_authority.source', 'route_authority.source 必须为 delivery_engine.route_authority');
+  }
   const scope = record(row.principal_scope);
   const userId = positiveInteger(scope.user_id);
   const companyId = positiveInteger(scope.company_id);
@@ -165,7 +168,7 @@ export function normalizeRouteAuthorityContract(value: unknown): RouteAuthorityC
   return {
     contract_version: '2.0.0',
     schema_version: '2.0.0',
-    source: String(row.source || '').trim(),
+    source: 'delivery_engine.route_authority',
     principal_scope: {
       user_id: userId,
       company_id: companyId,

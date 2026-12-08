@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "SYSTEM-INIT-SCHEMA-01-20261209",
+    "title": "Establish the SystemInit V2 schema and runtime decoding contract",
+    "status": "active",
+    "formal_product_layer": "P0",
+    "layer_target": "SystemInit V2 envelope, mode conditions and frontend runtime decoding",
+    "module": ["smart_core", "frontend"],
+    "standard_vs_user_specific": "platform_generic_contract_governance",
+    "objective": "Make the current SystemInit producer output, TypeScript contract and frontend bootstrap consumption share one formal schema, explicit mode conditions and runtime fail-closed validation.",
+    "why_here": "P0 owns the SystemInit protocol, response assembly, TypeScript handoff and generic frontend startup decoding.",
+    "why_not_elsewhere": [
+      "P1 product configuration must not redefine the startup protocol.",
+      "The frontend must decode the declared envelope rather than infer missing startup fields.",
+      "P4 guards may verify the contract but must not become a second schema authority.",
+      "Cache and incremental delivery depend on schema closure and remain out of this batch."
+    ],
+    "blast_radius": {
+      "paths": [
+        "contracts/schemas/system-init.yaml",
+        "addons/smart_core/core/system_init_contract_schema.py",
+        "addons/smart_core/handlers/system_init.py",
+        "addons/smart_core/tests/test_system_init_contract_schema.py",
+        "frontend/packages/schema/src/index.ts",
+        "frontend/apps/web/src/app/systemInitContract.ts",
+        "frontend/apps/web/src/stores/session.ts",
+        "frontend/apps/web/scripts/system_init_contract_test.ts",
+        "scripts/verify/system_init_contract_guard.py",
+        "scripts/verify/test_system_init_contract_guard.py"
+      ],
+      "product_behavior": "Startup responses are validated before delivery and decoded before the web session store mutates; no capability, route or business authorization semantics are changed."
+    },
+    "acceptance": [
+      "One Draft 2020-12 SystemInit V2 schema is the formal envelope authority.",
+      "Common, on-demand, debug and HUD fields have explicit required/optional/forbidden conditions.",
+      "AppInitResponse covers every declared top-level schema property.",
+      "The frontend validates the complete response envelope before applying session state.",
+      "The decoder composes existing Route Authority and Scenario Surface decoders.",
+      "Backend and frontend guards reject missing, unknown and mode-invalid fields.",
+      "Current user/boot and HUD-compatible response shapes remain accepted."
+    ],
+    "exclusions": [
+      "Field deletion or payload-size reduction",
+      "Scene, navigation or business authorization redesign",
+      "Database cache or incremental delivery implementation",
+      "Module upgrade, fixture reset, deployment or release snapshot refresh"
+    ],
+    "rollback": "Revert this topic PR; no persistent data or external contract publication is changed.",
+    "run": ".agent/runs/SYSTEM-INIT-SCHEMA-01-20261209/run.json"
+  }
+}

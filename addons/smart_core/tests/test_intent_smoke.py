@@ -253,6 +253,7 @@ class TestIntentSmoke(HttpCase):
         intents = data.get("data", {}).get("intents") or []
         self.assertIsInstance(intents, list)
         self.assertIn("meta.intent_catalog", intents)
+
         self.assertNotIn("intent_catalog_ref", data.get("data", {}))
         self.assertNotIn("api.data", intents)
         self.assertIn("capabilities", data.get("data", {}))
@@ -381,6 +382,57 @@ class TestIntentSmoke(HttpCase):
             context_role_code = str(context.get("role_code") or "").strip().lower()
             if context_role_code:
                 self.assertEqual(context_role_code, role_surface_code)
+
+    def _system_init(self, params):
+        login_data = self._post_intent(
+            {
+                "intent": "login",
+                "params": {"login": self.test_login, "password": self.test_password},
+            },
+            headers={"X-Anonymous-Intent": "true"},
+        )
+        login_row = login_data.get("data", {}) or {}
+        token = (login_row.get("session") or {}).get("token") or login_row.get("token")
+        self.assertTrue(token, login_data)
+        data = self._post_intent(
+            {
+                "intent": "system.init",
+                "params": {
+                    "client_type": "web_pc",
+                    "accepted_contract_versions": ["2.7.x"],
+                    **params,
+                },
+            },
+            headers={"Authorization": f"Bearer {token}"},
+        )
+        self.assertTrue(data.get("ok"), data)
+        return data.get("data", {}) or {}
+
+    def test_system_init_debug_contract_uses_startup_inspect(self):
+        data = self._system_init({"build_mode": "debug"})
+        self.assertNotIn("scene_governance", data)
+        inspect = data.get("startup_inspect") or {}
+        self.assertIsInstance(inspect.get("scene_governance"), dict)
+
+    def test_system_init_hud_contract_keeps_hud_carriers(self):
+        data = self._system_init({"contract_mode": "hud"})
+        self.assertEqual(data.get("contract_mode"), "hud")
+        self.assertIsInstance(data.get("hud"), dict)
+        self.assertIsInstance(data.get("scene_diagnostics"), dict)
+        self.assertIn("scene_channel_selector", data)
+        self.assertIn("scene_channel_source_ref", data)
+
+    def test_system_init_preload_uses_workspace_home_not_legacy_preload(self):
+        data = self._system_init({"with_preload": True, "with": ["workspace_home"]})
+        self.assertIn("workspace_home", data)
+        self.assertNotIn("preload", data)
+        self.assertTrue((data.get("workspace_home_ref") or {}).get("loaded"))
+
+    def test_system_init_explicit_preload_mode_loads_workspace_home(self):
+        data = self._system_init({"build_mode": "preload"})
+        self.assertIn("workspace_home", data)
+        self.assertNotIn("preload", data)
+        self.assertTrue((data.get("workspace_home_ref") or {}).get("loaded"))
 
     def test_system_init_with_workspace_home(self):
         login_payload = {

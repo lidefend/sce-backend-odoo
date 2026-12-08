@@ -1,0 +1,162 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { isContractGapError } from '../src/app/contract/contractGap.ts';
+import { decodeSystemInitResponse } from '../src/app/systemInitContract.ts';
+
+function basePayload() {
+  return {
+    product_version: '17.0.0',
+    source_revision: 'a'.repeat(40),
+    capabilities: [{ key: 'system.init', state: 'READY', capability_state: 'allow' }],
+    capability_groups: [],
+    contract_mode: 'user',
+    default_route: { scene_key: 'workspace.home', route: '/' },
+    dictionary_data_meta: {},
+    edition_runtime: {},
+    ext_facts: {},
+    feature_flags: {},
+    init_meta: {},
+    intents: ['system.init'],
+    nav_meta: {},
+    navigation: {
+      contract_version: '2.0.0',
+      schema_version: '2.0.0',
+      source: 'system_init.navigation',
+      nav: [],
+      route_authority: {
+        contract_version: '2.0.0',
+        schema_version: '2.0.0',
+        source: 'delivery_engine.route_authority',
+        principal_scope: { user_id: 1, company_id: 1, role_code: 'system_admin' },
+        primary_actions: [],
+        role_home_actions: [],
+        contextual_actions: [],
+        admin_actions: [],
+        denied_actions: [],
+        menu_containers: [],
+      },
+      scenario_surface: { ok: true, tree: { centers: [] } },
+      integrity: {
+        visible_action_count: 0,
+        authorized_action_count: 0,
+        missing_authority_count: 0,
+      },
+    },
+    page_contracts: {},
+    record_context: { company_id: 1 },
+    role_surface: { role_code: 'system_admin' },
+    role_surface_map: {},
+    role_surface_provider_meta: {},
+    scene_action_surface_strategy: {},
+    scene_channel: 'stable',
+    scene_contract_ref: 'stable/LATEST.json',
+    scene_ready_contract: {},
+    scenes: [],
+    user: { id: 1, name: 'Administrator' },
+    version: {
+      contract_version: '2.0.0',
+      schema_version: '1.0.0',
+      scene_version: 'v1',
+    },
+    workspace_home_ref: { loaded: false },
+  };
+}
+
+function assertGap(run: () => unknown) {
+  assert.throws(run, (error: unknown) => isContractGapError(error));
+}
+
+test('accepts the complete user/boot envelope', () => {
+  const result = decodeSystemInitResponse(basePayload());
+  assert.equal(result.version.scene_version, 'v1');
+  assert.deepEqual(result.navigation.scenario_surface.tree.centers, []);
+});
+
+test('rejects missing required fields', () => {
+  const payload = basePayload();
+  delete (payload as Record<string, unknown>).page_contracts;
+  assertGap(() => decodeSystemInitResponse(payload));
+});
+
+test('rejects unknown top-level fields', () => {
+  const payload = { ...basePayload(), legacy_scene_version: 'v1' };
+  assertGap(() => decodeSystemInitResponse(payload));
+});
+
+test('rejects malformed capability rows before session application', () => {
+  const payload = { ...basePayload(), capabilities: ['system.init'] };
+  assertGap(() => decodeSystemInitResponse(payload));
+});
+
+test('rejects HUD carriers in user mode', () => {
+  const payload = { ...basePayload(), hud: { trace_id: 'trace' } };
+  assertGap(() => decodeSystemInitResponse(payload));
+});
+
+test('requires complete HUD carriers in HUD mode', () => {
+  const payload = { ...basePayload(), contract_mode: 'hud' };
+  assertGap(() => decodeSystemInitResponse(payload));
+});
+
+test('accepts complete HUD carriers', () => {
+  const payload = {
+    ...basePayload(),
+    contract_mode: 'hud',
+    hud: { trace_id: 'trace' },
+    scene_diagnostics: {},
+    scene_channel_selector: 'env',
+    scene_channel_source_ref: 'SCENE_CHANNEL',
+  };
+  assert.equal(decodeSystemInitResponse(payload).contract_mode, 'hud');
+});
+
+test('requires debug scene governance at its declared nested path', () => {
+  const payload = { ...basePayload(), startup_inspect: {} };
+  assertGap(() => decodeSystemInitResponse(payload));
+  const valid = decodeSystemInitResponse({ ...basePayload(), startup_inspect: { scene_governance: {} } });
+  assert.deepEqual(valid.startup_inspect?.scene_governance, {});
+});
+
+test('rejects principal-mismatched route authority', () => {
+  const payload = basePayload();
+  payload.navigation.route_authority.principal_scope.company_id = 2;
+  assertGap(() => decodeSystemInitResponse(payload));
+});
+
+test('rejects a non-authoritative route authority source', () => {
+  const payload = basePayload();
+  (payload.navigation.route_authority as { source: string }).source = 'other';
+  assertGap(() => decodeSystemInitResponse(payload));
+});
+
+test('rejects invalid nested page orchestration before state consumption', () => {
+  const payload = {
+    ...basePayload(),
+    page_contracts: {
+      pages: {
+        home: {
+          page_orchestration: {
+            contract_version: '9.9.9',
+            schema_version: '9.9.9',
+          },
+        },
+      },
+    },
+  };
+  assertGap(() => decodeSystemInitResponse(payload));
+});
+
+test('predecodes record context and accepts an optional HUD scenario nav mirror', () => {
+  const payload = basePayload();
+  payload.record_context = {
+    company_id: 1,
+    selector: { limit: 20 },
+  } as typeof payload.record_context;
+  payload.navigation.scenario_surface = {
+    ...payload.navigation.scenario_surface,
+    nav: [{ scene_key: 'workspace.home' }],
+  };
+  const result = decodeSystemInitResponse(payload);
+  assert.equal(result.record_context?.company_id, 1);
+  assert.deepEqual(result.navigation.scenario_surface?.nav, [{ scene_key: 'workspace.home' }]);
+});

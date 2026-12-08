@@ -139,6 +139,32 @@ class TestSystemInitPayloadBuilderSemantics(unittest.TestCase):
 
         self.assertEqual(mode, target.SystemInitPayloadBuilder.BUILD_MODE_BOOT)
 
+    def test_explicit_preload_mode_keeps_workspace_home_in_startup_projection(self):
+        payload = target.SystemInitPayloadBuilder.build_startup_surface(
+            {
+                "user": {"id": 1},
+                "nav": [],
+                "nav_meta": {},
+                "default_route": {"scene_key": "workspace.home"},
+                "intents": [],
+                "feature_flags": {},
+                "role_surface": {"landing_scene_key": "workspace.home"},
+                "contract_version": "1.0.0",
+                "schema_version": "1.0.0",
+                "scene_version": "v1",
+                "workspace_home_ref": {
+                    "intent": "ui.contract",
+                    "scene_key": "workspace.home",
+                    "loaded": True,
+                },
+                "workspace_home": {"ops": {"summary": "ready"}},
+            },
+            params={"build_mode": "preload"},
+        )
+
+        self.assertIn("workspace_home", payload)
+        self.assertTrue((payload.get("workspace_home_ref") or {}).get("loaded"))
+
     def test_with_preload_string_false_does_not_embed_workspace_home(self):
         payload = target.SystemInitPayloadBuilder.build_startup_surface(
             {

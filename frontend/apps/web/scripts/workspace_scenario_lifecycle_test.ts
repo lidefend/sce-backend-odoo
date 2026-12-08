@@ -60,11 +60,35 @@ async function nextRequest(start: () => Promise<unknown>) {
 }
 const load = () => nextRequest(() => session.loadWorkspaceScenarioProjection());
 const startupResponse = () => ({
+  product_version: '17.0.0',
+  source_revision: 'a'.repeat(40),
   user: { id: 1, name: 'Startup test user' },
   capabilities: [],
+  capability_groups: [],
+  contract_mode: 'user',
+  default_route: { scene_key: 'workspace.home', route: '/', reason: 'test' },
+  dictionary_data_meta: {},
+  edition_runtime: {},
+  ext_facts: {},
   feature_flags: {},
+  init_meta: {},
+  intents: ['system.init'],
+  nav_meta: {},
+  page_contracts: {},
+  role_surface: { role_code: '' },
+  role_surface_map: {},
+  role_surface_provider_meta: {},
+  scene_action_surface_strategy: {},
+  scene_channel: 'stable',
+  scene_contract_ref: 'stable/LATEST.json',
+  scene_ready_contract: {},
   scenes: [],
-  workspace_home: null,
+  version: {
+    contract_version: '2.0.0',
+    schema_version: '1.0.0',
+    scene_version: 'v1',
+  },
+  workspace_home_ref: { loaded: false },
   record_context: {
     contract_version: '1.0.0',
     enabled: true,
@@ -74,6 +98,9 @@ const startupResponse = () => ({
     options: [],
   },
   navigation: {
+    contract_version: '2.0.0',
+    schema_version: '2.0.0',
+    source: 'system_init.navigation',
     nav: [],
     integrity: {
       visible_action_count: 0,
@@ -83,7 +110,7 @@ const startupResponse = () => ({
     route_authority: {
       contract_version: '2.0.0',
       schema_version: '2.0.0',
-      source: 'startup-test',
+      source: 'delivery_engine.route_authority',
       principal_scope: { user_id: 1, company_id: 7, role_code: '' },
       primary_actions: [],
       role_home_actions: [],
@@ -98,14 +125,12 @@ const startupResponse = () => ({
 // A response that passes HTTP but fails contract decoding is still a failed
 // initialization transaction and must expose a retry path.
 const malformedStartup = await nextRequest(() => session.loadAppInit({ force: true }));
-malformedStartup.request.settle({
-  user: { id: 1 },
-  capabilities: undefined,
-  navigation: {},
-});
-await assert.rejects(malformedStartup.result, /system\.init\.capabilities/);
+const malformedData = startupResponse();
+delete (malformedData as Record<string, unknown>).capabilities;
+malformedStartup.request.settle(malformedData);
+await assert.rejects(malformedStartup.result, /system\.init 缺少顶层字段 capabilities/);
 assert.equal(session.initStatus, 'error');
-assert.match(session.initError || '', /system\.init\.capabilities/);
+assert.match(session.initError || '', /system\.init 缺少顶层字段 capabilities/);
 assert.equal(session.isReady, false);
 
 const recoveredStartup = await nextRequest(() => session.loadAppInit({ force: true }));
@@ -114,6 +139,26 @@ await recoveredStartup.result;
 assert.equal(session.initStatus, 'ready');
 assert.equal(session.initError, null);
 assert.equal(session.isReady, true);
+
+// A valid envelope containing an invalid nested page contract must fail before
+// the decoded page map is published to the session consumer.
+const invalidNestedStartup = await nextRequest(() => session.loadAppInit({ force: true }));
+const invalidNestedData = startupResponse();
+(invalidNestedData as Record<string, unknown>).page_contracts = {
+  pages: {
+    home: {
+      page_orchestration: {
+        contract_version: '9.9.9',
+        schema_version: '9.9.9',
+      },
+    },
+  },
+};
+invalidNestedStartup.request.settle(invalidNestedData);
+await assert.rejects(invalidNestedStartup.result, /page_orchestration/);
+assert.equal(session.initStatus, 'error');
+assert.equal(session.isReady, false);
+assert.deepEqual(session.pageContracts, {});
 
 // A superseded initialization cannot publish failure over the ready result
 // that belongs to the newer context.
@@ -128,7 +173,7 @@ await staleStartup.result;
 assert.equal(session.initStatus, 'ready');
 assert.equal(session.initError, null);
 assert.equal(session.isReady, true);
-console.log('[startup_transaction_test] PASS cases=3 store=actual transport=controlled');
+console.log('[startup_transaction_test] PASS cases=4 store=actual transport=controlled');
 
 // A committed create retires only after navigation has moved KeepAlive to the
 // saved record. Retiring the old identity must not deactivate the new instance.

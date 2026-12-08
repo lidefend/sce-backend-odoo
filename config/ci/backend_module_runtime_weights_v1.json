@@ -257,6 +257,17 @@
     ],
     "smart_core": [
       {
+        "class": "TestSystemInitContractSchema",
+        "path": "addons/smart_core/tests/test_system_init_contract_schema.py",
+        "target": "verify.system_init.contract.schema.guard",
+        "kind": "python",
+        "runtime_inputs": [
+          "addons/smart_core/core/system_init_contract_schema.py",
+          "addons/smart_core/core/system_init_contract_schema_generated.py",
+          "addons/smart_core/handlers/system_init.py"
+        ]
+      },
+      {
         "class": "TestExecuteButtonServerActionBoundaries",
         "path": "addons/smart_core/tests/test_execute_button_server_action_boundaries.py",
         "target": "verify.execute_button.authority.unit",

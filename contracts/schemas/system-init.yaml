@@ -1,79 +1,462 @@
-SystemInitContract:
-  type: object
-  required: [navigation, user]
-  properties:
-    navigation:
-      $ref: '#/NavigationContract'
-    user:
+$schema: https://json-schema.org/draft/2020-12/schema
+$id: https://schemas.sce.local/system-init.v2.json
+title: SystemInit V2 data envelope
+description: Formal data contract returned by the system.init intent.
+type: object
+additionalProperties: false
+required:
+  - capabilities
+  - capability_groups
+  - contract_mode
+  - default_route
+  - edition_runtime
+  - feature_flags
+  - init_meta
+  - intents
+  - nav_meta
+  - navigation
+  - page_contracts
+  - product_version
+  - record_context
+  - role_surface
+  - role_surface_map
+  - role_surface_provider_meta
+  - scene_action_surface_strategy
+  - scene_channel
+  - scene_contract_ref
+  - scene_ready_contract
+  - scenes
+  - source_revision
+  - user
+  - version
+  - workspace_home_ref
+properties:
+  product_version:
+    type: string
+  source_revision:
+    type: string
+  capabilities:
+    type: array
+    items:
+      $ref: '#/$defs/capability'
+  capability_groups:
+    type: array
+    items:
+      $ref: '#/$defs/capabilityGroup'
+  contract_mode:
+    enum: [user, hud]
+  default_route:
+    $ref: '#/$defs/defaultRoute'
+  nav_meta:
+    type: object
+  navigation:
+    $ref: '#/$defs/navigation'
+  user:
+    $ref: '#/$defs/user'
+  record_context:
+    type: object
+  role_surface:
+    type: object
+  role_surface_map:
+    type: object
+  role_surface_provider_meta:
+    type: object
+  feature_flags:
+    type: object
+  intents:
+    type: array
+    items:
+      type: string
+  ext_facts:
+    type: object
+  scenes:
+    type: array
+    items:
       type: object
-    scene_ready_contract:
+  scene_ready_contract:
+    type: object
+  page_contracts:
+    type: object
+  workspace_home:
+    type: object
+  workspace_home_ref:
+    $ref: '#/$defs/workspaceHomeRef'
+  scene_channel:
+    type: string
+  scene_contract_ref:
+    type:
+      - string
+      - "null"
+  scene_action_surface_strategy:
+    type: object
+  version:
+    $ref: '#/$defs/version'
+  init_meta:
+    type: object
+  dictionary_data_meta:
+    type: object
+  edition_runtime:
+    type: object
+  scene_channel_selector:
+    type: string
+  scene_channel_source_ref:
+    type: string
+  scene_diagnostics:
+    type: object
+  hud:
+    type: object
+  startup_inspect:
+    type: object
+    required: [scene_governance]
+    properties:
+      scene_governance:
+        type: object
+      nav_meta:
+        type: object
+      delivery_policy:
+        type: object
+      scene_nav_meta:
+        type: object
+      asset_binding:
+        type: object
+      scene_diagnostics:
+        type: object
+    additionalProperties: false
+  role_entries:
+    type: array
+    items:
       type: object
-    page_contracts:
+  home_blocks:
+    type: array
+    items:
       type: object
-
-NavigationContract:
-  type: object
-  required: [contract_version, schema_version, source, nav, route_authority, integrity]
-  properties:
-    contract_version:
-      const: 2.0.0
-    schema_version:
-      const: 2.0.0
-    source:
-      const: system_init.navigation
-    nav:
-      type: array
-    route_authority:
-      $ref: '#/RouteAuthorityContract'
-    contextual_routes:
-      type: array
-    integrity:
-      type: object
-      required: [visible_action_count, authorized_action_count, missing_authority_count]
+  semantic_runtime:
+    type: object
+  released_scene_semantic_surface:
+    type: object
+  scene_validation_recovery_strategy:
+    type: object
+allOf:
+  - if:
       properties:
-        visible_action_count:
+        contract_mode:
+          const: user
+      required: [contract_mode]
+    then:
+      allOf:
+        - not:
+            required: [hud]
+        - not:
+            required: [scene_diagnostics]
+        - not:
+            required: [scene_channel_selector]
+        - not:
+            required: [scene_channel_source_ref]
+  - if:
+      properties:
+        contract_mode:
+          const: hud
+      required: [contract_mode]
+    then:
+      required:
+        - hud
+        - scene_diagnostics
+        - scene_channel_selector
+        - scene_channel_source_ref
+x-sce-build-modes:
+  boot:
+    required: []
+    forbidden:
+      - startup_inspect
+  preload:
+    required:
+      - workspace_home
+    forbidden:
+      - startup_inspect
+  debug:
+    required:
+      - startup_inspect
+    forbidden: []
+x-sce-contract-modes:
+  user:
+    required: []
+    forbidden:
+      - hud
+      - scene_diagnostics
+      - scene_channel_selector
+      - scene_channel_source_ref
+  hud:
+    required:
+      - hud
+      - scene_diagnostics
+      - scene_channel_selector
+      - scene_channel_source_ref
+    forbidden: []
+$defs:
+  capability:
+    type: object
+    required: [key]
+    properties:
+      key:
+        type: string
+        minLength: 1
+      label:
+        type: string
+      state:
+        type: string
+      capability_state:
+        type: string
+      capability_state_reason:
+        type: string
+      reason:
+        type: string
+      reason_code:
+        type: string
+      delivery_level:
+        enum: [exclusive, shared, placeholder]
+      target_scene_key:
+        type: string
+      entry_kind:
+        enum: [exclusive, alias]
+      group_key:
+        type: string
+      group_label:
+        type: string
+    additionalProperties: true
+  capabilityGroup:
+    type: object
+    required:
+      - key
+      - capability_count
+      - state_counts
+      - capability_state_counts
+      - capabilities
+    properties:
+      key:
+        type: string
+        minLength: 1
+      label:
+        type: string
+      icon:
+        type: string
+      sequence:
+        type: integer
+      capability_count:
+        type: integer
+        minimum: 0
+      state_counts:
+        type: object
+        additionalProperties:
           type: integer
           minimum: 0
-        authorized_action_count:
+      capability_state_counts:
+        type: object
+        additionalProperties:
           type: integer
           minimum: 0
-        missing_authority_count:
-          const: 0
-    meta:
+      capabilities:
+        type: array
+        items:
+          type: object
+          required: [key, group_sequence]
+          properties:
+            key:
+              type: string
+              minLength: 1
+            group_sequence:
+              type: integer
+              minimum: 1
+          additionalProperties: true
+    additionalProperties: true
+  defaultRoute:
+    type: object
+    additionalProperties: true
+  workspaceHomeRef:
+    type: object
+    required: [loaded]
+    properties:
+      intent:
+        type: string
+      scene_key:
+        type: string
+      loaded:
+        type: boolean
+    additionalProperties: true
+  version:
+    type: object
+    required: [contract_version, schema_version, scene_version]
+    properties:
+      contract_version:
+        type: string
+      schema_version:
+        type: string
+      scene_version:
+        type: string
+    additionalProperties: false
+  user:
+    type: object
+    required: [id, name]
+    properties:
+      id:
+        type: integer
+        minimum: 1
+      name:
+        type: string
+        minLength: 1
+      groups_xmlids:
+        type: array
+        items:
+          type: string
+      is_platform_admin:
+        type: boolean
+      is_tenant_config_admin:
+        type: boolean
+      platform_duty:
+        type: object
+      lang:
+        type: string
+      tz:
+        type:
+          - string
+          - boolean
+      company_id:
+        type:
+          - integer
+          - "null"
+      allowed_company_ids:
+        type: array
+        items:
+          type: integer
+      company_name:
+        type: string
+      company:
+        type:
+          - object
+          - "null"
+    additionalProperties: true
+  navigation:
+    type: object
+    required:
+      - contract_version
+      - schema_version
+      - source
+      - nav
+      - route_authority
+      - integrity
+    properties:
+      contract_version:
+        const: 2.0.0
+      schema_version:
+        const: 2.0.0
+      source:
+        const: system_init.navigation
+      nav:
+        type: array
+        items:
+          type: object
+      route_authority:
+        $ref: '#/$defs/routeAuthority'
+      scenario_surface:
+        $ref: '#/$defs/scenarioSurface'
+      contextual_routes:
+        type: array
+        items:
+          type: object
+      integrity:
+        type: object
+        required:
+          - visible_action_count
+          - authorized_action_count
+          - missing_authority_count
+        properties:
+          visible_action_count:
+            type: integer
+            minimum: 0
+          authorized_action_count:
+            type: integer
+            minimum: 0
+          missing_authority_count:
+            const: 0
+        additionalProperties: false
+      meta:
+        type: object
+      product_policy:
+        type: object
+    additionalProperties: false
+  routeAuthority:
+    type: object
+    required:
+      - contract_version
+      - schema_version
+      - source
+      - principal_scope
+      - primary_actions
+      - role_home_actions
+      - contextual_actions
+      - admin_actions
+      - denied_actions
+      - menu_containers
+    properties:
+      contract_version:
+        const: 2.0.0
+      schema_version:
+        const: 2.0.0
+      source:
+        const: delivery_engine.route_authority
+      principal_scope:
+        type: object
+        required: [user_id, company_id, role_code]
+        properties:
+          user_id:
+            type: integer
+            minimum: 1
+          company_id:
+            type: integer
+            minimum: 1
+          role_code:
+            type: string
+        additionalProperties: false
+      primary_actions:
+        $ref: '#/$defs/routeEntries'
+      role_home_actions:
+        $ref: '#/$defs/routeEntries'
+      contextual_actions:
+        $ref: '#/$defs/routeEntries'
+      admin_actions:
+        $ref: '#/$defs/routeEntries'
+      denied_actions:
+        $ref: '#/$defs/routeEntries'
+      menu_containers:
+        $ref: '#/$defs/routeEntries'
+    additionalProperties: true
+  routeEntries:
+    type: array
+    items:
       type: object
-
-RouteAuthorityContract:
-  type: object
-  required:
-    - contract_version
-    - schema_version
-    - source
-    - principal_scope
-    - primary_actions
-    - role_home_actions
-    - contextual_actions
-    - admin_actions
-    - denied_actions
-    - menu_containers
-  properties:
-    contract_version:
-      const: 2.0.0
-    schema_version:
-      const: 2.0.0
-    source:
-      const: delivery_engine.route_authority
-    principal_scope:
-      type: object
-      required: [user_id, company_id, role_code]
-    primary_actions:
-      type: array
-    role_home_actions:
-      type: array
-    contextual_actions:
-      type: array
-    admin_actions:
-      type: array
-    denied_actions:
-      type: array
-    menu_containers:
-      type: array
+      required: [route_kind]
+      properties:
+        route_kind:
+          type: string
+      additionalProperties: true
+  scenarioSurface:
+    type: object
+    required: [ok]
+    properties:
+      ok:
+        type: boolean
+      tree:
+        type: object
+        required: [centers]
+        properties:
+          centers:
+            type: array
+            items:
+              type: object
+        additionalProperties: false
+      diagnostics:
+        type: object
+      nav:
+        type: array
+        items:
+          type: object
+    additionalProperties: false

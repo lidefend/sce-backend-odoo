@@ -2093,12 +2093,17 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
                         "verify.system_init.menu_boundary.guard",
                     ] if path != "addons/smart_core/handlers/system_init.py" else [
                         "verify.backend.navigation_delivery.unit",
-                        "verify.extension.runtime_context.orm", "verify.intent.execution_boundary.guard",
+                        "verify.extension.runtime_context.orm",
+                        "verify.frontend.system_init.contract.unit",
+                        "verify.frontend.typecheck.strict",
+                        "verify.intent.execution_boundary.guard",
                         "verify.platform.duty.contract.unit",
                         "verify.platform.multi_company.orm",
                         "verify.scenario.center_projection.guard",
                         "verify.smart_core.close_02.module_baseline",
+                        "verify.system_init.contract.schema.guard",
                         "verify.system_init.menu_boundary.guard",
+                        "verify.test.coverage.registry",
                     ],
                 )
 
@@ -2122,7 +2127,11 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
 
     def test_startup_smoke_selects_real_lifecycle_orm(self) -> None:
         self.assertEqual(select_targets(["addons/smart_core/tests/test_intent_smoke.py"]), [
+            "verify.frontend.system_init.contract.unit",
+            "verify.frontend.typecheck.strict",
             "verify.smart_core.intent_smoke.orm",
+            "verify.system_init.contract.schema.guard",
+            "verify.test.coverage.registry",
         ])
 
     def test_executable_contract_cases_select_catalog_validation(self) -> None:
