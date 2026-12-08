@@ -1,0 +1,204 @@
+{
+  "schema_version": 2,
+  "id": "CONTRACT-PAGE-RUNTIME-CLOSURE",
+  "status": "active",
+  "branch": "fix/contract-page-runtime-closure",
+  "baseline_sha": "3bc56796a8b672b63fdacf4a7a0d6fac04bb20c1",
+  "goal": ".agent/goals/CONTRACT-PAGE-RUNTIME-CLOSURE.yaml",
+  "record": "docs/ops/iterations/contract_page_runtime_closure.md",
+  "current_batch": "Close the Contract V2 page runtime chain and register runtime dependency changes in the affected-validation planner",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/CONTRACT-PAGE-RUNTIME-CLOSURE.yaml",
+    ".agent/runs/CONTRACT-PAGE-RUNTIME-CLOSURE/run.json",
+    ".gitignore",
+    "addons/smart_core/core/unified_page_contract_v2_assembler.py",
+    "addons/smart_core/handlers/ui_contract_v2.py",
+    "addons/smart_construction_core/tests/test_p0_contract_producer_p0a.py",
+    "addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py",
+    "frontend/apps/web/src/pages/ContractPageRoute.vue",
+    "frontend/apps/web/src/views/ActionView.vue",
+    "config/ci/path_ownership_v1.json",
+    "scripts/ci/backend_impact_plan.py",
+    "scripts/ci/test_backend_impact_plan.py",
+    "scripts/verify/action_view_responsibility_map_guard.py",
+    "scripts/verify/frontend_page_contract_boundary_guard.py",
+    "scripts/verify/frontend_page_contract_orchestration_consumption_guard.py",
+    "scripts/verify/frontend_product_contract_consumption_guard.py",
+    "scripts/verify/frontend_scene_contract_auto_render_guard.py",
+    "scripts/ops/daily_runtime_database_duty.py",
+    "scripts/ops/test_daily_runtime_database_duty.py",
+    "scripts/verify/business_entry_matrix_browser.mjs",
+    "scripts/verify/business_entry_matrix_model.mjs",
+    "scripts/verify/business_entry_matrix_runtime_route.test.mjs",
+    "scripts/verify/frontend_dev_incremental.py",
+    "scripts/verify/test_frontend_dev_incremental.py",
+    "requirements-odoo.txt",
+    "docs/ops/iterations/contract_page_runtime_closure.md",
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py",
+    "frontend/apps/web/dist-debug/"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Existing worktree-scoped local.test and frontend unit/static entries only; no persistent writes."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Changed P0 Contract V2 producer and frontend consumer, plus focused non-zero tests."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "Both backend and frontend gates must evaluate the exact candidate."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "This candidate is not a release request; release qualification remains separate."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "The relation projection must pass before consuming the collection route through ActionView."
+    }
+  },
+  "layer": {
+    "formal_product_layer": "P0",
+    "layer_target": "Contract V2 value projection and product-page consumer",
+    "module": "smart_core + frontend",
+    "standard_vs_user_specific": "platform",
+    "why_here": "Both changes are shared contract producer/consumer responsibilities.",
+    "why_not_elsewhere": "Industry-specific modeling or permission changes are not involved.",
+    "blast_radius": "Scene product pages and Contract V2 mainData relation values."
+  },
+  "checks": {
+    "scene_form_runtime": {
+      "target": "verify.p0_contract_producer.p0a.descriptor_conformance",
+      "inputs": [
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "addons/smart_core/core/unified_page_contract_v2_assembler.py",
+        "addons/smart_construction_core/tests/test_p0_contract_producer_p0a.py",
+        "scripts/verify/p0_contract_producer_descriptor_evidence.py",
+        "frontend/apps/web/scripts/p0_contract_producer_real_contract_decode_test.ts"
+      ],
+      "kind": "runtime",
+      "readback": {
+        "artifact": ".runtime/p0-contract-producer-evidence/ui-contract-v2-project-form.json"
+      }
+    },
+    "contract_runtime": {
+      "target": "verify.unified_page_contract.v2.runtime",
+      "inputs": [
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "addons/smart_core/core/unified_page_contract_v2_assembler.py",
+        "addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py"
+      ],
+      "kind": "offline"
+    }
+  },
+    "validation_results": [
+    {
+      "command": "make verify.p0_contract_producer.p0a.descriptor_conformance",
+      "status": "passed",
+      "tests": 4,
+      "receipt": ".runtime/agent-runs/CONTRACT-PAGE-RUNTIME-CLOSURE/scene_form_runtime.json"
+    },
+        {
+            "command": "make verify.unified_page_contract.v2.runtime",
+            "status": "passed",
+      "tests": 192,
+      "receipt": ".runtime/agent-runs/CONTRACT-PAGE-RUNTIME-CLOSURE/contract_runtime.json"
+        },
+        {
+      "command": "make verify.node_component_validation.unit",
+            "status": "passed",
+      "tests": 235,
+      "log": ".runtime/agent-runs/CONTRACT-PAGE-RUNTIME-CLOSURE/node_component_validation.log"
+        },
+        {
+            "command": "make ci.local.iteration",
+            "status": "passed",
+      "executed_targets": 36,
+      "receipt": ".runtime/frontend-dev-validation/executions/20261208T204507Z-3265962-302061942/receipt.json"
+    },
+    {
+      "command": "make verify.frontend.dev.incremental.unit",
+      "status": "passed",
+      "tests": 378,
+      "note": "requirements-odoo.txt now selects the build/runtime workflow owner instead of remaining unmapped."
+    },
+    {
+      "command": "make ci.local.iteration",
+      "status": "passed",
+      "executed_targets": 43,
+      "note": "Final affected responsibility set on the same candidate; runtime dependency selection, P0 producer, frontend consumer and runtime orchestration all passed.",
+      "receipt": ".runtime/frontend-dev-validation/executions/20261208T213514Z-3719500-13057062/receipt.json"
+    },
+    {
+      "command": "make ci.local.iteration",
+      "status": "passed",
+      "executed_targets": 2,
+      "note": "Post-.gitignore affected-set pass; executed=2, reused=34.",
+      "receipt": ".runtime/frontend-dev-validation/executions/20261208T203002Z-3124410-372008115/receipt.json"
+    },
+    {
+      "command": "node scripts/verify/business_entry_matrix_runtime_route.test.mjs",
+      "status": "passed",
+      "tests": 49
+    },
+    {
+      "command": "make verify.frontend.business_entry.matrix.browser",
+      "status": "passed",
+      "entries": 2,
+      "problems": 0,
+      "console_errors": 0,
+      "evidence": ".runtime/acceptance/2a9746e0-scene-routes-pm-probe-v2/summary.json"
+    },
+    {
+      "command": "make daily.runtime.candidate.release",
+      "status": "passed",
+      "source_sha": "e5c526edb98ccdb5ad4f3505ce1d5c7b6b4c4051",
+      "product_version": "1.0.0-rc.84",
+      "frontend_build_sha256": "b93a711948973a994b1adbede7ef4a41910048d093512e14383518c048798359",
+      "report": ".runtime/final-acceptance/daily-deployed/release/candidate/e5c526edb98ccdb5ad4f3505ce1d5c7b6b4c4051/release.json"
+    },
+    {
+      "command": "make verify.frontend.business_entry.matrix.browser",
+      "status": "passed",
+      "source_sha": "e5c526edb98ccdb5ad4f3505ce1d5c7b6b4c4051",
+      "login": "demo_role_pm",
+      "entries": 2,
+      "problems": 0,
+      "console_errors": 0,
+      "evidence": ".runtime/acceptance/e5c526ed-scene-routes-pm/summary.json"
+    },
+    {
+      "command": "make verify.ci.backend_impact_plan.unit",
+      "status": "passed",
+      "tests": 44,
+      "note": "Exact registered path ownership overrides broad GLOBAL fallback while broad shared runners still force full scope."
+    },
+    {
+      "command": "make verify.ci.backend_plan.exact",
+      "status": "passed",
+      "base": "3bc56796a8b672b63fdacf4a7a0d6fac04bb20c1",
+      "head": "95662da24afa1fc4ceaacdd55693709b37cbc819",
+      "scope_mode": "focused",
+      "modules": [
+        "smart_construction_core",
+        "smart_core"
+      ]
+    },
+    {
+      "command": "make verify.ci.workflow.contract",
+      "status": "passed"
+    }
+    ],
+  "blockers": [],
+  "next_exact_step": "Commit the planner ownership fix, rerun exact-candidate validation, then publish the exact HEAD for required PR CI.",
+  "excluded_preexisting_changes": "The worktree was clean at the recorded merged-main baseline."
+}

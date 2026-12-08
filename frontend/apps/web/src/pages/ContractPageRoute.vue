@@ -14,14 +14,14 @@
       </template>
     </ScErrorState>
   </section>
-  <ActionViewShell v-else-if="bootstrap?.renderKind === 'collection'" />
+  <ActionView v-else-if="bootstrap?.renderKind === 'collection'" />
   <ContractFormPage v-else-if="bootstrap?.renderKind === 'form'" />
 </template>
 
 <script setup lang="ts">
 import { computed, ref, shallowRef, watch } from 'vue';
 import { useRoute } from 'vue-router';
-import ActionViewShell from '../views/ActionViewShell.vue';
+import ActionView from '../views/ActionView.vue';
 import ContractFormPage from './ContractFormPage.vue';
 import ProductFormLoadingSkeleton from '../components/product-record/ProductFormLoadingSkeleton.vue';
 import ScButton from '../components/design-system/ScButton.vue';

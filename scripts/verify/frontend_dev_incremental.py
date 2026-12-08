@@ -2081,6 +2081,7 @@ RULES = (
         "scripts/ci/test_complexity_baseline_report.py",
         "docs/engineering_convergence/complexity_baseline_lock.json",
         "Dockerfile",
+        "requirements-odoo.txt",
         "docker-compose.test-isolation.yml",
         "scripts/test/dependency_baseline.py",
         "scripts/test/test_dependency_baseline.py",

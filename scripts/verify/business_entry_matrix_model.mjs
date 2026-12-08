@@ -11,6 +11,54 @@ import crypto from 'node:crypto';
 
 export const SCOPE_SCHEMA = 'business_entry_matrix_scope.v1';
 
+export function observedContractIdentity(params = {}, data = {}) {
+  const request = params && typeof params === 'object' ? params : {};
+  const contract = data && typeof data === 'object' ? data : {};
+  const sceneEnvelope = contract.sceneEnvelope && typeof contract.sceneEnvelope === 'object'
+    ? contract.sceneEnvelope
+    : {};
+  const nativeTarget = sceneEnvelope.nativeTarget && typeof sceneEnvelope.nativeTarget === 'object'
+    ? sceneEnvelope.nativeTarget
+    : {};
+  const pageInfo = contract.pageInfo && typeof contract.pageInfo === 'object' ? contract.pageInfo : {};
+  const sourceContext = contract.dataContract
+    && contract.dataContract.dataMeta
+    && contract.dataContract.dataMeta.sourceContext
+    && typeof contract.dataContract.dataMeta.sourceContext === 'object'
+    ? contract.dataContract.dataMeta.sourceContext
+    : {};
+  const globalStatus = contract.statusContract
+    && contract.statusContract.globalStatus
+    && typeof contract.statusContract.globalStatus === 'object'
+    ? contract.statusContract.globalStatus
+    : {};
+  const positive = (value) => {
+    const parsed = Number(value || 0);
+    return Number.isInteger(parsed) && parsed > 0 ? parsed : 0;
+  };
+  const actionId = positive(request.action_id) || positive(nativeTarget.actionId);
+  const menuId = positive(request.menu_id) || positive(nativeTarget.menuId);
+  const model = String(request.model || nativeTarget.model || pageInfo.model || '');
+  const viewType = String(request.view_type || request.viewType || pageInfo.viewType || '');
+  const renderProfile = String(
+    request.render_profile
+      || request.renderProfile
+      || sourceContext.renderProfile
+      || globalStatus.effectiveRenderProfile
+      || '',
+  );
+  const requestedOp = String(request.op || request.subject || '').trim();
+  const op = requestedOp || (viewType === 'form' ? 'model' : (actionId ? 'action_open' : ''));
+  return {
+    op,
+    action_id: actionId,
+    menu_id: menuId,
+    model,
+    view_type: viewType,
+    render_profile: renderProfile,
+  };
+}
+
 // Count the released navigation targets a principal actually received. A node
 // only carries a route when the runtime published a positive action_id/menu_id
 // pair; a candidate that received none cannot support a denial, because
