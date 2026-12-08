@@ -28,14 +28,22 @@ runtime still exposed two deeper producer/consumer defects:
 
 - `make verify.unified_page_contract.v2.runtime`: passed, 192 tests.
 - `make verify.p0_contract_producer.p0a.descriptor_conformance`: passed, 3
-  tests, including the nested `scene_contract` request without a flat
-  `render_profile`.
+  tests in the first deployment candidate, including the nested
+  `scene_contract` request without a flat `render_profile`.
+- The first deployed acceptance then exposed a second concrete producer defect:
+  a record request carried `record_id` and `render_profile=edit` but no explicit
+  `view_type`, so dispatch resolved the action's first tree view while the
+  handler attempted to refresh a form marker. The handler now derives `form`
+  from record/render identity before dispatch; the focused target passes 4
+  tests.
 - `make verify.node_component_validation.unit`: passed, 235 tests.
 - `make verify.frontend.contract_runtime.guard`: passed, 844 files scanned.
 - `make verify.unified_page_contract.v2.assembler`: passed after bumping the
   assembled cache version and re-pinning its input digest.
 - `make ci.local.iteration`: passed all 35 affected targets; the subsequent
   `.gitignore`-only affected set passed with 2 executed and 34 reused.
+- After the record-form correction, `make ci.local.iteration` passed all 36
+  affected targets.
 - `frontend/apps/web` lint and strict typecheck: passed.
 - `frontend/apps/web` production build: passed.
 - `git diff --check`: passed.
