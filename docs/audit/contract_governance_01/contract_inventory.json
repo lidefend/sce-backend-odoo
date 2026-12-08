@@ -1,0 +1,136 @@
+{
+  "schema_version": "contract-governance-inventory/v1",
+  "baseline_sha": "931c0b08d065554192223f156aa1e15d2e85bd96",
+  "sample_evidence": {
+    "status": "captured_isolated_current",
+    "candidate_head": "787f966906c1e8657516ad90d4deefa1d400442e",
+    "environment": "sc-contract-governance-clean/sc_contract_governance_clean",
+    "identity": "base.user_admin",
+    "compact_bytes": 468168,
+    "data_key_count": 28,
+    "payload_file": ".runtime/contract-governance-01/system-init-current.json",
+    "metrics_file": "docs/audit/contract_governance_01/system_init_sample_metrics.json",
+    "transport_limitation": "Captured through governed Odoo shell because local nginx lacked its route-map mount; not nginx-entry acceptance."
+  },
+  "contracts": [
+    {
+      "id": "system.init",
+      "layer": "startup_envelope",
+      "version": "2.0.0",
+      "producer_files": ["addons/smart_core/handlers/system_init.py", "addons/smart_core/core/system_init_payload_builder.py"],
+      "producer_symbols": ["SystemInitHandler.handle", "SystemInitPayloadBuilder.build_startup_surface"],
+      "schema_files": ["contracts/schemas/system-init.yaml", "frontend/packages/schema/src/index.ts"],
+      "frontend_consumers": ["frontend/apps/web/src/stores/session.ts"],
+      "status": "mainline",
+      "schema_enforced_at_runtime": false
+    },
+    {
+      "id": "navigation",
+      "layer": "startup_navigation",
+      "version": "2.0.0",
+      "producer_files": ["addons/smart_core/delivery/effective_delivery_service.py", "addons/smart_core/delivery/published_scene_surface_service.py", "addons/smart_core/delivery/navigation_contract_compiler.py", "addons/smart_core/handlers/system_init.py"],
+      "producer_symbols": ["EffectiveDeliveryService.resolve", "PublishedSceneSurfaceService.build", "NavigationContractCompiler.compile"],
+      "schema_files": ["contracts/schemas/system-init.yaml", "frontend/packages/schema/src/index.ts"],
+      "frontend_consumers": ["frontend/apps/web/src/stores/session.ts", "frontend/apps/web/src/app/canonicalNavigation.ts", "frontend/apps/web/src/router/index.ts"],
+      "status": "mainline"
+    },
+    {
+      "id": "route_authority",
+      "layer": "navigation_admission",
+      "version": "2.0.0",
+      "producer_files": ["addons/smart_core/delivery/menu_service.py", "addons/smart_core/delivery/effective_delivery_service.py", "addons/smart_core/handlers/route_authority_validate.py"],
+      "producer_symbols": ["MenuService.build_route_authority", "EffectiveDeliveryService.resolve", "RouteAuthorityValidateHandler.handle"],
+      "schema_files": ["contracts/schemas/system-init.yaml", "frontend/apps/web/src/app/routeAuthority.ts"],
+      "frontend_consumers": ["frontend/apps/web/src/app/routeAuthority.ts", "frontend/apps/web/src/app/canonicalNavigation.ts", "frontend/apps/web/src/router/index.ts"],
+      "status": "mainline"
+    },
+    {
+      "id": "scenario_surface",
+      "layer": "navigation_presentation",
+      "producer_files": ["addons/smart_construction_core/services/scenario_surface_projection.py", "addons/smart_core/delivery/navigation_contract_compiler.py"],
+      "producer_symbols": ["smart_core_scenario_surface_projection", "NavigationContractCompiler.compile"],
+      "schema_files": [],
+      "frontend_consumers": ["frontend/apps/web/src/app/scenarioSurface.ts", "frontend/apps/web/src/composables/shared-surface/useWorkspaceHome.ts"],
+      "status": "mainline"
+    },
+    {
+      "id": "scenes",
+      "layer": "scene_registry",
+      "producer_files": ["addons/smart_core/core/scene_runtime_orchestrator.py", "addons/smart_core/core/scene_provider.py"],
+      "producer_symbols": ["SceneRuntimeOrchestrator.execute", "load_scenes_from_db_or_fallback"],
+      "schema_files": [],
+      "frontend_consumers": ["frontend/apps/web/src/stores/session.ts", "frontend/apps/web/src/app/resolvers/sceneRegistry.ts"],
+      "status": "mainline"
+    },
+    {
+      "id": "scene_ready_contract",
+      "layer": "scene_delivery",
+      "version": "2.0.0",
+      "producer_files": ["addons/smart_core/core/system_init_scene_runtime_surface_builder.py", "addons/smart_core/core/scene_ready_contract_builder.py", "addons/smart_core/delivery/scene_shell_compiler.py"],
+      "producer_symbols": ["SystemInitSceneRuntimeSurfaceBuilder.apply", "build_scene_ready_contract", "SceneShellCompiler.merge_scene_ready_contract"],
+      "schema_files": [],
+      "frontend_consumers": ["frontend/apps/web/src/stores/session.ts", "frontend/apps/web/src/app/resolvers/sceneReadyResolver.ts", "frontend/apps/web/src/views/SceneView.vue"],
+      "status": "mainline"
+    },
+    {
+      "id": "page_contracts",
+      "layer": "page_orchestration",
+      "version": "2.0.0",
+      "producer_files": ["addons/smart_core/core/page_contracts_builder.py"],
+      "producer_symbols": ["build_page_contracts"],
+      "schema_files": ["frontend/apps/web/src/app/pageOrchestration.ts"],
+      "frontend_consumers": ["frontend/apps/web/src/stores/session.ts", "frontend/apps/web/src/app/pageContract.ts", "frontend/apps/web/src/composables/shared-surface/useWorkspaceHome.ts"],
+      "status": "mainline"
+    },
+    {
+      "id": "workspace_home",
+      "layer": "role_home_projection",
+      "version": "2.0.0",
+      "producer_files": ["addons/smart_core/core/workspace_home_contract_builder.py"],
+      "producer_symbols": ["build_workspace_home_contract"],
+      "schema_files": [],
+      "frontend_consumers": ["frontend/apps/web/src/stores/session.ts", "frontend/apps/web/src/composables/shared-surface/useWorkspaceHome.ts"],
+      "status": "mainline",
+      "boundary_risk": "Produces both role-home data and a second page-orchestration description."
+    },
+    {
+      "id": "capabilities",
+      "layer": "capability_projection",
+      "producer_files": ["addons/smart_core/core/capability_provider.py", "addons/smart_core/utils/contract_governance.py"],
+      "producer_symbols": ["load_capabilities_for_user", "normalize_capabilities", "apply_contract_governance"],
+      "schema_files": ["frontend/packages/schema/src/index.ts"],
+      "frontend_consumers": ["frontend/apps/web/src/stores/session.ts", "frontend/apps/web/src/app/productCapabilityCatalogProjection.ts"],
+      "status": "mainline"
+    },
+    {
+      "id": "capability_groups",
+      "layer": "capability_projection",
+      "producer_files": ["addons/smart_core/core/capability_provider.py"],
+      "producer_symbols": ["build_capability_groups"],
+      "schema_files": ["frontend/packages/schema/src/index.ts"],
+      "frontend_consumers": ["frontend/apps/web/src/stores/session.ts"],
+      "status": "mainline",
+      "duplicate_payload": true
+    },
+    {
+      "id": "ui.contract.v2",
+      "layer": "unified_page_contract",
+      "version": "2.7.x",
+      "producer_files": ["addons/smart_core/handlers/ui_contract_v2.py", "addons/smart_core/core/unified_page_contract_v2_assembler.py", "addons/smart_core/core/contract_lifecycle.py"],
+      "producer_symbols": ["UiContractV2Handler.handle", "assemble_unified_page_contract_v2", "seal_unified_page_contract"],
+      "schema_files": ["docs/architecture/unified_page_contract_v2/unified_page_contract_v2.schema.json", "frontend/apps/web/src/app/contracts/v2/schema.ts"],
+      "frontend_consumers": ["frontend/apps/web/src/app/contracts/v2/client.ts", "frontend/apps/web/src/app/contracts/v2/schema.ts"],
+      "status": "mainline"
+    },
+    {
+      "id": "api.data/action execution",
+      "layer": "business_execution",
+      "producer_files": ["addons/smart_core/handlers/api_data.py", "addons/smart_core/handlers/api_data_write.py", "addons/smart_core/handlers/api_data_unlink.py", "addons/smart_core/handlers/api_data_batch.py", "addons/smart_core/handlers/api_onchange.py", "addons/smart_core/handlers/execute_button.py", "addons/smart_core/core/native_operation_proxy.py"],
+      "producer_symbols": ["ApiDataHandlers", "ApiOnchangeHandler", "ExecuteButtonHandler", "NativeOperationProxy"],
+      "schema_files": [],
+      "frontend_consumers": ["frontend/apps/web/src/api/data.ts", "frontend/apps/web/src/pages/contractForm", "frontend/apps/web/src/app/action_runtime"],
+      "status": "mainline",
+      "deep_audit_batch": "CG-10"
+    }
+  ]
+}

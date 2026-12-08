@@ -1,0 +1,113 @@
+{
+  "schema_version": "contract-authority-matrix/v1",
+  "baseline_sha": "931c0b08d065554192223f156aa1e15d2e85bd96",
+  "facts": [
+    {
+      "fact": "user_identity",
+      "unique_authority": "Odoo res.users/res.company/res.groups plus platform duty declaration",
+      "projection_producer": "SystemInitIdentityPayload.build",
+      "consumers": ["frontend session identity", "app shell"],
+      "duplicates_or_derivations": ["role_surface"],
+      "lifecycle": "request"
+    },
+    {
+      "fact": "company_scope",
+      "unique_authority": "Odoo user company/allowed company context plus product scope policy",
+      "projection_producer": "build_record_context_contract",
+      "consumers": ["session record context", "company selector", "intent request context"],
+      "duplicates_or_derivations": ["user.company_id", "route principal_scope.company_id"],
+      "lifecycle": "request"
+    },
+    {
+      "fact": "effective_role",
+      "unique_authority": "role metadata plus native group membership",
+      "projection_producer": "IdentityResolver.build_role_surface",
+      "consumers": ["session role surface", "landing route", "navigation and home projections"],
+      "duplicates_or_derivations": ["role_surface_map"],
+      "lifecycle": "principal/request"
+    },
+    {
+      "fact": "capability_authorization",
+      "unique_authority": "capability source and governance filters",
+      "projection_producer": "load_capabilities_for_user/normalize_capabilities",
+      "consumers": ["capability catalog", "home actions", "risk and capability groups"],
+      "duplicates_or_derivations": ["capability_groups deep-copies capabilities"],
+      "lifecycle": "principal/release/context"
+    },
+    {
+      "fact": "navigation",
+      "unique_authority": "effective delivery facts plus native menu/action authorization and role surface",
+      "projection_producer": "DeliveryEngine.build and NavigationContractCompiler.compile",
+      "consumers": ["canonical sidebar", "router"],
+      "duplicates_or_derivations": ["scenario_surface.nav", "Scene navigation"],
+      "lifecycle": "principal/release/context"
+    },
+    {
+      "fact": "route_admission",
+      "unique_authority": "MenuService.build_route_authority merged and coalesced by EffectiveDeliveryService",
+      "projection_producer": "navigation.route_authority",
+      "consumers": ["routeAuthority.ts", "canonicalNavigation.ts", "router", "route.authority.validate", "intent permission"],
+      "duplicates_or_derivations": ["six semantic buckets"],
+      "lifecycle": "principal/request"
+    },
+    {
+      "fact": "scene_registry",
+      "unique_authority": "current installed Scene declarations; snapshot only for rollback/fallback",
+      "projection_producer": "SceneRuntimeOrchestrator",
+      "consumers": ["scene registry", "router", "SceneView", "ActionView"],
+      "duplicates_or_derivations": ["scenes inventory plus scene_ready_contract enrichment"],
+      "lifecycle": "principal/release/company"
+    },
+    {
+      "fact": "scene_target",
+      "unique_authority": "native action/menu/model/view identity",
+      "projection_producer": "SceneNormalizer.resolve_targets and Scene-ready target projection",
+      "consumers": ["SceneView", "ActionView", "ContractForm"],
+      "duplicates_or_derivations": ["scenes[].target", "scene_ready_contract target", "entry_target"],
+      "lifecycle": "scene/principal/company"
+    },
+    {
+      "fact": "page_structure",
+      "unique_authority": "page and Scene declarations plus P0 orchestration schema",
+      "projection_producer": "build_page_contracts and UPGC V2/Lite assemblers",
+      "consumers": ["pageContract decoder", "page renderers", "WorkbenchView"],
+      "duplicates_or_derivations": ["workspace_home.page_orchestration"],
+      "lifecycle": "page/role/company"
+    },
+    {
+      "fact": "workspace_home_business_rows",
+      "unique_authority": "business facts, capabilities and Scenes projected for home",
+      "projection_producer": "build_workspace_home_contract",
+      "consumers": ["workspace data getters", "useWorkspaceHome", "role-home UI"],
+      "duplicates_or_derivations": ["page title/subtitle from page_contracts.home", "tasks from my.work.summary"],
+      "lifecycle": "role/company/request"
+    },
+    {
+      "fact": "contract_v2_field_semantics",
+      "unique_authority": "native model/view/action metadata through UPGC V2 projection",
+      "projection_producer": "assemble_unified_page_contract_v2",
+      "consumers": ["strict V2 decoder", "V2 store", "semantic renderer registry"],
+      "duplicates_or_derivations": ["frontend semantic-to-renderer mapping only"],
+      "lifecycle": "page/record/principal/company"
+    },
+    {
+      "fact": "business_execution",
+      "unique_authority": "Odoo ORM, business service, ACL and record rules",
+      "projection_producer": "api.data.*, api.onchange and execute_button",
+      "consumers": ["contract form and action runtime"],
+      "duplicates_or_derivations": ["contract intent declaration"],
+      "lifecycle": "request/transaction"
+    }
+  ],
+  "unresolved_field_groups": [
+    {"field": "user.groups_xmlids", "status": "consumer evidence partial"},
+    {"field": "role_surface_map", "status": "stored but no later semantic branch found"},
+    {"field": "role_surface_provider_meta", "status": "no frontend consumer found"},
+    {"field": "scene_channel*", "status": "typed/stored; runtime need unresolved"},
+    {"field": "workspace_home.page_orchestration", "status": "current Home path reads page_contracts.home instead"},
+    {"field": "route_authority.entry.domain/context", "status": "current action-meta path still consumes them"},
+    {"field": "route_authority.entry.required_capability", "status": "decoded/retained; no authorization branch found"},
+    {"field": "route_authority.entry.source", "status": "used in canonical provenance; removal requires carrier migration"},
+    {"field": "platform_release_gate copies", "status": "two byte-identical copies in current sample; backend readback consumer exists"}
+  ]
+}
