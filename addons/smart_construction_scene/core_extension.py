@@ -333,12 +333,7 @@ def smart_core_navigation_authority_filter(env, authority, *, request_context=No
         runtime_menu_scope,
     )
     from odoo.addons.smart_construction_scene.services.business_scene_enablement import (
-        business_key,
-        business_states,
         filter_business_authority,
-    )
-    from odoo.addons.smart_construction_scene.services.tenant_scene_activation import (
-        read_tenant_enablement,
     )
 
     published_surface = authority.get("business_scene_composition")
@@ -350,16 +345,19 @@ def smart_core_navigation_authority_filter(env, authority, *, request_context=No
     )
     index, menu_xmlids_by_id, menu_xmlids_by_action = runtime_menu_scope(env, surface)
     company_id = int(env.company.id or 0)
-    stored = {
-        business_key(scene["key"]): read_tenant_enablement(
-            env, company_id, business_key(scene["key"])
-        )
+    # Product release selects the released composition. Native menu, Action and
+    # model ACL already decide whether the current user may use an entry. A
+    # tenant scene-enablement record must not become a second authorization fact
+    # that suppresses every business entry when no such record was created.
+    enabled = {
+        str(scene.get("key") or "").strip(): bool(scene.get("active", True))
         for scene in surface.get("scenarios") or []
+        if str(scene.get("key") or "").strip()
     }
     return filter_business_authority(
         authority,
         surface_index=index,
-        enabled=business_states(stored),
+        enabled=enabled,
         entries=_load_effective_scene_declarations_for_request(
             env,
             request_context=request_context,

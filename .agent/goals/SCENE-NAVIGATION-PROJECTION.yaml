@@ -1,0 +1,41 @@
+schema_version: 1
+goal:
+  id: SCENE-NAVIGATION-PROJECTION
+  title: Keep scene navigation as composition over released and native-authorized facts
+  status: verification_pending
+  implementation_authorized: true
+  formal_product_layer: P1
+  layer_target: Scene navigation authority projection
+  module:
+    - smart_construction_scene
+  standard_vs_user_specific: construction_standard
+  objective: >-
+    Stop tenant scene-enablement records from becoming a second authorization
+    fact. Published product entries already admitted by native menu, Action and
+    model ACL remain available; the Scene layer only organizes and projects them.
+  why_here: >-
+    The erroneous gate is the Scene extension hook that consumes product
+    composition. The Platform delivery engine and native ACL facts are already
+    correct and must not be changed.
+  why_not_elsewhere:
+    - P0 contract generation and native permission execution are already correct.
+    - smart_construction_core owns native business models and ACL, which are unchanged.
+    - The frontend consumes system.init and must not repair a backend projection gap.
+    - Release snapshots are correct and must not be rewritten.
+  blast_radius: >-
+    Tenant system.init navigation projection for published business scenes.
+    No contract schema, business model, ACL, record rule, menu, Action, route,
+    release snapshot or frontend change.
+  exclusions:
+    - frontend source changes
+    - role, group, ACL or record-rule changes
+    - native menu or Action changes
+    - persistent database, release-snapshot or scene-version writes
+    - deployment
+  acceptance:
+    - Product-released native entries are not removed merely because tenant scene-enablement data is absent.
+    - Scene composition still selects order and placement from the published product surface.
+    - Native menu, Action and model ACL remain authoritative for whether an entry is available.
+    - A focused non-zero Odoo test proves the no-second-fact behavior.
+  run: .agent/runs/SCENE-NAVIGATION-PROJECTION/run.json
+  record: docs/ops/iterations/scene_navigation_projection.md

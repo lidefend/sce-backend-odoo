@@ -6,7 +6,7 @@ Generated from repository source files. This report is informational during the 
 
 - Scanned files: `5459`
 - Files requiring split plan: `93`
-- Files above warning threshold: `176`
+- Files above warning threshold: `177`
 
 ## Split Plan Required
 
@@ -271,6 +271,7 @@ Generated from repository source files. This report is informational during the 
 | 805 | Python source | `addons/smart_core/tests/test_entry_publication_authority.py` |
 | 804 | Python source | `addons/smart_construction_core/tests/test_patch_b_read_aggregate_security.py` |
 | 804 | Python source | `addons/smart_core/handlers/chatter_timeline.py` |
+| 803 | Python source | `addons/smart_construction_scene/tests/test_company_route_scope_cache.py` |
 | 499 | Shell script | `scripts/dev/frontend_acceptance_baseline_rebuild.sh` |
 | 467 | Shell script | `scripts/audit/smoke_business_full.sh` |
 | 389 | Shell script | `scripts/dev/local_clean_finance_fixture.sh` |
