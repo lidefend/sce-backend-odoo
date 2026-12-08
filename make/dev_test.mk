@@ -1650,6 +1650,15 @@ verify.system_init.menu_boundary.guard: guard.prod.forbid
 	@python3 scripts/verify/system_init_menu_boundary_guard.py
 	@python3 -m py_compile scripts/verify/system_init_dictionary_scope_guard.py
 	@python3 scripts/verify/system_init_dictionary_scope_guard.py
+
+.PHONY: verify.system_init.contract.schema.guard
+verify.system_init.contract.schema.guard: guard.prod.forbid
+	@python3 -m py_compile addons/smart_core/core/system_init_contract_schema.py
+	@python3 -m py_compile addons/smart_core/tests/test_system_init_contract_schema.py
+	@python3 addons/smart_core/tests/test_system_init_contract_schema.py
+	@python3 -m py_compile scripts/verify/system_init_contract_guard.py
+	@python3 -m unittest scripts.verify.test_system_init_contract_guard
+	@python3 scripts/verify/system_init_contract_guard.py
 	@python3 -m py_compile scripts/verify/test_dictionary_scope_projection.py
 	@python3 scripts/verify/test_dictionary_scope_projection.py
 

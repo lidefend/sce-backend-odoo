@@ -4,7 +4,7 @@ Generated from repository source files. This report is informational during the 
 
 ## Summary
 
-- Scanned files: `5459`
+- Scanned files: `5466`
 - Files requiring split plan: `93`
 - Files above warning threshold: `177`
 
@@ -13,8 +13,8 @@ Generated from repository source files. This report is informational during the 
 | Lines | Category | File |
 | ---: | --- | --- |
 | 7966 | Python source | `addons/smart_core/core/unified_page_contract_v2_assembler.py` |
-| 7473 | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
-| 7249 | Python source | `scripts/verify/frontend_dev_incremental.py` |
+| 7479 | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
+| 7264 | Python source | `scripts/verify/frontend_dev_incremental.py` |
 | 7092 | Python source | `scripts/verify/frontend_scene_component_bridge_guard.py` |
 | 6876 | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
 | 6606 | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
@@ -46,7 +46,7 @@ Generated from repository source files. This report is informational during the 
 | 2342 | Python source | `scripts/verify/backend_business_fact_model_audit.py` |
 | 2290 | Vue source | `frontend/apps/web/src/pages/ContractFormPage.vue` |
 | 2287 | Python source | `scripts/audit/build_scenario_product_organization.py` |
-| 2239 | YAML workflow | `scripts/verify/registry.yaml` |
+| 2251 | YAML workflow | `scripts/verify/registry.yaml` |
 | 2229 | JavaScript source | `scripts/verify/local_dev_project_profile_write_browser.mjs` |
 | 2217 | Vue source | `frontend/apps/web/src/pages/ListPage.vue` |
 | 2205 | Python source | `addons/smart_construction_core/wizard/project_boq_import_wizard.py` |
@@ -59,10 +59,10 @@ Generated from repository source files. This report is informational during the 
 | 2014 | Python source | `addons/smart_core/tests/test_delivery_menu_entry_target.py` |
 | 2004 | Python source | `addons/smart_construction_core/tests/test_project_authorization_foundation.py` |
 | 1980 | Python source | `addons/smart_construction_core/models/core/project_core.py` |
-| 1977 | TypeScript source | `frontend/apps/web/src/stores/session.ts` |
 | 1974 | Python source | `scripts/ci/test_backend_suite_plan.py` |
+| 1969 | TypeScript source | `frontend/apps/web/src/stores/session.ts` |
+| 1958 | Python source | `addons/smart_core/handlers/system_init.py` |
 | 1955 | Python source | `addons/smart_construction_core/tests/test_business_role.py` |
-| 1951 | Python source | `addons/smart_core/handlers/system_init.py` |
 | 1932 | Python source | `addons/smart_core/handlers/menu_configuration.py` |
 | 1916 | Python source | `addons/smart_construction_core/tests/test_p1_finance_projection_authority.py` |
 | 1909 | Python source | `addons/smart_construction_core/tests/test_product_capability_contract_matrix.py` |
@@ -293,8 +293,8 @@ Generated from repository source files. This report is informational during the 
 | Lines | Status | Category | File |
 | ---: | --- | --- | --- |
 | 7966 | split_plan_required | Python source | `addons/smart_core/core/unified_page_contract_v2_assembler.py` |
-| 7473 | split_plan_required | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
-| 7249 | split_plan_required | Python source | `scripts/verify/frontend_dev_incremental.py` |
+| 7479 | split_plan_required | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
+| 7264 | split_plan_required | Python source | `scripts/verify/frontend_dev_incremental.py` |
 | 7092 | split_plan_required | Python source | `scripts/verify/frontend_scene_component_bridge_guard.py` |
 | 6876 | split_plan_required | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
 | 6606 | split_plan_required | Python source | `addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py` |
@@ -326,7 +326,7 @@ Generated from repository source files. This report is informational during the 
 | 2342 | split_plan_required | Python source | `scripts/verify/backend_business_fact_model_audit.py` |
 | 2290 | split_plan_required | Vue source | `frontend/apps/web/src/pages/ContractFormPage.vue` |
 | 2287 | split_plan_required | Python source | `scripts/audit/build_scenario_product_organization.py` |
-| 2239 | split_plan_required | YAML workflow | `scripts/verify/registry.yaml` |
+| 2251 | split_plan_required | YAML workflow | `scripts/verify/registry.yaml` |
 | 2229 | split_plan_required | JavaScript source | `scripts/verify/local_dev_project_profile_write_browser.mjs` |
 | 2217 | split_plan_required | Vue source | `frontend/apps/web/src/pages/ListPage.vue` |
 | 2205 | split_plan_required | Python source | `addons/smart_construction_core/wizard/project_boq_import_wizard.py` |
@@ -339,10 +339,10 @@ Generated from repository source files. This report is informational during the 
 | 2014 | split_plan_required | Python source | `addons/smart_core/tests/test_delivery_menu_entry_target.py` |
 | 2004 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_project_authorization_foundation.py` |
 | 1980 | split_plan_required | Python source | `addons/smart_construction_core/models/core/project_core.py` |
-| 1977 | split_plan_required | TypeScript source | `frontend/apps/web/src/stores/session.ts` |
 | 1974 | split_plan_required | Python source | `scripts/ci/test_backend_suite_plan.py` |
+| 1969 | split_plan_required | TypeScript source | `frontend/apps/web/src/stores/session.ts` |
+| 1958 | split_plan_required | Python source | `addons/smart_core/handlers/system_init.py` |
 | 1955 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_business_role.py` |
-| 1951 | split_plan_required | Python source | `addons/smart_core/handlers/system_init.py` |
 | 1932 | split_plan_required | Python source | `addons/smart_core/handlers/menu_configuration.py` |
 | 1916 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_p1_finance_projection_authority.py` |
 | 1909 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_product_capability_contract_matrix.py` |

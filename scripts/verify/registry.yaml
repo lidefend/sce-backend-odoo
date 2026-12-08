@@ -37,6 +37,18 @@ gate_required:
 - test_module_snapshot_diff.py
 - test_module_upgrade_observation.py
 entries:
+- script: system_init_contract_guard.py
+  status: active
+  owner: platform-team
+  date: '2026-12-09'
+  reason: governed by verify.system_init.contract.schema.guard; validates the
+    formal SystemInit V2 schema, generated TypeScript metadata, AppInitResponse
+    parity and runtime wiring
+- script: test_system_init_contract_guard.py
+  status: active
+  owner: platform-team
+  date: '2026-12-09'
+  reason: governed unit test for verify.system_init.contract.schema.guard
 - script: __init__.py
   status: active
   owner: platform-team

@@ -146,7 +146,7 @@ class TestSystemInitFinalRouteAuthorityStatic(unittest.TestCase):
             / "stores"
             / "session.ts"
         ).read_text(encoding="utf-8")
-        startup = source.split("const navigation =", 1)[1].split("this.menuTree =", 1)[0]
+        startup = source.split("const { navigation } = result;", 1)[1].split("this.menuTree =", 1)[0]
         self.assertIn("navigation", startup)
         self.assertIn("navigation?.route_authority", startup)
         self.assertIn("Array.isArray(navigation?.nav)", startup)

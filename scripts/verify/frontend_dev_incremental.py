@@ -1578,6 +1578,21 @@ RULES = (
         "verify.scenario.center_projection.guard",
     )),
     Rule((
+        "contracts/schemas/system-init.yaml",
+        "addons/smart_core/core/system_init_contract_schema.py",
+        "addons/smart_core/core/system_init_contract_schema_generated.py",
+        "addons/smart_core/tests/test_system_init_contract_schema.py",
+        "frontend/apps/web/src/app/systemInitContract.ts",
+        "frontend/apps/web/scripts/system_init_contract_test.ts",
+        "scripts/contract/generate_system_init_contract.py",
+        "scripts/verify/system_init_contract_guard.py",
+        "scripts/verify/test_system_init_contract_guard.py",
+    ), (
+        "verify.system_init.contract.schema.guard",
+        "verify.frontend.system_init.contract.unit",
+        "verify.frontend.typecheck.strict",
+    )),
+    Rule((
         "addons/smart_core/model/ui_menu_config_policy.py",
     ), (
         "verify.business_config.unit",

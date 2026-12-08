@@ -48,6 +48,7 @@ import type {
 } from './sessionWorkspaceTypes';
 import { projectWorkspaceHomeObjectRows } from './sessionWorkspaceObjects';
 import { resolveAppInitFailureState } from './appInitFailure';
+import { decodeSystemInitResponse } from '../app/systemInitContract';
 import {
   MAX_DURABLE_ACTIVITY_PAGES,
   buildDurableSessionSnapshot,
@@ -347,7 +348,7 @@ export interface SessionState extends NavigationProjectionState {
   initStatus: 'idle' | 'loading' | 'ready' | 'error';
   initError: string | null;
   initTraceId: string | null;
-  initMeta: AppInitResponse['meta'] | null;
+  initMeta: Record<string, unknown> | null;
   defaultRoute: {
     scene_key?: string;
     route?: string;
@@ -1396,19 +1397,19 @@ export const useSessionStore = defineStore('session', {
         logger.debug('4. Request params:', JSON.stringify(requestParams, null, 2));
       }
 
-      const result: AppInitResponse = await intentRequest<AppInitResponse>(requestParams);
+      const result = decodeSystemInitResponse(await intentRequest<unknown>(requestParams));
       if (!bootstrapIsCurrent()) return;
       // A1: 打印响应诊断信息
       if (debugIntent) {
         logger.debug('1. Response keys:', Object.keys(result));
 
-        // 检查 meta 字段
-        if (result.meta) {
-          logger.debug('2. Meta 字段:', result.meta);
-          logger.debug('   effective_db:', result.meta.effective_db);
-          logger.debug('   effective_root_xmlid:', result.meta.effective_root_xmlid);
+        // 检查契约声明的 init_meta 字段
+        if (result.init_meta) {
+          logger.debug('2. Init meta 字段:', result.init_meta);
+          logger.debug('   effective_db:', result.init_meta.effective_db);
+          logger.debug('   effective_root_xmlid:', result.init_meta.effective_root_xmlid);
         } else {
-          logger.debug('2. Meta 字段: 不存在');
+          logger.debug('2. Init meta 字段: 不存在');
         }
 
         // 检查唯一导航契约
@@ -1490,8 +1491,8 @@ export const useSessionStore = defineStore('session', {
         }
         return acc;
       }, {});
-      this.scenes = ((result as AppInitResponse & { scenes?: Scene[] }).scenes ?? []).filter(Boolean);
-      this.sceneVersion = (result as AppInitResponse & { scene_version?: string; sceneVersion?: string }).scene_version ?? (result as AppInitResponse & { scene_version?: string; sceneVersion?: string }).sceneVersion ?? null;
+      this.scenes = (result.scenes as Scene[]).filter(Boolean);
+      this.sceneVersion = result.version.scene_version;
       const roleSurfaceRaw = (result as AppInitResponse & { role_surface?: Partial<RoleSurface> }).role_surface ?? {};
       this.roleSurface = {
         role_code: String(roleSurfaceRaw.role_code || ''),
@@ -1599,18 +1600,20 @@ export const useSessionStore = defineStore('session', {
       this.publicPageContractStatus = 'idle';
       this.pageContracts = ((result as AppInitResponse & { page_contracts?: { pages?: Record<string, PageContract> } }).page_contracts?.pages ?? {});
       this.sceneReadyContract = ((result as AppInitResponse & { scene_ready_contract?: SceneReadyContract }).scene_ready_contract ?? null);
-      this.sceneGovernance = ((result as AppInitResponse & { scene_governance?: SceneGovernancePayload }).scene_governance ?? null);
+      this.sceneGovernance = (
+        result.startup_inspect?.scene_governance as SceneGovernancePayload | undefined
+      ) ?? null;
       setSceneRegistry(this.scenes);
       if (this.sceneReadyContract?.scenes?.length) {
         mergeSceneRegistryFromSceneReadyContract(this.sceneReadyContract);
       }
       this.initMeta = {
-        ...(result.meta ?? {}),
-        nav_meta: (result as AppInitResponse & { nav_meta?: unknown }).nav_meta ?? null,
+        ...result.init_meta,
+        nav_meta: result.nav_meta,
         product_version: String(result.product_version || ''),
         source_revision: String(result.source_revision || ''),
-      } as AppInitResponse['meta'];
-      const defaultRouteRaw = (result as AppInitResponse & { default_route?: unknown }).default_route;
+      };
+      const defaultRouteRaw: unknown = result.default_route;
       if (defaultRouteRaw && typeof defaultRouteRaw === 'object') {
         const row = defaultRouteRaw as Record<string, unknown>;
         this.defaultRoute = {
@@ -1631,18 +1634,7 @@ export const useSessionStore = defineStore('session', {
           menu_id: undefined,
         };
       }
-      const navigation = (result as AppInitResponse & {
-        navigation?: {
-          nav?: unknown;
-          route_authority?: unknown;
-          scenario_surface?: unknown;
-          integrity?: {
-            visible_action_count?: unknown;
-            authorized_action_count?: unknown;
-            missing_authority_count?: unknown;
-          };
-        };
-      }).navigation;
+      const { navigation } = result;
       const navigationIntegrity = navigation?.integrity;
       const visibleActionCount = Number(navigationIntegrity?.visible_action_count);
       const authorizedActionCount = Number(navigationIntegrity?.authorized_action_count);

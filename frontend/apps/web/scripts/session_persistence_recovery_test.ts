@@ -29,6 +29,8 @@ localStorage.setItem = (key: string, value: string) => {
 };
 
 const startupResponse = (companyId = 3) => ({
+  product_version: '17.0.0',
+  source_revision: 'a'.repeat(40),
   user: {
     id: 7,
     name: 'Recovery User',
@@ -37,9 +39,29 @@ const startupResponse = (companyId = 3) => ({
     platform_duty: { audience: 'platform-admin' },
   },
   capabilities: [],
+  capability_groups: [],
+  contract_mode: 'user',
+  default_route: { scene_key: 'workspace.home', route: '/', reason: 'test' },
+  edition_runtime: {},
   feature_flags: {},
+  init_meta: {},
+  intents: ['system.init'],
+  nav_meta: {},
+  page_contracts: {},
+  role_surface: { role_code: '' },
+  role_surface_map: {},
+  role_surface_provider_meta: {},
+  scene_action_surface_strategy: {},
+  scene_channel: 'stable',
+  scene_contract_ref: 'stable/LATEST.json',
+  scene_ready_contract: {},
   scenes: [],
-  workspace_home: null,
+  version: {
+    contract_version: '2.0.0',
+    schema_version: '1.0.0',
+    scene_version: 'v1',
+  },
+  workspace_home_ref: { loaded: false },
   record_context: {
     contract_version: '1.0.0',
     enabled: true,
@@ -56,6 +78,9 @@ const startupResponse = (companyId = 3) => ({
     selector: { intent: 'record.context.search', limit: 20 },
   },
   navigation: {
+    contract_version: '2.0.0',
+    schema_version: '2.0.0',
+    source: 'system_init.navigation',
     nav: [],
     integrity: {
       visible_action_count: 0,

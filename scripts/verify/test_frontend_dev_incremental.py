@@ -2093,12 +2093,18 @@ class FrontendDevelopmentIncrementalTest(unittest.TestCase):
                         "verify.system_init.menu_boundary.guard",
                     ] if path != "addons/smart_core/handlers/system_init.py" else [
                         "verify.backend.navigation_delivery.unit",
-                        "verify.extension.runtime_context.orm", "verify.intent.execution_boundary.guard",
+                        "verify.ci.workflow.contract",
+                        "verify.extension.runtime_context.orm",
+                        "verify.frontend.system_init.contract.unit",
+                        "verify.frontend.typecheck.strict",
+                        "verify.intent.execution_boundary.guard",
                         "verify.platform.duty.contract.unit",
                         "verify.platform.multi_company.orm",
                         "verify.scenario.center_projection.guard",
                         "verify.smart_core.close_02.module_baseline",
+                        "verify.system_init.contract.schema.guard",
                         "verify.system_init.menu_boundary.guard",
+                        "verify.test.coverage.registry",
                     ],
                 )
 

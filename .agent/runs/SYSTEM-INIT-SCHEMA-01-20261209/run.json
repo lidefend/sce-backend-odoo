@@ -1,0 +1,107 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "862debfd0b8f9fa3883f04253cffd87dafd319d3",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/SYSTEM-INIT-SCHEMA-01-20261209.yaml",
+    ".agent/runs/SYSTEM-INIT-SCHEMA-01-20261209/run.json",
+    "contracts/schemas/system-init.yaml",
+    "addons/smart_core/core/system_init_contract_schema.py",
+    "addons/smart_core/core/system_init_contract_schema_generated.py",
+    "addons/smart_core/handlers/system_init.py",
+    "addons/smart_core/tests/test_system_init_contract_schema.py",
+    "addons/smart_core/tests/test_system_init_final_route_authority_static.py",
+    "addons/smart_core/tests/test_intent_smoke.py",
+    "frontend/packages/schema/src/index.ts",
+    "frontend/packages/schema/src/systemInitContract.generated.ts",
+    "frontend/apps/web/src/app/systemInitContract.ts",
+    "frontend/apps/web/src/stores/session.ts",
+    "frontend/apps/web/scripts/system_init_contract_test.ts",
+    "frontend/apps/web/scripts/session_persistence_recovery_test.ts",
+    "frontend/apps/web/scripts/workspace_scenario_lifecycle_test.ts",
+    "scripts/verify/system_init_contract_guard.py",
+    "scripts/verify/test_system_init_contract_guard.py",
+    "scripts/contract/generate_system_init_contract.py",
+    "make/frontend.mk",
+    "make/dev_test.mk",
+    "scripts/verify/frontend_dev_incremental.py",
+    "scripts/verify/test_frontend_dev_incremental.py",
+    "scripts/verify/registry.yaml",
+    "config/ci/path_ownership_v1.json",
+    "contracts/generated/contract_structure_fingerprint.json",
+    "docs/ops/iterations/system_init_schema_01_20261209.md"
+    ,
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md",
+    "docs/engineering_convergence/test_inventory.csv",
+    "docs/engineering_convergence/test_inventory_summary.md",
+    "docs/frontend_productization/rendering-detail/component-driver-takeover-inventory-v1.json"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "current source plus existing governed local test and frontend toolchains"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Run the new SystemInit schema/decoder guards, focused backend tests, frontend type checking and affected navigation consumers."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The shared backend/frontend startup contract must pass the exact candidate integration gates."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI",
+      "reason": "This batch does not claim release qualification, deployment or product acceptance."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "The frontend decoder target consumes the backend schema and its same-run schema validation receipt."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json",
+    "channel": "backend"
+  },
+  "checks": {
+    "system_init_contract": {
+      "target": "verify.system_init.contract.schema.guard",
+      "inputs": [
+        "contracts/schemas/system-init.yaml",
+        "addons/smart_core/core/system_init_contract_schema.py",
+        "addons/smart_core/core/system_init_contract_schema_generated.py",
+        "addons/smart_core/handlers/system_init.py",
+        "addons/smart_core/tests/test_system_init_contract_schema.py",
+        "scripts/verify/system_init_contract_guard.py",
+        "scripts/verify/test_system_init_contract_guard.py",
+        "scripts/contract/generate_system_init_contract.py"
+      ],
+      "kind": "offline"
+    },
+    "system_init_frontend_decoder": {
+      "target": "verify.frontend.system_init.contract.unit",
+      "inputs": [
+        "frontend/packages/schema/src/index.ts",
+        "frontend/packages/schema/src/systemInitContract.generated.ts",
+        "frontend/apps/web/src/app/systemInitContract.ts",
+        "frontend/apps/web/src/stores/session.ts",
+        "frontend/apps/web/scripts/system_init_contract_test.ts"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Commit and publish the exact SystemInit V2 candidate, then validate current-base required PR CI and await independent review.",
+  "id": "SYSTEM-INIT-SCHEMA-01-20261209",
+  "branch": "fix/system-init-schema-01-20261209",
+  "status": "verification_pending",
+  "goal": ".agent/goals/SYSTEM-INIT-SCHEMA-01-20261209.yaml",
+  "record": "docs/ops/iterations/system_init_schema_01_20261209.md"
+}

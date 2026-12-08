@@ -261,6 +261,11 @@ verify.frontend.navigation_shell.unit: guard.prod.forbid verify.frontend.scene_e
 	@python3 -m unittest scripts/verify/test_frontend_navigation_shell_guard.py
 	@python3 scripts/verify/frontend_navigation_shell_guard.py
 
+.PHONY: verify.frontend.system_init.contract.unit
+verify.frontend.system_init.contract.unit: guard.prod.forbid
+	@frontend/apps/web/node_modules/.bin/esbuild frontend/apps/web/scripts/system_init_contract_test.ts --bundle --platform=node --format=esm --outfile=/tmp/system-init-contract-test.mjs >/dev/null
+	@node --test --test-reporter=tap /tmp/system-init-contract-test.mjs
+
 .PHONY: verify.frontend.scene_shell_contract.unit
 verify.frontend.scene_shell_contract.unit: guard.prod.forbid
 	@frontend/apps/web/node_modules/.bin/esbuild frontend/apps/web/scripts/scene_shell_contract_test.ts --bundle --platform=node --format=esm --outfile=/tmp/scene-shell-contract-test.mjs >/dev/null

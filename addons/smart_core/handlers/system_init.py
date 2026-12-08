@@ -67,6 +67,7 @@ from odoo.addons.smart_core.core.page_contracts_builder import build_page_contra
 from odoo.addons.smart_core.core.workspace_home_contract_builder import build_workspace_home_contract
 from odoo.addons.smart_core.core.runtime_page_contract_builder import mirror_workspace_home_role_context
 from odoo.addons.smart_core.core.scene_governance_payload_builder import build_scene_governance_payload
+from odoo.addons.smart_core.core.system_init_contract_schema import require_valid_system_init_data
 from odoo.addons.smart_core.core.ui_base_contract_asset_event_queue import get_queue_metrics
 from odoo.addons.smart_core.core.platform_database_contract import (
     PlatformDatabaseContractError,
@@ -1939,6 +1940,12 @@ class SystemInitHandler(BaseIntentHandler):
             data["hud"] = hud_trace
             if isinstance(scene_diagnostics, dict):
                 data["scene_diagnostics"] = scene_diagnostics
+        require_valid_system_init_data(
+            data,
+            contract_mode=contract_mode,
+            build_mode=build_mode,
+            include_workspace_home=include_workspace_home,
+        )
         _ = scene_trace_meta
         _ = diag_enabled
         _ = diagnostic_info
