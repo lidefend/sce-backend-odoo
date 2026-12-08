@@ -28,6 +28,11 @@ fail-closed，不允许生成裸 Action 路由。
 
 前端不推导 Scene 身份，只消费平台职责契约中的 route 和 scene_key。
 
+平台 Action 的 Scene key 是原生 Action shell 的稳定委派身份，不是已注册的
+数据库 Scene。路由守卫仅在 Scene 已注册时把 Action 路由规范化为 `/s/<key>`；
+没有注册 Scene 时保留 `/a/<id>?scene_key=<entry-key>`，由 Contract V2
+验证 Menu/Action 身份后直接交付原生 Action 页面。
+
 ## 验证
 
 - `make verify.platform.duty.contract.unit`
