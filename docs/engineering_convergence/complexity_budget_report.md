@@ -63,10 +63,10 @@ Generated from repository source files. This report is informational during the 
 | 1973 | Python source | `scripts/ci/test_backend_suite_plan.py` |
 | 1947 | Python source | `addons/smart_core/handlers/system_init.py` |
 | 1932 | Python source | `addons/smart_core/handlers/menu_configuration.py` |
+| 1927 | Python source | `addons/smart_construction_core/tests/test_business_role.py` |
 | 1916 | Python source | `addons/smart_construction_core/tests/test_p1_finance_projection_authority.py` |
 | 1909 | Python source | `addons/smart_construction_core/tests/test_product_capability_contract_matrix.py` |
 | 1897 | Vue source | `frontend/apps/web/src/views/ReleaseOperatorView.vue` |
-| 1894 | Python source | `addons/smart_construction_core/tests/test_business_role.py` |
 | 1866 | Python source | `addons/smart_core/core/page_contracts_builder.py` |
 | 1847 | Python source | `addons/smart_core/delivery/release_operator_read_model_service.py` |
 | 1834 | JavaScript source | `scripts/verify/local_dev_payment_request_floorplan_submit.mjs` |
@@ -122,11 +122,11 @@ Generated from repository source files. This report is informational during the 
 | 1394 | Python source | `addons/smart_construction_core/models/support/product_policy_sync.py` |
 | 1374 | Python source | `addons/smart_construction_core/models/support/contract_center.py` |
 | 1368 | JavaScript source | `addons/smart_construction_core/static/src/js/sc_sidebar.js` |
+| 1366 | Python source | `addons/smart_construction_core/models/support/business_role.py` |
 | 1363 | Python source | `addons/smart_core/delivery/edition_release_snapshot_service.py` |
 | 1363 | Vue source | `frontend/apps/web/src/views/PlatformCapabilityExplorerView.vue` |
 | 1361 | Python source | `scripts/ops/test_safe_worktree_cleanup.py` |
 | 1353 | Python source | `scripts/ops/local_quick_evidence.py` |
-| 1340 | Python source | `addons/smart_construction_core/models/support/business_role.py` |
 | 1339 | Python source | `scripts/verify/acceptance_evolution_binding_guard.py` |
 | 1339 | Python source | `scripts/verify/release_v2_0_0_control_docs_guard.py` |
 | 1329 | Python source | `scripts/ops/test_safe_branch_sync_main.py` |
@@ -342,10 +342,10 @@ Generated from repository source files. This report is informational during the 
 | 1973 | split_plan_required | Python source | `scripts/ci/test_backend_suite_plan.py` |
 | 1947 | split_plan_required | Python source | `addons/smart_core/handlers/system_init.py` |
 | 1932 | split_plan_required | Python source | `addons/smart_core/handlers/menu_configuration.py` |
+| 1927 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_business_role.py` |
 | 1916 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_p1_finance_projection_authority.py` |
 | 1909 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_product_capability_contract_matrix.py` |
 | 1897 | split_plan_required | Vue source | `frontend/apps/web/src/views/ReleaseOperatorView.vue` |
-| 1894 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_business_role.py` |
 | 1866 | split_plan_required | Python source | `addons/smart_core/core/page_contracts_builder.py` |
 | 1847 | split_plan_required | Python source | `addons/smart_core/delivery/release_operator_read_model_service.py` |
 | 1834 | split_plan_required | JavaScript source | `scripts/verify/local_dev_payment_request_floorplan_submit.mjs` |

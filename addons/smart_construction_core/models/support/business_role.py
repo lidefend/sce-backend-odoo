@@ -209,8 +209,22 @@ class BusinessRole(models.Model):
 
     def write(self, vals):
         self._check_management()
-        if set(vals) - {'name', 'description'}:
+        draft_fields = {
+            'draft_capability_line_ids',
+            'draft_company_scope_mode',
+            'draft_operation_strategy_scope',
+        }
+        if set(vals) - {'name', 'description'} - draft_fields:
             raise AccessError(_('角色身份建立后只能修改名称和职责说明。'))
+        if set(vals) & draft_fields:
+            for role in self:
+                draft = role.draft_version_id
+                if (
+                    not draft
+                    or draft.state != 'draft'
+                    or draft.role_id != role
+                ):
+                    raise UserError(_('请先打开角色职责调整并保持未发布状态。'))
         return super().write(vals)
 
     def unlink(self):
@@ -1012,7 +1026,19 @@ class BusinessRoleCapability(models.Model):
 
     def write(self, vals):
         self.version_id._check_edit()
-        if set(vals) - {'capability_key'}:
+        allowed = {'capability_key'}
+        if 'version_id' in vals:
+            target_version_id = vals['version_id']
+            if (
+                type(target_version_id) is not int
+                or any(line.version_id.id != target_version_id for line in self)
+            ):
+                raise AccessError(_('业务事项不能转移到其他版本或公司。'))
+            self.env['sc.business.role.version'].browse(
+                target_version_id
+            )._check_edit()
+            allowed.add('version_id')
+        if set(vals) - allowed:
             raise AccessError(_('业务事项不能转移到其他版本或公司。'))
         if 'capability_key' in vals and not business_capability_catalog.capability_definition(
             vals.get('capability_key')

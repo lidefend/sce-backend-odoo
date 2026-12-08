@@ -166,6 +166,39 @@ class TestBusinessRole(BusinessTransactionCase):
         self.assertEqual(role.current_version_id, current_version)
         self.assertEqual(role.configuration_state, 'effective')
 
+    def test_role_parent_write_routes_only_controlled_draft_fields(self):
+        role = self._role()
+        version = self._version(role)
+        version.action_publish()
+        with self.assertRaises(UserError):
+            role.with_user(self.admin).write({
+                'draft_operation_strategy_scope': 'direct',
+            })
+        role.with_user(self.admin).action_new_version()
+        draft = role.draft_version_id
+        line = draft.capability_line_ids
+        self.assertEqual(len(line), 1)
+
+        role.with_user(self.admin).write({
+            'draft_capability_line_ids': [
+                (1, line.id, {'capability_key': 'quality.inspect'}),
+            ],
+            'draft_company_scope_mode': 'authorized_companies',
+            'draft_operation_strategy_scope': 'direct',
+        })
+
+        draft.invalidate_recordset()
+        self.assertEqual(
+            draft.capability_line_ids.mapped('capability_key'),
+            ['quality.inspect'],
+        )
+        self.assertEqual(draft.company_scope_mode, 'authorized_companies')
+        self.assertEqual(draft.operation_strategy_scope, 'direct')
+        with self.assertRaises(AccessError):
+            role.with_user(self.admin).write({
+                'current_version_id': draft.id,
+            })
+
     def test_role_draft_capability_child_onchange_uses_version_relation(self):
         role = self._role()
         version = self._version(role)
