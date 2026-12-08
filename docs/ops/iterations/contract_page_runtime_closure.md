@@ -82,3 +82,39 @@ The deployed-runtime proof remains intentionally separate: the candidate must
 first be committed and released through `daily.runtime.candidate.release`, then
 the two affected browser entries must be observed against the served revision
 and build identity.
+
+## Deployed user-path acceptance
+
+Candidate `e5c526edb98ccdb5ad4f3505ce1d5c7b6b4c4051` passed the single
+`daily.runtime.candidate.release` entry for `demo` and `platform_control`.
+Authoritative readback reports:
+
+- Product version `1.0.0-rc.84`.
+- Served source and git SHA
+  `e5c526edb98ccdb5ad4f3505ce1d5c7b6b4c4051`.
+- Served frontend build
+  `b93a711948973a994b1adbede7ef4a41910048d093512e14383518c048798359`.
+- Published `construction.standard` and `construction.preview` snapshots 73 and
+  74, each with 142 released pages and zero preview pages.
+- Healthy `demo` and `platform_control` database, Redis, Odoo and Nginx
+  containers, plus matching runtime-version and build-info readback.
+
+The browser matrix ran as the actual `demo_role_pm` principal with the registered
+daily overlay and observed two entries against that exact served revision:
+
+- `smart_construction_core.menu_sc_project_project`: table rendered 15 records,
+  search/detail readback passed, and the record contract opened without browser
+  errors.
+- `smart_construction_core.menu_sc_project_initiation`: the form opened as
+  `form/create`, not edit, and exposed the declared creation defaults and
+  authoritative relation display values.
+- Aggregate result: `problems=0`, `console_errors=0`,
+  `completeness=complete`. Evidence:
+  `.runtime/acceptance/e5c526ed-scene-routes-pm/summary.json`.
+
+Two failed attempts before this result were classified as validation-input
+errors, not product defects: the negative-closure probe was first pointed at the
+fixture overlay while using the daily database, and the matrix then excluded the
+two already-passed entries until explicit reverification was requested. Reusing
+the registered daily overlay and `SC_ENTRY_MATRIX_INCLUDE_PASSED=1` closed those
+input errors without weakening the assertions.

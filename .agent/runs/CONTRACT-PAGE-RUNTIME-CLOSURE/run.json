@@ -154,9 +154,27 @@
       "problems": 0,
       "console_errors": 0,
       "evidence": ".runtime/acceptance/2a9746e0-scene-routes-pm-probe-v2/summary.json"
-        }
+    },
+    {
+      "command": "make daily.runtime.candidate.release",
+      "status": "passed",
+      "source_sha": "e5c526edb98ccdb5ad4f3505ce1d5c7b6b4c4051",
+      "product_version": "1.0.0-rc.84",
+      "frontend_build_sha256": "b93a711948973a994b1adbede7ef4a41910048d093512e14383518c048798359",
+      "report": ".runtime/final-acceptance/daily-deployed/release/candidate/e5c526edb98ccdb5ad4f3505ce1d5c7b6b4c4051/release.json"
+    },
+    {
+      "command": "make verify.frontend.business_entry.matrix.browser",
+      "status": "passed",
+      "source_sha": "e5c526edb98ccdb5ad4f3505ce1d5c7b6b4c4051",
+      "login": "demo_role_pm",
+      "entries": 2,
+      "problems": 0,
+      "console_errors": 0,
+      "evidence": ".runtime/acceptance/e5c526ed-scene-routes-pm/summary.json"
+    }
     ],
   "blockers": [],
-  "next_exact_step": "Record the final root-cause closure, commit the clean candidate, deploy it through the single daily candidate release entry, run the two affected browser entries, then publish the exact HEAD for required PR CI.",
+  "next_exact_step": "Commit the deployment evidence, verify the final exact candidate through the same release entry, then publish the exact HEAD for required PR CI.",
   "excluded_preexisting_changes": "The worktree was clean at the recorded merged-main baseline."
 }
