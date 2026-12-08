@@ -113,6 +113,8 @@
     "scripts/audit/generate_frontend_rendering_detail_inventory.py",
     "scripts/audit/test_generate_frontend_rendering_detail_inventory.py",
     "scripts/ci/test_ci_path_ownership.py",
+    "scripts/ci/backend_suite_plan.py",
+    "scripts/ci/test_backend_suite_plan.py",
     "scripts/verify/action_view_contract_action_runtime_smoke.js",
     "scripts/verify/action_view_route_runtime_smoke.js",
     "scripts/verify/baselines/frontend_no_new_any.json",
@@ -233,9 +235,9 @@
     },
     "local_iteration": {
       "status": "passed",
-      "changed_path_count": 137,
-      "executed_target_count": 6,
-      "receipt": ".runtime/frontend-dev-validation/executions/20261208T161510Z-636424-474594716/receipt.json",
+      "changed_path_count": 139,
+      "executed_target_count": 2,
+      "receipt": ".runtime/frontend-dev-validation/executions/20261208T162020Z-695913-12242319/receipt.json",
       "command": "make ci.local.iteration"
     },
     "path_ownership_mapping": {
@@ -246,6 +248,12 @@
         "make verify.acceptance.evolution.binding.unit",
         "make verify.ci.backend_impact_plan.unit"
       ]
+    },
+    "backend_test_only_planner": {
+      "status": "passed",
+      "test_count": 94,
+      "command": "PYTHONPATH=scripts/ci python3 scripts/ci/test_backend_suite_plan.py",
+      "reason": "A frontend deletion must not force the backend test-only plan out of focused scope."
     },
     "delivery_freeze_prepare": {
       "status": "passed",

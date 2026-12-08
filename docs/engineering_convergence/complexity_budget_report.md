@@ -60,7 +60,7 @@ Generated from repository source files. This report is informational during the 
 | 2004 | Python source | `addons/smart_construction_core/tests/test_project_authorization_foundation.py` |
 | 1980 | Python source | `addons/smart_construction_core/models/core/project_core.py` |
 | 1977 | TypeScript source | `frontend/apps/web/src/stores/session.ts` |
-| 1973 | Python source | `scripts/ci/test_backend_suite_plan.py` |
+| 1974 | Python source | `scripts/ci/test_backend_suite_plan.py` |
 | 1955 | Python source | `addons/smart_construction_core/tests/test_business_role.py` |
 | 1951 | Python source | `addons/smart_core/handlers/system_init.py` |
 | 1932 | Python source | `addons/smart_core/handlers/menu_configuration.py` |
@@ -340,7 +340,7 @@ Generated from repository source files. This report is informational during the 
 | 2004 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_project_authorization_foundation.py` |
 | 1980 | split_plan_required | Python source | `addons/smart_construction_core/models/core/project_core.py` |
 | 1977 | split_plan_required | TypeScript source | `frontend/apps/web/src/stores/session.ts` |
-| 1973 | split_plan_required | Python source | `scripts/ci/test_backend_suite_plan.py` |
+| 1974 | split_plan_required | Python source | `scripts/ci/test_backend_suite_plan.py` |
 | 1955 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_business_role.py` |
 | 1951 | split_plan_required | Python source | `addons/smart_core/handlers/system_init.py` |
 | 1932 | split_plan_required | Python source | `addons/smart_core/handlers/menu_configuration.py` |

@@ -61,6 +61,11 @@ scene_key
 路径所有权、验收演进和影响规划测试共 155 项通过；映射修复后的受影响迭代回执为
 `.runtime/frontend-dev-validation/executions/20261208T161510Z-636424-474594716/receipt.json`。
 
+精确后端规划还把前端旧文件删除误判为后端运行态删除。已把 focused 阻断条件收紧为
+仅后端删除路径，并增加回归测试，避免无关前端删除迫使后端扩大到完整模块集。
+后端规划测试 94 项通过；修复后的受影响迭代回执为
+`.runtime/frontend-dev-validation/executions/20261208T162020Z-695913-12242319/receipt.json`。
+
 ## 未执行
 
 - 精确 HEAD 远端 PR CI 尚未执行。
