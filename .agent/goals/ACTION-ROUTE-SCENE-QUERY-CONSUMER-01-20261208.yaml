@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "ACTION-ROUTE-SCENE-QUERY-CONSUMER-01-20261208",
+    "title": "Consume declared Scene identity from native Action routes",
+    "status": "active",
+    "formal_product_layer": "P0",
+    "layer_target": "frontend Contract V2 action-route scene identity consumption",
+    "module": [
+      "frontend/apps/web"
+    ],
+    "standard_vs_user_specific": "platform_generic_runtime_consumption",
+    "objective": "Make ActionView consume the backend-declared scene_key carried by an /a route query so every native action button opens its Contract V2 page with the same admission identity.",
+    "why_here": "The backend action result already declares the target Scene identity and the router preserves it in the /a query. ActionView currently omits that route fact when issuing ui.contract.v2 action_open, causing otherwise valid buttons to fail with SCENE_ADMISSION_REQUIRED.",
+    "why_not_elsewhere": [
+      "The backend already owns native action target resolution and Scene admission.",
+      "The router already carries the declared scene_key without converting /a into the Scene route.",
+      "The defect is one frontend consumer omitting a declared route fact, not missing backend authority.",
+      "No ACL, Record Rule, business model or Scene registry change is required."
+    ],
+    "blast_radius": {
+      "paths": [
+        "frontend/apps/web/src/app/action_runtime/useActionViewSceneIdentityRuntime.ts",
+        "frontend/apps/web/src/views/ActionView.vue",
+        "frontend/apps/web/scripts/cross_model_action_navigation_test.ts"
+      ],
+      "product_behavior": "All native action buttons that deliver an /a route with a declared scene_key issue their Contract V2 request with that identity and avoid a false Scene-admission failure."
+    },
+    "acceptance": [
+      "ActionView consumes scene_key from an /a route query.",
+      "A registered Scene path parameter remains authoritative over a query hint.",
+      "A query Scene identity is not overridden by stale action or contract metadata.",
+      "Absent route, contract and action identity does not invent a Scene.",
+      "Focused frontend navigation tests are non-zero and passing.",
+      "Strict typecheck and the affected local iteration gate pass.",
+      "The deployed enterprise initialization button matrix is verified before claiming user acceptance."
+    ],
+    "exclusions": [
+      "Backend Scene resolution or admission changes",
+      "ACL or Record Rule changes",
+      "Business model or native view changes",
+      "Direct database writes",
+      "Deployment before protected PR integration"
+    ],
+    "rollback": "Revert the ActionView route-query Scene identity consumption commit; backend contracts, ACLs and native actions remain unchanged.",
+    "run": ".agent/runs/ACTION-ROUTE-SCENE-QUERY-CONSUMER-01-20261208/run.json"
+  }
+}

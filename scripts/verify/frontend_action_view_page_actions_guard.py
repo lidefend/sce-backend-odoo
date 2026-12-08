@@ -7,13 +7,10 @@ ACTION_VIEW = ROOT / "frontend/apps/web/src/views/ActionView.vue"
 # The page renders its governed action projections through ScButton. The
 # adopted official list template renders the same toolbar projections in a
 # second, mutually exclusive placement — the list card's leading slot, selected
-# by `standardListOperationsInCard` — so the source carries 11 base projections
-# plus the 3 relocated ones. The declared collection-scope action projection
-# (contract `surfacePolicies.collection_capabilities`) and the native tree-toolbar
-# action projection (contract `sourceChannel=native_tree_toolbar_action`) each
-# own one leading-slot placement. The total stays exact; a 17th tag is one no
-# placement declares.
-EXPECTED_SC_BUTTON_PROJECTIONS = 16
+# by `standardListOperationsInCard`. The retired business-category picker no
+# longer owns a projection. The total stays exact; an additional tag is one no
+# product placement declares.
+EXPECTED_SC_BUTTON_PROJECTIONS = 15
 
 
 def validate(source: str | None = None) -> list[str]:
@@ -31,9 +28,6 @@ def validate(source: str | None = None) -> list[str]:
         '<ScButton variant="primary" size="small" type="button" @click="openFocusAction(vm.empty.primaryAction)"',
         'v-if="vm.empty.secondaryAction"',
         'class="contract-chip ghost"',
-        'class="business-category-picker-option"',
-        '<ScDialog\n      :open="businessCategoryCreatePickerVisible"',
-        '@close="closeBusinessCategoryCreatePicker"',
         '<template #leading>',
         'v-for="action in collectionToolbarActions"',
         'v-for="action in collectionActions"',
@@ -47,7 +41,7 @@ def validate(source: str | None = None) -> list[str]:
         '<button class="clear-btn"',
         '<button v-for="item in vm.focus.actions"',
         '<button class="contract-chip primary" @click="openFocusAction(vm.empty.primaryAction)"',
-        '<button class="business-category-picker-close"',
+        'business-category-picker',
     )
     if any(marker in text for marker in forbidden_legacy):
         failures.append("ActionView retains a generic legacy page action")
@@ -57,7 +51,6 @@ def validate(source: str | None = None) -> list[str]:
         'v-for="chip in vm.filters.groupBy.primary"',
         'v-if="vm.filters.quickFilters.overflow.length"',
         'v-if="vm.actions.overflowGroups.length"',
-        'v-for="(option, optionIndex) in businessCategoryCreateOptions"',
     )
     for marker in stateful_native:
         if marker not in text:
