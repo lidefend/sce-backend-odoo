@@ -3,7 +3,7 @@
   "id": "SCENE-NAVIGATION-PROJECTION",
   "status": "verification_pending",
   "branch": "fix/scene-navigation-projection",
-  "baseline_sha": "e87c8ff6e4586da8fab25c1ace334753f83fe7a7",
+  "baseline_sha": "862debfd0b8f9fa3883f04253cffd87dafd319d3",
   "goal": ".agent/goals/SCENE-NAVIGATION-PROJECTION.yaml",
   "record": "docs/ops/iterations/scene_navigation_projection.md",
   "current_batch": "Remove tenant scene-enablement as a second navigation authorization fact",
@@ -80,14 +80,14 @@
       "command": "make verify.scene.company_route_scope_cache.orm",
       "status": "passed",
       "tests": 17,
-      "receipt": ".runtime/test-baseline/1796752379395353189/receipt.json"
+      "receipt": ".runtime/test-baseline/1796752909409643439/receipt.json"
     },
     {
       "command": "make ci.local.iteration",
       "status": "passed",
       "executed_targets": 5,
       "reused_targets": 1,
-      "receipt": ".runtime/frontend-dev-validation/executions/20261208T175359Z-1582419-620573993/receipt.json"
+      "receipt": ".runtime/frontend-dev-validation/executions/20261208T180246Z-1664014-804720103/receipt.json"
     }
   ],
   "limits": [
