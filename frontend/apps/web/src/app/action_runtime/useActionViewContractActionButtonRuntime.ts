@@ -34,6 +34,8 @@ type ContractActionButton = {
   visibleProfiles: string[];
   context: Record<string, unknown>;
   domainRaw: string;
+  entryTarget?: Dict;
+  sceneKey?: string;
   enabled: boolean;
   hint: string;
   mutation?: MutationContract;
@@ -70,6 +72,7 @@ export function useActionViewContractActionButtonRuntime(options: UseActionViewC
     const targetPayload = options.parseContractContextRaw(row.target);
     const legacyPayload = options.parseContractContextRaw(row.payload);
     const payload = Object.keys(targetPayload).length ? targetPayload : legacyPayload;
+    const entryTarget = options.parseContractContextRaw(payload.entry_target || payload.entryTarget);
 
     const explicitKind = options.normalizeActionKind(row.kind);
     const hasOpenTarget = Boolean(
@@ -121,6 +124,8 @@ export function useActionViewContractActionButtonRuntime(options: UseActionViewC
       visibleProfiles,
       context: options.parseContractContextRaw(payload.context_raw),
       domainRaw: String(payload.domain_raw || '').trim(),
+      entryTarget: Object.keys(entryTarget).length ? entryTarget : undefined,
+      sceneKey: String(payload.scene_key || payload.sceneKey || entryTarget.scene_key || '').trim() || undefined,
       enabled,
       hint,
       mutation: protocol?.mutation,

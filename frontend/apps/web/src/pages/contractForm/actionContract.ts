@@ -1,6 +1,7 @@
 import { contractGapError } from '../../app/contract/contractGap';
 import type { ContractV2ButtonStatus } from '../../app/contracts/v2';
 import { parseMaybeJsonRecord } from '../../app/contractRuntime';
+import { buildPageRouteTarget } from '../../app/contracts/v2/pageEntry';
 import {
   contractActionCarryQuery,
   entryTargetModel,
@@ -344,11 +345,18 @@ export function actionResponseRouteTarget(
   const targetQuery = (routeTarget.query && typeof routeTarget.query === 'object' && !Array.isArray(routeTarget.query))
     ? routeTarget.query as Record<string, unknown>
     : {};
+  const mergedQuery = {
+    ...actionResponseNavQuery(currentQuery, result, extra, options),
+    ...targetQuery,
+  };
+  if (routeTarget.name === 'page') {
+    const params = routeTarget.params && typeof routeTarget.params === 'object' && !Array.isArray(routeTarget.params)
+      ? routeTarget.params as Record<string, unknown>
+      : {};
+    return buildPageRouteTarget(params.sceneKey, mergedQuery) as never;
+  }
   return {
     ...routeTarget,
-    query: {
-      ...actionResponseNavQuery(currentQuery, result, extra, options),
-      ...targetQuery,
-    },
+    query: mergedQuery,
   };
 }

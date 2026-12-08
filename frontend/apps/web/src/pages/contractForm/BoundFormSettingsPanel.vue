@@ -43,7 +43,7 @@
       <ScButton :disabled="busy || !draft || dirty || unappliedInput || published" @click="preview">验证并预览</ScButton>
       <a v-if="previewUrl" :href="previewUrl" target="_blank" rel="opener" data-bound-preview-link>打开配置预览</a>
       <ScButton :disabled="busy || !previewUrl || dirty || unappliedInput || published" @click="publish">发布配置</ScButton>
-      <a :href="businessUrl" target="_blank" rel="opener">打开业务页面</a>
+      <a v-if="businessUrl" :href="businessUrl" target="_blank" rel="opener">打开业务页面</a>
       <ScButton v-if="published" :disabled="busy" @click="editAgain">再次编辑</ScButton>
       <ScButton :disabled="busy || !published" @click="rollback">回滚本次发布</ScButton>
       <ScButton :disabled="busy || !draft || published" @click="discard">撤销配置草稿</ScButton>
@@ -68,6 +68,7 @@ import type { ContractV2Snapshot } from '../../app/contracts/v2/types';
 import { ApiError } from '../../api/client';
 import { intentRequest } from '../../api/intents';
 import { BUSINESS_CONFIG_INTENTS, BUSINESS_CONFIG_MODES, isBusinessConfigMode } from '../../app/businessConfigBoundaries';
+import { buildPagePath } from '../../app/contracts/v2/pageEntry';
 import { openBusinessConfigChangeSet, resumeBusinessConfigChangeSet, loadBusinessConfigChangeSet, stageBusinessConfigChangeSetItem,
   previewBusinessConfigChangeSet, publishBusinessConfigChangeSet, rollbackBusinessConfigChangeSet,
   discardBusinessConfigChangeSet, type BusinessConfigChangeSet } from '../../api/businessConfig';
@@ -113,7 +114,16 @@ function beforeUnload(event: BeforeUnloadEvent) { if (dirty.value || fieldInputC
 onMounted(() => window.addEventListener('beforeunload', beforeUnload));
 onBeforeUnmount(() => { window.removeEventListener('beforeunload', beforeUnload); finishLeave(false); });
 const draft = ref<BusinessConfigChangeSet | null>(null), previewUrl = ref('');
-const businessUrl = `/f/${scope.model}/new?${new URLSearchParams({ action_id: String(scope.action_id), view_id: String(scope.view_id), menu_id: String(route.query.menu_id || ''), ...(route.query.config_host_menu_id ? { config_host_menu_id: String(route.query.config_host_menu_id), return_to_business_config: '1' } : {}) })}`;
+const businessUrl = (() => {
+  const sceneKey = String(props.snapshot.pageInfo.sceneKey || '').trim();
+  if (!sceneKey) return '';
+  const query = new URLSearchParams({
+    render_profile: 'create',
+    view_id: String(scope.view_id),
+    ...(route.query.config_host_menu_id ? { config_host_menu_id: String(route.query.config_host_menu_id), return_to_business_config: '1' } : {}),
+  });
+  return buildPagePath(sceneKey, query.toString());
+})();
 function syncSelection() {
   const node = selectedRow.value?.node;
   if (!node) return;
@@ -206,6 +216,7 @@ async function preview() { await run(async () => {
   draft.value = await previewBusinessConfigChangeSet(params());
   const preview = draft.value.preview;
   if (!preview) throw new Error('未取得有效预览');
+  if (!businessUrl) throw new Error('业务页面缺少可用的场景信息，暂时无法打开');
   previewUrl.value = `${businessUrl}&${new URLSearchParams({ preview_token: preview.token, preview_role_key: scope.role_key, designer_token: draft.value.token })}`;
   feedback.value = '最终契约核验通过；请打开预览检查页面';
 }); }

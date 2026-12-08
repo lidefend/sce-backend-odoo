@@ -1,4 +1,5 @@
 import { contractGapError } from '../contract/contractGap';
+import { buildPageRouteTarget } from '../contracts/v2/pageEntry';
 
 type Dict = Record<string, unknown>;
 
@@ -52,13 +53,15 @@ export interface RecordEntryContract {
   recordId: number | string;
   entryIntent: RecordOpenIntent;
   modelWriteAuthority: boolean | null;
+  sceneKey?: string;
   actionId?: number;
   menuId?: number;
   carryQuery?: Dict;
 }
 
 export interface RecordOpenTarget {
-  path: string;
+  name: string;
+  params: Record<string, string>;
   query: Dict;
 }
 
@@ -71,15 +74,6 @@ export function normalizeRecordOpenIntent(raw: unknown): RecordOpenIntent | null
   return (RECORD_ENTRY_INTENTS as readonly string[]).includes(value)
     ? value as RecordOpenIntent
     : null;
-}
-
-/** Compatibility-only spelling support. Never use this for formal payloads. */
-export function normalizeLegacyRecordOpenIntent(raw: unknown): RecordOpenIntent {
-  const value = String(raw || '').trim().toLowerCase();
-  if (['readonly', 'read', 'view', 'explicit-readonly'].includes(value)) return 'explicit_readonly';
-  if (['edit', 'write', 'explicit-edit'].includes(value)) return 'explicit_edit';
-  if (['process', 'work_on'].includes(value)) return 'handling';
-  return normalizeRecordOpenIntent(value) || 'open';
 }
 
 export function resolveRecordEntryId(rawId: unknown): number | string | null {
@@ -156,52 +150,15 @@ export function decodeFormalRecordEntry(raw: unknown): RecordEntryContract | nul
     );
   }
 
+  const sceneKey = String(value.scene_key || value.sceneKey || '').trim();
   return {
     model,
     recordId,
     entryIntent,
     modelWriteAuthority,
+    ...(sceneKey ? { sceneKey } : {}),
     actionId: positiveInteger(value.action_id),
     menuId: positiveInteger(value.menu_id),
-  };
-}
-
-/**
- * Adapts historical top-level payloads at the boundary.  This function is not
- * a contract authority: a legacy route can express an opening intent only and
- * non-boolean values cannot establish write authority.
- */
-export function adaptLegacyRecordEntry(raw: unknown, options: {
-  fallbackModel?: unknown;
-  fallbackRecordId?: unknown;
-  legacyRoute?: unknown;
-  fallbackActionId?: unknown;
-  fallbackMenuId?: unknown;
-  carryQuery?: Dict;
-} = {}): RecordEntryContract | null {
-  const value = asRecord(raw);
-  const model = String(value.model || value.res_model || options.fallbackModel || '').trim();
-  const recordId = resolveRecordEntryId(value.record_id ?? value.recordId ?? options.fallbackRecordId);
-  if (!model || recordId === null) return null;
-  const rawIntent = value.entry_intent ?? value.open_intent ?? value.openIntent ?? value.intent;
-  const legacyRoute = String(options.legacyRoute || '').trim();
-  const entryIntent = rawIntent !== undefined && rawIntent !== null && String(rawIntent).trim()
-    ? normalizeLegacyRecordOpenIntent(rawIntent)
-    : legacyRoute.startsWith('/f/')
-      ? 'explicit_edit'
-      : legacyRoute.startsWith('/r/')
-        ? 'explicit_readonly'
-        : 'open';
-  return {
-    model,
-    recordId,
-    entryIntent,
-    modelWriteAuthority: normalizeModelWriteAuthority(
-      value.model_write_authority ?? value.modelWriteAuthority ?? value.modelWrite ?? value.model_write,
-    ),
-    actionId: positiveInteger(value.action_id ?? value.actionId ?? options.fallbackActionId),
-    menuId: positiveInteger(value.menu_id ?? value.menuId ?? options.fallbackMenuId),
-    carryQuery: options.carryQuery,
   };
 }
 
@@ -209,16 +166,21 @@ export function resolveRecordOpenTarget(entry: RecordEntryContract): RecordOpenT
   const model = String(entry.model || '').trim();
   const recordId = resolveRecordEntryId(entry.recordId);
   if (!model || recordId === null) return null;
+  const sceneKey = String(entry.sceneKey || '').trim();
+  if (!sceneKey) {
+    throw contractGapError({
+      kind: 'contract_defect',
+      missing: 'entry_target.scene_key',
+      requiredDeclarationLayer: RECORD_ENTRY_DECLARATION_LAYER,
+    }, '记录入口缺少已生效场景身份：前端不得回退到 /f 或 /r 路由');
+  }
   const editable = (entry.entryIntent === 'open' || entry.entryIntent === 'handling' || entry.entryIntent === 'explicit_edit')
     && entry.modelWriteAuthority === true;
-  return {
-    path: `/${editable ? 'f' : 'r'}/${model}/${recordId}`,
-    query: {
-      menu_id: entry.menuId || undefined,
-      action_id: entry.actionId || undefined,
-      ...(entry.carryQuery || {}),
-    },
-  };
+  return buildPageRouteTarget(sceneKey, {
+    ...(entry.carryQuery || {}),
+    record_id: String(recordId),
+    render_profile: editable ? 'edit' : 'readonly',
+  });
 }
 
 export function recordEntryFromModelRights(options: {
@@ -226,6 +188,7 @@ export function recordEntryFromModelRights(options: {
   recordId: number | string;
   modelRights?: unknown;
   entryIntent?: RecordOpenIntent;
+    sceneKey?: string;
   actionId?: number;
   menuId?: number;
   carryQuery?: Dict;
@@ -236,6 +199,7 @@ export function recordEntryFromModelRights(options: {
     recordId: options.recordId,
     entryIntent: options.entryIntent || 'open',
     modelWriteAuthority: normalizeModelWriteAuthority(rights.write),
+    sceneKey: String(options.sceneKey || '').trim() || undefined,
     actionId: options.actionId,
     menuId: options.menuId,
     carryQuery: options.carryQuery,

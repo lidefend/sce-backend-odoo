@@ -609,11 +609,15 @@ const switched = buildCollectionRouteQuery({ search: 'alpha', group_by: 'state',
 assert.deepEqual(switched, { search: 'alpha', group_by: 'state', order: 'name asc', list_offset: '20', view_mode: 'kanban' });
 
 // card_opens_same_detail_form
-const detailFromTable = buildActionViewRowClickTarget({ targetModel: 'x.model', rawId: 7, menuId: 3, actionId: 4, carryQuery: { view_mode: 'tree' } });
-const detailFromCard = buildActionViewRowClickTarget({ targetModel: 'x.model', rawId: 7, menuId: 3, actionId: 4, carryQuery: { view_mode: 'kanban' } });
-const editableDetail = buildActionViewRowClickTarget({ targetModel: 'x.model', rawId: 7, menuId: 3, actionId: 4, carryQuery: {}, editable: true });
-assert.equal(detailFromTable?.path, detailFromCard?.path);
-assert.equal(editableDetail?.path, '/f/x.model/7');
+const detailFromTable = buildActionViewRowClickTarget({ sceneKey: 'records.list', targetModel: 'x.model', rawId: 7, menuId: 3, actionId: 4, carryQuery: { view_mode: 'tree' } });
+const detailFromCard = buildActionViewRowClickTarget({ sceneKey: 'records.list', targetModel: 'x.model', rawId: 7, menuId: 3, actionId: 4, carryQuery: { view_mode: 'kanban' } });
+const editableDetail = buildActionViewRowClickTarget({ sceneKey: 'records.list', targetModel: 'x.model', rawId: 7, menuId: 3, actionId: 4, carryQuery: {}, editable: true });
+assert.equal(detailFromTable?.name, detailFromCard?.name);
+assert.equal(detailFromTable?.params.sceneKey, detailFromCard?.params.sceneKey);
+assert.equal(editableDetail?.name, 'page');
+assert.equal(editableDetail?.params.sceneKey, 'records.list');
+assert.equal(editableDetail?.query.record_id, '7');
+assert.equal(editableDetail?.query.render_profile, 'edit');
 assert.equal(resolveCollectionWriteAuthority({ modelRights: undefined }), false);
 assert.equal(resolveCollectionWriteAuthority({ modelRights: { write: undefined } }), false);
 assert.equal(resolveCollectionWriteAuthority({ modelRights: { write: false } }), false);

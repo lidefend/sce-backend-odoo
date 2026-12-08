@@ -5,6 +5,8 @@ import type { Ref } from 'vue';
 import type { Router, LocationQueryRaw } from 'vue-router';
 import { executeButton } from '../../api/executeButton';
 import { pickContractNavQuery } from '../../app/navigationContext';
+import { buildEntryTargetRouteTarget } from '../../app/routeQuery';
+import { contractGapError } from '../../app/contract/contractGap';
 import { buildFormActionExecutionPlan } from './actionExecutionPlan';
 import {
   applyFormRuntimeStatusEvent,
@@ -83,17 +85,26 @@ export function useFormActionRuntime(params: {
       return;
     }
     if (plan.kind === 'open_action') {
-      await params.router.push({
-        name: 'action',
-        params: { actionId: String(plan.actionId) },
+      const entryTarget = plan.entryTarget || (
+        plan.sceneKey
+          ? { type: 'scene', scene_key: plan.sceneKey }
+          : null
+      );
+      if (!entryTarget) {
+        throw contractGapError({
+          kind: 'contract_defect',
+          missing: 'action.target.entry_target.scene_key',
+          requiredDeclarationLayer: 'P0:smart_core:navigation_entry_target',
+        }, `表单动作 ${plan.actionId} 缺少已生效场景入口`);
+      }
+      await params.router.push(buildEntryTargetRouteTarget(entryTarget, {
         query: pickContractNavQuery(params.currentQuery() as Record<string, unknown>, {
-          action_id: plan.actionId,
-          menu_id: plan.menuId || undefined,
-          scene_key: String(params.sceneKey?.() || '').trim() || undefined,
           target: plan.target || undefined,
           domain_raw: plan.domainRaw || undefined,
         }),
-      });
+        menuId: plan.menuId,
+        actionId: plan.actionId,
+      }) as never);
       return;
     }
     if (plan.kind === 'open_url') {

@@ -17,6 +17,7 @@ export interface BusinessConfigChangeSetItem {
   current_version: number;
   current_payload_hash: string;
   draft_payload?: Record<string, unknown>;
+  scene_key?: string;
   diff_summary: Record<string, unknown>;
   reversible: boolean;
   risk_level: 'low' | 'medium' | 'high';
@@ -535,6 +536,7 @@ export interface BusinessConfigCoverageScanItem {
   runtime_route: {
     path?: string;
     query?: Record<string, string>;
+    scene_key?: string;
   };
   user_preference_count: number;
   user_preference_boundary: 'ui_only' | string;

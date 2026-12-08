@@ -44,6 +44,12 @@ function loadRuntime() {
           }),
         };
       }
+      if (name.endsWith('contracts/v2/pageEntry')) {
+        return {
+          buildPageRouteTarget: (sceneKey, query = {}) => ({ name: 'page', params: { sceneKey }, query }),
+          resolveScenePageKey: (value) => String(value || '').replace(/^\/p\//, '').split(/[/?#]/, 1)[0],
+        };
+      }
       throw new Error(`unexpected require: ${name}`);
     },
   };

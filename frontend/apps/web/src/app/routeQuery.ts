@@ -1,6 +1,6 @@
 import type { LocationQueryRaw } from 'vue-router';
-import { adaptLegacyRecordEntry, decodeFormalRecordEntry, resolveRecordOpenTarget } from './runtime/recordEntryContract';
 import { contractGapError } from './contract/contractGap';
+import { buildPageRouteTarget } from './contracts/v2/pageEntry';
 
 type QueryLike = LocationQueryRaw;
 type SceneRouteSource = {
@@ -134,7 +134,7 @@ export function normalizeLegacyWorkbenchPath(rawPath: string): string {
   if (!sceneKey) {
     return nestedQuery ? `/?${nestedQuery}` : '/';
   }
-  return nestedQuery ? `/s/${sceneKey}?${nestedQuery}` : `/s/${sceneKey}`;
+  return nestedQuery ? `/p/${sceneKey}?${nestedQuery}` : `/p/${sceneKey}`;
 }
 
 function positiveInteger(value: unknown): number | undefined {
@@ -160,6 +160,14 @@ export function stripCanonicalSceneIdentityQuery(query: QueryLike): LocationQuer
   return compactQuery(next);
 }
 
+function stripPageRouteIdentityQuery(query: QueryLike): LocationQueryRaw {
+  const next = stripCanonicalSceneIdentityQuery(query);
+  for (const key of LEGACY_EMBEDDED_QUERY_KEYS) {
+    delete next[key];
+  }
+  return compactQuery(next);
+}
+
 function entryTargetRefs(entryTarget: Record<string, unknown> | null | undefined): Record<string, unknown> {
   const refs = entryTarget?.compatibility_refs;
   return refs && typeof refs === 'object' && !Array.isArray(refs)
@@ -179,9 +187,7 @@ export function entryTargetType(entryTarget: Record<string, unknown> | null | un
 }
 
 export function entryTargetSceneKey(entryTarget: Record<string, unknown> | null | undefined): string {
-  return entryTargetType(entryTarget) === 'scene'
-    ? String(entryTarget?.scene_key || '').trim()
-    : '';
+  return String(entryTarget?.scene_key || '').trim();
 }
 
 export function entryTargetActionId(entryTarget: Record<string, unknown> | null | undefined): number | undefined {
@@ -195,8 +201,8 @@ export function resolveCanonicalScenePath(sceneKey: string, scene?: SceneRouteSo
   const rawPath = String(scene?.target?.route || scene?.route || '').trim();
   const normalized = normalizeLegacyWorkbenchPath(rawPath);
   const pathOnly = normalized.split('?', 2)[0] || '';
-  if (key && pathOnly === `/s/${key}`) return pathOnly;
-  return key ? `/s/${key}` : '/';
+  if (key && pathOnly === `/p/${key}`) return pathOnly;
+  return key ? `/p/${key}` : '/';
 }
 
 export function resolveSceneDefaultOrder(sceneKey: string, scene?: SceneRouteSource | null): string {
@@ -211,22 +217,15 @@ export function resolveSceneDefaultOrder(sceneKey: string, scene?: SceneRouteSou
 export function buildCanonicalSceneRouteTarget(sceneKey: string, options: CanonicalSceneRouteOptions = {}) {
   const key = String(sceneKey || '').trim();
   const normalizedQuery = normalizeEmbeddedSceneQuery(options.query || {}).query;
-  const query = stripCanonicalSceneIdentityQuery(normalizedQuery);
+  const query = stripPageRouteIdentityQuery(normalizedQuery);
   const scene = options.scene || null;
-  const menuId = positiveInteger(options.menuId) ?? positiveInteger(scene?.target?.menu_id);
-  const actionId = positiveInteger(options.actionId) ?? positiveInteger(scene?.target?.action_id);
   const explicitOrder = firstQueryValue(query.order) || firstQueryValue(query.sort);
   const order = String(options.order || explicitOrder || resolveSceneDefaultOrder(key, scene)).trim();
 
-  return {
-    path: resolveCanonicalScenePath(key, scene),
-    query: compactQuery({
-      ...query,
-      menu_id: menuId,
-      action_id: actionId,
-      order: order || undefined,
-    }),
-  };
+  return buildPageRouteTarget(key, compactQuery({
+    ...query,
+    order: order || undefined,
+  })) as never;
 }
 
 export function buildEntryTargetRouteTarget(
@@ -243,11 +242,7 @@ export function buildEntryTargetRouteTarget(
   const contextRaw = firstQueryValue(normalizedQuery.context_raw) || firstQueryValue(refs.context_raw);
   if (type === 'scene') {
     const sceneKey = entryTargetSceneKey(entryTarget);
-    return buildCanonicalSceneRouteTarget(sceneKey, {
-      query: normalizedQuery,
-      menuId,
-      actionId,
-    });
+    return buildPageRouteTarget(sceneKey, stripPageRouteIdentityQuery(normalizedQuery)) as never;
   }
   const query = compactQuery({
     ...normalizedQuery,
@@ -278,42 +273,32 @@ export function buildEntryTargetRouteTarget(
     };
   }
   const recordEntry = entryTargetRecordEntry(entryTarget);
-  const recordModel = String(recordEntry.model || '').trim();
   const recordId = positiveInteger(recordEntry.record_id);
-  if (type === 'compatibility' && recordModel && recordId) {
-    // Compatibility only adapts the old route carrier.  A formal record_entry
-    // always wins over a legacy /r or /f hint, while missing authority stays
-    // unknown and therefore fails closed in the shared resolver.
-    const formalEntry = decodeFormalRecordEntry(recordEntry);
-    const entry = formalEntry
-      ? { ...formalEntry, actionId: formalEntry.actionId || actionId, menuId: formalEntry.menuId || menuId, carryQuery: query }
-      : adaptLegacyRecordEntry(recordEntry, {
-          legacyRoute: route,
-          fallbackActionId: actionId,
-          fallbackMenuId: menuId,
-          carryQuery: query,
-        });
-    const target = entry ? resolveRecordOpenTarget(entry) : null;
-    return {
-      path: target?.path || `/r/${encodeURIComponent(recordModel)}/${recordId}`,
-      query: target?.query || query,
-    };
+  const declaredSceneKey = entryTargetSceneKey(entryTarget);
+  if (declaredSceneKey) {
+    return buildPageRouteTarget(declaredSceneKey, stripPageRouteIdentityQuery({
+      ...query,
+      record_id: recordId,
+      render_profile: recordRenderProfile(recordEntry),
+    })) as never;
   }
-  if (
-    type === 'compatibility'
-    && (route.startsWith('/f/') || route.startsWith('/r/'))
-  ) {
-    return { path: route, query };
+  if (type === 'compatibility' && String(entryTarget?.url || '').trim()) {
+    return { path: String(entryTarget?.url || '').trim(), query };
   }
-  if (type === 'compatibility' && route && !actionId) {
-    return { path: route, query };
-  }
-  if (options.keepSceneRoute && options.routePath) {
-    return { path: options.routePath, query };
-  }
-  return {
-    name: 'action',
-    params: { actionId: actionId || 0 },
-    query,
-  };
+  throw contractGapError(
+    {
+      kind: 'contract_defect',
+      missing: 'entry_target.scene_key',
+      requiredDeclarationLayer: 'P0:smart_core:navigation_entry_target',
+    },
+    '产品动作目标缺少已生效场景身份：前端不得回退到原生 Action/Form 路由',
+  );
+}
+
+function recordRenderProfile(recordEntry: Record<string, unknown>): string | undefined {
+  const intent = String(recordEntry.entry_intent || '').trim().toLowerCase();
+  if (intent === 'explicit_readonly') return 'readonly';
+  if (recordEntry.model_write_authority === true) return 'edit';
+  if (recordEntry.model_write_authority === false) return 'readonly';
+  return undefined;
 }

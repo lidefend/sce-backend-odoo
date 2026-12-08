@@ -9,7 +9,6 @@ WORKBENCH_VIEW = ROOT / "frontend/apps/web/src/views/WorkbenchView.vue"
 ACTION_VIEW = ROOT / "frontend/apps/web/src/views/ActionView.vue"
 ACTION_SURFACE_CONTRACT = ROOT / "frontend/apps/web/src/app/contracts/actionViewSurfaceContract.ts"
 ACTION_PAGE_DISPLAY_RUNTIME = ROOT / "frontend/apps/web/src/app/action_runtime/useActionViewPageDisplayStateRuntime.ts"
-SCENE_VIEW = ROOT / "frontend/apps/web/src/views/SceneView.vue"
 
 
 def _read(path: Path) -> str:
@@ -71,16 +70,6 @@ def main() -> int:
             ],
             [
                 "可能因为暂无业务数据、当前角色权限受限，或数据尚未生成。",
-            ],
-        ),
-        (
-            SCENE_VIEW,
-            [
-                "const pageText = pageContract.text;",
-                "pageText('error_scene_target_unsupported'",
-            ],
-            [
-                "scene target unsupported",
             ],
         ),
     ]

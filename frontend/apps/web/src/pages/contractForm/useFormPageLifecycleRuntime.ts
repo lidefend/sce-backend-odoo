@@ -10,7 +10,7 @@ import {
 import { formRouteInstanceOwnsRoute } from './formRouteInstanceIdentity';
 
 export function isFormPageRouteOwner(routeName: unknown): boolean {
-  return ['record', 'model-form', 'scene'].includes(String(routeName || ''));
+  return ['page', 'record', 'model-form', 'scene'].includes(String(routeName || ''));
 }
 
 export function useFormPageLifecycleRuntime(params: {

@@ -4,9 +4,10 @@ import type { BusinessConfigSurfacePayload } from '../../api/businessConfig';
 import { BUSINESS_CONFIG_MODES, BUSINESS_CONFIG_MODELS, BUSINESS_CONFIG_ROUTE_FLAGS } from '../../app/businessConfigBoundaries';
 import type { useSessionStore } from '../../stores/session';
 import { findMenuConfigNavigationEntry } from './navigation';
+import { buildPageRouteTarget } from '../../app/contracts/v2/pageEntry';
 
 type SessionStore = ReturnType<typeof useSessionStore>;
-type RuntimeTarget = { path: string; query: Record<string, string> };
+type RuntimeTarget = { path: string; query: Record<string, string>; sceneKey: string };
 
 export function useBusinessConfigNavigation(options: {
   route: RouteLocationNormalizedLoaded;
@@ -118,21 +119,18 @@ export function useBusinessConfigNavigation(options: {
 
   async function openFormConfig() {
     if (!options.canOpenDesigner.value) return;
-    void options.router.push({
-      path: `/f/${encodeURIComponent(options.currentModel.value)}/new`,
-      query: {
-        action_id: options.scopeAction.value ? String(options.scopeAction.value) : undefined,
-        menu_id: options.runtimeRouteTarget.value.query.menu_id || undefined,
+    const sceneKey = String(options.runtimeRouteTarget.value.sceneKey || '').trim();
+    if (!sceneKey) return;
+    void options.router.push(buildPageRouteTarget(sceneKey, {
+        render_profile: 'create',
         config_host_menu_id: options.route.query.menu_id || undefined,
         root_menu_xmlid: options.route.query.root_menu_xmlid || undefined,
-        view_id: options.scopeView.value ? String(options.scopeView.value) : undefined,
         role_key: options.scopeRole.value || undefined,
         page_label: options.selectedPageLabel.value || undefined,
         config_mode: BUSINESS_CONFIG_MODES.lowCode,
         [BUSINESS_CONFIG_ROUTE_FLAGS.returnToBusinessConfig]: '1',
         ...workbenchReturnStateQuery(),
-      },
-    });
+    }) as never);
   }
 
   return {

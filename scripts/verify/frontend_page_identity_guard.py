@@ -81,7 +81,7 @@ if "delete query.entry_title;" not in route_query:
     fail("entry presentation titles must not enter route queries")
 
 navigation_context = (FRONTEND / "app/navigationContext.ts").read_text(encoding="utf-8")
-for forbidden in ("'entry_title'", "'return_label'", "'scene'", "'scene_key'", "'scene_label'"):
+for forbidden in ("'entry_title'", "'return_label'", "'scene'", "'scene_label'"):
     if forbidden in navigation_context:
         fail(f"presentation-only navigation query remains allowlisted: {forbidden}")
 
@@ -94,7 +94,7 @@ for forbidden in ("to.query.scene_label", "to.query.scene_key"):
     if forbidden in router_source:
         fail(f"router still consumes duplicate scene identity: {forbidden}")
 
-scene_view = (FRONTEND / "views/SceneView.vue").read_text(encoding="utf-8")
+scene_view = (FRONTEND / "pages/ContractPageRoute.vue").read_text(encoding="utf-8")
 for forbidden in ("scene_key: sceneKey", "scene_label: sceneLabel", "queryLabel:"):
     if forbidden in scene_view:
         fail(f"scene route still writes or consumes display identity: {forbidden}")

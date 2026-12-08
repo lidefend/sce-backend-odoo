@@ -413,10 +413,10 @@
 .sc-btn[data-semantic-cell-kind='primary'] { box-sizing: border-box; width: 100%; max-width: 100%; min-width: 0; height: auto; min-height: 0; padding-inline: 0; justify-content: flex-start; align-items: flex-start; font: inherit; text-align: left; white-space: normal; }
 .sc-btn[data-semantic-cell-kind='primary'] .sc-btn__content { display: -webkit-box; width: 100%; max-width: 100%; min-width: 0; overflow: hidden; overflow-wrap: anywhere; white-space: normal; text-align: left; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .sc-btn[data-appearance='primary-submit'] { border-color: var(--sc-app-accent); background: var(--sc-app-accent); color: var(--sc-semantic-text-on-interactive); }
-.sc-btn[data-appearance='calendar-event'] { display: grid; width: 100%; gap: 1px; margin-top: 5px; padding: 5px 6px; border: 0; border-radius: 6px; text-align: left; cursor: pointer; color: var(--sc-app-text); background: var(--sc-calendar-tone-0); }
-.sc-btn[data-appearance='calendar-event'] .sc-btn__content { display: grid; width: 100%; gap: 1px; }
-.sc-btn[data-appearance='calendar-event'] .calendar-event-time { color: var(--sc-app-text-secondary); font-size: 10px; }
-.sc-btn[data-appearance='calendar-event'] strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+.sc-btn[data-appearance='calendar-event'] { display: grid; width: 100%; gap: var(--sc-space-2xs); margin-top: var(--sc-space-xs); padding: var(--sc-space-xs) var(--sc-space-sm); border: 0; border-radius: var(--sc-component-button-radius); text-align: left; cursor: pointer; color: var(--sc-app-text); background: var(--sc-calendar-tone-0); }
+.sc-btn[data-appearance='calendar-event'] .sc-btn__content { display: grid; width: 100%; gap: var(--sc-space-2xs); }
+.sc-btn[data-appearance='calendar-event'] .calendar-event-time { color: var(--sc-app-text-secondary); font-size: var(--sc-product-text-xs); }
+.sc-btn[data-appearance='calendar-event'] strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--sc-product-text-sm); }
 .sc-btn[data-appearance='calendar-event'][data-color-index='1'] { background: var(--sc-calendar-tone-1); }
 .sc-btn[data-appearance='calendar-event'][data-color-index='2'] { background: var(--sc-calendar-tone-2); }
 .sc-btn[data-appearance='calendar-event'][data-color-index='3'] { background: var(--sc-calendar-tone-3); }

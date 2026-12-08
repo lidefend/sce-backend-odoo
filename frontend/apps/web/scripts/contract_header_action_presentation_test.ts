@@ -107,7 +107,7 @@ for (const [target, expected] of [
   [{ kind: 'statusbar_value', value: ' approved ', route: '/ignored', scene_key: 'ignored' }, [['status', 'approved']]],
   [{ kind: 'statusbar_value', value: ' ', route: ' /record ', scene_key: 'ignored' }, [['route', '/record']]],
   [{ route: '/record', scene_key: 'ignored' }, [['route', '/record']]],
-  [{ scene_key: ' board ' }, [['route', { name: 'scene', params: { sceneKey: 'board' } }]]],
+  [{ scene_key: ' board ' }, [['route', { name: 'page', params: { sceneKey: 'board' }, query: {} }]]],
   [{}, []],
   [{ kind: 'statusbar_value', value: '', route: '', scene_key: '' }, []],
 ] as Array<[Record<string, unknown>, unknown[]]>) {
@@ -573,7 +573,7 @@ const governedWindowActionSnapshot = decodeSnapshotWithActions([{
   actionId: 'action.act_619_payment_records',
   backendIdentity: 'window_action:619',
   button: {},
-  target: { action_ref: '619', model: 'payment.request', view_type: 'tree' },
+  target: { action_ref: '619', model: 'payment.request', view_type: 'tree', scene_key: 'payment.records' },
   visibleProfiles: ['create', 'edit', 'readonly'],
   presentation: { tier: 'overflow' },
   }),
@@ -598,7 +598,7 @@ const governedWindowExecution = resolveCanonicalFormActionExecution(governedWind
 assert.equal(governedWindowExecution.kind, 'contract-action');
 assert.deepEqual(buildFormActionExecutionPlan({
   action: governedWindowAction[0], modelName: 'payment.request', recordId: null,
-}), { kind: 'open_action', actionId: 619, menuId: 545, target: undefined, domainRaw: undefined });
+}), { kind: 'open_action', actionId: 619, menuId: 545, target: undefined, domainRaw: undefined, sceneKey: 'payment.records' });
 let governedWindowRoute: Record<string, unknown> | null = null;
 const governedWindowRuntime = useFormActionRuntime({
   confirmActionSafety: async () => true,
@@ -609,10 +609,10 @@ const governedWindowRuntime = useFormActionRuntime({
 } as never);
 await governedWindowRuntime.runAction(governedWindowAction[0]);
 assert.deepEqual(governedWindowRoute, {
-  name: 'action',
-  params: { actionId: '619' },
-  query: { menu_id: 545, action_id: 619, scene_key: 'sc.payment.request' },
-}, 'window action navigation replaces the source pair with the authorized target pair');
+  name: 'page',
+  params: { sceneKey: 'payment.records' },
+  query: {},
+}, 'window action navigation uses the authorized target Scene');
 
 const boundWindowActionSnapshot = decodeSnapshotWithActions([{
   ...rule('project.project_share_wizard_action', 'page.root', 'page', {

@@ -440,6 +440,8 @@ import { config } from '../config';
 import { openAction } from '../services/action_service';
 import { routeAuthorityContextAllowed, routeAuthorityEntries } from '../app/routeAuthority';
 import { isAuthorizedSceneNavigation, isRecordWorkItemNavigation } from '../services/actionRoutePolicy';
+import { buildPageRouteTarget } from '../app/contracts/v2/pageEntry';
+import { contractGapError } from '../app/contract/contractGap';
 import type { BusinessScopeOperationOption, CanonicalNavigationNode, NavNode, RecordContextOption } from '@sc/schema';
 import {
   exportSuggestedActionTraces,
@@ -533,7 +535,7 @@ const menuCount = computed(() => visibleNavigationNodes.value.length);
 
 const routeAllowsEmptyMenu = computed(() => {
   const actionId = asInteger(route.params.actionId || route.query.action_id) || 0;
-  const explicitActionRoute = route.name !== 'scene' && actionId > 0 && routeAuthorityEntries(session.routeAuthority).some((entry) => (
+  const explicitActionRoute = route.name !== 'page' && actionId > 0 && routeAuthorityEntries(session.routeAuthority).some((entry) => (
     entry.action_id === actionId && entry.menu_id === 0
   ));
   return route.meta?.adminOnly === true
@@ -693,7 +695,7 @@ const activeLayout = computed(() => {
 });
 // Canonical scene routes and legacy action routes represent the same business
 // surface. Keep their shell density identical so moving navigation authority
-// from `/a/:id` to `/s/:sceneKey` cannot re-expand company, role and tool text.
+// across one scene-key page identity cannot re-expand company, role and tool text.
 const businessRouteUsesCompactTopbar = computed(() => ['scene', 'action', 'record', 'model-form'].includes(String(route.name || '')));
 const routeUsesMinimalTopbar = computed(() => route.meta?.shellDensity === 'minimal');
 const useMinimalTopbar = computed(() =>
@@ -1115,7 +1117,6 @@ const runtimeNavigationRegistry = computed(() =>
 );
 const currentEntrySource = computed(() => {
   if (routeSceneKey.value) return 'scene';
-  if (route.name === 'action' || route.name === 'record') return 'capability';
   return '-';
 });
 const roleSceneCoverage = computed(() => {
@@ -1492,9 +1493,40 @@ function handleCanonicalSelect(node: CanonicalNavigationNode) {
     selectedRecordId: Number(session.recordContext?.selected?.id || 0) || null,
   };
   if (!routeAuthorityContextAllowed(selection.authority, target.query, scope)) return;
+  const source = node.source && typeof node.source === 'object'
+    ? node.source as unknown as Record<string, unknown>
+    : {};
+  const sourceMeta = source.meta && typeof source.meta === 'object'
+    ? source.meta as Record<string, unknown>
+    : {};
+  const sourceEntryTarget = source.entry_target && typeof source.entry_target === 'object'
+    ? source.entry_target as Record<string, unknown>
+    : {};
+  const metaEntryTarget = sourceMeta.entry_target && typeof sourceMeta.entry_target === 'object'
+    ? sourceMeta.entry_target as Record<string, unknown>
+    : {};
+  const sceneKey = String(
+    source.scene_key
+    || source.sceneKey
+    || sourceMeta.scene_key
+    || sourceMeta.sceneKey
+    || sourceEntryTarget.scene_key
+    || metaEntryTarget.scene_key
+    || '',
+  ).trim();
+  let nextTarget: Parameters<typeof router.push>[0] = route;
+  if (sceneKey) {
+    nextTarget = buildPageRouteTarget(sceneKey, target.query) as never;
+  } else if (node.actionId && !target.path.startsWith('/admin/')) {
+    throw contractGapError({
+      kind: 'contract_defect',
+      missing: 'navigation.entry.scene_key',
+      requiredDeclarationLayer: 'P0:smart_core:navigation_entry_target',
+    }, `产品入口缺少已生效场景身份：${node.label}`);
+  }
   query.value = '';
   closeMobileSidebar();
-  router.push(route).catch(() => {});
+  router.push(nextTarget as never).catch(() => {});
 }
 
 function returnToBusinessSurface() {

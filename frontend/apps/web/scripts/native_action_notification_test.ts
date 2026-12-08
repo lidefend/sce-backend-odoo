@@ -74,7 +74,7 @@ const { createRouter, createMemoryHistory } = await import('vue-router');
 const { useActionResponseNavigation } = await import('../src/pages/contractForm/useActionResponseNavigation');
 const router = createRouter({ history: createMemoryHistory(), routes: [
   { path: '/source', component: {} }, { path: '/other', component: {} },
-  { path: '/a/:actionId', name: 'action', component: {} },
+  { path: '/p/:sceneKey', name: 'page', component: {} },
 ] });
 await router.push('/source');
 const principal = ref('actor/company');
@@ -95,18 +95,22 @@ function navigationOwner() {
     active: () => true, show: async () => () => {} }))!;
   return { sourceScope, owner: state.begin() };
 }
-const nextResult = { ...result, action_id: 2 };
+const nextResult = {
+  ...result,
+  action_id: 2,
+  entry_target: { type: 'scene', scene_key: 'declared.scene' },
+};
 let fixture = navigationOwner();
 const disposeAfter = router.afterEach(() => fixture.sourceScope.stop());
 assert.equal(await navigation.navigateActionResponseResult(nextResult, fixture.owner), true);
-assert.equal(router.currentRoute.value.path, '/a/2');
+assert.equal(router.currentRoute.value.path, '/p/declared.scene');
 assert.equal(navigationShown, 1, 'declared navigation notification survives source scope disposal');
 disposeAfter();
 await router.push('/other');
 assert.equal(navigationClosed, 1, 'subsequent user navigation closes handed-off notification');
 await router.push('/source');
 fixture = navigationOwner();
-const cancelNavigation = router.beforeEach(to => to.path === '/a/2' ? false : undefined);
+const cancelNavigation = router.beforeEach(to => to.path === '/p/declared.scene' ? false : undefined);
 assert.equal(await navigation.navigateActionResponseResult(nextResult, fixture.owner), 'invalidated');
 assert.equal(navigationShown, 1, 'cancelled navigation never publishes');
 cancelNavigation(); fixture.sourceScope.stop();
@@ -127,7 +131,6 @@ console.log('[native_action_notification_navigation] PASS checks=9 actual_router
 const { useCreatedRecordNavigationRuntime } = await import('../src/pages/contractForm/useCreatedRecordNavigationRuntime');
 const { useFormNavigationActionsRuntime } = await import('../src/pages/contractForm/useFormNavigationActionsRuntime');
 const { resolveProfessionalRelationLifecycleEvent } = await import('../src/pages/contractForm/professionalRelationLifecycleModel');
-router.addRoute({ path: '/f/:model/:id', name: 'model-form', component: {} });
 const previousWindow = Reflect.get(globalThis, 'window');
 let hardNavigations = 0;
 type TestWindow = { location: { origin: string; replace: () => void }; parent?: TestWindow | { postMessage: (message: unknown) => void } };
@@ -136,7 +139,7 @@ testWindow.parent = testWindow;
 Reflect.set(globalThis, 'window', testWindow);
 const createQuery = ref<Record<string, unknown>>({});
 let intake = false;
-const intakeNavigation = useFormNavigationActionsRuntime({ router, actionId: () => 2,
+const intakeNavigation = useFormNavigationActionsRuntime({ router, sceneKey: () => 'workspace.list',
   currentQuery: () => createQuery.value, isIntakeCreateMode: () => intake,
   resolveLandingPath: () => '/source', resolveWorkspaceContextQuery: () => ({}),
 });
@@ -146,22 +149,22 @@ const createdNavigation = useCreatedRecordNavigationRuntime({ router, currentQue
   returnToIntakeList: intakeNavigation.returnToIntakeList,
   navigateNotificationTarget: navigation.navigateNotificationTarget,
 });
-const createdOptions = { createdId: 7, nextSceneKey: '', nextSceneRoute: '' };
+const createdOptions = { createdId: 7, nextSceneKey: 'declared.record', nextSceneRoute: '' };
 await router.push('/source'); fixture = navigationOwner();
 const beforeCreated = navigationShown;
 assert.equal(await createdNavigation.navigateCreatedRecord({ ...createdOptions, feedback: { result, owner: fixture.owner } }), true);
-assert.equal(router.currentRoute.value.path, '/f/declared.model/7');
+assert.equal(router.currentRoute.value.path, '/p/declared.record');
 assert.equal(navigationShown, beforeCreated + 1);
 assert.equal(hardNavigations, 0, 'notification create uses owner-bound replace, not hard reload');
 fixture.sourceScope.stop();
 await router.push('/source'); fixture = navigationOwner();
-const rejectCreated = router.beforeEach(to => to.name === 'model-form' ? false : undefined);
+const rejectCreated = router.beforeEach(to => to.name === 'page' ? false : undefined);
 assert.equal(await createdNavigation.navigateCreatedRecord({ ...createdOptions, feedback: { result, owner: fixture.owner } }), false);
 assert.equal(navigationShown, beforeCreated + 1);
 rejectCreated(); fixture.sourceScope.stop();
 intake = true; fixture = navigationOwner();
 await createdNavigation.navigateCreatedRecord({ ...createdOptions, feedback: { result, owner: fixture.owner } });
-assert.equal(router.currentRoute.value.path, '/a/2');
+assert.equal(router.currentRoute.value.path, '/p/workspace.list');
 assert.equal(navigationShown, beforeCreated + 2, 'intake list receives the same native notification');
 fixture.sourceScope.stop();
 intake = false;

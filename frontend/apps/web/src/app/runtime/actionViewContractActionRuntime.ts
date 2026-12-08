@@ -2,6 +2,7 @@ import { buildEntryTargetRouteTarget } from '../routeQuery';
 import { contractActionCarryQuery, entryTargetMenuId, entryTargetModel } from '../navigationContext';
 import type { UnifiedPageContractV2ButtonStatus } from '../contracts/unifiedPageContractV2';
 import { contractGapError } from '../contract/contractGap';
+import { buildPageRouteTarget, resolveScenePageKey } from '../contracts/v2/pageEntry';
 
 export type ContractActionSelection = 'none' | 'single' | 'multi';
 
@@ -38,14 +39,22 @@ function resolveEntryTargetActionId(entryTarget: Record<string, unknown> | null)
 export function resolveContractActionOpenNavigation(options: {
   actionId?: number | null;
   url?: string | null;
+  entryTarget?: Record<string, unknown> | null;
+  sceneKey?: string | null;
 }): {
   kind: 'action' | 'url' | 'none';
   actionId: number | null;
   url: string;
+  entryTarget?: Record<string, unknown>;
 } {
   const actionId = Number(options.actionId || 0);
   if (actionId > 0) {
-    return { kind: 'action', actionId, url: '' };
+    const entryTarget = options.entryTarget && typeof options.entryTarget === 'object'
+      ? options.entryTarget
+      : String(options.sceneKey || '').trim()
+        ? { type: 'scene', scene_key: String(options.sceneKey || '').trim() }
+        : undefined;
+    return { kind: 'action', actionId, url: '', entryTarget };
   }
   const url = String(options.url || '').trim();
   if (url) {
@@ -238,13 +247,14 @@ export function buildContractActionRouteTarget(options: {
     });
   }
   if (options.keepSceneRoute) {
-    return { path: options.routePath, query };
+    const sceneKey = resolveScenePageKey(options.routePath);
+    return buildPageRouteTarget(sceneKey, query) as never;
   }
-  return {
-    name: 'action',
-    params: { actionId: nextActionId },
-    query,
-  };
+  throw contractGapError({
+    kind: 'contract_defect',
+    missing: 'action.target.entry_target.scene_key',
+    requiredDeclarationLayer: 'P0:smart_core:navigation_entry_target',
+  }, `动作 ${nextActionId || '<unknown>'} 缺少已生效场景入口`);
 }
 
 export function resolveContractActionSelectionBlockMessage(options: {

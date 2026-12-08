@@ -9,6 +9,8 @@
  * instead of inventing a product surface.
  */
 
+import { buildPagePath } from '../../app/contracts/v2/pageEntry';
+
 export type DutyAction =
   | { kind: 'navigate'; route: string }
   | { kind: 'inline'; endpoint: string }
@@ -16,8 +18,8 @@ export type DutyAction =
   | { kind: 'none' };
 
 /** Routes served by the SPA shell. Anything else is not navigable. */
-export const SPA_ROUTE_PREFIXES = ['/admin/', '/a/', '/s/'] as const;
-export const SPA_ROUTE_EXACT = ['/'] as const;
+export const SPA_ROUTE_PREFIXES = ['/admin/', '/p/'] as const;
+export const SPA_ROUTE_EXACT = ['/', '/s/workspace.home', '/s/my_work.workspace'] as const;
 
 export function isApiEndpoint(route: string): boolean {
   return String(route ?? '').trim().startsWith('/api/');
@@ -32,14 +34,16 @@ export function isSpaRoute(route: string): boolean {
 }
 
 export function resolveDutyAction(
-  duty?: { route?: string | null; intent?: string | null } | null,
+  duty?: { route?: string | null; intent?: string | null; scene_key?: string | null } | null,
 ): DutyAction {
   const route = String(duty?.route ?? '').trim();
   if (route) {
     if (isApiEndpoint(route)) return { kind: 'inline', endpoint: route };
-    if (isSpaRoute(route)) return { kind: 'navigate', route };
-    return { kind: 'none' };
   }
+  const sceneKey = String(duty?.scene_key ?? '').trim();
+  if (sceneKey) return { kind: 'navigate', route: buildPagePath(sceneKey) };
+  if (route && isSpaRoute(route)) return { kind: 'navigate', route };
+  if (route) return { kind: 'none' };
   const intent = String(duty?.intent ?? '').trim();
   if (intent) return { kind: 'intent', intent };
   return { kind: 'none' };

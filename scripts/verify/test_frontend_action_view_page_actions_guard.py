@@ -23,9 +23,13 @@ class ActionViewPageActionsGuardTest(unittest.TestCase):
         altered = self.source.replace('<ScButton variant="primary" size="small" type="button" @click="openFocusAction(vm.empty.primaryAction)"', '<ScButton variant="ghost" size="small" type="button" @click="openFocusAction(vm.empty.primaryAction)"')
         self.assertTrue(any("empty.primaryAction" in error for error in validate(altered)))
 
-    def test_dialog_close_must_use_governed_action(self):
-        altered = self.source.replace('@close="closeBusinessCategoryCreatePicker"', '@close="legacyClose"')
-        self.assertTrue(any("closeBusinessCategoryCreatePicker" in error for error in validate(altered)))
+    def test_retired_business_category_picker_cannot_return(self):
+        altered = self.source.replace(
+            '</template>',
+            '<div class="business-category-picker"></div>\n</template>',
+            1,
+        )
+        self.assertIn("ActionView retains a generic legacy page action", validate(altered))
 
     def test_standard_list_keeps_context_return_control(self):
         altered = self.source.replace(

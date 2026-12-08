@@ -12,6 +12,28 @@ type SceneLike = {
   code?: string;
 };
 
+function sceneKeyText(value: unknown): string {
+  if (Array.isArray(value)) return String(value[0] || '').trim();
+  return String(value || '').trim();
+}
+
+export function resolveActionViewSceneKey(input: {
+  metaKey?: unknown;
+  paramKey?: unknown;
+  query?: Record<string, unknown>;
+  contractKey?: unknown;
+  actionKey?: unknown;
+}): string {
+  const query = input.query || {};
+  return sceneKeyText(input.metaKey)
+    || sceneKeyText(input.paramKey)
+    || sceneKeyText(query.scene_key)
+    || sceneKeyText(query.sceneKey)
+    || sceneKeyText(query.scene)
+    || sceneKeyText(input.contractKey)
+    || sceneKeyText(input.actionKey);
+}
+
 export function useActionViewSceneIdentityRuntime() {
   function resolveSceneCode(scene: SceneLike): string {
     return String(scene?.code || scene?.key || '').trim();

@@ -101,7 +101,8 @@ export function isAuthorizedSceneNavigation(options: {
   companyId?: number | null;
   selectedRecordId?: number | null;
 }): boolean {
-  if (options.routeName !== 'scene' || typeof options.sceneKey !== 'string' || !options.sceneKey.trim()) return false;
+  if (!['page', 'scene'].includes(String(options.routeName || ''))
+    || typeof options.sceneKey !== 'string' || !options.sceneKey.trim()) return false;
   const key = options.sceneKey;
   return routeAuthorityEntries(options.authority).some((entry) => {
     if (entry.action_id <= 0 || !['read', 'write'].includes(entry.allowed_operation)) return false;
@@ -109,9 +110,7 @@ export function isAuthorizedSceneNavigation(options: {
     if ((Array.isArray(requirements.required_query) && requirements.required_query.length > 0)
       || requirements.record_query || requirements.selected_record_query) return false;
     const declaredKey = entry.scene_key || entry.entry_target?.scene_key;
-    if (declaredKey !== key && entry.route !== `/s/${key}`) return false;
-    // A conflicting declared identity must never be rescued by a matching URL.
-    if (declaredKey && declaredKey !== key) return false;
+    if (declaredKey !== key) return false;
     if (options.query.action_id && String(options.query.action_id) !== String(entry.action_id)) return false;
     if (options.query.menu_id && String(options.query.menu_id) !== String(entry.menu_id)) return false;
     return routeAuthorityContextAllowed(entry, options.query, options);

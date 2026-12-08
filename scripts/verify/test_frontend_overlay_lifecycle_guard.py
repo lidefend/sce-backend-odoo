@@ -48,9 +48,10 @@ class OverlayLifecycleGuardTest(unittest.TestCase):
         errors = validate(self.altered("dialog", "box-sizing: border-box", "box-sizing: content-box"))
         self.assertTrue(any("box-sizing: border-box" in error for error in errors))
 
-    def test_action_view_cannot_restore_private_dialog(self):
-        values = self.altered("action_view", "<ScDialog", '<div class="business-category-picker-backdrop" role="dialog"')
-        self.assertTrue(any("action_view" in error for error in validate(values)))
+    def test_action_view_cannot_restore_retired_picker(self):
+        values = dict(self.sources)
+        values["action_view"] += '<div class="business-category-picker-backdrop"></div>'
+        self.assertTrue(any("retired overlay consumer" in error for error in validate(values)))
 
     def test_attachment_cannot_restore_private_lifecycle(self):
         values = self.altered("attachment", "<ScDialog", '<div class="attachment-viewer-backdrop">useModalLifecycle')

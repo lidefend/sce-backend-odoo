@@ -12,7 +12,7 @@ FRONTEND_STATIC_BUILD = ROOT / "scripts/dev/frontend_static_build.sh"
 FRONTEND_FILES = [
     ROOT / "frontend/apps/web/src/stores/session.ts",
     ROOT / "frontend/apps/web/src/views/ActionView.vue",
-    ROOT / "frontend/apps/web/src/views/SceneView.vue",
+    ROOT / "frontend/apps/web/src/pages/ContractPageRoute.vue",
     ROOT / "frontend/apps/web/src/pages/ContractFormPage.vue",
     ROOT / "frontend/apps/web/src/views/LoginView.vue",
     ROOT / "frontend/apps/web/src/router/index.ts",
@@ -30,41 +30,34 @@ def main() -> int:
     static_build_text = _read(FRONTEND_STATIC_BUILD)
     if "const startupRootXmlid = String(import.meta.env.VITE_STARTUP_ROOT_XMLID ?? '').trim();" not in config_text:
         errors.append("config.ts must expose VITE_STARTUP_ROOT_XMLID without an industry-specific default")
-    if "const localDevPinnedDb = isLocalDevRuntime && !runtimeDb && !localBlockedEnvDb ? 'sc_demo' : '';" not in config_text:
-        errors.append("config.ts local dev fallback must not override explicit URL or VITE_ODOO_DB database")
-    if "runtimeOdooDbLocked" not in config_text or "Boolean(envDb && String(import.meta.env.VITE_ODOO_DB_LOCKED ?? '1').trim() !== '0')" not in config_text:
-        errors.append("config.ts must expose VITE_ODOO_DB_LOCKED and lock explicit env db by default")
-    if "const platformAdminDb = String(import.meta.env.VITE_PLATFORM_ADMIN_DB ?? '').trim();" not in config_text:
-        errors.append("config.ts must expose VITE_PLATFORM_ADMIN_DB for platform-admin entry")
+    if "const envDb = runtimeOdooDb;" not in config_text or "const envDbLocked = runtimeOdooDbLocked;" not in config_text:
+        errors.append("config.ts must consume the governed runtime database contract")
+    if "const platformAdminDb = '';" not in config_text:
+        errors.append("config.ts must not accept a build-time platform-admin database")
     if "isPlatformAdminEntryRuntime()" not in config_text:
         errors.append("config.ts must consume runtime platform-admin entry detection")
     if "window.location.pathname.startsWith('/platform-admin')" not in db_context_text:
         errors.append("dbContext.ts must recognize the explicit platform-admin entry path")
     if "export function resolveConfiguredDb" not in db_context_text:
         errors.append("dbContext.ts must expose runtime configured db resolution")
-    if "export function resolveLoginRoutingDb" not in db_context_text:
-        errors.append("dbContext.ts must expose backend login routing db resolution")
     if "export function isConfiguredDbPinned" not in db_context_text:
         errors.append("dbContext.ts must expose runtime db pinned detection")
-    if "isPlatformAdminEntryRuntime() && PLATFORM_ADMIN_DB" not in db_context_text:
-        errors.append("dbContext.ts must let platform-admin db override the locked tenant db at request time")
-    if "resolveConfiguredDb(String(config.odooDb || '').trim())" not in _read(ROOT / "frontend/apps/web/src/api/client.ts"):
-        errors.append("api/client.ts must resolve db at request time, not only config module load time")
-    if "resolveLoginRoutingDb()" not in _read(ROOT / "frontend/apps/web/src/api/client.ts"):
-        errors.append("api/client.ts must route login through backend platform login contract db")
+    if "params.get('platform_admin') === '1'" not in db_context_text:
+        errors.append("dbContext.ts must recognize the explicit platform-admin entry flag")
+    client_text = _read(ROOT / "frontend/apps/web/src/api/client.ts")
+    if "never add one" not in client_text:
+        errors.append("api/client.ts must document that client database hints are forbidden")
     session_text = _read(ROOT / "frontend/apps/web/src/stores/session.ts")
-    if "isConfiguredDbPinned() ? configuredDb : dbOverride || configuredDb" not in session_text:
-        errors.append("session.ts must use runtime db pinning during login")
+    if "const sessionDb = String(result.session?.db" not in session_text or "setActiveDb(sessionDb);" not in session_text:
+        errors.append("session.ts must record the server-confirmed login database for local state")
     if "function currentDbScope()" not in session_text or "scopedTokenStorageKey()" not in session_text:
         errors.append("session.ts must scope session/token storage by runtime resolved db")
     if "sessionDb" not in session_text or "result.session?.db" not in session_text:
         errors.append("session.ts must consume backend-returned session db")
     if "const DB_SCOPE = String(config.odooDb" in session_text:
         errors.append("session.ts must not freeze db scope from config module load time")
-    if "const pinnedDb = isPlatformAdminEntry && platformAdminDb" not in config_text:
-        errors.append("config.ts must allow only the explicit platform-admin db to override locked tenant db")
-    if ": envDbLocked ? localBlockedEnvDb : runtimeDb || localBlockedEnvDb || enforcedDb || localDevPinnedDb;" not in config_text:
-        errors.append("config.ts must prevent URL db from overriding locked VITE_ODOO_DB")
+    if "odooDb: pinnedDb || resolveConfiguredDb('')" not in config_text:
+        errors.append("config.ts must expose the governed runtime database projection")
     if "startupRootXmlid," not in config_text:
         errors.append("config.ts must publish startupRootXmlid in runtime config")
     if "const appTitle = String(import.meta.env.VITE_APP_TITLE ?? '企业业务管理平台').trim();" not in config_text:
@@ -128,8 +121,6 @@ def main() -> int:
         errors.append("LoginView.vue must preserve platform-admin entry after platform admin login")
     if "isPlatformAdminEntryRuntime() ? '/?platform_admin=1'" not in login_text:
         errors.append("LoginView.vue must use runtime platform-admin entry detection after client-side route changes")
-    if "watch(\n  () => route.fullPath" not in login_text or "resolveConfiguredDb(String(config.odooDb || '').trim())" not in login_text:
-        errors.append("LoginView.vue must refresh displayed locked db after route changes")
     if '<div class="logo">SC</div>' in shell_text:
         errors.append("AppShell.vue must not hardcode SC logo text")
     if "recordContextReasonCode.value !== 'RECORD_CONTEXT_MODEL_NOT_INSTALLED'" not in shell_text:
@@ -138,11 +129,11 @@ def main() -> int:
         errors.append("AppShell.vue must not hardcode project context label")
     if "data-platform-app-catalog" not in shell_text or "app.catalog" not in shell_text or "app.open" not in shell_text:
         errors.append("AppShell.vue must expose platform-published app catalog and open apps through app.catalog/app.open")
-    if "const isPlatformAdmin = computed(() => session.user?.is_platform_admin === true)" not in shell_text:
-        errors.append("AppShell.vue must derive platform-published app visibility from session.user.is_platform_admin")
-    if "isPlatformAdmin.value && (visiblePublishedApps.value.length > 0 || appCatalogLoading.value)" not in shell_text:
+    if "const isTenantConfigAdmin = computed(() => session.user?.is_tenant_config_admin === true)" not in shell_text:
+        errors.append("AppShell.vue must derive platform-published app visibility from tenant configuration administration")
+    if "isTenantConfigAdmin.value && (visiblePublishedApps.value.length > 0 || appCatalogLoading.value)" not in shell_text:
         errors.append("AppShell.vue must not render the platform-published app shell for regular users")
-    if "session.user?.is_platform_admin !== true" not in shell_text:
+    if "session.user?.is_tenant_config_admin !== true" not in shell_text:
         errors.append("AppShell.vue must not request app.catalog for regular users")
 
     if errors:

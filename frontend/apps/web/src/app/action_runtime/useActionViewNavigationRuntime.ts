@@ -3,7 +3,7 @@ import { contractGapError } from '../contract/contractGap';
 import { pickContractNavQuery } from '../navigationContext';
 import { readWorkspaceContext } from '../workspaceContext';
 import { buildEntryTargetRouteTarget } from '../routeQuery';
-import { adaptLegacyRecordEntry, decodeFormalRecordEntry, resolveRecordOpenTarget } from '../runtime/recordEntryContract';
+import { decodeFormalRecordEntry, resolveRecordOpenTarget } from '../runtime/recordEntryContract';
 import { resolveRowClickPushState } from '../runtime/actionViewNavigationApplyRuntime';
 import {
   resolveContractV2ActionRules,
@@ -112,20 +112,6 @@ export function useActionViewNavigationRuntime(options: UseActionViewNavigationR
     return value;
   }
 
-  function parseRouteTarget(rawRoute: unknown, query: Dict) {
-    const raw = String(rawRoute || '').trim();
-    if (!raw) return null;
-    const [path, queryRaw] = raw.split('?', 2);
-    const routeQuery: Dict = { ...query };
-    if (queryRaw) {
-      const params = new URLSearchParams(queryRaw);
-      params.forEach((value, key) => {
-        if (key) routeQuery[key] = value;
-      });
-    }
-    return { path: path || raw, query: routeQuery };
-  }
-
   function routeQueryValue(value: unknown): string | number | undefined {
     if (typeof value === 'number' && Number.isFinite(value)) return value;
     const text = String(value ?? '').trim();
@@ -136,6 +122,17 @@ export function useActionViewNavigationRuntime(options: UseActionViewNavigationR
     const rawTarget = rowAction.target && typeof rowAction.target === 'object' ? rowAction.target as Dict : {};
     const target = materializeRowTargetValue(rawTarget, row) as Dict;
     const carryQuery = resolveCarryQuery();
+    const currentSceneKey = String(options.sceneKey.value || '').trim();
+    const entryTarget = target.entry_target && typeof target.entry_target === 'object'
+      ? target.entry_target as Dict
+      : null;
+    const explicitSceneKey = String(
+      entryTarget?.scene_key
+      || target.scene_key
+      || target.sceneKey
+      || '',
+    ).trim();
+    const declaredSceneKey = explicitSceneKey || currentSceneKey;
     const targetQuery = target.query && typeof target.query === 'object' && !Array.isArray(target.query)
       ? materializeRowTargetValue(target.query as Dict, row) as Dict
       : {};
@@ -144,49 +141,40 @@ export function useActionViewNavigationRuntime(options: UseActionViewNavigationR
       ...targetQuery,
       menu_id: options.menuId.value || undefined,
       action_id: options.actionId.value || undefined,
-      scene_key: String(options.sceneKey.value || '').trim() || undefined,
+      scene_key: currentSceneKey || undefined,
       entry_intent: routeQueryValue(target.entry_intent || target.entryIntent),
       record_id: routeQueryValue(target.record_id || target.recordId),
     };
     const formalEntry = decodeFormalRecordEntry(target.record_entry);
-    const explicitSceneTarget = (
-      (target.entry_target && typeof target.entry_target === 'object'
-        && String((target.entry_target as Dict).type || '').trim() === 'scene')
-      || String(target.scene_key || target.sceneKey || '').trim()
-    );
-    const hasLegacyRecordCarrier = !explicitSceneTarget && [
+    const hasLegacyRecordCarrier = !formalEntry && [
       target.open_intent, target.openIntent, target.intent, target.entry_intent, target.entryIntent,
       target.model_write_authority, target.modelWriteAuthority, target.model_write,
+      target.model, target.record_id, target.recordId,
     ].some((value) => value !== undefined && value !== null && String(value).trim() !== '');
     const recordEntry = formalEntry
       ? {
           ...formalEntry,
           actionId: formalEntry.actionId || options.actionId.value || undefined,
           menuId: formalEntry.menuId || options.menuId.value || undefined,
+          sceneKey: declaredSceneKey,
           carryQuery: query,
         }
-      : hasLegacyRecordCarrier ? adaptLegacyRecordEntry(target, {
-          fallbackModel: row.model,
-          fallbackRecordId: row.id,
-          fallbackActionId: options.actionId.value || undefined,
-          fallbackMenuId: options.menuId.value || undefined,
-          carryQuery: query,
-        }) : null;
+      : null;
     if (recordEntry) {
       const resolved = resolveRecordOpenTarget(recordEntry);
       if (resolved) return resolved;
     }
-    const entryTarget = target.entry_target && typeof target.entry_target === 'object'
-      ? target.entry_target as Dict
-      : (String(target.scene_key || target.sceneKey || '').trim()
+    const normalizedEntryTarget = entryTarget
+      ? entryTarget
+      : (explicitSceneKey
         ? {
             type: 'scene',
-            scene_key: target.scene_key || target.sceneKey,
+            scene_key: explicitSceneKey,
             route: target.route,
           }
         : null);
-    if (entryTarget) {
-      return buildEntryTargetRouteTarget(entryTarget, {
+    if (normalizedEntryTarget) {
+      return buildEntryTargetRouteTarget(normalizedEntryTarget, {
         query,
         menuId: options.menuId.value,
         actionId: options.actionId.value,
@@ -194,7 +182,18 @@ export function useActionViewNavigationRuntime(options: UseActionViewNavigationR
       });
     }
     if (target.route) {
-      return parseRouteTarget(target.route, query);
+      throw contractGapError({
+        kind: 'contract_defect',
+        missing: 'actionContract.actionRuleList.page.row.target.scene_key',
+        requiredDeclarationLayer: 'P0:smart_core:unified_page_contract_v2_assembler',
+      }, '集合行打开动作声明了路径但缺少已生效场景身份');
+    }
+    if (hasLegacyRecordCarrier) {
+      throw contractGapError({
+        kind: 'contract_defect',
+        missing: 'actionContract.actionRuleList.page.row.target.record_entry',
+        requiredDeclarationLayer: 'P0:smart_core:unified_page_contract_v2_assembler',
+      }, '集合行打开动作使用了旧记录载体，缺少完整记录入口声明');
     }
     return null;
   }

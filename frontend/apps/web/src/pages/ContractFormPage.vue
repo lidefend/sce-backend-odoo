@@ -392,7 +392,6 @@ import {
 import { resolveActionIdFromContext } from '../app/actionContext';
 import { findActionMeta, findActionMetaByMenu, findMenuNode } from '../app/menu';
 import { pickContractNavQuery } from '../app/navigationContext';
-import { buildModelFormRouteTarget } from '../app/runtime/actionViewRouteRuntime';
 import { readWorkspaceContext } from '../app/workspaceContext';
 import { buildRuntimeFieldStates } from '../app/modifierEngine';
 import { resolveSceneValidationSuggestedAction } from '../app/sceneValidationRecoveryStrategy';
@@ -772,9 +771,11 @@ import {
   resolveRuntimeRoleCode,
   type FormContractReadiness,
 } from './contractForm/contractRuntimeVm';
+import { usePageContractBootstrap } from '../app/contracts/v2/pageEntry';
 const route = useRoute();
 const router = useRouter();
 const session = useSessionStore();
+const pageContractBootstrap = usePageContractBootstrap();
 const one2manyColumnDisplayValueForUser = (
   column: Parameters<typeof one2manyColumnDisplayValue>[0],
   value: unknown,
@@ -1193,6 +1194,7 @@ async function runRecordDeleteAction() {
 const model = computed(() => resolveContractFormRouteModel({
   routeModel: route.params.model,
   queryModel: route.query.model,
+  bootstrapModel: pageContractBootstrap?.value?.model,
   contractModel: v2ContractStore.value?.snapshot.pageInfo.model,
 }));
 const isManagedRelationCreateDialog = computed(() => Boolean(
@@ -1204,12 +1206,17 @@ const isManagedRelationCreateDialog = computed(() => Boolean(
 const formExitPresentation = computed(() => resolveContractFormExitPresentation(
   isManagedRelationCreateDialog.value,
 ));
-const menuId = computed(() => Number(route.query.menu_id || 0) || 0);
+const menuId = computed(() => Number(route.query.menu_id || pageContractBootstrap?.value?.menuId || 0) || 0);
 const actionId = computed(() => {
   const isCreateRoute = !recordId.value;
   const menuAction = findActionMetaByMenu(session.menuTree, menuId.value);
   return resolveActionIdFromContext({
-    routeQuery: route.query as Record<string, unknown>,
+    routeQuery: {
+      ...(route.query as Record<string, unknown>),
+      ...(pageContractBootstrap?.value?.actionId
+        ? { action_id: pageContractBootstrap.value.actionId }
+        : {}),
+    },
     menuActionId: menuAction?.action_id,
     menuActionModel: menuAction?.model,
     currentActionId: isCreateRoute ? session.currentAction?.action_id : null,
@@ -1224,6 +1231,7 @@ const currentMenuTitle = computed(() => {
 const recordId = computed(() => resolveContractFormRouteRecordId({
   routeRecordId: route.params.id,
   queryRecordId: route.query.record_id,
+  bootstrapRecordId: pageContractBootstrap?.value?.recordId,
 }));
 const recordIdDisplay = computed(() => (recordId.value ? String(recordId.value) : 'new'));
 feedbackEvaluationRuntime = useDraftFeedbackEvaluation({
@@ -1239,7 +1247,7 @@ feedbackEvaluationRuntime = useDraftFeedbackEvaluation({
   context: () => buildFormRequestContext(route.query as Record<string, unknown>),
   active: () => isComponentActive.value && isFormPageRouteOwner(route.name),
 });
-const recordContentLayoutMode = computed(() => showCurrentFormFieldConfigScope.value ? 'data-grid' : resolveContentLayoutMode({ contractContentLayout: contractContentLayoutMode(contract.value), pageKind: recordId.value ? (route.name === 'model-form' ? 'edit' : 'detail') : 'create' }));
+const recordContentLayoutMode = computed(() => showCurrentFormFieldConfigScope.value ? 'data-grid' : resolveContentLayoutMode({ contractContentLayout: contractContentLayoutMode(contract.value), pageKind: recordId.value ? (['model-form', 'page'].includes(String(route.name || '')) ? 'edit' : 'detail') : 'create' }));
 const showHud = computed(() => isHudEnabled(route));
 const showSceneBlocksDebug = computed(() => isSceneBlocksDebugEnabled(route));
 const requestedSurface = computed<'user' | 'native' | 'hud'>(() => {
@@ -1352,7 +1360,7 @@ const {
   cancelIntake,
   returnToIntakeList,
 } = useFormNavigationActionsRuntime({
-  actionId: () => actionId.value || 0,
+  sceneKey: () => String(route.params.sceneKey || pageContractBootstrap?.value?.sceneKey || ''),
   currentQuery: () => route.query as Record<string, unknown>,
   isIntakeCreateMode: () => isIntakeCreateMode.value,
   resolveLandingPath: (fallback) => session.resolveLandingPath(fallback),
@@ -1579,7 +1587,7 @@ const currentActionMeta = computed(() => findActionMetaByMenu(session.menuTree, 
 const currentRouteAuthority = computed(() => findRouteAuthority(session.routeAuthority, { actionId: actionId.value, menuId: menuId.value, query: route.query as Record<string, unknown>,
   companyId: Number(session.recordContext?.company_id || session.recordContext?.selected?.company_id || 0) || null, selectedRecordId: Number(session.recordContext?.selected?.id || 0) || null }));
 const pageIdentityInput = computed(() => buildContractFormPageIdentity({ action: currentActionMeta.value, authoritativeActionName: currentRouteAuthority.value?.action_name, breadcrumbs: resolveRoutePageIdentity(route, session.menuTree, session.pageContracts).breadcrumbs,
-  contract: contract.value, formData, recordData: resolveContractV2MainData(v2ContractStore.value), isCreate: !recordId.value, isEdit: route.name === 'model-form', menuName: currentMenuTitle.value, modelName: model.value,
+  contract: contract.value, formData, recordData: resolveContractV2MainData(v2ContractStore.value), isCreate: !recordId.value, isEdit: ['model-form', 'page'].includes(String(route.name || '')), menuName: currentMenuTitle.value, modelName: model.value,
   recordMissing: recordMissing.value, renderError: Boolean(renderErrorMessage.value), status: status.value }));
 function publishActivityPageTitle(title: string) {
   const activityTitle = recordId.value ? title : resolveBusinessActivityTitle({
@@ -2152,6 +2160,7 @@ const {
   formRouteIdentity, feedbackDependencyPresence, hydrateSelectedRelationOptions, prepareVisibleOne2manyHydration, hydrateVisibleOne2manyRows,
   initOne2manyRows, isComponentActive, layoutNodes,
   loadActionContractV2, loadError, loadModelContractV2,
+  pageContractBootstrap,
   markFieldChanged,
   runOnchangeRoundtrip,
   loadNativeChatterTimeline, menuId,

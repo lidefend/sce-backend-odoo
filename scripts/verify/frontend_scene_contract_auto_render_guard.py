@@ -6,7 +6,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[2]
-SCENE_VIEW = ROOT / "frontend/apps/web/src/views/SceneView.vue"
+SCENE_VIEW = ROOT / "frontend/apps/web/src/pages/ContractPageRoute.vue"
 ROUTER = ROOT / "frontend/apps/web/src/router/index.ts"
 
 REPORT_JSON = ROOT / "artifacts/backend/frontend_scene_contract_auto_render_guard_report.json"
@@ -23,16 +23,16 @@ def main() -> int:
     scene_text = _read(SCENE_VIEW)
     router_text = _read(ROUTER)
     if not scene_text:
-        errors.append("missing file: frontend/apps/web/src/views/SceneView.vue")
+        errors.append("missing file: frontend/apps/web/src/pages/ContractPageRoute.vue")
     if not router_text:
         errors.append("missing file: frontend/apps/web/src/router/index.ts")
 
     scene_required_tokens = [
-        "const pageContract = usePageContract('scene'",
-        "embeddedRecordActionId > 0",
-        "embeddedActionId > 0",
-        "const embeddedActionId = ref(0);",
-        "const embeddedRecordActionId = ref(0);",
+        "loadSceneContractV2(",
+        "providePageContractBootstrap(",
+        "resolvePageContractRenderKind(",
+        "<ActionViewShell",
+        "<ContractFormPage",
     ]
     scene_forbidden_tokens = [
         "import MyWorkView",
@@ -45,17 +45,16 @@ def main() -> int:
     ]
 
     router_required_tokens = [
-        "{ path: '/s/:sceneKey', name: 'scene', component: () => import('../views/SceneView.vue'), meta: { layout: 'shell' } }",
-        "{ path: '/my-work', name: 'my-work', component: () => import('../views/MyWorkView.vue'), meta: { layout: 'shell' } }",
+        "{ path: '/p/:sceneKey', name: 'page', component: () => import('../pages/ContractPageRoute.vue'), meta: { layout: 'shell', pageHeadingOwner: 'content' } }",
         "to.params.sceneKey",
     ]
 
     for token in scene_required_tokens:
         if token not in scene_text:
-            errors.append(f"SceneView.vue missing token: {token}")
+            errors.append(f"ContractPageRoute.vue missing token: {token}")
     for token in scene_forbidden_tokens:
         if token in scene_text:
-            errors.append(f"SceneView.vue forbidden token present: {token}")
+            errors.append(f"ContractPageRoute.vue forbidden token present: {token}")
 
     for token in router_required_tokens:
         if token not in router_text:
@@ -69,7 +68,7 @@ def main() -> int:
         "check": "verify.frontend.scene_contract_auto_render.guard",
         "errors": errors,
         "files": [
-            "frontend/apps/web/src/views/SceneView.vue",
+            "frontend/apps/web/src/pages/ContractPageRoute.vue",
             "frontend/apps/web/src/router/index.ts",
         ],
     }
@@ -81,7 +80,7 @@ def main() -> int:
         f"- ok: {str(payload['ok']).lower()}",
         f"- check: {payload['check']}",
         "- files:",
-        "  - frontend/apps/web/src/views/SceneView.vue",
+        "  - frontend/apps/web/src/pages/ContractPageRoute.vue",
         "  - frontend/apps/web/src/router/index.ts",
     ]
     if errors:

@@ -134,8 +134,8 @@ import { useSessionStore } from '../stores/session';
 import { isHudEnabled } from '../config/debug';
 import { capabilityTooltip, evaluateCapabilityPolicy } from '../app/capabilityPolicy';
 import { hasWorkspaceContext as hasWorkspaceContextValue, readWorkspaceContext, stripWorkspaceContext } from '../app/workspaceContext';
-import { normalizeEmbeddedSceneQuery, parseSceneKeyFromQuery } from '../app/routeQuery';
-import { adaptLegacyRecordEntry, decodeFormalRecordEntry, resolveRecordOpenTarget } from '../app/runtime/recordEntryContract';
+import { buildEntryTargetRouteTarget, normalizeEmbeddedSceneQuery, parseSceneKeyFromQuery } from '../app/routeQuery';
+import { buildPageRouteTarget } from '../app/contracts/v2/pageEntry';
 import { usePageContract } from '../app/pageContract';
 import { executePageContractAction } from '../app/pageContractActionRuntime';
 import PageRenderer from '../components/page/PageRenderer.vue';
@@ -396,7 +396,7 @@ onMounted(() => {
   }
   if (!reason.value) {
     if (sceneKey.value) {
-      router.replace({ path: `/s/${sceneKey.value}`, query: workspaceContextQuery.value }).catch(() => {});
+      router.replace(buildPageRouteTarget(sceneKey.value, workspaceContextQuery.value) as never).catch(() => {});
       return;
     }
     router.replace({ path: '/', query: workspaceContextQuery.value }).catch(() => {});
@@ -456,7 +456,7 @@ async function executeWorkbenchAction(actionKey: string) {
 async function handleTileClick(tile: EnrichedWorkbenchTile) {
   const explicitScene = resolveTileScene(tile);
   if (explicitScene) {
-    await router.push({ path: `/s/${explicitScene}`, query: workspaceContextQuery.value });
+    await router.push(buildPageRouteTarget(explicitScene, workspaceContextQuery.value) as never);
     return;
   }
   if (tile.policy?.state === 'disabled_capability') {
@@ -475,29 +475,29 @@ async function handleTileClick(tile: EnrichedWorkbenchTile) {
     return;
   }
   const payload = tile.payload || {};
+  const payloadSceneKey = String(payload.scene_key || payload.sceneKey || '').trim();
   if (payload.action_id) {
-    await router.push({
-      path: `/a/${payload.action_id}`,
-      query: { menu_id: payload.menu_id || undefined, ...workspaceContextQuery.value },
-    });
+    await router.push(buildPageRouteTarget(payloadSceneKey, {
+      menu_id: payload.menu_id || undefined,
+      ...workspaceContextQuery.value,
+    }) as never);
     return;
   }
   if ((payload.model && payload.record_id) || payload.record_entry) {
-    const formalEntry = decodeFormalRecordEntry(payload.record_entry);
-    const entry = formalEntry
-      ? {
-          ...formalEntry,
-          actionId: formalEntry.actionId || Number(payload.action_id || 0) || undefined,
-          menuId: formalEntry.menuId || Number(payload.menu_id || 0) || undefined,
-          carryQuery: workspaceContextQuery.value,
-        }
-      : adaptLegacyRecordEntry(payload, {
-          fallbackActionId: payload.action_id,
-          fallbackMenuId: payload.menu_id,
-          carryQuery: workspaceContextQuery.value,
-        });
-    const target = entry ? resolveRecordOpenTarget(entry) : null;
-    if (target) await router.push(target as never);
+    await router.push(buildEntryTargetRouteTarget({
+      type: 'scene',
+      scene_key: payloadSceneKey,
+      record_entry: payload.record_entry || {
+        model: payload.model,
+        record_id: payload.record_id,
+        entry_intent: 'open',
+        model_write_authority: false,
+      },
+    }, {
+      query: workspaceContextQuery.value,
+      menuId: payload.menu_id,
+      actionId: payload.action_id,
+    }) as never);
   }
 }
 
@@ -519,7 +519,7 @@ async function handleWorkbenchBlockAction(event: PageBlockActionEvent) {
   }
   const scene = asText(item.scene_key || item.sceneKey);
   if (scene) {
-    await router.push({ path: `/s/${scene}`, query: normalizeItemQuery(item) });
+    await router.push(buildPageRouteTarget(scene, normalizeItemQuery(item)) as never);
     return;
   }
   const path = asText(item.path || item.route);

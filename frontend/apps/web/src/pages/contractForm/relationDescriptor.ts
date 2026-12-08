@@ -45,10 +45,14 @@ export function relationEntry(descriptor?: FieldDescriptor) {
   const switchRaw = row.switch_context && typeof row.switch_context === 'object' && !Array.isArray(row.switch_context)
     ? row.switch_context as Record<string, unknown>
     : {};
+  const entryTarget = row.entry_target && typeof row.entry_target === 'object' && !Array.isArray(row.entry_target)
+    ? row.entry_target as Record<string, unknown>
+    : {};
   return {
     model: String(row.model || '').trim(),
     actionId,
     menuId,
+    sceneKey: String(row.scene_key || row.sceneKey || entryTarget.scene_key || '').trim(),
     canRead: row.can_read === true,
     canOpen: row.can_open === true,
     entryIntent: normalizeRecordOpenIntent(row.entry_intent) || 'open',

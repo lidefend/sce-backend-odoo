@@ -1,9 +1,9 @@
 {
   "schemaVersion": "rendering-detail-component-coverage/v1",
-  "sourceIdentity": "7d7e88d5e74e5fb0fcf018ab32ea99717ff85b818e7f2757fd8bcd4338b45188",
-  "generatorDigest": "0f11c3ea8d764879874ed9e8dc8e24354ed67aab7c52ab1cd963f26072e48cfa",
-  "ownershipDigest": "24db3e27b4d559a704d33dbf3824b6bd6bd5609b35c5c84808b818ba8f2b7f43",
-  "inputDigest": "0d5dbac7cfc961ab0853375b1042f45837754af61cfafa19c429e4b583e1cde7",
+  "sourceIdentity": "b089bc00447e0150fc97bbed9053ae898edadb925402c5081a943eb198692385",
+  "generatorDigest": "f7a0c0a77fc2021693c0c18d22f1b59e5c95f25d048dfd7184eabdaf82c8c161",
+  "ownershipDigest": "cf81c3194ea6e7a3a614c4c67727356ff5f574bffc7ee3bc1b86157f2615b50e",
+  "inputDigest": "ed27105eaa5bf0d7a8b5dcb8a7da9e9891f2483ef7c6d33225402a47719a9eaf",
   "scope": "repository formal-product frontend Vue rendering-detail sources, including external <template src> files",
   "statusVocabulary": [
     "deliberate_native_composite",
@@ -20,12 +20,12 @@
     "permission and route authority changes"
   ],
   "summary": {
-    "surfaceCount": 194,
+    "surfaceCount": 195,
     "p0P1RawControlBypassSurfaceCount": 0,
     "p0P1RawControlBypassControlCount": 0,
     "deliberate_native_composite": 0,
     "gap": 0,
-    "governed_composite": 127,
+    "governed_composite": 128,
     "governed_primitive": 48,
     "p3_out_of_scope": 19,
     "unassignedGapSourceCount": 0
@@ -120,6 +120,7 @@
       "reason": "state/dashboard or overlay guard owns this composite",
       "stateTypes": [
         "loading",
+        "empty",
         "error",
         "disabled"
       ],
@@ -282,6 +283,20 @@
         "ScEmptyState"
       ],
       "targetBatch": "p0-shared-utility-scene-completion-v1"
+    },
+    {
+      "source": "frontend/apps/web/src/components/business/NativeImportWizard.vue",
+      "formalProductLayer": "P0",
+      "status": "governed_composite",
+      "reason": "formal ownership and parsed SFC component bindings are present",
+      "stateTypes": [
+        "empty",
+        "error",
+        "disabled"
+      ],
+      "rawControls": {},
+      "governedStatePrimitives": [],
+      "targetBatch": "p0-inline-full-state-completion-v1"
     },
     {
       "source": "frontend/apps/web/src/components/chart/ChartDatasetPanel.vue",
@@ -1408,7 +1423,8 @@
       "status": "governed_composite",
       "reason": "formal ownership and parsed SFC component bindings are present",
       "stateTypes": [
-        "disabled"
+        "disabled",
+        "focus"
       ],
       "rawControls": {},
       "governedStatePrimitives": [],
@@ -1871,6 +1887,24 @@
       "targetBatch": "p0-dataset-editor-analysis-ownership-v1"
     },
     {
+      "source": "frontend/apps/web/src/pages/CalendarPage.vue",
+      "formalProductLayer": "P0",
+      "status": "governed_composite",
+      "reason": "formal ownership and parsed SFC component bindings are present",
+      "stateTypes": [
+        "loading",
+        "empty",
+        "error"
+      ],
+      "rawControls": {},
+      "governedStatePrimitives": [
+        "ScLoading",
+        "ScEmptyState",
+        "ScErrorState"
+      ],
+      "targetBatch": "p0-inline-full-state-completion-v1"
+    },
+    {
       "source": "frontend/apps/web/src/pages/ContractFormPage.vue",
       "formalProductLayer": "P0",
       "status": "governed_composite",
@@ -1904,6 +1938,22 @@
       "targetBatch": "p0-residual-shared-scene-form-state-completion-v1"
     },
     {
+      "source": "frontend/apps/web/src/pages/ContractPageRoute.vue",
+      "formalProductLayer": "P0",
+      "status": "governed_composite",
+      "reason": "formal ownership and parsed SFC component bindings are present",
+      "stateTypes": [
+        "loading",
+        "empty",
+        "error"
+      ],
+      "rawControls": {},
+      "governedStatePrimitives": [
+        "ScErrorState"
+      ],
+      "targetBatch": "p0-inline-full-state-completion-v1"
+    },
+    {
       "source": "frontend/apps/web/src/pages/KanbanPage.vue",
       "formalProductLayer": "P0",
       "status": "governed_composite",
@@ -1934,18 +1984,6 @@
         "ScInlineState",
         "ScEmptyState"
       ],
-      "targetBatch": "p0-collection-state-control-completion-v1"
-    },
-    {
-      "source": "frontend/apps/web/src/pages/ModelListPage.vue",
-      "formalProductLayer": "P0",
-      "status": "governed_composite",
-      "reason": "formal ownership and parsed SFC component bindings are present",
-      "stateTypes": [
-        "error"
-      ],
-      "rawControls": {},
-      "governedStatePrimitives": [],
       "targetBatch": "p0-collection-state-control-completion-v1"
     },
     {
@@ -2211,6 +2249,7 @@
       "reason": "formal ownership and parsed SFC component bindings are present",
       "stateTypes": [
         "loading",
+        "empty",
         "disabled"
       ],
       "rawControls": {},
@@ -2503,18 +2542,20 @@
       "targetBatch": null
     },
     {
-      "source": "frontend/apps/web/src/views/SceneContractBlockGridView.vue",
+      "source": "frontend/apps/web/src/views/RouteErrorView.vue",
       "formalProductLayer": "P0",
       "status": "governed_composite",
       "reason": "formal ownership and parsed SFC component bindings are present",
       "stateTypes": [
-        "loading",
         "empty",
-        "error"
+        "error",
+        "disabled"
       ],
       "rawControls": {},
-      "governedStatePrimitives": [],
-      "targetBatch": "p0-shared-utility-scene-completion-v1"
+      "governedStatePrimitives": [
+        "ScErrorState"
+      ],
+      "targetBatch": "p0-inline-full-state-completion-v1"
     },
     {
       "source": "frontend/apps/web/src/views/SceneHealthView.vue",
@@ -2544,21 +2585,6 @@
       "rawControls": {},
       "governedStatePrimitives": [],
       "targetBatch": null
-    },
-    {
-      "source": "frontend/apps/web/src/views/SceneView.vue",
-      "formalProductLayer": "P0",
-      "status": "governed_composite",
-      "reason": "formal ownership and parsed SFC component bindings are present",
-      "stateTypes": [
-        "loading",
-        "empty",
-        "error",
-        "disabled"
-      ],
-      "rawControls": {},
-      "governedStatePrimitives": [],
-      "targetBatch": "p0-shared-utility-scene-completion-v1"
     },
     {
       "source": "frontend/apps/web/src/views/UsageAnalyticsView.vue",

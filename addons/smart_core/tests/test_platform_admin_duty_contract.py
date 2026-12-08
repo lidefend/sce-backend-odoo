@@ -563,7 +563,7 @@ class ProjectionAndRouteTests(unittest.TestCase):
         web = Path(__file__).resolve().parents[3] / "frontend" / "apps" / "web" / "src"
         action_source = (web / "components" / "platform-duty" / "dutyAction.ts").read_text(encoding="utf-8")
         panel_source = (web / "components" / "platform-duty" / "PlatformDutyPanel.vue").read_text(encoding="utf-8")
-        self.assertIn("'/s/'", action_source)
+        self.assertIn("'/p/'", action_source)
         self.assertIn("router.push(action.route)", panel_source)
         # No hand-built job table or direct data fetch remains in the panel.
         self.assertNotIn("data-job-status-table", panel_source)
@@ -600,7 +600,8 @@ class ProjectionAndRouteTests(unittest.TestCase):
         self.assertIn("export function resolveDutyAction", action_source)
         self.assertIn("isApiEndpoint", action_source)
         self.assertIn("kind: 'inline'", action_source)
-        self.assertIn("SPA_ROUTE_PREFIXES = ['/admin/', '/a/', '/s/']", action_source)
+        self.assertIn("SPA_ROUTE_PREFIXES = ['/admin/', '/p/']", action_source)
+        self.assertIn("SPA_ROUTE_EXACT = ['/', '/s/workspace.home', '/s/my_work.workspace']", action_source)
 
         self.assertIn("resolveDutyAction", panel_source)
         self.assertEqual(1, panel_source.count("router.push("))
@@ -880,7 +881,8 @@ class ProjectionAndRouteTests(unittest.TestCase):
         self.assertNotIn("<pre", panel_source)
         self.assertNotIn("JSON.stringify", panel_source)
         router_source = (web / "router" / "index.ts").read_text(encoding="utf-8")
-        self.assertIn("if (to.name === 'action') return true;", router_source)
+        self.assertIn("if (to.name === 'page') return true;", router_source)
+        self.assertNotIn("name: 'action'", router_source)
         self.assertNotIn("if (!registeredScene) return true;", router_source)
 
     def test_demo_tenant_name_is_declared_in_the_platform_registry(self):

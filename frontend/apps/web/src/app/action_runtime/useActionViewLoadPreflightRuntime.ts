@@ -94,7 +94,7 @@ type ExecuteLoadPreflightOptions = {
   currentPreferredViewModeRaw: string;
   buildWorkbenchRouteTarget: (input: { query: Dict }) => unknown;
   resolveWorkbenchQuery: (reason: string, payload?: { public?: Dict; diag?: Dict }) => Dict;
-  buildModelFormRouteTarget: (input: { model: string; id: string; query: Dict }) => unknown;
+  buildScenePageRouteTarget: (input: { sceneKey: string; query: Dict }) => unknown;
   resolveCarryQuery: (extra?: Dict) => Dict;
   extractActionResId: (input: unknown) => number | null;
   resolveAction: (menuTree: unknown, actionId: number, actionMeta: Dict | null) => Promise<{ contract: ContractV2NormalizedStore; meta?: Dict | null }>;
@@ -403,10 +403,18 @@ export function useActionViewLoadPreflightRuntime() {
         routeQueryMapRaw: options.routeQueryMap,
         extractActionResIdFn: options.extractActionResId,
       });
-      const target = options.buildModelFormRouteTarget({
-        model: resolvedModel,
-        id: actionResId ? String(actionResId) : 'new',
-        query: options.resolveCarryQuery(),
+      const sceneKey = String(
+        options.actionMeta?.scene_key
+        || options.actionMeta?.sceneKey
+        || options.routeQueryMap.scene_key
+        || '',
+      ).trim();
+      const target = options.buildScenePageRouteTarget({
+        sceneKey,
+        query: {
+          ...options.resolveCarryQuery(),
+          ...(actionResId ? { record_id: String(actionResId), render_profile: 'edit' } : { render_profile: 'create' }),
+        },
       });
       return { kind: 'redirect', target };
     }

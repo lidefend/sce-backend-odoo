@@ -122,15 +122,10 @@ assert.equal(isRowNavigationAction(rowMethodAction), false, 'an object-method ro
 {
   const pushes = drive([headerAction, rowMethodAction, rowAction], { id: 10, model: 'project.project' });
   assert.equal(pushes.length, 1, 'a row click resolves exactly one target');
-  const path = String(pushes[0].path || '');
-  assert.ok(
-    !path.includes('other.model'),
-    `row activation must not inherit the header action target, got ${path}`,
-  );
-  assert.ok(
-    path.endsWith('/project.project/10'),
-    `row activation must open the clicked record, got ${path}`,
-  );
+  assert.equal(pushes[0].name, 'page', 'row activation resolves the Scene page target');
+  assert.deepEqual(pushes[0].params, { sceneKey: 'entry.smart_construction_core.menu_user_role_assignment' });
+  assert.equal((pushes[0].query as Dict).record_id, '10', 'row activation opens the clicked record');
+  assert.equal((pushes[0].query as Dict).render_profile, 'edit');
 }
 
 // 2. The row action's own declared target is still honored and materialized.
@@ -139,19 +134,22 @@ assert.equal(isRowNavigationAction(rowMethodAction), false, 'an object-method ro
     actionId: 'action.open_form',
     sourceWidgetId: ROW_PLACEMENT_WIDGET_ID,
     intent: 'open',
-    target: { route: '/f/project.project/${id}' },
+    target: {
+      scene_key: 'project.management',
+      record_entry: {
+        model: 'project.project',
+        record_id: '${id}',
+        entry_intent: 'explicit_readonly',
+      },
+    },
   });
   const pushes = drive([headerAction, explicitRow], { id: 10, model: 'project.project' });
   assert.equal(pushes.length, 1, 'declared row target resolves exactly one target');
-  assert.equal(String(pushes[0].path || ''), '/f/project.project/10', 'row target materializes the row id');
+  assert.equal(pushes[0].name, 'page');
+  assert.deepEqual(pushes[0].params, { sceneKey: 'project.management' });
   const targetQuery = (pushes[0].query || {}) as Dict;
-  assert.equal(targetQuery.menu_id, 501, 'row target keeps the owning menu identity');
-  assert.equal(targetQuery.action_id, 348, 'row target keeps the owning action identity');
-  assert.equal(
-    targetQuery.scene_key,
-    'entry.smart_construction_core.menu_user_role_assignment',
-    'row target keeps the owning Scene identity',
-  );
+  assert.equal(targetQuery.record_id, '10', 'row target materializes the row id');
+  assert.equal(targetQuery.render_profile, 'readonly');
 }
 
 // 3. Scene identity may live in the /s/:sceneKey path rather than query. The
@@ -182,10 +180,8 @@ assert.equal(isRowNavigationAction(rowMethodAction), false, 'an object-method ro
 for (const viewType of ['calendar', 'hierarchy', 'activity']) {
   const pushes = drive([headerAction, rowAction], { id: 10, model: 'project.project' }, { viewType });
   assert.equal(pushes.length, 1, `${viewType} record activation resolves one target`);
-  assert.ok(
-    String(pushes[0].path || '').endsWith('/project.project/10'),
-    `${viewType} record activation opens the clicked record`,
-  );
+  assert.equal(pushes[0].name, 'page', `${viewType} record activation opens the Scene page`);
+  assert.equal((pushes[0].query as Dict).record_id, '10', `${viewType} record activation opens the clicked record`);
 }
 
 // 3. Without a declared row placement the runtime must not invent row identity.
@@ -211,7 +207,8 @@ for (const viewType of ['calendar', 'hierarchy', 'activity']) {
     { collectionSemantic: 'hierarchical_worksheet' },
   );
   assert.equal(pushes.length, 1, 'hierarchical rows resolve one declared target');
-  assert.equal(pushes[0].path, '/f/project.project/10');
+  assert.equal(pushes[0].name, 'page');
+  assert.equal((pushes[0].query as Dict).record_id, '10');
 }
 
 // 6. A row containing only object-method buttons remains clickable only through
@@ -254,7 +251,8 @@ for (const viewType of ['calendar', 'hierarchy', 'activity']) {
   });
   const pushes = drive([sceneRow], { id: 10, model: 'project.project' }, { viewType: 'kanban' });
   assert.equal(pushes.length, 1, 'scene row target resolves one navigation');
-  assert.equal(pushes[0].path, '/s/project.management', 'scene row target keeps its declared route');
+  assert.equal(pushes[0].name, 'page', 'scene row target resolves the Scene page');
+  assert.deepEqual(pushes[0].params, { sceneKey: 'project.management' });
   assert.equal((pushes[0].query as Dict).project_id, '10', 'scene row query materializes the clicked row id');
 }
 
@@ -279,13 +277,16 @@ for (const recordEntry of [
     formalBoundaryCases += 1;
   }
 }
-for (const [target, expected] of [
-  [{ model: 'project.project', record_id: 10, open_intent: 'process', model_write_authority: true }, '/f/project.project/10'],
-  [{ route: '/r/project.project/10' }, '/r/project.project/10'],
+for (const target of [
+  { model: 'project.project', record_id: 10, open_intent: 'process', model_write_authority: true },
+  { route: '/r/project.project/10' },
 ] as const) {
-  const pushes = drive([rule({ ...rowAction, target })], { id: 10, model: 'project.project' });
-  assert.equal(pushes.length, 1, 'fully absent formal carrier retains declared compatibility');
-  assert.equal(pushes[0].path, expected);
+  const pushes: Push[] = [];
+  assert.throws(
+    () => drive([rule({ ...rowAction, target })], { id: 10, model: 'project.project' }, { pushes }),
+    isContractGapError,
+  );
+  assert.equal(pushes.length, 0, 'legacy row carriers stop before router publication');
   formalBoundaryCases += 1;
 }
-console.log(`[OK] row formal carrier stop/compatibility: ${formalBoundaryCases} cases`);
+console.log(`[OK] row formal carrier stop boundary: ${formalBoundaryCases} cases`);

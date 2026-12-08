@@ -35,6 +35,15 @@ function loadRuntime() {
       if (name.endsWith('actionViewGroupWindowRuntime')) {
         return { serializeGroupPageOffsets: () => '' };
       }
+      if (name.endsWith('contracts/v2/pageEntry')) {
+        return {
+          buildPageRouteTarget: (sceneKey, query = {}) => ({
+            name: 'page',
+            params: { sceneKey },
+            query,
+          }),
+        };
+      }
       throw new Error(`unexpected require: ${name}`);
     },
   };
@@ -140,28 +149,27 @@ function main() {
     'build activity runtime route state from current route and local state',
   );
 
-  if (runtime.buildActionActivityRouteKey({ actionId: 42, queryActionId: 7, menuId: 9 }) !== 'action:42:menu:9') {
-    throw new Error('activity route key must prefer route params action id');
+  if (runtime.buildActionActivityRouteKey({ actionId: 42, menuId: 9 }) !== 'action:42:menu:9') {
+    throw new Error('activity route key must use the contract bootstrap action id');
   }
-  if (runtime.buildActionActivityRouteKey({ actionId: '', queryActionId: '7', menuId: '' }) !== 'action:7:menu:0') {
-    throw new Error('activity route key must fall back to query action id and default menu');
+  if (runtime.buildActionActivityRouteKey({ actionId: '', menuId: '' }) !== '') {
+    throw new Error('activity route key must not invent an action id from route query');
   }
-  if (runtime.buildActionActivityRouteKey({ actionId: '', queryActionId: '', menuId: 9 }) !== '') {
+  if (runtime.buildActionActivityRouteKey({ actionId: '', menuId: 9 }) !== '') {
     throw new Error('activity route key must be empty without an action id');
   }
 
   assertDeepEqual(
-    runtime.buildModelFormRouteTarget({
-      model: 'res.users',
-      id: '16',
-      query: { action_id: '723', menu_id: '900' },
+    runtime.buildScenePageRouteTarget({
+      sceneKey: 'portal.user_admin',
+      query: { record_id: '16', render_profile: 'edit' },
     }),
     {
-      name: 'model-form',
-      params: { model: 'res.users', id: '16' },
-      query: { action_id: '723', menu_id: '900' },
+      name: 'page',
+      params: { sceneKey: 'portal.user_admin' },
+      query: { record_id: '16', render_profile: 'edit' },
     },
-    'continue processing keeps action authority context on the editable route',
+    'continue processing keeps the effective Scene identity and record context',
   );
 
   console.log('[action_view_route_runtime_smoke] PASS');

@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import {
-  adaptLegacyRecordEntry,
   decodeFormalRecordEntry,
   normalizeModelWriteAuthority,
   normalizeRecordOpenIntent,
@@ -22,8 +21,15 @@ import {
 } from '../src/app/routeQuery';
 import { buildActionViewRowClickTarget } from '../src/app/runtime/actionViewInteractionRuntime';
 
-function resolvedPath(entry: Parameters<typeof resolveRecordOpenTarget>[0]) {
-  return resolveRecordOpenTarget(entry)?.path;
+function resolvedTarget(entry: Parameters<typeof resolveRecordOpenTarget>[0]) {
+  return resolveRecordOpenTarget(entry);
+}
+
+function resolvedPage(entry: Parameters<typeof resolveRecordOpenTarget>[0]) {
+  const target = resolvedTarget(entry);
+  return target
+    ? `${target.name}:${target.params.sceneKey}:${String(target.query.record_id)}:${String(target.query.render_profile)}`
+    : undefined;
 }
 
 const canonicalSceneRoute = buildCanonicalSceneRouteTarget('projects.ledger', {
@@ -40,11 +46,10 @@ const canonicalSceneRoute = buildCanonicalSceneRouteTarget('projects.ledger', {
     action_id: '999',
   },
 });
-assert.equal(canonicalSceneRoute.path, '/s/projects.ledger');
+assert.equal(canonicalSceneRoute.name, 'page');
+assert.equal(canonicalSceneRoute.params.sceneKey, 'projects.ledger');
 assert.deepEqual(canonicalSceneRoute.query, {
   search: 'active',
-  menu_id: 310,
-  action_id: 506,
   order: 'write_date desc',
 });
 assert.deepEqual(stripCanonicalSceneIdentityQuery({
@@ -69,14 +74,17 @@ function assertGap(label: string, run: () => unknown) {
 
 // The complete authority matrix lives here once.  Adapters only translate
 // their carrier into RecordEntryContract and must not duplicate these rules.
-assert.equal(resolvedPath({ model: 'x.model', recordId: 7, entryIntent: 'open', modelWriteAuthority: true }), '/f/x.model/7');
-assert.equal(resolvedPath({ model: 'x.model', recordId: 7, entryIntent: 'handling', modelWriteAuthority: true }), '/f/x.model/7');
-assert.equal(resolvedPath({ model: 'x.model', recordId: 7, entryIntent: 'explicit_edit', modelWriteAuthority: true }), '/f/x.model/7');
-assert.equal(resolvedPath({ model: 'x.model', recordId: 7, entryIntent: 'explicit_readonly', modelWriteAuthority: true }), '/r/x.model/7');
+assert.equal(resolvedPage({ model: 'x.model', recordId: 7, sceneKey: 'projects.ledger', entryIntent: 'open', modelWriteAuthority: true }), 'page:projects.ledger:7:edit');
+assert.equal(resolvedPage({ model: 'x.model', recordId: 7, sceneKey: 'projects.ledger', entryIntent: 'handling', modelWriteAuthority: true }), 'page:projects.ledger:7:edit');
+assert.equal(resolvedPage({ model: 'x.model', recordId: 7, sceneKey: 'projects.ledger', entryIntent: 'explicit_edit', modelWriteAuthority: true }), 'page:projects.ledger:7:edit');
+assert.equal(resolvedPage({ model: 'x.model', recordId: 7, sceneKey: 'projects.ledger', entryIntent: 'explicit_readonly', modelWriteAuthority: true }), 'page:projects.ledger:7:readonly');
 for (const intent of ['open', 'handling', 'explicit_edit'] as const) {
-  assert.equal(resolvedPath({ model: 'x.model', recordId: 7, entryIntent: intent, modelWriteAuthority: false }), '/r/x.model/7');
-  assert.equal(resolvedPath({ model: 'x.model', recordId: 7, entryIntent: intent, modelWriteAuthority: null }), '/r/x.model/7');
+  assert.equal(resolvedPage({ model: 'x.model', recordId: 7, sceneKey: 'projects.ledger', entryIntent: intent, modelWriteAuthority: false }), 'page:projects.ledger:7:readonly');
+  assert.equal(resolvedPage({ model: 'x.model', recordId: 7, sceneKey: 'projects.ledger', entryIntent: intent, modelWriteAuthority: null }), 'page:projects.ledger:7:readonly');
 }
+assertGap('record entry missing scene identity', () => resolveRecordOpenTarget({
+  model: 'x.model', recordId: 7, entryIntent: 'open', modelWriteAuthority: true,
+}));
 
 assert.equal(normalizeModelWriteAuthority(true), true);
 assert.equal(normalizeModelWriteAuthority(false), false);
@@ -91,7 +99,7 @@ const formalHandling = decodeFormalRecordEntry({
 assert.deepEqual(formalHandling, {
   model: 'x.model', recordId: 7, entryIntent: 'handling', modelWriteAuthority: true, actionId: 4, menuId: 3,
 });
-assert.equal(resolvedPath(formalHandling!), '/f/x.model/7');
+assert.equal(resolvedPage({ ...formalHandling!, sceneKey: 'projects.ledger' }), 'page:projects.ledger:7:edit');
 // T5: an illegal declaration stops; it is never downgraded to read-only.
 assertGap('formal non-boolean write authority', () => decodeFormalRecordEntry({
   model: 'x.model', record_id: 7, entry_intent: 'handling', model_write_authority: 'true',
@@ -108,28 +116,20 @@ assertGap('formal missing write authority (open)', () => decodeFormalRecordEntry
 }));
 // T5: an explicit deny stays read-only and an explicit grant stays editable.
 assert.equal(
-  resolvedPath(decodeFormalRecordEntry({ model: 'x.model', record_id: 7, entry_intent: 'handling', model_write_authority: false })!),
-  '/r/x.model/7',
+  resolvedPage({ ...decodeFormalRecordEntry({ model: 'x.model', record_id: 7, entry_intent: 'handling', model_write_authority: false })!, sceneKey: 'projects.ledger' }),
+  'page:projects.ledger:7:readonly',
 );
 assert.equal(
-  resolvedPath(decodeFormalRecordEntry({ model: 'x.model', record_id: 7, entry_intent: 'handling', model_write_authority: true })!),
-  '/f/x.model/7',
+  resolvedPage({ ...decodeFormalRecordEntry({ model: 'x.model', record_id: 7, entry_intent: 'handling', model_write_authority: true })!, sceneKey: 'projects.ledger' }),
+  'page:projects.ledger:7:edit',
 );
 // T5: a readonly intent does not require a write authority fact.
 assert.equal(
-  resolvedPath(decodeFormalRecordEntry({ model: 'x.model', record_id: 7, entry_intent: 'explicit_readonly' })!),
-  '/r/x.model/7',
+  resolvedPage({ ...decodeFormalRecordEntry({ model: 'x.model', record_id: 7, entry_intent: 'explicit_readonly' })!, sceneKey: 'projects.ledger' }),
+  'page:projects.ledger:7:readonly',
 );
 
-assert.equal(
-  resolvedPath(adaptLegacyRecordEntry({ model: 'x.model', record_id: 7, entry_intent: 'process', model_write_authority: true })!),
-  '/f/x.model/7',
-);
-assert.equal(
-  resolvedPath(adaptLegacyRecordEntry({ model: 'x.model', record_id: 7 }, { legacyRoute: '/r/x.model/7' })!),
-  '/r/x.model/7',
-);
-assert.equal(decodeFormalRecordEntry(undefined), null, 'absent formal carrier retains compatibility');
+assert.equal(decodeFormalRecordEntry(undefined), null, 'absent formal carrier is not a navigation target');
 const incompleteFormalEntries = [
   { model: 'x.model', record_id: 7 },
   { record_id: 7, entry_intent: 'explicit_readonly' },
@@ -143,32 +143,40 @@ for (const entry of incompleteFormalEntries) {
 }
 console.log('[OK] formal carrier structural boundary: 10 cases');
 assert.equal(
-  resolvedPath(recordEntryFromModelRights({ model: 'x.model', recordId: 7, modelRights: { write: true } })),
-  '/f/x.model/7',
+  resolvedPage(recordEntryFromModelRights({ model: 'x.model', recordId: 7, sceneKey: 'projects.ledger', modelRights: { write: true } })),
+  'page:projects.ledger:7:edit',
 );
 assert.equal(
-  resolvedPath(recordEntryFromModelRights({ model: 'x.model', recordId: 7, modelRights: { write: 'true' } })),
-  '/r/x.model/7',
+  resolvedPage(recordEntryFromModelRights({ model: 'x.model', recordId: 7, sceneKey: 'projects.ledger', modelRights: { write: 'true' } })),
+  'page:projects.ledger:7:readonly',
 );
-assert.equal(
-  buildActionViewRowClickTarget({ targetModel: 'x.model', rawId: 7, actionId: 4, menuId: 3, carryQuery: {}, editable: true })?.path,
-  '/f/x.model/7',
-);
-assert.equal(
-  buildActionViewRowClickTarget({ targetModel: 'x.model', rawId: 7, actionId: 4, menuId: 3, carryQuery: {}, editable: false })?.path,
-  '/r/x.model/7',
-);
+const editableRowTarget = buildActionViewRowClickTarget({
+  sceneKey: 'projects.ledger', targetModel: 'x.model', rawId: 7, actionId: 4, menuId: 3, carryQuery: {}, editable: true,
+})!;
+assert.equal(editableRowTarget.name, 'page');
+assert.equal(editableRowTarget.params.sceneKey, 'projects.ledger');
+assert.equal(editableRowTarget.query.record_id, '7');
+assert.equal(editableRowTarget.query.render_profile, 'edit');
+const readonlyRowTarget = buildActionViewRowClickTarget({
+  sceneKey: 'projects.ledger', targetModel: 'x.model', rawId: 7, actionId: 4, menuId: 3, carryQuery: {}, editable: false,
+})!;
+assert.equal(readonlyRowTarget.name, 'page');
+assert.equal(readonlyRowTarget.params.sceneKey, 'projects.ledger');
+assert.equal(readonlyRowTarget.query.record_id, '7');
+assert.equal(readonlyRowTarget.query.render_profile, 'readonly');
 
 // The compatibility carrier may preserve a legacy route, but a formal record
 // envelope has higher authority and remains fail-closed when write is absent.
 assert.equal(buildEntryTargetRouteTarget({
   type: 'compatibility',
   route: '/r/x.model/7',
+  scene_key: 'projects.ledger',
   record_entry: { model: 'x.model', record_id: 7, entry_intent: 'handling', model_write_authority: true },
-}, { actionId: 4, menuId: 3 }).path, '/f/x.model/7');
+}, { actionId: 4, menuId: 3 }).params.sceneKey, 'projects.ledger');
 assert.equal(buildEntryTargetRouteTarget({
   type: 'compatibility',
   route: '/f/x.model/new',
+  scene_key: 'projects.ledger',
   presentation: { title: 'Presentation-only title' },
   compatibility_refs: { model: 'x.model', action_id: 4, menu_id: 3 },
 }, { query: { entry_title: 'stale title' } }).query.entry_title, undefined);
@@ -180,8 +188,13 @@ assertGap('entry target missing write authority', () => buildEntryTargetRouteTar
 assert.equal(buildEntryTargetRouteTarget({
   type: 'compatibility',
   route: '/r/x.model/7',
+  scene_key: 'projects.ledger',
   record_entry: { model: 'x.model', record_id: 7, entry_intent: 'handling', model_write_authority: false },
-}, { actionId: 4, menuId: 3 }).path, '/r/x.model/7');
+}, { actionId: 4, menuId: 3 }).query.render_profile, 'readonly');
+assertGap('entry target without scene identity', () => buildEntryTargetRouteTarget({
+  type: 'compatibility',
+  route: '/f/x.model/7',
+}, { actionId: 4, menuId: 3 }));
 
 // T5: the auth-level enum is declared once; none is an explicit deny and an
 // undeclared/invalid level is a declaration gap, never merged into read/edit.

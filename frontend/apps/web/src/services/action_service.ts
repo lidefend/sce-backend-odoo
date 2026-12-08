@@ -3,7 +3,6 @@ import type { Router } from 'vue-router';
 import { useSessionStore } from '../stores/session';
 import { recordTrace, digestParams, createTraceId } from './trace';
 import { buildEntryTargetRouteTarget } from '../app/routeQuery';
-import { resolveRecordOpenTarget, type RecordEntryContract } from '../app/runtime/recordEntryContract';
 import { isBusinessConfigurationAction, isMenuConfigurationAction, resolveActionWebRoute, resolveActionWebRouteQuery } from './actionRoutePolicy';
 export { isBusinessConfigurationAction, isMenuConfigurationAction, resolveActionWebRoute, resolveActionWebRouteQuery } from './actionRoutePolicy';
 
@@ -78,43 +77,12 @@ export function openAction(
     return;
   }
 
-  router.push({ path: `/a/${action.action_id}`, query });
-}
-
-export function openForm(
-  router: Router,
-  model: string,
-  id: number,
-  action?: NavMeta,
-  menuId?: number,
-  recordEntry: Partial<Omit<RecordEntryContract, 'model' | 'recordId' | 'actionId' | 'menuId' | 'carryQuery'>> = {},
-) {
-  const query = {
-    menu_id: menuId?.toString(),
-    action_id: action?.action_id?.toString(),
-  } as Record<string, string>;
-  query.view_mode = 'form';
-
-  recordTrace({
-    ts: Date.now(),
-    trace_id: createTraceId(),
-    intent: 'action.open_form',
-    status: 'ok',
-    menu_id: menuId,
-    action_id: action?.action_id,
-    model,
-    view_mode: 'form',
-    params_digest: digestParams({ id }),
-  });
-
-  const target = resolveRecordOpenTarget({
-    model,
-    recordId: id,
-    actionId: action?.action_id,
+  router.push(buildEntryTargetRouteTarget({
+    type: 'scene',
+    scene_key: action.scene_key,
+  }, {
+    query,
     menuId,
-    entryIntent: recordEntry.entryIntent || 'open',
-    modelWriteAuthority: recordEntry.modelWriteAuthority ?? null,
-    carryQuery: query,
-  });
-  if (target) router.push(target as never);
+    actionId: action.action_id,
+  }) as never);
 }

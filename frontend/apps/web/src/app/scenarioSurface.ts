@@ -8,6 +8,7 @@ export interface ScenarioNavEntry {
   model: string;
   view_modes: string[];
   route: string;
+  scene_key: string;
   label: string;
   intent: string;
   intent_label: string;
@@ -79,6 +80,7 @@ function parseEntry(raw: unknown): ScenarioNavEntry | null {
     model: text(row.model),
     view_modes: asList(row.view_modes).map((item) => text(item)).filter(Boolean),
     route,
+    scene_key: text(row.scene_key),
     label: text(row.label) || menuXmlid,
     intent: text(row.intent),
     intent_label: text(row.intent_label),

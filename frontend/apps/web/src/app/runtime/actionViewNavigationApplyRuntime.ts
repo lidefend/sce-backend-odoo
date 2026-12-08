@@ -81,7 +81,7 @@ export function resolvePortalSelfRedirectState(options: {
   const normalizedUrl = String(options.url || '').trim().toLowerCase();
   let path = '/';
   if (normalizedUrl === '/portal/capability-matrix') {
-    path = '/s/portal.capability_matrix';
+    path = '/p/portal.capability_matrix';
   }
   return {
     target: options.buildPathRouteTargetFn(

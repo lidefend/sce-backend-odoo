@@ -1,6 +1,7 @@
 import type { ActionFeedbackOwner } from './useNativeActionFeedback';
 import { decodeNativeActionNotification } from '../../app/contract/nativeActionNotification';
 import { contractGapError } from '../../app/contract/contractGap';
+import { buildPageRouteTarget } from '../../app/contracts/v2/pageEntry';
 import type { RouteLocationNormalizedLoaded, Router } from 'vue-router';
 import { pickContractNavQuery } from '../../app/navigationContext';
 import type { ContractAction } from './types';
@@ -119,15 +120,22 @@ export function useCreatedRecordNavigationRuntime(params: {
       throw contractGapError({ kind: 'contract_defect', missing: 'created notification navigation owner',
         requiredDeclarationLayer: 'P0: created record navigation' }, 'Missing created notification handoff');
     }
-    const resolvedNextRoute = options.nextSceneRoute || (options.nextSceneKey ? `/s/${options.nextSceneKey}` : '');
+    const nextSceneKey = String(options.nextSceneKey || '').trim();
+    const resolvedNextTarget = nextSceneKey
+      ? buildPageRouteTarget(nextSceneKey, {
+          record_id: String(options.createdId),
+          ...params.resolveWorkspaceContextQuery(),
+        })
+      : null;
     if (!options.recovery && (params.isQuickIntakeMode() || params.isStandardIntakeMode())) {
       await params.applyProjectionRefreshPolicy(options.refreshPolicy || { on_success: ['scene_projection', 'workbench_projection'] });
       if (feedback && !feedback.owner.owns()) return false;
       if (await params.returnToIntakeList(options.createdId, navigate)) return true;
-      if (resolvedNextRoute) {
+      if (resolvedNextTarget) {
         await (navigate || params.router.replace.bind(params.router))({
-          path: resolvedNextRoute,
+          ...resolvedNextTarget,
           query: {
+            ...resolvedNextTarget.query,
             record_id: String(options.createdId),
             ...params.resolveWorkspaceContextQuery(),
           },
@@ -135,11 +143,18 @@ export function useCreatedRecordNavigationRuntime(params: {
         return true;
       }
     }
-    const createdRoute = params.router.resolve({
-      name: 'model-form',
-      params: { model: params.modelName(), id: String(options.createdId) },
-      query: { ...pickContractNavQuery(currentQuery), ...(options.recovery ? { create_recovery: options.recovery } : {}) },
-    });
+    if (!nextSceneKey) {
+      throw contractGapError({
+        kind: 'contract_defect',
+        missing: 'created_record.next_scene_key',
+        requiredDeclarationLayer: 'P0:smart_core:navigation_entry_target',
+      }, '新建记录完成后缺少已生效场景身份');
+    }
+    const createdRoute = params.router.resolve(buildPageRouteTarget(nextSceneKey, {
+      ...pickContractNavQuery(currentQuery),
+      record_id: String(options.createdId),
+      ...(options.recovery ? { create_recovery: options.recovery } : {}),
+    }) as never);
     if (navigate) return await navigate(createdRoute);
     await params.router.replace(createdRoute);
     return true;

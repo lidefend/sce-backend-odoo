@@ -223,7 +223,7 @@
       "literal": "system.init",
       "path": "frontend/apps/web/src/views/ActionView.vue",
       "lines": [
-        1550
+        1558
       ],
       "occurrences": 1,
       "classification": "contract-derived",
@@ -253,19 +253,6 @@
         301
       ],
       "occurrences": 2,
-      "classification": "contract-derived",
-      "evidence": "docs/contract/exports/intent_catalog.json",
-      "ownerLayer": "P0_frontend_renderer_consumer"
-    },
-    {
-      "decisionKey": "R2_intent_literal|system.init|frontend/apps/web/src/views/SceneView.vue",
-      "rule": "R2_intent_literal",
-      "literal": "system.init",
-      "path": "frontend/apps/web/src/views/SceneView.vue",
-      "lines": [
-        680
-      ],
-      "occurrences": 1,
       "classification": "contract-derived",
       "evidence": "docs/contract/exports/intent_catalog.json",
       "ownerLayer": "P0_frontend_renderer_consumer"
@@ -325,34 +312,6 @@
       "ownerLayer": "P0_frontend_renderer"
     },
     {
-      "decisionKey": "R3_router_literal_destination|action|frontend/apps/web/src/pages/ModelListPage.vue",
-      "rule": "R3_router_literal_destination",
-      "literal": "action",
-      "path": "frontend/apps/web/src/pages/ModelListPage.vue",
-      "lines": [
-        24
-      ],
-      "occurrences": 1,
-      "classification": "excluded-render-interaction",
-      "reason": "shell_navigation_destination",
-      "declaredClass": "navigation_shell",
-      "ownerLayer": "P0_frontend_renderer"
-    },
-    {
-      "decisionKey": "R3_router_literal_destination|scene|frontend/apps/web/src/pages/contractForm/sceneBlockAction.ts",
-      "rule": "R3_router_literal_destination",
-      "literal": "scene",
-      "path": "frontend/apps/web/src/pages/contractForm/sceneBlockAction.ts",
-      "lines": [
-        27
-      ],
-      "occurrences": 1,
-      "classification": "excluded-render-interaction",
-      "reason": "shell_navigation_destination",
-      "declaredClass": "navigation_shell",
-      "ownerLayer": "P0_frontend_renderer"
-    },
-    {
       "decisionKey": "R3_router_literal_destination|/login|frontend/apps/web/src/pages/contractForm/useRecordFormActions.ts",
       "rule": "R3_router_literal_destination",
       "literal": "/login",
@@ -373,20 +332,6 @@
       "path": "frontend/apps/web/src/pages/contractForm/useRecordFormActions.ts",
       "lines": [
         616
-      ],
-      "occurrences": 1,
-      "classification": "excluded-render-interaction",
-      "reason": "shell_navigation_destination",
-      "declaredClass": "navigation_shell",
-      "ownerLayer": "P0_frontend_renderer"
-    },
-    {
-      "decisionKey": "R3_router_literal_destination|scene|frontend/apps/web/src/views/ActionView.vue",
-      "rule": "R3_router_literal_destination",
-      "literal": "scene",
-      "path": "frontend/apps/web/src/views/ActionView.vue",
-      "lines": [
-        1539
       ],
       "occurrences": 1,
       "classification": "excluded-render-interaction",
@@ -442,8 +387,8 @@
       "literal": "/",
       "path": "frontend/apps/web/src/views/MenuView.vue",
       "lines": [
-        101,
-        249
+        102,
+        245
       ],
       "occurrences": 2,
       "classification": "excluded-render-interaction",
@@ -1137,7 +1082,7 @@
       "literal": "empty",
       "path": "frontend/apps/web/src/pages/ContractFormPage.vue",
       "lines": [
-        1429
+        1437
       ],
       "occurrences": 1,
       "classification": "excluded-render-interaction",
@@ -1153,7 +1098,7 @@
       "lines": [
         84,
         90,
-        1429
+        1437
       ],
       "occurrences": 3,
       "classification": "excluded-render-interaction",
@@ -1170,7 +1115,7 @@
         42,
         92,
         94,
-        1429
+        1437
       ],
       "occurrences": 4,
       "classification": "excluded-render-interaction",
@@ -1184,7 +1129,7 @@
       "literal": "success",
       "path": "frontend/apps/web/src/pages/ContractFormPage.vue",
       "lines": [
-        1429
+        1437
       ],
       "occurrences": 1,
       "classification": "excluded-render-interaction",
@@ -1255,8 +1200,8 @@
       "literal": "published",
       "path": "frontend/apps/web/src/pages/contractForm/BoundFormSettingsPanel.vue",
       "lines": [
-        188,
-        215
+        198,
+        226
       ],
       "occurrences": 2,
       "classification": "contract-derived",
@@ -1450,7 +1395,7 @@
       "literal": "saved",
       "path": "frontend/apps/web/src/views/ActionView.vue",
       "lines": [
-        3175
+        3216
       ],
       "occurrences": 1,
       "classification": "excluded-render-interaction",
@@ -1657,118 +1602,6 @@
       "ownerLayer": "P0_frontend_renderer_consumer"
     },
     {
-      "decisionKey": "R4_business_state_literal|error|frontend/apps/web/src/views/SceneContractBlockGridView.vue",
-      "rule": "R4_business_state_literal",
-      "literal": "error",
-      "path": "frontend/apps/web/src/views/SceneContractBlockGridView.vue",
-      "lines": [
-        13
-      ],
-      "occurrences": 1,
-      "classification": "excluded-render-interaction",
-      "reason": "declared UI state-machine value",
-      "declaredClass": "ui_state_machine",
-      "ownerLayer": "P0_frontend_renderer"
-    },
-    {
-      "decisionKey": "R4_business_state_literal|loading|frontend/apps/web/src/views/SceneContractBlockGridView.vue",
-      "rule": "R4_business_state_literal",
-      "literal": "loading",
-      "path": "frontend/apps/web/src/views/SceneContractBlockGridView.vue",
-      "lines": [
-        11
-      ],
-      "occurrences": 1,
-      "classification": "excluded-render-interaction",
-      "reason": "declared UI state-machine value",
-      "declaredClass": "ui_state_machine",
-      "ownerLayer": "P0_frontend_renderer"
-    },
-    {
-      "decisionKey": "R4_business_state_literal|disabled_permission|frontend/apps/web/src/views/SceneView.vue",
-      "rule": "R4_business_state_literal",
-      "literal": "disabled_permission",
-      "path": "frontend/apps/web/src/views/SceneView.vue",
-      "lines": [
-        1076
-      ],
-      "occurrences": 1,
-      "classification": "contract-derived",
-      "evidence": "addons/smart_core/docs/Contract-2.0-Spec.md:247",
-      "contractEvidence": "addons/smart_core/docs/Contract-2.0-Spec.md:249",
-      "guardAssertion": "frontend_decision_authority.check_capability_projection_consumption",
-      "ownerLayer": "P0_frontend_renderer_consumer"
-    },
-    {
-      "decisionKey": "R4_business_state_literal|error|frontend/apps/web/src/views/SceneView.vue",
-      "rule": "R4_business_state_literal",
-      "literal": "error",
-      "path": "frontend/apps/web/src/views/SceneView.vue",
-      "lines": [
-        2,
-        56
-      ],
-      "occurrences": 2,
-      "classification": "excluded-render-interaction",
-      "reason": "declared UI state-machine value",
-      "declaredClass": "ui_state_machine",
-      "ownerLayer": "P0_frontend_renderer"
-    },
-    {
-      "decisionKey": "R4_business_state_literal|forbidden|frontend/apps/web/src/views/SceneView.vue",
-      "rule": "R4_business_state_literal",
-      "literal": "forbidden",
-      "path": "frontend/apps/web/src/views/SceneView.vue",
-      "lines": [
-        73
-      ],
-      "occurrences": 1,
-      "classification": "excluded-render-interaction",
-      "reason": "declared UI state-machine value",
-      "declaredClass": "ui_state_machine",
-      "ownerLayer": "P0_frontend_renderer"
-    },
-    {
-      "decisionKey": "R4_business_state_literal|idle|frontend/apps/web/src/views/SceneView.vue",
-      "rule": "R4_business_state_literal",
-      "literal": "idle",
-      "path": "frontend/apps/web/src/views/SceneView.vue",
-      "lines": [
-        82,
-        88,
-        93,
-        98,
-        104,
-        144,
-        168,
-        173,
-        174,
-        176,
-        180
-      ],
-      "occurrences": 11,
-      "classification": "excluded-render-interaction",
-      "reason": "declared UI state-machine value",
-      "declaredClass": "ui_state_machine",
-      "ownerLayer": "P0_frontend_renderer"
-    },
-    {
-      "decisionKey": "R4_business_state_literal|loading|frontend/apps/web/src/views/SceneView.vue",
-      "rule": "R4_business_state_literal",
-      "literal": "loading",
-      "path": "frontend/apps/web/src/views/SceneView.vue",
-      "lines": [
-        23,
-        41,
-        50
-      ],
-      "occurrences": 3,
-      "classification": "excluded-render-interaction",
-      "reason": "declared UI state-machine value",
-      "declaredClass": "ui_state_machine",
-      "ownerLayer": "P0_frontend_renderer"
-    },
-    {
       "decisionKey": "R4_business_state_literal|disabled_capability|frontend/apps/web/src/views/WorkbenchView.vue",
       "rule": "R4_business_state_literal",
       "literal": "disabled_capability",
@@ -1961,21 +1794,21 @@
     }
   ],
   "summary": {
-    "totalFindings": 181,
-    "distinctDecisions": 133,
+    "totalFindings": 157,
+    "distinctDecisions": 122,
     "byRule": {
-      "R2_intent_literal": 20,
-      "R3_router_literal_destination": 18,
-      "R4_business_state_literal": 143
+      "R2_intent_literal": 19,
+      "R3_router_literal_destination": 15,
+      "R4_business_state_literal": 123
     },
     "byClassification": {
-      "contract-derived": 75,
-      "excluded-render-interaction": 106
+      "contract-derived": 73,
+      "excluded-render-interaction": 84
     },
     "unclassified": 0,
-    "contractDerived": 75,
+    "contractDerived": 73,
     "contractProjectableGaps": 0,
     "frontendLogicDefects": 0,
-    "excludedRenderInteraction": 106
+    "excludedRenderInteraction": 84
   }
 }

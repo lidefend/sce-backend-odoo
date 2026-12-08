@@ -218,6 +218,8 @@ class PathOwnershipRegistryTest(unittest.TestCase):
 
     def test_acceptance_contract_inputs_have_exact_nonruntime_owners(self):
         expected = {
+            "config/acceptance/evolution_binding.v1.json":
+                "acceptance_evolution_binding_config",
             "config/acceptance/backend_contract_instance_v1.json":
                 "acceptance_contract_instance_config",
             "config/acceptance/backend_contract_instance_daily_v1.json":

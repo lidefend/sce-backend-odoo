@@ -8,7 +8,15 @@ import { useActionResponseNavigation } from '../src/pages/contractForm/useAction
 import { buildContractFormPageIdentity } from '../src/app/pageIdentityAdapters';
 import { resolveProductPageIdentity } from '../src/app/pageIdentity';
 import { consumeButtonNavigationAuthority } from '../src/app/buttonNavigationAuthority';
-import { preserveSceneIdentityQuery } from '../src/app/navigationIdentityContinuity';
+import { resolveActionViewSceneKey } from '../src/app/action_runtime/useActionViewSceneIdentityRuntime';
+import {
+  buildPagePath,
+  buildPageRouteTarget,
+  pageContractQueryHasLegacyIdentity,
+  resolvePageContractRenderKind,
+  resolveScenePageKey,
+  sanitizePageContractQuery,
+} from '../src/app/contracts/v2/pageEntry';
 
 const sourceQuery = {
   menu_id: '501',
@@ -33,33 +41,72 @@ const sourceQuery = {
   hud: '1',
 };
 
-const continuityQuery = preserveSceneIdentityQuery({
-  routeName: 'model-form',
-  query: { action_id: '965' },
-  currentSceneKey: 'config.enterprise_initialization',
-});
-assert.equal(
-  continuityQuery?.scene_key,
-  'config.enterprise_initialization',
-  'the router continuity guard carries the current Scene into record routes',
-);
-assert.equal(
-  preserveSceneIdentityQuery({
-    routeName: 'model-form',
-    query: { scene_key: 'declared.scene' },
-    currentSceneKey: 'other.scene',
+assert.equal(resolveScenePageKey('/p/projects.list?x=1'), 'projects.list');
+assert.equal(resolvePageContractRenderKind('form'), 'form');
+assert.equal(resolvePageContractRenderKind('tree'), 'collection');
+assert.equal(resolvePageContractRenderKind('unsupported'), null);
+assert.deepEqual(
+  buildPageRouteTarget('projects.list', {
+    record_id: '7',
+    action_id: '626',
+    menu_id: '627',
+    view_id: '9',
+    scene_key: 'legacy.scene',
   }),
-  null,
-  'an explicitly declared target Scene is never overwritten',
+  {
+    name: 'page',
+    params: { sceneKey: 'projects.list' },
+    query: { record_id: '7' },
+  },
+  'product pages use one Scene-key route target without legacy native identities',
 );
 assert.equal(
-  preserveSceneIdentityQuery({
-    routeName: 'release-operator',
+  buildPagePath('projects.list', 'action_id=626&menu_id=627&record_id=7&render_profile=edit'),
+  '/p/projects.list?record_id=7&render_profile=edit',
+  'string page query input uses the same identity sanitizer',
+);
+assert.equal(pageContractQueryHasLegacyIdentity({ action_id: '626', record_id: '7' }), true);
+assert.deepEqual(sanitizePageContractQuery({ action_id: '626', menu_id: '627', record_id: '7' }), { record_id: '7' });
+
+assert.equal(
+  resolveActionViewSceneKey({
+    query: { scene_key: 'entry.smart_construction_core.action_sc_organization_department' },
+  }),
+  'entry.smart_construction_core.action_sc_organization_department',
+  'ActionView consumes the scene identity carried by the page contract query',
+);
+assert.equal(
+  resolveActionViewSceneKey({
+    query: { scene_key: 'query.scene' },
+    paramKey: 'path.scene',
+  }),
+  'path.scene',
+  'a registered scene path identity remains authoritative over a query hint',
+);
+assert.equal(
+  resolveActionViewSceneKey({
+    query: { scene_key: ['query.scene', 'ignored.scene'] },
+    contractKey: 'stale.contract.scene',
+    actionKey: 'stale.action.scene',
+  }),
+  'query.scene',
+  'the declared Scene is not overridden by stale contract or action metadata',
+);
+assert.equal(
+  resolveActionViewSceneKey({
+    metaKey: 'route.meta.scene',
+    paramKey: 'path.scene',
+    query: { scene_key: 'query.scene' },
+  }),
+  'route.meta.scene',
+  'the route meta Scene remains authoritative for a route that declares it',
+);
+assert.equal(
+  resolveActionViewSceneKey({
     query: {},
-    currentSceneKey: 'config.enterprise_initialization',
   }),
-  null,
-  'the continuity guard is limited to Action and record routes',
+  '',
+  'ActionView never invents a Scene when no declared identity exists',
 );
 
 const crossModelResult = {
@@ -120,6 +167,7 @@ const sameModelActionViewTarget = buildContractActionRouteTarget({
   entryTarget: {
     type: 'compatibility',
     route: '/a/700',
+    scene_key: 'entry.runtime.menu_701_action_700',
     compatibility_refs: { model: 'x.source', action_id: 700, menu_id: 701 },
   },
   carryQuery: sourceQuery,
@@ -129,7 +177,9 @@ const sameModelActionViewTarget = buildContractActionRouteTarget({
   keepSceneRoute: false,
   routePath: '/a/502',
 });
-assert.equal(sameModelActionViewTarget.query.menu_id, 701, 'an explicit backend target menu wins even within the same model');
+assert.equal(sameModelActionViewTarget.params.sceneKey, 'entry.runtime.menu_701_action_700', 'an explicit backend target Scene wins even within the same model');
+assert.equal(sameModelActionViewTarget.query.action_id, undefined, 'the product route does not carry the target action');
+assert.equal(sameModelActionViewTarget.query.menu_id, undefined, 'the product route does not carry the target menu');
 
 const unknownModelQuery = actionResponseNavQuery(sourceQuery, { action_id: 701 }, undefined, {
   currentModel: 'x.source',
@@ -162,10 +212,11 @@ const actionViewTarget = buildContractActionRouteTarget({
   keepSceneRoute: false,
   routePath: '/a/502',
 });
-assert.equal(actionViewTarget.query.menu_id, 627, 'collection actions use the backend target menu across models');
-assert.equal(actionViewTarget.query.action_id, 626, 'collection actions use the backend target action');
+assert.equal(actionViewTarget.params.sceneKey, 'entry.runtime.menu_627_action_626', 'collection actions use the backend target Scene across models');
 assert.equal(actionViewTarget.query.search, undefined, 'collection actions do not leak source list state');
 assert.equal(actionViewTarget.query.context_raw, crossModelResult.context_raw, 'collection actions preserve response context');
+assert.equal(actionViewTarget.query.action_id, undefined, 'collection actions never persist the native action in the product URL');
+assert.equal(actionViewTarget.query.menu_id, undefined, 'collection actions never persist the native menu in the product URL');
 
 const pushedTargets: Array<Record<string, unknown>> = [];
 const navigation = useActionResponseNavigation({
@@ -183,12 +234,13 @@ const navigation = useActionResponseNavigation({
 assert.equal(await navigation.navigateActionResponseResult(crossModelResult), true, 'the real form navigation runtime accepts the backend target');
 assert.equal(pushedTargets.length, 1, 'the real form navigation runtime performs one navigation');
 const pushed = pushedTargets[0];
-assert.equal(pushed.path, '/f/x.target/new', 'the backend target route is preserved');
+assert.equal(pushed.name, 'page', 'the backend target resolves through the Scene page ingress');
+assert.deepEqual(pushed.params, { sceneKey: 'entry.runtime.menu_627_action_626' });
 const pushedQuery = pushed.query as Record<string, unknown>;
-assert.equal(pushedQuery.action_id, 626, 'the real navigation route uses the target action');
-assert.equal(pushedQuery.menu_id, 627, 'the real navigation route uses the target menu');
+assert.equal(pushedQuery.action_id, undefined, 'the product route never carries the native target action');
+assert.equal(pushedQuery.menu_id, undefined, 'the product route never carries the native target menu');
 assert.equal(pushedQuery.context_raw, crossModelResult.context_raw, 'the real navigation route preserves backend context');
-assert.equal(pushedQuery.scene_key, 'entry.runtime.menu_627_action_626', 'the real navigation route preserves the returned native target Scene identity');
+assert.equal(pushedQuery.scene_key, undefined, 'the Scene key remains in route params instead of being duplicated into query');
 assert.equal(pushedQuery.entry_title, undefined, 'the normalized target does not carry a presentation title');
 
 const targetPageIdentity = resolveProductPageIdentity(buildContractFormPageIdentity({
@@ -241,7 +293,11 @@ const windowActionTargets: Array<Record<string, unknown>> = [];
 const windowActionNavigation = useActionResponseNavigation({
   router: {
     currentRoute: { value: { fullPath: '/r/x.source/7?action_id=502' } },
-    resolve: () => ({ fullPath: '/a/628?action_id=628' }),
+    resolve: (target: Record<string, unknown>) => ({
+      fullPath: target?.name === 'page'
+        ? `/p/${String((target.params as Record<string, unknown>)?.sceneKey || '')}`
+        : '/a/628?action_id=628',
+    }),
     push: async (target: unknown) => { windowActionTargets.push(target as Record<string, unknown>); },
   } as never,
   currentQuery: () => sourceQuery,
@@ -256,17 +312,19 @@ assert.equal(await windowActionNavigation.navigateActionResponseResult({
     entry_target: {
       type: 'compatibility',
       route: '/a/628',
+      scene_key: 'entry.runtime.menu_627_action_628',
       compatibility_refs: { action_id: 628, menu_id: 627 },
     },
   },
   entry_target: {
     type: 'compatibility',
     route: '/a/628',
+    scene_key: 'entry.runtime.menu_627_action_628',
     compatibility_refs: { action_id: 628, menu_id: 627 },
   },
 }), true, 'a window-action result grants navigation from window_action_id');
 assert.equal(
-  consumeButtonNavigationAuthority(628, '/a/628?action_id=628'),
+  consumeButtonNavigationAuthority(628, '/p/entry.runtime.menu_627_action_628'),
   true,
   'the granted action identity reaches the router guard',
 );

@@ -69,6 +69,7 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
     setOnchangeTimer,
     onchangeWarnings,
     originalValues,
+    pageContractBootstrap,
     pickContractNavQuery,
     readContractFormRecord,
     recordId,
@@ -120,6 +121,7 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
     validationFieldErrors,
     writableFieldCount,
   } = dependencies;
+  let consumedPageContractBootstrapKey = '';
   const renderErrorDefect = dependencies.renderErrorDefect || ref<ContractConsumerDefectRef | null>(null);
   let activeReloadToken = 0;
   let activeReloadIdentity = '';
@@ -247,7 +249,19 @@ export function useRecordPageLifecycle(dependencies: LifecycleDependencies) {
     const requestedViewId =
       toPositiveInt(route.query.view_id) || toPositiveInt(route.query.viewId) || 0;
     let response: Awaited<ReturnType<typeof loadActionContractV2>> | null = null;
-    if (actionId.value && recordId.value) {
+    const bootstrap = pageContractBootstrap?.value;
+    const bootstrapKey = bootstrap
+      ? `${bootstrap.sceneKey}|${bootstrap.traceId}|${bootstrap.actionId}|${bootstrap.recordId || ''}`
+      : '';
+    if (bootstrap?.store && bootstrapKey !== consumedPageContractBootstrapKey) {
+      consumedPageContractBootstrapKey = bootstrapKey;
+      response = {
+        snapshot: bootstrap.snapshot,
+        store: bootstrap.store,
+        traceId: bootstrap.traceId,
+      };
+    }
+    if (!response && actionId.value && recordId.value) {
       response = await loadActionContractV2(actionId.value, {
         sceneKey: sceneKey || undefined,
         menuId: menuId.value || undefined,

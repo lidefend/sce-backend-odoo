@@ -1,4 +1,9 @@
-import { createRouter, createWebHistory, type RouteLocationNormalized } from 'vue-router';
+import {
+  createRouter,
+  createWebHistory,
+  type LocationQueryRaw,
+  type RouteLocationNormalized,
+} from 'vue-router';
 import { useSessionStore } from '../stores/session';
 import LoginView from '../views/LoginView.vue';
 import AccountActivationView from '../views/AccountActivationView.vue';
@@ -6,34 +11,32 @@ import PasswordRecoveryView from '../views/PasswordRecoveryView.vue';
 import { normalizeEmbeddedSceneQuery, normalizeLegacyWorkbenchPath } from '../app/routeQuery';
 import { getSceneByKey } from '../app/resolvers/sceneRegistry';
 import { resolveCreateFormActivityRedirect } from '../app/recordFormActivityRoute';
-import { findActionMeta, findActionMetaByMenu, findActionNodeByModel, findMenuNode } from '../app/menu';
+import { findActionNodeByModel } from '../app/menu';
 import { BUSINESS_CONFIG_MODELS } from '../app/businessConfigBoundaries';
 import { beginPageIdentity } from '../app/pageIdentityRuntime';
 import { resolveRouteContractTitle, resolveRoutePageIdentity } from '../app/pageIdentityRoute';
 import type { NavMeta } from '@sc/schema';
 import type { PageContract } from '../stores/session';
-import { findRouteAuthority, validateRouteAuthorityContext } from '../app/routeAuthority';
-import { consumeButtonNavigationAuthority } from '../app/buttonNavigationAuthority';
-import { resolveAuthorizedConfigurationRoute } from '../services/actionRoutePolicy';
+import { findRouteAuthority, routeAuthorityEntries, validateRouteAuthorityContext } from '../app/routeAuthority';
+import { isAuthorizedSceneNavigation, resolveAuthorizedConfigurationRoute } from '../services/actionRoutePolicy';
 import {
-  resolveBusinessActivityTitle,
   resolveSceneActivityTitle,
   shouldDeferActivityPageTitle,
 } from '../app/activityPageTitle';
 import { intentRequest } from '../api/intents';
-import { validateRelationReadRoute } from '../app/relationReadRouteAuthority';
-import { currentContextEpoch } from '../app/contextEpoch';
 import { isAdminRouteAccessDenied } from '../app/adminRouteAccess';
 import { resolveEntryBasePath } from '../services/entryNamespace';
 import { resolveActivityRouteKey } from '../app/activityPageCacheIdentity';
 import { routeFailureRedirect } from '../app/routeFailure';
-import { preserveSceneIdentityQuery } from '../app/navigationIdentityContinuity';
+import {
+  buildPageRouteTarget,
+  pageContractQueryHasLegacyIdentity,
+  sanitizePageContractQuery,
+} from '../app/contracts/v2/pageEntry';
 
 const ROUTE_STATE_TITLE_FALLBACKS: Record<string, string> = {
   'access-denied': '无权访问',
   'route-error': '请求未完成',
-  record: '记录详情',
-  'model-form': '记录表单',
 };
 
 function routeTitle(
@@ -84,33 +87,11 @@ function createActivityInstanceId(): string {
   return `ap_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
 }
 
-function resolveActivityRoute(to: RouteLocationNormalized, actionId: number, menuId: number, model: string, recordId: string): string {
-  if (to.name === 'action') {
+function resolveActivityRoute(to: RouteLocationNormalized): string {
+  if (to.name === 'page' || String(to.name || '').startsWith('scene-')) {
     const query = buildActivityQuery(to, [
-      'menu_id',
-      'action_id',
-      'product_domain',
-      'entry_intent',
-      'disposition_policy',
-      'integration_target',
-      'entry_target_policy',
-      'business_entry_contract_version',
-    ]);
-    return `/a/${actionId}${query}`;
-  }
-  if (to.name === 'record' || to.name === 'model-form') {
-    const query = buildActivityQuery(to, [
-      'menu_id',
-      'action_id',
-      'activity_page_id',
-    ]);
-    const prefix = to.name === 'record' ? '/r' : '/f';
-    return `${prefix}/${encodeURIComponent(model)}/${encodeURIComponent(recordId)}${query}`;
-  }
-  if (to.name === 'scene' || String(to.name || '').startsWith('scene-')) {
-    const query = buildActivityQuery(to, [
-      'menu_id',
-      'action_id',
+      'record_id',
+      'render_profile',
       'entry_intent',
       'project_id',
       'scene_intent',
@@ -119,45 +100,6 @@ function resolveActivityRoute(to: RouteLocationNormalized, actionId: number, men
   }
   if (to.name === 'my-work') return '/my-work';
   return String(to.path || to.fullPath || '').trim();
-}
-
-function currentActionMatches(session: ReturnType<typeof useSessionStore>, actionId: number): boolean {
-  const current = session.currentAction as Record<string, unknown> | null;
-  if (!current || actionId <= 0) return false;
-  return positiveInteger(current.action_id || current.actionId || current.id) === actionId;
-}
-
-function resolveRouteActivityActionMeta(
-  to: RouteLocationNormalized,
-  session: ReturnType<typeof useSessionStore>,
-): NavMeta | null {
-  const actionId = positiveInteger(to.params.actionId || to.query.action_id);
-  const menuId = positiveInteger(to.query.menu_id);
-  return (menuId > 0 ? findActionMetaByMenu(session.menuTree, menuId, actionId || undefined) : null)
-    || (actionId > 0 ? findActionMeta(session.menuTree, actionId) : null)
-    || (currentActionMatches(session, actionId) ? session.currentAction : null)
-    || null;
-}
-
-function hasFormalEntryTarget(meta: NavMeta | null): boolean {
-  return Boolean(meta?.entry_target && typeof meta.entry_target === 'object' && !Array.isArray(meta.entry_target));
-}
-
-function routeHasFormalEntryTarget(
-  to: RouteLocationNormalized,
-  session: ReturnType<typeof useSessionStore>,
-): boolean {
-  if (hasFormalEntryTarget(resolveRouteActivityActionMeta(to, session))) return true;
-  const actionId = positiveInteger(to.params.actionId || to.query.action_id);
-  const menuId = positiveInteger(to.params.menuId || to.query.menu_id);
-  const authority = actionId > 0 || menuId > 0 ? findRouteAuthority(session.routeAuthority, {
-    actionId,
-    menuId,
-    query: to.query as Record<string, unknown>,
-    companyId: Number(session.recordContext?.company_id || session.recordContext?.selected?.company_id || 0) || null,
-    selectedRecordId: Number(session.recordContext?.selected?.id || 0) || null,
-  }) : null;
-  return Boolean(authority?.entry_target && typeof authority.entry_target === 'object');
 }
 
 function resolveRouteAuthorityEntry(
@@ -179,7 +121,7 @@ function resolveRouteAuthorityEntry(
 function resolveActivityTitle(to: RouteLocationNormalized, session: ReturnType<typeof useSessionStore>): string {
   if (to.name === 'home' || to.name === 'scene-home') return '角色首页';
   if (to.name === 'my-work' || to.name === 'scene-my-work') return '我的工作';
-  if (to.name === 'scene') {
+  if (to.name === 'page') {
     const sceneKey = routeQueryText(to.params.sceneKey);
     const registeredScene = sceneKey ? getSceneByKey(sceneKey) : null;
     const runtimeScene = sceneKey
@@ -194,44 +136,6 @@ function resolveActivityTitle(to: RouteLocationNormalized, session: ReturnType<t
       registeredLabel: registeredScene?.label,
     });
   }
-  if (to.name === 'action') {
-    const actionId = positiveInteger(to.params.actionId || to.query.action_id);
-    const menuId = positiveInteger(to.query.menu_id);
-    const meta = resolveRouteActivityActionMeta(to, session);
-    const menuNode = menuId > 0 ? findMenuNode(session.menuTree, menuId) : null;
-    const authority = resolveRouteAuthorityEntry(to, session);
-    const sceneKey = routeQueryText(meta?.scene_key || meta?.sceneKey);
-    const runtimeScene = sceneKey
-      ? session.scenes.find((item) => (
-        String(item.key || '').trim() === sceneKey
-        || String(item.code || '').trim() === sceneKey
-      ))
-      : null;
-    return resolveBusinessActivityTitle({
-      authorityName: authority?.action_name || authority?.name,
-      sceneLabel: runtimeScene?.label,
-      actionTitle: meta?.ui_title || meta?.scene_title || meta?.name,
-      menuTitle: meta?.menu_title || menuNode?.label,
-      fallback: `动作 ${actionId}`,
-    });
-  }
-  if (to.name === 'record' || to.name === 'model-form') {
-    const id = routeQueryText(to.params.id);
-    if (id === 'new') {
-      const menuId = positiveInteger(to.query.menu_id);
-      const meta = resolveRouteActivityActionMeta(to, session);
-      const menuNode = menuId > 0 ? findMenuNode(session.menuTree, menuId) : null;
-      const authority = resolveRouteAuthorityEntry(to, session);
-      return resolveBusinessActivityTitle({
-        authorityName: authority?.action_name || authority?.name,
-        actionTitle: meta?.ui_title || meta?.scene_title || meta?.name,
-        modelLabel: meta?.model_label,
-        menuTitle: meta?.menu_title || menuNode?.label,
-        fallback: '业务表单',
-      });
-    }
-    return routeTitle(to.name, session.pageContracts);
-  }
   return routeTitle(to.name, session.pageContracts);
 }
 
@@ -245,9 +149,8 @@ function registerRouteActivity(to: RouteLocationNormalized, options: { settling?
   if (to.meta?.adminOnly) return '';
   const fullPath = String(to.fullPath || '').trim();
   if (!fullPath) return '';
-  const now = Date.now();
   let key = '';
-  let kind: 'menu_action' | 'record_form' | 'scene' | 'workspace' | 'custom' = 'custom';
+  let kind: 'scene' | 'workspace' | 'custom' = 'custom';
   let actionId = 0;
   let menuId = 0;
   let model = '';
@@ -261,30 +164,21 @@ function registerRouteActivity(to: RouteLocationNormalized, options: { settling?
     meta: to.meta,
     selectedRecordId: session.recordContext?.selected?.id,
   });
-  if (to.name === 'action') {
-    actionId = positiveInteger(to.params.actionId || to.query.action_id);
-    menuId = positiveInteger(to.query.menu_id);
-    key = activityKey;
-    kind = 'menu_action';
-  } else if (to.name === 'record' || to.name === 'model-form') {
-    model = routeQueryText(to.params.model);
-    recordId = routeQueryText(to.params.id);
-    const activityInstanceId = routeQueryText(to.query.activity_page_id);
-    key = activityKey || (recordId === 'new'
-      ? `new:${model}:${routeQueryText(to.query.menu_id)}:${activityInstanceId || now}`
-      : `record:${model}:${recordId}`);
-    kind = 'record_form';
-  } else if (to.name === 'scene' || String(to.name || '').startsWith('scene-')) {
+  if (to.name === 'page' || String(to.name || '').startsWith('scene-')) {
     sceneKey = routeQueryText(to.params.sceneKey || to.meta?.sceneKey);
     key = activityKey || `scene:${sceneKey || String(to.name || 'scene')}`;
     kind = sceneKey === 'workspace.home' || to.name === 'scene-home' ? 'workspace' : 'scene';
+    recordId = routeQueryText(to.query.record_id);
+    actionId = positiveInteger(session.currentAction?.action_id);
+    menuId = positiveInteger(session.currentAction?.menu_id);
+    model = String(session.currentAction?.model || '');
   } else if (to.name === 'home' || to.name === 'my-work') {
     key = `workspace:${String(to.name)}`;
     kind = 'workspace';
   } else {
     key = `route:${String(to.name || to.path)}:${fullPath}`;
   }
-  activityRoute = resolveActivityRoute(to, actionId, menuId, model, recordId);
+  activityRoute = resolveActivityRoute(to);
   session.registerActivityPage({
     key,
     title: resolveActivityTitle(to, session),
@@ -296,7 +190,7 @@ function registerRouteActivity(to: RouteLocationNormalized, options: { settling?
     record_id: recordId || undefined,
     scene_key: sceneKey || undefined,
     record_context: session.currentActivityRecordContextSnapshot(),
-    supersedes_entry_action: recordId === 'new' && routeHasFormalEntryTarget(to, session),
+    supersedes_entry_action: false,
     settling: Boolean(options.settling),
   });
   return key;
@@ -315,7 +209,7 @@ const router = createRouter({
     { path: '/my-work', redirect: '/s/my_work.workspace' },
     { path: '/my-capabilities', name: 'my-capabilities', component: () => import('../views/MyCapabilitiesView.vue'), meta: { layout: 'shell', shellDensity: 'minimal', pageHeadingOwner: 'content' } },
     { path: '/s/my_work.workspace', name: 'scene-my-work', component: () => import('../views/MyWorkView.vue'), meta: { layout: 'shell', sceneKey: 'my_work.workspace', shellDensity: 'minimal', pageHeadingOwner: 'content' } },
-    { path: '/s/:sceneKey', name: 'scene', component: () => import('../views/SceneView.vue'), meta: { layout: 'shell' } },
+    { path: '/p/:sceneKey', name: 'page', component: () => import('../pages/ContractPageRoute.vue'), meta: { layout: 'shell', pageHeadingOwner: 'content' } },
     { path: '/m/:menuId', name: 'menu', component: () => import('../views/MenuView.vue'), meta: { layout: 'shell' } },
     { path: '/access-denied', name: 'access-denied', component: () => import('../views/AccessDeniedView.vue'), meta: { layout: 'shell' } },
     { path: '/route-error', name: 'route-error', component: () => import('../views/RouteErrorView.vue'), meta: { layout: 'shell', pageHeadingOwner: 'content' } },
@@ -332,29 +226,17 @@ const router = createRouter({
     { path: '/admin/menu-config', name: 'menu-config', component: () => import('../views/MenuConfigView.vue'), meta: { layout: 'shell' } },
     { path: '/admin/form-field-config', name: 'form-field-config', component: () => import('../views/ActionViewShell.vue'), meta: { layout: 'shell' } },
     { path: '/account/api-keys', name: 'api-key-management', component: () => import('../views/ApiKeyManagementView.vue'), meta: { layout: 'shell', pageHeadingOwner: 'content' } },
-    { path: '/a/:actionId', name: 'action', component: () => import('../views/ActionViewShell.vue'), meta: { layout: 'shell', pageHeadingOwner: 'content' } },
-    { path: '/f/:model/:id', name: 'model-form', component: () => import('../pages/ContractFormRoute.vue'), meta: { layout: 'shell', pageHeadingOwner: 'content' } },
-    { path: '/r/:model/:id', name: 'record', component: () => import('../pages/ContractFormRoute.vue'), meta: { layout: 'shell', pageHeadingOwner: 'content' } },
     { path: '/:pathMatch(.*)*', name: 'not-found', component: () => import('../views/NotFoundView.vue'), meta: { layout: 'shell', pageHeadingOwner: 'content' } },
   ],
 });
 
 router.beforeEach(async (to) => {
   const session = useSessionStore();
-  const currentRoute = router.currentRoute.value;
-  const continuityQuery = preserveSceneIdentityQuery({
-    routeName: to.name,
-    query: to.query,
-    currentSceneKey: currentRoute.params.sceneKey
-      || currentRoute.meta?.sceneKey
-      || currentRoute.query.scene_key
-      || currentRoute.query.scene,
-  });
-  if (continuityQuery) {
+  if (to.name === 'page' && pageContractQueryHasLegacyIdentity(to.query as Record<string, unknown>)) {
     return {
-      name: to.name,
+      name: 'page',
       params: to.params,
-      query: continuityQuery,
+      query: sanitizePageContractQuery(to.query as Record<string, unknown>) as LocationQueryRaw,
       hash: to.hash,
       replace: true,
     };
@@ -382,100 +264,106 @@ router.beforeEach(async (to) => {
     }
   }
   if (!isLoginRoute && to.name !== 'access-denied' && session.isReady) {
-    const actionId = positiveInteger(to.params.actionId || to.query.action_id);
-    const menuId = positiveInteger(to.params.menuId || to.query.menu_id);
-    const currentRouteActionId = positiveInteger(
-      router.currentRoute.value.params.actionId || router.currentRoute.value.query.action_id,
-    );
-    const routeAuthority = actionId > 0 || menuId > 0 ? findRouteAuthority(session.routeAuthority, {
-      actionId,
-      menuId,
-      query: to.query as Record<string, unknown>,
-      companyId: Number(session.recordContext?.company_id || session.recordContext?.selected?.company_id || 0) || null,
-      selectedRecordId: Number(session.recordContext?.selected?.id || 0) || null,
-    }) : null;
-    let runtimeRouteAuthorized = Boolean(routeAuthority);
-    let routeAuthorityFailure: unknown = null;
-    if (routeAuthority && Array.isArray(routeAuthority.context_requirements.required_query)
-      && routeAuthority.context_requirements.required_query.length > 0) {
-      try {
-        runtimeRouteAuthorized = await validateRouteAuthorityContext({
-          actionId,
-          menuId,
-          authority: routeAuthority,
-          query: to.query as Record<string, unknown>,
-          request: (params) => intentRequest<{ allowed?: boolean }>({
-            intent: 'route.authority.validate',
-            params,
-          }),
-        });
-      } catch (error) {
-        routeAuthorityFailure = error;
-        runtimeRouteAuthorized = false;
-      }
-    }
-    if (!routeAuthority && to.name === 'record') {
-      runtimeRouteAuthorized = await validateRelationReadRoute(to,
-        () => JSON.stringify({ token: session.token, user: session.user,
-          context: session.recordContext, epoch: currentContextEpoch() }),
-        (params) => intentRequest<Record<string, unknown>>({ intent: 'route.authority.validate', params }),
-        (error) => { routeAuthorityFailure = error; },
-      );
-    }
-    if (to.name === 'action' && routeAuthority && runtimeRouteAuthorized && !currentActionMatches(session, actionId)) {
-      session.setActionMeta({
-        action_id: routeAuthority.action_id,
-        menu_id: routeAuthority.menu_id || undefined,
-        menu_xmlid: routeAuthority.menu_xmlid,
-        name: routeAuthority.name,
-        model: routeAuthority.model,
-        view_modes: routeAuthority.view_modes,
-        view_id: routeAuthority.view_id,
-        domain: routeAuthority.domain,
-        context: routeAuthority.context,
-        scene_key: routeAuthority.scene_key,
-        entry_target: routeAuthority.entry_target,
-      } as NavMeta);
-    }
-    const authorityBoundRoute = to.name === 'action' || to.name === 'menu'
-      || ((to.name === 'record' || to.name === 'model-form') && (actionId > 0 || menuId > 0));
-    if (authorityBoundRoute && (actionId > 0 || menuId > 0) && !runtimeRouteAuthorized) {
-      if (consumeButtonNavigationAuthority(actionId, to.fullPath)) {
-        runtimeRouteAuthorized = true;
-      }
-    }
-    if (
-      authorityBoundRoute
-      && (to.name === 'action' || to.name === 'record' || to.name === 'model-form')
-      && actionId > 0
-      && actionId === currentRouteActionId
-      && currentActionMatches(session, actionId)
-    ) {
-      runtimeRouteAuthorized = true;
-    }
-    if (authorityBoundRoute && (actionId > 0 || menuId > 0) && !runtimeRouteAuthorized) {
-      if (routeAuthorityFailure) return routeFailureRedirect(routeAuthorityFailure, to.fullPath);
-      return {
-        name: 'access-denied',
-        query: { from: to.fullPath, reason: 'NAVIGATION_AUTHORITY_DENIED' },
+    if (to.name === 'page') {
+      const sceneKey = routeQueryText(to.params.sceneKey);
+      const scope = {
+        companyId: Number(session.recordContext?.company_id || session.recordContext?.selected?.company_id || 0) || null,
+        selectedRecordId: Number(session.recordContext?.selected?.id || 0) || null,
       };
+      const authorized = isAuthorizedSceneNavigation({
+        routeName: 'page',
+        sceneKey,
+        authority: session.routeAuthority,
+        query: to.query as Record<string, unknown>,
+        ...scope,
+      });
+      if (!authorized) {
+        return {
+          name: 'access-denied',
+          query: { from: to.fullPath, reason: 'SCENE_CONTRACT_ENTRY_DENIED' },
+        };
+      }
+      const entry = routeAuthorityEntries(session.routeAuthority).find((row) => (
+        row.scene_key === sceneKey
+        || String(row.entry_target?.scene_key || '').trim() === sceneKey
+      ));
+      if (entry) {
+        session.setActionMeta({
+          action_id: entry.action_id,
+          menu_id: entry.menu_id || undefined,
+          menu_xmlid: entry.menu_xmlid,
+          name: entry.name,
+          model: entry.model,
+          view_modes: entry.view_modes,
+          view_id: entry.view_id,
+          domain: entry.domain,
+          context: entry.context,
+          scene_key: sceneKey,
+          entry_target: entry.entry_target,
+        } as NavMeta);
+      }
+      return true;
     }
-    const configurationTarget = resolveAuthorizedConfigurationRoute({
-      routeName: String(to.name || ''), routeModel: routeQueryText(to.params.model),
-      authority: routeAuthority ? { ...routeAuthority } : null, authorized: runtimeRouteAuthorized,
-      query: to.query,
-    });
-    if (configurationTarget) return configurationTarget as never;
+    if (to.name === 'menu') {
+      const actionId = positiveInteger(to.query.action_id);
+      const menuId = positiveInteger(to.params.menuId || to.query.menu_id);
+      const routeAuthority = actionId > 0 || menuId > 0 ? findRouteAuthority(session.routeAuthority, {
+        actionId,
+        menuId,
+        query: to.query as Record<string, unknown>,
+        companyId: Number(session.recordContext?.company_id || session.recordContext?.selected?.company_id || 0) || null,
+        selectedRecordId: Number(session.recordContext?.selected?.id || 0) || null,
+      }) : null;
+      let runtimeRouteAuthorized = Boolean(routeAuthority);
+      let routeAuthorityFailure: unknown = null;
+      if (routeAuthority && Array.isArray(routeAuthority.context_requirements.required_query)
+        && routeAuthority.context_requirements.required_query.length > 0) {
+        try {
+          runtimeRouteAuthorized = await validateRouteAuthorityContext({
+            actionId,
+            menuId,
+            authority: routeAuthority,
+            query: to.query as Record<string, unknown>,
+            request: (params) => intentRequest<{ allowed?: boolean }>({
+              intent: 'route.authority.validate',
+              params,
+            }),
+          });
+        } catch (error) {
+          routeAuthorityFailure = error;
+          runtimeRouteAuthorized = false;
+        }
+      }
+      if ((actionId > 0 || menuId > 0) && !runtimeRouteAuthorized) {
+        if (routeAuthorityFailure) return routeFailureRedirect(routeAuthorityFailure, to.fullPath);
+        return {
+          name: 'access-denied',
+          query: { from: to.fullPath, reason: 'NAVIGATION_AUTHORITY_DENIED' },
+        };
+      }
+      const configurationTarget = resolveAuthorizedConfigurationRoute({
+        routeName: 'menu',
+        authority: routeAuthority ? { ...routeAuthority } : null,
+        authorized: runtimeRouteAuthorized,
+        query: to.query,
+      });
+      if (configurationTarget) return configurationTarget as never;
+    }
   }
   if (to.name === 'form-field-config') {
     const node = findActionNodeByModel(session.menuTree, BUSINESS_CONFIG_MODELS.formFieldPolicy);
     const actionId = positiveInteger(node?.meta?.action_id);
-    const menuId = positiveInteger(node?.menu_id || node?.meta?.menu_id);
-    if (actionId) {
-      return {
-        path: `/a/${actionId}`,
-        query: menuId ? { menu_id: String(menuId) } : {},
-      };
+    const entryTarget = node?.meta?.entry_target && typeof node.meta.entry_target === 'object'
+      ? node.meta.entry_target as Record<string, unknown>
+      : {};
+    const sceneKey = String(
+      node?.meta?.scene_key
+      || node?.meta?.sceneKey
+      || entryTarget.scene_key
+      || '',
+    ).trim();
+    if (actionId && sceneKey) {
+      return buildPageRouteTarget(sceneKey) as never;
     }
   }
   const normalizedWorkbenchPath = normalizeLegacyWorkbenchPath(to.fullPath);
@@ -490,9 +378,7 @@ router.beforeEach(async (to) => {
     createActivityInstanceId,
   });
   if (createFormActivityRedirect) return createFormActivityRedirect as never;
-  // /a is the native Action track. A scene_key carried as an admission hint
-  // must not promote the route into the Scene track.
-  if (to.name === 'action') return true;
+  if (to.name === 'page') return true;
   if (isAdminRouteAccessDenied(to.meta, session.user)) {
     return { path: session.resolveLandingPath('/') };
   }
@@ -502,21 +388,13 @@ router.beforeEach(async (to) => {
 router.afterEach((to) => {
   const session = useSessionStore();
   const routeIdentity = resolveRoutePageIdentity(to, session.menuTree, session.pageContracts);
-  const isCreateForm = (to.name === 'record' || to.name === 'model-form') && routeQueryText(to.params.id) === 'new';
+  const isCreateForm = to.name === 'page' && routeQueryText(to.query.render_profile) === 'create';
   const authority = isCreateForm ? resolveRouteAuthorityEntry(to, session) : null;
   const deferUntilPageIdentity = shouldDeferActivityPageTitle({
     routeName: to.name,
     recordId: to.params.id,
   });
-  if (to.name === 'action' && routeHasFormalEntryTarget(to, session)) {
-    // Governed entries can use an action route only as an asynchronous carrier
-    // before resolving into a formal form. Register it immediately so page
-    // identity updates are isolated, but let ActionView publish the tab only
-    // after the action surface itself has completed loading without redirecting.
-    registerRouteActivity(to, { settling: true });
-  } else {
-    registerRouteActivity(to, { settling: deferUntilPageIdentity });
-  }
+  registerRouteActivity(to, { settling: deferUntilPageIdentity });
   // Register the route-owned activity instance before publishing identity.
   // Identity consumers update the active activity title immediately; reversing
   // this order can rename the page the user was previously working in.

@@ -9,12 +9,12 @@ REQUIRED = {
     "frontend/apps/web/src/stores/session.ts": (
         "sceneReadyContract: SceneReadyContract | null;",
         ").scene_ready_contract ?? null",
-        "setSceneRegistryFromSceneReadyContract(this.sceneReadyContract)",
+        "mergeSceneRegistryFromSceneReadyContract(this.sceneReadyContract)",
     ),
-    "frontend/apps/web/src/views/SceneView.vue": (
-        "session.sceneReadyContract",
-        "result.scene_ready_contract",
-        "usePageContract('scene')",
+    "frontend/apps/web/src/pages/ContractPageRoute.vue": (
+        "loadSceneContractV2(",
+        "providePageContractBootstrap(",
+        "resolvePageContractRenderKind(",
     ),
     "frontend/apps/web/src/views/ActionView.vue": (
         "session.sceneReadyContract",
