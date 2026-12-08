@@ -27,6 +27,7 @@ import { isAdminRouteAccessDenied } from '../app/adminRouteAccess';
 import { resolveEntryBasePath } from '../services/entryNamespace';
 import { resolveActivityRouteKey } from '../app/activityPageCacheIdentity';
 import { routeFailureRedirect } from '../app/routeFailure';
+import { preserveSceneIdentityQuery } from '../app/navigationIdentityContinuity';
 
 const ROUTE_STATE_TITLE_FALLBACKS: Record<string, string> = {
   'access-denied': '无权访问',
@@ -340,6 +341,24 @@ const router = createRouter({
 
 router.beforeEach(async (to) => {
   const session = useSessionStore();
+  const currentRoute = router.currentRoute.value;
+  const continuityQuery = preserveSceneIdentityQuery({
+    routeName: to.name,
+    query: to.query,
+    currentSceneKey: currentRoute.params.sceneKey
+      || currentRoute.meta?.sceneKey
+      || currentRoute.query.scene_key
+      || currentRoute.query.scene,
+  });
+  if (continuityQuery) {
+    return {
+      name: to.name,
+      params: to.params,
+      query: continuityQuery,
+      hash: to.hash,
+      replace: true,
+    };
+  }
   const publicAuthRoutes = new Set(['login', 'platform-admin-login', 'account-activation', 'password-recovery']);
   const isLoginRoute = publicAuthRoutes.has(String(to.name || ''));
   const wantsPlatformAdminEntry = to.path.startsWith('/platform-admin') || String(to.query.platform_admin || '') === '1';

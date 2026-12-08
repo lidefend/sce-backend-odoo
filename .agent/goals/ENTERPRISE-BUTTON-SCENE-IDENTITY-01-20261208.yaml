@@ -23,13 +23,21 @@ goal:
     - .agent/active-runs.json
     - .agent/goals/ENTERPRISE-BUTTON-SCENE-IDENTITY-01-20261208.yaml
     - .agent/runs/ENTERPRISE-BUTTON-SCENE-IDENTITY-01-20261208/run.json
+    - addons/smart_core/core/navigation_entry_target.py
+    - addons/smart_core/handlers/execute_button.py
+    - addons/smart_core/tests/test_navigation_entry_target.py
+    - addons/smart_core/tests/test_execute_button_server_action_boundaries.py
     - frontend/apps/web/src/pages/ContractFormPage.vue
     - frontend/apps/web/src/pages/contractForm/useActionResponseNavigation.ts
     - frontend/apps/web/src/pages/contractForm/actionContract.ts
+    - frontend/apps/web/src/app/navigationIdentityContinuity.ts
+    - frontend/apps/web/src/router/index.ts
     - frontend/apps/web/scripts/cross_model_action_navigation_test.ts
     - docs/ops/iterations/enterprise_button_scene_identity_01_20261208.md
   acceptance:
+    - execute_button emits the current Scene key in every entry_target
     - form action response navigation preserves the current Scene key
+    - all Action and record route hops inherit the current authorized Scene identity
     - action 965 opens the company form with the originating Scene identity
     - no backend admission or permission rule is relaxed
   exclusions:
@@ -39,4 +47,4 @@ goal:
   rollback:
     action: revert Scene identity propagation in form action response navigation
     production_effect: native form buttons may again open forms without Scene admission
-  next_exact_step: run cross-model action navigation tests, publish the exact candidate, deploy, and click enterprise information
+  next_exact_step: run execute-button, navigation-delivery and cross-model tests, publish the exact candidate, deploy, and click enterprise information

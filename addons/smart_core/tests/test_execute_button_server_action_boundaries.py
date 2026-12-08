@@ -748,7 +748,11 @@ class TestExecuteButtonServerActionBoundaries(unittest.TestCase):
                     "record_id": 3,
                     "button": _authority_button(method="338", button_type="action"),
                 },
-                "meta": {"action_id": 41, "menu_id": 51},
+                "meta": {
+                    "action_id": 41,
+                    "menu_id": 51,
+                    "scene_key": "config.enterprise_initialization",
+                },
             },
             context={"trace_id": "trace"},
         )
@@ -769,6 +773,10 @@ class TestExecuteButtonServerActionBoundaries(unittest.TestCase):
         self.assertEqual(window_action.execution_context["dialog_size"], "medium")
         raw_action = result["data"]["result"]["raw_action"]
         self.assertEqual(raw_action["entry_target"]["route"], "/f/x.share.wizard/new")
+        self.assertEqual(
+            raw_action["entry_target"]["scene_key"],
+            "config.enterprise_initialization",
+        )
         self.assertEqual(result["data"]["effect"]["target"]["kind"], "entry_target")
 
     def test_server_action_navigation_result_has_entry_target(self):
@@ -1047,7 +1055,7 @@ class WorkItemActionOriginTest(unittest.TestCase):
         path = Path(__file__).resolve().parents[1] / 'security/intent_permission.py'
         nodes = [n for n in ast.parse(path.read_text()).body if isinstance(n, ast.FunctionDef) and n.name in {'check_intent_permission', 'check_intent_target_permission'}]
         model = Mock()
-        env = {}
+        env = types.SimpleNamespace(context={})
         user = types.SimpleNamespace(id=37)
         hook = Mock(return_value={'allowed': True, 'record_access_mode': 'read'})
         namespace = {'AccessError': PermissionError, 'MissingError': LookupError,

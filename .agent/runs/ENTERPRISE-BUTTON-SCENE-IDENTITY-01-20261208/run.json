@@ -5,9 +5,15 @@
     ".agent/active-runs.json",
     ".agent/goals/ENTERPRISE-BUTTON-SCENE-IDENTITY-01-20261208.yaml",
     ".agent/runs/ENTERPRISE-BUTTON-SCENE-IDENTITY-01-20261208/run.json",
+    "addons/smart_core/core/navigation_entry_target.py",
+    "addons/smart_core/handlers/execute_button.py",
+    "addons/smart_core/tests/test_navigation_entry_target.py",
+    "addons/smart_core/tests/test_execute_button_server_action_boundaries.py",
     "frontend/apps/web/src/pages/ContractFormPage.vue",
     "frontend/apps/web/src/pages/contractForm/useActionResponseNavigation.ts",
     "frontend/apps/web/src/pages/contractForm/actionContract.ts",
+    "frontend/apps/web/src/app/navigationIdentityContinuity.ts",
+    "frontend/apps/web/src/router/index.ts",
     "frontend/apps/web/scripts/cross_model_action_navigation_test.ts",
     "docs/ops/iterations/enterprise_button_scene_identity_01_20261208.md"
   ],
@@ -18,8 +24,8 @@
   "verification_responsibility": {
     "local_targeted": {
       "status": "required",
-      "entrypoint": "make verify.frontend.cross_model_action_navigation.unit",
-      "reason": "The action response navigation contract and actual form consumer are changed."
+      "entrypoint": "make verify.execute_button.authority.unit verify.backend.navigation_delivery.unit verify.frontend.cross_model_action_navigation.unit",
+      "reason": "The native action result producer and the form navigation consumer are changed together."
     },
     "remote_integration": {
       "status": "required",
@@ -40,19 +46,39 @@
     }
   },
   "checks": {
+    "execute_button_authority": {
+      "target": "verify.execute_button.authority.unit",
+      "inputs": [
+        "addons/smart_core/core/navigation_entry_target.py",
+        "addons/smart_core/handlers/execute_button.py",
+        "addons/smart_core/tests/test_navigation_entry_target.py",
+        "addons/smart_core/tests/test_execute_button_server_action_boundaries.py"
+      ],
+      "kind": "offline"
+    },
+    "navigation_delivery": {
+      "target": "verify.backend.navigation_delivery.unit",
+      "inputs": [
+        "addons/smart_core/core/navigation_entry_target.py",
+        "addons/smart_core/tests/test_navigation_entry_target.py"
+      ],
+      "kind": "offline"
+    },
     "cross_model_action_navigation": {
       "target": "verify.frontend.cross_model_action_navigation.unit",
       "inputs": [
         "frontend/apps/web/src/pages/ContractFormPage.vue",
         "frontend/apps/web/src/pages/contractForm/useActionResponseNavigation.ts",
         "frontend/apps/web/src/pages/contractForm/actionContract.ts",
+        "frontend/apps/web/src/app/navigationIdentityContinuity.ts",
+        "frontend/apps/web/src/router/index.ts",
         "frontend/apps/web/scripts/cross_model_action_navigation_test.ts"
       ],
       "kind": "offline"
     }
   },
   "blockers": [],
-  "next_exact_step": "Run cross-model navigation tests, publish the candidate, deploy, and click enterprise information.",
+  "next_exact_step": "Run execute-button, navigation-delivery and cross-model tests, publish the candidate, deploy, and click enterprise information.",
   "id": "ENTERPRISE-BUTTON-SCENE-IDENTITY-01-20261208",
   "branch": "fix/enterprise-button-scene-identity-20261208",
   "status": "active",

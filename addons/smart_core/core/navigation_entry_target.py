@@ -335,7 +335,16 @@ def normalize_entry_target(
     )
 
 
-def normalize_odoo_action_result(env, result, *, menu_id=None, source_model: str = "", source_record_id=None, _depth: int = 0) -> dict | None:
+def normalize_odoo_action_result(
+    env,
+    result,
+    *,
+    menu_id=None,
+    source_model: str = "",
+    source_record_id=None,
+    scene_key: str = "",
+    _depth: int = 0,
+) -> dict | None:
     if not isinstance(result, dict):
         return None
     payload = dict(result)
@@ -373,6 +382,8 @@ def normalize_odoo_action_result(env, result, *, menu_id=None, source_model: str
             payload["entry_target"],
             entry_intent=_action_result_entry_intent(payload),
         )
+        if _text(scene_key):
+            payload["entry_target"].setdefault("scene_key", _text(scene_key))
         _project_action_result_presentation(payload["entry_target"], payload)
         if not (action_type == "ir.actions.client" and payload.get("tag") == "display_notification"):
             return payload
@@ -486,6 +497,8 @@ def normalize_odoo_action_result(env, result, *, menu_id=None, source_model: str
         )
     )
     if entry_target:
+        if _text(scene_key):
+            entry_target.setdefault("scene_key", _text(scene_key))
         if view_id:
             compatibility_refs = entry_target.setdefault("compatibility_refs", {})
             if isinstance(compatibility_refs, dict):

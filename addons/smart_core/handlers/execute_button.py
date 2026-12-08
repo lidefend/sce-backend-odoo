@@ -307,7 +307,11 @@ class ExecuteButtonHandler(BaseIntentHandler):
         status = status_matches[0]
         if status.get("visible") is not True or status.get("disabled") is not False:
             raise AccessError(str(status.get("reasonCode") or "ACTION_STATUS_NOT_AUTHORIZED"))
-        return {**rule, "_validated_work_item_access_mode": work_access_mode}
+        return {
+            **rule,
+            "_validated_scene_key": scene_key,
+            "_validated_work_item_access_mode": work_access_mode,
+        }
 
     def handle(self, payload=None, ctx=None):
         self._validated_action_id = ""
@@ -530,7 +534,12 @@ class ExecuteButtonHandler(BaseIntentHandler):
                 }
 
             if normalized_button_type == "server":
-                server_action_result = self._run_server_action(button, model=model, res_ids=res_ids)
+                server_action_result = self._run_server_action(
+                    button,
+                    model=model,
+                    res_ids=res_ids,
+                    scene_key=str(authorized_rule.get("_validated_scene_key") or ""),
+                )
                 if server_action_result is not None:
                     return server_action_result
                 server_action_id = button.get("server_action_id") or button.get("serverActionId")
@@ -599,6 +608,7 @@ class ExecuteButtonHandler(BaseIntentHandler):
                     result,
                     source_model=model,
                     source_record_id=res_ids[0],
+                    scene_key=str(authorized_rule.get("_validated_scene_key") or ""),
                 ) or result
                 _enrich_payload_with_action_navigation(payload, normalized_action)
                 payload["raw_action"] = normalized_action
@@ -643,7 +653,14 @@ class ExecuteButtonHandler(BaseIntentHandler):
                 status_code=500,
             )
 
-    def _run_server_action(self, button: dict, *, model: str, res_ids: List[int]):
+    def _run_server_action(
+        self,
+        button: dict,
+        *,
+        model: str,
+        res_ids: List[int],
+        scene_key: str = "",
+    ):
         server_action_id = button.get("server_action_id") or button.get("serverActionId")
         xml_id = str(button.get("xml_id") or button.get("xmlId") or button.get("name") or "").strip()
         action = None
@@ -695,6 +712,7 @@ class ExecuteButtonHandler(BaseIntentHandler):
                 result,
                 source_model=model,
                 source_record_id=res_ids[0] if res_ids else None,
+                scene_key=scene_key,
             ) or result
             _enrich_payload_with_action_navigation(payload, normalized_action)
             payload["raw_action"] = normalized_action
@@ -772,6 +790,7 @@ class ExecuteButtonHandler(BaseIntentHandler):
             raw_action,
             source_model=model,
             source_record_id=res_ids[0] if res_ids else None,
+            scene_key=str(rule.get("_validated_scene_key") or ""),
         ) or raw_action
         payload = {
             "type": "refresh",

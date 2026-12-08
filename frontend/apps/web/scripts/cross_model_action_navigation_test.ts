@@ -8,6 +8,7 @@ import { useActionResponseNavigation } from '../src/pages/contractForm/useAction
 import { buildContractFormPageIdentity } from '../src/app/pageIdentityAdapters';
 import { resolveProductPageIdentity } from '../src/app/pageIdentity';
 import { consumeButtonNavigationAuthority } from '../src/app/buttonNavigationAuthority';
+import { preserveSceneIdentityQuery } from '../src/app/navigationIdentityContinuity';
 
 const sourceQuery = {
   menu_id: '501',
@@ -31,6 +32,35 @@ const sourceQuery = {
   context_raw: "{'source_model': True}",
   hud: '1',
 };
+
+const continuityQuery = preserveSceneIdentityQuery({
+  routeName: 'model-form',
+  query: { action_id: '965' },
+  currentSceneKey: 'config.enterprise_initialization',
+});
+assert.equal(
+  continuityQuery?.scene_key,
+  'config.enterprise_initialization',
+  'the router continuity guard carries the current Scene into record routes',
+);
+assert.equal(
+  preserveSceneIdentityQuery({
+    routeName: 'model-form',
+    query: { scene_key: 'declared.scene' },
+    currentSceneKey: 'other.scene',
+  }),
+  null,
+  'an explicitly declared target Scene is never overwritten',
+);
+assert.equal(
+  preserveSceneIdentityQuery({
+    routeName: 'release-operator',
+    query: {},
+    currentSceneKey: 'config.enterprise_initialization',
+  }),
+  null,
+  'the continuity guard is limited to Action and record routes',
+);
 
 const crossModelResult = {
   action_id: 626,
