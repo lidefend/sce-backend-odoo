@@ -1,0 +1,74 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "e87c8ff6e4586da8fab25c1ace334753f83fe7a7",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/SYSTEM-INIT-CONTRACT-INTEGRITY-01-20261208.yaml",
+    ".agent/runs/SYSTEM-INIT-CONTRACT-INTEGRITY-01-20261208/run.json",
+    "docs/audit/system-init-contract-integrity-01/contract_inventory.json",
+    "docs/audit/system-init-contract-integrity-01/contract_inventory.md",
+    "docs/audit/system-init-contract-integrity-01/system_init_field_matrix.csv",
+    "docs/audit/system-init-contract-integrity-01/system_init_mode_matrix.csv",
+    "docs/audit/system-init-contract-integrity-01/system_init_conditional_field_matrix.csv",
+    "docs/audit/system-init-contract-integrity-01/system_init_schema_coverage_matrix.csv",
+    "docs/audit/system-init-contract-integrity-01/system_init_producer_consumer_map.md",
+    "docs/audit/system-init-contract-integrity-01/system_init_guard_coverage.csv",
+    "docs/audit/system-init-contract-integrity-01/system_init_contract_integrity_backlog.md",
+    "docs/audit/system-init-contract-integrity-01/system_init_contract_integrity_audit.md",
+    "docs/audit/system-init-contract-integrity-01/navigation_authority_audit.md",
+    "docs/audit/system-init-contract-integrity-01/route_authority_field_usage_matrix.csv",
+    "docs/audit/frontend_first_release_violation_closure.md"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "current source plus the existing read-only current-schema system.init sample under .runtime"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.agent.ledger.unit",
+      "reason": "Validate the audit metadata and links; the batch does not change product behavior."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head PR CI",
+      "reason": "Audit documentation and agent metadata must pass repository integration checks."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI",
+      "reason": "This read-only audit does not claim release qualification."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "The audit maps backend SystemInit producers to frontend consumers without changing either side."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json",
+    "channel": "backend"
+  },
+  "checks": {
+    "audit_metadata": {
+      "target": "verify.agent.ledger.unit",
+      "inputs": [
+        ".agent/active-runs.json",
+        ".agent/goals/SYSTEM-INIT-CONTRACT-INTEGRITY-01-20261208.yaml",
+        ".agent/runs/SYSTEM-INIT-CONTRACT-INTEGRITY-01-20261208/run.json",
+        "docs/audit/system-init-contract-integrity-01"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Owner review of the completed field, mode, schema coverage, navigation authority and Guard matrices; authorize implementation scope only after that review.",
+  "id": "SYSTEM-INIT-CONTRACT-INTEGRITY-01-20261208",
+  "branch": "audit/system-init-contract-integrity-01-20261208",
+  "status": "verification_pending",
+  "goal": ".agent/goals/SYSTEM-INIT-CONTRACT-INTEGRITY-01-20261208.yaml",
+  "record": "docs/audit/system-init-contract-integrity-01/system_init_contract_integrity_audit.md"
+}

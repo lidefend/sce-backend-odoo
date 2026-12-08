@@ -299,6 +299,7 @@
     "fix/enterprise-button-scene-identity-20261208": ".agent/runs/ENTERPRISE-BUTTON-SCENE-IDENTITY-01-20261208/run.json"
     ,
     "fix/enterprise-action-target-scene-identity-20261208": ".agent/runs/ENTERPRISE-ACTION-TARGET-SCENE-IDENTITY-02-20261208/run.json",
-    "fix/contract-governance-reduction-01-20261208": ".agent/runs/CONTRACT-REDUCTION-01-20261208/run.json"
+    "fix/contract-governance-reduction-01-20261208": ".agent/runs/CONTRACT-REDUCTION-01-20261208/run.json",
+    "audit/system-init-contract-integrity-01-20261208": ".agent/runs/SYSTEM-INIT-CONTRACT-INTEGRITY-01-20261208/run.json"
   }
 }

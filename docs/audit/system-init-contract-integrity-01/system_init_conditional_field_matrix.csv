@@ -1,0 +1,8 @@
+field,observed_modes,producer,web_consumer,yaml_status,app_init_status,observed_in_sample,disposition
+hud,hud,SystemInitPayloadBuilder.attach_hud,HUD surface consumable through session metadata; not a directly typed SystemInit field,absent,absent,yes,DECLARE_OR_REMOVE
+scene_diagnostics,hud,SceneRuntimeOrchestrator|SceneDiagnosticsBuilder,no direct session/AppShell consumer found,absent,absent,yes,DECLARE_OR_REMOVE
+scene_channel_selector,hud,SystemInitPayloadBuilder.build_startup_surface,no direct web consumer found,absent,absent,yes,DECLARE_OR_REMOVE
+scene_channel_source_ref,hud,SystemInitPayloadBuilder.build_startup_surface,no direct web consumer found,absent,absent,yes,DECLARE_OR_REMOVE
+scene_governance,debug source; transported under startup_inspect,system_init.py debug branch; SystemInitPayloadBuilder.build_startup_surface,"session.ts defines sceneGovernance but reads result.scene_governance; AppShell.vue and SceneHealthView.vue read the store; no effective assignment because final debug payload transports startup_inspect.scene_governance",absent,absent,"no at top level; nested transport not measured",RECONNECT_OR_RETIRE
+startup_inspect,debug,SystemInitPayloadBuilder.build_startup_surface,no direct web consumer found,absent,absent,yes,DECLARE_OR_REMOVE
+preload,preload/debug producer branch,SystemInitPayloadBuilder.attach_preload,no direct web consumer found,absent,absent,no,PRODUCER_CONSUMER_MISMATCH

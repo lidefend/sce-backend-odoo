@@ -1,0 +1,6 @@
+case,contract_mode,workspace_home,scene_ready_count,scene_diagnostics,scene_governance,startup_inspect,preload_carrier,scenario_surface_nav,top_key_count
+boot_user,user,False,5,False,False,False,False,False,27
+boot_user_home,user,True,5,False,False,False,False,False,28
+preload_user,user,True,5,False,False,False,False,False,28
+debug_user,user,False,5,False,False,True,False,False,28
+boot_hud,hud,False,5,True,False,False,False,True,31
