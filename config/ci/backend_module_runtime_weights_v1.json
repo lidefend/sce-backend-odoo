@@ -59,6 +59,7 @@
           "addons/smart_construction_core/models/support/business_role_change.py",
         "addons/smart_construction_core/models/support/product_policy_sync.py",
         "addons/smart_construction_core/models/support/runtime_user_management.py",
+          "addons/smart_core/models/res_users_group_authority.py",
         "addons/smart_construction_core/data/sc_business_role_capability_seed.xml",
         "addons/smart_construction_core/security/action_groups_patch.xml",
         "addons/smart_construction_core/security/business_role_security.xml",
