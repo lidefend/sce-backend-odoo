@@ -309,6 +309,15 @@
         "runtime_inputs": [
           "addons/smart_core/core/scene_ready_contract_builder.py"
         ]
+      },
+      {
+        "class": "ProjectionAndRouteTests",
+        "path": "addons/smart_core/tests/test_platform_admin_duty_contract.py",
+        "target": "verify.platform.duty.contract.unit",
+        "kind": "python",
+        "runtime_inputs": [
+          "addons/smart_core/core/platform_duty_contract.py"
+        ]
       }
     ],
     "smart_construction_acceptance_fixture": [

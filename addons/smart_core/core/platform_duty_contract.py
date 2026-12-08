@@ -15,6 +15,8 @@ the backend verification path.
 
 from __future__ import annotations
 
+from urllib.parse import quote
+
 CONTRACT_VERSION = "1.0.0"
 
 AUDIENCE_PLATFORM_CONTROL = "platform-admin"
@@ -40,6 +42,7 @@ PLATFORM_DUTIES = (
         "description": "登记租户身份、数据库绑定与入口别名。",
         "capabilities": ("platform.tenant_registry.create",),
         "action_xmlid": "smart_core.action_sc_platform_tenant_onboard_wizard",
+        "scene_key": "entry.smart_core.action_sc_platform_tenant_onboard_wizard",
         "state": "available",
         "sequence": 15,
     },
@@ -55,6 +58,7 @@ PLATFORM_DUTIES = (
             "platform.tenant_registry.retire",
         ),
         "action_xmlid": "smart_core.action_sc_platform_namespace",
+        "scene_key": "entry.smart_core.action_sc_platform_namespace",
         "state": "available",
         "sequence": 20,
     },
@@ -67,6 +71,7 @@ PLATFORM_DUTIES = (
             "platform.maintenance_access.approve",
         ),
         "action_xmlid": "smart_core.action_sc_platform_maintenance_access",
+        "scene_key": "entry.smart_core.action_sc_platform_maintenance_access",
         "state": "available",
         "sequence": 30,
     },
@@ -76,6 +81,7 @@ PLATFORM_DUTIES = (
         "description": "为已登记数据库提交受控维护授权申请。",
         "capabilities": ("platform.maintenance_access.request",),
         "action_xmlid": "smart_core.action_sc_platform_maintenance_request_wizard",
+        "scene_key": "entry.smart_core.action_sc_platform_maintenance_request_wizard",
         "state": "available",
         "sequence": 31,
     },
@@ -85,6 +91,7 @@ PLATFORM_DUTIES = (
         "description": "查看平台运维任务及最近执行结果。",
         "capabilities": ("platform.job_status.read",),
         "action_xmlid": "smart_core.action_sc_ops_job",
+        "scene_key": "entry.smart_core.action_sc_ops_job",
         "state": "available",
         "sequence": 40,
     },
@@ -112,6 +119,7 @@ PLATFORM_DUTIES = (
         "description": "使用 Odoo 原生模块管理能力查看、安装和升级模块。",
         "capabilities": ("platform.module_management.manage",),
         "action_xmlid": "base.open_module_tree",
+        "scene_key": "entry.base.open_module_tree",
         "state": "available",
         "sequence": 50,
     },
@@ -121,6 +129,7 @@ PLATFORM_DUTIES = (
         "description": "查看租户订阅套餐与授权实例。",
         "capabilities": ("platform.subscription.write",),
         "action_xmlid": "smart_core.action_sc_subscription",
+        "scene_key": "entry.smart_core.action_sc_subscription",
         "state": "available",
         "sequence": 60,
     },
@@ -338,14 +347,26 @@ def _project_duties(duties, action_routes=None) -> list[dict]:
         action_xmlid = str(duty.get("action_xmlid") or "")
         resolved_route = str(action_routes.get(action_xmlid) or "")
         route = resolved_route or str(duty.get("route") or "")
+        scene_key = str(duty.get("scene_key") or "")
+        if action_xmlid and route.startswith("/a/"):
+            if not scene_key:
+                raise ValueError(
+                    "platform action duty requires explicit scene_key: %s"
+                    % action_xmlid
+                )
+            route = "%s%sscene_key=%s" % (
+                route,
+                "&" if "?" in route else "?",
+                quote(scene_key, safe=""),
+            )
         if route:
             row["route"] = route
         if action_xmlid:
             row["action_xmlid"] = action_xmlid
         if duty.get("intent"):
             row["intent"] = str(duty["intent"])
-        if duty.get("scene_key"):
-            row["scene_key"] = str(duty["scene_key"])
+        if scene_key:
+            row["scene_key"] = scene_key
         rows.append(row)
     return rows
 

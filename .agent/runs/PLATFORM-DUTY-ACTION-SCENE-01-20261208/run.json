@@ -1,0 +1,58 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "030dbbeeea67174c81baf225dde08f8e81aa37ee",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/PLATFORM-DUTY-ACTION-SCENE-01-20261208.yaml",
+    ".agent/runs/PLATFORM-DUTY-ACTION-SCENE-01-20261208/run.json",
+    "addons/smart_core/core/platform_duty_contract.py",
+    "addons/smart_core/tests/test_platform_admin_duty_contract.py",
+    "config/ci/backend_module_runtime_weights_v1.json",
+    "docs/ops/iterations/platform_duty_action_scene_01_20261208.md"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "pure platform duty contract and frontend action resolution"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.platform.duty.contract.unit",
+      "reason": "Platform duty route projection and frontend route resolution are changed together."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The candidate must pass exact-head integration and required gates."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full",
+      "reason": "This run qualifies a protected P0 contract fix."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "The platform duty panel consumes the projected route."
+    }
+  },
+  "checks": {
+    "platform_duty_contract": {
+      "target": "verify.platform.duty.contract.unit",
+      "inputs": [
+        "addons/smart_core/core/platform_duty_contract.py",
+        "addons/smart_core/tests/test_platform_admin_duty_contract.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Run platform duty contract checks, publish protected PR, merge main and verify action routes.",
+  "id": "PLATFORM-DUTY-ACTION-SCENE-01-20261208",
+  "branch": "fix/platform-duty-action-scene-20261208",
+  "status": "active",
+  "goal": ".agent/goals/PLATFORM-DUTY-ACTION-SCENE-01-20261208.yaml",
+  "record": "docs/ops/iterations/platform_duty_action_scene_01_20261208.md"
+}
