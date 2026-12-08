@@ -257,6 +257,25 @@
     ],
     "smart_core": [
       {
+        "class": "TestExecuteButtonServerActionBoundaries",
+        "path": "addons/smart_core/tests/test_execute_button_server_action_boundaries.py",
+        "target": "verify.execute_button.authority.unit",
+        "kind": "python",
+        "runtime_inputs": [
+          "addons/smart_core/handlers/execute_button.py",
+          "addons/smart_core/core/navigation_entry_target.py"
+        ]
+      },
+      {
+        "class": "TestNavigationEntryTarget",
+        "path": "addons/smart_core/tests/test_navigation_entry_target.py",
+        "target": "verify.backend.navigation_delivery.unit",
+        "kind": "python",
+        "runtime_inputs": [
+          "addons/smart_core/core/navigation_entry_target.py"
+        ]
+      },
+      {
         "class": "TestApiOnchangeRecordIdBoundaries",
         "path": "addons/smart_core/tests/test_api_onchange_record_id_boundaries.py",
         "target": "verify.onchange.feedback_evaluation.unit",

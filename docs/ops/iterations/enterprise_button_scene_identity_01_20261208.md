@@ -39,3 +39,7 @@ record 路由若未声明 Scene，只继承当前已准入路由的 Scene，不�
 - `make ci.local.iteration`
 - 受保护 PR 精确 HEAD 必需检查
 - 部署后实际点击“企业初始化 → 企业信息”
+
+远端精准选测同时登记 `execute_button` 和 `navigation_entry_target` 的运行输入，
+分别由 `TestExecuteButtonServerActionBoundaries` 与
+`TestNavigationEntryTarget` 承接，避免 planner 因新增身份字段再次出现选测缺口。
