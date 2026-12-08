@@ -1,0 +1,56 @@
+# SYSTEM-INIT-CONSUMER-CLOSURE-01
+
+## Scope
+
+Current main: `3bc56796a8b672b63fdacf4a7a0d6fac04bb20c1`.
+
+This P0 governance batch classifies every SystemInit top-level field by client
+lifecycle and binds declared Web consumers to actual source reads.
+
+## Layer and boundaries
+
+- Formal Product Layer: P0 platform kernel.
+- Layer Target: SystemInit V2 client lifecycle and producer-consumer metadata.
+- Standard vs User-Specific: platform-generic contract governance.
+- Why Here: P0 owns the SystemInit envelope; P4 verifies declaration and usage.
+- Why Not Elsewhere: P1/P2 supply product facts and do not define startup transport.
+- Blast Radius: Schema metadata, generated contract artifacts, existing guard and CI routing.
+
+## Exclusions
+
+- No top-level field deletion or payload-size reduction.
+- No cache or incremental delivery implementation.
+- No navigation, Scene or business authorization redesign.
+- No database migration, deployment or release snapshot refresh.
+
+## Result
+
+The SystemInit YAML now declares four exclusive client lifecycles:
+
+- `startup`: read by the baseline startup contract or session state;
+- `on_demand`: delivered only through an explicit later demand;
+- `diagnostic`: server or HUD/debug evidence;
+- `extension`: optional product-extension carriers.
+
+Every startup and on-demand field declares a concrete Web source file and token.
+Fields without a baseline Web consumer declare an explicit backend-only reason.
+
+## Validation
+
+The existing `verify.system_init.contract.schema.guard` checks:
+
+- exact lifecycle partition of every Schema property;
+- no duplicate or unknown lifecycle entries;
+- on-demand fields are not boot-required;
+- `workspace_home` remains the preload on-demand carrier;
+- every startup/on-demand field has live consumer evidence;
+- every consumer path exists and contains its declared read token;
+- every non-consumed field has a backend/diagnostic/extension disposition;
+- generated Python and TypeScript artifacts remain current without injecting
+  governance-only consumer metadata into the browser runtime constant.
+
+Focused validation:
+
+- `verify.system_init.contract.schema.guard`: 22 tests passed.
+- `verify.frontend.system_init.contract.unit`: 12 tests passed.
+- `verify.frontend.typecheck.strict`: passed.

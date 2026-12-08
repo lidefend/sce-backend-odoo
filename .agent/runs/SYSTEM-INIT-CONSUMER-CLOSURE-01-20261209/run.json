@@ -1,0 +1,84 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "3bc56796a8b672b63fdacf4a7a0d6fac04bb20c1",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/SYSTEM-INIT-CONSUMER-CLOSURE-01-20261209.yaml",
+    ".agent/runs/SYSTEM-INIT-CONSUMER-CLOSURE-01-20261209/run.json",
+    "contracts/schemas/system-init.yaml",
+    "addons/smart_core/core/system_init_contract_schema_generated.py",
+    "frontend/packages/schema/src/systemInitContract.generated.ts",
+    "scripts/contract/generate_system_init_contract.py",
+    "scripts/verify/system_init_contract_guard.py",
+    "scripts/verify/test_system_init_contract_guard.py",
+    "config/ci/path_ownership_v1.json",
+    "contracts/generated/contract_structure_fingerprint.json",
+    "docs/ops/iterations/system_init_consumer_closure_01_20261209.md"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "current source plus existing governed schema and frontend toolchains"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Run the SystemInit schema/consumer closure guard, generated-artifact checks and affected frontend contract consumers."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The shared SystemInit declaration and generated TypeScript/Python handoff must pass the exact candidate integration gates."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "This batch does not claim mainline release qualification, deployment or product acceptance."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "The generated frontend contract consumes the YAML authority and must use the same-run schema receipt."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json",
+    "channel": "backend"
+  },
+  "checks": {
+    "system_init_consumer_closure": {
+      "target": "verify.system_init.contract.schema.guard",
+      "inputs": [
+        "contracts/schemas/system-init.yaml",
+        "addons/smart_core/core/system_init_contract_schema_generated.py",
+        "frontend/packages/schema/src/systemInitContract.generated.ts",
+        "scripts/contract/generate_system_init_contract.py",
+        "scripts/verify/system_init_contract_guard.py",
+        "scripts/verify/test_system_init_contract_guard.py",
+        "frontend/apps/web/src/stores/session.ts",
+        "frontend/apps/web/src/app/systemInitContract.ts"
+      ],
+      "kind": "offline"
+    },
+    "system_init_consumer_frontend": {
+      "target": "verify.frontend.system_init.contract.unit",
+      "inputs": [
+        "frontend/packages/schema/src/systemInitContract.generated.ts",
+        "frontend/apps/web/src/app/systemInitContract.ts",
+        "frontend/apps/web/src/stores/session.ts",
+        "frontend/apps/web/scripts/system_init_contract_test.ts"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Commit the consumer-closure candidate, run the clean exact-head local iteration, then publish for review.",
+  "id": "SYSTEM-INIT-CONSUMER-CLOSURE-01-20261209",
+  "branch": "fix/system-init-consumer-closure-01-20261209",
+  "status": "active",
+  "goal": ".agent/goals/SYSTEM-INIT-CONSUMER-CLOSURE-01-20261209.yaml",
+  "record": "docs/ops/iterations/system_init_consumer_closure_01_20261209.md"
+}

@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "SYSTEM-INIT-CONSUMER-CLOSURE-01-20261209",
+    "title": "Close SystemInit client lifecycle and producer-consumer boundaries",
+    "status": "active",
+    "formal_product_layer": "P0",
+    "layer_target": "SystemInit V2 top-level client lifecycle and consumer evidence",
+    "module": ["smart_core", "frontend"],
+    "standard_vs_user_specific": "platform_generic_contract_governance",
+    "objective": "Classify every SystemInit top-level field as startup, on-demand, diagnostic or extension; bind declared Web consumers to real source reads and require explicit backend-only dispositions otherwise.",
+    "why_here": "P0 owns the SystemInit envelope and P4 guards verify that the same declaration is produced and consumed without creating a second contract authority.",
+    "why_not_elsewhere": [
+      "P1/P2 product modules must not redefine startup transport categories.",
+      "The frontend consumes the declaration and must not infer a field lifecycle.",
+      "The guard verifies the schema and source bindings; it does not become the schema authority.",
+      "Payload deletion, cache and incremental delivery are separate later work."
+    ],
+    "blast_radius": {
+      "paths": [
+        "contracts/schemas/system-init.yaml",
+        "addons/smart_core/core/system_init_contract_schema_generated.py",
+        "frontend/packages/schema/src/systemInitContract.generated.ts",
+        "scripts/contract/generate_system_init_contract.py",
+        "scripts/verify/system_init_contract_guard.py",
+        "scripts/verify/test_system_init_contract_guard.py",
+        "config/ci/path_ownership_v1.json",
+        "docs/ops/iterations/system_init_consumer_closure_01_20261209.md"
+      ],
+      "product_behavior": "No response shape or business behavior changes; the formal Schema gains machine-checked client lifecycle metadata."
+    },
+    "acceptance": [
+      "Every top-level Schema field has exactly one lifecycle: startup, on_demand, diagnostic or extension.",
+      "Every startup and on-demand field has live Web consumer evidence.",
+      "Every field without a Web consumer has an explicit backend-only disposition.",
+      "On-demand fields cannot be boot-required and workspace_home remains required only by preload demand.",
+      "Generated Python and TypeScript artifacts remain current while governance-only consumer metadata stays out of the browser runtime constant.",
+      "The existing SystemInit guard rejects missing, duplicate or stale lifecycle/consumer declarations."
+    ],
+    "exclusions": [
+      "Top-level field deletion or payload-size reduction",
+      "Cache or incremental delivery implementation",
+      "Scene, navigation or business authorization redesign",
+      "Database migration, deployment or release snapshot refresh"
+    ],
+    "rollback": "Revert this topic PR; it changes declarative governance metadata and generated artifacts only.",
+    "run": ".agent/runs/SYSTEM-INIT-CONSUMER-CLOSURE-01-20261209/run.json"
+  }
+}

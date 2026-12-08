@@ -19,6 +19,7 @@ NESTED_TS_BINDINGS = {
     "SystemInitScenarioSurface": "scenarioSurface",
     "SystemInitVersion": "version",
 }
+CLIENT_LIFECYCLES = {"startup", "on_demand", "diagnostic", "extension"}
 
 
 def _interface_fields(text: str, name: str) -> set[str]:
@@ -50,6 +51,93 @@ def _interface_fields(text: str, name: str) -> set[str]:
                 fields.add(match.group(1))
         depth += line.count("{") - line.count("}")
     return fields
+
+
+def client_boundary_errors(schema: dict, root: Path = ROOT) -> list[str]:
+    errors: list[str] = []
+    properties = set((schema.get("properties") or {}).keys())
+    lifecycle = schema.get("x-sce-client-lifecycle") or {}
+    if not isinstance(lifecycle, dict) or set(lifecycle) != CLIENT_LIFECYCLES:
+        return [f"client lifecycle categories must be exactly {sorted(CLIENT_LIFECYCLES)}"]
+    declared: dict[str, str] = {}
+    for category, fields in lifecycle.items():
+        if not isinstance(fields, list) or any(not isinstance(field, str) for field in fields):
+            errors.append(f"client lifecycle {category} must be an array of field names")
+            continue
+        for field in fields:
+            if field in declared:
+                errors.append(
+                    f"client lifecycle field {field} is declared in both "
+                    f"{declared[field]} and {category}"
+                )
+            declared[field] = category
+    missing = sorted(properties - set(declared))
+    extra = sorted(set(declared) - properties)
+    if missing:
+        errors.append(f"schema fields missing client lifecycle disposition: {missing}")
+    if extra:
+        errors.append(f"client lifecycle declares unknown schema fields: {extra}")
+
+    required = set(schema.get("required") or [])
+    on_demand = set(lifecycle.get("on_demand") or [])
+    required_on_demand = sorted(required & on_demand)
+    if required_on_demand:
+        errors.append(f"on-demand fields cannot be boot-required: {required_on_demand}")
+    if declared.get("workspace_home") != "on_demand":
+        errors.append("workspace_home must be classified as on_demand")
+    preload_required = set((schema.get("x-sce-build-modes") or {}).get("preload", {}).get("required") or [])
+    if "workspace_home" not in preload_required:
+        errors.append("preload mode must require workspace_home")
+
+    consumers = schema.get("x-sce-client-consumers") or {}
+    backend_only = schema.get("x-sce-backend-only-dispositions") or {}
+    if not isinstance(consumers, dict):
+        return errors + ["x-sce-client-consumers must be an object"]
+    if not isinstance(backend_only, dict):
+        return errors + ["x-sce-backend-only-dispositions must be an object"]
+    unknown_consumers = sorted(set(consumers) - properties)
+    unknown_backend_only = sorted(set(backend_only) - properties)
+    if unknown_consumers:
+        errors.append(f"client consumers declare unknown schema fields: {unknown_consumers}")
+    if unknown_backend_only:
+        errors.append(f"backend-only dispositions declare unknown schema fields: {unknown_backend_only}")
+
+    for field in sorted(properties):
+        category = declared.get(field)
+        field_consumers = consumers.get(field)
+        disposition = backend_only.get(field)
+        if field_consumers is not None:
+            if not isinstance(field_consumers, list) or not field_consumers:
+                errors.append(f"{field} client consumers must be a non-empty array")
+                continue
+            for index, entry in enumerate(field_consumers):
+                if not isinstance(entry, dict) or set(entry) != {"path", "token"}:
+                    errors.append(f"{field} consumer[{index}] must declare exactly path/token")
+                    continue
+                relative = entry.get("path")
+                token = entry.get("token")
+                if not isinstance(relative, str) or not relative or not isinstance(token, str) or not token:
+                    errors.append(f"{field} consumer[{index}] path/token must be non-empty strings")
+                    continue
+                relative_path = Path(relative)
+                if relative_path.is_absolute() or ".." in relative_path.parts:
+                    errors.append(f"{field} consumer path is invalid: {relative}")
+                    continue
+                candidate = root / relative_path
+                if not candidate.is_file():
+                    errors.append(f"{field} consumer path does not exist: {relative}")
+                    continue
+                if token not in candidate.read_text(encoding="utf-8"):
+                    errors.append(f"{field} consumer token is missing from {relative}: {token}")
+        elif not isinstance(disposition, str) or not disposition.strip():
+            errors.append(
+                f"{field} must declare a client consumer or a backend-only disposition"
+            )
+        if category in {"startup", "on_demand"} and field_consumers is None:
+            errors.append(f"{field} is {category} but has no declared client consumer")
+        if category in {"startup", "on_demand"} and field in backend_only:
+            errors.append(f"{field} is {category} and cannot be backend-only")
+    return errors
 
 
 def collect_errors(root: Path = ROOT) -> list[str]:
@@ -121,6 +209,7 @@ def collect_errors(root: Path = ROOT) -> list[str]:
     )
     if scenario_nav.get("type") != "array":
         errors.append("scenario_surface.nav must remain an array")
+    errors.extend(client_boundary_errors(schema, root))
 
     decoder = decoder_path.read_text(encoding="utf-8")
     for required_text in (
