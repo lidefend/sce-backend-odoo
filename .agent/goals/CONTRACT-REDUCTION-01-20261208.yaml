@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "CONTRACT-REDUCTION-01-20261208",
+    "title": "Reduce redundant system.init projections while preserving contract consumers",
+    "status": "active",
+    "formal_product_layer": "P0",
+    "layer_target": "SystemInit consumer projection and frontend startup type consumption",
+    "module": ["smart_core", "frontend"],
+    "standard_vs_user_specific": "platform_generic_contract_governance",
+    "objective": "Reduce capability group member duplication, Scenario Surface navigation mirroring, and release-gate diagnostic duplication at the user response boundary without changing their backend authority inputs or business semantics.",
+    "why_here": "P0 owns system.init assembly, final startup projection, release diagnostics and the generic frontend startup contract.",
+    "why_not_elsewhere": [
+      "Capability authorization remains in smart_license_core and smart_core governance before final projection.",
+      "Scene compilation and release snapshots need their existing backend carriers.",
+      "Frontend must not reconstruct omitted product or diagnostic facts.",
+      "The task does not change P1 business semantics or native ACL/action authority."
+    ],
+    "blast_radius": {
+      "paths": [
+        "addons/smart_core/core/system_init_payload_builder.py",
+        "addons/smart_core/core/platform_release_gate_summary.py",
+        "addons/smart_core/handlers/system_init.py",
+        "addons/smart_core/delivery/release_runtime_user_probe_service.py",
+        "frontend/packages/schema/src/index.ts",
+        "addons/smart_core/tests/test_system_init_payload_builder_semantics.py",
+        "addons/smart_core/tests/test_system_init_final_route_authority_static.py",
+        "addons/smart_core/tests/test_release_runtime_user_preview.py",
+        "scripts/verify/frontend_dev_incremental.py",
+        "scripts/verify/test_frontend_dev_incremental.py"
+      ],
+      "product_behavior": "The same authorized startup facts remain available in reduced startup shapes; no new or removed authorizations."
+    },
+    "acceptance": [
+      "Capability group members preserve key, complete-input ordering, counts, state counts and platform-duty group inclusion.",
+      "User response removes scenario_surface.nav while preserving final tree.centers and valid empty centers.",
+      "Release preview summary retains all nine consumed fields and edition_runtime diagnostics no longer duplicate the full gate.",
+      "Current full sample is regenerated under the same isolated identity and its compact size is lower.",
+      "Affected backend and frontend target checks collect non-zero tests and pass."
+    ],
+    "exclusions": [
+      "Changing capability authorization or license policy",
+      "Changing Scene compilation, release snapshot contents or Route Authority buckets",
+      "Removing tree.centers, denied_actions, model, view_modes or view_id",
+      "Persistent database migration or deployment"
+    ],
+    "rollback": "Revert the focused reduction commit and redeploy the previous main candidate.",
+    "run": ".agent/runs/CONTRACT-REDUCTION-01-20261208/run.json"
+  }
+}

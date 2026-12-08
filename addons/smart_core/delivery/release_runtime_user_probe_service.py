@@ -14,6 +14,9 @@ except Exception:  # pragma: no cover - lightweight unit-test stubs may not load
 
 from odoo.addons.smart_core.core.source_authority import build_source_authority_contract
 from odoo.addons.smart_core.core.platform_database_contract import resolve_platform_database
+from odoo.addons.smart_core.core.platform_release_gate_summary import (
+    build_platform_release_gate_summary,
+)
 
 from .delivery_engine import DeliveryEngine
 from .product_identity import resolve_product_identity
@@ -485,17 +488,7 @@ class ReleaseRuntimeUserPreviewService(ReleaseRuntimeUserProbeService):
         return {"summary": summary, "leaves": leaves}
 
     def _release_summary(self, gate: dict[str, Any]) -> dict[str, Any]:
-        return {
-            "source": _text(gate.get("source")),
-            "applied": bool(gate.get("applied")),
-            "reason": _text(gate.get("reason")),
-            "product_key": _text(gate.get("product_key")),
-            "snapshot_id": _to_int(gate.get("snapshot_id")),
-            "version": _text(gate.get("version")),
-            "page_count": _to_int(gate.get("page_count")),
-            "total_page_count": _to_int(gate.get("total_page_count")),
-            "fingerprint": _text(gate.get("fingerprint")),
-        }
+        return build_platform_release_gate_summary(gate)
 
     def _preview_on_source_env(
         self,

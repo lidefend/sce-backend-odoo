@@ -1887,6 +1887,10 @@ class SystemInitHandler(BaseIntentHandler):
         ):
             data.pop(_removed_navigation_carrier, None)
         data["contract_mode"] = contract_mode
+        data = SystemInitPayloadBuilder.project_user_response_surface(
+            data,
+            contract_mode=contract_mode,
+        )
         if contract_mode == "user":
             data.pop("scene_diagnostics", None)
             data.pop("diagnostic", None)

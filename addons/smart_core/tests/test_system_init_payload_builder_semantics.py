@@ -29,6 +29,13 @@ smart_core_pkg.__path__ = [str(CORE_DIR.parent)]
 core_pkg = sys.modules.setdefault("odoo.addons.smart_core.core", types.ModuleType("odoo.addons.smart_core.core"))
 core_pkg.__path__ = [str(CORE_DIR)]
 smart_core_pkg.core = core_pkg
+utils_pkg = sys.modules.setdefault("odoo.addons.smart_core.utils", types.ModuleType("odoo.addons.smart_core.utils"))
+utils_pkg.__path__ = [str(CORE_DIR.parent / "utils")]
+smart_core_pkg.utils = utils_pkg
+extension_hooks_stub = types.ModuleType("odoo.addons.smart_core.utils.extension_hooks")
+extension_hooks_stub.call_extension_hook_first = lambda *args, **kwargs: None
+extension_hooks_stub.call_extension_hook_first_compatible = lambda *args, **kwargs: None
+sys.modules["odoo.addons.smart_core.utils.extension_hooks"] = extension_hooks_stub
 
 target = _load_module(
     "odoo.addons.smart_core.core.system_init_payload_builder",
@@ -260,6 +267,315 @@ class TestSystemInitPayloadBuilderSemantics(unittest.TestCase):
         self.assertEqual(payload.get("capabilities"), [{"key": "project.board.open"}])
         self.assertEqual(payload.get("capability_groups"), [{"key": "projects", "capability_count": 1}])
         self.assertEqual(payload.get("scenes"), [{"key": "workspace.home"}])
+
+    def test_user_response_compacts_capability_group_members_without_losing_counts(self):
+        groups = [
+            {
+                "key": "project_management",
+                "label": "项目管理",
+                "sequence": 1,
+                "capability_count": 2,
+                "state_counts": {"READY": 1, "LOCKED": 1, "PREVIEW": 0},
+                "capability_state_counts": {
+                    "allow": 1,
+                    "readonly": 0,
+                    "deny": 1,
+                    "pending": 0,
+                    "coming_soon": 0,
+                },
+                "capabilities": [
+                    {
+                        "key": "project.list.open",
+                        "label": "项目列表",
+                        "state": "READY",
+                        "capability_state": "allow",
+                        "group_sequence": 1,
+                    },
+                    {
+                        "key": "project.risk.list",
+                        "label": "风险清单",
+                        "state": "LOCKED",
+                        "capability_state": "deny",
+                        "group_sequence": 3,
+                    },
+                ],
+            },
+            {
+                "key": "platform_control",
+                "label": "平台控制",
+                "sequence": 2,
+                "capability_count": 1,
+                "state_counts": {"READY": 1, "LOCKED": 0, "PREVIEW": 0},
+                "capability_state_counts": {
+                    "allow": 1,
+                    "readonly": 0,
+                    "deny": 0,
+                    "pending": 0,
+                    "coming_soon": 0,
+                },
+                "capabilities": [
+                    {
+                        "key": "platform.health.read",
+                        "label": "平台健康",
+                        "state": "READY",
+                        "capability_state": "allow",
+                        "group_sequence": 2,
+                    },
+                ],
+            },
+        ]
+        original = deepcopy(groups)
+        data = {
+            "capability_groups": groups,
+            "nav_meta": {},
+            "edition_runtime": {},
+            "navigation": {},
+        }
+
+        result = target.SystemInitPayloadBuilder.project_user_response_surface(
+            data,
+            contract_mode="user",
+        )
+
+        self.assertEqual(result["capability_groups"], [
+            {
+                **{key: value for key, value in groups[0].items() if key != "capabilities"},
+                "capabilities": [
+                    {"key": "project.list.open", "group_sequence": 1},
+                    {"key": "project.risk.list", "group_sequence": 3},
+                ],
+            },
+            {
+                **{key: value for key, value in groups[1].items() if key != "capabilities"},
+                "capabilities": [
+                    {"key": "platform.health.read", "group_sequence": 2},
+                ],
+            },
+        ])
+        self.assertEqual(groups, original)
+
+    def test_user_response_respects_license_filtered_member_order(self):
+        license_module = _load_module(
+            "odoo.addons.smart_license_core.core_extension",
+            Path(__file__).resolve().parents[2] / "smart_license_core" / "core_extension.py",
+        )
+        capability_provider = _load_module(
+            "odoo.addons.smart_core.core.capability_provider",
+            CORE_DIR / "capability_provider.py",
+        )
+
+        class _ConfigParameter:
+            def sudo(self):
+                return self
+
+            def get_param(self, key, default=None):
+                return "community" if key == "sc.license.level" else default
+
+        class _Env(dict):
+            def __init__(self):
+                super().__init__({"ir.config_parameter": _ConfigParameter()})
+
+        data = {
+            "capabilities": [
+                {
+                    "key": "workspace.home.open",
+                    "group_key": "mixed",
+                    "group_label": "混合能力",
+                    "group_sequence": 1,
+                    "state": "READY",
+                    "capability_state": "allow",
+                },
+                {
+                    "key": "finance.metrics.operating",
+                    "group_key": "mixed",
+                    "group_label": "混合能力",
+                    "group_sequence": 1,
+                    "state": "READY",
+                    "capability_state": "allow",
+                },
+                {
+                    "key": "workspace.my_work.open",
+                    "group_key": "mixed",
+                    "group_label": "混合能力",
+                    "group_sequence": 1,
+                    "state": "READY",
+                    "capability_state": "allow",
+                },
+            ],
+            "capability_groups": [
+                {
+                    "key": "mixed",
+                    "label": "混合能力",
+                    "sequence": 1,
+                    "capabilities": [
+                        {"key": "workspace.home.open", "group_sequence": 1},
+                        {"key": "finance.metrics.operating", "group_sequence": 2},
+                        {"key": "workspace.my_work.open", "group_sequence": 3},
+                    ],
+                    "capability_count": 3,
+                    "state_counts": {"READY": 3, "LOCKED": 0, "PREVIEW": 0},
+                    "capability_state_counts": {
+                        "allow": 3,
+                        "readonly": 0,
+                        "deny": 0,
+                        "pending": 0,
+                        "coming_soon": 0,
+                    },
+                },
+            ],
+            "nav_meta": {},
+            "edition_runtime": {},
+            "navigation": {},
+        }
+
+        license_module.smart_core_extend_system_init(data, _Env(), None)
+        data["capability_groups"] = capability_provider.build_capability_groups(
+            data["capabilities"]
+        )
+        result = target.SystemInitPayloadBuilder.project_user_response_surface(
+            data,
+            contract_mode="user",
+        )
+
+        group = result["capability_groups"][0]
+        self.assertEqual(group["capabilities"], [
+            {"key": "workspace.home.open", "group_sequence": 1},
+            {"key": "workspace.my_work.open", "group_sequence": 2},
+        ])
+        self.assertEqual(group["capability_count"], 2)
+        self.assertEqual(group["state_counts"]["READY"], 2)
+        self.assertEqual(group["capability_state_counts"]["allow"], 2)
+
+    def test_user_response_removes_scenario_nav_mirror_and_keeps_centers(self):
+        navigation = {
+            "nav": [{"menu_id": 10, "action_id": 20, "route": "/s/project.ledger"}],
+            "scenario_surface": {
+                "nav": [{"menu_id": 10, "action_id": 20, "route": "/s/project.ledger"}],
+                "tree": {"centers": []},
+                "diagnostics": {"authorized_leaf_count": 0},
+            },
+            "meta": {},
+        }
+        original_navigation = deepcopy(navigation)
+        data = {
+            "capability_groups": [],
+            "nav_meta": {},
+            "edition_runtime": {},
+            "navigation": navigation,
+        }
+
+        result = target.SystemInitPayloadBuilder.project_user_response_surface(
+            data,
+            contract_mode="user",
+        )
+
+        self.assertNotIn("nav", result["navigation"]["scenario_surface"])
+        self.assertEqual(result["navigation"]["scenario_surface"]["tree"]["centers"], [])
+        self.assertEqual(
+            result["navigation"]["scenario_surface"]["diagnostics"],
+            {"authorized_leaf_count": 0},
+        )
+        self.assertEqual(
+            result["navigation"]["nav"],
+            [{"menu_id": 10, "action_id": 20, "route": "/s/project.ledger"}],
+        )
+        self.assertEqual(navigation, original_navigation)
+
+    def test_non_user_response_keeps_scenario_nav_mirror(self):
+        navigation = {
+            "scenario_surface": {
+                "nav": [{"scene_key": "project.ledger"}],
+                "tree": {"centers": []},
+            },
+        }
+        data = {
+            "capability_groups": [],
+            "nav_meta": {},
+            "edition_runtime": {},
+            "navigation": navigation,
+        }
+
+        result = target.SystemInitPayloadBuilder.project_user_response_surface(
+            data,
+            contract_mode="hud",
+        )
+
+        self.assertEqual(result["navigation"], navigation)
+
+    def test_user_response_projects_release_gate_consumer_summary_and_reference(self):
+        full_gate = {
+            "snapshot_id": 12,
+            "version": "release-v12",
+            "product_key": "construction.standard",
+            "page_count": 8,
+            "total_page_count": 10,
+            "platform_db": "sc_platform_control",
+            "menu_release_states": {"menu.a": "released"},
+            "product_centers": [{"key": "center.a"}],
+            "entry_centers": {"menu.a": {"key": "center.a"}},
+            "applied": True,
+            "reason": "OK",
+            "fingerprint": "f" * 64,
+            "source": "released_snapshot",
+            "kept_leaf_count": 7,
+        }
+        nav_meta_source = {
+            "nav_source": "navigation",
+            "platform_release_gate": full_gate,
+        }
+        edition_runtime_source = {
+            "effective": {"product_key": "construction.standard"},
+            "diagnostics": {"platform_release_gate": dict(full_gate)},
+        }
+        navigation_source = {"meta": {"platform_release_gate": dict(full_gate)}}
+        original_nav_meta = deepcopy(nav_meta_source)
+        original_edition_runtime = deepcopy(edition_runtime_source)
+        original_navigation = deepcopy(navigation_source)
+        data = {
+            "capability_groups": [],
+            "nav_meta": nav_meta_source,
+            "edition_runtime": edition_runtime_source,
+            "navigation": navigation_source,
+        }
+
+        result = target.SystemInitPayloadBuilder.project_user_response_surface(
+            data,
+            contract_mode="user",
+        )
+
+        expected_summary = {
+            "source": "released_snapshot",
+            "applied": True,
+            "reason": "OK",
+            "product_key": "construction.standard",
+            "snapshot_id": 12,
+            "version": "release-v12",
+            "page_count": 8,
+            "total_page_count": 10,
+            "fingerprint": "f" * 64,
+        }
+        self.assertEqual(result["nav_meta"]["platform_release_gate"], expected_summary)
+        self.assertEqual(
+            result["navigation"]["meta"]["platform_release_gate"],
+            {**expected_summary, "kept_leaf_count": 7},
+        )
+        self.assertEqual(result["edition_runtime"]["diagnostics"]["platform_release_gate"], {
+            "source": "system_init.nav_meta.platform_release_gate",
+            "product_key": "construction.standard",
+            "snapshot_id": 12,
+            "version": "release-v12",
+        })
+        for value in (
+            result["nav_meta"]["platform_release_gate"],
+            result["navigation"]["meta"]["platform_release_gate"],
+            result["edition_runtime"]["diagnostics"]["platform_release_gate"],
+        ):
+            self.assertNotIn("product_centers", value)
+            self.assertNotIn("entry_centers", value)
+            self.assertNotIn("menu_release_states", value)
+        self.assertEqual(nav_meta_source, original_nav_meta)
+        self.assertEqual(edition_runtime_source, original_edition_runtime)
+        self.assertEqual(navigation_source, original_navigation)
 
     def test_build_startup_surface_exposes_scenes_by_explicit_with_token(self):
         payload = target.SystemInitPayloadBuilder.build_startup_surface(
