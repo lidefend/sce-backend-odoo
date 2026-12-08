@@ -118,3 +118,28 @@ fixture overlay while using the daily database, and the matrix then excluded the
 two already-passed entries until explicit reverification was requested. Reusing
 the registered daily overlay and `SC_ENTRY_MATRIX_INCLUDE_PASSED=1` closed those
 input errors without weakening the assertions.
+
+## Publisher planner closure
+
+The first `pr.push` preflight exposed the remaining cross-planner split: the
+local planner selected an owner for `requirements-odoo.txt`, while the remote
+backend planner still treated that exact path as an unresolved shared runtime
+input. `.gitignore` was likewise reported as unknown impact even though it
+already had a local verification owner.
+
+The remote planner now gives an explicitly registered exact path precedence over
+the broad `GLOBAL` fallback:
+
+- `requirements-odoo.txt` selects `verify.ci.workflow.contract`.
+- `.gitignore` selects `verify.pr.push.unit`.
+- Broad categories and files such as `scripts/ci/orm_result_guard.sh` retain
+  the existing conservative full-scope behavior.
+- Truly unknown paths still fail closed.
+
+Verified results:
+
+- `make verify.ci.backend_impact_plan.unit`: 44 tests passed, including the
+  exact-override positive case and the existing shared-runner full-scope case.
+- `make verify.ci.backend_plan.exact`: passed with `reasons=[]`,
+  `scope_mode=focused`, and only `smart_construction_core` and `smart_core`.
+- `make verify.ci.workflow.contract`: passed.

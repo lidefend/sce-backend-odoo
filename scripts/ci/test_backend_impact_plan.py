@@ -52,6 +52,17 @@ class ImpactSelectionTest(unittest.TestCase):
                 self.assertEqual(sorted(expected), plan['tool_checks'])
                 self.assertEqual('NOT_APPLICABLE', plan['scope_status'])
 
+    def test_repository_and_runtime_descriptors_select_owning_checks(self):
+        for path, expected in (
+            ('requirements-odoo.txt', 'verify.ci.workflow.contract'),
+            ('.gitignore', 'verify.pr.push.unit'),
+        ):
+            with self.subTest(path=path):
+                plan = planner.select([path], self.graph, self.graph)
+                self.assertEqual([], plan['modules'])
+                self.assertEqual([expected], plan['tool_checks'])
+                self.assertEqual('NOT_APPLICABLE', plan['scope_status'])
+
     def test_system_init_orm_test_runs_in_module_suite_not_hosted_tool_checks(self):
         graph = {**self.graph, 'smart_core': module()}
         plan = planner.select(

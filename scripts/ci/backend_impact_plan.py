@@ -467,13 +467,14 @@ def select(paths: list[str], before: dict, after: dict, *, full: bool = False) -
         parts = path.split('/')
         if path.startswith('/') or '..' in parts:
             raise ValueError('invalid changed path')
+        category = ownership.category_for(path)
+        category_is_exact = category is not None and path in category.patterns
         if registry_audit_required(path):
             tool_checks.add(REGISTRY_AUDIT_TARGET)
         # A test-only fixture changes the reading test, not its module's product
         # code. Keep product dependency propagation for actual module changes.
         test_readers.update(file_consumers.get(path, set()))
         if len(parts) >= 3 and parts[0] in ROOTS:
-            category = ownership.category_for(path)
             if category is not None:
                 tool_checks.update(category.tool_checks)
             if parts[1] in graph:
@@ -482,10 +483,13 @@ def select(paths: list[str], before: dict, after: dict, *, full: bool = False) -
                 reasons.append('unknown_module:' + path)
         elif path in CONTROL_PLANE:
             tool_checks.update(control_plane_targets(path))
+        elif category_is_exact:
+            tool_checks.update(category.tool_checks)
+            if category.backend_runtime:
+                reasons.append('shared_runtime:' + path)
         elif any(fnmatch.fnmatchcase(path, pattern) for pattern in GLOBAL):
             reasons.append('shared_runtime:' + path)
-        elif ownership.category_for(path) is not None:
-            category = ownership.category_for(path)
+        elif category is not None:
             tool_checks.update(category.tool_checks)
             if category.backend_runtime:
                 reasons.append('shared_runtime:' + path)

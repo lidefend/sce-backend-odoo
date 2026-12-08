@@ -18,6 +18,9 @@
     "addons/smart_core/tests/test_unified_page_contract_v2_mobile_compact.py",
     "frontend/apps/web/src/pages/ContractPageRoute.vue",
     "frontend/apps/web/src/views/ActionView.vue",
+    "config/ci/path_ownership_v1.json",
+    "scripts/ci/backend_impact_plan.py",
+    "scripts/ci/test_backend_impact_plan.py",
     "scripts/verify/action_view_responsibility_map_guard.py",
     "scripts/verify/frontend_page_contract_boundary_guard.py",
     "scripts/verify/frontend_page_contract_orchestration_consumption_guard.py",
@@ -172,9 +175,30 @@
       "problems": 0,
       "console_errors": 0,
       "evidence": ".runtime/acceptance/e5c526ed-scene-routes-pm/summary.json"
+    },
+    {
+      "command": "make verify.ci.backend_impact_plan.unit",
+      "status": "passed",
+      "tests": 44,
+      "note": "Exact registered path ownership overrides broad GLOBAL fallback while broad shared runners still force full scope."
+    },
+    {
+      "command": "make verify.ci.backend_plan.exact",
+      "status": "passed",
+      "base": "3bc56796a8b672b63fdacf4a7a0d6fac04bb20c1",
+      "head": "95662da24afa1fc4ceaacdd55693709b37cbc819",
+      "scope_mode": "focused",
+      "modules": [
+        "smart_construction_core",
+        "smart_core"
+      ]
+    },
+    {
+      "command": "make verify.ci.workflow.contract",
+      "status": "passed"
     }
     ],
   "blockers": [],
-  "next_exact_step": "Commit the deployment evidence, verify the final exact candidate through the same release entry, then publish the exact HEAD for required PR CI.",
+  "next_exact_step": "Commit the planner ownership fix, rerun exact-candidate validation, then publish the exact HEAD for required PR CI.",
   "excluded_preexisting_changes": "The worktree was clean at the recorded merged-main baseline."
 }
