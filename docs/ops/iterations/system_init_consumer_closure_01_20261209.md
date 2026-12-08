@@ -48,9 +48,13 @@ The existing `verify.system_init.contract.schema.guard` checks:
 - every non-consumed field has a backend/diagnostic/extension disposition;
 - generated Python and TypeScript artifacts remain current without injecting
   governance-only consumer metadata into the browser runtime constant.
+- The backend planner accepts a generation-only diff only when one included
+  audit explicitly covers every changed contract-generation input; otherwise it
+  remains fail-closed.
 
 Focused validation:
 
 - `verify.system_init.contract.schema.guard`: 22 tests passed.
 - `verify.frontend.system_init.contract.unit`: 12 tests passed.
 - `verify.frontend.typecheck.strict`: passed.
+- `scripts/ci/test_backend_suite_plan.py`: 95 tests passed.

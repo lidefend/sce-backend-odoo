@@ -1462,6 +1462,38 @@ class ShardPlanTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'precise_validation_mapping_required'):
                 planner.build_focused_plan('b' * 40, 'a' * 40)
 
+    def test_focused_plan_accepts_fully_covered_generation_only_inputs(self):
+        generated = 'addons/core/contract_generated.py'
+        schema = 'contracts/core-contract.yaml'
+        audit_path = 'addons/core/tests/test_contract_schema.py'
+        complete = {
+            'base': 'b' * 40,
+            'head': 'a' * 40,
+            'mode': 'incremental',
+            'scope_mode': 'full',
+            'reasons': [],
+            'modules': ['consumer', 'core'],
+            'changed_paths': [generated, schema],
+            'changed_deletions': [],
+            'preparation_groups': [],
+            'independent_audits': {'audits': [{
+                'module': 'core',
+                'class': 'TestContractSchema',
+                'path': audit_path,
+                'target': 'verify.contract.schema.guard',
+                'kind': 'python',
+                'included': True,
+                'covered_runtime_inputs': [generated],
+                'covered_contract_generation_inputs': [generated, schema],
+            }]},
+            'changed_test_coverage': [],
+        }
+        with patch.object(planner, 'build_plan', return_value=complete):
+            planned = planner.build_focused_plan('b' * 40, 'a' * 40)
+        self.assertEqual('focused', planned['scope_mode'])
+        self.assertEqual(['core'], planned['modules'])
+        self.assertIn('*/core:TestContractSchema', planned['focused_selectors']['core'])
+
     def test_control_plane_deletion_does_not_expand_backend_runtime_scope(self):
         runtime_path = 'addons/core/models/record.py'
         test_path = 'addons/core/tests/test_flow.py'

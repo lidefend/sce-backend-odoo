@@ -5,8 +5,8 @@ Generated from repository source files. This report is informational during the 
 ## Summary
 
 - Scanned files: `5467`
-- Files requiring split plan: `93`
-- Files above warning threshold: `177`
+- Files requiring split plan: `94`
+- Files above warning threshold: `176`
 
 ## Split Plan Required
 
@@ -57,9 +57,9 @@ Generated from repository source files. This report is informational during the 
 | 2059 | Python source | `addons/smart_core/app_config_engine/services/view_Parser/parsers Tree Form.py` |
 | 2034 | YAML workflow | `scripts/verify/test_coverage_registry.yaml` |
 | 2014 | Python source | `addons/smart_core/tests/test_delivery_menu_entry_target.py` |
+| 2006 | Python source | `scripts/ci/test_backend_suite_plan.py` |
 | 2004 | Python source | `addons/smart_construction_core/tests/test_project_authorization_foundation.py` |
 | 1980 | Python source | `addons/smart_construction_core/models/core/project_core.py` |
-| 1974 | Python source | `scripts/ci/test_backend_suite_plan.py` |
 | 1962 | Python source | `addons/smart_core/handlers/system_init.py` |
 | 1955 | Python source | `addons/smart_construction_core/tests/test_business_role.py` |
 | 1932 | Python source | `addons/smart_core/handlers/menu_configuration.py` |
@@ -98,6 +98,7 @@ Generated from repository source files. This report is informational during the 
 | 1538 | Python source | `scripts/ops/agent_dispatch_inbox.py` |
 | 1525 | Python source | `addons/smart_core/tests/test_view_orchestrator.py` |
 | 1518 | Python source | `scripts/ci/test_ci_risk_workflow_contract.py` |
+| 1507 | Python source | `scripts/ci/backend_suite_plan.py` |
 | 1505 | Python source | `addons/smart_core/tests/test_load_contract_response_cache.py` |
 | 1107 | Shell script | `scripts/dev/frontend_acceptance_runtime.sh` |
 | 998 | YAML workflow | `.github/workflows/professional_quality_gate.yml` |
@@ -112,7 +113,6 @@ Generated from repository source files. This report is informational during the 
 | ---: | --- | --- |
 | 1491 | Python source | `scripts/verify/local_dev_runtime_contract_request_probe.py` |
 | 1487 | Python source | `addons/smart_construction_core/tests/test_workflow_contract_backend.py` |
-| 1459 | Python source | `scripts/ci/backend_suite_plan.py` |
 | 1449 | Python source | `addons/smart_core/utils/contract_governance.py` |
 | 1432 | Python source | `scripts/product/build_capability_productization_v1.py` |
 | 1424 | Python source | `addons/smart_construction_core/tests/test_usage_performance_native_lowcode.py` |
@@ -337,9 +337,9 @@ Generated from repository source files. This report is informational during the 
 | 2059 | split_plan_required | Python source | `addons/smart_core/app_config_engine/services/view_Parser/parsers Tree Form.py` |
 | 2034 | split_plan_required | YAML workflow | `scripts/verify/test_coverage_registry.yaml` |
 | 2014 | split_plan_required | Python source | `addons/smart_core/tests/test_delivery_menu_entry_target.py` |
+| 2006 | split_plan_required | Python source | `scripts/ci/test_backend_suite_plan.py` |
 | 2004 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_project_authorization_foundation.py` |
 | 1980 | split_plan_required | Python source | `addons/smart_construction_core/models/core/project_core.py` |
-| 1974 | split_plan_required | Python source | `scripts/ci/test_backend_suite_plan.py` |
 | 1962 | split_plan_required | Python source | `addons/smart_core/handlers/system_init.py` |
 | 1955 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_business_role.py` |
 | 1932 | split_plan_required | Python source | `addons/smart_core/handlers/menu_configuration.py` |

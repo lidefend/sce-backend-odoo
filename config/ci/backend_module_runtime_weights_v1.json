@@ -265,6 +265,11 @@
           "addons/smart_core/core/system_init_contract_schema.py",
           "addons/smart_core/core/system_init_contract_schema_generated.py",
           "addons/smart_core/handlers/system_init.py"
+        ],
+        "contract_generation_inputs": [
+          "addons/smart_core/core/system_init_contract_schema_generated.py",
+          "contracts/schemas/system-init.yaml",
+          "contracts/generated/contract_structure_fingerprint.json"
         ]
       },
       {

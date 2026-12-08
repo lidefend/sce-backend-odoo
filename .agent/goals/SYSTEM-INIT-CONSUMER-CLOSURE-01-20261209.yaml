@@ -24,6 +24,9 @@
         "scripts/contract/generate_system_init_contract.py",
         "scripts/verify/system_init_contract_guard.py",
         "scripts/verify/test_system_init_contract_guard.py",
+        "scripts/ci/backend_suite_plan.py",
+        "scripts/ci/test_backend_suite_plan.py",
+        "config/ci/backend_module_runtime_weights_v1.json",
         "config/ci/path_ownership_v1.json",
         "docs/ops/iterations/system_init_consumer_closure_01_20261209.md"
       ],
@@ -36,6 +39,7 @@
       "On-demand fields cannot be boot-required and workspace_home remains required only by preload demand.",
       "Generated Python and TypeScript artifacts remain current while governance-only consumer metadata stays out of the browser runtime constant.",
       "The existing SystemInit guard rejects missing, duplicate or stale lifecycle/consumer declarations."
+      ,"The backend planner selects the reviewing audit for generation-only inputs once all changed contract-generation paths are explicitly covered."
     ],
     "exclusions": [
       "Top-level field deletion or payload-size reduction",
