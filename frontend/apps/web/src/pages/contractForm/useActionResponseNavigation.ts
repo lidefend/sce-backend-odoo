@@ -20,18 +20,21 @@ export function useActionResponseNavigation(params: {
   router: Router;
   currentQuery: () => LocationQueryRaw;
   currentModel: () => string;
+  sceneKey?: () => string;
   notificationIdentity?: () => string;
   showNotification?: (notification: NativeActionNotification, onClosed: () => void) => Promise<() => void>;
 }) {
   function navQuery(result: object | null | undefined, extra?: Record<string, unknown>) {
     return actionResponseNavQuery(params.currentQuery() as Record<string, unknown>, result, extra, {
       currentModel: params.currentModel(),
+      sceneKey: params.sceneKey?.(),
     });
   }
 
   function routeTarget(target: unknown, result: object | null | undefined, extra?: Record<string, unknown>) {
     return actionResponseRouteTarget(params.currentQuery() as Record<string, unknown>, target, result, extra, {
       currentModel: params.currentModel(),
+      sceneKey: params.sceneKey?.(),
     });
   }
 

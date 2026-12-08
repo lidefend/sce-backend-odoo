@@ -1137,7 +1137,7 @@
       "literal": "empty",
       "path": "frontend/apps/web/src/pages/ContractFormPage.vue",
       "lines": [
-        1428
+        1429
       ],
       "occurrences": 1,
       "classification": "excluded-render-interaction",
@@ -1153,7 +1153,7 @@
       "lines": [
         84,
         90,
-        1428
+        1429
       ],
       "occurrences": 3,
       "classification": "excluded-render-interaction",
@@ -1170,7 +1170,7 @@
         42,
         92,
         94,
-        1428
+        1429
       ],
       "occurrences": 4,
       "classification": "excluded-render-interaction",
@@ -1184,7 +1184,7 @@
       "literal": "success",
       "path": "frontend/apps/web/src/pages/ContractFormPage.vue",
       "lines": [
-        1428
+        1429
       ],
       "occurrences": 1,
       "classification": "excluded-render-interaction",

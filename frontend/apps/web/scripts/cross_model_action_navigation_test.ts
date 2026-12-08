@@ -8,6 +8,7 @@ import { useActionResponseNavigation } from '../src/pages/contractForm/useAction
 import { buildContractFormPageIdentity } from '../src/app/pageIdentityAdapters';
 import { resolveProductPageIdentity } from '../src/app/pageIdentity';
 import { consumeButtonNavigationAuthority } from '../src/app/buttonNavigationAuthority';
+import { preserveSceneIdentityQuery } from '../src/app/navigationIdentityContinuity';
 
 const sourceQuery = {
   menu_id: '501',
@@ -32,6 +33,35 @@ const sourceQuery = {
   hud: '1',
 };
 
+const continuityQuery = preserveSceneIdentityQuery({
+  routeName: 'model-form',
+  query: { action_id: '965' },
+  currentSceneKey: 'config.enterprise_initialization',
+});
+assert.equal(
+  continuityQuery?.scene_key,
+  'config.enterprise_initialization',
+  'the router continuity guard carries the current Scene into record routes',
+);
+assert.equal(
+  preserveSceneIdentityQuery({
+    routeName: 'model-form',
+    query: { scene_key: 'declared.scene' },
+    currentSceneKey: 'other.scene',
+  }),
+  null,
+  'an explicitly declared target Scene is never overwritten',
+);
+assert.equal(
+  preserveSceneIdentityQuery({
+    routeName: 'release-operator',
+    query: {},
+    currentSceneKey: 'config.enterprise_initialization',
+  }),
+  null,
+  'the continuity guard is limited to Action and record routes',
+);
+
 const crossModelResult = {
   action_id: 626,
   context_raw: "{'default_source_id': 7}",
@@ -52,11 +82,13 @@ const crossModelResult = {
 
 const crossModelQuery = actionResponseNavQuery(sourceQuery, crossModelResult, undefined, {
   currentModel: 'x.source',
+  sceneKey: 'config.enterprise_initialization',
 });
 assert.equal(crossModelQuery.hud, '1', 'shell diagnostics may cross a model boundary');
 assert.equal(crossModelQuery.action_id, 626, 'backend target action replaces the source action');
 assert.equal(crossModelQuery.menu_id, 627, 'backend target menu replaces the source menu');
 assert.equal(crossModelQuery.context_raw, crossModelResult.context_raw, 'backend target context stays authoritative and opaque');
+assert.equal(crossModelQuery.scene_key, 'config.enterprise_initialization', 'path-owned Scene identity survives action response navigation');
 for (const key of [
   'search',
   'field_filter',
@@ -145,6 +177,7 @@ const navigation = useActionResponseNavigation({
   } as never,
   currentQuery: () => sourceQuery,
   currentModel: () => 'x.source',
+  sceneKey: () => 'config.enterprise_initialization',
 });
 assert.equal(await navigation.navigateActionResponseResult(crossModelResult), true, 'the real form navigation runtime accepts the backend target');
 assert.equal(pushedTargets.length, 1, 'the real form navigation runtime performs one navigation');
@@ -154,6 +187,7 @@ const pushedQuery = pushed.query as Record<string, unknown>;
 assert.equal(pushedQuery.action_id, 626, 'the real navigation route uses the target action');
 assert.equal(pushedQuery.menu_id, 627, 'the real navigation route uses the target menu');
 assert.equal(pushedQuery.context_raw, crossModelResult.context_raw, 'the real navigation route preserves backend context');
+assert.equal(pushedQuery.scene_key, 'config.enterprise_initialization', 'the real navigation route preserves the source Scene identity');
 assert.equal(pushedQuery.entry_title, undefined, 'the normalized target does not carry a presentation title');
 
 const targetPageIdentity = resolveProductPageIdentity(buildContractFormPageIdentity({

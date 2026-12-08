@@ -278,6 +278,8 @@ PR_BASE ?= main
 PR_STACK ?= 0
 PR_PUBLISH_MODE ?= merge
 PR_PUBLISH_TARGETED_CHECKS ?=
+PR_BACKEND_PLAN_BASE ?= $(shell git merge-base origin/main HEAD)
+PR_BACKEND_PLAN_HEAD ?= $(shell git rev-parse HEAD)
 PR_TITLE ?=
 PR_BODY_FILE ?= artifacts/pr_body.md
 PR_DRAFT ?= 0
@@ -506,6 +508,13 @@ pr.publish.preflight: guard.prod.forbid
 	  echo "[pr.publish.preflight] reused verified clean-HEAD iteration receipt"; \
 	else \
 	  $(MAKE) --no-print-directory ci.local.iteration; \
+	fi
+	@if git diff --name-only "$(PR_BACKEND_PLAN_BASE)" "$(PR_BACKEND_PLAN_HEAD)" \
+	  | grep -Eq '^(addons|demo_addons|customer_addons|migrations|tests)/'; then \
+	  $(MAKE) --no-print-directory verify.ci.backend_plan.exact \
+	    BACKEND_PLAN_BASE="$(PR_BACKEND_PLAN_BASE)" \
+	    BACKEND_PLAN_HEAD="$(PR_BACKEND_PLAN_HEAD)"; \
+	  $(MAKE) --no-print-directory verify.unified_page_contract.v2.assembler; \
 	fi
 	@case "$(PR_PUBLISH_MODE)" in \
 	  merge) \
