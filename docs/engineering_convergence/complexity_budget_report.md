@@ -13,7 +13,7 @@ Generated from repository source files. This report is informational during the 
 | Lines | Category | File |
 | ---: | --- | --- |
 | 7966 | Python source | `addons/smart_core/core/unified_page_contract_v2_assembler.py` |
-| 7479 | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
+| 7483 | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
 | 7264 | Python source | `scripts/verify/frontend_dev_incremental.py` |
 | 7092 | Python source | `scripts/verify/frontend_scene_component_bridge_guard.py` |
 | 6876 | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
@@ -293,7 +293,7 @@ Generated from repository source files. This report is informational during the 
 | Lines | Status | Category | File |
 | ---: | --- | --- | --- |
 | 7966 | split_plan_required | Python source | `addons/smart_core/core/unified_page_contract_v2_assembler.py` |
-| 7479 | split_plan_required | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
+| 7483 | split_plan_required | Python source | `scripts/verify/test_frontend_dev_incremental.py` |
 | 7264 | split_plan_required | Python source | `scripts/verify/frontend_dev_incremental.py` |
 | 7092 | split_plan_required | Python source | `scripts/verify/frontend_scene_component_bridge_guard.py` |
 | 6876 | split_plan_required | Python source | `addons/smart_core/tests/test_ui_contract_v2_boundaries.py` |
