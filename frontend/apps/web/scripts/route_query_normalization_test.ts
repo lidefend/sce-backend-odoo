@@ -49,25 +49,22 @@ assert.deepEqual(canonicalQuery.query, {
   view_mode: 'tree',
 });
 
-const canonicalSceneRoute = buildCanonicalSceneRouteTarget('workspace.home', {
+const canonicalSceneRoute = buildCanonicalSceneRouteTarget('projects.ledger', {
   scene: {
-    label: 'Role home',
+    label: 'Project ledger',
     target: { menu_id: 3, action_id: 4 },
   },
   query: {
-    scene: 'workspace.home',
-    scene_key: 'workspace.home',
-    scene_label: 'Role home',
+    scene: 'projects.ledger',
+    scene_key: 'projects.ledger',
+    scene_label: 'Project ledger',
     search: 'risk',
   },
 });
 assert.deepEqual(canonicalSceneRoute, {
-  path: '/s/workspace.home',
-  query: {
-    search: 'risk',
-    menu_id: 3,
-    action_id: 4,
-  },
+  name: 'page',
+  params: { sceneKey: 'projects.ledger' },
+  query: { search: 'risk' },
 });
 assert.deepEqual(stripCanonicalSceneIdentityQuery({
   scene_key: 'workspace.home',

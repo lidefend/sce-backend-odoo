@@ -1,0 +1,251 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "e1db5fdd2a58cef93357d6e93a8cb297801e185a",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/SCENE-CONTRACT-SINGLE-PATH-01-20261208.yaml",
+    ".agent/runs/SCENE-CONTRACT-SINGLE-PATH-01-20261208/run.json",
+    "addons/smart_core/tests/test_platform_admin_duty_contract.py",
+    "config/acceptance/evolution_binding.v1.json",
+    "config/ci/contract_only_scopes.json",
+    "docs/architecture/inline_style_allowlist.json",
+    "docs/architecture/split_usage_allowlist.json",
+    "docs/audit/frontend_page_contract_boundary_report.md",
+    "docs/audit/frontend_scene_contract_auto_render_guard_report.md",
+    "docs/audit/frontend_scene_record_semantics_report.md",
+    "docs/engineering_convergence/complexity_baseline_lock.json",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/p4_p0_03_contract_form_split_evidence.md",
+    "docs/engineering_convergence/split_plan_queue.md",
+    "docs/frontend_productization/decision-authority-inventory-v1.json",
+    "docs/frontend_productization/rendering-detail/component-driver-takeover-inventory-v1.json",
+    "docs/frontend_productization/rendering-detail/rendering-surface-ownership-v1.json",
+    "docs/frontend_productization/rendering-detail/component-professionalization-inventory-v1.json",
+    "docs/frontend_productization/rendering-detail/official-design-alignment-inventory-v1.json",
+    "docs/frontend_productization/rendering-detail/visual-projection-inventory-v1.json",
+    "docs/ops/iterations/scene_contract_single_path_01_20261208.md",
+    "frontend/apps/web/scripts/collection_view_semantics_test.ts",
+    "frontend/apps/web/scripts/contract_header_action_presentation_test.ts",
+    "frontend/apps/web/scripts/collection_row_action_identity_test.ts",
+    "frontend/apps/web/scripts/activity_page_retention_test.ts",
+    "frontend/apps/web/scripts/cross_model_action_navigation_test.ts",
+    "frontend/apps/web/scripts/dev_acceptance_remediation_test.ts",
+    "frontend/apps/web/scripts/native_action_notification_test.ts",
+    "frontend/apps/web/scripts/record_form_return_navigation_test.ts",
+    "frontend/apps/web/scripts/record_entry_contract_test.ts",
+    "frontend/apps/web/scripts/route_query_normalization_test.ts",
+    "frontend/apps/web/scripts/route_authority_guard_test.ts",
+    "frontend/apps/web/scripts/scene_shell_contract_test.ts",
+    "frontend/apps/web/src/api/businessConfig.ts",
+    "frontend/apps/web/src/api/myWork.ts",
+    "frontend/apps/web/src/app/action_runtime/useActionViewActionMetaRuntime.ts",
+    "frontend/apps/web/src/app/action_runtime/useActionViewActionRuntime.ts",
+    "frontend/apps/web/src/app/action_runtime/useActionViewContractActionButtonRuntime.ts",
+    "frontend/apps/web/src/app/action_runtime/useActionViewLoadPreflightRuntime.ts",
+    "frontend/apps/web/src/app/action_runtime/useActionViewNavigationRuntime.ts",
+    "frontend/apps/web/src/app/activityPageCacheIdentity.ts",
+    "frontend/apps/web/src/app/contracts/v2/pageEntry.ts",
+    "frontend/apps/web/src/app/recordFormActivityRoute.ts",
+    "frontend/apps/web/src/app/navigationIdentityContinuity.ts",
+    "frontend/apps/web/src/app/relationReadRouteAuthority.ts",
+    "frontend/apps/web/src/app/resolvers/actionResolver.ts",
+    "frontend/apps/web/src/app/resolvers/sceneReadyResolver.ts",
+    "frontend/apps/web/src/app/resolvers/sceneRegistry.ts",
+    "frontend/apps/web/src/pages/ContractPageRoute.vue",
+    "frontend/apps/web/src/app/routeQuery.ts",
+    "frontend/apps/web/src/app/runtime/actionViewContractActionRuntime.ts",
+    "frontend/apps/web/src/app/runtime/actionViewInteractionRuntime.ts",
+    "frontend/apps/web/src/app/runtime/actionViewNavigationApplyRuntime.ts",
+    "frontend/apps/web/src/app/runtime/actionViewRouteRuntime.ts",
+    "frontend/apps/web/src/app/runtime/recordEntryContract.ts",
+    "frontend/apps/web/src/app/runtime/useActionViewMenuRedirectRuntime.ts",
+    "frontend/apps/web/src/app/scenarioSurface.ts",
+    "frontend/apps/web/src/app/sceneActionTarget.ts",
+    "frontend/apps/web/src/app/suggested_action/runtime.ts",
+    "frontend/apps/web/src/app/workspaceHomeNavigation.ts",
+    "frontend/apps/web/src/components/business/MyWorkApprovalWorkspace.vue",
+    "frontend/apps/web/src/components/business/NativeImportWizard.vue",
+    "frontend/apps/web/src/components/platform-duty/dutyAction.ts",
+    "frontend/apps/web/src/components/platform-duty/dutyAction.test.ts",
+    "frontend/apps/web/src/components/view/ViewRelationalRenderer.vue",
+    "frontend/apps/web/src/composables/shared-surface/useWorkspaceHome.ts",
+    "frontend/apps/web/src/layouts/AppShell.vue",
+    "frontend/apps/web/src/pages/ContractFormPage.vue",
+    "frontend/apps/web/src/pages/ModelListPage.vue",
+    "frontend/apps/web/src/pages/contractForm/actionContract.ts",
+    "frontend/apps/web/src/pages/contractForm/BoundFormSettingsPanel.vue",
+    "frontend/apps/web/src/pages/contractForm/ContractReasonDialog.vue",
+    "frontend/apps/web/src/pages/contractForm/actionExecutionPlan.ts",
+    "frontend/apps/web/src/pages/contractForm/contractActionPresentation.ts",
+    "frontend/apps/web/src/pages/contractForm/contractFormRouteIdentity.ts",
+    "frontend/apps/web/src/pages/contractForm/contractRenderProfile.ts",
+    "frontend/apps/web/src/pages/contractForm/formRouteInstanceIdentity.ts",
+    "frontend/apps/web/src/pages/contractForm/relationDescriptor.ts",
+    "frontend/apps/web/src/pages/contractForm/sceneBlockAction.ts",
+    "frontend/apps/web/src/pages/contractForm/types.ts",
+    "frontend/apps/web/src/pages/contractForm/useActionResponseNavigation.ts",
+    "frontend/apps/web/src/pages/contractForm/useCreatedRecordNavigationRuntime.ts",
+    "frontend/apps/web/src/pages/contractForm/useFormActionRuntime.ts",
+    "frontend/apps/web/src/pages/contractForm/useFormNavigationActionsRuntime.ts",
+    "frontend/apps/web/src/pages/contractForm/useFormPageLifecycleRuntime.ts",
+    "frontend/apps/web/src/pages/contractForm/useRecordPageLifecycle.ts",
+    "frontend/apps/web/src/pages/contractForm/useRecordRelationshipNavigation.ts",
+    "frontend/apps/web/src/pages/contractForm/useRecordFormFieldSchemas.ts",
+    "frontend/apps/web/src/router/index.ts",
+    "frontend/apps/web/src/services/actionRoutePolicy.ts",
+    "frontend/apps/web/src/services/action_service.ts",
+    "frontend/apps/web/src/stores/sessionWorkspaceObjects.ts",
+    "frontend/apps/web/src/stores/sessionWorkspaceTypes.ts",
+    "frontend/apps/web/src/views/ActionView.vue",
+    "frontend/apps/web/src/views/BusinessConfigSurfaceView.vue",
+    "frontend/apps/web/src/views/MenuView.vue",
+    "frontend/apps/web/src/views/PlatformCapabilityExplorerView.vue",
+    "frontend/apps/web/src/views/SceneContractBlockGridView.vue",
+    "frontend/apps/web/src/views/SceneView.vue",
+    "frontend/apps/web/src/views/WorkbenchView.vue",
+    "frontend/apps/web/src/views/businessConfigSurface/BusinessConfigDraftPreview.vue",
+    "frontend/apps/web/src/views/businessConfigSurface/useBusinessConfigNavigation.ts",
+    "frontend/apps/web/src/views/businessConfigSurface/useBusinessConfigSurfaceRuntimeRoute.ts",
+    "frontend/packages/ui/src/kits/tdesign/theme.css",
+    "make/frontend.mk",
+    "make/dev_test.mk",
+    "scripts/audit/generate_frontend_rendering_detail_inventory.py",
+    "scripts/audit/test_generate_frontend_rendering_detail_inventory.py",
+    "scripts/verify/action_view_contract_action_runtime_smoke.js",
+    "scripts/verify/action_view_route_runtime_smoke.js",
+    "scripts/verify/baselines/frontend_no_new_any.json",
+    "scripts/verify/collection_view_semantics_guard.py",
+    "scripts/verify/frontend_contract_route_guard.py",
+    "scripts/verify/frontend_contract_projection_authority_guard.py",
+    "scripts/verify/frontend_contract_runtime_guard.py",
+    "scripts/verify/frontend_contract_text_hardcode_guard.py",
+    "scripts/verify/frontend_dev_incremental.py",
+    "scripts/verify/frontend_localized_display_contract_test.ts",
+    "scripts/verify/frontend_list_surface_structure_browser.mjs",
+    "scripts/verify/frontend_page_contract_boundary_guard.py",
+    "scripts/verify/frontend_page_contract_orchestration_consumption_guard.py",
+    "scripts/verify/frontend_page_identity_guard.py",
+    "scripts/verify/frontend_platform_runtime_config_guard.py",
+    "scripts/verify/frontend_product_contract_consumption_guard.py",
+    "scripts/verify/frontend_product_page_header_guard.py",
+    "scripts/verify/frontend_project_management_scene_bridge_guard.py",
+    "scripts/verify/frontend_scene_contract_auto_render_guard.py",
+    "scripts/verify/frontend_scene_contract_consumption_guard.py",
+    "scripts/verify/frontend_scene_record_semantics_guard.py",
+    "scripts/verify/frontend_style_system_guard.py",
+    "scripts/verify/line_budgets.py",
+    "scripts/verify/frontend_navigation_shell_guard.py",
+    "scripts/verify/test_frontend_navigation_shell_guard.py",
+    "scripts/verify/test_frontend_product_page_header_guard.py",
+    "scripts/verify/test_frontend_list_surface_search_contract.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "existing frontend Make tools and effective contract fixtures"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Focused Scene ingress tests plus lint, strict typecheck and affected frontend guards."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The frontend candidate must pass exact-head integration."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI",
+      "reason": "Release qualification is separate from PR integration."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "The frontend consumes the already effective backend Scene contract without changing it."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json"
+  },
+  "checks": {
+    "scene_contract_page_entry": {
+      "target": "verify.frontend.cross_model_action_navigation.unit",
+      "inputs": [
+        "frontend/apps/web/scripts/cross_model_action_navigation_test.ts",
+        "frontend/apps/web/src/app/contracts/v2/pageEntry.ts",
+        "frontend/apps/web/src/app/runtime/actionViewRouteRuntime.ts",
+        "frontend/apps/web/src/pages/contractForm/actionContract.ts",
+        "frontend/apps/web/src/pages/ContractPageRoute.vue",
+        "frontend/apps/web/src/router/index.ts",
+        "frontend/apps/web/src/layouts/AppShell.vue",
+        "frontend/apps/web/src/app/routeQuery.ts",
+        "frontend/apps/web/src/views/ActionView.vue",
+        "frontend/apps/web/src/pages/ContractFormPage.vue"
+      ],
+      "kind": "offline"
+    },
+    "contract_route_guard": {
+      "target": "verify.frontend.contract_route.guard",
+      "inputs": [
+        "scripts/verify/frontend_contract_route_guard.py",
+        "frontend/apps/web/src/app/contracts/v2/pageEntry.ts",
+        "frontend/apps/web/src/router/index.ts"
+      ],
+      "kind": "offline"
+    },
+    "platform_duty_scene_entry": {
+      "target": "verify.platform.duty.contract.unit",
+      "inputs": [
+        "addons/smart_core/tests/test_platform_admin_duty_contract.py",
+        "frontend/apps/web/src/components/platform-duty/dutyAction.ts",
+        "frontend/apps/web/src/components/platform-duty/dutyAction.test.ts",
+        "frontend/apps/web/src/app/contracts/v2/pageEntry.ts"
+      ],
+      "kind": "offline"
+    }
+  },
+  "results": {
+    "scene_contract_page_entry": {
+      "status": "passed",
+      "test_count": 1,
+      "command": "make verify.frontend.cross_model_action_navigation.unit"
+    },
+    "contract_route_guard": {
+      "status": "passed",
+      "test_count": 1,
+      "command": "make verify.frontend.contract_route.guard"
+    },
+    "platform_duty_scene_entry": {
+      "status": "passed",
+      "test_count": 43,
+      "command": "make verify.platform.duty.contract.unit"
+    },
+    "frontend_build": {
+      "status": "passed",
+      "fingerprint": "0397bb9b13e2bdf876c80082ac7bb531cbc2efb89b7bbd44e994b97bd26ecb60",
+      "command": "make verify.frontend.build"
+    },
+    "local_iteration": {
+      "status": "passed",
+      "changed_path_count": 130,
+      "executed_target_count": 7,
+      "receipt": ".runtime/frontend-dev-validation/executions/20261208T160546Z-549081-821040480/receipt.json",
+      "command": "make ci.local.iteration"
+    },
+    "delivery_freeze_prepare": {
+      "status": "passed",
+      "command": "make ci.delivery.freeze.prepare"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Run ci.delivery.freeze.prepare, commit the reviewed candidate, push the exact HEAD, and require exact-head PR CI before merge.",
+  "id": "SCENE-CONTRACT-SINGLE-PATH-01-20261208",
+  "branch": "refactor/contract-page-ingress-convergence-20261208",
+  "status": "verification_pending",
+  "goal": ".agent/goals/SCENE-CONTRACT-SINGLE-PATH-01-20261208.yaml",
+  "record": "docs/ops/iterations/scene_contract_single_path_01_20261208.md"
+}

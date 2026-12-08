@@ -115,6 +115,7 @@
 import { computed, nextTick, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { executeProductMyWorkAction, type ProductMyWorkAction, type ProductMyWorkFact, type ProductMyWorkItem, type ProductMyWorkWorkspace } from '../../api/myWork';
+import { buildPagePath } from '../../app/contracts/v2/pageEntry';
 import { formatProductMyWorkFact, partitionProductMyWorkFacts, productMyWorkIdentityDisplay } from '../../app/presentation/productMyWorkPresentation';
 import { statusBadgeSemantic } from '../../app/presentation/businessValuePresentation';
 import { useRuntimeTimeZone } from '../../app/runtimeTimeZone';
@@ -232,7 +233,11 @@ function overflowActions(item: ProductMyWorkItem) {
 }
 
 function openItem(item: ProductMyWorkItem) {
-  void router.push(item.target.route);
+  const sceneKey = String(item.scene_key || item.target.scene_key || '').trim();
+  if (!sceneKey) return;
+  void router.push(buildPagePath(sceneKey, {
+    record_id: Number(item.target.record_id || 0) || undefined,
+  }));
 }
 
 async function beginAction(item: ProductMyWorkItem, action: ProductMyWorkAction) {

@@ -24,6 +24,7 @@ export function projectWorkspaceHomeObjectRows(source: unknown[]): WorkspaceHome
       amountDisplay: asText(row.amount_display),
       model: asText(row.model),
       recordId: Number(row.record_id || 0),
+      sceneKey: asText(row.scene_key),
       route: asText(row.route),
       reason: asText(row.reason),
       authority: asText(row.authority),

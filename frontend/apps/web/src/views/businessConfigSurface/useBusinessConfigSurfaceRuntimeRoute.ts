@@ -1,35 +1,33 @@
 import { computed, type ComputedRef, type Ref } from 'vue';
 import type { Router } from 'vue-router';
 import type { BusinessConfigCoverageScanItem } from '../../api/businessConfig';
+import { buildPagePath, resolveScenePageKey } from '../../app/contracts/v2/pageEntry';
 
-type RuntimeTarget = { path: string; query: Record<string, string> };
+type RuntimeTarget = { path: string; query: Record<string, string>; sceneKey: string };
 
 type UseBusinessConfigSurfaceRuntimeRouteOptions = {
   router: Router;
   selectedRuntimeRoute: Ref<BusinessConfigCoverageScanItem['runtime_route'] | null>;
-  selectedCoverageRow: ComputedRef<BusinessConfigCoverageScanItem | undefined>;
-  scopeAction: ComputedRef<number | undefined>;
 };
 
 /**
  * The "open the real page" target. The workbench only ever links to the
- * record's own route; when the scan has no runtime route it falls back to the
- * scope action, never to a page the operator did not select.
+ * record's own Scene page; when the scan has no effective Scene identity the
+ * target stays empty instead of falling back to a native Action route.
  */
 export function useBusinessConfigSurfaceRuntimeRoute(options: UseBusinessConfigSurfaceRuntimeRouteOptions) {
   const runtimeRouteTarget: ComputedRef<RuntimeTarget> = computed(() => {
     const runtimeRoute = options.selectedRuntimeRoute.value || {};
     const runtimePath = String(runtimeRoute.path || '').trim();
+    const runtimeQuery = runtimeRoute.query || {};
+    const sceneKey = String(runtimeRoute.scene_key || resolveScenePageKey(runtimePath)).trim();
+    if (sceneKey) {
+      return { path: buildPagePath(sceneKey, runtimeQuery), query: runtimeQuery, sceneKey };
+    }
     if (runtimePath && !runtimePath.startsWith('/admin/business-config')) {
-      return { path: runtimePath, query: runtimeRoute.query || {} };
+      return { path: runtimePath, query: runtimeQuery, sceneKey: '' };
     }
-    if (options.scopeAction.value) {
-      const query: Record<string, string> = {};
-      const menuId = String(options.selectedCoverageRow.value?.runtime_route?.query?.menu_id || '').trim();
-      if (menuId) query.menu_id = menuId;
-      return { path: `/a/${options.scopeAction.value}`, query };
-    }
-    return { path: '', query: {} };
+    return { path: '', query: {}, sceneKey: '' };
   });
   const runtimeRouteHref = computed(() => (
     runtimeRouteTarget.value.path

@@ -914,11 +914,8 @@ class ProductPageHeaderGuardTest(unittest.TestCase):
             value = real(path, *args, **kwargs)
             if path.name == "index.ts" and path.parent.name == "router":
                 return value.replace(
-                    "name: 'api-key-management', component:",
-                    "name: 'api-key-management', pageHeadingOwnerRemoved: true, component:",
-                ).replace(
-                    "meta: { layout: 'shell', pageHeadingOwner: 'content' } },\n    { path: '/a/:actionId'",
-                    "meta: { layout: 'shell' } },\n    { path: '/a/:actionId'",
+                    "name: 'api-key-management', component: () => import('../views/ApiKeyManagementView.vue'), meta: { layout: 'shell', pageHeadingOwner: 'content' }",
+                    "name: 'api-key-management', component: () => import('../views/ApiKeyManagementView.vue'), meta: { layout: 'shell' }",
                 )
             return value
 

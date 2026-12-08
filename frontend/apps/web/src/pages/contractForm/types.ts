@@ -33,6 +33,8 @@ export type ContractAction = {
   targetModel: string;
   context: Record<string, unknown>;
   domainRaw: string;
+  entryTarget?: Record<string, unknown>;
+  sceneKey?: string;
   target: string;
   url: string;
   enabled: boolean;

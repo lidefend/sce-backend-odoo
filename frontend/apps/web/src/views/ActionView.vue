@@ -908,7 +908,7 @@ import { createScopedPreferenceRuntime, enqueuePreferenceWrite } from '../app/ru
 import { currentContextEpoch } from '../app/contextEpoch';
 import { executeButton } from '../api/executeButton';
 import { trackUsageEvent } from '../api/usage';
-import { resolveAction } from '../app/resolvers/actionResolver';
+import { resolveAction, resolveActionFromContract } from '../app/resolvers/actionResolver';
 import { resolveMenuAction } from '../app/resolvers/menuResolver';
 import { loadActionContractStore } from '../api/contract';
 import { config } from '../config';
@@ -1147,7 +1147,7 @@ import {
   normalizeActionViewRouteQuery,
   resolveActionViewRouteSnapshot,
   buildActionViewSyncedRouteQuery,
-  buildModelFormRouteTarget,
+  buildScenePageRouteTarget,
   buildPathRouteTarget,
   buildWorkbenchRouteTarget,
 } from '../app/runtime/actionViewRouteRuntime';
@@ -1181,6 +1181,8 @@ import {
   resolveActionViewType,
 } from '../app/runtime/actionViewMetaRuntime';
 import { usePageContract } from '../app/pageContract';
+import { usePageContractBootstrap } from '../app/contracts/v2/pageEntry';
+import { buildPageRouteTarget } from '../app/contracts/v2/pageEntry';
 import { executePageContractAction } from '../app/pageContractActionRuntime';
 import { resolvePageMode } from '../app/pageMode';
 import { useActionViewStrictContractBundle } from '../app/contracts/actionViewStrictContract';
@@ -1225,6 +1227,8 @@ import {
 } from '../app/actionViewRouteLeaseCore.js';
 const route = useRoute();
 const router = useRouter();
+const pageContractBootstrap = usePageContractBootstrap();
+let consumedPageContractBootstrapKey = '';
 const session = useSessionStore();
 const RECORD_CONTEXT_CHANGED_EVENT = 'sc:record-context-changed';
 const {
@@ -1238,17 +1242,19 @@ const pageSectionTagIs = pageContract.sectionTagIs;
 let latestLoadGeneration = 0;
 let loadPageInvoker: (loadGeneration: number) => Promise<void> = async () => {};
 function requestLoadPage(): Promise<void> { latestLoadGeneration += 1; return loadPageInvoker(latestLoadGeneration); }
-function currentActionActivityRouteKey(): string { return buildActionActivityRouteKey({ actionId: route.params.actionId, queryActionId: route.query.action_id, menuId: route.query.menu_id }); }
+function currentActionActivityRouteKey(): string {
+  return buildActionActivityRouteKey({
+    actionId: pageContractBootstrap?.value?.actionId,
+    menuId: pageContractBootstrap?.value?.menuId,
+  });
+}
 function settleCurrentActionActivityPage(requestedRouteFullPath: string): void {
-  if (!isComponentActive.value || route.name !== 'action' || route.fullPath !== requestedRouteFullPath
+  if (!isComponentActive.value || route.name !== 'page' || route.fullPath !== requestedRouteFullPath
     || status.value === 'idle' || status.value === 'loading') return;
-  session.settleActionActivityPage(resolveCurrentRouteActionId(), Number(route.query.menu_id || 0));
+  session.settleActionActivityPage(resolveCurrentRouteActionId(), Number(pageContractBootstrap?.value?.menuId || 0));
 }
 function resolveCurrentRouteActionId(): number {
-  const fromParam = Number(route.params.actionId || 0);
-  if (Number.isFinite(fromParam) && fromParam > 0) return fromParam;
-  const fromQuery = Number(route.query.action_id || 0);
-  return Number.isFinite(fromQuery) && fromQuery > 0 ? fromQuery : 0;
+  return Number(pageContractBootstrap?.value?.actionId || 0);
 }
 let clearSelectionInvoker: () => void = () => {};
 function clearSelection(): void { clearSelectionInvoker(); }
@@ -1268,7 +1274,7 @@ const status = ref<'idle' | 'loading' | 'ok' | 'empty' | 'error'>('idle');
 const isComponentActive = ref(true);
 const instanceActivityRouteKey = ref(currentActionActivityRouteKey());
 const instanceRouteActionId = ref(resolveCurrentRouteActionId());
-const instanceRouteMenuId = ref(Number(route.query.menu_id || 0));
+const instanceRouteMenuId = ref(Number(pageContractBootstrap?.value?.menuId || 0));
 const instanceRouteQueryMap = ref<Record<string, unknown>>(normalizeActionViewRouteQuery(route.query));
 const routeQueryMap = computed<Record<string, unknown>>(() => instanceRouteQueryMap.value);
 const retainedRouteFullPath = ref('');
@@ -1317,7 +1323,7 @@ const groupRuntimeCapsule = createActionViewGroupRuntimeCapsule();
 function captureInstanceRouteSnapshot(): boolean {
   if (!shouldCaptureActionViewRouteLease(instanceActivityRouteKey.value, currentActionActivityRouteKey())) return false;
   instanceRouteActionId.value = resolveCurrentRouteActionId();
-  instanceRouteMenuId.value = Number(route.query.menu_id || 0);
+  instanceRouteMenuId.value = Number(pageContractBootstrap?.value?.menuId || 0);
   instanceRouteQueryMap.value = normalizeActionViewRouteQuery(route.query);
   return true;
 }
@@ -1419,7 +1425,7 @@ type ContractActionGroupRaw = {
   overflow_actions?: Array<Record<string, unknown>>;
   overflow_count?: number;
 };
-const actionId = computed(() => instanceRouteActionId.value);
+const actionId = computed(() => instanceRouteActionId.value || Number(pageContractBootstrap?.value?.actionId || 0));
 const actionMeta = computed(() => session.currentAction);
 function resolveActionCollectionScopeContext(): Record<string, unknown> {
   const meta = actionMeta.value as Record<string, unknown> | null;
@@ -1428,8 +1434,8 @@ function resolveActionCollectionScopeContext(): Record<string, unknown> {
     ? { ...(requestContext as Record<string, unknown>) }
     : {};
 }
-const menuId = computed(() => instanceRouteMenuId.value);
-const keepSceneRoute = computed(() => String(route.name || '').toLowerCase() === 'scene');
+const menuId = computed(() => instanceRouteMenuId.value || Number(pageContractBootstrap?.value?.menuId || 0));
+const keepSceneRoute = computed(() => ['page', 'scene'].includes(String(route.name || '').toLowerCase()));
 const sceneKey = computed(() => {
   const actionSceneKey =
     findActionMeta(session.menuTree, actionId.value)?.scene_key
@@ -1538,7 +1544,7 @@ function handleSceneBlockAction(payload: { action?: { target?: Record<string, un
   }
   const sceneKey = String(target.scene_key || '').trim();
   if (sceneKey) {
-    void router.push({ name: 'scene', params: { sceneKey } });
+    void router.push(buildPageRouteTarget(sceneKey) as never);
   }
 }
 watch(
@@ -1793,13 +1799,11 @@ async function openCreateRecordForTarget() {
   const entry = resolveCollectionCreateEntry(actionContract.value);
   const targetModel = String(entry.target.model || '').trim();
   if (!targetModel || !canCreateRecord.value) return;
-  await router.push({
-    path: `/f/${encodeURIComponent(targetModel)}/new`,
-    query: {
-      ...resolveCarryQuery({}),
-      ...(sceneKey.value ? { scene_key: sceneKey.value } : {}),
-    },
-  } as never);
+  const targetSceneKey = String(entry.target.scene_key || sceneKey.value || '').trim();
+  await router.push(buildPageRouteTarget(targetSceneKey, {
+    ...resolveCarryQuery({}),
+    render_profile: 'create',
+  }) as never);
 }
 
 async function openCreateRecord() {
@@ -1810,7 +1814,11 @@ async function openCreateRecord() {
     const targetActionId = toPositiveInt(entry.target.action_id);
     const targetMenuId = toPositiveInt(entry.target.menu_id);
     if (!targetActionId || !targetMenuId) return;
-    openHierarchyAction({ action_id: targetActionId, menu_id: targetMenuId });
+    openHierarchyAction({
+      action_id: targetActionId,
+      menu_id: targetMenuId,
+      scene_key: String(entry.target.scene_key || '').trim(),
+    });
     return;
   }
   if (targetType !== 'record_create') return;
@@ -2310,7 +2318,7 @@ function applyRoutePatchAndReload(patch: Record<string, unknown>): void {
 }
 
 function updateActivityRuntimeQueryFromRoute(): void {
-  if (route.name !== 'action') return;
+  if (route.name !== 'page') return;
   const nextFieldFilter = parseActionViewFieldFilter(route.query.field_filter);
   if (!sameActionViewFieldFilter(activeCustomFilter.value, nextFieldFilter)) {
     activeCustomFilter.value = nextFieldFilter;
@@ -2532,19 +2540,26 @@ const {
   pageActionTarget,
 });
 
-function openHierarchyAction(action: { key?: string; action_id?: number; menu_id?: number; route?: string }) {
+function openHierarchyAction(action: {
+  key?: string;
+  action_id?: number;
+  menu_id?: number;
+  route?: string;
+  scene_key?: string;
+}) {
   const routePath = String(action.route || '').trim();
   if (routePath) {
     void router.push(routePath);
     return;
   }
+  const targetSceneKey = String(action.scene_key || '').trim();
+  if (targetSceneKey) {
+    void router.push(buildPageRouteTarget(targetSceneKey, resolveWorkspaceContextQuery()) as never);
+    return;
+  }
   const targetActionId = toPositiveInt(action.action_id);
   if (targetActionId) {
-    void router.push({
-      name: 'action',
-      params: { actionId: targetActionId },
-      query: { ...resolveWorkspaceContextQuery(), menu_id: toPositiveInt(action.menu_id) || undefined },
-    });
+    void router.push(buildPageRouteTarget(sceneKey.value, resolveWorkspaceContextQuery()) as never);
     return;
   }
   if (action.key) void executeHeaderAction(action.key);
@@ -2592,7 +2607,12 @@ const { runContractAction } = useActionViewActionRuntime({
     if (fromContract) return fromContract;
     return null;
   },
-  resolveOpenNavigation: (input) => resolveContractActionOpenNavigation({ actionId: input.actionId, url: input.url }),
+  resolveOpenNavigation: (input) => resolveContractActionOpenNavigation({
+    actionId: input.actionId,
+    url: input.url,
+    entryTarget: input.entryTarget,
+    sceneKey: input.sceneKey,
+  }),
   buildRouteTarget: (navigation) => buildContractActionRouteTarget({
     nextActionId: typeof navigation === 'number' ? navigation : navigation.nextActionId,
     entryTarget: typeof navigation === 'number' ? null : navigation.entryTarget,
@@ -2830,22 +2850,41 @@ const {
     currentPreferredViewModeRaw: preferredViewMode.value,
     buildWorkbenchRouteTarget,
     resolveWorkbenchQuery,
-    buildModelFormRouteTarget,
+  buildScenePageRouteTarget,
     resolveCarryQuery,
     extractActionResId,
-    resolveAction: (menuTree, nextActionId, currentAction) => resolveAction(
-      menuTree,
-      nextActionId,
-      { ...(currentAction || {}), menu_id: menuId.value || currentAction?.menu_id },
-      {
-        sceneKey: sceneKey.value || undefined,
-        menuId: menuId.value || currentAction?.menu_id,
-        viewType: String(routeQueryMap.value.view_mode || '').trim() || undefined,
-        contextRaw: String(routeQueryMap.value.context_raw || '').trim() || undefined,
-        previewToken: String(routeQueryMap.value.preview_token || '').trim() || undefined,
-        previewRoleKey: String(routeQueryMap.value.preview_role_key || '').trim() || undefined,
-      },
-    ),
+    resolveAction: (menuTree, nextActionId, currentAction) => {
+      const bootstrap = pageContractBootstrap?.value;
+      const bootstrapKey = bootstrap
+        ? `${bootstrap.sceneKey}|${bootstrap.traceId}|${bootstrap.actionId}`
+        : '';
+      if (
+        bootstrap?.store
+        && bootstrapKey !== consumedPageContractBootstrapKey
+      ) {
+        consumedPageContractBootstrapKey = bootstrapKey;
+        return Promise.resolve(resolveActionFromContract(
+          menuTree,
+          bootstrap.actionId || Number(nextActionId || 0),
+          { ...(currentAction || {}), menu_id: menuId.value || currentAction?.menu_id },
+          bootstrap.store,
+          menuId.value || currentAction?.menu_id,
+        ));
+      }
+      return resolveAction(
+        menuTree,
+        nextActionId,
+        { ...(currentAction || {}), menu_id: menuId.value || currentAction?.menu_id },
+        {
+          sceneKey: sceneKey.value || undefined,
+          menuId: menuId.value || currentAction?.menu_id,
+          viewType: String(routeQueryMap.value.view_mode || '').trim() || undefined,
+          contextRaw: String(routeQueryMap.value.context_raw || '').trim() || undefined,
+          previewToken: String(routeQueryMap.value.preview_token || '').trim() || undefined,
+          previewRoleKey: String(routeQueryMap.value.preview_role_key || '').trim() || undefined,
+        },
+      );
+    },
     setActionMeta: (meta: Record<string, unknown>) => session.setActionMeta(meta),
     resolveContractViewMode,
     resolveActionViewType,

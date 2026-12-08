@@ -186,6 +186,7 @@ export function buildContractFormActions(params: {
     const payload = parseMaybeJsonRecord(row.payload);
     const protocol = normalizeSceneActionProtocol(row);
     const targetRaw = parseMaybeJsonRecord(row.target);
+    const declaredEntryTarget = parseMaybeJsonRecord(targetRaw.entry_target || targetRaw.entryTarget);
     const effectiveKind = protocol?.mutation ? 'mutation' : normalizeActionKind(row.kind);
     const presentation = parseMaybeJsonRecord(row.presentation);
     // The action contract owns presentation placement explicitly. In
@@ -304,6 +305,14 @@ export function buildContractFormActions(params: {
         : String(row.target_model || row.model || params.model || '').trim(),
       context: parseMaybeJsonRecord(payload.context_raw),
       domainRaw: String(payload.domain_raw || '').trim(),
+      entryTarget: Object.keys(declaredEntryTarget).length ? declaredEntryTarget : undefined,
+      sceneKey: String(
+        targetRaw.scene_key
+        || targetRaw.sceneKey
+        || declaredEntryTarget.scene_key
+        || row.scene_key
+        || '',
+      ).trim() || undefined,
       target: String(payload.target || targetRaw.target || '').trim(),
       url: openUrl,
       actionSemantics: normalizeActionSemantics({

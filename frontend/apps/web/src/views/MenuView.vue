@@ -52,6 +52,7 @@ import { executePageContractAction } from '../app/pageContractActionRuntime';
 import { buildCanonicalSceneRouteTarget, buildEntryTargetRouteTarget } from '../app/routeQuery';
 import { getSceneByKey } from '../app/resolvers/sceneRegistry';
 import { isBusinessConfigurationAction, isMenuConfigurationAction, resolveActionWebRoute, resolveActionWebRouteQuery } from '../services/action_service';
+import { contractGapError } from '../app/contract/contractGap';
 
 const route = useRoute();
 const router = useRouter();
@@ -147,12 +148,11 @@ async function resolve() {
         }) as never);
         return;
       }
-      await router.replace({
-        name: 'action',
-        params: { actionId: result.meta.action_id },
-        query: resolveMenuCarryQuery(result.meta, { menu_id: menuId, action_id: result.meta.action_id }),
-      });
-      return;
+      throw contractGapError({
+        kind: 'contract_defect',
+        missing: 'menu.entry_target.scene_key',
+        requiredDeclarationLayer: 'P0:smart_core:navigation_entry_target',
+      }, `菜单 ${menuId} 缺少已生效场景入口`);
     }
     if (result.kind === 'redirect') {
       if (result.target.entry_target) {
@@ -205,15 +205,11 @@ async function resolve() {
           });
           return;
         }
-        if (result.target.meta) {
-          session.setActionMeta(result.target.meta);
-        }
-        await router.replace({
-          name: 'action',
-          params: { actionId: result.target.action_id },
-          query: resolveMenuCarryQuery(result.target.meta, { menu_id: result.target.menu_id, action_id: result.target.action_id }),
-        });
-        return;
+        throw contractGapError({
+          kind: 'contract_defect',
+          missing: 'menu.redirect.entry_target.scene_key',
+          requiredDeclarationLayer: 'P0:smart_core:navigation_entry_target',
+        }, `菜单重定向 ${result.target.action_id} 缺少已生效场景入口`);
       }
     }
     if (result.kind === 'group' || (result.kind === 'broken' && result.reason === 'menu has no action')) {

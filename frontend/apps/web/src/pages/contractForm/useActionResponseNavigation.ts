@@ -117,17 +117,11 @@ export function useActionResponseNavigation(params: {
       return await pushResultTarget(target as never, result, owner) ? true : 'invalidated';
     }
     if (nextActionId) {
-      const target = {
-        name: 'action',
-        params: { actionId: String(nextActionId) },
-        query: navQuery(resultRecord, { action_id: nextActionId }),
-      };
-      grantButtonNavigationAuthority(
-        nextActionId,
-        params.router.resolve(target as never).fullPath,
-      );
-      const navigated = await pushResultTarget(target as never, result, owner);
-      return navigated ? true : 'invalidated';
+      throw contractGapError({
+        kind: 'contract_defect',
+        missing: 'action_response.entry_target.scene_key',
+        requiredDeclarationLayer: 'P0:smart_core:navigation_entry_target',
+      }, `动作响应 ${nextActionId} 缺少已生效场景入口`);
     }
     return false;
   }

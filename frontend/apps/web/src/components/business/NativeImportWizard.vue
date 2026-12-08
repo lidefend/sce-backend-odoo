@@ -5,7 +5,7 @@
     :busy="busy"
     :title="labels.title"
     :close-label="labels.cancel_label"
-    panel-class="native-import-wizard" data-dialog-purpose="native-import" @close="cancel">
+    panel-class="native-import-wizard" data-dialog-purpose="native-import" data-state="interactive" @close="cancel">
     <template v-if="completed">
       <h3>{{ labels.result_label }}</h3>
       <p>{{ labels.imported_label }}：{{ completed.imported_count }}</p>

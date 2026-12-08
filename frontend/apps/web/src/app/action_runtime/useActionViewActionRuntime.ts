@@ -34,6 +34,8 @@ type ContractActionButtonLike = {
   executionScope?: string;
   url?: string;
   target?: string;
+  entryTarget?: Dict;
+  sceneKey?: string;
   mutation?: MutationPayload;
   model?: string;
   context?: Dict;
@@ -87,7 +89,12 @@ type UseActionViewActionRuntimeOptions = {
   sessionLoadAppInit: () => Promise<void>;
   recordIntentTrace: (payload: { intent: string; writeMode: string; latencyMs?: number }) => void;
   resolveActionContextRecordId: () => number | null;
-  resolveOpenNavigation: (input: { actionId?: number; url?: string }) => { kind: 'action' | 'url' | 'none'; actionId?: number; url: string };
+  resolveOpenNavigation: (input: {
+    actionId?: number;
+    url?: string;
+    entryTarget?: Dict;
+    sceneKey?: string;
+  }) => { kind: 'action' | 'url' | 'none'; actionId?: number; url: string; entryTarget?: Dict };
   buildRouteTarget: (input: number | ContractActionResponseNavigation) => unknown;
   routerPush: (target: unknown) => Promise<unknown>;
   resolveNavigationUrl: (url: string) => string;
@@ -170,9 +177,17 @@ export function useActionViewActionRuntime(options: UseActionViewActionRuntimeOp
     const kind = String(action.kind || '').trim();
     const selection = action.selection || 'none';
     if (kind === 'open') {
-      const openNavigation = options.resolveOpenNavigation({ actionId: action.actionId, url: action.url });
+      const openNavigation = options.resolveOpenNavigation({
+        actionId: action.actionId,
+        url: action.url,
+        entryTarget: action.entryTarget,
+        sceneKey: action.sceneKey,
+      });
       if (openNavigation.kind === 'action' && openNavigation.actionId) {
-        await options.routerPush(options.buildRouteTarget(openNavigation.actionId));
+        await options.routerPush(options.buildRouteTarget({
+          nextActionId: openNavigation.actionId,
+          entryTarget: openNavigation.entryTarget || null,
+        }));
         return;
       }
       if (openNavigation.kind === 'url') {

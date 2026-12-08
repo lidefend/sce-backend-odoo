@@ -25,7 +25,7 @@ Generated from repository source files. This report is informational during the 
 | 4543 | Python source | `addons/smart_core/handlers/ui_contract_v2.py` |
 | 4538 | TypeScript source | `frontend/apps/web/src/app/contracts/v2/schema.ts` |
 | 3967 | Python source | `scripts/ops/daily_runtime_database_duty.py` |
-| 3831 | Vue source | `frontend/apps/web/src/views/ActionView.vue` |
+| 3829 | Vue source | `frontend/apps/web/src/views/ActionView.vue` |
 | 3789 | Python source | `addons/smart_construction_core/models/core/payment_request.py` |
 | 3727 | Python source | `addons/smart_construction_core/tests/test_p0_state_closure.py` |
 | 3664 | Python source | `addons/smart_core/handlers/form_field_configuration.py` |
@@ -305,7 +305,7 @@ Generated from repository source files. This report is informational during the 
 | 4543 | split_plan_required | Python source | `addons/smart_core/handlers/ui_contract_v2.py` |
 | 4538 | split_plan_required | TypeScript source | `frontend/apps/web/src/app/contracts/v2/schema.ts` |
 | 3967 | split_plan_required | Python source | `scripts/ops/daily_runtime_database_duty.py` |
-| 3831 | split_plan_required | Vue source | `frontend/apps/web/src/views/ActionView.vue` |
+| 3829 | split_plan_required | Vue source | `frontend/apps/web/src/views/ActionView.vue` |
 | 3789 | split_plan_required | Python source | `addons/smart_construction_core/models/core/payment_request.py` |
 | 3727 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_p0_state_closure.py` |
 | 3664 | split_plan_required | Python source | `addons/smart_core/handlers/form_field_configuration.py` |

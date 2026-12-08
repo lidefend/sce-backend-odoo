@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-explicit-any, prefer-const */
+/* eslint-disable prefer-const */
 import { computed, type ComputedRef, type Ref } from 'vue';
 import { contractGapError } from '../../app/contract/contractGap';
 import type { FieldDescriptor } from '@sc/schema';
@@ -24,7 +24,7 @@ import { fieldType } from './fieldUtils';
 // 主从关系（one2many）每页记录数是契约声明事实（relation_entry.page_size），
 // 由 relationDescriptor 原样投影，渲染层严格消费，前端不再自造默认值。
 import { relationEntry } from './relationDescriptor';
-import type { LayoutNode, LowCodeFieldSize } from './types';
+import type { LayoutNode, LowCodeFieldSize, RelationOption } from './types';
 
 export function resolveRecordFormFieldWidget(descriptor: FieldDescriptor): string {
   const canonical = String(descriptor.widgetType || '').trim().toLowerCase();
@@ -50,10 +50,11 @@ export function useRecordFormFieldSchemas(context: {
   effectiveFieldSize:(name:string)=>LowCodeFieldSize; rememberFormConfigFieldLabel:(name:string,label:string)=>void;
   fieldOrderPreviewActive:Ref<boolean>; fieldOrderDraft:Ref<string[]>; formData:Record<string,unknown>;
   isFieldVisible:(name:string)=>boolean; contractVisibleFields:ComputedRef<string[]>; coreFieldNames:ComputedRef<string[]>;
-  advancedFieldNames:ComputedRef<string[]>; evaluatePolicyContext:ComputedRef<any>; runtimeFieldStates:ComputedRef<Record<string,any>>;
+  advancedFieldNames:ComputedRef<string[]>; evaluatePolicyContext:ComputedRef<unknown>;
+  runtimeFieldStates:ComputedRef<Record<string,{invisible:boolean;readonly:boolean;required:boolean}>>;
   validationErrors:Ref<string[]>;
   validationFieldErrors:Ref<Record<string,BusinessFieldError>>; model:ComputedRef<string>;
-  relationOptionsForField:(name:string)=>any[]; relationCreateMode:(descriptor?:FieldDescriptor)=>'none'|'quick'|'page'|'dialog';
+  relationOptionsForField:(name:string)=>RelationOption[]; relationCreateMode:(descriptor?:FieldDescriptor)=>'none'|'quick'|'page'|'dialog';
   relationInlineCreate:(descriptor?:FieldDescriptor)=>{enabled:boolean;createOnNoMatch:boolean;nameField:string;match?:string};
   relationKeyword:(name:string)=>string; canOpenRelationRecordForm:(name:string,descriptor?:FieldDescriptor)=>boolean;
   relationUiLabel:(descriptor:FieldDescriptor|undefined,key:string,fallback?:string)=>string;
@@ -90,7 +91,7 @@ export function useRecordFormFieldSchemas(context: {
   };
   const v2FieldValue=(name:string)=>{const key=String(name||'').trim();if(!key||!context.v2ContractStore.value?.widgetsByFieldCode.has(key))return{found:false,value:undefined};
     const source=resolveContractV2ValueSource(context.v2ContractStore.value).values;if(!Object.prototype.hasOwnProperty.call(source,key))return{found:false,value:undefined};return{found:true,value:source[key]};};
-  let buildSectionFieldSchemas:(fields:any[])=>FormSectionFieldSchema[];
+  let buildSectionFieldSchemas:(fields:LayoutNode[])=>FormSectionFieldSchema[];
   const nativeFieldSchemasForNodes=(nodes:NativeFormLayoutNode[])=>buildNativeFieldSchemas({
     nodes:nodes as NativeLayoutLikeNode[],
     mapNode:(node,index)=>nativeLayoutNodeToFieldNode(node as NativeFormLayoutNode,index),
@@ -118,7 +119,7 @@ export function useRecordFormFieldSchemas(context: {
     // changes (e.g. a many2one selection must reflect its label in the input;
     // otherwise the rendered control keeps the stale pre-change value).
     void Object.keys(context.formData).map((key)=>context.formData[key]);
-    const pageClass = String((context.v2ContractStore.value as any)?.snapshot?.pageComposition?.class || '').trim();
+    const pageClass = String(context.v2ContractStore.value?.snapshot?.pageComposition?.class || '').trim();
     if (pageClass === 'formal') {
       // Formal pages render from the native container tree; legacy layout nodes
       // must not produce a second visible field projection.

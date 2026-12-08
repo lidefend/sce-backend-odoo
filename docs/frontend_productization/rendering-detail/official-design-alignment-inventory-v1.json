@@ -14,7 +14,7 @@
     "task/workspace authority",
     "P3 low-code designer styling"
   ],
-  "inputDigest": "4e10ab72324a08a9bc9cfb9253057718bac1cf28d5551fa6534a9785cb61c38e",
+  "inputDigest": "410d842cd7c8cb5fd3313cb4141c1a1af8e5d34e615aee6d1ae43e33b2d3b7f8",
   "internalVendorSelectorGaps": [],
   "productAppearanceVariants": [
     {
@@ -96,9 +96,32 @@
       "status": "registered_product_variance"
     },
     {
+      "appearance": "calendar-event",
+      "consumers": [
+        "frontend/apps/web/src/components/design-system/ScButton.vue",
+        "frontend/apps/web/src/pages/CalendarPage.vue"
+      ],
+      "selectors": [
+        ".sc-btn[data-appearance='calendar-event']",
+        ".sc-btn[data-appearance='calendar-event'] .calendar-event-time",
+        ".sc-btn[data-appearance='calendar-event'] .sc-btn__content",
+        ".sc-btn[data-appearance='calendar-event'] strong",
+        ".sc-btn[data-appearance='calendar-event'][data-color-index='1']",
+        ".sc-btn[data-appearance='calendar-event'][data-color-index='2']",
+        ".sc-btn[data-appearance='calendar-event'][data-color-index='3']",
+        ".sc-btn[data-appearance='calendar-event'][data-color-index='4']",
+        ".sc-btn[data-appearance='calendar-event'][data-color-index='5']",
+        ".sc-btn[data-appearance='calendar-event'][data-color-index='6']",
+        ".sc-btn[data-appearance='calendar-event'][data-color-index='7']"
+      ],
+      "status": "registered_product_variance"
+    },
+    {
       "appearance": "collection",
       "consumers": [
         "frontend/apps/web/src/app/contracts/actionViewSurfaceContract.ts",
+        "frontend/apps/web/src/app/contracts/v2/pageEntry.ts",
+        "frontend/apps/web/src/app/contracts/v2/runtime.ts",
         "frontend/apps/web/src/app/contracts/v2/schema.ts",
         "frontend/apps/web/src/app/contracts/v2/types.ts",
         "frontend/apps/web/src/app/presentation/productPageHeader.ts",
@@ -107,6 +130,7 @@
         "frontend/apps/web/src/app/runtime/actionViewCollectionCapabilityRuntime.ts",
         "frontend/apps/web/src/components/design-system/ScTable.vue",
         "frontend/apps/web/src/components/product-page-patterns/CollectionPattern.vue",
+        "frontend/apps/web/src/pages/ContractPageRoute.vue",
         "frontend/apps/web/src/pages/ListPage.vue",
         "frontend/apps/web/src/pages/contractForm/useCreatedRecordNavigationRuntime.ts",
         "frontend/apps/web/src/views/ActionView.vue"
@@ -301,8 +325,7 @@
         "frontend/apps/web/src/components/design-system/ScButton.vue",
         "frontend/apps/web/src/components/product-shell/ProductScenarioNavigation.vue",
         "frontend/apps/web/src/components/professional-fields/ProfessionalMany2oneFieldControl.vue",
-        "frontend/apps/web/src/layouts/AppShell.vue",
-        "frontend/apps/web/src/views/ActionView.vue"
+        "frontend/apps/web/src/layouts/AppShell.vue"
       ],
       "selectors": [
         ".global-message__conversation.sc-btn[data-appearance='menu-item']",
@@ -384,7 +407,6 @@
         "frontend/apps/web/src/views/LoginView.vue",
         "frontend/apps/web/src/views/MenuView.vue",
         "frontend/apps/web/src/views/PlaceholderView.vue",
-        "frontend/apps/web/src/views/SceneView.vue",
         "frontend/apps/web/src/views/WorkbenchView.vue"
       ],
       "selectors": [
@@ -566,7 +588,6 @@
       "consumers": [
         "frontend/apps/web/src/components/design-system/ScButton.vue",
         "frontend/apps/web/src/pages/ActivityPage.vue",
-        "frontend/apps/web/src/views/SceneView.vue",
         "frontend/apps/web/src/views/WorkbenchView.vue"
       ],
       "selectors": [
@@ -583,8 +604,7 @@
         "frontend/apps/web/src/components/product-list/CollectionFilterChip.vue",
         "frontend/apps/web/src/components/product-list/CollectionGroupHeader.vue",
         "frontend/apps/web/src/components/scene/SceneBlocksRenderer.vue",
-        "frontend/apps/web/src/views/ActionView.vue",
-        "frontend/apps/web/src/views/SceneView.vue"
+        "frontend/apps/web/src/views/ActionView.vue"
       ],
       "selectors": [
         ".sc-btn[data-appearance='toolbar-chip']",
@@ -671,8 +691,7 @@
         "frontend/apps/web/src/stores/session.ts",
         "frontend/apps/web/src/stores/sessionPersistence.ts",
         "frontend/apps/web/src/views/MyWorkView.vue",
-        "frontend/apps/web/src/views/PlaceholderView.vue",
-        "frontend/apps/web/src/views/SceneView.vue"
+        "frontend/apps/web/src/views/PlaceholderView.vue"
       ],
       "selectors": [
         "[data-semantic-component='ScDialog'][data-appearance='workspace']",
@@ -684,11 +703,11 @@
   "schemaVersion": "frontend.official-design-alignment.inventory.v1",
   "scope": "formal P0/P1 frontend TDesign driver and product adapter styling",
   "summary": {
-    "formalStyleSourceCount": 238,
+    "formalStyleSourceCount": 236,
     "internalVendorSelectorGapCount": 0,
     "officialPublicTokenCount": 240,
     "orphanedProductAppearanceVariantCount": 0,
-    "productAppearanceVariantCount": 42,
+    "productAppearanceVariantCount": 43,
     "projectPublicTokenOverrideCount": 52,
     "unknownProjectTokenOverrideCount": 0,
     "visualLiteralGapCount": 0

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from pathlib import Path
 import json
+import re
 import sys
 import argparse
 from xml.etree import ElementTree as ET
@@ -12,7 +13,9 @@ VIEWS_DIR = ROOT / "frontend/apps/web/src/views"
 APP_SHELL = ROOT / "frontend/apps/web/src/layouts/AppShell.vue"
 MENU_TREE = ROOT / "frontend/apps/web/src/components/MenuTree.vue"
 ROUTER = ROOT / "frontend/apps/web/src/router/index.ts"
+FRONTEND_SRC = ROOT / "frontend/apps/web/src"
 CONTRACT_FORM_ROUTE = ROOT / "frontend/apps/web/src/pages/ContractFormRoute.vue"
+CONTRACT_PAGE_ROUTE = ROOT / "frontend/apps/web/src/pages/ContractPageRoute.vue"
 
 REPORT_JSON = ROOT / "artifacts/backend/frontend_page_contract_boundary_report.json"
 REPORT_MD = ROOT / "docs/audit/frontend_page_contract_boundary_report.md"
@@ -22,6 +25,16 @@ CONFIGURATION_FACT_FILES = (
     ROOT / "addons/smart_construction_core/views/support/enterprise_initialization_views.xml",
     ROOT / "addons/smart_construction_scene/views/enterprise_scenario_activation_views.xml",
 )
+
+PRODUCT_ROUTE_NAME = re.compile(r"\bname\s*:\s*['\"](?:action|model-form|record|scene)['\"]")
+LEGACY_PRODUCT_PATH = re.compile(r"['\"`]/(?:a|f|r)/")
+SCENE_HOME_PATH = re.compile(r"['\"`]/s/")
+SCENE_HOME_ALLOWED_FILES = {
+    "router/index.ts",
+    "stores/session.ts",
+    "app/resolvers/sceneRegistry.ts",
+    "app/action_runtime/useActionViewActionMetaRuntime.ts",
+}
 
 
 def _read(path: Path) -> str:
@@ -38,6 +51,34 @@ def _check_forbidden(text: str, tokens: list[str], scope: str, errors: list[str]
     for token in tokens:
         if token in text:
             errors.append(f"{scope}: forbidden token present: {token}")
+
+
+def _check_single_product_page_ingress(errors: list[str]) -> None:
+    for path in sorted(FRONTEND_SRC.rglob("*")):
+        if not path.is_file() or path.suffix not in {".ts", ".vue"}:
+            continue
+        relative = path.relative_to(FRONTEND_SRC).as_posix()
+        if (
+            relative.startswith("components/platform-duty/")
+            or relative == "app/businessScenarioNavigation.ts"
+            or relative.endswith(".test.ts")
+        ):
+            continue
+        text = _read(path)
+        if PRODUCT_ROUTE_NAME.search(text):
+            errors.append(
+                f"{path.relative_to(ROOT).as_posix()}: product pages must target route name 'page', "
+                "not action/model-form/record/scene"
+            )
+        if LEGACY_PRODUCT_PATH.search(text):
+            errors.append(
+                f"{path.relative_to(ROOT).as_posix()}: legacy /a, /f or /r product route is forbidden"
+            )
+        if relative not in SCENE_HOME_ALLOWED_FILES and SCENE_HOME_PATH.search(text):
+            errors.append(
+                f"{path.relative_to(ROOT).as_posix()}: /s is reserved for role-home shell routes; "
+                "business pages must use /p/:sceneKey"
+            )
 
 
 def _check_configuration_fact_boundaries(errors: list[str]) -> None:
@@ -105,6 +146,7 @@ def main() -> int:
     errors: list[str] = []
     scanned: list[str] = []
     _check_configuration_fact_boundaries(errors)
+    _check_single_product_page_ingress(errors)
 
     view_files = sorted(VIEWS_DIR.glob("*.vue"))
     expected_views = {
@@ -127,10 +169,8 @@ def main() -> int:
         "PlatformDutyView.vue",
         "ReleaseOperatorView.vue",
         "RouteErrorView.vue",
-        "SceneContractBlockGridView.vue",
         "SceneHealthView.vue",
         "ScenePackagesView.vue",
-        "SceneView.vue",
         "UsageAnalyticsView.vue",
         "WorkbenchView.vue",
     }
@@ -150,9 +190,9 @@ def main() -> int:
             router_text,
             [
                 "component: () => import('../views/HomeView.vue')",
-                "component: () => import('../views/SceneView.vue')",
                 "component: () => import('../views/ActionViewShell.vue')",
-                "component: () => import('../pages/ContractFormRoute.vue')",
+                "component: () => import('../pages/ContractPageRoute.vue')",
+                "path: '/p/:sceneKey', name: 'page'",
             ],
             "router/index.ts",
             errors,
@@ -162,26 +202,37 @@ def main() -> int:
             [
                 "component: ModelFormPage",
                 "component: ModelListPage",
+                "path: '/a/:actionId'",
+                "path: '/f/:model/:id'",
+                "path: '/r/:model/:id'",
+                "path: '/s/:sceneKey'",
             ],
             "router/index.ts",
             errors,
         )
         _check_required(
-            _read(CONTRACT_FORM_ROUTE),
+            _read(CONTRACT_PAGE_ROUTE),
             [
-                "import('./ContractFormPage.vue')",
-                '<component :is="page" v-else />',
+                "loadSceneContractV2",
+                "providePageContractBootstrap",
+                "resolvePageContractRenderKind",
+                "<ActionViewShell",
+                "<ContractFormPage",
             ],
-            "pages/ContractFormRoute.vue",
+            "pages/ContractPageRoute.vue",
             errors,
         )
         _check_forbidden(
-            _read(CONTRACT_FORM_ROUTE),
+            _read(CONTRACT_PAGE_ROUTE),
             [
-                ':key="routeIdentity"',
-                "useRoute()",
+                "name: 'action'",
+                "name: 'model-form'",
+                "name: 'record'",
+                "/a/",
+                "/f/",
+                "/r/",
             ],
-            "pages/ContractFormRoute.vue",
+            "pages/ContractPageRoute.vue",
             errors,
         )
 
@@ -315,17 +366,6 @@ def main() -> int:
             "pageSectionStyle(",
             "pageSectionTagIs(",
             "pageSectionEnabled('card', true)",
-        ],
-        "SceneView.vue": [
-            "getSceneByKey",
-            "evaluateCapabilityPolicy(",
-            "resolveVisibleActionTarget(",
-            "pageSectionEnabled(",
-            "pageSectionStyle(",
-            "pageSectionTagIs(",
-            "pageSectionEnabled('status_loading', true)",
-            "pageSectionEnabled('status_error', true)",
-            "pageSectionEnabled('status_forbidden', true)",
         ],
         "ActionView.vue": [
             "pageSectionEnabled(",
@@ -506,6 +546,7 @@ def main() -> int:
             "checked_views": len(scanned),
             "checked_layouts": 2,
             "checked_configuration_fact_files": len(CONFIGURATION_FACT_FILES),
+            "single_product_page_ingress": len(errors) == 0,
             "error_count": len(errors),
             "boundary": "all-pages-contract-driven",
         },

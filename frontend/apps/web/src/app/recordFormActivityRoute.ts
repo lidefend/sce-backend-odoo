@@ -13,7 +13,7 @@ function queryText(value: unknown): string {
 }
 
 function isCreateFormRouteName(routeName: unknown): boolean {
-  return routeName === 'record' || routeName === 'model-form';
+  return routeName === 'page';
 }
 
 /**
@@ -34,9 +34,8 @@ export function resolveCreateFormActivityRedirect(params: {
   createActivityInstanceId: () => string;
 }): CreateFormActivityRedirect | null {
   if (!isCreateFormRouteName(params.routeName)) return null;
-  const routeParams = params.routeParams && typeof params.routeParams === 'object' ? params.routeParams : {};
-  if (queryText(routeParams.id) !== 'new') return null;
   const query = params.query && typeof params.query === 'object' ? params.query as ActivityQuery : {};
+  if (queryText(query.render_profile) !== 'create') return null;
   if (queryText(query.activity_page_id)) return null;
   return {
     name: params.routeName,

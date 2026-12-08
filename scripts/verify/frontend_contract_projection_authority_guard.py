@@ -9,7 +9,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 PROJECTION = ROOT / "frontend/apps/web/src/app/contracts/v2/pageRendererProjection.ts"
-COMPOSITE_VIEW = ROOT / "frontend/apps/web/src/views/SceneContractBlockGridView.vue"
+COMPOSITE_VIEW = ROOT / "frontend/apps/web/src/pages/ContractPageRoute.vue"
 RUNTIME_SOURCES = (
     ROOT / "frontend/apps/web/src/app/contracts/v2/client.ts",
     PROJECTION,

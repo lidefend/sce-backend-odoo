@@ -473,8 +473,6 @@ const {
 const { runtimeRouteTarget, runtimeRouteHref } = useBusinessConfigSurfaceRuntimeRoute({
   router,
   selectedRuntimeRoute,
-  selectedCoverageRow,
-  scopeAction,
 });
 
 const {

@@ -89,7 +89,7 @@
       "count": 2,
       "mechanism": "contract_token_list"
     },
-    "frontend/apps/web/src/app/action_runtime/useActionViewNavigationRuntime.ts": {
+    "frontend/apps/web/src/app/contracts/v2/pageEntry.ts": {
       "count": 1,
       "mechanism": "route_protocol"
     },
@@ -228,14 +228,6 @@
     "frontend/apps/web/src/views/MenuConfigView.vue": {
       "count": 1,
       "mechanism": "path_identifier"
-    },
-    "frontend/apps/web/src/views/SceneContractBlockGridView.vue": {
-      "count": 1,
-      "mechanism": "route_protocol"
-    },
-    "frontend/apps/web/src/views/SceneView.vue": {
-      "count": 2,
-      "mechanism": "route_protocol"
     },
     "frontend/apps/web/src/views/businessConfigSurface/formatters.ts": {
       "count": 6,

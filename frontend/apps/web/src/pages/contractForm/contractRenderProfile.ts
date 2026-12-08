@@ -12,7 +12,7 @@ export function resolveRequestedContractRenderProfile(input: {
 }): ContractRenderProfile {
   const routeName = String(input.routeName || '').trim();
   if (routeName === 'record') return 'readonly';
-  if (routeName === 'model-form') return input.recordId ? 'edit' : 'create';
+  if (routeName === 'model-form' || routeName === 'page') return input.recordId ? 'edit' : 'create';
   return input.recordId ? 'edit' : 'create';
 }
 

@@ -10,7 +10,7 @@ PAGE_BUILDER = ROOT / "addons/smart_core/core/page_contracts_builder.py"
 ACTION_TARGET_SCHEMA = ROOT / "addons/smart_core/core/action_target_schema.py"
 WORKBENCH_VIEW = ROOT / "frontend/apps/web/src/views/WorkbenchView.vue"
 ACTION_VIEW = ROOT / "frontend/apps/web/src/views/ActionView.vue"
-SCENE_VIEW = ROOT / "frontend/apps/web/src/views/SceneView.vue"
+SCENE_VIEW = ROOT / "frontend/apps/web/src/pages/ContractPageRoute.vue"
 LOGIN_VIEW = ROOT / "frontend/apps/web/src/views/LoginView.vue"
 MENU_VIEW = ROOT / "frontend/apps/web/src/views/MenuView.vue"
 PLACEHOLDER_VIEW = ROOT / "frontend/apps/web/src/views/PlaceholderView.vue"
@@ -326,18 +326,13 @@ def main() -> int:
     )
     _expect(
         scene_view_text,
-        "SceneView.vue",
+        "ContractPageRoute.vue",
         [
-            "import { executePageContractAction } from '../app/pageContractActionRuntime';",
-            "const pageActionIntent = pageContract.actionIntent;",
-            "const pageActionTarget = pageContract.actionTarget;",
-            "const pageGlobalActions = pageContract.globalActions;",
-            "const headerActions = computed(() => pageGlobalActions.value);",
-            "v-for=\"action in headerActions\"",
-            "@click=\"executeHeaderAction(action.key)\"",
-            "async function executeHeaderAction(actionKey: string) {",
-            "const handled = await executePageContractAction({",
-            "onRefresh: resolveScene,",
+            "loadSceneContractV2(",
+            "providePageContractBootstrap(",
+            "resolvePageContractRenderKind(",
+            "<ActionViewShell",
+            "<ContractFormPage",
         ],
         errors,
     )

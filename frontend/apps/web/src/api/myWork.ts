@@ -126,6 +126,7 @@ export type ProductMyWorkFact = {
 
 export type ProductMyWorkItem = {
   key: string;
+  scene_key?: string;
   section: 'todo' | 'initiated' | 'completed' | string;
   business_type: string;
   record: { label: string };
@@ -141,6 +142,7 @@ export type ProductMyWorkItem = {
   completed_event?: { code?: string; label?: string; at?: string };
   target: {
     route: string;
+    scene_key?: string;
     model: string;
     record_id: number;
     action_ref?: string;
@@ -165,7 +167,7 @@ export type ProductMyWorkWorkspace = {
     search_placeholder: string;
     default_sort: string;
     sort_options: Array<{ key: string; label: string; kind: 'text_desc' | 'text_asc' | 'number_desc' | 'number_asc' | string }>;
-    quick_links: Array<{ key: string; label: string; detail?: string; route: string }>;
+    quick_links: Array<{ key: string; label: string; detail?: string; route: string; scene_key?: string }>;
   };
   source_authority: string;
 };

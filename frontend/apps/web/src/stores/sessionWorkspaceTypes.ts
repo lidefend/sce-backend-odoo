@@ -68,6 +68,7 @@ export interface WorkspaceHomeObjectRow {
   amountDisplay: string;
   model: string;
   recordId: number;
+  sceneKey: string;
   route: string;
   reason: string;
   authority: string;

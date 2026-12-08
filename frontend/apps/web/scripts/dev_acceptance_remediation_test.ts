@@ -160,20 +160,6 @@ assert.match(
 );
 cases += 1;
 
-const sceneView = readFileSync('frontend/apps/web/src/views/SceneView.vue', 'utf8');
-assert.match(
-  sceneView,
-  /data-scene-page-heading/,
-  'SceneView must render a stable semantic page heading hook',
-);
-cases += 1;
-assert.match(
-  sceneView,
-  /session\.updateActiveActivityTitle\(title, route\.fullPath\)/,
-  'SceneView must publish the resolved business scene label to the active tab',
-);
-cases += 1;
-
 const formLoading = readFileSync('frontend/apps/web/src/components/product-record/ProductFormLoadingSkeleton.vue', 'utf8');
 assert.match(
   formLoading,

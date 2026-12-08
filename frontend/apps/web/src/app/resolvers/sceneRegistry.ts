@@ -143,8 +143,6 @@ const SCENE_ROUTE_OVERRIDES: Record<string, string> = {
   'my_work.workspace': '/my-work',
 };
 
-const NATIVE_UI_CONTRACT_ROUTE_PREFIXES = ['/a/', '/f/', '/r/'];
-
 function resolveSceneRoute(code: string, route: string): string {
   const override = SCENE_ROUTE_OVERRIDES[code];
   if (override) return override;
@@ -153,12 +151,8 @@ function resolveSceneRoute(code: string, route: string): string {
 
 function normalizeDeliverySceneRoute(sceneKey: string, route: string): string {
   const raw = String(route || '').trim();
-  if (!raw) return `/s/${sceneKey}`;
-  const lowered = raw.toLowerCase();
-  if (NATIVE_UI_CONTRACT_ROUTE_PREFIXES.some((prefix) => lowered.startsWith(prefix))) {
-    return `/s/${sceneKey}`;
-  }
-  return raw;
+  if (raw === '/my-work' || raw === '/s/workspace.home') return raw;
+  return `/p/${sceneKey}`;
 }
 
 function normalizeSceneLayout(layout?: Partial<SceneLayout> | null): SceneLayout {

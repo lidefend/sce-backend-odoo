@@ -113,9 +113,6 @@
     "frontend/apps/web/src/views/ScenePackagesView.vue": [
       "contract_section_order"
     ],
-    "frontend/apps/web/src/views/SceneView.vue": [
-      "contract_section_order"
-    ],
     "frontend/apps/web/src/views/UsageAnalyticsView.vue": [
       "contract_section_order"
     ],

@@ -516,6 +516,7 @@ import ScStatusBadge from '../components/design-system/ScStatusBadge.vue';
 import ScTable from '../components/design-system/ScTable.vue';
 import { intentRequest } from '../api/intents';
 import { grantButtonNavigationAuthority } from '../app/buttonNavigationAuthority';
+import { buildPageRouteTarget } from '../app/contracts/v2/pageEntry';
 import { loadActionContractV2 } from '../app/contracts/v2/client';
 import {
   buildCapabilityCatalogEntryAddParams,
@@ -1033,10 +1034,9 @@ async function openNativeSurface() {
     if (status.pageVisible !== true || !['read', 'edit', 'admin'].includes(String(status.pageAuth || ''))) {
       throw new Error(`原生页面不可用：${String(status.pageAuth || 'none')}`);
     }
-    const route = `/a/${actionId}?menu_id=${encodeURIComponent(String(detail.value.native_facts.menu.id || ''))}`
-      + `&view_mode=${encodeURIComponent(viewType)}`;
-    grantButtonNavigationAuthority(actionId, route);
-    await router.push(route);
+    const routeTarget = buildPageRouteTarget(page.sceneKey, { view_mode: viewType });
+    grantButtonNavigationAuthority(actionId, router.resolve(routeTarget as never).fullPath);
+    await router.push(routeTarget as never);
   } catch (err) {
     openSurfaceError.value = err instanceof Error ? err.message : '原生办理页契约读取失败。';
   } finally {

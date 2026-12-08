@@ -15,8 +15,8 @@ function asText(value: unknown): string {
 function parseNextSceneFromRoute(route: string): string {
   const value = asText(route);
   if (!value) return '';
-  if (value.startsWith('/s/')) {
-    return asText(value.replace('/s/', ''));
+  if (value.startsWith('/p/')) {
+    return asText(value.replace('/p/', ''));
   }
   return '';
 }
@@ -206,7 +206,7 @@ export function resolveFormSceneReady(entry: SceneReadyEntry | null) {
     || asText(actionSurface.next_scene_route)
     || asText(meta.next_scene_route)
     || asText(preferredTarget.route)
-    || (nextSceneKey ? `/s/${nextSceneKey}` : '');
+    || (nextSceneKey ? `/p/${nextSceneKey}` : '');
 
   const sceneBlocks = resolveSceneReadyBlocks(entry, 'form');
   const formBlockKinds = new Set([

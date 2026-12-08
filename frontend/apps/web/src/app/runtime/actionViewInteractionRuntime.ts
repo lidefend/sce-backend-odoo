@@ -2,6 +2,7 @@ import {
   recordEntryFromModelRights,
   resolveRecordEntryId,
   resolveRecordOpenTarget as resolveFormalRecordOpenTarget,
+  type RecordOpenTarget,
 } from './recordEntryContract';
 import type { ContractV2NormalizedStore } from '../contracts/v2/types';
 import { resolveContractV2ActionRules } from '../contracts/v2/store';
@@ -68,19 +69,21 @@ export function resolveActionViewRecordId(rawId: unknown): number | string | nul
 }
 
 export function buildActionViewRowClickTarget(options: {
+  sceneKey: string;
   targetModel: string;
   rawId: unknown;
   menuId: number;
   actionId: number;
   carryQuery: Dict;
   editable: boolean;
-}): { path: string; query: Dict } | null {
+}): RecordOpenTarget | null {
   const recordId = resolveActionViewRecordId(options.rawId) || '';
   return resolveFormalRecordOpenTarget(recordEntryFromModelRights({
     model: options.targetModel,
     recordId,
     modelRights: { write: options.editable },
     entryIntent: recordId === 'new' ? 'explicit_edit' : 'open',
+    sceneKey: options.sceneKey,
     actionId: options.actionId,
     menuId: options.menuId,
     carryQuery: options.carryQuery,

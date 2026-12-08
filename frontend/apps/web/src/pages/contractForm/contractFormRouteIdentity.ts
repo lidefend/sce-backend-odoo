@@ -6,17 +6,22 @@ function firstText(value: unknown): string {
 export function resolveContractFormRouteModel(options: {
   routeModel?: unknown;
   queryModel?: unknown;
+  bootstrapModel?: unknown;
   contractModel?: unknown;
 }): string {
   return firstText(options.routeModel)
     || firstText(options.queryModel)
+    || firstText(options.bootstrapModel)
     || firstText(options.contractModel);
 }
 
 export function resolveContractFormRouteRecordId(options: {
   routeRecordId?: unknown;
   queryRecordId?: unknown;
+  bootstrapRecordId?: unknown;
 }): number | null {
+  const bootstrapRecordId = Number(options.bootstrapRecordId || 0);
+  if (Number.isFinite(bootstrapRecordId) && bootstrapRecordId > 0) return Math.trunc(bootstrapRecordId);
   const raw = firstText(options.routeRecordId) || firstText(options.queryRecordId);
   if (!raw || raw === 'new') return null;
   const parsed = Number(raw);
