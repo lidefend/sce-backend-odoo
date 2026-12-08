@@ -1065,6 +1065,17 @@ class RemoteProgramTests(unittest.TestCase):
         self.assertNotIn('"-i", ",".join(modules)', carrier)
         self.assertIn('duty["stack"]["modules"]', carrier)
 
+    def test_upgrade_failure_keeps_the_cause_of_the_last_traceback(self):
+        output = "upgrade preamble\nTraceback (most recent call last):\n  File \"x.py\", line 1\nValueError: root cause\n"
+        rendered = self.rendered()
+        carrier = rendered.split("def failure_tail(", 1)[1].split("def duty_entry(", 1)[0]
+        namespace = {}
+        exec("def failure_tail(" + carrier, namespace)
+        self.assertEqual(
+            namespace["failure_tail"](output),
+            "Traceback (most recent call last):\n  File \"x.py\", line 1\nValueError: root cause",
+        )
+
     def test_a_payload_with_booleans_and_newlines_round_trips(self):
         rendered = self.rendered()
         literal = rendered.split("PAYLOAD = json.loads(", 1)[1].split("\n", 1)[0].rstrip(")")

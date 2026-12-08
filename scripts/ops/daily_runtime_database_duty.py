@@ -2849,9 +2849,10 @@ def upgrade_declared_modules(duty):
                "-u", ",".join(modules), "--without-demo=all", "--stop-after-init",
                "--no-http", "--workers=0", "--max-cron-threads=0", "--logfile=/dev/stdout"]
     result = run(command, timeout=3600)
+    output = ((result.stdout or "") + (result.stderr or "")).strip()
     entry = {"container": container, "modules": modules, "returncode": result.returncode,
              "upgraded": result.returncode == 0,
-             "tail": ((result.stdout or "") + (result.stderr or "")).strip()[-1200:]}
+             "tail": failure_tail(output)}
     if result.returncode == 0:
         restart = run(["docker", "restart", container], timeout=300)
         entry["restart"] = {"command": "docker restart %s" % container,
@@ -2861,6 +2862,15 @@ def upgrade_declared_modules(duty):
                          "error": (waited.stderr or waited.stdout or "").strip()[-400:]}
         entry["module_states"] = module_facts(duty).get("module_states", {})
     return entry
+
+
+def failure_tail(output, limit=50000):
+    """Keep the final traceback intact instead of truncating its cause."""
+    text = str(output or "").strip()
+    marker = text.rfind("Traceback (most recent call last):")
+    if marker >= 0:
+        text = text[marker:]
+    return text[-limit:]
 
 
 def duty_entry(duty):

@@ -24,14 +24,14 @@ Generated from repository source files. This report is informational during the 
 | 4617 | Python source | `addons/smart_core/handlers/ui_contract_v2.py` |
 | 4557 | Python source | `scripts/verify/test_payment_approval_state_machine.py` |
 | 4538 | TypeScript source | `frontend/apps/web/src/app/contracts/v2/schema.ts` |
-| 3967 | Python source | `scripts/ops/daily_runtime_database_duty.py` |
+| 3977 | Python source | `scripts/ops/daily_runtime_database_duty.py` |
 | 3870 | Vue source | `frontend/apps/web/src/views/ActionView.vue` |
 | 3789 | Python source | `addons/smart_construction_core/models/core/payment_request.py` |
 | 3727 | Python source | `addons/smart_construction_core/tests/test_p0_state_closure.py` |
 | 3664 | Python source | `addons/smart_core/handlers/form_field_configuration.py` |
 | 3454 | Python source | `addons/smart_core/tests/test_form_field_configuration_params.py` |
 | 3397 | Python source | `addons/smart_core/delivery/menu_service.py` |
-| 3385 | Python source | `scripts/ops/test_daily_runtime_database_duty.py` |
+| 3396 | Python source | `scripts/ops/test_daily_runtime_database_duty.py` |
 | 3337 | XML data/view | `addons/smart_construction_core/security/sc_record_rules.xml` |
 | 3271 | Python source | `addons/smart_construction_core/models/core/material_acceptance.py` |
 | 3183 | Python source | `addons/smart_core/tests/test_menu_configuration_audit.py` |
@@ -304,14 +304,14 @@ Generated from repository source files. This report is informational during the 
 | 4617 | split_plan_required | Python source | `addons/smart_core/handlers/ui_contract_v2.py` |
 | 4557 | split_plan_required | Python source | `scripts/verify/test_payment_approval_state_machine.py` |
 | 4538 | split_plan_required | TypeScript source | `frontend/apps/web/src/app/contracts/v2/schema.ts` |
-| 3967 | split_plan_required | Python source | `scripts/ops/daily_runtime_database_duty.py` |
+| 3977 | split_plan_required | Python source | `scripts/ops/daily_runtime_database_duty.py` |
 | 3870 | split_plan_required | Vue source | `frontend/apps/web/src/views/ActionView.vue` |
 | 3789 | split_plan_required | Python source | `addons/smart_construction_core/models/core/payment_request.py` |
 | 3727 | split_plan_required | Python source | `addons/smart_construction_core/tests/test_p0_state_closure.py` |
 | 3664 | split_plan_required | Python source | `addons/smart_core/handlers/form_field_configuration.py` |
 | 3454 | split_plan_required | Python source | `addons/smart_core/tests/test_form_field_configuration_params.py` |
 | 3397 | split_plan_required | Python source | `addons/smart_core/delivery/menu_service.py` |
-| 3385 | split_plan_required | Python source | `scripts/ops/test_daily_runtime_database_duty.py` |
+| 3396 | split_plan_required | Python source | `scripts/ops/test_daily_runtime_database_duty.py` |
 | 3337 | split_plan_required | XML data/view | `addons/smart_construction_core/security/sc_record_rules.xml` |
 | 3271 | split_plan_required | Python source | `addons/smart_construction_core/models/core/material_acceptance.py` |
 | 3183 | split_plan_required | Python source | `addons/smart_core/tests/test_menu_configuration_audit.py` |

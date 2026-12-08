@@ -23,6 +23,8 @@
     "scripts/verify/frontend_page_contract_orchestration_consumption_guard.py",
     "scripts/verify/frontend_product_contract_consumption_guard.py",
     "scripts/verify/frontend_scene_contract_auto_render_guard.py",
+    "scripts/ops/daily_runtime_database_duty.py",
+    "scripts/ops/test_daily_runtime_database_duty.py",
     "scripts/verify/business_entry_matrix_browser.mjs",
     "scripts/verify/business_entry_matrix_model.mjs",
     "scripts/verify/business_entry_matrix_runtime_route.test.mjs",
