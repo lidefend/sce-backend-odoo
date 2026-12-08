@@ -37,6 +37,7 @@
     "frontend/apps/web/scripts/route_query_normalization_test.ts",
     "frontend/apps/web/scripts/route_authority_guard_test.ts",
     "frontend/apps/web/scripts/scene_shell_contract_test.ts",
+    "frontend/apps/web/scripts/workspace_scenario_lifecycle_test.ts",
     "frontend/apps/web/src/api/businessConfig.ts",
     "frontend/apps/web/src/api/myWork.ts",
     "frontend/apps/web/src/app/action_runtime/useActionViewActionMetaRuntime.ts",
@@ -271,6 +272,11 @@
         "make verify.frontend.contract_reason_dialog.browser",
         "make verify.frontend.component_driver_takeover.unit"
       ]
+    },
+    "frontend_pr_unit": {
+      "status": "passed",
+      "command": "pnpm -C frontend/apps/web test",
+      "reason": "Covers the workspace scenario consumer after replacing legacy /s expectations with Scene page entries."
     },
     "delivery_freeze_prepare": {
       "status": "passed",

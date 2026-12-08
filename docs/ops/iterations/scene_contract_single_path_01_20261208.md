@@ -76,6 +76,10 @@ scene_key
 当前构建指纹为
 `b61306a4febe7c3e82b2ac66b54660f310b56da54941380b2890932e730e7cb9`。
 
+精确 PR 的全量前端测试入口曾发现工作台场景仍有 `/s/...` 期望和缺少 `scene_key`
+的快捷入口夹具。已按唯一 Scene 页面契约改为 `/p/...` 并补齐场景身份；完整的
+`pnpm -C frontend/apps/web test` 已通过。
+
 ## 未执行
 
 - 精确 HEAD 远端 PR CI 尚未执行。
