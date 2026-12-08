@@ -112,6 +112,26 @@ class BusinessRole(models.Model):
         '待更新人员',
         compute='_compute_role_workflow_summary',
     )
+    draft_version_id = fields.Many2one(
+        'sc.business.role.version',
+        readonly=True,
+        copy=False,
+        ondelete='set null',
+    )
+    draft_capability_line_ids = fields.One2many(
+        related='draft_version_id.capability_line_ids',
+        readonly=False,
+    )
+    draft_company_scope_mode = fields.Selection(
+        COMPANY_SCOPE_MODES,
+        related='draft_version_id.company_scope_mode',
+        readonly=False,
+    )
+    draft_operation_strategy_scope = fields.Selection(
+        OPERATION_STRATEGY_SCOPES,
+        related='draft_version_id.operation_strategy_scope',
+        readonly=False,
+    )
     _sql_constraints = [('company_code_unique', 'unique(company_id,code)', '角色编码在公司内必须唯一。')]
 
     @api.depends('current_version_id', 'version_ids.state')
@@ -201,6 +221,28 @@ class BusinessRole(models.Model):
                 keys.append(row['key'])
         return sorted(keys)
 
+    def _workflow_action(self, name=None):
+        self.ensure_one()
+        action = self.env['ir.actions.act_window']._for_xml_id(
+            'smart_construction_core.action_business_role'
+        )
+        action.update({
+            'name': name or self.name,
+            'res_model': self._name,
+            'res_id': self.id,
+            'menu_id': self.env.ref(
+                'smart_construction_core.menu_business_role'
+            ).id,
+            'view_mode': 'form',
+            'views': [
+                (self.env.ref(
+                    'smart_construction_core.view_business_role_form'
+                ).id, 'form'),
+            ],
+            'target': 'current',
+        })
+        return action
+
     def action_new_version(self):
         self.ensure_one()
         self._check_management()
@@ -262,29 +304,18 @@ class BusinessRole(models.Model):
                 super(BusinessRoleVersion, version.sudo()).write({
                     'base_group_xmlids': base_group_xmlids,
                 })
-        action = self.env['ir.actions.act_window']._for_xml_id(
-            'smart_construction_core.action_business_role_version'
-        )
-        action.update({
-            'name': _('业务权限配置'),
-            'res_model': version._name,
-            'res_id': version.id,
-            'menu_id': self.env.ref(
-                'smart_construction_core.menu_business_role_version_config'
-            ).id,
-            'view_mode': 'form',
-            'views': [
-                (self.env.ref(
-                    'smart_construction_core.view_business_role_version_form'
-                ).id, 'form'),
-            ],
-            'context': {
-                **self.env.context,
-                'default_role_id': self.id,
-            },
-            'target': 'current',
-        })
-        return action
+        super(BusinessRole, self).write({'draft_version_id': version.id})
+        return self._workflow_action(_('%s：配置业务职责') % self.name)
+
+    def action_publish_draft(self):
+        self.ensure_one()
+        self._check_management()
+        draft = self.draft_version_id.exists()
+        if not draft or draft.state != 'draft':
+            raise UserError(_('当前没有待保存的角色职责调整。'))
+        draft.action_publish()
+        super(BusinessRole, self).write({'draft_version_id': False})
+        return self._workflow_action(_('%s：业务职责已生效') % self.name)
 
     def action_assign_users(self):
         """Open the operator-facing multi-user assignment dialog."""

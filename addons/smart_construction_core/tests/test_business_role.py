@@ -101,29 +101,29 @@ class TestBusinessRole(BusinessTransactionCase):
             for row in contract["actionContract"]["actionRuleList"]
         ))
 
-    def test_role_version_action_keeps_declared_route_identity(self):
+    def test_role_configuration_action_stays_on_role_route(self):
         role = self._role()
         action = role.with_user(self.admin).action_new_version()
         declared_action = self.env.ref(
-            'smart_construction_core.action_business_role_version'
+            'smart_construction_core.action_business_role'
         )
         declared_menu = self.env.ref(
-            'smart_construction_core.menu_business_role_version_config'
+            'smart_construction_core.menu_business_role'
         )
-        version = self.env['sc.business.role.version'].browse(action['res_id'])
+        version = role.draft_version_id
         self.assertEqual(action['id'], declared_action.id)
         self.assertEqual(action['menu_id'], declared_menu.id)
-        self.assertEqual(action['name'], '业务权限配置')
-        self.assertEqual(action['res_model'], version._name)
+        self.assertEqual(action['name'], 'Project observer：配置业务职责')
+        self.assertEqual(action['res_model'], role._name)
+        self.assertEqual(action['res_id'], role.id)
         self.assertEqual(action['view_mode'], 'form')
         self.assertEqual(
             action['views'][0][0],
             self.env.ref(
-                'smart_construction_core.view_business_role_version_form'
+                'smart_construction_core.view_business_role_form'
             ).id,
         )
         self.assertEqual(version.role_id, role)
-        self.assertTrue(declared_menu.active)
         self.assertEqual(declared_menu.action, declared_action)
 
         from odoo.addons.smart_core.core.navigation_entry_target import (
@@ -138,11 +138,11 @@ class TestBusinessRole(BusinessTransactionCase):
         refs = normalized["entry_target"]["compatibility_refs"]
         self.assertEqual(refs["action_id"], declared_action.id)
         self.assertEqual(refs["menu_id"], declared_menu.id)
-        self.assertEqual(refs["model"], version._name)
+        self.assertEqual(refs["model"], role._name)
         self.assertEqual(refs["view_modes"], ["form"])
         self.assertEqual(
             normalized["entry_target"]["record_entry"]["record_id"],
-            version.id,
+            role.id,
         )
 
     def test_atomic_capability_maturity_is_derived_from_database_facts(self):
@@ -209,10 +209,10 @@ class TestBusinessRole(BusinessTransactionCase):
         from odoo.addons.smart_core.handlers.ui_contract_v2 import UiContractV2Handler
 
         role = self._role()
-        version_action = role.action_new_version()
+        role.action_new_version()
         role_action = self.env.ref("smart_construction_core.action_business_role")
         role_menu = self.env.ref("smart_construction_core.menu_business_role")
-        version = self.env["sc.business.role.version"].browse(version_action["res_id"])
+        version = role.draft_version_id
         version_action_record = self.env.ref(
             "smart_construction_core.action_business_role_version"
         )
@@ -827,7 +827,7 @@ class TestBusinessRole(BusinessTransactionCase):
         assignment.action_activate()
 
         action = role.with_user(self.admin).action_new_version()
-        configured = self.env['sc.business.role.version'].browse(action['res_id'])
+        configured = role.draft_version_id
         self.assertTrue(configured.capability_line_ids)
         self.assertIn(
             'smart_construction_core.group_sc_role_project_user',
@@ -886,6 +886,7 @@ class TestBusinessRole(BusinessTransactionCase):
         role_buttons = set(role_view.xpath('.//button/@name'))
         self.assertTrue({
             'action_new_version',
+            'action_publish_draft',
             'action_assign_users',
             'action_update_assigned_users',
             'action_open_role_assignments',
