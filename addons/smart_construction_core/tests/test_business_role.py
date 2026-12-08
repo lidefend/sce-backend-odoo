@@ -814,6 +814,83 @@ class TestBusinessRole(BusinessTransactionCase):
             self.assertEqual(user.sc_group_authority_state, before)
             self.assertEqual(self._assignment(role, self._subject('new_version_user')).version_id, v2)
 
+    def test_default_role_adjustment_updates_assigned_users(self):
+        self.env['sc.business.role'].import_product_default_roles(
+            company_ids=[self.company.id],
+        )
+        role = self.env['sc.business.role'].search([
+            ("company_id", "=", self.company.id),
+            ("code", "=", "project_member"),
+        ], limit=1)
+        user = self._subject('default_role_workflow_subject')
+        assignment = self._assignment(role, user)
+        assignment.action_activate()
+
+        action = role.with_user(self.admin).action_new_version()
+        configured = self.env['sc.business.role.version'].browse(action['res_id'])
+        configured.with_user(self.admin).write({
+            'capability_line_ids': [
+                (0, 0, {'capability_key': 'finance.view'}),
+            ],
+        })
+        configured.action_publish()
+        self.assertEqual(role.with_user(self.admin).pending_user_count, 1)
+
+        role.with_user(self.admin).action_update_assigned_users()
+
+        assignment.invalidate_recordset()
+        self.assertEqual(assignment.version_id, configured)
+        self.assertEqual(assignment.state, 'active')
+        self.assertEqual(role.with_user(self.admin).pending_user_count, 0)
+        self.assertTrue(user.has_group('smart_construction_core.group_sc_cap_finance_read'))
+
+    def test_custom_role_assignment_wizard_authorizes_multiple_users(self):
+        role = self._role()
+        version = self._version(role)
+        version.action_publish()
+        users = self._subject('role_wizard_one') | self._subject('role_wizard_two')
+        wizard = self.env['sc.business.role.assignment.wizard'].with_user(
+            self.admin
+        ).with_context(allowed_company_ids=self.company.ids).create({
+            'role_id': role.id,
+            'user_ids': [(6, 0, users.ids)],
+        })
+
+        wizard.action_confirm()
+
+        assignments = self.env['sc.user.role.assignment'].search([
+            ('role_id', '=', role.id),
+            ('user_id', 'in', users.ids),
+        ])
+        self.assertEqual(len(assignments), 2)
+        self.assertEqual(set(assignments.mapped('state')), {'active'})
+        for user in users:
+            self.assertTrue(
+                user.has_group('smart_construction_core.group_sc_cap_project_read')
+            )
+
+    def test_role_operator_views_do_not_expose_version_management(self):
+        role_view = etree.fromstring(self.env.ref(
+            'smart_construction_core.view_business_role_form'
+        ).arch)
+        role_fields = set(role_view.xpath('.//field/@name'))
+        self.assertNotIn('version_ids', role_fields)
+        self.assertNotIn('current_version_id', role_fields)
+        role_buttons = set(role_view.xpath('.//button/@name'))
+        self.assertTrue({
+            'action_new_version',
+            'action_assign_users',
+            'action_update_assigned_users',
+            'action_open_role_assignments',
+        }.issubset(role_buttons))
+
+        assignment_view = etree.fromstring(self.env.ref(
+            'smart_construction_core.view_user_role_assignment_form'
+        ).arch)
+        version_fields = assignment_view.xpath('.//field[@name="version_id"]')
+        self.assertEqual(len(version_fields), 1)
+        self.assertEqual(version_fields[0].get('invisible'), '1')
+
     def test_published_version_and_its_lines_are_immutable(self):
         with self._qualified_mapping():
             role = self._role()

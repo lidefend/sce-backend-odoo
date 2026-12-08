@@ -99,6 +99,18 @@ class BusinessRole(models.Model):
     version_ids = fields.One2many('sc.business.role.version', 'role_id', string='授权依据', readonly=True, copy=False)
     current_version_id = fields.Many2one('sc.business.role.version', string='当前发布方案', readonly=True, copy=False, ondelete='restrict')
     assignment_ids = fields.One2many('sc.user.role.assignment', 'role_id', string='用户分配', readonly=True, copy=False)
+    current_capabilities_text = fields.Text(
+        '当前可办理业务',
+        compute='_compute_role_workflow_summary',
+    )
+    active_user_count = fields.Integer(
+        '已授权人员',
+        compute='_compute_role_workflow_summary',
+    )
+    pending_user_count = fields.Integer(
+        '待更新人员',
+        compute='_compute_role_workflow_summary',
+    )
     _sql_constraints = [('company_code_unique', 'unique(company_id,code)', '角色编码在公司内必须唯一。')]
 
     @api.depends('current_version_id', 'version_ids.state')
@@ -110,6 +122,31 @@ class BusinessRole(models.Model):
                 role.configuration_state = 'pending'
             else:
                 role.configuration_state = 'effective'
+
+    @api.depends(
+        'current_version_id',
+        'current_version_id.authority_snapshot',
+        'assignment_ids.state',
+        'assignment_ids.version_id',
+    )
+    def _compute_role_workflow_summary(self):
+        for role in self:
+            snapshot = (
+                role.current_version_id.sudo().authority_snapshot
+                if role.current_version_id else {}
+            ) or {}
+            capability_facts = snapshot.get('capability_facts') or {}
+            labels = [
+                str(row.get('label') or '').strip()
+                for row in capability_facts.values()
+                if isinstance(row, dict) and str(row.get('label') or '').strip()
+            ]
+            role.current_capabilities_text = '\n'.join(dict.fromkeys(labels))
+            active = role.assignment_ids.filtered(lambda assignment: assignment.state == 'active')
+            role.active_user_count = len(active)
+            role.pending_user_count = len(active.filtered(
+                lambda assignment: assignment.version_id != role.current_version_id
+            )) if role.current_version_id else 0
 
     def _lock(self):
         if self.ids:
@@ -199,6 +236,57 @@ class BusinessRole(models.Model):
             'target': 'current',
         })
         return action
+
+    def action_assign_users(self):
+        """Open the operator-facing multi-user assignment dialog."""
+        self.ensure_one()
+        self._check_management()
+        if not self.current_version_id:
+            raise UserError(_('请先配置并保存角色业务职责。'))
+        action = self.env['ir.actions.act_window']._for_xml_id(
+            'smart_construction_core.action_business_role_assignment_wizard'
+        )
+        action.update({
+            'name': _('%s：分配人员') % self.name,
+            'res_id': False,
+            'context': {
+                **self.env.context,
+                'default_role_id': self.id,
+            },
+        })
+        return action
+
+    def action_open_role_assignments(self):
+        self.ensure_one()
+        self._check_management()
+        action = self.env['ir.actions.act_window']._for_xml_id(
+            'smart_construction_core.action_user_role_assignment'
+        )
+        action.update({
+            'name': _('%s：人员授权') % self.name,
+            'domain': [('role_id', '=', self.id)],
+            'context': {
+                **self.env.context,
+                'default_role_id': self.id,
+            },
+        })
+        return action
+
+    def action_update_assigned_users(self):
+        """Apply the current role duties to active assignments on an older plan."""
+        self.ensure_one()
+        self._check_management()
+        if not self.current_version_id:
+            raise UserError(_('请先配置并保存角色业务职责。'))
+        candidates = self.assignment_ids.filtered(
+            lambda assignment: (
+                assignment.state == 'active'
+                and assignment.version_id != self.current_version_id
+            )
+        ).sorted('id')
+        if not candidates:
+            raise UserError(_('所有已授权人员都在使用当前角色职责，无需更新。'))
+        return candidates._route_authority_change('migrate')
 
     @api.model
     def import_product_default_roles(self, company_ids=None, role_codes=None, reset=False):
@@ -357,6 +445,10 @@ class BusinessRoleVersion(models.Model):
     published_at = fields.Datetime('发布时间', readonly=True, copy=False)
     published_by = fields.Many2one('res.users', string='发布人', readonly=True, copy=False)
     authority_snapshot = fields.Json('已验证授权快照', readonly=True, copy=False, groups='base.group_system')
+    role_pending_user_count = fields.Integer(
+        related='role_id.pending_user_count',
+        readonly=True,
+    )
     _sql_constraints = [('role_number_unique', 'unique(role_id,number)', '角色版本号不能重复。')]
 
     @api.depends('role_id.name', 'description', 'published_at')
@@ -727,6 +819,10 @@ class BusinessRoleVersion(models.Model):
                 role._event('publish', version)
         return True
 
+    def action_update_role_users(self):
+        self.ensure_one()
+        return self.role_id.action_update_assigned_users()
+
 
 class BusinessRoleCapability(models.Model):
     _name = 'sc.business.role.capability'
@@ -914,6 +1010,18 @@ class UserRoleAssignment(models.Model):
         if not self or len(self.role_id) != 1:
             raise UserError(_('请选择同一角色下需要调整的用户。'))
         ordered = self.sorted('id')
+        if operation == 'migrate':
+            current = self.role_id.current_version_id
+            if not current:
+                raise UserError(_('当前角色还没有可应用的业务职责。'))
+            ordered = ordered.filtered(
+                lambda assignment: (
+                    assignment.state == 'active'
+                    and assignment.version_id != current
+                )
+            )
+            if not ordered:
+                raise UserError(_('所选人员已在使用当前角色职责。'))
         batches = self.env['sc.business.role.change'].create([
             {'name': _('%s：用户授权调整（第 %s 批）') % (self.role_id.name, offset // AUTHORITY_BATCH_LIMIT + 1),
              'role_id': self.role_id.id, 'operation': operation,
@@ -996,6 +1104,71 @@ class UserRoleAssignment(models.Model):
                 assignment.role_id._event('revoke', assignment.version_id, assignment)
         self.env.registry.clear_cache()
         return True
+
+
+class BusinessRoleAssignmentWizard(models.TransientModel):
+    _name = 'sc.business.role.assignment.wizard'
+    _description = '企业角色分配人员'
+
+    role_id = fields.Many2one(
+        'sc.business.role',
+        string='企业角色',
+        required=True,
+        ondelete='cascade',
+        domain=[('state', '=', 'enabled')],
+    )
+    user_ids = fields.Many2many(
+        'res.users',
+        string='授权人员',
+        required=True,
+        domain=[('share', '=', False), ('active', '=', True),
+                ('sc_runtime_company_maintainable', '=', True)],
+    )
+    current_capabilities_text = fields.Text(
+        related='role_id.current_capabilities_text',
+        string='本次授予的业务职责',
+        readonly=True,
+    )
+    active_user_count = fields.Integer(
+        related='role_id.active_user_count',
+        string='已授权人员',
+        readonly=True,
+    )
+    pending_user_count = fields.Integer(
+        related='role_id.pending_user_count',
+        string='待更新人员',
+        readonly=True,
+    )
+
+    def action_confirm(self):
+        self.ensure_one()
+        self.role_id._check_management()
+        if not self.role_id.current_version_id:
+            raise UserError(_('请先配置并保存角色业务职责。'))
+        users = self.user_ids.sorted('id')
+        if not users:
+            raise UserError(_('请选择需要授权的人员。'))
+        users._sc_check_runtime_user_management_targets()
+        Assignment = self.env['sc.user.role.assignment']
+        existing = Assignment.search([
+            ('role_id', '=', self.role_id.id),
+            ('user_id', 'in', users.ids),
+        ])
+        active_users = existing.filtered(lambda row: row.state == 'active').mapped('user_id')
+        pending = existing.filtered(lambda row: row.state != 'active')
+        missing_users = users - active_users - pending.mapped('user_id')
+        if missing_users:
+            pending |= Assignment.create([
+                {
+                    'role_id': self.role_id.id,
+                    'version_id': self.role_id.current_version_id.id,
+                    'user_id': user.id,
+                }
+                for user in missing_users
+            ])
+        if not pending:
+            raise UserError(_('所选人员已获得该角色授权。'))
+        return pending._route_authority_change('grant')
 
 
 class BusinessRoleEvent(models.Model):
