@@ -1,0 +1,56 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "e846303c95755fafa90fd0dea13f698bf3fdb8c1",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/CONTRACT-GOVERNANCE-01-20261208.yaml",
+    ".agent/runs/CONTRACT-GOVERNANCE-01-20261208/run.json",
+    "docs/audit/contract_governance_01/",
+    "docs/ops/iterations/contract_governance_01_20261208.md"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "current origin/main source tree and existing local static verification tools; user-provided payload artifact if present; no database, service or runtime writes"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.agent.resume.unit verify.docs.all",
+      "reason": "Validate the audit run metadata and documentation assets; source interpretation remains evidence-bound and read-only."
+    },
+    "remote_integration": {
+      "status": "excluded",
+      "entrypoint": "not applicable",
+      "reason": "This first batch is a read-only audit with no product source change, product PR, deployment or integration candidate requested."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "not applicable",
+      "reason": "Documentation-only audit output does not qualify or alter a mainline release candidate."
+    }
+  },
+  "validation_baseline": {
+    "id": "OWNED-LOGIC-CONTRACT-V1",
+    "path": "config/ci/owned_logic_validation_baseline_v1.json",
+    "channel": "tooling"
+  },
+  "checks": {
+    "agent_resume": {
+      "target": "verify.agent.resume.unit",
+      "inputs": [
+        ".agent/runs/CONTRACT-GOVERNANCE-01-20261208/run.json",
+        "make/codex.mk",
+        "scripts/ops/agent_run_context.py",
+        "scripts/verify/test_agent_run_context.py"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Trace CG-01 through CG-06 from current mainline entry points and locate the matching user-provided system.init payload before producing audit matrices.",
+  "id": "CONTRACT-GOVERNANCE-01-20261208",
+  "branch": "audit/CONTRACT-GOVERNANCE-01-20261208",
+  "status": "active",
+  "goal": ".agent/goals/CONTRACT-GOVERNANCE-01-20261208.yaml",
+  "record": "docs/ops/iterations/contract_governance_01_20261208.md"
+}
