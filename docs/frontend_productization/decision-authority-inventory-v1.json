@@ -223,7 +223,7 @@
       "literal": "system.init",
       "path": "frontend/apps/web/src/views/ActionView.vue",
       "lines": [
-        1550
+        1552
       ],
       "occurrences": 1,
       "classification": "contract-derived",
@@ -386,7 +386,7 @@
       "literal": "scene",
       "path": "frontend/apps/web/src/views/ActionView.vue",
       "lines": [
-        1539
+        1541
       ],
       "occurrences": 1,
       "classification": "excluded-render-interaction",
@@ -1450,7 +1450,7 @@
       "literal": "saved",
       "path": "frontend/apps/web/src/views/ActionView.vue",
       "lines": [
-        3175
+        3177
       ],
       "occurrences": 1,
       "classification": "excluded-render-interaction",

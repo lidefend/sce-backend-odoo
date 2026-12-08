@@ -885,7 +885,6 @@ import type { ContractV2NormalizedStore } from '../app/contracts/v2';
 import ScButton from '../components/design-system/ScButton.vue';
 import ScLinkButton from '../components/design-system/ScLinkButton.vue';
 import ScCard from '../components/design-system/ScCard.vue';
-import ScDialog from '../components/design-system/ScDialog.vue';
 import ScIcon from '../components/design-system/ScIcon.vue';
 import ScPage from '../components/design-system/ScPage.vue';
 import IntentConfirmationDialog from '../components/business/IntentConfirmationDialog.vue';
@@ -964,7 +963,10 @@ import { useActionViewNavigationRuntime } from '../app/action_runtime/useActionV
 import { useActionViewRequestContextRuntime } from '../app/action_runtime/useActionViewRequestContextRuntime';
 import { useActionViewContractShapeRuntime } from '../app/action_runtime/useActionViewContractShapeRuntime';
 import { useActionViewActionMetaRuntime } from '../app/action_runtime/useActionViewActionMetaRuntime';
-import { useActionViewSceneIdentityRuntime } from '../app/action_runtime/useActionViewSceneIdentityRuntime';
+import {
+  resolveActionViewSceneKey,
+  useActionViewSceneIdentityRuntime,
+} from '../app/action_runtime/useActionViewSceneIdentityRuntime';
 import { useActionViewModeRuntime } from '../app/action_runtime/useActionViewModeRuntime';
 import { useCollectionViewContextRuntime } from '../app/action_runtime/useCollectionViewContextRuntime';
 import { useActionViewCollectionMetricRuntime } from '../app/action_runtime/useActionViewCollectionMetricRuntime';
@@ -1429,18 +1431,18 @@ function resolveActionCollectionScopeContext(): Record<string, unknown> {
 const menuId = computed(() => instanceRouteMenuId.value);
 const keepSceneRoute = computed(() => String(route.name || '').toLowerCase() === 'scene');
 const sceneKey = computed(() => {
-  const metaKey = route.meta?.sceneKey as string | undefined;
-  if (metaKey) return metaKey;
-  const paramKey = typeof route.params.sceneKey === 'string' ? route.params.sceneKey : '';
-  if (paramKey) return paramKey;
-  const contractKey = actionContract.value?.snapshot.sceneEnvelope?.identity?.key;
-  if (contractKey) return String(contractKey);
   const actionSceneKey =
     findActionMeta(session.menuTree, actionId.value)?.scene_key
     || findActionMeta(session.menuTree, actionId.value)?.sceneKey
     || session.currentAction?.scene_key
     || session.currentAction?.sceneKey;
-  return actionSceneKey ? String(actionSceneKey) : '';
+  return resolveActionViewSceneKey({
+    metaKey: route.meta?.sceneKey,
+    paramKey: route.params.sceneKey,
+    query: route.query as Record<string, unknown>,
+    contractKey: actionContract.value?.snapshot.sceneEnvelope?.identity?.key,
+    actionKey: actionSceneKey,
+  });
 });
 const sceneContextEnabled = computed(() => keepSceneRoute.value || Boolean(sceneKey.value));
 const scene = computed<Scene | null>(() => {

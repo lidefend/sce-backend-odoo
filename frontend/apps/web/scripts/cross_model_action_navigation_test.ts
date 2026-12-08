@@ -9,6 +9,7 @@ import { buildContractFormPageIdentity } from '../src/app/pageIdentityAdapters';
 import { resolveProductPageIdentity } from '../src/app/pageIdentity';
 import { consumeButtonNavigationAuthority } from '../src/app/buttonNavigationAuthority';
 import { preserveSceneIdentityQuery } from '../src/app/navigationIdentityContinuity';
+import { resolveActionViewSceneKey } from '../src/app/action_runtime/useActionViewSceneIdentityRuntime';
 
 const sourceQuery = {
   menu_id: '501',
@@ -32,6 +33,47 @@ const sourceQuery = {
   context_raw: "{'source_model': True}",
   hud: '1',
 };
+
+assert.equal(
+  resolveActionViewSceneKey({
+    query: { scene_key: 'entry.smart_construction_core.action_sc_organization_department' },
+  }),
+  'entry.smart_construction_core.action_sc_organization_department',
+  'ActionView consumes the scene identity carried by an /a route query',
+);
+assert.equal(
+  resolveActionViewSceneKey({
+    query: { scene_key: 'query.scene' },
+    paramKey: 'path.scene',
+  }),
+  'path.scene',
+  'a registered scene path identity remains authoritative over a query hint',
+);
+assert.equal(
+  resolveActionViewSceneKey({
+    query: { scene_key: ['query.scene', 'ignored.scene'] },
+    contractKey: 'stale.contract.scene',
+    actionKey: 'stale.action.scene',
+  }),
+  'query.scene',
+  'the declared /a route Scene is not overridden by stale contract or action metadata',
+);
+assert.equal(
+  resolveActionViewSceneKey({
+    metaKey: 'route.meta.scene',
+    paramKey: 'path.scene',
+    query: { scene_key: 'query.scene' },
+  }),
+  'route.meta.scene',
+  'the route meta Scene remains authoritative for a route that declares it',
+);
+assert.equal(
+  resolveActionViewSceneKey({
+    query: {},
+  }),
+  '',
+  'ActionView never invents a Scene when no declared identity exists',
+);
 
 const continuityQuery = preserveSceneIdentityQuery({
   routeName: 'model-form',
