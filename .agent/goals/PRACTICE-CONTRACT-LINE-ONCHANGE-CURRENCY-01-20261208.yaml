@@ -1,0 +1,50 @@
+schema_version: 1
+goal:
+  id: PRACTICE-CONTRACT-LINE-ONCHANGE-CURRENCY-01-20261208
+  title: Close the monetary currency field mismatch in native child onchange
+  status: verification_pending
+  kind: governed_delivery
+  baseline_sha: 9e398a2b8f1b0ec8413268438fb610d7374aeb62
+  formal_product_layer: P0
+  layer_target: Contract V2 native child-onchange authorization specification
+  module: smart_core
+  standard_vs_user_specific: standard product mechanism
+  why_here: >
+    smart_core builds the authorized native onchange specification and executes
+    child initialization. Monetary currency fields are native Odoo wire
+    metadata and must be admitted consistently with the frontend's declared
+    monetary columns.
+  why_not_elsewhere: >
+    The construction model already declares price_contract and currency_id
+    correctly. A tenant-specific exception or frontend model special case would
+    create a second semantic rule instead of fixing the generic mechanism.
+  blast_radius:
+    - explicit x2many subviews containing monetary fields
+    - implicit x2many subviews derived from the child model form
+    - child initialization and child field-onchange authorization
+    - readonly currency fields remain read-authorized but cannot create writes
+  scope:
+    - .agent/EXECUTION_PITFALLS.md
+    - .agent/active-runs.json
+    - .agent/goals/PRACTICE-CONTRACT-LINE-ONCHANGE-CURRENCY-01-20261208.yaml
+    - .agent/runs/PRACTICE-CONTRACT-LINE-ONCHANGE-CURRENCY-01-20261208/run.json
+    - addons/smart_core/core/native_onchange_spec.py
+    - addons/smart_core/tests/test_api_onchange_record_id_boundaries.py
+    - config/ci/backend_module_runtime_weights_v1.json
+    - docs/ops/iterations/practice_contract_line_onchange_currency_01_20261208.md
+    - scripts/verify/frontend_dev_incremental.py
+  acceptance:
+    - an explicit x2many monetary column admits its declared currency field in the native onchange spec
+    - child initialization with the currency wire field succeeds through the handler
+    - the native onchange spec remains derived from the current user's authorized views
+    - unknown child fields and unknown parent fields remain fail-closed
+    - after deployment, Practice can add a contract line and complete the payment approval journey
+  exclusions:
+    - no construction model or view field changes
+    - no ACL, Record Rule, role, Scene or payment approval changes
+    - no persistent database migration
+    - no full browser matrix before the affected unit and runtime checks pass
+  rollback:
+    action: revert the smart_core onchange-spec and test changes
+    production_effect: monetary x2many child initialization returns to rejecting the frontend currency wire field
+  next_exact_step: run the affected onchange unit check, then deploy the exact fix branch for Practice acceptance
