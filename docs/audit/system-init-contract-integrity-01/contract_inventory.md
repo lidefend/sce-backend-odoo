@@ -1,0 +1,57 @@
+# SystemInit Contract Inventory
+
+## Sample identity
+
+- Baseline: `cea1d4297141b42ce7c3185780083e46fedb1874`
+- Database: disposable `sc-local-clean/sc_clean`
+- Login: active `base.user_admin`
+- Request: `contract_mode=user`, boot, `with=["workspace_home"]`
+- Compact response: 295,641 bytes
+- SHA-256: `64591df0804931926c6aa3f38185636f1bc06ae90d3d40973bfd2bbca1be5d8b`
+- Observed top-level data fields: 28 with `workspace_home` requested; 27 in plain boot
+
+Detailed machine-readable inventory:
+`contract_inventory.json`.
+
+## Independent coverage
+
+| Representation | Coverage | Gaps |
+| --- | ---: | --- |
+| `contracts/schemas/system-init.yaml` | 4/28 | only `navigation` and `user` are required; `scene_ready_contract` and `page_contracts` are loose objects |
+| `AppInitResponse` | 15/28 direct intersections | 13 observed fields absent; 4 type-only fields absent from the sample |
+| Full runtime response decoder | 0/1 | no complete SystemInit decoder found |
+| Existing field or boundary Guard | partial | guards cover navigation, release preview, nested home/page orchestration and selected modes, not the full envelope |
+
+`AppInitResponse` type-only fields not present in the sample:
+`intent_catalog_ref`, `intents_meta`, `intent_catalog`, `meta`.
+
+## Lifecycle classes
+
+- `startup_core`: required to establish identity, navigation, capability registry,
+  record context and session rendering.
+- `startup_context`: startup metadata or composed startup surfaces whose absence
+  must be explicit for the consumer.
+- `startup_capability`: capability and scene discovery inputs.
+- `on_demand`: `workspace_home`, requested through `with=workspace_home` or preload.
+- `diagnostic`: provider, Edition, dictionary and mode diagnostics.
+
+The field-by-field classification is in `system_init_field_matrix.csv`.
+
+## Conditional response fields
+
+The plain boot sample does not contain:
+
+- `hud`
+- `scene_diagnostics`
+- `scene_channel_selector`
+- `scene_channel_source_ref`
+- `scene_governance`
+- `startup_inspect`
+- `preload`
+
+Mode sampling is recorded in `system_init_mode_matrix.csv`. HUD adds `hud`,
+`scene_diagnostics`, channel selector/source and the Scenario nav mirror. Debug
+adds `startup_inspect`. `preload` and `scene_governance` were not observed in
+their declared conditional paths, so they require explicit disposition in the
+next implementation batch. The conditional producer/consumer boundary is in
+`system_init_conditional_field_matrix.csv`.

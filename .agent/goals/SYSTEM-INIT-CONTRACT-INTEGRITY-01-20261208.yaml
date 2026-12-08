@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "goal": {
+    "id": "SYSTEM-INIT-CONTRACT-INTEGRITY-01-20261208",
+    "title": "Establish SystemInit contract completeness and consumer baselines",
+    "status": "active",
+    "formal_product_layer": "P0",
+    "layer_target": "SystemInit startup, on-demand and diagnostic contract boundaries",
+    "module": ["smart_core", "frontend"],
+    "standard_vs_user_specific": "platform_generic_contract_governance",
+    "objective": "Produce a source- and sample-backed inventory of system.init fields, producer and consumer chains, mode boundaries, schema/type coverage and existing automatic guards before any integrity remediation.",
+    "why_here": "P0 owns the SystemInit protocol schema, startup response assembly, runtime decoding and generic frontend contract consumption.",
+    "why_not_elsewhere": [
+      "P1 supplies product facts and must not redefine startup protocol structure.",
+      "The frontend consumes declared startup data and must not infer missing product semantics.",
+      "P4 guards can verify the contract but cannot become a second contract authority.",
+      "Database cache and incremental delivery require a separate assessment after field boundaries close."
+    ],
+    "blast_radius": {
+      "paths": [
+        ".agent",
+        "docs/audit/system-init-contract-integrity-01"
+      ],
+      "product_behavior": "No product source or runtime behavior changes in this read-only audit batch."
+    },
+    "acceptance": [
+      "All observed top-level response fields are classified by lifecycle and authority.",
+      "Boot, preload, debug, user, HUD and default contract modes are distinguished.",
+      "YAML, TypeScript and runtime decoder coverage are measured independently.",
+      "Existing guard coverage is mapped to actual fields and boundaries.",
+      "Remediation items are evidence-backed and deferred until owner review."
+    ],
+    "exclusions": [
+      "Product source modification",
+      "Schema, decoder or guard implementation",
+      "Authorization, Scene, Navigation or business semantic changes",
+      "Database cache implementation or migration",
+      "Deployment or release snapshot refresh"
+    ],
+    "rollback": "Discard this audit-only branch; no product runtime state is changed.",
+    "run": ".agent/runs/SYSTEM-INIT-CONTRACT-INTEGRITY-01-20261208/run.json"
+  }
+}

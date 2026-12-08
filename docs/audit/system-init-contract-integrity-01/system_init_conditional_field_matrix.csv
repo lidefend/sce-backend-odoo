@@ -1,0 +1,8 @@
+field,observed_modes,producer,web_consumer,yaml_status,app_init_status,observed_in_sample,disposition
+hud,hud,SystemInitPayloadBuilder.attach_hud,HUD surface consumable through session metadata; not a directly typed SystemInit field,absent,absent,yes,DECLARE_OR_REMOVE
+scene_diagnostics,hud,SceneRuntimeOrchestrator|SceneDiagnosticsBuilder,no direct session/AppShell consumer found,absent,absent,yes,DECLARE_OR_REMOVE
+scene_channel_selector,hud,SystemInitPayloadBuilder.build_startup_surface,no direct web consumer found,absent,absent,yes,DECLARE_OR_REMOVE
+scene_channel_source_ref,hud,SystemInitPayloadBuilder.build_startup_surface,no direct web consumer found,absent,absent,yes,DECLARE_OR_REMOVE
+scene_governance,debug producer branch,system_init_scene_governance payload builder,session.sceneGovernance|AppShell|SceneHealthView,absent,absent,no,PRODUCER_CONSUMER_MISMATCH
+startup_inspect,debug,SystemInitPayloadBuilder.build_startup_surface,no direct web consumer found,absent,absent,yes,DECLARE_OR_REMOVE
+preload,preload/debug producer branch,SystemInitPayloadBuilder.attach_preload,no direct web consumer found,absent,absent,no,PRODUCER_CONSUMER_MISMATCH

@@ -1,0 +1,99 @@
+# SystemInit Contract Integrity Audit
+
+## Outcome
+
+Current `system.init` has a working producer/consumer chain, but its formal
+envelope is not governed as one contract. Navigation has strong subsection
+checks, while the overall response has no complete live Schema and no unified
+runtime decoder.
+
+## Findings
+
+### SI-01 — Top-level Schema is incomplete
+
+- Priority: P0
+- Evidence: `contracts/schemas/system-init.yaml` declares 4 of 28 observed fields.
+- Risk: unknown and missing fields cannot be detected from the startup envelope.
+
+### SI-02 — Type and schema coverage diverge
+
+- Priority: P0
+- Evidence: `AppInitResponse` directly intersects 15/28 fields; 13 observed fields
+  are undeclared, while 4 declared fields do not appear in the sample.
+- Risk: TypeScript gives false confidence and cannot act as the runtime contract.
+
+### SI-03 — No unified runtime response decoder
+
+- Priority: P0
+- Evidence: `session.ts` mixes direct access, manual maps, a local record-context
+  normalizer and type assertions. No complete `AppInitResponse` decoder was found.
+- Risk: malformed top-level envelopes are accepted until a nested consumer fails.
+
+### SI-04 — Mode boundaries are implicit
+
+- Priority: P0
+- Evidence: boot/preload/debug and user/HUD are controlled in handler branches,
+  but no Schema declares conditional-required or forbidden fields.
+- Risk: diagnostics can leak into user mode or startup fields can disappear
+  without a contract error.
+
+### SI-05 — `preload` and debug governance carriers are not observable
+
+- Priority: P1
+- Evidence: source attaches `preload` and has a debug `scene_governance` branch,
+  but sampled responses do not contain either field.
+- Risk: producer code suggests a capability that consumers cannot receive.
+
+### SI-06 — Version carrier mismatch
+
+- Priority: P1
+- Evidence: the response publishes `version.scene_version`, while `session.ts`
+  reads nonexistent top-level `scene_version` / `sceneVersion`.
+- Risk: the store's `sceneVersion` remains null and provides no reliable
+  lifecycle identity.
+
+### SI-07 — Several startup fields have no current web consumer
+
+- Priority: P1
+- Evidence: no direct web startup consumer was found for `intents`,
+  `role_surface_provider_meta`, `scene_channel`, `scene_contract_ref`, `version`,
+  `init_meta`, `scene_action_surface_strategy`, `edition_runtime`,
+  `dictionary_data_meta` or `contract_mode`; `role_surface_map` is stored but not read.
+- Risk: startup payload contains data with unclear delivery necessity.
+- Constraint: other clients and backend diagnostics may still consume them;
+  removal requires owner review.
+
+### SI-08 — Guards cover nested behavior but not envelope closure
+
+- Priority: P1
+- Evidence: navigation, release preview, home/page orchestration and mode
+  stability have guards; no guard executes `system-init.yaml` and no guard maps
+  every top-level field to producer and consumer.
+- Risk: local regressions can pass all existing guards while the declared
+  startup contract remains incomplete.
+
+## Deferred work
+
+- No product source change in this batch.
+- No schema or decoder implementation in this batch.
+- No field deletion.
+- Database-level cache and incremental update remain a later qualification task.
+
+## Validation evidence
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| real SystemInit user/boot sample | passed | 28 fields, 295,641 compact bytes, SHA-256 `64591df0...` |
+| boot/on-demand/preload/debug/HUD mode sampling | passed | all five handlers returned success; mode matrix records 27/28/28/28/31 fields |
+| audit metadata | passed, 18 tests | `verify.agent.ledger.unit` |
+| navigation delivery guards | passed, 222 tests | `verify.backend.navigation_delivery.unit` |
+| SystemInit menu/dictionary boundary | passed, 7 tests | `verify.system_init.menu_boundary.guard` |
+| frontend nested home/page consumers | passed | both nested orchestration guards |
+| action-surface strategy payload | static pass; live not run | live branch skipped because no governed `E2E_BASE_URL` was supplied |
+| documentation links | passed | `verify.docs.links` |
+| affected incremental iteration | passed | backend/governance planner and all selected targets exited zero |
+
+## Next review boundary
+
+Review the field classifications and the two anomalous conditional carriers
+before authorizing the SystemInit V2 Schema and unified decoder implementation.

@@ -1,0 +1,29 @@
+field,sample_type,sample_bytes,lifecycle,allowed_modes,yaml_status,app_init_status,producer,consumer,decoder,guard
+user,object,2337,startup_core,all,required_object,direct,SystemInitIdentityPayload.build,session.user; AppShell; intent API,direct property access; no response schema,partial navigation delivery
+nav_meta,object,310,startup_context,all,absent,absent,SystemInitHandler.handle; SystemInitPayloadBuilder,session.initMeta.nav_meta; AppShell; SceneView; useWorkspaceHome,object cast; selected values normalized,partial payload/release-preview tests
+default_route,object,180,startup_core,all,absent,direct_union,SystemInitHandler.handle; PayloadBuilder._normalize_default_route,session.defaultRoute,manual object normalization,partial payload semantics
+intents,array[6],86,startup_context,all,absent,direct,IntentSurfaceBuilder.collect; _build_minimal_intent_surface,no web startup consumer found,none,none
+feature_flags,object,19,startup_core,all,absent,direct,resolve_system_feature_flags; platform_feature_flags_for_user_readonly,session.featureFlags; ActionView; ContractFormPage,object guard,none at top-level
+role_surface,object,1655,startup_core,all,absent,partial,IdentityResolver.build_role_surface; SystemInitSurfaceBuilder,session.roleSurface; AppShell; router,partial mapping/assertion,partial navigation delivery
+role_surface_map,object,28264,startup_context,all,absent,direct,IdentityResolver.build_role_surface_map_payload,session.roleSurfaceMap only; no downstream read,type assertion only,none
+role_surface_provider_meta,object,438,diagnostic,all,absent,absent,SystemInitSurfaceBuilder._pick_role_surface_provider,no frontend consumer,none,none
+scene_channel,string,8,startup_context,all,absent,absent,SystemInitHandler.handle; PayloadBuilder.build_base,no system.init web consumer,none,partial runtime-context stability
+scene_contract_ref,string,20,startup_context,all,absent,absent,SystemInitHandler.handle; PayloadBuilder.build_base,no frontend consumer,none,none
+version,object,71,startup_context,all,absent,absent,PayloadBuilder.build_startup_surface,no direct consumer; session reads nonexistent top-level scene_version,mismatched/none,none
+init_meta,object,538,startup_context,all,absent,absent,PayloadBuilder._build_minimal_init_meta,no direct consumer; session.initMeta uses other fields,none,partial selector tests
+ext_facts,object,1831,startup_context,all,absent,direct,extension fact contributions; system_init_extension_fact_merger,session.productFacts; scene validation strategy fallback,manual object narrowing,partial extension merger tests
+scene_action_surface_strategy,object,2,diagnostic,all,absent,absent,SystemInitHandler._load_scene_action_surface_strategy,no system.init web consumer,none,dedicated strategy payload guard
+edition_runtime,object,2086,diagnostic,all,absent,absent,SystemInitHandler release services,no frontend consumer; release preview consumes nav_meta gate,none,partial release-preview tests
+scene_ready_contract,object,1273,startup_context,boot/debug compact; preload full,loose_object,absent,SceneRuntimeSurfaceBuilder; SceneShellCompiler,session.sceneReadyContract; SceneView; ActionView; record semantics,type assertion and nested merge,partial navigation/scene delivery
+capabilities,array[46],32944,startup_capability,all,absent,direct,capability_provider; license extension; platform duty merge,session.capabilities/capabilityCatalog/sceneActionHints; AppShell; router,required structured + manual reduce,covered capability/navigation tests
+capability_groups,array[5],3694,startup_capability,all,absent,direct,capability_provider; final user projection,session.capabilityGroups,manual map/filter,covered capability/navigation tests
+scenes,array[12],9346,startup_context,all,absent,absent,SceneRuntimeOrchestrator; scene fallback/merge,session.scenes; scene registry; AppShell,type assertion only,partial scene delivery
+page_contracts,object,50170,startup_context,all,loose_object,absent,build_page_contracts; PayloadBuilder._build_minimal_page_contracts,session.pageContracts/errorState; pageContract helper,type assertion + page selection,nested consumption guards; no top-level schema
+workspace_home_ref,object,67,startup_core,all,absent,direct,SystemInitHandler.handle; PayloadBuilder._build_workspace_home_ref,session.workspaceHomeRef,manual object normalization,partial home tests
+workspace_home,object,22057,on_demand,preload/debug or with=workspace_home,absent,loose_record,build_workspace_home_contract,session.workspaceHome; AppShell home; workspaceHomeObjectRows,type assertion + domain helpers,nested home consumption guard
+product_version,string,13,startup_identity,all,absent,direct,SystemInitPayloadBuilder.attach_product_identity,session.productVersion; AppShell,direct string coercion,partial runtime identity
+source_revision,string,42,startup_identity,all,absent,direct,SystemInitPayloadBuilder.attach_product_identity,session.sourceRevision; build identity,direct string coercion,partial runtime identity
+dictionary_data_meta,object,428,diagnostic,all,absent,absent,apply_dictionary_startup_data,no frontend consumer,none,dedicated dictionary scope guard
+record_context,object,1822,startup_core,all,absent,direct,build_record_context_contract,session.recordContext; AppShell; request context APIs,dedicated normalizeRecordContext,runtime-context stability
+navigation,object,133106,startup_core,all,required_object,direct,EffectiveDeliveryService; NavigationContractCompiler; SceneShellCompiler,session.menuTree/navigationModel/scenarioSurface/routeAuthority; AppShell,manual integrity + route authority conversion,covered navigation/runtime preview
+contract_mode,string,6,diagnostic,all,absent,absent,resolve_contract_mode; SystemInitHandler.handle,no direct web consumer,none,runtime-context stability
