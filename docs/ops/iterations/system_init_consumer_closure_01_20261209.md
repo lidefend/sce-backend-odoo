@@ -66,7 +66,7 @@ The existing `verify.system_init.contract.schema.guard` checks:
 Focused validation:
 
 - `verify.system_init.contract.schema.guard`: 28 tests passed.
-- `verify.frontend.system_init.contract.unit`: 19 tests passed.
+- `verify.frontend.system_init.contract.unit`: 21 tests passed.
 - `verify.frontend.typecheck.strict`: passed.
 - `scripts/ci/test_backend_suite_plan.py`: 95 tests passed.
 
@@ -86,6 +86,7 @@ every top-level object carrier and object-array item declare its
 definitions and Debug inspection carriers, rejecting implicit openness.
 
 The local-decoder hardening raises the guard to 28 tests and binds the existing
-startup decoders to the Schema. The frontend decoder suite rises to 19 tests by
+startup decoders to the Schema. The frontend decoder suite rises to 21 tests by
 making Scene identity, duplicate identity, count metadata and active-Scene
-consistency fail before registry publication instead of silently dropping rows.
+consistency fail before registry publication instead of silently dropping rows,
+including when the Scene collection itself is absent.

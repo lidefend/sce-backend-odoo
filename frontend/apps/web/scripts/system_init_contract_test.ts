@@ -201,6 +201,14 @@ test('rejects inconsistent Scene-ready count metadata', () => {
   assertGap(() => decodeSystemInitResponse(payload));
 });
 
+test('rejects nonzero Scene count metadata without a Scene collection', () => {
+  const payload = {
+    ...basePayload(),
+    scene_ready_contract: { meta: { scene_count: 1 } },
+  };
+  assertGap(() => decodeSystemInitResponse(payload));
+});
+
 test('rejects an active Scene key outside the Scene-ready collection', () => {
   const payload = {
     ...basePayload(),
@@ -208,6 +216,14 @@ test('rejects an active Scene key outside the Scene-ready collection', () => {
       active_scene_key: 'project.dashboard',
       scenes: [{ page: { scene_key: 'workspace.home' } }],
     },
+  };
+  assertGap(() => decodeSystemInitResponse(payload));
+});
+
+test('rejects an active Scene key without a Scene collection', () => {
+  const payload = {
+    ...basePayload(),
+    scene_ready_contract: { active_scene_key: 'workspace.home' },
   };
   assertGap(() => decodeSystemInitResponse(payload));
 });
