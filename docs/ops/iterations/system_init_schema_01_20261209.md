@@ -78,6 +78,8 @@ directory.
 - `verify.frontend.dev.incremental.unit`: passed, 378 tests.
 - `verify.smart_core.intent_smoke.orm`: passed, 13 tests.
 - `verify.ci.workflow.contract`: passed.
+- focused `backend_suite_plan` replay: passed with the new independent audit
+  runtime mapping and no unresolved shared runtime inputs.
 - `verify.frontend.workspace_scenario_lifecycle.unit`: passed.
 - `ci.local.iteration`: passed on the final affected target set.
 - `ci.delivery.freeze.prepare`: passed.
