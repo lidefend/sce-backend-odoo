@@ -28,6 +28,7 @@
     "scripts/verify/business_entry_matrix_browser.mjs",
     "scripts/verify/business_entry_matrix_model.mjs",
     "scripts/verify/business_entry_matrix_runtime_route.test.mjs",
+    "requirements-odoo.txt",
     "docs/ops/iterations/contract_page_runtime_closure.md",
     "scripts/verify/unified_page_contract_v2_assembler_guard.py",
     "frontend/apps/web/dist-debug/"

@@ -2865,11 +2865,8 @@ def upgrade_declared_modules(duty):
 
 
 def failure_tail(output, limit=50000):
-    """Keep the final traceback intact instead of truncating its cause."""
+    """Keep the complete failure tail, including an exception chain."""
     text = str(output or "").strip()
-    marker = text.rfind("Traceback (most recent call last):")
-    if marker >= 0:
-        text = text[marker:]
     return text[-limit:]
 
 

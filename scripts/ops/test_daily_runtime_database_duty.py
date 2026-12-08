@@ -1073,7 +1073,7 @@ class RemoteProgramTests(unittest.TestCase):
         exec("def failure_tail(" + carrier, namespace)
         self.assertEqual(
             namespace["failure_tail"](output),
-            "Traceback (most recent call last):\n  File \"x.py\", line 1\nValueError: root cause",
+            output.strip(),
         )
 
     def test_a_payload_with_booleans_and_newlines_round_trips(self):
