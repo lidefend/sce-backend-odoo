@@ -199,6 +199,34 @@ class TestBusinessRole(BusinessTransactionCase):
                 'current_version_id': draft.id,
             })
 
+    def test_role_user_update_recovers_exact_recorded_sources(self):
+        with self._qualified_mapping():
+            role = self._role()
+            version = self._version(role)
+            version.action_publish()
+            user = self._subject('exact_source_recovery_subject')
+            assignment = self._assignment(role, user)
+            assignment.action_activate()
+            user._sc_store_group_authority(
+                None, 'GROUP_AUTHORITY_GROUP_DELETED'
+            )
+            self.assertEqual(
+                user.sc_group_authority_state['status'],
+                'unresolved',
+            )
+            next_version = self._version(role)
+            next_version.action_publish()
+
+            role.with_user(self.admin).action_update_assigned_users()
+
+            assignment.invalidate_recordset()
+            user.invalidate_recordset(['sc_group_authority_state'])
+            self.assertEqual(assignment.version_id, next_version)
+            self.assertEqual(
+                user.sc_group_authority_state['status'],
+                'tracked',
+            )
+
     def test_role_draft_capability_child_onchange_uses_version_relation(self):
         role = self._role()
         version = self._version(role)

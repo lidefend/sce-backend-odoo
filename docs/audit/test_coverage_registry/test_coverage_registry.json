@@ -615,7 +615,7 @@
       ],
       "owner": "construction-product",
       "evidence": [
-        "make:verify.business_role.orm :: business_role,role_capability_authority"
+        "make:verify.business_role.orm :: business_role,role_capability_authority,group_authority_reconciliation"
       ],
       "disposition": "class-selected"
     },
@@ -949,7 +949,7 @@
       ],
       "owner": "construction-product",
       "evidence": [
-        "make:verify.business_role.orm :: business_role,role_capability_authority"
+        "make:verify.business_role.orm :: business_role,role_capability_authority,group_authority_reconciliation"
       ],
       "disposition": "class-selected"
     },
@@ -1666,6 +1666,7 @@
       ],
       "owner": "construction-product",
       "evidence": [
+        "make:verify.business_role.orm :: business_role,role_capability_authority,group_authority_reconciliation",
         "make:verify.local.dev.system_permission.reconciliation.orm :: group_authority_reconciliation local.dev.test"
       ],
       "disposition": "class-selected"

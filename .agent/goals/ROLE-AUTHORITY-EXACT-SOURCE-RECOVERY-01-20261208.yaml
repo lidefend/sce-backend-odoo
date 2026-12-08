@@ -1,0 +1,49 @@
+schema_version: 1
+goal:
+  id: ROLE-AUTHORITY-EXACT-SOURCE-RECOVERY-01-20261208
+  title: Recover exact managed group sources after conservative invalidation
+  status: verification_pending
+  kind: governed_delivery
+  baseline_sha: 7134a4239f59dc4c754e2d7672d7fcb93010e34b
+  formal_product_layer: P0 platform security mechanism plus P1 role workflow
+  layer_target: Native group authority source revalidation
+  module: smart_core, smart_construction_core
+  standard_vs_user_specific: standard construction product behavior
+  why_here: >
+    Native group provenance is owned by smart_core; enterprise role assignment
+    consumes that provenance when applying a new published role version.
+  why_not_elsewhere: >
+    The recovery must not trust unknown native grants or be implemented in the
+    frontend. It is valid only when recorded version-2 managed sources still
+    exactly explain the user's current native group closure.
+  blast_radius:
+    - role assignment preview and execution
+    - group definition reloads during module upgrade
+    - unresolved authority snapshots with managed role sources
+    - rejection when current groups contain unknown, missing or extra roots
+  scope:
+    - .agent/EXECUTION_PITFALLS.md
+    - .agent/active-runs.json
+    - .agent/goals/ROLE-AUTHORITY-EXACT-SOURCE-RECOVERY-01-20261208.yaml
+    - .agent/runs/ROLE-AUTHORITY-EXACT-SOURCE-RECOVERY-01-20261208/run.json
+    - addons/smart_core/models/res_users_group_authority.py
+    - addons/smart_construction_core/models/support/business_role.py
+    - addons/smart_construction_core/models/support/business_role_change.py
+    - addons/smart_construction_core/tests/test_group_authority_reconciliation.py
+    - addons/smart_construction_core/tests/test_business_role.py
+    - config/ci/backend_module_runtime_weights_v1.json
+    - make/role_authority.mk
+    - docs/ops/iterations/role_authority_exact_source_recovery_01_20261208.md
+  acceptance:
+    - exact recorded managed sources recover to tracked without adding authority
+    - unknown or extra native groups remain unresolved
+    - role user update recovers exact sources before preview and then applies the new version
+    - protected PR and merged-main Practice update pass
+  exclusions:
+    - no inference from native-only grants
+    - no new permission engine
+    - no direct main write or branch hotfix
+  rollback:
+    action: revert exact-source recovery and its role call site
+    production_effect: conservative unresolved snapshots require explicit platform reconciliation again
+  next_exact_step: implement exact managed-source recovery and run focused ORM tests
