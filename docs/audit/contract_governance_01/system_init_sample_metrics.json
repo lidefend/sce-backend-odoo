@@ -1,0 +1,92 @@
+{
+  "schema_version": "contract-governance-system-init-sample/v1",
+  "status": "passed",
+  "source": {
+    "kind": "isolated_clean_odoo_shell",
+    "project": "sc-contract-governance-clean",
+    "database": "sc_contract_governance_clean",
+    "candidate_head": "787f966906c1e8657516ad90d4deefa1d400442e",
+    "branch": "audit/CONTRACT-GOVERNANCE-01-20261208",
+    "identity": "base.user_admin",
+    "request_params": {
+      "scene": "web",
+      "with_preload": false,
+      "scene_ready_mode": "registry",
+      "with": ["workspace_home"],
+      "client_type": "web_pc",
+      "accepted_contract_versions": ["2.7.x"]
+    },
+    "transport": "governed Odoo container shell; same SystemInitHandler.run path",
+    "transport_limitation": "The local nginx entry could not start because the base local compose lacks the route-map mount required by its template. This sample is not nginx-entry acceptance."
+  },
+  "payload": {
+    "pretty_bytes": 749350,
+    "compact_bytes": 468168,
+    "data_compact_bytes": 465841,
+    "pretty_sha256": "fc1f8bd69ebaf6feffbed796c677b8076bfd020b9f7aee0a711b1c7fb2328448",
+    "compact_sha256": "465895282258a2b329641be58cdd676297bf1197993a25a72c5af7076ff7b7d1",
+    "data_key_count": 28
+  },
+  "duplication": {
+    "capabilities": {
+      "top_level_count": 46,
+      "group_count": 5,
+      "nested_count": 46,
+      "top_level_bytes": 32944,
+      "nested_bytes": 32935,
+      "nested_matching_top_level": 46,
+      "nested_exact_copies": 2,
+      "only_group_sequence_differs": 44
+    },
+    "scenario_navigation": {
+      "navigation_nav_bytes": 7004,
+      "scenario_nav_bytes": 7004,
+      "navigation_nav_sha256": "5e4ebd5ddfe69fc8b695132560be99f0b6c94be8be5555c1dd26f17f899bbbe9",
+      "scenario_nav_sha256": "5e4ebd5ddfe69fc8b695132560be99f0b6c94be8be5555c1dd26f17f899bbbe9",
+      "exact_copy": true,
+      "scenario_tree_centers_bytes": 2161,
+      "scenario_diagnostics_bytes": 215
+    },
+    "platform_release_gate": {
+      "nav_meta_bytes": 65989,
+      "edition_runtime_diagnostics_bytes": 65989,
+      "copies_equal": true
+    }
+  },
+  "collections": {
+    "scene_inventory_count": 12,
+    "scene_ready_count": 5,
+    "scene_subset_count": 1,
+    "role_surface_map_count": 13,
+    "role_surface_map_bytes": 28264,
+    "capability_count": 46
+  },
+  "page_and_workspace": {
+    "page_contracts_bytes": 50170,
+    "page_keys": ["business_config", "home", "menu_config", "my_work", "platform_capability_explorer", "workbench"],
+    "page_contract_home_orchestration_bytes": 1902,
+    "workspace_home_bytes": 22057,
+    "workspace_home_page_orchestration_bytes": 7398,
+    "workspace_home_layout_texts_bytes": 2284
+  },
+  "schema": {
+    "system_init_yaml_top_level_properties": 4,
+    "actual_top_level_fields": 28,
+    "actual_fields_absent_from_yaml": 24,
+    "sparse_yaml_rejects_full_sample": false,
+    "app_init_response_top_level_properties": 19,
+    "actual_fields_absent_from_typescript": 13,
+    "typescript_fields_absent_from_actual_data": 4,
+    "whole_response_runtime_decoder": false
+  },
+  "top_level_nav": {
+    "present": false,
+    "conclusion": "The earlier source-only top-level nav mirror candidate is not present in the final user-mode response."
+  },
+  "evidence_files": {
+    "pretty_payload": ".runtime/contract-governance-01/system-init-current.json",
+    "compact_payload": ".runtime/contract-governance-01/system-init-current.compact.json",
+    "raw_shell_log": ".runtime/contract-governance-01/system-init-shell-output.log",
+    "environment_log": ".runtime/contract-governance-01/clean-rebuild-v2.log"
+  }
+}

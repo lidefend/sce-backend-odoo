@@ -2,8 +2,15 @@
   "schema_version": "contract-governance-inventory/v1",
   "baseline_sha": "931c0b08d065554192223f156aa1e15d2e85bd96",
   "sample_evidence": {
-    "status": "artifact_unavailable",
-    "reason": "No current system.init artifact matching the task was present under the workspace, /tmp, or /mnt/data; historical snapshots were not substituted."
+    "status": "captured_isolated_current",
+    "candidate_head": "787f966906c1e8657516ad90d4deefa1d400442e",
+    "environment": "sc-contract-governance-clean/sc_contract_governance_clean",
+    "identity": "base.user_admin",
+    "compact_bytes": 468168,
+    "data_key_count": 28,
+    "payload_file": ".runtime/contract-governance-01/system-init-current.json",
+    "metrics_file": "docs/audit/contract_governance_01/system_init_sample_metrics.json",
+    "transport_limitation": "Captured through governed Odoo shell because local nginx lacked its route-map mount; not nginx-entry acceptance."
   },
   "contracts": [
     {

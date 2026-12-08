@@ -5,7 +5,7 @@ source_revision,always,absent,"optional string",none,system-init payload semanti
 user,always,"type object; no properties",typed partial,none,identity tests,"Define identity fields, group/duty scope and company constraints"
 user.groups_xmlids,source_defined,absent,optional string array,none,identity tests,"Prove consumer need and schema disclosure"
 user.platform_duty,source_defined,absent,typed partial,none,platform duty tests,"Define audience/duties/default landing schema"
-nav,always,absent,absent,no top-level startup consumption found,payload semantics,"Either declare as compatibility or remove after proof"
+nav,absent_current_sample,absent,absent,removed before final user response,payload semantics,"Closed: transient source carrier is absent from current output"
 nav_meta,always,absent,inside unconstrained meta only,none,AppShell diagnostics,"Define allowed keys and classify diagnostics"
 nav_meta.platform_release_gate,always,absent,unknown,none,release gate tests,"Move to one versioned diagnostic reference"
 navigation,always,"partial object; required core fields",typed partial,"frontend manual integrity and route decoder",navigation/compiler/route tests,"Define nav item and route bucket item schemas"

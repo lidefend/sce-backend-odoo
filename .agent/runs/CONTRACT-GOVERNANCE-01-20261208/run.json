@@ -10,7 +10,7 @@
   ],
   "environment": {
     "kind": "offline",
-    "authority": "current origin/main source tree and existing local static verification tools; user-provided payload artifact if present; no database, service or runtime writes"
+    "authority": "current origin/main source tree and existing static verification tools; disposable isolated runtime evidence is referenced separately under .runtime and is not a reusable run check"
   },
   "verification_responsibility": {
     "local_targeted": {
@@ -67,9 +67,10 @@
     }
   },
   "blockers": [
-    "The matching current system.init payload is not present in the shared filesystem; sample-dependent metrics remain owner_reported."
+    "The local nginx entry is not available because the base local compose template requires an unmounted route-map file; the captured payload is handler-level, not nginx-entry acceptance.",
+    "verify.docs.all remains blocked by the pre-existing identity audit guard hard-coded to baseline 2a99f01c."
   ],
-  "next_exact_step": "Obtain the matching current system.init artifact, revalidate sample-dependent metrics, then submit the first-batch audit for independent review.",
+  "next_exact_step": "Submit the current 468168-byte system.init sample, CG-01 through CG-06 matrices, and classified validation failures for independent review.",
   "id": "CONTRACT-GOVERNANCE-01-20261208",
   "branch": "audit/CONTRACT-GOVERNANCE-01-20261208",
   "status": "verification_pending",

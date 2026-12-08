@@ -29,10 +29,12 @@ projections or carriers and may not create a competing fact.
 2. `navigation.nav` and `navigation.scenario_surface.nav` are both carriers of
    the same authorized tree. The current compiler copies the final nav into the
    Scenario Surface and the frontend consumes only `scenario_surface.tree.centers`.
-3. `nav_meta.platform_release_gate`, `edition_runtime.diagnostics.platform_release_gate`
-   and `navigation.meta.platform_release_gate` are projections of one release
-   snapshot/gate result. No frontend `system.init` consumer of the duplicated
-   copies was found; backend runtime probes do consume `nav_meta`.
+3. `nav_meta.platform_release_gate` and
+   `edition_runtime.diagnostics.platform_release_gate` are byte-identical
+   projections of one release snapshot/gate result in the current sample.
+   `navigation.meta.platform_release_gate` is a conditional third carrier and is
+   absent here. No frontend `system.init` consumer of the duplicated copies was
+   found; backend runtime probes do consume `nav_meta`.
 4. `workspace_home` is not a second authority for page structure. Current Home
    title/subtitle and canonical orchestration are read from
    `page_contracts.home`; workspace data/text/risk/object facts are read from

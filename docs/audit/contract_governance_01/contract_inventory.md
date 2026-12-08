@@ -7,11 +7,17 @@
 - Audit branch: `audit/CONTRACT-GOVERNANCE-01-20261208`
 - Scope: CG-01 through CG-06, read-only
 - Source tree and repository verification assets are available.
-- The current `system.init` response artifact named by the task is not mounted in
-  the workspace. No file with the reported compact size `771263` bytes, or an
-  equivalent current `system.init` envelope, was found under
-  `/home/lidefend/workspace`, `/tmp`, or `/mnt/data`. Sample-dependent cells are
-  therefore marked `artifact_unavailable`; historical snapshots were not used.
+- The originally referenced artifact was not mounted in the workspace, so a
+  current isolated sample was obtained after enabling the governed clean profile:
+  `sc-contract-governance-clean/sc_contract_governance_clean`, installed from
+  candidate HEAD `787f966906c1e8657516ad90d4deefa1d400442e`.
+- The sample used `base.user_admin` and the exact Web startup shape:
+  `scene=web`, `with_preload=false`, `scene_ready_mode=registry`,
+  `with=["workspace_home"]`, `client_type=web_pc`, `2.7.x`.
+- Compact response size: `468168` bytes; 28 top-level data fields.
+- The local nginx entry could not start because the base local compose lacks the
+  route-map mount required by its template. The sample therefore comes from the
+  governed Odoo container shell and is not claimed as nginx-entry acceptance.
 
 This inventory records observed producers and consumers, not architecture inferred
 from a filename, class name, or JSON field name.

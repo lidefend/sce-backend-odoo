@@ -39,4 +39,3 @@ navigation,navigation.scenario_surface.nav,NavigationContractCompiler,_sync_scen
 navigation,navigation.scenario_surface.diagnostics,scenario_surface projection,no frontend consumer found,diagnostic,diagnostic_or_remove,"scenarioSurface.ts reads tree.centers only"
 navigation,navigation.product_policy,NavigationContractCompiler,no direct frontend consumer found,product policy projection,diagnostic_or_follow_up,"session.ts consumes nav/route_authority/scenario_surface only"
 navigation,navigation.meta,NavigationContractCompiler,no direct consolidated frontend consumer; fields duplicated in nav_meta,diagnostic,diagnostic_or_remove,"navigation_contract_compiler.py:263-270"
-startup,data.nav,SystemInitHandler,no direct session startup consumer found,duplicate nav carrier,compatibility_remove_candidate,"system_init.py:1866; session.ts uses navigation.nav"

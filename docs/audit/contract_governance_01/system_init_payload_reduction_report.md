@@ -2,13 +2,27 @@
 
 ## Evidence status
 
-The task-provided current `system.init` artifact is not accessible in the shared
-filesystem. A search found no exact 771,263-byte artifact and no alternate
-current `system.init` envelope under the workspace, `/tmp`, or `/mnt/data`.
-Historical snapshots and `/tmp/practice-system-init.json` were not substituted.
+A current full payload was obtained from the isolated clean validation profile
+after this audit was resumed:
 
-The following numbers come from the owner's task description and are marked
-`owner_reported`, not independently reverified in this batch:
+- Candidate: `787f966906c1e8657516ad90d4deefa1d400442e`
+- Environment: `sc-contract-governance-clean/sc_contract_governance_clean`
+- Identity: `base.user_admin`
+- Request: Web startup with `scene_ready_mode=registry` and
+  `with=["workspace_home"]`
+- Compact bytes: `468168`
+- Top-level data fields: `28`
+- Full payload: `.runtime/contract-governance-01/system-init-current.json`
+- Structured metrics:
+  `docs/audit/contract_governance_01/system_init_sample_metrics.json`
+
+The sample was executed through the governed Odoo container shell because the
+local nginx entry lacked its route-map mount. It proves the handler output and
+consumer shape, but is not claimed as nginx-entry acceptance.
+
+The owner's earlier artifact remains unavailable and its role/runtime was
+different. Those observations are retained only as `owner_reported` comparison
+data:
 
 | Observation | Value | Evidence status |
 | --- | --- | --- |
@@ -24,8 +38,8 @@ The following numbers come from the owner's task description and are marked
 | Scene-shell count | 15 | owner_reported |
 | Role configurations | 13 | owner_reported |
 
-The structural findings below are independently confirmed from source and remain
-valid without the missing artifact.
+The structural findings below are confirmed both from source and from the current
+full sample.
 
 ## Confirmed duplication and ownership findings
 
@@ -47,6 +61,10 @@ and the changed `group_sequence`. The field means:
 
 - top-level capability: source grouping sequence;
 - nested copy: sequence inside its group.
+
+Current sample: 46 top-level capabilities and 46 nested copies across 5 groups.
+Forty-four copies differ only in `group_sequence`; two are byte-identical. The
+top-level array is 32,944 compact bytes; the nested copies are 32,935 bytes.
 
 `session.ts` consumes only group metadata/counts and discards nested capability
 objects. Recommendation: keep `capabilities` as the entity authority and make
@@ -70,40 +88,34 @@ Scenario presentation contract and remove the auxiliary nav/diagnostics copies
 after checking backend release-operator and diagnostic consumers. Do not replace
 Scenario centers with the main navigation tree; they are different projections.
 
+Current sample: `navigation.nav` and `scenario_surface.nav` are byte-identical
+7,004-byte arrays with SHA-256
+`5e4ebd5ddfe69fc8b695132560be99f0b6c94be8be5555c1dd26f17f899bbbe9`.
+`scenario_surface.tree.centers` is 2,161 bytes and diagnostics is 215 bytes.
+
 ### 3. Platform release gate is copied to multiple startup locations
 
-`EffectiveDeliveryService.resolve` stores the gate object at:
-
-```text
-navigation.meta.platform_release_gate
-```
-
-`SystemInitHandler` then assigns the same dictionary projection to:
+`EffectiveDeliveryService.resolve` creates one release-gate result.
+`SystemInitHandler` assigns the same dictionary projection to:
 
 ```text
 nav_meta.platform_release_gate
 edition_runtime.diagnostics.platform_release_gate
 ```
 
-No direct frontend `system.init` consumer of the release-gate copies was found.
+The current sample contains these two byte-identical 65,989-byte objects. A
+third `navigation.meta.platform_release_gate` carrier exists only when delivery
+meta supplies it and is absent from this sample. No direct frontend
+`system.init` consumer of the release-gate copies was found.
 Backend runtime-preview services do consume `nav_meta.platform_release_gate`.
 Recommendation: retain one canonical snapshot reference for runtime diagnostics
 and expose a compact `snapshot_id/version/status` projection in user startup.
 
-### 4. Top-level `nav` is a second navigation carrier
+### 4. Top-level `nav` candidate is closed as absent
 
-The final handler sets both:
-
-```text
-navigation.nav
-data.nav
-```
-
-`session.loadAppInit` validates and uses `navigation.nav`; no direct read of the
-top-level `result.nav` was found in the startup consumer. This is an additional
-startup reduction candidate not present in the original nine-item summary.
-Compatibility consumers outside the startup path still require a search before
-removal.
+Source contains a transient `data["nav"]` assignment, but the final carrier
+cleanup removes it in user mode. The current full sample confirms that
+top-level `data.nav` is absent. This is not a live reduction item.
 
 ### 5. `workspace_home` contains a second page orchestration surface
 
@@ -140,7 +152,6 @@ readback data.
 | P1 | Capability groups reference capability keys | Update schema/type and every group consumer; preserve counts | Removes repeated full capability bodies | Medium |
 | P1 | Remove Scenario Surface nav mirror | Prove no backend/release/diagnostic consumer | Removes near-duplicate nav tree | Medium |
 | P1 | Single release-gate diagnostic snapshot | Preserve backend preview readback | Removes repeated large object | Medium-high |
-| P1 | Remove top-level nav mirror | Prove no non-session compatibility path | Removes second nav tree | Medium |
 | P1 | Trim unconsumed identity/role/diagnostic fields | Cover management and debug consumers | Reduces startup cognitive and byte load | Medium |
 | P2 | Separate `workspace_home` data from page layout | CG-07 boundary proof | Clarifies page authority | Medium |
 | P2 | Use referenced Scene-ready/detail contracts on demand | Preserve route-scoped hydration | Defers large page payloads | High |

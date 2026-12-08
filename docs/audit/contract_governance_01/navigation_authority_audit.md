@@ -35,7 +35,8 @@ Important source points:
 - `addons/smart_core/delivery/navigation_contract_compiler.py:299`
   synchronizes final routes and copies nav into Scenario Surface.
 - `addons/smart_core/handlers/system_init.py:1866`
-  installs `navigation.nav` and `data.nav`.
+  installs the final navigation tree; a later carrier cleanup removes transient
+  top-level `data.nav` in user mode, as confirmed by the current sample.
 
 ## 2. Distinct collections that must not be merged
 
@@ -44,14 +45,14 @@ Important source points:
 | `navigation.nav` | Final authorized app navigation tree | Navigation compiler | session canonical navigation and router |
 | `navigation.scenario_surface.tree.centers` | Scenario-center presentation grouping of authorized leaves | P1 Scenario projection | Scenario parser and Home quick links |
 | `navigation.scenario_surface.nav` | Auxiliary second copy of authorized/scenarioized nav | Scenario projection, then overwritten by `_sync_scenario_surface_routes` with `deepcopy(nav)` | No frontend consumer found |
-| `data.nav` | Top-level compatibility mirror of final nav | `SystemInitHandler` | No direct startup consumer found |
+| `data.nav` | Transient source assignment, removed before final user-mode response | `SystemInitHandler` | Confirmed absent from the current full sample |
 | `scene_ready_contract.scenes` | Selected/enriched Scene delivery rows | Scene-ready builder | SceneView, ActionView, ContractForm |
 | `scenes` | Effective Scene registry inventory | Scene orchestrator | Scene registry and router |
 
-The owner-reported counts 56/12/20/15 are consistent with different collection
-questions, but the current artifact is unavailable, so those counts are not used
-as proof. Source confirms the collections have different producers and
-consumers.
+The owner-reported counts 56/12/20/15 corresponded to a different role/runtime
+sample. The current isolated full sample has 12 Scene inventory rows, 5
+Scene-ready rows and 1 startup Scene-subset row, while still confirming that
+these collections have different producers and consumers.
 
 ## 3. Confirmed navigation duplication
 
@@ -80,13 +81,9 @@ This proves a source-level duplicate tree and unused frontend payload. It does
 not yet prove no backend probe/export consumes the mirror. Removal requires a
 targeted consumer search in CG-07/CG-11.
 
-The top-level `data.nav` mirror is separate:
-
-- `SystemInitHandler` sets `data["nav"]`;
-- `session.loadAppInit` consumes `navigation.nav`;
-- no direct startup read of top-level `result.nav` was found.
-
-The two mirror-removal candidates should be processed independently.
+The current isolated full response confirms that top-level `data.nav` is absent
+in user mode. Source inspection showed it is assigned transiently and removed by
+the final carrier cleanup. It is not a live removal candidate.
 
 ## 4. Route Authority bucket semantics
 
@@ -183,10 +180,10 @@ field layering incrementally.
 
 ## 9. Required follow-up before remediation
 
-1. Obtain the matching current `system.init` artifact and verify the owner-reported
-   sizes/counts.
+1. Retain the captured current `system.init` sample and its isolated environment
+   identity with the review package.
 2. Search backend probes, exports, release preview services and diagnostics for
-   `scenario_surface.nav` and top-level `nav`.
+   `scenario_surface.nav`.
 3. Add `reason_code` to frontend denied-entry decoding if client diagnostics are
    required.
 4. Prove ActionView's end-to-end use of `domain`/`context` in CG-10 before any

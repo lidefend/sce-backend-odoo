@@ -4,6 +4,7 @@ This is a design only. No schema or source was modified.
 
 ## Current implementation facts
 
+- The current isolated response contains 28 top-level data fields.
 - `contracts/schemas/system-init.yaml` defines only four root properties:
   `navigation`, `user`, `scene_ready_contract`, `page_contracts`.
 - Only `navigation` and `user` are required.
@@ -24,6 +25,9 @@ This is a design only. No schema or source was modified.
   frontend startup decoder equivalent to `decodeContractV2Snapshot`.
 - `IntentDispatcher` advertises `system.init` contract/schema `2.0.0`, but that
   advertisement is not backed by whole-payload validation.
+- The current 28-field sample validates against the sparse YAML because unknown
+  top-level fields are allowed; 24 actual fields are absent from the schema
+  definitions. Thirteen actual fields are absent from `AppInitResponse`.
 
 ## Required V2 shape
 
