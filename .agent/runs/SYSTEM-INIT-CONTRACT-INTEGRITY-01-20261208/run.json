@@ -14,7 +14,9 @@
     "docs/audit/system-init-contract-integrity-01/system_init_producer_consumer_map.md",
     "docs/audit/system-init-contract-integrity-01/system_init_guard_coverage.csv",
     "docs/audit/system-init-contract-integrity-01/system_init_contract_integrity_backlog.md",
-    "docs/audit/system-init-contract-integrity-01/system_init_contract_integrity_audit.md"
+    "docs/audit/system-init-contract-integrity-01/system_init_contract_integrity_audit.md",
+    "docs/audit/system-init-contract-integrity-01/navigation_authority_audit.md",
+    "docs/audit/system-init-contract-integrity-01/route_authority_field_usage_matrix.csv"
   ],
   "environment": {
     "kind": "offline",
@@ -62,7 +64,7 @@
     }
   },
   "blockers": [],
-  "next_exact_step": "Owner review of the completed field, mode, schema coverage and Guard matrices; authorize implementation scope only after that review.",
+  "next_exact_step": "Owner review of the completed field, mode, schema coverage, navigation authority and Guard matrices; authorize implementation scope only after that review.",
   "id": "SYSTEM-INIT-CONTRACT-INTEGRITY-01-20261208",
   "branch": "audit/system-init-contract-integrity-01-20261208",
   "status": "verification_pending",

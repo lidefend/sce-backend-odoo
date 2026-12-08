@@ -72,6 +72,25 @@ runtime decoder.
 - Risk: local regressions can pass all existing guards while the declared
   startup contract remains incomplete.
 
+### SI-09 — Navigation design statements need source-level qualification
+
+- Priority: P1
+- Evidence: `domain` and `context` are still copied into action meta by
+  `router/index.ts`; entry `source` is compared by
+  `canonicalNavigation.ts`. They cannot be classified as no-consumer fields from
+  the older design document.
+- Risk: field-removal work based on the design document would break current
+  page admission and canonical navigation validation.
+
+### SI-10 — Scenario Surface mirror has different backend and user boundaries
+
+- Priority: P1
+- Evidence: `NavigationContractCompiler` creates `scenario_surface.nav` for
+  Scene-shell/route compilation, while the user projection removes it and the
+  Web session consumes only `tree.centers`.
+- Risk: treating the user-response absence as proof that the backend carrier is
+  unused would remove an input still needed before response projection.
+
 ## Deferred work
 
 - No product source change in this batch.
@@ -89,6 +108,7 @@ runtime decoder.
 | navigation delivery guards | passed, 222 tests | `verify.backend.navigation_delivery.unit` |
 | SystemInit menu/dictionary boundary | passed, 7 tests | `verify.system_init.menu_boundary.guard` |
 | frontend nested home/page consumers | passed | both nested orchestration guards |
+| navigation and Route Authority source audit | passed | `navigation_authority_audit.md`; sampled buckets and current consumers traced |
 | action-surface strategy payload | static pass; live not run | live branch skipped because no governed `E2E_BASE_URL` was supplied |
 | documentation links | passed | `verify.docs.links` |
 | affected incremental iteration | passed | backend/governance planner and all selected targets exited zero |

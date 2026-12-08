@@ -14,6 +14,8 @@ These items are ordered by dependency. No item authorizes field removal by itsel
 | SI-08 | P1 | Add producer-consumer field registry and automatic consistency guard | SI-01 through SI-04 |
 | SI-09 | P1 | Add final response validation on the backend and decode failure tests on the frontend | SI-03 |
 | SI-10 | P2 | Assess cache identity and incremental update only after envelope closure | SI-01 through SI-09 |
+| SI-11 | P1 | Define the Route Authority migration by actual field consumers, not the older no-consumer labels | `route_authority_field_usage_matrix.csv` review |
+| SI-12 | P1 | Separate backend Scenario Surface compile inputs from user-response presentation carriers | `navigation_authority_audit.md` review |
 
 ## SI-01 acceptance
 

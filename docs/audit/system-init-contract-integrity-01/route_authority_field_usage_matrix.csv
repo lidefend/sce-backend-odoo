@@ -1,0 +1,39 @@
+field,sample_occurrences,observed_buckets_or_scope,backend_producer,actual_web_consumer,boundary_class,current_conclusion
+contract_version,1,route_authority envelope,MenuService.build_route_authority,frontend/apps/web/src/app/routeAuthority.ts normalizeRouteAuthorityContract,startup_required,keep and fail closed on mismatch
+schema_version,1,route_authority envelope,MenuService.build_route_authority,frontend/apps/web/src/app/routeAuthority.ts normalizeRouteAuthorityContract,startup_required,keep and fail closed on mismatch
+route_authority.source,1,route_authority envelope,MenuService.build_route_authority,frontend/apps/web/src/app/routeAuthority.ts normalize only,diagnostic,no direct web decision; retain pending other-client review
+principal_scope.user_id,1,route_authority envelope,MenuService.build_route_authority,routeAuthorityForPrincipal,session_identity,keep
+principal_scope.company_id,1,route_authority envelope,MenuService.build_route_authority,routeAuthorityForPrincipal,session_identity,keep
+principal_scope.role_code,1,route_authority envelope,MenuService.build_route_authority,routeAuthorityForPrincipal,session_identity,keep
+primary_actions,3,bucket,MenuService.build_route_authority,routeAuthority.ts canonicalNavigation.ts router/index.ts,startup_required,keep
+role_home_actions,1,bucket,MenuService.build_route_authority,routeAuthority.ts canonicalNavigation.ts router/index.ts,startup_required,keep including action_id 0 declared targets
+contextual_actions,0,bucket,MenuService.build_route_authority,routeAuthority.ts router/index.ts,startup_contextual,keep empty bucket contract
+admin_actions,1,bucket,MenuService.build_route_authority,routeAuthority.ts router/index.ts actionRoutePolicy.ts,startup_required,keep
+denied_actions,85,bucket,MenuService.build_route_authority,routeAuthority.ts normalize; negative partition not positive lookup,authority_required,keep explicit denial semantics
+menu_containers,0,bucket,MenuService.build_route_authority,routeAuthority.ts canonicalNavigation.ts,startup_required,keep empty bucket contract
+action_xmlid,89,primary_actions|admin_actions|denied_actions,MenuService route-entry builders,routeAuthority.ts canonicalNavigation.ts,startup_required,stable identity and canonical authority key
+action_id,90,all route buckets,MenuService route-entry builders,routeAuthority.ts canonicalNavigation.ts router/index.ts,startup_required,opaque runtime identity; retain
+action_model,88,primary_actions|admin_actions|denied_actions,MenuService route-entry builders,no direct frontend consumer found,backend_or_diagnostic,do not delete without release/diagnostic consumer review
+action_name,88,primary_actions|admin_actions|denied_actions,MenuService route-entry builders,router/index.ts page identity,startup_display,keep
+menu_id,90,all route buckets,MenuService route-entry builders,routeAuthority.ts canonicalNavigation.ts router/index.ts,startup_required,opaque runtime identity; retain
+menu_xmlid,90,all route buckets,MenuService route-entry builders,routeAuthority.ts canonicalNavigation.ts router/index.ts,startup_required,stable identity; retain
+menu_key,87,primary_actions|admin_actions|denied_actions,MenuService final nav target enrichment,no direct route-authority frontend consumer found,backend_or_diagnostic,do not remove without release/diagnostic consumer review
+route_kind,90,all route buckets,MenuService route-entry builders,routeAuthority.ts canonicalNavigation.ts navigationSelectionCore.js,authority_semantics,keep bucket/entry kind validation
+name,90,all route buckets,MenuService route-entry builders,routeAuthority.ts router/index.ts canonical navigation label,startup_display,keep
+model,89,primary_actions|admin_actions|denied_actions,MenuService route-entry builders,router/index.ts sets currentAction.model; ActionView.vue uses model,page_level_transitional,do not remove before entry-level data protocol
+view_modes,89,primary_actions|admin_actions|denied_actions,MenuService route-entry builders,router/index.ts currentAction.view_modes; actionResolver.ts; ActionView.vue,page_level_transitional,do not remove before view resolution is entry-based
+view_id,88,primary_actions|admin_actions|denied_actions,MenuService route-entry builders,router/index.ts currentAction.view_id; ActionView.vue,page_level_transitional,do not remove before view resolution is entry-based
+domain,88,primary_actions|admin_actions|denied_actions,MenuService route-entry builders,router/index.ts currentAction.domain; actionResolver.ts; ActionView.vue,page_level_transitional,current source contradicts older no-consumer claim
+context,88,primary_actions|admin_actions|denied_actions,MenuService route-entry builders,router/index.ts currentAction.context; actionResolver.ts; ActionView.vue,page_level_transitional,current source contradicts older no-consumer claim
+route,90,all route buckets,MenuService route-entry builders and final route projection,routeAuthority.ts canonicalNavigation.ts router/index.ts actionRoutePolicy.ts,startup_required,keep final authorized route
+scene_key,1,role_home_actions,MenuService route-entry builders,routeAuthorityEntries users and actionRoutePolicy.ts,startup_contextual,keep when declared target uses scene identity
+entry_target,5,primary_actions|role_home_actions|admin_actions,MenuService route-entry builders,router/index.ts canonicalNavigation.ts actionRoutePolicy.ts,startup_required,keep declared surface/scene target
+allowed_operation,90,all route buckets,MenuService route-entry builders,actionRoutePolicy.ts scene admission,authority_semantics,keep; denied rows use none
+required_capability,90,all route buckets,MenuService route-entry builders,no direct frontend decision consumer found,backend_or_diagnostic,retain pending capability and native ACL closure review
+context_requirements,90,all route buckets,MenuService route-entry builders,routeAuthority.ts router/index.ts actionRoutePolicy.ts,startup_required,keep explicit context admission
+entry.source,90,all route buckets,MenuService route-entry builders,canonicalNavigation.ts compares server and client authority source,authority_provenance,keep while canonical carrier uses it
+reason_code,85,denied_actions,MenuService denial builders,no direct route_authority frontend consumer found,diagnostic_or_authority_evidence,retain explicit denial evidence
+business_scene_composition,1,route_authority object,delivery_engine route_authority composition,no direct Web startup consumer found,backend_or_release,retain pending release-operator consumer review
+scenario_composition,1,route_authority object,delivery_engine route_authority composition,no direct Web startup consumer found,backend_or_release,retain pending release-operator consumer review
+scene_references,0,conditional route-authority coalescing,runtime_route_authority.coalesce_effective_route_authority,no sample occurrence,conditional,declare and test before contract dependence
+item_key,0,conditional scene reference,runtime_route_authority.coalesce_effective_route_authority,no sample occurrence,conditional,declare and test before contract dependence

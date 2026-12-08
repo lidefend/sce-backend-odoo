@@ -31,6 +31,31 @@
 | extension-fact hook and dictionary projection | `ext_facts`, `dictionary_data_meta` |
 | `SystemInitPayloadBuilder` | `version`, `init_meta`, final startup projection |
 
+### Navigation sub-chain
+
+The navigation carrier is not produced by one class in isolation:
+
+1. `EffectiveDeliveryService.resolve()` resolves the effective product policy and
+   route authority.
+2. `MenuService.build_route_authority()` partitions entries into
+   `primary_actions`, `role_home_actions`, `contextual_actions`,
+   `admin_actions`, `denied_actions` and `menu_containers`.
+3. `NavigationContractCompiler.compile()` filters `nav`, projects canonical
+   navigation and obtains the Scenario Surface provider result.
+4. The compiler copies provider `nav` into `scenario_surface.nav`, compiles Scene
+   shells, projects final routes onto both navigation forms and publishes
+   `route_authority`, `integrity`, `meta`, `product_policy` and
+   `scenario_surface`.
+5. `SystemInitPayloadBuilder.project_user_response_surface()` removes
+   `scenario_surface.nav` from `contract_mode=user`.
+6. The web store consumes `navigation.nav`, `navigation.route_authority` and
+   `navigation.integrity`; `scenarioSurface.ts` consumes
+   `scenario_surface.ok` and `tree.centers`.
+
+The current user sample confirms that `scenario_surface.nav` is absent at the
+client boundary. Its backend compile-time use remains real and is not evidence
+for deleting the provider/compiler carrier.
+
 ## Consumer groups
 
 | Consumer | Fields |
@@ -42,6 +67,17 @@
 | workspace home composables | `workspace_home` projections and `nav_meta` |
 | intent/API clients | `record_context.request_context` |
 | `ReleaseRuntimeUserPreviewService` | `navigation`, `nav_meta.platform_release_gate`, `edition_runtime.effective` |
+
+Route Authority corrections from the current source:
+
+- `domain` and `context` are copied by `router/index.ts` into
+  `session.currentAction` and continue through action resolution and request
+  runtime. They are page-level transitional consumers, not absent consumers.
+- entry `source` is used by `canonicalNavigation.ts` when validating the
+  server-owned canonical navigation carrier.
+- `required_capability`, `action_model` and `menu_key` have no direct current Web
+  Route Authority consumer found; they remain candidates for a later
+  owner-reviewed diagnostic/backend boundary decision.
 
 ## Fields with no direct web startup consumer
 
