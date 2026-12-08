@@ -55,3 +55,7 @@ fail-closed。该文件当前的同源运行态覆盖位于
 `smart_construction_scene:tests/test_company_route_scope_cache.py`，映射已改为
 `verify.scene.company_route_scope_cache.orm`；这不是降低门禁，而是把旧标签
 改到当前真实测试所有者，并退役已无实现的旧 target。
+
+远端 `backend_impact_suite / plan` 同时暴露了 `system_init_identity_payload.py`
+与 `effective_delivery_service.py` 未登记为运行输入的问题。两项均加入
+`ProjectionAndRouteTests` 的 `runtime_inputs`，由同一个非零精准契约审计承接。
