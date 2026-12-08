@@ -35,6 +35,12 @@ The SystemInit YAML now declares four exclusive client lifecycles:
 Every startup and on-demand field declares a concrete Web source file and token.
 Fields without a baseline Web consumer declare an explicit backend-only reason.
 
+The Schema also declares the exact local-decoder bindings used inside the
+startup boundary. The existing startup decoder now rejects malformed
+Scene-ready collections before Scene registry publication, in addition to the
+already-bound capability, record-context, Page Orchestration, error-state,
+Route Authority and Scenario Surface decoders.
+
 ## Validation
 
 The existing `verify.system_init.contract.schema.guard` checks:
@@ -48,14 +54,17 @@ The existing `verify.system_init.contract.schema.guard` checks:
 - every non-consumed field has a backend/diagnostic/extension disposition;
 - generated Python and TypeScript artifacts remain current without injecting
   governance-only consumer metadata into the browser runtime constant.
+- the declared local-decoder binding set is exact, every decoder path and token
+  remains live, and Session commits startup state only after
+  `decodeSystemInitResponse` returns.
 - The backend planner accepts a generation-only diff only when one included
   audit explicitly covers every changed contract-generation input; otherwise it
   remains fail-closed.
 
 Focused validation:
 
-- `verify.system_init.contract.schema.guard`: 27 tests passed.
-- `verify.frontend.system_init.contract.unit`: 13 tests passed.
+- `verify.system_init.contract.schema.guard`: 28 tests passed.
+- `verify.frontend.system_init.contract.unit`: 14 tests passed.
 - `verify.frontend.typecheck.strict`: passed.
 - `scripts/ci/test_backend_suite_plan.py`: 95 tests passed.
 
@@ -73,3 +82,8 @@ The object-policy hardening raises the SystemInit guard to 27 tests and makes
 every top-level object carrier and object-array item declare its
 `additionalProperties` policy explicitly. It also checks referenced object
 definitions and Debug inspection carriers, rejecting implicit openness.
+
+The local-decoder hardening raises the guard to 28 tests and binds the existing
+startup decoders to the Schema. The frontend decoder suite rises to 14 tests by
+including a malformed Scene-ready collection that must fail before registry
+publication.

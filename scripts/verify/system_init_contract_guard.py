@@ -20,6 +20,15 @@ NESTED_TS_BINDINGS = {
     "SystemInitVersion": "version",
 }
 CLIENT_LIFECYCLES = {"startup", "on_demand", "diagnostic", "extension"}
+LOCAL_DECODER_BINDINGS = {
+    "capabilities",
+    "record_context",
+    "page_contracts.pages.*.page_orchestration",
+    "page_contracts.error_states",
+    "scene_ready_contract",
+    "navigation.route_authority",
+    "navigation.scenario_surface",
+}
 
 
 def _interface_fields(text: str, name: str) -> set[str]:
@@ -277,6 +286,56 @@ def object_policy_errors(schema: dict) -> list[str]:
     return errors
 
 
+def local_decoder_binding_errors(schema: dict, root: Path = ROOT) -> list[str]:
+    errors: list[str] = []
+    bindings = schema.get("x-sce-local-decoder-bindings") or {}
+    if not isinstance(bindings, dict):
+        return ["x-sce-local-decoder-bindings must be an object"]
+    if set(bindings) != LOCAL_DECODER_BINDINGS:
+        errors.append(
+            "local decoder bindings must be exactly "
+            f"{sorted(LOCAL_DECODER_BINDINGS)}; got {sorted(bindings)}"
+        )
+    for binding, rule in bindings.items():
+        if not isinstance(rule, dict) or set(rule) != {"path", "tokens"}:
+            errors.append(f"{binding} decoder binding must declare exactly path/tokens")
+            continue
+        relative = rule.get("path")
+        tokens = rule.get("tokens")
+        if (
+            not isinstance(relative, str)
+            or not relative
+            or not isinstance(tokens, list)
+            or not tokens
+            or any(not isinstance(token, str) or not token for token in tokens)
+        ):
+            errors.append(f"{binding} decoder binding path/tokens are invalid")
+            continue
+        relative_path = Path(relative)
+        if relative_path.is_absolute() or ".." in relative_path.parts:
+            errors.append(f"{binding} decoder path is invalid: {relative}")
+            continue
+        path = root / relative_path
+        if not path.is_file():
+            errors.append(f"{binding} decoder path does not exist: {relative}")
+            continue
+        text = path.read_text(encoding="utf-8")
+        for token in tokens:
+            if token not in text:
+                errors.append(f"{binding} decoder token is missing from {relative}: {token}")
+    session_path = root / SESSION_PATH.relative_to(ROOT)
+    session = session_path.read_text(encoding="utf-8")
+    decode_index = session.find("decodeSystemInitResponse(await intentRequest")
+    state_index = session.find("this.user = result.user")
+    if decode_index < 0:
+        errors.append("Session is missing startup decoder invocation")
+    elif state_index < 0:
+        errors.append("Session startup state commit boundary is missing")
+    elif decode_index > state_index:
+        errors.append("Session commits startup state before decoding the response")
+    return errors
+
+
 def collect_errors(root: Path = ROOT) -> list[str]:
     errors: list[str] = []
     schema_path = root / SCHEMA_PATH.relative_to(ROOT)
@@ -349,6 +408,7 @@ def collect_errors(root: Path = ROOT) -> list[str]:
     errors.extend(client_boundary_errors(schema, root))
     errors.extend(mode_rule_errors(schema))
     errors.extend(object_policy_errors(schema))
+    errors.extend(local_decoder_binding_errors(schema, root))
 
     decoder = decoder_path.read_text(encoding="utf-8")
     for required_text in (

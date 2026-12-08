@@ -22,6 +22,7 @@
         "addons/smart_core/tests/test_system_init_contract_schema.py",
         "addons/smart_core/core/system_init_contract_schema_generated.py",
         "frontend/packages/schema/src/systemInitContract.generated.ts",
+        "frontend/apps/web/src/app/systemInitContract.ts",
         "frontend/apps/web/scripts/system_init_contract_test.ts",
         "scripts/contract/generate_system_init_contract.py",
         "scripts/verify/system_init_contract_guard.py",

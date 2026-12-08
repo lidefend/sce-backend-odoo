@@ -161,6 +161,14 @@ test('rejects invalid nested page orchestration before state consumption', () =>
   assertGap(() => decodeSystemInitResponse(payload));
 });
 
+test('rejects an invalid Scene-ready collection before registry publication', () => {
+  const payload = {
+    ...basePayload(),
+    scene_ready_contract: { scenes: 'not-an-array' },
+  };
+  assertGap(() => decodeSystemInitResponse(payload));
+});
+
 test('predecodes record context and accepts an optional HUD scenario nav mirror', () => {
   const payload = basePayload();
   payload.record_context = {

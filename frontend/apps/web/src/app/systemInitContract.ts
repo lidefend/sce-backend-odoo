@@ -82,6 +82,19 @@ function decodePageContracts(value: unknown): AppInitResponse['page_contracts'] 
   return decoded as AppInitResponse['page_contracts'];
 }
 
+function decodeSceneReadyContract(value: unknown): Record<string, unknown> {
+  const source = requireObject(value, '$.scene_ready_contract');
+  if (Object.prototype.hasOwnProperty.call(source, 'scenes')) {
+    if (!Array.isArray(source.scenes)) {
+      gap('$.scene_ready_contract.scenes', '$.scene_ready_contract.scenes 必须是数组');
+    }
+    source.scenes.forEach((scene, index) => {
+      requireObject(scene, `$.scene_ready_contract.scenes[${index}]`);
+    });
+  }
+  return source;
+}
+
 function applyModeRules(
   data: Record<string, unknown>,
   mode: unknown,
@@ -204,5 +217,6 @@ export function decodeSystemInitResponse(value: unknown): AppInitResponse {
     ...data,
     record_context: recordContext,
     page_contracts: decodePageContracts(data.page_contracts),
+    scene_ready_contract: decodeSceneReadyContract(data.scene_ready_contract),
   } as unknown as AppInitResponse;
 }

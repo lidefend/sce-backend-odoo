@@ -89,6 +89,19 @@ export interface AppInitResponse {
         errors = guard.object_policy_errors(schema)
         self.assertTrue(any("$defs.version must declare additionalProperties" in error for error in errors), errors)
 
+    def test_local_decoder_bindings_must_be_complete_and_live(self):
+        schema = copy.deepcopy(self.schema())
+        schema["x-sce-local-decoder-bindings"].pop("scene_ready_contract")
+        errors = guard.local_decoder_binding_errors(schema)
+        self.assertTrue(any("local decoder bindings must be exactly" in error for error in errors), errors)
+
+        schema = copy.deepcopy(self.schema())
+        schema["x-sce-local-decoder-bindings"]["record_context"]["tokens"] = [
+            "decodeRemovedRecordContext(data.record_context)"
+        ]
+        errors = guard.local_decoder_binding_errors(schema)
+        self.assertTrue(any("record_context decoder token is missing" in error for error in errors), errors)
+
 
 if __name__ == "__main__":
     unittest.main()

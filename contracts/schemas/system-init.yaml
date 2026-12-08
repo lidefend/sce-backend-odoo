@@ -349,6 +349,36 @@ x-sce-backend-only-dispositions:
   home_blocks: Optional product extension carrier retained for extension and backend consumers.
   semantic_runtime: Optional released semantic runtime carrier consumed outside the baseline startup store.
   released_scene_semantic_surface: Optional released Scene semantic surface consumed outside the baseline startup store.
+x-sce-local-decoder-bindings:
+  capabilities:
+    path: frontend/apps/web/src/app/systemInitContract.ts
+    tokens:
+      - requireStructuredStartupCapabilities(data.capabilities)
+  record_context:
+    path: frontend/apps/web/src/app/systemInitContract.ts
+    tokens:
+      - decodeRecordContextContract(data.record_context)
+  page_contracts.pages.*.page_orchestration:
+    path: frontend/apps/web/src/app/systemInitContract.ts
+    tokens:
+      - decodePageOrchestrationContract(page.page_orchestration)
+  page_contracts.error_states:
+    path: frontend/apps/web/src/app/systemInitContract.ts
+    tokens:
+      - requireErrorStateContract(source.error_states)
+  scene_ready_contract:
+    path: frontend/apps/web/src/app/systemInitContract.ts
+    tokens:
+      - decodeSceneReadyContract(data.scene_ready_contract)
+  navigation.route_authority:
+    path: frontend/apps/web/src/app/systemInitContract.ts
+    tokens:
+      - normalizeRouteAuthorityContract(navigation.route_authority)
+      - routeAuthorityForPrincipal(normalizedAuthority, {
+  navigation.scenario_surface:
+    path: frontend/apps/web/src/app/systemInitContract.ts
+    tokens:
+      - parseScenarioSurface(navigation.scenario_surface)
 $defs:
   capability:
     type: object
