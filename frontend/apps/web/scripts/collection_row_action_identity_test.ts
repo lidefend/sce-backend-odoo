@@ -154,6 +154,30 @@ assert.equal(isRowNavigationAction(rowMethodAction), false, 'an object-method ro
   );
 }
 
+// 3. Scene identity may live in the /s/:sceneKey path rather than query. The
+// carry contract must still preserve it for default form and record redirects.
+{
+  const sceneKey = 'entry.smart_core.action_sc_platform_tenant_onboard_wizard';
+  const runtime = useActionViewNavigationRuntime({
+    routeQueryMap: { value: { action_id: 102 } } as never,
+    showHud: { value: false } as never,
+    menuId: { value: null } as never,
+    actionId: { value: 102 } as never,
+    sceneKey: { value: sceneKey } as never,
+    actionContract: { value: null } as never,
+    canEditRecord: { value: false } as never,
+    collectionSemantic: { value: '' } as never,
+    resolvedModelRef: { value: 'sc.platform.tenant.onboard.wizard' } as never,
+    modelRef: { value: 'sc.platform.tenant.onboard.wizard' } as never,
+    routerPush: () => Promise.resolve(),
+  });
+  assert.equal(
+    runtime.resolveCarryQuery().scene_key,
+    sceneKey,
+    'path-owned Scene identity must survive form and record navigation',
+  );
+}
+
 // 3. Collection record activation is not limited to table and card surfaces.
 for (const viewType of ['calendar', 'hierarchy', 'activity']) {
   const pushes = drive([headerAction, rowAction], { id: 10, model: 'project.project' }, { viewType });

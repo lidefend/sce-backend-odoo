@@ -70,8 +70,10 @@ export function useActionViewNavigationRuntime(options: UseActionViewNavigationR
   }
 
   function resolveCarryQuery(extra?: Record<string, unknown>) {
+    const sceneKey = String(options.sceneKey.value || '').trim();
     return {
       ...pickContractNavQuery(options.routeQueryMap.value, extra),
+      ...(sceneKey ? { scene_key: sceneKey } : {}),
       ...resolveWorkspaceContextQuery(),
     };
   }

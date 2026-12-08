@@ -1,0 +1,40 @@
+schema_version: 1
+goal:
+  id: SCENE-FORM-IDENTITY-PROPAGATION-01-20261208
+  title: Preserve Scene identity when an embedded Action opens a form
+  status: verification_pending
+  kind: governed_delivery
+  baseline_sha: de84c337de50f1b5261b7ceea0fc44ae4f11b5bf
+  formal_product_layer: P0 contract consumption
+  layer_target: ActionView route identity propagation
+  module: smart_core
+  standard_vs_user_specific: platform standard behavior
+  why_here: >
+    The Scene identity is already published by the backend contract. ActionView
+    must carry that identity when its default form surface becomes a record form.
+  why_not_elsewhere: >
+    This is a frontend consumption defect. Reinventing the Scene key in the
+    backend or registering a duplicate Scene would create another authority.
+  blast_radius:
+    - native-delegate Scene opening a default form
+    - create-form contract loading from Scene context
+    - list and row navigation that carries the current Scene identity
+  scope:
+    - .agent/active-runs.json
+    - .agent/goals/SCENE-FORM-IDENTITY-PROPAGATION-01-20261208.yaml
+    - .agent/runs/SCENE-FORM-IDENTITY-PROPAGATION-01-20261208/run.json
+    - frontend/apps/web/src/app/action_runtime/useActionViewNavigationRuntime.ts
+    - frontend/apps/web/scripts/collection_row_action_identity_test.ts
+    - docs/ops/iterations/scene_form_identity_propagation_01_20261208.md
+  acceptance:
+    - a Scene param remains in carry query when ActionView redirects to a form
+    - row navigation continues to carry one authoritative Scene key
+    - platform tenant onboarding opens its form without SCENE_ADMISSION_REQUIRED
+  exclusions:
+    - no backend Scene admission change
+    - no permission or ACL change
+    - no persistent Scene record
+  rollback:
+    action: revert carry-query Scene propagation
+    production_effect: form routes from embedded actions may again lose Scene identity
+  next_exact_step: run the collection row identity unit, deploy the exact candidate, and repeat the platform duty click acceptance
