@@ -1,0 +1,95 @@
+{
+  "schema_version": 2,
+  "id": "NATIVE-DELEGATE-SCENE-RESOLUTION",
+  "status": "active",
+  "branch": "fix/native-delegate-scene-resolution",
+  "baseline_sha": "44169c480d57f1d6c07ddc73490ec30653d209aa",
+  "goal": ".agent/goals/NATIVE-DELEGATE-SCENE-RESOLUTION.yaml",
+  "record": "docs/ops/iterations/native_delegate_scene_resolution.md",
+  "current_batch": "Resolve Scene-only native-delegate Contract V2 requests",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/NATIVE-DELEGATE-SCENE-RESOLUTION.yaml",
+    ".agent/runs/NATIVE-DELEGATE-SCENE-RESOLUTION/run.json",
+    "addons/smart_core/handlers/ui_contract_v2.py",
+    "addons/smart_core/tests/test_ui_contract_v2_revalidation_orm.py",
+    "docs/ops/iterations/native_delegate_scene_resolution.md",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md",
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Existing worktree-scoped local.test entry only; no persistent or deployed database writes."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Changed P0 Contract V2 admission and focused non-zero ORM regression."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "P0 contract admission and the smart_core owning-module baseline require exact-head integration."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "This candidate is not a release request; release qualification remains a separate post-merge concern."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "The backend contract must pass before the existing browser journey is rerun."
+    }
+  },
+  "layer": {
+    "formal_product_layer": "P0",
+    "layer_target": "Contract V2 native-delegate Scene resolution",
+    "module": "smart_core",
+    "standard_vs_user_specific": "platform",
+    "why_here": "The synthetic Scene key and its admission are generic platform mechanisms.",
+    "why_not_elsewhere": "Adding a frontend or industry mapping would create a second resolution fact.",
+    "blast_radius": "Scene-only ui.contract.v2 requests for native-delegate keys."
+  },
+  "checks": {
+    "scene_contract_resolution": {
+      "target": "verify.ui_contract.v2.revalidation.orm",
+      "inputs": [
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "addons/smart_core/tests/test_ui_contract_v2_revalidation_orm.py"
+      ],
+      "kind": "runtime",
+      "readback": {
+        "artifact": ".runtime/native-delegate-scene-resolution/scene-contract-resolution.readback.json"
+      }
+    },
+    "smart_core_module_baseline": {
+      "target": "verify.smart_core.close_02.module_baseline",
+      "inputs": [
+        "addons/smart_core/"
+      ],
+      "kind": "runtime"
+    }
+  },
+  "validation_results": [
+    {
+      "command": "make verify.ui_contract.v2.revalidation.orm",
+      "status": "passed",
+      "tests": 4,
+      "receipt": ".runtime/test-baseline/1796754887065206698/receipt.json"
+    },
+    {
+      "command": "make ci.local.iteration",
+      "status": "passed",
+      "executed_targets": 10,
+      "receipt": ".runtime/frontend-dev-validation/executions/20261208T183606Z-1953948-400627200/receipt.json"
+    }
+  ],
+  "blockers": [],
+  "next_exact_step": "Review the bounded diff, commit the candidate, publish an exact-head PR, and run the affected browser journey after deployment.",
+  "excluded_preexisting_changes": "The worktree was clean at the recorded baseline; the prior deployed candidate remains a separate integrated result."
+}

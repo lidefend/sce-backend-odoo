@@ -4,6 +4,7 @@
 import json
 import time
 import types
+from unittest.mock import patch
 
 from odoo.tests.common import TransactionCase, tagged
 
@@ -22,6 +23,27 @@ class TestUiContractV2RevalidationOrm(TransactionCase):
             "view_mode": "tree,form",
         })
 
+    def _native_delegate_entry(self, name, xmlid_name):
+        from odoo.addons.smart_core.delivery.scene_shell_compiler import native_delegate_scene_key
+
+        action = self._action(name)
+        menu = self.env["ir.ui.menu"].sudo().create({
+            "name": name,
+            "action": f"ir.actions.act_window,{action.id}",
+        })
+        xmlid = f"smart_core.{xmlid_name}"
+        self.env["ir.model.data"].sudo().create({
+            "module": "smart_core",
+            "name": xmlid_name,
+            "model": "ir.ui.menu",
+            "res_id": menu.id,
+        })
+        return action, menu, native_delegate_scene_key(
+            menu_id=menu.id,
+            action_id=action.id,
+            menu_xmlid=xmlid,
+        )
+
     def _filter(self, action, name, **values):
         return self.env["ir.filters"].sudo().create({
             "name": name,
@@ -39,6 +61,21 @@ class TestUiContractV2RevalidationOrm(TransactionCase):
             "view_type": "tree",
             "action_id": action.id,
             "scene_key": f"entry.runtime.menu_0_action_{action.id}",
+            "client_type": "web_pc",
+            "accepted_contract_versions": ["2.7.x"],
+            "client_contract_capabilities": [
+                "view.tree.v1",
+                "container_tree.v2",
+                "data_source.v2",
+                "action_rule.v2",
+                "search.contract.v2",
+            ],
+        }
+
+    def _scene_payload(self, scene_key):
+        return {
+            "source_type": "scene_contract",
+            "scene_key": scene_key,
             "client_type": "web_pc",
             "accepted_contract_versions": ["2.7.x"],
             "client_contract_capabilities": [
@@ -178,3 +215,76 @@ class TestUiContractV2RevalidationOrm(TransactionCase):
             self._envelope(self._handler(refreshed_etag).handle(self._payload(action))).get("code"),
             304,
         )
+
+    def test_scene_only_native_delegate_resolves_published_route_authority(self):
+        from odoo.addons.smart_core.handlers import ui_contract_v2 as handler_module
+
+        action, menu, scene_key = self._native_delegate_entry(
+            "Partner scene-only entry",
+            "test_scene_only_native_delegate",
+        )
+        authority = {
+            "primary_actions": [{
+                "menu_id": menu.id,
+                "action_id": action.id,
+                "menu_xmlid": "smart_core.test_scene_only_native_delegate",
+                "scene_key": scene_key,
+                "model": "res.partner",
+                "allowed_operation": "read",
+            }],
+            "role_home_actions": [],
+            "contextual_actions": [],
+            "admin_actions": [],
+        }
+        with patch.object(handler_module, "published_route_authority", return_value=authority):
+            result = self._handler().handle(self._scene_payload(scene_key))
+        envelope = self._envelope(result)
+        contract = envelope["data"]
+        self.assertEqual(contract["sceneEnvelope"]["identity"]["key"], scene_key)
+        self.assertEqual(
+            contract["sceneEnvelope"]["nativeTarget"]["actionId"],
+            action.id,
+        )
+        self.assertEqual(
+            contract["sceneEnvelope"]["nativeTarget"]["menuId"],
+            menu.id,
+        )
+
+    def test_scene_only_native_delegate_rejects_ambiguous_route_authority(self):
+        from odoo.addons.smart_core.handlers import ui_contract_v2 as handler_module
+
+        action, menu, scene_key = self._native_delegate_entry(
+            "Partner ambiguous scene entry",
+            "test_scene_only_native_delegate_ambiguous",
+        )
+        other_action = self._action("Partner ambiguous second action")
+        other_menu = self.env["ir.ui.menu"].sudo().create({
+            "name": "Partner ambiguous second menu",
+            "action": f"ir.actions.act_window,{other_action.id}",
+        })
+        authority = {
+            "primary_actions": [
+                {
+                    "menu_id": menu.id,
+                    "action_id": action.id,
+                    "scene_key": scene_key,
+                    "model": "res.partner",
+                    "allowed_operation": "read",
+                },
+                {
+                    "menu_id": other_menu.id,
+                    "action_id": other_action.id,
+                    "scene_key": scene_key,
+                    "model": "res.partner",
+                    "allowed_operation": "read",
+                },
+            ],
+            "role_home_actions": [],
+            "contextual_actions": [],
+            "admin_actions": [],
+        }
+        with patch.object(handler_module, "published_route_authority", return_value=authority):
+            result = self._handler().handle(self._scene_payload(scene_key))
+        self.assertFalse(result.ok)
+        self.assertEqual(result.code, 409)
+        self.assertIn("SCENE_NATIVE_TARGET_INVALID", result.error["message"])

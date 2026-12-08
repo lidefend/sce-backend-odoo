@@ -48,6 +48,7 @@ from ..core.ui_base_contract_asset_repository import (
     upsert_runtime_source_asset,
 )
 from ..core.request_params import parse_positive_int
+from ..delivery import runtime_route_authority as _runtime_route_authority
 from ..delivery.runtime_route_authority import menu_publication_decision, published_route_authority
 from ..utils.contract_governance import (
     _apply_form_view_capabilities, _mark_record_dependent_native_buttons_hidden_on_create,
@@ -106,7 +107,7 @@ REASON_SCENE_ACTION_BINDING_INVALID = _authority.REASON_SCENE_ACTION_BINDING_INV
 # contract on the delivery face.  Every change to the assembly inputs must
 # re-pin this literal, and scripts/verify/unified_page_contract_v2_assembler_guard.py
 # fails closed on a drift instead of letting the cache hide the change.
-ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v205"
+ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v206"
 
 
 def _create_defaults_fingerprint(env, model_name, params, ui_params):
@@ -416,7 +417,7 @@ class UiContractV2Handler(BaseIntentHandler):
         key = str(scene_key or "").strip()
         if not key:
             return {}
-        return next(
+        declaration = next(
             (
                 row
                 for row in self._scene_declarations()
@@ -426,6 +427,51 @@ class UiContractV2Handler(BaseIntentHandler):
             ),
             {},
         )
+        return declaration or self._native_delegate_scene_declaration(key)
+
+    def _native_delegate_scene_declaration(self, scene_key: str) -> dict[str, Any]:
+        """Resolve a synthetic entry Scene from the effective route authority.
+
+        Native-delegate Scenes are generated from native menu/action identities;
+        they intentionally have no second declaration record. The published
+        route authority already contains the authorized pair and generated Scene
+        key, so a Scene-only request can recover the exact native target without
+        accepting client-supplied action/menu IDs or guessing from a model name.
+        """
+        key = str(scene_key or "").strip()
+        if not key.startswith("entry."):
+            return {}
+        authority = published_route_authority(self.env)
+        candidates: dict[tuple[int, int], dict[str, Any]] = {}
+        for bucket in _runtime_route_authority.ROUTE_AUTHORITY_BUCKETS:
+            for row in authority.get(bucket) or []:
+                if not isinstance(row, dict):
+                    continue
+                if str(row.get("scene_key") or "").strip() != key:
+                    continue
+                if row.get("allowed") is False or row.get("allowed_operation") == "none":
+                    continue
+                menu_id, _menu_error = parse_positive_int(row.get("menu_id"), allow_empty=True)
+                action_id, _action_error = parse_positive_int(row.get("action_id"), allow_empty=True)
+                menu_id = menu_id or 0
+                action_id = action_id or 0
+                if menu_id <= 0 and action_id <= 0:
+                    continue
+                pair = (menu_id, action_id)
+                candidates[pair] = {
+                    "code": key,
+                    "scene_type": "atomic",
+                    "target": {
+                        "menu_id": menu_id,
+                        "action_id": action_id,
+                        "menu_xmlid": str(row.get("menu_xmlid") or "").strip(),
+                        "action_xmlid": str(row.get("action_xmlid") or "").strip(),
+                        "model": str(row.get("model") or "").strip(),
+                    },
+                }
+        if len(candidates) != 1:
+            return {}
+        return next(iter(candidates.values()))
 
     def _resolve_scene_delivery_envelope(
         self,
