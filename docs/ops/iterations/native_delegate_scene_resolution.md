@@ -43,3 +43,16 @@ the navigation shell.
 The deployed daily server still serves `44169c48`; this fix is not user-accepted
 until its exact merged revision is deployed and the project ledger/initiation
 browser journey passes.
+
+## Nested transport follow-up
+
+The deployed browser still returned `unsupported v2 source_type: scene_contract`
+after the first fix because the HTTP wrapper keys `intent` and `params` remained
+on the normalized native request. `params_from_payload()` then merged the stale
+nested `source_type` over `ui.contract`.
+
+The fix removes wrapper-only keys before native contract re-entry. The ORM
+regression now uses the real nested `{intent, params}` shape.
+
+Validation: `make verify.ui_contract.v2.revalidation.orm` passed with 4 tests;
+`make ci.local.iteration` passed with ten affected targets.

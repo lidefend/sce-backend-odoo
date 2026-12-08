@@ -107,7 +107,7 @@ REASON_SCENE_ACTION_BINDING_INVALID = _authority.REASON_SCENE_ACTION_BINDING_INV
 # contract on the delivery face.  Every change to the assembly inputs must
 # re-pin this literal, and scripts/verify/unified_page_contract_v2_assembler_guard.py
 # fails closed on a drift instead of letting the cache hide the change.
-ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v206"
+ASSEMBLED_CONTRACT_CACHE_VERSION = "ui-contract-v2-demand-driven-snapshot-v207"
 
 
 def _create_defaults_fingerprint(env, model_name, params, ui_params):
@@ -3972,6 +3972,12 @@ class UiContractV2Handler(BaseIntentHandler):
         )
         if target_error is not None:
             return target_error
+        # Re-entry consumes a normalized native request. The original wrapper
+        # still contains the caller's scene_contract params; if retained,
+        # params_from_payload() merges those stale values back over the native
+        # ids and source_type.
+        native_params.pop("intent", None)
+        native_params.pop("params", None)
         native_params["client_type"] = client_type
         native_params["delivery_profile"] = delivery_profile
         native_params["source_type"] = "ui.contract"

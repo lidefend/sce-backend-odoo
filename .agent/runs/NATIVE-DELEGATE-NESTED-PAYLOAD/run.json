@@ -1,0 +1,95 @@
+{
+  "schema_version": 2,
+  "id": "NATIVE-DELEGATE-NESTED-PAYLOAD",
+  "status": "active",
+  "branch": "fix/native-delegate-nested-payload",
+  "baseline_sha": "88b60bb16a65547c1c82c7e6ed5b482190d9a904",
+  "goal": ".agent/goals/NATIVE-DELEGATE-NESTED-PAYLOAD.yaml",
+  "record": "docs/ops/iterations/native_delegate_scene_resolution.md",
+  "current_batch": "Normalize nested Scene contract transport before native contract re-entry",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/NATIVE-DELEGATE-NESTED-PAYLOAD.yaml",
+    ".agent/runs/NATIVE-DELEGATE-NESTED-PAYLOAD/run.json",
+    "addons/smart_core/handlers/ui_contract_v2.py",
+    "addons/smart_core/tests/test_ui_contract_v2_revalidation_orm.py",
+    "docs/ops/iterations/native_delegate_scene_resolution.md",
+    "docs/engineering_convergence/complexity_budget_report.md",
+    "docs/engineering_convergence/split_plan_queue.md",
+    "scripts/verify/unified_page_contract_v2_assembler_guard.py"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "Existing worktree-scoped local.test entry only; no persistent database writes."
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make ci.local.iteration",
+      "reason": "Changed P0 nested payload normalization and focused non-zero ORM regression."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "P0 contract admission and the smart_core owning-module baseline require exact-head integration."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full EXPECTED_MAIN=<exact-main-sha>",
+      "reason": "This candidate is not a release request; release qualification remains separate."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "The nested backend payload must pass before rerunning the existing browser matrix."
+    }
+  },
+  "layer": {
+    "formal_product_layer": "P0",
+    "layer_target": "Contract V2 Scene admission payload normalization",
+    "module": "smart_core",
+    "standard_vs_user_specific": "platform",
+    "why_here": "The stale wrapper key is a generic transport normalization error.",
+    "why_not_elsewhere": "Frontend flattening would hide the backend contract defect.",
+    "blast_radius": "Nested scene_contract requests only."
+  },
+  "checks": {
+    "nested_scene_contract": {
+      "target": "verify.ui_contract.v2.revalidation.orm",
+      "inputs": [
+        "addons/smart_core/handlers/ui_contract_v2.py",
+        "addons/smart_core/tests/test_ui_contract_v2_revalidation_orm.py"
+      ],
+      "kind": "runtime",
+      "readback": {
+        "artifact": ".runtime/native-delegate-nested-payload/nested-scene-contract.readback.json"
+      }
+    },
+    "smart_core_module_baseline": {
+      "target": "verify.smart_core.close_02.module_baseline",
+      "inputs": [
+        "addons/smart_core/"
+      ],
+      "kind": "runtime"
+    }
+  },
+  "validation_results": [
+    {
+      "command": "make verify.ui_contract.v2.revalidation.orm",
+      "status": "passed",
+      "tests": 4,
+      "receipt": ".runtime/test-baseline/1796756648834765298/receipt.json"
+    },
+    {
+      "command": "make ci.local.iteration",
+      "status": "passed",
+      "executed_targets": 10,
+      "receipt": ".runtime/frontend-dev-validation/executions/20261208T190512Z-2253850-885220714/receipt.json"
+    }
+  ],
+  "blockers": [],
+  "next_exact_step": "Commit, publish and merge the nested payload fix, then deploy and rerun the existing browser matrix.",
+  "excluded_preexisting_changes": "The worktree was clean at the recorded merged-main baseline."
+}

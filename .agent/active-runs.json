@@ -302,6 +302,7 @@
     "fix/contract-governance-reduction-01-20261208": ".agent/runs/CONTRACT-REDUCTION-01-20261208/run.json",
     "fix/scene-navigation-projection": ".agent/runs/SCENE-NAVIGATION-PROJECTION/run.json",
     "audit/system-init-contract-integrity-01-20261208": ".agent/runs/SYSTEM-INIT-CONTRACT-INTEGRITY-01-20261208/run.json",
-    "fix/native-delegate-scene-resolution": ".agent/runs/NATIVE-DELEGATE-SCENE-RESOLUTION/run.json"
+    "fix/native-delegate-scene-resolution": ".agent/runs/NATIVE-DELEGATE-SCENE-RESOLUTION/run.json",
+    "fix/native-delegate-nested-payload": ".agent/runs/NATIVE-DELEGATE-NESTED-PAYLOAD/run.json"
   }
 }

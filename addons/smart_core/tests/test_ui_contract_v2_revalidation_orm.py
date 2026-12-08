@@ -74,17 +74,20 @@ class TestUiContractV2RevalidationOrm(TransactionCase):
 
     def _scene_payload(self, scene_key):
         return {
-            "source_type": "scene_contract",
-            "scene_key": scene_key,
-            "client_type": "web_pc",
-            "accepted_contract_versions": ["2.7.x"],
-            "client_contract_capabilities": [
-                "view.tree.v1",
-                "container_tree.v2",
-                "data_source.v2",
-                "action_rule.v2",
-                "search.contract.v2",
-            ],
+            "intent": "ui.contract.v2",
+            "params": {
+                "source_type": "scene_contract",
+                "scene_key": scene_key,
+                "client_type": "web_pc",
+                "accepted_contract_versions": ["2.7.x"],
+                "client_contract_capabilities": [
+                    "view.tree.v1",
+                    "container_tree.v2",
+                    "data_source.v2",
+                    "action_rule.v2",
+                    "search.contract.v2",
+                ],
+            },
         }
 
     def _handler(self, if_none_match="", env=None):
