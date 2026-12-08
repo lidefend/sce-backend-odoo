@@ -299,7 +299,7 @@ export function actionResponseNavQuery(
   currentQuery: Record<string, unknown>,
   result: object | null | undefined,
   extra?: Record<string, unknown>,
-  options: { currentModel?: unknown } = {},
+  options: { currentModel?: unknown; sceneKey?: unknown } = {},
 ) {
   const payload = (result && typeof result === 'object' && !Array.isArray(result))
     ? result as Record<string, unknown>
@@ -326,6 +326,7 @@ export function actionResponseNavQuery(
     view_id: payload.view_id || rawAction.view_id || refs.view_id,
     domain_raw: payload.domain_raw || rawAction.domain_raw || refs.domain_raw,
     context_raw: payload.context_raw || rawAction.context_raw || refs.context_raw,
+    scene_key: String(options.sceneKey || '').trim() || undefined,
     ...(extra || {}),
   });
 }
@@ -335,7 +336,7 @@ export function actionResponseRouteTarget(
   target: unknown,
   result: object | null | undefined,
   extra?: Record<string, unknown>,
-  options: { currentModel?: unknown } = {},
+  options: { currentModel?: unknown; sceneKey?: unknown } = {},
 ) {
   const routeTarget = (target && typeof target === 'object' && !Array.isArray(target))
     ? target as Record<string, unknown>

@@ -293,6 +293,7 @@
     "fix/enterprise-role-related-write-20261208": ".agent/runs/ENTERPRISE-ROLE-RELATED-WRITE-01-20261208/run.json",
     "fix/role-authority-exact-source-recovery-20261208": ".agent/runs/ROLE-AUTHORITY-EXACT-SOURCE-RECOVERY-01-20261208/run.json",
     "fix/platform-duty-native-action-route-20261208": ".agent/runs/PLATFORM-DUTY-ACTION-SCENE-01-20261208/run.json",
-    "fix/scene-form-identity-propagation-20261208": ".agent/runs/SCENE-FORM-IDENTITY-PROPAGATION-01-20261208/run.json"
+    "fix/scene-form-identity-propagation-20261208": ".agent/runs/SCENE-FORM-IDENTITY-PROPAGATION-01-20261208/run.json",
+    "fix/enterprise-button-scene-identity-20261208": ".agent/runs/ENTERPRISE-BUTTON-SCENE-IDENTITY-01-20261208/run.json"
   }
 }

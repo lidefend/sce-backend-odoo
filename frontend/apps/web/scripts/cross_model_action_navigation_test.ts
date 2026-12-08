@@ -52,11 +52,13 @@ const crossModelResult = {
 
 const crossModelQuery = actionResponseNavQuery(sourceQuery, crossModelResult, undefined, {
   currentModel: 'x.source',
+  sceneKey: 'config.enterprise_initialization',
 });
 assert.equal(crossModelQuery.hud, '1', 'shell diagnostics may cross a model boundary');
 assert.equal(crossModelQuery.action_id, 626, 'backend target action replaces the source action');
 assert.equal(crossModelQuery.menu_id, 627, 'backend target menu replaces the source menu');
 assert.equal(crossModelQuery.context_raw, crossModelResult.context_raw, 'backend target context stays authoritative and opaque');
+assert.equal(crossModelQuery.scene_key, 'config.enterprise_initialization', 'path-owned Scene identity survives action response navigation');
 for (const key of [
   'search',
   'field_filter',
@@ -145,6 +147,7 @@ const navigation = useActionResponseNavigation({
   } as never,
   currentQuery: () => sourceQuery,
   currentModel: () => 'x.source',
+  sceneKey: () => 'config.enterprise_initialization',
 });
 assert.equal(await navigation.navigateActionResponseResult(crossModelResult), true, 'the real form navigation runtime accepts the backend target');
 assert.equal(pushedTargets.length, 1, 'the real form navigation runtime performs one navigation');
@@ -154,6 +157,7 @@ const pushedQuery = pushed.query as Record<string, unknown>;
 assert.equal(pushedQuery.action_id, 626, 'the real navigation route uses the target action');
 assert.equal(pushedQuery.menu_id, 627, 'the real navigation route uses the target menu');
 assert.equal(pushedQuery.context_raw, crossModelResult.context_raw, 'the real navigation route preserves backend context');
+assert.equal(pushedQuery.scene_key, 'config.enterprise_initialization', 'the real navigation route preserves the source Scene identity');
 assert.equal(pushedQuery.entry_title, undefined, 'the normalized target does not carry a presentation title');
 
 const targetPageIdentity = resolveProductPageIdentity(buildContractFormPageIdentity({

@@ -792,6 +792,7 @@ const {
   router,
   currentQuery: () => route.query,
   currentModel: () => String(route.params.model || v2ContractStore.value?.snapshot.pageInfo.model || ''),
+  sceneKey: () => formSceneKey.value,
   notificationIdentity: () => JSON.stringify({ token: session.token, actor: session.user, context: session.recordContext }),
   showNotification: showNativeActionNotification,
 });

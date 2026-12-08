@@ -1,0 +1,61 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "d4b971a5d81d21a1ce56c35ba0909fc92f231d8f",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/ENTERPRISE-BUTTON-SCENE-IDENTITY-01-20261208.yaml",
+    ".agent/runs/ENTERPRISE-BUTTON-SCENE-IDENTITY-01-20261208/run.json",
+    "frontend/apps/web/src/pages/ContractFormPage.vue",
+    "frontend/apps/web/src/pages/contractForm/useActionResponseNavigation.ts",
+    "frontend/apps/web/src/pages/contractForm/actionContract.ts",
+    "frontend/apps/web/scripts/cross_model_action_navigation_test.ts",
+    "docs/ops/iterations/enterprise_button_scene_identity_01_20261208.md"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "frontend form action response navigation"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.frontend.cross_model_action_navigation.unit",
+      "reason": "The action response navigation contract and actual form consumer are changed."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The candidate must pass exact-head frontend integration."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full",
+      "reason": "This is a focused P0 contract consumption fix."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "The backend already returns the correct native action; only frontend response navigation changes."
+    }
+  },
+  "checks": {
+    "cross_model_action_navigation": {
+      "target": "verify.frontend.cross_model_action_navigation.unit",
+      "inputs": [
+        "frontend/apps/web/src/pages/ContractFormPage.vue",
+        "frontend/apps/web/src/pages/contractForm/useActionResponseNavigation.ts",
+        "frontend/apps/web/src/pages/contractForm/actionContract.ts",
+        "frontend/apps/web/scripts/cross_model_action_navigation_test.ts"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Run cross-model navigation tests, publish the candidate, deploy, and click enterprise information.",
+  "id": "ENTERPRISE-BUTTON-SCENE-IDENTITY-01-20261208",
+  "branch": "fix/enterprise-button-scene-identity-20261208",
+  "status": "active",
+  "goal": ".agent/goals/ENTERPRISE-BUTTON-SCENE-IDENTITY-01-20261208.yaml",
+  "record": "docs/ops/iterations/enterprise_button_scene_identity_01_20261208.md"
+}

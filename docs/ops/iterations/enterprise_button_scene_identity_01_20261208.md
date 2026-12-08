@@ -1,0 +1,35 @@
+# Enterprise Button Scene Identity 01
+
+日期：2026-12-08
+
+## 现象
+
+demo 企业配置管理员在企业初始化页面点击“企业信息”后进入：
+
+```text
+/t/demo/f/res.company/1?action_id=965&view_id=2112...
+```
+
+该 URL 缺少来源 Scene `config.enterprise_initialization`，后续表单契约因此
+无法证明当前请求属于已准入的 Scene。
+
+## 根因
+
+“企业信息”是原生 `type="action"` 按钮。后端已正确返回 action 965、view 2112
+及 domain/context，但 Contract Form 的 `useActionResponseNavigation` 只从
+当前 query 复制导航身份。企业初始化 Scene 身份位于 `/s/:sceneKey` 路径参数，
+不在 query，因此按钮响应导航丢失了 `scene_key`。
+
+## 修复
+
+Contract Form 将当前权威 Scene 身份传给统一 action response navigation；
+响应导航无论打开 Action、record 还是 form，都携带同一个 `scene_key`。
+
+不修改原生 Action、view、domain、context、ACL、Record Rule 或 Scene admission。
+
+## 验证
+
+- `make verify.frontend.cross_model_action_navigation.unit`
+- `make ci.local.iteration`
+- 受保护 PR 精确 HEAD 必需检查
+- 部署后实际点击“企业初始化 → 企业信息”
