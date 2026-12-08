@@ -7,6 +7,7 @@
     ".agent/runs/SCENE-CONTRACT-SINGLE-PATH-01-20261208/run.json",
     "addons/smart_core/tests/test_platform_admin_duty_contract.py",
     "config/acceptance/evolution_binding.v1.json",
+    "config/ci/path_ownership_v1.json",
     "config/ci/contract_only_scopes.json",
     "docs/architecture/inline_style_allowlist.json",
     "docs/architecture/split_usage_allowlist.json",
@@ -111,6 +112,7 @@
     "make/dev_test.mk",
     "scripts/audit/generate_frontend_rendering_detail_inventory.py",
     "scripts/audit/test_generate_frontend_rendering_detail_inventory.py",
+    "scripts/ci/test_ci_path_ownership.py",
     "scripts/verify/action_view_contract_action_runtime_smoke.js",
     "scripts/verify/action_view_route_runtime_smoke.js",
     "scripts/verify/baselines/frontend_no_new_any.json",
@@ -231,10 +233,19 @@
     },
     "local_iteration": {
       "status": "passed",
-      "changed_path_count": 130,
-      "executed_target_count": 7,
-      "receipt": ".runtime/frontend-dev-validation/executions/20261208T160546Z-549081-821040480/receipt.json",
+      "changed_path_count": 137,
+      "executed_target_count": 6,
+      "receipt": ".runtime/frontend-dev-validation/executions/20261208T161510Z-636424-474594716/receipt.json",
       "command": "make ci.local.iteration"
+    },
+    "path_ownership_mapping": {
+      "status": "passed",
+      "test_count": 155,
+      "commands": [
+        "make verify.ci.path_ownership.unit",
+        "make verify.acceptance.evolution.binding.unit",
+        "make verify.ci.backend_impact_plan.unit"
+      ]
     },
     "delivery_freeze_prepare": {
       "status": "passed",

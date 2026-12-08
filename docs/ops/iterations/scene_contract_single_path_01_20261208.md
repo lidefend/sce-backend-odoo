@@ -56,6 +56,11 @@ scene_key
 - `make ci.delivery.freeze.prepare`：通过，生成证据已刷新并等待提交冻结。
 - `git diff --check`：通过。
 
+发布预检发现验收路径分类配置未登记精确控制面归属。已把它纳入既有产品配置事实所有者类别，
+并验证其选择 `verify.acceptance.evolution.binding.unit`，不扩大后端运行测试。相关
+路径所有权、验收演进和影响规划测试共 155 项通过；映射修复后的受影响迭代回执为
+`.runtime/frontend-dev-validation/executions/20261208T161510Z-636424-474594716/receipt.json`。
+
 ## 未执行
 
 - 精确 HEAD 远端 PR CI 尚未执行。
