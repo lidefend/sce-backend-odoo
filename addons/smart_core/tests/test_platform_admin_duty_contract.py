@@ -100,6 +100,21 @@ class ContractDeclarationTests(unittest.TestCase):
         self.assertEqual(keys, sorted(keys))
         self.assertEqual(len(keys), len(set(keys)))
 
+    def test_action_duties_declare_their_native_delegate_scene_keys(self):
+        scene_keys = self.contract.declared_platform_action_scene_keys()
+        self.assertEqual(
+            scene_keys["smart_core.action_sc_platform_tenant_onboard_wizard"],
+            "entry.smart_core.action_sc_platform_tenant_onboard_wizard",
+        )
+        for action_xmlid in self.contract.declared_platform_action_xmlids():
+            if action_xmlid.startswith("smart_core.action_sc_platform_database_"):
+                self.assertNotIn(action_xmlid, scene_keys)
+                continue
+            self.assertEqual(
+                scene_keys[action_xmlid],
+                "entry.%s" % action_xmlid,
+            )
+
     def test_platform_control_surface_is_non_empty_and_declared(self):
         surface = self.contract.build_platform_duty_surface(
             is_platform_control_admin=True,
@@ -301,7 +316,21 @@ class ProjectionAndRouteTests(unittest.TestCase):
             "odoo.addons.smart_core.core.system_init_identity_payload",
             ROOT / "core" / "system_init_identity_payload.py",
         )
-        user = _FakeUser(["smart_core.group_smart_core_admin"])
+        action = types.SimpleNamespace(
+            _name="ir.actions.act_window",
+            id=102,
+        )
+        user = _FakeUser(
+            ["smart_core.group_smart_core_admin"],
+            env=types.SimpleNamespace(
+                ref=lambda xmlid, raise_if_not_found=False: (
+                    action
+                    if xmlid
+                    == "smart_core.action_sc_platform_tenant_onboard_wizard"
+                    else None
+                ),
+            ),
+        )
 
         tenant_payload = payload_module.SystemInitIdentityPayload.build(user, [])
         self.assertEqual(tenant_payload["platform_duty"]["audience"], "tenant")
@@ -312,6 +341,15 @@ class ProjectionAndRouteTests(unittest.TestCase):
         platform_payload = payload_module.SystemInitIdentityPayload.build(user, [])
         self.assertEqual(platform_payload["platform_duty"]["audience"], "platform-admin")
         self.assertTrue(platform_payload["platform_duty"]["capabilities"])
+        onboarding = next(
+            row
+            for row in platform_payload["platform_duty"]["duties"]
+            if row["key"] == "platform.tenant_onboarding"
+        )
+        self.assertEqual(
+            onboarding["route"],
+            "/s/entry.smart_core.action_sc_platform_tenant_onboard_wizard",
+        )
 
         state.update({"platform": False, "tenant": False})
         plain_payload = payload_module.SystemInitIdentityPayload.build(user, [])
@@ -355,12 +393,19 @@ class ProjectionAndRouteTests(unittest.TestCase):
         self.assertIn("authority = merge_platform_duty_route_authority(authority, env=env, surface=duty)", solver)
         self.assertIn('is_platform_control_admin=bool(role.get("is_platform_admin"))', solver)
         self.assertIn('is_tenant_config_admin=bool(role.get("is_tenant_config_admin"))', solver)
+        self.assertIn(
+            "SceneShellCompiler().compile_native_action_carriers(",
+            solver,
+        )
 
         contract = _load_contract()
         surface = contract.build_platform_duty_surface(
             is_platform_control_admin=True,
             is_tenant_config_admin=False,
-            action_routes={"smart_core.action_sc_ops_job": "/a/42"},
+            action_routes={
+                "smart_core.action_sc_ops_job":
+                    "/s/entry.smart_core.action_sc_ops_job",
+            },
         )
         action = types.SimpleNamespace(
             _name="ir.actions.act_window",
@@ -492,24 +537,33 @@ class ProjectionAndRouteTests(unittest.TestCase):
         self.assertIn('"job_id must be an integer"', ops_source)
 
     def test_job_status_duty_uses_the_official_action_renderer(self):
-        """The job list is rendered by ActionViewShell, not a hand-built table."""
+        """The job list uses the unified native-delegate scene shell."""
         contract = _load_contract()
         surface = contract.build_platform_duty_surface(
             is_platform_control_admin=True,
             is_tenant_config_admin=False,
-            action_routes={"smart_core.action_sc_ops_job": "/a/321"},
+            action_routes={
+                "smart_core.action_sc_ops_job":
+                    "/s/entry.smart_core.action_sc_ops_job",
+            },
         )
         job = next(row for row in surface["duties"] if row["key"] == "platform.job_status")
         self.assertEqual(job["action_xmlid"], "smart_core.action_sc_ops_job")
         self.assertEqual(
             job["route"],
-            "/a/321?scene_key=entry.smart_core.action_sc_ops_job",
+            "/s/entry.smart_core.action_sc_ops_job",
         )
+        self.assertEqual(job["entry_target"], {
+            "type": "scene",
+            "scene_key": "entry.smart_core.action_sc_ops_job",
+            "route": "/s/entry.smart_core.action_sc_ops_job",
+            "content_kind": "native_delegate",
+        })
 
         web = Path(__file__).resolve().parents[3] / "frontend" / "apps" / "web" / "src"
         action_source = (web / "components" / "platform-duty" / "dutyAction.ts").read_text(encoding="utf-8")
         panel_source = (web / "components" / "platform-duty" / "PlatformDutyPanel.vue").read_text(encoding="utf-8")
-        self.assertIn("'/a/'", action_source)
+        self.assertIn("'/s/'", action_source)
         self.assertIn("router.push(action.route)", panel_source)
         # No hand-built job table or direct data fetch remains in the panel.
         self.assertNotIn("data-job-status-table", panel_source)
@@ -546,7 +600,7 @@ class ProjectionAndRouteTests(unittest.TestCase):
         self.assertIn("export function resolveDutyAction", action_source)
         self.assertIn("isApiEndpoint", action_source)
         self.assertIn("kind: 'inline'", action_source)
-        self.assertIn("SPA_ROUTE_PREFIXES = ['/admin/', '/a/']", action_source)
+        self.assertIn("SPA_ROUTE_PREFIXES = ['/admin/', '/a/', '/s/']", action_source)
 
         self.assertIn("resolveDutyAction", panel_source)
         self.assertEqual(1, panel_source.count("router.push("))
@@ -561,7 +615,10 @@ class ProjectionAndRouteTests(unittest.TestCase):
         surface = contract.build_platform_duty_surface(
             is_platform_control_admin=True,
             is_tenant_config_admin=False,
-            action_routes={"smart_core.action_sc_platform_namespace": "/a/222"},
+            action_routes={
+                "smart_core.action_sc_platform_namespace":
+                    "/s/entry.smart_core.action_sc_platform_namespace",
+            },
         )
         registry = next(
             row for row in surface["duties"] if row["key"] == "platform.tenant_registry"
@@ -571,7 +628,7 @@ class ProjectionAndRouteTests(unittest.TestCase):
         )
         self.assertEqual(
             registry["route"],
-            "/a/222?scene_key=entry.smart_core.action_sc_platform_namespace",
+            "/s/entry.smart_core.action_sc_platform_namespace",
         )
 
         web = Path(__file__).resolve().parents[3] / "frontend" / "apps" / "web" / "src"
@@ -778,7 +835,10 @@ class ProjectionAndRouteTests(unittest.TestCase):
                 ]
             ),
         )
-        action_routes = {xmlid: "/a/%s" % (900 + index,) for index, xmlid in enumerate(action_xmlids)}
+        action_routes = {
+            xmlid: "/s/entry.%s" % xmlid
+            for xmlid in action_xmlids
+        }
         surface = contract.build_platform_duty_surface(
             is_platform_control_admin=True,
             is_tenant_config_admin=False,
@@ -792,10 +852,11 @@ class ProjectionAndRouteTests(unittest.TestCase):
             if duty.get("action_xmlid"):
                 expected_scene_key = "entry.%s" % duty["action_xmlid"]
                 self.assertEqual(duty.get("scene_key"), expected_scene_key)
-                self.assertIn(
-                    "scene_key=%s" % expected_scene_key,
-                    route,
-                    duty,
+                self.assertEqual(route, "/s/%s" % expected_scene_key)
+                self.assertEqual(duty.get("entry_target", {}).get("type"), "scene")
+                self.assertEqual(
+                    duty.get("entry_target", {}).get("content_kind"),
+                    "native_delegate",
                 )
 
         views = (ROOT / "views" / "platform_company_access_views.xml").read_text(encoding="utf-8")
@@ -818,6 +879,9 @@ class ProjectionAndRouteTests(unittest.TestCase):
         self.assertNotIn("apiRequest", panel_source)
         self.assertNotIn("<pre", panel_source)
         self.assertNotIn("JSON.stringify", panel_source)
+        router_source = (web / "router" / "index.ts").read_text(encoding="utf-8")
+        self.assertIn("if (to.name === 'action') return true;", router_source)
+        self.assertNotIn("if (!registeredScene) return true;", router_source)
 
     def test_demo_tenant_name_is_declared_in_the_platform_registry(self):
         seed = (ROOT / "data" / "sc_platform_namespace_seed.xml").read_text(encoding="utf-8")

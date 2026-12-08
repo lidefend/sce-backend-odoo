@@ -385,6 +385,31 @@ class SceneShellCompilerTests(unittest.TestCase):
         self.assertEqual(contract["meta"]["scene_shell_count"], 1)
         self.assertEqual(contract["scenes"][0]["target"]["action_id"], 506)
 
+    def test_authority_only_native_actions_use_the_same_scene_shell(self):
+        result = self.compiler.compile_native_action_carriers([{
+            "route_kind": "ADMIN_ROUTE",
+            "menu_id": 0,
+            "action_id": 102,
+            "action_xmlid": "smart_core.action_sc_platform_tenant_onboard_wizard",
+            "name": "新建租户",
+            "model": "sc.platform.tenant.onboard.wizard",
+            "view_modes": ["form"],
+        }])
+        self.assertEqual(
+            result.native_delegate_scene_keys,
+            ["entry.smart_core.action_sc_platform_tenant_onboard_wizard"],
+        )
+        self.assertEqual(
+            result.nav[0]["route"],
+            "/s/entry.smart_core.action_sc_platform_tenant_onboard_wizard",
+        )
+        self.assertEqual(len(result.scene_shell_rows), 1)
+        self.assertEqual(result.scene_shell_rows[0]["target"]["action_id"], 102)
+        self.assertEqual(
+            result.scene_shell_rows[0]["target"]["route"],
+            "/s/entry.smart_core.action_sc_platform_tenant_onboard_wizard",
+        )
+
     def test_explicit_admin_surface_is_not_converted_to_a_scene_shell(self):
         result = self.compiler.compile([{
             "menu_id": 431,

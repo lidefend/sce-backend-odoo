@@ -17,6 +17,7 @@ from ..core.platform_minimum_nav_contract import merge_authenticated_safe_landin
 from .delivery_engine import DeliveryEngine
 from .effective_delivery_inputs import _resolve_startup_delivery_identity, _load_platform_release_gate
 from .published_scene_surface_service import PublishedSceneSurfaceService
+from .scene_shell_compiler import SceneShellCompiler
 
 
 @dataclass(frozen=True)
@@ -252,6 +253,24 @@ class EffectiveDeliveryService:
             request_context=request_context,
         )
         payload.update(published_scene_surface)
+        duty_action_xmlids = {
+            str(row.get("action_xmlid") or "").strip()
+            for row in duty.get("duties") or []
+            if isinstance(row, dict) and str(row.get("action_xmlid") or "").strip()
+        }
+        duty_action_carriers = [
+            row
+            for row in authority.get("admin_actions") or []
+            if isinstance(row, dict)
+            and str(row.get("action_xmlid") or "").strip() in duty_action_xmlids
+        ]
+        if duty_action_carriers:
+            platform_shells = SceneShellCompiler().compile_native_action_carriers(
+                duty_action_carriers
+            )
+            payload["scene_shells"] = list(payload.get("scene_shells") or []) + list(
+                platform_shells.scene_shell_rows
+            )
         nav = payload["nav"]
         authority = payload["route_authority"]
         # Landing preference consumes the same final scene surface. It cannot

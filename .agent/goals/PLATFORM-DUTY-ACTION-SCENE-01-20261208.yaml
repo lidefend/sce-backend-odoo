@@ -1,17 +1,17 @@
 schema_version: 1
 goal:
   id: PLATFORM-DUTY-ACTION-SCENE-01-20261208
-  title: Carry Scene identity on platform duty action routes
+  title: Unify platform duty native actions with the scene shell pipeline
   status: verification_pending
   kind: governed_delivery
   baseline_sha: 030dbbeeea67174c81baf225dde08f8e81aa37ee
   formal_product_layer: P0 platform contract mechanism
-  layer_target: Platform administration duty action routes
+  layer_target: Platform administration duty native-delegate scene routes
   module: smart_core
   standard_vs_user_specific: platform standard behavior
   why_here: >
     Platform duty routes are produced by the P0 platform duty contract and
-    consumed by the shared Contract V2 action shell.
+    must use the same native-delegate scene shell as every other action leaf.
   why_not_elsewhere: >
     The frontend must not infer or invent Scene identity. Industry modules do
     not own platform administration duties.
@@ -25,19 +25,29 @@ goal:
     - .agent/goals/PLATFORM-DUTY-ACTION-SCENE-01-20261208.yaml
     - .agent/runs/PLATFORM-DUTY-ACTION-SCENE-01-20261208/run.json
     - addons/smart_core/core/platform_duty_contract.py
+    - addons/smart_core/core/system_init_identity_payload.py
+    - addons/smart_core/delivery/effective_delivery_service.py
+    - addons/smart_core/delivery/scene_shell_compiler.py
     - addons/smart_core/tests/test_platform_admin_duty_contract.py
+    - addons/smart_core/tests/test_scene_shell_compiler.py
+    - frontend/apps/web/src/router/index.ts
+    - frontend/apps/web/src/components/platform-duty/dutyAction.ts
+    - frontend/apps/web/src/components/platform-duty/dutyAction.test.ts
     - config/ci/backend_module_runtime_weights_v1.json
+    - config/ci/path_ownership_v1.json
+    - make/dev.mk
     - docs/ops/iterations/platform_duty_action_scene_01_20261208.md
   acceptance:
-    - every action-backed platform duty declares a stable Scene key
-    - the projected route carries the exact Scene key
-    - a missing Scene key fails closed during projection
+    - every action-backed platform duty uses the unified /s/<scene_key> carrier
+    - authority-only platform actions publish native-delegate scene-ready shells
+    - /a remains the explicit native Action track and is never promoted by a query hint
+    - a missing or parallel route fails closed during projection
     - platform action pages open through Contract V2 after merged-main deployment
   exclusions:
     - no permission executor change
     - no frontend Scene inference
     - no industry product change
   rollback:
-    action: revert platform duty Scene declarations and route query projection
-    production_effect: action-backed platform duties expose bare routes again
-  next_exact_step: run platform duty contract checks and publish through protected PR
+    action: revert platform duty scene-shell integration and action-track guard
+    production_effect: action-backed platform duties return to the legacy split route carrier
+  next_exact_step: validate both platform duty and scene shell targets, update exact candidate, and run affected PR gates

@@ -4,6 +4,7 @@ from __future__ import annotations
 from odoo.addons.smart_core.core.source_authority import build_source_authority_contract
 from odoo.addons.smart_core.core.platform_duty_contract import (
     build_platform_duty_surface,
+    declared_platform_action_scene_keys,
     declared_platform_action_xmlids,
 )
 from odoo.addons.smart_core.security.platform_admin import (
@@ -34,24 +35,31 @@ def _instance_identity(user) -> tuple[str, str]:
 
 
 def _duty_action_routes(user) -> dict:
-    """Resolve declared duty actions to the official action route.
+    """Resolve declared duty actions to their unified native-delegate scene route.
 
-    A duty that names a window action must be rendered by the same
-    ``ActionViewShell`` path as every other product action; the projection
-    therefore carries ``/a/<id>`` instead of an ad-hoc data endpoint.
+    Platform duties are native page entries, but they must still enter through
+    the same scene delivery mechanism as every other native action/menu leaf.
+    The scene key is the stable native-delegate identity; the corresponding
+    scene-ready shell is published by effective delivery.
     """
 
     env = getattr(user, "env", None)
     if env is None:
         return {}
+    scene_keys = declared_platform_action_scene_keys()
     routes = {}
     for xmlid in declared_platform_action_xmlids():
         try:
             action = env.ref(xmlid, raise_if_not_found=False)
         except Exception:
             action = None
-        if action is not None and getattr(action, "_name", "") == "ir.actions.act_window":
-            routes[xmlid] = "/a/%s" % action.id
+        scene_key = scene_keys.get(xmlid, "")
+        if (
+            action is not None
+            and getattr(action, "_name", "") == "ir.actions.act_window"
+            and scene_key
+        ):
+            routes[xmlid] = "/s/%s" % scene_key
     return routes
 
 

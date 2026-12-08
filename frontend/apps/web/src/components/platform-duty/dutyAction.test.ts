@@ -24,9 +24,16 @@ test('declared frontend routes may navigate', () => {
     kind: 'navigate',
     route: '/a/92',
   });
+  assert.deepEqual(resolveDutyAction({
+    route: '/s/entry.smart_core.action_sc_platform_tenant_onboard_wizard',
+  }), {
+    kind: 'navigate',
+    route: '/s/entry.smart_core.action_sc_platform_tenant_onboard_wizard',
+  });
   assert.deepEqual(resolveDutyAction({ route: '/' }), { kind: 'navigate', route: '/' });
   assert.equal(isSpaRoute('/admin/scene-health'), true);
   assert.equal(isSpaRoute('/a/92'), true);
+  assert.equal(isSpaRoute('/s/entry.smart_core.action_sc_ops_job'), true);
 });
 
 test('an undeclared route never navigates', () => {

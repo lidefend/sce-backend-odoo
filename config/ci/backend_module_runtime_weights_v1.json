@@ -316,7 +316,9 @@
         "target": "verify.platform.duty.contract.unit",
         "kind": "python",
         "runtime_inputs": [
-          "addons/smart_core/core/platform_duty_contract.py"
+          "addons/smart_core/core/platform_duty_contract.py",
+          "addons/smart_core/core/system_init_identity_payload.py",
+          "addons/smart_core/delivery/effective_delivery_service.py"
         ]
       }
     ],

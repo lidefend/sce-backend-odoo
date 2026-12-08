@@ -445,6 +445,41 @@ class SceneShellCompiler:
             },
         )
 
+    def compile_native_action_carriers(
+        self,
+        carriers: list[dict] | None,
+    ) -> SceneShellCompilation:
+        """Compile authority-only native actions through the same scene shell.
+
+        Some declared entries, such as platform duties, have route authority but
+        no navigation node. They still need the same native-delegate scene
+        identity and scene-ready shell as navigation leaves.
+        """
+
+        nodes: list[dict] = []
+        for index, row in enumerate(carriers or []):
+            if not isinstance(row, dict):
+                continue
+            action_id = _to_int(row.get("action_id"))
+            if action_id <= 0:
+                continue
+            action_xmlid = _text(row.get("action_xmlid"))
+            label = _text(row.get("name") or row.get("action_name") or action_xmlid)
+            nodes.append({
+                "key": "carrier:%s" % (action_xmlid or action_id),
+                "label": label,
+                "title": label,
+                "sequence": index,
+                "menu_id": _to_int(row.get("menu_id")),
+                "menu_xmlid": _text(row.get("menu_xmlid")),
+                "action_id": action_id,
+                "action_xmlid": action_xmlid,
+                "model": _text(row.get("model")),
+                "view_modes": list(row.get("view_modes") or []),
+                "children": [],
+            })
+        return self.compile(nodes, designed_scene_keys=set())
+
     @staticmethod
     def _scene_ready_row(
         *,
