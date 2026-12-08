@@ -1,0 +1,57 @@
+{
+  "schema_version": 2,
+  "baseline_sha": "de84c337de50f1b5261b7ceea0fc44ae4f11b5bf",
+  "scope": [
+    ".agent/active-runs.json",
+    ".agent/goals/SCENE-FORM-IDENTITY-PROPAGATION-01-20261208.yaml",
+    ".agent/runs/SCENE-FORM-IDENTITY-PROPAGATION-01-20261208/run.json",
+    "frontend/apps/web/src/app/action_runtime/useActionViewNavigationRuntime.ts",
+    "frontend/apps/web/scripts/collection_row_action_identity_test.ts",
+    "docs/ops/iterations/scene_form_identity_propagation_01_20261208.md"
+  ],
+  "environment": {
+    "kind": "offline",
+    "authority": "frontend contract consumption and browser route identity"
+  },
+  "verification_responsibility": {
+    "local_targeted": {
+      "status": "required",
+      "entrypoint": "make verify.frontend.collection_row_action_identity.unit",
+      "reason": "The carry-query contract is consumed by ActionView navigation."
+    },
+    "remote_integration": {
+      "status": "required",
+      "entrypoint": "exact-head required PR CI",
+      "reason": "The candidate must pass exact-head frontend integration."
+    },
+    "scheduled_release": {
+      "status": "excluded",
+      "entrypoint": "scheduled mainline CI or make release.main_full",
+      "reason": "This is a focused P0 contract consumption fix."
+    }
+  },
+  "channel_handoff": {
+    "backend_to_frontend": {
+      "mode": "same_run_backend_receipt",
+      "require_for_shared_contract_targets": true,
+      "reason": "The backend Scene contract is already published; this change only preserves it in frontend navigation."
+    }
+  },
+  "checks": {
+    "collection_row_identity": {
+      "target": "verify.frontend.collection_row_action_identity.unit",
+      "inputs": [
+        "frontend/apps/web/src/app/action_runtime/useActionViewNavigationRuntime.ts",
+        "frontend/apps/web/scripts/collection_row_action_identity_test.ts"
+      ],
+      "kind": "offline"
+    }
+  },
+  "blockers": [],
+  "next_exact_step": "Run the collection row identity unit, publish the exact candidate, deploy, and repeat platform onboarding.",
+  "id": "SCENE-FORM-IDENTITY-PROPAGATION-01-20261208",
+  "branch": "fix/scene-form-identity-propagation-20261208",
+  "status": "active",
+  "goal": ".agent/goals/SCENE-FORM-IDENTITY-PROPAGATION-01-20261208.yaml",
+  "record": "docs/ops/iterations/scene_form_identity_propagation_01_20261208.md"
+}
